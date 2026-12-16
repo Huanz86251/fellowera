@@ -22,6 +22,7 @@ import { maxRoomUpdateBytes, roomFileSizeIssue } from './accountRoomLimits.js';
 import { CloudSaveActions } from './AccountRoomStatus.jsx';
 import { createProjectShare, projectRoleName, projectShareLink, readProjectSharing, removeProjectMember, revokeProjectShare, updateProjectMemberRole } from './accountProjectSharing.js';
 import { accountQuotaMessage } from './accountStorageQuota.js';
+import { mailLimitMessage } from '../app/mail-limit-copy.js';
 import { fileSize, newId, projectMaps, putProject, snapshot } from './project.js';
 import { captureWorksheetBindings, writeWorksheetBindings } from './worksheetBindings.js';
 import { ProjectAppAccess, useProjectAppCopy } from './ProjectAppAccess.jsx';
@@ -30,6 +31,24 @@ import './account-invitations.css';
 const emptyInvitations = [];
 const pendingInvitationRefreshMs = 15_000;
 const emptyInvitationDraft = { email: '', role: 'viewer', pending: null };
+const recipientLimits = new Set(['mail-cooldown', 'mail-email-hour']);
+const sharedLimits = new Set(['mail-ip-hour', 'mail-day', 'mail-month']);
+const isMailLimit = error => error.status === 429 && (recipientLimits.has(error.code) || sharedLimits.has(error.code));
+const recipientKey = email => email.trim().toLowerCase();
+
+// Keep the full sharing dialog stable while the visible countdown ticks.
+function InvitationMailWait({ wait }) {
+  const { locale } = useLanguage();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const seconds = Math.ceil((wait.retryAt - now) / 1000);
+  return seconds > 0 && <p className="latex-invitation-wait error-text" role="alert" aria-relevant="additions">
+    {mailLimitMessage(webLocale(locale).id, wait.code, seconds, wait.retryAt)}
+  </p>;
+}
 
 function observeInvitationTime(clock) {
   clock.current = Math.max(clock.current, Date.now());
@@ -80,7 +99,7 @@ function invitationMessage(error, t) {
   }
 }
 
-function InvitationRow({ row, busy, emailEnabled, emailReady, dates, copy, revoke, email, revocation, selectRevocation, cancelRevocation }) {
+function InvitationRow({ row, busy, emailEnabled, emailReady, mailWait, dates, copy, revoke, email, revocation, selectRevocation, cancelRevocation }) {
   const { t } = useLanguage();
   const actionTooltip = useActionTooltip();
   const expiry = dates.format(row.expiresAt);
@@ -104,7 +123,7 @@ function InvitationRow({ row, busy, emailEnabled, emailReady, dates, copy, revok
         disabled={acknowledged || mutationBusy && busy !== 'email'} aria-disabled={refreshing || undefined} onClick={copy}>
         {t('复制链接', 'Copy link')}
       </Button>
-      {emailEnabled && !row.emailSentAt && <Button icon={Mail} disabled={mutationBusy || acknowledged || !emailReady}
+      {emailEnabled && !row.emailSentAt && <Button icon={Mail} disabled={mutationBusy || acknowledged || !emailReady || Boolean(mailWait)}
         aria-disabled={refreshing || undefined} onClick={email}>
         {t('发送邮件', 'Send email')}
       </Button>}
@@ -119,6 +138,7 @@ function InvitationRow({ row, busy, emailEnabled, emailReady, dates, copy, revok
         }}>{revokeLabel}</Button></div>
       </details>
     </div>
+    {emailEnabled && !row.emailSentAt && mailWait && <InvitationMailWait wait={mailWait} />}
     {confirming && <div className="latex-invitation-confirmation workspace-account-form" role="group" aria-label={revokeLabel}>
       <strong>{revokeLabel}</strong>
       <span><bdi>{row.email}</bdi> · {projectRoleName(row.role, t)}</span>
@@ -162,6 +182,7 @@ function OwnerShareDialog({ project, checkpointOwner, draftSlot, dismiss, viewer
     return saved?.projectId === project.id && saved.checkpointOwner === checkpointOwner ? saved.draft : emptyInvitationDraft;
   });
   const { email, role, pending } = draft;
+  const [mailWaits, setMailWaits] = useState(() => new Map());
   const [note, setNote] = useState('');
   const [uncopied, setUncopied] = useState(null);
   const [revocation, setRevocation] = useState(null);
@@ -184,9 +205,34 @@ function OwnerShareDialog({ project, checkpointOwner, draftSlot, dismiss, viewer
   const canEmailNewInvitation = view?.emailDeliveryEnabled && !pending;
   const invitationSiteKey = view?.turnstileSiteKey;
   const emailChallenge = useEmailChallenge(invitationSiteKey, setFailure);
-  const emailReady = emailChallenge.ready;
+  const sharedWait = mailWaits.get(null);
+  const formWait = sharedWait ?? mailWaits.get(recipientKey(email));
+  const emailReady = emailChallenge.ready && !sharedWait;
   const refreshing = busy === 'refresh';
   const mutationBusy = Boolean(busy) && !refreshing;
+
+  // Only the IP and service-wide quotas apply to every recipient. Link
+  // creation, copying and revocation do not send mail and stay available.
+  function rememberMailWait(email, code, retryAt) {
+    if (!retryAt) return;
+    const key = sharedLimits.has(code) ? null : recipientKey(email);
+    setMailWaits(previous => new Map(previous).set(key, { code, retryAt }));
+  }
+
+  useEffect(() => {
+    if (!mailWaits.size) return;
+    const next = Math.min(...Array.from(mailWaits.values(), wait => wait.retryAt));
+    const expire = () => {
+      const now = Date.now();
+      setMailWaits(previous => new Map([...previous].filter(([, wait]) => wait.retryAt > now)));
+    };
+    const timer = setTimeout(expire, Math.min(next - Date.now(), 2_147_483_647));
+    document.addEventListener('visibilitychange', expire);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', expire);
+    };
+  }, [mailWaits]);
 
   function rememberDraft(next) {
     draftSlot.current = { projectId: project.id, checkpointOwner, draft: next };
@@ -355,7 +401,7 @@ function OwnerShareDialog({ project, checkpointOwner, draftSlot, dismiss, viewer
   }
 
   function createInvitation({ deliver = false } = {}) {
-    if (!view || active.current || !roleAvailable || (deliver && (!canEmailNewInvitation || !emailReady))) return;
+    if (!view || active.current || !roleAvailable || (deliver && (!canEmailNewInvitation || !emailReady || formWait))) return;
     const operation = pending ?? { id: newId(), body: { email: email.trim(), role } };
     void run('create', async (options) => {
       rememberDraft({ ...draft, pending: operation });
@@ -461,18 +507,24 @@ function OwnerShareDialog({ project, checkpointOwner, draftSlot, dismiss, viewer
       throw Object.assign(new Error('Human verification is required.'), { code: 'account-challenge-required' });
     }
     try {
-      const sentAt = await emailProjectInvitation(project.id, row.id, { ...options, locale, challengeToken });
+      const { sentAt, retryAt } = await emailProjectInvitation(project.id, row.id, { ...options, locale, challengeToken });
       if (options.signal.aborted) return;
+      rememberMailWait(row.email, 'mail-cooldown', retryAt);
       setView((current) => ({ ...current, invitations: current.invitations.map((item) =>
         item.id === row.id ? { ...item, emailSentAt: sentAt } : item) }));
-      setNote(t('邮件服务已接受邀请邮件。', 'The mail service accepted the invitation email.'));
+      setNote(<span className="latex-invitation-sent"><bdi>{row.email}</bdi>{' '}
+        {t('邮件服务已接受邀请邮件。', 'The mail service accepted the invitation email.')}</span>);
+    } catch (error) {
+      if (options.signal.aborted) return;
+      if (!isMailLimit(error) || !error.retryAt) throw error;
+      rememberMailWait(row.email, error.code, error.retryAt);
     } finally {
       if (!options.signal.aborted) emailChallenge.reset();
     }
   }
 
   function sendEmail(row) {
-    if (!emailReady || row.expiresAt <= observeInvitationTime(expiryClock)) return;
+    if (!emailReady || mailWaits.has(recipientKey(row.email)) || row.expiresAt <= observeInvitationTime(expiryClock)) return;
     void run('email', (options) => deliverInvitationEmail(row, options));
   }
 
@@ -501,7 +553,8 @@ function OwnerShareDialog({ project, checkpointOwner, draftSlot, dismiss, viewer
     {checkpointOwner && busy === 'load' && <Loader>{retrying
       ? accountReadRetryMessage(webLocale(locale).id) : t('正在读取邀请…', 'Loading invitations…')}</Loader>}
     {refreshing && retrying && <p role="status">{accountReadRetryMessage(webLocale(locale).id)}</p>}
-    {failure && <p className="error-text" role="alert">{invitationMessage(failure, t)}</p>}
+    {failure && <p className="error-text" role="alert">{isMailLimit(failure)
+      ? mailLimitMessage(webLocale(locale).id, failure.code) : invitationMessage(failure, t)}</p>}
     {failure && !view && <Button disabled={Boolean(busy)} onClick={refresh}>{t('刷新邀请', 'Refresh invitations')}</Button>}
     {view && <>
       <form className="latex-invitation-form" onSubmit={(event) => {
@@ -524,7 +577,7 @@ function OwnerShareDialog({ project, checkpointOwner, draftSlot, dismiss, viewer
         {!roleAvailable && !failure && <p role="status">{invitationMessage({ code: 'invite-input' }, t)}</p>}
         {view.emailDeliveryEnabled && <AccountHumanCheck {...emailChallenge.widget} action="invite-email" />}
         <div className="latex-invitation-form-actions">
-          {canEmailNewInvitation && <Button icon={Mail} variant="primary" type="button" disabled={mutationBusy || !roleAvailable || !email.trim() || !emailReady}
+          {canEmailNewInvitation && <Button icon={Mail} variant="primary" type="button" disabled={mutationBusy || !roleAvailable || !email.trim() || !emailReady || Boolean(formWait)}
             aria-disabled={refreshing || undefined}
             onClick={(event) => {
               if (event.currentTarget.form?.reportValidity()) createInvitation({ deliver: true });
@@ -534,7 +587,9 @@ function OwnerShareDialog({ project, checkpointOwner, draftSlot, dismiss, viewer
             {pending ? t('核对邀请请求', 'Retry invitation request') : t('创建邀请链接', 'Create invite link')}
           </Button>
         </div>
+        {view.emailDeliveryEnabled && formWait && <InvitationMailWait wait={formWait} />}
       </form>
+      {note && <p role="status">{note}</p>}
       <p className="muted">{t('链接有效期为 7 天。受邀者需要验证受邀邮箱。', 'Links expire in seven days. Invitees must verify the invited email address.')}</p>
       <div role="status">{newMembers.length > 0 && <>
         <p>{t('新加入的项目成员', 'New project members')}</p>
@@ -544,6 +599,7 @@ function OwnerShareDialog({ project, checkpointOwner, draftSlot, dismiss, viewer
         {invitations.length > 0 && <h3>{t('待用邀请', 'Pending invitations')}</h3>}
         {invitations.length > 0 ? <ul>
           {invitations.map((row) => <InvitationRow key={row.id} row={row} busy={busy} dates={dates}
+            mailWait={!sharedWait && mailWaits.get(recipientKey(row.email))}
             emailEnabled={view.emailDeliveryEnabled} emailReady={emailReady} copy={() => void copy(row)} revoke={() => void revoke(row)} email={() => sendEmail(row)}
             revocation={revocation} selectRevocation={selectRevocation} cancelRevocation={cancelRevocation} />)}
         </ul> : <p className="muted">{t('暂无待用邀请。', 'No pending invitations.')}</p>}
@@ -553,7 +609,6 @@ function OwnerShareDialog({ project, checkpointOwner, draftSlot, dismiss, viewer
         {t('请手动复制邀请链接', 'Copy this invitation link manually')}
         <input ref={copyField} value={uncopied.link} readOnly onFocus={(event) => event.target.select()} />
       </label>}
-      {note && <p role="status">{note}</p>}
       {view.emailDeliveryEnabled && <p className="muted">{t('邀请邮件由 invite@fellowera.com 发出。若收件人没有收到，请提醒对方检查垃圾邮件文件夹。',
         'Invitation emails come from invite@fellowera.com. If the email hasn’t arrived, ask the recipient to check their spam or junk folder.')}</p>}
       <ProjectAccessControls key={project.id + ':' + checkpointOwner} projectId={project.id} checkpointOwner={checkpointOwner}

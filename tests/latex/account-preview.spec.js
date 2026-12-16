@@ -17,6 +17,7 @@ import * as sync from 'y-protocols/sync';
 import { WebSocket, WebSocketServer } from 'ws';
 import * as Y from 'yjs';
 import { webLocales } from '../../src/app/web-locales.js';
+import { mailLimitMessage } from '../../src/app/mail-limit-copy.js';
 import { workspaceAccountMessages } from '../../src/app/workspace-account-copy.js';
 import { webCopyWithMessages } from '../../src/app/tool-copy.js';
 import { accountRoomFrameBytes, accountRoomPresenceProbe, maxRoomUpdateBytes } from '../../src/latex/accountRoomLimits.js';
@@ -564,7 +565,7 @@ test('registers and recovers a password and keeps email code and Google sign-in 
     await verifyHuman();
     await send.click();
     await expect(dialog.getByText(`Verification code sent to ${email}.`, { exact: true })).toBeVisible();
-    await expect(dialog.getByRole('button', { name: /^Resend in \d+s$/u })).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: /^Resend in \d+ s$/u })).toBeDisabled();
     await code.fill(verificationCode);
   };
   const resendCode = async () => {
@@ -573,7 +574,7 @@ test('registers and recovers a password and keeps email code and Google sign-in 
     await expect(resend).toBeDisabled();
     await verifyHuman();
     await resend.click();
-    await expect(dialog.getByRole('button', { name: /^Resend in \d+s$/u })).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: /^Resend in \d+ s$/u })).toBeDisabled();
     await expect(code).toHaveValue('');
     await code.fill(verificationCode);
   };
@@ -628,7 +629,7 @@ test('registers and recovers a password and keeps email code and Google sign-in 
   await expect(button(dialog, 'Sending verification code…')).toBeDisabled();
   await expect(code).toHaveCount(0);
   registrationReply.resolve();
-  await expect(dialog.getByRole('button', { name: /^Resend in \d+s$/u })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: /^Resend in \d+ s$/u })).toBeDisabled();
   await expect(dialog.getByRole('alert').locator('time')).toBeVisible();
   await expect(button(dialog, 'Complete fixture verification')).toHaveCount(0);
   await page.clock.fastForward(60_000);
@@ -637,7 +638,7 @@ test('registers and recovers a password and keeps email code and Google sign-in 
   await page.reload();
   await open();
   await button(dialog, 'Create an account').click();
-  await expect(dialog.getByRole('button', { name: /^Resend in \d+s$/u })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: /^Resend in \d+ s$/u })).toBeDisabled();
   await expect(password).toHaveValue('');
   await expect(confirmation).toHaveValue('');
   await password.fill(originalPassword);
@@ -701,6 +702,112 @@ test('registers and recovers a password and keeps email code and Google sign-in 
   const completed = [...purposes, 'link-email'];
   expect(mail).toEqual(completed.flatMap(purpose => [purpose, purpose]));
   expect(verified).toEqual(completed);
+});
+
+test('explains account mail limits, counts down server timings and preserves a pending code', async ({ page, baseURL }) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  const verifyRequest = await mockHumanCheck(page);
+  const email = 'limited@fixture.invalid';
+  const headers = { 'Access-Control-Allow-Origin': new URL(baseURL).origin, 'Access-Control-Allow-Credentials': 'true' };
+  let limit;
+  let deliveryUnconfirmed = false;
+  let challenge = null;
+  await page.route('**/api/latex/**', route => {
+    const request = route.request();
+    const { pathname } = new URL(request.url());
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { ...headers,
+      'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'content-type' } });
+    if (pathname === accountBase + '/auth/session') return route.fulfill({ headers, json: {
+      signedIn: false, emailEnabled: true, turnstileSiteKey: fixtureSiteKey } });
+    if (pathname === accountBase + '/auth/email') return route.fulfill({ headers, json: { challenge } });
+    expect(pathname).toBe(accountBase + '/auth/email/start');
+    verifyRequest(request, { email, purpose: 'sign-in', locale: 'en' });
+    if (limit === 'mail-cooldown' || limit === 'email-delivery-unavailable') return route.fulfill({
+      status: limit === 'mail-cooldown' ? 429 : 503,
+      headers: { ...headers, 'Retry-After': '73', 'Access-Control-Expose-Headers': 'Retry-After' }, json: { error: limit } });
+    if (limit) return route.fulfill({ status: 429, headers, json: {
+      error: limit, retryAfterSeconds: limit === 'mail-month' ? 3605 : 73 } });
+    return route.fulfill({ status: 202, headers, json: { expiresIn: 600, mailCooldownSeconds: 17, deliveryUnconfirmed } });
+  });
+  const open = async () => {
+    await page.goto('latex/?lang=en');
+    await button(page.getByRole('dialog', { name: 'New LaTeX project', exact: true }), 'Sign in').click();
+  };
+  await open();
+  const dialog = page.locator('dialog.workspace-account-dialog');
+  const address = dialog.getByLabel('Email address', { exact: true });
+  const check = button(dialog, 'Complete fixture verification');
+  const countdown = seconds => button(dialog, mailLimitMessage('en', 'mail-countdown', seconds));
+  const warning = dialog.getByRole('alert');
+  await address.fill(email);
+  for (limit of ['mail-cooldown', 'mail-email-hour', 'mail-ip-hour', 'mail-day', 'mail-month']) {
+    await check.click();
+    await button(dialog, 'Send verification code').click();
+    if (limit === 'mail-month') {
+      const retryAt = await page.evaluate(() => Date.now() + 3_605_000);
+      await expect(warning).toHaveText(mailLimitMessage('en', limit, 3605, retryAt));
+      await expect(button(dialog, 'Send verification code')).toBeDisabled();
+      await page.clock.fastForward(3_532_000);
+    }
+    await expect(warning).toHaveText(mailLimitMessage('en', limit));
+    await expect(countdown(73)).toBeDisabled();
+    await expect(dialog.locator('.account-code-sent')).toHaveCount(0);
+    await address.fill('other@fixture.invalid');
+    if (limit === 'mail-cooldown' || limit === 'mail-email-hour') await expect(check).toBeVisible();
+    else await expect(countdown(73)).toBeDisabled();
+    await address.fill(email);
+    await expect(check).toHaveCount(0);
+    await page.clock.fastForward(72_000);
+    await expect(countdown(1)).toBeDisabled();
+    await page.clock.fastForward(1_000);
+    await expect(warning).toHaveCount(0);
+  }
+  limit = 'email-delivery-unavailable';
+  await check.click();
+  await button(dialog, 'Send verification code').click();
+  await expect(warning).toHaveText('Email delivery is temporarily unavailable. Wait a moment and try again.');
+  await expect(countdown(73)).toBeDisabled();
+  await expect(dialog.locator('.account-code-sent')).toHaveCount(0);
+  await page.clock.fastForward(73_000);
+  limit = undefined;
+  await check.click();
+  await button(dialog, 'Send verification code').click();
+  await expect(dialog.locator('.account-code-sent')).toBeVisible();
+  await expect(countdown(17)).toBeDisabled();
+  await page.clock.fastForward(17_000);
+  await expect(button(dialog, 'Resend code')).toBeDisabled();
+  const code = dialog.getByLabel('Verification code', { exact: true });
+  await code.fill('12345678');
+  limit = 'mail-email-hour';
+  await check.click();
+  await button(dialog, 'Resend code').click();
+  await expect(warning).toHaveText(mailLimitMessage('en', limit));
+  await expect(dialog.locator('.account-code-sent')).toHaveCount(0);
+  await expect(code).toHaveValue('12345678');
+  await expect(button(dialog, 'Verify')).toBeEnabled();
+  challenge = { email, purpose: 'sign-in', retryAfterSeconds: 42, rateError: limit };
+  await open();
+  await expect(warning).toHaveText(mailLimitMessage('en', limit));
+  await expect(countdown(42)).toBeDisabled();
+  await expect(code).toBeVisible();
+  await page.clock.fastForward(42_000);
+  limit = undefined;
+  deliveryUnconfirmed = true;
+  await check.click();
+  await button(dialog, 'Resend code').click();
+  await expect(warning).toHaveText(mailLimitMessage('en', 'mail-unconfirmed'));
+  await expect(dialog.locator('.account-code-sent')).toHaveCount(0);
+  await expect(countdown(17)).toBeDisabled();
+  await code.fill('12345678');
+  await expect(button(dialog, 'Verify')).toBeEnabled();
+  await page.clock.fastForward(17_000);
+  limit = 'email-delivery-unavailable';
+  await check.click();
+  await button(dialog, 'Resend code').click();
+  await expect(warning).toHaveText('Email delivery is temporarily unavailable. Wait a moment and try again.');
+  await expect(countdown(73)).toBeDisabled();
+  await expect(code).toHaveCount(0);
 });
 
 for (const [entry, purpose] of [

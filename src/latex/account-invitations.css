@@ -22,6 +22,8 @@
 }
 .latex-invitation-form .workspace-human-check, .latex-invitation-form-actions { grid-column: 1 / -1; }
 .latex-invitation-form-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.latex-invitation-wait { grid-column: 1 / -1; flex: 1 0 100%; margin: 0; overflow-wrap: anywhere; }
+.latex-invitation-sent { color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
 .latex-invitation-pending { margin-block: 16px 10px; border-block-start: 1px solid var(--border); }
 .latex-invitation-pending h3 { margin-block-start: 12px; font-size: 14px; }
 .latex-invitation-pending > .muted { margin-block: 10px; }

@@ -64,7 +64,8 @@ import { privateRecoveryWriterScope, publicFontRecoveryWriterScope, recoveryQuot
 import { accountRoomFrameBytes, defaultServiceWorkingDraftBytes, defaultSnapshotBytes, maxRoomUpdateBytes,
   maxSelfCreatedProjects, maxTotalSelfCreatedProjects, openLatexCloudStore, roomSnapshotFormat } from './latex-cloud-store.mjs';
 import { defaultShareLinkSessions, defaultShareServiceSessions, sharePasswordFailures, sharePasswordWindowMs } from './latex-project-share.mjs';
-import { createLatexPostfixAccountEmail, createLatexPostfixInvitationEmail } from './latex-postfix-invitation.mjs';
+import { createMailQuota, mailLimitsFromEnv } from './latex-mail-quota.mjs';
+import { directMailFromEnv, createLatexPostfixAccountEmail, createLatexPostfixInvitationEmail } from './latex-postfix-invitation.mjs';
 
 const auth = '/api/latex/auth';
 const inlinePurgeAuthorities = new WeakMap();
@@ -460,7 +461,7 @@ function browserWritePrincipal(principal) {
 export function createLatexAccountServer({
   siteOrigin, apiOrigin = siteOrigin, databasePath, identity, now = Date.now, maxAutoSaves, maxStoredBytes = defaultSnapshotBytes,
   maxLoginStartsPerMinute, maxTotalAutoSaves, maxTotalStoredBytes, maxRooms, enableMcp = false, workbenchPath = '/latex/', invitationEmail,
-  enableInvitationLogin = false, enablePublicAccount = false, enableAccountClosure = false, snapshotObjects, accountEmail, accountTurnstile, mcpOAuthGrantClientIds, mcpOAuthClientRedirects, mcpOAuthClients,
+  enableInvitationLogin = false, enablePublicAccount = false, enableAccountClosure = false, snapshotObjects, accountEmail, accountTurnstile, mailLimits, mcpOAuthGrantClientIds, mcpOAuthClientRedirects, mcpOAuthClients,
   mcpOAuthCimd = false, mcpOAuthMetadataTransport, mcpReferenceFetch, enableMcpFileVisibility = false, enableMcpSavedChanges = false,
   enableMcpCompileRequests = false, enableMcpReadActivity = false, enableMcpProjectExclusions = false, enableLegacyMcp = true,
   trustedPdfRunner, privateAssets, privateAssetRecovery, privateCreationPilot, quotaUsagePilot,
@@ -607,8 +608,11 @@ export function createLatexAccountServer({
   let snapshots;
   let readNamedRoomPresence;
   let readNamedRoomAccess;
-  let problemReports;
+  let problemReports, mailQuota;
   try {
+    if ((accountEmail || invitationEmail) && mailLimits) {
+      mailQuota = createMailQuota({ filename: databasePath + '.mail-quota.sqlite', now: rateNow, limits: mailLimits });
+    }
     snapshots = openLatexCloudStore(databasePath, {
       now, maxAutoSaves, maxStoredBytes, maxTotalAutoSaves, maxTotalStoredBytes, maxWorkingDraftBytes, maxTotalWorkingDraftBytes,
       maxProjectsPerOwner, maxProjectsPerService, authRates: authPolicy, rateNow,
@@ -635,6 +639,7 @@ export function createLatexAccountServer({
         origin, now, rateNow, clientAddress: authClientAddress, send, readBody: readBoundedPayload });
     }
   } catch (error) {
+    mailQuota?.close();
     try { snapshots?.close(); }
     finally { sessions.close(); }
     throw error;
@@ -2008,7 +2013,15 @@ export function createLatexAccountServer({
     }
   }
 
-  async function sendInvitationEmail(response, token, current, projectId, invitationId, locale, challengeToken) {
+  function mailAddress(request) {
+    return authClientAddress(request) ?? request.socket.remoteAddress;
+  }
+
+  function mailLimitResponse(response, { error, retryAfterSeconds }) {
+    return send(response, 429, { error, retryAfterSeconds }, { 'Retry-After': String(retryAfterSeconds) });
+  }
+
+  async function sendInvitationEmail(request, response, token, current, projectId, invitationId, locale, challengeToken) {
     const role = snapshots.projectRole(current, projectId);
     if (!role) return send(response, 404, { error: 'not-found' });
     if (role !== 'owner') return send(response, 403, { error: 'invite-owner-required' });
@@ -2027,7 +2040,8 @@ export function createLatexAccountServer({
       if (!mailer) return send(response, 401, { error: 'sign-in-required' });
       if (mailer.accountId !== current.accountId) return send(response, 409, { error: 'review-session-changed' });
       const prepared = snapshots.reserveProjectInvitationEmail(mailer, projectId, invitationId, inviteRequestDigests, invitationEmail.accepts, locale,
-        sessions.displayName(mailer), supportsCommenterInvitations);
+        sessions.displayName(mailer), supportsCommenterInvitations, mailQuota && (email => mailQuota.reserve(email, mailAddress(request))));
+      if (prepared.error) return mailLimitResponse(response, prepared);
       if (prepared.disabled) return send(response, 503, { error: 'invite-email-unavailable' });
       if (prepared.sentAt !== undefined) return send(response, 200, prepared);
       const link = new URL(inviteReturns.get(prepared.requestDigest));
@@ -2040,7 +2054,7 @@ export function createLatexAccountServer({
       const session = sessions.principal(token);
       if (!session) return send(response, 401, { error: 'sign-in-required' });
       if (snapshots.projectRole(session, projectId) !== 'owner') return send(response, 403, { error: 'invite-owner-required' });
-      return send(response, 200, receipt);
+      return send(response, 200, { ...receipt, mailCooldownSeconds: prepared.mailCooldownSeconds });
     } finally { emailing.delete(invitationId); }
   }
 
@@ -2087,7 +2101,7 @@ export function createLatexAccountServer({
           if (keys.length && (kind !== 'application/json' || keys.some(key => key !== 'locale' && key !== 'challengeToken') ||
               (input.locale !== undefined && (typeof input.locale !== 'string' || input.locale.length > 32)))) return early(400, 'invite-input');
           const locale = workbenchLocales.has(input?.locale) ? input.locale : 'en';
-          return await sendInvitationEmail(response, token, current, projectId, invitationId, locale, input?.challengeToken);
+          return await sendInvitationEmail(request, response, token, current, projectId, invitationId, locale, input?.challengeToken);
         }
         if (keys.length) return early(400, 'invite-input');
         snapshots.revokeProjectInvitation(current, projectId, invitationId);
@@ -2238,17 +2252,23 @@ export function createLatexAccountServer({
         const challengeError = await checkAccountChallenge(challengeToken, 'account-email');
         if (challengeError) return sendAccountChallengeError(response, challengeError);
         if (accountEmail.accepts && !accountEmail.accepts(email)) return send(response, 202, { expiresIn: accountEmailLifetimeSeconds });
-        const challenge = sessions.startEmail({ email, purpose, token, previous: emailToken, clientAddress: address });
+        const challenge = sessions.startEmail({ email, purpose, token, previous: emailToken,
+          clientAddress: mailQuota ? mailAddress(request) : address, mailQuota });
+        if (challenge.error?.startsWith('mail-')) return mailLimitResponse(response, challenge);
         if (challenge.error === 'email-code-rate') return early(429, challenge.error, { 'Retry-After': String(challenge.retryAfterSeconds) });
         if (challenge.error) return early(403, challenge.error);
         const cookies = { 'Set-Cookie': setCookie(emailCookie, challenge.token, accountEmailLifetimeSeconds) };
+        const delivery = { expiresIn: accountEmailLifetimeSeconds, mailCooldownSeconds: challenge.mailCooldownSeconds };
         try {
           await accountEmail({ to: email, code: challenge.code, locale, purpose,
             challengeId: createHash('sha256').update(challenge.token).digest('hex') });
         } catch (error) {
-          if (error.retryable !== false) return early(503, 'email-delivery-unavailable', { ...cookies, 'Retry-After': '60' });
+          if (error.retryable !== false) return early(503, 'email-delivery-unavailable',
+            { ...cookies, 'Retry-After': String(challenge.mailCooldownSeconds ?? 60) });
+          // The server may have accepted DATA. Keep this code usable without resending.
+          delivery.deliveryUnconfirmed = true;
         }
-        return send(response, 202, { expiresIn: accountEmailLifetimeSeconds }, cookies);
+        return send(response, 202, delivery, cookies);
       }
 
       if (action === 'password-sign-in') {
@@ -2705,7 +2725,7 @@ export function createLatexAccountServer({
       return writeAccountAuth(request, response, token, action);
     }
     if (path === emailPath) return send(response, 200, {
-      challenge: sessions.emailStatus(token, browserToken(request, emailCookie), authClientAddress(request)),
+      challenge: sessions.emailStatus(token, browserToken(request, emailCookie), mailQuota ? mailAddress(request) : authClientAddress(request), mailQuota),
     });
     if (path === auth + '/login') {
       const previousLogin = browserToken(request, loginCookie, accountLoginToken);
@@ -3640,6 +3660,7 @@ export function createLatexAccountServer({
   }, 5 * 60_000).unref();
   server.once('close', () => {
     clearInterval(sweepCompileQueue);
+    mailQuota?.close();
     problemReports?.close();
     trustedPdf?.close();
     sessions.close();
@@ -4008,7 +4029,10 @@ async function runAccountWriterCommand(args, databasePath, writerLease) {
   }
   const emailMode = process.env.FELLOWERA_ACCOUNT_EMAIL_MODE ?? 'off';
   if (!['off', 'test', 'production'].includes(emailMode)) throw new TypeError('Choose an account email mode.');
+  const smtp = directMailFromEnv(process.env);
+  const mailLimits = mailLimitsFromEnv(process.env);
   const accountEmail = emailMode === 'off' ? undefined : createLatexPostfixAccountEmail({
+    smtp: emailMode === 'production' ? smtp : undefined,
     production: emailMode === 'production', testRecipient: process.env.FELLOWERA_ACCOUNT_EMAIL_TEST_RECIPIENT,
     port: environmentLimit('FELLOWERA_ACCOUNT_EMAIL_POSTFIX_PORT'),
   });
@@ -4037,8 +4061,9 @@ async function runAccountWriterCommand(args, databasePath, writerLease) {
     enablePublicAccount: publicAccount === '1',
     commenterInvitationsEnabled: commenterRole === '1',
     commenterReviewEnabled: commenterRole === '1',
-    invitationEmail: ledger ? createLatexPostfixInvitationEmail({ ledger, testRecipient, production: productionInvitations }) : undefined,
-    accountEmail, accountTurnstile,
+    invitationEmail: ledger ? createLatexPostfixInvitationEmail({ ledger, testRecipient, production: productionInvitations,
+      smtp: productionInvitations ? smtp : undefined }) : undefined,
+    accountEmail, accountTurnstile, mailLimits,
     roomIdlePause, privateAssets, privateCreationPilot,
     enableWriteQuiescence: Boolean(writerLease),
   });
@@ -4047,6 +4072,12 @@ async function runAccountWriterCommand(args, databasePath, writerLease) {
   const announce = () => {
     console.log('Strata LaTeX accounts on 127.0.0.1:' + port);
     reportStandaloneLimits(snapshotPolicy, admissionLimits, 'started-listener');
+    if (productionInvitations || emailMode === 'production') {
+      console.info(JSON.stringify({
+        event: 'production-mail', provider: smtp?.provider ?? 'postfix', limits: mailLimits,
+        trustCloudflare: admissionLimits.trustCloudflareAuthAddress,
+      }));
+    }
   };
   if (writerLease) return serveManagedAccountWriter(server, port, announce);
   function shutdown() {

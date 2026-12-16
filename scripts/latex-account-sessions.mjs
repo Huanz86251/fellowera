@@ -642,7 +642,7 @@ export function openLatexAccountSessions(path, now = Date.now, {
           return { signedIn: true, checkpointOwner, completed: true };
         });
       },
-      startEmail({ email, purpose, token, previous, clientAddress }) {
+      startEmail({ email, purpose, token, previous, clientAddress, mailQuota }) {
         return transact(() => {
           const time = now();
           const hash = credentials.hash(token, time);
@@ -651,14 +651,14 @@ export function openLatexAccountSessions(path, now = Date.now, {
           if (purpose === 'link-email' && !recentSession(sessionHash, time)) return { error: 'account-reauthenticate' };
           const targetAccountId = accountPasswordPurposes.has(purpose) ? emailAccount.get(email)?.accountId ?? null : null;
           return challenges.start({ email, purpose, previous: accountBrowserTokenDigest(previous) ? previous : null, sessionHash,
-            targetAccountId, time, rateTime: rateNow(), clientAddress });
+            targetAccountId, time, rateTime: rateNow(), clientAddress, mailQuota });
         });
       },
-      emailStatus(token, emailToken, clientAddress) {
+      emailStatus(token, emailToken, clientAddress, mailQuota) {
         if (!accountBrowserTokenDigest(emailToken)) return null;
         const time = now();
         const hash = credentials.hash(token, time);
-        return challenges.status(emailToken, hash && sessionAccount.get(hash, time) ? hash : null, time, rateNow(), clientAddress);
+        return challenges.status(emailToken, hash && sessionAccount.get(hash, time) ? hash : null, time, rateNow(), clientAddress, mailQuota);
       },
       emailVerificationPreview({ token, emailToken, code, purpose }) {
         if (!accountBrowserTokenDigest(emailToken)) return null;

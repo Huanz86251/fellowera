@@ -68,3 +68,5 @@ For the combined account-enabled release on the official domain, run the staging
 Use the site verification files issued for the domain. Never put a provider API key in a verification file. The two verification files are intended to be served publicly. Keep the generated Worker configuration and staging directory private. Local development and ordinary static builds do not need these inputs.
 
 Before publishing, check the staged public and pilot versions, verify the two files against their originals, and confirm the account API origin. Test the staging code locally with `node --test tests/cloudflare-release.test.mjs tests/cloudflare-readback.test.mjs tests/public-activity.test.mjs`.
+
+For account service email configuration and delivery limits, see [Deploy transactional email](DEPLOYMENT.md).

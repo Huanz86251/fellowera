@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { mkdir, open, readFile, unlink } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { isAbsolute, join } from 'node:path';
+import { setTimeout as pause } from 'node:timers/promises';
+import tls from 'node:tls';
 import { normalizeInvitationEmail } from './latex-account-invitations.mjs';
 import { invitationFrom, projectInvitationMessage } from './latex-invitation-email.mjs';
 import { accountVerificationCopy, accountVerificationMessage } from './latex-account-email-message.mjs';
@@ -9,39 +12,95 @@ import { accountVerificationCopy, accountVerificationMessage } from './latex-acc
 const defaultPort = 10025;
 const sender = 'invite@fellowera.com';
 const hash = (contents) => createHash('sha256').update(contents).digest('hex');
+const directMailHost = 'smtpdm-us-east-1.aliyuncs.com';
+const directMailReply = 'support@fellowera.com';
+// Keep credentials out of serialized settings, receipts and diagnostics.
+const passwords = new WeakMap();
+
+export function directMailFromEnv(env) {
+  const {
+    SMTP_PROVIDER: provider, SMTP_USERNAME: username, SMTP_PASSWORD: inline, SMTP_PASSWORD_FILE: file,
+    SMTP_HOST: host = directMailHost, SMTP_PORT: port = '465', SMTP_FROM_ADDRESS: fromAddress = sender,
+    SMTP_FROM_NAME: fromName = 'FellowEra', SMTP_REPLY_TO: replyTo = directMailReply,
+  } = env;
+  if (provider === undefined && [username, inline, file, env.SMTP_HOST, env.SMTP_PORT, env.SMTP_FROM_ADDRESS,
+    env.SMTP_FROM_NAME, env.SMTP_REPLY_TO].every(value => value === undefined)) return undefined;
+  if (provider !== 'aliyun' || host !== directMailHost || port !== '465' || username !== sender ||
+      fromAddress !== sender || fromName !== 'FellowEra' || replyTo !== directMailReply) {
+    throw new TypeError('Configure the approved Aliyun DirectMail endpoint and sender.');
+  }
+  if ((inline === undefined) === (file === undefined) ||
+      (file !== undefined && (typeof file !== 'string' || !isAbsolute(file)))) {
+    throw new TypeError('Set either SMTP_PASSWORD or an absolute SMTP_PASSWORD_FILE.');
+  }
+  let password = inline;
+  if (file !== undefined) {
+    try { password = readFileSync(file, 'utf8').replace(/\r?\n$/u, ''); }
+    catch { throw new TypeError('Cannot read SMTP_PASSWORD_FILE.'); }
+  }
+  if (typeof password !== 'string' || !password || /[\s\p{Cc}]/u.test(password) || Buffer.byteLength(password) > 256) {
+    throw new TypeError('Configure a valid SMTP password.');
+  }
+  const smtp = Object.freeze({ provider, host, port: 465, username, fromAddress, fromName, replyTo });
+  passwords.set(smtp, password);
+  return smtp;
+}
 
 class SubmissionUnconfirmed extends Error {
-  constructor(retryable) {
-    super('Local mail submission could not be confirmed.');
+  constructor(retryable, transient = false) {
+    super('Mail submission could not be confirmed.');
+    // The existing callers use retryable to mean that no delivery took place.
+    // Only transient errors also permit an immediate second SMTP attempt.
     this.retryable = retryable;
+    this.transient = transient;
   }
 }
 
-async function submit(to, message, port) {
-  const socket = createConnection({ host: '127.0.0.1', port });
-  socket.setEncoding('ascii');
-  const chunks = socket[Symbol.asyncIterator]();
-  const timeout = setTimeout(() => socket.destroy(), 8_000);
-  let buffer = '', bodyWritten = false;
+function reportSubmission(attempt, result) {
+  // A broken log sink must never change the outcome of an SMTP transaction.
+  try { console.info(JSON.stringify({ event: 'mail-submission', provider: 'aliyun', attempt, result })); }
+  catch { /* best effort */ }
+}
+
+async function submit(to, message, port, smtp) {
+  if (!smtp) return submitOnce(to, message, port, smtp);
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const receipt = await submitOnce(to, message, port, smtp);
+      reportSubmission(attempt, 'accepted');
+      return receipt;
+    } catch (error) {
+      const retry = attempt === 1 && error.retryable && error.transient;
+      reportSubmission(attempt, retry ? 'retrying' : error.retryable ? 'failed' : 'unconfirmed');
+      if (!retry) throw error;
+      await pause(300);
+    }
+  }
+}
+
+async function submitOnce(to, message, port, smtp) {
+  let socket, chunks, timeout, buffer = '', bodyWritten = false;
 
   async function readReply(expected) {
     let code;
+    const lines = [];
     for (let line = 0; line < 64; line++) {
       while (!buffer.includes('\r\n')) {
         const next = await chunks.next();
-        if (next.done) throw new SubmissionUnconfirmed(!bodyWritten);
+        if (next.done) throw new SubmissionUnconfirmed(!bodyWritten, !bodyWritten);
         buffer += next.value;
         if (buffer.length > 32_768) throw new SubmissionUnconfirmed(!bodyWritten);
       }
       const end = buffer.indexOf('\r\n');
-      const row = /^(\d{3})([ -])(.*)$/u.exec(buffer.slice(0, end));
+      const row = /^(\d{3})(?:([ -])(.*))?$/u.exec(buffer.slice(0, end));
       buffer = buffer.slice(end + 2);
       if (!row || code && code !== row[1]) throw new SubmissionUnconfirmed(!bodyWritten);
       code = row[1];
-      if (row[2] === ' ') {
-        if (Number(code) === expected) return row[3];
+      lines.push(row[3] ?? '');
+      if (row[2] !== '-') {
+        if (Number(code) === expected) return lines;
         // A final SMTP rejection explicitly leaves the message unaccepted.
-        throw new SubmissionUnconfirmed(!bodyWritten || /^[45]/u.test(code));
+        throw new SubmissionUnconfirmed(!bodyWritten || /^[45]/u.test(code), code.startsWith('4'));
       }
     }
     throw new SubmissionUnconfirmed(!bodyWritten);
@@ -53,19 +112,42 @@ async function submit(to, message, port) {
   }
 
   try {
+    socket = smtp
+      ? tls.connect({ host: smtp.host, port: smtp.port, servername: smtp.host, rejectUnauthorized: true, minVersion: 'TLSv1.2' })
+      : createConnection({ host: '127.0.0.1', port });
+    socket.setEncoding('ascii');
+    chunks = socket[Symbol.asyncIterator]();
+    timeout = setTimeout(() => socket.destroy(new SubmissionUnconfirmed(!bodyWritten, !bodyWritten)), smtp ? 5_500 : 8_000);
     await readReply(220);
-    await command('EHLO [127.0.0.1]', 250);
-    await command('MAIL FROM:<' + sender + '>', 250);
+    const features = await command(smtp ? 'EHLO fellowera.com' : 'EHLO [127.0.0.1]', 250);
+    if (smtp) {
+      if (!socket.authorized) throw new SubmissionUnconfirmed(true);
+      const mechanisms = features.filter(row => /^AUTH[ =]/iu.test(row))
+        .flatMap(row => row.slice(5).toUpperCase().split(/\s+/u));
+      const encode = value => Buffer.from(value, 'utf8').toString('base64');
+      if (mechanisms.includes('LOGIN')) {
+        await command('AUTH LOGIN', 334);
+        await command(encode(smtp.username), 334);
+        await command(encode(passwords.get(smtp)), 235);
+      } else if (mechanisms.includes('PLAIN')) {
+        await command('AUTH PLAIN ' + encode('\0' + smtp.username + '\0' + passwords.get(smtp)), 235);
+      } else throw new SubmissionUnconfirmed(true);
+    }
+    await command('MAIL FROM:<' + (smtp?.fromAddress ?? sender) + '>', 250);
     await command('RCPT TO:<' + to + '>', 250);
     await command('DATA', 354);
     bodyWritten = true;
     const response = await command(message.replace(/(^|\r\n)\./gu, '$1..') + '\r\n.', 250);
-    return /\bqueued as ([a-z0-9]{1,40})$/iu.exec(response)?.[1] ?? null;
+    // Only the local queue has a trusted Postfix queue ID.
+    return smtp ? null : /\bqueued as ([a-z0-9]{1,40})$/iu.exec(response.at(-1))?.[1] ?? null;
   } catch (error) {
-    throw error instanceof SubmissionUnconfirmed ? error : new SubmissionUnconfirmed(!bodyWritten);
+    if (error instanceof SubmissionUnconfirmed) throw error;
+    const temporary = ['ETIMEDOUT', 'EAI_AGAIN', 'ECONNRESET', 'ECONNREFUSED', 'EPIPE', 'EHOSTUNREACH',
+      'ENETUNREACH', 'ERR_STREAM_PREMATURE_CLOSE'].includes(error.code);
+    throw new SubmissionUnconfirmed(!bodyWritten, !bodyWritten && temporary);
   } finally {
     clearTimeout(timeout);
-    socket.destroy();
+    socket?.destroy();
   }
 }
 
@@ -141,14 +223,17 @@ function bodyPart(type, body, legacyBody) {
     '', ...(ascii ? lines : quotedPrintable(lines))];
 }
 
-export function formatLatexPostfixMessage(to, { subject, text, html, fromName, messageId, legacyBody = true }) {
-  if (typeof to !== 'string' || normalizeInvitationEmail(to) !== to || !/^[a-z0-9][a-z0-9.-]{1,160}$/iu.test(messageId ?? '')) {
+export function formatLatexPostfixMessage(to, { subject, text, html, fromName, messageId, legacyBody = true }, smtp) {
+  if ((smtp !== undefined && !passwords.has(smtp)) || typeof to !== 'string' ||
+      normalizeInvitationEmail(to) !== to || !/^[a-z0-9][a-z0-9.-]{1,160}$/iu.test(messageId ?? '')) {
     throw new TypeError('Invalid local mail envelope.');
   }
   const date = new Date().toUTCString().replace(/ GMT$/u, ' +0000');
-  const from = fromName ? mimeHeader(fromName, true) + '\r\n <' + sender + '>' : invitationFrom;
+  const from = smtp ? smtp.fromName + ' <' + smtp.fromAddress + '>'
+    : fromName ? mimeHeader(fromName, true) + '\r\n <' + sender + '>' : invitationFrom;
   const headers = [
-    'From: ' + from, 'To: ' + to, 'Subject: ' + mimeHeader(subject), 'Date: ' + date,
+    'From: ' + from, ...(smtp ? ['Reply-To: ' + smtp.replyTo] : []),
+    'To: ' + to, 'Subject: ' + mimeHeader(subject), 'Date: ' + date,
     'Message-ID: <' + messageId + '@fellowera.com>', 'MIME-Version: 1.0',
     'Auto-Submitted: auto-generated',
   ];
@@ -159,9 +244,9 @@ export function formatLatexPostfixMessage(to, { subject, text, html, fromName, m
     '--' + boundary, ...plain, '--' + boundary, ...bodyPart('text/html', html, legacyBody), '--' + boundary + '--'].join('\r\n');
 }
 
-export function createLatexPostfixInvitationEmail({ ledger, testRecipient, production = false, port = defaultPort }) {
+export function createLatexPostfixInvitationEmail({ ledger, testRecipient, production = false, port = defaultPort, smtp }) {
   const test = typeof testRecipient === 'string' && normalizeInvitationEmail(testRecipient) === testRecipient && testRecipient.endsWith('.invalid');
-  if (typeof ledger !== 'string' || !isAbsolute(ledger) || typeof production !== 'boolean' ||
+  if ((smtp !== undefined && !passwords.has(smtp)) || typeof ledger !== 'string' || !isAbsolute(ledger) || typeof production !== 'boolean' ||
       (production ? testRecipient !== undefined : !test) || !Number.isInteger(port) || port < 1 || port > 65535) {
     throw new TypeError('Configure local project invitation mail.');
   }
@@ -190,7 +275,12 @@ export function createLatexPostfixInvitationEmail({ ledger, testRecipient, produ
       throw new SubmissionUnconfirmed(false);
     }
     let queueId;
-    try { queueId = await submit(to, formatLatexPostfixMessage(to, { ...message, messageId: 'fellowera-invite.' + id, legacyBody: context?.messageVersion !== 2 }), port); }
+    try {
+      const formatted = formatLatexPostfixMessage(to, {
+        ...message, messageId: 'fellowera-invite.' + id, legacyBody: context?.messageVersion !== 2,
+      }, smtp);
+      queueId = await submit(to, formatted, port, smtp);
+    }
     catch (error) {
       if (error.retryable) {
         await unlink(join(ledger, started));
@@ -203,6 +293,7 @@ export function createLatexPostfixInvitationEmail({ ledger, testRecipient, produ
   deliver.accepts = accepts;
   deliver.workbenchEnabled = production;
   deliver.supportsCommenterInvitations = true;
+  // Bind to the same receipt ledger across transport migrations and password rotations.
   deliver.binding = hash('strata/latex/loopback-postfix/v1\0' + ledger + '\0' + (production ? 'production' : testRecipient) + '\0' + port);
   return deliver;
 }
@@ -226,9 +317,9 @@ function accountVerificationHtml({ lang, dir, subject, operation, code, instruct
     '</main></body></html>';
 }
 
-export function createLatexPostfixAccountEmail({ testRecipient, production = false, port = defaultPort }) {
+export function createLatexPostfixAccountEmail({ testRecipient, production = false, port = defaultPort, smtp }) {
   const test = typeof testRecipient === 'string' && normalizeInvitationEmail(testRecipient) === testRecipient && testRecipient.endsWith('.invalid');
-  if (!Number.isInteger(port) || port < 1 || port > 65535 || typeof production !== 'boolean' ||
+  if ((smtp !== undefined && !passwords.has(smtp)) || !Number.isInteger(port) || port < 1 || port > 65535 || typeof production !== 'boolean' ||
       (production ? testRecipient !== undefined : !test)) throw new TypeError('Configure local account email delivery.');
   const accepts = (address) => production || address === testRecipient;
   const deliver = async ({ to, code, locale, purpose, challengeId }) => {
@@ -238,7 +329,10 @@ export function createLatexPostfixAccountEmail({ testRecipient, production = fal
     const reference = challengeId.slice(0, 12);
     const { subject, text } = accountVerificationMessage(locale, code, purpose, reference);
     const html = accountVerificationHtml(accountVerificationCopy(locale, code, purpose, reference));
-    await submit(to, formatLatexPostfixMessage(to, { subject, text, html, messageId: 'fellowera-code.' + challengeId, legacyBody: false }), port);
+    const formatted = formatLatexPostfixMessage(to, {
+      subject, text, html, messageId: 'fellowera-code.' + challengeId, legacyBody: false,
+    }, smtp);
+    await submit(to, formatted, port, smtp);
   };
   deliver.accepts = accepts;
   return deliver;

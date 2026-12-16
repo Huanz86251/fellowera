@@ -115,14 +115,20 @@ export function prepareAccountEmailChallenges(db, { policy = defaultAccountAuthR
   }
 
   return {
-    start({ email, purpose, previous, sessionHash, targetAccountId, time, rateTime = time, clientAddress }) {
+    start({ email, purpose, previous, sessionHash, targetAccountId, time, rateTime = time, clientAddress, mailQuota }) {
       prune.run(time);
       prunePassword.run(time);
       pruneBudget.run(rateTime - day);
       const addressHash = hash(email);
-      const network = sourceBudget(clientAddress, rateTime);
-      const retry = Math.max(retryAfterSeconds(addressHash, rateTime), network?.retryAfterSeconds ?? 0);
-      if (retry) return { error: 'email-code-rate', retryAfterSeconds: retry };
+      // The standalone server uses a single budget shared with invitations. Keep
+      // the older policy for embedded stores without an external delivery budget.
+      const network = mailQuota ? null : sourceBudget(clientAddress, rateTime);
+      const admission = mailQuota?.reserve(email, clientAddress);
+      if (admission?.error) return admission;
+      if (!mailQuota) {
+        const retry = Math.max(retryAfterSeconds(addressHash, rateTime), network?.retryAfterSeconds ?? 0);
+        if (retry) return { error: 'email-code-rate', retryAfterSeconds: retry };
+      }
 
       const token = randomBytes(32).toString('base64url');
       const code = String(randomInt(100_000_000)).padStart(8, '0');
@@ -130,12 +136,16 @@ export function prepareAccountEmailChallenges(db, { policy = defaultAccountAuthR
       const parameters = [hash(token), email, sessionHash, purpose, time + lifetime, proof(token, code)];
       if (accountPasswordPurposes.has(purpose)) insertPassword.run(...parameters, targetAccountId);
       else insert.run(...parameters);
-      issue.run(addressHash, rateTime);
+      if (!mailQuota) issue.run(addressHash, rateTime);
       network?.record();
-      return { token, code, expiresAt: time + lifetime };
+      return { token, code, expiresAt: time + lifetime, ...admission };
     },
-    status(token, sessionHash, time, rateTime = time, clientAddress) {
+    status(token, sessionHash, time, rateTime = time, clientAddress, mailQuota) {
       const active = activeChallenge(token, sessionHash, time);
+      if (active && mailQuota) {
+        const { error, retryAfterSeconds = 0 } = mailQuota.check(active.email, clientAddress);
+        return { ...describe(active), retryAfterSeconds, ...(error && { rateError: error }) };
+      }
       return active ? { ...describe(active), retryAfterSeconds: Math.max(retryAfterSeconds(hash(active.email), rateTime),
         sourceBudget(clientAddress, rateTime)?.retryAfterSeconds ?? 0) } : null;
     },

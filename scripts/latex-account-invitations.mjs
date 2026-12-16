@@ -296,7 +296,7 @@ export function prepareLatexProjectInvitations(db, {
     },
 
     reserveProjectInvitationEmail(
-      principal, projectId, invitationId, requestDigests, acceptsRecipient, locale = 'en', inviterName, supportsCommenterInvitations = false,
+      principal, projectId, invitationId, requestDigests, acceptsRecipient, locale = 'en', inviterName, supportsCommenterInvitations = false, reserveMail,
     ) {
       return transaction('BEGIN IMMEDIATE', () => {
         const project = requireOwner(principal, projectId);
@@ -314,9 +314,12 @@ export function prepareLatexProjectInvitations(db, {
         const context = first ? projectInvitationEmailContext({ role: row.role, inviterName, messageVersion: 2, expiresAt: row.expires_ms,
           projectTitle: projectHeadCatalog.get(project.head_snapshot_id, projectId)?.title })
           : projectInvitationEmailContext(JSON.parse(row.delivery_context));
+        // Denials must not start the retry window or make an invitation visible.
+        const admission = reserveMail?.(row.email);
+        if (admission?.error) return admission;
         if (first) firstEmailAttempt.run(invitationId, requestDigest, time, locale, JSON.stringify(context));
         return { to: row.email, token: makeToken(key.get()?.secret, invitationId), locale: row.delivery_locale ?? locale,
-          requestDigest, ...(context && { context }) };
+          requestDigest, ...admission, ...(context && { context }) };
       });
     },
 

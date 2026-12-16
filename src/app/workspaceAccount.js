@@ -163,12 +163,14 @@ export async function workspaceAccountRequest(path, { body, method, signal } = {
   if (response.status === 204) return null;
   const receivedAt = Date.now();
   const result = await response.json().catch(() => null);
+  const retryAt = accountRetryAt(response.headers.get('retry-after'), receivedAt) ??
+    accountRetryAt(result?.retryAfterSeconds, receivedAt);
   if (!response.ok || !result) {
-    const retryAt = accountRetryAt(response.headers.get('retry-after'), receivedAt);
     throw Object.assign(new Error(result?.error ?? 'account-unavailable'), {
       code: result?.error ?? 'account-unavailable', status: response.status,
       retryAfter: retryAt === undefined ? 0 : (retryAt - receivedAt) / 1000, retryAt,
     });
   }
+  if (path === '/email/start') return { ...result, retryAt: accountRetryAt(result.mailCooldownSeconds, receivedAt) ?? retryAt };
   return result;
 }

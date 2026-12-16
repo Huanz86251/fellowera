@@ -6479,6 +6479,104 @@ test('reports exact invitation expiry before and during identity exchange withou
   assert.equal(exchanges.length, earlierExchanges + 1);
 });
 
+test('shared mail quota survives restarts across account codes and invitations without losing a challenge or charging receipts', async t => {
+  const codes = [], invitations = [];
+  const backend = await fixture(t, {
+    apiOrigin: 'https://api.example.test', accountTurnstile: mailTurnstile,
+    snapshotPolicy: { mailLimits: { cooldownSeconds: 120, ipHourlyLimit: 1 }, trustCloudflareAuthAddress: true },
+    accountEmail: async message => codes.push(message), invitationEmail: async message => invitations.push(message),
+  });
+  const { request, provision, account, advance, restart } = backend;
+  const owner = await signInTaskMember(request, 'quota-owner');
+  const invites = projects + '/quota-project/invitations';
+  provision('INSERT INTO latex_projects (id, owner_id) VALUES (?, ?)', 'quota-project', account('quota-owner'));
+  const codeIp = '192.0.2.1', inviteIp = '192.0.2.2', freshIp = '192.0.2.3';
+  const email = 'quota-recipient@fixture.invalid';
+  const other = 'quota-other@fixture.invalid';
+  async function create(address) {
+    const response = await request(invites, { method: 'POST',
+      headers: { ...owner, 'Idempotency-Key': randomUUID(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: address, role: 'viewer' }) });
+    assert.equal(response.status, 201);
+    return invites + '/' + (await response.json()).invitation.id + '/email';
+  }
+  const send = (path, ip) => request(path, invitationMailRequest({ ...owner, 'CF-Connecting-IP': ip }, { locale: 'en' }));
+  const startCode = (address, ip, flow = '') => request(auth + '/email/start', { method: 'POST',
+    headers: { Origin: siteOrigin, Cookie: flow, 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
+    body: JSON.stringify({ email: address, purpose: 'sign-in', locale: 'en', challengeToken: randomUUID() }) });
+  async function denied(pending, error, retryAfterSeconds) {
+    const response = await pending;
+    assert.equal(response.status, 429);
+    assert.equal(response.headers.get('retry-after'), String(retryAfterSeconds));
+    assert.deepEqual(response.headers.getSetCookie(), []);
+    assert.deepEqual(await response.json(), { error, retryAfterSeconds });
+  }
+  const sameRecipient = await create(email);
+  const otherRecipient = await create(other);
+  const issued = await startCode(email.toUpperCase(), codeIp);
+  assert.equal(issued.status, 202);
+  assert.deepEqual(await issued.json(), { expiresIn: 600, mailCooldownSeconds: 120 });
+  const flow = cookie(issued, '__Host-fellowera-email-flow');
+  const status = async ip => (await (await request(auth + '/email', {
+    headers: { Origin: siteOrigin, Cookie: flow, 'CF-Connecting-IP': ip },
+  })).json()).challenge;
+
+  advance(30_000);
+  await restart();
+  await denied(send(sameRecipient, inviteIp), 'mail-cooldown', 90);
+  await denied(send(otherRecipient, codeIp), 'mail-ip-hour', 3570);
+  assert.equal(invitations.length, 0);
+  assert.deepEqual(provision('SELECT * FROM latex_project_invitation_emails'), []);
+  const active = { email, purpose: 'sign-in', expiresAt: start + 600_000 };
+  assert.deepEqual(await status(inviteIp), { ...active, rateError: 'mail-cooldown', retryAfterSeconds: 90 });
+  assert.deepEqual(await status(codeIp), { ...active, rateError: 'mail-ip-hour', retryAfterSeconds: 3570 });
+  advance(90_000);
+  assert.deepEqual(await status(inviteIp), { ...active, retryAfterSeconds: 0 });
+  const sent = await send(sameRecipient, inviteIp);
+  assert.equal(sent.status, 200);
+  assert.deepEqual(await sent.json(), { sentAt: backend.now(), mailCooldownSeconds: 120 });
+  assert.equal(provision('SELECT first_attempt_ms FROM latex_project_invitation_emails')[0].first_attempt_ms, backend.now());
+
+  await restart();
+  const receipt = await request(sameRecipient, { method: 'POST', headers: { ...owner, 'CF-Connecting-IP': freshIp } });
+  assert.equal(receipt.status, 200);
+  assert.deepEqual(await receipt.json(), { sentAt: backend.now() });
+  assert.equal(invitations.length, 1);
+  await denied(startCode(email, freshIp, flow), 'mail-cooldown', 120);
+  await denied(startCode(other, inviteIp, flow), 'mail-ip-hour', 3600);
+  assert.equal(codes.length, 1);
+  assert.deepEqual(await status(freshIp), { ...active, rateError: 'mail-cooldown', retryAfterSeconds: 120 });
+  assert.equal((await emailFixture(backend, codes).verify({ flow, code: codes[0].code })).status, 200);
+  assert.equal((await startCode(other, freshIp)).status, 202);
+  assert.deepEqual(codes.map(message => message.to), [email, other]);
+});
+
+test('shared mail quota charges failed and unconfirmed code deliveries and keeps an uncertain code usable', async t => {
+  const attempts = [];
+  const backend = await fixture(t, {
+    accountTurnstile: mailTurnstile, snapshotPolicy: { mailLimits: { cooldownSeconds: 75 }, trustCloudflareAuthAddress: true },
+    async accountEmail(message) {
+      attempts.push(message);
+      throw Object.assign(new Error('Synthetic delivery failure'), { retryable: attempts.length === 1 });
+    },
+  });
+  const { startEmail, verify } = passwordFixture(backend, attempts);
+  const send = () => startEmail('quota-uncertain@fixture.invalid', 'sign-in');
+  const failure = await send();
+  assert.equal(failure.status, 503);
+  assert.equal(failure.headers.get('retry-after'), '75');
+  assert.deepEqual(await failure.json(), { error: 'email-delivery-unavailable' });
+  assert.equal((await send()).status, 429);
+  backend.advance(75_000);
+  const uncertain = await send();
+  assert.equal(uncertain.status, 202);
+  assert.deepEqual(await uncertain.json(), { expiresIn: 600, mailCooldownSeconds: 75, deliveryUnconfirmed: true });
+  const flow = cookie(uncertain, '__Host-fellowera-email-flow');
+  assert.equal((await send()).status, 429);
+  assert.equal(attempts.length, 2);
+  assert.equal((await verify({ flow, code: attempts[1].code })).status, 200);
+});
+
 test('project invitation email keeps one authorized recipient and a durable idempotent delivery', { timeout: 8000 }, async (t) => {
   const attempts = [];
   const entered = Promise.withResolvers();

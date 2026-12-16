@@ -7,6 +7,7 @@ import { newPasswordChecks } from '../shared/account-password-policy.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { accountRetryAt, accountRetryCopy, formatAccountRetryTime } from '../shared/account-retry.js';
 import { Button, Dialog, useFocusRequest } from '../shared/ui.jsx';
+import { mailLimitMessage, mailRetryTimeThreshold } from './mail-limit-copy.js';
 import { AccountBackupPanel } from './AccountBackupPanel.jsx';
 import { AccountClosurePanel, AccountClosureReceipt, ClosureDecision } from './AccountClosurePanel.jsx';
 import { AccountDevices } from './AccountDevices.jsx';
@@ -26,6 +27,8 @@ export function WorkspaceAccount(props) {
 const emailCooldown = 60;
 const emailCodeLifetime = 10 * 60;
 const emailKey = (email) => email.trim().toLowerCase();
+const sharedMailLimits = new Set(['mail-ip-hour', 'mail-day', 'mail-month']);
+const mailLimits = new Set(['mail-cooldown', 'mail-email-hour', ...sharedMailLimits]);
 
 function PasswordField({ label, value, onChange, current = false, disabled, invalid, describedBy, onBlur, children }) {
   const { t } = useLanguage();
@@ -118,6 +121,7 @@ function useAuthenticationPending() {
 
 export function AccountEmailForm({ purpose = 'sign-in', initialEmail = '', turnstileSiteKey, onVerified, googleAvailable, onReview }) {
   const { t, locale } = useLanguage();
+  const localeId = webLocale(locale).id;
   const [email, setEmail] = useState(initialEmail);
   const [sentTo, setSentTo] = useState('');
   const [code, setCode] = useState('');
@@ -126,7 +130,7 @@ export function AccountEmailForm({ purpose = 'sign-in', initialEmail = '', turns
   const [announceRules, setAnnounceRules] = useState(false);
   const [confirmation, setConfirmation] = useState('');
   const [sending, setSending] = useState(false);
-  const [dispatchConfirmed, setDispatchConfirmed] = useState(false);
+  const [delivery, setDelivery] = useState(null);
   const rulesId = useId();
   const mismatchId = useId();
   const [cooldowns, setCooldowns] = useState({});
@@ -145,32 +149,40 @@ export function AccountEmailForm({ purpose = 'sign-in', initialEmail = '', turns
   const validPassword = Object.values(checks).every(Boolean);
   const mismatch = Boolean(confirmation) && confirmation !== password;
   const passwordReady = validPassword && confirmation === password;
-  const cooldownUntil = cooldowns[emailKey(sentTo || email)] ?? 0;
+  const addressLimit = cooldowns[emailKey(sentTo || email)];
+  const cooldown = (cooldowns.shared?.retryAt ?? 0) > (addressLimit?.retryAt ?? 0) ? cooldowns.shared : addressLimit;
+  const cooldownUntil = cooldown?.retryAt ?? 0;
   const seconds = Math.max(0, Math.ceil((cooldownUntil - clock) / 1000));
-  const rateLimited = error?.code === 'email-code-rate' && Number.isFinite(error.retryAt);
-  const showError = error && (!rateLimited || error.retryAt > clock);
-  const showCountdown = seconds > 0 && (!rateLimited || seconds <= emailCooldown);
+  const timedNotice = seconds >= mailRetryTimeThreshold && Boolean(cooldown?.code);
+  const countdown = seconds > 0 && !timedNotice ? mailLimitMessage(localeId, 'mail-countdown', seconds, cooldownUntil) : '';
+  const limitNotice = seconds > 0 && cooldown?.code && <p role="alert">
+    {mailLimits.has(cooldown.code) ? mailLimitMessage(localeId, cooldown.code, timedNotice ? seconds : undefined, cooldownUntil)
+      : accountError(t, cooldown, locale)}
+  </p>;
 
-  const rememberCooldown = useCallback((address, until) => {
+  const rememberCooldown = useCallback((address, retryAt, code) => {
     const now = Date.now();
-    if (!Number.isFinite(until) || until <= now) return;
+    if (!Number.isFinite(retryAt) || retryAt <= now) return;
+    // Changing the address cannot lift a network or service-wide limit.
+    const key = sharedMailLimits.has(code) ? 'shared' : emailKey(address);
     setClock(now);
-    setCooldowns((previous) => ({ ...previous, [emailKey(address)]: until }));
+    setCooldowns((previous) => ({ ...previous, [key]: { retryAt, code } }));
   }, []);
 
   useEffect(() => {
     if (!cooldownUntil) return;
-    const currentTime = Date.now();
-    setClock(currentTime);
-    if (cooldownUntil <= currentTime) return;
+    let timer;
     const tick = () => {
       const now = Date.now();
       setClock(now);
-      if (cooldownUntil <= now) clearInterval(timer);
+      const remaining = cooldownUntil - now;
+      if (remaining <= 0) return;
+      // A fixed retry date needs no per-second updates until the countdown starts.
+      const untilCountdown = remaining - (mailRetryTimeThreshold - 1) * 1000;
+      timer = setTimeout(tick, untilCountdown > 0 ? Math.min(untilCountdown, 86_400_000) : Math.min(remaining, 1000));
     };
-    const timer = setInterval(tick, 1000);
     tick();
-    return () => clearInterval(timer);
+    return () => clearTimeout(timer);
   }, [cooldownUntil]);
 
   useEffect(() => {
@@ -180,7 +192,7 @@ export function AccountEmailForm({ purpose = 'sign-in', initialEmail = '', turns
       if (request.signal.aborted || revision !== action.current || typeof challenge?.email !== 'string') return;
       const remaining = challenge.retryAfterSeconds ?? Math.min(emailCooldown,
         Math.ceil((challenge.expiresAt - Date.now()) / 1000) - (emailCodeLifetime - emailCooldown));
-      rememberCooldown(challenge.email, accountRetryAt(remaining));
+      rememberCooldown(challenge.email, accountRetryAt(remaining), challenge.rateError);
       if (!addressEdited.current && challenge.purpose === purpose && (!initialEmail || challenge.email === emailKey(initialEmail))) {
         setSentTo(challenge.email);
         setEmail(challenge.email);
@@ -193,21 +205,29 @@ export function AccountEmailForm({ purpose = 'sign-in', initialEmail = '', turns
 
   async function send(address) {
     const challengeToken = emailChallenge.token();
-    if (!canSend || !challengeToken || (cooldowns[emailKey(address)] ?? 0) > Date.now() || !workspaceAuthentication.begin()) return;
+    if (!canSend || !challengeToken || cooldownUntil > Date.now() || !workspaceAuthentication.begin()) return;
     ++action.current;
     setError(null);
     setSending(true);
-    setDispatchConfirmed(false);
+    setDelivery(null);
     try {
-      await workspaceAccountRequest('/email/start', { body: { email: address, purpose, locale: webLocale(locale).id, challengeToken } });
+      const result = await workspaceAccountRequest('/email/start', { body: { email: address, purpose, locale: localeId, challengeToken } });
       setSentTo(address.trim());
-      setDispatchConfirmed(true);
+      setDelivery(result?.deliveryUnconfirmed ? 'unconfirmed' : 'sent');
       setCode('');
-      rememberCooldown(address, accountRetryAt(emailCooldown));
+      rememberCooldown(address, result?.retryAt ?? accountRetryAt(emailCooldown));
       focusCode();
     } catch (failure) {
-      setError(failure);
-      rememberCooldown(address, failure.retryAt);
+      if (mailLimits.has(failure.code) || failure.code === 'email-code-rate') {
+        rememberCooldown(address, failure.retryAt ?? accountRetryAt(emailCooldown), failure.code);
+      } else {
+        if (failure.code === 'email-delivery-unavailable') {
+          setSentTo('');
+          setCode('');
+        }
+        setError(failure);
+        rememberCooldown(address, failure.retryAt);
+      }
     } finally {
       emailChallenge.reset();
       setSending(false);
@@ -249,10 +269,11 @@ export function AccountEmailForm({ purpose = 'sign-in', initialEmail = '', turns
   const sendingLabel = t('正在发送验证码…', 'Sending verification code…');
   return <form className="workspace-account-form" onSubmit={verify}>
     {sending && <span className="sr-only" role="status">{sendingLabel}</span>}
-    {dispatchConfirmed && sentTo && <p className="account-code-sent" role="status">
+    {delivery === 'sent' && sentTo && <p className="account-code-sent" role="status">
       <Check size={17} aria-hidden="true" />{t('验证码已发送至 {email}。', 'Verification code sent to {email}.', { email: sentTo })}
     </p>}
-    {sentTo && <p className="muted" id={deliveryHelpId}>{dispatchConfirmed ?
+    {delivery === 'unconfirmed' && <p role="alert">{mailLimitMessage(localeId, 'mail-unconfirmed')}</p>}
+    {sentTo && <p className="muted" id={deliveryHelpId}>{delivery === 'sent' ?
       t('若未收到邮件，请查看垃圾邮件文件夹。', 'If the email hasn’t arrived, check the spam or junk folder.') :
       t('请在 {email} 的收件箱查找验证码。若未收到邮件，请查看垃圾邮件文件夹。',
       'Check the inbox for {email}. If the email hasn’t arrived, check the spam or junk folder.', { email: sentTo })}</p>}
@@ -261,21 +282,23 @@ export function AccountEmailForm({ purpose = 'sign-in', initialEmail = '', turns
         <input ref={codeField} aria-describedby={deliveryHelpId} value={code} onChange={(event) => setCode(event.target.value)} dir="ltr"
           inputMode="numeric" autoComplete="one-time-code" required />
       </label>
-      {needsPassword && (register && dispatchConfirmed ?
+      <div className="workspace-account-actions">
+        <Button disabled={busy || seconds > 0 || !canSend} onClick={() => void send(sentTo)}>
+          {sending ? sendingLabel : countdown || t('重发验证码', 'Resend code')}
+        </Button>
+        {!initialEmail && <Button disabled={busy} onClick={() => { setSentTo(''); setCode(''); setError(null); setDelivery(null); }}>
+          {t('使用其他邮箱', 'Use another email')}
+        </Button>}
+      </div>
+      {limitNotice}
+      {seconds === 0 && check}
+      {needsPassword && (register && delivery ?
         <details className="account-change-password" onToggle={event => { if (!passwordReady) event.currentTarget.open = true; }}>
           <summary>{t('更改密码', 'Change password')}</summary>
           {passwordInput}
         </details> : passwordInput)}
-      <div className="workspace-account-actions">
-        <Button variant="primary" type="submit" disabled={busy || !verificationCode || (needsPassword && !passwordReady)}>{register ? t('创建账号', 'Create account') :
-          reset ? t('重置密码', 'Reset password') : t('验证', 'Verify')}</Button>
-        <Button disabled={busy || seconds > 0 || !canSend} onClick={() => void send(sentTo)}>{sending ? sendingLabel : showCountdown ?
-          t('{seconds} 秒后可重发', 'Resend in {seconds}s', { seconds }) : t('重发验证码', 'Resend code')}</Button>
-        {!initialEmail && <Button disabled={busy} onClick={() => { setSentTo(''); setCode(''); setError(null); setDispatchConfirmed(false); }}>
-          {t('使用其他邮箱', 'Use another email')}
-        </Button>}
-      </div>
-      {seconds === 0 && check}
+      <Button variant="primary" type="submit" disabled={busy || !verificationCode || (needsPassword && !passwordReady)}>{register ? t('创建账号', 'Create account') :
+        reset ? t('重置密码', 'Reset password') : t('验证', 'Verify')}</Button>
     </> : <>
       <label>{t('邮箱', 'Email address')}
         <input type="email" dir="ltr" autoComplete={needsPassword ? 'username' : 'email'} value={email}
@@ -289,10 +312,11 @@ export function AccountEmailForm({ purpose = 'sign-in', initialEmail = '', turns
       {seconds === 0 && check}
       <div className="workspace-account-actions"><Button icon={Mail} variant="primary" type="submit"
         disabled={busy || seconds > 0 || !canSend}>
-        {sending ? sendingLabel : showCountdown ? t('{seconds} 秒后可重发', 'Resend in {seconds}s', { seconds }) : t('发送验证码', 'Send verification code')}
+        {sending ? sendingLabel : countdown || t('发送验证码', 'Send verification code')}
       </Button></div>
+      {limitNotice}
     </>}
-    {showError && <p role="alert">{accountError(t, error, locale)}</p>}
+    {error && <p role="alert">{accountError(t, error, locale)}</p>}
   </form>;
 }
 

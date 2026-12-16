@@ -310,3 +310,75 @@ test('does not email an old invitation with a different role or a fresh invitati
   await expect(ui.dialog.getByText('withdrawn@example.test', { exact: true })).toHaveCount(0);
   await expect(button(old, 'Copy invitation link')).toBeEnabled();
 });
+
+test('shows recipient limits, keeps the link usable and retries only with a fresh check', async ({ page }) => {
+  await page.clock.install();
+  let attempts = 0;
+  const ui = await inviteForm(page, {
+    async afterSend(route) {
+      if (++attempts === 1) {
+        await route.fulfill({ status: 429, json: { error: 'mail-email-hour', retryAfterSeconds: 12 } });
+      } else {
+        await route.fulfill({ json: { sentAt: Date.now(), mailCooldownSeconds: 8 } });
+      }
+      return true;
+    },
+  });
+  const address = 'invitee@example.test';
+  await ui.input.fill(address);
+  await ui.check.click();
+  await ui.send.click();
+  const pending = ui.dialog.getByRole('listitem').filter({ hasText: address });
+  const send = button(pending, 'Send email');
+  const alert = pending.getByRole('alert');
+  await expect(alert).toContainText('This address has reached its hourly email limit.');
+  await expect(button(pending, 'Copy invitation link')).toBeEnabled();
+  const initial = await alert.textContent();
+  await ui.input.fill('another@example.test');
+  await ui.check.click();
+  await expect(ui.send).toBeEnabled();
+  await expect(send).toBeDisabled();
+  await page.clock.fastForward(3000);
+  await expect(alert).not.toHaveText(initial);
+  await page.clock.fastForward(9500);
+  await expect(alert).toHaveCount(0);
+  await expect(send).toBeEnabled();
+  expect(attempts).toBe(1);
+  await send.click();
+  await expect(ui.dialog.getByRole('status').filter({ hasText: address })).toContainText('The mail service accepted the invitation email.');
+  await expect(send).toHaveCount(0);
+  await ui.input.fill(address.toUpperCase());
+  await ui.check.click();
+  await expect(ui.form.getByRole('alert')).toContainText('An email was just requested for this address.');
+  await expect(ui.send).toBeDisabled();
+  await expect(button(ui.form, 'Create invite link')).toBeEnabled();
+  await page.clock.fastForward(8500);
+  await expect(ui.form.getByRole('alert')).toHaveCount(0);
+  await expect(ui.send).toBeEnabled();
+  expect(attempts).toBe(2);
+});
+
+test('a network quota pauses email for all recipients without blocking invite links', async ({ page }) => {
+  await page.clock.install();
+  const original = invitation('original-mail', 'pending@example.test', 'viewer');
+  const ui = await inviteForm(page, { existing: [original], async afterSend(route) {
+    await route.fulfill({ status: 429, headers: { 'Retry-After': '10' }, json: { error: 'mail-ip-hour' } });
+    return true;
+  } });
+  const row = ui.dialog.getByRole('listitem').filter({ hasText: original.email });
+  await ui.check.click();
+  await button(row, 'Send email').click();
+  await expect(ui.form.getByRole('alert')).toContainText('This network has reached its hourly email limit.');
+  await ui.input.fill('different@example.test');
+  await ui.check.click();
+  await expect(ui.send).toBeDisabled();
+  await expect(button(row, 'Send email')).toBeDisabled();
+  await button(ui.form, 'Create invite link').click();
+  await expect(ui.dialog.getByText('Invitation link created.', { exact: true })).toBeVisible();
+  await expect(button(ui.dialog, 'Copy invitation link')).toHaveCount(2);
+  await expect(button(row, 'Send email')).toBeDisabled();
+  await page.clock.fastForward(10_500);
+  await expect(ui.form.getByRole('alert')).toHaveCount(0);
+  await expect(button(row, 'Send email')).toBeEnabled();
+  expect(ui.calls.filter(entry => entry.action === 'email')).toHaveLength(1);
+});

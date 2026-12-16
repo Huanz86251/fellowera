@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { webLocales } from '../../src/app/web-locales.js';
 import { workspaceAccountMessages } from '../../src/app/workspace-account-copy.js';
-import { acceptProjectInvitation, acceptRecipientInvitation, canIssueNamedInvitationRole, createProjectInvitation, openInvitationCreationDraft,
+import { acceptProjectInvitation, acceptRecipientInvitation, canIssueNamedInvitationRole, createProjectInvitation, emailProjectInvitation, openInvitationCreationDraft,
   previewProjectInvitation, readInvitationSession, readProjectInvitations, readRecipientProjectCatalog } from '../../src/latex/accountInvitations.js';
 import { accountProjects, readAccountProjectPage } from '../../src/latex/accountProjectCatalog.js';
 import { canReviewNamedCommenterProject, projectRoleName, validAccountProject } from '../../src/latex/accountProjectSharing.js';
@@ -20,6 +20,29 @@ const invitationId = '7ca81453-dc73-43f3-a34f-2579709937d1';
 const expiresAt = 1_900_000_000_000;
 const recipientRow = { id: invitationId, role: 'editor', expiresAt, projectTitle: 'Research project', inviterName: 'Researcher' };
 const readyInbox = { version: 1, status: 'ready', items: [recipientRow], hasMore: false };
+
+test('reads invitation cooldowns and quota deadlines without automatically repeating a mail request', async t => {
+  const now = 1_795_113_600_000;
+  t.mock.method(Date, 'now', () => now);
+  let reply;
+  const calls = t.mock.method(globalThis, 'fetch', async (path, options) => {
+    assert.equal(path, '/api/latex/projects/study/invitations/' + invitationId + '/email');
+    assert.equal(options.method, 'POST');
+    assert.deepEqual(JSON.parse(options.body), { locale: 'ja', challengeToken: 'fixture' });
+    return reply;
+  });
+  const send = () => emailProjectInvitation('study', invitationId, { checkpointOwner, locale: 'ja', challengeToken: 'fixture' });
+  await assert.rejects(emailProjectInvitation('study', invitationId, { checkpointOwner }), { code: 'account-challenge-required' });
+  reply = Response.json({ sentAt: now });
+  assert.deepEqual(await send(), { sentAt: now, retryAt: now + 60_000 });
+  reply = Response.json({ sentAt: now, mailCooldownSeconds: 15 });
+  assert.deepEqual(await send(), { sentAt: now, retryAt: now + 15_000 });
+  reply = Response.json({ error: 'mail-email-hour', retryAfterSeconds: 128 }, { status: 429 });
+  await assert.rejects(send(), { code: 'mail-email-hour', status: 429, retryAt: now + 128_000 });
+  reply = Response.json({ error: 'mail-month', retryAfterSeconds: -1 }, { status: 429, headers: { 'Retry-After': '2678400' } });
+  await assert.rejects(send(), { code: 'mail-month', status: 429, retryAt: now + 2_678_400_000 });
+  assert.equal(calls.mock.callCount(), 4);
+});
 
 test('exposes the invitation preview capability only in an opted-in verified session', async (t) => {
   let payload;

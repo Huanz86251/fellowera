@@ -2,7 +2,7 @@ import { webLocale } from '../app/web-locales.js';
 import { workspaceSignInOptions } from '../app/workspaceAccount.js';
 import { isCheckpointOwner } from './accountCheckpoint.js';
 import { accountApiRequest } from './accountEndpoint.js';
-import { accountApiRead } from '../shared/account-retry.js';
+import { accountApiRead, accountRetryAt } from '../shared/account-retry.js';
 import { validCloudProjectTitle } from './accountProjectCreation.js';
 import { validLocalId } from './project.js';
 import { sha256 } from './reviewExchange.js';
@@ -239,7 +239,13 @@ async function inviteRequest(path, { checkpointOwner, signal, operationId, metho
   if (response.ok && response.status !== expectedStatus) throw invitationProblem('invalid-invitation-response');
   if (response.status === 204) return null;
   const result = read ? read.result : await response.json().catch(() => null);
-  if (!response.ok) throw invitationProblem(typeof result?.error === 'string' ? result.error : 'invitation-unavailable', response.status);
+  if (!response.ok) {
+    const error = invitationProblem(typeof result?.error === 'string' ? result.error : 'invitation-unavailable', response.status);
+    if (response.status === 429) {
+      error.retryAt = accountRetryAt(result?.retryAfterSeconds) ?? accountRetryAt(response.headers.get('Retry-After'));
+    }
+    throw error;
+  }
   return result;
 }
 
@@ -311,7 +317,7 @@ export async function emailProjectInvitation(projectId, invitationId, options) {
     ...options, method: 'POST', body: { locale: webLocale(options.locale).id, challengeToken },
   });
   if (!validTime(result?.sentAt)) throw invitationProblem('invalid-invitation-response');
-  return result.sentAt;
+  return { sentAt: result.sentAt, retryAt: accountRetryAt(result.mailCooldownSeconds ?? 60) };
 }
 
 export async function previewProjectInvitation(token, options) {
