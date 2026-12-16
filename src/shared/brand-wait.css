@@ -1,0 +1,75 @@
+.brand-wait {
+  max-inline-size: 100%;
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.brand-wait-label { display: flex; align-items: center; gap: .65em; font-weight: 600; }
+.brand-wait-spinner {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  border: 2px solid var(--accent);
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+}
+.brand-wait-card {
+  display: grid;
+  gap: .85rem;
+  inline-size: min(100%, 30rem);
+  padding: clamp(1rem, 4vw, 1.6rem);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px #0002;
+}
+.brand-wait-card .brand-wait-label { justify-content: center; text-align: center; }
+.brand-wait-card .wait-progress { color: var(--muted); }
+.brand-wait-wordmark {
+  display: block;
+  inline-size: min(100%, 15rem);
+  block-size: auto;
+  margin-inline: auto;
+  color: var(--accent);
+  fill: currentColor;
+}
+.brand-wait-idle {
+  margin: 0;
+  padding: .45em .7em;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+}
+.brand-wait-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .brand-wait-spinner { animation: brand-wait-spin .85s linear infinite; }
+  .brand-wait-wordmark path {
+    stroke: currentColor;
+    stroke-width: 13;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1 1;
+    animation: brand-wait-write 1.5s ease-out both;
+    animation-delay: calc(var(--brand-wait-letter) * 70ms);
+  }
+}
+
+@keyframes brand-wait-spin { to { transform: rotate(1turn); } }
+@keyframes brand-wait-write {
+  0% { stroke-dashoffset: 1; fill-opacity: 0; }
+  70% { stroke-dashoffset: 0; fill-opacity: 0; }
+  100% { stroke-dashoffset: 0; fill-opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-wait-spinner { border-inline-end-color: var(--accent); opacity: .65; }
+  .brand-wait .wait-progress > progress:indeterminate {
+    appearance: none;
+    border: 0;
+    border-radius: 4px;
+    background: var(--border);
+  }
+  .brand-wait .wait-progress > progress:indeterminate::-webkit-progress-bar { background: var(--border); }
+}

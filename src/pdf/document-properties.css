@@ -1,0 +1,137 @@
+.document-properties-filename {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.document-properties-dialog fieldset {
+  display: grid;
+  gap: .75rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.document-properties-field {
+  display: grid;
+  gap: .35rem;
+}
+
+.document-properties-field input {
+  min-width: 0;
+  width: 100%;
+  font-size: 1rem;
+}
+
+.document-properties-toggle {
+  display: flex;
+  gap: .55rem;
+  align-items: baseline;
+}
+
+.document-properties-dialog :is(.subtle-button, bdi) {
+  overflow-wrap: anywhere;
+}
+
+.document-properties-result {
+  margin-top: 1.25rem;
+  padding: .85rem;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: var(--surface);
+}
+
+.document-properties-result h3 {
+  display: flex;
+  gap: .5rem;
+  align-items: center;
+  margin: 0;
+}
+
+.document-properties-result dl {
+  display: grid;
+  gap: .75rem;
+  margin-bottom: 0;
+}
+
+.document-properties-result dt {
+  font-weight: 600;
+}
+
+.document-properties-result dd {
+  display: grid;
+  gap: .75rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: .25rem 0 0;
+}
+
+.document-properties-result dd span {
+  display: grid;
+  gap: .15rem;
+  align-content: start;
+}
+
+.document-properties-result dd small {
+  color: var(--muted);
+}
+
+.opening-view-settings {
+  display: grid;
+  grid-template-columns: minmax(215px, 5fr) minmax(0, 7fr);
+  gap: clamp(12px, 3vw, 24px);
+  align-items: start;
+  padding-block: 6px;
+}
+
+.opening-view-controls {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.opening-view-controls :is(input, select) { min-width: 0; width: 100%; font-size: 1rem; }
+.opening-view-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; margin-top: 4px; }
+.opening-view-percent { max-width: 11rem; }
+
+.opening-view-preview {
+  display: grid;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.opening-view-preview header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.opening-view-preview header bdi { margin-inline-start: auto; color: var(--muted); }
+.opening-preview-options { padding: 0 12px 7px; }
+.opening-preview-options .segmented { margin-bottom: 0; }
+.opening-view-preview > p { padding-inline: 12px; margin-block: 8px; }
+.opening-view-preview-stage { display: flex; height: clamp(220px, 45vh, 520px); min-width: 0; }
+.opening-view-preview-stage .pdf-stage { width: 100%; padding: 12px; }
+.opening-view-preview-empty { align-self: center; margin-inline: auto; text-align: center; padding: 12px; }
+.pdf-opening-point-target { position: absolute; inset: 0; z-index: 3; border: 0; background: transparent; cursor: crosshair; }
+.pdf-opening-point-target:focus-visible { outline-offset: -4px; }
+.pdf-opening-point-mark { position: absolute; z-index: 2; width: 13px; height: 13px; transform: translate(-50%, -50%);
+  border: 2px solid #fff; border-radius: 50%; background: #28785a; box-shadow: 0 0 0 2px #23503c; pointer-events: none; }
+
+@media (max-width: 680px) {
+  .opening-view-settings { grid-template-columns: minmax(0, 1fr); }
+  .opening-view-preview-stage { height: clamp(200px, 40vh, 390px); }
+  .document-properties-dialog.wide :is(.dialog-heading, .dialog-actions) {
+    position: sticky;
+    z-index: 4;
+    background: var(--panel);
+    padding-block: 5px;
+  }
+  .document-properties-dialog.wide .dialog-heading { top: 0; }
+  .document-properties-dialog.wide .dialog-actions { bottom: 0; }
+  .document-properties-dialog.wide :is(button, select, input:not([type=checkbox])) { min-height: 44px; }
+}

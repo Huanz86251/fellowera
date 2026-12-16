@@ -1,0 +1,168 @@
+.latex-account-room-status {
+  display: grid; flex: none; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+  gap: 3px 10px; padding: 3px 10px; color: var(--ink); background: var(--selected); border-bottom: 1px solid var(--border);
+}
+.latex-account-room-status[data-connection=offline] {
+  color: var(--latex-warning-ink); background: var(--latex-warning-background); border-color: var(--latex-warning-border);
+}
+.latex-account-room-status strong, .latex-account-room-draft { min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.latex-account-room-draft { font-size: 12px; }
+.latex-account-room-status .button {
+  max-width: 100%; min-height: 44px; padding-block: 4px; white-space: normal; line-height: 1.2;
+}
+.latex-account-room-status .button svg { flex: none; }
+.latex-account-room-connection { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.latex-account-room-connection .button { flex: none; min-width: 44px; padding-inline: 6px; }
+.latex-account-room-people { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
+.latex-account-room-people li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; overflow-wrap: anywhere; }
+.latex-account-cloud {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px;
+  grid-column: 1 / -1; min-width: 0; padding-top: 3px; border-top: 1px solid currentColor;
+}
+.latex-account-cloud [role=status] { flex: 1 1 13em; min-width: 0; overflow-wrap: anywhere; }
+.latex-cloud-writer-detail { display: block; margin-block-start: .25em; }
+.latex-cloud-writer {
+  display: inline-flex;
+  align-items: baseline;
+  gap: .4em;
+  max-inline-size: 100%;
+  margin-inline-start: .35em;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.latex-cloud-writer::before {
+  content: "";
+  flex: none;
+  width: .57em;
+  height: .57em;
+  align-self: flex-start;
+  margin-block-start: calc(.5lh - .285em);
+  background-color: var(--writer-color);
+  border-radius: 50%;
+}
+.latex-account-cloud [role=status]:empty { display: none; }
+.latex-account-room-status:has(> .latex-account-room-summary) { column-gap: 6px; padding-inline: 8px; }
+.latex-account-room-summary { display: grid; gap: 2px; min-width: 0; line-height: 1.1; overflow-wrap: anywhere; }
+.latex-account-room-summary strong { line-height: inherit; }
+.latex-account-room-summary span { font-size: 12px; }
+.latex-account-room-summary + .button { min-width: 44px; padding-inline: 6px; }
+.latex-account-room-dialog .dialog-body { display: grid; gap: 8px; }
+.latex-account-room-dialog .dialog-heading { margin: 0; }
+.latex-account-room-dialog .dialog-heading .icon-button { flex: none; min-height: 44px; width: 44px; }
+.latex-account-room-dialog .latex-account-room-leave { justify-self: start; }
+.latex-account-room-dialog .latex-account-cloud { border-color: var(--border); }
+.latex-account-room-save-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-inline-size: 0; }
+.latex-account-room-save-actions .button { max-inline-size: 100%; overflow-wrap: anywhere; white-space: normal; text-align: start; }
+.latex-account-room-save-actions .button[aria-disabled=true] { opacity: .55; }
+@media (781px <= width < 900px) {
+  .latex-account-room-status[data-single-row] > .latex-account-room-connection { grid-area: 1 / 1; font-size: 13px; }
+  .latex-account-room-status[data-single-row] > .latex-account-room-leave { grid-area: 1 / 3; }
+  .latex-account-room-status[data-single-row] > .latex-account-cloud {
+    grid-area: 1 / 2;
+    flex-wrap: nowrap;
+    padding: 0;
+    border: 0;
+  }
+  .latex-account-room-status[data-single-row] > .latex-account-cloud [role=status] { order: -1; flex: 1 1 0; font-size: 13px; }
+  .latex-account-room-status[data-single-row] > .latex-account-room-reassurance {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
+@media (min-width: 900px) {
+  .latex-account-room-status {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 14px;
+    padding-block: 5px;
+    background: var(--selected);
+  }
+  .latex-account-room-status > .latex-account-room-connection { grid-area: 1 / 1; font-size: 13px; }
+  .latex-account-room-status > .latex-account-room-leave { grid-area: 1 / 3; }
+  .latex-account-room-status > .latex-account-cloud {
+    grid-area: 1 / 2;
+    border: 0;
+    padding: 0;
+  }
+  .latex-account-room-status > .latex-account-cloud [role=status] { order: -1; font-size: 13px; }
+  .latex-account-room-status > .latex-account-room-reassurance {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .latex-account-room-status > .latex-account-room-draft:not(.latex-account-room-reassurance) { grid-area: 2 / 1 / auto / -1; }
+  .latex-account-room-status .button { min-height: 34px; }
+}
+@media (min-width: 900px) {
+  /* Give long explanations their own space when the controls no longer fit. */
+  .latex-account-room-status[data-connection=offline] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 14px;
+  }
+  .latex-account-room-status[data-connection=offline] > .latex-account-room-leave {
+    order: 1;
+    margin-inline-start: auto;
+  }
+  .latex-account-room-status[data-connection=offline] .latex-account-room-draft .latex-local {
+    color: inherit;
+    padding: 0;
+    font-size: inherit;
+  }
+  .latex-account-room-status[data-connection=offline] .latex-account-room-draft .latex-local i { display: none; }
+}
+@media (max-width: 520px) {
+  .latex-account-room-status { grid-template-columns: minmax(0, 1fr) auto; }
+  .latex-account-room-status > .latex-account-room-draft { grid-column: 1 / -1; grid-row: 2; }
+  .latex-account-room-status > .latex-account-room-leave { grid-column: 2; grid-row: 1; }
+}
+
+.latex-save-timeline {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.latex-save-timeline > li {
+  display: grid;
+  position: relative;
+  padding-inline-start: 23px;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.latex-save-timeline > li:not(:last-child) { padding-block-end: 17px; }
+.latex-save-timeline > li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 2px;
+  inset-block-start: .45em;
+  inline-size: 9px;
+  block-size: 9px;
+  border: 2px solid var(--accent);
+  background: var(--surface);
+  border-radius: 50%;
+}
+.latex-save-timeline > li[data-indicator=checking]::before,
+.latex-save-timeline > li:has(.latex-local.unsaved)::before { border-color: var(--muted); }
+.latex-save-timeline > li[data-indicator=attention]::before,
+.latex-save-timeline > li:has(.latex-local:is([data-save-state=failed], [data-save-state=unavailable], [data-save-state=deleted]))::before {
+  border-color: var(--latex-warning-ink);
+  background: var(--latex-warning-ink);
+  border-radius: 2px;
+  transform: rotate(45deg);
+}
+.latex-save-timeline > li[data-indicator=attention] > strong { color: var(--latex-warning-ink); }
+.latex-save-timeline > li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: 6px;
+  inset-block: calc(.45em + 9px) -.45em;
+  border-inline-start: 1px solid var(--latex-control);
+}
+.latex-save-timeline span { color: var(--muted); font-size: 14px; line-height: 1.5; }
+.latex-save-timeline .latex-local { padding: 0; }
+.latex-save-timeline .latex-local > i { display: none; }

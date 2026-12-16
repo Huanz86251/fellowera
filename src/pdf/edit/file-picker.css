@@ -1,0 +1,4 @@
+.edit-file-button { position: relative; overflow: hidden; cursor: pointer; }
+.edit-file-button input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.edit-file-button:focus-within { outline: 2px solid #438d6d; }
+.edit-file-button.is-disabled { opacity: .6; cursor: default; }

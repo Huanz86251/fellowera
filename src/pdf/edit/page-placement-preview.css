@@ -1,0 +1,8 @@
+.pdf-placement-preview{max-width:100%;padding:8px;background:var(--surface);border-radius:8px;display:grid;justify-items:start}
+.pdf-placement-paper{display:block;max-width:100%;border:0;position:relative;padding:0;background:#fff}
+button.pdf-placement-paper{cursor:crosshair}
+.pdf-placement-paper img{display:block;max-width:100%;max-height:370px;width:auto;height:auto;object-fit:contain}
+.pdf-placement-detail{max-width:100%;width:100%;overflow:auto}
+.pdf-placement-detail-window{position:relative;overflow:hidden;border-radius:4px}
+.pdf-placement-detail .pdf-placement-paper{position:absolute;max-width:none}
+.pdf-placement-detail .pdf-placement-paper img{width:100%;max-height:none}

@@ -1,0 +1,119 @@
+.conversation-notice {
+  max-inline-size: min(740px, 95%);
+  margin: 0 auto 13px;
+  padding: 8px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  border: 1px solid #ded5b5;
+  border-radius: 9px;
+  background: #faf6e9;
+  color: #66532d;
+}
+.message-card .message-content {
+  max-block-size: calc(var(--message-preview-lines) * 1lh);
+  overflow: hidden;
+  font-size: var(--reading-font);
+  line-height: 1.63;
+}
+.message-card .message-content[data-expanded=true] { max-block-size: none; }
+.message-content > p { margin: 0; }
+.message-card code { overflow-wrap: anywhere; }
+.message-card :is(.message-expand, .message-limit .button, .message-tool .button), .conversation-notice .button {
+  min-height: 33px;
+  max-inline-size: 100%;
+  white-space: normal;
+}
+.message-expand, .message-limit { margin-block-start: 7px; }
+.message-media, .message-tool-result, .message-limit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 7px;
+}
+.message-media {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin-block: 5px;
+  padding: 2px 7px;
+  border: 1px solid #cadfce;
+  border-radius: 7px;
+  background: #f2f7f1;
+  color: #2d5745;
+}
+.message-tool-result { margin-block-end: 6px; color: #446658; }
+.message-tool {
+  margin-block-start: 7px;
+  padding: 5px 8px;
+  border: 1px solid #d6e5d9;
+  border-radius: 7px;
+  background: #f6faf6;
+}
+.message-tool summary { cursor: pointer; min-block-size: 25px; overflow-wrap: anywhere; }
+.message-tool summary > :is(code,small) { margin-inline-start: 7px; }
+.message-tool summary > small { color: #4c675a; }
+.message-tool pre {
+  margin-block: 5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-block-size: 14rem;
+  overflow: auto;
+}
+.message-limit > small { overflow-wrap: anywhere; }
+
+.reader-shell .records.field-table, .table-preview .field-table { table-layout: fixed; }
+.records.field-table .index-cell, .table-preview .field-table thead th:first-child { inline-size: 30%; }
+.records.field-table .index-cell, .records.field-table td, .table-preview .field-table :is(th,td) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-block: 5px;
+}
+.records.field-table .index-cell button { overflow: visible; }
+.records.field-table td > :is(.value,.value-link) { white-space: pre-wrap; overflow-wrap: anywhere; }
+.records.field-table td > .value-link { display: inline-flex; }
+.records.field-table td > .value-link svg { flex: none; }
+.records.field-table td > .value-link span { overflow: visible; }
+.records.field-table .field-value-source { min-height: 28px; margin-block-start: 5px; font-size: 12px; white-space: normal; }
+.records .ordinal-column .ordinal-number { display: none; }
+
+.graph-host .node-copy > :is(strong,span) {
+  display: -webkit-box;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.graph-host .node-card:has(.node-table.beside-fold) .node-body { padding-inline-end: 56px; }
+.graph-host .node-pager {
+  z-index: 1;
+  gap: 5px;
+  padding: 1px 4px;
+  font-size: 12px;
+}
+.graph-host .node-pager .icon-button { min-height: 28px; width: 28px; }
+.graph-host .node-pager .icon-button svg { width: 15px; }
+
+@media (max-width: 760px) {
+  .reader-shell .records .ordinal-column {
+    box-sizing: border-box;
+    min-inline-size: max(42px, 6ch);
+    inline-size: max(42px, 6ch);
+    max-inline-size: max(42px, 6ch);
+    text-align: center;
+    padding-inline: 4px;
+  }
+  .records .ordinal-column .ordinal-title { display: none; }
+  .records .ordinal-column .ordinal-number { display: inline; }
+  .records .ordinal-column button { font-size: max(12px, calc(var(--reading-font) - 4px)); }
+}
+
+@media (max-width: 560px) {
+  .conversation-view .conversation-tools { padding: 5px 8px; gap: 5px; }
+  .conversation-tools > span { flex: 1 1 9rem; }
+  .conversation-view .conversation-tools select { min-inline-size: 0; max-inline-size: min(100%, 13rem); }
+  .conversation-view .conversation-scroll { padding: 9px 8px; }
+  .conversation-view .message-card, .conversation-notice { max-inline-size: 100%; }
+  .conversation-view .message-card { padding: 10px; }
+}

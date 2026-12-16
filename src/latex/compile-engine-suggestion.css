@@ -1,0 +1,27 @@
+.latex-compile-engine-suggestion {
+  display: flex;
+  flex: none;
+  padding: 3px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--latex-divider);
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px 10px;
+  min-inline-size: 0;
+  color: var(--latex-warning-ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.latex-shell .latex-compile-engine-switch {
+  min-block-size: 28px;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  .latex-shell .latex-compile-engine-switch { min-block-size: 44px; }
+}

@@ -1,0 +1,38 @@
+.form-choice-dialog { width: min(780px, calc(100% - 24px)); }
+.form-choice-dialog .dialog-body { display: grid; gap: 12px; }
+.form-choice-head, .form-choice-actions, .form-choice-row-actions, .form-choice-selection {
+  display: flex; align-items: center; gap: 8px;
+}
+.form-choice-head { justify-content: space-between; flex-wrap: wrap; }
+.form-choice-head p, .form-choice-help, .form-choice-summary p { margin: 3px 0 0; }
+.form-choice-actions { flex-wrap: wrap; }
+.form-choice-flag { justify-self: start; }
+.form-choice-list { display: grid; gap: 6px; }
+.form-choice-row {
+  min-inline-size: 0; margin: 0; padding: 8px 10px; display: grid; gap: 6px 10px; align-items: end;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+  border: 1px solid #d9e6dd; border-radius: 10px; background: #f7faf7;
+}
+.form-choice-row .field, .form-choice-summary .field { min-width: 0; margin: 0; }
+.form-choice-row .field input { min-width: 0; width: 100%; }
+.form-choice-row-actions { justify-content: flex-end; gap: 2px; }
+.form-choice-row-actions .icon-button { min-width: 36px; min-height: 36px; }
+.form-choice-selection { grid-column: 1 / -1; flex-wrap: wrap; gap: 5px 16px; }
+.form-choice-selection .check-label, .form-choice-flag { min-height: 34px; }
+.form-choice-selection input { accent-color: #347b58; }
+.form-choice-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.form-choice-summary {
+  min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px;
+  align-items: center; padding: 9px; border: 1px solid #d9e6dd; border-radius: 10px;
+}
+.form-choice-summary p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.form-choice-summary .field { grid-column: 1 / -1; }
+.form-choice-dialog .dialog-actions { position: sticky; bottom: 0; z-index: 1; padding: 8px 0 2px; background: #fff; }
+@media (max-width: 560px) {
+  .form-choice-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .form-choice-row-actions { grid-column: 1 / -1; }
+  .form-choice-row-actions .icon-button, .form-choice-selection .check-label, .form-choice-dialog .button {
+    min-width: 44px; min-height: 44px;
+  }
+  .form-choice-values { grid-template-columns: 1fr; }
+}

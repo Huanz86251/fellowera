@@ -1,0 +1,43 @@
+.pdf-protection-dialog.wide { width: min(850px, calc(100vw - 24px)); max-width: none; }
+.pdf-protection-dialog .dialog-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; }
+.pdf-protection-dialog .dialog-heading { margin: 0; }
+.protection-document { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: 13px; }
+.protection-document > svg { color: var(--accent); flex: none; }
+.protection-document strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.protection-local { display: inline-flex; align-items: center; gap: 6px; flex: none; color: var(--accent); margin-inline-start: auto; }
+.protection-form,.protection-result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.protection-form .segmented { justify-self: start; }
+.protection-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .95fr); gap: 16px; }
+.protection-main,.protection-side { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 11px; min-width: 0; }
+.protection-main { padding: 12px 0; }
+.protection-side { padding: 13px; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; }
+.protection-side h3,.protection-result-heading h3 { margin: 0; color: var(--ink); font-size: 16px; }
+.protection-form .field,.protection-result .field { margin: 0; color: var(--ink); font-size: 13px; }
+.protection-form :is(p,.field input,.field select),.protection-result :is(p,.field input) { font-size: 13px; line-height: 1.5; }
+.protection-form p,.protection-result p { margin: 0; }
+.protection-password { display: flex; align-items: center; min-width: 0; gap: 6px; }
+.protection-password input { min-width: 0; flex: 1; }
+.protection-password .icon-button { flex: none; width: 34px; }
+.protection-check { display: inline-flex; align-items: flex-start; gap: 8px; color: var(--ink); font-size: 13px; line-height: 1.4; }
+.protection-check input { margin-top: 2px; flex: none; }
+.protection-owner { font-size: 13px; border-top: 1px solid var(--border); padding-top: 8px; }
+.protection-owner summary { cursor: pointer; color: var(--accent); }
+.protection-owner[open] summary { margin-bottom: 9px; }
+.protection-owner .button { margin-top: 6px; font-size: 12px; }
+.protection-info { padding: 12px; border-inline-start: 3px solid var(--accent); background: var(--surface); }
+.protection-actions { margin-top: 2px; padding-top: 9px; border-top: 1px solid var(--hairline); }
+.protection-result-heading { display: flex; align-items: center; gap: 10px; padding: 11px; color: var(--accent); background: var(--selected); border-radius: 8px; }
+.protection-result-heading svg { flex: none; }
+.protection-result-heading p { color: var(--muted); overflow-wrap: anywhere; }
+.protection-summary { display: flex; gap: 5px 9px; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
+.protection-summary span { padding: 4px 7px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; }
+.protection-result-secret { display: grid; gap: 7px; }
+.protection-result-secret > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+@media (max-width: 620px) {
+  .pdf-protection-dialog .dialog-body { padding: 13px; }
+  .protection-columns { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .protection-main { padding: 4px 0; }
+  .pdf-protection-dialog .field :is(input, select) { font-size: 16px; }
+  .protection-result-secret > div { grid-template-columns: minmax(0, 1fr); }
+  .protection-result-secret > div > .button { justify-self: start; }
+}

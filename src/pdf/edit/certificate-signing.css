@@ -1,0 +1,21 @@
+.certificate-targets,.certificate-field-list,.certificate-placement-actions,.certificate-form,.certificate-result{display:grid;gap:9px}
+.certificate-field-list button,.certificate-target-selected{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:start}
+.certificate-field-list button{color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:6px;min-height:42px;padding:7px 9px}
+.certificate-field-list strong{overflow-wrap:anywhere}
+.certificate-field-list span,.certificate-target-selected span{color:var(--muted);font-size:12px}
+.certificate-field-list button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:-2px;background:var(--hover)}
+.certificate-placement-actions .button{justify-content:flex-start}
+.certificate-target-selected{flex-wrap:wrap}
+.certificate-signing-dialog{width:min(540px,calc(100vw - 24px))}
+.certificate-signing-dialog .field{min-width:0}
+.certificate-signing-dialog :is(input,select){max-width:100%;width:100%;min-width:0}
+.certificate-signing-dialog input[type=checkbox]{width:auto}
+.certificate-document{display:flex;flex-wrap:wrap;gap:5px 12px;justify-content:space-between;margin:9px 0 13px;padding-block:9px;border-block:1px solid var(--border)}
+.certificate-document strong{min-width:0;overflow-wrap:anywhere}
+.certificate-document span{color:var(--muted)}
+.certificate-identity{display:flex;align-items:flex-start;gap:10px;padding:11px 12px;background:var(--hover);border:1px solid var(--border);border-radius:7px;overflow-wrap:anywhere}
+.certificate-identity svg{flex:none;color:var(--accent)}
+.certificate-identity p{font-size:13px;color:var(--muted);margin:4px 0 0}
+.certificate-check{display:flex;align-items:center;gap:8px;min-height:34px}
+.certificate-fingerprint{font-size:13px;color:var(--muted)}
+.certificate-fingerprint code{display:block;overflow-wrap:anywhere;padding-top:7px}

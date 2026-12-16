@@ -1,0 +1,51 @@
+% $ biblatex auxiliary file $
+% $ biblatex bbl format version 3.3 $
+% Do not modify the above lines!
+%
+% This is an auxiliary file used by the 'biblatex' package.
+% This file may safely be deleted. It will be recreated by
+% biber as required.
+%
+\begingroup
+\makeatletter
+\@ifundefined{ver@biblatex.sty}
+  {\@latex@error
+     {Missing 'biblatex' package}
+     {The bibliography requires the 'biblatex' package.}
+      \aftergroup\endinput}
+  {}
+\endgroup
+
+
+\refsection{0}
+  \datalist[entry]{nty/global//global/global/global}
+    \entry{chen2026}{book}{}{}
+      \name{author}{1}{}{%
+        {{hash=2adf4ed1a7426a8d4e8225f582dc302a}{%
+           family={Chen},
+           familyi={C\bibinitperiod},
+           given={Mira},
+           giveni={M\bibinitperiod}}}%
+      }
+      \list{publisher}{1}{%
+        {Example Laboratory}%
+      }
+      \strng{namehash}{2adf4ed1a7426a8d4e8225f582dc302a}
+      \strng{fullhash}{2adf4ed1a7426a8d4e8225f582dc302a}
+      \strng{fullhashraw}{2adf4ed1a7426a8d4e8225f582dc302a}
+      \strng{bibnamehash}{2adf4ed1a7426a8d4e8225f582dc302a}
+      \strng{authorbibnamehash}{2adf4ed1a7426a8d4e8225f582dc302a}
+      \strng{authornamehash}{2adf4ed1a7426a8d4e8225f582dc302a}
+      \strng{authorfullhash}{2adf4ed1a7426a8d4e8225f582dc302a}
+      \strng{authorfullhashraw}{2adf4ed1a7426a8d4e8225f582dc302a}
+      \field{sortinit}{C}
+      \field{sortinithash}{4d103a86280481745c9c897c925753c0}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{title}{Traceable Reference Measurements}
+      \field{year}{2026}
+      \field{dateera}{ce}
+    \endentry
+  \enddatalist
+\endrefsection
+\endinput

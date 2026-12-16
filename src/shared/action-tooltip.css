@@ -1,0 +1,26 @@
+.action-tooltip {
+  position: fixed;
+  z-index: 1000;
+  inset: auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  inline-size: max-content;
+  max-inline-size: min(18rem, calc(100vw - 16px));
+  margin: 0;
+  padding: 6px 9px;
+  border: 1px solid #527568;
+  border-radius: 6px;
+  background: #20342e;
+  color: #edf6f1;
+  box-shadow: 0 3px 12px #0007;
+  font: 500 .92rem/1.35 "Inter Variable", Inter, system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  visibility: hidden;
+}
+.action-tooltip[data-action-tooltip-positioned] { visibility: visible; }
+.action-tooltip-keys { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.action-tooltip kbd { padding: 1px 4px; border-radius: 3px; background: #162720; font: .84rem var(--mono, monospace); white-space: nowrap; }
+.action-tooltip > small { flex-basis: 100%; color: #c0d8cc; font-size: .84rem; }

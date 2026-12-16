@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="How FellowEra handles local files, sign-in, online projects, support requests and data shared with connected AI clients.">
+  <title>Privacy Policy | FellowEra</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <!-- strata:info-head -->
+</head>
+<body>
+  <!-- strata:info-header -->
+  <main id="content" tabindex="-1" aria-labelledby="privacy-title">
+    <article>
+    <h1 id="privacy-title">FellowEra Privacy Policy</h1>
+    <p class="updated">Last updated <time datetime="2026-12-16">December 16, 2026</time></p>
+    <p class="lead">This policy explains how FellowEra handles information when you use our public file tools and LaTeX editor, sign in to Online projects, or share work with other people or an AI host.</p>
+
+    <h2 id="local">Local files and drafts</h2>
+    <p>Public file tools and the public LaTeX editor process the files you open in your browser. You can edit, compile and download from these local tools without an account. Your browser can keep local drafts, preferences, the last successful PDF for a draft, and cached application files. If you choose an online project or share content, the information needed for that feature is sent as described below.</p>
+    <p>Our hosting and delivery services receive ordinary connection information, such as an IP address and the resource requested, to deliver the site and application files and help protect the service.</p>
+
+    <h2 id="measurement">Public page counts</h2>
+    <p>We count visits to public pages to see which tools and languages people use. We group referrals as Google, Bing, another website, a FellowEra link or a direct visit when no source is available. We skip requests with query parameters or cookies. We also skip requests when your browser sends Do Not Track or Global Privacy Control.</p>
+    <p>On the tool directory and guides, once the site confirms you are signed out, your browser can send FellowEra one signal for the first file selection or public LaTeX workbench link you use on that page. It sends the action, public page label and language without a file name, file contents, cookies or referring URL. We do not measure actions inside documents or online projects.</p>
+    <p>Cloudflare Workers Analytics Engine stores these events with their time for three months. We use connection information to filter automated traffic. We leave IP addresses, browser identifiers, full URLs and account details out of these counts. We do not set analytics cookies or assign visitor IDs.</p>
+
+    <h2 id="reports">LaTeX problem reports</h2>
+    <p>If you use the optional report service and choose Send to FellowEra, the editor sends your optional description, browser family and major version, application build, operation stage, error code and a random retry identifier. Leave personal information and manuscript text out of your description. The editor leaves account cookies, files and compiler logs out of this request. You can include a compiler log excerpt in a copy or download on your own device.</p>
+    <p>FellowEra keeps reports in a separate support inbox for 30 days to investigate problems. Only authorized operators can retrieve them. Keep the report ID if you want to refer to a report. Ordinary connection information can be used to limit excessive submissions.</p>
+
+    <h2 id="google">Google sign-in</h2>
+    <p>When you choose to sign in with Google, FellowEra requests OpenID Connect, basic profile and email permissions (<code>openid</code>, <code>profile</code> and <code>email</code>). The account service verifies Google's signed identity response. It uses Google's issuer and account identifier to find or create your FellowEra account, stores your display name when provided and stores your verified email with your sign-in session to check project invitations. Authorized people in a project can see your display name with your activity there.</p>
+    <p>FellowEra uses Google account information for the account and collaboration functions described here and handles it under the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>. Google handles its own sign-in service under the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
+
+    <h2 id="account">Email sign-in and account protection</h2>
+    <p>When you choose email sign-in, FellowEra stores the email address you verify. We send temporary codes for sign-in, registration, password recovery and account email changes. If you set a password, the account service stores a salted password hash. We send account messages through FellowEra's mail server.</p>
+    <p>Account forms may use Cloudflare Turnstile to check whether a request is automated. Cloudflare receives connection and browser information for that check. FellowEra does not send your password, verification code or project files to Turnstile. <a href="https://www.cloudflare.com/turnstile-privacy-policy/">Cloudflare Turnstile privacy information</a></p>
+
+    <h2 id="projects">Online projects, invitations and reviews</h2>
+    <p>When you create, join or work in an online project, FellowEra stores the project title, source files and attachments, working drafts and saved revisions, collaborator permissions, comments, review changes and any evidence you choose to share. The account service uses this information to save your work, synchronize authorized collaborators, show review history and let permitted members reopen the project. Authorized members receive information according to their project role.</p>
+    <p>When an invitation is created, the service keeps its recipient address, status and associated project permissions. If you ask FellowEra to send the invitation by email, the mail service processes the recipient address and the invitation message for delivery.</p>
+
+    <h2 id="ai">Connected AI hosts</h2>
+    <p>When you connect an AI client such as ChatGPT or Claude to FellowEra LaTeX through the Model Context Protocol (MCP), FellowEra records which account and client you authorised, the project selection and the permissions you granted. A grant can cover specific projects or all eligible projects, including shared projects and projects you gain access to later. Your project role and project restrictions also apply.</p>
+    <p>Depending on those settings, the client can request file names, manuscript text, references, attachments, comments shared with AI, reviewer names, tasks, evidence and compilation diagnostics. Separate permissions can allow access to working drafts or version history. A people-only discussion is excluded from AI access. This does not hide the source text from a client that has permission to read the file.</p>
+    <p>If you allow writes, the client can post replies, send proposals for review or directly save changes to project files. These actions can become part of the project’s history with the account and client attribution. A proposal awaits review. A direct save changes the project immediately.</p>
+    <p>To disconnect one client, open <strong>Settings → AI connections</strong> and choose <strong>Revoke access</strong>. You can revoke personal tokens separately. Revoking access stops future requests using that grant. It does not undo saved edits or delete copies already delivered. The external service applies its own privacy and retention settings to those copies.</p>
+
+    <h2 id="references">Reference checks</h2>
+    <p>When you request a DOI lookup, the identifier can be sent to Crossref to retrieve bibliographic details. Checking a quotation against a public GitHub repository can send the repository, revision and file path to GitHub from your browser. The provider also receives the connection information needed to return the requested resource.</p>
+
+    <h2 id="retention">Retention and your controls</h2>
+    <p>Temporary sign-in requests expire within 10 minutes. A request can retain the workbench language so sign-in can return you to that language. The account service uses a secure session cookie. Using FellowEra can renew the session, which expires after 30 days without activity. Signing out revokes that session. The service removes expired session records, including the email linked to the session, when it prunes them.</p>
+    <p>FellowEra keeps account details and saved online project records to maintain account access, projects and their history. Backups can retain copies for service recovery. Project owners can manage member access and outstanding invitations. You can download your work, remove local drafts or clear the browser's site data. You can also remove FellowEra's access from <a href="https://myaccount.google.com/connections">your Google Account's connected apps</a>.</p>
+
+    <p>Open your account settings to export account data or request account closure. A closure request signs you out and revokes AI connections. You can sign in within seven days to withdraw the request. You will need to reconnect AI tools. Work in projects owned by others remains with those owners.</p>
+
+    <h2 id="contact">Privacy and support requests</h2>
+    <p>For questions about your data, or to request access, correction or deletion, <a href="../support/#contact">contact FellowEra support</a>. We may need to confirm your identity before acting on an account request.</p>
+    <p>If you email us, the mail services involved process your address, message and any attachments to deliver the request. We use that information to investigate and respond. Keep credentials and unpublished manuscripts out of support messages.</p>
+    </article>
+    <!-- strata:info-index -->
+  </main>
+  <!-- strata:info-footer -->
+</body>
+</html>

@@ -1,0 +1,70 @@
+# Develop FellowEra locally
+
+## Start with a browser workspace
+
+Use Node.js 24 LTS, npm, and a recent browser. Install with `npm ci` in the repository root. The install script applies a pinned worksheet calendar patch. Run `npm run dev` and open the local URL printed by Vite. Use a small, invented document for the first run.
+
+To compile LaTeX, install curl and tar and run `npm run latex:assets`. Allow time and disk space for the pinned browser engines, fonts and packages. Restart the dev process after preparing assets. See [the workbench notes](LATEX_WORKBENCH.md) for a first example.
+
+Run `npm run build` for a static site, then `npm run preview` to serve the result locally. Vite serves these workflows over HTTP on the loopback interface. Use HTTPS on a remote host.
+
+## Check a change
+
+Try a small test first. No cloud account is needed for these tests.
+
+```sh
+node --test tests/json-intake.test.mjs tests/latex-new-project-file.test.mjs
+node --test tests/latex/mcp-personal.node.mjs tests/latex/mcp-suggest.node.mjs
+```
+
+The end-to-end protocol fixture spins up a local account service and test client with temporary data. Run it when changing permissions or saved project behavior.
+
+```sh
+node --test tests/latex/mcp-project-write.node.mjs
+```
+
+The broader suites include browser tests, release checks and tests that need prepared assets. See `harness/checks.json` for per-suite requirements. Some checks target the maintainer's deployment. Review the command and its target before running it. Do not point test traffic at a live service.
+
+## Find the implementation
+
+| Area | Start here |
+| --- | --- |
+| Navigation and localization | `src/app/`, `src/app/web-locales.js` and `src/app/locales/` |
+| PDF and document reading | `src/pdf/` and `src/reader/` |
+| Spreadsheets and structured data | `src/spreadsheet/` and `src/data/` |
+| Figures and evidence | `src/diagram/` and `src/evidence/` |
+| LaTeX editor and compilation | `src/latex/`, `tools/latex-runtime.mjs` and `tools/latex-runtime-vite.mjs` |
+| Server and cloud storage | `scripts/latex-account-server.mjs` and `scripts/latex-cloud-store.mjs` |
+| MCP access and review | `scripts/latex-account-mcp-authorization.mjs`, `scripts/latex-account-mcp-personal.mjs` and `tests/latex/` |
+
+The [component map](PROJECT_MAP.generated.md) is generated from the engineering registry. With Python 3 installed, try `python tools/project_map.py brief JSONL`. Run `python tools/project_map.py sync` after updating that registry.
+
+## Where the services run
+
+The source includes the browser application and server implementations. The default static build does not start these services. For reproducible account and MCP development, follow the isolated fixture in `tests/latex/mcp-project-write.node.mjs`. It demonstrates a local HTTPS origin, test identity, temporary project store and an MCP client without using real accounts.
+
+- `npm run latex:account` starts the separately configured account server. Inspect its startup configuration before using it. It requires your own origins, database and relevant identity settings. The server binds to loopback. Remote MCP and cloud features require explicit configuration.
+- `npm run latex:relay` and `npm run review:relay` are separate collaboration and evidence tools. Read the corresponding entry points in `scripts/` to decide whether you need them.
+- The [hosted MCP guide](FELLOWERA_MCP_CLIENTS.md) describes the service on fellowera.com. Running a local editor does not redirect that service to your machine.
+
+## Running your own deployment
+
+The source is a starting point for operators. Configure domains, canonical links, account origins, identity providers, mail, human verification, legal notices, support contacts and storage for your deployment. The source retains references to the official service for examples and hosted integrations. Review these before publishing a fork.
+
+Keep deployment credentials, databases and domain verification proofs out of source control. Use your own brand and make the corresponding source of a modified network service prominently available to its users in accordance with the [license](../LICENSE). Check the license terms for bundled components separately.
+
+## Staging the hosted site
+
+The public application and the account service have separate builds. Set the public HTTPS and WebSocket origin through `STRATA_LATEX_ACCOUNT_API_ORIGIN`. Keep mail credentials, OAuth secrets, database files and the Turnstile secret in the account server's private runtime. A browser needs the public Turnstile site key and never needs the server secret.
+
+For the combined account-enabled release on the official domain, run the staging CLI with `FELLOWERA_RELEASE_INPUTS` pointing to a private directory outside the web roots. Its default is `.local/fellowera-release/` under the working directory. The staging step reads only these inputs.
+
+| Input | Destination |
+| --- | --- |
+| `.well-known/openai-apps-challenge` | The public verification path on the website and the exact matching route on the API domain |
+| The single `naver<32 lowercase hexadecimal characters>.html` file | The matching public website verification path |
+| `release-test-ipv4-prefix.txt` | The Worker variable `RELEASE_TEST_IPV4_PREFIX` for excluding test traffic from analytics. Use three decimal octets with a trailing dot, such as `198.51.100.` |
+
+Use the site verification files issued for the domain. Never put a provider API key in a verification file. The two verification files are intended to be served publicly. Keep the generated Worker configuration and staging directory private. Local development and ordinary static builds do not need these inputs.
+
+Before publishing, check the staged public and pilot versions, verify the two files against their originals, and confirm the account API origin. Test the staging code locally with `node --test tests/cloudflare-release.test.mjs tests/cloudflare-readback.test.mjs tests/public-activity.test.mjs`.

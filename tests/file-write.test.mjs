@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import { resolveObjectURL } from 'node:buffer';
+import test from 'node:test';
+import { downloadBlob, writeBlobToFile } from '../src/shared/io.js';
+
+test('allows a browser-managed download to open its object URL after a delayed handoff', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let clicked;
+  const anchor = {
+    click() { clicked = { href: this.href, name: this.download }; },
+    remove() {},
+  };
+  const previousDocument = globalThis.document;
+  globalThis.document = { createElement: () => anchor, body: { append() {} } };
+  try {
+    downloadBlob(new Blob(['Prepared download.']), 'manuscript.zip');
+    assert.equal(clicked.name, 'manuscript.zip');
+    t.mock.timers.tick(5_000);
+    const handedOff = resolveObjectURL(clicked.href);
+    assert.ok(handedOff, 'the browser needs time to resolve the requested URL');
+    assert.equal(await handedOff.text(), 'Prepared download.');
+    t.mock.timers.tick(55_000);
+    assert.equal(resolveObjectURL(clicked.href), undefined);
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+    if (clicked) URL.revokeObjectURL(clicked.href);
+  }
+});
+
+test('reports native bytes after writes and resolves after the selected file closes', async () => {
+  const data = new Uint8Array(192 * 1024).fill(7);
+  const blob = { size: data.byteLength, stream: () => new ReadableStream({
+    start(controller) {
+      const size = 64 * 1024;
+      for (let offset = 0; offset < data.byteLength; offset += size) controller.enqueue(data.subarray(offset, offset + size));
+      controller.close();
+    },
+  }) };
+  const progress = [];
+  const chunks = [];
+  const writeStarted = Promise.withResolvers();
+  const finishWrite = Promise.withResolvers();
+  const closeStarted = Promise.withResolvers();
+  const finishClose = Promise.withResolvers();
+  const output = new WritableStream({
+    async write(chunk) {
+      if (!chunks.length) {
+        writeStarted.resolve();
+        await finishWrite.promise;
+      }
+      chunks.push(Buffer.from(chunk));
+    },
+    async close() { closeStarted.resolve(); await finishClose.promise; },
+  });
+  let settled = false;
+  const saving = writeBlobToFile({ async createWritable() { return output; } }, blob, undefined, (value, max) => progress.push([value, max]))
+    .then(() => { settled = true; });
+  await writeStarted.promise;
+  assert.deepEqual(progress, []);
+  finishWrite.resolve();
+  await closeStarted.promise;
+  assert.equal(settled, false);
+  assert.ok(progress.length > 1);
+  assert.ok(progress.every(([value, max], index) => max === blob.size && value > (progress[index - 1]?.[0] ?? 0)));
+  assert.deepEqual(progress.at(-1), [blob.size, blob.size]);
+  assert.deepEqual(Buffer.concat(chunks), Buffer.from(data));
+  finishClose.resolve();
+  await saving;
+  assert.equal(output.locked, false);
+});
+
+test('aborts a staged native write without closing the destination', async () => {
+  const source = new Blob(['File copy already prepared.']);
+  const control = new AbortController();
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const events = [];
+  const output = new WritableStream({
+    async write() { events.push('write'); started.resolve(); await release.promise; },
+    close() { events.push('close'); },
+    abort() { events.push('abort'); },
+  });
+  const saving = writeBlobToFile({ async createWritable() { return output; } }, source, control.signal, () => {});
+  await started.promise;
+  control.abort();
+  release.resolve();
+  await assert.rejects(saving, { name: 'AbortError' });
+  assert.deepEqual(events, ['write', 'abort']);
+  assert.equal(output.locked, false);
+});

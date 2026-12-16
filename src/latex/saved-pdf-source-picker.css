@@ -1,0 +1,16 @@
+.latex-saved-pdf-pick-tools {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  display: grid;
+  gap: 6px;
+  padding-block: 4px 8px;
+  background: var(--panel);
+}
+
+.latex-saved-pdf-pick-tools .latex-help { margin: 0; }
+.latex-saved-pdf-pick-tools .button { justify-self: start; }
+.latex-saved-pdf-pick-tools textarea { display: block; inline-size: 100%; margin-block-start: 4px; }
+.latex-saved-pdf-selectable { direction: ltr; }
+.latex-saved-pdf-selectable img { pointer-events: none; user-select: none; }
+.latex-saved-pdf-selectable .textLayer { user-select: text; }

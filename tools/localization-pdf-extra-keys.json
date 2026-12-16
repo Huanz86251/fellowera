@@ -1,0 +1,124 @@
+{
+  "extra_preflightHeadings": [
+    "Declared standard",
+    "Dynamic forms",
+    "Document structure tags",
+    "Show the document title",
+    "Tag coverage",
+    "Form field descriptions",
+    "Form field coverage",
+    "Table inspection coverage",
+    "Assistive reading permission",
+    "Text and background contrast",
+    "Embedded fonts",
+    "Page inspection coverage",
+    "Image-only pages",
+    "Tab order",
+    "Form control labels",
+    "Form control coverage",
+    "File encryption",
+    "File identifier",
+    "Archive color and color profile",
+    "Embedded files",
+    "Scripts in the file",
+    "Document structure coverage"
+  ],
+  "extra_preflightDescriptions": [
+    "This profile requires standard form structures. Check the source for a dynamic XFA form.",
+    "Structure tags identify headings, lists, paragraphs and tables for readers.",
+    "Confirm the default language and check language tags in multilingual passages.",
+    "Set a descriptive title in the document’s XMP metadata.",
+    "Set the viewer preference to display the document title.",
+    "The document has more tags than this inspection could cover. Review its individual pages.",
+    "Some form relationships could not be inspected. The pages are available for manual review.",
+    "Some table structures could not be checked in this range. Check a shorter range or review the original page.",
+    "Check the file protection settings so assistive technology can access the page content.",
+    "Compare the source page and tag sequence to review columns, headings, tables and notes.",
+    "Check colored text, text over images and shaded table cells for readable contrast.",
+    "Some content on these pages could not be inspected.",
+    "Check scans for readable text or accurate alternative descriptions.",
+    "Review whether each control’s label or description explains its purpose.",
+    "Some control relationships could not be inspected. Review them on the relevant pages.",
+    "Use Tab to visit links and fields and confirm they follow the intended order.",
+    "PDF/A requires an unencrypted file.",
+    "The selected archive profile requires a pair of file identifiers.",
+    "Check the selected archive profile’s rules for embedded and associated files.",
+    "Review the document’s JavaScript actions against the selected archive profile.",
+    "Some document structures could not be read. The pages remain available for visual review."
+  ],
+  "extra_privacy": [
+    "Scripts and automatic actions",
+    "Removes startup actions, chained actions, and form scripts. Regular web links stay clickable.",
+    "Includes file contents, attachment icons, and links into embedded documents.",
+    "Review notes and replies",
+    "Removes sticky notes, replies, and review text on highlights while keeping the visible marks.",
+    "Annotations hidden on screen",
+    "Includes notes, stamps, and links that are hidden or print-only. Form fields are kept.",
+    "Private application data",
+    "Removes private editor data stored with the document, pages, and form objects.",
+    "Stored page thumbnails",
+    "Clears page thumbnails stored inside the file.",
+    "Embedded XFA form template",
+    "Removes the XFA template and its data, including XFA-only fields. Check the copy.",
+    "Descriptions in structure tags",
+    "Clears alternate text and descriptions from the structure tags. Page text stays separate.",
+    "Hidden layer content and layer controls",
+    "Keeps the default on-screen view and removes hidden layer content and layer controls. The copy prints using this view."
+  ],
+  "extra_documentProperties": [
+    "Open an unencrypted copy to edit its properties.",
+    "This PDF has a digital signature. Change its properties before signing.",
+    "Document properties editing supports files up to 128 MiB.",
+    "This tool supports PDF 1.4 and later.",
+    "Enter a zoom percentage from 1 to 6400."
+  ],
+  "extra_documentLanguagePicker": [
+    "Simplified Chinese",
+    "Traditional Chinese",
+    "Spanish",
+    "French",
+    "German",
+    "Portuguese (Brazil)",
+    "Arabic",
+    "Hindi",
+    "Japanese",
+    "Korean"
+  ],
+  "extra_linkDestinations": [
+    "Keep destination",
+    "Page in this PDF",
+    "Website",
+    "Phone number"
+  ],
+  "extra_tableComparison": [
+    "Compare table corrections",
+    "Original and corrected table divider"
+  ],
+  "extra_formChoiceValidation": [
+    "Add at least one option.",
+    "Enter display text for each option.",
+    "Use a different export value for each option.",
+    "Choose a listed option or clear the previous value.",
+    "Keep one choice for a single-selection field."
+  ],
+  "extra_editorStaleReviewProposal": [
+    "The suggested text or its position has changed. Select the current text to make a new suggestion."
+  ],
+  "extra_formLayoutLimits": [
+    "Select up to 200 fields at a time.",
+    "Apply up to 200 changes at a time. Save the current arrangement first."
+  ],
+  "extra_cropFixedLabels": [
+    "Move top crop edge",
+    "Move right crop edge",
+    "Move bottom crop edge",
+    "Move left crop edge",
+    "Enter a valid range of up to 1200 pages."
+  ],
+  "extra_unsplitPhotoIntake": [
+    "Photo · 1 page"
+  ],
+  "extra_preflightFixedRange": [
+    "Enter a valid range such as 1-8, 12. Check up to 1,200 pages at a time."
+  ]
+}

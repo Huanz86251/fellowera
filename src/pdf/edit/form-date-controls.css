@@ -1,0 +1,8 @@
+.form-date-picker form,.form-date-inputs { display: grid; gap: 12px; }
+.form-date-inputs { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
+.form-date-inputs input { width: 100%; min-height: 44px; font-size: max(16px, var(--reading-font)); }
+.form-date-value {
+  display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+  padding: 10px 12px; background: #edf4ef; color: #2d5140; border-radius: 7px;
+}
+.form-date-value output { font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }

@@ -1,0 +1,13 @@
+.wide.trim-dialog { width: min(1080px, calc(100vw - 28px)); max-width: none; scroll-padding-block: 56px 96px; }
+.trim-dialog .dialog-heading { position: sticky; top: 0; z-index: 5; padding-block: 5px; background: #fff; }
+
+@media (min-width: 681px) {
+  .wide.trim-dialog { inset-block: max(12px, 5dvh) auto; margin-block: 0;
+    max-block-size: min(90dvh, calc(100dvh - 24px)); scrollbar-gutter: stable; }
+}
+
+@media (max-width: 680px) {
+  .wide.trim-dialog { width: calc(100vw - 16px); }
+  .trim-dialog .dialog-body { padding: 10px; }
+  .trim-dialog .dialog-heading .icon-button { width: 44px; min-height: 44px; }
+}

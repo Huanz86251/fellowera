@@ -1,0 +1,31 @@
+# GlyphTeX XeLaTeX runtime for local compilation and source synchronization
+
+This WebAssembly executable is built from GlyphTeX commit `65bd4ae302c60c13cebeb668495b44529077653a` (tex-engine-v0.1.6) and Tectonic commit `d7f3275adf6b501fc21122a1873912e970bf52ba` with the [source patch](source.patch). Project inputs reach SyncTeX as virtual filesystem paths. XeTeX supplies the diagnostic message, source filename and line. The compiler reports current output writes and can discard named index outputs while keeping auxiliary files. The authored basename, including embedded dots, is used for compiler outputs. Default `.tex` suffix handling accepts mixed case. If a real chapter has the synthetic job name, ordinary input still resolves to that chapter. SyncTeX outputs are identified by their exact extension.
+
+To rebuild, check out the pinned GlyphTeX commit with recursive submodules and apply `source.patch` from its repository root. Use Rust 1.94.0 with `rust-src` and `wasm32-unknown-emscripten`, Emscripten 5.0.2, CMake 3.30.9 and pkg-config on Linux. Build with `crates/tectonic-wasm/scripts/build-wasm.sh` from the upstream project. The Git Cargo.lock with LF endings hashes to `3430df7e0347166283ddc61572323496dd3b075ae9997532480365a62d446e84`. The official Emscripten Linux archive from release revision `0a320d2395858e63288b3632b81535444ca2c59d` hashes to `e4982d48f5e7796526fbdeb719b2e437991cb41f7d658e6c29e333394d17a681`. The build used one linker thread (`-Wl,--threads=1`). The browser uses the pinned GlyphTeX 0.1.6 JavaScript wrapper, base archive and optional package archives.
+
+The distributed WebAssembly file is 3,666,254 bytes with SHA-256 `68f9cf16ce7e766fd6062497fa408fa9263148ff14581b844851c5c7e5919fc9`.
+
+The optional packages contain selected files from the hash-pinned Siglum 0.2.2 TeX Live 2026 release tl2026-0cc2592f50103429. Run `python -X utf8 tools/latex-index-packs.py public/engines/latex/glyphtex-0.1.6-sync4` in a Strata checkout that has fetched those pinned assets. The script reads the pinned TeX Live inputs from `.local/latex-runtime/api/texlive/` or fetches the additional pinned archives during the build. It verifies the input hashes and prints each output checksum. The packages retain their existing licenses and notices. [TeX Live sources and licensing](https://tug.org/texlive/copying.html) · [Exact upstream archives](https://github.com/SiglumProject/siglum/releases/tag/v0.2.2)
+
+| Archive | Bytes | SHA-256 |
+| --- | ---: | --- |
+| index-basics.tar.gz | 24,125 | 68c50041f3363e8c45501a17e632655d858721337974cbb944a552a312b65ac8 |
+| index-symbols.tar.gz | 126,180 | 6fdd95f9fa78be9a6cd0a6e9cffb4841ae4cb7db305fc90c8d309ee69decb568 |
+| index-glossaries.tar.gz | 569,149 | 0029ed147e42302492c4112293fbcf0a19f47035686d128fab35e40856e9cdd3 |
+| companion-references.tar.gz | 1,861 | 99624e0f8d9fa96cdb94c78e3e9cdc99acfbc2261552126eb46e2bef53c37bd0 |
+| east-asian-macros.tar.gz | 604,795 | ac3c97ad05c27b5c041d2af382690ac6a11d3a7c5617e138670223fd0d9d917c |
+| east-asian-macros-v2.tar.gz | 605,234 | afb20b8a82444da2d52403fe5b8fd710df7d538fe37f4f07620b99956d625b91 |
+| unicode-math-local.tar.gz | 564,259 | 977eba1415bed3fcb2c5d95d0b4ce03f897b441fd40ad66acbde32802ab31c72 |
+| qrcode-local.tar.gz | 21,502 | 8e59abd7576a2d52c63d4c8775d1fc4db8b303cb9d3b723ce9d0b9e083c65390 |
+| chemfig-local.tar.gz | 33,013 | 8750cac3ee04d81d5b7fc7b267a2166ee792a3d37a416c11dd29d601966cf0bc |
+
+The companion-reference archive contains `xr.sty` from the LaTeX tools collection and `xr-hyper.sty` from hyperref. Both retain their original LaTeX Project Public License 1.3c notices. [LaTeX tools sources](https://ctan.org/pkg/latex-tools) · [Hyperref sources](https://ctan.org/pkg/hyperref)
+
+The East Asian macro archives contain unchanged LPPL 1.3c files from CTeX 2.6.5, xeCJK 3.10.6, zhnumber 3.1, l3packages, and LaTeX base. The second archive also includes `indentfirst.sty` from the LaTeX tools collection. The hash-pinned XeCJK input archive carries the source `.map` files for its `.tec` mappings. The Chinese templates use the existing Noto Sans CJK SC font. [CTeX source](https://ctan.org/pkg/ctex) · [xeCJK source](https://ctan.org/pkg/xecjk) · [zhnumber source](https://ctan.org/pkg/zhnumber) · [l3packages source](https://ctan.org/pkg/l3packages) · [LaTeX base source](https://ctan.org/pkg/latex-base) · [LaTeX tools source](https://ctan.org/pkg/latex-tools) · [Noto Sans CJK SC license](../../pdf-edit/Noto-Sans-CJK-OFL.txt)
+
+The Unicode math archive contains the unchanged unicode-math 0.8r runtime files and `fix-cm.sty` under LPPL 1.3c, plus Latin Modern Math 1.959 under the GUST Font License. The build pins the original TeX Live archives at revisions 78251 and 67718. [unicode-math input](https://packages.siglum.org/releases/tl2026-0cc2592f50103429/api/texlive/unicode-math?tlYear=2026) · [unicode-math source](https://ctan.org/pkg/unicode-math) · [lm-math input](https://packages.siglum.org/releases/tl2026-0cc2592f50103429/api/texlive/lm-math?tlYear=2026) · [Latin Modern Math source](https://ctan.org/pkg/lm-math) · [GUST Font License](GUST-FONT-LICENSE.txt)
+
+The QR archive contains `qrcode.sty` from qrcode 1.51, TeX Live revision 77682, under LPPL 1.3 or later. Running the included `qrcode.ins` with LaTeX reproduces the original style bytes. The chemistry archive contains the unchanged runtime files for chemfig 1.84, TeX Live revision 81131, under LPPL 1.3c or later, and simplekv 0.32 under LPPL 1.3 or later. The complete unmodified CTAN works are available alongside the runtime archives. [qrcode source](sources/qrcode-1.51.zip) · [chemfig source](sources/chemfig-1.84.zip) · [simplekv source](sources/simplekv-0.32.zip) · [LPPL 1.3c](sources/LPPL-1.3c.txt)
+
+The compiler and its linked components retain their respective licenses. Portions are copyright by The FreeType Project and SIL International. See the [license notices](LICENSES.txt) and the pinned [GlyphTeX build recipe](https://github.com/kanakkholwal/glyphtex/tree/65bd4ae302c60c13cebeb668495b44529077653a/crates/tectonic-wasm) · [Tectonic source](https://github.com/tectonic-typesetting/tectonic/tree/d7f3275adf6b501fc21122a1873912e970bf52ba) · [Emscripten toolchain](https://github.com/emscripten-core/emscripten/releases/tag/5.0.2) · [Graphite2 source](https://github.com/silnrsi/graphite/tree/1.3.14)

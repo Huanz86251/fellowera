@@ -1,0 +1,3 @@
+Strata’s optional Word reader uses the unmodified Pandoc 3.10 WebAssembly binary distributed by the Pandoc project. The static asset is gzip-compressed for transfer. Its uncompressed SHA-256 is b47c9de52b5b45f103c2dac6fea52591aeafe3dd6cafed13331b67575233a2ff.
+
+Pandoc is licensed under GPL version 2 or later. See the [license](pandoc-3.10-GPL-2.txt), the [complete corresponding source and build instructions](https://github.com/jgm/pandoc/tree/3.10), and the [official binary release](https://github.com/jgm/pandoc/releases/tag/3.10). The worker bundles the [MIT-licensed JavaScript wrapper from pandoc-wasm 1.1.0](pandoc-wasm-1.1.0.txt) and the [WASI shim’s MIT notice](browser-wasi-shim-0.4.2.txt).

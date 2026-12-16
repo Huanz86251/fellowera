@@ -1,0 +1,60 @@
+.latex-merge-dialog .dialog-body { overflow-wrap: anywhere; }
+.latex-merge-dialog p { margin: 8px 0; }
+.latex-merge-live { position: fixed; inset-inline-end: 0; inset-block-end: 0; z-index: 20; pointer-events: none; }
+.latex-merge-counts { text-wrap: balance; font-weight: 600; }
+.latex-merge-rows {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+  max-height: 44vh;
+  overflow-y: auto;
+}
+.latex-merge-rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--latex-divider);
+  font-size: 14px;
+}
+.latex-merge-rows li > div { min-width: 0; flex: 1 1 200px; }
+.latex-merge-rows strong { margin-inline-end: 8px; color: var(--latex-accent); }
+.latex-merge-rows .merge-room strong { color: var(--latex-info-ink); }
+.latex-merge-rows .merge-both { background: var(--latex-warning-background); border-radius: 6px; }
+.latex-merge-rows .merge-both strong { color: var(--latex-warning-ink); }
+.latex-merge-rows code { display: block; margin-block-start: 6px; font-size: 13px; white-space: pre-wrap; }
+.latex-merge-originals {
+  margin-block: 12px;
+  padding: 12px;
+  background: var(--latex-warning-background);
+  border-inline-start: 3px solid var(--latex-warning-ink);
+  border-radius: 6px;
+}
+.latex-merge-originals > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.latex-merge-originals p { flex: 1 1 16rem; margin: 0; color: var(--latex-warning-ink); }
+.latex-merge-originals .latex-merge-rows { margin: 8px 0 0; max-height: 24vh; }
+.latex-merge-originals li { border-block-start: 1px solid var(--latex-divider); border-bottom: 0; padding: 6px 0 0; }
+.latex-merge-originals li + li { margin-block-start: 6px; }
+.latex-merge-dialog .dialog-actions { flex-wrap: wrap; }
+.latex-merge-toast {
+  position: fixed;
+  inset-block-end: 44px;
+  inset-inline-end: 18px;
+  z-index: 20;
+  padding: 10px 16px;
+  border: 1px solid var(--latex-divider);
+  border-radius: 8px;
+  color: var(--latex-ink);
+  background: var(--latex-surface);
+  box-shadow: 0 4px 18px var(--latex-shadow);
+  max-width: min(28rem, calc(100vw - 36px));
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}

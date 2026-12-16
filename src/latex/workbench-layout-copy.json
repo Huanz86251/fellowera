@@ -1,0 +1,722 @@
+{
+  "en": {
+    "menus": {
+      "file": "File",
+      "edit": "Edit",
+      "view": "View",
+      "insert": "Insert",
+      "review": "Review",
+      "help": "Help"
+    },
+    "layout": "Layout",
+    "writing": "Writing",
+    "proofreading": "Proofreading",
+    "source": "Source only",
+    "preview": "Preview only",
+    "project": "Show project sidebar",
+    "focus": "Focus mode",
+    "exit": "Exit focus mode",
+    "theme": "Theme",
+    "themeOptions": {
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    }
+  },
+  "zh": {
+    "menus": {
+      "file": "文件",
+      "edit": "编辑",
+      "view": "视图",
+      "insert": "插入",
+      "review": "审阅",
+      "help": "帮助"
+    },
+    "layout": "布局",
+    "writing": "写作",
+    "proofreading": "校对",
+    "source": "只看源码",
+    "preview": "只看 PDF",
+    "project": "显示项目栏",
+    "focus": "专注模式",
+    "exit": "退出专注模式",
+    "theme": "主题",
+    "themeOptions": {
+      "system": "跟随系统",
+      "light": "浅色",
+      "dark": "深色"
+    }
+  },
+  "zh-hant": {
+    "menus": {
+      "file": "檔案",
+      "edit": "編輯",
+      "view": "檢視",
+      "insert": "插入",
+      "review": "審閱",
+      "help": "說明"
+    },
+    "layout": "版面配置",
+    "writing": "寫作",
+    "proofreading": "校對",
+    "source": "只顯示原始碼",
+    "preview": "只顯示 PDF",
+    "project": "顯示專案側欄",
+    "focus": "專注模式",
+    "exit": "離開專注模式",
+    "theme": "主題",
+    "themeOptions": {
+      "system": "跟隨系統",
+      "light": "淺色",
+      "dark": "深色"
+    }
+  },
+  "ar": {
+    "menus": {
+      "file": "ملف",
+      "edit": "تحرير",
+      "view": "عرض",
+      "insert": "إدراج",
+      "review": "مراجعة",
+      "help": "مساعدة"
+    },
+    "layout": "التخطيط",
+    "writing": "الكتابة",
+    "proofreading": "التدقيق",
+    "source": "الشيفرة المصدرية فقط",
+    "preview": "معاينة ⁦PDF⁩ فقط",
+    "project": "إظهار الشريط الجانبي للمشروع",
+    "focus": "وضع التركيز",
+    "exit": "الخروج من وضع التركيز",
+    "theme": "المظهر",
+    "themeOptions": {
+      "system": "حسب النظام",
+      "light": "فاتح",
+      "dark": "داكن"
+    }
+  },
+  "bn": {
+    "menus": {
+      "file": "ফাইল",
+      "edit": "সম্পাদনা",
+      "view": "দেখুন",
+      "insert": "সন্নিবেশ",
+      "review": "পর্যালোচনা",
+      "help": "সহায়তা"
+    },
+    "layout": "বিন্যাস",
+    "writing": "লেখালেখি",
+    "proofreading": "প্রুফ দেখা",
+    "source": "শুধু উৎস",
+    "preview": "শুধু পূর্বরূপ",
+    "project": "প্রকল্পের পাশের প্যানেল দেখান",
+    "focus": "মনোযোগ মোড",
+    "exit": "মনোযোগ মোড থেকে বের হন",
+    "theme": "থিম",
+    "themeOptions": {
+      "system": "সিস্টেমের মতো",
+      "light": "হালকা",
+      "dark": "গাঢ়"
+    }
+  },
+  "de": {
+    "menus": {
+      "file": "Datei",
+      "edit": "Bearbeiten",
+      "view": "Ansicht",
+      "insert": "Einfügen",
+      "review": "Überprüfen",
+      "help": "Hilfe"
+    },
+    "layout": "Layout",
+    "writing": "Schreiben",
+    "proofreading": "Korrekturlesen",
+    "source": "Nur Quelltext",
+    "preview": "Nur Vorschau",
+    "project": "Projektseitenleiste anzeigen",
+    "focus": "Fokusmodus",
+    "exit": "Fokusmodus verlassen",
+    "theme": "Darstellung",
+    "themeOptions": {
+      "system": "Systemeinstellung",
+      "light": "Hell",
+      "dark": "Dunkel"
+    }
+  },
+  "es-ar": {
+    "menus": {
+      "file": "Archivo",
+      "edit": "Editar",
+      "view": "Ver",
+      "insert": "Insertar",
+      "review": "Revisión",
+      "help": "Ayuda"
+    },
+    "layout": "Diseño",
+    "writing": "Escritura",
+    "proofreading": "Corrección",
+    "source": "Solo código fuente",
+    "preview": "Solo vista previa",
+    "project": "Mostrar panel del proyecto",
+    "focus": "Modo de concentración",
+    "exit": "Salir del modo de concentración",
+    "theme": "Tema",
+    "themeOptions": {
+      "system": "Según el sistema",
+      "light": "Claro",
+      "dark": "Oscuro"
+    }
+  },
+  "es-es": {
+    "menus": {
+      "file": "Archivo",
+      "edit": "Editar",
+      "view": "Ver",
+      "insert": "Insertar",
+      "review": "Revisión",
+      "help": "Ayuda"
+    },
+    "layout": "Diseño",
+    "writing": "Escritura",
+    "proofreading": "Corrección",
+    "source": "Solo código fuente",
+    "preview": "Solo vista previa",
+    "project": "Mostrar panel del proyecto",
+    "focus": "Modo de concentración",
+    "exit": "Salir del modo de concentración",
+    "theme": "Tema",
+    "themeOptions": {
+      "system": "Según el sistema",
+      "light": "Claro",
+      "dark": "Oscuro"
+    }
+  },
+  "fa": {
+    "menus": {
+      "file": "فایل",
+      "edit": "ویرایش",
+      "view": "نمایش",
+      "insert": "درج",
+      "review": "بازبینی",
+      "help": "راهنما"
+    },
+    "layout": "چیدمان",
+    "writing": "نوشتن",
+    "proofreading": "نمونه‌خوانی",
+    "source": "فقط کد منبع",
+    "preview": "فقط پیش‌نمایش",
+    "project": "نمایش نوار کناری پروژه",
+    "focus": "حالت تمرکز",
+    "exit": "خروج از حالت تمرکز",
+    "theme": "پوسته",
+    "themeOptions": {
+      "system": "مطابق سیستم",
+      "light": "روشن",
+      "dark": "تیره"
+    }
+  },
+  "fil-ph": {
+    "menus": {
+      "file": "File",
+      "edit": "I-edit",
+      "view": "Tingnan",
+      "insert": "Magsingit",
+      "review": "Pagsusuri",
+      "help": "Tulong"
+    },
+    "layout": "Ayos",
+    "writing": "Pagsulat",
+    "proofreading": "Pagwawasto",
+    "source": "Source lang",
+    "preview": "Preview lang",
+    "project": "Ipakita ang panel ng proyekto",
+    "focus": "Focus mode",
+    "exit": "Lumabas sa focus mode",
+    "theme": "Tema",
+    "themeOptions": {
+      "system": "Sundin ang system",
+      "light": "Maliwanag",
+      "dark": "Madilim"
+    }
+  },
+  "fr": {
+    "menus": {
+      "file": "Fichier",
+      "edit": "Édition",
+      "view": "Affichage",
+      "insert": "Insertion",
+      "review": "Révision",
+      "help": "Aide"
+    },
+    "layout": "Disposition",
+    "writing": "Rédaction",
+    "proofreading": "Relecture",
+    "source": "Code source uniquement",
+    "preview": "PDF uniquement",
+    "project": "Afficher le volet du projet",
+    "focus": "Mode concentration",
+    "exit": "Quitter le mode concentration",
+    "theme": "Thème",
+    "themeOptions": {
+      "system": "Selon le système",
+      "light": "Clair",
+      "dark": "Sombre"
+    }
+  },
+  "he": {
+    "menus": {
+      "file": "קובץ",
+      "edit": "עריכה",
+      "view": "תצוגה",
+      "insert": "הוספה",
+      "review": "סקירה",
+      "help": "עזרה"
+    },
+    "layout": "פריסה",
+    "writing": "כתיבה",
+    "proofreading": "הגהה",
+    "source": "קוד מקור בלבד",
+    "preview": "תצוגה מקדימה של ⁦PDF⁩ בלבד",
+    "project": "הצגת סרגל הצד של הפרויקט",
+    "focus": "מצב ריכוז",
+    "exit": "יציאה ממצב ריכוז",
+    "theme": "ערכת נושא",
+    "themeOptions": {
+      "system": "לפי המערכת",
+      "light": "בהירה",
+      "dark": "כהה"
+    }
+  },
+  "hi": {
+    "menus": {
+      "file": "फ़ाइल",
+      "edit": "संपादन",
+      "view": "देखें",
+      "insert": "जोड़ें",
+      "review": "समीक्षा",
+      "help": "सहायता"
+    },
+    "layout": "लेआउट",
+    "writing": "लेखन",
+    "proofreading": "प्रूफ़रीडिंग",
+    "source": "केवल स्रोत",
+    "preview": "केवल पूर्वावलोकन",
+    "project": "प्रोजेक्ट साइडबार दिखाएँ",
+    "focus": "फ़ोकस मोड",
+    "exit": "फ़ोकस मोड से बाहर निकलें",
+    "theme": "थीम",
+    "themeOptions": {
+      "system": "सिस्टम के अनुसार",
+      "light": "हल्की",
+      "dark": "गहरी"
+    }
+  },
+  "id": {
+    "menus": {
+      "file": "Berkas",
+      "edit": "Sunting",
+      "view": "Tampilan",
+      "insert": "Sisipkan",
+      "review": "Tinjauan",
+      "help": "Bantuan"
+    },
+    "layout": "Tata letak",
+    "writing": "Menulis",
+    "proofreading": "Koreksi naskah",
+    "source": "Hanya sumber",
+    "preview": "Hanya pratinjau",
+    "project": "Tampilkan panel proyek",
+    "focus": "Mode fokus",
+    "exit": "Keluar dari mode fokus",
+    "theme": "Tema",
+    "themeOptions": {
+      "system": "Ikuti sistem",
+      "light": "Terang",
+      "dark": "Gelap"
+    }
+  },
+  "it": {
+    "menus": {
+      "file": "File",
+      "edit": "Modifica",
+      "view": "Visualizza",
+      "insert": "Inserisci",
+      "review": "Revisione",
+      "help": "Aiuto"
+    },
+    "layout": "Disposizione",
+    "writing": "Scrittura",
+    "proofreading": "Rilettura",
+    "source": "Solo codice sorgente",
+    "preview": "Solo anteprima PDF",
+    "project": "Mostra il pannello del progetto",
+    "focus": "Modalità concentrazione",
+    "exit": "Esci dalla modalità concentrazione",
+    "theme": "Tema",
+    "themeOptions": {
+      "system": "Come il sistema",
+      "light": "Chiaro",
+      "dark": "Scuro"
+    }
+  },
+  "ja": {
+    "menus": {
+      "file": "ファイル",
+      "edit": "編集",
+      "view": "表示",
+      "insert": "挿入",
+      "review": "レビュー",
+      "help": "ヘルプ"
+    },
+    "layout": "レイアウト",
+    "writing": "執筆",
+    "proofreading": "校正",
+    "source": "ソースのみ",
+    "preview": "プレビューのみ",
+    "project": "プロジェクトのサイドバーを表示",
+    "focus": "集中モード",
+    "exit": "集中モードを終了",
+    "theme": "テーマ",
+    "themeOptions": {
+      "system": "システム設定に従う",
+      "light": "ライト",
+      "dark": "ダーク"
+    }
+  },
+  "ko": {
+    "menus": {
+      "file": "파일",
+      "edit": "편집",
+      "view": "보기",
+      "insert": "삽입",
+      "review": "검토",
+      "help": "도움말"
+    },
+    "layout": "레이아웃",
+    "writing": "작성",
+    "proofreading": "교정",
+    "source": "소스만 보기",
+    "preview": "미리 보기만 표시",
+    "project": "프로젝트 사이드바 표시",
+    "focus": "집중 모드",
+    "exit": "집중 모드 종료",
+    "theme": "테마",
+    "themeOptions": {
+      "system": "시스템 설정 따르기",
+      "light": "밝게",
+      "dark": "어둡게"
+    }
+  },
+  "ms-my": {
+    "menus": {
+      "file": "Fail",
+      "edit": "Sunting",
+      "view": "Paparan",
+      "insert": "Sisip",
+      "review": "Semakan",
+      "help": "Bantuan"
+    },
+    "layout": "Susun atur",
+    "writing": "Penulisan",
+    "proofreading": "Penyemakan pruf",
+    "source": "Sumber sahaja",
+    "preview": "Pratonton sahaja",
+    "project": "Tunjukkan bar sisi projek",
+    "focus": "Mod fokus",
+    "exit": "Keluar daripada mod fokus",
+    "theme": "Tema",
+    "themeOptions": {
+      "system": "Ikut sistem",
+      "light": "Cerah",
+      "dark": "Gelap"
+    }
+  },
+  "nl": {
+    "menus": {
+      "file": "Bestand",
+      "edit": "Bewerken",
+      "view": "Beeld",
+      "insert": "Invoegen",
+      "review": "Beoordeling",
+      "help": "Help"
+    },
+    "layout": "Indeling",
+    "writing": "Schrijven",
+    "proofreading": "Proeflezen",
+    "source": "Alleen bron",
+    "preview": "Alleen voorbeeld",
+    "project": "Projectzijbalk tonen",
+    "focus": "Focusmodus",
+    "exit": "Focusmodus verlaten",
+    "theme": "Thema",
+    "themeOptions": {
+      "system": "Systeeminstelling",
+      "light": "Licht",
+      "dark": "Donker"
+    }
+  },
+  "pl": {
+    "menus": {
+      "file": "Plik",
+      "edit": "Edycja",
+      "view": "Widok",
+      "insert": "Wstaw",
+      "review": "Recenzja",
+      "help": "Pomoc"
+    },
+    "layout": "Układ",
+    "writing": "Pisanie",
+    "proofreading": "Korekta",
+    "source": "Tylko kod źródłowy",
+    "preview": "Tylko podgląd PDF",
+    "project": "Pokaż panel projektu",
+    "focus": "Tryb skupienia",
+    "exit": "Wyjdź z trybu skupienia",
+    "theme": "Motyw",
+    "themeOptions": {
+      "system": "Zgodnie z systemem",
+      "light": "Jasny",
+      "dark": "Ciemny"
+    }
+  },
+  "pt-br": {
+    "menus": {
+      "file": "Arquivo",
+      "edit": "Editar",
+      "view": "Exibir",
+      "insert": "Inserir",
+      "review": "Revisão",
+      "help": "Ajuda"
+    },
+    "layout": "Layout",
+    "writing": "Escrita",
+    "proofreading": "Revisão",
+    "source": "Apenas código-fonte",
+    "preview": "Apenas visualização",
+    "project": "Mostrar painel do projeto",
+    "focus": "Modo de foco",
+    "exit": "Sair do modo de foco",
+    "theme": "Tema",
+    "themeOptions": {
+      "system": "Padrão do sistema",
+      "light": "Claro",
+      "dark": "Escuro"
+    }
+  },
+  "pt-pt": {
+    "menus": {
+      "file": "Ficheiro",
+      "edit": "Editar",
+      "view": "Ver",
+      "insert": "Inserir",
+      "review": "Revisão",
+      "help": "Ajuda"
+    },
+    "layout": "Disposição",
+    "writing": "Escrita",
+    "proofreading": "Revisão",
+    "source": "Só código-fonte",
+    "preview": "Só pré-visualização",
+    "project": "Mostrar painel do projeto",
+    "focus": "Modo de concentração",
+    "exit": "Sair do modo de concentração",
+    "theme": "Tema",
+    "themeOptions": {
+      "system": "Predefinição do sistema",
+      "light": "Claro",
+      "dark": "Escuro"
+    }
+  },
+  "ru": {
+    "menus": {
+      "file": "Файл",
+      "edit": "Правка",
+      "view": "Вид",
+      "insert": "Вставка",
+      "review": "Рецензирование",
+      "help": "Справка"
+    },
+    "layout": "Расположение панелей",
+    "writing": "Написание",
+    "proofreading": "Вычитка",
+    "source": "Только исходник",
+    "preview": "Только предпросмотр",
+    "project": "Показать панель проекта",
+    "focus": "Режим концентрации",
+    "exit": "Выйти из режима концентрации",
+    "theme": "Тема",
+    "themeOptions": {
+      "system": "Как в системе",
+      "light": "Светлая",
+      "dark": "Тёмная"
+    }
+  },
+  "sw": {
+    "menus": {
+      "file": "Faili",
+      "edit": "Hariri",
+      "view": "Tazama",
+      "insert": "Ingiza",
+      "review": "Ukaguzi",
+      "help": "Msaada"
+    },
+    "layout": "Mpangilio",
+    "writing": "Kuandika",
+    "proofreading": "Uhakiki wa maandishi",
+    "source": "Chanzo pekee",
+    "preview": "Hakikisho pekee",
+    "project": "Onyesha paneli ya mradi",
+    "focus": "Hali ya umakini",
+    "exit": "Ondoka kwenye hali ya umakini",
+    "theme": "Mandhari",
+    "themeOptions": {
+      "system": "Fuata mfumo",
+      "light": "Angavu",
+      "dark": "Nyeusi"
+    }
+  },
+  "ta": {
+    "menus": {
+      "file": "கோப்பு",
+      "edit": "திருத்து",
+      "view": "காட்சி",
+      "insert": "செருகு",
+      "review": "மதிப்பாய்வு",
+      "help": "உதவி"
+    },
+    "layout": "தளவமைப்பு",
+    "writing": "எழுதுதல்",
+    "proofreading": "மெய்ப்புப் பார்த்தல்",
+    "source": "மூலக் குறியீடு மட்டும்",
+    "preview": "முன்னோட்டம் மட்டும்",
+    "project": "திட்டப் பக்கப்பட்டியைக் காட்டு",
+    "focus": "கவனப் பயன்முறை",
+    "exit": "கவனப் பயன்முறையிலிருந்து வெளியேறு",
+    "theme": "தோற்றம்",
+    "themeOptions": {
+      "system": "கணினி அமைப்பின்படி",
+      "light": "வெளிர்",
+      "dark": "அடர்"
+    }
+  },
+  "th": {
+    "menus": {
+      "file": "ไฟล์",
+      "edit": "แก้ไข",
+      "view": "มุมมอง",
+      "insert": "แทรก",
+      "review": "ตรวจทาน",
+      "help": "วิธีใช้"
+    },
+    "layout": "เค้าโครง",
+    "writing": "เขียน",
+    "proofreading": "ตรวจปรู๊ฟ",
+    "source": "แสดงเฉพาะต้นฉบับ",
+    "preview": "แสดงเฉพาะตัวอย่าง",
+    "project": "แสดงแถบด้านข้างของโปรเจ็กต์",
+    "focus": "โหมดโฟกัส",
+    "exit": "ออกจากโหมดโฟกัส",
+    "theme": "ธีม",
+    "themeOptions": {
+      "system": "ตามระบบ",
+      "light": "สว่าง",
+      "dark": "มืด"
+    }
+  },
+  "tr": {
+    "menus": {
+      "file": "Dosya",
+      "edit": "Düzenle",
+      "view": "Görünüm",
+      "insert": "Ekle",
+      "review": "Gözden geçir",
+      "help": "Yardım"
+    },
+    "layout": "Yerleşim",
+    "writing": "Yazma",
+    "proofreading": "Düzeltme okuması",
+    "source": "Yalnızca kaynak",
+    "preview": "Yalnızca önizleme",
+    "project": "Proje kenar çubuğunu göster",
+    "focus": "Odak modu",
+    "exit": "Odak modundan çık",
+    "theme": "Tema",
+    "themeOptions": {
+      "system": "Sistem ayarını kullan",
+      "light": "Açık",
+      "dark": "Koyu"
+    }
+  },
+  "uk": {
+    "menus": {
+      "file": "Файл",
+      "edit": "Редагування",
+      "view": "Вигляд",
+      "insert": "Вставлення",
+      "review": "Рецензування",
+      "help": "Довідка"
+    },
+    "layout": "Розташування панелей",
+    "writing": "Написання",
+    "proofreading": "Вичитування",
+    "source": "Лише вихідний код",
+    "preview": "Лише попередній перегляд",
+    "project": "Показати панель проєкту",
+    "focus": "Режим зосередження",
+    "exit": "Вийти з режиму зосередження",
+    "theme": "Тема",
+    "themeOptions": {
+      "system": "За налаштуваннями системи",
+      "light": "Світла",
+      "dark": "Темна"
+    }
+  },
+  "ur": {
+    "menus": {
+      "file": "فائل",
+      "edit": "ترمیم",
+      "view": "دیکھیں",
+      "insert": "داخل کریں",
+      "review": "جائزہ",
+      "help": "مدد"
+    },
+    "layout": "ترتیب",
+    "writing": "تحریر",
+    "proofreading": "پروف ریڈنگ",
+    "source": "صرف سورس",
+    "preview": "صرف پیش منظر",
+    "project": "پروجیکٹ کی سائیڈ بار دکھائیں",
+    "focus": "توجہ کا موڈ",
+    "exit": "توجہ کے موڈ سے نکلیں",
+    "theme": "تھیم",
+    "themeOptions": {
+      "system": "سسٹم کے مطابق",
+      "light": "روشن",
+      "dark": "گہری"
+    }
+  },
+  "vi": {
+    "menus": {
+      "file": "Tệp",
+      "edit": "Chỉnh sửa",
+      "view": "Xem",
+      "insert": "Chèn",
+      "review": "Duyệt bản thảo",
+      "help": "Trợ giúp"
+    },
+    "layout": "Bố cục",
+    "writing": "Soạn thảo",
+    "proofreading": "Đọc soát",
+    "source": "Chỉ mã nguồn",
+    "preview": "Chỉ bản xem trước",
+    "project": "Hiện thanh bên dự án",
+    "focus": "Chế độ tập trung",
+    "exit": "Thoát chế độ tập trung",
+    "theme": "Giao diện",
+    "themeOptions": {
+      "system": "Theo hệ thống",
+      "light": "Sáng",
+      "dark": "Tối"
+    }
+  }
+}

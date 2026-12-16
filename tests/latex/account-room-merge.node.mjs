@@ -1,0 +1,326 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as encoding from 'lib0/encoding';
+import * as sync from 'y-protocols/sync';
+import * as Y from 'yjs';
+import { createRoomMergeReview, roomBeforeMerge, roomMergeSummary } from '../../src/latex/accountRoomMerge.js';
+import { projectMaps, putProject, snapshot } from '../../src/latex/project.js';
+import { captureRoomDeparture, restoreRoomDeparture } from '../../src/latex/roomDeparture.js';
+import { captureRoomDraft } from '../../src/latex/useRecoveryJournal.js';
+
+const path = 'main.tex';
+const baseline = 'A\r\nShared sentence.\r\nB\r\nC\r\n';
+function copies(t) {
+  const local = new Y.Doc();
+  const room = new Y.Doc();
+  putProject(local, { main: path, files: { [path]: baseline } });
+  const departure = Y.encodeStateAsUpdate(local);
+  Y.applyUpdate(room, departure);
+  t.after(() => { local.destroy(); room.destroy(); });
+  return { local, room, departure, draft: projectMaps(local).files.get(path), peer: projectMaps(room).files.get(path) };
+}
+
+function frame(write) {
+  const encoder = encoding.createEncoder();
+  encoding.writeVarUint(encoder, 0);
+  write(encoder);
+  return encoding.toUint8Array(encoder).buffer;
+}
+
+function exchange({ local, room, review }) {
+  review.begin();
+  review.frame(frame(encoder => sync.writeSyncStep1(encoder, room)));
+  const vector = Y.encodeStateVector(local);
+  review.frame(frame(encoder => sync.writeSyncStep2(encoder, room, vector)));
+  Y.applyUpdate(local, Y.encodeStateAsUpdate(room, vector));
+}
+
+test('a failed recovery keeps only differing local text including edits made during admission', async t => {
+  const { local, room, draft, peer } = copies(t);
+  const review = createRoomMergeReview(local);
+  projectMaps(local).files.set('constant.tex', new Y.Text('unchanged'));
+  projectMaps(local).files.set('private.png', new Uint8Array([9, 10]));
+  review.leave();
+  review.begin();
+  review.frame(frame(encoder => sync.writeSyncStep1(encoder, room)));
+  const vector = Y.encodeStateVector(local);
+  draft.insert(3, 'New field note 🌿 ');
+  review.editing();
+  const expected = draft.toString();
+  peer.insert(3, 'Peer change ');
+  review.frame(frame(encoder => sync.writeSyncStep2(encoder, room, vector)));
+  Y.applyUpdate(local, Y.encodeStateAsUpdate(room, vector));
+  review.backup(Promise.reject(new DOMException('Full', 'QuotaExceededError')));
+  review.finish(() => assert.fail('Already attempted the backup.'));
+  draft.insert(0, 'Later ');
+  assert.deepEqual(await review.getSnapshot().summary.unsaved, [[path, expected]]);
+  review.close();
+  assert.equal(review.getSnapshot().summary, undefined);
+});
+
+test('reconstructs the room before upload after a cold return and locates the three merged lines', t => {
+  const { local, room, draft, peer } = copies(t);
+  draft.insert(3, 'LOCAL ');
+  peer.insert(3, 'ROOM ');
+  draft.insert(draft.toString().lastIndexOf('C'), 'LOCAL-ONLY\r\n');
+  peer.insert(peer.toString().lastIndexOf('C'), 'ROOM-ONLY\r\n');
+  const localFiles = snapshot(local).files;
+  const roomFiles = snapshot(room).files;
+  const increment = Y.encodeStateAsUpdate(room, Y.encodeStateVector(local));
+  const vector = Y.snapshot(room).sv;
+  Y.applyUpdate(local, increment);
+  const merged = snapshot(local).files;
+  const remote = roomBeforeMerge(local, vector, increment);
+  assert.deepEqual(remote, roomFiles);
+  const summary = roomMergeSummary(localFiles, remote, merged);
+  assert.equal(summary.rows.length, 3);
+  assert.deepEqual([summary.local, summary.room, summary.both], [2, 2, 1]);
+  assert.equal(summary.rows[0].line, 2);
+  assert.equal(summary.rows[0].side, 'both');
+  assert.equal(summary.rows.find(row => row.side === 'local').snippet, 'LOCAL-ONLY');
+  assert.equal(summary.rows.find(row => row.side === 'room').snippet, 'ROOM-ONLY');
+  assert.equal(summary.files[path], merged[path]);
+  assert.deepEqual(snapshot(local).files, merged);
+});
+
+test('uses the untouched departure for garbage-collected deletions and never invents an author without it', t => {
+  const { local, room, draft, peer, departure } = copies(t);
+  draft.delete(3, 6);
+  peer.insert(3, 'Revised ');
+  const increment = Y.encodeStateAsUpdate(room, Y.encodeStateVector(local));
+  const localFiles = snapshot(local).files;
+  Y.applyUpdate(local, increment);
+  const vector = Y.snapshot(room).sv;
+  const remote = roomBeforeMerge(local, vector, increment, departure);
+  assert.deepEqual(remote, snapshot(room).files);
+  assert.equal(roomMergeSummary(localFiles, remote, snapshot(local).files).both, 1);
+  assert.equal(roomBeforeMerge(local, vector, increment), null);
+  const unknown = roomMergeSummary(localFiles, null, snapshot(local).files);
+  assert.equal(unknown.incomplete, true);
+  assert.equal(unknown.rows[0].side, 'unknown');
+  assert.equal(unknown.both, 0);
+});
+
+test('a room edit and a disconnected deletion before it do not mark the next surviving line as shared', () => {
+  const summary = roomMergeSummary({ [path]: 'B\rC' }, { [path]: 'A\rNew B\rC' }, { [path]: 'New B\rC' });
+  assert.equal(summary.both, 0);
+  assert.equal(summary.rows.find(row => row.side === 'room').line, 1);
+  const deletion = summary.rows.find(row => row.side === 'local');
+  assert.equal(deletion.removed, true);
+  assert.equal(deletion.line, undefined);
+});
+
+test('the recovery entry holds the pre-transaction draft and a failed write cannot offer a comparison', async t => {
+  for (const fail of [false, true]) {
+    const { local, room, draft, peer } = copies(t);
+    const review = createRoomMergeReview(local);
+    review.leave();
+    draft.insert(3, 'Local ');
+    peer.insert(3, 'Room ');
+    const saved = [];
+    const capture = captureRoomDraft({ persistent: true, doc: local, async saveRecovery(entry) {
+      if (fail) throw Error('Storage unavailable.');
+      saved.push(entry);
+      return saved;
+    } });
+    local.once('afterTransaction', transaction => review.backup(capture(transaction)));
+    const expected = draft.toString();
+    exchange({ local, room, review });
+    review.finish(() => assert.fail('The post-merge replica cannot replace the original.'));
+    const { summary } = review.getSnapshot();
+    assert.equal(summary.both, 1);
+    if (fail) {
+      assert.equal(await summary.backup, null);
+      assert.deepEqual(await summary.unsaved, [[path, expected]]);
+    } else {
+      assert.deepEqual(await summary.unsaved, []);
+      assert.equal(await summary.backup, saved[0].id);
+      assert.equal(saved[0].files[path], expected);
+      assert.notEqual(saved[0].files[path], draft.toString());
+    }
+    review.dismiss();
+    assert.equal(review.getSnapshot().summary, null);
+    review.close();
+  }
+});
+
+test('a local-only upload gets its own recovery point and an unchanged return is quiet', async t => {
+  const { local, room, draft } = copies(t);
+  const review = createRoomMergeReview(local);
+  exchange({ local, room, review });
+  review.finish(() => assert.fail('An unchanged replica needs no backup.'));
+  assert.equal(review.getSnapshot().summary, undefined);
+  draft.insert(0, 'More text ');
+  exchange({ local, room, review });
+  review.finish(() => review.backup([{ id: 'copy', reason: 'before-room-sync' }]));
+  const { summary } = review.getSnapshot();
+  assert.equal(summary.local, 1);
+  assert.equal(summary.room, 0);
+  assert.equal(await summary.backup, 'copy');
+});
+
+test('a remote insertion above a local edit keeps the merged line address', () => {
+  const summary = roomMergeSummary({ [path]: 'A\nLocal B\n' }, { [path]: 'Room\nA\nB\n' }, { [path]: 'Room\nA\nLocal B\n' });
+  assert.deepEqual(summary.rows.map(({ side, line }) => [side, line]), [['room', 1], ['local', 3]]);
+});
+
+test('oversize and incomplete replies use a bounded, unattributed summary', t => {
+  const { local, room } = copies(t);
+  assert.equal(roomBeforeMerge(local, undefined, Y.encodeStateAsUpdate(room)), null);
+  const summary = roomMergeSummary({ [path]: baseline }, { [path]: baseline }, { [path]: 'x'.repeat(530_000) });
+  assert.equal(summary.incomplete, true);
+  assert.deepEqual(summary.rows, [{ path, side: 'unknown' }]);
+});
+
+test('a resumed exchange stops a conflicting file before either Yjs replica changes', async t => {
+  for (const replace of [false, true]) {
+    for (const localWins of [true, false]) {
+      const { local, room } = copies(t);
+      local.clientID = localWins ? 200 : 100;
+      room.clientID = localWins ? 100 : 200;
+      const review = createRoomMergeReview(local);
+      review.leave();
+      const name = replace ? path : 'collision.tex';
+      local.getMap('files').set(name, new Y.Text('Original local source'));
+      room.getMap('files').set(name, new Y.Text('Original remote source'));
+      review.begin();
+      review.frame(frame(encoder => sync.writeSyncStep1(encoder, room)));
+      review.frame(frame(encoder => sync.writeSyncStep2(encoder, room, Y.encodeStateVector(local))));
+      assert.equal(review.intercept(), true);
+      assert.equal(local.getMap('files').get(name).toString(), 'Original local source');
+      assert.equal(room.getMap('files').get(name).toString(), 'Original remote source');
+      const { roomSourceConflicts } = await import('../../src/latex/roomSourceConflict.js');
+      assert.deepEqual(roomSourceConflicts(local).getSnapshot(), [{ path: name, local: 'Original local source', room: 'Original remote source' }]);
+    }
+  }
+});
+
+function intercept(review, local, room) {
+  review.begin();
+  review.frame(frame(encoder => sync.writeSyncStep1(encoder, room)));
+  const vector = review.needsRoomState() ? Uint8Array.of(0) : Y.encodeStateVector(local);
+  review.frame(frame(encoder => sync.writeSyncStep2(encoder, room, vector)));
+  return review.intercept();
+}
+
+test('a deletion or reassignment never hides a concurrent text edit on return', t => {
+  for (const replace of [false, true]) {
+    for (const localEdits of [true, false]) {
+      const { local, room } = copies(t);
+      const review = createRoomMergeReview(local);
+      review.leave();
+      const deleting = (localEdits ? room : local).getMap('files');
+      const editing = (localEdits ? local : room).getMap('files');
+      deleting.delete(path);
+      if (replace) deleting.set(path, new Y.Text('New entry'));
+      editing.get(path).insert(0, 'Keep me');
+      assert.equal(intercept(review, local, room), true);
+      assert.match(editing.get(path).toString(), /^Keep me/u);
+      assert.equal(deleting.get(path)?.toString(), replace ? 'New entry' : undefined);
+    }
+  }
+});
+
+test('ordinary one-sided changes and an unchanged resume stay automatic', t => {
+  for (const change of ['none', 'delete', 'replace', 'create', 'same']) {
+    const { local, room } = copies(t);
+    const review = createRoomMergeReview(local);
+    review.leave();
+    if (change === 'delete') room.getMap('files').delete(path);
+    if (change === 'replace') room.getMap('files').set(path, new Y.Text('New entry'));
+    if (change === 'create') local.getMap('files').set('new.tex', new Y.Text('Local only'));
+    if (change === 'same') {
+      local.getMap('files').set('new.tex', new Y.Text('Same'));
+      room.getMap('files').set('new.tex', new Y.Text('Same'));
+    }
+    assert.equal(intercept(review, local, room), false, change);
+  }
+});
+
+test('a cold return stops deletion or replacement that would drop an edit from the other replica', t => {
+  const stopped = [];
+  for (const replace of [true, false]) {
+    for (const localEdits of [true, false]) {
+      const { local, room } = copies(t);
+      const review = createRoomMergeReview(local);
+      const files = (localEdits ? room : local).getMap('files');
+      files.delete(path);
+      if (replace) files.set(path, new Y.Text('Replacement'));
+      (localEdits ? local : room).getMap('files').get(path).insert(0, 'Keep me');
+      stopped.push(intercept(review, local, room));
+    }
+  }
+  assert.deepEqual(stopped, [true, true, true, true]);
+});
+
+test('a local rename cannot clear a concurrently created room file at the old path', t => {
+  for (const cold of [false, true]) {
+    const { local, room } = copies(t);
+    const review = createRoomMergeReview(local);
+    if (!cold) review.leave();
+    local.clientID = 200;
+    room.clientID = 100;
+    const files = local.getMap('files');
+    files.set('draft.tex', new Y.Text('First version'));
+    room.getMap('files').set('draft.tex', new Y.Text('Concurrent draft'));
+    files.delete('draft.tex');
+    files.set('renamed.tex', new Y.Text('First version'));
+    const copy = new Y.Doc();
+    Y.applyUpdate(copy, Y.encodeStateAsUpdate(room));
+    Y.applyUpdate(copy, Y.encodeStateAsUpdate(local));
+    assert.equal(copy.getMap('files').has('draft.tex'), false);
+    copy.destroy();
+    assert.equal(intercept(review, local, room), true, cold ? 'cold' : 'warm');
+  }
+});
+
+test('ordinary text edits request only incremental data on both warm and cold returns', t => {
+  for (const cold of [false, true]) {
+    const { local, room, draft, peer } = copies(t);
+    const review = createRoomMergeReview(local);
+    if (!cold) review.leave();
+    draft.delete(0, 1);
+    draft.insert(0, 'Offline');
+    peer.insert(5, 'Online');
+    assert.equal(intercept(review, local, room), false);
+    assert.equal(review.needsRoomState(), false);
+    assert.ok(Y.encodeStateAsUpdate(room, Y.encodeStateVector(local)).length < Y.encodeStateAsUpdate(room).length);
+  }
+});
+
+test('a reloaded draft distinguishes earlier deletions from concurrent erasure without retaining file bytes', t => {
+  for (const deletingLocalFile of [true, false]) {
+    for (const edit of ['unchanged', 'delete', 'same-length', 'legacy-delete']) {
+      const { local, room, draft, peer } = copies(t);
+      draft.delete(0, 1);
+      local.getMap('files').set('photo.png', Uint8Array.of(1, 2));
+      Y.applyUpdate(room, Y.encodeStateAsUpdate(local));
+      const marker = structuredClone(captureRoomDeparture(local));
+      assert.deepEqual(marker, new Map([[path, baseline.length - 1], ['photo.png', null]]));
+      (deletingLocalFile ? local : room).getMap('files').delete(path);
+      const editing = deletingLocalFile ? peer : draft;
+      if (edit !== 'unchanged') editing.delete(3, 2);
+      if (edit === 'same-length') editing.insert(3, 'AB');
+      const cold = new Y.Doc();
+      t.after(() => cold.destroy());
+      Y.applyUpdate(cold, Y.encodeStateAsUpdate(local));
+      restoreRoomDeparture(cold, edit === 'legacy-delete' ? true : marker);
+      const review = createRoomMergeReview(cold);
+      assert.equal(intercept(review, cold, room), edit !== 'unchanged', edit);
+      assert.deepEqual(snapshot(cold).files, snapshot(local).files);
+    }
+  }
+});
+
+test('a detached edit uses one baseline until confirmed and ordinary inserts still request only a delta', t => {
+  const { local, room, draft, peer } = copies(t);
+  const prior = captureRoomDeparture(local);
+  draft.insert(0, 'New text');
+  peer.insert(0, 'First line');
+  assert.equal(captureRoomDeparture(local), prior);
+  const review = createRoomMergeReview(local);
+  assert.equal(intercept(review, local, room), false);
+  assert.equal(review.needsRoomState(), false);
+  restoreRoomDeparture(local, null);
+  assert.equal(captureRoomDeparture(local).get(path), draft.length);
+});

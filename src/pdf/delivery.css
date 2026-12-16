@@ -1,0 +1,29 @@
+.delivery-filename { overflow-wrap: anywhere; font-weight: 650; color: #244e3a; }
+
+.native-print-notice {
+  position: fixed;
+  inset: auto max(16px, 3vw) 42px auto;
+  z-index: 13;
+  width: max-content;
+  max-width: min(380px, calc(100vw - 32px));
+  padding: 10px 10px 10px 14px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 12px 30px #0007;
+}
+.native-print-message { display: flex; align-items: flex-start; gap: 8px; }
+.native-print-message > p { flex: 1; overflow-wrap: anywhere; line-height: 1.5; }
+.native-print-message > .loader { align-self: center; }
+.native-print-message > .icon-button { margin-inline-start: auto; }
+.native-print-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+.native-print-frame {
+  position: fixed;
+  inset: 0 auto auto -10000px;
+  width: 800px;
+  height: 1000px;
+  border: 0;
+  pointer-events: none;
+}

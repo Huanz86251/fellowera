@@ -1,0 +1,180 @@
+import { atPath, boundedText, kindOf, members } from './json.js';
+
+const titleNames = ['title', 'name', 'label', 'subject', 'question', 'prompt', 'summary', 'city', 'service', 'description', 'text', 'message', 'id',
+  '标题', '名称', '主题', '问题', '行程名称', '地点', '城市'];
+const detailNames = ['city', 'category', 'status', 'date', 'type', 'region', '城市', '分类', '状态', '日期', '类型', '地区'];
+const messageLimit = 12_000;
+const partLimit = 64;
+const callLimit = 16;
+const argumentLimit = 4_000;
+const chatRoles = new Set(['system', 'developer', 'user', 'assistant', 'tool', 'function', 'human']);
+
+function headline(value) {
+  if (kindOf(value) === 'number') return String(value).slice(0, 96);
+  if (typeof value !== 'string') return '';
+  const text = value.slice(0, 180).trim().replace(/\s+/g, ' ');
+  if (!text || /^\s*[<[{]/.test(text)) return '';
+  return text.length > 96 ? text.slice(0, 95) + '…' : text;
+}
+
+function partType(part) {
+  return stringPreview(atPath(part, ['type']));
+}
+
+function partText(part, type) {
+  if (typeof part === 'string') return part;
+  if (type === 'refusal') return atPath(part, ['refusal']);
+  if (type && /^(?:input_|output_)?(?:image|audio|video|file)(?:_url|_file)?$/.test(type)) return undefined;
+  return atPath(part, ['text']) ?? atPath(part, ['content']);
+}
+
+function projectContent(content, limit) {
+  if (typeof content === 'string') return { text: content.slice(0, limit), truncated: content.length > limit };
+  if (!Array.isArray(content)) return { text: '', truncated: false };
+  let text = '';
+  let truncated = content.length > partLimit;
+  const parts = [];
+  for (const part of content.slice(0, partLimit)) {
+    const type = partType(part);
+    const value = partText(part, type);
+    if (typeof value !== 'string') {
+      parts.push({ type: type ?? '' });
+      continue;
+    }
+    if (!value) continue;
+    const separator = text ? '\n' : '';
+    const room = limit - text.length - separator.length;
+    if (value.length > room) truncated = true;
+    if (room <= 0) continue;
+    const preview = value.slice(0, room);
+    text += separator + preview;
+    const previous = parts.at(-1);
+    if (previous?.text !== undefined) previous.text += '\n' + preview;
+    else parts.push({ text: preview });
+  }
+  return { text, truncated, ...(parts.some((part) => part.type !== undefined) ? { parts } : {}) };
+}
+
+function message(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const envelope = atPath(value, ['message']);
+  const wrappedRole = atPath(envelope, ['role']) ?? atPath(envelope, ['from']);
+  const candidate = typeof wrappedRole === 'string' ? envelope : value;
+  const role = atPath(candidate, ['role']) ?? atPath(candidate, ['from']);
+  if (typeof role !== 'string' || !role.trim()) return null;
+  return { role: role.slice(0, 60), candidate,
+    content: atPath(candidate, ['content']) ?? atPath(candidate, ['value']) };
+}
+
+function standaloneMessage(value) {
+  const item = message(value);
+  if (!item) return false;
+  const { candidate, content, role } = item;
+  return atPath(candidate, ['content']) !== undefined || typeof content === 'string' || Array.isArray(content) ||
+    Array.isArray(atPath(candidate, ['tool_calls'])) || atPath(candidate, ['function_call']) != null ||
+    atPath(candidate, ['tool_call_id']) != null || chatRoles.has(role) && (candidate !== value || members(candidate).count === 1);
+}
+
+export function conversation(value) {
+  if (Array.isArray(value)) return value.some(standaloneMessage) ? value : null;
+  const source = atPath(value, ['messages']) ?? atPath(value, ['conversation']);
+  if (Array.isArray(source) && source.length) return source;
+  return standaloneMessage(value) ? [value] : null;
+}
+
+export function readingSummary(value) {
+  const feed = conversation(value);
+  let title;
+  let titleField;
+  for (const name of titleNames) {
+    title = headline(atPath(value, [name]));
+    if (title) { titleField = name; break; }
+  }
+  if (!title && feed) {
+    const recent = feed.slice(0, 8).map(message).filter(Boolean);
+    const first = recent.find(({ role }) => role === 'user' || role === 'human') ?? recent[0];
+    title = headline(projectContent(first?.content, 180).text);
+  }
+  if (!title) {
+    const direct = headline(value);
+    const children = members(value);
+    title = direct || Array.from({ length: Math.min(children.count, 12) }, (_, index) => headline(value[children.key(index)]))
+      .find(Boolean) || undefined;
+  }
+  const details = [...new Set(detailNames.map((name) => headline(atPath(value, [name]))).filter((text) => text && text !== title))].slice(0, 2);
+  return { title, details, messages: feed?.length ?? 0, ...(titleField === 'id' ? { titleField } : {}) };
+}
+
+function stringPreview(value) {
+  return typeof value === 'string' && value ? value.slice(0, 160) : undefined;
+}
+
+function toolCalls(candidate) {
+  const calls = atPath(candidate, ['tool_calls']);
+  return Array.isArray(calls) ? calls : [];
+}
+
+function toolFunction(call) {
+  return atPath(call, ['function']) ?? atPath(call, ['custom']) ?? call;
+}
+
+function toolPreview(call) {
+  const fn = toolFunction(call);
+  const input = atPath(fn, ['arguments']) ?? atPath(fn, ['input']);
+  const args = typeof input === 'string' ? input.slice(0, argumentLimit) :
+    input === undefined ? undefined : boundedText(input, argumentLimit, 2);
+  return { id: stringPreview(atPath(call, ['id'])), name: stringPreview(atPath(fn, ['name'])), args,
+    truncated: args === null || typeof input === 'string' && input.length > argumentLimit };
+}
+
+function linkToolResults(feed, results) {
+  if (!results.length) return;
+  const names = new Map(results.map(({ id }) => [id, undefined]));
+  let next = 0;
+  for (let index = 0; index <= results.at(-1).index; index++) {
+    const candidate = message(feed[index])?.candidate;
+    const result = results[next];
+    if (result.index === index) {
+      result.preview.name ??= names.get(result.id);
+      next++;
+    }
+    for (const call of toolCalls(candidate)) {
+      const id = atPath(call, ['id']);
+      if (names.has(id)) names.set(id, stringPreview(atPath(toolFunction(call), ['name'])));
+    }
+  }
+}
+
+export function transcriptPage(feed, offset, limit, role) {
+  if (!feed) return { total: 0, rows: [], roles: [], unrecognized: 0 };
+  let total = 0;
+  let unrecognized = 0;
+  const roles = new Set();
+  const rows = [];
+  const results = [];
+  for (let index = 0; index < feed.length; index++) {
+    const item = message(feed[index]);
+    if (!item) { unrecognized++; continue; }
+    if (roles.size < 32) roles.add(item.role);
+    if (role && role !== item.role) continue;
+    const position = total++;
+    if (position < offset || rows.length >= limit) continue;
+    const { candidate, content } = item;
+    const projected = projectContent(content, messageLimit);
+    const legacy = atPath(candidate, ['function_call']);
+    const calls = toolCalls(candidate);
+    const tools = calls.slice(0, callLimit).map(toolPreview);
+    if (legacy != null) tools.push(toolPreview(legacy));
+    const id = atPath(candidate, ['tool_call_id']);
+    const name = stringPreview(atPath(candidate, ['name']));
+    const hasResultId = typeof id === 'string' && id.length > 0;
+    const result = hasResultId || name && (item.role === 'function' || item.role === 'tool') ?
+      { id: stringPreview(id), name } : null;
+    if (result?.id) results.push({ id, index, preview: result });
+    rows.push({ index, role: item.role, ...projected,
+      truncated: projected.truncated || calls.length > callLimit || tools.some(({ truncated }) => truncated),
+      ...(tools.length ? { tools } : {}), ...(result ? { result } : {}) });
+  }
+  linkToolResults(feed, results);
+  return { total, rows, roles: [...roles], unrecognized };
+}

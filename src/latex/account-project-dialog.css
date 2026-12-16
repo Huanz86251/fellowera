@@ -1,0 +1,144 @@
+dialog.latex-account-project-dialog {
+  width: min(620px, calc(100% - 24px));
+  overscroll-behavior: contain;
+}
+.latex-account-project-dialog .dialog-body { display: grid; gap: 10px; min-width: 0; }
+.latex-account-project-dialog .dialog-heading,
+.latex-account-project-dialog .dialog-body > p { margin: 0; }
+.latex-account-project-dialog .dialog-heading .icon-button { flex: none; width: 44px; min-height: 44px; }
+.latex-account-project-dialog .button {
+  max-width: 100%; min-height: 44px; padding-block: 6px;
+  white-space: normal; line-height: 1.35; overflow-wrap: anywhere; text-decoration: none;
+}
+.latex-account-project-dialog .button svg { flex: none; }
+.latex-account-project-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.latex-account-projects { list-style: none; display: grid; gap: 8px; padding: 0; margin: 0; }
+.latex-account-project {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px;
+  padding: 10px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+}
+.latex-account-project-detail { min-width: 0; overflow-wrap: anywhere; }
+.latex-account-project-name { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+.latex-account-project-name > strong { flex: 1 1 12rem; min-width: 0; font-size: 14px; }
+.latex-account-project-name .latex-leave-project {
+  margin-inline-start: auto; min-height: 32px; padding: 4px 6px;
+  border-color: transparent; background: transparent; color: var(--muted); font-size: 12px; box-shadow: none;
+}
+.latex-account-project-name .latex-leave-project:hover { color: var(--text); border-color: var(--border); }
+.latex-leave-receipt { overflow-wrap: anywhere; color: var(--accent); }
+.latex-account-project-detail p { margin: 5px 0 0; }
+.latex-account-project-detail .latex-project-hint { font-size: 12px; line-height: 1.45; }
+.latex-account-project-detail dl { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 5px 0 0; font-size: 12px; }
+.latex-account-project-detail dl > div { display: flex; flex-wrap: wrap; column-gap: 4px; }
+.latex-account-project-detail dt { color: var(--muted); }
+.latex-account-project-detail dd { margin: 0; }
+.latex-account-project-row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.latex-account-storage { display: grid; grid-column: 1 / -1; gap: 7px; padding-block-start: 8px; border-block-start: 1px solid var(--border); }
+.latex-account-storage > p { margin: 0; overflow-wrap: anywhere; }
+.latex-recipient-inbox { display: grid; gap: 8px; padding-block: 8px; border-block-start: 1px solid var(--border); }
+.latex-recipient-inbox > h3, .latex-recipient-inbox > p { margin: 0; }
+.latex-recipient-inbox > h3 { font-size: 14px; }
+.latex-recipient-inbox summary { cursor: pointer; width: fit-content; }
+@media (min-width: 580px) {
+  .latex-recipient-invitation { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+}
+
+.latex-account-saved-versions {
+  display: grid;
+  gap: .35rem;
+  list-style: none;
+  margin: .5rem 0;
+  padding: 0;
+}
+
+.latex-account-saved-versions li {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem .75rem;
+  justify-content: space-between;
+}
+
+.latex-account-quota { display: grid; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.latex-account-quota p, .latex-account-quota h3 { margin: 0; }
+.latex-account-quota h3 { font-size: 14px; }
+.latex-account-quota-usage {
+  display: grid;
+  gap: 5px 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  margin: 0;
+}
+.latex-account-quota-usage > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; }
+.latex-account-quota-usage dt { color: var(--muted); }
+.latex-account-quota-usage dd { margin: 0; font-variant-numeric: tabular-nums; }
+.latex-account-quota-preview { display: grid; gap: 3px; margin: 0; padding-inline-start: 20px; }
+
+.latex-delete-draft-warning {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 12px;
+  border-inline-start: 3px solid var(--latex-warning-ink);
+  background: color-mix(in srgb, var(--latex-warning-ink) 9%, transparent);
+}
+.latex-delete-draft-warning p { margin: 0; font-weight: 600; }
+
+dialog.latex-leave-dialog { width: min(430px, calc(100% - 24px)); }
+.latex-leave-dialog .dialog-body { display: grid; gap: 13px; overflow-wrap: anywhere; }
+.latex-leave-dialog :is(.dialog-heading, p) { margin: 0; }
+.latex-leave-dialog strong { font-size: 16px; }
+.latex-leave-note { padding-inline-start: 10px; border-inline-start: 3px solid var(--accent); }
+.latex-leave-dialog .latex-account-project-actions { justify-content: flex-end; }
+.latex-leave-dialog .button { min-height: 40px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+dialog.latex-transfer-dialog { width: min(465px, calc(100% - 24px)); }
+.latex-transfer-dialog .dialog-body { display: grid; gap: 14px; overflow-wrap: anywhere; }
+.latex-transfer-dialog :is(.dialog-heading, dl, dd, p) { margin: 0; }
+.latex-transfer-dialog .latex-transfer-title { font-size: 16px; }
+.latex-transfer-dialog label { display: grid; gap: 6px; min-width: 0; }
+.latex-transfer-dialog select { width: 100%; min-width: 0; }
+.latex-transfer-dialog dl { padding: 12px; border-radius: 8px; border: 1px solid var(--border); display: grid; gap: 9px; }
+.latex-transfer-dialog dl div { display: flex; justify-content: space-between; gap: 12px; }
+.latex-transfer-dialog dt { color: var(--muted); }
+.latex-transfer-dialog dd { text-align: end; font-weight: 600; }
+.latex-transfer-dialog .latex-transfer-impact { padding-inline-start: 10px; border-inline-start: 3px solid var(--accent); }
+.latex-transfer-dialog .latex-transfer-result { display: flex; gap: 8px; align-items: center; }
+.latex-transfer-dialog .latex-transfer-result svg { flex: none; color: var(--accent); }
+.latex-transfer-dialog .latex-account-project-actions { justify-content: flex-end; }
+.latex-transfer-dialog .button { min-height: 40px; white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+
+.latex-catalog-start { height: 0; margin-bottom: -10px; }
+.latex-catalog-tools {
+  display: grid; align-items: center; gap: 8px 12px; min-width: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.latex-catalog-search, .latex-catalog-sort {
+  display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted);
+}
+.latex-catalog-search { position: relative; }
+.latex-catalog-search > svg { position: absolute; inset-inline-start: 10px; pointer-events: none; }
+.latex-catalog-sort > svg { flex: none; }
+.latex-catalog-sort select, .latex-catalog-search input { width: 100%; min-width: 0; height: 38px; font-size: 13px; }
+.latex-catalog-search input { padding-inline: 34px 40px; }
+.latex-catalog-search input::-webkit-search-cancel-button { display: none; }
+.latex-catalog-search .icon-button { position: absolute; inset-inline-end: 2px; width: 34px; min-height: 34px; }
+.latex-catalog-count { grid-column: 1 / -1; font-size: 12px; }
+.latex-catalog-count:empty { display: none; }
+.latex-catalog-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.latex-catalog-more > span { flex: 1 1 15rem; overflow-wrap: anywhere; }
+@media (max-width: 580px) {
+  .latex-catalog-tools { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 920px) {
+  dialog.latex-catalog-wide { width: min(1060px, calc(100% - 48px)); margin-block: 5dvh auto; }
+  .latex-catalog-wide .latex-catalog-tools {
+    position: sticky; inset-block-start: 0; z-index: 1; background: var(--surface);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
+    padding-block: 8px; margin-block: -4px;
+  }
+  .latex-catalog-wide .latex-account-projects :is(strong, button, summary, input, select) { scroll-margin-block-start: 92px; }
+  .latex-catalog-wide .latex-account-projects > .latex-account-project {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: 10px 20px; padding: 12px;
+  }
+  .latex-catalog-wide .latex-account-project-row-actions { align-items: center; }
+  .latex-catalog-wide .latex-account-project-row-actions .button { font-size: 12px; padding: 6px 9px; min-height: 36px; }
+}

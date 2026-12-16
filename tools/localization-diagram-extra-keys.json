@@ -1,0 +1,123 @@
+{
+  "brushes": [
+    "Select and move",
+    "Select",
+    "Smart draw",
+    "Smart",
+    "Plain pen",
+    "Pen",
+    "Polished pen",
+    "Smooth",
+    "Pen path",
+    "Path"
+  ],
+  "palette": [
+    "Forest",
+    "Ink",
+    "White",
+    "Slate",
+    "Blue",
+    "Cyan",
+    "Teal",
+    "Green",
+    "Gold",
+    "Orange",
+    "Red",
+    "Magenta",
+    "Violet",
+    "Indigo",
+    "Brown",
+    "Navy",
+    "Black",
+    "Bright red",
+    "Bright orange",
+    "Yellow",
+    "Grass green",
+    "Bright green",
+    "Turquoise",
+    "Bright cyan",
+    "Sky blue",
+    "Royal blue",
+    "Bright purple",
+    "Pink"
+  ],
+  "align": [
+    "Align left",
+    "Align top",
+    "Center horizontally",
+    "Center vertically",
+    "Align right",
+    "Align bottom"
+  ],
+  "textEmphasis": [
+    "Bold",
+    "Italic",
+    "Underline"
+  ],
+  "linePatterns": [
+    "Solid",
+    "Dashed",
+    "Dotted",
+    "Dash-dot",
+    "Double"
+  ],
+  "appearancePresets": [
+    "Flat color",
+    "Metallic",
+    "Translucent jelly"
+  ],
+  "connectors": [
+    "None",
+    "Filled triangle",
+    "Open chevron",
+    "Hollow triangle",
+    "Classic arrow",
+    "Filled diamond",
+    "Hollow diamond",
+    "Circle",
+    "Dot",
+    "Bar",
+    "Double chevron",
+    "Crow’s foot",
+    "Cross",
+    "Exactly one",
+    "Zero or one",
+    "One or more",
+    "Zero or more"
+  ],
+  "exportChoices": [
+    "Editable shapes on a slide",
+    "Reopen and edit in diagrams.net",
+    "Reopen and edit in Excalidraw",
+    "Reopen and edit in yEd and graph editors",
+    "Reopen and edit in CAD",
+    "Edit topics and notes in an outliner",
+    "Insert into documents and slides",
+    "Scalable vector graphic",
+    "Vector figure for papers and print"
+  ],
+  "conditionalControls": [
+    "Outside",
+    "Inside",
+    "{count} match",
+    "{count} matches",
+    "Insert 1 sheet",
+    "{count} replacement selected",
+    "{count} replacements selected",
+    "match",
+    "matches",
+    "{current} of {total}"
+  ],
+  "libraryGroups": [
+    "Common",
+    "All",
+    "My shapes"
+  ],
+  "cadUnitExport": [
+    "Exports the current page in mm. Edit layers, geometry, text and linear dimensions in CAD.",
+    "Exports the current page in cm. Edit layers, geometry, text and linear dimensions in CAD.",
+    "Exports the current page in m. Edit layers, geometry, text and linear dimensions in CAD.",
+    "Exports the current page in in. Edit layers, geometry, text and linear dimensions in CAD.",
+    "Exports the current page in ft. Edit layers, geometry, text and linear dimensions in CAD."
+  ]
+}

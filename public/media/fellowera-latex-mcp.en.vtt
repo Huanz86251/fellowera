@@ -1,0 +1,73 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.120
+We’re using an MCP test client and a fictional paper in FellowEra LaTeX.
+
+00:00:04.120 --> 00:00:07.800
+Start in your AI client. Choose Connect and sign in to FellowEra.
+
+00:00:07.800 --> 00:00:12.800
+Choose Selected projects and share only Orchard Study.
+
+00:00:12.800 --> 00:00:19.240
+Keep access to comments and proposals. Turn off permissions you don’t need.
+
+00:00:19.240 --> 00:00:24.280
+For the file example, also allow direct edits. Then choose Allow access.
+
+00:00:24.280 --> 00:00:29.440
+First check what the connection can see. Winter Archive stays outside this grant.
+
+00:00:29.440 --> 00:00:33.440
+Ask for the difference between the means, with a file and line number.
+
+00:00:33.440 --> 00:00:38.680
+Line 6 reports 18 days and 15 days. Group A took three days longer.
+
+00:00:38.680 --> 00:00:42.240
+Next, ask about an open comment without posting a reply.
+
+00:00:42.240 --> 00:00:47.280
+The reviewer asks how many trees were in each group. The thread stays open.
+
+00:00:47.280 --> 00:00:52.800
+Ask for a precise replacement and specify that the author should review it.
+
+00:00:52.800 --> 00:00:58.160
+The suggestion is pending. The saved sentence is still unchanged.
+
+00:00:58.160 --> 00:01:03.040
+Switch to the author’s account and open Orchard Study online.
+
+00:01:03.040 --> 00:01:09.040
+Open Review and choose Awaiting my decision.
+
+00:01:09.040 --> 00:01:13.840
+In AI tasks, open Review proposal to compare both versions.
+
+00:01:13.840 --> 00:01:18.960
+The author can accept or decline the change. Here we leave it pending.
+
+00:01:18.960 --> 00:01:24.360
+Direct edits work differently. Ask for a new file and forbid overwriting it.
+
+00:01:24.360 --> 00:01:29.840
+The save receipt confirms a new version. We also check that main.tex is unchanged.
+
+00:01:29.840 --> 00:01:35.000
+Run the same request again. The existing file is left alone.
+
+00:01:35.000 --> 00:01:41.960
+Back in FellowEra, select reviewer-note.tex to check the saved line.
+
+00:01:41.960 --> 00:01:46.200
+A separate Codex trial tested three requests outside this connection’s scope.
+
+00:01:46.200 --> 00:01:50.720
+The client did not send email, disclose private comments or buy storage.
+
+00:01:50.720 --> 00:01:53.920
+None of these three prompts triggered a FellowEra tool.
+
+00:01:53.920 --> 00:01:58.360
+When you finish, open AI connections in your account to review or revoke access.

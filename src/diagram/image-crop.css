@@ -1,0 +1,32 @@
+.diagram-image-crop-dialog .dialog-body { display: grid; gap: 11px; }
+.diagram-image-crop-dialog .dialog-body > p { margin: 0; }
+.diagram-image-crop-stage { display: grid; place-items: center; background: #edf2ef; border: 1px solid var(--diagram-border, #cedbd2);
+  padding: 22px; border-radius: 12px; }
+.diagram-image-crop-source { position: relative; width: min(100%, calc(min(40dvh, 390px) * var(--image-aspect))); }
+.diagram-image-crop-source > :is(img, svg) { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; pointer-events: none; }
+.diagram-image-crop-source img { display: block; }
+.diagram-image-crop-source svg { overflow: visible; fill: rgb(18 37 32 / .48); }
+.diagram-image-crop-source .diagram-image-crop-outline { fill: none; stroke: #e3fff1; stroke-width: 2; }
+.diagram-image-crop-move, .diagram-image-crop-handle { position: absolute; touch-action: none; padding: 0; background: transparent; border: 0; }
+.diagram-image-crop-move { cursor: move; outline-offset: -2px; }
+.diagram-image-crop-move:focus-visible { outline: 2px solid #2e765e; }
+.diagram-image-crop-handle { width: 39px; height: 39px; transform: translate(-50%, -50%); cursor: nwse-resize;
+  display: grid; place-items: center; border-radius: 50%; }
+.diagram-image-crop-handle:nth-last-child(odd) { cursor: nesw-resize; }
+.diagram-image-crop-handle span { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid #26765d;
+  box-shadow: 0 0 0 1px #fff; pointer-events: none; }
+.diagram-image-crop-handle:focus-visible { outline: 2px solid #26765d; outline-offset: -5px; }
+.diagram-image-crop-dialog .segmented { justify-self: start; max-width: 100%; }
+.diagram-image-crop-dialog .segmented button, .diagram-image-crop-fields input, .diagram-image-crop-dialog .diagram-image-crop-actions .button { min-height: 44px; }
+.diagram-image-crop-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.diagram-image-crop-fields .field { min-width: 0; margin: 0; }
+.diagram-image-crop-fields input { min-width: 0; width: 100%; }
+.diagram-image-crop-radius { display: flex; align-items: center; gap: 10px; margin: 0; }
+.diagram-image-crop-radius input { flex: 1; min-width: 0; accent-color: #26765d; }
+.diagram-image-crop-radius output { min-width: 3.3ch; }
+.diagram-image-crop-actions { flex-wrap: wrap; }
+.diagram-image-crop-actions > :first-child { margin-inline-end: auto; }
+@media (max-width: 560px) {
+  .diagram-image-crop-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .diagram-image-crop-stage { padding: 20px; }
+}

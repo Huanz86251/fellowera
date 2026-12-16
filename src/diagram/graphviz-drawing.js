@@ -1,0 +1,258 @@
+import { graphvizRecordFields, recordShape } from './graphviz-records.js';
+import { maxDiagramObjects, maxEdgeWaypoints } from './model.js';
+import { maxContourCommands, maxContourParts } from './paths.js';
+import { assembleGraphDrawing, cubicPoint } from './positioned-graph.js';
+
+const pointScale = 4 / 3;
+const shapes = {
+  ellipse: 'ellipse', oval: 'ellipse', circle: 'ellipse', doublecircle: 'double-circle',
+  Mdiamond: 'diamond', Msquare: 'rectangle', Mcircle: 'ellipse',
+  box: 'rectangle', rect: 'rectangle', rectangle: 'rectangle', square: 'rectangle', diamond: 'diamond',
+  triangle: 'triangle', invtriangle: 'triangle-down', parallelogram: 'parallelogram', trapezium: 'trapezoid',
+  invtrapezium: 'trapezoid-inverted', pentagon: 'pentagon', hexagon: 'hexagon', septagon: 'heptagon',
+  octagon: 'octagon', star: 'star', cylinder: 'database', note: 'note', egg: 'ellipse', plaintext: 'rectangle',
+  plain: 'rectangle', none: 'rectangle', record: 'rectangle', Mrecord: 'rounded', point: 'ellipse',
+};
+const markers = { none: 'none', normal: 'triangle', onormal: 'hollow', vee: 'open', inv: 'classic',
+  diamond: 'diamond', odiamond: 'hollow-diamond', dot: 'dot', odot: 'circle', tee: 'bar', crow: 'crow' };
+const compass = /:(?:n|ne|e|se|s|sw|w|nw|c|_)$/;
+const stylesOf = ({ style }) => (style ?? '').toLowerCase().split(/[\s,]+/);
+const invisible = (item) => stylesOf(item).includes('invis');
+const asList = (field) => field?.split(',').map(Number) ?? [];
+
+function bounds(value) {
+  const [left, bottom, right, top] = asList(value);
+  return [left, bottom, right, top].every(Number.isFinite) && right > left && top > bottom
+    ? { left, bottom, right, top } : null;
+}
+
+function layoutColor(value, fallback) {
+  if (/^#[\da-f]{6}$/i.test(value ?? '')) return value.toLowerCase();
+  if (/^#[\da-f]{8}$/i.test(value ?? '')) return value.endsWith('00') ? fallback : value.slice(0, 7).toLowerCase();
+  return fallback;
+}
+
+function checkResources(item, warn) {
+  if (Object.keys(item).some((key) => /^(?:[a-z]*(?:url|href)|image|shapefile)$/i.test(key) && item[key]) ||
+      /<IMG\b/i.test(item.label ?? '')) warn('dotResources');
+}
+
+function appearance(item, warn) {
+  const paint = item._draw_ ?? [];
+  const captions = item._ldraw_ ?? [];
+  const flags = stylesOf(item);
+  const stroke = paint.find(({ op }) => op === 'c');
+  const brushed = paint.find(({ op }) => op === 'C');
+  const ink = captions.find(({ op }) => op === 'c');
+  const color = layoutColor(stroke?.color, '#000000');
+  if ([stroke, brushed, ink].some((part) => part && (part.grad !== 'none' || /^#[\da-f]{8}$/i.test(part.color ?? '')))) warn('dotAppearance');
+  checkResources(item, warn);
+  const fill = layoutColor(brushed?.color, brushed ? '#ffffff' : 'none');
+  const font = captions.find(({ op }) => op === 'F');
+  const face = font?.face ?? '';
+  return {
+    color: color === 'none' ? '#000000' : color, fill, textColor: layoutColor(ink?.color, '#000000'),
+    weight: (Number(item.penwidth) || (flags.includes('bold') ? 2 : 1)) * pointScale,
+    fontSize: (font?.size || Number(item.fontsize) || 14) * pointScale,
+    ...(flags.includes('dashed') ? { strokeStyle: 'dash' } : flags.includes('dotted') ? { strokeStyle: 'dot' } : {}),
+    ...(/bold/i.test(face) && { bold: true }), ...(/italic|oblique/i.test(face) && { italic: true }),
+  };
+}
+
+function polygonContours(raw, point, box) {
+  const paths = (raw._draw_ ?? []).filter(({ op }) => op === 'p' || op === 'P' || op === 'L');
+  if (!paths.some(({ op }) => op !== 'L') || paths.some(({ points }) => points.length < 2) || paths.length > maxContourParts ||
+      paths.reduce((sum, { points }) => sum + points.length + 1, 0) > maxContourCommands) return;
+  return paths.map(({ op, points }) => {
+    const closed = op !== 'L';
+    const commands = points.map((position, index) => {
+      const [x, y] = point(position);
+      return { type: index ? 'L' : 'M',
+        values: [100 * (x - box.x) / Math.max(16, box.width), 100 * (y - box.y) / Math.max(16, box.height)] };
+    });
+    if (closed) commands.push({ type: 'Z', values: [] });
+    return { role: closed ? 'outline' : 'detail', commands };
+  });
+}
+
+function caption(commands, warn) {
+  const label = commands.map(({ text }) => text).join('\n').trim();
+  if (commands.some(({ align }) => align !== 'c')) warn('dotLabels');
+  if (label.length <= 160) return label;
+  warn('dotLabels');
+  return label.slice(0, 159).replace(/[\ud800-\udbff]$/, '') + '…';
+}
+
+function textCommands(item) {
+  return (item._ldraw_ ?? []).filter(({ op }) => op === 'T');
+}
+
+function marker(name, warn) {
+  if (Object.hasOwn(markers, name)) return markers[name];
+  warn('dotAppearance');
+  return 'triangle';
+}
+
+function connectorRoute(edge, point, warn) {
+  const drawing = (edge._draw_ ?? []).filter(({ op }) => op === 'b' || op === 'B' || op === 'L');
+  if (drawing.length > 1) warn('dotRoutes');
+  const first = drawing[0];
+  const route = first?.points ?? [];
+  const parts = (edge.pos ?? '').split(';')[0].trim().split(/\s+/);
+  const endpoint = (mark, backup) => {
+    const raw = parts.find((part) => part.startsWith(mark + ','));
+    return raw ? point(asList(raw.slice(2))) : backup && point(backup);
+  };
+  const from = endpoint('s', route[0]);
+  const to = endpoint('e', route.at(-1));
+  const bends = route.length && first.op === 'L' ? route.slice(1, -1) : [];
+  if (route.length && first.op !== 'L') {
+    for (let index = 0; index + 3 < route.length; index += 3) {
+      const [a, b, c, d] = route.slice(index, index + 4);
+      // Use fewer editable waypoints for straight cubic segments.
+      const dx = d[0] - a[0];
+      const dy = d[1] - a[1];
+      const span = Math.hypot(dx, dy);
+      const offAxis = ([x, y]) => Math.abs((x - a[0]) * dy - (y - a[1]) * dx);
+      const along = ([x, y]) => (x - a[0]) * dx + (y - a[1]) * dy;
+      const flat = span > .01 && [b, c].every((control) => offAxis(control) < span * .3 &&
+        along(control) >= 0 && along(control) <= span ** 2);
+      if (!flat) for (const t of [.25, .5, .75]) bends.push(cubicPoint(a, b, c, d, t));
+      if (index + 4 < route.length || !flat) bends.push(d);
+    }
+  }
+  if (bends.length > maxEdgeWaypoints) {
+    warn('dotRoutes');
+    return { from, to, bends: Array.from({ length: maxEdgeWaypoints },
+      (_, index) => point(bends[Math.round(index * (bends.length - 1) / (maxEdgeWaypoints - 1))])) };
+  }
+  return { from, to, bends: bends.map(point) };
+}
+
+function offset(position, node) {
+  return position?.every(Number.isFinite) ? [position[0] - node.x - node.width / 2, position[1] - node.y - node.height / 2] : undefined;
+}
+
+export function planGraphvizDrawing(layout, available = maxDiagramObjects) {
+  const issue = (code) => ({ issue: { code } });
+  const notes = new Map();
+  function warn(code) {
+    if (!notes.has(code)) notes.set(code, { code, count: 0 });
+    notes.get(code).count++;
+  }
+  const subgraphCount = layout._subgraph_cnt || 0;
+  const objects = layout.objects ?? [];
+  const edges = (layout.edges ?? []).filter((edge) => !invisible(edge));
+  const boundNodes = new Set(edges.flatMap(({ tail, head }) => [tail, head]));
+  const sourceNodes = objects.slice(subgraphCount).filter((node) => !invisible(node) || boundNodes.has(node._gvid));
+  if (!sourceNodes.length) return issue('dotEmpty');
+  if (sourceNodes.length + edges.length > available) return issue('dotCapacity');
+  const area = bounds(layout.bb);
+  if (!area) return issue('bounds');
+  const point = ([x, y]) => [(x - area.left) * pointScale + 40, (area.top - y) * pointScale + 40];
+  function toBox({ left, bottom, right, top }) {
+    const [x, y] = point([left, top]);
+    return { x, y, width: (right - left) * pointScale, height: (top - bottom) * pointScale };
+  }
+  const visibleIds = new Set(sourceNodes.map(({ _gvid }) => _gvid));
+  const groups = objects.slice(0, subgraphCount).filter((item) => bounds(item.bb) && item.nodes?.some((id) => visibleIds.has(id)));
+  if (sourceNodes.length + edges.length + groups.length > available) return issue('dotCapacity');
+
+  const parentOf = new Map();
+  for (const group of groups) for (const child of group.subgraphs ?? []) parentOf.set(child, group._gvid);
+  const groupsByKey = new Map(groups.map((group) => [group._gvid, group]));
+  const parentsByNode = new Map();
+  const nodes = [];
+  const byKey = new Map();
+  function add(key, parents, record) {
+    const node = { id: nodes.length + 1, key, parents, ports: new Map(), ...record };
+    nodes.push(node);
+    byKey.set(key, node);
+    return node;
+  }
+  function addGroup(group) {
+    if (byKey.has(group._gvid)) return byKey.get(group._gvid);
+    const parent = groupsByKey.get(parentOf.get(group._gvid));
+    const outer = parent ? addGroup(parent) : null;
+    const parents = outer ? [...outer.parents, outer.id] : [];
+    const style = appearance(group, warn);
+    const node = add(group._gvid, parents, { ...toBox(bounds(group.bb)), grouped: true,
+      shape: stylesOf(group).includes('rounded') ? 'rounded' : 'rectangle',
+      style, frameFill: style.fill, label: caption(textCommands(group), warn) });
+    for (const id of group.nodes) {
+      if ((parentsByNode.get(id)?.length ?? 0) <= parents.length) parentsByNode.set(id, [...parents, node.id]);
+    }
+    return node;
+  }
+  for (const group of groups) {
+    // Bounds include the full nested cluster, regardless of the member declaration order.
+    let parent = parentOf.get(group._gvid);
+    let level = 1;
+    while (parent !== undefined && level <= 32) { level++; parent = parentOf.get(parent); }
+    if (level > 32) return issue('dotDepth');
+    addGroup(group);
+  }
+  checkResources(layout, warn);
+  if (layout.bgcolor && layout.bgcolor !== 'transparent') warn('dotAppearance');
+  if (textCommands(layout).length) warn('dotLabels');
+  const ports = new Map();
+  for (const raw of sourceNodes) {
+    const key = raw._gvid;
+    const parents = parentsByNode.get(key) ?? [];
+    const [px, py] = asList(raw.pos);
+    const width = Number(raw.width) * 72;
+    const height = Number(raw.height) * 72;
+    if (![px, py, width, height].every(Number.isFinite) || width < 0 || height < 0) return issue('bounds');
+    const box = toBox({ left: px - width / 2, right: px + width / 2, top: py + height / 2, bottom: py - height / 2 });
+    const style = appearance(raw, warn);
+    const fieldList = recordShape(raw) ? graphvizRecordFields(raw, bounds) : [];
+    const transparent = ['none', 'plain', 'plaintext'].includes(raw.shape);
+    if (invisible(raw) || transparent && boundNodes.has(key) || raw.shape === 'point') warn('dotAppearance');
+    if (typeof raw.label === 'string' && /^\s*</.test(raw.label) && !recordShape(raw)) warn('dotLabels');
+    const shapeKnown = !raw.shape || Object.hasOwn(shapes, raw.shape);
+    const useContours = !shapeKnown || ['Mdiamond', 'Msquare', 'polygon', 'doubleoctagon', 'tripleoctagon'].includes(raw.shape);
+    const contours = useContours && polygonContours(raw, point, box);
+    if (!contours && !shapeKnown) warn('dotShape');
+    const shape = shapeKnown ? shapes[raw.shape ?? 'ellipse'] : 'rectangle';
+    const node = add(key, parents, { ...box, ...(contours && { contours }),
+      shape: shape === 'rectangle' && stylesOf(raw).includes('rounded') ? 'rounded' : shape,
+      style, label: fieldList.length ? '' : caption(textCommands(raw), warn), grouped: Boolean(fieldList.length),
+      ...(transparent && { kind: 'text' }) });
+    if (nodes.length + fieldList.length + edges.length > available) return issue('dotCapacity');
+    if (!fieldList.length) continue;
+    const fields = new Map();
+    ports.set(key, fields);
+    for (const [index, field] of fieldList.entries()) {
+      const cell = add(key + ':' + index, [...parents, node.id], { ...toBox(field.box), shape: 'rectangle',
+        style, label: caption(field.text, warn) });
+      if (field.port && !fields.has(field.port)) fields.set(field.port, cell.key);
+    }
+  }
+
+  function end(key, port) {
+    if (!port) return key;
+    const fields = ports.get(key);
+    const cell = fields?.get(port) ?? fields?.get(port.replace(compass, ''));
+    if (cell !== undefined) return cell;
+    if (!/^(?:n|ne|e|se|s|sw|w|nw|c|_)$/.test(port)) warn('dotPorts');
+    return key;
+  }
+  const links = [];
+  for (const edge of edges) {
+    const from = end(edge.tail, edge.tailport);
+    const to = end(edge.head, edge.headport);
+    if (!byKey.has(from) || !byKey.has(to)) return issue('dotSyntax');
+    const { dir = layout.directed ? 'forward' : 'none', arrowhead = 'normal', arrowtail = 'normal' } = edge;
+    const startMarker = dir === 'both' || dir === 'back' ? marker(arrowtail, warn) : 'none';
+    const endMarker = dir === 'both' || dir === 'forward' ? marker(arrowhead, warn) : 'none';
+    if (edge.headlabel || edge.taillabel || edge.xlabel) warn('dotLabels');
+    const route = connectorRoute(edge, point, warn);
+    const { fontSize, ...style } = appearance(edge, warn);
+    links.push({ from, to, label: caption(textCommands(edge), warn), fontSize,
+      style: { ...style, startMarker, endMarker }, bends: route.bends,
+      fromOffset: offset(route.from, byKey.get(from)), toOffset: offset(route.to, byKey.get(to)) });
+  }
+
+  const plan = assembleGraphDrawing({ nodes, byKey, links, notes: [...notes.values()] });
+  return plan.issue ? plan : { ...plan, nodeCount: sourceNodes.length, groupCount: groups.length + ports.size };
+}

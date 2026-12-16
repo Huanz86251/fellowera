@@ -1,0 +1,64 @@
+{
+  "bookmarkDepthChoices": [
+    "Levels 1–2",
+    "Levels 1–3",
+    "Levels 1–4",
+    "Levels 1–5"
+  ],
+  "bookmarkRowLevels": [
+    "Level 1",
+    "Level 2",
+    "Level 3",
+    "Level 4",
+    "Level 5",
+    "Level 6"
+  ],
+  "standardReadingRoles": [
+    "Heading 1",
+    "Heading 2",
+    "Heading 3",
+    "Heading 4",
+    "Heading 5",
+    "Heading 6"
+  ],
+  "documentProfileDeclaration": [
+    "The document declares PDF/A-1b.",
+    "The document declares PDF/A-1b, a different profile from the selection.",
+    "The document declares PDF/A-1a.",
+    "The document declares PDF/A-1a, a different profile from the selection.",
+    "The document declares PDF/A-2b.",
+    "The document declares PDF/A-2b, a different profile from the selection.",
+    "The document declares PDF/A-2u.",
+    "The document declares PDF/A-2u, a different profile from the selection.",
+    "The document declares PDF/A-2a.",
+    "The document declares PDF/A-2a, a different profile from the selection.",
+    "The document declares PDF/A-3b.",
+    "The document declares PDF/A-3b, a different profile from the selection.",
+    "The document declares PDF/A-3u.",
+    "The document declares PDF/A-3u, a different profile from the selection.",
+    "The document declares PDF/A-3a.",
+    "The document declares PDF/A-3a, a different profile from the selection.",
+    "The document declares PDF/A-4.",
+    "The document declares PDF/A-4, a different profile from the selection.",
+    "The document declares PDF/A-4e.",
+    "The document declares PDF/A-4e, a different profile from the selection.",
+    "The document declares PDF/A-4f.",
+    "The document declares PDF/A-4f, a different profile from the selection.",
+    "The document declares PDF/UA-1.",
+    "The document declares PDF/UA-1, a different profile from the selection.",
+    "The document declares PDF/UA-2.",
+    "The document declares PDF/UA-2, a different profile from the selection."
+  ],
+  "formPercentHints": [
+    "Enter a percentage like 12% or a decimal like 0.12",
+    "Enter a percentage like 12% or a decimal like 0,12",
+    "Enter a percentage like %12 or a decimal like 0.12",
+    "Enter a percentage like %12 or a decimal like 0,12"
+  ],
+  "addSingleBookmark": [
+    "Add 1 bookmark"
+  ],
+  "worksheetSourceLimit": [
+    "Choose up to 1000 rows and 24 columns for this section."
+  ]
+}

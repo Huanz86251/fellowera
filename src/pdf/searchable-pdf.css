@@ -1,0 +1,98 @@
+.searchable-settings,.searchable-review { display: grid; gap: 10px; }
+.searchable-review { margin-top: 10px; }
+.searchable-inputs { display: grid; grid-template-columns: 1fr 1.2fr; gap: 9px; }
+.searchable-pdf-dialog .field :is(input,select) { font-size: 14px; }
+.searchable-settings > button { justify-self: start; }
+.searchable-mixed { align-items: flex-start; line-height: 1.45; }
+.searchable-progress {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 7px 12px;
+  color: #335846; background: #eef5ed; padding: 9px; border-radius: 7px;
+}
+.searchable-progress progress { width: 100%; accent-color: #287551; }
+.searchable-counts { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 12px; color: #285442; }
+.searchable-review-grid { display: grid; grid-template-columns: minmax(155px, .8fr) minmax(0, 1.4fr); gap: 9px; }
+.searchable-page-results { min-width: 0; display: grid; gap: 4px; align-content: start; }
+.searchable-page-results > button {
+  justify-content: space-between; gap: 6px; text-align: start; padding: 5px 7px;
+  font-size: 13px; white-space: normal;
+}
+.searchable-page-results > button > strong { white-space: nowrap; }
+.searchable-page-results > button > span { min-width: 0; overflow-wrap: anywhere; }
+.searchable-page-results > button[aria-current=true] { border-color: #79a98c; background: #e8f4e9; color: #184a32; }
+.searchable-page-results small { display: block; color: #754b21; }
+.searchable-limit { margin: 0; padding: 7px 9px; border-radius: 6px; background: #fff4df; color: #70461d; font-size: 13px; }
+.searchable-page-results .pagination { flex-wrap: wrap; }
+.searchable-preview { min-width: 0; min-height: 105px; border: 1px solid #cdded0; border-radius: 7px; background: #f1f6f0; padding: 9px; }
+.searchable-preview h3 { margin-bottom: 7px; font-size: 15px; }
+.searchable-preview p { margin: 0 0 5px; }
+.searchable-preview pre {
+  margin: 0; font: inherit; font-size: var(--reading-font); line-height: 1.52;
+  white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto; max-height: 190px; color: #1e3b31;
+}
+.searchable-pdf-dialog.has-word-review { width: min(1130px,calc(100vw - 26px)); max-width: none; }
+.has-word-review .searchable-review-grid { grid-template-columns: minmax(135px,170px) minmax(0,1fr); }
+.has-word-review .searchable-preview { padding: 11px; background: #f8fbf8; }
+.ocr-region-choice { max-width: 240px; margin: 8px 0; }
+.ocr-proofreading { margin-top: 9px; }
+.ocr-proof-tools { display: flex; flex-wrap: wrap; gap: 7px 12px; align-items: center; margin-bottom: 9px; }
+.ocr-word-search { display: flex; align-items: center; gap: 7px; flex: 1 1 180px; color: #4b6958; }
+.ocr-word-search input { width: 100%; min-width: 0; background: #fff; font-size: 14px; }
+.ocr-proof-tools .check-label { font-size: 13px; line-height: 1.4; }
+.ocr-uncertain-count { color: #754c20; font-variant-numeric: tabular-nums; }
+.ocr-proof-columns { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(245px,1fr); gap: 12px; align-items: start; }
+.ocr-image-panel { min-width: 0; }
+.ocr-image-tools { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin-bottom: 8px; }
+.ocr-image-tools > span { font-size: 13px; color: #4d6859; }
+.ocr-image-tools .button { font-size: 12px; padding: 5px 7px; }
+.ocr-original-image { display: block; position: relative; width: 100%; padding: 0; border-radius: 7px; overflow: hidden;
+  border: 1px solid #c8d9ca; background: #fff; cursor: crosshair; }
+.ocr-original-image img { display: block; width: 100%; height: auto; }
+.ocr-word-highlight { position: absolute; border: 2px solid #1d7656; background: #33b58019; box-shadow: 0 0 0 2px #ffffffab; pointer-events: none; }
+.ocr-image-error { min-height: 100px; padding: 8px; background: #fff; border-radius: 7px; }
+.ocr-current-word { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px;
+  color: #526b5b; font-size: 12px; font-variant-numeric: tabular-nums; }
+.searchable-pdf-dialog:dir(rtl) :is(.ocr-current-word, .searchable-review .page-control) .icon-button > svg {
+  transform: scaleX(-1);
+}
+.ocr-word-panel { min-width: 0; }
+.ocr-word-field { margin: 0; }
+.ocr-word-field input { margin-top: 4px; font-size: var(--reading-font) !important; background: #fff; }
+.ocr-word-origin { display: grid; gap: 5px; margin-top: 6px; }
+.ocr-word-origin small { font-size: 12px; color: #5e715f; overflow-wrap: anywhere; }
+.ocr-word-origin .button { justify-self: start; padding: 4px 6px; font-size: 12px; }
+.searchable-preview .ocr-edit-help { margin: 7px 0 9px; color: #657568; font-size: 12px; line-height: 1.45; }
+.ocr-word-list { display: flex; flex-wrap: wrap; align-content: start; gap: 5px; max-height: 190px; overflow-y: auto; padding: 3px; }
+.ocr-word-list > button { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; max-width: 100%; padding: 5px 7px;
+  font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; border-radius: 5px; border: 1px solid #d4dfd5; background: #fff; color: #324d3d; }
+.ocr-word-list > button.uncertain { border-color: #d6bd8d; }
+.ocr-word-list > button.chosen { border-color: #448766; background: #e5f3e9; box-shadow: 0 0 0 1px #448766; }
+.ocr-word-list > button small { color: #52705b; font-size: 10px; }
+.ocr-word-panel .pagination { flex-wrap: wrap; margin-top: 7px; }
+.ocr-full-text { margin-top: 10px; }
+.ocr-full-text summary { cursor: pointer; font-size: 13px; color: #406750; width: fit-content; }
+.ocr-full-text pre { margin-top: 8px; }
+.ocr-correction-count { margin-inline-end: auto; font-size: 13px; color: #28613e; }
+@media (max-width: 850px) {
+  .has-word-review .searchable-review-grid { grid-template-columns: 1fr; }
+  .has-word-review .searchable-page-results { display: flex; flex-wrap: wrap; align-items: flex-start; }
+  .has-word-review .searchable-page-results > button { flex: 1 1 145px; }
+  .has-word-review .searchable-page-results .pagination { width: 100%; }
+}
+@media (max-width: 580px) {
+  .searchable-inputs,.searchable-review-grid { grid-template-columns: 1fr; }
+  .searchable-pdf-dialog .field :is(input,select) { font-size: 16px; }
+  .searchable-pdf-dialog .dialog-actions {
+    position: sticky; bottom: 0; z-index: 1; margin-inline: -17px; padding: 7px 17px;
+    border-top: 1px solid #dbe9de; background: #fff;
+  }
+  .searchable-page-results { max-height: 166px; overflow: auto; }
+  .searchable-preview pre { max-height: 130px; }
+  .searchable-progress { grid-template-columns: minmax(0,1fr) auto; gap: 4px; }
+  .has-word-review .searchable-preview { padding: 8px; }
+  .ocr-proof-columns { grid-template-columns: minmax(0,1fr); gap: 9px; }
+  .ocr-word-search input { font-size: 16px; }
+  .ocr-word-list { max-height: 145px; }
+  .ocr-word-list > button { min-height: 38px; font-size: 15px; }
+  .ocr-image-tools .button { min-height: 38px; }
+  .ocr-correction-count { flex-basis: 100%; }
+}

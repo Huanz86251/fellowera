@@ -1,0 +1,132 @@
+.bookmark-transfer-dialog {
+  width: min(1080px, calc(100vw - 24px));
+  scroll-padding-block: 60px 92px;
+}
+.bookmark-transfer-dialog .dialog-body { display: grid; gap: 12px; padding: 18px; }
+.bookmark-transfer-dialog .dialog-heading {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin: -8px -18px 0;
+  padding: 8px 18px;
+  background: var(--panel);
+}
+.bookmark-transfer-dialog :is(p, .field) { margin: 0; }
+.bookmark-transfer-intake, .bookmark-transfer-intake details { min-width: 0; display: grid; gap: 9px; }
+.bookmark-transfer-intake .segmented, .bookmark-transfer-preview .segmented { width: fit-content; }
+.bookmark-transfer-intake summary { cursor: pointer; color: var(--muted); }
+.bookmark-transfer-filename { min-width: 0; overflow-wrap: anywhere; color: var(--muted); }
+.bookmark-transfer-actions, .bookmark-transfer-alternatives { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+.bookmark-transfer-range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  padding-block: 8px;
+  max-width: 490px;
+}
+.bookmark-transfer-dialog :is(input:not([type=checkbox]), select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 41px;
+  color: var(--ink);
+  font: inherit;
+}
+.bookmark-transfer-range input, .bookmark-transfer-policy select {
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: var(--panel);
+}
+.bookmark-transfer-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: center;
+  border-radius: 8px;
+  padding: 9px 12px;
+  color: var(--muted);
+  background: var(--surface);
+}
+.bookmark-transfer-summary strong { color: var(--ink); }
+.bookmark-transfer-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.bookmark-transfer-list, .bookmark-transfer-preview, .bookmark-transfer-destination {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+.bookmark-transfer-list, .bookmark-transfer-preview {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px;
+}
+.bookmark-transfer-list .pdf-bookmark-list {
+  max-height: min(53vh, 440px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.bookmark-transfer-list .pdf-bookmark-row { min-height: 48px; }
+.bookmark-transfer-list .pdf-bookmark-name { min-height: 44px; }
+.bookmark-transfer-list .pdf-bookmark-detail { display: grid; gap: 3px; -webkit-line-clamp: unset; }
+.bookmark-transfer-list .pdf-bookmark-detail svg { display: none; }
+.bookmark-transfer-list .pdf-bookmark-detail small {
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.bookmark-transfer-choice {
+  width: 30px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  cursor: pointer;
+}
+.bookmark-transfer-dialog input[type=checkbox] { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
+.bookmark-transfer-preview h3 { font-size: 16px; overflow-wrap: anywhere; margin: 0; }
+.bookmark-transfer-url { overflow-wrap: anywhere; }
+.bookmark-transfer-preview .pdf-placement-preview { justify-items: center; }
+.bookmark-transfer-dialog .pdf-page-jump p { margin-block: 5px; }
+.bookmark-transfer-pin, .bookmark-transfer-mark { position: absolute; pointer-events: none; }
+.bookmark-transfer-pin {
+  color: #237955;
+  margin: -24px 0 0 -10px;
+  background: #fff;
+  border: 1px solid #247550;
+  border-radius: 7px;
+  padding: 2px;
+}
+.bookmark-transfer-mark { border: 2px solid #237955; outline: 1px solid #fff; background: #43c88b25; }
+.bookmark-transfer-policy { min-width: 0; display: grid; gap: 6px; max-width: 510px; }
+.bookmark-transfer-confirm { display: flex; gap: 9px; align-items: center; min-height: 44px; }
+.bookmark-transfer-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  flex-wrap: wrap;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  margin: 0 -18px -8px;
+  padding: 9px 18px 4px;
+}
+.bookmark-transfer-footer .button { min-height: 44px; }
+.bookmark-transfer-footer .bookmark-transfer-back { display: none; }
+
+@media (max-width: 680px) {
+  .bookmark-transfer-review { grid-template-columns: minmax(0, 1fr); }
+  .bookmark-transfer-dialog:not(.reviewing-destination) .bookmark-transfer-preview,
+  .bookmark-transfer-dialog.reviewing-destination :is(.bookmark-transfer-intake, .bookmark-transfer-list,
+    .bookmark-transfer-summary, .bookmark-transfer-policy, .dialog-heading + p) { display: none; }
+  .bookmark-transfer-dialog.reviewing-destination .bookmark-transfer-back { display: inline-flex; }
+  .bookmark-transfer-dialog :is(.segmented button, .bookmark-transfer-actions .button, .bookmark-transfer-alternatives .button,
+    .pdf-page-jump button, .pdf-bookmark-row .icon-button) { min-height: 44px; }
+  .bookmark-transfer-list .pdf-bookmark-list { max-height: 42dvh; }
+  .bookmark-transfer-choice { width: 38px; }
+  .bookmark-transfer-footer > .button { flex: 1 1 auto; }
+}

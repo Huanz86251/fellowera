@@ -1,0 +1,163 @@
+.pdf-page-import-dialog.wide { width: min(1120px, calc(100vw - 26px)); max-width: none; scroll-padding-block: 66px 76px; }
+.pdf-page-import-dialog .dialog-heading { position: sticky; top: 0; z-index: 4; padding-block: 5px; background: #fff; }
+.pdf-page-import-dialog .dialog-actions { position: sticky; bottom: -1px; z-index: 3; background: #fff; padding-block: 12px 3px; border-top: 1px solid #dbe7df; }
+.page-import-intake { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 11px; margin-block: 14px; border: 1px dashed #bad0c0; border-radius: 10px; background: #f4f8f5; }
+.page-import-intake > span { font-size: 14px; color: #496353; }
+.page-import-order-mode { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 14px; }
+.page-import-order-mode .segmented { min-width: 0; max-width: 100%; }
+.page-import-order-mode .segmented button { min-height: 42px; }
+.page-import-order-mode p { flex: 1 1 230px; margin: 0; font-size: 14px; line-height: 1.5; }
+.page-import-workspace { display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.page-import-sources { display: grid; gap: 7px; padding: 0; margin: 0; list-style: none; max-height: 52dvh; overflow: auto; }
+.page-import-sources li { display: flex; gap: 6px; align-items: center; padding: 7px; border: 1px solid #dce5dd; border-radius: 9px; background: #f8fbf8; }
+.page-import-sources li:has(.page-import-layer-note) { flex-wrap: wrap; }
+.page-import-layer-note { flex-basis: 100%; color: #4d6757; overflow-wrap: anywhere; }
+.page-import-sources .current { border-color: #579b75; background: #e9f4eb; }
+.page-import-grip { display: grid; place-items: center; flex: none; min-width: 22px; min-height: 36px; color: #557061; cursor: grab; }
+.page-import-grip:active { cursor: grabbing; }
+.page-import-source { min-width: 0; flex: 1; min-height: 42px; padding: 4px 6px; color: inherit; text-align: start; border: 0; background: transparent; cursor: pointer; }
+.page-import-source strong, .page-import-source small { display: block; overflow-wrap: anywhere; }
+.page-import-source small { margin-top: 5px; color: #4d6757; }
+.page-import-order { display: flex; flex-direction: column; }
+.page-import-order .icon-button { min-width: 32px; min-height: 32px; }
+.page-import-source-detail { min-width: 0; border: 1px solid #dce5dd; border-radius: 10px; padding: 12px; }
+.page-import-outline { margin-bottom: 10px; border: 1px solid #dce5dd; border-radius: 8px; background: #f8fbf8; }
+.page-import-outline > summary { min-height: 40px; padding: 10px 12px; cursor: pointer; }
+.page-import-outline > summary svg { display: inline-block; margin-inline: 5px 7px; vertical-align: -2px; }
+.page-import-outline > summary small { margin-inline-start: 6px; color: #4d6757; }
+.page-import-outline .pdf-bookmarks { max-height: min(280px, 35dvh); overflow: auto; padding: 0 8px 8px; }
+.page-import-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.page-import-controls .page-organizer-range { flex: 1 1 220px; min-width: 0; }
+.page-import-controls input, .page-import-target input { min-height: 42px; font-size: 16px; }
+.page-import-order-note, .page-import-note { margin-block: 8px; font-size: 14px; line-height: 1.5; }
+.page-import-grid { margin-top: 10px; }
+.page-import-source-detail .pagination { margin-top: 9px; }
+.page-import-full .edit-page-symbol { width: 100%; height: min(52dvh, 530px); margin-top: 12px;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.page-import-full .edit-page-symbol img { width: 100%; height: 100%; object-fit: contain; }
+.page-import-target { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-block: 12px; padding: 12px; border-radius: 9px; background: #f1f7f2; }
+.page-import-target > div { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.page-import-target p { margin: 5px 0 0; font-size: 14px; }
+.page-import-target .field { margin: 0; }
+.page-import-target input { width: 8ch; }
+.page-import-bookmark-setting { display: flex; align-items: end; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.page-import-bookmark-setting .field { min-width: 0; max-width: 100%; margin: 0; }
+.page-import-bookmark-setting select { min-height: 42px; max-width: 100%; font-size: 16px; }
+.page-import-bookmark-setting p { margin: 0 0 8px; font-size: 14px; }
+.page-import-tag-setting { margin-bottom: 14px; padding: 9px 12px; border: 1px solid #dce5dd; border-radius: 8px; }
+.page-import-tag-setting label { display: flex; min-height: 34px; align-items: center; gap: 9px; }
+.page-import-tag-setting label input { flex: none; width: 16px; height: 16px; accent-color: #2c7754; }
+.page-import-tag-setting p { margin: 2px 0; font-size: 14px; }
+.page-import-error { white-space: pre-line; overflow-wrap: anywhere; }
+.page-replacement-plan { margin-block: 14px; padding: 12px; border: 1px solid #d4e2d8; border-radius: 10px; background: #f5f9f6; }
+.page-replacement-plan header, .page-replacement-plan header > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
+.page-replacement-plan header { justify-content: space-between; }
+.page-replacement-plan header span, .page-replacement-plan p { font-size: 14px; overflow-wrap: anywhere; }
+.page-replacement-plan header > div span { color: #4d6757; }
+.page-replacement-plan p { margin: 6px 0 10px; line-height: 1.45; }
+.page-replacement-plan ol { list-style: none; padding: 0; margin: 0; }
+.page-replacement-plan li { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 3fr);
+  align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid #e0ebe3; }
+.page-replacement-plan li .button { justify-self: start; min-width: 0; max-width: 100%; text-align: start; white-space: normal; }
+.page-replacement-plan li .button span { min-width: 0; overflow-wrap: anywhere; }
+.page-replacement-plan li .button svg { flex: none; }
+.page-replacement-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.page-replacement-compare figure { min-width: 0; margin: 10px 0 0; overflow-wrap: anywhere; }
+.page-replacement-compare figcaption { font-size: 14px; color: #496353; }
+.page-replacement-compare .edit-page-symbol { height: min(42dvh, 410px); margin-top: 7px; }
+.pdf-replacement-overview > .page-organizer-range { margin-block: 8px; }
+.page-import-target > [role=status] { flex: 1 0 100%; margin: 0; }
+.pdf-combine-dialog .page-import-bookmark-setting { margin-top: 14px; }
+.pdf-combine-dialog .page-import-order { flex-direction: row; }
+.page-import-summary { margin-inline-end: auto; align-self: center; color: #456353; font-size: 14px; }
+@media (min-width: 691px) {
+  .pdf-combine-dialog .page-import-workspace { grid-template-columns: minmax(232px, 282px) minmax(0, 1fr); }
+  .pdf-combine-dialog .page-import-workspace > aside { position: sticky; top: 48px; }
+}
+.page-import-generated-placement { display: flex; align-items: end; flex-wrap: wrap; gap: 10px 14px; margin: 14px 0;
+  padding: 10px 12px; min-width: 0; border: 1px solid #dce5dd; border-radius: 8px; background: #f5f8f6; }
+.page-import-generated-placement .field { margin: 0; min-width: 0; }
+.page-import-generated-placement select { width: min(100%, 28rem); }
+.page-import-generated-placement input { width: 9ch; }
+.page-import-generated-placement select, .page-import-generated-placement input { min-height: 42px; font-size: 16px; }
+.page-import-generated-placement p { flex-basis: 100%; margin: 0; font-size: 14px; }
+.page-import-worksheet-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 12px; }
+.page-import-worksheet-fields .field, .page-import-worksheet-fields p { min-width: 0; margin: 0; }
+.page-import-worksheet-fields p, .page-import-worksheet-actions { grid-column: 1 / -1; }
+.page-import-worksheet-fields select, .page-import-worksheet-fields input:not([type="checkbox"]) { width: 100%; min-height: 44px; font-size: 16px; }
+.page-import-worksheet-actions { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 9px 14px; }
+.page-import-worksheet-actions .field { flex: 0 1 12rem; }
+.page-import-worksheet-header { min-height: 44px; display: flex; align-items: center; gap: 8px; }
+.page-import-worksheet-header input { inline-size: 16px; block-size: 16px; flex: none; accent-color: #2c7754; }
+.page-import-cell-sample { max-width: 100%; margin-top: 12px; overflow: auto; border: 1px solid #dce5dd; border-radius: 8px; }
+.page-import-cell-sample table { width: 100%; border-collapse: collapse; text-align: start; font-size: 14px; }
+.page-import-cell-sample caption { text-align: start; padding: 8px 10px; color: #456353; }
+.page-import-cell-sample th, .page-import-cell-sample td { padding: 6px 10px; border-top: 1px solid #e0e9e3; text-align: start; }
+.page-import-cell-sample th { background: #f3f8f4; }
+.page-import-cell-sample td { min-width: 6ch; max-width: 20ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-import-worksheet .generated-pdf-preview { margin-block: 12px 0; padding-top: 7px; border-top: 1px solid #dce5dd; }
+.page-import-assembly-order { margin-block: 14px; border: 1px solid #dce5dd; border-radius: 8px; background: #f8fbf8; }
+.page-import-assembly-order summary { padding: 11px 13px; cursor: pointer; font-weight: 600; }
+.page-import-assembly-order ol { list-style: none; margin: 0; padding: 0 13px 10px; max-height: 190px; overflow: auto; }
+.page-import-assembly-order li { display: grid; grid-template-columns: minmax(6rem, auto) minmax(0, 1fr);
+  gap: 8px; padding-block: 7px; border-top: 1px solid #e0e9e3; font-size: 14px; overflow-wrap: anywhere; }
+.page-import-assembly-order li > :first-child { color: #466255; }
+.page-import-assembly-order small { display: block; color: #466255; }
+.page-import-assembly-order svg { margin-inline-end: 7px; vertical-align: -2px; }
+.page-import-alternate-source { display: flex; align-items: end; flex-wrap: wrap; gap: 8px 14px; margin: 0 0 12px;
+  padding: 10px 12px; min-width: 0; border: 1px solid #dce5dd; border-radius: 8px; background: #f5f8f6; }
+.page-import-alternate-source .field { min-width: 0; margin: 0; }
+.page-import-alternate-source select, .page-import-alternate-source input { min-height: 44px; font-size: 16px; }
+.page-import-alternate-source input { width: 10ch; }
+.page-import-alternating-order ol { max-height: none; }
+.page-import-alternating-order li .button { justify-self: start; width: 100%; max-width: 100%; min-width: 0;
+  min-height: 44px; text-align: start; white-space: normal; }
+.page-import-alternating-order li .button svg { flex: none; }
+.page-import-alternating-order li .button span { min-width: 0; overflow-wrap: anywhere; }
+.page-import-alternating-order .pagination { margin: 0 13px 10px; }
+.page-import-trailing { list-style: none; padding: 0 13px; margin: 0 0 7px; color: #456353; }
+.page-import-trailing li { display: block; padding: 6px 8px; background: #eaf3ed; border-radius: 6px; border: 0; }
+@media (min-width: 691px) {
+  .page-import-alternating-order ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
+}
+.pdf-combine-summary { display: flex; align-items: baseline; gap: 7px 16px; flex-wrap: wrap; margin-block: 14px; }
+.pdf-combine-summary span { color: var(--muted); }
+.pdf-combine-filename { width: min(100%, 30rem); margin-block: 12px; }
+.pdf-combine-filename input { font-size: 16px; }
+.pdf-combine-preview { margin-bottom: 12px; }
+.pdf-combine-preview figure { margin: 0; }
+.pdf-combine-preview .photo-preview-window { display: grid; place-items: center; min-height: 140px; max-height: min(52dvh, 530px);
+  padding: clamp(8px, 1.5vw, 20px); border: 1px solid #d7dfdc; border-radius: 10px; background: #e9eeec; }
+.pdf-combine-preview .photo-preview-window > img { width: auto; height: auto; max-width: 100%; max-height: min(44dvh, 460px);
+  border-radius: 1px; box-shadow: 0 2px 12px #25372f24; }
+.pdf-combine-preview .photo-preview-window.zoomed { display: block; }
+.pdf-combine-preview .photo-preview-window.zoomed > img { width: 200%; max-width: none; max-height: none; }
+.pdf-combine-preview figcaption { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+  gap: 8px; padding-block: 8px; font-size: 14px; }
+.pdf-combine-preview figcaption > span { min-width: 0; overflow-wrap: anywhere; }
+.pdf-combine-preview figcaption .button { max-width: 100%; white-space: normal; }
+@media (max-width: 690px) {
+  .page-import-workspace { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .page-import-sources { max-height: 190px; }
+  .page-import-order { flex-direction: row; }
+  .page-import-order .icon-button { min-width: 39px; min-height: 39px; }
+  .page-import-source-detail { padding: 8px; }
+  .page-import-source-detail .page-import-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .page-import-grid .page-overview-inspect { min-height: 44px; }
+  .page-replacement-compare { grid-template-columns: minmax(0, 1fr); }
+  :is(.pdf-replacement-dialog, .pdf-insertion-dialog) :is(.button, .page-import-order .icon-button),
+  .pdf-replacement-overview :is(.button.primary, .page-organizer-range .button) { min-height: 44px; }
+  :is(.pdf-replacement-dialog, .pdf-insertion-dialog) .page-import-order .icon-button { min-width: 44px; }
+  :is(.pdf-replacement-dialog, .pdf-insertion-dialog) .button { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .pdf-insertion-dialog :is(.page-import-controls input, .page-import-target input, .page-import-source,
+    .page-import-outline > summary, .page-import-bookmark-setting select) { min-height: 44px; }
+  .pdf-combine-dialog .page-import-order .icon-button, .pdf-combine-review .dialog-actions .button { min-height: 44px; }
+}
+@media (max-width: 420px) {
+  .page-import-worksheet-fields { grid-template-columns: minmax(0, 1fr); }
+  .page-import-worksheet-actions { align-items: stretch; flex-direction: column; }
+  .page-import-worksheet-actions .field { flex-basis: auto; }
+}
+
+.pdf-combine-dialog .page-import-workspace.single-source { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+.pdf-combine-dialog .page-import-workspace.single-source > aside { position: static; }

@@ -1,0 +1,323 @@
+dialog.latex-cloud-version-history {
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--canvas);
+  overflow: hidden;
+}
+
+.latex-cloud-version-history > .dialog-body {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  padding: 0;
+}
+
+.latex-cloud-version-history .dialog-heading {
+  flex: none;
+  margin: 0;
+  padding: 12px clamp(14px, 2.4vw, 32px);
+  background: var(--panel);
+}
+
+.latex-cloud-version-history .dialog-heading h2 { margin: 0; }
+.latex-cloud-version-history .dialog-heading .icon-button { inline-size: 40px; min-block-size: 40px; }
+.latex-cloud-version-history > .dialog-body > p {
+  margin: 0;
+  padding: 0 clamp(14px, 2.4vw, 32px) 12px;
+  border-block-end: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.latex-cloud-history-feedback {
+  display: flex;
+  flex: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px clamp(14px, 2.4vw, 32px);
+  border-block-end: 1px solid var(--border);
+  background: var(--selected);
+  overflow-wrap: anywhere;
+}
+
+.latex-cloud-history-feedback p,
+.latex-cloud-history-feedback p.error-text { margin: 0; }
+.latex-cloud-history-feedback .latex-account-project-actions { align-items: center; }
+
+.latex-cloud-history-workspace {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: clamp(248px, 27vw, 358px) minmax(0, 1fr);
+  min-block-size: 0;
+}
+
+.latex-cloud-history-timeline {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+  border-inline-end: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.latex-cloud-history-timeline > header,
+.latex-cloud-history-downloads,
+.latex-cloud-history-options {
+  display: flex;
+  flex: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.latex-cloud-history-timeline > header {
+  justify-content: space-between;
+  padding: 14px 16px 10px;
+}
+
+.latex-cloud-history-timeline h3 { margin: 0; font-size: 14px; }
+.latex-cloud-version-history .button { min-block-size: 36px; white-space: normal; }
+.latex-cloud-version-history .button svg { flex: none; }
+
+.latex-cloud-history-filter {
+  display: grid;
+  flex: none;
+  gap: 8px;
+  padding: 0 16px 12px;
+}
+
+.latex-cloud-history-filter > label { display: grid; gap: 5px; min-inline-size: 0; font-size: 13px; }
+.latex-cloud-history-filter select { inline-size: 100%; min-inline-size: 0; min-block-size: 36px; }
+.latex-cloud-history-filter > .button { justify-self: start; }
+
+.latex-cloud-history-rows { flex: 1 1 auto; min-block-size: 0; overflow: auto; padding: 0 12px 12px; }
+.latex-cloud-history-rows ol { display: grid; gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; }
+.latex-cloud-history-rows li > button {
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+  inline-size: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: inherit;
+  background: var(--panel);
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.latex-cloud-history-rows li > button:hover { border-color: var(--latex-control); }
+.latex-cloud-history-rows li > button[aria-pressed=true] {
+  border-color: var(--accent);
+  background: var(--selected);
+}
+
+.latex-cloud-history-rows li > button > span { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.latex-cloud-history-rows time, .latex-cloud-history-head, .latex-cloud-history-saver { color: var(--muted); font-size: 12px; }
+.latex-cloud-history-head { color: var(--accent); }
+.latex-cloud-history-version-label {
+  max-inline-size: 100%;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--selected);
+  font-size: 12px;
+}
+
+.latex-cloud-history-downloads {
+  padding: 10px 12px;
+  border-block-start: 1px solid var(--border);
+}
+
+.latex-cloud-history-downloads > strong {
+  flex: 1 0 100%;
+  font-size: 13px;
+}
+
+.latex-cloud-history-label-editor {
+  display: grid;
+  flex: none;
+  gap: 8px;
+  max-block-size: 48dvh;
+  padding: 10px 12px;
+  border-block-start: 1px solid var(--border);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.latex-cloud-history-label-editor > label { display: grid; gap: 5px; min-inline-size: 0; font-size: 13px; }
+.latex-cloud-history-label-editor input { inline-size: 100%; min-inline-size: 0; min-block-size: 36px; }
+.latex-cloud-history-label-editor p, .latex-cloud-history-label-editor dl, .latex-cloud-history-label-editor dd { margin: 0; }
+.latex-cloud-history-label-feedback dl { margin-block-start: 4px; }
+.latex-cloud-history-label-feedback dt { font-weight: 600; }
+
+.latex-cloud-history-label-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.latex-cloud-history-label-status { margin: 0; padding: 0 12px 8px; color: var(--accent); }
+
+.latex-cloud-history-content {
+  --history-top: 18px;
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: var(--history-top) clamp(14px, 2.5vw, 36px) 24px;
+  overflow: auto;
+}
+
+.latex-cloud-history-options {
+  align-items: end;
+  gap: 8px 12px;
+  margin-block-end: 20px;
+  padding-block-end: 16px;
+  border-block-end: 1px solid var(--border);
+}
+
+.latex-cloud-history-options > label {
+  display: grid;
+  gap: 5px;
+  flex: 0 1 14rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  font-size: 13px;
+}
+
+.latex-cloud-history-options select { inline-size: 100%; min-inline-size: 0; min-block-size: 36px; }
+.latex-cloud-history-content .latex-version-compare { margin: 0; }
+.latex-cloud-history-content .latex-diff { max-block-size: none; overflow: visible; }
+.latex-cloud-history-content .latex-diff pre { direction: ltr; text-align: start; }
+
+.latex-history-steps {
+  position: sticky;
+  inset-block-start: calc(-1 * var(--history-top));
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 10px;
+  border-block-end: 1px solid var(--border);
+  background: var(--panel);
+  font-size: 13px;
+}
+
+.latex-history-steps > bdi:first-child {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--mono);
+}
+.latex-history-steps > [role=status] { font-variant-numeric: tabular-nums; }
+.latex-history-steps [aria-disabled=true] { opacity: .45; cursor: default; }
+.latex-version-hunk[aria-current=step] .diff-location {
+  border-inline-start: 3px solid var(--accent);
+  background: var(--selected);
+}
+
+.latex-restore-pager {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  flex: 1 0 100%;
+  min-inline-size: 0;
+  padding-inline: 10px;
+  background: var(--panel);
+  border-block-end: 1px solid var(--border);
+}
+.latex-restore-pager .pagination { border-block-start: none; }
+.latex-restore-file-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  flex: 1 0 100%;
+  min-inline-size: 0;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.latex-cloud-history-content .latex-restore-file-heading {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  padding-block: 4px;
+  background: var(--panel);
+  border-block-end: 1px solid var(--border);
+}
+.latex-restore-file-heading .latex-restore-pager {
+  position: static;
+  border: none;
+  background: var(--latex-info-background);
+}
+
+.latex-restore-line {
+  display: grid;
+  grid-template-columns: minmax(6rem, 20%) minmax(0, 1fr);
+  align-items: baseline;
+  flex: 1 0 100%;
+  gap: 8px;
+  padding-block: 6px;
+}
+.latex-restore-line + .latex-restore-line { border-block-start: 1px solid var(--border); }
+.latex-restore-line > span { font-size: 0.85em; font-variant-numeric: tabular-nums; }
+.latex-restore-line .latex-restore-excerpt { margin: 0; border: 0; padding: 0; }
+
+.latex-cloud-history-content .latex-version-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 36px;
+  cursor: pointer;
+}
+
+.latex-cloud-history-content .latex-version-check input {
+  flex: none;
+  inline-size: 17px;
+  block-size: 17px;
+  margin: 0;
+}
+
+.latex-cloud-history-content .latex-version-fragment { padding: 0; border-color: var(--border); }
+.latex-cloud-history-content .latex-version-fragment:has(:checked) { border-color: var(--accent); background: var(--selected); }
+.latex-cloud-history-content .latex-version-fragment > label { padding: 4px 10px; }
+.latex-restore-pair {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.latex-restore-pair code { margin-inline-start: 4px; font: 600 13px var(--mono); color: var(--ink); white-space: pre-wrap; }
+.latex-restore-pair span:last-child code { color: var(--accent); }
+.latex-restore-pair:dir(rtl) svg { transform: scaleX(-1); }
+
+.latex-cloud-history-content .latex-version-confirm { max-inline-size: 52rem; }
+.latex-cloud-history-content .latex-version-confirm .dialog-actions { flex-wrap: wrap; }
+
+@media (max-width: 680px) {
+  .latex-cloud-version-history > .dialog-body { overflow: auto; }
+  .latex-cloud-history-workspace { flex: none; grid-template-columns: minmax(0, 1fr); }
+  .latex-cloud-history-timeline { border-inline-end: 0; border-block-end: 1px solid var(--border); }
+  .latex-cloud-history-rows { max-block-size: min(38dvh, 19rem); }
+  .latex-cloud-history-content { overflow: visible; --history-top: 0px; }
+  .latex-cloud-history-options > label { flex: 1 1 9rem; }
+}
+
+@media (pointer: coarse) {
+  .latex-cloud-version-history .dialog-heading .icon-button,
+  .latex-cloud-version-history .button,
+  .latex-cloud-history-filter select,
+  .latex-cloud-history-label-editor input,
+  .latex-cloud-history-content .latex-version-check,
+  .latex-cloud-history-options select { min-block-size: 44px; }
+}

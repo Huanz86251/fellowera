@@ -1,0 +1,9 @@
+# GlyphTeX XeLaTeX runtime for SyncTeX
+
+The WebAssembly executable is built from GlyphTeX commit 65bd4ae302c60c13cebeb668495b44529077653a (tex-engine-v0.1.6) with Tectonic commit d7f3275adf6b501fc21122a1873912e970bf52ba and the [two-file source patch](source.patch). The included input names identify keys under /glyphtex-vfs/ in the compiler’s in-memory filesystem. Generated files that shadow a project path receive no project input identity.
+
+To build, check out the pinned GlyphTeX commit with recursive submodules and apply the patch from the repository root with git apply. Use Rust 1.94.0 with rust-src and the wasm32-unknown-emscripten target, Emscripten 5.0.2, CMake and pkg-config. Run the upstream crates/tectonic-wasm/scripts/build-wasm.sh from a Linux build environment with the activated SDK. The pinned Cargo.lock has SHA-256 bd15de764f797eaa43decd86c4919959d3f4fbdd5fdf69626645583f1b01bb68. The browser loads the rebuilt executable with the original GlyphTeX 0.1.6 wrapper, base archive and optional package archives.
+
+The distributed WebAssembly file is 3,661,769 bytes with SHA-256 d89f8396cc6c80b004212353c7226e3bd12eeaf0d423dea4fb466c1af46c5598.
+
+The compiler and its linked components retain their respective licenses. Portions are copyright by The FreeType Project and SIL International. The source locations and [license notices](LICENSES.txt) are available here. [GlyphTeX and build recipe](https://github.com/kanakkholwal/glyphtex/tree/65bd4ae302c60c13cebeb668495b44529077653a/crates/tectonic-wasm) · [Tectonic source](https://github.com/tectonic-typesetting/tectonic/tree/d7f3275adf6b501fc21122a1873912e970bf52ba) · [Emscripten toolchain](https://github.com/emscripten-core/emscripten/releases/tag/5.0.2) · [Graphite2 source](https://github.com/silnrsi/graphite/tree/1.3.14)

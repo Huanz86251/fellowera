@@ -1,0 +1,15 @@
+.page-review-dialog .dialog-heading, .page-review-actions {
+  position: sticky;
+  z-index: 3;
+  padding-block: 8px;
+  background: #fff;
+}
+.page-review-dialog .dialog-heading { top: 0; }
+.page-review-actions { bottom: -1px; border-top: 1px solid #dce7df; }
+.page-review-actions > span { margin-inline-end: auto; color: #425c4e; font-size: 13px; font-weight: 600; }
+@media (max-width: 660px) {
+  .page-review-dialog .dialog-body { padding: 10px; }
+  .page-review-dialog .dialog-heading .icon-button { width: 44px; min-height: 44px; }
+  .page-review-actions > span { flex-basis: 100%; }
+  .page-review-actions .button { min-height: 44px; }
+}

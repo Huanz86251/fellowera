@@ -1,0 +1,38 @@
+@import './signature-cjk.css';
+
+/* All faces share the normal weight so their Unicode ranges form a single family. */
+@font-face {
+  font-family: "Strata Signing Script";
+  src: url("/engines/pdf-signature/Dancing-Script.woff") format("woff");
+  unicode-range: U+0000-02FF, U+0300-036F, U+1D00-1DBF, U+1E00-1EFF, U+2000-206F, U+20A0-20CF, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Strata Signing Script";
+  src: url("/engines/pdf-signature/Caveat.woff2") format("woff2");
+  unicode-range: U+0400-052F, U+1C80-1C8F, U+2DE0-2DFF, U+A640-A69F;
+}
+
+@font-face {
+  font-family: "Strata Signing Script";
+  src: url("/engines/pdf-signature/Nanum-Pen-Script.woff") format("woff");
+  unicode-range: U+1100-11FF, U+3130-318F, U+A960-A97F, U+AC00-D7FF;
+}
+
+@font-face {
+  font-family: "Strata Signing Script";
+  src: url("/engines/pdf-signature/Aref-Ruqaa.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+@font-face {
+  font-family: "Strata Signing Script";
+  src: url("/engines/pdf-signature/Kalam.woff2") format("woff2");
+  unicode-range: U+0900-097F, U+200C-200D, U+A8E0-A8FF;
+}
+
+@font-face {
+  font-family: "Strata Signing Print CJK";
+  src: url("/engines/pdf-edit/NotoSansCJKsc-Regular.otf") format("opentype");
+  unicode-range: U+1100-11FF, U+2E80-31FF, U+3400-9FFF, U+A960-A97F, U+AC00-D7FF, U+F900-FAFF, U+FF00-FFEF, U+20000-323AF;
+}

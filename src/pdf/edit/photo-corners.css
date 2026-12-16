@@ -1,0 +1,74 @@
+.photo-intake { padding: 9px 10px; border: 1px dashed #9ebeaa; border-radius: 9px; background: #f5faf5; }
+.photo-intake-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.photo-previews { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin: 10px 0; }
+.photo-previews figure { display: grid; grid-template-rows: minmax(96px,min(30dvh,235px)) auto; margin: 0; overflow: hidden;
+  border: 1px solid #d1e2d5; border-radius: 9px; background: #f4f8f2; text-align: center; }
+.photo-previews img { width: 100%; height: 100%; object-fit: contain; grid-row: 1; }
+.photo-previews figcaption { grid-row: 2; text-align: center; padding: 6px; background: #fff; color: #3e6657; font-size: 13px; }
+.photo-sliders { min-width: 0; display: grid; gap: 5px 11px; grid-template-columns: repeat(3,minmax(0,1fr)); border: 0; padding: 0; margin: 5px 0; }
+.photo-sliders .check-label { grid-column: 1/-1; }
+.photo-range span { display: flex; justify-content: space-between; color: #315748; }
+.photo-range input { min-width: 0; width: 100%; accent-color: #338969; }
+.photo-range small { color: #527266; line-height: 1.34; }
+.photo-dialog .dialog-actions{position:sticky;bottom:-1px;background:#fff;padding-block:10px 4px;z-index:4}
+.photo-dialog .dialog-heading{position:sticky;top:0;background:#fff;z-index:5;padding-block:3px}
+.photo-dialog .dialog-heading .icon-button{min-width:36px;min-height:36px}
+.photo-preview-window{min-height:0;overflow:auto;overscroll-behavior:contain;grid-row:1}
+.photo-preview-window>img{display:block;width:100%;height:100%;object-fit:contain}
+.photo-preview-window.zoomed>img{width:200%;height:auto;max-width:none;max-height:none;object-fit:initial}
+.photo-dialog .photo-previews figcaption,.photo-corner-result figcaption{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.photo-dialog figcaption .button{font-size:12px;padding:5px 7px;min-height:32px}
+.photo-perspective{margin-block:12px;border:1px solid #d3e2d8;border-radius:12px;background:#f6faf7;padding:12px}
+.photo-crop-heading,.photo-corner-zoom,.photo-corner-values{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.photo-crop-heading .check-label{font-weight:650;margin:0 auto 0 0}
+.photo-corner-hint{font-size:14px;line-height:1.55;color:#456252;margin-block:10px}
+.photo-corner-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(170px,1fr);gap:14px}
+.photo-corner-layout>*{min-width:0}
+.photo-corner-zoom{justify-content:space-between;font-size:13px;color:#446452;margin-bottom:7px;background:#f6faf7;position:sticky;top:48px;z-index:3;padding-block:4px}
+.photo-corner-canvas{position:relative;border:1px solid #c8dcd0;border-radius:8px;background:#dae5de}
+.photo-corner-scroll{padding:25px;max-height:min(44dvh,460px);overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.photo-corner-paper{position:relative;margin-inline:auto}
+.photo-corner-paper>img{display:block;width:100%;height:auto;user-select:none}
+.photo-corner-outline{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.photo-corner-outline path{fill:#12302566}
+.photo-corner-outline polygon{stroke:#35c884;stroke-width:2;fill:transparent}
+.photo-corner-handle{position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;min-width:44px;min-height:44px;border:2px solid #358264;
+ border-radius:50%;background:#fff;color:#1e6145;font-size:16px;font-weight:750;box-shadow:0 2px 8px #132b3540;touch-action:none;cursor:move;z-index:2}
+.photo-corner-handle.active{background:#c8f6de;outline:3px solid #fff9;outline-offset:2px}
+.photo-corner-handle:focus-visible{outline:3px solid #2c5fb8;outline-offset:3px}
+.photo-corner-loupe{position:absolute;top:9px;right:9px;width:94px;height:94px;border:2px solid #fff;border-radius:10px;background:#fff;box-shadow:0 2px 10px #162e3440;pointer-events:none;z-index:3}
+.photo-corner-loupe.on-left{right:auto;left:9px}
+.photo-corner-loupe path{stroke:#1f945a;stroke-width:1;fill:none}
+.photo-corner-selector{margin-top:10px}
+.photo-corner-selector .segmented{display:flex;flex-wrap:wrap;margin:0}
+.photo-corner-selector .segmented button{flex:1 1 7em;min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;font-size:13px}
+.photo-corner-values{margin-top:9px;align-items:flex-end}
+.photo-corner-coordinate{flex:1;min-width:95px;margin:0}
+.photo-corner-zoom .button,.photo-corner-values .button{min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.photo-corner-zoom .button svg,.photo-corner-values .button svg{flex-shrink:0}
+.photo-corner-values .button{margin-bottom:1px}
+.photo-corner-coordinate input{width:100%;min-width:0;font-variant-numeric:tabular-nums}
+.photo-corner-result>figure{margin:0 0 12px;border:1px solid #d0e1d5;border-radius:8px;background:#edf3ed;overflow:hidden;text-align:center}
+.photo-corner-result .photo-preview-window{height:min(36dvh,355px)}
+.photo-corner-result figcaption{padding:7px;font-size:13px;background:#fff;color:#3e6657}
+.photo-corner-result .field{margin-block:10px 6px}
+.photo-corner-result small{display:block;font-size:13px;line-height:1.5;color:#527366}
+.photo-preview-status{min-height:22px;font-size:13px;color:#527366;margin:5px 0}
+@media(max-width:700px){
+ .photo-perspective{padding:9px}
+ .photo-corner-layout{grid-template-columns:minmax(0,1fr)}
+ .photo-corner-result .photo-preview-window{height:220px}
+ .photo-corner-scroll{max-height:430px}
+ .photo-corner-values .button{flex-basis:100%}
+ .photo-corner-loupe{width:78px;height:78px}
+}
+.photo-dialog.wide{width:min(1080px,calc(100vw - 26px));max-width:none}
+.photo-dialog .field :is(input,select){font-size:16px;min-height:40px}
+.photo-dialog .photo-current-file{font-size:14px;line-height:1.5;color:#335b47;overflow-wrap:anywhere;margin:8px 0 0}
+.photo-dialog{scroll-padding-block:60px 100px}
+.photo-corner-scroll{scroll-padding:25px}
+
+@media (max-width:720px){
+  .photo-sliders { grid-template-columns: minmax(0,1fr); }
+  .photo-previews figure { grid-template-rows: minmax(75px,18dvh) auto; }
+}

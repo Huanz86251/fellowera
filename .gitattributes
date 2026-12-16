@@ -1,0 +1,26 @@
+# Preserve the byte offsets in the encrypted PDF fixture across checkouts.
+tests/pdf-password-fixture.pdf binary
+
+# Keep the static MathLive notice identical across Windows checkouts.
+public/latex/THIRD-PARTY-MATHLIVE.txt text eol=lf
+
+# Keep the offline service worker identical across clean checkouts.
+public/latex/sw.js text eol=lf
+
+# Keep static engine notices and the native patch reproducible across Windows checkouts.
+public/latex/NOTICES.md text eol=lf
+public/engines/latex/glyphtex-0.1.6-sync2/*.md text eol=lf
+public/engines/latex/glyphtex-0.1.6-sync2/*.txt text eol=lf
+public/engines/latex/glyphtex-0.1.6-sync2/source.patch text eol=lf whitespace=-blank-at-eol
+public/engines/latex/glyphtex-0.1.6-sync3/*.md text eol=lf
+public/engines/latex/glyphtex-0.1.6-sync3/*.txt text eol=lf
+public/engines/latex/glyphtex-0.1.6-sync3/source.patch text eol=lf whitespace=-blank-at-eol
+
+# Retain the original spacing and bytes of the TeX Live COPYING file.
+public/licenses/GNU-LGPL-2.1.txt -text whitespace=-blank-at-eof
+
+# Certificate signatures cover the fixture's original line endings and byte offsets.
+tests/fixtures/pdf-certificate-signatures/*.pdf binary
+tests/fixtures/pdf-signing/*.pdf binary
+# Delivery fixtures preserve the corpus cross-reference table and original bytes.
+tests/fixtures/pdf-preflight/*.pdf binary

@@ -1,0 +1,46 @@
+.compress-dialog.wide { width: min(780px, calc(100vw - 26px)); max-inline-size: calc(100% - 26px);
+  container: compression-dialog / inline-size; scroll-padding-block-end: 94px; }
+.compress-presets { display: flex; flex-wrap: wrap; gap: 6px; border: 0; padding: 0; margin: 10px 0 9px; min-width: 0; }
+.compress-presets legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 650; color: #315347; }
+.compress-presets label { display: flex; align-items: center; gap: 5px; flex: 1 1 auto; min-height: 35px; padding: 5px 8px;
+  border: 1px solid #d6e5da; border-radius: 8px; background: #f9fcf9; color: #284d3d; font-size: 13px; cursor: pointer; }
+.compress-presets label.chosen { background: #e5f2e8; border-color: #90be9e; }
+.compress-presets input,.compress-dialog input[type=range] { accent-color: #32805c; }
+.compress-settings { margin: 6px 0 12px; color: #3a6350; }
+.compress-settings summary { cursor: pointer; width: fit-content; font-size: 13px; }
+.compress-settings-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px 13px; margin-top: 8px; }
+.compress-settings-fields .field { margin: 0; }
+.compress-settings-fields input[type=range] { margin: 0; }
+.compress-quality-label { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; }
+.compress-settings-fields [aria-invalid=true] { border-color: #a12836; }
+.compress-settings-fields small { color: #932531; overflow-wrap: anywhere; }
+.compress-dialog :is(.button, .field, .dialog-heading h2, .compress-presets label, .compress-result small) {
+  min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere; white-space: normal;
+}
+.compress-recode { grid-column: 1 / -1; }
+.compress-target { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, max-content); align-items: end; gap: 8px; }
+.compress-target .field { margin-block: 6px; }
+.compress-start { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.compression-note[data-over-limit] { background: #fff6e4; border-color: #ebca87; color: #774300; }
+.compression-note { border: 1px solid #dbe8dd; border-radius: 9px; background: #f3f8f2; padding: 9px 11px; color: #365748; }
+.compress-result { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; margin-top: 10px; }
+.compress-result > div { min-width: 0; padding: 7px 9px; border: 1px solid #dce8df; border-radius: 8px; background: #f8fbf8; }
+.compress-result > div:last-child { background: #eaf4eb; border-color: #bed9c5; }
+.compress-result small { display: block; margin-bottom: 1px; color: #4d685a; font-size: 11px; }
+.compress-result strong { font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.compress-count { margin: 5px 0 9px; font-size: 12px; }
+.compress-dialog .dialog-actions { margin-top: 10px; }
+@container compression-dialog (max-width: 520px) {
+  .compress-settings-fields { grid-template-columns: minmax(0, 1fr); }
+}
+@container compression-dialog (max-width: 320px) {
+  .compress-dialog .compress-result { grid-template-columns: minmax(0, 1fr); }
+  .compress-dialog .dialog-actions .button { min-height: 44px; }
+}
+@media (max-width: 690px) {
+  .compress-presets label { flex: 1 1 calc(50% - 6px); }
+  .compress-settings-fields { grid-template-columns: minmax(0,1fr); }
+  .compress-result > div { padding: 5px 6px; }
+  .compress-result strong { font-size: 12px; }
+  .compress-dialog .dialog-actions { position: sticky; bottom: 0; z-index: 2; padding-block: 7px; background: #fff; }
+}

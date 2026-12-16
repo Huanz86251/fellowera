@@ -1,0 +1,8 @@
+.diagram-image-replace-body { display: grid; gap: 11px; }
+.diagram-image-replace-body p { margin: 0; }
+.diagram-image-replace-intake { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.diagram-image-replace-intake .button, .diagram-image-replace-actions .button { min-height: 44px; }
+.diagram-image-replace-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.diagram-image-replace-body .diagram-image-crop-source { width: min(100%, calc(min(34dvh, 330px) * var(--image-aspect))); }
+.diagram-image-replace-actions { flex-wrap: wrap; }
+.diagram-image-replace-center { margin-inline-end: auto; }

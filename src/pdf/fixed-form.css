@@ -1,0 +1,32 @@
+.fixed-form-dialog.wide { width: min(1040px, calc(100vw - 24px)); max-width: none; }
+.fixed-form-layout { display: grid; gap: 14px; margin-top: 12px; }
+.fixed-form-layout.with-comparison { grid-template-columns: minmax(245px, 0.75fr) minmax(0, 1fr); align-items: start; }
+.fixed-form-choices, .fixed-form-result { min-width: 0; }
+.fixed-form-selection, .fixed-form-bulk { display: flex; align-items: center; gap: 5px 8px; flex-wrap: wrap; }
+.fixed-form-selection { justify-content: space-between; margin-bottom: 8px; }
+.fixed-form-selection strong { color: #284c3d; font-size: 14px; }
+.fixed-form-conflicts { margin-block-end: 9px; padding: 8px 10px; border: 1px solid #ebd3ad; border-radius: 8px;
+  background: #fff9ed; color: #684b26; overflow-wrap: anywhere; }
+.fixed-form-conflicts p { margin: 0 0 4px; }
+.fixed-form-conflicts ul { margin: 4px 0 0; padding-inline-start: 1.4em; }
+.fixed-form-filter { width: 100%; border: 1px solid #d7e5db; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+.fixed-form-list { display: grid; max-height: min(45dvh, 440px); overflow-y: auto; gap: 4px; padding: 1px 3px 1px 1px; }
+.fixed-form-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) minmax(0, auto); gap: 8px; align-items: start;
+  padding: 8px 9px; border-radius: 8px; border: 1px solid #d8e6db; background: #f9fbf9; color: #2d4d3d; cursor: pointer; }
+.fixed-form-row:has(input:checked) { background: #eaf4ed; border-color: #bdd8c5; }
+.fixed-form-row:has(input:disabled) { cursor: default; }
+.fixed-form-row input { margin: 2px 0 0; accent-color: #2e7a55; }
+.fixed-form-row > small { text-align: end; justify-self: end; max-width: 110px; }
+.fixed-form-row small { color: #4f695c; font-size: 12px; overflow-wrap: anywhere; }
+.fixed-form-value { display: grid; gap: 2px; min-width: 0; }
+.fixed-form-value strong { font-size: 13px; overflow-wrap: anywhere; }
+.fixed-form-value > span { color: #405e4f; font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fixed-form-note { border: 1px solid #dbe8dd; border-radius: 9px; background: #f3f8f2; padding: 8px 10px; color: #365748; }
+.fixed-form-result .fixed-form-note { margin: 0 0 7px; }
+.fixed-form-choices > .muted { margin: 6px 0 0; font-size: 12px; }
+@media (max-width: 690px) {
+  .fixed-form-layout.with-comparison { grid-template-columns: minmax(0, 1fr); }
+  .fixed-form-layout.with-comparison .fixed-form-result { grid-row: 1; }
+  .fixed-form-list { max-height: 35dvh; }
+  .fixed-form-dialog .dialog-actions { position: sticky; bottom: 0; z-index: 2; background: #fff; padding-block: 6px; }
+}

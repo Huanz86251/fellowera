@@ -1,0 +1,10 @@
+.latex-room-rejoin {
+  display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+  padding: 6px 12px; background: var(--latex-panel); border-block-end: 1px solid var(--latex-divider);
+  color: var(--latex-ink); font-size: 13px; overflow-wrap: anywhere;
+}
+.latex-room-rejoin > div { display: flex; align-items: center; min-inline-size: 0; gap: 6px 10px; }
+.latex-room-rejoin > div:first-child { flex: 1 1 22rem; }
+.latex-room-rejoin svg { flex: none; color: var(--latex-soft); }
+.latex-room-rejoin > div:last-child { flex-wrap: wrap; }
+.latex-room-rejoin .button { min-height: 32px; font-size: inherit; }

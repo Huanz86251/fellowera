@@ -1,0 +1,14 @@
+PostgreSQL drawing import in Strata
+
+The optional SQL import uses libpg-query 18.2.4 and @pgsql/types 18.0.0 from Constructive.
+Wrapper source: https://github.com/constructive-io/libpg-query-node
+NPM distribution: https://registry.npmjs.org/libpg-query/-/libpg-query-18.2.4.tgz
+MIT license for both packages: postgres-wrapper-MIT.txt
+
+The WebAssembly package contains PostgreSQL 18.2 parser code and the libpg_query wrapper.
+Corresponding C source: https://github.com/constructive-io/libpg_query/tree/b0f5f331dc50d69597ec610de7b21afa47a66808
+libpg_query BSD license: postgres-libpg-query.txt
+PostgreSQL license: postgres-PostgreSQL.txt
+
+The worker parses source text in memory. Vite fingerprints the WASM URL for
+the matching local asset, which is fetched once when the parser starts.

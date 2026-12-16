@@ -1,0 +1,15 @@
+.form-copy-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px; margin-top: 16px; }
+.form-copy-controls, .form-copy-preview { display: grid; align-content: start; gap: 10px; min-width: 0; }
+.form-copy-layout p { margin: 0; }
+.form-copy-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.form-copy-preview .pdf-placement-preview { background: var(--hover); }
+.form-copy-preview .pdf-placement-paper { max-width: 350px; margin: auto; overflow: hidden; }
+.form-copy-outline, .form-copy-outline > span { position: absolute; pointer-events: none; }
+.form-copy-outline > span { border: 1px dashed #167656; background: #34a67437; border-radius: 2px; }
+.form-copy-outline > span.blocked { border-color: #b64039; background: #c5494137; }
+.form-copy-blocked { display: grid; gap: 6px; padding: 9px; border: 1px solid var(--border); border-radius: 8px; }
+.form-copy-blocked ul { margin: 0; padding-inline-start: 20px; }
+@media (max-width: 670px) {
+  .form-copy-layout { grid-template-columns: minmax(0, 1fr); }
+  .form-copy-dialog .dialog-actions button { min-height: 44px; }
+}

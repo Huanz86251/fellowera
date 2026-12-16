@@ -1,0 +1,40 @@
+.pdf-find-tool { border-color: #8cab9c; background: #f5faf7; color: #203e32; }
+.pdf-find-compact-label { display: none; }
+.pdf-find-tool kbd, .pdf-tool-finder kbd { border: 1px solid #d5e0da; border-radius: 4px; padding: 2px 4px; font-size: 10px; color: #425c51; background: #fff; }
+.pdf-tool-finder { max-width: min(42rem, calc(100vw - 22px)); }
+.pdf-tool-finder .dialog-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 19px; }
+.pdf-tool-finder .dialog-heading, .pdf-tool-finder .tool-finder-file { margin: 0; }
+.tool-finder-file { color: #4f675c; font-size: 13px; overflow-wrap: anywhere; }
+.tool-finder-field { display: flex; align-items: center; gap: 9px; min-height: 47px; padding: 3px 10px; border: 1px solid #9bb9aa; border-radius: 9px; background: #fff; color: #46675a; }
+.tool-finder-field:focus-within { outline: 2px solid #6da48b; outline-offset: 1px; }
+.tool-finder-field input { min-width: 0; flex: 1; border: 0; outline: 0; font-size: 16px; padding: 7px 0; color: #1b382c; background: transparent; }
+.tool-finder-field input:focus-visible { outline: 0; }
+.tool-finder-field .icon-button { min-width: 34px; min-height: 34px; flex-shrink: 0; }
+.tool-finder-groups { display: flex; flex-wrap: wrap; gap: 5px; }
+.tool-finder-groups button { border: 1px solid #dbe5df; border-radius: 6px; padding: 5px 9px; background: #fafcfb; color: #345448; font-size: 12px; min-height: 28px; }
+.tool-finder-groups button[aria-pressed=true] { background: #e0efe6; border-color: #95bda8; color: #1f4a37; }
+.tool-finder-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.tool-finder-summary .button { min-width: 0; white-space: normal; font-size: 13px; }
+.tool-finder-summary kbd { white-space: nowrap; }
+.tool-finder-count { min-height: 16px; font-size: 12px; color: #4c6659; }
+.tool-finder-search-all { justify-self: start; min-height: 44px; }
+.tool-finder-empty { margin: 0; color: #4f685d; font-size: 13px; }
+.tool-finder-results { max-height: min(48dvh, 21rem); min-height: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; margin: 0; padding: 0; padding-inline-end: 3px; display: grid; grid-auto-rows: max-content; gap: 4px; align-content: start; }
+.tool-finder-results[hidden] { display: none; }
+.tool-finder-result { display: grid; align-items: center; grid-template-columns: auto minmax(0,1fr) auto; gap: 10px; padding: 5px 9px; min-height: 46px; border-radius: 8px; border: 1px solid #e1eae4; background: #fbfdfc; color: #223e32; cursor: pointer; }
+.tool-finder-result[aria-selected=true], .tool-finder-result:hover:not([aria-disabled=true]) { background: #eaf4ed; border-color: #9ebca9; }
+.tool-finder-result[aria-disabled=true] { color: #52645b; cursor: default; }
+.tool-finder-icon { display: grid; place-items: center; width: 30px; height: 30px; background: #e3eee7; border-radius: 6px; color: #365e4b; }
+.tool-finder-name { display: grid; gap: 2px; font-size: 14px; font-weight: 625; overflow-wrap: anywhere; }
+.tool-finder-name small, .tool-finder-context { color: #4f685d; font-size: 12px; font-weight: 400; }
+.tool-finder-context { max-inline-size: min(7rem, 28vw); overflow-wrap: anywhere; }
+.pdf-tool-finder[dir=rtl] .tool-finder-next { transform: scaleX(-1); }
+.tool-finder-keys { display: flex; flex-wrap: wrap; gap: 14px; padding-top: 8px; border-top: 1px solid #e2ebe5; color: #4f685d; font-size: 11px; }
+.tool-finder-keys span { display: inline-flex; gap: 3px; align-items: center; }
+@media (max-width: 640px), (pointer: coarse) {
+  .pdf-find-tool kbd, .tool-finder-summary kbd, .tool-finder-keys { display: none; }
+  .pdf-tool-finder .dialog-body { padding: 13px; gap: 8px; }
+  .pdf-tool-finder :is(.dialog-heading, .tool-finder-field) .icon-button,
+  .tool-finder-groups button { min-width: 44px; min-height: 44px; }
+  .tool-finder-result { gap: 8px; }
+}

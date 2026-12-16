@@ -1,0 +1,47 @@
+.edit-workarea.has-form-detection { grid-template-columns: 138px minmax(0,1fr) clamp(272px, 25vw, 334px); }
+.pdf-tool-section.form-detection { height: 100%; padding: 0; display: flex; flex-direction: column; gap: 0; }
+.form-detection-head,.form-detection-navigation { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
+.form-detection-head { flex: none; padding: 9px 12px; border-bottom: 1px solid #dbe8de; }
+.form-detection-head .icon-button { flex: none; }
+.form-detection-body { min-height: 0; flex: 1 1 0; overflow: auto; padding: 10px 12px; display: grid; align-content: start; gap: 8px; }
+.form-detection-footer { flex: none; border-top: 1px solid #dbe8de; padding: 8px 12px; background: #f9fcf9; display: grid; }
+.form-detection-fields { display: grid; gap: 8px; min-width: 0; }
+.form-detection-fields .field { margin: 0; }
+.form-detection-fields .button { justify-self: stretch; }
+.form-detection progress { width: 100%; accent-color: #2c7655; }
+.form-detection-navigation select {
+  flex: 1; min-width: 0; min-height: 34px; padding: 4px 6px; border: 1px solid #cbded0;
+  color: #234638; background: #fff; border-radius: 7px;
+}
+.form-detection-list {
+  display: grid; align-content: start; gap: 2px; margin: 0; max-height: min(34dvh, 286px); overflow: auto;
+  border: 1px solid #d2e3d5; border-radius: 9px; padding: 4px;
+}
+.form-detection-row {
+  display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; padding: 2px 5px; min-height: 37px;
+  border: 1px solid transparent; border-radius: 6px;
+}
+.form-detection-row[data-focused] { background: #e6f2e8; border-color: #afcdba; }
+.form-detection-row input { width: 15px; height: 15px; accent-color: #397b59; }
+.form-detection-row button {
+  border: 0; background: transparent; display: grid; align-content: center; min-width: 0; padding: 3px 4px;
+  min-height: 34px; text-align: left; color: #25493a; font-size: clamp(14px, var(--reading-font), 22px); overflow-wrap: anywhere;
+}
+.form-detection-row small { color: #4d735f; font-size: 11px; }
+.form-detection-properties { padding: 8px; border: 1px solid #d5e5d9; border-radius: 8px; background: #f0f6f1; }
+.form-detection .form-detection-count { font-size: 13px; font-weight: 650; }
+.form-detection .form-detection-select { font-size: 12px; min-height: 30px; justify-self: start; }
+.detected-widget {
+  position: absolute; z-index: 3; border: 1.5px dashed #32815c; border-radius: 2px;
+  background: #59a67b34; padding: 0; touch-action: manipulation;
+}
+.detected-widget[data-excluded] { border-color: #9c782e; background: #d5b35a27; }
+.detected-widget[aria-pressed=true],.detected-widget:hover { border-style: solid; border-color: #185c3d; background: #77ad8270; }
+.detected-widget:focus-visible { outline: 2px solid #1c6b4b; outline-offset: 2px; }
+
+@media (max-width: 720px) {
+  .edit-workarea.has-form-detection { grid-template-columns: minmax(0,1fr); }
+  .form-detection-row { grid-template-columns: 32px minmax(0,1fr); }
+  .form-detection-row input { width: 19px; height: 19px; }
+  .form-detection-row button { min-height: 38px; }
+}

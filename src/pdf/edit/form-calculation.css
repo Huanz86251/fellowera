@@ -1,0 +1,6 @@
+.form-calc-review { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid #b9d8c5; border-radius: 8px; background: #f4f9f5; }
+.form-calc-review dl { display: grid; margin: 0; gap: 5px; }
+.form-calc-review dl > div { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.form-calc-review dt,.form-calc-review dd { margin: 0; overflow-wrap: anywhere; }
+.form-calc-review dd { font-variant-numeric: tabular-nums; }
+.form-calc-note { margin-block: 4px; }

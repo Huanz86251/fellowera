@@ -1,0 +1,48 @@
+.latex-code .cm-latex-review-comment.cm-latex-review-edit {
+  --mark: #ff5876;
+  box-shadow: inset 0 -2px color-mix(in srgb, var(--mark) 72%, transparent);
+}
+.latex-code .cm-latex-review-deletion {
+  position: relative; pointer-events: none;
+}
+.latex-code .cm-latex-review-deletion::before {
+  content: ""; position: absolute; inset: 0 auto 0 -1px; width: 3px; background: #f05776; border-radius: 3px;
+}
+.latex-code .cm-latex-review-deletion::after {
+  content: ""; position: absolute; left: -4px; bottom: -2px; border-bottom: 5px solid #f05776; border-inline: 5px solid transparent;
+}
+.latex-direct-popup {
+  position: fixed; z-index: 20; inline-size: min(330px, 100vw - 16px); max-block-size: calc(100dvh - 16px);
+  overflow: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: 15px;
+  background: var(--surface); box-shadow: 0 6px 28px var(--latex-shadow);
+}
+.latex-direct-list { min-inline-size: 0; display: grid; gap: 8px; }
+.latex-direct-edit, .latex-comments article.latex-direct-edit {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; overflow-wrap: anywhere;
+  font-size: 13px; line-height: 1.45; padding: 12px; border-radius: 13px; background: var(--surface);
+}
+.latex-direct-edit > header, .latex-direct-location { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+.latex-direct-location { font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.latex-direct-edit > header strong {
+  background: color-mix(in srgb, var(--review-tint, var(--accent)) 17%, var(--surface));
+  padding: 4px 8px; border-radius: 9px; font-size: 13px;
+}
+.latex-direct-edit .latex-inline-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.latex-direct-edit .button { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
+.latex-direct-diff { display: grid; max-block-size: min(24dvh, 14em); overflow: auto; gap: 3px; }
+.latex-direct-diff :is(ins, del) {
+  position: relative; padding: 6px 10px 6px 26px; font-size: 14px; white-space: pre-wrap; unicode-bidi: plaintext;
+  border-radius: 6px; text-decoration: none;
+}
+.latex-direct-diff del { background: var(--latex-danger-background); color: var(--latex-danger-ink); }
+.latex-direct-diff ins { background: var(--latex-selected); color: var(--ink); }
+.latex-direct-diff :is(ins, del)::before { position: absolute; left: 9px; font-weight: 700; }
+.latex-direct-diff ins::before { content: "+"; }
+.latex-direct-diff del::before { content: "−"; }
+.latex-direct-steps { display: inline-flex; align-items: center; gap: 4px; }
+.latex-direct-steps .icon-button { background: transparent; border: none; }
+.latex-direct-steps .icon-button:hover { background: var(--hover); }
+.latex-code .cm-latex-review-bubble[data-direct]::after {
+  content: ""; position: absolute; inset-inline-end: -1px; inset-block-start: -2px;
+  border: 1px solid var(--surface); border-radius: 50%; width: 6px; height: 6px; background: #ed4c75;
+}

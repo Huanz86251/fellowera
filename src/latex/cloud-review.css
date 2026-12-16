@@ -1,0 +1,475 @@
+.latex-cloud-review-dialog.wide { width: min(960px, calc(100vw - 24px)); }
+/* Keep the passage under the pointer when a quotation, receipt or new reply changes the dialog height. */
+.latex-cloud-review-dialog.wide:has(.latex-saved-review-source[open]) {
+  margin-block-start: max(5dvh, (100dvh - 840px) / 2);
+  max-block-size: min(90dvh, 840px);
+  scrollbar-gutter: stable;
+}
+.latex-cloud-review-dialog .dialog-body { min-width: 0; }
+.latex-cloud-review-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-block: 10px; }
+.latex-cloud-review-toolbar p, .latex-cloud-compose p { margin: 0; }
+.latex-cloud-review-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(240px, 1fr); align-items: start; gap: 16px; }
+.latex-cloud-review-dock > .segmented { display: flex; flex-wrap: wrap; margin-block: 10px; }
+.latex-cloud-review-dock .latex-cloud-review-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.latex-cloud-review-dock .latex-cloud-threads { max-height: none; padding-inline-end: 0; }
+.latex-cloud-review-dock .latex-inline-actions { flex-wrap: wrap; }
+.latex-cloud-review-dock :is(.button, .segmented button) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.latex-cloud-review-dock .latex-cloud-review-toolbar .segmented button {
+  padding-block: 4px; line-height: 1.3; text-align: center; text-wrap: balance;
+}
+.latex-cloud-review-state[data-task-status] { max-width: 100%; overflow-wrap: anywhere; }
+.latex-cloud-review-dock :is(.latex-cloud-review-grid, .latex-cloud-review-toolbar)[hidden] { display: none; }
+.latex-cloud-review-dock .latex-cloud-panel-heading { position: sticky; inset-block-start: -8px; z-index: 1; padding-block: 4px; background: var(--panel); }
+.latex-cloud-review-dock:has(:is(.latex-cloud-proposal-dialog, .latex-cloud-evidence-pane)) > :is(.latex-cloud-panel-heading, .segmented) { display: none; }
+.latex-cloud-proposal-dialog .latex-cloud-panel-heading { margin-block-end: 8px; }
+.latex-cloud-threads { min-width: 0; max-height: min(56dvh, 620px); padding-inline-end: 3px; }
+.latex-cloud-compose { min-width: 0; margin: 0; }
+.latex-cloud-earlier-drafts { min-width: 0; overflow-wrap: anywhere; }
+.latex-cloud-earlier-drafts > summary { cursor: pointer; }
+.latex-cloud-earlier-drafts ul { display: grid; gap: 8px; padding-inline-start: 0; list-style: none; }
+.latex-cloud-earlier-drafts li { display: grid; justify-items: start; gap: 5px; min-width: 0; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+.latex-cloud-earlier-drafts li p { max-inline-size: 100%; white-space: pre-wrap; user-select: text; }
+.latex-cloud-thread { display: grid; gap: 8px; min-width: 0; }
+.latex-cloud-suggestion-details { min-width: 0; }
+.latex-cloud-suggestion-details > summary { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 6px; cursor: pointer; }
+.latex-cloud-suggestion-details > summary::-webkit-details-marker { display: none; }
+.latex-cloud-suggestion-details > summary > svg { grid-row: span 2; margin-block-start: 2px; color: var(--muted); }
+.latex-cloud-suggestion-details:not([open]) > summary:dir(rtl) > svg { transform: scaleX(-1); }
+.latex-cloud-suggestion-details[open] > summary > svg { transform: rotate(90deg); }
+.latex-cloud-suggestion-rationale { display: block; overflow-wrap: anywhere; white-space: pre-wrap; }
+.latex-cloud-suggestion-details:not([open]) .latex-cloud-suggestion-rationale {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.latex-cloud-suggestion-disclosure { color: var(--muted); overflow-wrap: anywhere; }
+.latex-cloud-suggestion-threads { display: grid; gap: 8px; margin-block-start: 8px; min-width: 0; }
+.latex-cloud-suggestion-threads > article { min-width: 0; }
+.latex-comments .latex-cloud-thread:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+.latex-cloud-threads article header, .latex-cloud-review-actor, .latex-cloud-review-latest { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.latex-cloud-review-actor time, .latex-cloud-review-latest, .latex-cloud-review-citation > span { font-size: .85em; }
+.latex-cloud-review-role, .latex-cloud-review-state { padding: 2px 7px; border-radius: 99px; border: 1px solid var(--border); }
+.latex-ai-review-identity { display: inline-flex; align-items: flex-start; gap: 6px; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.latex-ai-review-color { flex: none; width: .6em; height: .6em; margin-block-start: calc(.5lh - .3em); border-radius: 50%; }
+.latex-ai-review-authorization summary { cursor: pointer; }
+.latex-ai-review-authorization p { margin-block: 3px 0; overflow-wrap: anywhere; }
+.latex-cloud-review-state[data-resolved=true] { color: var(--accent); }
+.latex-compile-activity { list-style: none; padding: 0; }
+.latex-activity-filter { flex-basis: 100%; min-inline-size: 0; max-inline-size: 100%; }
+.latex-compile-activity li { display: grid; justify-items: start; gap: 6px; padding: 9px 0; border-block-start: 1px solid var(--border); }
+.latex-compile-activity li > p { margin: 0; overflow-wrap: anywhere; }
+.latex-cloud-review-citation { display: grid; gap: 4px; min-width: 0; border-inline-start: 2px solid var(--border); padding-inline-start: 9px; overflow-wrap: anywhere; }
+.latex-cloud-review-citation blockquote { margin: 0; max-height: 8em; overflow: auto; white-space: pre-wrap; }
+.latex-saved-review-source { margin-block: 0.5rem 0.75rem; min-inline-size: 0; }
+.latex-saved-review-source > summary { cursor: pointer; }
+.latex-saved-review-source-content { display: grid; gap: 0.4rem; padding-block-start: 0.35rem; }
+.latex-saved-review-source-content > p { margin: 0; }
+.latex-saved-review-source-content > label { display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem; }
+.latex-saved-review-source-content select, .latex-saved-review-source-content textarea { min-inline-size: 0; max-inline-size: 100%; }
+.latex-saved-review-source-content textarea { font: 12px/1.45 var(--mono); resize: vertical; }
+.latex-cloud-review-citation button { justify-self: start; }
+.latex-cloud-reply, .latex-cloud-review-latest { border-top: 1px solid var(--border); padding-block-start: 7px; }
+.latex-cloud-thread .latex-inline-actions { flex-wrap: wrap; }
+.latex-cloud-thread-message { display: flex; align-items: flex-start; gap: 12px; }
+.latex-cloud-thread-message p { flex: 1; min-width: 0; }
+.latex-cloud-discussion-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.latex-cloud-thread:has(> .latex-cloud-discussion-details[open]) .latex-cloud-discussion-preview { display: none; }
+.latex-cloud-discussion-details { min-width: 0; }
+.latex-cloud-discussion-details > summary { cursor: pointer; }
+.latex-cloud-discussion-history { display: grid; gap: 8px; margin-block-start: 8px; min-width: 0; }
+.latex-cloud-ask.button { flex: none; scroll-margin-block: 10px; }
+.latex-cloud-review-proposal.button { justify-self: start; }
+.latex-cloud-ask.button, .latex-cloud-review-proposal.button { color: var(--latex-warning-ink); border-color: var(--latex-warning-border); background: var(--latex-warning-background); }
+:is(.latex-cloud-ask, .latex-cloud-review-proposal).button svg { color: currentColor; }
+:is(.latex-cloud-ask, .latex-cloud-review-proposal).button:not(:disabled):hover { background: var(--hover); border-color: var(--latex-warning-border); }
+.latex-cloud-review-state[data-task-status=review] { color: var(--latex-warning-ink); border-color: var(--latex-warning-border); }
+.latex-cloud-task-picker { display: inline-flex; align-items: center; gap: 6px; }
+.latex-cloud-task-picker input { margin: 0; }
+.latex-cloud-task-threads { max-height: 11em; overflow: auto; margin: 0; padding-inline-start: 1.5em; overflow-wrap: anywhere; }
+.latex-cloud-task-threads p { margin-block-end: 5px; }
+.latex-cloud-selected-threads { padding-inline-start: 0; list-style: none; }
+.latex-cloud-selected-threads > li { display: grid; gap: 3px; padding-block: 4px; }
+.latex-cloud-selected-threads > li + li { border-top: 1px solid var(--border); }
+.latex-cloud-selected-threads .latex-cloud-selected-quote {
+  margin: 0; padding-inline-start: 8px; max-block-size: 4em; overflow: auto; border-inline-start: 2px solid var(--latex-warning-border); white-space: pre-wrap;
+}
+.latex-cloud-selected-threads summary { width: fit-content; padding-block: 3px; cursor: pointer; }
+.latex-cloud-selected-threads:has(details[open]) { max-height: none; }
+.latex-cloud-selected-threads details { min-width: 0; }
+.latex-cloud-selected-threads .latex-source-excerpt { margin-block: 5px; max-block-size: 10rem; }
+.latex-cloud-selected-threads mark { color: var(--ink); background: var(--latex-warning-background); }
+.latex-cloud-task-origin { display: grid; gap: 1px; min-width: 0; }
+.latex-cloud-task-origin > .muted { font-size: 12px; }
+.latex-cloud-task-origin > details > summary,
+.latex-cloud-task-threads > li > .latex-cloud-original-comments > summary { padding-inline: 0; }
+.latex-cloud-task-threads:has(> li > .latex-cloud-original-comments[open]) { max-height: none; }
+:is(.latex-cloud-task-origin, .latex-cloud-host-controls) .latex-cloud-original-comments > ul {
+  max-height: min(48dvh, 28rem);
+}
+.latex-cloud-task-instructions { overflow-wrap: anywhere; white-space: pre-wrap; }
+.latex-cloud-source-opt-in, .latex-cloud-source-range { display: grid; gap: 7px; min-width: 0; }
+.latex-cloud-source-opt-in label > input[type=checkbox] { width: auto; flex: none; margin-inline: 0; }
+.latex-cloud-source-range { margin: 0; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+.latex-cloud-source-range legend { padding-inline: 4px; }
+.latex-cloud-worksheet-guide > summary { width: fit-content; max-width: 100%; min-height: 44px; align-content: center; cursor: pointer; }
+.latex-cloud-worksheet-guide > ol { margin-block: 0 12px; padding-inline-start: 1.5em; overflow-wrap: anywhere; }
+.latex-cloud-worksheet-guide li + li { margin-block-start: 6px; }
+.latex-cloud-source-lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.latex-cloud-source-range .latex-source-excerpt { max-block-size: 11rem; }
+.latex-cloud-shared-source { overflow-wrap: anywhere; }
+:is(.latex-cloud-host-access, .latex-cloud-source-reads, .latex-cloud-citation-reads) { min-width: 0; }
+:is(.latex-cloud-source-reads, .latex-cloud-citation-reads) > summary {
+  width: fit-content; max-width: 100%; min-height: 32px; align-content: center; padding: 4px;
+  border-radius: 5px; color: var(--muted); font-size: 12px; cursor: pointer;
+}
+:is(.latex-cloud-source-reads, .latex-cloud-citation-reads) > summary:hover { color: var(--ink); }
+.latex-cloud-host-access + .latex-inline-actions { margin-block-start: 8px; }
+.latex-cloud-host-access > summary { width: fit-content; max-width: 100%; cursor: pointer; }
+.latex-cloud-host-access > summary::-webkit-details-marker { display: none; }
+.latex-cloud-host-access[open] > summary svg { rotate: 180deg; }
+.latex-cloud-source-read-list {
+  display: grid; gap: 7px; margin: 4px 0 0; padding-inline-start: 9px; list-style: none; border-inline-start: 2px solid var(--latex-warning-border);
+}
+.latex-cloud-source-read-list > li { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.latex-cloud-source-read-path { font: 12px/1.35 var(--mono); }
+.latex-cloud-source-read-meta { display: flex; flex-wrap: wrap; gap: 3px 9px; font-size: 12px; }
+.latex-cloud-grant bdi { font-family: var(--mono); }
+.latex-cloud-open-read.button { white-space: normal; }
+.latex-cloud-evidence-action.button[aria-disabled=true] { cursor: default; opacity: .44; }
+.latex-cloud-evidence-dialog {
+  background: var(--panel); border-color: var(--border); color: var(--ink);
+}
+.latex-cloud-evidence-dialog :is(.button, .icon-button) { background: var(--surface); border-color: var(--latex-control); color: var(--ink); }
+.latex-cloud-evidence-pane { min-inline-size: 0; }
+.latex-cloud-evidence-pane > .muted { margin-block: 8px 12px; }
+.latex-cloud-evidence-content { display: grid; gap: 12px; min-inline-size: 0; }
+.latex-cloud-evidence-content > :is(.button, [role=status]) { justify-self: start; }
+.latex-cloud-evidence-content > p { margin: 0; }
+.latex-cloud-worksheet-scroll { max-block-size: min(42vh, 320px); overflow: auto; margin-block-end: 10px; }
+.latex-cloud-worksheet-table { inline-size: 100%; border-collapse: collapse; table-layout: fixed; }
+.latex-cloud-worksheet-table :is(th, td) {
+  padding: 5px 7px; border: 1px solid var(--border); text-align: start; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.latex-cloud-worksheet-table th:first-child { inline-size: 5em; }
+.latex-cloud-worksheet-table td > small { display: block; }
+.latex-cloud-evidence-record {
+  padding: 11px; border: 1px solid var(--border); border-radius: 9px; background: var(--panel); overflow-wrap: anywhere;
+}
+.latex-cloud-pdf-evidence-page { max-block-size: min(56dvh, 640px); overflow: auto; }
+.latex-fixed-pdf-raster { position: relative; width: fit-content; max-width: 100%; margin-inline: auto; isolation: isolate; }
+.latex-fixed-pdf-raster img { display: block; max-width: 100%; height: auto; }
+.latex-fixed-pdf-raster [data-saved-pdf-quote] { mix-blend-mode: multiply; }
+.latex-cloud-evidence-version { justify-self: start; color: var(--muted); font-size: .85em; }
+.latex-file-reference-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+}
+.latex-file-reference-path strong { color: var(--accent); }
+.latex-file-reference small { color: var(--muted); font-size: 12px; }
+.latex-file-reference [role="status"]:empty { margin-block-end: -6px; }
+.latex-file-reference,
+.latex-calculation-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin-block: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.latex-calculation-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(54%);
+  align-items: center;
+  gap: 3px 10px;
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  padding: 9px 10px;
+  border-radius: 8px;
+}
+.latex-calculation-result strong { min-width: 0; text-align: end; font-size: 19px; color: var(--accent); }
+.latex-calculation-result code { grid-column: 1 / -1; white-space: pre-wrap; text-align: start; font-size: 12px; }
+.latex-calculation-card dl { margin: 0; }
+.latex-calculation-card dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 2px;
+  border-block-end: 1px solid var(--border);
+}
+.latex-calculation-card dd { margin: 0; min-width: 0; text-align: end; font-weight: 600; }
+.latex-calculation-card small { display: block; color: var(--muted); font-size: 12px; }
+:is(.latex-file-reference, .latex-calculation-card) summary { cursor: pointer; color: var(--muted); padding-block: 4px; }
+:is(.latex-file-reference, .latex-calculation-card) summary:hover, :is(.latex-file-reference, .latex-calculation-card) summary:focus-visible { color: var(--accent); }
+.latex-calculation-card details ul { font-size: 12px; }
+.latex-cloud-evidence-fields { display: grid; gap: 8px; min-inline-size: 0; }
+.latex-cloud-evidence-fields > section {
+  display: grid; gap: 5px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--canvas);
+}
+.latex-cloud-evidence-fields > .latex-cloud-evidence-finding { border-inline-start: 3px solid var(--accent); background: var(--selected); }
+.latex-cloud-evidence-fields :is(h3, p, blockquote, ul) { margin: 0; overflow-wrap: anywhere; }
+.latex-cloud-evidence-fields h3 { color: var(--muted); font-size: .88em; }
+.latex-cloud-evidence-finding h3 { color: var(--accent); }
+.latex-cloud-evidence-fields ul { display: grid; gap: 4px; padding-inline-start: 1em; }
+.latex-cloud-evidence-fields .button { justify-self: start; }
+.latex-cloud-evidence-fields summary { width: fit-content; cursor: pointer; }
+.latex-cloud-evidence-fields pre { max-block-size: 12rem; overflow: auto; }
+.latex-cloud-evidence-content > .latex-dialog-form { border-block-start: 1px solid var(--border); padding-block-start: 12px; }
+:is(.latex-cloud-thread, .latex-cloud-proposal-evidence) .latex-cloud-source-read-note { margin: 2px 0 5px; color: var(--muted); font-size: 12px; }
+:is(.latex-cloud-thread, .latex-cloud-proposal-evidence) .latex-cloud-source-read-error { margin: 0; color: var(--danger); }
+.latex-cloud-task-read-preview .latex-source-excerpt { max-block-size: min(12rem, 24dvh); margin-block: 4px; }
+.latex-cloud-host-controls, .latex-cloud-host-credential { display: grid; gap: 8px; min-width: 0; }
+.latex-cloud-host-controls { padding-block-start: 4px; }
+.latex-cloud-host-credential { padding-block-start: 8px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.latex-cloud-host-credential button { justify-self: start; }
+.latex-cloud-host-setup {
+  display: grid; gap: 8px; min-width: 0; padding: 6px 0 3px; padding-inline-start: 9px;
+  border-inline-start: 2px solid var(--latex-warning-border); overflow-wrap: anywhere;
+}
+.latex-cloud-host-setup p { margin: 0; }
+.latex-cloud-host-setup .field { width: min(100%, 16em); }
+.latex-cloud-host-setup select { min-width: 0; width: 100%; }
+.latex-cloud-manual-prompt { display: grid; gap: 6px; min-width: 0; }
+.latex-cloud-manual-prompt textarea { width: 100%; min-width: 0; padding: 8px; resize: vertical; }
+.latex-cloud-host-config {
+  margin: 0; padding: 8px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--panel); font: 12px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+
+.latex-cloud-proposal-dialog.wide { width: min(760px, calc(100vw - 24px)); }
+.latex-cloud-proposal-body { display: grid; gap: 14px; overflow-wrap: anywhere; }
+.latex-cloud-proposal-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 14px; }
+.latex-cloud-proposal-threads { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; min-width: 0; }
+.latex-cloud-proposal-threads .button { white-space: normal; text-align: start; }
+.latex-cloud-proposal-stale { padding: 8px 10px; border-inline-start: 3px solid var(--latex-warning-border); border-radius: 4px; background: var(--latex-warning-background); color: var(--latex-warning-ink); }
+.latex-cloud-proposal-body section { display: grid; gap: 7px; min-width: 0; }
+.latex-cloud-proposal-body h3 { font-size: 14px; }
+.latex-proposal-rationale { border-inline-start: 3px solid var(--accent); padding-inline-start: 10px; }
+.latex-proposal-comparison-heading, .latex-proposal-rationale-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; }
+.latex-proposal-toggle {
+  display: inline-flex; align-items: center; gap: 3px;
+  color: var(--accent); background: transparent; border: 0; padding: 2px 0; min-height: 24px;
+  font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.latex-proposal-toggle[aria-expanded=true] svg { transform: rotate(180deg); }
+.latex-proposal-comparison-heading .latex-proposal-toggle { margin-inline-start: auto; }
+.latex-cloud-proposal-text[data-expanded=false] {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+}
+.latex-cloud-proposal-changes { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.latex-cloud-proposal-changes > li { display: grid; gap: 5px; min-width: 0; padding: 8px; border: 1px solid var(--border); border-radius: 7px; background: var(--panel); }
+.latex-cloud-proposal-changes h4 { font: 13px/1.35 var(--mono); margin: 0; }
+.latex-cloud-proposal-changes p { font-size: 12px; }
+.latex-cloud-proposal-changes .latex-repair-preview { display: grid; gap: 2px; }
+.latex-cloud-proposal-changes .latex-repair-preview > div { padding: 5px 6px; border-radius: 3px; }
+.latex-cloud-proposal-changes .latex-repair-preview code { direction: ltr; min-width: 0; }
+.latex-cloud-proposal-changes .latex-repair-preview > .latex-proposal-context-line { color: var(--muted); }
+.latex-proposal-context-line > span { font-variant-numeric: tabular-nums; }
+.latex-cloud-proposal-text { white-space: pre-wrap; }
+.latex-proposal-question { display: flex; align-items: flex-start; gap: 6px; }
+.latex-proposal-question .latex-cloud-proposal-text { flex: 1; min-width: 0; }
+.latex-proposal-question .latex-cloud-proposal-text[data-expanded=false] { -webkit-line-clamp: 2; }
+.latex-proposal-question .latex-proposal-toggle { flex: none; justify-content: center; width: 26px; border-radius: 6px; }
+.latex-proposal-question .latex-proposal-toggle:hover { background: var(--selected); }
+.latex-cloud-proposal-questions { display: grid; gap: 4px; margin: 0; padding-inline-start: 1.5em; }
+.latex-cloud-change-choice { display: flex; align-items: center; gap: 7px; min-height: 32px; width: fit-content; cursor: pointer; }
+.latex-cloud-change-choice input { margin: 0; }
+.latex-cloud-change-conflict { color: var(--danger); }
+.latex-cloud-change-result { justify-self: start; padding: 3px 7px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; }
+.latex-cloud-change-result[data-accepted=true] { color: var(--accent); border-color: var(--accent); }
+.latex-cloud-decision-actions { display: grid; gap: 6px; padding-block-start: 10px; border-top: 1px solid var(--border); margin-block-start: 14px; }
+.latex-cloud-decision-actions .dialog-actions { margin-top: 0; }
+.latex-cloud-selection-notice p { margin: 0 0 4px; }
+.latex-cloud-selection-notice .latex-inline-actions { flex-wrap: wrap; gap: 4px 12px; }
+.latex-cloud-selection-notice .latex-link-button { text-decoration: underline; text-align: start; }
+.latex-cloud-selection-notice p:focus, .latex-cloud-proposal-changes > li:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  scroll-margin-block: 6px;
+}
+.latex-cloud-proposal-receipt {
+  display: grid; gap: 5px; margin-block-end: 13px; padding: 8px 10px;
+  border: 1px solid var(--accent); border-radius: 6px; background: var(--selected);
+}
+.latex-cloud-proposal-receipt[data-superseded] { background: transparent; color: var(--muted); border-color: var(--border); }
+.latex-cloud-proposal-build {
+  grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere;
+  display: grid; justify-items: start; gap: 5px; margin-block-end: 13px; padding: 8px 10px;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--panel);
+}
+.latex-cloud-proposal-build h3 { margin: 0; font-size: 14px; }
+.latex-cloud-proposal-build p { margin: 0; }
+.latex-cloud-proposal-build [aria-live] { display: grid; gap: 5px; }
+.latex-cloud-proposal-build [aria-live]:empty { position: absolute; }
+.latex-cloud-proposal-build-unavailable, .latex-cloud-proposal-build [data-build-status=interrupted] { color: var(--latex-warning-ink); }
+.latex-cloud-proposal-build [data-build-status=failed] { color: var(--danger); }
+.latex-cloud-proposal-build [data-build-status=compiled] { color: var(--accent); }
+.latex-cloud-compilation-sharing {
+  display: grid; justify-self: stretch; gap: 5px; min-width: 0; padding-block-start: 7px; border-block-start: 1px solid var(--border);
+}
+.latex-cloud-compilation-sharing:focus { outline: 2px solid var(--accent); outline-offset: 3px; }
+.latex-cloud-compilation-receipt { display: grid; gap: 3px; }
+.latex-cloud-compilation-sharing > .latex-inline-actions { flex-wrap: wrap; }
+
+@media (max-width: 700px) {
+  .latex-cloud-review-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .latex-cloud-threads { max-height: 36dvh; }
+  .latex-cloud-ask.button, .latex-cloud-review-proposal.button, .latex-cloud-open-read.button,
+  :is(.latex-cloud-host-access, .latex-cloud-source-reads, .latex-cloud-citation-reads) > summary,
+  .latex-cloud-host-setup :is(select, .button),
+  .latex-cloud-proposal-dialog .button, .latex-cloud-proposal-dialog .dialog-heading > .icon-button,
+  .latex-cloud-change-choice { min-height: 44px; }
+  .latex-cloud-proposal-dialog .dialog-heading > .icon-button { width: 44px; }
+  .latex-cloud-review-dock :is(.button, .latex-cloud-panel-heading > .icon-button, .segmented button) { min-height: 44px; }
+  .latex-cloud-review-dock .latex-cloud-panel-heading > .icon-button { width: 44px; }
+  .latex-cloud-source-opt-in .latex-checkbox, .latex-cloud-source-range :is(input, select) { min-height: 44px; }
+}
+
+.latex-cloud-proposal-stale[data-live-conflict] p { margin: 0; font-weight: 600; }
+.latex-cloud-proposal-stale[data-live-conflict] summary { margin-top: 5px; cursor: pointer; text-decoration: underline; }
+.latex-cloud-proposal-stale[data-live-conflict] strong { display: block; margin-block-start: 7px; }
+.latex-cloud-proposal-stale[data-live-conflict] code {
+  display: block; margin-block: 3px; padding: 4px 6px; border-radius: 4px;
+  background: var(--panel); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+
+/* Reading first. Keep the same controls across the wide dialog and the source rail. */
+.latex-cloud-review-dock > .latex-review-nav.segmented {
+  display: flex; align-items: stretch; gap: 4px; background: none;
+  border: 0; border-block-end: 1px solid var(--border); border-radius: 0; padding: 0; margin: 5px 0;
+}
+.latex-cloud-review-dock .latex-review-nav.segmented button {
+  flex: 1 1 min-content; min-width: 0; justify-content: center; color: var(--muted);
+  border: none; border-block-end: 2px solid transparent; padding: 7px 5px;
+  text-align: center; border-radius: 5px 5px 0 0; line-height: 1.35;
+}
+.latex-cloud-review-dock .latex-review-nav.segmented button[title] { flex: 0 0 30px; }
+.latex-cloud-review-dock .latex-review-nav.segmented button[aria-pressed=true] {
+  color: var(--accent); border-color: currentColor; background: var(--latex-selected); font-weight: 600;
+}
+.latex-cloud-review-dock .latex-cloud-review-toolbar { gap: 4px; margin-block: 6px; }
+.latex-cloud-review-dock .latex-cloud-review-toolbar > .segmented {
+  flex: 1 1 min-content; min-width: 0; flex-wrap: wrap; border: 0; background: none; padding: 0;
+}
+.latex-cloud-review-dock .latex-cloud-review-toolbar .segmented button { font-size: .9em; flex: 1 1 min-content; padding-inline: 4px; }
+.latex-cloud-review-dock .latex-cloud-review-toolbar .icon-button { border: none; background: transparent; margin-inline-start: auto; }
+.latex-cloud-review-dock .latex-cloud-review-toolbar .icon-button:hover { background: var(--hover); }
+.latex-cloud-review-dock .latex-comments .latex-cloud-thread {
+  padding: 12px; border-radius: 13px 13px 13px 4px; background: var(--surface); gap: 9px;
+}
+.latex-cloud-review-dock .latex-cloud-thread > header { gap: 5px; align-items: baseline; }
+.latex-cloud-review-dock .latex-cloud-review-actor { font-size: .94em; gap: 3px 6px; }
+.latex-cloud-review-dock :is(.latex-cloud-review-role, .latex-cloud-review-state) { font-size: .86em; }
+.latex-cloud-review-dock .latex-cloud-review-role { border: none; color: var(--muted); padding: 0; }
+.latex-cloud-review-dock .latex-cloud-review-state[data-resolved] { color: var(--accent); border: none; padding-inline: 0; }
+.latex-cloud-review-dock .latex-cloud-thread > .latex-cloud-review-citation {
+  border-color: var(--review-tint, var(--accent)); border-radius: 3px 7px 7px 3px; padding: 6px 9px;
+  background: color-mix(in srgb, var(--review-tint, var(--accent)) 10%, var(--surface));
+  line-height: 1.45;
+}
+.latex-cloud-thread > .latex-cloud-review-citation > span:first-child { color: var(--muted); }
+.latex-cloud-review-dock .latex-comments .latex-cloud-thread :is(.latex-cloud-task-instructions, .latex-cloud-thread-message p, .latex-cloud-reply-text) {
+  color: var(--ink); font-size: 1.06em; margin: 0; line-height: 1.55;
+}
+.latex-cloud-thread-links { display: flex; gap: 5px 10px; align-items: center; flex-wrap: wrap; }
+.latex-cloud-thread-links:empty, .latex-cloud-thread:has(> .latex-cloud-discussion-details[open]) > :is(.latex-cloud-thread-message, .latex-cloud-review-citation) { display: none; }
+.latex-cloud-review-dock .latex-cloud-thread > .latex-inline-actions { gap: 4px; }
+.latex-cloud-review-dock .latex-cloud-thread > .latex-inline-actions .button,
+.latex-cloud-review-dock .latex-cloud-thread-links .button {
+  padding: 5px 7px; border-color: transparent; border-radius: 7px; background: var(--panel); color: var(--ink);
+}
+.latex-cloud-review-dock .latex-cloud-thread > .latex-inline-actions .latex-cloud-review-proposal.button {
+  background: var(--latex-selected); color: var(--accent); font-weight: 600;
+}
+.latex-cloud-review-dock .latex-cloud-thread :is(.latex-inline-actions, .latex-cloud-thread-links) .button:not(:disabled):hover {
+  border-color: var(--accent); background: var(--hover);
+}
+.latex-cloud-review-dock .latex-cloud-thread .latex-cloud-task-picker { color: var(--muted); margin-block: 3px; }
+.latex-cloud-review-dock .latex-cloud-thread > details > summary {
+  font-size: .93em; color: var(--muted); cursor: pointer;
+}
+.latex-ai-writing-guide { min-inline-size: 0; padding: 0; border: 0; margin: 0; }
+.latex-ai-writing-guide legend { padding: 0 0 6px; font-weight: 600; }
+.latex-ai-writing-guide > div { display: grid; gap: 4px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.latex-cloud-compose .latex-ai-writing-guide label {
+  display: flex; align-items: center; gap: 6px; font-size: .93em; font-weight: 400; line-height: 1.35;
+  min-width: 0; overflow-wrap: anywhere; cursor: pointer; padding: 6px; border-radius: 6px;
+}
+.latex-ai-writing-guide label:has(input:checked) { background: var(--latex-selected); color: var(--accent); }
+.latex-cloud-compose .latex-ai-writing-guide input[type="radio"] {
+  width: 14px; height: 14px; min-height: 0; margin: 0; padding: 0; flex: none; accent-color: var(--accent);
+}
+.latex-ai-writing-guide p { padding-block-start: 7px; line-height: 1.45; overflow-wrap: anywhere; color: var(--muted); }
+.latex-cloud-review-dock .latex-cloud-thread .latex-cloud-reply,
+.latex-cloud-review-dock .latex-cloud-thread > .latex-cloud-thread-message {
+  --wash: color-mix(in srgb, var(--review-tint, var(--accent)) 12%, var(--surface));
+  border: none; background: var(--wash); padding: 8px 10px; border-radius: 3px 12px 12px 12px;
+}
+.latex-cloud-review-dock .latex-cloud-thread > .latex-cloud-review-citation {
+  background: var(--panel); border-inline-start-width: 3px;
+}
+/* Leave a single disclosure at the message edge. Screen readers and the
+   expanded view retain the full translated technical label. */
+.latex-cloud-review-dock .latex-cloud-reply { position: relative; }
+.latex-cloud-review-dock .latex-cloud-reply > .latex-cloud-review-actor { padding-inline-end: 24px; }
+.latex-cloud-review-dock .latex-cloud-reply .latex-ai-review-authorization { font-size: .9em; }
+.latex-cloud-review-dock .latex-cloud-reply .latex-ai-review-authorization:not([open]) > summary {
+  position: absolute; inset-inline-end: 4px; top: 4px; display: grid; place-items: center;
+  width: 26px; height: 24px; list-style: none; border-radius: 6px;
+}
+.latex-cloud-review-dock .latex-cloud-reply .latex-ai-review-authorization:not([open]) > summary span {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+}
+.latex-cloud-review-dock .latex-cloud-reply .latex-ai-review-authorization:not([open]) > summary::before {
+  content: ""; width: 3px; height: 3px; border-radius: 50%; background: currentColor;
+  box-shadow: -5px 0 currentColor, 5px 0 currentColor;
+}
+.latex-cloud-review-dock .latex-cloud-reply .latex-ai-review-authorization > summary:hover { background: var(--hover); }
+.latex-cloud-review-dock .latex-cloud-reply :is(.latex-cloud-reply-preview, .latex-cloud-reply-text) { line-height: 1.5; }
+
+.latex-review-file-filter {
+  display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 9px;
+  background: var(--surface); min-width: 0;
+}
+.latex-review-file-filter button {
+  flex: 1 1 auto; padding: 5px 7px; border: 0; background: transparent; border-radius: 6px;
+  color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; overflow-wrap: anywhere;
+}
+.latex-review-file-filter button:hover { color: var(--accent); }
+.latex-review-file-filter button[aria-pressed="true"] {
+  background: var(--selected); color: var(--accent); font-weight: 650;
+}
+.latex-review-file-filter span, .latex-review-file > summary > span {
+  font-variant-numeric: tabular-nums; font-size: 12px; padding-inline-start: 4px;
+}
+.latex-review-file { min-width: 0; }
+.latex-review-file > summary {
+  display: flex; gap: 5px; align-items: center; padding-block: 6px; cursor: pointer;
+  font-size: 13px; font-weight: 600; overflow-wrap: anywhere;
+}
+.latex-review-file > summary::-webkit-details-marker { display: none; }
+.latex-review-file > summary > span { margin-inline-start: auto; color: var(--muted); }
+.latex-review-file > summary > svg { flex: none; color: var(--muted); }
+.latex-review-file:not([open]) > summary:dir(rtl) > svg { transform: scaleX(-1); }
+.latex-review-file[open] > summary > svg { transform: rotate(90deg); }
+.latex-review-file > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+
+@media (max-width: 700px) and (max-height: 640px) {
+  .latex-cloud-review-dock .latex-cloud-review-toolbar { margin-block: 3px; }
+  .latex-cloud-review-dock .latex-comments .latex-cloud-thread { padding-block: 8px; gap: 6px; }
+}
+
+/* A quoted passage and its discussion can switch language at each paragraph. */
+.latex-shell :is(.latex-comments, .latex-cloud-thread, .latex-cloud-proposal-body, .latex-review-panel)
+  :is(p, blockquote, textarea, .latex-cloud-discussion-preview)[dir="auto"],
+:is(.latex-cloud-compose, .latex-review-decision-form) textarea[dir="auto"],
+:is(.latex-cloud-proposal-text, .latex-cloud-task-instructions, .latex-review-reply-excerpt)[dir="auto"] {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+.latex-shell :is(.latex-comments, .latex-cloud-thread, .latex-cloud-proposal-body) :is(p, blockquote)[dir="auto"] {
+  white-space: pre-wrap;
+}

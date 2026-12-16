@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Open a .tex file or LaTeX project ZIP. Edit the source, compile a PDF and preview it in your browser. Add PDF appendices with pdfLaTeX and pdfpages.">
+  <meta name="referrer" content="no-referrer">
+  <meta property="og:site_name" content="fellowera.com">
+  <meta property="og:title" content="LaTeX Workbench | FellowEra">
+  <meta property="og:description" content="Open a .tex file or LaTeX project ZIP. Edit the source, compile a PDF and preview it in your browser. Add PDF appendices with pdfLaTeX and pdfpages.">
+  <title>LaTeX Workbench | FellowEra</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <style>
+    html:root { color-scheme: light dark; background: var(--latex-canvas, Canvas); color: var(--latex-ink, CanvasText); }
+    :root[data-latex-theme="light"] { color-scheme: light; }
+    :root[data-latex-theme="dark"] { color-scheme: dark; }
+    .latex-entry {
+      max-inline-size: 42rem;
+      margin-inline: auto;
+      padding: clamp(16px, 6vw, 48px);
+      font-size: 1.15rem;
+      line-height: 1.5;
+    }
+    .latex-entry h1 { line-height: 1.2; }
+    .latex-entry p { margin-block: .65rem; }
+    .latex-entry nav { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+    .latex-entry a { color: var(--latex-accent, LinkText); display: inline-flex; min-block-size: 44px; align-items: center; text-decoration: underline; }
+    .latex-entry-languages summary { min-block-size: 44px; align-content: center; cursor: pointer; }
+    #root > .latex-entry-startup ~ .latex-entry { display: none; }
+    .latex-entry-startup button, .latex-entry-retry button { min-block-size: 44px; padding: 0 .8em; font: inherit; }
+    #latex-entry-bootstrap[data-active] ~ .latex-entry nav a[href*="site-recovery.html"] { display: none; }
+    .latex-entry-startup > a, .latex-entry-retry > a { margin-inline-start: 1rem; }
+    .latex-entry-wordmark { display: block; inline-size: min(100%, 12rem); fill: currentColor; color: var(--latex-accent, currentColor); }
+    @media (prefers-reduced-motion: no-preference) {
+      .latex-entry-wordmark path {
+        stroke: currentColor; stroke-width: 13; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1 1;
+        animation: latex-entry-write 1.25s ease-out both;
+      }
+    }
+    @keyframes latex-entry-write {
+      0% { stroke-dashoffset: 1; fill-opacity: 0; }
+      70% { stroke-dashoffset: 0; fill-opacity: 0; }
+      100% { stroke-dashoffset: 0; fill-opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root">
+    <!-- strata:latex-entry-bootstrap -->
+    <main class="latex-entry" aria-labelledby="latex-entry-title">
+      <h1 id="latex-entry-title">FellowEra LaTeX Workbench</h1>
+      <p lang="en">Open a self-contained <code>.tex</code> file or a ZIP with multiple project files, or start with a template. Edit your LaTeX source, then compile and preview the PDF in your browser.</p>
+      <!-- strata:latex-public-overview -->
+      <p lang="en">Use pdfLaTeX and <code>\includepdf</code> from <code>pdfpages</code> to include an existing PDF as an appendix.</p>
+      <noscript><p lang="en">JavaScript is required to open the workbench.</p></noscript>
+      <nav aria-label="fellowera.com">
+        <a href="../latex-templates-en.html" lang="en">LaTeX templates</a>
+        <a href="../latex-word-import-en.html" lang="en">Import a Word manuscript into LaTeX</a>
+        <a href="../latex-zip-to-pdf-en.html" lang="en">Compile a .tex File or LaTeX ZIP to PDF</a>
+        <a href="../latex-citations-en.html" lang="en">LaTeX citations and bibliography</a>
+        <a href="../latex-pdf-appendix-en.html" lang="en">Add a PDF appendix</a>
+        <a href="../" lang="en">All tools in English</a>
+        <a href="../support/" lang="en">Support</a>
+        <a href="../terms/" lang="en">Terms of service</a>
+        <a href="../privacy/" lang="en">Privacy Policy</a>
+        <a href="../site-recovery.html?lang=en&amp;from=latex" lang="en">Open site recovery</a>
+      </nav>
+      <div data-nosnippet>
+        <details class="latex-entry-languages">
+          <summary>Simplified Chinese resources</summary>
+          <nav aria-label="Simplified Chinese resources">
+            <a href="../latex-templates.html" lang="zh-CN" hreflang="zh-CN">LaTeX 模板</a>
+            <a href="../latex-word-import.html" lang="zh-CN" hreflang="zh-CN">将 Word 稿件导入 LaTeX</a>
+            <a href="../latex-zip-to-pdf.html" lang="zh-CN" hreflang="zh-CN">将 .tex 文件或 LaTeX ZIP 转为 PDF</a>
+            <a href="../latex-citations.html" lang="zh-CN" hreflang="zh-CN">LaTeX 引用与参考文献</a>
+            <a href="../latex-pdf-appendix.html" lang="zh-CN" hreflang="zh-CN">插入 PDF 附录</a>
+            <a href="../zh.html" lang="zh-CN" hreflang="zh-CN">全部工具</a>
+            <a href="../site-recovery.html?lang=zh&amp;from=latex" lang="zh-CN" hreflang="zh-CN">打开站点恢复</a>
+          </nav>
+        </details>
+        <!-- strata:latex-guide-languages -->
+      </div>
+    </main>
+  </div>
+  <script type="module" src="../src/latex/main.jsx"></script>
+</body>
+</html>

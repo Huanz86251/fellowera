@@ -1,0 +1,11 @@
+.diagram-inline-text { position: fixed; z-index: 38; inset: 0 auto auto 0; display: grid; gap: 7px;
+  min-width: 0; padding: 10px; overflow: auto; border: 1px solid #6f9e85; border-radius: 10px;
+  background: #fff; color: #203c31; box-shadow: 0 7px 26px #183c2b3b; }
+.diagram-inline-text textarea { box-sizing: border-box; width: 100%; min-width: 0; height: clamp(68px, 14vh, 126px);
+  resize: none; padding: 7px 9px; font-size: 16px; line-height: 1.4; }
+.diagram-inline-text-hint, .diagram-label-count { font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+.diagram-inline-text-hint { color: #4a6558; }
+.diagram-inline-text-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+.diagram-inline-text-actions .button { min-height: 40px; white-space: normal; }
+.diagram-inline-text-format { margin-inline-end: auto; }
+.diagram-workspace[data-inline-text] .diagram-canvas, .diagram-workspace[data-inline-text] .diagram-canvas * { pointer-events: none; }

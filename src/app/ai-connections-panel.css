@@ -1,0 +1,104 @@
+dialog.workspace-account-dialog.wide:has(.workspace-ai-connections) { width: min(900px, calc(100% - 26px)); }
+.workspace-ai-connections,
+.workspace-ai-connection-group,
+.workspace-ai-connection-group > ul,
+.workspace-ai-revoke-confirmation {
+    display: grid;
+    gap: 8px;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+}
+.workspace-ai-connections { gap: 12px; }
+.workspace-ai-connection-group {
+    padding: 12px 14px 4px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    container: approval-list / inline-size;
+}
+.workspace-ai-group-heading, .workspace-ai-references {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+}
+.workspace-ai-group-heading h3 { margin-inline-end: auto; }
+.workspace-ai-group-heading h3 > span {
+    display: inline-block;
+    padding: 2px 7px;
+    color: var(--accent);
+    background: var(--selected);
+    border-radius: 12px;
+    font-size: 12px;
+}
+.workspace-ai-connection-group > ul { margin: 0; padding: 0; list-style: none; gap: 0; }
+.workspace-ai-approval {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 4px 10px;
+    padding-block: 7px;
+    border-block-start: 1px solid var(--border);
+}
+.workspace-ai-approval summary {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    padding-block: 8px;
+    list-style: none;
+    cursor: pointer;
+}
+.workspace-ai-approval summary::-webkit-details-marker { display: none; }
+.workspace-ai-approval summary::before {
+    content: '';
+    inline-size: 6px;
+    block-size: 6px;
+    border-block-end: 1.5px solid;
+    border-inline-end: 1.5px solid;
+    margin-inline: 3px;
+    transform: rotate(-45deg);
+}
+.workspace-ai-approval summary:dir(rtl)::before { transform: rotate(45deg); }
+.workspace-ai-approval details[open] summary::before { transform: translateY(-2px) rotate(45deg); }
+.workspace-ai-approval details[open] summary:dir(rtl)::before { transform: translateY(-2px) rotate(-45deg); }
+.workspace-ai-approval summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.workspace-ai-short-id, .workspace-ai-references { font: 600 13px var(--mono); }
+.workspace-ai-projects { flex: 1 1 180px; font-weight: 600; }
+.workspace-ai-last-use, .workspace-ai-renewal { font-size: 12px; color: var(--muted); }
+.workspace-ai-approval dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+    font-size: 12px;
+    margin: 2px 0 6px;
+    padding-inline-start: 22px;
+}
+.workspace-ai-approval dl > div { display: flex; flex-wrap: wrap; gap: 2px 6px; min-inline-size: 0; }
+.workspace-ai-approval dt { color: var(--muted); }
+.workspace-ai-approval dd { margin: 0; }
+.workspace-ai-approval-scope { flex-basis: 100%; }
+.workspace-ai-approval-scope dd { display: flex; flex-wrap: wrap; gap: 4px; }
+.workspace-ai-approval-scope span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 6px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+}
+.workspace-ai-approval-scope svg { flex: none; color: var(--accent); }
+.workspace-ai-renewal { padding-inline-start: 22px; padding-block-end: 4px; }
+.workspace-ai-revoke-confirmation {
+    grid-column: 1 / -1;
+    flex-basis: 100%;
+    border-inline-start: 3px solid var(--danger);
+    padding-inline-start: 10px;
+}
+.workspace-ai-references { margin-block-start: 6px; }
+.workspace-ai-connections .button { white-space: normal; max-inline-size: 100%; }
+.workspace-ai-connections > .button { justify-self: start; }
+@container approval-list (max-width: 540px) {
+    .workspace-ai-approval { grid-template-columns: minmax(0, 1fr); }
+    .workspace-ai-approval > .button { justify-self: start; }
+    .workspace-ai-last-use { flex-basis: 100%; padding-inline-start: 22px; }
+}

@@ -1,0 +1,72 @@
+.edit-sheet.mode-redaction-area { cursor: crosshair; touch-action: none; }
+@media (min-width: 981px) {
+  .edit-workarea.has-redaction { --edit-rail-width: 144px; grid-template-columns: var(--edit-rail-width) minmax(0, 1fr) clamp(280px, 23vw, 350px); }
+}
+.redaction-zones {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  fill: #f27c734d; stroke: #9d2f35;
+}
+.redaction-zones > * { vector-effect: non-scaling-stroke; stroke-width: 1.5px; }
+.redaction-zones > [data-active] { fill: #ef746953; stroke: #94222e; stroke-width: 2px; }
+.redaction-zones > [data-candidate] { fill: #ffd36a24; stroke: #9a6414; stroke-dasharray: 5 3; }
+.redaction-search, .redaction-matches, .redaction-queue, .redaction-list { display: grid; gap: 7px; min-width: 0; }
+.redaction-search textarea { resize: vertical; min-height: 72px; }
+.redaction-search summary { cursor: pointer; color: #325749; padding-block: 4px; }
+.redaction-flags, .redaction-settings { display: grid; gap: 7px; }
+.redaction-flags > label, .redaction-settings > label:not(.field) {
+  display: flex; gap: 7px; align-items: flex-start; line-height: 1.4;
+}
+.redaction-panel input[type=checkbox], .redaction-settings input[type=checkbox] { flex: none; accent-color: #2a694f; margin-top: 2px; }
+.redaction-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 7px; }
+.redaction-scan-margin { display: grid; gap: 3px; }
+.redaction-scan-margin .button { justify-self: start; min-height: 29px; font-size: 12px; }
+.redaction-list-heading, .redaction-progress { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px; }
+.redaction-list-heading strong { color: #274c3d; font-size: 13px; }
+.redaction-list-heading .button { min-height: 29px; padding: 3px 7px; font-size: 12px; }
+.redaction-list { max-height: 250px; overflow: auto; padding: 2px; }
+.redaction-row {
+  display: flex; align-items: center; gap: 5px; min-width: 0; padding: 3px 6px;
+  border: 1px solid #dbe8de; border-radius: 8px; background: #fff;
+}
+.redaction-row > button:not(.icon-button) {
+  width: 100%; min-width: 0; min-height: 36px; border: 0; border-radius: 5px; padding: 4px;
+  display: grid; gap: 2px; background: transparent; text-align: left; color: #344d43; overflow-wrap: anywhere;
+}
+.redaction-row > button:hover, .redaction-row > button[aria-pressed=true] { background: #e9f4eb; }
+.redaction-row > button strong { color: #365d4c; font-size: 12px; }
+.redaction-row mark { color: #4a381d; background: #ffedba; }
+.redaction-row .icon-button { min-width: 30px; min-height: 30px; border-color: transparent; }
+.redaction-queue { border-top: 1px solid #dce8df; padding-top: 8px; }
+.redaction-footer {
+  position: sticky; bottom: 0; z-index: 2; display: grid; padding: 8px 0;
+  background: #f9fcf9; border-top: 1px solid #dce8df; box-shadow: 0 -5px 10px #f9fcf9;
+}
+.redaction-settings { margin: 10px 0; padding: 10px 12px; border: 1px solid #d8e6dc; border-radius: 10px; }
+.redaction-settings legend { color: #325749; font-weight: 650; }
+.redaction-settings .field, .redaction-preview-page { max-width: 270px; }
+.redaction-proof { margin-top: 10px; overflow: auto; max-height: 51dvh; border: 1px solid #d8e6dc; border-radius: 8px; background: #edf3ed; }
+.redaction-proof img { display: block; width: 100%; max-width: 750px; height: auto; margin-inline: auto; }
+/* Once a page is ready, let its preview scroll within the space left by
+   the review notes and actions. Keep the dialog scrollable at high zoom. */
+@media (min-width: 721px) {
+  .redaction-export:has(.redaction-proof:not([hidden])) { max-height: 96dvh; }
+  .redaction-export .dialog-body:has(.redaction-proof:not([hidden])) {
+    display: flex; flex-direction: column; max-height: calc(96dvh - 2px);
+  }
+  .redaction-export .dialog-body > :not(.redaction-proof) { flex-shrink: 0; }
+  .redaction-export .dialog-body > ul { margin-block-start: 0; }
+  .redaction-proof { min-height: min(120px, 22dvh); }
+}
+/* The page rail collapses on compact desktops. Let the editor's two-column layout
+   give the sheet the remaining width, with the active tool beside the menu. */
+@media (min-width: 721px) and (max-width: 980px) {
+  .has-redaction .edit-primary-tools .button { min-width: 34px; justify-content: center; }
+  .has-redaction .edit-primary-tools .button > span { display: none; }
+  .has-redaction .edit-tool-buttons:not(.tools-open) { display: block; min-width: 0; }
+  .has-redaction .edit-tool-buttons:not(.tools-open) .edit-tool-group:not(:has(.active-tool)),
+  .has-redaction .edit-tool-buttons:not(.tools-open) .edit-tool-group > :not(.active-tool) { display: none; }
+  .has-redaction .edit-tool-buttons:not(.tools-open) .active-tool { white-space: normal; overflow-wrap: anywhere; }
+}
+@media (max-width: 720px) {
+  .redaction-export .dialog-actions { position: sticky; bottom: 0; background: white; padding-block: 6px; }
+}

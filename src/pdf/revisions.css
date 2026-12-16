@@ -1,0 +1,136 @@
+dialog.wide.pdf-revision-dialog { width: min(740px, calc(100vw - 24px)); }
+dialog.wide.pdf-revision-dialog.has-results { width: min(1320px, calc(100vw - 24px)); height: min(88dvh, 820px); }
+.pdf-revision-dialog .dialog-body { display: grid; gap: 12px; }
+.pdf-revision-dialog .dialog-heading,.pdf-revision-dialog .dialog-body > p,.pdf-revision-dialog .dialog-actions { margin: 0; }
+.pdf-revision-dialog .dialog-heading h2 { font-size: 22px; }
+.revision-files,.revision-words,.revision-papers { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.revision-file {
+  display: grid; justify-items: start; align-content: start; gap: 10px; padding: 15px; min-width: 0;
+  border: 1px solid #ccdcd1; border-radius: 12px; background: #f6f9f6;
+}
+.revision-file.dragging { border-color: #347854; background: #e9f6eb; }
+.revision-file :is(p,h3) { margin: 0; }
+.revision-file-heading,.revision-file-name { display: flex; align-items: center; gap: 8px; max-width: 100%; }
+.revision-file-heading svg { color: #387257; }
+.revision-file-heading h3 { font-size: 16px; }
+.revision-file-name { flex-wrap: wrap; font-size: 14px; }
+.revision-file-name strong { max-width: 100%; overflow-wrap: anywhere; }
+.revision-file-name > span { color: #496758; font-size: 13px; }
+.revision-file .button,.revision-options .button,.revision-summary .button,.revision-preview-tools .button { min-height: 36px; }
+.revision-password { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; width: 100%; }
+.revision-password .field { flex: 1; min-width: 120px; }
+.revision-range { width: 100%; }
+.revision-range input[aria-invalid=true] { border-color: #b17669; }
+.revision-options,.revision-summary,.revision-progress,.revision-preview-tools,.revision-review-bar,.revision-jumps,.revision-options label,.revision-toggle {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+}
+.revision-options { justify-content: space-between; }
+.revision-options label,.revision-toggle { font-size: 13px; line-height: 1.4; }
+.revision-options input,.revision-toggle input { accent-color: #39865b; }
+.revision-text-options { display: flex; flex-wrap: wrap; gap: 10px 16px; }
+.revision-text-options .field { flex: 1 1 195px; min-width: 0; margin: 0; }
+.revision-progress { padding: 9px 12px; border-radius: 8px; background: #eef5ee; font-size: 13px; }
+.revision-progress progress { flex: 1; min-width: 70px; max-width: 220px; }
+.revision-summary { border-block: 1px solid #dce8de; padding-block: 8px; justify-content: space-between; }
+.revision-summary-files { display: flex; min-width: 0; flex: 1 1 230px; gap: 8px; align-items: center; font-size: 13px; }
+.revision-summary-files span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.revision-summary-files span[aria-hidden] { flex: none; color: #537463; }
+.revision-summary-status { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font-size: 14px; }
+.revision-review-count { border-radius: 4px; padding: 2px 5px; font-size: 12px; }
+.revision-report-options { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; border: 1px solid #dce8de;
+  border-radius: 8px; padding: 10px 12px; background: #f6faf6; color: #263e35; }
+.revision-report-options .field { width: min(100%, 172px); }
+.revision-report-options .revision-toggle,.revision-report-options .muted { margin: 0; min-height: 34px; align-items: center; }
+.revision-report-options .button { margin-inline-start: auto; }
+.revision-report-note { flex-basis: 100%; margin: 0; font-size: 13px; }
+.revision-results { display: grid; grid-template-columns: minmax(170px,225px) minmax(0,1fr); gap: 14px; align-items: start; }
+.revision-index { display: grid; gap: 6px; min-width: 0; }
+.revision-index > input,.revision-index select,.revision-pairing select,.revision-file :is(input[type=password],.revision-range input) {
+  min-height: 36px; font-size: 14px; min-width: 0;
+}
+.revision-index-rows { display: grid; gap: 4px; max-height: 53dvh; overflow: auto; }
+.revision-index-rows > button {
+  display: grid; gap: 4px; text-align: start; padding: 7px 9px; border: 1px solid #e2eae2;
+  background: #fff; color: #264235; border-radius: 8px; min-height: 44px; width: 100%;
+}
+.revision-index-rows > button:hover { background: #f1f7f1; }
+.revision-index-rows > button[aria-current=true] { background: #e8f4ea; border-color: #8db79b; }
+.revision-index-pair { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 650; font-size: 13px; }
+.revision-index-pair span { color: #5a7b68; }
+.pdf-revision-dialog[dir=rtl] :is(.revision-summary-files,.revision-index-pair) > span[aria-hidden],
+.pdf-revision-dialog[dir=rtl] :is(.revision-list-page,.revision-jumps) svg { transform: scaleX(-1); }
+.revision-labels { display: flex; flex-wrap: wrap; gap: 4px; font-size: 11px; line-height: 1.3; }
+.revision-labels > span { padding: 2px 5px; border-radius: 4px; background: #edf0f0; color: #405a4d; }
+.revision-labels .addition { background: #dbefdf; color: #265637; }
+.revision-labels .removal { background: #f9e8e6; color: #7e352c; }
+.revision-labels .ordering { background: #e8eef8; color: #324f79; }
+.revision-labels .review,.revision-review-count { background: #faf1d9; color: #604719; }
+.revision-list-page { display: flex; justify-content: space-between; align-items: center; gap: 5px; }
+.revision-detail { display: grid; gap: 8px; min-width: 0; }
+.revision-review-bar {
+  position: sticky; top: 0; z-index: 2; background: #fff; min-height: 42px; border-bottom: 1px solid #dce8de; padding-block-end: 6px;
+}
+.revision-review-bar > strong { font-size: 14px; }
+.revision-jumps { flex-wrap: nowrap; font-variant-numeric: tabular-nums; font-size: 13px; }
+.pdf-revision-dialog .segmented { margin: 0; max-width: 100%; }
+.pdf-revision-dialog .revision-review-bar .segmented { margin-inline-start: auto; }
+.revision-details-body,.revision-page-preview { display: grid; gap: 8px; min-width: 0; }
+.revision-preview-tools .segmented button,.revision-review-bar .segmented button { min-height: 34px; }
+.revision-preview-tools .revision-source-page { flex: 0 1 168px; margin: 0; }
+.revision-source-page select { min-height: 36px; }
+.revision-details-body p { margin: 0; }
+.revision-words figure,.revision-papers figure { margin: 0; min-width: 0; }
+.revision-words figure {
+  padding: 11px 13px; border: 1px solid #dbe7dc; border-radius: 10px; background: #f7faf7;
+}
+.revision-words figcaption,.revision-papers figcaption { color: #41604e; font-size: 13px; font-weight: 650; padding-bottom: 6px; }
+.revision-words p { font-size: 16px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
+.revision-words :is(del,ins) { padding-inline: 2px; border-radius: 3px; }
+.revision-words del { background: #f9e1df; color: #7e312b; text-decoration-thickness: 1.5px; }
+.revision-words ins { background: #dcefe1; color: #23543a; text-underline-offset: 3px; }
+.revision-coverage-note { padding: 7px 9px; background: #fbf4df; border-radius: 6px; color: #60491e; font-size: 13px; }
+.revision-text-empty { padding: 15px 11px; background: #f5f9f5; border-radius: 8px; line-height: 1.5; }
+.revision-paper-scroll,.revision-paper-empty,.delivery-preview.revision-overlay {
+  padding: 8px; overflow: auto; max-height: 50dvh; background: #eaf1eb; border: 1px solid #d6e3d8; border-radius: 9px;
+}
+.revision-paper-scroll { direction: ltr; }
+.revision-paper-empty { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 120px; color: #567260; text-align: center; }
+.revision-paper {
+  position: relative; margin: auto; background: #fff; box-shadow: 0 2px 8px #21392c25;
+  width: min(100%, calc(46dvh * var(--paper-aspect)), var(--paper-width));
+}
+.revision-paper-scroll.enlarged .revision-paper { width: var(--paper-width); margin: 0; }
+.revision-paper img { display: block; width: 100%; height: auto; }
+.revision-overlay:not(.detail) .delivery-page { width: min(100%, calc(46dvh * var(--page-aspect)), var(--page-width)); }
+.revision-region { display: block; position: absolute; border: 1px solid #ae6729; background: #ffbf4f28; pointer-events: none; }
+.revision-region.current { z-index: 1; border: 2px solid #a85312; background: #ffb1424a; }
+.revision-phone-switch { display: none; }
+.revision-pairing { border-top: 1px solid #dce8de; padding-block-start: 6px; }
+.revision-pairing summary { display: flex; align-items: center; gap: 5px; min-height: 36px; cursor: pointer; font-size: 13px; font-weight: 620; }
+.revision-pairing summary::before { content: '›'; font-size: 18px; }
+.revision-pairing[open] summary::before { transform: rotate(90deg); }
+.revision-pairing form { display: flex; align-items: end; flex-wrap: wrap; gap: 7px; margin-block: 3px 8px; }
+.revision-pairing .field { flex: 0 1 210px; }
+.revision-pairing .button { min-height: 36px; }
+.revision-pairing .muted { font-size: 12px; }
+@media (max-width: 690px) {
+  .pdf-revision-dialog .dialog-body { padding: 11px; gap: 9px; }
+  .revision-results { grid-template-columns: minmax(0,1fr); gap: 9px; }
+  .revision-file { padding: 10px; }
+  .revision-index { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .revision-index-rows,.revision-list-page { grid-column: 1 / -1; }
+  .revision-index-rows { grid-template-columns: 1fr 1fr; max-height: 22dvh; }
+  .revision-review-bar .icon-button { width: 40px; min-height: 40px; }
+  .revision-phone-switch { display: block; }
+  .revision-papers:not([data-visible=both]) { grid-template-columns: 1fr; }
+  .revision-papers[data-visible=earlier] figure[data-version=revised],
+  .revision-papers[data-visible=revised] figure[data-version=earlier] { display: none; }
+  .revision-paper,.revision-overlay:not(.detail) .delivery-page { width: min(100%, calc(43dvh * var(--paper-aspect,var(--page-aspect))), var(--paper-width,var(--page-width))); }
+  .revision-words { grid-template-columns: 1fr; gap: 6px; }
+}
+@media (max-width: 440px) {
+  .revision-files { grid-template-columns: 1fr; gap: 7px; }
+  .revision-summary-files { flex-basis: 100%; }
+  .revision-papers[data-visible=both] { grid-template-columns: 1fr; }
+  .pdf-revision-dialog .dialog-heading h2 { font-size: 19px; }
+}

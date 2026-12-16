@@ -1,0 +1,56 @@
+.batch-numbering-dialog.wide { width: min(1040px,calc(100vw - 24px)); }
+.numbering-setup { display: grid; grid-template-columns: minmax(0,1fr) minmax(260px,38%); gap: 14px; align-items: start; }
+.numbering-files, .numbering-result, .numbering-file-name { min-width: 0; }
+.numbering-list-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 10px 0 6px; }
+.numbering-list-heading h3 { margin: 0; color: #29493a; font-size: 15px; }
+.numbering-list { display: grid; list-style: none; padding: 0; margin: 0 0 8px; gap: 7px; }
+.numbering-row { display: grid; grid-template-columns: 18px minmax(0,1fr) auto; align-items: start; gap: 6px 8px;
+  min-width: 0; padding: 9px; border: 1px solid #d9e6dd; border-radius: 10px; background: #fff; }
+.numbering-row:focus { outline: 2px solid #75a78a; outline-offset: 1px; }
+.numbering-grip { margin-block: 7px 0; color: #688575; cursor: grab; }
+.numbering-file-name { display: grid; gap: 3px; margin-top: 3px; }
+.numbering-file-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.numbering-file-name span:not([aria-hidden]), .numbering-file-name > .error-text { font-size: 13px; overflow-wrap: anywhere; }
+.numbering-file-name > span:not(.error-text) { color: #506759; }
+.numbering-row-actions { display: flex; flex-wrap: nowrap; gap: 2px; }
+.numbering-row-actions .icon-button { width: 36px; height: 36px; }
+.numbering-row-range { grid-column: 2 / -1; display: flex; align-items: end; flex-wrap: wrap; gap: 6px 10px; }
+.numbering-row-range .field { flex: 0 1 140px; font-size: 13px; }
+.numbering-row-range input[aria-invalid=true] { border-color: #a55443; }
+.numbering-range { display: inline-block; overflow-wrap: anywhere; min-width: 0; padding: 5px 8px;
+  border-radius: 7px; background: #e8f2e9; color: #214d38; font-size: 14px; font-variant-numeric: tabular-nums; }
+.batch-numbering-dialog .numbering-settings { padding: 10px 12px 12px; border: 1px solid #d7e5db; border-radius: 10px; background: #f6faf6; }
+.numbering-settings legend { padding: 0 5px; font-weight: 650; font-size: 15px; color: #29493a; }
+.numbering-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 10px; }
+.numbering-fields .field { font-size: 14px; }
+.numbering-position { grid-column: 1 / -1; }
+.numbering-settings .running-check { align-items: center; min-height: 28px; }
+.numbering-settings .running-check input { margin-top: 0; }
+.numbering-settings .running-settings-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.numbering-settings .running-settings-detail { background: #fff; }
+.numbering-result-tools, .numbering-result-meta, .numbering-preview-pages { display: flex; flex-wrap: wrap; align-items: end; gap: 7px; }
+.numbering-result-tools .field { flex: 1 1 220px; max-width: 420px; }
+.numbering-result-tools .button { min-height: 40px; }
+.numbering-result-meta { align-items: center; margin-block: 8px 5px; font-size: 14px; color: #486253; }
+.numbering-result-meta span { overflow-wrap: anywhere; }
+.numbering-result .delivery-compare-tools { flex-wrap: wrap; }
+.numbering-result .delivery-preview { max-height: min(57dvh,550px); }
+.numbering-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 14px; margin-block: 10px; }
+.numbering-progress span[dir=auto] { overflow-wrap: anywhere; min-width: 0; font-size: 14px; }
+.numbering-progress progress { margin-left: auto; accent-color: #32805c; }
+.numbering-message { margin: 9px 0; overflow-wrap: anywhere; }
+.batch-numbering-dialog .numbering-actions { flex-wrap: wrap; align-items: center; gap: 7px; }
+.numbering-totals { flex: 1 1 190px; min-width: 0; margin-right: auto; font-size: 14px; line-height: 1.45; color: #385544; }
+.numbering-totals > span { display: block; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .numbering-setup { grid-template-columns: minmax(0,1fr); }
+  .numbering-result-tools .field { max-width: none; }
+  .numbering-totals { flex-basis: 100%; }
+}
+@media (max-width: 430px) {
+  .numbering-row { grid-template-columns: minmax(0,1fr) auto; }
+  .numbering-grip { display: none; }
+  .numbering-row-range { grid-column: 1 / -1; }
+  .numbering-row-actions .icon-button { width: 39px; height: 41px; }
+  .numbering-result-tools .field { flex-basis: 100%; }
+}

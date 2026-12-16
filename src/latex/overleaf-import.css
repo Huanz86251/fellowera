@@ -1,0 +1,36 @@
+.latex-overleaf-upload { width: min(480px, calc(100vw - 24px)); }
+.latex-overleaf-upload p { margin: 10px 0; }
+.latex-overleaf-drop {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  margin-block-start: 16px;
+  padding: 12px;
+  border: 1px dashed var(--latex-control);
+  background: var(--panel);
+  border-radius: 8px;
+  text-align: center;
+}
+.latex-overleaf-drop p { margin: 0; }
+.latex-overleaf-upload .button { min-block-size: 44px; }
+.latex-overleaf-report { display: grid; gap: 9px; min-inline-size: 0; }
+.latex-overleaf-report .button { justify-self: start; white-space: normal; }
+.latex-overleaf-report :is(p, ul) { margin: 0; overflow-wrap: anywhere; }
+.latex-overleaf-report .latex-folder-inventory summary {
+  padding-block: 10px;
+  line-height: 1.4;
+  min-block-size: 44px;
+  box-sizing: border-box;
+}
+.latex-overleaf-report .latex-folder-inventory ul { margin-block-end: 8px; }
+.latex-overleaf-bibliography { display: flex; gap: 8px; flex-wrap: wrap; }
+.latex-overleaf-issues { padding-inline-start: 20px; }
+.latex-overleaf-issues li + li { margin-block-start: 5px; }
+.latex-overleaf-repair figure { margin: 8px 0; }
+.latex-overleaf-repair pre { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.latex-overleaf-repair del { color: var(--danger); }
+.latex-overleaf-repair ins { text-decoration: none; border-inline-start: 2px solid currentColor; padding-inline-start: 6px; }
+.latex-overleaf-glossary { display: grid; gap: 5px; }
+.latex-overleaf-glossary div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.latex-overleaf-glossary dd { margin: 0; }
+.latex-project-list .latex-overleaf-projects-heading { margin: 4px 0 0; font-size: .95em; }

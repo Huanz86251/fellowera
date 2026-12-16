@@ -1,0 +1,66 @@
+.straighten-pdf-dialog.wide{width:min(1120px,calc(100vw - 26px));max-width:none}
+.scan-page-scope{display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin:12px 0}
+.scan-page-scope>.field{flex:1 1 175px;min-width:0;max-width:300px}
+.scan-page-scope select{width:100%}
+.scan-page-scope .button{margin-bottom:1px}
+.scan-correction-summary{font-size:14px;color:#325b43;margin:10px 0;font-variant-numeric:tabular-nums}
+.scan-correction-layout{display:grid;grid-template-columns:145px minmax(0,1fr);gap:14px;align-items:start}
+.scan-page-list{display:grid;gap:5px}
+.scan-page-list>.scan-page-row{display:flex;align-items:center;gap:7px;border:1px solid #d3e1d5;border-radius:6px;padding:3px 5px;background:#fff}
+.scan-page-list>.scan-page-row.current{border-color:#559876;background:#edf8ef}
+.scan-page-list>.scan-page-row>input{flex:none}
+.scan-page-row>button{padding:6px 3px;background:none;border:0;text-align:start;display:grid;gap:3px;width:100%;font-size:14px;color:#294e38}
+.scan-page-row>button span{font-size:12px;color:#5b7462;font-variant-numeric:tabular-nums}
+.scan-page-list .pagination{flex-wrap:wrap}
+.scan-angle-workspace{min-width:0;padding:10px;border:1px solid #d0e0d3;border-radius:8px;background:#f6faf5}
+.scan-angle-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 9px}
+.scan-angle-toolbar h3{font-size:16px;margin:0}
+.scan-angle-toolbar .check-label{font-size:13px}
+.scan-angle-previews{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.scan-preview-controls{display:flex;flex-wrap:wrap;justify-content:space-between;gap:7px;align-items:center;margin-bottom:8px}
+.scan-preview-controls .button{font-size:13px;padding:6px 8px}
+.straighten-pdf-dialog .button,.scan-preview-controls .segmented button{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.straighten-pdf-dialog .button svg{flex-shrink:0}
+.scan-preview-controls .segmented{display:flex;flex-wrap:wrap;min-width:0}
+.scan-preview-controls .segmented button{font-size:13px}
+.scan-angle-previews.single{grid-template-columns:minmax(0,1fr)}
+.scan-angle-previews figure{margin:0;min-width:0}
+.scan-angle-page-window{max-height:460px;overflow:auto;background:#e8eee9;border:1px solid #c9d9cd;border-radius:4px}
+.scan-angle-paper{background:#fff;position:relative;overflow:hidden;border:1px solid #c9d9cd;border-radius:4px}
+.scan-angle-paper img{display:block;width:100%;height:auto;transform-origin:center;user-select:none}
+.scan-angle-grid::after{position:absolute;inset:0;content:"";pointer-events:none;
+ background-image:linear-gradient(#286a5240 1px,transparent 1px),linear-gradient(90deg,#286a5240 1px,transparent 1px);background-size:25% 20%}
+.scan-angle-previews figcaption{text-align:center;font-size:13px;color:#536e5c;padding:6px}
+.scan-angle-controls{display:flex;align-items:end;gap:9px;flex-wrap:wrap;margin:10px 0 3px}
+.scan-angle-number{width:145px}
+.scan-angle-slider{flex:1 1 180px}
+.scan-angle-controls .button-cluster{gap:4px;max-width:100%;height:auto;flex-wrap:wrap}
+.scan-angle-controls .button{min-height:36px;padding:6px 8px}
+.scan-correction-note{padding:8px 10px;border-radius:6px;background:#fff3dd;color:#75521f;font-size:13px;line-height:1.5;margin:8px 0}
+.scan-correction-note .button{margin:5px}
+.scan-fit-option{margin-top:12px;font-size:14px}
+.scan-correction-progress{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}
+@media(min-width:701px){
+ .straighten-pdf-dialog.wide{--scan-dialog-height:min(880px,90dvh);block-size:var(--scan-dialog-height);scrollbar-gutter:stable;scroll-padding-block:17px 74px}
+ .straighten-pdf-dialog>.dialog-body{display:flex;flex-direction:column;min-block-size:100%}
+ .straighten-pdf-dialog .dialog-actions{position:sticky;inset-block-end:17px;z-index:2;margin-block-start:auto;
+  padding-block:8px;background:#fff;border-top:1px solid #dce8de}
+ /* Reserve room for the preview toolbar, captions and the angle controls below. */
+ .scan-angle-preview{--scan-paper-height:clamp(140px,calc(var(--scan-dialog-height) - 540px),460px);
+  display:grid;grid-template-rows:auto minmax(0,1fr);block-size:calc(var(--scan-paper-height) + 76px)}
+ .scan-angle-preview figure{display:flex;flex-direction:column;min-block-size:0}
+ .scan-angle-preview figcaption{flex:none}
+ .scan-angle-preview .scan-angle-page-window{min-block-size:0;max-block-size:var(--scan-paper-height)}
+}
+@media(max-width:700px){
+ .scan-correction-layout{grid-template-columns:minmax(0,1fr)}
+ .scan-page-list{display:flex;flex-wrap:wrap;max-height:160px;overflow:auto}
+ .scan-page-list>.scan-page-row{flex:1 1 115px}
+ .scan-page-list .pagination{flex-basis:100%}
+ .scan-angle-workspace{padding:8px}
+ .scan-angle-controls{gap:7px}
+ .straighten-pdf-dialog .button,.scan-preview-controls .segmented button{min-height:44px}
+ .scan-angle-number{width:150px}
+ .scan-angle-controls input{font-size:16px}
+ .straighten-pdf-dialog .dialog-actions{position:sticky;bottom:0;background:#fff;z-index:2;padding-block:8px;border-top:1px solid #dce8de}
+}

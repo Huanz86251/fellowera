@@ -1,0 +1,229 @@
+import { Cite } from '@citation-js/core';
+import '@citation-js/plugin-ris';
+import { texEscape } from './authoring.js';
+import { bibliographyEntryDetails, citationDetails, readBibliography } from './bibliographyMetadata.js';
+import { bibliographyKeys, bibtexBlocks, bibtexKeyList } from './bibtexEntries.js';
+import { textByteLimit } from './project.js';
+import { doiValue, normalizeDoi } from './bibliographyPlan.js';
+import { bibliographyPlainText, bibliographyTextParts } from './bibliographyText.js';
+
+export const bibliographyEntryLimit = 1000;
+const referenceFields = new Set(['crossref', 'xref', 'xdata', 'entryset', 'related', 'ids']);
+const plain = (value) => typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
+const text = (value) => bibliographyPlainText(bibliographyTextParts(plain(value)));
+const recordObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+function sourceFormat(name) {
+  if (/\.(?:bib|bibtex)$/i.test(name)) return 'bibtex';
+  if (/\.ris$/i.test(name)) return 'ris';
+  if (/\.json$/i.test(name)) return 'csl';
+  throw new Error('Choose a BibTeX (.bib), RIS (.ris) or CSL JSON (.json) file.');
+}
+
+function readSource(bytes) {
+  if (bytes.byteLength > textByteLimit) throw new Error('The reference file exceeds 2 MiB.');
+  let source;
+  try { source = new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/\r\n?/g, '\n'); }
+  catch { throw new Error('Choose a UTF-8 reference file.'); }
+  if (/[\u0000-\u0008\u000b-\u001f]/.test(source)) throw new Error('Choose a UTF-8 reference file.');
+  if (!source.trim()) throw new Error('The reference file is empty.');
+  return source;
+}
+
+function risRecords(source) {
+  const records = [];
+  let record, tag, lineNo = 0;
+  for (const line of source.split('\n')) {
+    ++lineNo;
+    if (!line.trim()) continue;
+    const field = /^([A-Z][A-Z0-9])\s{2}-[ \t]*(.*)$/.exec(line.trimStart());
+    const problem = (reason) => new SyntaxError('RIS line ' + lineNo + ': ' + reason);
+    if (field?.[1] === 'TY') {
+      if (record || !field[2].trim()) throw problem('Expected the preceding record to end with ER and this record to have a type.');
+      record = { TY: [field[2].trim().toUpperCase().replace(/^JOURN$/, 'JOUR')] };
+      tag = 'TY';
+    } else if (field?.[1] === 'ER') {
+      if (!record) throw problem('Expected a TY field before ER.');
+      const input = Object.fromEntries(Object.entries(record).map(([key, values]) => [key, values.length === 1 ? values[0] : values]));
+      const [entry] = new Cite(input, { forceType: '@ris/record', generateGraph: false }).data;
+      if (!entry || !(entry.title || entry.author?.length || entry.DOI)) throw problem('Expected a title, author or DOI in this record.');
+      records.push({ ...entry, id: record.ID?.[0] || '' });
+      if (records.length > bibliographyEntryLimit) throw problem('Import at most 1,000 records at a time.');
+      record = null;
+    } else if (!record) throw problem('Expected TY to begin a record.');
+    else if (field) {
+      tag = field[1];
+      (record[tag] ??= []).push(field[2].trimEnd());
+    } else record[tag][record[tag].length - 1] += ' ' + line.trim();
+  }
+  if (record) throw new SyntaxError('RIS line ' + lineNo + ': The final record has no ER field.');
+  return records;
+}
+
+function cslRecords(source) {
+  const value = JSON.parse(source);
+  const entries = Array.isArray(value) ? value : [value];
+  if (entries.length > bibliographyEntryLimit) throw new Error('Import at most 1,000 records at a time.');
+  for (const [index, entry] of entries.entries()) {
+    if (!recordObject(entry) || typeof entry.type !== 'string' || !/^[a-z][a-z0-9-]*$/i.test(entry.type) ||
+      !(text(entry.title) || normalizeDoi(entry.DOI) || Array.isArray(entry.author) && entry.author.some((author) => plain(author?.family || author?.literal)))) {
+      throw new SyntaxError('CSL JSON item ' + (index + 1) + ': Expected a CSL type and a title, author or DOI.');
+    }
+  }
+  return entries;
+}
+
+const richCommands = { bold: '\\textbf', italic: '\\emph', smallcaps: '\\textsc', sup: '\\textsuperscript', sub: '\\textsubscript', span: '' };
+const literalCharacters = { '\\{': '\\textbraceleft{}', '\\}': '\\textbraceright{}', '<': '\\textless{}', '>': '\\textgreater{}' };
+
+function texTextParts(parts) {
+  return parts.map((part) => {
+    if (typeof part !== 'string') return richCommands[part.style] + '{' + texTextParts(part.children) + '}';
+    if (!part.trim()) return part ? ' ' : '';
+    const escaped = texEscape(part).replace(/\\[{}]|[<>]/g, (value) => literalCharacters[value]);
+    return (/^\s/.test(part) ? ' ' : '') + escaped + (/\s$/.test(part) ? ' ' : '');
+  }).join('');
+}
+
+const texLiteral = (value) => texTextParts(bibliographyTextParts(plain(value))).trim();
+const accents = (value) => value.normalize('NFKD').replace(/\p{M}/gu, '').match(/[A-Za-z0-9]+/g) || [];
+const abbreviate = (entry) => (accents(text(entry.author?.[0]?.family || entry.author?.[0]?.literal))[0] || 'ref')
+  + (citationDetails(entry).year.match(/^-?\d{1,4}$/)?.[0] ?? '')
+  + (accents(text(entry.title)).find((word) => word.length >= 3 && !/^(the|and|for|with)$/i.test(word)) || '');
+const bibtexTypes = {
+  'article-journal': 'article', 'article-magazine': 'article', 'article-newspaper': 'article',
+  book: 'book', chapter: 'incollection', 'paper-conference': 'inproceedings',
+  report: 'techreport', manuscript: 'unpublished', pamphlet: 'booklet',
+};
+
+function thesisType(genre) {
+  if (/\bmaster\b|\bmsc\b|\bm\.sc\b|\bmphil\b|硕士|碩士/i.test(genre)) return 'mastersthesis';
+  if (/\bph\.?\s*d\b|\bdphil\b|\bdoctor(?:al|ate)\b|博士/i.test(genre)) return 'phdthesis';
+  return 'misc';
+}
+
+function names(people) {
+  if (!Array.isArray(people)) return '';
+  return people.map((person) => {
+    if (!recordObject(person)) return '';
+    const family = texLiteral(person.family);
+    if (person.literal || !family) {
+      const label = texLiteral(person.literal || person.given);
+      return label ? '{' + label + '}' : '';
+    }
+    const last = [texLiteral(person['non-dropping-particle']), family].filter(Boolean).join(' ');
+    const given = [texLiteral(person.given), texLiteral(person['dropping-particle'])].filter(Boolean).join(' ');
+    const suffix = texLiteral(person.suffix);
+    return suffix ? [last, suffix, given].join(', ') : given ? last + ', ' + given : '{' + last + '}';
+  }).filter(Boolean).join(' and ');
+}
+
+function urlField(value) {
+  const url = plain(value);
+  if (!/^https?:\/\//i.test(url) || /\s/.test(url)) return '';
+  return url.replace(/[{}\\]/g, (char) => '%' + char.charCodeAt(0).toString(16).toUpperCase());
+}
+
+function mappedRecord(entry) {
+  const thesis = entry.type === 'thesis';
+  const genre = texLiteral(entry.genre);
+  const type = thesis ? thesisType(text(entry.genre)) : Object.hasOwn(bibtexTypes, entry.type) ? bibtexTypes[entry.type] : 'misc';
+  const details = citationDetails(entry);
+  const institution = texLiteral(entry.publisher);
+  const year = details.year;
+  const title = texLiteral(entry.title);
+  const fields = {
+    title: title && '{' + title + '}',
+    author: names(entry.author), editor: names(entry.editor), year: /^\d{1,4}$/.test(year) ? year : '',
+    [type === 'article' ? 'journal' : 'booktitle']: texLiteral(entry['container-title']),
+    publisher: thesis || type === 'techreport' ? '' : institution,
+    school: thesis && type !== 'misc' ? institution : '',
+    type: thesis && type !== 'misc' ? genre : '',
+    howpublished: thesis && type === 'misc' ? [genre || 'Thesis', institution].filter(Boolean).join(', ') : '',
+    institution: type === 'techreport' ? institution : '',
+    address: texLiteral(entry['publisher-place'] || entry['event-place']),
+    volume: texLiteral(entry.volume), number: texLiteral(entry.issue || entry.number), edition: texLiteral(entry.edition),
+    pages: texLiteral(entry.page).replace(/(\d)[–-](?=\d)/g, '$1--'),
+    doi: /^[^\s{}\\]+$/.test(doiValue(entry.DOI)) ? doiValue(entry.DOI) : '',
+    url: urlField(entry.URL), isbn: texLiteral(entry.ISBN), issn: texLiteral(entry.ISSN),
+    abstract: texLiteral(entry.abstract), keywords: texLiteral(entry.keyword),
+    note: texLiteral(entry.note),
+  };
+  return { key: plain(entry['citation-key'] || entry.id), suggestedKey: abbreviate(entry).slice(0, 70),
+    details, prefix: '@' + type + '{',
+    suffix: ',\n' + Object.entries(fields).filter(([, value]) => value)
+      .map(([field, value]) => '  ' + field + ' = {' + value + '},\n').join('') + '}' };
+}
+
+function literalReferences(record) {
+  const links = [];
+  for (const field of record.fields) {
+    if (referenceFields.has(field.name)) links.push({ name: field.name, keys: bibtexKeyList(field) });
+  }
+  return links;
+}
+
+function detailOccurrences(entries = []) {
+  const details = new Map();
+  for (const [key, value] of entries) {
+    if (!details.has(key)) details.set(key, []);
+    details.get(key).push(value);
+  }
+  const indexes = new Map();
+  return (key) => {
+    const index = indexes.get(key) ?? 0;
+    indexes.set(key, index + 1);
+    return details.get(key)?.[index];
+  };
+}
+
+function nativeRecords(source) {
+  const blocks = bibtexBlocks(source);
+  const parseable = blocks.filter(({ type }) => type !== 'comment').map(({ from, to }) => source.slice(from, to)).join('\n');
+  const nextDetails = detailOccurrences(bibliographyEntryDetails(parseable));
+  let index = 0;
+  return blocks.map((block) => {
+    const { key, keyFrom, type, from, to } = block;
+    if (!key) return { raw: source.slice(from, to), directive: type };
+    const summary = nextDetails(key);
+    return { index: index++, key, suggestedKey: key, details: summary || {}, type,
+      prefix: source.slice(from, keyFrom), suffix: source.slice(keyFrom + key.length, to), links: literalReferences(block) };
+  });
+}
+
+export function parseBibliographyInput(name, bytes) {
+  const format = sourceFormat(name);
+  const source = readSource(bytes);
+  const blocks = format === 'bibtex' ? nativeRecords(source)
+    : (format === 'ris' ? risRecords(source) : cslRecords(source)).map((entry, index) => ({ ...mappedRecord(entry), index }));
+  const entries = blocks.filter(({ index }) => index !== undefined);
+  if (!entries.length) throw new Error('No bibliography entries were found.');
+  if (entries.length > bibliographyEntryLimit) throw new Error('Import at most 1,000 records at a time.');
+  return { name, format, blocks, entries };
+}
+
+export function bibliographyInventory(files) {
+  const { occurrences, unreadable, partial } = readBibliography(files, { retainOccurrences: true });
+  const entries = [], damaged = new Set(unreadable);
+  for (const [path, source] of Object.entries(files)) {
+    if (!source.trim()) continue;
+    let records;
+    try { records = bibtexBlocks(source); }
+    catch {
+      damaged.add(path);
+      records = bibliographyKeys(source);
+    }
+    const nextDetails = detailOccurrences(occurrences.get(path));
+    for (const record of records) {
+      if (!record.key) continue;
+      const summary = nextDetails(record.key);
+      entries.push({ key: record.key, path, title: summary?.title, titleParts: summary?.titleParts,
+        doi: normalizeDoi(summary?.doi), type: record.type, from: record.from, to: record.to });
+      for (const { name, keys } of record.fields ? literalReferences(record) : []) {
+        if (name === 'ids' && keys) for (const key of keys) entries.push({ key, path });
+      }
+      if (entries.length > 50_000) throw new Error('The project has more than 50,000 reference keys. This review cannot compare all of them.');
+    }
+  }
+  return { entries, damaged: [...damaged], partial: partial || damaged.size > 0 };
+}

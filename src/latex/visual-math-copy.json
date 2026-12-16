@@ -1,0 +1,182 @@
+{
+  "en": {
+    "editor": "Loading visual formula editor…",
+    "fonts": "Loading math fonts…",
+    "cancel": "Keep editing source",
+    "retry": "Keep editing the source. Reconnect and choose Visual editor again to retry."
+  },
+  "zh": {
+    "editor": "正在加载可视公式编辑器…",
+    "fonts": "正在加载公式字体…",
+    "cancel": "继续编辑源码",
+    "retry": "可视编辑器未能加载。源码仍可编辑，联网后再次选择「可视编辑」可重试。"
+  },
+  "zh-hant": {
+    "editor": "正在載入視覺化公式編輯器…",
+    "fonts": "正在載入公式字型…",
+    "cancel": "繼續編輯原始碼",
+    "retry": "無法載入視覺化編輯器。你仍可編輯原始碼，重新連線後可再次選擇視覺化編輯。"
+  },
+  "fr": {
+    "editor": "Chargement de l’éditeur visuel de formules…",
+    "fonts": "Chargement des polices mathématiques…",
+    "cancel": "Continuer dans le code source",
+    "retry": "Vous pouvez continuer à modifier le code source. Reconnectez-vous à Internet, puis ouvrez de nouveau l’éditeur visuel."
+  },
+  "es-es": {
+    "editor": "Cargando el editor visual de fórmulas…",
+    "fonts": "Cargando las fuentes matemáticas…",
+    "cancel": "Seguir editando el código fuente",
+    "retry": "Puedes seguir editando el código fuente. Vuelve a conectarte a Internet y abre de nuevo el editor visual."
+  },
+  "es-ar": {
+    "editor": "Cargando el editor visual de fórmulas…",
+    "fonts": "Cargando las fuentes matemáticas…",
+    "cancel": "Seguir editando el código fuente",
+    "retry": "Podés seguir editando el código fuente. Volvé a conectarte a Internet y abrí de nuevo el editor visual."
+  },
+  "pt-pt": {
+    "editor": "A carregar o editor visual de fórmulas…",
+    "fonts": "A carregar os tipos de letra matemáticos…",
+    "cancel": "Continuar a editar o código-fonte",
+    "retry": "Pode continuar a editar o código-fonte. Volte a ligar-se à Internet e abra novamente o editor visual."
+  },
+  "pt-br": {
+    "editor": "Carregando o editor visual de fórmulas…",
+    "fonts": "Carregando fontes matemáticas…",
+    "cancel": "Continuar editando o código-fonte",
+    "retry": "Você pode continuar editando o código-fonte. Reconecte-se à internet e abra o editor visual novamente."
+  },
+  "vi": {
+    "editor": "Đang tải trình chỉnh sửa công thức trực quan…",
+    "fonts": "Đang tải phông chữ toán học…",
+    "cancel": "Tiếp tục sửa mã nguồn",
+    "retry": "Bạn vẫn có thể sửa mã nguồn. Hãy kết nối lại Internet rồi mở lại trình chỉnh sửa trực quan."
+  },
+  "fil-ph": {
+    "editor": "Nilo-load ang biswal na editor ng formula…",
+    "fonts": "Nilo-load ang mga font para sa matematika…",
+    "cancel": "Magpatuloy sa pag-edit ng source code",
+    "retry": "Puwede mo pang i-edit ang source code. Kumonekta ulit sa internet at buksan muli ang biswal na editor."
+  },
+  "ms-my": {
+    "editor": "Memuatkan editor formula visual…",
+    "fonts": "Memuatkan fon matematik…",
+    "cancel": "Teruskan mengedit kod sumber",
+    "retry": "Anda masih boleh mengedit kod sumber. Sambung semula ke Internet, kemudian buka semula editor visual."
+  },
+  "ar": {
+    "editor": "جارٍ تحميل محرر الصيغ المرئي…",
+    "fonts": "جارٍ تحميل خطوط الرياضيات…",
+    "cancel": "متابعة تحرير الشفرة المصدرية",
+    "retry": "يمكنك متابعة تحرير الشفرة المصدرية. أعد الاتصال بالإنترنت وافتح المحرر المرئي مجددًا."
+  },
+  "de": {
+    "editor": "Visueller Formeleditor wird geladen…",
+    "fonts": "Mathematische Schriftarten werden geladen…",
+    "cancel": "Quelltext weiterbearbeiten",
+    "retry": "Du kannst den Quelltext weiterbearbeiten. Stell die Internetverbindung wieder her und öffne den visuellen Editor erneut."
+  },
+  "it": {
+    "editor": "Caricamento dell’editor visuale delle formule…",
+    "fonts": "Caricamento dei caratteri matematici…",
+    "cancel": "Continua a modificare il sorgente",
+    "retry": "Puoi continuare a modificare il sorgente. Riconnettiti a Internet e apri di nuovo l’editor visuale."
+  },
+  "ja": {
+    "editor": "数式のビジュアルエディターを読み込んでいます…",
+    "fonts": "数式フォントを読み込んでいます…",
+    "cancel": "ソースの編集を続ける",
+    "retry": "ソースは引き続き編集できます。インターネットに再接続してから、ビジュアルエディターを開き直してください。"
+  },
+  "ko": {
+    "editor": "수식 시각 편집기를 불러오는 중…",
+    "fonts": "수식 글꼴을 불러오는 중…",
+    "cancel": "소스 편집 계속",
+    "retry": "소스는 계속 편집할 수 있습니다. 인터넷에 다시 연결한 후 시각 편집기를 다시 여세요."
+  },
+  "hi": {
+    "editor": "सूत्रों का दृश्य संपादक लोड हो रहा है…",
+    "fonts": "गणितीय फ़ॉन्ट लोड हो रहे हैं…",
+    "cancel": "स्रोत में संपादन जारी रखें",
+    "retry": "आप स्रोत में संपादन जारी रख सकते हैं। इंटरनेट से दोबारा जुड़कर दृश्य संपादक फिर से खोलें।"
+  },
+  "id": {
+    "editor": "Memuat editor rumus visual…",
+    "fonts": "Memuat fon matematika…",
+    "cancel": "Lanjutkan penyuntingan kode sumber",
+    "retry": "Anda masih bisa menyunting kode sumber. Sambungkan kembali ke internet lalu buka lagi editor visual."
+  },
+  "ru": {
+    "editor": "Загружается визуальный редактор формул…",
+    "fonts": "Загружаются математические шрифты…",
+    "cancel": "Продолжить правку исходного кода",
+    "retry": "Исходный код можно редактировать. Восстановите подключение к интернету и откройте визуальный редактор снова."
+  },
+  "th": {
+    "editor": "กำลังโหลดตัวแก้ไขสูตรแบบภาพ…",
+    "fonts": "กำลังโหลดแบบอักษรคณิตศาสตร์…",
+    "cancel": "แก้ไขซอร์สโค้ดต่อ",
+    "retry": "คุณยังแก้ไขซอร์สโค้ดได้ เชื่อมต่ออินเทอร์เน็ตอีกครั้งแล้วเปิดตัวแก้ไขแบบภาพใหม่"
+  },
+  "tr": {
+    "editor": "Görsel formül düzenleyicisi yükleniyor…",
+    "fonts": "Matematik yazı tipleri yükleniyor…",
+    "cancel": "Kaynak kodu düzenlemeye devam et",
+    "retry": "Kaynak kodu düzenlemeye devam edebilirsiniz. İnternete tekrar bağlanıp görsel düzenleyiciyi yeniden açın."
+  },
+  "nl": {
+    "editor": "Visuele formule-editor laden…",
+    "fonts": "Wiskundige lettertypen laden…",
+    "cancel": "Broncode blijven bewerken",
+    "retry": "Je kunt de broncode blijven bewerken. Maak opnieuw verbinding met internet en open de visuele editor opnieuw."
+  },
+  "pl": {
+    "editor": "Wczytywanie wizualnego edytora wzorów…",
+    "fonts": "Wczytywanie czcionek matematycznych…",
+    "cancel": "Kontynuuj edycję kodu źródłowego",
+    "retry": "Nadal możesz edytować kod źródłowy. Połącz się ponownie z internetem i otwórz ponownie edytor wizualny."
+  },
+  "uk": {
+    "editor": "Завантаження візуального редактора формул…",
+    "fonts": "Завантаження математичних шрифтів…",
+    "cancel": "Продовжити редагування вихідного коду",
+    "retry": "Ви можете й далі редагувати вихідний код. Відновіть підключення до інтернету й відкрийте візуальний редактор знову."
+  },
+  "bn": {
+    "editor": "দৃশ্যমান সূত্র সম্পাদক লোড হচ্ছে…",
+    "fonts": "গাণিতিক ফন্ট লোড হচ্ছে…",
+    "cancel": "সোর্স কোড সম্পাদনা চালিয়ে যান",
+    "retry": "সোর্স কোড সম্পাদনা চালিয়ে যেতে পারেন। ইন্টারনেটে আবার সংযোগ করে দৃশ্যমান সম্পাদকটি আবার খুলুন।"
+  },
+  "fa": {
+    "editor": "در حال بارگیری ویرایشگر دیداری فرمول‌ها…",
+    "fonts": "در حال بارگیری قلم‌های ریاضی…",
+    "cancel": "ادامهٔ ویرایش کد منبع",
+    "retry": "می‌توانید کد منبع را ویرایش کنید. دوباره به اینترنت وصل شوید و ویرایشگر دیداری را باز کنید."
+  },
+  "ur": {
+    "editor": "فارمولوں کا بصری ایڈیٹر لوڈ ہو رہا ہے…",
+    "fonts": "ریاضی کے فونٹس لوڈ ہو رہے ہیں…",
+    "cancel": "سورس کوڈ میں ترمیم جاری رکھیں",
+    "retry": "آپ سورس کوڈ میں ترمیم جاری رکھ سکتے ہیں۔ انٹرنیٹ سے دوبارہ جڑیں اور بصری ایڈیٹر پھر کھولیں۔"
+  },
+  "he": {
+    "editor": "עורך הנוסחאות החזותי נטען…",
+    "fonts": "הגופנים המתמטיים נטענים…",
+    "cancel": "להמשיך לערוך את קוד המקור",
+    "retry": "אפשר להמשיך לערוך את קוד המקור. יש להתחבר שוב לאינטרנט ולפתוח מחדש את העורך החזותי."
+  },
+  "sw": {
+    "editor": "Kihariri cha fomula cha kuona kinapakiwa…",
+    "fonts": "Fonti za hisabati zinapakiwa…",
+    "cancel": "Endelea kuhariri msimbo chanzo",
+    "retry": "Unaweza kuendelea kuhariri msimbo chanzo. Unganisha tena kwenye intaneti kisha ufungue upya kihariri cha kuona."
+  },
+  "ta": {
+    "editor": "சூத்திரங்களுக்கான காட்சி பதிப்பான் ஏற்றப்படுகிறது…",
+    "fonts": "கணித எழுத்துருக்கள் ஏற்றப்படுகின்றன…",
+    "cancel": "மூலக் குறியீட்டைத் தொடர்ந்து திருத்து",
+    "retry": "மூலக் குறியீட்டைத் தொடர்ந்து திருத்தலாம். இணையத்தில் மீண்டும் இணைந்த பின் காட்சி பதிப்பானைத் திறக்கவும்."
+  }
+}

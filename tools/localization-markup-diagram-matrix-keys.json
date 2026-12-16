@@ -1,0 +1,35 @@
+{
+  "pdf": [
+    "0 marks · 0 pages",
+    "1 mark · 1 page",
+    "1 mark on 1 page. The download creates a new PDF.",
+    "1 cell changed",
+    "2 cells changed",
+    "Corrected 1 table cell. Undo the corrections together.",
+    "0 selected",
+    "1 selected",
+    "Added 1 comments."
+  ],
+  "diagram": [
+    "{count} items selected",
+    "1 group selected · {count} items",
+    "Style applied · 1",
+    "Style applied · 2",
+    "Remove mapping 1",
+    "Remove mapping 2",
+    "Remove mapping 3"
+  ],
+  "matrix": [
+    "Row 3",
+    "Column 1",
+    "Column 2",
+    "Column 3",
+    "Column 4",
+    "Column 5",
+    "Column 6",
+    "Column 7",
+    "Column 8",
+    "Column 9",
+    "Column 10"
+  ]
+}

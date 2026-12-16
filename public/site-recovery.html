@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Site recovery · FellowEra</title>
+  <style>
+    :root {
+      color-scheme: light;
+      color: #332820;
+      background: #f8efe3;
+      font: 1rem/1.55 system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      display: grid;
+      align-items: center;
+      min-block-size: 100vh;
+      min-block-size: 100svh;
+      margin: 0;
+      padding: clamp(0.75rem, 4vw, 2rem);
+    }
+
+    main {
+      inline-size: 100%;
+      max-inline-size: 38rem;
+      margin-inline: auto;
+      padding: clamp(1.15rem, 5vw, 2.4rem);
+      border: 1px solid #e8d6c4;
+      border-radius: 1.25rem;
+      background: #fffaf3;
+      box-shadow: 0 0.75rem 2.5rem #4e2b1510;
+      overflow-wrap: anywhere;
+    }
+
+    h1 {
+      margin: 0 0 0.65rem;
+      font-size: clamp(1.75rem, 5vw, 2.65rem);
+      line-height: 1.15;
+    }
+
+    p { margin: 0.75rem 0; }
+
+    .note { color: #5f4b3d; }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: start;
+      gap: 0.6rem;
+      margin-block-start: 1.4rem;
+    }
+
+    .action {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-block-size: 44px;
+      max-inline-size: 100%;
+      padding: 0.6rem 1rem;
+      border: 1px solid transparent;
+      border-radius: 0.65rem;
+      color: #fff;
+      background: #8a3d24;
+      font: inherit;
+      font-weight: 650;
+      text-align: center;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .action:hover { background: #71321e; }
+    .action[hidden] { display: none; }
+
+    .action:disabled,
+    .action[aria-disabled="true"] {
+      color: #fff;
+      background: #6b5a4e;
+      cursor: default;
+    }
+
+    :focus-visible {
+      outline: 3px solid #71321e;
+      outline-offset: 3px;
+    }
+
+    #recovery-status:empty { margin: 0; }
+    #recovery-status[data-error] { color: #8d261a; }
+  </style>
+  <script type="module" src="./site-recovery-ui.js"></script>
+</head>
+<body>
+  <main aria-labelledby="recovery-title">
+    <h1 id="recovery-title">Site recovery</h1>
+    <p id="recovery-intro">If FellowEra doesn’t load, clear its cached app files.</p>
+    <p id="recovery-preserved">Your saved projects, local drafts and sign-in data stay in place.</p>
+    <p id="recovery-offline" class="note">You’ll need an internet connection to prepare the LaTeX compiler again.</p>
+    <div class="actions">
+      <button id="clear-site-cache" class="action" type="button" aria-describedby="recovery-preserved recovery-offline" disabled>Clear site cache</button>
+      <a id="recovery-return" class="action" href="./" hidden>Return to homepage</a>
+    </div>
+    <p id="recovery-status" role="status" aria-atomic="true"></p>
+    <noscript><p>Enable JavaScript to clear the cache. <a href="./">Return to homepage</a></p></noscript>
+  </main>
+</body>
+</html>

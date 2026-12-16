@@ -1,0 +1,18 @@
+.latex-issue[data-diagnostic-selected="true"] {
+  background: var(--selected);
+}
+
+.latex-issue[data-diagnostic-selected="true"]:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.latex-issues mark[data-compile-log-line] {
+  background: #eed9a8;
+  color: #292520;
+}
+
+.latex-issues mark[data-compile-log-line]:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}

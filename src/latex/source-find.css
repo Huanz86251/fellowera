@@ -1,0 +1,208 @@
+/* Let the find card overlay the source without resizing the editor. */
+.cm-editor > .cm-panels-top:has(> .latex-source-find:only-child) {
+  position: static;
+  border: 0;
+  background: transparent;
+}
+
+.cm-editor > .cm-panels-top > .cm-search.latex-source-find {
+  --find-control-size: 32px;
+  --find-gap: 6px;
+  --find-border: color-mix(in srgb, var(--border) 46%, var(--muted));
+  position: absolute;
+  inset-block-start: 8px;
+  right: 12px;
+  z-index: 301;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--find-gap);
+  inline-size: min(420px, calc(100% - 28px));
+  max-block-size: calc(100% - 16px);
+  padding: 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  container: latex-source-find / inline-size;
+  border: 1px solid var(--find-border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 6px 20px #090e14a0;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.cm-editor > .cm-panels-top > .cm-search.latex-source-find[dir='rtl'] {
+  right: auto;
+  left: 12px;
+}
+
+.cm-editor > .cm-panels-top > .cm-search.latex-source-find:not(:only-child) {
+  inset-block-start: calc(100% + 8px);
+  max-block-size: 50dvh;
+}
+
+.latex-source-find :is(.latex-find-row, .latex-find-replace, .latex-find-actions, .latex-find-status) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--find-gap);
+  min-inline-size: 0;
+}
+
+.latex-source-find .latex-find-input {
+  display: flex;
+  flex: 1 1 128px;
+  align-items: center;
+  min-inline-size: 0;
+  border: 1px solid var(--find-border);
+  border-radius: 7px;
+  background: var(--canvas);
+}
+
+.latex-source-find .latex-find-input:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 33%, transparent);
+}
+
+.latex-source-find .latex-find-input:has(> .cm-textfield[aria-invalid='true']) {
+  border-color: var(--danger);
+}
+
+.cm-editor .cm-search.latex-source-find .cm-textfield {
+  min-inline-size: 0;
+  min-block-size: var(--find-control-size);
+  max-block-size: 5em;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--find-border);
+  border-radius: 7px;
+  background: var(--canvas);
+  color: inherit;
+  font: inherit;
+  resize: none;
+  field-sizing: content;
+}
+
+.cm-editor .cm-search.latex-source-find .latex-find-input > .cm-textfield {
+  flex: 1 1 0;
+  inline-size: 0;
+  min-block-size: calc(var(--find-control-size) - 2px);
+  border: 0;
+  background: transparent;
+  outline: none;
+}
+
+.latex-source-find .latex-find-count {
+  max-inline-size: 60%;
+  padding-inline-end: 8px;
+  color: var(--muted);
+  font-size: .92em;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.latex-source-find .latex-find-count:empty { display: none; }
+.latex-source-find [aria-invalid='true'] + .latex-find-count { color: var(--danger); }
+
+.latex-source-find .latex-find-replace {
+  justify-content: flex-end;
+  padding-inline-start: calc(var(--find-control-size) + var(--find-gap));
+}
+
+.latex-source-find .latex-find-replace > .cm-textfield { flex: 1 1 112px; }
+.latex-source-find .latex-find-actions { justify-content: flex-end; }
+
+.latex-source-find .latex-find-status {
+  padding-block-start: 6px;
+  border-block-start: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.latex-source-find .latex-find-status > span { flex: 1 1 11em; overflow-wrap: anywhere; }
+.latex-source-find :is(.latex-find-replace, .latex-find-status)[hidden],
+.latex-source-find .latex-find-status:empty { display: none; }
+
+.cm-editor .cm-search.latex-source-find :is(button.cm-button, button.latex-find-icon) {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--find-control-size);
+  min-block-size: var(--find-control-size);
+  max-inline-size: 100%;
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--find-border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.cm-editor .cm-search.latex-source-find button.latex-find-icon {
+  flex: none;
+  inline-size: var(--find-control-size);
+  padding: 0;
+  border-color: transparent;
+  direction: ltr;
+  font-weight: 650;
+}
+
+.cm-editor .cm-search.latex-source-find button.latex-find-icon > svg {
+  inline-size: 16px;
+  block-size: 16px;
+  flex: none;
+}
+
+.cm-editor .cm-search.latex-source-find button.latex-find-icon:not([aria-pressed]) { font-size: 1.22em; }
+
+.cm-editor .cm-search.latex-source-find button.latex-find-icon[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--selected);
+  color: var(--accent);
+}
+
+.cm-editor .cm-search.latex-source-find button:enabled:hover {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+
+.cm-editor .cm-search.latex-source-find :is(button, .latex-find-replace > .cm-textfield):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cm-editor:has(> .cm-panels-top > .latex-source-find) .cm-searchMatch {
+  border-radius: 2px;
+  background: color-mix(in srgb, #f2c46b 24%, var(--surface));
+}
+
+.cm-editor:has(> .cm-panels-top > .latex-source-find) .cm-searchMatch-selected {
+  background: color-mix(in srgb, #f2c46b 38%, var(--surface));
+  outline: 1px solid #f2c46b;
+}
+
+@container latex-source-find (max-width: 344px) {
+  .latex-source-find .latex-find-row > .latex-find-input {
+    flex-basis: calc(100% - var(--find-control-size) - var(--find-gap));
+  }
+
+  .latex-source-find .latex-find-row > .latex-find-input:first-child,
+  .latex-source-find .latex-find-replace > .cm-textfield { flex-basis: 100%; }
+
+  .latex-source-find .latex-find-input + .latex-find-icon { margin-inline-start: auto; }
+  .latex-source-find .latex-find-replace { padding-inline-start: 0; }
+}
+
+@media (pointer: coarse) {
+  .cm-editor > .cm-panels-top > .cm-search.latex-source-find { --find-control-size: 44px; }
+  .cm-editor .cm-search.latex-source-find .cm-textfield { font-size: max(1rem, 16px); }
+}
+
+@media (forced-colors: active) {
+  .latex-source-find .latex-find-input:focus-within { outline: 2px solid Highlight; outline-offset: 2px; }
+  .cm-editor .cm-search.latex-source-find button.latex-find-icon[aria-pressed='true'] { border-color: Highlight; }
+}

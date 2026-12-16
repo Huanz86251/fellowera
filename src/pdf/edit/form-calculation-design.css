@@ -1,0 +1,22 @@
+.calculation-settings, .calculation-workspace { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.calculation-readonly { grid-column: 1 / -1; }
+.calculation-inputs, .calculation-result, .calculation-order { display: grid; align-content: start; min-width: 0; gap: 7px; }
+.calculation-result { align-self: start; }
+.calculation-order { margin-block-start: 10px; }
+.calculation-result summary { cursor: pointer; font-weight: 600; }
+.calculation-samples { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; padding-block: 8px; }
+.calculation-field-list, .calculation-order ol { display: grid; gap: 4px; max-height: min(30vh, 260px); overflow: auto; margin: 0; padding: 0 3px 3px; }
+.calculation-inputs h3, .calculation-order h3 { margin: 0; font-size: 15px; }
+.calculation-inputs h3 small, .calculation-order small { color: #537060; }
+.calculation-field-list label, .calculation-order li { min-height: 34px; padding: 4px 7px; border: 1px solid #e1ebe4; border-radius: 7px; background: #fbfdfa; overflow-wrap: anywhere; }
+.calculation-field-list label span, .calculation-order li span { min-width: 0; }
+.calculation-field-list small, .calculation-order small { display: block; font-size: 12px; }
+.calculation-order li { display: list-item; margin-inline-start: 24px; line-height: 1.4; }
+.calculation-order li .icon-button { margin-inline-start: 5px; }
+.form-calculation-dialog .dialog-actions { justify-content: flex-end; }
+@media (max-width: 650px) {
+  .calculation-settings, .calculation-workspace { grid-template-columns: minmax(0,1fr); }
+  .calculation-field-list label, .calculation-order .icon-button { min-height: 42px; }
+  .calculation-order .icon-button { min-width: 42px; }
+  .form-calculation-dialog :is(input:not([type=checkbox]),select) { font-size: 16px; }
+}

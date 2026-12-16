@@ -1,0 +1,33 @@
+.page-labels-dialog { width: min(820px, calc(100% - 26px)); }
+.page-labels-dialog .page-labels-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr); gap: 16px; }
+.page-labels-dialog .page-labels-list, .page-labels-dialog .page-labels-range {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #d6e5d9;
+  border-radius: 12px;
+  background: #f6faf7;
+}
+.page-labels-dialog h3 { margin: 0 0 10px; font-size: 15px; }
+.page-labels-summary { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.page-labels-summary > span { color: #54695c; font-size: 13px; }
+.page-labels-list ul { padding: 0; margin: 0; list-style: none; display: grid; gap: 5px; }
+.page-labels-list li .button { width: 100%; min-width: 0; min-height: 36px; justify-content: flex-start; text-align: start; }
+.page-labels-list li .button[aria-current="true"] { background: #e9f3eb; border-color: #9cbda6; }
+.page-labels-list li .button svg { order: 1; margin-inline-start: auto; flex: none; }
+.page-labels-list li .button > span { display: block; min-width: 0; overflow-wrap: anywhere; }
+.page-labels-list li small { display: inline-block; margin-inline-end: 8px; color: #506a59; font-size: 12px; }
+.page-labels-list bdi, .page-labels-examples bdi { font-weight: 650; color: #245e42; }
+.page-labels-fields { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 9px; min-width: 0; border: 0; margin: 0; padding: 0; }
+.page-labels-fields .field { display: grid; align-content: start; min-width: 0; gap: 5px; margin: 0; }
+.page-labels-fields :is(input,select) { width: 100%; min-width: 0; min-height: 39px; }
+.page-labels-style { grid-column: 1 / -1; }
+.page-labels-examples, .page-labels-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.page-labels-examples > span { border-radius: 7px; padding: 5px 8px; background: #e9f3eb; min-width: 0; overflow-wrap: anywhere; }
+.page-labels-resets { margin-block: 10px; }
+.page-labels-dialog .dialog-actions { flex-wrap: wrap; }
+@media (max-width: 630px) {
+  .page-labels-dialog .page-labels-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .page-labels-dialog .page-labels-range { order: -1; }
+  .page-labels-fields :is(input,select) { font-size: 16px; }
+  .page-labels-dialog .button { min-height: 44px; }
+}

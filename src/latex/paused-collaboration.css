@@ -1,0 +1,20 @@
+.latex-account-room-status.latex-paused-collaboration {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 6px 12px;
+}
+
+.latex-paused-collaboration-message {
+  display: grid;
+  flex: 1 1 13rem;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.latex-paused-collaboration-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-inline-size: 0;
+}

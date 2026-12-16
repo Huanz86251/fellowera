@@ -1,0 +1,37 @@
+.reading-guide {
+  box-sizing: border-box;
+  color: inherit;
+  max-inline-size: 78ch;
+  margin: clamp(24px, 5vw, 54px) auto;
+  font-size: 1rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.reading-guide section {
+  margin-block: 2em;
+  padding-block-start: 1.35em;
+  border-block-start: 1px solid var(--border, #8886);
+  scroll-margin-block-start: 2em;
+}
+.reading-guide h2 { margin: 0 0 .65em; font-size: 1.3em; line-height: 1.32; letter-spacing: -.02em; }
+.reading-guide p { margin-block: .7em; }
+.reading-guide ol { padding-inline-start: 1.4em; }
+.reading-guide li { margin-block: .55em; padding-inline-start: .3em; }
+.reading-guide li::marker { font-weight: 600; color: var(--accent, currentColor); }
+.reading-guide pre {
+  border-radius: .6em;
+  background: rgb(100 120 140 / 10%);
+  padding: 1em;
+  font-size: .92em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+}
+.reading-guide summary { padding: .68em 0; cursor: pointer; font-weight: 600; }
+.reading-guide details + details { border-top: 1px solid var(--border, #8885); }
+.reading-guide details p { margin: 0 0 1em; }
+.reading-guide nav { display: flex; flex-wrap: wrap; gap: .3em 1.3em; }
+.reading-guide a { text-decoration: underline; text-underline-offset: .2em; color: var(--accent, var(--latex-accent, LinkText)); }
+.reading-guide :is(summary, a):hover { text-decoration: underline; text-underline-offset: .2em; }
+.reading-guide .guide-sample { display: flex; flex-wrap: wrap; align-items: center; gap: .6em 1.25em; }
+.reading-guide .guide-sample span:empty { display: none; }

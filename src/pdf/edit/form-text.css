@@ -1,0 +1,37 @@
+.form-text-options,.form-text-layout,.form-text-trial,.form-text-heading { display: grid; gap: 10px; min-width: 0; }
+.form-text-heading { gap: 3px; padding-bottom: 10px; overflow-wrap: anywhere; }
+.form-text-option-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 9px; }
+.form-text-options .field,.form-text-trial .field { margin: 0; }
+.form-text-options textarea { min-height: 4em; resize: vertical; }
+.form-text-layout { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
+.form-text-trial { border: 1px solid #c8dacd; background: #f5f9f6; border-radius: 9px; padding: 12px; }
+.form-text-trial :is(h3,p) { margin: 0; }
+.form-text-trial h3 { margin-bottom: 3px; }
+.form-text-current { display: grid; gap: 7px; margin: 0; }
+.form-text-current > div { min-width: 0; border-top: 1px solid #d3e1d7; padding-top: 6px; }
+.form-text-current dt { font-size: 13px; color: #476357; }
+.form-text-current dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 6.5em; overflow: auto; }
+.form-text-dialog .dialog-actions { margin-top: 12px; }
+.form-number-dialog .field { margin: 0; }
+.form-number-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.form-number-review output { display: block; min-width: 0; font-size: 21px; font-weight: 620; line-height: 1.3;
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.form-number-review .negative-number { color: #a51e29; }
+.form-number-review .invalid-number-sample { font-size: 14px; color: #a51e29; }
+.form-number-bounds { border-block-start: 1px solid #d3e1d7; }
+.form-number-bounds summary { cursor: pointer; padding-block: 9px; font-weight: 600; }
+.form-number-bounds p { margin: 6px 0 0; font-size: 13px; line-height: 1.45; }
+.form-number-attention { margin: 0; padding-inline-start: 18px; color: #844715; font-size: 13px; }
+.form-number-dialog .dialog-actions { margin-top: 12px; }
+@media (max-width: 700px) {
+  .form-text-layout { grid-template-columns: minmax(0, 1fr); }
+  .form-number-dialog { scroll-padding-block-end: 68px; }
+  .form-number-dialog .dialog-actions { position: sticky; bottom: 0; background: #fff; z-index: 1;
+    border-top: 1px solid #d3e1d7; padding-block: 8px 4px; }
+  .form-number-dialog :is(button, input:not([type=checkbox]), select) { min-height: 42px; }
+  .form-number-bounds summary { min-height: 42px; }
+  .form-number-dialog :is(input:not([type=checkbox]), select) { font-size: 16px; }
+}
+@media (max-width: 380px) {
+  .form-text-option-row { grid-template-columns: minmax(0, 1fr); }
+}

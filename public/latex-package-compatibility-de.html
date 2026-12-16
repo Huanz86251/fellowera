@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Unterstützte LaTeX-Pakete · FellowEra</title>
+  <meta name="description" content="Suchen Sie nach einer .sty- oder .cls-Datei. Vergleichen Sie Testläufe mit pdfLaTeX, XeLaTeX und LuaLaTeX und erfahren Sie, was bei fehlenden Dateien hilft.">
+  <meta name="fellowera-tested-build" content="8bffab21d6acb703990bd4b6e9d4cab2697eadf7">
+  <link rel="canonical" href="https://fellowera.com/latex-package-compatibility-de.html">
+  <link rel="alternate" hreflang="en" href="https://fellowera.com/latex-package-compatibility.html">
+  <link rel="alternate" hreflang="zh-CN" href="https://fellowera.com/latex-package-compatibility-zh.html">
+  <link rel="alternate" hreflang="zh-Hant" href="https://fellowera.com/latex-package-compatibility-zh-hant.html">
+  <link rel="alternate" hreflang="de" href="https://fellowera.com/latex-package-compatibility-de.html">
+  <link rel="alternate" hreflang="fr" href="https://fellowera.com/latex-package-compatibility-fr.html">
+  <link rel="alternate" hreflang="ja" href="https://fellowera.com/latex-package-compatibility-ja.html">
+  <link rel="alternate" hreflang="es-ES" href="https://fellowera.com/latex-package-compatibility-es-es.html">
+  <link rel="alternate" hreflang="pt-BR" href="https://fellowera.com/latex-package-compatibility-pt-br.html">
+  <link rel="alternate" hreflang="x-default" href="https://fellowera.com/latex-package-compatibility.html">
+  <script src="./latex-package-catalog.js" defer></script>
+  <style>
+    :root { color: #332820; background: #f8efe3; font: 1rem/1.5 system-ui, sans-serif; }
+    body { margin: 0 auto; max-width: 53rem; padding: clamp(1rem, 4vw, 2rem); }
+    a { color: #794020; text-underline-offset: .18em; }
+    a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+    nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem 1rem; }
+    nav span { display: flex; flex-wrap: wrap; gap: .25rem .75rem; }
+    h1 { margin-block: 1.35rem .75rem; font-size: clamp(1.65rem, 5vw, 2.5rem); line-height: 1.1; }
+    p { max-width: 76ch; }
+    main > p { margin-block: .6rem; }
+    details { margin-block: 1rem; }
+    summary { cursor: pointer; color: #794020; }
+    section { margin-block: 1.4rem; }
+    section h2 { margin-block: 0 .5rem; }
+    [hidden] { display: none !important; }
+    .missing-package { margin-block: 1rem; padding: .65rem 1rem; border-inline-start: 3px solid #a17152; background: #fffaf3; }
+    .missing-package h2 { margin: 0 0 .25rem; font-size: 1.05rem; }
+    .missing-package p { margin: 0; }
+    .catalog-fields { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .8fr) minmax(0, 1.25fr); gap: .65rem; align-items: end; }
+    .catalog-fields label { display: block; margin-block-end: .25rem; font-weight: 600; }
+    .catalog-fields input, .catalog-fields select, .catalog-status button {
+      color: inherit; background: #fffaf3; border: 1px solid #a78d77; border-radius: .35rem; padding: .44rem .55rem; font: inherit;
+    }
+    .catalog-fields input, .catalog-fields select { box-sizing: border-box; width: 100%; }
+    .catalog-fields :focus-visible, .catalog-status button:focus-visible { outline: 2px solid #794020; outline-offset: 2px; }
+    .catalog-status { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem 1rem; margin-block-start: .7rem; }
+    .catalog-status p { margin: 0; }
+    .catalog-status button { padding: .2rem .55rem; }
+    .catalog-status button:enabled { cursor: pointer; }
+    .catalog-status button:disabled { opacity: .6; }
+    @media (max-width: 40rem) {
+      .catalog-fields { grid-template-columns: minmax(0, 1fr); }
+    }
+    table { width: 100%; border-collapse: collapse; background: #fffaf3; text-align: left; overflow-wrap: anywhere; }
+    th, td { padding: .58rem clamp(.36rem, 2vw, 1rem); border-bottom: 1px solid #e8d6c4; vertical-align: top; }
+    thead { background: #f0e2d1; }
+    small { display: block; }
+    .pdf { color: #295640; }
+    .shell, .failed { color: #794020; }
+    .pending { color: #63564d; }
+  </style>
+</head>
+<body>
+  <header><nav><a href="./latex/?lang=de">LaTeX-Arbeitsbereich</a><span><a href="./latex-package-compatibility.html" lang="en" hreflang="en">English</a> <a href="./latex-package-compatibility-zh.html" lang="zh-CN" hreflang="zh-CN">简体中文</a> <a href="./latex-package-compatibility-zh-hant.html" lang="zh-Hant" hreflang="zh-Hant">繁體中文</a> <a href="./latex-package-compatibility-fr.html" lang="fr" hreflang="fr">Français</a> <a href="./latex-package-compatibility-ja.html" lang="ja" hreflang="ja">日本語</a> <a href="./latex-package-compatibility-es-es.html" lang="es-ES" hreflang="es-ES">Español (España)</a> <a href="./latex-package-compatibility-pt-br.html" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a></span></nav></header>
+  <main>
+    <h1>Unterstützte LaTeX-Pakete</h1>
+    <p>Suchen Sie nach einer .sty- oder .cls-Datei. Vergleichen Sie Testläufe mit pdfLaTeX, XeLaTeX und LuaLaTeX und erfahren Sie, was bei fehlenden Dateien hilft.</p>
+    <p id="catalog-fallback">Durchsuchen Sie die Tabellen mit der Suchfunktion Ihres Browsers.</p>
+    <div id="package-catalog" role="search" aria-label="Paket- oder Klassenname" hidden>
+      <div class="catalog-fields">
+        <div>
+          <label for="catalog-name">Paket- oder Klassenname</label>
+          <input id="catalog-name" type="search" placeholder="minted.sty" spellcheck="false" autocomplete="off" autocapitalize="none">
+        </div>
+        <div>
+          <label for="catalog-engine">LaTeX-Engine</label>
+          <select id="catalog-engine"><option value="">Alle Engines</option><option value="pdflatex">pdfLaTeX</option><option value="xelatex">XeLaTeX</option><option value="lualatex">LuaLaTeX</option></select>
+        </div>
+        <div>
+          <label for="catalog-result">Ergebnis</label>
+          <select id="catalog-result"><option value="">Alle Ergebnisse</option><option value="pdf">PDF überprüft</option><option value="shell">Externes Programm erforderlich</option><option value="failed">Beispiel ließ sich nicht kompilieren</option><option value="pending">Noch nicht überprüft</option></select>
+        </div>
+      </div>
+      <div class="catalog-status">
+        <p id="catalog-status" role="status" aria-atomic="true" data-count="{count} von {total} Beispielen" data-empty="Keine passenden Beispiele. Geben Sie einen anderen Namen ein oder setzen Sie die Filter zurück."></p>
+        <button id="catalog-clear" type="button" disabled>Filter zurücksetzen</button>
+      </div>
+    </div>
+    <div class="missing-package" id="missing-package">
+      <h2>Fehlt ein Paket oder eine Dokumentklasse?</h2>
+      <p>Kopieren Sie den .sty- oder .cls-Dateinamen aus der Fehlermeldung und prüfen Sie das Beispiel für Ihre LaTeX-Engine. Stammt die Datei aus Ihrer Vorlage, fügen Sie sie samt benötigten Dateien in der ursprünglichen Ordnerstruktur hinzu und kompilieren Sie erneut.</p>
+    </div>
+    <details>
+      <summary>Getestete Version <code>8bffab21</code> · Testdatum (US-Pazifikzeit) <time datetime="2026-12-14T04:43:16.093Z">13. Dezember 2026</time></summary>
+      <p>Die Ergebnisse beruhen auf Beispieldokumenten, die in Chromium kompiliert wurden. Bei einer erfolgreichen Prüfung wurde das PDF heruntergeladen und sein Text überprüft. Die Ergebnisse gelten für die unten aufgeführten Kombinationen aus LaTeX-Engine und Paket. Andere Verwendungen desselben Pakets können zusätzliche Dateien erfordern.</p>
+    </details>
+    <div id="package-results">
+      <section aria-labelledby="pdflatex">
+        <h2 id="pdflatex">pdfLaTeX</h2>
+        <table aria-labelledby="pdflatex">
+          <thead><tr><th scope="col">Paket oder Dokumentklasse</th><th scope="col">Typ</th><th scope="col">Ergebnis</th></tr></thead>
+          <tbody>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>amsmath</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>amssymb</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>amsthm</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>mathtools</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>bm</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>physics</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>siunitx</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>graphicx</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>xcolor</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>tikz</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>pgfplots</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>caption</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>subcaption</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>float</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>wrapfig</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>booktabs</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>multirow</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>longtable</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>tabularx</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>threeparttable</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>makecell</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>listings</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="shell"><th scope="row"><code>minted</code></th><td>Paket</td><td><span class="shell">Externes Programm erforderlich</span><small>Mit listings können Sie Code ohne externes Programm hervorheben.</small></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>algorithm2e</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>algorithmicx</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>algpseudocode</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>hyperref</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>cleveref</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>natbib</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>biblatex</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>csquotes</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>geometry</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>fancyhdr</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>titlesec</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>tocloft</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>enumitem</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>microtype</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>lipsum</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>blindtext</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>todonotes</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>tcolorbox</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>mdframed</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>mhchem</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>chemfig</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>xurl</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>url</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>babel</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>appendix</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>authblk</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>setspace</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>lineno</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>pdfpages</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>standalone</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="class" data-outcome="pdf"><th scope="row"><code>elsarticle</code></th><td>Dokumentklasse</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="class" data-outcome="pdf"><th scope="row"><code>acmart</code></th><td>Dokumentklasse</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="class" data-outcome="pdf"><th scope="row"><code>revtex4-2</code></th><td>Dokumentklasse</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="class" data-outcome="pdf"><th scope="row"><code>IEEEtran</code></th><td>Dokumentklasse</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="class" data-outcome="pdf"><th scope="row"><code>llncs</code></th><td>Dokumentklasse</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="regression" data-outcome="pdf"><th scope="row"><code>qrcode</code></th><td>Regressionstest</td><td><span class="pdf">PDF überprüft</span></td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section aria-labelledby="xelatex">
+        <h2 id="xelatex">XeLaTeX</h2>
+        <table aria-labelledby="xelatex">
+          <thead><tr><th scope="col">Paket oder Dokumentklasse</th><th scope="col">Typ</th><th scope="col">Ergebnis</th></tr></thead>
+          <tbody>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>ctex</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>xeCJK</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>fontspec</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>unicode-math</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="regression" data-outcome="pdf"><th scope="row"><code>unicode-math-filename</code></th><td>Regressionstest</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="regression" data-outcome="pdf"><th scope="row"><code>qrcode</code></th><td>Regressionstest</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>chemfig</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="class" data-outcome="pdf"><th scope="row"><code>ctexbook</code></th><td>Dokumentklasse</td><td><span class="pdf">PDF überprüft</span><small>Zum Beispielprojekt gehört eine Noto-CJK-Schriftdatei. Das Beispiel verwendet fontset=none.</small></td></tr>
+        <tr data-kind="class" data-outcome="pdf"><th scope="row"><code>ctexrep</code></th><td>Dokumentklasse</td><td><span class="pdf">PDF überprüft</span><small>Zum Beispielprojekt gehört eine Noto-CJK-Schriftdatei. Das Beispiel verwendet fontset=none.</small></td></tr>
+        <tr data-kind="class" data-outcome="pdf"><th scope="row"><code>ctexbeamer</code></th><td>Dokumentklasse</td><td><span class="pdf">PDF überprüft</span><small>Zum Beispielprojekt gehört eine Noto-CJK-Schriftdatei. Das Beispiel verwendet fontset=none.</small></td></tr>
+        <tr data-kind="class" data-outcome="pdf"><th scope="row"><code>ctexart</code></th><td>Dokumentklasse</td><td><span class="pdf">PDF überprüft</span><small>Zum Beispielprojekt gehört eine Noto-CJK-Schriftdatei. Das Beispiel verwendet fontset=none.</small></td></tr>
+        <tr data-kind="regression" data-outcome="pdf"><th scope="row"><code>xeCJK</code></th><td>Regressionstest</td><td><span class="pdf">PDF überprüft</span><small>Das Beispiel wählt eine Noto-CJK-Schrift anhand ihres Dateinamens im Projekt aus.</small></td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section aria-labelledby="lualatex">
+        <h2 id="lualatex">LuaLaTeX</h2>
+        <table aria-labelledby="lualatex">
+          <thead><tr><th scope="col">Paket oder Dokumentklasse</th><th scope="col">Typ</th><th scope="col">Ergebnis</th></tr></thead>
+          <tbody>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>polyglossia</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>fontspec</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>unicode-math</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>ctex</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="regression" data-outcome="pdf"><th scope="row"><code>qrcode</code></th><td>Regressionstest</td><td><span class="pdf">PDF überprüft</span></td></tr>
+        <tr data-kind="package" data-outcome="pdf"><th scope="row"><code>chemfig</code></th><td>Paket</td><td><span class="pdf">PDF überprüft</span></td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

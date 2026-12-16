@@ -1,0 +1,57 @@
+import { canvasPng } from './io.js';
+
+async function loadImage(url) {
+  const image = new Image();
+  image.src = url;
+  try { await image.decode(); }
+  catch (failure) {
+    if (failure.name !== 'EncodingError') throw failure;
+    throw Object.assign(new Error('Could not decode this image. Choose a valid image file.'), { code: 'image-decode' });
+  }
+  return image;
+}
+
+async function rasterImage(image, file, signal) {
+  signal.throwIfAborted();
+  const w = image.naturalWidth;
+  const h = image.naturalHeight;
+  if (!w || !h || w * h > 100_000_000) throw new Error('The image cannot be decoded safely at its original dimensions.');
+  const reduction = Math.min(1, 4096 / Math.max(w, h), Math.sqrt(12_000_000 / (w * h)));
+  const width = Math.max(1, Math.round(w * reduction));
+  const height = Math.max(1, Math.round(h * reduction));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  try {
+    canvas.getContext('2d').drawImage(image, 0, 0, width, height);
+    const jpeg = /\.jpe?g$/i.test(file.name) || file.type === 'image/jpeg';
+    const blob = jpeg ? await new Promise((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error('The image could not be encoded.')), 'image/jpeg', .93)) : await canvasPng(canvas);
+    signal.throwIfAborted();
+    return { blob, width, height, ...(width !== w || height !== h ? { sourceSize: { width: w, height: h } } : {}) };
+  } finally { canvas.width = canvas.height = 0; }
+}
+
+export async function prepareRasterImage(file, signal) {
+  const svg = /\.svg$/i.test(file.name) || file.type === 'image/svg+xml';
+  const source = svg ? new Blob([file], { type: 'image/svg+xml' }) : file;
+  const url = URL.createObjectURL(source);
+  try {
+    return await rasterImage(await loadImage(url), file, signal);
+  } catch (error) {
+    signal.throwIfAborted();
+    if (!svg || error.name !== 'SecurityError') throw error;
+    // SVG image mode keeps source markup isolated. Chromium taints a blob-backed canvas for local foreignObject content.
+    const portable = await assetDataUrl(source);
+    signal.throwIfAborted();
+    return rasterImage(await loadImage(portable), file, signal);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+export function assetDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}

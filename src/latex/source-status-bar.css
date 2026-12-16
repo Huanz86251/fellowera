@@ -1,0 +1,172 @@
+.latex-editor-footer:has(> .latex-source-status-items) {
+  flex: none;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  padding-block: 2px;
+  padding-inline: 8px;
+}
+
+.latex-source-status-items {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1px 3px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.latex-source-status-items > button {
+  min-block-size: 25px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: 2px 5px;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.latex-source-status-items > button:hover,
+.latex-source-status-items > button:focus-visible {
+  background: var(--hover);
+  border-color: var(--latex-control);
+}
+
+.latex-source-status-items > button:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.latex-source-status-items > button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.latex-source-status-items > button[aria-pressed=true] { color: var(--accent); }
+.latex-source-status-items > button[data-has-errors=true] { color: var(--danger); }
+.latex-header-save-status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-block-size: 40px;
+  max-inline-size: 156px;
+  padding-inline: 6px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--latex-control);
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 570;
+}
+.latex-header-save-status:hover { background: var(--hover); }
+.latex-header-save-status > svg { flex: none; }
+.latex-header-save-status > span {
+  min-inline-size: 0;
+  overflow: hidden;
+  line-height: 1.25;
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.latex-source-status-sync:is([data-state=saved], [data-state=synced]),
+.latex-header-save-status:is([data-state=saved], [data-state=synced]) { color: var(--accent); }
+.latex-source-status-sync:is([data-state=offline], [data-state=review], [data-state=unsaved]),
+.latex-header-save-status:is([data-state=offline], [data-state=review], [data-state=unsaved]) { color: var(--latex-warning-ink); }
+/* Keep the actions beside the draft still while IndexedDB commits. */
+@media (width > 1100px) {
+  .latex-header-save-status[data-save-state] { inline-size: 146px; justify-content: center; }
+  .latex-header-save-status[data-save-state]:is(:lang(en), :lang(zh), :lang(ko)) { inline-size: 124px; }
+  .latex-header-save-status[data-save-state]:lang(ta) { inline-size: 172px; max-inline-size: 172px; }
+}
+@media (max-width: 1100px) {
+  .latex-header-save-status { inline-size: 36px; justify-content: center; padding-inline: 0; }
+  .latex-header-save-status > span { display: none; }
+}
+.latex-editor-footer > .latex-source-spelling-status { margin-inline-start: auto; }
+.latex-status-full-label { display: var(--status-full, inline); }
+.latex-status-compact-label { display: var(--status-compact, none); vertical-align: middle; }
+
+@media (min-width: 901px) {
+  @container latex-source (max-width: 680px) {
+    .latex-source-status-items { column-gap: 2px; }
+    .latex-source-status-items:only-child { flex: auto; justify-content: space-between; }
+    .latex-source-status-items > button { min-inline-size: 25px; padding-inline: 3px; text-align: center; }
+    .latex-source-status-items > :is([data-status-item=count], [data-status-item=auto], [data-state=review]),
+    .latex-source-status-items:not(:only-child) > :not([data-status-item=diagnostics]) {
+      --status-full: none;
+      --status-compact: inline-block;
+    }
+  }
+  @container latex-source (max-width: 540px) {
+    .latex-source-status-items > [data-error-count] {
+      --status-full: none;
+      --status-compact: inline-block;
+    }
+    .latex-source-status-items > [data-error-count]::after {
+      content: attr(data-error-count) " / " attr(data-warning-count);
+      margin-inline-start: 3px;
+    }
+  }
+  @container latex-source (max-width: 460px) {
+    .latex-source-status-items > :is([data-status-item=sync], [data-status-item=engine]) {
+      --status-full: none;
+      --status-compact: inline-block;
+    }
+  }
+  @container latex-source (max-width: 360px) {
+    .latex-editor-footer:has(> .latex-source-status-items) { padding-inline: 4px; }
+    .latex-source-status-items { column-gap: 1px; }
+    .latex-source-status-items > [data-status-item=position] {
+      --status-full: none;
+      --status-compact: inline-block;
+    }
+  }
+}
+
+@media (pointer: coarse) {
+  .latex-source-status-items > button { min-block-size: 36px; }
+}
+
+@media (max-width: 520px) and (max-height: 600px) {
+  .latex-source .latex-pane-title > .latex-source-heading { display: none; }
+  .latex-source .latex-pane-title > .latex-inline-actions { margin-inline-start: 0; }
+  .latex-source { overflow-y: auto; overscroll-behavior-block: contain; }
+  .latex-source > :is(.latex-pane-title, .latex-editbar) { flex-shrink: 0; }
+  .latex-source > .latex-code { flex: 1 0 144px; min-block-size: 144px; }
+  .latex-editor-footer:has(> .latex-source-status-items) { position: sticky; inset-block-end: 0; z-index: 3; }
+  .latex-source-status-items {
+    display: grid;
+    grid-template-columns: minmax(39px, 1fr) minmax(32px, .8fr) minmax(81px, 2fr) repeat(3, minmax(32px, .8fr));
+    inline-size: 100%;
+  }
+  .latex-source-status-items > button { text-align: center; }
+  .latex-status-full-label { display: none; }
+  .latex-status-compact-label {
+    display: inline-block;
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+}
+
+/* Keep local failure notices and the focus-layout fallback available. */
+.latex-shell:not([data-focus-layout]):has([data-header-save-status][data-cloud-status])
+  :is(.latex-source-status-sync, .latex-rail-bottom:has(.latex-local[data-save-state=saved])) { display: none; }
+/* Keep Compile and the adjacent menus still as live drafts settle. */
+@media (width > 1100px) {
+  .latex-header-save-status[data-cloud-status] { inline-size: 156px; justify-content: center; }
+}
+@media (min-width: 1200px) {
+  .latex-header-save-status[data-cloud-status]:not(:is(:lang(en), :lang(zh), :lang(ja), :lang(ko))) {
+    inline-size: 190px;
+    max-inline-size: 190px;
+  }
+}

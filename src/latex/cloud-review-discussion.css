@@ -1,0 +1,117 @@
+.latex-cloud-reply-content, .latex-cloud-reply-full { display: grid; gap: 6px; min-inline-size: 0; }
+.latex-cloud-reply-content > p, .latex-cloud-reply-text, .latex-cloud-reply-full p { margin: 0; }
+.latex-cloud-reply-text, .latex-cloud-reply-full p { overflow-wrap: anywhere; white-space: pre-wrap; }
+.latex-cloud-reply .latex-cloud-review-actor { margin-block-end: 4px; }
+.latex-cloud-reply-preview, .latex-cloud-task-discussion-preview {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.latex-cloud-reply-content:has(> details[open]) > .latex-cloud-reply-preview { display: none; }
+.latex-cloud-reply-details > summary, .latex-cloud-technical-details > summary,
+.latex-cloud-reply-rationale > summary, .latex-cloud-reply-evidence > summary {
+  width: fit-content;
+  padding-block: 3px;
+  cursor: pointer;
+}
+.latex-cloud-technical-details { font-size: .85em; }
+.latex-cloud-technical-details p { margin: 0; overflow-wrap: anywhere; }
+.latex-cloud-reply-full { padding-block-start: 4px; }
+.latex-cloud-reply-rationale-body { display: grid; gap: 5px; margin-block-start: 4px; min-inline-size: 0; }
+.latex-cloud-reply-points, .latex-cloud-reply-sections { margin: 0; padding-inline-start: 0; list-style: none; }
+.latex-cloud-reply-rationale-body > .latex-cloud-reply-sections { padding-inline-start: .75em; }
+.latex-cloud-reply-evidence ul {
+  margin: 0;
+  padding-inline-start: 1.2em;
+}
+.latex-cloud-reply-points > li + li, .latex-cloud-reply-sections > li + li { margin-block-start: 7px; }
+.latex-cloud-reply-point-title { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.latex-cloud-reply-stance { font-size: .85em; font-weight: 600; color: var(--accent); }
+.latex-cloud-reply-stance[data-stance=disagree] { color: var(--latex-warning-ink); }
+.latex-cloud-reply-evidence { font-size: .85em; overflow-wrap: anywhere; }
+.latex-cloud-task-discussions { min-inline-size: 0; }
+.latex-cloud-task-discussions > summary { display: inline-flex; cursor: pointer; }
+.latex-cloud-task-discussions > summary::-webkit-details-marker { display: none; }
+.latex-cloud-task-discussions[open] { flex-basis: 100%; inline-size: 100%; }
+.latex-cloud-task-discussions > ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.latex-cloud-task-discussions li + li { border-block-start: 1px solid var(--border); }
+.latex-cloud-task-discussions .latex-link-button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  padding: 7px 5px;
+  inline-size: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+  border-radius: 5px;
+}
+.latex-cloud-task-discussions .latex-link-button:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.latex-cloud-task-discussions .latex-link-button > .muted {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-size: .85em;
+}
+/* Clip the directory first and leave the filename visible. */
+.latex-cloud-discussion-path { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.latex-cloud-compose-heading { display: flex; align-items: center; gap: 5px 10px; flex-wrap: wrap; }
+.latex-cloud-ai-access { margin-inline-start: auto; max-inline-size: 100%; }
+.segmented.latex-cloud-ai-access { display: inline-grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.latex-cloud-ai-access.segmented > button {
+  min-inline-size: 0;
+  min-block-size: 32px;
+  padding-inline: 6px;
+  font-size: .86em;
+  overflow-wrap: anywhere;
+  text-align: center;
+  white-space: normal;
+}
+.latex-cloud-ai-access > button[aria-disabled="true"] { opacity: .65; cursor: default; }
+
+.latex-review-recommendations > div, .latex-review-endorsement {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.latex-review-recommendations > div > .latex-cloud-reply-stance { margin-inline-start: .55em; }
+.latex-review-endorsement { margin-block: 2px; }
+.latex-review-endorsement > summary {
+  padding-block: 3px;
+  color: var(--accent);
+  cursor: pointer;
+}
+.latex-review-endorsement > summary::marker { font-size: .78em; }
+.latex-review-endorsement > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.latex-review-endorsement .latex-ai-review-identity {
+  display: inline;
+  color: var(--ink);
+  font-size: inherit;
+  max-inline-size: 100%;
+}
+.latex-review-earlier, .latex-review-reference-missing { color: var(--latex-warning-ink); font-size: .85em; }
+.latex-review-earlier {
+  display: inline-block;
+  margin-inline-start: .45em;
+  padding-inline: .45em;
+  border-radius: 5px;
+  background: var(--latex-warning-background);
+}
+.latex-review-endorsement blockquote {
+  margin: 3px 0 6px;
+  border-inline-start: 2px solid var(--accent);
+  padding: 6px 8px;
+  background: var(--selected);
+  white-space: pre-wrap;
+}
+.latex-review-endorsement .latex-ai-review-color {
+  display: inline-block;
+  margin: 0;
+  margin-inline-end: 5px;
+  vertical-align: .05em;
+}
+.latex-cloud-earlier-replies { flex-wrap: wrap; margin-block: 5px; }
+.latex-cloud-reply:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

@@ -1,0 +1,242 @@
+{
+  "en": {
+    "edits": { "one": "{count} data change", "other": "{count} data changes" },
+    "conflicts": { "one": "{count} source conflict", "other": "{count} source conflicts" },
+    "added": { "one": "{count} added row", "other": "{count} added rows" },
+    "removed": { "one": "{count} removed row", "other": "{count} removed rows" },
+    "moves": { "one": "{count} reordered row", "other": "{count} reordered rows" },
+    "confirmRemoval": { "one": "Confirm removal of the {count} listed row", "other": "Confirm removal of the {count} listed rows" }
+  },
+  "zh": {
+    "edits": "{count} 处单元格变化",
+    "conflicts": "{count} 处手改冲突",
+    "added": "新增 {count} 行",
+    "removed": "删除 {count} 行",
+    "moves": "{count} 行调序",
+    "confirmRemoval": "确认删除所列的 {count} 行"
+  },
+  "zh-hant": {
+    "edits": "{count} 處儲存格變更",
+    "conflicts": "{count} 處原始碼編輯衝突",
+    "added": "新增 {count} 列",
+    "removed": "移除 {count} 列",
+    "moves": "{count} 列已重新排序",
+    "confirmRemoval": "確認移除所列的 {count} 列"
+  },
+  "fr": {
+    "edits": { "one": "{count} cellule modifiée", "other": "{count} cellules modifiées" },
+    "conflicts": { "one": "{count} conflit avec le manuscrit", "other": "{count} conflits avec le manuscrit" },
+    "added": { "one": "{count} ligne ajoutée", "other": "{count} lignes ajoutées" },
+    "removed": { "one": "{count} ligne supprimée", "other": "{count} lignes supprimées" },
+    "moves": { "one": "{count} ligne déplacée", "other": "{count} lignes déplacées" },
+    "confirmRemoval": { "one": "Confirmer la suppression de {count} ligne affichée", "other": "Confirmer la suppression des {count} lignes affichées" }
+  },
+  "es-es": {
+    "edits": { "one": "{count} celda modificada", "other": "{count} celdas modificadas" },
+    "conflicts": { "one": "{count} conflicto con el manuscrito", "other": "{count} conflictos con el manuscrito" },
+    "added": { "one": "{count} fila añadida", "other": "{count} filas añadidas" },
+    "removed": { "one": "{count} fila eliminada", "other": "{count} filas eliminadas" },
+    "moves": { "one": "{count} fila reordenada", "other": "{count} filas reordenadas" },
+    "confirmRemoval": { "one": "Confirmar la eliminación de la fila indicada ({count})", "other": "Confirmar la eliminación de las {count} filas indicadas" }
+  },
+  "es-ar": {
+    "edits": { "one": "{count} celda modificada", "other": "{count} celdas modificadas" },
+    "conflicts": { "one": "{count} conflicto con el manuscrito", "other": "{count} conflictos con el manuscrito" },
+    "added": { "one": "{count} fila agregada", "other": "{count} filas agregadas" },
+    "removed": { "one": "{count} fila eliminada", "other": "{count} filas eliminadas" },
+    "moves": { "one": "{count} fila reordenada", "other": "{count} filas reordenadas" },
+    "confirmRemoval": { "one": "Confirmar la eliminación de la fila indicada ({count})", "other": "Confirmar la eliminación de las {count} filas indicadas" }
+  },
+  "pt-pt": {
+    "edits": { "one": "{count} célula alterada", "other": "{count} células alteradas" },
+    "conflicts": { "one": "{count} conflito com o manuscrito", "other": "{count} conflitos com o manuscrito" },
+    "added": { "one": "{count} linha adicionada", "other": "{count} linhas adicionadas" },
+    "removed": { "one": "{count} linha removida", "other": "{count} linhas removidas" },
+    "moves": { "one": "{count} linha reordenada", "other": "{count} linhas reordenadas" },
+    "confirmRemoval": { "one": "Confirmar a remoção de {count} linha da lista", "other": "Confirmar a remoção das {count} linhas listadas" }
+  },
+  "pt-br": {
+    "edits": { "one": "{count} célula alterada", "other": "{count} células alteradas" },
+    "conflicts": { "one": "{count} conflito com edições no código-fonte", "other": "{count} conflitos com edições no código-fonte" },
+    "added": { "one": "{count} linha adicionada", "other": "{count} linhas adicionadas" },
+    "removed": { "one": "{count} linha removida", "other": "{count} linhas removidas" },
+    "moves": { "one": "{count} linha reordenada", "other": "{count} linhas reordenadas" },
+    "confirmRemoval": { "one": "Confirmar a remoção de {count} linha da lista", "other": "Confirmar a remoção das {count} linhas listadas" }
+  },
+  "vi": {
+    "edits": "{count} ô thay đổi",
+    "conflicts": "{count} xung đột với bản thảo",
+    "added": "{count} hàng được thêm",
+    "removed": "{count} hàng bị xóa",
+    "moves": "{count} hàng được đổi thứ tự",
+    "confirmRemoval": "Xác nhận xóa {count} hàng được liệt kê"
+  },
+  "fil-ph": {
+    "edits": "{count} cell na nagbago",
+    "conflicts": "{count} salungatan sa manuskrito",
+    "added": "{count} row na idinagdag",
+    "removed": "{count} row na inalis",
+    "moves": "{count} row na iniba ang ayos",
+    "confirmRemoval": "Kumpirmahin ang pag-alis ng {count} nakalistang row"
+  },
+  "ms-my": {
+    "edits": "{count} sel berubah",
+    "conflicts": "{count} konflik dengan suntingan kod sumber",
+    "added": "{count} baris ditambah",
+    "removed": "{count} baris dibuang",
+    "moves": "{count} baris disusun semula",
+    "confirmRemoval": "Sahkan pembuangan {count} baris yang disenaraikan"
+  },
+  "ar": {
+    "edits": "الخلايا المعدّلة ({count})",
+    "conflicts": "التعارضات مع تعديلات المصدر ({count})",
+    "added": "الصفوف المضافة ({count})",
+    "removed": "الصفوف المحذوفة ({count})",
+    "moves": "الصفوف المعاد ترتيبها ({count})",
+    "confirmRemoval": { "one": "تأكيد حذف الصف المذكور ({count})", "two": "تأكيد حذف الصفّين المذكورين ({count})", "other": "تأكيد حذف الصفوف المذكورة ({count})" }
+  },
+  "de": {
+    "edits": { "one": "{count} geänderte Zelle", "other": "{count} geänderte Zellen" },
+    "conflicts": { "one": "{count} Konflikt mit dem Manuskript", "other": "{count} Konflikte mit dem Manuskript" },
+    "added": { "one": "{count} hinzugefügte Zeile", "other": "{count} hinzugefügte Zeilen" },
+    "removed": { "one": "{count} entfernte Zeile", "other": "{count} entfernte Zeilen" },
+    "moves": { "one": "{count} verschobene Zeile", "other": "{count} verschobene Zeilen" },
+    "confirmRemoval": { "one": "Entfernen der aufgeführten Zeile ({count}) bestätigen", "other": "Entfernen der {count} aufgeführten Zeilen bestätigen" }
+  },
+  "it": {
+    "edits": { "one": "{count} cella modificata", "other": "{count} celle modificate" },
+    "conflicts": { "one": "{count} conflitto con il manoscritto", "other": "{count} conflitti con il manoscritto" },
+    "added": { "one": "{count} riga aggiunta", "other": "{count} righe aggiunte" },
+    "removed": { "one": "{count} riga rimossa", "other": "{count} righe rimosse" },
+    "moves": { "one": "{count} riga spostata", "other": "{count} righe spostate" },
+    "confirmRemoval": { "one": "Conferma la rimozione della riga indicata ({count})", "other": "Conferma la rimozione delle {count} righe indicate" }
+  },
+  "ja": {
+    "edits": "データの変更 {count} 件",
+    "conflicts": "ソースとの競合 {count} 件",
+    "added": "追加 {count} 行",
+    "removed": "削除 {count} 行",
+    "moves": "並べ替え {count} 行",
+    "confirmRemoval": "表示された {count} 行を削除することを確認"
+  },
+  "ko": {
+    "edits": "데이터 변경 {count}건",
+    "conflicts": "소스와의 충돌 {count}건",
+    "added": "추가 {count}행",
+    "removed": "삭제 {count}행",
+    "moves": "재정렬 {count}행",
+    "confirmRemoval": "목록의 {count}개 행 삭제 확인"
+  },
+  "hi": {
+    "edits": "बदले गए सेल {count}",
+    "conflicts": "सोर्स कोड से टकराव {count}",
+    "added": "जोड़ी गई पंक्तियाँ {count}",
+    "removed": "हटाई गई पंक्तियाँ {count}",
+    "moves": "फिर से क्रमबद्ध पंक्तियाँ {count}",
+    "confirmRemoval": { "one": "सूची में दिखाई गई {count} पंक्ति हटाने की पुष्टि करें", "other": "सूची में दिखाई गई {count} पंक्तियाँ हटाने की पुष्टि करें" }
+  },
+  "id": {
+    "edits": "{count} perubahan sel",
+    "conflicts": "{count} konflik dengan suntingan kode sumber",
+    "added": "{count} baris baru",
+    "removed": "{count} baris dihapus",
+    "moves": "{count} baris diurutkan ulang",
+    "confirmRemoval": "Konfirmasi penghapusan {count} baris dalam daftar"
+  },
+  "ru": {
+    "edits": { "one": "{count} изменённая ячейка", "few": "{count} изменённые ячейки", "other": "{count} изменённых ячеек" },
+    "conflicts": { "one": "{count} конфликт с рукописью", "few": "{count} конфликта с рукописью", "other": "{count} конфликтов с рукописью" },
+    "added": { "one": "{count} добавленная строка", "few": "{count} добавленные строки", "other": "{count} добавленных строк" },
+    "removed": { "one": "{count} удалённая строка", "few": "{count} удалённые строки", "other": "{count} удалённых строк" },
+    "moves": { "one": "{count} перемещённая строка", "few": "{count} перемещённые строки", "other": "{count} перемещённых строк" },
+    "confirmRemoval": { "one": "Подтвердить удаление {count} указанной строки", "other": "Подтвердить удаление {count} указанных строк" }
+  },
+  "th": {
+    "edits": "ข้อมูลเปลี่ยนแปลง {count} รายการ",
+    "conflicts": "ขัดแย้งกับซอร์ส {count} รายการ",
+    "added": "เพิ่ม {count} แถว",
+    "removed": "ลบ {count} แถว",
+    "moves": "จัดลำดับใหม่ {count} แถว",
+    "confirmRemoval": "ยืนยันการลบ {count} แถวในรายการ"
+  },
+  "tr": {
+    "edits": "{count} hücre değişikliği",
+    "conflicts": "{count} kaynak düzenleme çakışması",
+    "added": "{count} yeni satır",
+    "removed": "{count} kaldırılan satır",
+    "moves": "{count} yeniden sıralanan satır",
+    "confirmRemoval": "Listelenen {count} satırın kaldırılmasını onayla"
+  },
+  "nl": {
+    "edits": { "one": "{count} gewijzigde cel", "other": "{count} gewijzigde cellen" },
+    "conflicts": { "one": "{count} conflict met het manuscript", "other": "{count} conflicten met het manuscript" },
+    "added": { "one": "{count} toegevoegde rij", "other": "{count} toegevoegde rijen" },
+    "removed": { "one": "{count} verwijderde rij", "other": "{count} verwijderde rijen" },
+    "moves": { "one": "{count} verplaatste rij", "other": "{count} verplaatste rijen" },
+    "confirmRemoval": { "one": "Verwijdering van {count} getoonde rij bevestigen", "other": "Verwijdering van de {count} getoonde rijen bevestigen" }
+  },
+  "pl": {
+    "edits": { "one": "{count} zmieniona komórka", "few": "{count} zmienione komórki", "other": "{count} zmienionych komórek" },
+    "conflicts": { "one": "{count} konflikt z manuskryptem", "few": "{count} konflikty z manuskryptem", "other": "{count} konfliktów z manuskryptem" },
+    "added": { "one": "{count} dodany wiersz", "few": "{count} dodane wiersze", "other": "{count} dodanych wierszy" },
+    "removed": { "one": "{count} usunięty wiersz", "few": "{count} usunięte wiersze", "other": "{count} usuniętych wierszy" },
+    "moves": { "one": "{count} przeniesiony wiersz", "few": "{count} przeniesione wiersze", "other": "{count} przeniesionych wierszy" },
+    "confirmRemoval": { "one": "Potwierdzam usunięcie {count} wskazanego wiersza", "other": "Potwierdzam usunięcie {count} wskazanych wierszy" }
+  },
+  "uk": {
+    "edits": { "one": "{count} змінена клітинка", "few": "{count} змінені клітинки", "other": "{count} змінених клітинок" },
+    "conflicts": { "one": "{count} конфлікт із рукописом", "few": "{count} конфлікти з рукописом", "other": "{count} конфліктів із рукописом" },
+    "added": { "one": "{count} доданий рядок", "few": "{count} додані рядки", "other": "{count} доданих рядків" },
+    "removed": { "one": "{count} вилучений рядок", "few": "{count} вилучені рядки", "other": "{count} вилучених рядків" },
+    "moves": { "one": "{count} переміщений рядок", "few": "{count} переміщені рядки", "other": "{count} переміщених рядків" },
+    "confirmRemoval": { "one": "Підтвердити видалення {count} указаного рядка", "other": "Підтвердити видалення {count} указаних рядків" }
+  },
+  "bn": {
+    "edits": "পরিবর্তিত সেল {count}টি",
+    "conflicts": "সোর্সের সম্পাদনার সঙ্গে {count}টি দ্বন্দ্ব",
+    "added": "যোগ করা সারি {count}টি",
+    "removed": "সরানো সারি {count}টি",
+    "moves": "ক্রম বদলানো সারি {count}টি",
+    "confirmRemoval": "তালিকায় থাকা {count}টি সারি সরানো নিশ্চিত করুন"
+  },
+  "fa": {
+    "edits": "{count} سلول تغییریافته",
+    "conflicts": "{count} تعارض با ویرایش‌های کد منبع",
+    "added": "{count} ردیف افزوده‌شده",
+    "removed": "{count} ردیف حذف‌شده",
+    "moves": "{count} ردیف جابه‌جاشده",
+    "confirmRemoval": "حذف {count} ردیف فهرست‌شده را تأیید کنید"
+  },
+  "ur": {
+    "edits": "{count} تبدیل شدہ سیلز",
+    "conflicts": "مسودے کی ترامیم سے {count} ٹکراؤ",
+    "added": "{count} شامل کی گئی قطاریں",
+    "removed": "{count} ہٹائی گئی قطاریں",
+    "moves": "{count} دوبارہ ترتیب دی گئی قطاریں",
+    "confirmRemoval": { "one": "فہرست میں دکھائی گئی {count} قطار ہٹانے کی تصدیق کریں", "other": "فہرست میں دکھائی گئی {count} قطاریں ہٹانے کی تصدیق کریں" }
+  },
+  "he": {
+    "edits": { "one": "תא שהשתנה ({count})", "other": "{count} תאים שהשתנו" },
+    "conflicts": { "one": "התנגשות עם כתב היד ({count})", "other": "{count} התנגשויות עם כתב היד" },
+    "added": { "one": "שורה שנוספה ({count})", "other": "{count} שורות שנוספו" },
+    "removed": { "one": "שורה שהוסרה ({count})", "other": "{count} שורות שהוסרו" },
+    "moves": { "one": "שורה שהוזזה ({count})", "other": "{count} שורות שהוזזו" },
+    "confirmRemoval": { "one": "אישור הסרת השורה המוצגת ({count})", "other": "אישור הסרת {count} השורות המוצגות" }
+  },
+  "sw": {
+    "edits": { "one": "Kisanduku {count} kilichobadilika", "other": "Visanduku {count} vilivyobadilika" },
+    "conflicts": { "one": "Mgongano {count} na mswada", "other": "Migongano {count} na mswada" },
+    "added": { "one": "Safu mlalo {count} iliyoongezwa", "other": "Safu mlalo {count} zilizoongezwa" },
+    "removed": { "one": "Safu mlalo {count} iliyoondolewa", "other": "Safu mlalo {count} zilizoondolewa" },
+    "moves": { "one": "Safu mlalo {count} iliyohamishwa", "other": "Safu mlalo {count} zilizohamishwa" },
+    "confirmRemoval": { "one": "Thibitisha kuondoa safu mlalo {count} iliyoonyeshwa", "other": "Thibitisha kuondoa safu mlalo {count} zilizoonyeshwa" }
+  },
+  "ta": {
+    "edits": "{count} கல மாற்றங்கள்",
+    "conflicts": "மூலக் குறியீட்டுடன் {count} முரண்பாடுகள்",
+    "added": "சேர்த்த வரிசைகள் {count}",
+    "removed": "நீக்கிய வரிசைகள் {count}",
+    "moves": "இடம் மாறிய வரிசைகள் {count}",
+    "confirmRemoval": { "one": "பட்டியலிலுள்ள {count} வரிசையை நீக்குவதை உறுதிப்படுத்தவும்", "other": "பட்டியலிலுள்ள {count} வரிசைகளை நீக்குவதை உறுதிப்படுத்தவும்" }
+  }
+}

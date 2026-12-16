@@ -1,0 +1,19 @@
+.embedded-image-navigation { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.embedded-image-navigation .pdf-page-jump { min-inline-size: 0; }
+.embedded-image-choices { display: grid; gap: 6px; max-block-size: 40dvh; overflow: auto; padding: 3px; }
+.embedded-image-choices h3 { font-size: 1rem; margin: 0 0 4px; }
+.embedded-image-choices > .button { justify-content: space-between; text-align: start; }
+.embedded-image-choices > .button[aria-pressed=true] { border-color: #63947c; background: #e9f3eb; }
+.embedded-image-label { display: grid; gap: 2px; min-inline-size: 0; }
+.embedded-image-label small { color: var(--muted); }
+.embedded-image-choices bdi { font-size: .85em; color: var(--muted); }
+.embedded-image-dialog .page-image-paper { text-align: center; color: var(--muted); }
+.embedded-image-dialog .page-image-paper[data-transparency=true] {
+  background: repeating-conic-gradient(#e3eae4 0 25%, #f6f8f6 0 50%) 0 / 20px 20px;
+}
+.embedded-image-dialog .page-image-paper img { width: 100%; height: 100%; background: transparent; box-shadow: none; }
+.embedded-image-issue { display: grid; justify-items: start; gap: 6px; }
+@container page-image-dialog (max-width: 340px) {
+  .embedded-image-navigation { grid-template-columns: 1fr; }
+  .embedded-image-choices { max-block-size: 30dvh; }
+}

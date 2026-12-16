@@ -1,0 +1,10 @@
+.image-conversion-source, .image-conversion-result { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.image-conversion-source { margin-block-end: 12px; }
+.image-conversion-source strong { flex: 1 1 156px; }
+.image-conversion-result:not(:empty) { margin-block-start: 10px; }
+.image-download-notice { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
+.image-converter .field + .muted { margin-block: 7px; }
+.image-conversion-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr));
+  gap: 8px 12px; margin-block-start: 9px; }
+.image-converter .button { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
+.image-converter .button svg { flex: none; }

@@ -1,0 +1,31 @@
+/* Keep the page button as the pointer target while its thumbnail image loads. */
+.edit-page-symbol { flex: none; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center;
+  width: 35px; height: 42px; padding: 2px; overflow: hidden; pointer-events: none;
+  border: 1px solid #d1e3d6; background: #fff; border-radius: 5px; color: #5f927a; }
+.edit-page-symbol img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+.page-organizer-range { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.page-organizer-range input { width: min(158px, 42vw); border: 1px solid #c5dacf; border-radius: 7px; background: #fff; padding: 7px 8px; color: #244537; }
+.page-organizer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 12px; overflow: auto;
+  max-height: min(49dvh, 510px); min-height: 166px; padding: 12px 4px; }
+.page-overview-card { position: relative; display: flex; flex-direction: column; border: 1px solid #d0e0d4; border-radius: 9px; background: #f4f8f4; }
+.page-overview-card.picked { border-color: #559c76; background: #e4f2e8; }
+.page-overview-card:is(.drop-before,.drop-after)::after { content: ''; position: absolute; top: 0; bottom: 0; width: 4px; border-radius: 3px; background: #287a57; }
+.page-overview-card.drop-before::after { left: -8px; }
+.page-overview-card.drop-after::after { right: -8px; }
+.page-overview-pick { display: grid; justify-items: center; gap: 6px; color: #294a3c; background: transparent; border: 0; padding: 8px; text-align: center; cursor: pointer; }
+.page-overview-pick > span:last-child { font-size: 13px; font-weight: 650; }
+.page-overview-pick small { display: block; font-weight: 400; max-width: 90px; overflow-wrap: anywhere; }
+.page-overview-check { position: absolute; left: 6px; top: 6px; width: 18px; height: 18px; border-radius: 4px;
+  display: grid; place-items: center; background: #fff; border: 1px solid #a3c5b0; color: #fff; }
+.page-overview-card.picked .page-overview-check { background: #327b57; border-color: #327b57; }
+.page-overview-pick .edit-page-symbol { width: 100%; height: 109px; background: transparent; border: 0; }
+.page-overview-pick .edit-page-symbol img { max-height: 100%; max-width: 100%; background: #fff; border: 1px solid #e0e8e2; box-shadow: 0 3px 8px #314b3a20; }
+.page-overview-inspect { align-self: center; margin: 0 0 7px; }
+
+@media (max-width: 720px) {
+  .page-organizer-grid { flex: 1 1 0; align-content: start; min-height: 100px; max-height: none; gap: 8px; padding: 4px; }
+  .page-overview-pick { padding: 6px; gap: 5px; }
+  .page-overview-pick .edit-page-symbol { height: 76px; }
+  .page-overview-inspect { min-height: 32px; }
+}

@@ -1,0 +1,53 @@
+.latex-preview-zoom { position: relative; min-inline-size: 0; }
+.latex-preview-zoom > .icon-button { flex-shrink: 0; }
+.latex-preview-zoom > .icon-button[aria-disabled="true"] { opacity: .48; cursor: default; }
+.latex-preview-zoom > select { min-inline-size: 0; max-inline-size: 100%; }
+/* Keep the native options and focus target. On compact desktops the mode
+   wraps out of the closed face as one unit instead of clipping a translated word. */
+.latex-preview-zoom-caption { display: none; }
+.latex-preview-tools-desktop .latex-preview-zoom-caption {
+  position: absolute;
+  inset-inline: calc(var(--latex-preview-control-size) + 6px);
+  display: flex;
+  align-items: center;
+  padding-inline: 2px;
+  pointer-events: none;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 22px;
+}
+.latex-preview-zoom-caption > span {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+  block-size: 22px;
+  overflow: hidden;
+  white-space: pre;
+}
+.latex-preview-zoom-caption > svg { flex: none; }
+@container latex-preview (max-width: 310px) {
+  .latex-preview-zoom-caption > svg { display: none; }
+  .latex-preview-zoom-caption > span { justify-content: center; }
+}
+.latex-preview-zoom-entry {
+  position: absolute;
+  z-index: 4;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-end: 0;
+  inline-size: min(224px, calc(100cqi - 24px));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--latex-control);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px var(--latex-shadow);
+  font-size: 13px;
+}
+.latex-preview-zoom-entry label { display: grid; gap: 4px; }
+.latex-preview-zoom-entry input { min-inline-size: 0; min-block-size: 32px; font-variant-numeric: tabular-nums; }
+.latex-preview-zoom-entry small { grid-column: 1 / -1; color: var(--danger); }

@@ -1,0 +1,234 @@
+import { affinePoint } from '../pdf/affine.js';
+import { fitImportedContour, importedBox } from './imported-geometry.js';
+import { boxItem, clamp, diagramDefaults, edgeItem, maxDiagramLabel, maxEdgeWaypoints } from './model.js';
+import { arcPathCommands, contourBounds, maxContourCommands, pathCommand, projectPathCommands } from './paths.js';
+import { measureFigureText } from './scene.js';
+import { readSvgPath } from './svg-path.js';
+import { svgColor, svgFraction, svgLength, svgNumbers, svgPaintReference } from './svg-style.js';
+import { sourceIssue } from './source-xml.js';
+
+const meanSize = ({ width, height }) => Math.hypot(width, height) / Math.SQRT2;
+const xAxis = new Set(['x', 'x1', 'x2', 'cx', 'rx', 'width', 'dx']);
+const yAxis = new Set(['y', 'y1', 'y2', 'cy', 'ry', 'height', 'dy']);
+const sizedValue = (value, key, context) => svgLength(value, xAxis.has(key) ? context.width : yAxis.has(key) ? context.height : meanSize(context),
+  context.paint['font-size']);
+const axes = (matrix) => [Math.hypot(matrix[0], matrix[1]), Math.hypot(matrix[2], matrix[3])];
+const upright = ([a, b, c, d]) => a > 0 && d > 0 && Math.abs(b) < 1e-8 && Math.abs(c) < 1e-8;
+
+function coordinate(node, key, context, fallback = 0) {
+  if (node.attrs[key] === undefined) return fallback;
+  const length = sizedValue(node.attrs[key], key, context);
+  if (length === undefined) throw sourceIssue('svgGeometry', node.line);
+  return length;
+}
+
+function pointCommands(points, closed) {
+  if (points.length % 2 || points.length < 4) throw sourceIssue('svgGeometry');
+  const commands = [];
+  for (let i = 0; i < points.length; i += 2) commands.push(pathCommand(i ? 'L' : 'M', points[i], points[i + 1]));
+  if (closed) commands.push(pathCommand('Z'));
+  return commands;
+}
+
+function svgShape(node, context) {
+  const { name, attrs } = node;
+  const at = (key, fallback) => coordinate(node, key, context, fallback);
+  if (name === 'path') return { commands: readSvgPath(attrs.d ?? '') };
+  if (name === 'line') return { commands: pointCommands([at('x1'), at('y1'), at('x2'), at('y2')], false) };
+  if (name === 'polyline' || name === 'polygon') return { commands: pointCommands(svgNumbers(attrs.points, (maxContourCommands - 1) * 2), name === 'polygon') };
+  if (name === 'rect') {
+    const x = at('x'), y = at('y'), right = x + at('width'), bottom = y + at('height');
+    if (right <= x || bottom <= y) return null;
+    const xRadius = at('rx', at('ry')), yRadius = at('ry', xRadius);
+    const rx = clamp(xRadius, 0, (right - x) / 2), ry = clamp(yRadius, 0, (bottom - y) / 2);
+    if (!rx || !ry) return { standard: 'rectangle', commands: pointCommands([x, y, right, y, right, bottom, x, bottom], true) };
+    const arc = (u, v) => 'A ' + rx + ' ' + ry + ' 0 0 1 ' + u + ' ' + v;
+    const d = `M ${x + rx} ${y} H ${right - rx} ${arc(right, y + ry)}
+      V ${bottom - ry} ${arc(right - rx, bottom)} H ${x + rx} ${arc(x, bottom - ry)} V ${y + ry} ${arc(x + rx, y)} Z`;
+    return { shape: 'rounded', connectable: true, commands: readSvgPath(d) };
+  }
+  const x = at('cx'), y = at('cy');
+  const rx = name === 'circle' ? at('r') : at('rx');
+  const ry = name === 'circle' ? rx : at('ry');
+  if (rx <= 0 || ry <= 0) return null;
+  return { standard: 'ellipse', commands: [pathCommand('M', x + rx, y),
+    ...arcPathCommands([x, y], [rx, 0], [0, ry], 0, Math.PI * 2), pathCommand('Z')] };
+}
+
+function ink(value, fallback, opacity, context) {
+  const { paint, warn } = context;
+  const fraction = svgFraction(opacity);
+  if (fraction === 0) return 'none';
+  const resolved = svgColor(value, paint.color);
+  if (resolved === 'none') return resolved;
+  if (fraction !== 1 || resolved === undefined) warn('svgPaint');
+  return resolved ?? fallback;
+}
+
+function shapePaint(node, context) {
+  const { paint, warn, matrix } = context;
+  const [sx, sy] = axes(matrix);
+  const fill = node.name === 'line' ? 'none' : ink(paint.fill, '#d7dfe4', paint['fill-opacity'], context);
+  const stroke = ink(paint.stroke, '#25323a', paint['stroke-opacity'], context);
+  const sourceWeight = sizedValue(paint['stroke-width'], 'r', context) ?? 1;
+  const hasLine = stroke !== 'none' && sourceWeight > 0;
+  const scaled = sourceWeight * (paint['vector-effect'] === 'non-scaling-stroke' ? context.rootScale : Math.sqrt(sx * sy));
+  if (hasLine && (scaled < 1 || scaled > 16 || Math.abs(sx - sy) > .01 * Math.max(sx, sy) &&
+      paint['vector-effect'] !== 'non-scaling-stroke')) warn('svgStroke');
+  let strokeStyle = 'solid';
+  if (hasLine && paint['stroke-dasharray'] !== 'none') {
+    const dash = paint['stroke-dasharray'].trim().split(/[\s,]+/).map((v) => sizedValue(v, 'r', context));
+    if (dash.every((value) => Number.isFinite(value) && value >= 0) && dash.some(Boolean)) {
+      strokeStyle = dash.length > 2 ? 'dash-dot' : dash[0] <= .7 * sourceWeight ? 'dot' : 'dash';
+    }
+    warn('svgStroke');
+  }
+  if (hasLine && svgLength(paint['stroke-dashoffset']) !== 0) warn('svgStroke');
+  if (fill !== 'none' && paint['fill-rule'] !== 'nonzero') warn('svgPaint');
+  return { style: { ...diagramDefaults, color: hasLine ? stroke : fill, weight: clamp(scaled, 1, 16), strokeStyle, fill }, hasLine };
+}
+
+function marker(value, context) {
+  if (value === 'none') return 'none';
+  const definition = context.definitions.get(svgPaintReference(value));
+  if (definition?.name !== 'marker') { context.warn('svgReferences'); return 'none'; }
+  const glyphs = definition.children.filter(({ name }) => name !== 'title' && name !== 'desc');
+  const [glyph] = glyphs;
+  context.warn('markers');
+  if (glyphs.length !== 1) return 'triangle';
+  const hollow = glyph.attrs.fill === 'none' || definition.attrs.fill === 'none';
+  if (glyph.name === 'circle' || glyph.name === 'ellipse') return hollow ? 'circle' : 'dot';
+  if (glyph.name === 'line') return 'bar';
+  if (glyph.name === 'polygon' && svgNumbers(glyph.attrs.points, 24).length === 8) return hollow ? 'hollow-diamond' : 'diamond';
+  return hollow ? glyph.name === 'polyline' || glyph.name === 'path' && !/z/i.test(glyph.attrs.d ?? '') ? 'open' : 'hollow' : 'triangle';
+}
+
+export function svgShapeItem(node, id, context) {
+  const source = svgShape(node, context);
+  if (!source || source.commands.length < 2) return null;
+  const { matrix, paint, warn } = context;
+  const { style, hasLine } = shapePaint(node, context);
+  if (!hasLine && style.fill === 'none') return null;
+  const commands = projectPathCommands(source.commands, matrix);
+  const extent = contourBounds([{ commands }]);
+  const [x, y, right, bottom] = extent;
+  if (!extent.every(Number.isFinite)) throw sourceIssue('svgGeometry', node.line);
+  const straight = hasLine && style.fill === 'none' && commands[0].type === 'M' && commands.slice(1).every(({ type }) => type === 'L');
+  if (straight && commands.length <= maxEdgeWaypoints + 2) {
+    const route = commands.map(({ values }) => values).filter((position, i, all) => !i ||
+      position.some((value, axis) => value !== all[i - 1][axis]));
+    if (route.length < 2) return null;
+    const startMarker = marker(paint['marker-start'], context), endMarker = marker(paint['marker-end'], context);
+    if (paint['marker-mid'] !== 'none') warn('markers');
+    const item = edgeItem(id, [route[0], route.at(-1)], style, [], 0, endMarker !== 'none');
+    return { item: { ...item, startMarker, endMarker, ...(route.length > 2 && { waypoints: route.slice(1, -1) }) },
+      extent, inferPorts: startMarker !== 'none' || endMarker !== 'none' };
+  }
+  if (paint['marker-start'] !== 'none' || paint['marker-end'] !== 'none' || paint['marker-mid'] !== 'none') warn('svgCurveMarkers');
+  const box = importedBox(extent, warn);
+  const standard = source.standard && upright(matrix) && right - x >= 16 && bottom - y >= 16 && hasLine;
+  const contours = standard ? undefined : [fitImportedContour(commands, box, Math.max(16, right - x), Math.max(16, bottom - y), hasLine ? 'outline' : 'fill')];
+  const item = boxItem(id, 'shape', source.standard ?? source.shape ?? 'rectangle', box, style);
+  return { item: { ...item, ...(contours && { contours }) }, extent, connectable: Boolean(source.standard || source.connectable ||
+    style.fill !== 'none' && commands.some(({ type }) => type === 'Z')) };
+}
+
+function textCoordinate(attrs, key, context) {
+  const value = attrs[key];
+  if (value === undefined) return undefined;
+  const first = value.trim().split(/[\s,]+/);
+  if (first.length > 1) context.warn('svgText');
+  return sizedValue(first[0], key, context);
+}
+
+export function svgTextItems(node, context, styleFor, nextId) {
+  const { matrix, warn } = context;
+  const [sx, sy] = axes(matrix);
+  if (!upright(matrix) || Math.abs(sx - sy) > .01 * Math.max(sx, sy)) warn('svgText');
+  const lines = [];
+  let x = 0, y = 0, line;
+  let foldedSpacing = false;
+  function walk(text, paint, ancestors, root, inheritedSpace) {
+    const xmlSpace = text.xmlSpace ?? inheritedSpace;
+    if (paint.display === 'none' || svgFraction(paint.opacity) === 0) return;
+    // Hidden text keeps its advance and can contain descendants with visible paint.
+    const visible = paint.visibility === 'visible';
+    if (svgFraction(paint.opacity) !== 1 || paint['clip-path'] !== 'none' || paint.mask !== 'none' || paint.filter !== 'none') warn('svgEffects');
+    const typed = { ...context, paint };
+    const at = (key) => textCoordinate(text.attrs, key, typed);
+    const dx = at('dx') ?? 0, dy = at('dy') ?? 0;
+    const position = [at('x'), at('y')];
+    const moved = root || position.some((value) => value !== undefined) || dy;
+    if (moved) {
+      x = position[0] ?? (line ? line.x + line.width / sx : x);
+      y = position[1] ?? y;
+      line = { x: x + dx, y: y + dy, anchor: paint['text-anchor'], rtl: paint.direction === 'rtl', width: 0, runs: [] };
+      lines.push(line);
+    } else line.width += dx * sx;
+    y = line.y;
+    if (text.attrs.rotate || text.attrs.textlength || paint['dominant-baseline'] !== 'auto' || paint['alignment-baseline'] !== 'auto' ||
+        paint['letter-spacing'] !== 'normal' || paint['word-spacing'] !== 'normal' || paint.stroke !== 'none' ||
+        paint['font-family'] && !/^(Arial|sans-serif)(?:\s*,.*)?$/i.test(paint['font-family'])) warn('svgText');
+    const size = paint['font-size'] * sy;
+    if (size <= 0) return;
+    if (size < 10 || size > 72) warn('svgText');
+    const fontSize = clamp(size, 10, 72);
+    const color = visible ? ink(paint.fill, '#25323a', paint['fill-opacity'], typed) : 'none';
+    const style = { ...diagramDefaults, color, fontSize, bold: paint['font-weight'] === 'bold' || Number(paint['font-weight']) >= 600,
+      italic: /^(italic|oblique)/.test(paint['font-style']), underline: paint['text-decoration'].includes('underline') };
+    for (const value of text.content ?? []) {
+      if (typeof value !== 'string') {
+        if (value.name === 'tspan' || value.name === 'a') {
+          const parents = [...ancestors, text];
+          walk(value, styleFor(value, paint, parents), parents, false, xmlSpace);
+        } else if (value.name !== 'title' && value.name !== 'desc') warn('svgText');
+        continue;
+      }
+      if (visible && color === 'none') continue;
+      const normalized = value.replace(/\s+/g, ' ');
+      const prior = line.runs.at(-1);
+      const content = !prior || prior.text.endsWith(' ') ? normalized.trimStart() : normalized;
+      if (visible && !foldedSpacing && xmlSpace === 'preserve' && content !== value.replace(/[\t\r\n]/g, ' ')) foldedSpacing = true;
+      if (!content) continue;
+      let part = '';
+      function push() {
+        const width = measureFigureText(part, fontSize, style);
+        line.runs.push({ text: part, offset: line.width, width, style, visible });
+        line.width += width;
+        part = '';
+      }
+      for (const char of content) {
+        if (part.length + char.length > maxDiagramLabel) { warn('svgText'); push(); }
+        part += char;
+      }
+      if (part) push();
+    }
+  }
+  const inheritedSpace = context.ancestors.findLast(({ xmlSpace }) => xmlSpace)?.xmlSpace;
+  walk(node, context.paint, context.ancestors, true, inheritedSpace);
+  const items = lines.flatMap(({ x, y, width, anchor, rtl, runs }) => {
+    const [start, baseline] = affinePoint(matrix, [x, y]);
+    const shift = anchor === 'middle' ? width / 2 : (anchor === 'end') !== rtl ? width : 0;
+    return runs.filter(({ text, visible }) => visible && text.trim()).map((run) => {
+      const label = run.text.trim();
+      const leading = measureFigureText(run.text.slice(0, run.text.indexOf(label)), run.style.fontSize, run.style);
+      const labelWidth = measureFigureText(label, run.style.fontSize, run.style);
+      const offset = rtl ? width - run.offset - run.width : run.offset;
+      const center = start - shift + offset + leading + labelWidth / 2;
+      const boxWidth = clamp(labelWidth / .86 + 4, 16, 2400), height = Math.max(20, run.style.fontSize * 1.6);
+      const box = { x: center - boxWidth / 2, y: baseline - height / 2 - run.style.fontSize * .34, width: boxWidth, height };
+      return { item: boxItem(nextId(), 'text', null, box, run.style, label), editableCaption: runs.length === 1 && upright(matrix) && anchor === 'middle',
+        center, baseline, labelWidth };
+    });
+  });
+  if (foldedSpacing && items.length) warn('svgTextSpacing');
+  return items;
+}
+
+export function svgImageBox(node, context) {
+  if (!upright(context.matrix)) { context.warn('svgImages'); return null; }
+  const x = coordinate(node, 'x', context), y = coordinate(node, 'y', context);
+  const width = coordinate(node, 'width', context), height = coordinate(node, 'height', context);
+  if (width <= 0 || height <= 0) return null;
+  return importedBox([...affinePoint(context.matrix, [x, y]), ...affinePoint(context.matrix, [x + width, y + height])], context.warn);
+}

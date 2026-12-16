@@ -1,0 +1,13 @@
+.latex-project-file-activity {
+  padding: 8px 11px;
+  border-block-end: 1px solid var(--border);
+  background: var(--panel);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.latex-project-file-read { display: grid; gap: 4px; }
+.latex-project-file-read p { margin: 0; }
+.latex-project-file-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.latex-project-file-actions > span { margin-inline-end: auto; color: var(--muted); }
+.latex-project-file-errors { display: grid; gap: 8px; max-block-size: 10rem; overflow: auto; }
+.latex-project-file-read + .latex-project-file-errors { margin-block-start: 8px; }

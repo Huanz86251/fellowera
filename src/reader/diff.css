@@ -1,0 +1,25 @@
+dialog.diff-dialog.wide { width: min(1160px, calc(100% - 26px)); scrollbar-gutter: stable; }
+.diff-dialog .dialog-heading { position: sticky; top: 0; z-index: 2; background: #fff; padding-block: 4px; }
+.diff-dialog .diff-input { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.diff-dialog .diff-sources { min-inline-size: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.diff-dialog .diff-sources > p { margin: 0; }
+.diff-dialog .diff-sources .field { margin: 0; max-inline-size: 100%; }
+.diff-dialog .diff-sources select { max-inline-size: 100%; }
+.diff-dialog .diff-grid { max-height: none; overflow: visible; }
+.diff-dialog .diff-grid thead { position: static; }
+.diff-dialog .diff-grid tr > :first-child { width: 28%; }
+.diff-dialog .diff-location-lines, .diff-dialog .diff-location-after, .diff-dialog .diff-location-match {
+  display: block; margin-block: 2px; color: #466154; font-size: 12px;
+}
+.diff-dialog .diff-reordered { color: #4e5681; }
+.diff-dialog .diff-unreadable { color: #855220; }
+.diff-dialog .diff-results > p { margin-block: 8px; overflow-wrap: anywhere; }
+.diff-dialog .duplicate-key-notice { overflow-wrap: anywhere; }
+
+@container structured-dialog (max-width: 540px) {
+  .diff-dialog .diff-input { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}
+
+@container structured-diff (max-width: 375px) {
+  .diff-dialog .diff-grid tr > :first-child { width: auto; }
+}

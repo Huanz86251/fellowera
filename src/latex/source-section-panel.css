@@ -1,0 +1,39 @@
+.latex-source-section-panel {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding-inline: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  overscroll-behavior-inline: contain;
+  background: var(--panel);
+  color: var(--ink);
+}
+.latex-source-section-panel > ol {
+  display: flex;
+  align-items: center;
+  inline-size: max-content;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.latex-source-section-panel li { display: flex; align-items: center; gap: 2px; }
+.latex-code .latex-source-section-panel .latex-source-section-crumb {
+  min-block-size: 28px;
+  max-inline-size: min(19rem, 74vw);
+  padding: 2px 5px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.latex-code .latex-source-section-panel .latex-source-section-crumb[aria-current=location] { color: var(--accent); font-weight: 650; }
+.latex-code .latex-source-section-panel .latex-source-section-crumb:is(:hover, :focus-visible) { border-color: var(--latex-control); background: var(--hover); }
+.latex-source-section-crumb:focus-visible { outline-offset: -2px; }
+.latex-source-section-divider { margin-inline: 1px; color: var(--muted); }
+.latex-source-section-panel[dir=rtl] .latex-source-section-divider { transform: scaleX(-1); }
+@media (pointer: coarse) { .latex-code .latex-source-section-panel .latex-source-section-crumb { min-block-size: 36px; } }

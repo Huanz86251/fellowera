@@ -1,0 +1,52 @@
+.privacy-heading, .privacy-toolbar, .privacy-controls, .privacy-preview-tools, .privacy-pager {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 7px;
+}
+.privacy-heading, .privacy-preview-tools { justify-content: space-between; }
+.privacy-heading strong { color: #305344; }
+.privacy-toolbar { margin-block: 0 10px; gap: 8px 12px; }
+.privacy-inventory { min-width: 0; }
+.privacy-findings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-block: 7px 0; padding: 0; list-style: none; }
+.privacy-finding { min-width: 0; padding: 9px 11px; border: 1px solid #d9e6dc; border-radius: 9px; background: #f9fcf9; }
+.privacy-choice { display: flex; align-items: start; gap: 7px; font-weight: 650; color: #244437; }
+.privacy-choice input { margin: 3px 0 0; flex: none; accent-color: #2f7455; }
+.privacy-count { margin-inline-start: auto; flex: none; color: #35564a; font-variant-numeric: tabular-nums; font-size: .87em; }
+.privacy-count.cleared { color: #246746; }
+.privacy-finding p { color: #4c6359; margin: 5px 0 0; line-height: 1.4; }
+.privacy-finding summary, .privacy-preview summary { color: #306850; cursor: pointer; }
+.privacy-finding details { margin-top: 5px; overflow-wrap: anywhere; }
+.privacy-finding details ul { padding-inline-start: 18px; }
+.privacy-layer-notice, .privacy-verified { display: flex; gap: 8px; align-items: center; color: #315e4c; }
+.privacy-layer-notice { flex: 1 1 220px; line-height: 1.4; }
+.privacy-layer-notice svg, .privacy-verified svg { flex: none; }
+.privacy-preview { display: grid; gap: 8px; margin-block: 9px; padding: 10px; border: 1px solid #d9e6dc; border-radius: 9px; background: #f7faf7; }
+.privacy-preview .field { width: min(100%, 260px); }
+.privacy-page-image { max-height: 40dvh; overflow: auto; border: 1px solid #e1ebe4; border-radius: 6px; background: #edf3ed; }
+.privacy-page-image img { display: block; width: 100%; max-width: 680px; height: auto; margin-inline: auto; }
+.privacy-dialog .privacy-actions {
+  position: sticky; bottom: 0; z-index: 1; padding: 10px 17px;
+  margin-inline: -17px; margin-block-end: -17px; background: white; border-top: 1px solid #e1ebe4;
+}
+.privacy-actions > :is(.privacy-verified, .loader) { margin-inline-end: auto; }
+.privacy-metadata-dialog:not(.with-preview) { width: min(650px, calc(100vw - 26px)); }
+.privacy-metadata-dialog .privacy-findings { grid-template-columns: minmax(0, 1fr); }
+.privacy-dialog .privacy-finding { overflow-wrap: anywhere; }
+.privacy-dialog .button { max-inline-size: 100%; min-inline-size: 0; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+@media (pointer: coarse), (max-width: 600px) {
+  .privacy-dialog :is(.button, .icon-button, select) { min-block-size: 44px; }
+  .privacy-dialog .privacy-choice { min-block-size: 44px; align-items: center; }
+}
+@media (min-width: 900px) {
+  .privacy-dialog.with-preview { width: min(1030px, calc(100vw - 26px)); }
+  .with-preview .privacy-layout {
+    display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(290px, 1fr); gap: 15px;
+  }
+  .with-preview .privacy-findings { grid-template-columns: minmax(0, 1fr); }
+  .with-preview .privacy-preview { position: sticky; top: 0; align-self: start; margin-block-start: 0; }
+  .with-preview .privacy-page-image { max-height: 49dvh; }
+}
+@media (max-width: 600px) {
+  .privacy-findings { grid-template-columns: minmax(0, 1fr); }
+  .privacy-preview-tools { align-items: flex-start; }
+  .privacy-dialog select { font-size: 16px; }
+  .privacy-actions > :is(.privacy-verified, .loader) { flex-basis: 100%; }
+}

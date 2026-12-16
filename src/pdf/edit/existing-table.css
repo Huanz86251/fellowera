@@ -1,0 +1,11 @@
+.existing-table-dialog .table-source-bar > .button { min-height: 34px; }
+.existing-table-dialog .table-cell-scroll textarea { font-size: 16px; min-height: 39px; }
+.existing-table-dialog .table-cell-edited { background: #e4f3eb; box-shadow: inset 3px 0 #329875; }
+.existing-table-dialog .table-cell-scroll textarea[readonly] { color: #6e4c30; }
+.existing-table-footer { position: sticky; bottom: 0; z-index: 3; padding-block: 8px 4px; background: var(--panel); }
+.existing-table-footer .button { min-height: 38px; touch-action: manipulation; }
+@media (max-width: 720px) {
+  .existing-table-footer { position: static; }
+  .existing-table-dialog .table-source-bar > .button, .existing-table-footer .button { min-height: 42px; }
+  .existing-table-dialog .table-cell-scroll textarea { min-height: 42px; max-width: 185px; }
+}

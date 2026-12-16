@@ -1,0 +1,209 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { ArrowDownToLine, FileStack, Minimize2 } from 'lucide-react';
+import { saveCopy } from '../shared/io.js';
+import { useLanguage } from '../shared/locale.jsx';
+import { Button, DiagnosticDetails, Dialog, Loader, sizeLabel, useFocusRequest } from '../shared/ui.jsx';
+import { BatchCompressionEntry } from './BatchCompressionEntry.jsx';
+import { balancedCompression, CompressionSettings, compressionComparisonLabels, compressionEdge, compressionProgressMessage, compressionSaving } from './CompressionSettings.jsx';
+import { DeliveryComparison } from './DeliveryComparison.jsx';
+import { compressPdf } from './compression-client.js';
+
+import { compressionLimitFromLocation, compressionSizeUnits, compressionTarget } from './compression-target.js';
+
+export function CompressionDialog({ filename, page, pages, source, reader, loadFile, close, report, encrypted }) {
+  const language = useLanguage();
+  const { t, direction, formatNumber, locale } = language;
+  const [settings, setSettings] = useState(balancedCompression);
+  const [initialLimit] = useState(() => compressionLimitFromLocation(globalThis.location, locale));
+  const [targetInput, setTargetInput] = useState(initialLimit?.input ?? '');
+  const [targetUnit, setTargetUnit] = useState(initialLimit?.unit ?? 'B');
+  useEffect(() => {
+    if (initialLimit && window.location.hash.startsWith('#max=')) {
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    }
+  }, [initialLimit]);
+  const [progress, setProgress] = useState(null);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState('');
+  const [ready, setReady] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [batchFile, setBatchFile] = useState(null);
+  const original = useRef(null);
+  const task = useRef(null);
+  const lifetime = useRef(null);
+  const cancelControl = useRef(null);
+  const [prepareButton, focusPrepare] = useFocusRequest();
+  const targetHelp = useId();
+  const targetBytes = compressionTarget(targetInput, targetUnit, locale);
+  const invalidTarget = Number.isNaN(targetBytes);
+  const outputName = filename.replace(/\.pdf$/i, '') + '.compressed.pdf';
+  useEffect(() => {
+    const controller = new AbortController();
+    lifetime.current = controller;
+    return () => { controller.abort(); task.current?.abort(); };
+  }, []);
+
+  function change(next) {
+    setSettings(next);
+    clearPreparation();
+  }
+
+  function clearPreparation() {
+    setResult(null);
+    setReady(false);
+    setError('');
+  }
+
+  async function withSource(run, restoreOnCancel) {
+    if (task.current || saving) return;
+    const controller = new AbortController();
+    const dialogSignal = lifetime.current.signal;
+    const signal = AbortSignal.any([source.signal, dialogSignal, controller.signal]);
+    task.current = controller;
+    setError('');
+    setProgress({ phase: 'read' });
+    try {
+      const file = original.current ?? (encrypted || source.password ? source.file : await loadFile(signal));
+      signal.throwIfAborted();
+      original.current = file;
+      await run(file, signal);
+    } catch (issue) {
+      if (!signal.aborted) setError(issue.message);
+    } finally {
+      if (task.current === controller) {
+        task.current = null;
+        const canceled = cancelControl.current;
+        cancelControl.current = null;
+        if (!source.signal.aborted && !dialogSignal.aborted) {
+          const returnFocus = canceled && canceled.ownerDocument.activeElement === canceled;
+          setProgress(null);
+          if (returnFocus) restoreOnCancel?.();
+        }
+      }
+    }
+  }
+
+  function cancel(event) {
+    const controller = task.current;
+    if (!controller || controller.signal.aborted) return;
+    cancelControl.current = event.currentTarget;
+    controller.abort();
+  }
+
+  function prepare() {
+    const edge = compressionEdge(settings);
+    if (Number.isNaN(edge) || invalidTarget) return;
+    if (encrypted || source.password) { setResult({ status: 'encrypted' }); return; }
+    return withSource(async (file, signal) => {
+      setResult(null);
+      setReady(false);
+      const outcome = await compressPdf(file, { ...settings, edge, targetBytes }, signal, (value) => {
+        if (!signal.aborted) setProgress(value);
+      });
+      setResult({ ...outcome, original: file, targetBytes });
+    }, focusPrepare);
+  }
+
+  function openBatch() {
+    return withSource((file) => {
+      setResult(null);
+      setBatchFile(new File([file], filename, { type: 'application/pdf', lastModified: file.lastModified }));
+    });
+  }
+
+  async function download() {
+    if (!result?.compressed || !ready || saving) return;
+    const signal = AbortSignal.any([source.signal, lifetime.current.signal]);
+    setSaving(true);
+    try {
+      await saveCopy(outputName, result.compressed.size, () => result.compressed, signal);
+      if (!signal.aborted) report(t('已下载压缩副本。', 'Downloaded the compressed copy.'));
+    } catch (issue) {
+      if (!signal.aborted && issue.name !== 'AbortError') setError(issue.message);
+    } finally { if (!signal.aborted) setSaving(false); }
+  }
+
+  const busy = progress !== null || saving;
+  const stats = result?.stats;
+  const byteCount = result?.targetBytes && new Intl.NumberFormat(locale, { style: 'unit', unit: 'byte', unitDisplay: 'long' }).format;
+  const targetSize = byteCount ? { limit: byteCount(result.targetBytes),
+    actual: byteCount(result.compressed?.size ?? result.original.size) } : null;
+  const targetHint = invalidTarget ? (targetUnit === 'B' ?
+    t('请输入正整数字节数。', 'Enter a positive whole number of bytes.') :
+    t('请输入正数，最多三位小数。', 'Enter a positive size with up to three decimal places.')) :
+    targetBytes && settings.quality > 0 ? t('为达到上限，预览可能会尝试降低图像质量及分辨率。',
+      'The preview may try lower image quality and resolution to meet the limit.') : null;
+  if (batchFile) return <BatchCompressionEntry initialFile={batchFile} initialSettings={settings} sessionSignal={source.signal} close={close} />;
+  return <Dialog className="compress-dialog" wide dir={direction} title={t('压缩 PDF', 'Compress PDF')} dismiss={close}
+    description={t('在浏览器里生成较小的副本。下载前可以对照同一页。', 'Make a smaller copy on this device and compare the same page before saving.')}>
+    <form onSubmit={(event) => { event.preventDefault(); void prepare(); }}>
+      <CompressionSettings settings={settings} change={change} busy={busy} />
+      <div className="compress-target">
+        <label className="field">
+          {t('文件大小上限（可选）', 'Maximum file size (optional)')}
+          <input type="text" inputMode={targetUnit === 'B' ? 'numeric' : 'decimal'} dir="ltr" value={targetInput} maxLength={16} disabled={busy}
+            aria-invalid={invalidTarget || undefined} aria-describedby={targetHint ? targetHelp : undefined}
+            onChange={(event) => { setTargetInput(event.target.value); clearPreparation(); }} />
+        </label>
+        <label className="field">
+          {t('大小单位', 'File size unit')}
+          <select value={targetUnit} dir="ltr" disabled={busy} onChange={(event) => { setTargetUnit(event.target.value); clearPreparation(); }}>
+            {Object.keys(compressionSizeUnits).map((unit) => <option value={unit} key={unit}>{unit}</option>)}
+          </select>
+        </label>
+      </div>
+      {targetHint && <small id={targetHelp} className={invalidTarget ? 'error-text' : 'muted'}>{targetHint}</small>}
+      {!result && <div className="compress-start">
+        <button ref={prepareButton} type="submit" className="button primary" disabled={busy || invalidTarget || Number.isNaN(compressionEdge(settings))}><Minimize2 size={16} />
+          {t('生成压缩预览', 'Prepare preview')}</button>
+        {progress && <Button onClick={cancel}>{t('取消压缩', 'Cancel compression')}</Button>}
+        {progress && <Loader value={progress.done} max={progress.total} phase={`${progress.attempt ?? 0}-${progress.phase}`}>
+          {(progress.attempt ? t('第 {attempt} / {total} 次尝试', 'Attempt {attempt} of {total}', {
+            attempt: formatNumber(progress.attempt), total: formatNumber(progress.attempts),
+          }) + ' · ' : '') + compressionProgressMessage(progress, language)}</Loader>}
+      </div>}
+    </form>
+    {error && <div className="error-text" role="alert">
+      <p>{t('无法生成或保存压缩副本。', 'Could not prepare or save the compressed copy.')}</p>
+      <DiagnosticDetails label={t('技术详情', 'Technical details')} message={error} />
+    </div>}
+    {result?.status === 'signed' && <p role="status" className="compression-note">
+      {t('这份 PDF 包含数字签名。请下载原件来保留签名验证。', 'This PDF has a digital signature. Download the original to retain signature verification.')}</p>}
+    {result?.status === 'encrypted' && <p role="status" className="compression-note">
+      {t('这份 PDF 受到加密保护，压缩副本适用于未加密的 PDF。', 'Compression is available for unencrypted PDFs. This file is encrypted.')}</p>}
+    {result?.status === 'already-within-limit' && <p role="status" className="compression-note">
+      {t('原件为 {actual}，符合 {limit} 的大小上限。', 'The original is {actual}, within the limit of {limit}.', targetSize)}</p>}
+    {result?.status === 'same' && <p role="status" className="compression-note">{targetSize ?
+      t('未生成更小的副本。原件为 {actual}，超出 {limit} 的大小上限。',
+        'No smaller copy was made. The original is {actual}, above the limit of {limit}.', targetSize) :
+      t('当前设置未缩小文件。可以尝试更小的档位，或继续使用原件。', 'These settings did not reduce file size. Try a smaller preset or keep the original.')}</p>}
+    {result?.compressed && <>
+      <div className="compress-result" aria-live="polite">
+        <div><small>{t('原件', 'Original')}</small><strong><bdi dir="ltr">{sizeLabel(result.original.size, locale)}</bdi></strong></div>
+        <div><small>{t('压缩副本', 'Compressed copy')}</small><strong><bdi dir="ltr">{sizeLabel(result.compressed.size, locale)}</bdi></strong></div>
+        <div><small>{t('节省体积', 'Size saved')}</small><strong>
+          <bdi dir="ltr">{sizeLabel(result.original.size - result.compressed.size, locale)}</bdi>
+          {' · '}<bdi>{compressionSaving(result.original.size, result.compressed.size, locale)}</bdi></strong></div>
+      </div>
+      <p className="muted compress-count">{stats.compressed === 1 ?
+        t('{count} 张图像已压缩', '{count} image compressed', { count: formatNumber(stats.compressed) }) :
+        t('{count} 张图像已压缩', '{count} images compressed', { count: formatNumber(stats.compressed) })}
+        {' · ' + t('{count} 张降低分辨率', '{count} downsampled', { count: formatNumber(stats.resampled) })}
+        {stats.masked > 0 && ' · ' + t('保留蒙版图像：{count}', 'Masked images kept: {count}', { count: formatNumber(stats.masked) })}
+        {stats.unsupported > 0 && ' · ' + t('保留不支持的图像：{count}', 'Unsupported images kept: {count}', { count: formatNumber(stats.unsupported) })}</p>
+      <DeliveryComparison original={result.original} copy={result.compressed} reader={reader} signal={source.signal} pages={pages}
+        initialPage={result.firstPage ?? page} ready={setReady} labels={compressionComparisonLabels} />
+    </>}
+    {result?.compressed && targetSize && <p role="status" className="compression-note" data-over-limit={result.compressed.size > result.targetBytes || undefined}>{result.compressed.size <= result.targetBytes ?
+        t('副本为 {actual}，符合 {limit} 的大小上限。', 'The copy is {actual}, within the limit of {limit}.', targetSize) :
+        t('试得的最小副本为 {actual}，超出 {limit} 的大小上限。',
+          'The smallest copy found is {actual}, above the limit of {limit}.', targetSize)}</p>}
+    <div className="dialog-actions">
+      <Button onClick={close}>{t('关闭', 'Close')}</Button>
+      <Button icon={FileStack} disabled={busy} onClick={openBatch}>{t('添加更多 PDF', 'Add more PDFs')}</Button>
+      {result?.compressed && !targetSize && <small className="muted"><bdi>{formatNumber(result.compressed.size)} B</bdi></small>}
+      <Button icon={ArrowDownToLine} variant="primary" disabled={!ready || !result?.compressed || saving} onClick={download}>
+        {t('下载压缩 PDF', 'Download compressed PDF')}</Button>
+    </div>
+  </Dialog>;
+}

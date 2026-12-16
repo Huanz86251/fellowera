@@ -1,0 +1,563 @@
+priority	locale	market	intent	phrase	basis	seed	canonical_path
+1	zh	CN	open-jsonl	jsonl 文件 怎么 打开	completion	jsonl 文件	/jsonl-viewer.html
+1	en	US	open-jsonl	jsonl file viewer	completion	jsonl file	/jsonl-viewer-en.html
+1	ja	JP	open-jsonl	jsonl ファイル	completion	jsonl ファイル	/jsonl-viewer-ja.html
+1	zh	CN	check-package	支持的 LaTeX 宏包	H1		/latex-package-compatibility-zh.html
+1	en	US	check-package	Supported LaTeX packages	H1		/latex-package-compatibility.html
+1	zh-hant	TW	check-package	支援的 LaTeX 巨集套件	H1		/latex-package-compatibility-zh-hant.html
+1	fr	FR	check-package	Paquets LaTeX pris en charge	H1		/latex-package-compatibility-fr.html
+1	es-es	ES	check-package	Paquetes de LaTeX compatibles	H1		/latex-package-compatibility-es-es.html
+1	pt-br	BR	check-package	Pacotes LaTeX compatíveis	H1		/latex-package-compatibility-pt-br.html
+1	de	DE	check-package	Unterstützte LaTeX-Pakete	H1		/latex-package-compatibility-de.html
+1	ja	JP	check-package	対応 LaTeX パッケージ	H1		/latex-package-compatibility-ja.html
+1	en	CA	open-jsonl	open jsonl online	completion	open jsonl	/jsonl-viewer-en.html
+1	pt-br	BR	extract-selectable	extrair texto pdf	completion	extrair texto pdf	/pdf-to-text-pt-br.html
+1	pt-br	BR	check-scan-language	extrair texto pdf digitalizado	completion	extrair texto pdf	/ocr-pdf-pt-br.html
+2	en	US	compile-tex	tex to pdf online	completion	tex to pdf	/latex-zip-to-pdf-en.html
+2	en	GB	compile-zip	convert latex zip to pdf	completion	latex zip to pdf	/latex-zip-to-pdf-en.html
+2	fr	FR	compile-tex	compiler latex en pdf	completion	latex en pdf	/latex-zip-to-pdf-fr.html
+2	zh-hant	TW	start-template	latex 中文模板	completion	latex 中文	/latex-templates-zh-hant.html
+2	ja	JP	extract-selectable	pdf をテキスト化する方法	completion	pdf をテキスト化	/pdf-to-text-ja.html
+2	es-ar	AR	check-scan-language	pdf ocr gratis	completion	pdf ocr	/ocr-pdf-es-ar.html
+2	ko	KR	open-jsonl	jsonl 파일 열기	completion	jsonl 파일	/jsonl-viewer-ko.html
+2	de	DE	open-json	json datei öffnen	completion	jsonl datei	/json-viewer-de.html
+2	it	IT	open-json	file json come si apre	completion	file jsonl	/json-viewer-it.html
+2	ru	RU	open-json	json файл как открыть	completion	jsonl файл	/json-viewer-ru.html
+2	pl	PL	open-json	plik json jak otworzyć	completion	plik jsonl	/json-viewer-pl.html
+2	vi	VN	open-json	file json mở bằng gì	completion	file jsonl	/json-viewer-vi.html
+2	nl	NL	open-json	json bestand openen	completion	jsonl bestand	/json-viewer-nl.html
+2	tr	TR	open-json	json dosyası nasıl açılır	completion	jsonl dosyası	/json-viewer-tr.html
+2	fr	FR	open-json	fichier json ouvrir	completion	fichier jsonl	/json-viewer-fr.html
+2	es-es	ES	open-json	archivo json abrir	completion	archivo jsonl	/json-viewer-es-es.html
+2	pt-br	BR	open-json	arquivo json como abrir	completion	arquivo jsonl	/json-viewer-pt-br.html
+2	tr	TR	json-to-xlsx	json dosyasını excele çevirme	completion	jsonl dosyası	/json-viewer-tr.html
+2	fr	FR	json-to-xlsx	fichier json en excel	completion	fichier jsonl	/json-viewer-fr.html
+2	es-es	ES	json-to-xlsx	archivo json a excel	completion	archivo jsonl	/json-viewer-es-es.html
+2	pt-br	BR	json-to-xlsx	arquivo json para excel	completion	arquivo jsonl	/json-viewer-pt-br.html
+3	zh-hant	TW	open-jsonl	線上 JSONL／NDJSON 檢視器	H1		/jsonl-viewer-zh-hant.html
+3	fr	FR	open-jsonl	Lire des fichiers JSONL et NDJSON en ligne	H1		/jsonl-viewer-fr.html
+3	es-es	ES	open-jsonl	Visor de JSONL y NDJSON online	H1		/jsonl-viewer-es-es.html
+3	es-ar	AR	open-jsonl	Visor de JSONL y NDJSON online	H1		/jsonl-viewer-es-ar.html
+3	pt-pt	PT	open-jsonl	Visualizador online de JSONL e NDJSON	H1		/jsonl-viewer-pt-pt.html
+3	pt-br	BR	open-jsonl	Visualizador online de JSONL e NDJSON	H1		/jsonl-viewer-pt-br.html
+3	vi	VN	open-jsonl	Trình xem JSONL và NDJSON trực tuyến	H1		/jsonl-viewer-vi.html
+3	fil-ph	PH	open-jsonl	Online na JSONL at NDJSON viewer	H1		/jsonl-viewer-fil-ph.html
+3	ms-my	MY	open-jsonl	Pemapar JSONL dan NDJSON dalam talian	H1		/jsonl-viewer-ms-my.html
+3	ar	SA	open-jsonl	عارض JSONL وNDJSON	H1		/jsonl-viewer-ar.html
+3	de	DE	open-jsonl	JSONL und NDJSON online ansehen	H1		/jsonl-viewer-de.html
+3	it	IT	open-jsonl	Visualizzatore JSONL e NDJSON online	H1		/jsonl-viewer-it.html
+3	ko	KR	open-jsonl	온라인 JSONL 및 NDJSON 뷰어	H1		/jsonl-viewer-ko.html
+3	hi	IN	open-jsonl	ऑनलाइन JSONL और NDJSON व्यूअर	H1		/jsonl-viewer-hi.html
+3	id	ID	open-jsonl	Penampil JSONL dan NDJSON online	H1		/jsonl-viewer-id.html
+3	ru	RU	open-jsonl	Просмотр JSONL и NDJSON онлайн	H1		/jsonl-viewer-ru.html
+3	th	TH	open-jsonl	โปรแกรมดู JSONL และ NDJSON ออนไลน์	H1		/jsonl-viewer-th.html
+3	tr	TR	open-jsonl	Çevrimiçi JSONL ve NDJSON görüntüleyici	H1		/jsonl-viewer-tr.html
+3	nl	NL	open-jsonl	JSONL en NDJSON online bekijken	H1		/jsonl-viewer-nl.html
+3	pl	PL	open-jsonl	Przeglądarka JSONL i NDJSON online	H1		/jsonl-viewer-pl.html
+3	uk	UA	open-jsonl	Перегляд JSONL і NDJSON онлайн	H1		/jsonl-viewer-uk.html
+3	bn	BD	open-jsonl	অনলাইন JSONL ও NDJSON ভিউয়ার	H1		/jsonl-viewer-bn.html
+3	fa	IR	open-jsonl	نمایشگر آنلاین JSONL و NDJSON	H1		/jsonl-viewer-fa.html
+3	ur	PK	open-jsonl	آن لائن JSONL اور NDJSON ویوئر	H1		/jsonl-viewer-ur.html
+3	he	IL	open-jsonl	מציג JSONL ו-NDJSON מקוון	H1		/jsonl-viewer-he.html
+3	sw	KE	open-jsonl	Kitazamaji cha JSONL na NDJSON mtandaoni	H1		/jsonl-viewer-sw.html
+3	ta	IN	open-jsonl	இணையத்தில் JSONL மற்றும் NDJSON கோப்புகளைப் பார்க்கவும்	H1		/jsonl-viewer-ta.html
+1	en	GB	excel-to-csv	convert excel to csv	completion	convert excel to csv	/excel-to-csv-en.html
+1	en	GB	excel-to-csv	convert excel to csv online free	completion	convert excel to csv	/excel-to-csv-en.html
+1	en	GB	csv-to-excel	convert csv to excel	completion	convert csv to excel	/csv-to-excel-en.html
+1	en	GB	csv-to-excel	convert csv to excel online	completion	convert csv to excel	/csv-to-excel-en.html
+1	en	GB	search-pdf	find text in pdf	completion	find text in pdf	/search-pdf-en.html
+1	en	GB	search-pdf	find text in pdf online	completion	find text in pdf	/search-pdf-en.html
+1	id	ID	csv-to-excel	ubah csv ke excel	completion	ubah csv ke excel	/csv-to-excel-id.html
+1	id	ID	csv-to-excel	cara ubah csv ke excel	completion	ubah csv ke excel	/csv-to-excel-id.html
+1	pt-br	BR	excel-to-csv	excel para csv	completion	excel para csv	/excel-to-csv-pt-br.html
+1	pt-br	BR	excel-to-csv	conversor excel para csv	completion	excel para csv	/excel-to-csv-pt-br.html
+1	pt-pt	PT	search-pdf	procurar palavra no pdf	completion	procurar palavra no pdf	/search-pdf-pt-pt.html
+1	pt-pt	PT	search-pdf	procurar palavra no pdf online	completion	procurar palavra no pdf	/search-pdf-pt-pt.html
+1	en	GB	excel-to-csv	convert excel to csv (comma delimited)	completion	convert excel to csv	/excel-to-csv-en.html
+1	en	GB	excel-to-csv	convert excel to csv utf-8 (comma delimited)	completion	convert excel to csv	/excel-to-csv-en.html
+1	en	GB	excel-to-csv	convert excel to csv format	completion	convert excel to csv	/excel-to-csv-en.html
+1	en	GB	find-pdf-text	search for a word in a pdf	completion	search for a word in a pdf	/search-pdf-en.html
+1	en	GB	find-pdf-text	search for a specific word in a pdf	completion	search for a word in a pdf	/search-pdf-en.html
+1	en	GB	find-pdf-text	look for a word in a pdf	completion	search for a word in a pdf	/search-pdf-en.html
+1	en	GB	find-pdf-text	can i search for a word in a pdf	completion	search for a word in a pdf	/search-pdf-en.html
+1	en	GB	find-pdf-text	search for text in pdf	completion	search for text in pdf	/search-pdf-en.html
+1	en	GB	find-pdf-text	look for text in pdf	completion	search for text in pdf	/search-pdf-en.html
+1	en	GB	check-scan-language	search for text in scanned pdf	completion	search for text in pdf	/ocr-pdf-en.html
+1	ja	JP	find-pdf-text	pdf 文字 検索	completion	pdf 文字 検索	/search-pdf-ja.html
+1	ja	JP	find-pdf-text	pdf 文字 検索できない	completion	pdf 文字 検索	/search-pdf-ja.html
+1	ja	JP	search-shortcut	pdf 文字 検索 ショートカット	completion	pdf 文字 検索	/search-pdf-ja.html
+1	ja	JP	find-pdf-text	pdf 内 検索	completion	pdf 内 検索	/search-pdf-ja.html
+1	ja	JP	search-shortcut	pdf 内 検索 ショートカット	completion	pdf 内 検索	/search-pdf-ja.html
+1	pt-pt	PT	find-pdf-text	pesquisar texto pdf	completion	pesquisar texto pdf	/search-pdf-pt-pt.html
+1	pt-pt	PT	search-shortcut	atalho pesquisar texto pdf	completion	pesquisar texto pdf	/search-pdf-pt-pt.html
+1	pt-pt	PT	find-pdf-text	como pesquisar palavra no pdf	completion	como pesquisar palavra no pdf	/search-pdf-pt-pt.html
+1	pt-pt	PT	find-pdf-text	como pesquisar palavra no pdf online	completion	como pesquisar palavra no pdf	/search-pdf-pt-pt.html
+1	pl	PL	find-pdf-text	jak wyszukać słowo w pliku pdf	completion	jak wyszukać słowo w pdf	/search-pdf-pl.html
+1	pl	PL	find-pdf-text	wyszukiwanie w pdf	completion	wyszukiwanie w pdf	/search-pdf-pl.html
+1	pl	PL	search-shortcut	wyszukiwanie w pdf skrót klawiszowy	completion	wyszukiwanie w pdf	/search-pdf-pl.html
+1	pl	PL	find-pdf-text	wyszukiwanie w pdf nie działa	completion	wyszukiwanie w pdf	/search-pdf-pl.html
+1	en	GB	shrink-file	reduce pdf file size	completion	reduce pdf file size	/compress-pdf-en.html
+1	en	GB	shrink-file	reduce pdf file size online free	completion	reduce pdf file size	/compress-pdf-en.html
+1	en	GB	compress-to-size	reduce pdf file size to 100kb	completion	reduce pdf file size	/compress-pdf-en.html
+1	en	GB	compress-to-size	reduce pdf file size to 500kb	completion	reduce pdf file size	/compress-pdf-en.html
+1	en	GB	preserve-images	reduce pdf file size without losing quality	completion	reduce pdf file size	/compress-pdf-en.html
+1	en	GB	compress-to-size	reduce pdf file size below 100 kb	completion	reduce pdf file size	/compress-pdf-en.html
+1	en	GB	compress-to-size	compress pdf to 200kb	completion	compress pdf to	/compress-pdf-en.html
+1	en	GB	compress-to-size	compress pdf to 500kb	completion	compress pdf to	/compress-pdf-en.html
+1	en	GB	compress-to-size	compress pdf to 1mb	completion	compress pdf to	/compress-pdf-en.html
+1	en	GB	compress-to-size	compress pdf to 1mb free	completion	compress pdf to	/compress-pdf-en.html
+1	en	GB	compress-to-size	compress pdf to 400kb	completion	compress pdf to	/compress-pdf-en.html
+1	en	GB	compress-to-size	compress pdf to 500kb online free	completion	compress pdf to	/compress-pdf-en.html
+1	ja	JP	shrink-file	pdf 容量 小さくする方法	completion	pdf 容量 小さく	/compress-pdf-ja.html
+1	ja	JP	shrink-file	pdf 容量 小さくする	completion	pdf 容量 小さく	/compress-pdf-ja.html
+1	ja	JP	shrink-file	pdf 圧縮	completion	pdf 圧縮	/compress-pdf-ja.html
+1	ja	JP	shrink-file	pdf 圧縮方法	completion	pdf 圧縮	/compress-pdf-ja.html
+1	ja	JP	shrink-file	pdf 圧縮 無料	completion	pdf 圧縮	/compress-pdf-ja.html
+1	ja	JP	shrink-file	pdf 圧縮 無料 安全	completion	pdf 圧縮	/compress-pdf-ja.html
+1	ja	JP	shrink-file	pdf 圧縮 オンライン	completion	pdf 圧縮	/compress-pdf-ja.html
+1	uk	UA	shrink-file	стиснути pdf	completion	стиснути pdf	/compress-pdf-uk.html
+1	uk	UA	shrink-file	стиснути pdf онлайн	completion	стиснути pdf	/compress-pdf-uk.html
+1	uk	UA	shrink-file	стиснути pdf безкоштовно	completion	стиснути pdf	/compress-pdf-uk.html
+1	uk	UA	shrink-file	стиснути pdf файл онлайн безкоштовно	completion	стиснути pdf	/compress-pdf-uk.html
+1	uk	UA	compress-to-size	стиснути pdf до 5 мб	completion	стиснути pdf	/compress-pdf-uk.html
+1	uk	UA	preserve-images	стиснути pdf без втрати якості	completion	стиснути pdf	/compress-pdf-uk.html
+1	uk	UA	shrink-file	зменшити розмір pdf	completion	зменшити розмір pdf	/compress-pdf-uk.html
+1	uk	UA	shrink-file	зменшити розмір pdf безкоштовно	completion	зменшити розмір pdf	/compress-pdf-uk.html
+1	uk	UA	compress-to-size	зменшити розмір pdf до 1 мб	completion	зменшити розмір pdf	/compress-pdf-uk.html
+1	uk	UA	shrink-file	як зменшити розмір pdf файлу	completion	зменшити розмір pdf	/compress-pdf-uk.html
+1	zh	CN	shrink-file	pdf压缩	completion	pdf 压缩	/compress-pdf.html
+1	zh	CN	shrink-file	pdf 压缩 免费	completion	pdf 压缩	/compress-pdf.html
+1	zh	CN	shrink-file	pdf压缩工具	completion	pdf 压缩	/compress-pdf.html
+1	zh	CN	compress-to-size	pdf 压缩 到 指定 大小	completion	pdf 压缩	/compress-pdf.html
+1	zh	CN	shrink-file	pdf压缩在线	completion	pdf 压缩	/compress-pdf.html
+1	zh	CN	compress-to-size	pdf 压缩 到 指定 大小 在线 免费	completion	pdf 压缩	/compress-pdf.html
+1	en	GB	keep-leading-zeros	csv to excel keep leading zeros	completion	csv to excel keep	/csv-to-excel-en.html
+1	en	GB	keep-leading-zeros	import csv to excel keep leading zeros	completion	csv to excel keep	/csv-to-excel-en.html
+1	en	GB	keep-leading-zeros	convert csv to excel keep leading zeros	completion	csv to excel keep	/csv-to-excel-en.html
+1	de	DE	csv-to-excel	csv datei in excel umwandeln	completion	csv datei in excel	/csv-to-excel-de.html
+1	de	DE	csv-to-excel	csv datei in excel	completion	csv datei in excel	/csv-to-excel-de.html
+1	de	DE	csv-to-excel	csv datei in excel importieren	completion	csv datei in excel	/csv-to-excel-de.html
+1	de	DE	csv-to-excel	csv datei in excel umwandeln spalten	completion	csv datei in excel	/csv-to-excel-de.html
+1	de	DE	csv-to-excel	csv in excel umwandeln	completion	csv in excel umwandeln	/csv-to-excel-de.html
+1	de	DE	csv-to-excel	csv in excel umwandeln kostenlos	completion	csv in excel umwandeln	/csv-to-excel-de.html
+1	de	DE	csv-to-excel	csv in excel umwandeln spalten	completion	csv in excel umwandeln	/csv-to-excel-de.html
+1	de	DE	csv-to-excel	csv in excel umwandeln online	completion	csv in excel umwandeln	/csv-to-excel-de.html
+1	de	DE	csv-to-excel	csv in excel umwandeln online kostenlos	completion	csv in excel umwandeln	/csv-to-excel-de.html
+1	es-es	ES	csv-to-excel	pasar csv a excel	completion	pasar csv a excel	/csv-to-excel-es-es.html
+1	es-es	ES	csv-to-excel	pasar csv a excel gratis	completion	pasar csv a excel	/csv-to-excel-es-es.html
+1	es-es	ES	csv-to-excel	pasar csv a excel columnas	completion	pasar csv a excel	/csv-to-excel-es-es.html
+1	es-es	ES	csv-to-excel	pasar csv a excel online	completion	pasar csv a excel	/csv-to-excel-es-es.html
+1	es-es	ES	csv-to-excel	pasar archivo csv a excel	completion	pasar csv a excel	/csv-to-excel-es-es.html
+1	es-es	ES	csv-to-excel	pasar formato csv a excel	completion	pasar csv a excel	/csv-to-excel-es-es.html
+1	es-es	ES	csv-to-excel	pasar datos csv a excel	completion	pasar csv a excel	/csv-to-excel-es-es.html
+1	nl	NL	csv-to-excel	csv bestand naar excel	completion	csv bestand naar excel	/csv-to-excel-nl.html
+1	nl	NL	csv-to-excel	csv bestand naar excel omzetten	completion	csv bestand naar excel	/csv-to-excel-nl.html
+1	nl	NL	csv-to-excel	csv bestand omzetten naar excel kolommen	completion	csv bestand naar excel	/csv-to-excel-nl.html
+1	nl	NL	csv-to-excel	csv bestand in excel openen	completion	csv bestand naar excel	/csv-to-excel-nl.html
+1	pt-br	BR	csv-to-excel	converter planilha csv para xlsx	completion	converter planilha para csv	/csv-to-excel-pt-br.html
+1	pt-br	BR	csv-to-excel	converter planilha csv para excel	completion	converter planilha para csv	/csv-to-excel-pt-br.html
+1	zh	CN	csv-to-excel	csv转excel	completion	csv 转 excel	/csv-to-excel.html
+1	zh	CN	csv-to-excel	csv 转 excel 在线	completion	csv 转 excel	/csv-to-excel.html
+1	pt-br	BR	comma-utf8	converter excel em csv	completion	converter excel em csv	/excel-to-csv-pt-br.html
+1	pt-br	BR	comma-utf8	converter excel em csv separado por vírgula	completion	converter excel em csv	/excel-to-csv-pt-br.html
+1	pt-br	BR	comma-utf8	converter excel em csv gratuito	completion	converter excel em csv	/excel-to-csv-pt-br.html
+1	pt-br	BR	comma-utf8	converter excel em csv online	completion	converter excel em csv	/excel-to-csv-pt-br.html
+1	pt-br	BR	comma-utf8	converter excel em csv separado por vírgula online	completion	converter excel em csv	/excel-to-csv-pt-br.html
+1	pt-br	BR	comma-utf8	converter excel em csv utf 8	completion	converter excel em csv	/excel-to-csv-pt-br.html
+1	pt-br	BR	comma-utf8	converter excel em csv utf 8 online	completion	converter excel em csv	/excel-to-csv-pt-br.html
+1	pt-br	BR	excel-to-csv	converter planilha para csv	completion	converter planilha para csv	/excel-to-csv-pt-br.html
+1	en	GB	xlsm-to-csv	xlsm to csv	completion	xlsm to csv	/excel-to-csv-en.html
+1	en	GB	xlsm-to-csv	xlsm to csv converter	completion	xlsm to csv	/excel-to-csv-en.html
+1	en	GB	xlsm-to-csv	convert xlsm to csv online	completion	xlsm to csv	/excel-to-csv-en.html
+1	en	GB	xlsm-to-csv	convert xlsm to csv file	completion	xlsm to csv	/excel-to-csv-en.html
+1	en	GB	formatted-excel-to-csv	excel to csv keep leading zeros	completion	excel to csv preserve	/excel-to-csv-en.html
+1	en	GB	formatted-excel-to-csv	can i convert excel to csv	completion	excel to csv preserve	/excel-to-csv-en.html
+1	vi	VN	excel-to-csv	chuyển excel sang csv	completion	chuyển excel sang csv	/excel-to-csv-vi.html
+1	vi	VN	excel-to-csv	chuyển file excel sang csv online	completion	chuyển excel sang csv	/excel-to-csv-vi.html
+1	vi	VN	excel-to-csv	chuyển file excel sang csv utf 8	completion	chuyển excel sang csv	/excel-to-csv-vi.html
+1	it	IT	excel-to-csv	convertire excel in csv	completion	convertire excel in csv	/excel-to-csv-it.html
+1	it	IT	excel-to-csv	convertire excel in csv gratis	completion	convertire excel in csv	/excel-to-csv-it.html
+1	it	IT	excel-to-csv	convertire excel in csv online	completion	convertire excel in csv	/excel-to-csv-it.html
+1	it	IT	excel-to-csv	convertire file excel in csv con virgola	completion	convertire excel in csv	/excel-to-csv-it.html
+1	it	IT	excel-to-csv	convertire foglio excel in csv	completion	convertire excel in csv	/excel-to-csv-it.html
+1	ar	EG	excel-to-csv	تحويل ملف اكسل الى csv utf 8	completion	تحويل ملف اكسل الى csv	/excel-to-csv-ar.html
+1	ar	EG	excel-to-csv	تحويل ملف اكسل الى csv	completion	تحويل ملف اكسل الى csv	/excel-to-csv-ar.html
+1	ar	EG	excel-to-csv	تحويل ملف اكسل الى csv مجانا	completion	تحويل ملف اكسل الى csv	/excel-to-csv-ar.html
+1	ar	EG	excel-to-csv	تحويل ملف excel الى csv	completion	تحويل ملف اكسل الى csv	/excel-to-csv-ar.html
+1	ar	EG	excel-to-csv	كيفية تحويل ملف اكسل الى csv	completion	تحويل ملف اكسل الى csv	/excel-to-csv-ar.html
+1	fr	FR	excel-to-csv	convertir un fichier excel en csv	completion	convertir un fichier excel en csv	/excel-to-csv-fr.html
+1	fr	FR	excel-to-csv	convertir un fichier excel en csv gratuit	completion	convertir un fichier excel en csv	/excel-to-csv-fr.html
+1	fr	FR	excel-to-csv	convertir un fichier xlsx en csv	completion	convertir un fichier excel en csv	/excel-to-csv-fr.html
+1	fr	FR	excel-to-csv	changer un fichier excel en csv	completion	convertir un fichier excel en csv	/excel-to-csv-fr.html
+1	fr	FR	excel-to-csv	transformer un fichier excel en csv	completion	convertir un fichier excel en csv	/excel-to-csv-fr.html
+1	fr	FR	excel-to-csv	comment convertir un fichier excel en csv	completion	convertir un fichier excel en csv	/excel-to-csv-fr.html
+1	ko	KR	excel-to-csv	엑셀 csv 로 변환	completion	엑셀 csv 변환	/excel-to-csv-ko.html
+1	th	TH	excel-to-csv	แปลง excel เป็น csv	completion	แปลง excel เป็น csv	/excel-to-csv-th.html
+1	th	TH	excel-to-csv	แปลง excel เป็น csv utf 8	completion	แปลง excel เป็น csv	/excel-to-csv-th.html
+1	th	TH	excel-to-csv	แปลง ไฟล์ excel เป็น csv utf 8 ออนไลน์	completion	แปลง excel เป็น csv	/excel-to-csv-th.html
+1	th	TH	excel-to-csv	แปลง ไฟล์ excel เป็น csv ฟรี	completion	แปลง excel เป็น csv	/excel-to-csv-th.html
+1	th	TH	excel-to-csv	วิธี แปลง excel เป็น csv	completion	แปลง excel เป็น csv	/excel-to-csv-th.html
+1	vi	VN	csv-to-excel	chuyển csv sang excel online	completion	chuyển excel sang csv	/csv-to-excel-vi.html
+1	vi	VN	csv-to-excel	chuyển file csv sang excel miễn phí	completion	chuyển excel sang csv	/csv-to-excel-vi.html
+1	vi	VN	csv-to-excel	chuyển đổi csv sang excel	completion	đổi csv sang excel	/csv-to-excel-vi.html
+1	vi	VN	csv-to-excel	chuyển đổi csv sang excel online	completion	đổi csv sang excel	/csv-to-excel-vi.html
+1	vi	VN	csv-to-excel	đổi định dạng csv sang excel	completion	đổi csv sang excel	/csv-to-excel-vi.html
+1	vi	VN	csv-to-excel	cách đổi file csv sang excel	completion	đổi csv sang excel	/csv-to-excel-vi.html
+1	ja	JP	csv-to-excel	csvをエクセルに変換	completion	csvをエクセルに変換	/csv-to-excel-ja.html
+1	ja	JP	csv-to-excel	csvをエクセルに変換する方法	completion	csvをエクセルに変換	/csv-to-excel-ja.html
+1	ja	JP	csv-to-excel	csvをエクセルに変換する	completion	csvをエクセルに変換	/csv-to-excel-ja.html
+1	it	IT	csv-to-excel	convertire dati csv in excel	completion	convertire excel in csv	/csv-to-excel-it.html
+1	ko	KR	csv-to-excel	csv 파일 엑셀 변환	completion	엑셀 csv 변환	/csv-to-excel-ko.html
+1	th	TH	csv-to-excel	แปลง csv เป็น excel ออนไลน์	completion	แปลง excel เป็น csv	/csv-to-excel-th.html
+1	th	TH	csv-to-excel	แปลง ข้อมูล csv เป็น excel	completion	แปลง excel เป็น csv	/csv-to-excel-th.html
+1	en	GB	remove-duplicate-pdf-pages	remove duplicate pages pdf	completion	remove duplicate pages pdf	/remove-duplicate-pdf-pages-en.html
+1	en	GB	remove-duplicate-pdf-pages	remove duplicate pages in pdf online	completion	remove duplicate pages pdf	/remove-duplicate-pdf-pages-en.html
+1	en	GB	remove-duplicate-pdf-pages	delete duplicate pdf pages	completion	remove duplicate pages pdf	/remove-duplicate-pdf-pages-en.html
+1	en	GB	remove-duplicate-pdf-pages	how to find duplicate pages in pdf	completion	remove duplicate pages pdf	/remove-duplicate-pdf-pages-en.html
+1	en	GB	add-image-to-pdf	add image to pdf	completion	add image to pdf	/add-image-to-pdf-en.html
+1	en	GB	add-image-to-pdf	add image to pdf free	completion	add image to pdf	/add-image-to-pdf-en.html
+1	en	GB	add-image-to-pdf	add image to pdf online free	completion	add image to pdf	/add-image-to-pdf-en.html
+1	en	GB	add-image-to-pdf	add image to pdf online	completion	add image to pdf	/add-image-to-pdf-en.html
+1	en	GB	add-image-to-pdf	add image to pdf file	completion	add image to pdf	/add-image-to-pdf-en.html
+1	en	GB	add-pdf-table-of-contents	pdf table of contents	completion	pdf table of contents	/add-pdf-table-of-contents-en.html
+1	en	GB	add-pdf-table-of-contents	pdf table of contents link to page	completion	pdf table of contents	/add-pdf-table-of-contents-en.html
+1	en	GB	add-pdf-table-of-contents	pdf table of contents generator	completion	pdf table of contents	/add-pdf-table-of-contents-en.html
+1	en	GB	add-pdf-table-of-contents	pdf table of contents generator online	completion	pdf table of contents	/add-pdf-table-of-contents-en.html
+1	en	GB	add-pdf-table-of-contents	pdf table of contents clickable	completion	pdf table of contents	/add-pdf-table-of-contents-en.html
+1	en	GB	add-pdf-table-of-contents	pdf table of contents links	completion	pdf table of contents	/add-pdf-table-of-contents-en.html
+1	en	GB	add-pdf-table-of-contents	pdf table of contents generator online free	completion	pdf table of contents	/add-pdf-table-of-contents-en.html
+1	en	GB	remove-blank-pdf-pages	remove blank pages pdf	completion	remove blank pages pdf	/remove-blank-pdf-pages-en.html
+1	en	GB	remove-blank-pdf-pages	remove blank pages pdf online	completion	remove blank pages pdf	/remove-blank-pdf-pages-en.html
+1	en	GB	remove-blank-pdf-pages	delete blank page pdf free	completion	remove blank pages pdf	/remove-blank-pdf-pages-en.html
+1	en	GB	remove-blank-pdf-pages	remove blank pages from pdf online free	completion	remove blank pages pdf	/remove-blank-pdf-pages-en.html
+1	en	GB	remove-blank-pdf-pages	remove blank pages from pdf file	completion	remove blank pages pdf	/remove-blank-pdf-pages-en.html
+1	ja	JP	remove-blank-pdf-pages	pdf 白紙ページ 削除	completion	pdf 白紙ページ 削除	/remove-blank-pdf-pages-ja.html
+1	ja	JP	add-pdf-bookmarks	pdf しおり 追加	completion	pdf しおり 追加	/add-pdf-bookmarks-ja.html
+1	ja	JP	add-pdf-bookmarks	pdf しおり 追加 無料	completion	pdf しおり 追加	/add-pdf-bookmarks-ja.html
+1	ja	JP	add-pdf-bookmarks	pdf しおり 追加 方法	completion	pdf しおり 追加	/add-pdf-bookmarks-ja.html
+1	de	DE	remove-blank-pdf-pages	pdf leere seiten entfernen	completion	pdf leere seiten entfernen	/remove-blank-pdf-pages-de.html
+1	es-es	ES	remove-duplicate-pdf-pages	eliminar paginas duplicadas pdf	completion	eliminar páginas duplicadas pdf	/remove-duplicate-pdf-pages-es-es.html
+1	fr	FR	remove-blank-pdf-pages	supprimer pages blanches pdf	completion	supprimer pages blanches pdf	/remove-blank-pdf-pages-fr.html
+1	fr	FR	remove-blank-pdf-pages	supprimer pages vides pdf	completion	supprimer pages blanches pdf	/remove-blank-pdf-pages-fr.html
+1	fr	FR	remove-blank-pdf-pages	supprimer page blanche pdf gratuit	completion	supprimer pages blanches pdf	/remove-blank-pdf-pages-fr.html
+1	fr	FR	remove-blank-pdf-pages	supprimer page blanche pdf en ligne	completion	supprimer pages blanches pdf	/remove-blank-pdf-pages-fr.html
+1	fr	FR	remove-blank-pdf-pages	comment supprimer page blanche pdf	completion	supprimer pages blanches pdf	/remove-blank-pdf-pages-fr.html
+1	en	GB	export-word	convert pdf to word online free	completion	convert pdf to word online	/pdf-to-word-en.html
+1	en	GB	export-word	convert pdf to word online	completion	convert pdf to word online	/pdf-to-word-en.html
+1	en	GB	export-word	convert pdf to word online free for editing	completion	convert pdf to word online	/pdf-to-word-en.html
+1	en	GB	export-word	convert pdf to word online free without email	completion	convert pdf to word online	/pdf-to-word-en.html
+1	en	GB	check-scan-language	convert pdf to word online free with ocr	completion	convert pdf to word online	/pdf-to-word-en.html
+1	en	GB	export-word	convert pdf to word online free no sign up	completion	convert pdf to word online	/pdf-to-word-en.html
+1	en	GB	export-word	convert pdf to word online free download	completion	convert pdf to word online	/pdf-to-word-en.html
+1	en	GB	shrink-file	compress a pdf online	completion	compress a pdf online	/compress-pdf-en.html
+1	en	GB	shrink-file	compress a pdf online free	completion	compress a pdf online	/compress-pdf-en.html
+1	en	GB	shrink-file	shrink a pdf online	completion	compress a pdf online	/compress-pdf-en.html
+1	en	GB	shrink-file	shrink a pdf online free	completion	compress a pdf online	/compress-pdf-en.html
+1	en	GB	shrink-file	compress a pdf file online	completion	compress a pdf online	/compress-pdf-en.html
+1	en	GB	shrink-file	compress a pdf document online	completion	compress a pdf online	/compress-pdf-en.html
+1	en	GB	shrink-file	compress a pdf document online for free	completion	compress a pdf online	/compress-pdf-en.html
+1	en	GB	shrink-file	compress a pdf size online	completion	compress a pdf online	/compress-pdf-en.html
+1	en	GB	shrink-file	compress a large pdf online free	completion	compress a pdf online	/compress-pdf-en.html
+1	ja	JP	export-word	pdf word 変換	completion	pdf word 変換	/pdf-to-word-ja.html
+1	ja	JP	export-word	pdf word 変換 無料	completion	pdf word 変換	/pdf-to-word-ja.html
+1	ja	JP	export-word	pdf word 変換 フリー	completion	pdf word 変換	/pdf-to-word-ja.html
+1	ja	JP	check-scan-language	pdf word 変換 ocr	completion	pdf word 変換	/pdf-to-word-ja.html
+1	ja	JP	export-word	pdf word 変換 オンライン	completion	pdf word 変換	/pdf-to-word-ja.html
+1	ja	JP	export-word	pdfをwordに変換	completion	pdfをwordに変換	/pdf-to-word-ja.html
+1	ja	JP	export-word	pdfをwordに変換 無料	completion	pdfをwordに変換	/pdf-to-word-ja.html
+1	ja	JP	export-word	pdfをwordに変換する方法	completion	pdfをwordに変換	/pdf-to-word-ja.html
+1	ja	JP	export-word	pdfをwordに変換 無料 登録 なし	completion	pdfをwordに変換	/pdf-to-word-ja.html
+1	ja	JP	export-word	pdfをwordに変換する方法 無料	completion	pdfをwordに変換	/pdf-to-word-ja.html
+1	ja	JP	shrink-file	pdf 容量 減らす	completion	pdf 容量 減らす	/compress-pdf-ja.html
+1	ja	JP	shrink-file	pdfの圧縮	completion	pdfの圧縮	/compress-pdf-ja.html
+1	ja	JP	shrink-file	pdfの圧縮方法	completion	pdfの圧縮	/compress-pdf-ja.html
+1	ja	JP	shrink-file	pdfの圧縮 無料	completion	pdfの圧縮	/compress-pdf-ja.html
+1	ja	JP	shrink-file	pdf オンライン 圧縮	completion	pdf オンライン 圧縮	/compress-pdf-ja.html
+1	ja	JP	shrink-file	pdf オンライン 圧縮 無料	completion	pdf オンライン 圧縮	/compress-pdf-ja.html
+1	ja	JP	shrink-file	pdf オンライン 圧縮 ツール	completion	pdf オンライン 圧縮	/compress-pdf-ja.html
+2	en	GB	include-pdf-in-latex	include pdf in latex	completion	include pdf in latex	/latex-pdf-appendix-en.html
+2	en	GB	include-pdf-in-latex	include pdf in latex file	completion	include pdf in latex	/latex-pdf-appendix-en.html
+2	en	GB	include-pdf-in-latex	insert pdf in latex	completion	include pdf in latex	/latex-pdf-appendix-en.html
+2	en	GB	include-pdf-in-latex	embed pdf in latex	completion	include pdf in latex	/latex-pdf-appendix-en.html
+2	en	GB	include-pdf-in-latex	latex include pdf pages	completion	latex include pdf pages	/latex-pdf-appendix-en.html
+2	en	GB	include-pdf-in-latex	latex insert pdf pages	completion	latex include pdf pages	/latex-pdf-appendix-en.html
+2	en	GB	include-pdf-in-latex	latex input pdf pages	completion	latex include pdf pages	/latex-pdf-appendix-en.html
+2	en	GB	include-pdf-in-latex	latex import pdf pages	completion	latex include pdf pages	/latex-pdf-appendix-en.html
+2	en	GB	include-pdf-in-latex	latex include pdf file	completion	latex include pdf pages	/latex-pdf-appendix-en.html
+2	en	GB	include-pdf-in-latex	latex include pdf file appendix	completion	latex include pdf pages	/latex-pdf-appendix-en.html
+2	en	GB	include-pdf-in-latex	latex include pdf all pages	completion	latex include pdf pages	/latex-pdf-appendix-en.html
+2	en	GB	include-pdf-in-latex	add pdf as appendix latex	completion	add pdf as appendix latex	/latex-pdf-appendix-en.html
+2	en	GB	include-pdf-in-latex	include pdf as appendix latex	completion	add pdf as appendix latex	/latex-pdf-appendix-en.html
+2	en	GB	include-pdf-in-latex	insert pdf as appendix in latex	completion	add pdf as appendix latex	/latex-pdf-appendix-en.html
+2	fr	FR	include-pdf-in-latex	insérer un pdf dans latex	completion	insérer un pdf dans latex	/latex-pdf-appendix-fr.html
+2	fr	FR	include-pdf-in-latex	ajouter un pdf dans latex	completion	insérer un pdf dans latex	/latex-pdf-appendix-fr.html
+2	de	DE	include-pdf-in-latex	pdf in latex einbinden	completion	pdf in latex einbinden	/latex-pdf-appendix-de.html
+2	de	DE	include-pdf-in-latex	latex pdf anhang	completion	latex pdf anhang	/latex-pdf-appendix-de.html
+2	de	DE	include-pdf-in-latex	latex anhang pdf einfügen	completion	latex pdf anhang	/latex-pdf-appendix-de.html
+2	en	GB	combine-documents	combine pdfs into one	completion	combine pdfs into one	/merge-pdf-en.html
+2	en	GB	combine-documents	combine pdfs into one pdf	completion	combine pdfs into one	/merge-pdf-en.html
+2	en	GB	combine-documents	combine pdfs into one file	completion	combine pdfs into one	/merge-pdf-en.html
+2	en	GB	combine-documents	combine pdfs into one for free	completion	combine pdfs into one	/merge-pdf-en.html
+2	en	GB	combine-documents	combine pdfs into one pdf free	completion	combine pdfs into one	/merge-pdf-en.html
+2	en	GB	combine-documents	combine pdfs into one document	completion	combine pdfs into one	/merge-pdf-en.html
+2	en	GB	combine-documents	combine pdfs into one file free	completion	combine pdfs into one	/merge-pdf-en.html
+2	en	GB	combine-documents	combine pdfs into one free online	completion	combine pdfs into one	/merge-pdf-en.html
+2	en	GB	combine-documents	combine pdfs into one pdf free online	completion	combine pdfs into one	/merge-pdf-en.html
+2	en	GB	combine-documents	merge pdf files	completion	merge pdf files	/merge-pdf-en.html
+2	en	GB	combine-documents	merge pdf files free	completion	merge pdf files	/merge-pdf-en.html
+2	en	GB	combine-documents	merge pdf files online	completion	merge pdf files	/merge-pdf-en.html
+2	en	GB	combine-documents	merge pdf files online free	completion	merge pdf files	/merge-pdf-en.html
+2	en	GB	combine-documents	merge pdf files into one	completion	merge pdf files	/merge-pdf-en.html
+2	en	GB	combine-documents	merge pdf files to one file	completion	merge pdf files	/merge-pdf-en.html
+2	en	GB	combine-documents	merge pdf files into one free	completion	merge pdf files	/merge-pdf-en.html
+2	en	GB	combine-documents	merge pdf files to one	completion	merge pdf files	/merge-pdf-en.html
+2	en	GB	combine-documents	merge pdf files together	completion	merge pdf files	/merge-pdf-en.html
+2	pl	PL	combine-documents	połącz pliki pdf	completion	połącz pliki pdf	/merge-pdf-pl.html
+2	pl	PL	combine-documents	połącz pliki pdf w jeden	completion	połącz pliki pdf	/merge-pdf-pl.html
+2	pl	PL	combine-documents	połącz pliki pdf za darmo	completion	połącz pliki pdf	/merge-pdf-pl.html
+2	pl	PL	combine-documents	połącz pliki pdf w jeden za darmo	completion	połącz pliki pdf	/merge-pdf-pl.html
+2	pl	PL	combine-documents	połącz pliki pdf online za darmo	completion	połącz pliki pdf	/merge-pdf-pl.html
+2	pl	PL	combine-documents	połącz pliki pdf online	completion	połącz pliki pdf	/merge-pdf-pl.html
+2	pl	PL	combine-documents	połącz pliki pdf w 1	completion	połącz pliki pdf	/merge-pdf-pl.html
+2	pl	PL	combine-documents	jak połączyć pdf w jeden plik	completion	jak połączyć pdf	/merge-pdf-pl.html
+2	pl	PL	combine-documents	jak połączyć pdf	completion	jak połączyć pdf	/merge-pdf-pl.html
+2	pl	PL	combine-documents	jak połączyć pdf w jeden plik za darmo	completion	jak połączyć pdf	/merge-pdf-pl.html
+2	pl	PL	combine-documents	jak połączyć pdf w jeden	completion	jak połączyć pdf	/merge-pdf-pl.html
+2	it	IT	combine-documents	unire file pdf	completion	unire file pdf	/merge-pdf-it.html
+2	it	IT	combine-documents	unire file pdf in un unico file gratis	completion	unire file pdf	/merge-pdf-it.html
+2	it	IT	combine-documents	unire file pdf gratis	completion	unire file pdf	/merge-pdf-it.html
+2	it	IT	combine-documents	unire file pdf in un unico file	completion	unire file pdf	/merge-pdf-it.html
+2	it	IT	combine-documents	unire file pdf online	completion	unire file pdf	/merge-pdf-it.html
+2	it	IT	combine-documents	unire file pdf gratis online	completion	unire file pdf	/merge-pdf-it.html
+2	it	IT	combine-documents	unire file pdf gratuito	completion	unire file pdf	/merge-pdf-it.html
+2	it	IT	combine-documents	unire file pdf e jpg	completion	unire file pdf	/merge-pdf-it.html
+2	it	IT	combine-documents	unire due pdf	completion	unire due pdf	/merge-pdf-it.html
+2	it	IT	combine-documents	unire due pdf in uno	completion	unire due pdf	/merge-pdf-it.html
+2	it	IT	combine-documents	unire due pdf gratis	completion	unire due pdf	/merge-pdf-it.html
+2	it	IT	combine-documents	unire due pdf online gratis	completion	unire due pdf	/merge-pdf-it.html
+2	it	IT	combine-documents	unire due pdf online	completion	unire due pdf	/merge-pdf-it.html
+2	it	IT	combine-documents	unire due pdf in un unico file	completion	unire due pdf	/merge-pdf-it.html
+2	th	TH	combine-documents	รวมไฟล์ pdf	completion	รวมไฟล์ pdf	/merge-pdf-th.html
+2	th	TH	combine-documents	รวมไฟล์ pdf ฟรี	completion	รวมไฟล์ pdf	/merge-pdf-th.html
+2	th	TH	combine-documents	รวมไฟล์ pdf เป็นไฟล์เดียว	completion	รวมไฟล์ pdf	/merge-pdf-th.html
+2	th	TH	combine-documents	รวมไฟล์ pdf และ jpg	completion	รวมไฟล์ pdf	/merge-pdf-th.html
+2	th	TH	combine-documents	รวมไฟล์ pdf ทํายังไง	completion	รวมไฟล์ pdf	/merge-pdf-th.html
+2	th	TH	combine-documents	รวมไฟล์ pdf ออนไลน์ บริการฟรีสําหรับรวม pdf	completion	รวมไฟล์ pdf	/merge-pdf-th.html
+2	th	TH	combine-documents	วิธีรวม pdf เป็นไฟล์เดียว	completion	วิธีรวม pdf	/merge-pdf-th.html
+2	th	TH	combine-documents	วิธีรวม pdf	completion	วิธีรวม pdf	/merge-pdf-th.html
+2	th	TH	combine-documents	วิธีรวม pdf เข้าด้วยกัน	completion	วิธีรวม pdf	/merge-pdf-th.html
+2	th	TH	combine-documents	วิธีรวม pdf ในคอม	completion	วิธีรวม pdf	/merge-pdf-th.html
+2	th	TH	combine-documents	วิธี รวม pdf 2 ไฟล์ เป็น ไฟล์ เดียว	completion	วิธีรวม pdf	/merge-pdf-th.html
+2	th	TH	combine-documents	วิธี รวม pdf 2 ไฟล์	completion	วิธีรวม pdf	/merge-pdf-th.html
+2	th	TH	combine-documents	วิธี รวม pdf เป็น ไฟล์ เดียว ฟรี	completion	วิธีรวม pdf	/merge-pdf-th.html
+2	th	TH	combine-documents	วิธี รวม pdf ฟรี	completion	วิธีรวม pdf	/merge-pdf-th.html
+2	en	GB	render-pages-png	convert pdf to png	completion	convert pdf to png	/pdf-to-png-en.html
+2	en	GB	render-pages-png	convert pdf to png free	completion	convert pdf to png	/pdf-to-png-en.html
+2	en	GB	render-pages-png	convert pdf to png online free	completion	convert pdf to png	/pdf-to-png-en.html
+2	en	GB	render-pages-png	convert pdf to png online	completion	convert pdf to png	/pdf-to-png-en.html
+2	en	GB	render-pages-png	convert pdf to png high quality	completion	convert pdf to png	/pdf-to-png-en.html
+2	en	GB	render-pages-png	convert pdf to png file	completion	convert pdf to png	/pdf-to-png-en.html
+2	en	GB	render-pages-png	convert pdf to png high resolution	completion	convert pdf to png	/pdf-to-png-en.html
+2	en	GB	render-pages-jpg	save pdf as jpeg	completion	save pdf as jpeg	/pdf-to-jpg-en.html
+2	en	GB	render-pages-jpg	save pdf as jpeg free	completion	save pdf as jpeg	/pdf-to-jpg-en.html
+2	de	DE	render-pages-png	pdf in png umwandeln	completion	pdf in png umwandeln	/pdf-to-png-de.html
+2	de	DE	render-pages-png	pdf in png umwandeln kostenlos	completion	pdf in png umwandeln	/pdf-to-png-de.html
+2	de	DE	render-pages-png	pdf in png umwandeln kostenlos ohne anmeldung	completion	pdf in png umwandeln	/pdf-to-png-de.html
+2	de	DE	render-pages-png	pdf in png umwandeln online kostenlos	completion	pdf in png umwandeln	/pdf-to-png-de.html
+2	de	DE	render-pages-jpg	pdf als jpg speichern	completion	pdf als jpg speichern	/pdf-to-jpg-de.html
+2	de	DE	render-pages-jpg	pdf als jpg speichern kostenlos	completion	pdf als jpg speichern	/pdf-to-jpg-de.html
+2	de	DE	render-pages-jpg	pdf als jpg speichern online	completion	pdf als jpg speichern	/pdf-to-jpg-de.html
+2	th	TH	render-pages-png	แปลง pdf เป็น png	completion	แปลง pdf เป็น png	/pdf-to-png-th.html
+2	th	TH	render-pages-png	แปลง pdf เป็น png ฟรี	completion	แปลง pdf เป็น png	/pdf-to-png-th.html
+2	th	TH	render-pages-png	แปลง pdf เป็น png คุณภาพสูง	completion	แปลง pdf เป็น png	/pdf-to-png-th.html
+2	th	TH	render-pages-png	แปลง pdf เป็น png ชัด ๆ	completion	แปลง pdf เป็น png	/pdf-to-png-th.html
+2	th	TH	render-pages-png	แปลง pdf เป็น png ออนไลน์	completion	แปลง pdf เป็น png	/pdf-to-png-th.html
+2	th	TH	render-pages-png	แปลง pdf เป็น png แยก หน้า	completion	แปลง pdf เป็น png	/pdf-to-png-th.html
+2	th	TH	render-pages-jpg	แปลง pdf เป็น jpg ฟรี	completion	แปลง pdf เป็น jpg	/pdf-to-jpg-th.html
+2	th	TH	render-pages-jpg	แปลง pdf เป็น jpg คุณภาพสูง	completion	แปลง pdf เป็น jpg	/pdf-to-jpg-th.html
+2	th	TH	render-pages-jpg	แปลง pdf เป็น jpg ชัดๆ	completion	แปลง pdf เป็น jpg	/pdf-to-jpg-th.html
+2	th	TH	render-pages-jpg	แปลง pdf เป็น jpg แบบชัดๆ	completion	แปลง pdf เป็น jpg	/pdf-to-jpg-th.html
+2	th	TH	render-pages-jpg	แปลง pdf เป็น jpg online	completion	แปลง pdf เป็น jpg	/pdf-to-jpg-th.html
+2	en	GB	compare-pdf-versions	compare two pdf files for differences	completion	compare two pdf files	/compare-pdf-en.html
+2	en	GB	compare-pdf-versions	compare two pdf files	completion	compare two pdf files	/compare-pdf-en.html
+2	en	GB	compare-pdf-versions	compare two pdf files online	completion	compare two pdf files	/compare-pdf-en.html
+2	en	GB	compare-pdf-versions	compare two pdf files and highlight differences	completion	compare two pdf files	/compare-pdf-en.html
+2	en	GB	compare-pdf-versions	compare two pdf files online free	completion	compare two pdf files	/compare-pdf-en.html
+2	en	GB	compare-pdf-versions	compare two pdf files for differences online free	completion	compare two pdf files	/compare-pdf-en.html
+2	en	GB	compare-pdf-versions	compare two pdf files and find the differences	completion	compare two pdf files	/compare-pdf-en.html
+2	en	GB	compare-pdf-versions	compare two pdf files free	completion	compare two pdf files	/compare-pdf-en.html
+2	en	GB	compare-pdf-versions	find differences between pdfs	completion	find differences between pdfs	/compare-pdf-en.html
+2	en	GB	compare-pdf-versions	find differences in pdfs	completion	find differences between pdfs	/compare-pdf-en.html
+2	en	GB	compare-pdf-versions	find differences between two pdfs	completion	find differences between pdfs	/compare-pdf-en.html
+2	en	GB	compare-pdf-versions	find differences between 2 pdfs	completion	find differences between pdfs	/compare-pdf-en.html
+2	en	GB	compare-pdf-versions	show differences between two pdfs	completion	find differences between pdfs	/compare-pdf-en.html
+2	en	GB	compare-pdf-versions	find differences in two pdfs	completion	find differences between pdfs	/compare-pdf-en.html
+2	en	GB	compare-pdf-versions	detect differences between two pdfs	completion	find differences between pdfs	/compare-pdf-en.html
+2	en	GB	compare-pdf-versions	find difference between two pdf files online	completion	find differences between pdfs	/compare-pdf-en.html
+2	en	GB	compare-pdf-versions	check differences between two pdfs	completion	find differences between pdfs	/compare-pdf-en.html
+2	en	GB	compare-pdf-versions	find difference between two pdf files	completion	find differences between pdfs	/compare-pdf-en.html
+2	nl	NL	compare-pdf-versions	twee pdf bestanden vergelijken	completion	twee pdf bestanden vergelijken	/compare-pdf-nl.html
+2	de	DE	compare-pdf-versions	zwei pdf dateien vergleichen	completion	zwei pdf dateien vergleichen	/compare-pdf-de.html
+2	de	DE	compare-pdf-versions	zwei pdf dateien vergleichen und änderungen markieren	completion	zwei pdf dateien vergleichen	/compare-pdf-de.html
+2	de	DE	compare-pdf-versions	kann man zwei pdf dateien vergleichen	completion	zwei pdf dateien vergleichen	/compare-pdf-de.html
+2	de	DE	compare-pdf-versions	unterschiede zwischen zwei pdf dateien	completion	unterschiede zwischen zwei pdf dateien	/compare-pdf-de.html
+2	en	GB	edit-existing-text	edit existing text in pdf online free	completion	edit existing text in pdf	/edit-pdf-text-en.html
+2	en	GB	edit-existing-text	edit existing text in pdf	completion	edit existing text in pdf	/edit-pdf-text-en.html
+2	en	GB	edit-existing-text	edit existing text in pdf free	completion	edit existing text in pdf	/edit-pdf-text-en.html
+2	en	GB	edit-existing-text	edit existing text in pdf online	completion	edit existing text in pdf	/edit-pdf-text-en.html
+2	en	GB	find-and-replace	find and replace text in pdf online free	completion	find and replace text in pdf	/batch-replace-pdf-text-en.html
+2	en	GB	find-and-replace	find and replace text in pdf	completion	find and replace text in pdf	/batch-replace-pdf-text-en.html
+2	en	GB	find-and-replace	find and replace text in pdf online	completion	find and replace text in pdf	/batch-replace-pdf-text-en.html
+2	en	GB	find-and-replace	find and replace text in pdf free	completion	find and replace text in pdf	/batch-replace-pdf-text-en.html
+2	en	GB	find-and-replace	find and replace text in pdf file	completion	find and replace text in pdf	/batch-replace-pdf-text-en.html
+2	es-es	ES	edit-existing-text	cambiar texto de un pdf	completion	cambiar texto de un pdf	/edit-pdf-text-es-es.html
+2	es-es	ES	edit-existing-text	cambiar texto de un pdf gratis	completion	cambiar texto de un pdf	/edit-pdf-text-es-es.html
+2	es-es	ES	edit-existing-text	cambiar texto de un pdf online	completion	cambiar texto de un pdf	/edit-pdf-text-es-es.html
+2	es-es	ES	edit-existing-text	cambiar texto pdf online gratis	completion	cambiar texto de un pdf	/edit-pdf-text-es-es.html
+2	es-es	ES	find-and-replace	buscar y reemplazar en pdf	completion	buscar y reemplazar en pdf	/batch-replace-pdf-text-es-es.html
+2	es-es	ES	find-and-replace	buscar y reemplazar texto en pdf	completion	buscar y reemplazar en pdf	/batch-replace-pdf-text-es-es.html
+2	es-es	ES	find-and-replace	buscar y reemplazar pdf online	completion	buscar y reemplazar en pdf	/batch-replace-pdf-text-es-es.html
+2	es-es	ES	find-and-replace	se puede buscar y reemplazar en pdf	completion	buscar y reemplazar en pdf	/batch-replace-pdf-text-es-es.html
+2	es-ar	AR	edit-existing-text	editar texto de un pdf	completion	editar texto de un pdf	/edit-pdf-text-es-ar.html
+2	es-ar	AR	edit-existing-text	editar texto de un pdf gratis	completion	editar texto de un pdf	/edit-pdf-text-es-ar.html
+2	es-ar	AR	edit-existing-text	editar texto de un pdf online gratis	completion	editar texto de un pdf	/edit-pdf-text-es-ar.html
+2	es-ar	AR	edit-existing-text	editar texto de un pdf online	completion	editar texto de un pdf	/edit-pdf-text-es-ar.html
+2	es-ar	AR	edit-existing-text	reemplazar texto en pdf	completion	reemplazar texto en pdf	/edit-pdf-text-es-ar.html
+2	es-ar	AR	edit-existing-text	reemplazar texto en pdf gratis	completion	reemplazar texto en pdf	/edit-pdf-text-es-ar.html
+2	es-ar	AR	edit-existing-text	reemplazar texto en pdf online gratis	completion	reemplazar texto en pdf	/edit-pdf-text-es-ar.html
+2	es-ar	AR	edit-existing-text	reemplazar texto pdf online	completion	reemplazar texto en pdf	/edit-pdf-text-es-ar.html
+2	es-ar	AR	find-and-replace	buscar y reemplazar texto en pdf	completion	reemplazar texto en pdf	/batch-replace-pdf-text-es-ar.html
+2	nl	NL	edit-existing-text	tekst wijzigen in pdf	completion	tekst wijzigen in pdf	/edit-pdf-text-nl.html
+2	nl	NL	find-and-replace	tekst zoeken en vervangen in pdf	completion	tekst zoeken en vervangen in pdf	/batch-replace-pdf-text-nl.html
+2	he	IL	edit-existing-text	עריכת טקסט ב pdf	completion	עריכת טקסט ב pdf	/edit-pdf-text-he.html
+2	en	GB	latex-workbench	latex editor	completion	latex editor	/latex/
+2	en	GB	latex-workbench	latex editor online	completion	latex editor	/latex/
+2	en	GB	latex-workbench	latex editor online free	completion	latex editor	/latex/
+2	en	GB	latex-workbench	latex editor free	completion	latex editor	/latex/
+2	en	GB	latex-workbench	online latex compiler	completion	online latex compiler	/latex/
+2	en	GB	latex-workbench	online latex compiler free	completion	online latex compiler	/latex/
+2	en	GB	latex-workbench	online latex compiler to pdf	completion	online latex compiler	/latex/
+2	en	GB	latex-workbench	online latex compiler without login	completion	online latex compiler	/latex/
+2	en	GB	latex-workbench	online latex compiler to pdf free	completion	online latex compiler	/latex/
+2	en	GB	latex-workbench	online latex compiler no sign up	completion	online latex compiler	/latex/
+2	en	GB	latex-workbench	web latex compiler	completion	online latex compiler	/latex/
+2	zh-hant	TW	latex-workbench	latex 線上編輯器	completion	latex 線上編輯器	/latex/editor-zh-hant.html
+2	es-es	ES	latex-workbench	editor latex online	completion	editor latex online	/latex/editor-es-es.html
+2	es-es	ES	latex-workbench	editor latex online gratis	completion	editor latex online	/latex/editor-es-es.html
+2	es-es	ES	latex-workbench	editor latex online free	completion	editor latex online	/latex/editor-es-es.html
+2	es-es	ES	latex-workbench	editor de texto latex online	completion	editor latex online	/latex/editor-es-es.html
+2	es-es	ES	latex-workbench	latex editor online free without login	completion	editor latex online	/latex/editor-es-es.html
+2	es-es	ES	latex-workbench	latex editor online no login	completion	editor latex online	/latex/editor-es-es.html
+2	es-ar	AR	latex-workbench	compilador latex online	completion	compilador latex online	/latex/editor-es-ar.html
+2	es-ar	AR	latex-workbench	compilador latex online gratis	completion	compilador latex online	/latex/editor-es-ar.html
+2	de	DE	latex-workbench	latex online editor	completion	latex online editor	/latex/editor-de.html
+2	de	DE	latex-workbench	latex online editor free	completion	latex online editor	/latex/editor-de.html
+2	de	DE	latex-workbench	latex online editor no login	completion	latex online editor	/latex/editor-de.html
+2	de	DE	latex-workbench	latex online editor to pdf	completion	latex online editor	/latex/editor-de.html
+2	de	DE	latex-workbench	latex online editor kostenlos	completion	latex online editor	/latex/editor-de.html
+2	de	DE	latex-workbench	latex editor online compiler	completion	latex online editor	/latex/editor-de.html
+2	nl	NL	latex-workbench	latex editor online	completion	latex editor online	/latex/editor-nl.html
+2	nl	NL	latex-workbench	latex editor online free	completion	latex editor online	/latex/editor-nl.html
+2	nl	NL	latex-workbench	latex editor online no login	completion	latex editor online	/latex/editor-nl.html
+2	nl	NL	latex-workbench	latex editor online to pdf	completion	latex editor online	/latex/editor-nl.html
+2	nl	NL	latex-workbench	latex editor online free no sign up	completion	latex editor online	/latex/editor-nl.html
+2	nl	BE	latex-workbench	online latex editor	completion	online latex editor	/latex/editor-nl.html
+2	nl	BE	latex-workbench	online latex editor no login	completion	online latex editor	/latex/editor-nl.html
+2	nl	BE	latex-workbench	online latex editor free no sign up	completion	online latex editor	/latex/editor-nl.html
+2	nl	BE	latex-workbench	online latex editor free	completion	online latex editor	/latex/editor-nl.html
+2	nl	BE	latex-workbench	online latex editor to pdf	completion	online latex editor	/latex/editor-nl.html
+2	nl	BE	latex-workbench	online latex editor and compiler	completion	online latex editor	/latex/editor-nl.html
+2	en	GB	compress-multiple-pdfs	batch compress pdf	completion	batch compress pdf	/batch-compress-pdf-en.html
+2	en	GB	compress-multiple-pdfs	batch compress pdf online	completion	batch compress pdf	/batch-compress-pdf-en.html
+2	en	GB	compress-multiple-pdfs	batch compress pdf free	completion	batch compress pdf	/batch-compress-pdf-en.html
+2	en	GB	compress-multiple-pdfs	compress batch pdf online free	completion	batch compress pdf	/batch-compress-pdf-en.html
+2	en	GB	compress-multiple-pdfs	bulk compress pdf	completion	batch compress pdf	/batch-compress-pdf-en.html
+2	en	GB	compress-multiple-pdfs	bulk compress pdf files	completion	batch compress pdf	/batch-compress-pdf-en.html
+2	en	GB	compress-multiple-pdfs	bulk compress pdf online	completion	batch compress pdf	/batch-compress-pdf-en.html
+2	en	GB	compress-multiple-pdfs	bulk compress pdf free	completion	batch compress pdf	/batch-compress-pdf-en.html
+2	en	GB	compress-multiple-pdfs	batch reduce size pdf	completion	batch compress pdf	/batch-compress-pdf-en.html
+2	en	GB	compress-multiple-pdfs	compress multiple pdf files	completion	compress multiple pdf files	/batch-compress-pdf-en.html
+2	en	GB	compress-multiple-pdfs	compress multiple pdf files at once	completion	compress multiple pdf files	/batch-compress-pdf-en.html
+2	en	GB	compress-multiple-pdfs	compress multiple pdf files free	completion	compress multiple pdf files	/batch-compress-pdf-en.html
+2	en	GB	compress-multiple-pdfs	compress multiple pdf files online free	completion	compress multiple pdf files	/batch-compress-pdf-en.html
+2	en	GB	compress-multiple-pdfs	compress multiple pdf files online	completion	compress multiple pdf files	/batch-compress-pdf-en.html
+2	en	GB	compress-multiple-pdfs	compress multiple pdf files in one go	completion	compress multiple pdf files	/batch-compress-pdf-en.html
+2	pt-br	BR	compress-multiple-pdfs	comprimir vários pdf de uma vez	completion	comprimir vários pdf	/batch-compress-pdf-pt-br.html
+2	pt-br	BR	compress-multiple-pdfs	comprimir varios pdfs	completion	comprimir vários pdf	/batch-compress-pdf-pt-br.html
+2	pt-br	BR	compress-multiple-pdfs	comprimir varios pdf	completion	comprimir vários pdf	/batch-compress-pdf-pt-br.html
+2	pt-br	BR	compress-multiple-pdfs	comprimir varios pdf gratis	completion	comprimir vários pdf	/batch-compress-pdf-pt-br.html
+2	pt-br	BR	compress-multiple-pdfs	compactar pdf em lote	completion	compactar pdf em lote	/batch-compress-pdf-pt-br.html
+2	vi	VN	compress-multiple-pdfs	nén nhiều file pdf	completion	nén nhiều file pdf	/batch-compress-pdf-vi.html
+2	vi	VN	compress-multiple-pdfs	nén nhiều file pdf cùng lúc	completion	nén nhiều file pdf	/batch-compress-pdf-vi.html
+2	vi	VN	compress-multiple-pdfs	nén nhiều file pdf miễn phí	completion	nén nhiều file pdf	/batch-compress-pdf-vi.html
+2	vi	VN	compress-multiple-pdfs	cách nén nhiều file pdf giảm dung lượng	completion	nén nhiều file pdf	/batch-compress-pdf-vi.html
+2	es-es	ES	compress-multiple-pdfs	comprimir varios pdf	completion	comprimir varios pdf	/batch-compress-pdf-es-es.html
+2	es-es	ES	compress-multiple-pdfs	comprimir varios pdf a la vez	completion	comprimir varios pdf	/batch-compress-pdf-es-es.html
+2	es-es	ES	compress-multiple-pdfs	comprimir varios pdf gratis	completion	comprimir varios pdf	/batch-compress-pdf-es-es.html
+2	es-es	ES	compress-multiple-pdfs	comprimir varios pdf para enviar por correo	completion	comprimir varios pdf	/batch-compress-pdf-es-es.html
+2	fr	FR	compress-multiple-pdfs	compresser plusieurs pdf	completion	compresser plusieurs pdf	/batch-compress-pdf-fr.html
+2	fr	FR	compress-multiple-pdfs	compresser plusieurs pdf gratuit	completion	compresser plusieurs pdf	/batch-compress-pdf-fr.html
+2	fr	FR	compress-multiple-pdfs	compresser plusieurs pdf gratuit en ligne	completion	compresser plusieurs pdf	/batch-compress-pdf-fr.html
+2	fr	FR	compress-multiple-pdfs	compresser plusieurs pdf en même temps	completion	compresser plusieurs pdf	/batch-compress-pdf-fr.html
+2	fr	FR	compress-multiple-pdfs	compresser plusieurs pdf en ligne	completion	compresser plusieurs pdf	/batch-compress-pdf-fr.html
+2	fr	FR	compress-multiple-pdfs	compresser plusieurs pdf ensemble	completion	compresser plusieurs pdf	/batch-compress-pdf-fr.html
+2	de	DE	compress-multiple-pdfs	mehrere pdf komprimieren	completion	mehrere pdf komprimieren	/batch-compress-pdf-de.html
+2	de	DE	compress-multiple-pdfs	mehrere pdf komprimieren kostenlos	completion	mehrere pdf komprimieren	/batch-compress-pdf-de.html
+2	de	DE	compress-multiple-pdfs	mehrere pdf komprimieren online	completion	mehrere pdf komprimieren	/batch-compress-pdf-de.html
+2	de	DE	compress-multiple-pdfs	mehrere pdf gleichzeitig komprimieren	completion	mehrere pdf komprimieren	/batch-compress-pdf-de.html
+2	en	GB	shrink-file	reduce the size of a pdf	completion	reduce the size of a pdf	/compress-pdf-en.html
+2	en	GB	shrink-file	reduce the size of a pdf file	completion	reduce the size of a pdf	/compress-pdf-en.html
+2	en	GB	shrink-file	reduce the size of a pdf free	completion	reduce the size of a pdf	/compress-pdf-en.html
+2	en	GB	shrink-file	reduce the size of a pdf online free	completion	reduce the size of a pdf	/compress-pdf-en.html
+2	en	GB	shrink-file	reduce the size of a pdf document	completion	reduce the size of a pdf	/compress-pdf-en.html
+2	en	GB	shrink-file	reduce the size of a pdf file free online	completion	reduce the size of a pdf	/compress-pdf-en.html
+2	en	GB	shrink-file	reduce the size of a pdf online	completion	reduce the size of a pdf	/compress-pdf-en.html
+2	en	GB	shrink-file	reduce the size of a pdf file for free	completion	reduce the size of a pdf	/compress-pdf-en.html
+2	fa	IR	shrink-file	کاهش حجم pdf	completion	کاهش حجم pdf	/compress-pdf-fa.html
+2	fa	IR	shrink-file	کاهش حجم pdf آنلاین	completion	کاهش حجم pdf	/compress-pdf-fa.html
+2	fa	IR	shrink-file	کاهش حجم pdf رایگان	completion	کاهش حجم pdf	/compress-pdf-fa.html
+2	fa	IR	shrink-file	کاهش حجم pdf آنلاین رایگان	completion	کاهش حجم pdf	/compress-pdf-fa.html
+2	fa	IR	shrink-file	کاهش حجم pdf به اندازه دلخواه	completion	کاهش حجم pdf	/compress-pdf-fa.html
+2	uk	UA	shrink-file	зменшити розмір пдф	completion	зменшити розмір пдф	/compress-pdf-uk.html
+2	uk	UA	shrink-file	зменшити розмір пдф онлайн безкоштовно	completion	зменшити розмір пдф	/compress-pdf-uk.html
+2	uk	UA	shrink-file	зменшити розмір пдф файлу онлайн	completion	зменшити розмір пдф	/compress-pdf-uk.html
+2	uk	UA	compress-to-size	зменшити розмір пдф до 5 мб	completion	зменшити розмір пдф	/compress-pdf-uk.html
+2	uk	UA	compress-to-size	зменшити розмір пдф до 10 мб	completion	зменшити розмір пдф	/compress-pdf-uk.html
+2	uk	UA	compress-to-size	зменшити розмір пдф до 1 мб	completion	зменшити розмір пдф	/compress-pdf-uk.html
+2	uk	UA	shrink-file	зменшити розмір пдф файлу безкоштовно	completion	зменшити розмір пдф	/compress-pdf-uk.html
+2	fil-ph	PH	shrink-file	paano paliitin ang pdf file	completion	paliitin ang pdf	/compress-pdf-fil-ph.html
+2	fil-ph	PH	shrink-file	paliitin ang size ng pdf	completion	paliitin ang pdf	/compress-pdf-fil-ph.html
+2	fil-ph	PH	shrink-file	paliitin ang mb ng pdf	completion	paliitin ang pdf	/compress-pdf-fil-ph.html
+2	ms-my	MY	shrink-file	kecilkan saiz pdf free	completion	kecilkan saiz pdf	/compress-pdf-ms-my.html
+2	ms-my	MY	shrink-file	kecilkan saiz pdf	completion	kecilkan saiz pdf	/compress-pdf-ms-my.html
+2	ms-my	MY	compress-to-size	kecilkan saiz pdf kepada 2mb	completion	kecilkan saiz pdf	/compress-pdf-ms-my.html
+2	ms-my	MY	shrink-file	kecilkan saiz pdf online	completion	kecilkan saiz pdf	/compress-pdf-ms-my.html
+2	ms-my	MY	shrink-file	kecilkan saiz pdf percuma	completion	kecilkan saiz pdf	/compress-pdf-ms-my.html
+2	ms-my	MY	shrink-file	kecilkan saiz pdf online free	completion	kecilkan saiz pdf	/compress-pdf-ms-my.html
+2	ms-my	MY	shrink-file	cara kecilkan saiz pdf	completion	kecilkan saiz pdf	/compress-pdf-ms-my.html
+2	ms-my	MY	shrink-file	kecilkan saiz fail pdf	completion	kecilkan saiz pdf	/compress-pdf-ms-my.html
+2	ms-my	MY	shrink-file	cara kecilkan saiz pdf free	completion	kecilkan saiz pdf	/compress-pdf-ms-my.html
+2	hi	IN	shrink-file	पीडीएफ का साइज कैसे कम करें	completion	पीडीएफ का साइज कैसे कम करें	/compress-pdf-hi.html
+2	hi	IN	shrink-file	पीडीएफ का साइज कैसे कम करें ऑनलाइन	completion	पीडीएफ का साइज कैसे कम करें	/compress-pdf-hi.html
+2	hi	IN	shrink-file	pdf का साइज कैसे कम करें	completion	पीडीएफ का साइज कैसे कम करें	/compress-pdf-hi.html
+2	hi	IN	shrink-file	पीडीएफ फाइल का साइज कैसे कम करें	completion	पीडीएफ का साइज कैसे कम करें	/compress-pdf-hi.html
+2	hi	IN	shrink-file	pdf size kaise kam karen	completion	पीडीएफ का साइज कैसे कम करें	/compress-pdf-hi.html
+2	hi	IN	compress-to-size	pdf size kaise kam kare 200kb	completion	पीडीएफ का साइज कैसे कम करें	/compress-pdf-hi.html
+2	hi	IN	compress-to-size	pdf size kaise kam kare 500 kb	completion	पीडीएफ का साइज कैसे कम करें	/compress-pdf-hi.html
+2	hi	IN	shrink-file	pdf ka size kaise kam kare online free	completion	पीडीएफ का साइज कैसे कम करें	/compress-pdf-hi.html
+2	bn	BD	shrink-file	পিডিএফ ফাইলের সাইজ কমানোর উপায়	completion	পিডিএফ ফাইলের সাইজ কমানো	/compress-pdf-bn.html
+2	bn	BD	shrink-file	পিডিএফ ফাইলের সাইজ কমানো	completion	পিডিএফ ফাইলের সাইজ কমানো	/compress-pdf-bn.html
+2	bn	BD	shrink-file	কিভাবে পিডিএফ ফাইলের সাইজ কমানোর উপায়	completion	পিডিএফ ফাইলের সাইজ কমানো	/compress-pdf-bn.html
+2	bn	BD	shrink-file	pdf file size komano	completion	পিডিএফ ফাইলের সাইজ কমানো	/compress-pdf-bn.html
+2	bn	BD	shrink-file	pdf file এর সাইজ কমানোর উপায়	completion	পিডিএফ ফাইলের সাইজ কমানো	/compress-pdf-bn.html
+2	ur	PK	shrink-file	pdf size kam karne ke liye	completion	pdf size kam karne	/compress-pdf-ur.html
+2	ur	PK	shrink-file	pdf size kam karne	completion	pdf size kam karne	/compress-pdf-ur.html
+2	ur	PK	shrink-file	pdf size kam karne ka tarika	completion	pdf size kam karne	/compress-pdf-ur.html
+2	ur	PK	shrink-file	pdf size kam karna	completion	pdf size kam karne	/compress-pdf-ur.html
+2	ur	PK	shrink-file	pdf size kam karna online	completion	pdf size kam karne	/compress-pdf-ur.html
+2	ur	PK	shrink-file	pdf file ka size kam karne ka tarika	completion	pdf size kam karne	/compress-pdf-ur.html
+2	ur	PK	shrink-file	pdf size kam karna hai	completion	pdf size kam karne	/compress-pdf-ur.html
+2	sw	KE	shrink-file	kupunguza ukubwa wa pdf	completion	kupunguza ukubwa wa pdf	/compress-pdf-sw.html
+2	sw	KE	shrink-file	jinsi ya kupunguza ukubwa wa pdf	completion	kupunguza ukubwa wa pdf	/compress-pdf-sw.html
+2	sw	KE	shrink-file	jinsi ya kupunguza ukubwa wa file pdf	completion	kupunguza ukubwa wa pdf	/compress-pdf-sw.html
+2	ta	IN	shrink-file	how to reduce pdf file size in tamil	completion	pdf size reduce in tamil	/compress-pdf-ta.html

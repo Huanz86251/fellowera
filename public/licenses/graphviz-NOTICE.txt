@@ -1,0 +1,19 @@
+Graphviz DOT layout in Strata
+
+@viz-js/viz 3.31.0 (MIT)
+Wrapper source: https://github.com/mdaines/viz-js/tree/c8ce050d28eb0dc1ed1629ea32ab7f3dc117db0f
+Backend build configuration: https://github.com/mdaines/viz-js/tree/c8ce050d28eb0dc1ed1629ea32ab7f3dc117db0f/packages/viz/backend
+Package: https://registry.npmjs.org/@viz-js/viz/-/viz-3.31.0.tgz
+License: viz-js-3.31.0.txt
+
+Graphviz 16.1.0 (Eclipse Public License 2.0)
+Corresponding Graphviz source is available under the EPL 2.0 at:
+https://gitlab.com/api/v4/projects/4207231/packages/generic/graphviz-releases/16.1.0/graphviz-16.1.0.tar.gz
+Archive SHA-256: beea483ab130f456c1c3905f4f2e40778a9c493c3d73ae8012367d552d71ca84
+Tagged source: https://gitlab.com/graphviz/graphviz/-/tree/16.1.0
+License: graphviz-16.1.0.txt
+Strata uses the published Viz.js WebAssembly module without modifying Graphviz.
+
+Expat 2.8.5 (MIT)
+Source: https://github.com/libexpat/libexpat/releases/tag/R_2_8_5
+License: graphviz-expat-2.8.5.txt

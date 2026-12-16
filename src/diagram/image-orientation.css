@@ -1,0 +1,9 @@
+.diagram-image-orientation-dialog .dialog-body { display: grid; gap: 12px; }
+.diagram-image-orientation-preview { display: grid; place-items: center; background: #edf2ef; border: 1px solid var(--diagram-border, #cedbd2);
+  padding: 18px; border-radius: 12px; }
+.diagram-image-orientation-preview svg { display: block; width: min(100%, calc(min(36dvh, 310px) * var(--image-aspect))); }
+.diagram-image-orientation-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.diagram-workspace .diagram-image-orientation-dialog .button { min-height: 44px; }
+.diagram-image-orientation-options .button[aria-pressed="true"] { background: #dfefe6; border-color: #9dc6b0; color: #245442; }
+.diagram-image-orientation-dialog output { margin-inline-end: auto; align-self: center; }
+.diagram-image-orientation-warning { margin: 0; }

@@ -1,0 +1,103 @@
+diff --git a/crates/tectonic-wasm/src/io.rs b/crates/tectonic-wasm/src/io.rs
+index aa872e8..a083246 100644
+--- a/crates/tectonic-wasm/src/io.rs
++++ b/crates/tectonic-wasm/src/io.rs
+@@ -8,6 +8,7 @@
+ use std::cell::RefCell;
+ use std::collections::{BTreeSet, HashMap};
+ use std::io::{Read, Seek, SeekFrom, Write};
++use std::path::PathBuf;
+ use std::rc::Rc;
+
+ use tectonic_errors::Result;
+@@ -120,6 +121,7 @@ pub struct MemoryIo {
+     missing: Rc<RefCell<BTreeSet<String>>>,
+     primary: Option<Rc<Vec<u8>>>,
+     primary_name: String,
++    primary_path: Option<PathBuf>,
+     trace: bool,
+ }
+
+@@ -140,13 +142,15 @@ impl MemoryIo {
+             missing,
+             primary: None,
+             primary_name: "texput.tex".to_owned(),
++            primary_path: None,
+             trace,
+         }
+     }
+
+     /// Set the document the engine starts from.
+-    pub fn set_primary(&mut self, name: impl Into<String>, data: Rc<Vec<u8>>) {
++    pub fn set_primary(&mut self, name: impl Into<String>, entry: &str, data: Rc<Vec<u8>>) {
+         self.primary_name = name.into();
++        self.primary_path = virtual_input_path(entry);
+         self.primary = Some(data);
+     }
+
+@@ -173,6 +177,15 @@ impl MemoryIo {
+     }
+ }
+
++// SyncTeX needs an absolute name for each input tag. This namespace identifies
++// the exact virtual lookup key and does not refer to the host filesystem.
++fn virtual_input_path(name: &str) -> Option<PathBuf> {
++    if name.is_empty() || name.chars().any(char::is_control) {
++        return None;
++    }
++    Some(PathBuf::from(format!("/glyphtex-vfs/{name}")))
++}
++
+ impl IoProvider for MemoryIo {
+     fn output_open_name(&mut self, name: &str) -> OpenResult<OutputHandle> {
+         OpenResult::Ok(OutputHandle::new(
+@@ -233,6 +246,36 @@ impl IoProvider for MemoryIo {
+         }
+     }
+
++    fn input_open_name_with_abspath(
++        &mut self,
++        name: &str,
++        status: &mut dyn StatusBackend,
++    ) -> OpenResult<(InputHandle, Option<PathBuf>)> {
++        // Generated files can shadow a project input with the same name. Do
++        // not give a generated document fragment the user's source identity.
++        let path = if self.outputs.borrow().contains_key(name) {
++            None
++        } else {
++            virtual_input_path(name)
++        };
++        match self.input_open_name(name, status) {
++            OpenResult::Ok(handle) => OpenResult::Ok((handle, path)),
++            OpenResult::Err(error) => OpenResult::Err(error),
++            OpenResult::NotAvailable => OpenResult::NotAvailable,
++        }
++    }
++
++    fn input_open_primary_with_abspath(
++        &mut self,
++        status: &mut dyn StatusBackend,
++    ) -> OpenResult<(InputHandle, Option<PathBuf>)> {
++        match self.input_open_primary(status) {
++            OpenResult::Ok(handle) => OpenResult::Ok((handle, self.primary_path.clone())),
++            OpenResult::Err(error) => OpenResult::Err(error),
++            OpenResult::NotAvailable => OpenResult::NotAvailable,
++        }
++    }
++
+     fn input_open_format(
+         &mut self,
+         name: &str,
+diff --git a/crates/tectonic-wasm/src/session.rs b/crates/tectonic-wasm/src/session.rs
+index 38def70..7be3212 100644
+--- a/crates/tectonic-wasm/src/session.rs
++++ b/crates/tectonic-wasm/src/session.rs
+@@ -243,7 +243,7 @@ impl Run {
+     /// One XeTeX pass. Returns a message on failure.
+     fn tex_pass(&self) -> Result<TexOutcome, String> {
+         let mut io = self.io();
+-        io.set_primary(format!("{}.tex", self.jobname), Rc::clone(&self.entry));
++        io.set_primary(format!("{}.tex", self.jobname), &self.options.entry, Rc::clone(&self.entry));
+
+         let mut driver = MinimalDriver::new(io);
+         let mut status = NoopStatusBackend::default();

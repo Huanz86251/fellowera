@@ -1,0 +1,6 @@
+.generated-pdf-preview { min-width: 0; scroll-margin-top: 60px; }
+.generated-pdf-preview:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+.generated-pdf-page-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.generated-pdf-page-nav label { display: flex; gap: 7px; align-items: center; }
+.generated-pdf-page-nav input { width: 54px; text-align: center; min-height: 40px; font-size: 16px; }
+.generated-pdf-page-nav:dir(rtl) .icon-button svg { transform: scaleX(-1); }

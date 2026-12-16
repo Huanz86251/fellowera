@@ -1,0 +1,18 @@
+{
+  "diagram": [
+    "Control {handle} of anchor {number}",
+    "Anchor {number}",
+    "Segment {number} midpoint",
+    "{count} attached connector endpoints will follow the outline."
+  ],
+  "latex": [
+    "Back to PDF page 1",
+    "View previous PDF page 1"
+  ],
+  "pdf": [
+    "Updated headers and footers on 1 page.",
+    "1 pages have Strata headers or footers.",
+    "Updated watermarks on 1 page.",
+    "1 pages"
+  ]
+}

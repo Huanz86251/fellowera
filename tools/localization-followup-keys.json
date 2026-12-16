@@ -1,0 +1,113 @@
+{
+  "mcpInstructionDelivery": [
+    "Latest instructions delivered to codex.",
+    "Latest instructions delivered to claude-code.",
+    "Latest instructions delivered to gemini-cli."
+  ],
+  "diagramReplacementLimit": [
+    "Replacement exceeds 80 characters.",
+    "Replacement exceeds 2000 characters.",
+    "Replacement exceeds 12000 characters."
+  ],
+  "pdfResetSingular": [
+    "Reset 1 field. Undo is available."
+  ],
+  "evidenceChartOverlaps": [
+    "2 overlapping series",
+    "3 overlapping series",
+    "4 overlapping series",
+    "5 overlapping series",
+    "6 overlapping series"
+  ],
+  "selectedFields": [
+    "1 fields selected",
+    "2 fields selected",
+    "3 fields selected",
+    "4 fields selected",
+    "5 fields selected",
+    "6 fields selected",
+    "7 fields selected",
+    "8 fields selected",
+    "9 fields selected",
+    "10 fields selected",
+    "11 fields selected",
+    "12 fields selected",
+    "13 fields selected",
+    "14 fields selected",
+    "15 fields selected",
+    "16 fields selected",
+    "17 fields selected",
+    "18 fields selected",
+    "19 fields selected",
+    "20 fields selected",
+    "21 fields selected",
+    "22 fields selected",
+    "23 fields selected"
+  ],
+  "bibliographyCleanupEntries": [
+    "2 bibliography entries",
+    "3 bibliography entries",
+    "4 bibliography entries",
+    "5 bibliography entries",
+    "6 bibliography entries",
+    "7 bibliography entries",
+    "8 bibliography entries",
+    "9 bibliography entries",
+    "10 bibliography entries",
+    "11 bibliography entries",
+    "12 bibliography entries",
+    "13 bibliography entries",
+    "14 bibliography entries",
+    "15 bibliography entries",
+    "16 bibliography entries",
+    "17 bibliography entries",
+    "18 bibliography entries",
+    "19 bibliography entries",
+    "20 bibliography entries",
+    "21 bibliography entries",
+    "22 bibliography entries",
+    "23 bibliography entries",
+    "24 bibliography entries",
+    "25 bibliography entries",
+    "26 bibliography entries",
+    "27 bibliography entries",
+    "28 bibliography entries",
+    "29 bibliography entries",
+    "30 bibliography entries",
+    "31 bibliography entries",
+    "32 bibliography entries"
+  ],
+  "latexRowLabels": [
+    "Row 1",
+    "Row 2"
+  ],
+  "bibliographyImport": [
+    "1 records",
+    "2 records",
+    " · Review 1 before importing",
+    " · Review 2 before importing",
+    "2 selected"
+  ],
+  "commonPages": [
+    "Page 1",
+    "Page 2"
+  ],
+  "diagramInsertSheets": [
+    "Insert 0 sheets",
+    "Insert 2 sheets",
+    "Insert 3 sheets",
+    "Insert 4 sheets"
+  ],
+  "diagramBuiltinExamples": [
+    "4 nodes · 4 connectors",
+    "2 entities · 3 fields · 1 relationship",
+    "2 participants · 2 messages · 0 fragments",
+    "6 topics · 5 branches"
+  ],
+  "pdfEmptyDiagramIssue": [
+    "0 fillable fields will be restored.",
+    "Add 0 bookmarks",
+    "Add 0 fields",
+    "1 issue to correct"
+  ]
+}

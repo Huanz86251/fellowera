@@ -1,0 +1,61 @@
+.wide.watermark-dialog { width: min(1040px, calc(100vw - 28px)); max-width: none; scroll-padding-block: 58px 82px; }
+.watermark-dialog .dialog-heading { position: sticky; top: 0; z-index: 4; padding-block: 6px; background: #fff; }
+.watermark-dialog .delivery-filename { overflow-wrap: anywhere; }
+.watermark-workspace { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.watermark-settings { display: grid; gap: 12px; min-width: 0; }
+.watermark-settings h3 { margin: 0; font-size: 16px; }
+.watermark-settings .segmented { width: max-content; max-width: 100%; }
+.watermark-settings .segmented button { min-height: 40px; }
+.watermark-fieldset, .watermark-scope, .watermark-placement { min-width: 0; margin: 0; display: grid; gap: 10px; }
+.watermark-fieldset { border: 0; padding: 0; }
+.watermark-scope, .watermark-placement { padding: 12px; border: 1px solid #d7e4dc; border-radius: 10px; background: #f8fbf9; }
+.watermark-scope legend, .watermark-placement legend { padding-inline: 5px; color: #365547; font-weight: 650; }
+.watermark-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.watermark-workspace .field { margin: 0; min-width: 0; font-size: 14px; }
+.watermark-workspace .field :is(input, select, textarea) { min-width: 0; width: 100%; min-height: 40px; font-size: 15px; }
+.watermark-workspace textarea { resize: vertical; min-height: 58px; }
+.watermark-fieldset textarea[aria-invalid="true"] { border-color: #a12836; }
+.watermark-glyph-recovery { min-width: 0; display: grid; justify-items: start; gap: 8px; }
+.watermark-glyph-recovery .button { min-height: 44px; max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.watermark-glyph-recovery .button svg { flex: none; }
+.watermark-scope p, .watermark-fieldset p { margin: 0; }
+.watermark-count { color: #35594b; font-size: 13px; }
+.watermark-guide { --watermark-paper-height: 30dvh; display: grid; place-items: center; gap: 9px; margin: 0; padding: 14px 14px 10px;
+  grid-template: 'paper' var(--watermark-paper-height) 'caption' auto / minmax(0, 1fr);
+  background: linear-gradient(140deg, #e8f0eb, #dfe9e3); border: 1px solid #d7e4dc; border-radius: 8px; }
+.watermark-guide > .loader, .watermark-guide > .muted { grid-area: paper; align-self: start; z-index: 1;
+  max-inline-size: 100%; margin: 0; padding: 5px 8px; border-radius: 5px; background: #f8fbf9; overflow-wrap: anywhere;
+  white-space: normal; text-align: center; flex-wrap: wrap; justify-content: center; }
+.watermark-paper { grid-area: paper; position: relative; width: min(100%, calc(var(--watermark-paper-height) * var(--watermark-aspect)));
+  aspect-ratio: var(--watermark-aspect);
+  background: #fff; box-shadow: 0 3px 12px #17392b25; }
+.watermark-paper img { display: block; width: 100%; height: 100%; pointer-events: none; }
+.watermark-pin { position: absolute; display: grid; place-items: center; width: 44px; height: 44px; transform: translate(-50%, -50%);
+  border: 0; padding: 0; border-radius: 50%; color: #174a38; background: #fff; box-shadow: 0 0 0 1px #9abcaa, 0 2px 6px #24403540;
+  cursor: grab; touch-action: none; }
+.watermark-pin:active { cursor: grabbing; }
+.watermark-pin:focus-visible { outline: 2px solid #195d43; outline-offset: 3px; }
+.watermark-guide figcaption { grid-area: caption; color: #35594b; text-align: center; line-height: 1.4; font-size: 13px; }
+.watermark-guide:not(:has(> .watermark-paper)) > figcaption { visibility: hidden; }
+.watermark-image-input { display: grid; gap: 5px; grid-template-columns: minmax(0, 1fr); }
+.watermark-image-input img { width: auto; max-width: min(240px, 100%); max-height: 82px; object-fit: contain; align-self: start;
+  padding: 4px; border: 1px solid #d7e4dc; border-radius: 6px; background: #eef5ef; }
+.watermark-image-input p { overflow-wrap: anywhere; }
+.watermark-dialog .watermark-actions { position: sticky; bottom: -1px; z-index: 4; background: #fff; padding-block: 9px;
+  border-top: 1px solid #d7e4dc; }
+.watermark-action-slot { display: contents; }
+.watermark-actions .button { min-height: 42px; }
+@media (min-width: 691px) {
+  .wide.watermark-dialog { block-size: min(880px, 90dvh); scrollbar-gutter: stable; }
+  .watermark-dialog > .dialog-body { display: flex; flex-direction: column; min-block-size: 100%; }
+  .watermark-dialog .watermark-actions { inset-block-end: 17px; margin-block-start: auto; }
+  .watermark-actions > .button:first-child { margin-inline-end: auto; }
+}
+@media (max-width: 690px) {
+  .wide.watermark-dialog { width: calc(100vw - 16px); }
+  .watermark-dialog .dialog-body { padding: 11px; }
+  .watermark-workspace { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .watermark-workspace .field :is(input, select, textarea) { font-size: 16px; min-height: 44px; }
+  .watermark-actions .button, .watermark-settings .segmented button { min-height: 44px; }
+  .watermark-dialog .dialog-heading .icon-button { width: 44px; min-height: 44px; }
+}

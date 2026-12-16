@@ -1,0 +1,76 @@
+.latex-source:has(> .latex-source-image-drop-hint) { position: relative; }
+
+.latex-source-image-drop-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  border: 2px dashed var(--accent);
+  background: var(--selected);
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.latex-source-image-drop-hint > div {
+  max-inline-size: 100%;
+  padding: .55rem .8rem;
+  border: 1px solid var(--latex-control);
+  border-radius: 8px;
+  background: var(--surface);
+  text-align: center;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+}
+
+.latex-source-image-drop-hint svg { vertical-align: middle; margin-inline-end: .4rem; }
+
+.latex-source-image-notice {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .35rem .5rem;
+  padding: .45rem .65rem;
+  border-block-start: 1px solid var(--border);
+  background: var(--selected);
+  color: var(--ink);
+}
+
+.latex-source-image-summary { grid-column: 1; grid-row: 1; min-inline-size: 0; }
+.latex-source-image-status { display: flex; align-items: baseline; gap: .4rem; font-size: .85rem; }
+.latex-source-image-status > svg { flex: none; align-self: center; color: var(--accent); }
+
+.latex-source-image-files {
+  max-block-size: 4.25rem;
+  margin: .15rem 0 0;
+  padding-inline-start: 1.4rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--muted);
+  font-size: .76rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.latex-source-image-package { margin: .2rem 0 0; color: var(--muted); font-size: .76rem; }
+.latex-source-image-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .25rem .4rem; }
+.latex-source-image-dismiss { grid-column: 2; grid-row: 1; }
+.latex-source-image-notice :is(.button, .icon-button) { min-block-size: 34px; }
+.latex-source-image-files:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+@container latex-source (min-width: 600px) {
+  .latex-source-image-notice { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
+  .latex-source-image-actions { grid-column: 2; grid-row: 1; }
+  .latex-source-image-dismiss { grid-column: 3; }
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  .latex-source-image-notice :is(.button, .icon-button) { min-block-size: 44px; }
+  .latex-source-image-dismiss { min-inline-size: 44px; }
+}
+
+.latex-source-image-name { display: flex; align-items: center; gap: .5rem; min-inline-size: 0; }
+.latex-source-image-name > input { flex: 1; min-inline-size: 0; }
+.latex-source-image-extension { flex: none; }

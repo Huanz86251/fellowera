@@ -1,0 +1,952 @@
+import { wordApostrophes } from '../shared/case-offset.js';
+import { bookFormat } from '../spreadsheet/format.js';
+import { bibliographyKeys } from './bibtexEntries.js';
+import { tableRowLimit, longtableRowLimit, tableColumnLimit } from './tableLimits.js';
+import { escapeText, texEscape, texTextEscapes, literalSource, sourceCommands, sourceLines, splitsSurrogatePair, stripComment, texGroup } from './sourceSyntax.js';
+
+export { escapeText, texEscape, literalSource, sourceCommands, sourceLines, stripComment, texGroup };
+
+export { tableRowLimit, longtableRowLimit, tableColumnLimit };
+export const workbookOpenedEvent = 'strata:latex-workbook-opened';
+export const formulaToolsUsedEvent = 'strata:latex-formula-tools-used';
+
+export const textWrappers = new Set(['emph', 'textbf', 'textit', 'textsl', 'textsc', 'textsf', 'textrm', 'textnormal', 'underline', 'mbox']);
+export const textEnvironments = new Set(['document', 'abstract', 'quote', 'quotation', 'center', 'flushleft', 'flushright',
+  'itemize', 'enumerate', 'description', 'minipage', 'proof', 'theorem', 'lemma', 'proposition', 'corollary',
+  'definition', 'remark', 'example', 'table', 'table*', 'tabular', 'tabular*', 'tabularx', 'longtable']);
+
+const decodeTokens = new Map(Object.entries(texTextEscapes).map(([key, value]) => [value, key]));
+const explicitSpace = '\\ {}';
+const explicitBreak = '\\newline{}';
+decodeTokens.set(explicitSpace, ' ');
+decodeTokens.set(explicitBreak, '\n');
+const encodedToken = /\\(?:text(?:backslash|asciitilde|asciicircum|bar|less|greater)\{\}|newline\{\}| \{\}|[{}#$%&_])/g;
+const imageFormats = /\.(?:png|jpe?g|pdf)$/i;
+const tableEnvironments = /\\(begin|end)\{(tabular\*?|tabularx|longtable|array)\}/g;
+export const isImageAsset = (name) => imageFormats.test(name);
+export const isTableAsset = (name) => ['xlsx', 'csv', 'tsv'].includes(bookFormat(name));
+
+export function literalReplacement(target, text) {
+  const lines = text.replace(/\r\n?/g, '\n').replaceAll('\t', '  ').split('\n');
+  if (target.kind === 'heading' && lines.length > 1) throw new Error('Apply line breaks in this heading from the source editor.');
+  const escaped = lines.map((line) => escapeText(line).replace(/^ +| {2,}| +$/g, (spaces) => explicitSpace.repeat(spaces.length)));
+  const value = target.kind === 'cell' && escaped.length > 1
+    ? '\\shortstack[l]{' + escaped.join('\\\\') + '}' : escaped.join(explicitBreak);
+  return target.style ? inlineFormat(value, target.style) : value;
+}
+
+export function plainText(source) {
+  if (!source || /[\\{}$%^&#_~]/.test(source.replace(encodedToken, ''))) return null;
+  return source.replace(encodedToken, (token) => decodeTokens.get(token));
+}
+
+function redefinesHfill([path, text]) {
+  if (!/\.(?:tex|sty|cls)$/iu.test(path) || typeof text !== 'string' || !text.includes('\\hfill')) return false;
+  const code = literalSource(text);
+  for (const command of sourceCommands(code)) {
+    if (command.name === 'let' || command.name === 'futurelet') {
+      if (/^\s*\\hfill(?![A-Za-z@])/u.test(code.slice(command.to))) return true;
+    } else if (texDeclaration(code, command)?.name === '\\hfill') return true;
+  }
+  return false;
+}
+
+export function passageSourceFiles(files, { path, from, to, raw }) {
+  const source = files[path];
+  if (typeof source !== 'string' || /[\r\n]/u.test(raw) || source.slice(from, to) !== raw) return files;
+  const start = source.lastIndexOf('\n', from - 1) + 1;
+  const prefix = /^[ \t]*\\hfill[ \t]+/u.exec(source.slice(start, from))?.[0];
+  if (!start || !prefix) return files;
+  const prior = source.slice(source.lastIndexOf('\n', start - 2) + 1, start - 1);
+  const breaksParagraph = /^[ \t]*\\(?:par|newpage|clearpage|begin[ \t]*\{document\})[ \t\r]*$/u;
+  if (!/^[ \t\r]*$/u.test(prior) && !breaksParagraph.test(stripComment(prior))) return files;
+  const end = source.indexOf('\n', to);
+  const row = stripComment(source.slice(start, end < 0 ? source.length : end));
+  const suffix = plainText(row.slice(prefix.length).trimEnd());
+  if (to > start + row.length || !suffix || /[\r\n]/u.test(suffix) || Object.entries(files).some(redefinesHfill)) return files;
+  // Preserve the authored offsets while this read-only locator checks the printed suffix.
+  return { ...files, [path]: source.slice(0, start) + ' '.repeat(prefix.length) + source.slice(start + prefix.length) };
+}
+
+export function sourcePoint(source, offset) {
+  const prefix = source.slice(0, offset).replace(/\r\n?/g, '\n');
+  return { line: prefix.split('\n').length, column: prefix.length - prefix.lastIndexOf('\n') };
+}
+
+export function texDeclaration(code, command) {
+  if (/^(?:newcommand|renewcommand|providecommand|DeclareRobustCommand|newenvironment|renewenvironment)$/.test(command.name)) {
+    const start = command.to + Number(code[command.to] === '*');
+    const bracketed = texGroup(code, start);
+    const bare = !bracketed && /^\s*(\\(?:[A-Za-z@]+|.))/.exec(code.slice(start));
+    if (!bracketed && !bare) return null;
+    const name = bracketed ? bracketed.text.trim() : bare[1];
+    const afterName = bracketed?.to ?? start + bare[0].length;
+    const arity = texGroup(code, afterName, '[', ']');
+    const defaultValue = arity && texGroup(code, arity.to, '[', ']');
+    const body = texGroup(code, defaultValue?.to ?? arity?.to ?? afterName);
+    if (!body) return null;
+    const environment = command.name.endsWith('environment');
+    const to = environment ? texGroup(code, body.to)?.to ?? body.to : body.to;
+    const count = arity?.text.trim() ?? '0';
+    const parameters = !defaultValue && /^[0-9]$/.test(count)
+      ? Array.from({ length: Number(count) }, (_part, index) => '#' + (index + 1)).join('') : undefined;
+    return { name, parameters, body, to, environment };
+  }
+  if (/^(?:def|gdef|edef|xdef)$/.test(command.name)) {
+    const signature = /^\s*(\\(?:[A-Za-z@]+|.))([^{}]*)\{/.exec(code.slice(command.to));
+    if (!signature) return null;
+    const body = texGroup(code, command.to + signature[0].length - 1);
+    return body && { name: signature[1], parameters: signature[2], body, to: body.to };
+  }
+  return null;
+}
+
+export function alignmentRowBreak(code, at, end = code.length) {
+  const option = texGroup(code, at, '[', ']');
+  if (option) return option.to <= end ? option.to : null;
+  return code.slice(at, end).trimStart().startsWith('[') ? null : at;
+}
+
+export function alignmentRowStart(value) {
+  return /^[\[*]/.test(value) ? '{}' + value : value;
+}
+
+export const sourceIndexName = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
+
+export function* indexEntryRanges(code) {
+  let end = 0;
+  for (const command of sourceCommands(code)) {
+    if (command.from < end || command.name !== 'index') continue;
+    const name = texGroup(code, command.to, '[', ']');
+    if (name && !sourceIndexName.test(name.text.trim())) continue;
+    const group = texGroup(code, name?.to ?? command.to);
+    if (!group) continue;
+    end = group.to;
+    yield { from: command.from, to: end, name: name?.text.trim(), value: group.text };
+  }
+}
+
+export function sourceScope(code, offset) {
+  const frames = [{ name: null, from: -1, cell: -1 }];
+  let braces = 0;
+  let conditional = 0, explicitGroups = 0;
+  const tokens = /\\newif\s*\\if[A-Za-z@]+|\\(begin|end)\s*\{([^{}\n]+)\}|\\(if[A-Za-z@]*|fi)(?![A-Za-z@])|\\[A-Za-z@]+|\\[^\n]|[{}&]/g;
+  for (const match of code.slice(0, offset).matchAll(tokens)) {
+    const [token, boundary, name, condition] = match;
+    if (boundary === 'begin') frames.push({ name, from: match.index, cell: -1 });
+    else if (boundary === 'end') {
+      if (frames.at(-1).name !== name) return null;
+      frames.pop();
+    } else if (condition === 'fi') conditional--;
+    else if (condition) conditional++;
+    else if (!braces && (token === '\\begingroup' || token === '\\bgroup')) explicitGroups++;
+    else if (!braces && (token === '\\endgroup' || token === '\\egroup')) explicitGroups--;
+    else if (token === '{') braces++;
+    else if (token === '}') braces--;
+    else if (!braces && ['&', '\\\\', '\\cr', '\\crcr', '\\tabularnewline'].includes(token)) {
+      frames.at(-1).cell = match.index;
+    }
+    if (braces < 0 || conditional < 0) return null;
+  }
+  const open = frames.slice(1);
+  return { environments: open.map(({ name }) => name), environmentStarts: open.map(({ from }) => from),
+    alignmentCell: frames.at(-1).cell, braces, conditional, explicitGroups };
+}
+
+export function atDocumentLevel(code, offset, environment) {
+  const scope = sourceScope(code, offset);
+  if (!scope) return false;
+  const { environments, braces, conditional } = scope;
+  return !braces && !conditional && (environment
+    ? environments.length === 1 && environments[0] === environment
+    : environments.length === 0);
+}
+
+function cellRanges(row) {
+  const code = row.code.replace(/\s*\\\\(?:\s*\[[^\]]*\])?\s*$/, '');
+  const cells = [];
+  let from = 0;
+  let escaped = false;
+  let braces = 0;
+  for (let i = 0; i <= code.length; ++i) {
+    const ch = code[i];
+    if (!escaped && ch === '{') ++braces;
+    if (!escaped && ch === '}') --braces;
+    if (i === code.length || !escaped && ch === '&' && braces === 0) {
+      cells.push({ raw: code.slice(from, i), from: row.start + from, kind: 'cell' });
+      from = i + 1;
+    }
+    escaped = ch === '\\' && !escaped;
+  }
+  return cells;
+}
+
+function visualRanges(source, line, rows = sourceLines(source)) {
+  const row = rows[line - 1];
+  if (!row) return [];
+  const prefix = source.slice(0, row.start);
+  const state = [...prefix.matchAll(tableEnvironments)].at(-1);
+  if (state?.[1] === 'begin' && /\\\\(?:\s*\[[^\]]*\])?\s*$/.test(row.code)) return cellRanges(row);
+  const command = sourceCommands(row.code).next().value;
+  if (command && !row.code.slice(0, command.from).trim() &&
+      (sectionLevels.includes(command.name) || command.name === 'title' || command.name === 'author')) {
+    const heading = headingArgument(row.code, command).group;
+    if (heading) return [{ raw: heading.text, from: row.start + heading.start, kind: 'heading',
+      headingType: sectionLevels.includes(command.name) ? command.name : undefined }];
+  }
+  if (state?.[1] !== 'begin' && !/^\s*\\/.test(row.code.replace(encodedToken, ''))) {
+    // End an editable paragraph before trailing index commands so a replacement preserves them.
+    let end = row.code.length;
+    for (const { from, to } of [...indexEntryRanges(row.code)].reverse()) {
+      if (row.code.slice(to, end).trim()) break;
+      end = from;
+    }
+    return [{ raw: row.code.slice(0, end), from: row.start, kind: 'paragraph' }];
+  }
+  return [];
+}
+
+export function matchText(text) {
+  return text.normalize('NFKC').replace(/\s+/g, ' ').trim();
+}
+
+export function printedLineKey(text) {
+  return wordApostrophes(matchText(text));
+}
+
+let caretSegmenter;
+
+function caretBoundaries(text) {
+  const points = [];
+  let keyOffset = 0;
+  for (const word of text.matchAll(/\S+/gu)) {
+    if (points.length) keyOffset++;
+    const parts = typeof Intl.Segmenter === 'function'
+      ? (caretSegmenter ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' })).segment(word[0])
+      : Array.from(word[0].matchAll(/./gu), (match) => ({ segment: match[0], index: match.index }));
+    for (const { segment, index } of parts) {
+      points.push({ raw: word.index + index, key: keyOffset });
+      keyOffset += segment.normalize('NFKC').length;
+    }
+    points.push({ raw: word.index + word[0].length, key: keyOffset });
+  }
+  return points;
+}
+
+function nearestCaretBoundary(points, column, offset) {
+  const next = points.findIndex((point) => point[column] >= offset);
+  if (next < 0) return points.at(-1);
+  return next > 0 && offset - points[next - 1][column] < points[next][column] - offset ? points[next - 1] : points[next];
+}
+
+function equivalentCaret(text, printed, offset, key) {
+  if (text === printed) return offset;
+  const rendered = caretBoundaries(printed);
+  const source = caretBoundaries(text);
+  if (rendered.at(-1)?.key !== key.length || source.at(-1)?.key !== key.length) return null;
+  const at = nearestCaretBoundary(rendered, 'raw', offset).key;
+  return nearestCaretBoundary(source, 'key', at).raw;
+}
+
+export function inlineTextCaret(text, printed, offset, locateLine) {
+  const key = printedLineKey(printed);
+  if (!key || !Number.isInteger(offset) || offset < 0 || offset > printed.length) return null;
+  if (printedLineKey(text) === key) return equivalentCaret(text, printed, offset, key);
+  const lines = text.split('\n');
+  const matching = [];
+  let start = 0;
+  for (const [index, line] of lines.entries()) {
+    if (printedLineKey(line) === key) matching.push({ index, start, line });
+    start += line.length + 1;
+  }
+  const lineIndex = matching.length > 1 ? locateLine?.(lines) : matching[0]?.index;
+  const place = matching.find(({ index }) => index === lineIndex);
+  if (!place) return null;
+  const at = equivalentCaret(place.line, printed, offset, key);
+  return at === null ? null : place.start + at;
+}
+
+export function nearbySource(items) {
+  return items.filter((point) => point.vertical <= 4 && point.horizontal <= 28 && point.score <= items[0].score + 20).slice(0, 10);
+}
+
+export function cellText(raw) {
+  const stack = /^\\shortstack\[l\]\{(.*)\}$/.exec(raw);
+  if (!stack) return plainText(raw);
+  const lines = stack[1].split(/\\\\/).map((line) => line ? plainText(line) : '');
+  return lines.includes(null) ? null : lines.join('\n');
+}
+
+const literalFlowKey = (value) => wordApostrophes(value).normalize('NFKC').replace(/\s+/gu, '');
+const flowEscapes = new RegExp(encodedToken.source, 'y');
+const visibleReferences = new Map([
+  ['cite', /^\[(?:\?|\d+(?:[,;–-]\d+)*)\]/u], ['ref', /^\d+(?:\.\d+)*/u],
+  ['pageref', /^\d+/u], ['eqref', /^\(\d+(?:\.\d+)*\)/u],
+]);
+
+function protectedProseParts(row) {
+  if (row.code.length > 12_000) return null;
+  const parts = [];
+  let from = 0, end = 0;
+  function addText(to) {
+    const raw = row.code.slice(from, to), value = raw.trim();
+    if (!value) return true;
+    const text = plainText(value);
+    if (text === null) return false;
+    const start = row.start + from + raw.indexOf(value);
+    parts.push({ key: literalFlowKey(text), literal: { from: start, to: start + value.length, text } });
+    return true;
+  }
+  for (const command of sourceCommands(row.code)) {
+    if (command.from < end) continue;
+    flowEscapes.lastIndex = command.from;
+    if (flowEscapes.exec(row.code)) { end = flowEscapes.lastIndex; continue; }
+    const pattern = visibleReferences.get(command.name);
+    const wrapper = textWrappers.has(command.name), label = command.name === 'label';
+    if (!pattern && !wrapper && !label || parts.length >= 24) return null;
+    const group = texGroup(row.code, command.to);
+    if (!group || !addText(command.from)) return null;
+    if (wrapper) {
+      const text = plainText(group.text);
+      if (!text?.trim()) return null;
+      parts.push({ key: literalFlowKey(text) });
+    } else {
+      if (!/^[\p{L}\p{N}:._/-]+(?:\s*,\s*[\p{L}\p{N}:._/-]+)*$/u.test(group.text.trim())) return null;
+      if (pattern) parts.push({ pattern });
+    }
+    from = end = group.to;
+  }
+  return from && addText(row.code.length) && parts.some(({ literal }) => literal) ? parts : null;
+}
+
+function printedProse(flow, visible) {
+  if (!flow || flow.items.length > 18_000 || flow.items[flow.index] !== visible || !Number.isInteger(flow.offset) ||
+      flow.offset < 0 || flow.offset > visible.length || splitsSurrogatePair(visible, flow.offset)) return null;
+  const prefix = literalFlowKey(visible.slice(0, flow.offset));
+  if (prefix + literalFlowKey(visible.slice(flow.offset)) !== literalFlowKey(visible)) return null;
+  const keys = [], boundaries = new Set([0]);
+  let start = 0, point;
+  for (const [index, item] of flow.items.entries()) {
+    if (index === flow.index) point = start + prefix.length;
+    const key = literalFlowKey(item);
+    start += key.length;
+    if (start > 120_000) return null;
+    keys.push(key);
+    boundaries.add(start);
+  }
+  return { text: keys.join(''), boundaries, point };
+}
+
+function printedProseLiteral(parts, { text, boundaries, point }) {
+  let located, count = 0;
+  for (const from of boundaries) {
+    let at = from, target;
+    for (const { key, literal, pattern } of parts) {
+      const part = pattern ? pattern.exec(text.slice(at, at + 96))?.[0] : text.startsWith(key, at) ? key : undefined;
+      if (part === undefined) { at = -1; break; }
+      if (literal && point > at && point < at + part.length) target = { ...literal, printOffset: point - at };
+      at += part.length;
+    }
+    if (at <= from || !boundaries.has(at)) continue;
+    if (++count > 1) return null;
+    located = target;
+  }
+  return located;
+}
+
+function proseCaret(text, offset) {
+  let at = 0;
+  for (const word of text.matchAll(/\S+/gu)) {
+    const key = literalFlowKey(word[0]);
+    if (offset <= at + key.length) {
+      const raw = equivalentCaret(word[0], key, offset - at, key);
+      return raw === null ? null : word.index + raw;
+    }
+    at += key.length;
+  }
+  return null;
+}
+
+function completeVisualWord(source, target, printed, offset) {
+  if (target.kind !== 'paragraph' || target.style !== defaultInlineStyle) return target;
+  const row = sourceLines(source)[target.line - 1];
+  if (target.from < row.start || target.to > row.start + row.code.length) return target;
+  const [start, end] = [target.from - row.start, target.to - row.start];
+  const before = /^\p{Script=Latin}/u.test(target.raw) && /[\p{Script=Latin}\p{M}]+$/u.exec(row.code.slice(0, start))?.[0] || '';
+  const after = /\p{Script=Latin}\p{M}*$/u.test(target.raw) && /^[\p{Script=Latin}\p{M}]+/u.exec(row.code.slice(end))?.[0] || '';
+  if (!before && !after) return target;
+  const caret = inlineTextCaret(target.text, printed, offset);
+  const raw = before + target.raw + after;
+  return { ...target, from: target.from - before.length, to: target.to + after.length, raw, text: plainText(raw),
+    caret: caret === null ? null : before.length + caret };
+}
+
+export function visualTarget(files, candidates, visibleText, { printedFlow, offset } = {}) {
+  const visible = printedLineKey(visibleText);
+  if (!visible) return null;
+  const matches = new Map();
+  const wraps = new Map();
+  const protectedRows = new Map();
+  const parsed = new Map();
+  for (const position of nearbySource(candidates)) {
+    const source = files[position.path];
+    if (typeof source !== 'string') continue;
+    if (!parsed.has(position.path)) parsed.set(position.path, sourceLines(source));
+    const rows = parsed.get(position.path);
+    const line = mappedTextLine(rows, position.line);
+    if (!line || !safeTextContext(rows, line)) continue;
+    const row = rows[line - 1];
+    if (printedFlow && row.code.includes('\\')) {
+      const parts = protectedProseParts(row);
+      if (parts) protectedRows.set(position.path + ':' + line, { position, line, row, parts });
+    }
+    for (const { raw, from: start, kind, headingType } of visualRanges(source, line, rows)) {
+      const value = raw.trim();
+      const displayed = kind === 'cell' ? cellText(value) : plainText(value);
+      if (!displayed) continue;
+      const from = start + raw.indexOf(value);
+      const target = { ...position, line, from, to: from + value.length, text: displayed, kind, ...(headingType && { headingType }) };
+      const key = position.path + ':' + from;
+      if (printedLineKey(displayed) === visible) matches.set(key, target);
+      else if (displayed.includes('\n') && displayed.split('\n').some((part) => printedLineKey(part) === visible)) wraps.set(key, target);
+    }
+  }
+  if (matches.size + wraps.size > 1) return null;
+  const exact = matches.values().next().value ?? wraps.values().next().value;
+  if (exact) return exact;
+  const plain = visualStyleTarget(files, candidates, candidates, visibleText, { renderedApostrophe: true });
+  if (plain) return printedFlow ? completeVisualWord(files[plain.path], plain, visibleText, offset) : plain;
+  const proof = protectedRows.size && printedProse(printedFlow(), visibleText);
+  if (!proof) return null;
+  let verified;
+  for (const { position, line, row, parts } of protectedRows.values()) {
+    const found = printedProseLiteral(parts, proof);
+    if (!found) continue;
+    const context = sourceScope(literalSource(files[position.path]), row.start);
+    if (!context || context.braces || context.conditional || context.explicitGroups ||
+        context.environments.some((name) => !textEnvironments.has(name) || /^(?:tabular|longtable|table)/u.test(name))) continue;
+    if (verified) return null;
+    const { printOffset, ...target } = found;
+    verified = { ...position, ...target, line, kind: 'paragraph', caret: proseCaret(target.text, printOffset) };
+  }
+  return verified ?? null;
+}
+
+const families = { serif: '\\rmfamily', sans: '\\sffamily', mono: '\\ttfamily' };
+const weights = { bold: '\\bfseries', normal: '\\mdseries' };
+const shapes = { italic: '\\itshape', upright: '\\upshape' };
+export const defaultInlineStyle = { family: '', weight: '', shape: '', size: '' };
+
+function preamblePackages(preamble) {
+  return new Set([...preamble.matchAll(/\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{([^}]+)\}/g)]
+    .flatMap((match) => match[1].split(',').map((part) => part.trim())));
+}
+
+export function pdfFontFamilies(text, source, files = {}) {
+  if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(text)) return Object.keys(families);
+  const preamble = literalSource(source).split(/\\begin\s*\{document\}/)[0];
+  const definitions = [preamble];
+  for (const name of preamblePackages(preamble)) {
+    const style = files[name + '.sty'];
+    if (typeof style === 'string') definitions.push(literalSource(style).split(/\\endinput\b/)[0]);
+  }
+  const cjkFonts = { serif: 'main', sans: 'sans', mono: 'mono' };
+  return Object.keys(cjkFonts).filter((family) => {
+    const command = new RegExp('\\\\setCJK' + cjkFonts[family] + 'font\\b');
+    return definitions.some(code => command.test(code));
+  });
+}
+
+const fontCommands = String.raw`\\(?:rmfamily|sffamily|ttfamily|bfseries|mdseries|itshape|upshape|fontsize\{[.\d]+pt\}\{[.\d]+pt\}\\selectfont)`;
+const formattingGroup = new RegExp(String.raw`\{((?:` + fontCommands + String.raw`)+) ((?:` + encodedToken.source + String.raw`|[^\\{}$%^&#_~])*)\}`, 'g');
+const literalTokens = new RegExp(encodedToken.source + '|[\\s\\S]', 'gu');
+
+export function literalTextRange(raw, expected, start, end) {
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start ||
+      end > expected.length || plainText(raw) !== expected) return null;
+  const offsets = new Map([[0, 0]]);
+  let length = 0;
+  for (const token of raw.matchAll(literalTokens)) {
+    length += (decodeTokens.get(token[0]) ?? token[0]).length;
+    offsets.set(length, token.index + token[0].length);
+  }
+  return offsets.has(start) && offsets.has(end) ? { from: offsets.get(start), to: offsets.get(end) } : null;
+}
+
+function visibleMap(raw) {
+  if (!plainText(raw)) return null;
+  let text = '';
+  const positions = [];
+  for (const token of raw.matchAll(literalTokens)) {
+    const source = { start: token.index, end: token.index + token[0].length };
+    const value = (decodeTokens.get(token[0]) ?? token[0]).normalize('NFKC');
+    if (/^\s+$/u.test(value)) {
+      if (!text || text.endsWith(' ')) continue;
+      text += ' ';
+      positions.push(source);
+    } else {
+      text += value;
+      for (let i = 0; i < value.length; i++) positions.push(source);
+    }
+  }
+  return { text, positions };
+}
+
+function currentStyle(commands) {
+  const keyFor = (options) => Object.keys(options).find((key) => commands.includes(options[key])) || '';
+  return { family: keyFor(families), weight: keyFor(weights), shape: keyFor(shapes),
+    size: /\\fontsize\{([\d.]+)pt\}/.exec(commands)?.[1] ?? '' };
+}
+
+function selectionPattern(selected, renderedApostrophe) {
+  // A hyphen drawn at a line break can be discretionary or present in the source.
+  const parts = selected.split(/(?<=\p{L})-[^\S\n]*\n\s*(?=\p{L})/u);
+  const escaped = parts.map((part) => {
+    const literal = matchText(part).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // Consider both source spellings in the same match so duplicate passages stay ambiguous.
+    return renderedApostrophe ? literal.replace(/(?<=\p{L})’(?=\p{L})/gu, "['’]") : literal;
+  });
+  return escaped.join('(?:- ?)?');
+}
+
+function styleMatches(raw, offset, pattern) {
+  const runs = [];
+  let previous = 0;
+  for (const match of raw.matchAll(formattingGroup)) {
+    runs.push({ raw: raw.slice(previous, match.index), start: previous });
+    runs.push({ raw: match[2], start: match.index, end: match.index + match[0].length, style: currentStyle(match[1]) });
+    previous = match.index + match[0].length;
+  }
+  runs.push({ raw: raw.slice(previous), start: previous });
+
+  // A known scoped format splits a literal region without making adjacent TeX commands editable.
+  if (runs.some((run) => !run.style && run.raw.trim() && !plainText(run.raw))) return [];
+  return runs.flatMap((run) => {
+    if (run.style) return new RegExp('^(?:' + pattern + ')$', 'u').test(matchText(plainText(run.raw) ?? ''))
+      ? [{ from: offset + run.start, to: offset + run.end, raw: run.raw, style: run.style }] : [];
+    const indexed = visibleMap(run.raw);
+    if (!indexed) return [];
+    const hits = [];
+    for (const match of indexed.text.matchAll(new RegExp('(?=(' + pattern + '))', 'gu'))) {
+      const at = match.index;
+      const end = at + match[1].length - 1;
+      const beginToken = indexed.positions[at], endToken = indexed.positions[end];
+      if (indexed.positions[at - 1] === beginToken || indexed.positions[end + 1] === endToken) continue;
+      const base = offset + run.start;
+      hits.push({ from: base + beginToken.start, to: base + endToken.end,
+        raw: run.raw.slice(beginToken.start, endToken.end), style: defaultInlineStyle });
+      if (hits.length > 1) break;
+    }
+    return hits;
+  });
+}
+
+export function safeTextContext(rows, line) {
+  const prefix = rows.slice(0, line - 1).map(({ code }) => code).join('\n');
+  const env = [];
+  let braces = 0;
+  let display = false;
+  for (const match of prefix.matchAll(/\\(begin|end)\s*\{([^{}]+)\}|\\([()[\]])|\\[^a-z]|\\[a-z]+|\$\$?|[{}]/gi)) {
+    const [token, kind, name, math] = match;
+    if (kind === 'begin') env.push(name);
+    else if (kind === 'end' && env.at(-1) === name) env.pop();
+    else if (math) display = math === '[' || math === '(';
+    else if (token === '$' || token === '$$') display = !display;
+    else if (token === '{') braces++;
+    else if (token === '}') braces--;
+  }
+  return !display && !braces && env.every((name) => !/^(?:verbatim|lstlisting|minted|equation|align|gather|multline|math|displaymath|tikzpicture|cases)/i.test(name));
+}
+
+export function mappedTextLine(rows, line) {
+  const row = rows[line - 1];
+  if (!row) return 0;
+  // TeX can attribute paragraph glyphs to the line that ends it.
+  const boundary = /^\s*\\par\b/.test(row.code) ||
+    /^\s*(?:\\(?:clearpage|cleardoublepage|newpage|end\s*\{[^{}]+\}|\[|begin\s*\{(?:equation|align|alignat|flalign|gather|multline|displaymath|eqnarray)\*?\}))?\s*$/.test(row.code);
+  return line - Number(boundary);
+}
+
+export function visualStyleTarget(files, first, last, selected, { renderedApostrophe = false } = {}) {
+  if (!selected.trim() || selected.length > 2500 || !first.length || !last.length) return null;
+  const pattern = selectionPattern(selected, renderedApostrophe);
+  const matches = new Map();
+  const parsed = new Map();
+  for (const start of nearbySource(first)) {
+    const source = files[start.path];
+    if (typeof source !== 'string') continue;
+    if (!parsed.has(start.path)) parsed.set(start.path, sourceLines(source));
+    const rows = parsed.get(start.path);
+    const startLine = mappedTextLine(rows, start.line);
+    if (!startLine || !safeTextContext(rows, startLine)) continue;
+    for (const end of nearbySource(last)) {
+      if (end.path !== start.path) continue;
+      const endLine = mappedTextLine(rows, end.line);
+      if (endLine < startLine || endLine > startLine + 12) continue;
+      let ranges;
+      if (endLine === startLine) ranges = visualRanges(source, startLine, rows);
+      else {
+        const lines = rows.slice(startLine - 1, endLine);
+        if (lines.some(({ code, raw }) => code !== raw || !code.trim())) continue;
+        ranges = [{ raw: lines.map(({ raw }) => raw).join('\n'), from: lines[0].start }];
+      }
+      for (const range of ranges) {
+        if (range.raw.length > 12_000) continue;
+        for (const found of styleMatches(range.raw, range.from, pattern)) {
+          matches.set(start.path + ':' + found.from + ':' + found.to, { ...found, path: start.path, line: startLine, text: plainText(found.raw), kind: range.kind ?? 'paragraph' });
+          if (matches.size > 1) return null;
+        }
+      }
+    }
+  }
+  return matches.values().next().value ?? null;
+}
+
+export function inlineFormat(raw, style) {
+  const size = Number(style.size);
+  if (style.size && (!Number.isFinite(size) || size < 6 || size > 48)) throw new Error('Enter a font size between 6 and 48 pt.');
+  const sizeCommand = size ? '\\fontsize{' + size + 'pt}{' + +(size * 1.2).toFixed(2) + 'pt}\\selectfont' : '';
+  const commands = [(families[style.family] || ''), (weights[style.weight] || ''), (shapes[style.shape] || ''), sizeCommand].join('');
+  return commands ? '{' + commands + ' ' + raw + '}' : raw;
+}
+
+export function assetName(name, project, category) {
+  const suffix = /\.[\w]{1,12}$/.exec(name)?.[0] || '';
+  const stem = name.slice(0, name.length - suffix.length).normalize('NFKD')
+    .replace(/[^\w.-]+/g, '-').replace(/^[.-]+|[.-]+$/g, '').slice(0, 110) || 'asset';
+  const safeName = stem + suffix;
+  const root = project.main.slice(0, project.main.lastIndexOf('/') + 1);
+  const exists = new Set(Object.keys(project.files).map((path) => path.toLowerCase()));
+  const folder = category + '/';
+  let relative = folder + safeName;
+  for (let i = 2; exists.has((root + relative).toLowerCase()); ++i) relative = folder + stem + '-' + i + suffix;
+  return { path: root + relative, relative };
+}
+
+function insertionPosition(source, location, main) {
+  const { line, before } = location ?? {};
+  const rows = sourceLines(source);
+  const begin = rows.findIndex(({ code }) => /\\begin\s*\{document\}/.test(code));
+  const end = rows.findIndex(({ code }) => /\\end\s*\{document\}/.test(code));
+  if (main && (begin === -1 || end <= begin)) throw new Error('Put \\begin{document} and \\end{document} on separate lines before inserting.');
+  if (line && line > begin + 1 && (end === -1 || line <= end) && line <= rows.length) {
+    const row = rows[line - 1];
+    const at = before ? row.start : row.start + row.raw.length;
+    const prefix = source.slice(0, at);
+    const open = [];
+    for (const [, kind, name] of prefix.split('\n').map(stripComment).join('\n').matchAll(/\\(begin|end)\s*\{([^{}]+)\}/g)) {
+      if (kind === 'begin') open.push(name);
+      else if (open.at(-1) === name) open.pop();
+    }
+    const content = row.code.replace(/^\s*\\(?:section|subsection|subsubsection)\*?\{[^{}]*}\s*$/, '');
+    if (open.every((name) => name === 'document') && (before || !/[{}\\$&]/.test(content))) return at;
+  }
+  return end >= 0 ? rows[end].start : source.length;
+}
+
+// A block launched from the PDF must never silently fall back to the end
+// of the document. Use the next line boundary even for a styled paragraph.
+export function printedInsertionLocation(project, target) {
+  if (target.kind !== 'paragraph') return null;
+  const { path, to } = target;
+  const source = project.files[path];
+  const newline = source.indexOf('\n', to);
+  const boundary = newline === -1 ? source.length : newline + 1;
+  const location = { path, line: target.line + target.raw.split('\n').length, before: true };
+  try {
+    return insertionPosition(source, location, path === project.main) === boundary ? location : null;
+  } catch {
+    return null;
+  }
+}
+
+export function assetInsertion(project, location, snippet, neededPackage) {
+  const entry = location?.path;
+  const path = entry && typeof project.files[entry] === 'string' && /\.tex$/i.test(entry) ? entry : project.main;
+  const source = project.files[path];
+  const main = project.files[project.main];
+  if (typeof main !== 'string' || typeof source !== 'string') throw new Error('Choose a main .tex document before inserting.');
+  const at = insertionPosition(source, location, path === project.main);
+  return assetInsertionAt(project, path, at, snippet, neededPackage);
+}
+
+export function assetInsertionAt(project, path, at, snippet, neededPackage) {
+  const source = project.files[path];
+  if (typeof source !== 'string' || !Number.isInteger(at) || at < 0 || at > source.length)
+    throw new Error('The source insertion position is no longer available.');
+  const changes = { [path]: [{ from: at, to: at, insert: '\n\n' + snippet.trim() + '\n\n' }] };
+  const line = source.slice(0, at).split('\n').length + 2;
+  return withPreamblePackages(project, { path, line, changes }, neededPackage);
+}
+
+export function preamblePackagePatch(project, neededPackage, { afterPackages = false, verifiedMissing = false } = {}) {
+  if (!neededPackage) return null;
+  const main = project.files[project.main];
+  const code = literalSource(main);
+  let classEnd;
+  let preambleEnd;
+  for (const command of sourceCommands(code)) {
+    if (command.name === 'documentclass' && classEnd === undefined && atDocumentLevel(code, command.from)) {
+      const options = texGroup(code, command.to, '[', ']');
+      classEnd = texGroup(code, options?.to ?? command.to)?.to;
+    }
+    if (command.name === 'begin' && texGroup(code, command.to)?.text === 'document' && atDocumentLevel(code, command.from)) {
+      preambleEnd = command.from;
+      break;
+    }
+  }
+  const preamble = code.slice(0, preambleEnd);
+  const loaded = preamblePackages(preamble);
+  const missing = neededPackage.split(',').filter((name) => verifiedMissing || !loaded.has(name));
+  if (!missing.length) return null;
+  if (classEnd === undefined) throw new Error('Add a document class before inserting the required package.');
+  const rowBreak = main.indexOf('\n', classEnd);
+  const rowEnd = rowBreak === -1 ? main.length : rowBreak;
+  const splitLine = Boolean(code.slice(classEnd, rowEnd).trim());
+  let begin = splitLine ? classEnd : rowEnd;
+  let insert = '\n\\usepackage{' + missing.join(',') + '}' + (splitLine ? '\n' : '');
+  if (afterPackages) {
+    if (preambleEnd === undefined) throw new Error('Add a document body before inserting the required package.');
+    const lineStart = main.lastIndexOf('\n', preambleEnd - 1) + 1;
+    const sharesLine = Boolean(code.slice(lineStart, preambleEnd).trim());
+    begin = sharesLine ? preambleEnd : lineStart;
+    const nextBreak = main.indexOf('\n', preambleEnd);
+    const openingLineEnd = nextBreak === -1 ? lineStart - 1 : nextBreak;
+    const newline = main[openingLineEnd - 1] === '\r' ? '\r\n' : '\n';
+    insert = (sharesLine ? newline : '') + '\\usepackage{' + missing.join(',') + '}' + newline;
+  }
+  return { patch: { from: begin, to: begin, insert }, packages: missing };
+}
+
+export function withPreamblePackages(project, plan, neededPackage, options) {
+  const planned = preamblePackagePatch(project, neededPackage, options);
+  if (!planned) return plan;
+  const { patch } = planned;
+  const before = plan.path === project.main && patch.from <= plan.changes[plan.path][0].from;
+  const changes = { ...plan.changes, [project.main]: [...(plan.changes[project.main] || []), patch] };
+  return { ...plan, changes, line: plan.line + (before ? patch.insert.split('\n').length - 1 : 0) };
+}
+
+export function figureCaptionSource(value, mode = 'text') {
+  if (mode === 'text') return texEscape(value);
+  if (mode !== 'latex') throw new Error('Choose plain text or LaTeX for the figure caption.');
+  const source = String(value).trim().replace(/\r?\n/g, ' ');
+  let braces = 0;
+  for (const token of source.matchAll(/\\.|[{}%]/g)) {
+    if (token[0] === '%') throw new Error('Escape percent signs as \\% in a LaTeX caption.');
+    if (token[0] === '{') braces++;
+    if (token[0] === '}' && --braces < 0) throw new Error('Balance braces in the LaTeX caption before applying.');
+  }
+  if (braces) throw new Error('Balance braces in the LaTeX caption before applying.');
+  return source;
+}
+
+export function figureSource(relative, caption, label, width, { captionMode = 'text', fitPage = false } = {}) {
+  const content = caption ? figureCaptionSource(caption, captionMode) : '';
+  return ['\\begin{figure}[htbp]', '  \\centering',
+    '  \\includegraphics[width=' + width + '\\linewidth' + (fitPage ? ',height=0.75\\textheight,keepaspectratio' : '') + ']{' + relative + '}',
+    content && captionMode === 'latex' ? '  % Strata LaTeX caption' : '',
+    content ? '  \\caption{' + content + '}' : '',
+    label ? '  \\label{' + label + '}' : '', '\\end{figure}'].filter(Boolean).join('\n');
+}
+
+export function tableColumns(columns, fit, grid, alignment, proportions) {
+  const equal = grid ? '(\\linewidth-\\arrayrulewidth)/' + columns + '-\\arrayrulewidth' : '\\linewidth/' + columns;
+  const formats = Array.from({ length: columns }, (_, index) => {
+    const direction = alignment?.[index] ?? 'l';
+    if (!fit) return direction;
+    const share = proportions?.[index]?.toFixed(3);
+    const unit = share ? share + '\\linewidth' + (grid ? '-' + share + '\\arrayrulewidth-\\arrayrulewidth' : '') : equal;
+    const column = 'p{\\dimexpr' + unit + '-2\\tabcolsep\\relax}';
+    if (direction === 'l') return column;
+    return '>{\\' + (direction === 'c' ? 'centering' : 'raggedleft') + '\\arraybackslash}' + column;
+  });
+  return grid ? '|' + formats.join('|') + '|' : formats.join('');
+}
+
+function tableCells(row, fit) {
+  const kind = fit ? 'paragraph' : 'cell';
+  return row.map((text) => literalReplacement({ kind }, text));
+}
+
+export function preparedTableRow(cells) {
+  return '  ' + cells.join(' & ') + ' \\\\';
+}
+
+export function tableRowSource(row, fit) {
+  return preparedTableRow(tableCells(row, fit));
+}
+
+export function tableRules(grid, booktabs) {
+  return booktabs && !grid ? { top: '  \\toprule', middle: '  \\midrule', bottom: '  \\bottomrule' }
+    : { top: '  \\hline', middle: '  \\hline', bottom: '  \\hline' };
+}
+
+export function tabularLines(rows, columns, header, grid = false, booktabs = false) {
+  const { top, middle, bottom } = tableRules(grid, booktabs);
+  const headerEnd = Number(header) - 1;
+  const body = rows.flatMap((row, index) => [
+    preparedTableRow(row),
+    ...(index < rows.length - 1 && (grid || index === headerEnd) ? [middle] : []),
+  ]);
+  return ['  \\begin{tabular}{' + columns + '}', top, ...body, bottom, '  \\end{tabular}'];
+}
+
+export function tableSource(rows, caption, label, header, fit = false, grid = false, sourceNote = '', booktabs = false) {
+  return ['\\begin{table}[htbp]', '  \\centering',
+    caption ? '  \\caption{' + texEscape(caption) + '}' : '',
+    label ? '  \\label{' + label + '}' : '',
+    sourceNote && '  ' + sourceNote,
+    ...tabularLines(rows.map((row) => tableCells(row, fit)), tableColumns(rows[0].length, fit, grid), header, grid, booktabs),
+    '\\end{table}'].filter(Boolean).join('\n');
+}
+
+export function sameGeneratedText(canonical, saved) {
+  return canonical === saved || canonical.replace(/\\text(?:bar|less|greater)\{\}/g, (command) => decodeTokens.get(command)) === saved;
+}
+
+export function generatedTable(files, { path, line }) {
+  const source = files[path];
+  if (typeof source !== 'string') return null;
+  const rows = sourceLines(source);
+  const first = rows.slice(0, line).findLastIndex(({ raw }) => raw === '\\begin{table}[htbp]');
+  if (first < 0) return null;
+  const last = rows.findIndex(({ raw }, index) => index > first && raw === '\\end{table}');
+  if (last < line - 1) return null;
+  const table = rows.slice(first, last + 1);
+  const begin = table.findIndex(({ raw }) => /^  \\begin\{tabular\}\{.+\}$/.test(raw));
+  const end = table.findIndex(({ raw }) => raw === '  \\end{tabular}');
+  if (begin < 2 || end <= begin + 2) return null;
+  const format = /^  \\begin\{tabular\}\{(.+)\}$/.exec(table[begin].raw)[1];
+  const border = format.startsWith('|');
+  const fit = /^(\|)?p\{/.test(format);
+  const body = table.slice(begin + 1, end);
+  const data = body.filter(({ raw }) => / \\\\$/.test(raw))
+    .map((row) => cellRanges(row).map(({ raw }) => raw.trim() ? cellText(raw.trim()) : ''));
+  if (!data.length || data.length > tableRowLimit || !data[0].length || data[0].length > tableColumnLimit ||
+    data.some((row) => row.length !== data[0].length || row.some((cell) => cell === null))) return null;
+  const captionLine = table.slice(2, begin).find(({ raw }) => raw.startsWith('  \\caption{'));
+  const caption = captionLine ? plainText(captionLine.raw.slice(11, -1)) : '';
+  const labelLine = table.slice(2, begin).find(({ raw }) => raw.startsWith('  \\label{'));
+  const label = labelLine ? labelLine.raw.slice(9, -1) : '';
+  const booktabs = !border && body[0]?.raw === '  \\toprule';
+  const header = data.length > 1 && body[2]?.raw === tableRules(border, booktabs).middle;
+  const from = rows[first].start;
+  const to = rows[last].start + rows[last].raw.length;
+  // The generated form can be rebuilt without discarding a hand-written command or custom layout.
+  if (caption === null || label && !/^[\w:.-]+$/.test(label) ||
+    !sameGeneratedText(tableSource(data, caption, label, header, fit, border, '', booktabs), source.slice(from, to))) return null;
+  return { path, line: first + 1, last: last + 1, from, to, rows: data, caption, label, header, fit, border,
+    ...(booktabs && { booktabs }) };
+}
+
+export function renderedStructureAt(files, candidates, read) {
+  const nearby = candidates.filter(({ vertical, horizontal, left, right }) =>
+    vertical <= 2.5 && horizontal <= 1.5 && right - left >= 8).slice(0, 8);
+  if (!nearby.length) return null;
+  const first = read(files, nearby[0]);
+  if (!first) return null;
+  for (const candidate of nearby.slice(1)) {
+    if (candidate.path === first.path && candidate.line >= first.line && candidate.line <= first.last) continue;
+    const other = read(files, candidate);
+    if (other) return null;
+  }
+  return first;
+}
+
+export function generatedTableAt(files, candidates) {
+  return renderedStructureAt(files, candidates, generatedTable);
+}
+
+export function referenceDefinitions(files, { positions = false } = {}) {
+  const output = [];
+  for (const [path, data] of Object.entries(files)) {
+    if (typeof data !== 'string') continue;
+    const kind = /\.bib$/i.test(path) ? 'cite' : 'ref';
+    const rows = sourceLines(data);
+    if (kind === 'cite') {
+      let line = 1;
+      for (const { key, from, to } of bibliographyKeys(data)) {
+        while (line < rows.length && rows[line].start <= from) line++;
+        output.push({ kind, name: key, path, line, ...(positions ? { from, to } : {}) });
+      }
+      continue;
+    }
+    const code = literalSource(data);
+    let index = 0;
+    for (const command of sourceCommands(code)) {
+      if (command.name !== 'label') continue;
+      const argument = texGroup(code, command.to);
+      if (!argument || !/^[^{}\\\s]+$/.test(argument.text)) continue;
+      while (rows[index + 1]?.start <= command.from) index++;
+      output.push({ kind, name: argument.text, path, line: index + 1, ...(positions ? { from: command.from, to: argument.to } : {}) });
+    }
+  }
+  return output;
+}
+
+export function findReferences(files) {
+  const used = new Set();
+  return referenceDefinitions(files).filter(({ kind, name }) => {
+    const key = kind + ':' + name;
+    if (used.has(key)) return false;
+    used.add(key);
+    return true;
+  });
+}
+
+function headingArgument(code, command) {
+  const starred = code[command.to] === '*';
+  const at = command.to + Number(starred);
+  const shortTitle = texGroup(code, at, '[', ']');
+  return { starred, group: texGroup(code, shortTitle?.to ?? at) };
+}
+
+export const sectionLevels = ['part', 'chapter', 'section', 'subsection', 'subsubsection', 'paragraph', 'subparagraph'];
+
+export function* headingSpans(source, code = literalSource(source)) {
+  let line = 1;
+  let lineStart = 0;
+  let newline = source.indexOf('\n');
+  let skip = 0;
+  for (const command of sourceCommands(code)) {
+    if (command.from < skip) continue;
+    const declaration = texDeclaration(code, command);
+    if (declaration) {
+      skip = declaration.to;
+      continue;
+    }
+    if (!sectionLevels.includes(command.name)) continue;
+    const { starred, group } = headingArgument(code, command);
+    if (!group) continue;
+    skip = group.to;
+    while (newline !== -1 && newline < command.from) {
+      line++;
+      lineStart = newline + 1;
+      newline = source.indexOf('\n', lineStart);
+    }
+    yield { line, column: command.from - lineStart + 1, type: command.name, title: sourceTitle(group.text), starred,
+      from: command.from, to: group.to, titleFrom: group.start, titleTo: group.end };
+  }
+}
+
+export function outline(source, { positions = false } = {}) {
+  return [...headingSpans(source)]
+    .filter(({ type }) => /^(?:chapter|section|subsection|subsubsection)$/.test(type))
+    .map(({ line, column, type, title }) => ({ line, type, title, ...(positions && { column }) }));
+}
+
+export function sourceTitle(source, depth = 0) {
+  let text = source.replace(formattingGroup, (_, commands, value) => value);
+  if (depth < 8) {
+    const changes = [];
+    let skip = 0;
+    for (const command of sourceCommands(text)) {
+      if (command.from < skip || !/^(?:textbf|textit|textsl|textsc|textnormal|textrm|textsf|texttt|emph|underline|mbox)$/.test(command.name)) continue;
+      const group = texGroup(text, command.to);
+      if (group) { changes.push({ from: command.from, to: group.to, text: sourceTitle(group.text, depth + 1) }); skip = group.to; }
+    }
+    for (const change of changes.reverse()) text = text.slice(0, change.from) + change.text + text.slice(change.to);
+  }
+  return plainText(text) ?? text;
+}

@@ -1,0 +1,32 @@
+.latex-file-access .dialog-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+  overflow-wrap: anywhere;
+}
+.latex-file-access .dialog-heading,
+.latex-file-access .dialog-body > p { margin: 0; }
+.latex-access-file {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 9px;
+  background: var(--latex-panel);
+  border: 1px solid var(--latex-divider);
+}
+.latex-access-file > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  line-height: 1.45;
+}
+.latex-access-file svg { flex: none; }
+.latex-access-file bdi { flex: 1 1 9rem; font-weight: 600; }
+.latex-access-file span { color: var(--latex-muted); font-size: 12px; }
+.latex-access-file [data-visible="true"] { color: var(--latex-accent); }
+.latex-access-file [data-visible="false"] { color: var(--latex-info-ink); }
+.latex-access-file [role="status"]:empty { display: none; }
+.latex-file-access .button { white-space: normal; min-height: 36px; height: auto; }
+.latex-file-access summary { cursor: pointer; font-weight: 600; color: var(--latex-accent); }
+.latex-file-access details p { margin-block: 9px 0; line-height: 1.55; color: var(--latex-muted); }

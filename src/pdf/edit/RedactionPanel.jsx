@@ -1,0 +1,166 @@
+import { useMemo, useState } from 'react';
+import { Scan, Search, X } from 'lucide-react';
+import { useLanguage } from '../../shared/locale.jsx';
+import { Button, IconButton, Loader, Pagination, number } from '../../shared/ui.jsx';
+import { pageSelection, pastePageRange } from '../delivery.js';
+import { redactionMatches, redactionTerms } from './redaction.js';
+import { MatchSnippet, useEditTextSearch } from './text-search.jsx';
+
+const defaults = { matchCase: false, wholeWord: false, regex: false, ignoreWhitespace: false, ignoreAccents: true };
+const resultsPerPage = 16;
+const markText = (mark) => mark.match?.snippet?.match ?? mark.match?.term;
+const clampMargin = (value) => Math.min(60, Math.max(0, Number(value) || 0));
+
+export function RedactionPanel({ active, doc, pages, marks, drawing, focus, busy, draw, show, update, review }) {
+  const { t } = useLanguage();
+  const [terms, setTerms] = useState('');
+  const [range, setRange] = useState('');
+  const [options, setOptions] = useState(defaults);
+  const [margin, setMargin] = useState(0);
+  const [resultOffset, setResultOffset] = useState(0);
+  const [markOffset, setMarkOffset] = useState(0);
+  const { value, pending, progress, error, search, clear } = useEditTextSearch(doc);
+  const results = useMemo(() => redactionMatches(value?.matches ?? [], pages), [value, pages]);
+  const byId = useMemo(() => new Map(marks.map((mark) => [mark.id, mark])), [marks]);
+  const allowed = useMemo(() => range.trim() && pageSelection(range, pages.length, pages.length), [range, pages.length]);
+  const scoped = useMemo(() => {
+    if (!allowed) return range.trim() ? [] : results;
+    const included = new Set(allowed);
+    return results.filter((result) => included.has(result.page + 1));
+  }, [results, range, allowed]);
+  const offset = Math.min(resultOffset, Math.max(0, Math.floor((scoped.length - 1) / resultsPerPage) * resultsPerPage));
+  const marksOffset = Math.min(markOffset, Math.max(0, Math.floor((marks.length - 1) / resultsPerPage) * resultsPerPage));
+  const missing = useMemo(() => {
+    if (!value) return [];
+    const found = new Set(value.matches.filter(({ segments }) => segments.length).map(({ term }) => term));
+    return redactionTerms(terms, options).map(({ text }) => text).filter((term) => !found.has(term));
+  }, [value, terms, options]);
+  const current = focus && byId.get(focus.id);
+  const coveredPages = new Set(marks.map(({ page }) => page)).size;
+
+  function pageLabel(index) {
+    return t('第 ' + number(index + 1) + ' 页', 'Page ' + number(index + 1));
+  }
+  function find(event) {
+    event.preventDefault();
+    show(null);
+    setResultOffset(0);
+    void search(redactionTerms(terms, options));
+  }
+  function configure(key, checked) {
+    setOptions({ ...options, [key]: checked });
+    clear();
+  }
+  function markResult(result, checked) {
+    if (checked) {
+      const mark = { ...result, margin };
+      update((previous) => [...previous, mark]);
+      show(mark);
+    } else update((previous) => previous.filter(({ id }) => id !== result.id));
+  }
+  function markAll() {
+    const added = scoped.filter(({ id }) => !byId.has(id)).map((mark) => ({ ...mark, margin }));
+    update((previous) => [...previous, ...added]);
+    if (added.length) show(added[0]);
+  }
+
+  if (!active) return null;
+  return <section className="pdf-tool-section redaction-panel" aria-label={t('永久隐去工作区', 'Redaction workspace')}>
+    <h3>{t('永久隐去', 'Redact content')}</h3>
+    <Button icon={Scan} disabled={busy} aria-pressed={drawing} onClick={draw}>
+      {drawing ? t('结束框选', 'Finish marking areas') : t('在页面上框选', 'Mark an area')}
+    </Button>
+    {drawing && <p>{t('在页面上拖出矩形，可连续标记多个区域。', 'Drag a rectangle on the page. You can mark several areas.')}</p>}
+    <form className="redaction-search" onSubmit={find}>
+      <label className="field">{t('要查找的词或短语', 'Words or phrases to find')}
+        <textarea rows={3} value={terms} placeholder={t('每行一项', 'One per line')}
+          onChange={(event) => { clear(); setTerms(event.target.value); }} /></label>
+      <details><summary>{t('搜索选项', 'Search options')}</summary>
+        <div className="redaction-flags">
+          {[
+            ['matchCase', t('区分大小写', 'Match case')],
+            ['wholeWord', t('仅匹配完整词', 'Whole words')],
+            ['regex', t('正则表达式', 'Regular expressions')],
+            ...(options.regex ? [] : [
+              ['ignoreWhitespace', t('忽略词内空格（OCR）', 'Ignore OCR spacing')],
+              ['ignoreAccents', t('忽略重音', 'Ignore accents')],
+            ]),
+          ].map(([key, label]) => <label key={key}><input type="checkbox" checked={options[key]}
+            onChange={(event) => configure(key, event.target.checked)} />{label}</label>)}
+        </div>
+      </details>
+      <Button icon={Search} type="submit" variant="primary" disabled={busy || pending || !terms.trim()}>{t('查找', 'Find matches')}</Button>
+    </form>
+    {pending && <div className="redaction-progress">
+      <Loader value={progress && (progress.term - 1) * progress.totalPages + progress.pages}
+        max={progress && progress.terms * progress.totalPages}>{progress ? t('第 ' + number(progress.term) + ' / ' + number(progress.terms) + ' 项 · 已查 ' + number(progress.pages) + ' 页',
+        'Term ' + number(progress.term) + ' of ' + number(progress.terms) + ' · ' + number(progress.pages) + ' pages checked') :
+        t('正在查找…', 'Finding matches…')}</Loader>
+      <Button onClick={clear}>{t('停止查找', 'Stop search')}</Button>
+    </div>}
+    {error && <p className="error-text" role="alert">{error}</p>}
+    {value && <div className="redaction-matches">
+      <div className="redaction-fields">
+        <label className="field">{t('筛选页码', 'Filter by pages')}
+          <input value={range} onPaste={pastePageRange} aria-invalid={Boolean(range.trim() && !allowed)}
+            placeholder={t('全部页面', 'All pages')}
+            onChange={(event) => { setRange(event.target.value); setResultOffset(0); }} /></label>
+        <label className="field">{t('新标记的边缘余量（点）', 'New mark margin (pt)')}
+          <input type="number" min="0" max="60" value={margin} onChange={(event) => setMargin(clampMargin(event.target.value))} /></label>
+      </div>
+      <div className="redaction-scan-margin">
+        <p>{t('扫描字迹可能超出 OCR 位置，请核对范围。', 'Scan ink can extend beyond OCR boxes. Check the coverage.')}</p>
+        <Button onClick={() => setMargin(14)}>{t('为新标记留出扫描余量', 'Use scan margin for new marks')}</Button>
+      </div>
+      {range.trim() && !allowed && <p className="error-text" role="status">{t('请输入有效页码，例如 1、3–5。', 'Enter a valid range, such as 1, 3-5.')}</p>}
+      <div className="redaction-list-heading">
+        <strong role="status">{t(number(scoped.length) + ' 个匹配', number(scoped.length) + (scoped.length === 1 ? ' match' : ' matches'))}</strong>
+        <Button disabled={busy || !scoped.some(({ id }) => !byId.has(id))} onClick={markAll}>{t('标记全部匹配', 'Mark all matches')}</Button>
+      </div>
+      {missing.length > 0 && <p role="alert">
+        {t('没有匹配', 'No matches')} · <bdi>{missing.slice(0, 5).join(', ')}{missing.length > 5 && '…'}</bdi>{' '}
+        {t('某些文字可能被拆分或存为图像。请检查页面并手动标记区域。', 'Some words may be split or stored as images. Check these pages and mark areas manually.')}
+      </p>}
+      {scoped.length ? <div className="redaction-list">
+        {scoped.slice(offset, offset + resultsPerPage).map((result) => <div className="redaction-row" key={result.id}>
+          <input type="checkbox" checked={byId.has(result.id)} disabled={busy}
+            aria-label={t('标记 ' + markText(result) + ' · ' + pageLabel(result.page), 'Mark ' + markText(result) + ' · ' + pageLabel(result.page))}
+            onChange={(event) => markResult(result, event.target.checked)} />
+          <button type="button" aria-pressed={focus?.id === result.id} onClick={() => show(byId.get(result.id) ?? { ...result, margin })}>
+            <strong>{pageLabel(result.page)}</strong><span><MatchSnippet match={result.match} find={result.match.term} /></span>
+          </button>
+        </div>)}
+      </div> : !range.trim() && <p>{t('没有可搜索的匹配。可在页面上框选，或先制作可搜索副本。', 'No searchable matches. Mark an area or make a searchable copy first.')}</p>}
+      {scoped.length > resultsPerPage && <Pagination offset={offset} total={scoped.length} size={resultsPerPage}
+        onChange={setResultOffset} countLabel={t('个匹配', 'matches')} />}
+    </div>}
+    <div className="redaction-queue">
+      <div className="redaction-list-heading">
+        <strong role="status">{t(number(marks.length) + ' 处标记 · ' + number(coveredPages) + ' 页',
+          number(marks.length) + (marks.length === 1 ? ' mark · ' : ' marks · ') + number(coveredPages) + (coveredPages === 1 ? ' page' : ' pages'))}</strong>
+        {marks.length > 0 && <Button disabled={busy} onClick={() => { update([]); show(null); }}>{t('清除全部', 'Clear marks')}</Button>}
+      </div>
+      {marks.length > 0 && <div className="redaction-list">
+        {marks.slice(marksOffset, marksOffset + resultsPerPage).map((mark) => <div className="redaction-row" key={mark.id}>
+          <button type="button" aria-pressed={focus?.id === mark.id} onClick={() => show(mark)}>
+            <strong>{pageLabel(mark.page)}</strong><span>{markText(mark) ?? t('框选区域', 'Marked area')}</span>
+          </button>
+          <IconButton icon={X} disabled={busy} label={t('移除此标记', 'Remove this mark')} onClick={() => {
+            update((previous) => previous.filter(({ id }) => id !== mark.id));
+            if (focus?.id === mark.id) show(null);
+          }} />
+        </div>)}
+      </div>}
+      {marks.length > resultsPerPage && <Pagination offset={marksOffset} total={marks.length} size={resultsPerPage}
+        onChange={setMarkOffset} countLabel={t('个标记', 'marks')} />}
+      {current?.match && <label className="field">{t('此标记的边缘余量（点）', 'Selected mark margin (pt)')}
+        <input type="number" min="0" max="60" value={current.margin} onChange={(event) => {
+          const value = clampMargin(event.target.value);
+          update((previous) => previous.map((mark) => mark.id === current.id ? { ...mark, margin: value } : mark));
+        }} /></label>}
+    </div>
+    {marks.length > 0 && <div className="redaction-footer">
+      <Button variant="primary" disabled={busy || pending} onClick={review}>{t('检查隐去副本', 'Review redacted copy')}</Button>
+    </div>}
+  </section>;
+}

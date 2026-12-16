@@ -1,0 +1,106 @@
+.latex-review-decision-card {
+  display: grid;
+  min-inline-size: 0;
+  gap: 9px;
+  border-block-start: 1px solid var(--border);
+  padding-block: 9px 1px;
+  overflow-wrap: anywhere;
+}
+.latex-review-decision-heading {
+  display: flex;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: .92em;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.latex-review-decision-card p { margin: 0; }
+.latex-review-agreement, .latex-review-differences, .latex-review-recommendations, .latex-review-choices,
+.latex-review-verdict, .latex-review-decision-form { display: grid; gap: 5px; min-inline-size: 0; }
+.latex-review-agreement {
+  padding: 7px 9px;
+  border-inline-start: 2px solid var(--accent);
+  background: var(--selected);
+  color: var(--accent);
+}
+.latex-review-agreement ul { margin: 0; padding-inline-start: 1rem; }
+.latex-review-compare { min-inline-size: 0; }
+.latex-review-compare > summary { color: var(--accent); cursor: pointer; }
+.latex-review-receipt-heading { display: flex; flex-wrap: wrap; gap: 3px 8px; color: var(--accent); }
+.latex-review-choices { padding-block: 5px; }
+.latex-review-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 5px 7px;
+  padding-block: 9px;
+  border-block-end: 1px solid var(--border);
+}
+.latex-review-choice-copy > p:first-child { font-weight: 600; }
+.latex-review-choice-letter {
+  display: grid;
+  place-items: center;
+  min-inline-size: 1.4em;
+  min-block-size: 1.4em;
+  border-radius: 50%;
+  background: var(--latex-warning-background);
+  color: var(--latex-warning-ink);
+}
+.latex-review-choice > .button {
+  max-inline-size: 6em;
+  justify-self: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 4px 6px;
+  min-block-size: 30px;
+  background: var(--selected);
+  color: var(--accent);
+  border-color: transparent;
+}
+.latex-review-choice > .button:hover:not(:disabled) { border-color: var(--accent); }
+.latex-review-reply-excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.latex-review-verdict, .latex-review-decision-form {
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.latex-review-verdict > p { white-space: pre-wrap; }
+.latex-review-decision-form label { display: grid; gap: 4px; }
+.latex-review-decision-form textarea { min-inline-size: 0; inline-size: 100%; resize: vertical; }
+.latex-review-new-replies { color: var(--latex-warning-ink); font-size: .9em; }
+.latex-review-decision-card .latex-link-button { justify-self: start; text-align: start; overflow-wrap: anywhere; }
+.latex-review-choice-copy { display: grid; min-inline-size: 0; gap: 3px; }
+.latex-review-decision-form:focus-visible, .latex-review-decision-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.latex-earlier-decision {
+  padding: 7px 9px;
+  border-inline-start: 2px solid var(--accent);
+  background: var(--selected);
+  overflow-wrap: anywhere;
+}
+.latex-earlier-decision > summary { cursor: pointer; font-weight: 600; }
+.latex-earlier-decision > p { margin-block: 6px; }
+.latex-earlier-decision > textarea { inline-size: 100%; min-inline-size: 0; resize: vertical; }
+
+.latex-review-recommendations > div { display: grid; gap: 5px; padding-block-end: 4px; }
+.latex-review-recommendation-author, .latex-review-choice-author {
+  display: flex;
+  align-items: baseline;
+  gap: 1px 7px;
+  min-inline-size: 0;
+  flex-wrap: wrap;
+  font-size: .93em;
+}
+.latex-review-recommendation-author .latex-review-endorsement { margin-block: 0; }
+.latex-review-recommendations .latex-review-reply-excerpt { font-size: 1.06em; line-height: 1.5; }
+.latex-review-unselected > summary, .latex-review-task-actions > summary { cursor: pointer; color: var(--muted); }
+.latex-review-unselected > div, .latex-review-task-actions > div { padding-block-start: 6px; }
+.latex-review-unselected > div { padding-inline-start: 8px; border-inline-start: 2px solid var(--border); }
+.latex-review-unselected p { white-space: pre-wrap; }
+.latex-review-recent-comment { background: var(--panel); padding: 7px; border-radius: 7px; }
+.latex-review-recent-comment p { margin-block: 4px 0; }
+.latex-cloud-thread:has(> .latex-cloud-discussion-details[open]) > .latex-review-recent-comment { display: none; }

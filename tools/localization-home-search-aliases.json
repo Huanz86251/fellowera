@@ -1,0 +1,483 @@
+{
+  "fr": {
+    "pdf-to-jpg": [
+      "PDF en JPEG"
+    ],
+    "latex-templates": [
+      "modèle LaTeX IEEE à deux colonnes"
+    ],
+    "excel-viewer": [
+      "exporter une plage de cellules Excel en PDF"
+    ],
+    "json-viewer": [
+      "fichier JSON ouvrir",
+      "ouvrir un fichier JSON",
+      "fichier JSON en Excel",
+      "convertir un fichier JSON en Excel"
+    ]
+  },
+  "it": {
+    "pdf-to-jpg": [
+      "PDF in JPEG"
+    ],
+    "latex-templates": [
+      "modello LaTeX IEEE a due colonne"
+    ],
+    "excel-viewer": [
+      "esportare un intervallo di celle Excel in PDF"
+    ],
+    "json-viewer": [
+      "file JSON come si apre",
+      "come aprire un file JSON"
+    ]
+  },
+  "pl": {
+    "pdf-to-jpg": [
+      "PDF na JPEG"
+    ],
+    "latex-templates": [
+      "dwukolumnowy szablon LaTeX IEEE"
+    ],
+    "excel-viewer": [
+      "eksport zakresu komórek Excela do PDF"
+    ],
+    "json-viewer": [
+      "plik JSON jak otworzyć",
+      "jak otworzyć plik JSON"
+    ]
+  },
+  "ar": {
+    "pdf-to-jpg": [
+      "تحويل PDF إلى JPEG"
+    ],
+    "latex-templates": [
+      "قالب LaTeX IEEE بعمودين"
+    ],
+    "excel-viewer": [
+      "تصدير نطاق خلايا Excel إلى PDF"
+    ]
+  },
+  "he": {
+    "pdf-to-jpg": [
+      "המרת PDF ל־JPEG"
+    ],
+    "latex-templates": [
+      "תבנית LaTeX של IEEE בשני טורים"
+    ],
+    "excel-viewer": [
+      "ייצוא טווח תאים מ־Excel ל־PDF"
+    ]
+  },
+  "de": {
+    "pdf-to-jpg": [
+      "PDF in JPEG umwandeln",
+      "PDF-Seiten als JPEG speichern"
+    ],
+    "latex-templates": [
+      "IEEE-Vorlage für LaTeX mit zwei Spalten",
+      "IEEEtran-Vorlage für LaTeX-Artikel"
+    ],
+    "json-viewer": [
+      "JSON Datei öffnen",
+      "Wie öffne ich eine JSON Datei"
+    ]
+  },
+  "nl": {
+    "pdf-to-jpg": [
+      "PDF naar JPEG omzetten",
+      "PDF-pagina’s opslaan als JPEG"
+    ],
+    "latex-templates": [
+      "LaTeX-sjabloon met twee kolommen voor IEEE",
+      "IEEEtran-sjabloon voor een artikel in LaTeX"
+    ],
+    "json-viewer": [
+      "JSON bestand openen",
+      "hoe open ik een JSON bestand"
+    ]
+  },
+  "vi": {
+    "pdf-to-jpg": [
+      "chuyển PDF sang JPEG",
+      "lưu trang PDF dưới dạng ảnh JPEG"
+    ],
+    "latex-templates": [
+      "mẫu LaTeX IEEE hai cột",
+      "mẫu bài báo IEEEtran bằng LaTeX"
+    ],
+    "json-viewer": [
+      "file JSON mở bằng gì",
+      "mở tệp JSON"
+    ]
+  },
+  "uk": {
+    "pdf-to-jpg": [
+      "перетворити PDF на JPEG",
+      "зберегти сторінки PDF як JPEG"
+    ],
+    "latex-templates": [
+      "двоколонковий шаблон IEEE для LaTeX",
+      "шаблон статті IEEEtran у LaTeX"
+    ]
+  },
+  "sw": {
+    "pdf-to-jpg": [
+      "badili PDF kuwa JPEG",
+      "hifadhi kurasa za PDF kama picha za JPEG"
+    ],
+    "latex-templates": [
+      "kiolezo cha LaTeX cha IEEE chenye safu wima mbili",
+      "kiolezo cha makala cha IEEEtran katika LaTeX"
+    ]
+  },
+  "ja": {
+    "pdf-to-jpg": [
+      "PDFをJPEGに変換"
+    ],
+    "latex-templates": [
+      "IEEE 2段組 LaTeX テンプレート"
+    ],
+    "json-validator": [
+      "JSON SchemaでJSONを検証"
+    ],
+    "jsonl-viewer": [
+      "JSONL ファイル",
+      "JSONLファイル"
+    ],
+    "pdf-to-text": [
+      "PDF をテキスト化する方法",
+      "PDFをテキスト化する方法"
+    ],
+    "ocr-pdf": [
+      "スキャンした PDF テキスト化"
+    ]
+  },
+  "ko": {
+    "pdf-to-jpg": [
+      "PDF를 JPEG로 변환"
+    ],
+    "latex-templates": [
+      "IEEE 2단 LaTeX 템플릿"
+    ],
+    "json-validator": [
+      "JSON Schema로 JSON 검증"
+    ],
+    "jsonl-viewer": [
+      "JSONL 파일 열기",
+      "JSONL 파일 뷰어",
+      "JSONL 파일 보기"
+    ]
+  },
+  "th": {
+    "pdf-to-jpg": [
+      "แปลง PDF เป็น JPEG"
+    ],
+    "latex-templates": [
+      "เทมเพลต LaTeX สองคอลัมน์สำหรับ IEEE"
+    ],
+    "json-validator": [
+      "ตรวจสอบ JSON ด้วย JSON Schema"
+    ]
+  },
+  "hi": {
+    "pdf-to-jpg": [
+      "PDF को JPEG में बदलें"
+    ],
+    "latex-templates": [
+      "IEEE के लिए दो कॉलम वाला LaTeX टेम्पलेट"
+    ],
+    "json-validator": [
+      "JSON Schema से JSON की जाँच"
+    ]
+  },
+  "ta": {
+    "pdf-to-jpg": [
+      "PDF-ஐ JPEG ஆக மாற்று"
+    ],
+    "latex-templates": [
+      "IEEE இரு நெடுவரிசை LaTeX வார்ப்புரு"
+    ],
+    "json-validator": [
+      "JSON Schema மூலம் JSON-ஐச் சரிபார்"
+    ]
+  },
+  "pt-br": {
+    "search-pdf": [
+      "buscar palavra no PDF"
+    ],
+    "pdf-to-jpg": [
+      "PDF para JPEG"
+    ],
+    "latex-templates": [
+      "modelo LaTeX IEEE de duas colunas"
+    ],
+    "json-validator": [
+      "validar a sintaxe do JSON"
+    ],
+    "csv-viewer": [
+      "CSV para PDF"
+    ],
+    "ocr-pdf": [
+      "extrair texto PDF digitalizado",
+      "extrair texto de PDF digitalizado",
+      "extrair texto PDF OCR",
+      "extrair texto PDF imagem"
+    ],
+    "json-viewer": [
+      "arquivo JSON como abrir",
+      "como abrir um arquivo JSON",
+      "arquivo JSON para Excel",
+      "converter JSON para Excel"
+    ]
+  },
+  "pt-pt": {
+    "search-pdf": [
+      "procurar palavra no PDF",
+      "procurar palavra no PDF online"
+    ],
+    "pdf-to-jpg": [
+      "PDF para JPEG"
+    ],
+    "latex-templates": [
+      "modelo LaTeX IEEE de duas colunas"
+    ],
+    "json-validator": [
+      "validar a sintaxe do JSON"
+    ],
+    "csv-viewer": [
+      "CSV para PDF"
+    ]
+  },
+  "ms-my": {
+    "pdf-to-jpg": [
+      "PDF ke JPEG"
+    ],
+    "latex-templates": [
+      "templat LaTeX IEEE dua lajur"
+    ],
+    "json-validator": [
+      "semak sintaks JSON"
+    ],
+    "csv-viewer": [
+      "CSV ke PDF"
+    ]
+  },
+  "fa": {
+    "pdf-to-jpg": [
+      "تبدیل PDF به JPEG"
+    ],
+    "latex-templates": [
+      "قالب دوستونهٔ IEEE برای LaTeX"
+    ],
+    "json-validator": [
+      "بررسی خطاهای نحوی JSON"
+    ],
+    "csv-viewer": [
+      "تبدیل CSV به PDF"
+    ]
+  },
+  "es-es": {
+    "pdf-to-jpg": [
+      "PDF a JPEG",
+      "convertir páginas de un PDF a JPEG"
+    ],
+    "latex-templates": [
+      "plantilla LaTeX IEEE de dos columnas",
+      "plantilla IEEEtran a dos columnas"
+    ],
+    "split-pdf-spreads": [
+      "separar las páginas dobles de un PDF escaneado"
+    ],
+    "create-pdf-booklet": [
+      "preparar un PDF para imprimirlo como folleto a doble cara"
+    ],
+    "add-pdf-table-of-contents": [
+      "crear un índice de PDF a partir de marcadores"
+    ],
+    "csv-viewer": [
+      "convertir CSV a UTF-8"
+    ],
+    "latex-pdf-appendix": [
+      "añadir un PDF como anexo en LaTeX"
+    ],
+    "json-viewer": [
+      "archivo JSON abrir",
+      "cómo abrir un archivo JSON",
+      "archivo JSON a Excel",
+      "convertir JSON a Excel"
+    ]
+  },
+  "es-ar": {
+    "pdf-to-jpg": [
+      "PDF a JPEG",
+      "pasar páginas de un PDF a JPEG"
+    ],
+    "latex-templates": [
+      "plantilla LaTeX IEEE de dos columnas",
+      "plantilla IEEEtran en dos columnas"
+    ],
+    "split-pdf-spreads": [
+      "separar páginas enfrentadas de un PDF escaneado"
+    ],
+    "create-pdf-booklet": [
+      "armar un PDF para imprimir un cuadernillo a doble faz"
+    ],
+    "add-pdf-table-of-contents": [
+      "crear un índice de PDF a partir de marcadores"
+    ],
+    "csv-viewer": [
+      "convertir un CSV a UTF-8"
+    ],
+    "latex-pdf-appendix": [
+      "agregar un PDF como anexo en LaTeX"
+    ],
+    "ocr-pdf": [
+      "PDF OCR gratis"
+    ]
+  },
+  "fil-ph": {
+    "pdf-to-jpg": [
+      "PDF sa JPEG",
+      "i-convert ang mga pahina ng PDF sa JPEG"
+    ],
+    "latex-templates": [
+      "IEEE LaTeX template na may dalawang column",
+      "two-column na IEEEtran template"
+    ],
+    "split-pdf-spreads": [
+      "paghiwalayin ang dalawang pahinang magkatabi sa PDF scan"
+    ],
+    "create-pdf-booklet": [
+      "ihanda ang PDF para i-print bilang booklet sa magkabilang panig"
+    ],
+    "add-pdf-table-of-contents": [
+      "gumawa ng talaan ng nilalaman ng PDF mula sa mga bookmark"
+    ],
+    "csv-viewer": [
+      "i-save ang CSV bilang UTF-8"
+    ],
+    "latex-pdf-appendix": [
+      "idagdag ang PDF bilang apendiks sa LaTeX"
+    ]
+  },
+  "ru": {
+    "pdf-to-jpg": [
+      "PDF в JPEG",
+      "конвертировать страницы PDF в JPEG"
+    ],
+    "latex-templates": [
+      "двухколоночный шаблон LaTeX для IEEE",
+      "шаблон IEEEtran в две колонки"
+    ],
+    "split-pdf-spreads": [
+      "разделить развороты отсканированного PDF на отдельные страницы"
+    ],
+    "create-pdf-booklet": [
+      "подготовить PDF для двусторонней печати буклета"
+    ],
+    "add-pdf-table-of-contents": [
+      "создать оглавление PDF из закладок"
+    ],
+    "csv-viewer": [
+      "перекодировать CSV в UTF-8"
+    ],
+    "latex-pdf-appendix": [
+      "вставить PDF как приложение в LaTeX"
+    ],
+    "json-viewer": [
+      "JSON файл как открыть",
+      "как открыть файл JSON"
+    ]
+  },
+  "ur": {
+    "pdf-to-jpg": [
+      "PDF سے JPEG",
+      "PDF کے صفحات JPEG میں تبدیل کریں"
+    ],
+    "latex-templates": [
+      "IEEE کے لیے دو کالموں والا LaTeX ٹیمپلیٹ",
+      "دو کالموں والا IEEEtran ٹیمپلیٹ"
+    ],
+    "split-pdf-spreads": [
+      "اسکین شدہ PDF میں ساتھ ساتھ دو صفحے الگ کریں"
+    ],
+    "create-pdf-booklet": [
+      "PDF کو دونوں طرف چھپنے والے کتابچے کی شکل دیں"
+    ],
+    "add-pdf-table-of-contents": [
+      "PDF کے بُک مارکس سے فہرستِ مضامین بنائیں"
+    ],
+    "csv-viewer": [
+      "CSV فائل کو UTF-8 میں تبدیل کریں"
+    ],
+    "latex-pdf-appendix": [
+      "PDF کو LaTeX میں ضمیمے کے طور پر شامل کریں"
+    ]
+  },
+  "zh-hant": {
+    "pdf-to-jpg": [
+      "PDF 轉 JPEG",
+      "將 PDF 頁面另存為 JPEG"
+    ],
+    "latex-templates": [
+      "IEEE 雙欄 LaTeX 範本",
+      "IEEE 雙欄 LaTeX 模板",
+      "LaTeX 中文模板",
+      "LaTeX 中文範本"
+    ]
+  },
+  "id": {
+    "search-pdf": [
+      "cari kata di PDF"
+    ],
+    "pdf-to-jpg": [
+      "PDF ke JPEG",
+      "simpan halaman PDF sebagai JPEG"
+    ],
+    "latex-templates": [
+      "templat LaTeX IEEE dua kolom",
+      "template IEEEtran dua kolom"
+    ]
+  },
+  "tr": {
+    "pdf-to-jpg": [
+      "PDF’yi JPEG’e dönüştür",
+      "PDF sayfalarını JPEG olarak kaydet"
+    ],
+    "latex-templates": [
+      "iki sütunlu IEEE LaTeX şablonu",
+      "iki sütunlu IEEEtran makale şablonu"
+    ],
+    "json-viewer": [
+      "JSON dosyası nasıl açılır",
+      "JSON dosyasını excele çevirme",
+      "JSON dosyasını Excel’e çevirme"
+    ]
+  },
+  "bn": {
+    "pdf-to-jpg": [
+      "PDF থেকে JPEG",
+      "PDF-এর পৃষ্ঠা JPEG হিসেবে সংরক্ষণ করুন"
+    ],
+    "latex-templates": [
+      "IEEE দুই কলামের LaTeX টেমপ্লেট",
+      "IEEEtran-এর দুই কলামের LaTeX টেমপ্লেট"
+    ]
+  },
+  "zh": {
+    "jsonl-viewer": [
+      "JSONL 文件怎么打开",
+      "JSONL 文件 怎么 打开"
+    ]
+  },
+  "en": {
+    "jsonl-viewer": [
+      "JSONL file viewer",
+      "open JSONL online"
+    ],
+    "latex-zip-to-pdf": [
+      "TeX to PDF online",
+      "convert LaTeX ZIP to PDF"
+    ]
+  }
+}

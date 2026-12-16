@@ -1,0 +1,267 @@
+{
+  "conditional": [
+    "1 file changed on disk",
+    "1 blank",
+    "word",
+    "CJK character",
+    "CJK characters",
+    "formula",
+    "formulas",
+    "Show {count} more line",
+    "Show {count} more lines",
+    "{count} new warning",
+    "{count} new warnings",
+    "{count} cleared warning",
+    "{count} cleared warnings",
+    "{count} warning count changed",
+    "{count} warning counts changed",
+    "{count} reference key changed",
+    "{count} reference keys changed",
+    "{count} warning remains",
+    "{count} warnings remain",
+    "{count} change",
+    "{count} changes",
+    "{count} conflict",
+    "{count} conflicts"
+  ],
+  "references": [
+    "Equation",
+    "Other label",
+    "Reference number",
+    "Equation number in parentheses",
+    "Name and number",
+    "Name and number (capitalized)",
+    "Not compiled yet",
+    "Source changed; verify again",
+    "PDF ready; references need verification",
+    "Current build has duplicate keys",
+    "Verified against the current build"
+  ],
+  "compilerHints": [
+    "Undefined command",
+    "Check the command spelling and the packages in the preamble.",
+    "TeX found an undefined command while expanding a macro. Inspect the macro called on the reported line and its definition.",
+    "Retry with the public TeX package mirror enabled, or add the missing file to the project.",
+    "Unsupported characters",
+    "Use XeLaTeX or LuaLaTeX with a font that covers the required Unicode characters.",
+    "LuaLaTeX resources unavailable",
+    "LuaLaTeX needs its compiler resources on first use. Reconnect to this site and select Compile to retry.",
+    "Unresolved reference",
+    "Check the label, citation key or .bib file.",
+    "Unmatched structure",
+    "Check braces and environments here and on the preceding lines.",
+    "Underscore in text",
+    "Use \\_ for an underscore in prose or a filename. Put mathematical subscripts in math mode.",
+    "Ampersand outside alignment",
+    "Use \\& for a literal ampersand. In tables and aligned equations, & separates columns.",
+    "Unmatched closing brace",
+    "Look back for a missing opening brace. Remove the closing brace if it is extra.",
+    "Mismatched environment",
+    "Check the names and order of \\begin and \\end. Close any open environment before the end of the document.",
+    "Bibliography failed",
+    "pdfLaTeX and LuaLaTeX can build the bibliography from the project’s .bib files. You can also import an existing .bbl next to the main document.",
+    "Prepare the required figures or code assets before adding them to the project. Native shell commands are unavailable."
+  ],
+  "inlineMathError": [
+    "Use inline math at this location. Keep the formula inside \\(...\\) or $...$."
+  ],
+  "nativeTableErrors": [
+    "Choose a worksheet range that fits the table columns.",
+    "Keep the pasted range within this section of the long table.",
+    "The range must fit the rows of this vertically merged table.",
+    "Choose a range of unmerged cells for this paste.",
+    "Edit the cells with inline LaTeX comments individually.",
+    "The table source changed. Open it again to review.",
+    "Edit the rows of a vertically merged table in source.",
+    "Keep LaTeX expressions inside their cells. Use the grid to add or remove rows."
+  ],
+  "worksheetErrors": [
+    "This layout has custom row boundaries. To update cells, keep the manuscript order and clear row additions and removals.",
+    "The compiled rows could not preserve the selected identifiers in source.",
+    "The table row structure changed. Review the current table before refreshing its worksheet.",
+    "The linked worksheet range requires unmerged cells. Review merged cells in the table editor.",
+    "Match the identifier column in both workbooks or choose a different identifier.",
+    "Keep the linked header rows and at least one data row.",
+    "Keep at least one data row in the manuscript.",
+    "Reopen the saved worksheet range and match its columns to this table.",
+    "Match the remaining table columns or choose to keep their manuscript values.",
+    "This range would exceed the table row limit, including repeated headers and footers.",
+    "A row to remove contains LaTeX or a comment. Review its source before shortening the range.",
+    "Confirm the rows to remove first.",
+    "The linked table changed. Open it again to review the new source.",
+    "The saved worksheet range and column choices must match the reviewed values.",
+    "Choose fewer added rows or shorten the worksheet range."
+  ],
+  "archiveFallback": [
+    "Choose a project ZIP or a .tex source file.",
+    "The archive contains too many entries.",
+    "The archive contains duplicate review metadata."
+  ],
+  "projectValidation": [
+    "The project has too many files (maximum 384).",
+    "The project exceeds 96 MiB.",
+    "The project has too many folders."
+  ],
+  "remaining_reviewRetention": [
+    "This browser keeps the latest 12 applications. Download the ZIP to archive all listed receipts."
+  ],
+  "remaining_tableGridPasteLimits": [
+    "The pasted range would exceed 36 rows or 10 columns.",
+    "The pasted range would exceed 240 rows or 10 columns."
+  ],
+  "remaining_nativeTablePasteLimits": [
+    "The pasted range would exceed 36 rows.",
+    "The pasted range would exceed 240 rows."
+  ],
+  "remaining_worksheetRangeLimits": [
+    "Enter a range inside the worksheet, such as A1:D10. Choose up to 36 rows and 10 columns.",
+    "Enter a range inside the worksheet, such as A1:D10. Choose up to 36 rows and 64 columns.",
+    "Enter a range inside the worksheet, such as A1:D10. Choose up to 240 rows and 10 columns.",
+    "Enter a range inside the worksheet, such as A1:D10. Choose up to 240 rows and 64 columns."
+  ],
+  "remaining_archiveFallback": [
+    "Use a relative project path without empty folders or parent segments."
+  ],
+  "remaining_archiveDependencyFallback": [
+    "File format is not recognized",
+    "End of central directory not found"
+  ],
+  "remaining_nativeTableRowLimits": [
+    "Keep between 1 and 36 table rows.",
+    "Keep between 1 and 240 table rows."
+  ],
+  "evidence_citationRelationship": [
+    "The passage supports the claim",
+    "Passage located; support needs review",
+    "The passage conflicts with the claim"
+  ],
+  "evidence_citationReadStatus": [
+    "Text exceeds the page reading limit",
+    "Too many repeats. Search for a longer passage.",
+    "Text found. The page region needs review.",
+    "This PDF has switchable layers. Inspect the original.",
+    "The source revision changed"
+  ],
+  "evidence_evidenceStatus": [
+    "Calculated result",
+    "Inferred source",
+    "Carried evidence",
+    "Supports the claim",
+    "Support needs review",
+    "Conflicts with the claim"
+  ],
+  "evidence_actionState": [
+    "Available in this session",
+    "Needs permission",
+    "Needs an authorized source",
+    "Use in the workbench",
+    "Unavailable here",
+    "Planned"
+  ],
+  "evidence_singular": [
+    "1 candidate located",
+    "1 finding",
+    "1 page needs review"
+  ],
+  "evidence_actionFormat": [
+    "Current workspace",
+    "All formats",
+    "Drawings",
+    "JSON and JSONL",
+    "Workspace features"
+  ],
+  "evidence_actionLabel": [
+    "Read printed index and candidate TeX markers",
+    "Replace selected text or cell value",
+    "Format selected TeX text",
+    "Review removal of an unused bibliography entry",
+    "Review a batch of unused bibliography entries",
+    "Review ZIP with evidence"
+  ],
+  "archiveLibraryErrors": [
+    "Local file header not found",
+    "Central directory header not found",
+    "Compression method not supported",
+    "Split zip file",
+    "Invalid CRC32",
+    "End of Zip64 central directory locator not found"
+  ],
+  "localAssistantReviewers": [
+    "Local assistant · Codex",
+    "Local assistant · Claude Code",
+    "Local assistant · gemini-cli"
+  ],
+  "mathArgumentCommands": [
+    "Complete the argument for \\sqrt.",
+    "Complete the argument for \\vec.",
+    "Complete the argument for \\hat.",
+    "Complete the argument for \\widehat.",
+    "Complete the argument for \\bar.",
+    "Complete the argument for \\dot.",
+    "Complete the argument for \\ddot.",
+    "Complete the argument for \\tilde.",
+    "Complete the argument for \\widetilde.",
+    "Complete the argument for \\overline.",
+    "Complete the argument for \\underline.",
+    "Complete the argument for \\overbrace.",
+    "Complete the argument for \\underbrace.",
+    "Complete the argument for \\mathrm.",
+    "Complete the argument for \\mathbf.",
+    "Complete the argument for \\mathit.",
+    "Complete the argument for \\mathcal.",
+    "Complete the argument for \\mathbb.",
+    "Complete the argument for \\mathsf.",
+    "Complete the argument for \\mathtt.",
+    "Complete the argument for \\text.",
+    "Complete the argument for \\textnormal.",
+    "Complete the argument for \\textrm.",
+    "Complete the argument for \\textbf.",
+    "Complete the argument for \\textit.",
+    "Complete the argument for \\boxed.",
+    "Complete the argument for \\operatorname.",
+    "Complete the argument for \\frac.",
+    "Complete the argument for \\dfrac.",
+    "Complete the argument for \\tfrac.",
+    "Complete the argument for \\binom.",
+    "Complete the argument for \\dbinom.",
+    "Complete the argument for \\tbinom.",
+    "Complete the argument for \\overset.",
+    "Complete the argument for \\underset.",
+    "Complete the argument for \\stackrel."
+  ],
+  "mathShowMore": [
+    "Show 1 more",
+    "Show 2 more",
+    "Show 3 more",
+    "Show 4 more",
+    "Show 5 more",
+    "Show 6 more",
+    "Show 7 more",
+    "Show 8 more"
+  ],
+  "archiveAdditionalErrors": [
+    "Invalid uncompressed size",
+    "Entry data out of bounds",
+    "64-bit value exceeds Number.MAX_SAFE_INTEGER",
+    "Encrypted central directory is not supported",
+    "Unsafe filename",
+    "Zip64 extra field not found"
+  ],
+  "mathSearchCounts": [
+    "0 matches",
+    "1 match"
+  ],
+  "bibliographyExpressionFields": [
+    "Expand crossref to literal keys in the original file.",
+    "Expand xref to literal keys in the original file.",
+    "Expand xdata to literal keys in the original file.",
+    "Expand entryset to literal keys in the original file.",
+    "Expand related to literal keys in the original file.",
+    "Expand ids to literal keys in the original file."
+  ],
+  "singleStates": [
+    "1 issue to review",
+    "Corrected 1 occurrence. Undo reverses this correction.",
+    "1 matching page"
+  ]
+}

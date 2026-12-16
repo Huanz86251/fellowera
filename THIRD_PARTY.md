@@ -1,0 +1,18 @@
+# Third-party components and attribution
+
+The [root license](LICENSE) covers original FellowEra code. Bundled components, modified upstream files, fonts, sample documents, and test fixtures retain their respective copyrights and licenses. Keep the license notices and required source material with any redistribution. A license to the code does not grant permission to present another deployment as the official FellowEra service.
+
+| Component | License and source information |
+| --- | --- |
+| Browser TeX engines and packages | [Runtime notices](public/latex/NOTICES.md), [TeX Live materials](public/latex/notices/texlive-2026/), and the notices, source patches and archives in each [GlyphTeX release directory](public/engines/latex/) |
+| Math input | [MathLive notice](public/latex/THIRD-PARTY-MATHLIVE.txt) |
+| PDF, conversion, diagram, data and compression components | [Licenses and notices](public/licenses/), including the CCITT Group 4 code, qpdf, Pandoc and Graphviz |
+| PDF editing and signature fonts | [PDF editor fonts](public/engines/pdf-edit/) and [signature fonts](public/engines/pdf-signature/). Keep web fonts with their notices and observe the permitted uses of converted fonts. |
+| Template fonts | [Subset fonts and licenses](public/engines/latex/fonts/chinese-template-subset-v1/) |
+| PDF test documents | [veraPDF examples and attribution](tests/fixtures/pdf-preflight/README.md) and [document property fixtures](tests/fixtures/pdf-document-properties/README.md) |
+| Packages fetched by npm | [Lockfile](package-lock.json) and the license and notice files distributed with each dependency |
+| Build-time assets | [Runtime preparation](tools/latex-runtime.mjs) and [packaging logic](tools/latex-runtime-vite.mjs), including spelling dictionaries and their notices |
+
+The example signing identities under `tests/fixtures/pdf-signing/` are synthetic test fixtures. They must never be used to sign real documents or establish trust outside the test suite.
+
+The sample manuscript, walkthrough and examples use fictional research data.

@@ -1,0 +1,16 @@
+export const graphvizMessages = {
+  dotSyntax: ['无法读取 DOT 图稿。请检查图名、括号和连线写法。', 'The DOT graph could not be read. Check its name, brackets and connectors.'],
+  dotTimeout: ['布局耗时过长。请拆分源文件再试。', 'Layout took too long. Split the DOT source and try again.'],
+  dotSize: ['DOT 源文件最多 96 KB。请拆分图稿后重试。', 'DOT source can be up to 96 KB. Split the graph and try again.'],
+  dotEmpty: ['请在 DOT 源码中至少添加一个节点。', 'Add at least one node to the DOT source.'],
+  dotCapacity: ['当前画布放不下这些节点和连线。请新建空白绘图或拆分 DOT 源码。', 'These nodes and connectors need more room. Open an empty drawing or split the DOT source.'],
+  dotDepth: ['分组嵌套超过画布可支持的层级。请减少嵌套。', 'The graph has more group levels than the canvas can hold. Reduce the nesting.'],
+  dotEngine: ['图形布局工具暂不可用。请重新打开预览。', 'The graph layout tool is unavailable. Reopen the preview to try again.'],
+  dotShape: ['部分特殊形状已用可编辑的基本图形表示。', 'Some special shapes are represented by editable basic shapes.'],
+  dotAppearance: ['部分透明度、渐变、隐藏元素或箭头样式已简化。', 'Some transparency, gradients, hidden elements or arrow styles were simplified.'],
+  dotLabels: ['部分标签排版、附加标签或超长文字已简化。', 'Some label placement, auxiliary labels or long text was simplified.'],
+  dotPorts: ['部分特殊端口已连接到对应节点的边缘。', 'Some special ports were attached to their node outlines.'],
+  dotResources: ['外部图片、网页链接和自定义资源请在来源文件中查看。', 'External images, web links and custom resources can be viewed in the source file.'],
+  dotRoutes: ['部分曲线使用了简化的可编辑路线。', 'Some curves use simplified editable routes.'],
+  dotWarning: ['Graphviz 发现部分属性无法用于布局。请核对预览与原图。', 'Graphviz could not use some attributes for layout. Review the preview against your source.'],
+};

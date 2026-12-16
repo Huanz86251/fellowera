@@ -1,0 +1,49 @@
+.latex-pdf-selection-tools {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-inline-size: calc(100% - 8px);
+  border: 1px solid var(--latex-divider);
+  border-radius: 12px;
+  background: var(--latex-surface);
+  color: var(--latex-ink);
+  padding: 4px;
+  box-shadow: 0 4px 18px #0a243323, 0 1px 4px #0a243315;
+}
+.latex-pdf-selection-tools > span { height: 17px; border-inline-start: 1px solid var(--latex-divider); margin-inline: 2px; }
+.latex-pdf-selection-tools .icon-button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+  width: 30px;
+  min-width: 24px;
+  height: 30px;
+  padding: 0;
+  border-radius: 7px;
+}
+.latex-pdf-selection-tools .icon-button:is(:hover, :focus-visible, [aria-pressed=true]) {
+  color: var(--latex-accent);
+  background: var(--latex-hover);
+}
+.latex-pdf-selection-tools select { font-size: 13px; width: 68px; height: 30px; padding-block: 0; border-color: transparent; background-color: var(--latex-panel); }
+.latex-pdf-selection-tools[data-docked] {
+  top: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+}
+.latex-pdf-edit-draft { min-width: 0; }
+.latex-pdf-edit-row { display: flex; gap: 3px; }
+.latex-pdf-edit-context {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  padding: 2px 6px 5px;
+}
+.latex-pdf-edit-context q { flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.latex-pdf-edit-context span { color: var(--latex-accent); overflow-wrap: anywhere; }
+.latex-pdf-selection-tools input { min-width: 0; width: 20em; height: 30px; }

@@ -1,0 +1,302 @@
+{
+  "zh": {
+    "categories": "模板分类",
+    "starter": "入门",
+    "research": "研究",
+    "education": "教学与学习",
+    "office": "办公",
+    "documentClass": "文档类",
+    "noMatches": "没有匹配的模板。",
+    "languages": "按语言"
+  },
+  "en": {
+    "categories": "Template categories",
+    "starter": "Getting started",
+    "research": "Research",
+    "education": "Teaching and study",
+    "office": "Office",
+    "documentClass": "Document class",
+    "noMatches": "No templates match this search.",
+    "languages": "Languages"
+  },
+  "zh-hant": {
+    "categories": "範本分類",
+    "starter": "入門",
+    "research": "研究",
+    "education": "教學與學習",
+    "office": "辦公",
+    "documentClass": "文件類別",
+    "noMatches": "沒有符合搜尋條件的範本。",
+    "languages": "依語言"
+  },
+  "fr": {
+    "categories": "Catégories de modèles",
+    "starter": "Premiers pas",
+    "research": "Recherche",
+    "education": "Enseignement et études",
+    "office": "Bureautique",
+    "documentClass": "Classe du document",
+    "noMatches": "Aucun modèle ne correspond à cette recherche.",
+    "languages": "Langues"
+  },
+  "es-es": {
+    "categories": "Categorías de plantillas",
+    "starter": "Primeros pasos",
+    "research": "Investigación",
+    "education": "Enseñanza y estudio",
+    "office": "Oficina",
+    "documentClass": "Clase de documento",
+    "noMatches": "Ninguna plantilla coincide con la búsqueda.",
+    "languages": "Idiomas"
+  },
+  "es-ar": {
+    "categories": "Categorías de plantillas",
+    "starter": "Primeros pasos",
+    "research": "Investigación",
+    "education": "Enseñanza y estudio",
+    "office": "Oficina",
+    "documentClass": "Clase de documento",
+    "noMatches": "Ninguna plantilla coincide con la búsqueda.",
+    "languages": "Idiomas"
+  },
+  "pt-pt": {
+    "categories": "Categorias de modelos",
+    "starter": "Primeiros passos",
+    "research": "Investigação",
+    "education": "Ensino e estudo",
+    "office": "Escritório",
+    "documentClass": "Classe de documento",
+    "noMatches": "Nenhum modelo corresponde à pesquisa.",
+    "languages": "Idiomas"
+  },
+  "pt-br": {
+    "categories": "Categorias de modelos",
+    "starter": "Primeiros passos",
+    "research": "Pesquisa",
+    "education": "Ensino e estudo",
+    "office": "Escritório",
+    "documentClass": "Classe do documento",
+    "noMatches": "Nenhum modelo corresponde à busca.",
+    "languages": "Idiomas"
+  },
+  "vi": {
+    "categories": "Danh mục mẫu",
+    "starter": "Bắt đầu",
+    "research": "Nghiên cứu",
+    "education": "Giảng dạy và học tập",
+    "office": "Văn phòng",
+    "documentClass": "Lớp tài liệu",
+    "noMatches": "Không có mẫu nào khớp với tìm kiếm này.",
+    "languages": "Ngôn ngữ"
+  },
+  "fil-ph": {
+    "categories": "Mga kategorya ng template",
+    "starter": "Pagsisimula",
+    "research": "Pananaliksik",
+    "education": "Pagtuturo at pag-aaral",
+    "office": "Opisina",
+    "documentClass": "Klase ng dokumento",
+    "noMatches": "Walang template na tumutugma sa paghahanap na ito.",
+    "languages": "Mga wika"
+  },
+  "ms-my": {
+    "categories": "Kategori templat",
+    "starter": "Mula di sini",
+    "research": "Penyelidikan",
+    "education": "Pengajaran dan pembelajaran",
+    "office": "Pejabat",
+    "documentClass": "Kelas dokumen",
+    "noMatches": "Tiada templat yang sepadan dengan carian ini.",
+    "languages": "Bahasa"
+  },
+  "ar": {
+    "categories": "فئات القوالب",
+    "starter": "البدء",
+    "research": "البحث العلمي",
+    "education": "التدريس والدراسة",
+    "office": "مكتبي",
+    "documentClass": "فئة المستند",
+    "noMatches": "لا توجد قوالب تطابق هذا البحث.",
+    "languages": "اللغات"
+  },
+  "de": {
+    "categories": "Vorlagenkategorien",
+    "starter": "Erste Schritte",
+    "research": "Forschung",
+    "education": "Lehre und Studium",
+    "office": "Büro",
+    "documentClass": "Dokumentklasse",
+    "noMatches": "Keine Vorlage entspricht dieser Suche.",
+    "languages": "Sprachen"
+  },
+  "it": {
+    "categories": "Categorie di modelli",
+    "starter": "Primi passi",
+    "research": "Ricerca",
+    "education": "Didattica e studio",
+    "office": "Ufficio",
+    "documentClass": "Classe del documento",
+    "noMatches": "Nessun modello corrisponde alla ricerca.",
+    "languages": "Lingue"
+  },
+  "ja": {
+    "categories": "テンプレートの分類",
+    "starter": "はじめに",
+    "research": "研究",
+    "education": "教育・学習",
+    "office": "事務",
+    "documentClass": "文書クラス",
+    "noMatches": "検索条件に一致するテンプレートがありません。",
+    "languages": "言語別"
+  },
+  "ko": {
+    "categories": "템플릿 분류",
+    "starter": "시작하기",
+    "research": "연구",
+    "education": "교육 및 학습",
+    "office": "사무",
+    "documentClass": "문서 클래스",
+    "noMatches": "검색 조건과 일치하는 템플릿이 없습니다.",
+    "languages": "언어별"
+  },
+  "hi": {
+    "categories": "टेम्पलेट श्रेणियाँ",
+    "starter": "शुरू करें",
+    "research": "शोध",
+    "education": "शिक्षण और अध्ययन",
+    "office": "कार्यालय",
+    "documentClass": "दस्तावेज़ वर्ग",
+    "noMatches": "इस खोज से मेल खाने वाला कोई टेम्पलेट नहीं मिला।",
+    "languages": "भाषाएँ"
+  },
+  "id": {
+    "categories": "Kategori templat",
+    "starter": "Memulai",
+    "research": "Riset",
+    "education": "Pengajaran dan belajar",
+    "office": "Kantor",
+    "documentClass": "Kelas dokumen",
+    "noMatches": "Tidak ada templat yang cocok dengan pencarian ini.",
+    "languages": "Bahasa"
+  },
+  "ru": {
+    "categories": "Категории шаблонов",
+    "starter": "Начало работы",
+    "research": "Исследования",
+    "education": "Преподавание и учёба",
+    "office": "Офис",
+    "documentClass": "Класс документа",
+    "noMatches": "По этому запросу шаблоны не найдены.",
+    "languages": "Языки"
+  },
+  "th": {
+    "categories": "หมวดหมู่เทมเพลต",
+    "starter": "เริ่มต้นใช้งาน",
+    "research": "การวิจัย",
+    "education": "การสอนและการเรียน",
+    "office": "งานสำนักงาน",
+    "documentClass": "คลาสเอกสาร",
+    "noMatches": "ไม่พบเทมเพลตที่ตรงกับการค้นหานี้",
+    "languages": "ภาษา"
+  },
+  "tr": {
+    "categories": "Şablon kategorileri",
+    "starter": "Başlarken",
+    "research": "Araştırma",
+    "education": "Öğretim ve çalışma",
+    "office": "Ofis",
+    "documentClass": "Belge sınıfı",
+    "noMatches": "Bu aramayla eşleşen şablon yok.",
+    "languages": "Diller"
+  },
+  "nl": {
+    "categories": "Sjablooncategorieën",
+    "starter": "Aan de slag",
+    "research": "Onderzoek",
+    "education": "Onderwijs en studie",
+    "office": "Kantoor",
+    "documentClass": "Documentklasse",
+    "noMatches": "Geen sjablonen komen overeen met deze zoekopdracht.",
+    "languages": "Talen"
+  },
+  "pl": {
+    "categories": "Kategorie szablonów",
+    "starter": "Pierwsze kroki",
+    "research": "Badania",
+    "education": "Nauczanie i nauka",
+    "office": "Biuro",
+    "documentClass": "Klasa dokumentu",
+    "noMatches": "Żaden szablon nie pasuje do wyszukiwania.",
+    "languages": "Języki"
+  },
+  "uk": {
+    "categories": "Категорії шаблонів",
+    "starter": "Початок роботи",
+    "research": "Дослідження",
+    "education": "Викладання та навчання",
+    "office": "Офіс",
+    "documentClass": "Клас документа",
+    "noMatches": "За цим запитом шаблонів не знайдено.",
+    "languages": "Мови"
+  },
+  "bn": {
+    "categories": "টেমপ্লেটের বিভাগ",
+    "starter": "শুরু করুন",
+    "research": "গবেষণা",
+    "education": "শিক্ষাদান ও অধ্যয়ন",
+    "office": "অফিস",
+    "documentClass": "নথির ক্লাস",
+    "noMatches": "এই অনুসন্ধানের সঙ্গে মেলে এমন কোনো টেমপ্লেট নেই।",
+    "languages": "ভাষা"
+  },
+  "fa": {
+    "categories": "دسته‌بندی الگوها",
+    "starter": "شروع کار",
+    "research": "پژوهش",
+    "education": "آموزش و مطالعه",
+    "office": "اداری",
+    "documentClass": "کلاس سند",
+    "noMatches": "هیچ الگویی با این جست‌وجو مطابقت ندارد.",
+    "languages": "زبان‌ها"
+  },
+  "ur": {
+    "categories": "ٹیمپلیٹ کے زمرے",
+    "starter": "شروع کریں",
+    "research": "تحقیق",
+    "education": "تدریس اور مطالعہ",
+    "office": "دفتر",
+    "documentClass": "دستاویز کی کلاس",
+    "noMatches": "اس تلاش سے کوئی ٹیمپلیٹ نہیں ملا۔",
+    "languages": "زبانیں"
+  },
+  "he": {
+    "categories": "קטגוריות תבניות",
+    "starter": "צעדים ראשונים",
+    "research": "מחקר",
+    "education": "הוראה ולימוד",
+    "office": "משרד",
+    "documentClass": "מחלקת מסמך",
+    "noMatches": "לא נמצאו תבניות התואמות לחיפוש.",
+    "languages": "שפות"
+  },
+  "sw": {
+    "categories": "Aina za violezo",
+    "starter": "Hatua za mwanzo",
+    "research": "Utafiti",
+    "education": "Ufundishaji na masomo",
+    "office": "Ofisi",
+    "documentClass": "Darasa la hati",
+    "noMatches": "Hakuna violezo vinavyolingana na utafutaji huu.",
+    "languages": "Lugha"
+  },
+  "ta": {
+    "categories": "வார்ப்புரு வகைகள்",
+    "starter": "தொடங்குதல்",
+    "research": "ஆராய்ச்சி",
+    "education": "கற்பித்தலும் படிப்பும்",
+    "office": "அலுவலகம்",
+    "documentClass": "ஆவண வகுப்பு",
+    "noMatches": "இந்தத் தேடலுடன் பொருந்தும் வார்ப்புருக்கள் இல்லை.",
+    "languages": "மொழிகள்"
+  }
+}

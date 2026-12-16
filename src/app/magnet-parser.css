@@ -1,0 +1,12 @@
+.magnet-parser { display: grid; gap: 10px; margin-block: 18px; }
+.magnet-parser label { display: grid; gap: 5px; font-weight: 600; }
+.magnet-parser textarea { width: 100%; padding: 9px; resize: vertical; font-family: var(--mono); }
+.magnet-parser .button { min-height: 44px; }
+.magnet-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.magnet-result { display: grid; gap: 9px; min-width: 0; }
+.magnet-result > div { padding-block: 7px; border-block-start: 1px solid #dce7de; }
+.magnet-result dt { margin-block-end: 5px; font-weight: 650; }
+.magnet-result dd { overflow-wrap: anywhere; }
+.magnet-result code { display: block; unicode-bidi: isolate; }
+.magnet-address .button { margin-block-start: 6px; }
+.magnet-address [role=status]:not(:empty) { margin-inline-start: 8px; }

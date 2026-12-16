@@ -1,0 +1,24 @@
+.pdf-page-jump { min-width: 0; }
+.pdf-page-jump-entry { display: flex; align-items: stretch; gap: 7px; min-width: 0; }
+.pdf-page-jump-entry input { flex: 1; min-width: 0; width: 100%; }
+.pdf-page-jump-entry button { flex: none; }
+.pdf-page-jump-hint { margin: 6px 0 8px; color: #506458; line-height: 1.45; font-size: 13px; }
+.pdf-page-jump-hint.error-text { color: #973e2d; }
+.pdf-page-matches ul { display: grid; gap: 5px; padding: 0; margin: 7px 0; list-style: none; }
+.pdf-page-matches .button { width: 100%; min-height: 38px; display: flex; justify-content: space-between; text-align: start; }
+.pdf-page-matches .button bdi { min-width: 0; overflow-wrap: anywhere; }
+.pdf-page-matches .button span { flex: none; font-size: 13px; color: #526a5c; }
+.pdf-location-target { display: inline-flex; align-items: center; gap: 5px; min-width: 0; min-height: 27px; padding: 2px 6px;
+  border: 1px solid #cbdacc; border-radius: 6px; background: #fff; color: inherit; text-align: start; font: inherit; cursor: pointer; }
+.pdf-location-target:hover { background: #e6f0e8; }
+.pdf-location-target > :is(span,svg) { flex: none; }
+.pdf-location-label { min-width: 0; max-width: min(42vw,340px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: #2c5c44; font-weight: 650; }
+.pdf-location-jump .pdf-page-jump-entry input { min-height: 42px; font-size: 16px; }
+.edit-pages .pdf-page-jump { padding-inline: 0; }
+.edit-pages .pdf-page-jump-hint, .edit-pages .pdf-page-matches { margin-inline: 7px; }
+.edit-pages .edit-page-input .pdf-page-jump-entry { width: 100%; }
+@media (max-width: 630px) {
+  .pdf-location-target { min-height: 36px; }
+  .pdf-location-jump .pdf-page-jump-entry :is(input, button), .pdf-location-jump .pdf-page-matches .button { min-height: 44px; }
+}

@@ -1,0 +1,196 @@
+import { normalizeDecimalText, normalizeDigits } from './locale-number.js';
+
+export const delimitedSampleBytes = 65_536;
+export const delimitedCellTextLimit = 1_000_000;
+export const delimitedColumnLimit = 16_384;
+export const excelCellTextLimit = 32_767;
+
+export class DelimitedColumnLimitError extends Error {}
+
+const groupedDot = /^[+-]?(?:0|[1-9]\d*|[1-9]\d{0,2}(?:,\d{3})+)(?:\.\d+)?$/u;
+const groupedComma = /^[+-]?(?:0|[1-9]\d*|[1-9]\d{0,2}(?:\.\d{3})+)(?:,\d+)?$/u;
+
+const literalNumberCharacters = /^[+.,eE0-9-]+$/u;
+const literalNumber = /^[+-]?((?:0|[1-9]\d*)(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/u;
+
+function checkedSpreadsheetNumber(raw, coefficient = raw) {
+  const significant = coefficient.replace(/[^0-9]/gu, '').replace(/^0+/u, '');
+  const number = Number(raw);
+  if (significant.length > 15 || !Number.isFinite(number) || (significant && Math.abs(number) < 1e-307)) return null;
+  return String(number);
+}
+
+export function spreadsheetNumber(text, decimal) {
+  let trimmed = text.trim().replace(/^−/u, '-').replace(/[٠-٩۰-۹]/gu, normalizeDigits);
+  const arabicSeparators = /[٫٬]/u.test(trimmed);
+  if (arabicSeparators) {
+    if (/[.,]/u.test(trimmed)) return null;
+    trimmed = trimmed.replaceAll('٬', ',').replaceAll('٫', '.');
+  }
+  const comma = !arabicSeparators && decimal === ',';
+  const grouping = comma ? '.' : ',';
+  // PDF text extraction may normalize visible thousands separators to spaces.
+  const value = trimmed.includes(grouping) ? trimmed : trimmed.replace(/[ \u00a0\u202f]/gu, grouping);
+  if (!(comma ? groupedComma : groupedDot).test(value)) return null;
+  const ungrouped = value.replaceAll(grouping, '');
+  const normalized = comma ? ungrouped.replace(',', '.') : ungrouped;
+  return checkedSpreadsheetNumber(normalized);
+}
+
+export function spreadsheetNumberLiteral(text, decimal = '.') {
+  // Keep literal numeric syntax; compatibility glyphs and grouping punctuation can change its meaning.
+  if (!literalNumberCharacters.test(text)) return null;
+  const normalized = normalizeDecimalText(text, decimal);
+  const match = literalNumber.exec(normalized);
+  return match ? checkedSpreadsheetNumber(normalized, match[1]) : null;
+}
+
+export const needsDelimitedLiteralProtection = (text) => /^[\s\uFEFF]*[=+@-]|^[\t\r\n]/u.test(text);
+
+// Use a spreadsheet-safe representation when converting values to delimited text.
+export function delimitedCell(value, separator = ',', protect = false, options) {
+  let text = String(value ?? '');
+  if (protect && needsDelimitedLiteralProtection(text)) text = "'" + text;
+  // Quote a literal leading U+FEFF to keep it inside the field when decoding the file.
+  // CSV readers can infer commas, tabs or semicolons as the field separator.
+  const quoted = text.startsWith('\uFEFF') || text.includes(separator) || /["\r\n]/.test(text) ||
+    (options?.quoteCsvDelimiters && /[\t,;]/.test(text));
+  return quoted ? '"' + text.replaceAll('"', '""') + '"' : text;
+}
+
+export function delimitedRecord(fields, separator = ',') {
+  // Quote a single empty field so readers retain its record.
+  return (fields.join(separator) || '""') + '\r\n';
+}
+
+export function delimitedReader(separator, consume, maxRows = 1_048_576, {
+  stripBom = true, columnLimit = delimitedColumnLimit, keepFirstColumns = columnLimit,
+} = {}) {
+  let quoted = false;
+  let quote = false;
+  let closed = false;
+  let skipLineFeed = false;
+  let started = false;
+  let value = '';
+  let row = [];
+  let rows = 0;
+  let columns = 0;
+  function cell() {
+    if (columns < keepFirstColumns) row.push(value);
+    columns++;
+    value = '';
+    closed = false;
+  }
+  function finish() {
+    cell();
+    consume(row, rows++, columns);
+    row = [];
+    columns = 0;
+  }
+  return {
+    get pendingColumns() { return columns + 1; },
+    write(text) {
+      if (!text.length) return 0;
+      const bom = stripBom && !started && text.charCodeAt(0) === 0xfeff;
+      started = true;
+      for (let i = bom ? 1 : 0; i < text.length; i++) {
+        const char = text[i];
+        if (skipLineFeed) {
+          skipLineFeed = false;
+          if (char === '\n') continue;
+        }
+        if (rows >= maxRows) return i;
+        if (quote) {
+          quote = false;
+          if (char === '"') { value += char; continue; }
+          quoted = false;
+          closed = true;
+        }
+        if (quoted) {
+          if (char === '"') quote = true;
+          else value += char;
+        } else if (char === separator) cell();
+        else if (char === '\n' || char === '\r') {
+          skipLineFeed = char === '\r';
+          finish();
+        } else if (char === '"' && !value && !closed) quoted = true;
+        else if (closed) throw new Error('A quoted field must be followed by a delimiter or a new line.');
+        else value += char;
+        if (value.length > delimitedCellTextLimit) throw new Error('A field or row exceeds the supported size.');
+        if (columns >= columnLimit) throw new DelimitedColumnLimitError('A row exceeds the supported number of columns.');
+      }
+      return text.length;
+    },
+    close() {
+      if (quoted && !quote) throw new Error('A quoted field is missing its closing quote.');
+      if (quote || closed || value || columns) finish();
+    },
+  };
+}
+
+export function readDelimited(text, separator, consume, maxRows, options) {
+  const reader = delimitedReader(separator, consume, maxRows, options);
+  const read = reader.write(text);
+  if (read === text.length) reader.close();
+  return read;
+}
+
+export function sampledRecordWidths(text, separator, complete, { includeIncompleteFirstRecord = false } = {}) {
+  const widths = [];
+  // The bounded sample can identify a delimiter even when a row is too wide for editing.
+  const reader = delimitedReader(separator, (cells, _index, columns) => {
+    if (columns > 1 || cells[0] !== '') widths.push(columns);
+  }, 8, { columnLimit: text.length + 1, keepFirstColumns: 1 });
+  try {
+    reader.write(text);
+    if (complete) reader.close();
+    // At least one delimiter has already ended a field outside quotes.
+    else if (includeIncompleteFirstRecord && !widths.length && reader.pendingColumns > 1) widths.push(reader.pendingColumns);
+  } catch { return null; }
+  return widths;
+}
+
+function pairedTsvText(bytes, offset) {
+  let units = 0;
+  let tabs = 0;
+  let breaks = 0;
+  for (let i = offset; i < (bytes.length & ~1); i += 2) {
+    if (bytes[i ^ 1] !== 0) continue;
+    const value = bytes[i];
+    if (value === 9) { tabs++; units++; }
+    else if (value === 10 || value === 13) { breaks++; units++; }
+    else if (value >= 32 && value < 127) units++;
+  }
+  return { units, tabs, breaks };
+}
+
+export function bomlessTsvEncoding(bytes, fileSize) {
+  const sample = bytes.subarray(0, delimitedSampleBytes);
+  const complete = sample.length === fileSize;
+  const pairCount = Math.floor(sample.length / 2);
+  const orders = ['utf-16le', 'utf-16be'].map((encoding, offset) => ({ encoding, ...pairedTsvText(sample, offset) }))
+    .filter(({ units, tabs, breaks }) => tabs >= 2 && breaks > 0 && (units >= 8 || complete && units === pairCount));
+  if (!orders.length) return undefined;
+  if (orders.length > 1 || fileSize % 2 || orders[0].units * 2 < pairCount) return 'unclear';
+  const { encoding } = orders[0];
+  try {
+    const text = new TextDecoder(encoding, { fatal: true }).decode(sample, { stream: !complete });
+    const widths = sampledRecordWidths(text, '\t', complete);
+    if (!text.includes('\0') && widths?.length >= 2 && widths[0] > 1 && widths.every((width) => width === widths[0])) return encoding;
+  } catch { /* Incomplete or malformed UTF-16 needs an explicit encoding. */ }
+  return 'unclear';
+}
+
+export function sniffDelimiter(text, fallback = '\t', { skipLeadingEmptyRows = false, sampleLength = delimitedSampleBytes } = {}) {
+  const scores = new Map([['\t', 0], [',', 0], [';', 0]]);
+  const sample = text.slice(0, sampleLength);
+  const records = skipLeadingEmptyRows ? sample.replace(/^\uFEFF?[\r\n]+/u, '') : sample;
+  let quoted = false;
+  for (const char of records) {
+    if (char === '"') quoted = !quoted;
+    else if (!quoted && (char === '\r' || char === '\n')) break;
+    else if (!quoted && scores.has(char)) scores.set(char, scores.get(char) + 1);
+  }
+  const [separator, count] = [...scores].sort((a, b) => b[1] - a[1])[0];
+  return count ? separator : fallback;
+}

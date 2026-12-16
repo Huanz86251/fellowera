@@ -1,0 +1,80 @@
+{
+  "zh-hant": {
+    "The source declares {engine}": "原始碼指定使用 {engine}",
+    "This document requires {engine}": "這份稿件需要 {engine}",
+    "Use {engine} for this document": "這份稿件建議使用 {engine}",
+    "Switch to {engine}": "切換至 {engine}",
+    "pdfLaTeX cannot use this CTeX font configuration": "pdfLaTeX 無法使用這份稿件的 CTeX 字型設定",
+    "XeLaTeX and LuaLaTeX can use the default CTeX fonts.": "切換至 XeLaTeX 或 LuaLaTeX 可使用 CTeX 的預設中文字型。",
+    "pdfLaTeX cannot compile these Chinese characters directly": "偵測到中文字元，pdfLaTeX 無法直接編譯",
+    "Choose a font that covers these characters, for example by configuring CTeX in the preamble.": "請選用支援這些字元的字型，例如在前置區用 CTeX 設定中文字型。",
+    "fontspec requires XeLaTeX or LuaLaTeX": "fontspec 需要 XeLaTeX 或 LuaLaTeX",
+    "xeCJK requires XeLaTeX": "xeCJK 需要 XeLaTeX",
+    "Use the engine required by the source and compile again.": "請使用原始碼所需的編譯器重新編譯。"
+  },
+  "de": {
+    "The source declares {engine}": "Der Quelltext gibt {engine} vor",
+    "This document requires {engine}": "Dieses Dokument erfordert {engine}",
+    "Use {engine} for this document": "Für dieses Dokument eignet sich {engine}",
+    "Switch to {engine}": "Zu {engine} wechseln",
+    "pdfLaTeX cannot use this CTeX font configuration": "pdfLaTeX kann diese CTeX-Schriftkonfiguration nicht verwenden",
+    "XeLaTeX and LuaLaTeX can use the default CTeX fonts.": "XeLaTeX und LuaLaTeX können die Standardschriften von CTeX verwenden.",
+    "pdfLaTeX cannot compile these Chinese characters directly": "pdfLaTeX kann diese chinesischen Zeichen nicht direkt setzen",
+    "Choose a font that covers these characters, for example by configuring CTeX in the preamble.": "Wählen Sie eine Schrift mit diesen Zeichen, etwa durch die CTeX-Konfiguration in der Präambel.",
+    "fontspec requires XeLaTeX or LuaLaTeX": "fontspec erfordert XeLaTeX oder LuaLaTeX",
+    "xeCJK requires XeLaTeX": "xeCJK erfordert XeLaTeX",
+    "Use the engine required by the source and compile again.": "Kompilieren Sie erneut mit dem vom Quelltext benötigten Compiler."
+  },
+  "es-es": {
+    "The source declares {engine}": "El código fuente indica {engine}",
+    "This document requires {engine}": "Este documento requiere {engine}",
+    "Use {engine} for this document": "Usa {engine} para este documento",
+    "Switch to {engine}": "Cambiar a {engine}",
+    "pdfLaTeX cannot use this CTeX font configuration": "pdfLaTeX no admite esta configuración de fuentes de CTeX",
+    "XeLaTeX and LuaLaTeX can use the default CTeX fonts.": "XeLaTeX y LuaLaTeX admiten las fuentes predeterminadas de CTeX.",
+    "pdfLaTeX cannot compile these Chinese characters directly": "pdfLaTeX no puede compilar directamente estos caracteres chinos",
+    "Choose a font that covers these characters, for example by configuring CTeX in the preamble.": "Elige una fuente que incluya estos caracteres. Puedes configurarla con CTeX en el preámbulo.",
+    "fontspec requires XeLaTeX or LuaLaTeX": "fontspec requiere XeLaTeX o LuaLaTeX",
+    "xeCJK requires XeLaTeX": "xeCJK requiere XeLaTeX",
+    "Use the engine required by the source and compile again.": "Usa el compilador que necesita el código fuente y vuelve a compilar."
+  },
+  "fr": {
+    "The source declares {engine}": "Le code source indique {engine}",
+    "This document requires {engine}": "Ce document requiert {engine}",
+    "Use {engine} for this document": "Utilisez {engine} pour ce document",
+    "Switch to {engine}": "Passer à {engine}",
+    "pdfLaTeX cannot use this CTeX font configuration": "pdfLaTeX ne prend pas en charge cette configuration de polices CTeX",
+    "XeLaTeX and LuaLaTeX can use the default CTeX fonts.": "XeLaTeX et LuaLaTeX peuvent utiliser les polices CTeX par défaut.",
+    "pdfLaTeX cannot compile these Chinese characters directly": "pdfLaTeX ne peut pas compiler directement ces caractères chinois",
+    "Choose a font that covers these characters, for example by configuring CTeX in the preamble.": "Choisissez une police qui contient ces caractères, par exemple en configurant CTeX dans le préambule.",
+    "fontspec requires XeLaTeX or LuaLaTeX": "fontspec requiert XeLaTeX ou LuaLaTeX",
+    "xeCJK requires XeLaTeX": "xeCJK requiert XeLaTeX",
+    "Use the engine required by the source and compile again.": "Relancez la compilation avec le moteur requis par le code source."
+  },
+  "ja": {
+    "The source declares {engine}": "ソースで {engine} が指定されています",
+    "This document requires {engine}": "この原稿には {engine} が必要です",
+    "Use {engine} for this document": "この原稿には {engine} が適しています",
+    "Switch to {engine}": "{engine} に切り替える",
+    "pdfLaTeX cannot use this CTeX font configuration": "pdfLaTeX はこの CTeX フォント設定を使用できません",
+    "XeLaTeX and LuaLaTeX can use the default CTeX fonts.": "XeLaTeX または LuaLaTeX に切り替えると、CTeX の既定フォントを使用できます。",
+    "pdfLaTeX cannot compile these Chinese characters directly": "これらの漢字は pdfLaTeX では直接コンパイルできません",
+    "Choose a font that covers these characters, for example by configuring CTeX in the preamble.": "これらの文字を含むフォントを選んでください。たとえばプリアンブルで CTeX を設定できます。",
+    "fontspec requires XeLaTeX or LuaLaTeX": "fontspec には XeLaTeX または LuaLaTeX が必要です",
+    "xeCJK requires XeLaTeX": "xeCJK には XeLaTeX が必要です",
+    "Use the engine required by the source and compile again.": "ソースで必要とされているエンジンで再コンパイルしてください。"
+  },
+  "pt-br": {
+    "The source declares {engine}": "O código-fonte indica {engine}",
+    "This document requires {engine}": "Este documento requer {engine}",
+    "Use {engine} for this document": "Use {engine} para este documento",
+    "Switch to {engine}": "Mudar para {engine}",
+    "pdfLaTeX cannot use this CTeX font configuration": "pdfLaTeX não aceita esta configuração de fontes do CTeX",
+    "XeLaTeX and LuaLaTeX can use the default CTeX fonts.": "XeLaTeX e LuaLaTeX aceitam as fontes padrão do CTeX.",
+    "pdfLaTeX cannot compile these Chinese characters directly": "pdfLaTeX não pode compilar diretamente estes caracteres chineses",
+    "Choose a font that covers these characters, for example by configuring CTeX in the preamble.": "Escolha uma fonte que inclua esses caracteres. É possível configurá-la com CTeX no preâmbulo.",
+    "fontspec requires XeLaTeX or LuaLaTeX": "fontspec requer XeLaTeX ou LuaLaTeX",
+    "xeCJK requires XeLaTeX": "xeCJK requer XeLaTeX",
+    "Use the engine required by the source and compile again.": "Compile novamente com o compilador exigido pelo código-fonte."
+  }
+}

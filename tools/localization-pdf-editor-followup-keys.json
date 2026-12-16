@@ -1,0 +1,58 @@
+{
+  "formCopyLimit": [
+    "Choose a page range or grid with up to 200 copies.",
+    "Choose a page range or grid with up to 100 copies.",
+    "Choose a page range or grid with up to 66 copies.",
+    "Choose a page range or grid with up to 50 copies.",
+    "Choose a page range or grid with up to 40 copies.",
+    "Choose a page range or grid with up to 33 copies.",
+    "Choose a page range or grid with up to 28 copies.",
+    "Choose a page range or grid with up to 25 copies.",
+    "Choose a page range or grid with up to 22 copies.",
+    "Choose a page range or grid with up to 20 copies.",
+    "Choose a page range or grid with up to 18 copies.",
+    "Choose a page range or grid with up to 16 copies.",
+    "Choose a page range or grid with up to 15 copies.",
+    "Choose a page range or grid with up to 14 copies.",
+    "Choose a page range or grid with up to 13 copies.",
+    "Choose a page range or grid with up to 12 copies.",
+    "Choose a page range or grid with up to 11 copies.",
+    "Choose a page range or grid with up to 10 copies.",
+    "Choose a page range or grid with up to 9 copies.",
+    "Choose a page range or grid with up to 8 copies.",
+    "Choose a page range or grid with up to 7 copies.",
+    "Choose a page range or grid with up to 6 copies.",
+    "Choose a page range or grid with up to 5 copies.",
+    "Choose a page range or grid with up to 4 copies.",
+    "Choose a page range or grid with up to 3 copies.",
+    "Choose a page range or grid with up to 2 copies.",
+    "Choose a page range or grid with up to 1 copies.",
+    "Choose a page range or grid with up to 0 copies."
+  ],
+  "formCopyEmpty": [
+    "Preview shows 0 placements.",
+    "Place 0 copies"
+  ],
+  "formReset": [
+    "0 fields selected",
+    "1 field selected"
+  ],
+  "formText": [
+    "1 placement",
+    "0 characters",
+    "1 character"
+  ],
+  "formDetection": [
+    "Add 1 field",
+    "Added 1 form fields."
+  ],
+  "pageImportWorksheet": [
+    "1 page"
+  ],
+  "cropDelivery": [
+    "1 page to crop.",
+    "1 cropped page · Same scale preview",
+    "Cropped 1 page.",
+    "1 crop would hide a form, link or annotation. Adjust the margins."
+  ]
+}

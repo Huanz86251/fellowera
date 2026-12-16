@@ -1,0 +1,97 @@
+.latex-project-compilation-success {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: none;
+  gap: 4px;
+  min-inline-size: 0;
+  padding: 4px 12px;
+  border-block-end: 1px solid var(--border);
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+
+.latex-project-compilation-success:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.latex-project-compilation-success p { margin: 0; font-size: 12px; line-height: 1.45; }
+.latex-project-compilation-success .button {
+  max-inline-size: 100%;
+  min-block-size: 30px;
+  padding-block: 3px;
+  white-space: normal;
+  text-align: start;
+}
+.latex-project-compilation-success .button[aria-disabled=true] { opacity: .65; }
+.latex-project-compilation-success .latex-fit-scroll { max-block-size: min(35dvh, 300px); }
+
+.latex-compilation-summary, .latex-project-compilation-success > .latex-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.latex-project-compilation-receipt {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 2px 6px;
+  color: var(--accent);
+}
+.latex-project-compilation-receipt p { font-weight: 650; }
+.latex-project-compilation-actor {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.latex-project-compilation-actor strong { min-inline-size: 0; color: var(--ink); }
+
+.latex-compilation-preference, .latex-compilation-source-notice {
+  flex: none;
+  padding: 4px 12px;
+  border-block-end: 1px solid var(--border);
+}
+.latex-compilation-preference { display: flex; }
+.latex-compilation-notify {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 30px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ink);
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .latex-project-compilation-success .button, .latex-compilation-notify { min-block-size: 44px; }
+}
+.latex-compilation-notify input {
+  flex: none;
+  appearance: none;
+  margin: 0;
+  inline-size: 28px;
+  block-size: 16px;
+  border-radius: 10px;
+  padding: 2px;
+  background: var(--muted);
+  cursor: pointer;
+}
+.latex-compilation-notify input::before {
+  content: "";
+  display: block;
+  inline-size: 12px;
+  block-size: 12px;
+  border-radius: 50%;
+  background: white;
+}
+.latex-compilation-notify input:checked { background: var(--accent); }
+.latex-compilation-notify input:checked::before { margin-inline-start: auto; }
+.latex-compilation-notify input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (forced-colors: active) {
+  .latex-compilation-notify input { appearance: auto; }
+  .latex-compilation-notify input::before { display: none; }
+}
+.latex-compilation-source-notice .button { max-inline-size: 100%; white-space: normal; text-align: start; }

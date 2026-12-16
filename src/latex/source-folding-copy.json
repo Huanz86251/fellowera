@@ -1,0 +1,242 @@
+{
+  "en": {
+    "… {count} lines …": "… {count} lines …",
+    "… {count} line …": "… {count} line …",
+    "Expand folded source": "Expand folded source",
+    "Collapse source block": "Collapse source block",
+    "Fold source block": "Fold source block",
+    "Unfold source block": "Unfold source block"
+  },
+  "zh": {
+    "… {count} lines …": "… {count} 行 …",
+    "… {count} line …": "… {count} 行 …",
+    "Expand folded source": "展开折叠的源码",
+    "Collapse source block": "折叠源码块",
+    "Fold source block": "折叠源码块",
+    "Unfold source block": "展开源码块"
+  },
+  "zh-hant": {
+    "… {count} lines …": "… {count} 行 …",
+    "… {count} line …": "… {count} 行 …",
+    "Expand folded source": "展開摺疊的原始碼",
+    "Collapse source block": "摺疊原始碼區塊",
+    "Fold source block": "摺疊原始碼區塊",
+    "Unfold source block": "展開原始碼區塊"
+  },
+  "fr": {
+    "… {count} lines …": "… {count} lignes …",
+    "… {count} line …": "… {count} ligne …",
+    "Expand folded source": "Déplier le bloc de code source",
+    "Collapse source block": "Replier le bloc de code source",
+    "Fold source block": "Replier le bloc de code source",
+    "Unfold source block": "Déplier le bloc de code source"
+  },
+  "es-es": {
+    "… {count} lines …": "… {count} líneas …",
+    "… {count} line …": "… {count} línea …",
+    "Expand folded source": "Desplegar el código plegado",
+    "Collapse source block": "Plegar el bloque de código",
+    "Fold source block": "Plegar el bloque de código",
+    "Unfold source block": "Desplegar el bloque de código"
+  },
+  "es-ar": {
+    "… {count} lines …": "… {count} líneas …",
+    "… {count} line …": "… {count} línea …",
+    "Expand folded source": "Desplegar el código plegado",
+    "Collapse source block": "Plegar el bloque de código",
+    "Fold source block": "Plegar el bloque de código",
+    "Unfold source block": "Desplegar el bloque de código"
+  },
+  "pt-pt": {
+    "… {count} lines …": "… {count} linhas …",
+    "… {count} line …": "… {count} linha …",
+    "Expand folded source": "Expandir o código recolhido",
+    "Collapse source block": "Recolher o bloco de código",
+    "Fold source block": "Recolher o bloco de código",
+    "Unfold source block": "Expandir o bloco de código"
+  },
+  "pt-br": {
+    "… {count} lines …": "… {count} linhas …",
+    "… {count} line …": "… {count} linha …",
+    "Expand folded source": "Expandir código recolhido",
+    "Collapse source block": "Recolher bloco de código",
+    "Fold source block": "Recolher bloco de código",
+    "Unfold source block": "Expandir bloco de código"
+  },
+  "vi": {
+    "… {count} lines …": "… {count} dòng …",
+    "… {count} line …": "… {count} dòng …",
+    "Expand folded source": "Mở rộng mã đã thu gọn",
+    "Collapse source block": "Thu gọn khối mã nguồn",
+    "Fold source block": "Thu gọn khối mã nguồn",
+    "Unfold source block": "Mở rộng khối mã nguồn"
+  },
+  "fil-ph": {
+    "… {count} lines …": "… {count} linya …",
+    "… {count} line …": "… {count} linya …",
+    "Expand folded source": "Ibuka ang nakatuping code",
+    "Collapse source block": "Itupi ang bloke ng code",
+    "Fold source block": "Itupi ang bloke ng code",
+    "Unfold source block": "Palawakin ang bloke ng code"
+  },
+  "ms-my": {
+    "… {count} lines …": "… {count} baris …",
+    "… {count} line …": "… {count} baris …",
+    "Expand folded source": "Kembangkan kod yang dilipat",
+    "Collapse source block": "Lipat blok kod sumber",
+    "Fold source block": "Lipat blok kod sumber",
+    "Unfold source block": "Kembangkan blok kod sumber"
+  },
+  "ar": {
+    "… {count} lines …": "… عدد الأسطر: ⁦{count}⁩ …",
+    "… {count} line …": "… ⁦{count}⁩ سطر مخفي …",
+    "Expand folded source": "توسيع كتلة الشيفرة",
+    "Collapse source block": "طي كتلة الشيفرة",
+    "Fold source block": "طي كتلة الشيفرة",
+    "Unfold source block": "توسيع كتلة الشيفرة"
+  },
+  "de": {
+    "… {count} lines …": "… {count} Zeilen …",
+    "… {count} line …": "… {count} Zeile …",
+    "Expand folded source": "Eingeklappten Quelltext ausklappen",
+    "Collapse source block": "Quelltextblock einklappen",
+    "Fold source block": "Quelltextblock einklappen",
+    "Unfold source block": "Quelltextblock ausklappen"
+  },
+  "it": {
+    "… {count} lines …": "… {count} righe …",
+    "… {count} line …": "… {count} riga …",
+    "Expand folded source": "Espandi il blocco di codice",
+    "Collapse source block": "Comprimi il blocco di codice",
+    "Fold source block": "Comprimi il blocco di codice",
+    "Unfold source block": "Espandi il blocco di codice"
+  },
+  "ja": {
+    "… {count} lines …": "… {count} 行 …",
+    "… {count} line …": "… {count} 行 …",
+    "Expand folded source": "折りたたんだソースを展開",
+    "Collapse source block": "ソースブロックを折りたたむ",
+    "Fold source block": "ソースブロックを折りたたむ",
+    "Unfold source block": "ソースブロックを展開"
+  },
+  "ko": {
+    "… {count} lines …": "… {count}줄 …",
+    "… {count} line …": "… {count}줄 …",
+    "Expand folded source": "접힌 소스 펼치기",
+    "Collapse source block": "소스 블록 접기",
+    "Fold source block": "소스 블록 접기",
+    "Unfold source block": "소스 블록 펼치기"
+  },
+  "hi": {
+    "… {count} lines …": "… {count} पंक्तियाँ …",
+    "… {count} line …": "… {count} पंक्ति …",
+    "Expand folded source": "समेटा गया सोर्स कोड खोलें",
+    "Collapse source block": "सोर्स ब्लॉक समेटें",
+    "Fold source block": "सोर्स ब्लॉक समेटें",
+    "Unfold source block": "सोर्स ब्लॉक खोलें"
+  },
+  "id": {
+    "… {count} lines …": "… {count} baris …",
+    "… {count} line …": "… {count} baris …",
+    "Expand folded source": "Perluas kode yang terlipat",
+    "Collapse source block": "Lipat blok kode sumber",
+    "Fold source block": "Lipat blok kode sumber",
+    "Unfold source block": "Perluas blok kode sumber"
+  },
+  "ru": {
+    "… {count} lines …": "… Строк: {count} …",
+    "… {count} line …": "… Строк: {count} …",
+    "Expand folded source": "Развернуть свёрнутый код",
+    "Collapse source block": "Свернуть блок кода",
+    "Fold source block": "Свернуть блок кода",
+    "Unfold source block": "Развернуть блок кода"
+  },
+  "th": {
+    "… {count} lines …": "… {count} บรรทัด …",
+    "… {count} line …": "… {count} บรรทัด …",
+    "Expand folded source": "คลี่โค้ดที่พับไว้",
+    "Collapse source block": "พับบล็อกซอร์สโค้ด",
+    "Fold source block": "พับบล็อกซอร์สโค้ด",
+    "Unfold source block": "คลี่บล็อกซอร์สโค้ด"
+  },
+  "tr": {
+    "… {count} lines …": "… {count} satır …",
+    "… {count} line …": "… {count} satır …",
+    "Expand folded source": "Daraltılmış kodu genişlet",
+    "Collapse source block": "Kaynak kod bloğunu daralt",
+    "Fold source block": "Kaynak kod bloğunu daralt",
+    "Unfold source block": "Kaynak kod bloğunu genişlet"
+  },
+  "nl": {
+    "… {count} lines …": "… {count} regels …",
+    "… {count} line …": "… {count} regel …",
+    "Expand folded source": "Ingeklapte broncode uitklappen",
+    "Collapse source block": "Broncodeblok inklappen",
+    "Fold source block": "Broncodeblok inklappen",
+    "Unfold source block": "Broncodeblok uitklappen"
+  },
+  "pl": {
+    "… {count} lines …": "… Wiersze: {count} …",
+    "… {count} line …": "… {count} ukryty wiersz …",
+    "Expand folded source": "Rozwiń blok kodu źródłowego",
+    "Collapse source block": "Zwiń blok kodu źródłowego",
+    "Fold source block": "Zwiń blok kodu źródłowego",
+    "Unfold source block": "Rozwiń blok kodu źródłowego"
+  },
+  "uk": {
+    "… {count} lines …": "… Рядків: {count} …",
+    "… {count} line …": "… Рядків: {count} …",
+    "Expand folded source": "Розгорнути згорнутий код",
+    "Collapse source block": "Згорнути блок початкового коду",
+    "Fold source block": "Згорнути блок початкового коду",
+    "Unfold source block": "Розгорнути блок початкового коду"
+  },
+  "bn": {
+    "… {count} lines …": "… {count} লাইন …",
+    "… {count} line …": "… {count} লাইন …",
+    "Expand folded source": "ভাঁজ করা কোড খুলুন",
+    "Collapse source block": "সোর্স কোডের ব্লক ভাঁজ করুন",
+    "Fold source block": "সোর্স কোডের ব্লক ভাঁজ করুন",
+    "Unfold source block": "সোর্স কোডের ব্লক খুলুন"
+  },
+  "fa": {
+    "… {count} lines …": "… ⁦{count}⁩ سطر …",
+    "… {count} line …": "… ⁦{count}⁩ سطر …",
+    "Expand folded source": "باز کردن کد جمع‌شده",
+    "Collapse source block": "جمع کردن بلوک کد منبع",
+    "Fold source block": "جمع کردن بلوک کد منبع",
+    "Unfold source block": "باز کردن بلوک کد منبع"
+  },
+  "ur": {
+    "… {count} lines …": "… ⁦{count}⁩ سطریں …",
+    "… {count} line …": "… ⁦{count}⁩ سطر …",
+    "Expand folded source": "سمٹا ہوا کوڈ پھیلائیں",
+    "Collapse source block": "سورس کوڈ کا بلاک سمیٹیں",
+    "Fold source block": "سورس کوڈ کا بلاک سمیٹیں",
+    "Unfold source block": "سورس کوڈ کا بلاک پھیلائیں"
+  },
+  "he": {
+    "… {count} lines …": "… ⁦{count}⁩ שורות …",
+    "… {count} line …": "… ⁦{count}⁩ שורה …",
+    "Expand folded source": "פתיחת מקטע קוד מקופל",
+    "Collapse source block": "קיפול מקטע קוד מקור",
+    "Fold source block": "קיפול מקטע קוד מקור",
+    "Unfold source block": "פתיחת מקטע קוד מקופל"
+  },
+  "sw": {
+    "… {count} lines …": "… Mistari: {count} …",
+    "… {count} line …": "… Mistari: {count} …",
+    "Expand folded source": "Panua msimbo uliokunjwa",
+    "Collapse source block": "Kunja sehemu ya msimbo chanzo",
+    "Fold source block": "Kunja sehemu ya msimbo chanzo",
+    "Unfold source block": "Panua sehemu ya msimbo chanzo"
+  },
+  "ta": {
+    "… {count} lines …": "… {count} வரிகள் …",
+    "… {count} line …": "… {count} வரி …",
+    "Expand folded source": "மடக்கப்பட்ட குறியீட்டை விரிக்கவும்",
+    "Collapse source block": "மூலக் குறியீட்டுத் தொகுதியை மடக்கவும்",
+    "Fold source block": "மூலக் குறியீட்டுத் தொகுதியை மடக்கவும்",
+    "Unfold source block": "மூலக் குறியீட்டுத் தொகுதியை விரிக்கவும்"
+  }
+}

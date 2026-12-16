@@ -1,0 +1,341 @@
+diff --git a/crates/glyphtex-tex-api/src/api.rs b/crates/glyphtex-tex-api/src/api.rs
+index 627e5f3..aa7ee4f 100644
+--- a/crates/glyphtex-tex-api/src/api.rs
++++ b/crates/glyphtex-tex-api/src/api.rs
+@@ -121,6 +121,10 @@ pub struct CompileOptions {
+     /// next compile reads them to converge in fewer passes.
+     pub keep_intermediates: bool,
+ 
++    /// Previous virtual output keys that should be dropped before this run.
++    /// This lets a caller regenerate index inputs while keeping reference auxiliaries.
++    pub discard_outputs: Vec<String>,
++
+     /// Keep `<jobname>.log`. On by default — the log is where diagnostics live.
+     pub keep_logs: bool,
+ 
+@@ -146,6 +150,7 @@ impl Default for CompileOptions {
+             deterministic: false,
+             build_date: None,
+             keep_intermediates: false,
++            discard_outputs: Vec::new(),
+             keep_logs: true,
+             log_level: LogLevel::default(),
+         }
+@@ -159,7 +164,9 @@ impl CompileOptions {
+             return name;
+         }
+         let base = self.entry.rsplit(['/', '\\']).next().unwrap_or(&self.entry);
+-        base.strip_suffix(".tex").unwrap_or(base)
++        base.rsplit_once('.')
++            .filter(|(_, extension)| extension.eq_ignore_ascii_case("tex"))
++            .map_or(base, |(stem, _)| stem)
+     }
+ 
+     /// Clamp nonsensical pass counts rather than rejecting them: a caller
+@@ -245,7 +252,7 @@ impl OutputKind {
+     pub fn classify(name: &str) -> Self {
+         // Checked before the extension match because SyncTeX output may arrive
+         // gzipped, as `<job>.synctex.gz`, where the extension alone says `gz`.
+-        if name.contains(".synctex") {
++        if name.ends_with(".synctex") || name.ends_with(".synctex.gz") {
+             return OutputKind::Synctex;
+         }
+         match name.rsplit('.').next() {
+@@ -288,8 +295,15 @@ pub struct CompileResult {
+     pub passes_run: u8,
+     /// Every file produced, with sizes.
+     pub outputs: Vec<OutputFile>,
++    /// File keys opened for output in this invocation.
++    /// The output map can also contain unmodified files carried over from an earlier run.
++    #[serde(default)]
++    pub written_outputs: Vec<String>,
+     /// Diagnostics parsed out of the log.
+     pub diagnostics: Vec<Diagnostic>,
++    /// Errors sent by the native XeTeX diagnostic callback, including its source context.
++    #[serde(default)]
++    pub native_errors: Vec<String>,
+     /// Files the engine asked for that were not in the virtual filesystem.
+     ///
+     /// This is the hook for on-demand package fetching: supply these via
+@@ -307,7 +321,9 @@ impl CompileResult {
+             status: CompileStatus::Failed,
+             passes_run: 0,
+             outputs: Vec::new(),
++            written_outputs: Vec::new(),
+             diagnostics: Vec::new(),
++            native_errors: Vec::new(),
+             missing_files,
+             message: Some(message.into()),
+         }
+@@ -396,3 +412,27 @@ mod tests {
+         assert_eq!(back.max_passes, 4);
+     }
+ }
++
++#[cfg(test)]
++mod job_name_tests {
++    use super::{CompileOptions, OutputKind};
++
++    #[test]
++    fn classifies_only_exact_synctex_suffixes() {
++        assert_eq!(OutputKind::classify("report.synctex-notes.pdf"), OutputKind::Pdf);
++        assert_eq!(OutputKind::classify("report.synctex-notes.log"), OutputKind::Log);
++        assert_eq!(OutputKind::classify("report.synctex-notes.synctex.gz"), OutputKind::Synctex);
++        assert_eq!(OutputKind::classify("report.synctex"), OutputKind::Synctex);
++        assert_eq!(OutputKind::classify("report.synctex.zip"), OutputKind::Other);
++    }
++
++    #[test]
++    fn derives_a_job_name_from_the_last_tex_extension() {
++        for path in ["papers/Field survey.2026.tex", r"papers\Field survey.2026.TEX"] {
++            let options = CompileOptions { entry: path.into(), ..Default::default() };
++            assert_eq!(options.resolved_jobname(), "Field survey.2026");
++        }
++        let options = CompileOptions { entry: "other.tex".into(), jobname: Some("custom.name".into()), ..Default::default() };
++        assert_eq!(options.resolved_jobname(), "custom.name");
++    }
++}
+diff --git a/crates/tectonic-wasm/src/io.rs b/crates/tectonic-wasm/src/io.rs
+index aa872e8..ee88acb 100644
+--- a/crates/tectonic-wasm/src/io.rs
++++ b/crates/tectonic-wasm/src/io.rs
+@@ -8,6 +8,7 @@
+ use std::cell::RefCell;
+ use std::collections::{BTreeSet, HashMap};
+ use std::io::{Read, Seek, SeekFrom, Write};
++use std::path::PathBuf;
+ use std::rc::Rc;
+ 
+ use tectonic_errors::Result;
+@@ -118,8 +119,10 @@ pub struct MemoryIo {
+     inputs: Rc<HashMap<String, Rc<Vec<u8>>>>,
+     outputs: Rc<RefCell<HashMap<String, Rc<Vec<u8>>>>>,
+     missing: Rc<RefCell<BTreeSet<String>>>,
++    written: Rc<RefCell<BTreeSet<String>>>,
+     primary: Option<Rc<Vec<u8>>>,
+     primary_name: String,
++    primary_path: Option<PathBuf>,
+     trace: bool,
+ }
+ 
+@@ -132,21 +135,25 @@ impl MemoryIo {
+         inputs: Rc<HashMap<String, Rc<Vec<u8>>>>,
+         outputs: Rc<RefCell<HashMap<String, Rc<Vec<u8>>>>>,
+         missing: Rc<RefCell<BTreeSet<String>>>,
++        written: Rc<RefCell<BTreeSet<String>>>,
+         trace: bool,
+     ) -> Self {
+         Self {
+             inputs,
+             outputs,
+             missing,
++            written,
+             primary: None,
+             primary_name: "texput.tex".to_owned(),
++            primary_path: None,
+             trace,
+         }
+     }
+ 
+     /// Set the document the engine starts from.
+-    pub fn set_primary(&mut self, name: impl Into<String>, data: Rc<Vec<u8>>) {
++    pub fn set_primary(&mut self, name: impl Into<String>, entry: &str, data: Rc<Vec<u8>>) {
+         self.primary_name = name.into();
++        self.primary_path = virtual_input_path(entry);
+         self.primary = Some(data);
+     }
+ 
+@@ -173,8 +180,18 @@ impl MemoryIo {
+     }
+ }
+ 
++// SyncTeX needs an absolute name for each input tag. This namespace identifies
++// the exact virtual lookup key and does not refer to the host filesystem.
++fn virtual_input_path(name: &str) -> Option<PathBuf> {
++    if name.is_empty() || name.chars().any(char::is_control) {
++        return None;
++    }
++    Some(PathBuf::from(format!("/glyphtex-vfs/{name}")))
++}
++
+ impl IoProvider for MemoryIo {
+     fn output_open_name(&mut self, name: &str) -> OpenResult<OutputHandle> {
++        self.written.borrow_mut().insert(name.to_owned());
+         OpenResult::Ok(OutputHandle::new(
+             name,
+             CaptureWriter {
+@@ -233,6 +250,36 @@ impl IoProvider for MemoryIo {
+         }
+     }
+ 
++    fn input_open_name_with_abspath(
++        &mut self,
++        name: &str,
++        status: &mut dyn StatusBackend,
++    ) -> OpenResult<(InputHandle, Option<PathBuf>)> {
++        // Generated files can shadow a project input with the same name. Do
++        // not give a generated document fragment the user's source identity.
++        let path = if self.outputs.borrow().contains_key(name) {
++            None
++        } else {
++            virtual_input_path(name)
++        };
++        match self.input_open_name(name, status) {
++            OpenResult::Ok(handle) => OpenResult::Ok((handle, path)),
++            OpenResult::Err(error) => OpenResult::Err(error),
++            OpenResult::NotAvailable => OpenResult::NotAvailable,
++        }
++    }
++
++    fn input_open_primary_with_abspath(
++        &mut self,
++        status: &mut dyn StatusBackend,
++    ) -> OpenResult<(InputHandle, Option<PathBuf>)> {
++        match self.input_open_primary(status) {
++            OpenResult::Ok(handle) => OpenResult::Ok((handle, self.primary_path.clone())),
++            OpenResult::Err(error) => OpenResult::Err(error),
++            OpenResult::NotAvailable => OpenResult::NotAvailable,
++        }
++    }
++
+     fn input_open_format(
+         &mut self,
+         name: &str,
+@@ -304,6 +351,7 @@ mod tests {
+             Rc::new(inputs),
+             Rc::new(RefCell::new(HashMap::new())),
+             Rc::new(RefCell::new(BTreeSet::new())),
++            Rc::new(RefCell::new(BTreeSet::new())),
+             false,
+         )
+     }
+diff --git a/crates/tectonic-wasm/src/session.rs b/crates/tectonic-wasm/src/session.rs
+index 38def70..a5c5ff4 100644
+--- a/crates/tectonic-wasm/src/session.rs
++++ b/crates/tectonic-wasm/src/session.rs
+@@ -3,6 +3,7 @@
+ use std::cell::RefCell;
+ use std::collections::hash_map::DefaultHasher;
+ use std::collections::{BTreeSet, HashMap};
++use std::fmt::Arguments;
+ use std::hash::{Hash, Hasher};
+ use std::rc::Rc;
+ use std::time::{Duration, SystemTime};
+@@ -11,7 +12,8 @@ use tectonic_bridge_core::{CoreBridgeLauncher, MinimalDriver};
+ use tectonic_engine_bibtex::{BibtexEngine, BibtexOutcome};
+ use tectonic_engine_xdvipdfmx::XdvipdfmxEngine;
+ use tectonic_engine_xetex::{TexEngine, TexOutcome};
+-use tectonic_status_base::NoopStatusBackend;
++use tectonic_errors::Error;
++use tectonic_status_base::{MessageKind, NoopStatusBackend, StatusBackend};
+ 
+ use glyphtex_tex_api::api::{
+     CompileOptions, CompileResult, CompileStatus, LogLevel, OutputFile, OutputFormat, OutputKind,
+@@ -30,6 +32,21 @@ const INTERMEDIATE_EXTENSIONS: &[&str] = &[
+ /// last wrote.
+ type Outputs = Rc<RefCell<HashMap<String, Rc<Vec<u8>>>>>;
+ 
++#[derive(Default)]
++struct TexStatus {
++    errors: Vec<String>,
++}
++
++impl StatusBackend for TexStatus {
++    fn report(&mut self, kind: MessageKind, args: Arguments<'_>, _error: Option<&Error>) {
++        if kind == MessageKind::Error && self.errors.len() < 32 {
++            self.errors.push(args.to_string().chars().take(32_768).collect());
++        }
++    }
++
++    fn dump_error_logs(&mut self, _output: &[u8]) {}
++}
++
+ /// A compile session: holds the virtual filesystem across compiles so repeated
+ /// builds of the same project can reuse the previous run's auxiliary files.
+ #[derive(Default)]
+@@ -98,14 +115,19 @@ impl Session {
+ 
+         // The entry document must also be readable under `<jobname>.tex`,
+         // because that is the name TeX derives from the job it is given.
++        for name in &options.discard_outputs {
++            self.last_outputs.remove(name);
++        }
+         let mut inputs = self.files.clone();
+-        inputs.insert(format!("{jobname}.tex"), Rc::clone(&entry));
++        inputs.entry(format!("{jobname}.tex")).or_insert_with(|| Rc::clone(&entry));
+ 
+         let run = Run {
+             // Carry the previous compile's auxiliary files in so cross-references
+             // can converge in one pass instead of two.
+             outputs: Rc::new(RefCell::new(self.last_outputs.clone())),
+             missing: Rc::new(RefCell::new(BTreeSet::new())),
++            written: Rc::new(RefCell::new(BTreeSet::new())),
++            native_errors: RefCell::new(Vec::new()),
+             inputs: Rc::new(inputs),
+             build_date: resolve_build_date(&options),
+             jobname,
+@@ -131,6 +153,8 @@ struct Run {
+     inputs: Rc<HashMap<String, Rc<Vec<u8>>>>,
+     outputs: Outputs,
+     missing: Rc<RefCell<BTreeSet<String>>>,
++    written: Rc<RefCell<BTreeSet<String>>>,
++    native_errors: RefCell<Vec<String>>,
+     build_date: SystemTime,
+ }
+ 
+@@ -148,6 +172,7 @@ impl Run {
+             Rc::clone(&self.inputs),
+             Rc::clone(&self.outputs),
+             Rc::clone(&self.missing),
++            Rc::clone(&self.written),
+             self.trace(),
+         )
+     }
+@@ -243,10 +268,11 @@ impl Run {
+     /// One XeTeX pass. Returns a message on failure.
+     fn tex_pass(&self) -> Result<TexOutcome, String> {
+         let mut io = self.io();
+-        io.set_primary(format!("{}.tex", self.jobname), Rc::clone(&self.entry));
++        let primary_name = format!("{}.tex", self.jobname);
++        io.set_primary(primary_name.clone(), &self.options.entry, Rc::clone(&self.entry));
+ 
+         let mut driver = MinimalDriver::new(io);
+-        let mut status = NoopStatusBackend::default();
++        let mut status = TexStatus::default();
+         let mut launcher = CoreBridgeLauncher::new(&mut driver, &mut status);
+ 
+         let mut engine = TexEngine::default();
+@@ -258,13 +284,21 @@ impl Run {
+             .initex_mode(self.options.initex)
+             .build_date(self.build_date);
+ 
+-        let result = engine.process(&mut launcher, "latex", &self.jobname);
++        // XeTeX removes the final extension from its input name. Pass the synthetic
++        // .tex name for dotted jobs so the native stem matches PDF and BibTeX output lookup.
++        let input_name = if self.jobname.rsplit(['/', '\\']).next().is_some_and(|name| name.contains('.')) {
++            &primary_name
++        } else {
++            &self.jobname
++        };
++        let result = engine.process(&mut launcher, "latex", input_name);
+ 
+         // Output handles publish on drop, so the launcher has to go before the
+         // caller inspects what this pass wrote.
+         drop(launcher);
+         drop(driver);
+ 
++        self.native_errors.replace(status.errors);
+         result.map_err(|e| format!("XeTeX failed: {e}"))
+     }
+ 
+@@ -387,7 +421,10 @@ impl Run {
+             status,
+             passes_run,
+             outputs,
++            written_outputs: self.written.borrow().iter()
++                .filter(|name| kept.contains_key(*name)).cloned().collect(),
+             diagnostics,
++            native_errors: self.native_errors.take(),
+             missing_files: self.missing.borrow().iter().cloned().collect(),
+             message,
+         };

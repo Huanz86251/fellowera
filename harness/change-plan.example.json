@@ -1,0 +1,13 @@
+{
+  "tasks": [
+    {
+      "id": "maintenance",
+      "files": [
+        "tools/project_map.py"
+      ],
+      "capabilities": [
+        "engineering.map"
+      ]
+    }
+  ]
+}

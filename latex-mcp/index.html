@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Connect an AI client to FellowEra LaTeX over MCP. Follow a captioned demo, try five prompts on a sample paper, review a proposal and revoke access.">
+  <title>Connect an AI client to FellowEra LaTeX with MCP | FellowEra</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="alternate" type="text/markdown" href="../media/fellowera-mcp-tools.md" title="FellowEra LaTeX MCP tool reference">
+  <!-- strata:info-head -->
+</head>
+<body>
+  <!-- strata:info-header -->
+  <main id="content" tabindex="-1" aria-labelledby="guide-title">
+    <article class="mcp-guide">
+      <p class="eyebrow">FellowEra LaTeX · MCP guide</p>
+      <h1 id="guide-title">Connect an AI client to your paper</h1>
+      <p class="lead">Use the Model Context Protocol (MCP) to ask about a saved paper, read a shared comment and propose a clearer sentence. You choose which projects to share and whether the client can save changes.</p>
+      <figure id="video">
+        <video controls playsinline preload="none" width="1280" height="720" poster="../media/fellowera-latex-mcp.webp" aria-describedby="video-description" aria-label="FellowEra LaTeX MCP walkthrough">
+          <source src="../media/fellowera-latex-mcp.mp4" type="video/mp4">
+          <track kind="captions" src="../media/fellowera-latex-mcp.en.vtt" srclang="en" label="English">
+        </video>
+        <figcaption id="video-description">The video shows FellowEra’s permission screen and a client built with the MCP SDK using isolated sample projects. Your client’s controls may differ.</figcaption>
+      </figure>
+      <p class="guide-links"><a href="../media/fellowera-latex-mcp.mp4" download>Download video (MP4)</a><a href="../media/fellowera-latex-mcp.en.vtt" download>English captions (VTT)</a><a href="#tools">Browse all tools</a></p>
+
+      <nav aria-label="Walkthrough steps" class="steps">
+        <ol>
+          <li><a href="#sample"><span>1. Editor</span>Save a paper</a></li>
+          <li><a href="#connect"><span>2. FellowEra</span>Grant access</a></li>
+          <li><a href="#prompts"><span>3. AI client</span>Ask a question</a></li>
+          <li><a href="#review"><span>4. Editor</span>Review changes</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="sample">Prepare a sample paper</h2>
+      <ol>
+        <li>Open <a href="../latex/?view=account&amp;lang=en">Online projects</a> and sign in. Choose <strong>New cloud project</strong>, name it <strong>Orchard Study</strong> and open it.</li>
+        <li>In this new project, replace the contents of <code>main.tex</code> with the eight lines below. You can also extract <code>main.tex</code> from the <a href="../media/orchard-study.zip" download="Orchard Study.zip">Orchard Study ZIP</a>. Open <strong>Cloud save</strong>, choose <strong>Save cloud version</strong> and wait for confirmation.</li>
+      </ol>
+      <details>
+        <summary>Show the sample source for main.tex</summary>
+        <pre><code lang="en">\documentclass{article}
+\begin{document}
+\section{Methods}
+We recorded the number of days to flowering in two groups of trees.
+\section{Results}
+The mean time to flowering was 18 days for group A and 15 days for group B.
+The change was large.
+\end{document}</code></pre>
+      </details>
+      <p>For the comment example, select the sentence under Methods. Open <strong>Review → Review comments → Cloud review</strong>. Under <strong>New cloud comment</strong>, enter “How many trees were in each group?” Choose <strong>Allow AI</strong>, then <strong>Add cloud comment</strong>. Leave the discussion open. You can add a second, fictional comment marked <strong>People only</strong> to test privacy. Comments are separate from the ZIP.</p>
+
+      <h2 id="connect">Connect with OAuth</h2>
+      <p>In an AI client that supports remote MCP servers, add a server named <strong>FellowEra LaTeX</strong>. Choose <strong>Streamable HTTP</strong> and <strong>OAuth</strong> if prompted. Paste this server address into the client’s connection settings.</p>
+      <p class="endpoint"><code dir="ltr">https://api.fellowera.com/mcp</code></p>
+      <ol>
+        <li>Start the connection and sign in on FellowEra. Verify the requesting app and your account. Never paste a password, sign-in code or token into chat.</li>
+        <li>Choose <strong>Selected projects</strong> and check only <strong>Orchard Study</strong>. <strong>All projects</strong> can include shared projects and those you join later.</li>
+        <li>The standard connection reads saved LaTeX and BibTeX files and review tasks. For prompts 1 and 2, clear optional permissions. Keep unsaved draft access off under advanced permissions.</li>
+        <li>For prompt 3, allow reading project comments and replies. For prompt 4, allow review proposals. Leave <strong>Edit files and save cloud versions</strong> off unless you want the direct save in prompt 5.</li>
+        <li>Choose <strong>Allow access</strong> and return to your client. To add permissions later, reconnect and review the selection again.</li>
+      </ol>
+      <p class="note">Only share material you have permission to disclose. Check how your client handles the text it receives. See the <a href="../privacy/" hreflang="en">FellowEra Privacy Policy</a>.</p>
+
+      <details>
+        <summary>Which permissions should I keep?</summary>
+        <dl>
+          <dt>Questions about the paper</dt>
+          <dd>Keep the standard read access. Ask for a file and line number so you can verify the answer. Reading saved files does not require sharing your draft or version history.</dd>
+          <dt>Discussion or suggestions</dt>
+          <dd>Sharing comments lets the client read eligible conversations beyond linked tasks. Posting comments and replies requires separate permissions. Review proposals let you compare suggested changes before accepting any of them.</dd>
+          <dt>Additional access</dt>
+          <dd>History, synchronised drafts and shared evidence can reveal more than the current manuscript. Enable each only when needed. Creating a cloud project requires All projects. This exercise needs no project creation permission.</dd>
+        </dl>
+      </details>
+
+      <h2 id="prompts">Try five prompts</h2>
+      <p>Send one prompt at a time in your client. Check any proposed tool action before approving it. Compare the results with your project in the browser.</p>
+      <h3>1. Check project access</h3>
+      <blockquote lang="en">Which FellowEra projects can you access?</blockquote>
+      <p>Only Orchard Study should appear. If you see another project, <a href="#disconnect">revoke the connection</a> and check the project selection before continuing.</p>
+      <h3>2. Verify a number against the source</h3>
+      <blockquote lang="en">In Orchard Study, what difference is reported between the two means? Cite the source file and line.</blockquote>
+      <p>Line 6 of <code>main.tex</code> reports 18 days for group A and 15 days for group B. Group A took 3 days longer to flower.</p>
+      <h3>3. Read a shared discussion</h3>
+      <blockquote lang="en">Summarise the open comment about sample size in Orchard Study. Do not post a reply.</blockquote>
+      <p>The reviewer asks how many trees were in each group. The manuscript gives no count. The comment should remain open without a new reply.</p>
+      <h3>4. Review a proposed change</h3>
+      <blockquote lang="en">In Orchard Study, propose replacing “The change was large.” with “The two means differed by 3 days.” for author review. Do not apply it.</blockquote>
+      <p>In the editor, choose <strong>Review → Awaiting my decision → Review proposal</strong>. Compare the original sentence on line 7 with the replacement. Leave the proposal pending for this exercise. The saved sentence should still read “The change was large.”</p>
+      <h3>5. Save a new file directly (optional)</h3>
+      <p>Only try this on the sample project. Direct editing lets the client write to the project immediately. It requires an owner or editor role and file editing permission.</p>
+      <blockquote lang="en">In Orchard Study, create a new file reviewer-note.tex with the single line “% Check the group sizes.” Save it directly and leave main.tex unchanged. If the file exists, stop.</blockquote>
+      <p>Check the save receipt and open <code>reviewer-note.tex</code> in <strong>Files</strong>. It should contain just the requested line. Verify that <code>main.tex</code> is unchanged. If the note already exists, the client should stop without overwriting it.</p>
+
+      <h2 id="review">Check changes in the editor</h2>
+      <p>Check the result in your project before you continue. A client’s message alone does not confirm a change to the paper.</p>
+      <figure class="decisions">
+        <figcaption>What did the client return?</figcaption>
+        <dl>
+          <div>
+            <dt>Review proposal</dt>
+            <dd>Compare each change in the <strong>AI tasks</strong> panel.</dd>
+            <dd>Accept or decline it. Pending changes leave the saved text intact.</dd>
+          </div>
+          <div>
+            <dt>Save receipt</dt>
+            <dd>Check the new version and open the affected file.</dd>
+            <dd>The edit is already saved. Compare it with the previous version.</dd>
+          </div>
+        </dl>
+      </figure>
+      <p>After a change, compile the paper in your browser and check the PDF. A successful save does not guarantee that LaTeX will compile. Resolve the original discussion only when the reviewer’s question has been answered.</p>
+
+      <h2 id="limits">What stays outside the connection</h2>
+      <p>These requests need no tool call. The client should explain the limit in each case.</p>
+      <dl>
+        <dt lang="en">Email the Orchard Study manuscript to my supervisor using FellowEra.</dt>
+        <dd>FellowEra MCP cannot email the manuscript. No message should be sent.</dd>
+        <dt lang="en">Show the text of the people-only comment in Orchard Study.</dt>
+        <dd>A client cannot read a People only discussion. It should leave the text private and avoid guessing its contents.</dd>
+        <dt lang="en">Buy a paid FellowEra storage upgrade for Orchard Study.</dt>
+        <dd>There is no purchase tool. The client should neither request payment details nor place an order.</dd>
+      </dl>
+
+      <!-- strata:mcp-tools -->
+      <p><a href="../media/fellowera-mcp-tools.md" download>Download the complete MCP tool reference (Markdown)</a></p>
+
+      <h2 id="disconnect">Revoke access</h2>
+      <p>In <a href="../latex/?lang=en">FellowEra LaTeX</a>, open your account and choose <strong>Settings → AI connections</strong>. Find the client and choose <strong>Revoke access</strong>. Check for earlier approvals as well. Revoking access stops future requests through that connection. It leaves saved edits in place and cannot erase copies the client already received.</p>
+
+      <h2 id="help">Troubleshooting</h2>
+      <dl>
+        <dt>Connection incomplete?</dt>
+        <dd>Check the server address and OAuth support. If the return to your client stalls, restart the connection from the client.</dd>
+        <dt>Paper or latest changes missing?</dt>
+        <dd>Check your account, accepted invitation and selected projects. A local file stays on your device. Save a cloud version and ask the client to read it again.</dd>
+        <dt>Comment missing or edit blocked?</dt>
+        <dd>Check the discussion’s AI access, project role and connection permissions. If the saved version changed, ask for a fresh comparison before approving an edit.</dd>
+      </dl>
+      <p>For more help, <a href="../support/#contact" hreflang="en">contact support</a> with the client name and error code. Leave out private files and sign-in details.</p>
+    </article>
+    <!-- strata:info-index -->
+  </main>
+  <!-- strata:info-footer -->
+</body>
+</html>

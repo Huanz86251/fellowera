@@ -1,0 +1,193 @@
+import { readCalendarText, worksheetDate } from './calendar.js';
+import { delimitedReader } from '../shared/tabular.js';
+import { createSheetProjection, numeric, worksheetWindowText } from './cells.js';
+import { workbookFileFormat, worksheetCsvPreviewLayout, worksheetCsvSampleBytes, worksheetDelimitedEncoding } from './format.js';
+import { ExcelBook } from './ooxml.js';
+import { worksheetIssue } from './diagnostics.js';
+import { biff8PrintBreaks } from './biff-print-breaks.js';
+import { biff8Workbook } from './biff-workbook.js';
+import { readBiffWorksheetFormatting } from './biff-worksheet-formatting.js';
+import { collectWorksheetMerges, worksheetMergeRange } from './merge-ranges.js';
+import { printGridIndex, printGridPosition, printGridSize, worksheetPrintLayout, worksheetPrintName } from './print-layout.js';
+import { worksheetFormatGrid } from './worksheet-formatting.js';
+
+export function previewCells({ row, column, rows, columns, fullText }, totalRows, totalColumns, value) {
+  return { row, column, totalRows, totalColumns, cells: Array.from({ length: Math.max(1, Math.min(rows, totalRows - row)) }, (_, r) =>
+    Array.from({ length: Math.max(1, Math.min(columns, totalColumns - column)) }, (_, c) => worksheetWindowText(value(r, c), fullText))) };
+}
+
+async function scanDelimited(file, encoding, { separator, contentOffset }, consume) {
+  const decoder = new TextDecoder(encoding, { fatal: true });
+  const parser = delimitedReader(separator, consume, Infinity, { stripBom: false });
+  function write(text) {
+    const skip = Math.min(text.length, contentOffset);
+    contentOffset -= skip;
+    parser.write(text.slice(skip));
+  }
+  function decode(chunk) {
+    try { return decoder.decode(chunk, { stream: chunk !== undefined }); }
+    catch (error) {
+      if (!(error instanceof TypeError)) throw error;
+      throw worksheetIssue('workbook-source-encoding', 'The original file could not be decoded with this encoding.');
+    }
+  }
+  for await (const chunk of file.stream()) write(decode(chunk));
+  write(decode());
+  parser.close();
+}
+
+async function delimitedWindow(file, range, encoding, separator) {
+  let totalRows = 0;
+  let totalColumns = 0;
+  const values = [];
+  await scanDelimited(file, encoding, separator, (cells, index) => {
+    totalRows = index + 1;
+    totalColumns = Math.max(totalColumns, cells.length);
+    if (index >= range.row && index < range.row + range.rows) values.push(cells.slice(range.column, range.column + range.columns));
+  });
+  return previewCells(range, totalRows, totalColumns, (r, c) => values[r]?.[c]);
+}
+
+async function delimitedProjection(file, range, encoding, separator) {
+  const projection = createSheetProjection(range);
+  await scanDelimited(file, encoding, separator, (cells, row) => {
+    if (row < range.first || row > range.last) return;
+    for (const column of range.columns) projection.add(row, column, cells[column]);
+  });
+  if (range.includeNumbers) return projection.finish((raw, column) => ({ type: numeric.test(raw.trim()) ? 'n' : 's', raw,
+    ...(column === range.dateColumn && { date: readCalendarText(raw) }) }));
+  return projection.finish();
+}
+
+async function legacyWorkbook(file) {
+  const { CFB, read, utils } = await import('xlsx');
+  const bytes = await file.arrayBuffer();
+  const meta = read(bytes, { bookSheets: true, bookProps: true });
+  const sheets = meta.SheetNames.map((name, i) => ({ name, hidden: Boolean(meta.Workbook?.Sheets?.[i]?.Hidden) }));
+  const readSubset = (index, options) => read(bytes, { sheets: index, dense: true, cellHTML: false, cellFormula: false, ...options });
+  const text = (cell) => cell?.w ?? cell?.v;
+  let printBreaks, binaryWorkbook, formatting;
+  const binary = () => binaryWorkbook === undefined ? binaryWorkbook = biff8Workbook(CFB, bytes) : binaryWorkbook;
+  function readFormats(index, grids, themes) {
+    if (formatting === undefined) formatting = readBiffWorksheetFormatting(binary(), themes?.themeElements?.clrScheme);
+    if (!formatting) return [];
+    const formats = grids.map(({ rows, columns }) => worksheetFormatGrid(formatting.styles, printGridSize(rows), printGridSize(columns)));
+    formatting.styleCells(index, (row, column, style) => {
+      grids.forEach(({ rows, columns }, grid) => {
+        const r = printGridIndex(rows, row), c = printGridIndex(columns, column);
+        if (r >= 0 && c >= 0) formats[grid].add(r, c, style);
+      });
+    });
+    return formats.map((format) => format.snapshot());
+  }
+  return {
+    sheets,
+    previewWindow(index, range) {
+      const book = readSubset(index, { cellStyles: range.includeFormatting });
+      const sheet = book.Sheets[sheets[index].name];
+      const extent = sheet?.['!ref'] ? utils.decode_range(sheet['!ref']).e : { r: -1, c: -1 };
+      const rows = sheet?.['!data'];
+      const merges = range.includeMerges ? collectWorksheetMerges([{
+        rows: [{ first: range.row, last: range.row + range.rows - 1 }],
+        columns: [{ first: range.column, last: range.column + range.columns - 1 }],
+      }], { includePerimeter: range.includeFormatting }) : null;
+      for (const record of sheet?.['!merges'] ?? []) {
+        const merge = worksheetMergeRange(utils.encode_range(record));
+        if (!merge) continue;
+        extent.r = Math.max(extent.r, merge.bottom);
+        extent.c = Math.max(extent.c, merge.right);
+        merges?.add(merge);
+      }
+      const preview = previewCells(range, extent.r + 1, extent.c + 1, (r, c) => text(rows?.[range.row + r]?.[range.column + c]));
+      if (merges) Object.assign(preview, merges.snapshot(preview.cells));
+      if (range.includeFormatting) {
+        const [formats] = readFormats(index, [{
+          rows: [{ first: range.row, last: range.row + preview.cells.length - 1 }],
+          columns: [{ first: range.column, last: range.column + preview.cells[0].length - 1 }],
+        }], book.Themes);
+        if (formats) preview.formats = formats;
+      }
+      if (range.includePrintLayout) {
+        const definitions = {};
+        for (const { Name, Ref, Sheet } of book.Workbook?.Names ?? []) {
+          const key = worksheetPrintName(Name);
+          if (Sheet === index && key) definitions[key] = Object.hasOwn(definitions, key) ? null : Ref;
+        }
+        printBreaks ??= biff8PrintBreaks(binary());
+        const printLayout = worksheetPrintLayout(sheets[index].name, definitions, printBreaks[index] ?? { rows: [], columns: [] }, 65_536, 256);
+        if (printLayout) preview.printLayout = printLayout;
+      }
+      return preview;
+    },
+    previewPrintRanges(index, grids, { includeFormatting } = {}) {
+      const book = readSubset(index, { cellStyles: includeFormatting });
+      const sheet = book.Sheets[sheets[index].name];
+      const data = sheet?.['!data'];
+      const merges = collectWorksheetMerges(grids, { includePerimeter: includeFormatting });
+      for (const record of sheet?.['!merges'] ?? []) {
+        const merge = worksheetMergeRange(utils.encode_range(record));
+        if (merge) merges.add(merge);
+      }
+      const formats = includeFormatting ? readFormats(index, grids, book.Themes) : [];
+      return grids.map(({ rows, columns }, position) => {
+        const positions = Array.from({ length: printGridSize(columns) }, (_, offset) => printGridPosition(columns, offset));
+        const cells = Array.from({ length: printGridSize(rows) }, (_, offset) => {
+          const values = data?.[printGridPosition(rows, offset)];
+          return positions.map((column) => worksheetWindowText(text(values?.[column]), true));
+        });
+        return { ...merges.snapshot(cells, position), ...(formats[position] && { formats: formats[position] }) };
+      });
+    },
+    projectRows(index, range) {
+      const workbook = readSubset(index, { cellNF: range.dateColumn !== undefined });
+      const rows = workbook.Sheets[sheets[index].name]?.['!data'] ?? [];
+      const date1904 = Boolean(workbook.Workbook?.WBProps?.date1904);
+      const projection = createSheetProjection(range);
+      for (let row = range.first; row <= Math.min(range.last, rows.length - 1); row++) {
+        if (!rows[row]) continue;
+        for (const column of range.columns) {
+          const cell = rows[row][column];
+          projection.add(row, column, range.includeNumbers && cell ? cell : text(cell));
+        }
+      }
+      if (range.includeNumbers) return projection.finish((cell, column) => {
+        const value = { type: cell.t, raw: cell.v, display: text(cell) };
+        return column === range.dateColumn ? { ...value, date: worksheetDate(value, cell.z, date1904) } : value;
+      });
+      return projection.finish();
+    },
+  };
+}
+
+export async function openSheetPreview(file) {
+  const format = await workbookFileFormat(file);
+  if (format === 'xls') return legacyWorkbook(file);
+  if (format === 'xlsx' || format === 'xlsm') return ExcelBook.open(file, { windowed: true });
+  if (format !== 'csv' && format !== 'tsv') throw new Error('Choose an Excel, CSV or TSV file.');
+  const prefix = new Uint8Array(await file.slice(0, worksheetCsvSampleBytes).arrayBuffer());
+  const { encoding, fallback = [] } = worksheetDelimitedEncoding(prefix, format, file.size);
+  const encodings = [encoding, ...fallback];
+  const layouts = new Map();
+  // Both preview operations scan the complete file. Reuse a successful
+  // decoder and separator for later windows instead of retrying every codec.
+  let preferred = 0;
+  async function readDelimitedSheet(read, range) {
+    for (let index = preferred; index < encodings.length; index++) {
+      const charset = encodings[index];
+      if (!layouts.has(charset)) layouts.set(charset, format === 'tsv' ? { separator: '\t', contentOffset: 0 } :
+        worksheetCsvPreviewLayout(file, prefix, charset));
+      const layout = await layouts.get(charset);
+      try {
+        const result = await read(file, range, charset, layout);
+        preferred = index;
+        return result;
+      } catch (error) {
+        if (error.issue !== 'workbook-source-encoding' || index === encodings.length - 1) throw error;
+      }
+    }
+  }
+  return { sheets: [{ name: file.name.replace(/\.[^.]+$/, '') }],
+    previewWindow: (_index, range) => readDelimitedSheet(delimitedWindow, range),
+    projectRows: (_index, range) => readDelimitedSheet(delimitedProjection, range),
+  };
+}
