@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { sourceToolbarAction } from './start-project.mjs';
+import { sourceToolbarAction, quickStartTitle } from './start-project.mjs';
 import { expect, test } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { strToU8, zipSync } from 'fflate';
@@ -882,21 +882,18 @@ test('keeps ViTeX local on invitation and remembered-room entry and delivers edi
 test.describe('explicit LaTeX sample launcher', () => {
   test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
 
-  const sampleTitle = 'Measuring the Blue Hour';
-  const sampleSha256 = 'a5c9367f5d0549465cdbafdd1dbeac51110defbd17c351290bfb8c6a1da5247d';
   const editor = page => page.locator('.latex-source .cm-content');
   const templates = page => page.locator('dialog.latex-template-dialog');
 
   test('paints the packaged sample and localized desktop editor from the explicit launcher', async ({ page, baseURL }, info) => {
-    await page.addInitScript(() => {
+    await page.addInitScript(title => {
       if (new URL(location.href).searchParams.get('view') !== 'sample') return;
       history.replaceState({ ...history.state, launchProbe: 'keep this history state' }, '', location.href);
-      const hours = 'Measuring the Blue Hour';
       const timing = (window.sampleLaunchTiming = { editorMs: null, paperMs: null, visibleFrameMs: null });
       function measure() {
         if (timing.editorMs === null) {
           const source = document.querySelector('.latex-source .cm-content[contenteditable="true"]');
-          if (source?.textContent.includes(hours) && source.getClientRects().length) timing.editorMs = performance.now();
+          if (source?.textContent.includes(title) && source.getClientRects().length) timing.editorMs = performance.now();
         }
         if (timing.paperMs === null) {
           const sheet = document.querySelector('.latex-paper[data-page="1"][data-rendered="true"]');
@@ -908,7 +905,7 @@ test.describe('explicit LaTeX sample launcher', () => {
         } else if (performance.now() < 15_000) requestAnimationFrame(measure);
       }
       requestAnimationFrame(measure);
-    });
+    }, quickStartTitle);
 
     const closed = new URL('latex/?lang=zh&from=sample-launcher', baseURL);
     const entry = new URL(closed);
@@ -928,13 +925,14 @@ test.describe('explicit LaTeX sample launcher', () => {
     await expect(fileMenu).toHaveText('文件');
     await expect(editor(page)).toBeEditable();
     const firstPage = page.locator('.latex-paper[data-page="1"][data-rendered="true"]');
-    await expect(firstPage.locator('.textLayer')).toContainText(sampleTitle);
+    await expect(firstPage.locator('.textLayer')).toContainText(quickStartTitle);
     expect(pdf?.status()).toBe(200);
     await fileMenu.press('Enter');
     const bytes = await download(page, page.locator('[data-workbench-menu="file"]')
       .getByRole('button', { name: '下载 PDF', exact: true }));
     const sha256 = createHash('sha256').update(bytes).digest('hex');
-    expect(sha256).toBe(sampleSha256);
+    const packagedSample = await readFile(new URL('../../public/latex/sample.pdf', import.meta.url));
+    expect(sha256).toBe(createHash('sha256').update(packagedSample).digest('hex'));
     const sampleTiming = {
       ...timing, locale: await page.locator('html').getAttribute('lang'), menu: await fileMenu.textContent(),
       sample: { path: assetUrl.pathname, bytes: bytes.length, sha256 },
@@ -1044,6 +1042,6 @@ test.describe('explicit LaTeX sample launcher', () => {
     await expect(page).toHaveURL(closed.href);
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
     await expect(page.locator('[data-workbench-menu="file"] > summary')).toHaveText('Datei');
-    await expect(editor(page)).toContainText(sampleTitle);
+    await expect(editor(page)).toContainText(quickStartTitle);
   });
 });

@@ -1,4 +1,4 @@
-import { expectCandidateKey, chooseWorkbenchLayout, workbenchLayoutOption, openWithExample, pdfToolbarAction, sourceToolbarAction } from './start-project.mjs';
+import { expectCandidateKey, chooseWorkbenchLayout, workbenchLayoutOption, openWithExample, pdfToolbarAction, sourceToolbarAction, quickStartTitle } from './start-project.mjs';
 import { fixtureSiteKey, mockHumanCheck } from './account-human-check.mjs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { once } from 'node:events';
@@ -3275,7 +3275,7 @@ test('opens the guest editor after sign-out without opening the protected local 
     (!url.search || url.searchParams.get('include') === 'account-profile'),
   route => route.fulfill({ json: { signedIn: false } }));
   await page.reload();
-  await expect(fixture.source).toContainText('Measuring the Blue Hour', { timeout: 3000 });
+  await expect(fixture.source).toContainText(quickStartTitle, { timeout: 3000 });
   const ordinaryEditorMs = Math.round(await page.evaluate(() => performance.now()));
   await expect(button(page, 'Sign in')).toBeVisible();
   await expect(fixture.locked).toBeVisible();
@@ -3293,13 +3293,13 @@ test('opens the guest editor after sign-out without opening the protected local 
   const sample = new URL(page.url());
   sample.searchParams.set('view', 'sample');
   await page.goto(sample.href);
-  await expect(fixture.source).toContainText('Measuring the Blue Hour', { timeout: 3000 });
+  await expect(fixture.source).toContainText(quickStartTitle, { timeout: 3000 });
   const sampleEditorMs = Math.round(await page.evaluate(() => performance.now()));
   await expect(button(page, 'Sign in')).toBeVisible();
   await expect(fixture.locked).toBeVisible();
   await expect(fixture.room).toHaveCount(0);
   await expect(page).not.toHaveURL(/view=sample/u);
-  await expect(page.locator('.latex-preview .textLayer')).toContainText('Measuring the Blue Hour');
+  await expect(page.locator('.latex-preview .textLayer')).toContainText(quickStartTitle);
   await page.screenshot({ path: info.outputPath('guest-workbench.png') });
   expect(fixture.reads).toEqual([]);
   expect(fixture.connections).toHaveLength(1);
@@ -15651,7 +15651,7 @@ for (const confirmation of ['sign-out response', 'sign-out recheck', 'session re
   await expect.poll(() => closed).toBe(true);
   await expect.poll(pendingInvite).toBeNull();
   await expect(room).toHaveCount(0);
-  await expect(source).toContainText('Measuring the Blue Hour');
+  await expect(source).toContainText(quickStartTitle);
   await expect(source).not.toContainText('Before logout');
   await source.press('Control+Home');
   await page.keyboard.insertText('% After logout\n');

@@ -2,6 +2,7 @@ import { once } from 'node:events';
 import { mkdir } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { expect, test } from '@playwright/test';
+import { quickStartTitle } from './start-project.mjs';
 import { WebSocket } from 'ws';
 import * as Y from 'yjs';
 import { WebsocketProvider } from 'y-websocket';
@@ -204,7 +205,7 @@ test('a temporary profile failure still permits signing out from the account men
     expect(state.writes).toEqual([]);
     await trigger.click();
     await button(menu, 'Sign out').click();
-    await expect(source(page)).toContainText('Measuring the Blue Hour');
+    await expect(source(page)).toContainText(quickStartTitle);
     await expect(source(page)).not.toContainText(original);
     expect(state.writes).toEqual(['/api/latex/auth/logout']);
   });
@@ -217,7 +218,7 @@ test('opens an editable guest after signing out and conceals the original draft 
     await page.locator('.workspace-account-trigger').click();
     await button(page, 'Sign out').click();
     await expect(button(page, 'Sign in')).toBeVisible();
-    await expect(source(page)).toContainText('Measuring the Blue Hour');
+    await expect(source(page)).toContainText(quickStartTitle);
     await expect(source(page)).not.toContainText(original);
     await expect(room(page)).toHaveCount(0);
     expect(await page.evaluate(key => sessionStorage.getItem(key), pendingInvite)).toBeNull();

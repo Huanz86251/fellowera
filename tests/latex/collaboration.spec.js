@@ -1,4 +1,4 @@
-import { openWithExample, localVersionsAction } from './start-project.mjs';
+import { openWithExample, localVersionsAction, quickStartTitle } from './start-project.mjs';
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { WebSocket } from 'ws';
@@ -104,7 +104,7 @@ test('reviews a room code or invitation link in the local editor before joining'
     const connections = [];
     guest.on('websocket', (socket) => connections.push(socket.url()));
     await openWithExample(guest, new URL('latex/?lang=zh', baseURL).href);
-    const original = 'Measuring the Blue Hour';
+    const original = quickStartTitle;
     await expect(source(guest)).toContainText(original);
     await button(guest, '协作').tap();
     const panel = guest.getByRole('dialog', { name: '实时协作' });
@@ -165,7 +165,7 @@ test('reviews a room code or invitation link in the local editor before joining'
 test('keeps the local draft when a pending room open is canceled or its relay changes', async ({ page, baseURL }) => {
   const url = new URL('latex/?lang=en', baseURL).href;
   const endpoint = 'ws://127.0.0.1:' + (process.env.STRATA_LATEX_TEST_RELAY_PORT || '4192');
-  const active = 'Measuring the Blue Hour';
+  const active = quickStartTitle;
   await openWithExample(page, url);
   await expect(source(page)).toContainText(active);
   const lastProject = () => page.evaluate(() => localStorage.getItem('strata.latex.last.v1'));

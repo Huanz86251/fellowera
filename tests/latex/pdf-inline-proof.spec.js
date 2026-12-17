@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { editPdfTextAction, sourceToolbarAction } from './start-project.mjs';
+import { editPdfTextAction, openWithExample, quickStartTitle, sourceToolbarAction } from './start-project.mjs';
 
 const stage = (page) => page.locator('.latex-stage');
 const source = (page) => page.locator('.cm-content');
@@ -38,6 +38,56 @@ async function clickWord(page, item, word) {
 }
 
 test.use({ serviceWorkers: 'block' });
+
+test('edits the guide title and practice sentence with a single click, then inserts at the passage', async ({ page, baseURL }) => {
+  await openWithExample(page, new URL('latex/?lang=en', baseURL).href);
+  const inline = paper(page).locator('.latex-inline-edit');
+  const field = inline.locator('textarea');
+  const title = textItems(page).filter({ hasText: quickStartTitle });
+  const sentence = textItems(page).filter({ hasText: 'Change this sentence' });
+  const action = name => inline.getByRole('button', { name, exact: true });
+  await expect(title).toBeVisible();
+  await textItems(page).filter({ hasText: 'Write your first sentence' }).click();
+  await expect(field).toHaveValue('Write your first sentence');
+  await sentence.click();
+  await expect(field).toHaveValue('Change this sentence to describe your project.');
+  await field.press('Escape');
+  await title.dblclick();
+  await expect(source(page)).toBeFocused();
+  await expect(inline).toHaveCount(0);
+  await clickWord(page, title, 'ra Quick');
+  await page.keyboard.type(' PDF');
+  await expect(field).toHaveValue('FellowEra PDF Quick Start');
+  await expect(action('Bold')).toHaveAttribute('aria-pressed', 'true');
+  await action('Bold').click();
+  await action('Italic').click();
+  await inline.getByRole('combobox').selectOption('20');
+  await expect(field).toBeFocused();
+  await action('Apply and recompile').click();
+  await expect(source(page)).toContainText('FellowEra PDF Quick Start');
+  await expect(textItems(page).filter({ hasText: 'PDF Quick' })).toBeVisible({ timeout: 85_000 });
+  await textItems(page).filter({ hasText: 'PDF Quick' }).click();
+  await expect(field).toHaveValue('FellowEra PDF Quick Start');
+  await expect(action('Bold')).toHaveAttribute('aria-pressed', 'false');
+  await expect(action('Italic')).toHaveAttribute('aria-pressed', 'true');
+  await expect(inline.getByRole('combobox')).toHaveValue('20');
+  await field.press('Escape');
+
+  await clickWord(page, sentence, 'sentence');
+  await expect(field).toBeFocused();
+  await field.press('End');
+  await page.keyboard.type(' Try this.');
+  await field.evaluate(input => input.setSelectionRange(0, 6));
+  await field.press('Control+b');
+  await action('Apply and recompile').click();
+  await expect(source(page)).toContainText('\\bfseries Change}');
+  await expect(textItems(page).filter({ hasText: 'Try this.' })).toBeVisible({ timeout: 85_000 });
+  await textItems(page).filter({ hasText: 'Try this.' }).click();
+  await action('Insert content').click();
+  await action('Insert 2 × 2 table').click();
+  await expect(page.locator('dialog[open]')).toBeVisible();
+  await expect(inline).toHaveCount(0);
+});
 
 for (const locale of ['en', 'zh']) {
   test(`edits verified citation-adjacent prose and keeps compile controls in place in ${locale}`, async ({ page, baseURL }) => {

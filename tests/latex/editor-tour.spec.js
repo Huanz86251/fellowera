@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { sourceToolbarAction } from './start-project.mjs';
+import { sourceToolbarAction, quickStartTitle } from './start-project.mjs';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -233,7 +233,7 @@ test.describe('narrow visitor with touch', () => {
     await expect(guide).toBeHidden();
     expect(await completion(page)).toBe('complete');
     await page.reload();
-    await expect(editor(page)).toContainText('Measuring the Blue Hour');
+    await expect(editor(page)).toContainText(quickStartTitle);
     expect(await currentDraft(page)).toBe(projectId);
     await expect(guide).toBeHidden();
 

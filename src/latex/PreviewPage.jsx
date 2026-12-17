@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { destinationPage, paintPage, paintText } from '../pdf/engine.js';
 import { matchRectangles } from '../pdf/reader-find.js';
 import { usePdfLinkSelection } from '../pdf/PdfEvidenceSelection.jsx';
@@ -150,7 +151,7 @@ function nearbyBibliographyLink(page, { clientX, clientY }) {
   return nearby?.matches('button[data-bibliography-link]') ? nearby : null;
 }
 
-export function PreviewPage({ data, build = data.result, number, geometry, active, fresh, edit, locate, highlight, layoutMarks, sourceMarks, sourceSlices, textHit, selectingFormat, selectingCitation, inline, onInlineApply, onInlineDismiss, onInlineTable, onInlinePaste, onInlineLayout, onInlineFormula, onInlineSection, onMeasure, onFollow, onPick, onDrop, onHighlight, onViewport, onSourceMark, onShownDownload, onPaintError, retainZoomRaster, retainWheelText, paintScale = geometry.scale }) {
+export function PreviewPage({ data, build = data.result, number, geometry, active, fresh, quickEdit, edit, locate, highlight, layoutMarks, sourceMarks, sourceSlices, textHit, selectingFormat, selectingCitation, inline, onInlineApply, onInlineDismiss, onInlineTable, onInlinePaste, onInlineLayout, onInlineFormula, onInlineSection, onMeasure, onFollow, onPick, onDrop, onHighlight, onViewport, onSourceMark, onShownDownload, onPaintError, retainZoomRaster, retainWheelText, paintScale = geometry.scale }) {
   const { t, locale } = useLanguage();
   const sheet = useRef(null);
   const raster = useRef(null);
@@ -332,7 +333,32 @@ export function PreviewPage({ data, build = data.result, number, geometry, activ
     return { point: { page: number, x, y }, candidates: sourceCandidates(build.map, number, x, y) };
   }
 
-  function pick(event, editing) {
+  const pendingPick = useRef(null);
+  useLayoutEffect(() => () => pendingPick.current?.abort(), [build, quickEdit, paint, geometry.width, geometry.height]);
+
+  // Leave mouse double-clicks to SyncTeX. If typing starts first, focus the
+  // editor before the browser dispatches the input, including IME input.
+  function beginEdit(event) {
+    if (event.nativeEvent.pointerType === 'touch') { pick(event, true, true); return; }
+    const pending = new AbortController();
+    const options = { capture: true, signal: pending.signal };
+    pendingPick.current?.abort();
+    pendingPick.current = pending;
+    const cancel = () => pending.abort();
+    const open = () => {
+      cancel();
+      if (event.target.isConnected) pick(event, true, true);
+    };
+    const timer = setTimeout(open, 215);
+    pending.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+    for (const name of ['pointerdown', 'scroll', 'contextmenu', 'blur']) window.addEventListener(name, cancel, options);
+    window.addEventListener('keydown', key => {
+      if (key.key === 'Escape' || key.key === 'Tab') cancel();
+      else if (!['Shift', 'Meta', 'Control', 'Alt'].includes(key.key)) flushSync(open);
+    }, options);
+  }
+
+  function pick(event, editing, quick = false) {
     if (editing && !window.getSelection()?.isCollapsed) return;
     const location = sourceAt(event);
     if (!location) return;
@@ -343,7 +369,7 @@ export function PreviewPage({ data, build = data.result, number, geometry, activ
     const page = sheet.current.getBoundingClientRect();
     const bounds = span?.getBoundingClientRect() ?? { left: event.clientX, top: event.clientY, width: 0 };
     const fontRatio = (span ? parseFloat(getComputedStyle(span).fontSize) : 14) / page.width;
-    onPick(candidates, { text, point, page: number, offset: printedCaretOffset(span, event),
+    onPick(candidates, { text, point, quick, page: number, offset: printedCaretOffset(span, event),
       provePrinted: () => hasUniquePrintedItem(layer.current, span),
       printedFlow: span && (() => {
         const items = printedItems(layer.current);
@@ -368,6 +394,11 @@ export function PreviewPage({ data, build = data.result, number, geometry, activ
     const start = touchStart.current;
     touchStart.current = null;
     if (locate || edit && !event.altKey) { pick(event, edit); return; }
+    if (!start && quickEdit && rendered && event.detail === 1 && !event.defaultPrevented && !event.altKey &&
+      !event.ctrlKey && !event.metaKey && !event.shiftKey && window.getSelection()?.isCollapsed &&
+      event.target.closest?.('.textLayer span:not(.markedContent)')?.textContent.trim()) {
+      beginEdit(event);
+    }
     if (!start || start.paint !== paint || !rendered || edit || selectingFormat || inline || !event.detail) return;
     if (event.timeStamp - start.time > 650 || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6) return;
     if (event.target.closest?.('a, button, .textLayer span:not(.markedContent)') ||
@@ -389,7 +420,7 @@ export function PreviewPage({ data, build = data.result, number, geometry, activ
   }
 
   return <div ref={sheet} className="latex-paper pdf-sheet" style={{ inlineSize: geometry.width, blockSize: geometry.height }}
-    aria-label={t('PDF 页面 ', 'PDF page ') + number} data-page={number} data-rendered={rendered} data-active={active} data-text-scaled={scaledText || undefined}
+    aria-label={t('PDF 页面 ', 'PDF page ') + number} data-page={number} data-quick-edit={quickEdit || undefined} data-rendered={rendered} data-active={active} data-text-scaled={scaledText || undefined}
     onPointerDownCapture={startPointer} onPointerCancel={() => { touchStart.current = null; }}
     onContextMenu={() => { touchStart.current = null; }}
     onDoubleClick={(event) => { if (!locate && (!edit || event.altKey) && !event.target.closest('.latex-pdf-link')) pick(event, false); }}

@@ -1,12 +1,11 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
-import { Bold, Check, ChevronLeft, Copy, FileImage, Italic, Pencil, Plus, SlidersHorizontal, SquareFunction, Table2, X } from 'lucide-react';
+import { Check, ChevronLeft, Copy, FileImage, Pencil, Plus, SlidersHorizontal, SquareFunction, Table2, X } from 'lucide-react';
 import { copyText } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { IconButton } from '../shared/ui.jsx';
 import { printedInsertionLocation, visualStyleTarget } from './authoring.js';
+import { PdfTextControls } from './PdfTextControls.jsx';
 import './pdf-selection-tools.css';
-
-const sizes = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48];
 
 // Resolve a single completed selection. Never scan the manuscript while the
 // pointer is moving, or retain a source target across a new typesetting.
@@ -147,12 +146,9 @@ function SelectionBar({ box, pick: { target, rect, location, draft, docked }, st
 
   const valid = mode === 'edit' && !stale && draft.trim() && draft !== target.text;
   const style = target.style ?? {};
-  const { size } = style;
   const edit = t('编辑文字', 'Edit text');
   const insert = t('插入内容', 'Insert content');
   const format = t('设置所选文字格式', 'Format selected text');
-  const sizeLabel = t('字号（pt）', 'Font size (pt)');
-  const specialSize = size && !sizes.includes(Number(size));
   return <div ref={box} className="latex-pdf-selection-tools" role="group"
     data-docked={docked || stale || undefined}
     aria-label={mode === 'edit' ? edit : mode === 'insert' ? insert : format}
@@ -195,16 +191,7 @@ function SelectionBar({ box, pick: { target, rect, location, draft, docked }, st
     </> : <>
       {!/[\r\n]/u.test(target.text) && <IconButton icon={Pencil} label={edit} onClick={() => editText(target.text)} />}
       <span />
-      <IconButton icon={Bold} label={t('粗体', 'Bold')} aria-pressed={style.weight === 'bold'}
-        onClick={() => apply('style', { ...style, weight: style.weight === 'bold' ? '' : 'bold' })} />
-      <IconButton icon={Italic} label={t('斜体', 'Italic')} aria-pressed={style.shape === 'italic'}
-        onClick={() => apply('style', { ...style, shape: style.shape === 'italic' ? '' : 'italic' })} />
-      <select aria-label={sizeLabel} title={sizeLabel} value={size}
-        onChange={event => apply('style', { ...style, size: event.target.value })}>
-        <option value="" label="Aa">{t('沿用模板', 'Inherit')}</option>
-        {specialSize && <option value={size}>{size} pt</option>}
-        {sizes.map(value => <option key={value} value={value}>{value} pt</option>)}
-      </select>
+      <PdfTextControls style={style} change={next => apply('style', next)} />
       <IconButton icon={SlidersHorizontal} label={format} aria-haspopup="dialog" onClick={() => apply('format')} />
       {location && <><span /><IconButton icon={Plus} label={insert} onClick={() => setMenu('insert')} /></>}
     </>}

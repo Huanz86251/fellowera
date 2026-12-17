@@ -23,7 +23,8 @@ import { formatProjectEncodingError, localFiles, openProjectArchive, openProject
 import { checkRoomDestination, readInvite } from './collaboration.js';
 import { accountProjectsEnabled, assignLegacyAccountDraftOwner, createSession, forgetProject, lastProject, liveRoomsEnabled,
   projects, projectTemplate, readProjectAccountRoom, rememberedRoom, rememberProject, watchProjectCatalog } from './library.js';
-import { projectMaps, snapshot } from './project.js';
+import { blueHourTitle } from './sample.js';
+import { projectMaps, sameTypesetting, snapshot } from './project.js';
 import { cacheArchivedPublicFonts } from './publicFont.js';
 import { importedMainChoice, importedProjectEngine } from './projectImport.js';
 import { accountQuotaMessage } from './accountStorageQuota.js';
@@ -392,7 +393,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
 
   async function open(id, data, room, onFailure, signal, {
     preserveAccountDraft, cloudCopyRevision, cloudCopyReview, verifyCopyAccess, importOrigin, compileOnOpen, sharedLinkCopy, restoredPause, waitForLocalStorage,
-    verifiedDraftAccount, guestEntry,
+    verifiedDraftAccount, guestEntry, offerStart,
   } = {}) {
     if (lockedUnsavedDraft) {
       report(lockedDraftMessage, true);
@@ -475,6 +476,21 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
         rememberDraftAccount(verifiedDraftAccount, id);
       }
       adoptProject(selected, room, null, cloudCopyReview, draftAccess, compileOnOpen, restoredPause, guestEntry);
+      if (offerStart && !draftAccess?.importOrigin && !draftAccess?.sharedLinkCopy) {
+        // Older releases created this project automatically. Offer a choice
+        // once without replacing, renaming or removing the local draft.
+        const current = snapshot(selected.doc);
+        if (current.title === blueHourTitle && !current.folders && !projectMaps(selected.doc).comments.size &&
+            sameTypesetting(current, projectTemplate('blue-hour'))) {
+          const key = 'strata.latex.blue-hour-choice.v1';
+          try {
+            if (!localStorage.getItem(key)) {
+              showTemplates();
+              localStorage.setItem(key, 'shown');
+            }
+          } catch { /* Storage is optional. Keep the existing draft open. */ }
+        }
+      }
       if (importOrigin === 'overleaf' && shouldShowOverleafIntro()) setOverleafWelcome(selected.id);
       return true;
     } catch (error) {
@@ -610,7 +626,11 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
         const revision = request.current;
         if (!opening.aborted && !accountUnavailable &&
             (verifiedDraftAccount || (!needsAccount || !navigator.onLine) && canOpenDraft(last))) {
-          opened = await open(last, undefined, null, undefined, opening, { restoredPause, waitForLocalStorage: true, verifiedDraftAccount });
+          opened = await open(last, undefined, null, undefined, opening, {
+            restoredPause, waitForLocalStorage: true, verifiedDraftAccount,
+            offerStart: entry?.title === blueHourTitle && !view && !needsAccount && !restoredPause &&
+              !resumeId && !invitation && !projectInvitation && !directAccess && !entry.roomJoinedAt,
+          });
           if (signal.aborted) return;
           if (request.current > revision + 1) { setRestoring(false); return; }
         }

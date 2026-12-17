@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { quickStartTitle } from './start-project.mjs';
 
 test.use({ actionTimeout: 12_000, navigationTimeout: 35_000 });
 
@@ -21,7 +22,9 @@ test('groups templates, moves office choices out of the opening view, and keeps 
   await expect(details).toContainText('Start with an empty page.');
 
   await category('Getting started').click();
-  await expect(choices).toHaveCount(3);
+  await expect(choices).toHaveCount(4);
+  await expect(choice(quickStartTitle)).toBeVisible();
+  await expect(choice('Sample · Blue Hour')).toBeVisible();
   await category('Research').click();
   await expect(choices).toHaveCount(13);
   await select('Thesis');
@@ -113,7 +116,7 @@ test('matches each card to a real first page and keeps the selected preview in v
       seen.add(id);
     }
   }
-  expect(seen.size).toBe(31);
+  expect(seen.size).toBe(32);
 });
 
 test('keeps keyboard selection and project creation usable without template images', async ({ page, baseURL }) => {
@@ -129,5 +132,5 @@ test('keeps keyboard selection and project creation usable without template imag
   await expect(gallery.locator('.latex-template-detail img')).toHaveCount(0);
   await gallery.getByRole('button', { name: 'Create project', exact: true }).press('Enter');
   await expect(gallery).toBeHidden();
-  await expect(page.locator('.latex-project-title')).toContainText('Measuring the Blue Hour');
+  await expect(page.locator('.latex-project-title')).toContainText(quickStartTitle);
 });

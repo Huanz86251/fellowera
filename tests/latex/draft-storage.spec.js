@@ -1,4 +1,4 @@
-import { openWithExample, localVersionsAction } from './start-project.mjs';
+import { openWithExample, localVersionsAction, quickStartTitle } from './start-project.mjs';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { BlobReader, BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js';
@@ -389,7 +389,7 @@ test('keeps an aborted draft exportable and waits for all retry commits', async 
   const continued = 'Edit after the save failed';
   const late = 'Edit during the first retry transaction';
   await openWithExample(page, entry(baseURL));
-  await expect(source(page)).toContainText('Measuring the Blue Hour');
+  await expect(source(page)).toContainText(quickStartTitle);
   await insert(page, previous);
   await expect.poll(async () => committedText(await committedUpdates(page))).toContain(previous);
   await page.reload();

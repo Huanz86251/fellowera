@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js';
 import { latexThemeKey } from '../../src/latex/themePreference.js';
-import { openWithExample, sourceToolbarAction } from './start-project.mjs';
+import { openWithExample, sourceToolbarAction, quickStartTitle } from './start-project.mjs';
 
 const palettes = {
   light: { canvas: 'rgb(244, 242, 236)', toolbar: 'rgb(250, 248, 242)', ink: 'rgb(31, 42, 46)' },
@@ -51,7 +51,7 @@ test('follows system color, applies a manual theme and keeps the draft across re
   await page.screenshot({ path: info.outputPath('workbench-dark.png') });
   await source.press('ControlOrMeta+z');
   await expect(source).not.toContainText(marker);
-  await expect(source).toContainText('Measuring the Blue Hour');
+  await expect(source).toContainText(quickStartTitle);
 
   await launcher(page).click();
   const menu = page.locator('.latex-view-menu');

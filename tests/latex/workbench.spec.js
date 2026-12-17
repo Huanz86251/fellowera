@@ -1,4 +1,4 @@
-import { expectCandidateKey, chooseWorkbenchLayout, workbenchLayoutOption, openWithExample, editPdfTextAction, pdfToolbarAction, localVersionsAction, openWorkbenchMenu, sourceToolbarAction } from './start-project.mjs';
+import { expectCandidateKey, chooseWorkbenchLayout, workbenchLayoutOption, openWithExample, editPdfTextAction, pdfToolbarAction, localVersionsAction, openWorkbenchMenu, sourceToolbarAction, quickStartTitle } from './start-project.mjs';
 import { expect, test } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { createServer, request as requestAsset } from 'node:http';
@@ -11,6 +11,7 @@ import * as Y from 'yjs';
 import { columnLayoutSource } from '../../src/latex/columnLayout.js';
 import { figureSource, tableSource } from '../../src/latex/authoring.js';
 import { mathCatalogue } from '../../src/latex/mathPalette.js';
+import { sampleFiles } from '../../src/latex/sample.js';
 import { exportProject, makeReviewRequest, makeReviewResponse, openProjectArchive } from '../../src/latex/archive.js';
 import { makeExcel } from '../../src/spreadsheet/ooxml.js';
 import { createWorksheetLink, worksheetLinkLine } from '../../src/latex/worksheetTable.js';
@@ -22,6 +23,7 @@ import { openForegroundBrowser } from './foreground-browser.mjs';
 import { wordManuscriptFixture } from '../fixtures/latex-word-manuscript.mjs';
 
 const entry = (base) => new URL('latex/?lang=en', base).href;
+const sampleReadingLine = sampleFiles['sections/results.tex'].split('\n').findIndex(line => line.includes('185 lux')) + 1;
 const stage = (page) => page.locator('.latex-stage');
 const status = (page) => page.locator('.latex-preview-footer [role=status]');
 const activePaper = (page) => stage(page).locator('.latex-paper[data-active=true]');
@@ -68,7 +70,7 @@ async function shareReferenceProject(page) {
 
 async function open(page, baseURL) {
   await openWithExample(page, entry(baseURL));
-  await expect(source(page)).toContainText('Measuring the Blue Hour');
+  await expect(source(page)).toContainText(quickStartTitle);
 }
 
 test('opens the blank template gallery before creating a project and restores the chosen local draft', async ({ page, baseURL }) => {
@@ -84,6 +86,7 @@ test('opens the blank template gallery before creating a project and restores th
   await gallery.getByRole('textbox', { name: 'Project name (optional)' }).fill('First local draft');
   await gallery.getByRole('button', { name: 'Create project', exact: true }).click();
   await expect(source(page)).toBeVisible();
+  await expect(source(page)).not.toContainText(quickStartTitle);
   await expect(source(page)).not.toContainText('Measuring the Blue Hour');
   await source(page).press('Control+End');
   await page.keyboard.insertText('\n% Keep this first local draft');
@@ -97,14 +100,64 @@ test('opens the blank template gallery before creating a project and restores th
   expect(await projects()).toEqual(saved);
 });
 
-test('keeps Blue Hour available as an explicit template and restores it on return', async ({ page, baseURL }) => {
+test('creates the English quick start from the template gallery and restores it on return', async ({ page, baseURL }) => {
   await open(page, baseURL);
+  const text = activePaper(page).locator('.textLayer');
+  await expect(text).toContainText(quickStartTitle);
+  await expect(text).toContainText('New project');
+  await expect(text).toContainText('References');
   const id = await page.evaluate(() => localStorage.getItem('strata.latex.last.v1'));
   expect(id).toBeTruthy();
   await expect(page.locator('.latex-local')).toHaveAttribute('data-save-state', 'saved');
   await page.reload();
-  await expect(source(page)).toContainText('Measuring the Blue Hour');
+  await expect(source(page)).toContainText(quickStartTitle);
   await expect(page.getByRole('dialog', { name: 'New LaTeX project' })).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('strata.latex.last.v1'))).toBe(id);
+});
+
+test('offers blank or Quick Start once when resuming the unchanged former default', async ({ page, baseURL }) => {
+  await page.addInitScript(() => localStorage.setItem('strata.latex.editor-tour.v1', 'complete'));
+  await page.goto(entry(baseURL));
+  const gallery = page.getByRole('dialog', { name: 'New LaTeX project' });
+  await gallery.getByRole('button', { name: 'Getting started' }).click();
+  await gallery.locator('.latex-template-card').filter({ has: page.locator('input[value="blue-hour"]') }).click();
+  await gallery.getByLabel('Project name (optional)').fill('Measuring the Blue Hour');
+  await gallery.getByRole('button', { name: 'Create project' }).click();
+  await expect(page.locator('.latex-local')).toHaveAttribute('data-save-state', 'saved');
+  const id = await page.evaluate(() => localStorage.getItem('strata.latex.last.v1'));
+  await page.reload();
+  await expect(gallery.locator('input[value="blank"]')).toBeChecked();
+  await expect(gallery).toContainText(quickStartTitle);
+  await gallery.press('Escape');
+  await expect(source(page)).toContainText('Measuring the Blue Hour');
+  await page.reload();
+  await expect(source(page)).toContainText('Measuring the Blue Hour');
+  await expect(gallery).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('strata.latex.last.v1'))).toBe(id);
+});
+
+test('preserves changes in a Blue Hour draft when returning through the sample link', async ({ page, baseURL }) => {
+  await page.addInitScript(() => localStorage.setItem('strata.latex.editor-tour.v1', 'complete'));
+  await page.goto(entry(baseURL));
+  const gallery = page.getByRole('dialog', { name: 'New LaTeX project' });
+  await gallery.getByRole('button', { name: 'Getting started' }).click();
+  await gallery.locator('.latex-template-card').filter({ has: page.locator('input[value="blue-hour"]') }).click();
+  const title = 'Measuring the Blue Hour';
+  await gallery.getByLabel('Project name (optional)').fill(title);
+  await gallery.getByRole('button', { name: 'Create project' }).click();
+  const editor = source(page);
+  await expect(editor).toContainText(title);
+  await editor.press('Control+Home');
+  const note = '% Keep my observation notes';
+  await page.keyboard.insertText(note + '\n');
+  await expect(editor).toContainText(note);
+  await expect(page.locator('.latex-local')).toHaveAttribute('data-save-state', 'saved');
+  const id = await page.evaluate(() => localStorage.getItem('strata.latex.last.v1'));
+  expect(id).toBeTruthy();
+  await page.goto(entry(baseURL) + '&view=sample');
+  await expect(editor).toContainText(note);
+  await expect(gallery).toBeHidden();
+  await expect(editor).toContainText(title);
   expect(await page.evaluate(() => localStorage.getItem('strata.latex.last.v1'))).toBe(id);
 });
 
@@ -346,7 +399,7 @@ test('tool discovery identifies old downloads, compiles, and opens real PDF sear
     await expect(prior).toHaveAccessibleDescription('The current draft has uncompiled changes.');
     await expect(finder.getByRole('option', { name: 'Download PDF', exact: true })).toHaveCount(0);
     const stale = await binaryDownload(page, () => query.press('Enter'));
-    expect(await firstPageText(stale)).toContain('Measuring the Blue Hour');
+    expect(await firstPageText(stale)).toContain(quickStartTitle);
 
     await tools.tap();
     await query.fill('生成PDF');
@@ -1082,7 +1135,7 @@ test('compares a first folder with an older draft and preserves local-only files
     });
     const unrelated = await projectFolderFixture(testInfo, 'No manuscript', { 'picture.bin': new Uint8Array([1, 2, 3]) });
     await openWithExample(page, new URL('latex/?lang=zh', baseURL).href);
-    await expect(source(page)).toContainText('Measuring the Blue Hour');
+    await expect(source(page)).toContainText(quickStartTitle);
     await page.getByLabel('选择 LaTeX 项目', { exact: true }).setInputFiles({
       name: earlier + '.zip', mimeType: 'application/zip', buffer: Buffer.from(await zip.arrayBuffer()),
     });
@@ -1315,7 +1368,7 @@ test.describe(() => {
     await page.route(sample, async (route) => { await render.promise; await route.continue(); });
     try {
       await openWithExample(page, entry(baseURL), { waitUntil: 'commit' });
-      await expect(source(page)).toContainText('Measuring the Blue Hour');
+      await expect(source(page)).toContainText(quickStartTitle);
       const opening = stage(page).getByRole('heading', { name: 'Preview after compiling', exact: true });
       await expect(opening).toBeVisible();
       await dropDesktopFiles(page, opening, [directory, join(extra, 'extra.tex')], undefined, async () => {
@@ -1331,7 +1384,7 @@ test.describe(() => {
     await expect(intake.getByRole('alert')).toHaveText('Choose one project folder at a time.');
     expect(context.pages()).toEqual([page]);
     await intake.getByRole('button', { name: 'Cancel' }).click();
-    await expect(source(page)).toContainText('Measuring the Blue Hour');
+    await expect(source(page)).toContainText(quickStartTitle);
     await dropDesktopFiles(page, stage(page), [directory]);
     await expect(intake.getByLabel('Main document')).toHaveValue('manuscript/report.tex');
     await intake.getByRole('button', { name: 'Open local copy' }).click();
@@ -1414,11 +1467,11 @@ test('starts without TeX runtime traffic, compiles locally and round-trips a ren
   expect(requests.some(([, url]) => /\/compiler-[\w-]{8}\.js$/.test(url) || url.endsWith('busytex.wasm') || url.includes('/biber-2.22-'))).toBe(false);
   await compile(page);
   await expect(page.locator('.latex-paper')).toHaveAttribute('data-rendered', 'true');
-  await expect(page.locator('.latex-paper .textLayer')).toContainText(/Table\s+1 records/);
+  await expect(page.locator('.latex-paper .textLayer')).toContainText(/Table\s+1 shows/);
   await expect(exactSpan(page, '185 lux')).toBeAttached();
   await exactSpan(page, '185 lux').dblclick();
   await expect(page.locator('.latex-file-tab')).toHaveText('sections/results.tex');
-  await expect(page.locator('.latex-editor-footer')).toContainText('Ln 15');
+  await expect(page.locator('.latex-editor-footer')).toContainText('Ln ' + sampleReadingLine);
   await (await sourceToolbarAction(page, 'view', 'Jump to PDF')).click();
   await expect(page.locator('.latex-pdf-highlight')).toBeVisible();
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -1671,7 +1724,7 @@ test('renders a second PDF offline through the cached raster worker', async ({ p
   await open(page, baseURL);
   await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state)).toBe('activated');
   await compile(page);
-  await expect(activePaper(page).locator('.textLayer')).toContainText('Measuring the Blue Hour');
+  await expect(activePaper(page).locator('.textLayer')).toContainText(quickStartTitle);
   const cachedRenderer = () => page.evaluate(async () => {
     const cache = await caches.open('strata-latex-offline-v2:' + new URL('./', document.baseURI).href);
     return (await cache.keys()).find(key => /\/assets\/pdf\.renderer-[\w-]{8}\.js$/.test(key.url))?.url;
@@ -1692,7 +1745,7 @@ test('renders a second PDF offline through the cached raster worker', async ({ p
     if (response.url() === renderer && response.ok() && response.fromServiceWorker()) hits.push(response.url());
   });
   await next.goto(entry(baseURL));
-  await expect(source(next)).toContainText('Measuring the Blue Hour');
+  await expect(source(next)).toContainText(quickStartTitle);
   const marker = 'A second offline proof.';
   await source(next).fill('\\documentclass{article}\n\\begin{document}\n' + marker + '\n\\end{document}\n');
   await compile(next);
@@ -1727,7 +1780,7 @@ test('keeps the first worksheet and compile offline after a late service worker 
     await expect.poll(() => Boolean(release.delayedBackground)).toBe(true);
     await readWorksheet(page);
     await compile(page);
-    await expect(activePaper(page).locator('.textLayer')).toContainText('Measuring the Blue Hour');
+    await expect(activePaper(page).locator('.textLayer')).toContainText(quickStartTitle);
     expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull();
     expect(release.assets).toContain(release.compilerPath);
     expect(release.assets.some(path => workbookWorkerPattern.test(path))).toBe(true);
@@ -1755,7 +1808,7 @@ test('keeps the first worksheet and compile offline after a late service worker 
     const next = await context.newPage();
     const response = await next.goto(release.url.href);
     expect(response.fromServiceWorker()).toBe(true);
-    await expect(source(next)).toContainText('Measuring the Blue Hour');
+    await expect(source(next)).toContainText(quickStartTitle);
     await readWorksheet(next);
     const offlineText = 'A new PDF after the first service worker claim.';
     await source(next).fill('\\documentclass{article}\n\\begin{document}\n' + offlineText + '\n\\end{document}\n');
@@ -1892,7 +1945,7 @@ test('prepares a changed compiler before opening the updated LaTeX release offli
   try {
     await openWithExample(page, url.href);
     await expect(documentEdition(page)).toHaveAttribute('content', 'previous');
-    await expect(source(page)).toContainText('Measuring the Blue Hour');
+    await expect(source(page)).toContainText(quickStartTitle);
     await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
     await source(page).press('Control+Home');
     await page.keyboard.insertText('% Draft saved before the update.\n');
@@ -1928,7 +1981,7 @@ test('prepares a changed compiler before opening the updated LaTeX release offli
     await expect(source(current)).toContainText('% Draft saved before the update.');
     expect(await current.evaluate(() => JSON.parse(localStorage.getItem('strata.latex.view.v1')).editorZoom)).toBe(125);
     await compile(current);
-    await expect(activePaper(current).locator('.textLayer')).toContainText('Measuring the Blue Hour');
+    await expect(activePaper(current).locator('.textLayer')).toContainText(quickStartTitle);
 
     await context.setOffline(false);
     const previousTab = await context.newPage();
@@ -2053,7 +2106,7 @@ test('keeps the last offline release through a compiler download fault and prepa
   const edition = page.locator('meta[name="strata-test-edition"]');
   try {
     await openWithExample(page, url.href);
-    await expect(source(page)).toContainText('Measuring the Blue Hour');
+    await expect(source(page)).toContainText(quickStartTitle);
     await compile(page);
     await expect.poll(() => offlineReleaseState(page)).toMatchObject({ edition: 'previous', modules: [release.previousCompilerPath] });
 
@@ -2073,7 +2126,7 @@ test('keeps the last offline release through a compiler download fault and prepa
     await expect(edition).toHaveAttribute('content', 'previous');
     await expect(source(page)).toContainText('% Draft during the update.');
     await compile(page);
-    await expect(activePaper(page).locator('.textLayer')).toContainText('Measuring the Blue Hour');
+    await expect(activePaper(page).locator('.textLayer')).toContainText(quickStartTitle);
 
     release.invalidCompiler = false;
     await context.setOffline(false);
@@ -2086,7 +2139,7 @@ test('keeps the last offline release through a compiler download fault and prepa
     await expect(edition).toHaveAttribute('content', 'updated');
     await expect(source(page)).toContainText('% Draft during the update.');
     await compile(page);
-    await expect(activePaper(page).locator('.textLayer')).toContainText('Measuring the Blue Hour');
+    await expect(activePaper(page).locator('.textLayer')).toContainText(quickStartTitle);
   } finally {
     await release.close();
   }
@@ -2096,7 +2149,7 @@ test('resumes a pending offline release on successful builds without a browser o
   const release = await releaseHost(baseURL);
   try {
     await openWithExample(page, release.url.href);
-    await expect(source(page)).toContainText('Measuring the Blue Hour');
+    await expect(source(page)).toContainText(quickStartTitle);
     await compile(page);
     await expect.poll(() => offlineReleaseState(page)).toMatchObject({ edition: 'previous', modules: [release.previousCompilerPath] });
     release.edition = 'updated';
@@ -2648,7 +2701,7 @@ test('reopens the workspace with the network disabled and compiles edits from ca
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   await context.setOffline(true);
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(source(page)).toContainText('Measuring the Blue Hour');
+  await expect(source(page)).toContainText(quickStartTitle);
   await source(page).press('Control+Home');
   await page.keyboard.insertText('% saved while offline\n');
   await compile(page);
@@ -2664,9 +2717,9 @@ test('links project search results, saves a local version and opens its review s
   const searchText = search.getByRole('textbox', { name: 'Search text', exact: true });
   await expect(searchText).toBeFocused();
   await searchText.fill('185 lux');
-  await search.getByRole('button', { name: /^Open sections\/results\.tex, line 15, column / }).click();
+  await search.getByRole('button', { name: new RegExp(`^Open sections/results\\.tex, line ${sampleReadingLine}, column `) }).click();
   await expectSourceSelection(page, 'sections/results.tex', '185 lux');
-  await expect(page.locator('.latex-editor-footer')).toContainText('Ln 15');
+  await expect(page.locator('.latex-editor-footer')).toContainText('Ln ' + sampleReadingLine);
   await expect(search).toBeVisible();
   await expect(searchText).toHaveValue('185 lux');
   const launchVersions = await localVersionsAction(page);
@@ -2767,7 +2820,7 @@ test('keeps version deletion scoped through a delayed write and storage retry', 
   await expect(button(versions, 'Named versions')).toBeFocused();
   await page.keyboard.press('Escape');
   await page.reload();
-  await expect(source(page)).toContainText('Measuring the Blue Hour');
+  await expect(source(page)).toContainText(quickStartTitle);
   const reopened = await openVersions(page);
   await expect(reopened.getByText('Name a version to keep a review draft or milestone.')).toBeVisible();
 });
@@ -3045,7 +3098,7 @@ test('two isolated browsers exchange source and comments through the user-hosted
     await expect(peer.getByText('Join a LaTeX project')).toBeVisible();
     await peer.getByLabel('Display name').fill('Reviewer');
     await peer.getByRole('button', { name: 'Join project' }).click();
-    await expect(source(peer)).toContainText('Measuring the Blue Hour');
+    await expect(source(peer)).toContainText(quickStartTitle);
     await Promise.all([source(page).press('Control+Home'), source(peer).press('Control+End')]);
     await Promise.all([page.keyboard.insertText('% Writer edit\n'), peer.keyboard.insertText('% Reviewer edit\n')]);
     await Promise.all([source(peer).press('Control+Home'), source(page).press('Control+End')]);
@@ -11464,7 +11517,7 @@ test('keeps named versions saved by two tabs of the same local project', async (
   await open(page, baseURL);
   const other = await context.newPage();
   await other.goto(entry(baseURL));
-  await expect(source(other)).toContainText('Measuring the Blue Hour');
+  await expect(source(other)).toContainText(quickStartTitle);
   const first = await openVersions(page);
   const second = await openVersions(other);
   await Promise.all([first.getByLabel('Version name').fill('Main window draft'), second.getByLabel('Version name').fill('Second window draft')]);
@@ -11848,7 +11901,7 @@ test('keeps the complete expanded portrait inside its actual figure on a Chinese
   try {
     const page = await context.newPage();
     await openWithExample(page, new URL('latex/?lang=zh', baseURL).href);
-    await expect(source(page)).toContainText('Measuring the Blue Hour');
+    await expect(source(page)).toContainText(quickStartTitle);
     const image = await calibrationPng(page, 2400, 320);
     await drop(page, { name: 'portrait.png', type: 'image/png', bytes: [...image] });
     const dialog = page.getByRole('dialog', { name: '插入图片', exact: true });
@@ -11957,7 +12010,7 @@ test('keeps the complete expanded portrait inside its actual figure on a Chinese
     await dialog.getByRole('button', { name: '取消', exact: true }).tap();
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('strata.latex.view.v1'))?.figurePreview)).toEqual({ mode: 'width', expanded: true });
     await page.reload();
-    await expect(source(page)).toContainText('Measuring the Blue Hour');
+    await expect(source(page)).toContainText(quickStartTitle);
     await drop(page, { name: 'portrait-reloaded.png', type: 'image/png', bytes: [...image] });
     await expect(dialog.getByRole('button', { name: '按所选宽度', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(dialog.getByRole('button', { name: '收起预览', exact: true })).toHaveAttribute('aria-expanded', 'true');
@@ -13496,7 +13549,7 @@ test('localises an unreadable chapter and lets the author add the UTF-8 copy', a
     await expect(notice).toBeVisible();
     await expect(notice).toContainText(message);
     await expect(rail.getByRole('button', { name, exact: true })).toHaveCount(0);
-    await expect(source(page)).toContainText('Measuring the Blue Hour');
+    await expect(source(page)).toContainText(quickStartTitle);
     if (lang === 'ja') {
       await upload(Buffer.from('Café 東京'));
       await expect(source(page)).toContainText('Café 東京');
@@ -20397,8 +20450,8 @@ Original manuscript text.
   expect(exported.files['paper/manuscript.tex']).toBe('% Revised conference manuscript.\n' + manuscript);
 
   await page.getByRole('button', { name: 'Open project list' }).click();
-  await page.getByRole('dialog', { name: 'LaTeX projects' }).getByRole('button', { name: 'Measuring the Blue Hour', exact: true }).click();
-  await expect(source(page)).toContainText('Measuring the Blue Hour');
+  await page.getByRole('dialog', { name: 'LaTeX projects' }).getByRole('button', { name: quickStartTitle, exact: true }).click();
+  await expect(source(page)).toContainText(quickStartTitle);
   expect(await page.evaluate(() => localStorage.getItem('strata.latex.last.v1'))).toBe(originalId);
 });
 

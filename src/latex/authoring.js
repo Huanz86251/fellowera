@@ -26,13 +26,65 @@ const tableEnvironments = /\\(begin|end)\{(tabular\*?|tabularx|longtable|array)\
 export const isImageAsset = (name) => imageFormats.test(name);
 export const isTableAsset = (name) => ['xlsx', 'csv', 'tsv'].includes(bookFormat(name));
 
-export function literalReplacement(target, text) {
+function encodeLiteral(target, text) {
   const lines = text.replace(/\r\n?/g, '\n').replaceAll('\t', '  ').split('\n');
   if (target.kind === 'heading' && lines.length > 1) throw new Error('Apply line breaks in this heading from the source editor.');
   const escaped = lines.map((line) => escapeText(line).replace(/^ +| {2,}| +$/g, (spaces) => explicitSpace.repeat(spaces.length)));
-  const value = target.kind === 'cell' && escaped.length > 1
+  return target.kind === 'cell' && escaped.length > 1
     ? '\\shortstack[l]{' + escaped.join('\\\\') + '}' : escaped.join(explicitBreak);
-  return target.style ? inlineFormat(value, target.style) : value;
+}
+
+export function literalReplacement(target, text) {
+  const raw = encodeLiteral(target, text);
+  return target.style ? formatPrintedTarget({ ...target, raw }, target.style) : raw;
+}
+
+export function toggleInlineStyle(style = defaultInlineStyle, key) {
+  if (key === 'weight') return { ...style, weight: style.weight === 'bold' ? 'normal' : 'bold' };
+  if (key === 'shape') return { ...style, shape: style.shape === 'italic' ? 'upright' : 'italic' };
+  throw new TypeError('Unknown inline style toggle.');
+}
+
+// The outer title group and the document class can supply their own font.
+// Keep those declarations outside the edit and emit only the local overrides.
+export function formatPrintedTarget(target, style) {
+  const inherited = target.inheritedStyle;
+  if (!inherited) return inlineFormat(target.raw, style);
+  const overrides = { ...style };
+  for (const key of Object.keys(defaultInlineStyle)) {
+    if (overrides[key] === inherited[key]) overrides[key] = '';
+  }
+  return inlineFormat(target.raw, overrides);
+}
+
+export function formattedReplacement(target, text, style, start = 0, end = text.length) {
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start || end > text.length ||
+      splitsSurrogatePair(text, start) || splitsSurrogatePair(text, end)) throw new RangeError('Invalid text selection.');
+  const styled = { ...target, style };
+  if (start === end || (start === 0 && end === text.length)) return literalReplacement(styled, text);
+  if (target.kind === 'cell' && /[\r\n]/.test(text)) {
+    // A table cell must retain one shortstack, even when the style spans rows.
+    const lines = text.split(/\r\n?|\n/);
+    let offset = 0;
+    const rows = lines.map((line) => {
+      const a = Math.max(start - offset, 0), b = Math.min(end - offset, line.length);
+      offset += line.length;
+      offset += text.startsWith('\r\n', offset) ? 2 : 1;
+      return a < b ? formattedReplacement(target, line, style, a, b) : literalReplacement(target, line);
+    });
+    return '\\shortstack[l]{' + rows.join('\\\\') + '}';
+  }
+  // Keep ordinary word separators outside the font commands. Otherwise TeX
+  // would swallow a leading space, or we'd need a visible \ {} in the source.
+  const separator = i => i > 0 && i + 1 < text.length && text[i] === ' ' && !/\s/.test(text[i - 1] + text[i + 1]);
+  const part = (from, to, run) => {
+    if (from === to) return '';
+    const left = separator(from) ? ' ' : '';
+    const right = to - from > left.length && separator(to - 1) ? ' ' : '';
+    const body = text.slice(from + left.length, to - right.length);
+    return left + (body ? literalReplacement(run, body) : '') + right;
+  };
+  return part(0, start, target) + part(start, end, styled) + part(end, text.length, target);
 }
 
 export function plainText(source) {
@@ -181,20 +233,50 @@ function cellRanges(row) {
   return cells;
 }
 
+function headingRange(row, command, line) {
+  const { starred, group } = headingArgument(row.code, command);
+  if (!group) return null;
+  const headingType = sectionLevels.includes(command.name) ? command.name : undefined;
+  const prefix = fontPrefix(group.text);
+  const inheritedStyle = currentStyle(prefix);
+  if (headingType) inheritedStyle.weight ||= 'bold';
+  return { raw: group.text.slice(prefix.length), from: row.start + group.start + prefix.length, line, kind: 'heading', headingType,
+    numbered: headingType && !starred, inheritedStyle };
+}
+
+// TeX prints a stored title at \maketitle. SyncTeX normally points at that
+// command, not the editable declaration. Resolve only unambiguous local fields.
+function titleDeclarations(source, rows, line) {
+  const declarations = new Map();
+  for (let i = 0; i < line - 1; i++) {
+    const row = rows[i];
+    if (!/^\s*\\(?:title|author|date)\b/.test(row.code)) continue;
+    const command = sourceCommands(row.code).next().value;
+    if (declarations.has(command.name)) return [];
+    declarations.set(command.name, headingRange(row, command, i + 1));
+  }
+  const code = literalSource(source);
+  return [...declarations.values()].filter(range => range && safeTextContext(rows, range.line) &&
+    code.slice(range.from, range.from + range.raw.length) === range.raw &&
+    (atDocumentLevel(code, rows[range.line - 1].start) || atDocumentLevel(code, rows[range.line - 1].start, 'document')));
+}
+
 function visualRanges(source, line, rows = sourceLines(source)) {
   const row = rows[line - 1];
   if (!row) return [];
   const prefix = source.slice(0, row.start);
   const state = [...prefix.matchAll(tableEnvironments)].at(-1);
   if (state?.[1] === 'begin' && /\\\\(?:\s*\[[^\]]*\])?\s*$/.test(row.code)) return cellRanges(row);
+  if (/^\s*\\(?:maketitle|titlepage)\s*$/.test(row.code)) return titleDeclarations(source, rows, line);
   const command = sourceCommands(row.code).next().value;
   if (command && !row.code.slice(0, command.from).trim() &&
       (sectionLevels.includes(command.name) || command.name === 'title' || command.name === 'author')) {
-    const heading = headingArgument(row.code, command).group;
-    if (heading) return [{ raw: heading.text, from: row.start + heading.start, kind: 'heading',
-      headingType: sectionLevels.includes(command.name) ? command.name : undefined }];
+    const heading = headingRange(row, command, line);
+    if (heading) return [heading];
   }
   if (state?.[1] !== 'begin' && !/^\s*\\/.test(row.code.replace(encodedToken, ''))) {
+    const title = scopedTitle(row);
+    if (title) return [title];
     // End an editable paragraph before trailing index commands so a replacement preserves them.
     let end = row.code.length;
     for (const { from, to } of [...indexEntryRanges(row.code)].reverse()) {
@@ -400,14 +482,20 @@ export function visualTarget(files, candidates, visibleText, { printedFlow, offs
       const parts = protectedProseParts(row);
       if (parts) protectedRows.set(position.path + ':' + line, { position, line, row, parts });
     }
-    for (const { raw, from: start, kind, headingType } of visualRanges(source, line, rows)) {
+    for (const range of visualRanges(source, line, rows)) {
+      const { raw, from: start, kind, headingType, inheritedStyle } = range;
       const value = raw.trim();
       const displayed = kind === 'cell' ? cellText(value) : plainText(value);
       if (!displayed) continue;
       const from = start + raw.indexOf(value);
-      const target = { ...position, line, from, to: from + value.length, text: displayed, kind, ...(headingType && { headingType }) };
+      const target = { ...position, line: range.line ?? line, from, to: from + value.length, text: displayed, kind,
+        ...(headingType && { headingType }), ...(inheritedStyle && { style: inheritedStyle, inheritedStyle, raw: value }) };
       const key = position.path + ':' + from;
       if (printedLineKey(displayed) === visible) matches.set(key, target);
+      else if (range.numbered && visible.replace(sectionNumber, '') === printedLineKey(displayed)) {
+        const title = visibleText.replace(sectionNumber, '');
+        matches.set(key, { ...target, caret: inlineTextCaret(displayed, title, offset - (visibleText.length - title.length)) });
+      }
       else if (displayed.includes('\n') && displayed.split('\n').some((part) => printedLineKey(part) === visible)) wraps.set(key, target);
     }
   }
@@ -460,6 +548,31 @@ export function pdfFontFamilies(text, source, files = {}) {
 const fontCommands = String.raw`\\(?:rmfamily|sffamily|ttfamily|bfseries|mdseries|itshape|upshape|fontsize\{[.\d]+pt\}\{[.\d]+pt\}\\selectfont)`;
 const formattingGroup = new RegExp(String.raw`\{((?:` + fontCommands + String.raw`)+) ((?:` + encodedToken.source + String.raw`|[^\\{}$%^&#_~])*)\}`, 'g');
 const literalTokens = new RegExp(encodedToken.source + '|[\\s\\S]', 'gu');
+const sectionNumber = /^\s*\d+(?:\.\d+)*\.?\s+/u;
+const namedSize = /\\(?:tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)\b/;
+const titleFont = new RegExp('^(?:' + fontCommands + '|' + namedSize.source + ')(?![A-Za-z@])');
+
+function fontPrefix(raw) {
+  let text = raw.trimStart();
+  while (true) {
+    const declaration = titleFont.exec(text);
+    if (!declaration) break;
+    text = text.slice(declaration[0].length).trimStart();
+  }
+  return raw.slice(0, raw.length - text.length);
+}
+
+function scopedTitle(row) {
+  // The starter document uses {\Huge\bfseries Title\par}. Keep the
+  // paragraph ending inside its font group, even after a size change.
+  const group = texGroup(row.code, 0);
+  if (!group || !/^(?:\\\\)?$/.test(row.code.slice(group.to).trim())) return null;
+  const prefix = fontPrefix(group.text);
+  const text = group.text.slice(prefix.length);
+  if (!prefix.trim() || (!namedSize.test(prefix) && !/\\par\s*$/.test(text))) return null;
+  return { kind: 'heading', raw: text.replace(/\\par\s*$/, ''), from: row.start + group.start + prefix.length,
+    inheritedStyle: currentStyle(prefix) };
+}
 
 export function literalTextRange(raw, expected, start, end) {
   if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start ||
@@ -509,21 +622,50 @@ function selectionPattern(selected, renderedApostrophe) {
   return escaped.join('(?:- ?)?');
 }
 
-function styleMatches(raw, offset, pattern) {
+const formattingStart = new RegExp('\\{((?:' + fontCommands + ')+) ', 'g');
+
+function styleRuns(raw, offset, inheritedStyle, depth = 0) {
+  if (depth > 8) return null;
   const runs = [];
   let previous = 0;
-  for (const match of raw.matchAll(formattingGroup)) {
-    runs.push({ raw: raw.slice(previous, match.index), start: previous });
-    runs.push({ raw: match[2], start: match.index, end: match.index + match[0].length, style: currentStyle(match[1]) });
-    previous = match.index + match[0].length;
+  function literal(end) {
+    const value = raw.slice(previous, end);
+    if (value.trim() && !plainText(value)) return false;
+    if (value.trim()) runs.push({ raw: value, from: offset + previous, style: inheritedStyle ?? defaultInlineStyle, inheritedStyle });
+    return true;
   }
-  runs.push({ raw: raw.slice(previous), start: previous });
+  // Only descend into formatting groups generated by inlineFormat. An
+  // unrelated command still makes the entire region ineligible.
+  for (const match of raw.matchAll(formattingStart)) {
+    if (match.index < previous) continue;
+    const group = texGroup(raw, match.index);
+    if (!group || !literal(match.index)) return null;
+    const start = match.index + match[0].length;
+    const body = raw.slice(start, group.end);
+    const style = currentStyle(match[1]);
+    if (inheritedStyle) {
+      for (const key of Object.keys(style)) style[key] ||= inheritedStyle[key];
+    }
+    if (plainText(body)) {
+      runs.push({ raw: body, from: offset + start, style, inheritedStyle, groupFrom: offset + match.index, groupTo: offset + group.to });
+    } else {
+      const children = styleRuns(body, offset + start, style, depth + 1);
+      if (!children) return null;
+      runs.push(...children);
+    }
+    previous = group.to;
+  }
+  return literal(raw.length) ? runs : null;
+}
 
-  // A known scoped format splits a literal region without making adjacent TeX commands editable.
-  if (runs.some((run) => !run.style && run.raw.trim() && !plainText(run.raw))) return [];
+function styleMatches(raw, offset, pattern, inheritedStyle) {
+  const runs = styleRuns(raw, offset, inheritedStyle);
+  if (!runs) return [];
   return runs.flatMap((run) => {
-    if (run.style) return new RegExp('^(?:' + pattern + ')$', 'u').test(matchText(plainText(run.raw) ?? ''))
-      ? [{ from: offset + run.start, to: offset + run.end, raw: run.raw, style: run.style }] : [];
+    const grouped = run.groupFrom !== undefined;
+    if (grouped && new RegExp('^(?:' + pattern + ')$', 'u').test(matchText(plainText(run.raw)))) {
+      return [{ from: run.groupFrom, to: run.groupTo, raw: run.raw, style: run.style, inheritedStyle: run.inheritedStyle }];
+    }
     const indexed = visibleMap(run.raw);
     if (!indexed) return [];
     const hits = [];
@@ -532,9 +674,8 @@ function styleMatches(raw, offset, pattern) {
       const end = at + match[1].length - 1;
       const beginToken = indexed.positions[at], endToken = indexed.positions[end];
       if (indexed.positions[at - 1] === beginToken || indexed.positions[end + 1] === endToken) continue;
-      const base = offset + run.start;
-      hits.push({ from: base + beginToken.start, to: base + endToken.end,
-        raw: run.raw.slice(beginToken.start, endToken.end), style: defaultInlineStyle });
+      hits.push({ from: run.from + beginToken.start, to: run.from + endToken.end,
+        raw: run.raw.slice(beginToken.start, endToken.end), style: run.style, inheritedStyle: grouped ? run.style : run.inheritedStyle });
       if (hits.length > 1) break;
     }
     return hits;
@@ -592,8 +733,14 @@ export function visualStyleTarget(files, first, last, selected, { renderedApostr
       }
       for (const range of ranges) {
         if (range.raw.length > 12_000) continue;
-        for (const found of styleMatches(range.raw, range.from, pattern)) {
-          matches.set(start.path + ':' + found.from + ':' + found.to, { ...found, path: start.path, line: startLine, text: plainText(found.raw), kind: range.kind ?? 'paragraph' });
+        const prefix = range.numbered && sectionNumber.exec(selected)?.[0];
+        const unnumbered = prefix && selected.slice(prefix.length);
+        const match = unnumbered && printedLineKey(sourceTitle(range.raw)) === printedLineKey(unnumbered)
+          ? selectionPattern(unnumbered, renderedApostrophe) : pattern;
+        if (!match) continue;
+        for (const found of styleMatches(range.raw, range.from, match, range.inheritedStyle)) {
+          matches.set(start.path + ':' + found.from + ':' + found.to, { ...found, path: start.path, line: range.line ?? startLine,
+            text: plainText(found.raw), kind: range.kind ?? 'paragraph', ...(range.headingType && { headingType: range.headingType }) });
           if (matches.size > 1) return null;
         }
       }
@@ -652,7 +799,7 @@ export function printedInsertionLocation(project, target) {
   const source = project.files[path];
   const newline = source.indexOf('\n', to);
   const boundary = newline === -1 ? source.length : newline + 1;
-  const location = { path, line: target.line + target.raw.split('\n').length, before: true };
+  const location = { path, line: target.line + source.slice(target.from, target.to).split('\n').length, before: true };
   try {
     return insertionPosition(source, location, path === project.main) === boundary ? location : null;
   } catch {
@@ -937,7 +1084,12 @@ export function outline(source, { positions = false } = {}) {
 }
 
 export function sourceTitle(source, depth = 0) {
-  let text = source.replace(formattingGroup, (_, commands, value) => value);
+  let text = source;
+  for (let pass = 0; pass < 8; pass++) {
+    const plain = text.replace(formattingGroup, (_, commands, value) => value);
+    if (plain === text) break;
+    text = plain;
+  }
   if (depth < 8) {
     const changes = [];
     let skip = 0;

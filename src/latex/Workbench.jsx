@@ -116,7 +116,7 @@ import { maxRoomUpdateBytes, roomFileSizeIssue } from './accountRoomLimits.js';
 import { isSavedWorksheetEvidencePath, maxSavedWorksheetEvidenceBytes } from './savedWorksheetEvidence.js';
 import { AccountMcpFileVisibility, useMcpFileVisibilityOwner } from './AccountMcpFileVisibility.jsx';
 import { mcpFileVisibilityKind } from './accountMcpFileVisibility.js';
-import { findReferences, generatedTable, generatedTableAt, inlineFormat, inlineTextCaret, isTableAsset, literalReplacement, literalTextRange, longtableRowLimit, mappedTextLine, plainText, renderedStructureAt, sourceLines, sourcePoint, visualStyleTarget, visualTarget } from './authoring.js';
+import { findReferences, generatedTable, generatedTableAt, formattedReplacement, formatPrintedTarget, printedInsertionLocation, inlineTextCaret, isTableAsset, literalReplacement, literalTextRange, longtableRowLimit, mappedTextLine, plainText, renderedStructureAt, sourceLines, sourcePoint, visualStyleTarget, visualTarget } from './authoring.js';
 import { clipboardTable, tableClipboard, tableClipboardRange } from './clipboardTable.js';
 import { readClipboard } from './clipboard.js';
 import { formattedClipboard, formattedPastePlan } from './formattedPaste.js';
@@ -2056,7 +2056,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       return;
     }
     if (inline || modal) return;
-    const figure = renderedStructureAt(compiled.files, candidates.filter(({ kind }) => kind === 'figure'), (_files, point) => generatedFigure(compiled, point));
+    const figure = !click.quick && renderedStructureAt(compiled.files, candidates.filter(({ kind }) => kind === 'figure'), (_files, point) => generatedFigure(compiled, point));
     if (figure) {
       setModal({ type: 'figure', existing: figure, compiled, location: figure, restoreFocus });
       showPdfTab();
@@ -2064,7 +2064,8 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       return;
     }
     const printed = { candidates, text: click.text, point: click.point, provePrinted };
-    const target = visualTarget(compiled.files, candidates, click.text, { printedFlow, offset }) || formulaTarget(compiled.files, candidates);
+    const target = visualTarget(compiled.files, candidates, click.text, { printedFlow, offset }) || (!click.quick && formulaTarget(compiled.files, candidates));
+    if (click.quick && !target) return;
     if (target) {
       let table = (target.kind === 'cell' && generatedTable(compiled.files, target)) || nativeTable(compiled.files, target);
       if (table?.name === 'longtable' && target.kind === 'cell') {
@@ -2072,17 +2073,22 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
         const [row, column] = table.selection ?? [];
         const cell = table.rows[row]?.cells.find((item) => item.column === column);
         if (table.rows[row]?.part !== 'body' || !cell || target.from < cell.slotFrom || target.to > cell.slotTo) {
-          openWholeTable(table, compiled, restoreFocus);
+          if (!click.quick) openWholeTable(table, compiled, restoreFocus);
           return;
         }
       } else if (table?.native && target.kind === 'cell' && !provePrinted?.()) {
-        openWholeTable({ ...table, selection: null }, compiled, restoreFocus);
+        if (!click.quick) openWholeTable({ ...table, selection: null }, compiled, restoreFocus);
         return;
       }
       const layout = table ? null : generatedColumnLayout(compiled.files, target);
       const section = headingInsertionContext(compiled, target);
       const caret = target.kind === 'formula' ? 0 : target.caret ?? inlineTextCaret(target.text, click.text, offset, locateLine);
-      setInline({ ...click, target, compiled, table, layout, section, caret, restoreFocus });
+      const location = printedInsertionLocation(compiled, target);
+      const insertBlock = location && (action => {
+        setInline(null);
+        editPrintedSelection({ result, target, location }, action, undefined, restoreFocus);
+      });
+      setInline({ ...click, target, compiled, table, layout, section, caret, restoreFocus, insertBlock });
       showPdfTab();
       revealPreviewSource(target);
     } else {
@@ -2146,7 +2152,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
     }
     if (action === 'style' || action === 'text') {
       try {
-        const insert = action === 'style' ? inlineFormat(target.raw, value) : literalReplacement(target, value);
+        const insert = action === 'style' ? formatPrintedTarget(target, value) : literalReplacement(target, value);
         applyCheckedSourceEdit({ target, compiled }, insert);
       } catch (failure) {
         report(failure.message, true);
@@ -2746,7 +2752,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
     else setPreviewFocus((count) => count + 1);
   }
 
-  function applyInline(value) {
+  function applyInline(value, format) {
     try {
       if (inline.target.kind === 'formula') {
         const plan = formulaEditPlan(inline.compiled, inline.target, value);
@@ -2754,14 +2760,17 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       } else {
         const { target, table } = inline;
         const cell = table?.native && table.rows[table.selection[0]].cells.find(({ from, to }) => from === target.from && to === target.to);
-        applyCheckedSourceEdit(inline, literalReplacement(cell ? { ...target, kind: cell.kind } : target, value));
+        const run = cell ? { ...target, kind: cell.kind } : target;
+        applyCheckedSourceEdit(inline, format
+          ? formattedReplacement(run, value, format.style, format.start, format.end)
+          : literalReplacement(run, value));
       }
       return null;
     } catch (failure) { return formulaEditIssue(failure, t, value); }
   }
 
   function applyVisualFormat(style) {
-    try { applyCheckedSourceEdit(modal, inlineFormat(modal.target.raw, style)); }
+    try { applyCheckedSourceEdit(modal, formatPrintedTarget(modal.target, style)); }
     catch (failure) { report(failure.message, true); }
     closeModal();
   }

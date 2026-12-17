@@ -1,4 +1,4 @@
-import { chineseFontNotes, chineseFontStyle, chineseStudyExample, chineseArticleBody, sampleFiles, sampleTitle } from './sample.js';
+import { chineseFontNotes, chineseFontStyle, chineseStudyExample, chineseArticleBody, sampleFiles, sampleTitle, blueHourFiles, blueHourTitle } from './sample.js';
 import { languageStarters } from './languageStarters.js';
 import { publisherStarters } from './publisherStarters.js';
 import { texEscape } from './sourceSyntax.js';
@@ -493,7 +493,8 @@ export const templates = [
   { id: 'minutes', category: 'business', title: ['会议纪要', 'Meeting minutes'], detail: ['议程、决定和责任人表格。', 'Agenda, decisions and owners of action items.'], className: 'article', files: minutes },
   { id: 'resume', category: 'business', title: ['简历', 'Resume'], detail: ['教育、经历、项目和技能。', 'Education, experience, projects and skills.'], className: 'article', files: resume },
   { id: 'letter', category: 'business', title: ['正式信函', 'Formal letter'], detail: ['地址、称呼和签名。', 'Addresses, salutation, and signature.'], className: 'letter', files: letter },
-  { id: 'sample', category: 'starter', title: ['示例 · 暮光观测', 'Sample · Blue Hour'], detail: ['带公式与观测表格的成稿。', 'A finished example with an observation table.'], className: 'article', files: sampleFiles, projectName: sampleTitle },
+  { id: 'sample', category: 'starter', title: ['FellowEra 快速入门', sampleTitle], detail: ['使用指南', 'Workspace guide'], className: 'article', files: sampleFiles, projectName: sampleTitle },
+  { id: 'blue-hour', category: 'starter', title: ['示例 · 暮光观测', 'Sample · Blue Hour'], detail: ['带公式与观测表格的成稿。', 'A finished example with an observation table.'], className: 'article', files: blueHourFiles, projectName: blueHourTitle },
 ];
 
 export const templateSearchTerms = ['IEEE', 'homework', 'assignment', '作业', ...templates.flatMap(({ title }) => title)];

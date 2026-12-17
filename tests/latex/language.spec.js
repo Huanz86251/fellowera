@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import entryBrowserCopy from '../../latex/entry-browser-copy.json' with { type: 'json' };
 import entryFailureCopy from '../../latex/entry-failure-copy.json' with { type: 'json' };
 import { openProjectArchive } from '../../src/latex/archive.js';
-import { localVersionsAction, openWithExample, sourceToolbarAction } from './start-project.mjs';
+import { localVersionsAction, openWithExample, sourceToolbarAction, quickStartTitle } from './start-project.mjs';
 
 const latexEntryModule = /\/(?:src\/latex\/main\.jsx|assets\/latex-[\w-]+\.js)(?:\?.*)?$/u;
 
@@ -79,7 +79,7 @@ test.describe('PDF worker compatibility', () => {
     const button = name => page.getByRole('button', { name, exact: true });
     await button('Compile').click();
     await expect(page.getByRole('status').filter({ hasText: /^Compiled/u }).first()).toBeVisible({ timeout: 60_000 });
-    await expect(paper).toContainText('Blue Hour');
+    await expect(paper).toContainText(quickStartTitle);
     await expect(paper.locator('canvas').first()).toBeVisible();
     await button('Find in PDF').click();
     await expect(page.getByLabel('PDF search text', { exact: true })).toBeVisible();

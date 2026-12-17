@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { latexShortcutKeys, latexShortcuts } from '../../src/latex/shortcuts.js';
-import { openWithExample, openWorkbenchMenu, sourceToolbarAction } from './start-project.mjs';
+import { openWithExample, openWorkbenchMenu, sourceToolbarAction, quickStartTitle } from './start-project.mjs';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -61,7 +61,7 @@ test('jumps to a source line from Edit and the native shortcut in both interface
 test('opens the selected local comment draft from the source chord and the tool finder', async ({ page, baseURL }) => {
   await openWithExample(page, new URL('latex/?lang=en', baseURL).href);
   const editor = page.locator('.cm-content');
-  await expect(editor).toContainText('Measuring the Blue Hour');
+  await expect(editor).toContainText(quickStartTitle);
   const original = await editor.locator('.cm-line').allTextContents();
   const shortcut = { key: 'c', code: 'KeyC', ctrlKey: true, shiftKey: true };
   await editor.press('Control+Home');
@@ -108,7 +108,7 @@ test('opens the selected local comment draft from the source chord and the tool 
 test('opens the registered shortcuts from source, protects text entry, and compiles the current local draft', async ({ page, baseURL }, testInfo) => {
   await openWithExample(page, new URL('latex/?lang=en', baseURL).href);
   const editor = page.locator('.cm-content');
-  await expect(editor).toContainText('Measuring the Blue Hour');
+  await expect(editor).toContainText(quickStartTitle);
 
   const shortcuts = page.getByRole('dialog', { name: 'Keyboard shortcuts', exact: true });
   const search = shortcuts.getByRole('searchbox', { name: 'Search keyboard shortcuts' });

@@ -1373,12 +1373,18 @@ body[data-latex-pane-dragging] { user-select: none; }
 }
 .latex-inline-edit textarea:focus-visible { outline: 1px solid #367455; outline-offset: -1px; }
 .latex-inline-edit[data-kind=formula] textarea { font: 13px/1.55 var(--mono); }
-.latex-inline-edit-actions { display: flex; align-items: center; gap: 3px; padding-top: 3px; }
+@media (hover: hover) and (pointer: fine) {
+  .latex-paper[data-quick-edit] .textLayer span:not(.markedContent):hover { background: #64bd9529; cursor: text; }
+}
+.latex-inline-edit[data-above] > .latex-inline-edit-actions:first-of-type { order: -1; padding-block: 0 3px; }
+.latex-inline-edit-actions select { width: 72px; min-height: 32px; padding: 3px; font-size: 13px; background: white; color: #214831; border: 1px solid #b9d6c4; border-radius: 5px; }
+.latex-inline-edit-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; padding-top: 3px; }
 .latex-inline-edit-actions > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; padding-inline-start: 3px; }
 .latex-inline-edit-actions :is(.icon-button, .latex-inline-grid-button) { flex: none; min-height: 32px; color: #214831; background: #e0eee7; border-color: #b9d6c4; box-shadow: none; }
 .latex-inline-edit-actions .icon-button { width: 32px; }
 .latex-inline-edit-actions :is(.icon-button, .latex-inline-grid-button):not(:disabled):hover { color: #15271c; background: #c5e6d1; }
-.latex-inline-edit-actions .latex-inline-grid-button { min-width: 0; flex: 1; margin-inline-end: auto; padding-inline: 4px; gap: 4px; white-space: normal; font-size: 12px; line-height: 1.15; }
+.latex-inline-edit-actions .icon-button:is([aria-pressed=true], [aria-expanded=true], [type=submit]:enabled) { color: white; background: #19654f; border-color: #19654f; }
+.latex-inline-edit-actions .latex-inline-grid-button { min-width: 70px; flex: 1; margin-inline-end: auto; padding-inline: 4px; gap: 4px; white-space: normal; font-size: 12px; line-height: 1.15; }
 .latex-inline-edit small { display: block; margin: 3px 4px; color: #435745; font-size: 11px; overflow-wrap: anywhere; }
 .latex-inline-edit p { margin: 3px 4px; color: #97222c; font-size: 12px; overflow-wrap: anywhere; }
 @media (pointer: coarse) {

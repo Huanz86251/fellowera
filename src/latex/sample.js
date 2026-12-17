@@ -1,6 +1,88 @@
-export const sampleTitle = 'Measuring the Blue Hour';
+export const sampleTitle = 'FellowEra Quick Start';
+
+const sampleBibliography = String.raw`@book{boyce2014,
+  author = {Boyce, Peter R.},
+  title = {Human Factors in Lighting},
+  publisher = {CRC Press},
+  year = {2014}
+}
+`;
 
 export const sampleFiles = {
+  'main.tex': String.raw`\RequirePackage{fix-cm}
+\documentclass[12pt]{article}
+\usepackage[a4paper,margin=24mm]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\definecolor{ink}{HTML}{203038}
+\definecolor{accent}{HTML}{19654F}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\begin{document}
+\pagestyle{empty}
+\raggedright
+\color{ink}
+{\small\sffamily\bfseries\color{accent} SAMPLE PROJECT \hfill LATEX WORKBENCH}
+\vspace{0.25em}
+{\color{accent}\hrule}
+\vspace{1.5em}
+
+{\Huge\bfseries FellowEra Quick Start\par}
+This is an editable sample. Choose \textbf{New project} to start your own document.
+
+\section{Write your first sentence}
+Click the title or the green sentence in the PDF. Type a few words and choose the check mark to apply the edit. Select text to make it bold or change its size.
+
+\color{accent}
+Change this sentence to describe your project.
+
+\color{ink}
+
+To edit the source, open \texttt{main.tex}. Choose \textbf{Compile} to refresh the PDF.
+
+\section{Start a new project}
+Choose \textbf{New project} at the top. Pick \textbf{Blank document} or a template, give your project a name and select \textbf{Create project}. For a blank page, start on the empty line in \texttt{main.tex}.
+
+% This section lives in a separate source file.
+\input{sections/results}
+
+% BibTeX lists the sources cited in the text.
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
+`,
+  'sections/results.tex': String.raw`\section{Add a reference}
+To cite a book, place the cursor in your source and open \textbf{Insert reference}. Choose \textbf{Citations}, search for \texttt{boyce2014}, select the book and choose \textbf{Insert and compile}.
+
+Here, the citation to Boyce~\cite{boyce2014} uses a book listed in \texttt{references.bib}.
+Table~\ref{tab:readings} shows sample readings from an evening walk.
+
+\begin{table}[htbp]
+\centering
+\caption{Illuminance after sunset}
+\label{tab:readings}
+\vspace{0.4em}
+\begin{tabular}{lrr}
+\toprule
+Stage & Minutes & Illuminance \\
+\midrule
+Sunset & 0 & 320 lux \\
+Early twilight & 6 & 185 lux \\
+Blue hour & 12 & 94 lux \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Choose \textbf{Labels} to refer to the table by its key, \texttt{tab:readings}. The number updates when you move the table. Try changing a value in \texttt{sections/results.tex}.
+`,
+  'references.bib': sampleBibliography,
+};
+
+export const blueHourTitle = 'Measuring the Blue Hour';
+
+export const blueHourFiles = {
   'main.tex': String.raw`\documentclass[11pt]{article}
 \usepackage[a4paper,margin=24mm]{geometry}
 \usepackage{amsmath}
@@ -65,13 +147,7 @@ Blue hour & 12 & 94 lux \\
 \end{tabular}
 \end{table}
 `,
-  'references.bib': String.raw`@book{boyce2014,
-  author = {Boyce, Peter R.},
-  title = {Human Factors in Lighting},
-  publisher = {CRC Press},
-  year = {2014}
-}
-`,
+  'references.bib': sampleBibliography,
 };
 
 export const chineseFontNotes = String.raw`% 正文用思源宋体，标题和粗体用思源黑体。

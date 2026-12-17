@@ -158,7 +158,7 @@ test('restores text selection after a source resize and a canceled project resiz
 
   await expect(page.locator('.latex-workbench')).not.toHaveAttribute('data-pane-dragging');
   const printedTitle = page.locator('.latex-paper[data-active=true][data-rendered=true] .textLayer span:not(.markedContent)')
-    .filter({ hasText: /^Measuring the Blue Hour$/u });
+    .filter({ hasText: /^FellowEra Quick Start$/u });
   await expect(printedTitle).toBeInViewport();
   const { x, y, width, height } = await printedTitle.boundingBox();
   const midpoint = y + height / 2;
@@ -166,7 +166,7 @@ test('restores text selection after a source resize and a canceled project resiz
   await page.mouse.down();
   await page.mouse.move(x + width - 1, midpoint, { steps: 12 });
   await page.mouse.up();
-  await expect.poll(() => page.evaluate(() => window.getSelection().toString())).toContain('the Blue');
+  await expect.poll(() => page.evaluate(() => window.getSelection().toString())).toContain('Quick');
 });
 
 test('opens compiler settings and diagnostics when the source pane is collapsed', async ({ page, baseURL }) => {

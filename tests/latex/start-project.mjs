@@ -1,5 +1,7 @@
 import { expect } from '@playwright/test';
 
+export const quickStartTitle = 'FellowEra Quick Start';
+
 export async function expectCandidateKey(field, key, flags = { keyCode: 229 }) {
   const consumed = await field.evaluate((target, init) => {
     const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });

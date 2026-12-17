@@ -1274,6 +1274,8 @@ export function Preview({ desktopToolbar, paneVisible, result, readingProject, b
         {renderedPages.map((item) => <PreviewPageSlot key={item.number} data={data} build={result} number={item.number} geometry={item} active={item.number === page} fresh={canMap}
             retainZoomRaster={liveData === data || liveFit} retainWheelText={liveData === data && viewZoom.wheel === true}
             paintScale={paintAtDisplayScale ? item.scale : previewScale(paintZoom, item.basis, paintMetrics)}
+            quickEdit={paneVisible && allowPdfShortcuts && textActions && !mapping && !busy && !drag &&
+              !inspection && !citationPick && !evidenceMenu && Boolean(onSelectionAction)}
             edit={edit} locate={locate} layoutMarks={layoutMarks.get(item.number)} highlight={visibleHighlight?.page === item.number ? visibleHighlight : null}
             textHit={textHit?.number === item.number ? textHit : null} selectingFormat={mapping === 'format'}
             selectingCitation={citationPick} onFollow={goTo}

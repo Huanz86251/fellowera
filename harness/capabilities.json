@@ -8897,6 +8897,7 @@
         "src/latex/IndexEntryDialog.jsx",
         "src/latex/mathEditing.js",
         "src/latex/InlinePdfEditor.jsx",
+        "src/latex/PdfTextControls.jsx",
         "src/latex/ColumnsDialog.jsx",
         "src/latex/columnLayout.js",
         "src/latex/ContentDialog.jsx",

@@ -24,10 +24,10 @@ test('opens an embedded-font PDF with the recent text and worker intrinsics unav
   const original = await readFile(new URL('../../public/latex/sample.pdf', import.meta.url));
   await page.goto('./?lang=en');
   await page.locator('input[type=file]').first().setInputFiles({
-    name: 'Optics lab.pdf', mimeType: 'application/pdf', buffer: original,
+    name: 'FellowEra Quick Start.pdf', mimeType: 'application/pdf', buffer: original,
   });
   const rendered = page.locator('.pdf-sheet').first();
   await expect(rendered.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
-  await expect(rendered.locator('.textLayer')).toContainText('Measuring the Blue Hour');
+  await expect(rendered.locator('.textLayer')).toContainText('FellowEra Quick Start');
   expect(workerScripts.some(script => /pdf\.worker/u.test(script))).toBe(true);
 });
