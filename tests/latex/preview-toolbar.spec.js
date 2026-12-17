@@ -633,7 +633,8 @@ test('keeps an identical PDF on screen but uses the new source position for a pr
   async function build(extra) {
     await source.press('ControlOrMeta+a');
     await page.keyboard.insertText([
-      '\\documentclass{article}', '\\begin{document}', ...extra, text, '', 'A separate paragraph.', '\\end{document}',
+      // Keep the PDF byte-identical even when the builds cross a clock tick.
+      '\\documentclass{article}\\pdfinfoomitdate=1\\pdftrailerid{}', '\\begin{document}', ...extra, text, '', 'A separate paragraph.', '\\end{document}',
     ].join('\n'));
     await compile.click();
     const stop = page.getByRole('button', { name: 'Stop', exact: true });

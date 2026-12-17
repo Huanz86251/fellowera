@@ -1459,12 +1459,15 @@ test('recovers from a folder without TeX and confirms a local copy in the narrow
 test('starts without TeX runtime traffic, compiles locally and round-trips a rendered table cell', async ({ page, context, baseURL }) => {
   const requests = [];
   const pageErrors = [];
-  context.on('request', (request) => requests.push([request.method(), request.url()]));
+  context.on('request', (request) => requests.push(request));
   page.on('pageerror', (error) => pageErrors.push(error.message));
   await open(page, baseURL);
   await expect(exactSpan(page, '185 lux')).toBeAttached();
   await expect.poll(() => offlineReleaseState(page)).toMatchObject({ prepared: true, modules: [] });
-  expect(requests.some(([, url]) => /\/compiler-[\w-]{8}\.js$/.test(url) || url.endsWith('busytex.wasm') || url.includes('/biber-2.22-'))).toBe(false);
+  expect(requests.some(request => {
+    const url = request.url();
+    return /\/compiler-[\w-]{8}\.js$/.test(url) || url.endsWith('busytex.wasm') || url.includes('/biber-2.22-');
+  })).toBe(false);
   await compile(page);
   await expect(page.locator('.latex-paper')).toHaveAttribute('data-rendered', 'true');
   await expect(page.locator('.latex-paper .textLayer')).toContainText(/Table\s+1 shows/);
@@ -1493,8 +1496,22 @@ test('starts without TeX runtime traffic, compiles locally and round-trips a ren
   const pdf = await binaryDownload(page, () => page.locator('.latex-preview-actions').getByRole('button', { name: 'Download PDF' }).click());
   expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
   expect(pageErrors).toEqual([]);
-  expect(requests.filter(([, url]) => url.startsWith('http')).every(([method, url]) =>
-    method === 'GET' && new URL(url).origin === new URL(baseURL).origin)).toBe(true);
+  const site = new URL(baseURL).origin;
+  const account = process.env.STRATA_LATEX_ACCOUNT_API_ORIGIN;
+  for (const request of requests) {
+    const url = new URL(request.url());
+    if (!/^https?:$/.test(url.protocol)) continue;
+    expect(request.method()).toBe('GET');
+    expect(request.postData()).toBeNull();
+    if (url.origin === site) continue;
+    // Account-enabled sites read the session and onboarding preferences.
+    // No project content, search terms or other requests may leave the site.
+    expect(account).toBeTruthy();
+    expect(url.origin).toBe(new URL(account).origin);
+    expect(request.resourceType()).toBe('fetch');
+    expect(url.pathname).toBe('/api/latex/auth/session');
+    expect(['?include=account-profile', '?include=latex-onboarding-v1']).toContain(url.search);
+  }
 });
 
 async function releaseHost(baseURL, { changeRuntime = false, changeXeRuntime = false } = {}) {
