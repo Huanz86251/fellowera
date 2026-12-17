@@ -17,6 +17,9 @@ import projectSearchCopy from '../src/latex/project-search-copy.json' with { typ
 import { publicLatexCopy } from '../src/latex/public-entry.js';
 import { latexShortcutText } from '../src/latex/shortcuts.js';
 import { findPdfTools } from '../src/pdf/tool-catalog.js';
+import { isIndexableTool } from '../tools/search-index.js';
+import pdfStart from '../src/app/guides/pdf-start.js';
+import diagramStart from '../src/app/guides/diagram-start.js';
 import { localizationReport } from '../tools/localization-report.mjs';
 
 const configFile = fileURLToPath(new URL('../vite.config.js', import.meta.url));
@@ -2909,7 +2912,11 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
   const account = await publicPages({ ...config, publicAccount: '1' });
   const workbenchBase = apex + 'latex/';
   const editorUrl = (id) => new URL(publicLatexPath(id), apex).href;
-  assert.deepEqual(names(files), [...sitemapPaths.map((path) => new URL(path, apex).href),
+  const publicPaths = [null, ...Object.keys(toolPages)].flatMap(id => webLocales
+    .filter(locale => isIndexableTool(id, locale.id)).map(locale => new URL(canonicalToolHref(id, locale.id), apex).href));
+  assert.equal(publicPaths.length, 297);
+  assert.equal(names(files).length, 339);
+  assert.deepEqual(names(files), [...publicPaths,
     editorUrl('en'), apex + 'privacy/', apex + 'support/', apex + 'terms/', apex + 'latex-mcp/', ...webLocales.filter(({ id }) => id !== 'en').map(({ id }) => editorUrl(id)),
     ...latexPackageReportLocales.map(({ id }) => apex + latexPackageReportFilename(id))]);
   assert.equal(account.files.get('sitemap.xml'), files.get('sitemap.xml'));
@@ -2988,7 +2995,10 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
         '</loc><lastmod>' + guide.updated + '</lastmod>'), filename);
     }
   }
-  assert.equal(files.get('sitemap-priority.xml').match(/<lastmod>2026-12-16<\/lastmod>/gu).length, focus.length);
+  for (const url of focus) {
+    const updated = url === apex || /\/(?:excel-viewer|json-viewer)-en.html$/u.test(url) ? '2026-12-17' : '2026-12-16';
+    assert.ok(files.get('sitemap-priority.xml').includes('<loc>' + url + '</loc><lastmod>' + updated + '</lastmod>'), url);
+  }
   const titles = new Set(), descriptions = new Set();
   for (const url of focus.filter(url => url !== apex && url !== apex + 'latex-mcp/')) {
     const page = url === apex + 'latex/' ? workbenchHtml : files.get(url.slice(apex.length));
@@ -3095,11 +3105,6 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
     const bookletSchema = JSON.parse(bookletHtml.match(/<script type="application\/ld\+json">([^<]+)<\/script>/u)[1])['@graph'][0];
     assert.deepEqual([bookletSchema.url, bookletSchema.inLanguage, bookletSchema.isAccessibleForFree],
       [new URL(booklet, apex).href, locale.tag, true]);
-    for (const alternate of webLocales) {
-      const link = new URL(toolHref('create-pdf-booklet', alternate.id), apex).href;
-      assert.ok(bookletHtml.includes(`<link rel="alternate" hreflang="${alternate.searchTag}" href="${link}">`), locale.id + ' ' + alternate.id);
-    }
-    assert.ok(bookletHtml.includes(`<link rel="alternate" hreflang="x-default" href="${apex}create-pdf-booklet-en.html">`), locale.id);
     const fixed = toolHref('flatten-pdf-form-fields', locale.id);
     const fill = toolHref('fill-pdf', locale.id);
     assert.ok(home.includes(`href="${fixed}"`), locale.id);
@@ -3111,9 +3116,6 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
     assert.equal(fixedSchema[0].url, new URL(fixed, apex).href);
     assert.equal(fixedSchema[0].inLanguage, locale.tag);
     assert.equal(fixedSchema[0].isAccessibleForFree, true);
-    for (const alternate of webLocales) {
-      assert.ok(fixedHtml.includes(`<link rel="alternate" hreflang="${alternate.searchTag}" href="${new URL(toolHref('flatten-pdf-form-fields', alternate.id), apex).href}">`));
-    }
     const resize = toolHref('resize-pdf-pages', locale.id);
     const resizeHtml = files.get(resize.slice(2));
     const resizeUrl = new URL(resize, apex).href;
@@ -3126,11 +3128,6 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
       assert.ok(resizeHtml.includes(`href="${path}"`), locale.id + ' ' + neighbor);
       if (neighbor !== 'compress-pdf') assert.ok(files.get(path.slice(2)).includes(`href="${resize}"`), locale.id + ' ' + neighbor);
     }
-    for (const alternate of webLocales) {
-      const target = new URL(toolHref('resize-pdf-pages', alternate.id), apex).href;
-      assert.ok(resizeHtml.includes(`<link rel="alternate" hreflang="${alternate.searchTag}" href="${target}">`), locale.id + ' ' + alternate.id);
-    }
-    assert.ok(resizeHtml.includes(`<link rel="alternate" hreflang="x-default" href="${apex}resize-pdf-pages-en.html">`), locale.id);
     const deletion = toolHref('delete-pdf-pages', locale.id);
     const deletionHtml = files.get(deletion.slice(2));
     const deletionSchema = JSON.parse(deletionHtml.match(/<script type="application\/ld\+json">([^<]+)<\/script>/u)[1])['@graph'][0];
@@ -3145,11 +3142,6 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
         assert.ok(files.get(path.slice(2)).includes(`href="${deletion}"`), locale.id + ' ' + neighbor);
       }
     }
-    for (const alternate of webLocales) {
-      const target = new URL(toolHref('delete-pdf-pages', alternate.id), apex).href;
-      assert.ok(deletionHtml.includes(`<link rel="alternate" hreflang="${alternate.searchTag}" href="${target}">`), locale.id + ' ' + alternate.id);
-    }
-    assert.ok(deletionHtml.includes(`<link rel="alternate" hreflang="x-default" href="${apex}delete-pdf-pages-en.html">`), locale.id);
     const quickActions = /<ul class="home-task-actions">([\s\S]*?)<\/ul>/u.exec(home)?.[1];
     assert.ok(quickActions?.includes(`href="${launch}"`));
     assert.ok(quickActions.includes(`href="${toolHref('pdf-editor', locale.id)}"`));
@@ -3157,6 +3149,24 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
       const path = canonicalToolHref(id, locale.id).slice(2);
       const html = files.get(path);
       assert.ok(html.includes(`<link rel="canonical" href="${apex + path}">`));
+      assert.ok(home.includes(`href="${toolHref(id, locale.id)}"`), path);
+      const listed = isIndexableTool(id, locale.id);
+      assert.equal(html.includes('<meta name="robots" content="noindex, follow">'), !listed, path);
+      const peers = webLocales.filter(lang => isIndexableTool(id, lang.id));
+      const alternates = [...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/gu)]
+        .map(([, tag, url]) => [tag, url]);
+      assert.deepEqual(alternates, listed ? [
+        ...peers.map(lang => [lang.searchTag, new URL(canonicalToolHref(id, lang.id), apex).href]),
+        ['x-default', new URL(canonicalToolHref(id, 'en'), apex).href],
+      ] : [], path);
+      const walkthroughs = { 'pdf-editor': pdfStart, 'diagram-editor': diagramStart }[id];
+      if (walkthroughs) {
+        const example = walkthroughs[locale.id];
+        assert.equal(example.steps.length, 3);
+        for (const text of [example.heading, ...example.steps, example.result, example.example].filter(Boolean)) {
+          assert.ok(html.includes(renderToStaticMarkup(text)), path);
+        }
+      }
       assert.ok(html.includes('<meta property="og:site_name" content="fellowera.com">'));
       assert.ok(html.includes(`<meta property="og:url" content="${apex + path}">`));
       assert.ok(html.includes(`<meta property="og:image" content="${shareImage}">`));

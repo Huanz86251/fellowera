@@ -25,6 +25,8 @@ function HomeLanguageSuggestion({ locale }) {
   </div>;
 }
 
+const conversionShortcuts = [['pdf-to-word', 'PDF → Word'], ['csv-to-excel', 'CSV → Excel']];
+
 export function HomeHero({ copy, actions, search, languageSuggestion }) {
   const { t, locale } = useLanguage();
   return <section className="home-hero">
@@ -36,10 +38,14 @@ export function HomeHero({ copy, actions, search, languageSuggestion }) {
         {languageSuggestion && <HomeLanguageSuggestion locale={languageSuggestion} />}
       </div>
       {actions && <div className="home-hero-actions">{actions}</div>}
-      <div className="home-hero-links">
+      <div className="home-conversion-shortcuts">
         <a className="home-convert-link" href={'#' + toolGroupHeadingId('converters')}>
           <span>{t('转换文件', 'Convert files')}</span><ArrowDown size={17} aria-hidden="true" />
         </a>
+        <span>{conversionShortcuts.map(([id, formats]) => <a key={id} href={toolHref(id, locale)}
+          aria-label={copy.tools[id][0]} title={copy.tools[id][0]}><bdi dir="ltr">{formats}</bdi></a>)}</span>
+      </div>
+      <div className="home-hero-links">
         <a className="home-privacy-link" href={'./' + privacyPolicyPath} hrefLang="en">{privacyPolicyLabel(locale)}</a>
         {publicInfoLabels(locale).map(({ path, label }) =>
           <a className="home-privacy-link" key={path} href={'./' + path} hrefLang="en">{label}</a>)}

@@ -3,8 +3,11 @@ import { readFile } from 'node:fs/promises';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { mcpGuideLabel, mcpGuidePath, privacyPolicyLabel, privacyPolicyPath, publicInfoPaths, publicInfoLabels } from '../src/app/privacy-policy.js';
+import { isIndexableTool, isWorkspaceEntry } from './search-index.js';
 import { guideFor, ReadingGuide } from './reading-guides.jsx';
-import { StaticToolEntry } from '../src/app/ToolDiscovery.jsx';
+import pdfStart from '../src/app/guides/pdf-start.js';
+import diagramStart from '../src/app/guides/diagram-start.js';
+import { StaticToolEntry, ToolWalkthrough } from '../src/app/ToolDiscovery.jsx';
 import { baseToolCopy, siteBrand, siteName, toolPageMetadata, validateToolCopy } from '../src/app/tool-copy.js';
 import { toolPages } from '../src/app/tool-pages.js';
 import { workspaceAccountMessages } from '../src/app/workspace-account-copy.js';
@@ -131,10 +134,10 @@ function webApplicationData({ name, description, url, language, directory, categ
   };
 }
 
-function languageAlternates(href) {
+function languageAlternates(href, locales = webLocales) {
   const alternate = (tag, link) => '<link rel="alternate" hreflang="' + tag + '" href="' + escapeMarkup(link) + '">';
   return [
-    ...webLocales.map(({ id, searchTag }) => alternate(searchTag, href(id))),
+    ...locales.map(({ id, searchTag }) => alternate(searchTag, href(id))),
     alternate('x-default', href(defaultWebLocale)),
   ];
 }
@@ -216,7 +219,7 @@ function localizedLatexHtml(html, locale, copy, site, accountEnabled) {
     .replace('</head>', () => tags.join('\n    ') + '\n</head>');
 }
 
-function metadata(id, locale, copy, { site, website, accountPreview, name, apexRelease }) {
+function metadata(id, locale, copy, { site, website, accountPreview, name, apexRelease }, searchLocales) {
   const { title, description } = (apexRelease && guideFor(id, locale.id)) || toolPageMetadata(id, copy);
   const tags = [
     '<meta name="description" content="' + escapeMarkup(description) + '">',
@@ -239,7 +242,8 @@ function metadata(id, locale, copy, { site, website, accountPreview, name, apexR
         category: toolPages[id].group === 'pdf' ? 'BusinessApplication' : 'UtilitiesApplication',
       })));
     }
-    tags.push(...languageAlternates(href));
+    if (searchLocales.includes(locale)) tags.push(...languageAlternates(href, searchLocales));
+    else tags.push('<meta name="robots" content="noindex, follow">');
   }
   return tags.join('\n    ');
 }
@@ -247,12 +251,18 @@ function metadata(id, locale, copy, { site, website, accountPreview, name, apexR
 function toolHtml(template, { id, locale }, copy, options) {
   const { accountPreview, publicAccount, latexWorkbench } = options;
   const staticAccountPath = publicAccount ? './latex/?' + new URLSearchParams({ view: 'account', lang: locale.id }) : undefined;
+  const walkthrough = { 'pdf-editor': pdfStart, 'diagram-editor': diagramStart }[id];
+  const article = walkthrough
+    ? createElement(ToolWalkthrough, { id, locale, content: walkthrough[locale.id] })
+    : options.apexRelease && guideFor(id, locale.id) && createElement(ReadingGuide, { id, copy, language: locale.id });
   const body = renderToStaticMarkup(createElement(StaticToolEntry, { id, locale, copy, accountEnabled: accountPreview || publicAccount,
-    latexWorkbench, staticAccountPath, article: options.apexRelease && guideFor(id, locale.id)
-      ? createElement(ReadingGuide, { id, copy, language: locale.id }) : undefined }));
-  const tool = id ? ' data-tool="' + id + '"' : '';
+    latexWorkbench, staticAccountPath, article }));
+  const searchLocales = options.apexRelease ? webLocales.filter(lang => isIndexableTool(id, lang.id)) : webLocales;
+  const policy = searchLocales.length < webLocales.length
+    ? ' data-index-languages="' + searchLocales.map(lang => lang.id).join(' ') + '"' : '';
+  const tool = id ? ' data-tool="' + id + '"' + policy : '';
   return template.replace('<html lang="zh-CN">', '<html lang="' + locale.tag + '" dir="' + locale.dir + '">')
-    .replace('<!-- strata:metadata -->', () => metadata(id, locale, copy, options))
+    .replace('<!-- strata:metadata -->', () => metadata(id, locale, copy, options, searchLocales))
     .replace('<div id="root"></div>', () => '<div id="root" data-language="' + locale.id + '"' + tool + '>' + body + '</div>');
 }
 
@@ -309,10 +319,12 @@ function buildSitemaps(site, apexRelease) {
     groups.get(language).push(row);
   }
   for (const { id, locale } of entries) {
+    if (apexRelease && !isIndexableTool(id, locale.id)) continue;
     const guide = guideFor(id, locale.id);
     const priority = locale.id === defaultWebLocale && (!id || guide);
+    const revised = isWorkspaceEntry(id);
     add(canonicalToolHref(id, locale.id), priority ? 'priority' : locale.id,
-      guide?.updated ?? (priority ? '2026-12-16' : undefined));
+      revised ? '2026-12-17' : guide?.updated ?? (priority ? '2026-12-16' : undefined));
   }
   add(latexPath, 'priority', '2026-12-16');
   for (const path of publicInfoPaths) {

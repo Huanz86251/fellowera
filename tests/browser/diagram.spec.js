@@ -981,7 +981,7 @@ test('keeps the document, drawing and LaTeX entrances visible with local guidanc
   await expect(documents).toHaveAttribute('aria-current', 'page');
   await expect(button(header, 'Open file')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Choose a file/u })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Work with files in your browser' })).toBeVisible();
+  await expect(page.locator('.home-hero').getByRole('heading', { level: 1 })).toBeVisible();
 });
 
 test('recognizes outlines and joins a line before and after the next box is drawn', async ({ page }) => {

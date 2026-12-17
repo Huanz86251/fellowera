@@ -244,6 +244,26 @@ test('fails when the host redirects an Arabic homepage or falls back to the Engl
   await assert.rejects(verifyCloudflareRelease(stage, origin), /GET \/jsonl-viewer-ar\.html: Expected \d+ body bytes, received \d+/);
 });
 
+test('keeps an unlisted Arabic task reachable while enforcing consistent robots, sitemap and alternate links', async (t) => {
+  const scope = '<div data-index-languages="en de"></div>';
+  const noindex = '<meta name="robots" content="noindex, follow">';
+  const english = pages[toolPath][1].split('\n')[0] + scope;
+  const arabic = pages[arabicTool][1].split('\n').slice(0, 2).join('\n') + noindex + scope;
+  const sitemap = pages['/sitemap.xml'][1].replace('<url><loc>' + new URL(arabicTool, siteUrl).href + '</loc></url>', '');
+  const builtPages = { ...pages, [toolPath]: ['text/html', english], [arabicTool]: ['text/html', arabic],
+    '/sitemap.xml': ['application/xml', sitemap] };
+  const { stage, origin, requests } = await preview(t, undefined, { builtPages });
+  await verifyCloudflareRelease(stage, origin);
+  const count = requests.length;
+  for (const [path, invalid] of [[arabicTool, arabic.replace(noindex, '')], [arabicTool, arabic.replace(scope, '')],
+    [toolPath, pages[toolPath][1] + scope], ['/sitemap.xml', pages['/sitemap.xml'][1]]]) {
+    await write(stage, 'assets' + path, invalid);
+    await assert.rejects(verifyCloudflareRelease(stage, origin), /Staged Arabic route lacks matching/u);
+    await write(stage, 'assets' + path, builtPages[path][1]);
+    assert.equal(requests.length, count);
+  }
+});
+
 test('requires the Arabic task to point to its equivalent English page before HTTP readback', async (t) => {
   const { stage, origin, requests } = await preview(t);
   const html = pages[arabicTool][1].replace(new URL(toolPath, siteUrl).href, siteUrl);

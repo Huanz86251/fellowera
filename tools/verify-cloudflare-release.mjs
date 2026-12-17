@@ -200,11 +200,19 @@ async function stagedStatic(stage, origin) {
   for (const { path, englishPath } of arabicRoutes) {
     const localizedUrl = new URL(path, siteUrl).href;
     const englishUrl = new URL(englishPath, siteUrl).href;
+    // The Arabic directory remains in search. A localized tool can stay
+    // functional without being listed in the English page's search alternates.
+    const scope = englishPath === toolRoute && html(englishPath).match(/ data-index-languages="([^"]+)"/u)?.[1];
+    const excluded = Boolean(scope && !scope.split(' ').includes('ar'));
+    const listed = html('/sitemap.xml').includes('<loc>' + localizedUrl + '</loc>');
+    const reciprocal = html(englishPath).includes(alternateTag('ar', localizedUrl));
+    const translated = html(path).includes(alternateTag('en', englishUrl));
+    const blocked = html(path).includes('<meta name="robots" content="noindex, follow">');
     if (!html(path).includes('<html lang="ar" dir="rtl">') ||
         !html(path).includes('<link rel="canonical" href="' + localizedUrl + '">') ||
-        !html('/sitemap.xml').includes('<loc>' + localizedUrl + '</loc>') ||
-        !html(englishPath).includes(alternateTag('ar', localizedUrl)) ||
-        !html(path).includes(alternateTag('en', englishUrl))) {
+        blocked !== excluded || listed === excluded || reciprocal === excluded || translated === excluded ||
+        (excluded && (!html(path).includes(' data-index-languages="' + scope + '"') ||
+          html(path).includes('<link rel="alternate" hreflang=')))) {
       throw new Error('Staged Arabic route lacks matching language, canonical, sitemap or reciprocal alternate metadata: ' + path);
     }
   }

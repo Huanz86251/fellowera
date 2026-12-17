@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpFromLine, BookOpen, Braces, ChevronDown, ClipboardPaste, FileSpreadsheet, FileStack, FileText, Images, Layers3, Link2, ListOrdered, LockKeyhole, Search } from 'lucide-react';
+import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowRightLeft, ArrowUpFromLine, BookOpen, Braces, ChevronDown, ChevronRight, ClipboardPaste, FileSpreadsheet, FileStack, FileText, Images, Layers3, Link2, ListOrdered, LockKeyhole, Search, Workflow } from 'lucide-react';
 import { fillMessage, LanguageProvider, useLanguage } from '../shared/locale.jsx';
 import { batchCompressionLimits, compressionLimitFromLocation } from '../pdf/compression-target.js';
 import { ocrLanguageNames, ocrLanguages } from '../pdf/ocr-languages.js';
@@ -15,8 +15,14 @@ import { converterAnchor, converterStarts, directoryHeadingId, excelRangePdfSect
 import { latexWorkbenchHref, searchResultHref, toolHref } from './web-locales.js';
 
 const tools = Object.entries(toolPages);
+// Put single-purpose conversions first. The remaining tools offer a choice of
+// exports, so keep the source links and workflow explanations for those.
+const converterPairs = [
+  'pdf-to-word', 'csv-to-excel', 'excel-to-csv', 'pdf-to-excel',
+  'pdf-to-png', 'pdf-to-jpg', 'jpg-to-pdf', 'pdf-to-text',
+];
 const groupIcons = {
-  pdf: FileText, structured: Braces, worksheet: FileSpreadsheet, converters: Images, latex: BookOpen,
+  pdf: FileText, structured: Braces, worksheet: FileSpreadsheet, converters: ArrowRightLeft, latex: BookOpen,
   'file-security': LockKeyhole, links: Link2,
 };
 
@@ -53,6 +59,7 @@ export function HomeQuickActions({ locale, copy, latexWorkbench }) {
   const { t } = useLanguage();
   const actions = homeQuickTools.map(([id, Icon]) => [toolHref(id, locale.id), id === 'pdf-editor' ?
     t('PDF 编辑器', 'PDF Editor') : copy.tools[id][0], Icon]);
+  actions.push([toolHref('diagram-editor', locale.id), t('绘制示意图', 'Draw a diagram'), Workflow]);
   actions.push([latexWorkbenchHref(locale.id, undefined, latexWorkbench), t('打开 LaTeX 工作台', 'Open LaTeX workbench'), BookOpen]);
   return <ul className="home-task-actions">
     {actions.map(([href, label, Icon]) => <li key={href}><a href={href}>
@@ -183,13 +190,18 @@ export function ToolDirectory({ locale, copy, pdfActions }) {
       const Icon = groupIcons[group];
       const converters = group === 'converters';
       const featured = Object.entries(copy.directory.featured ?? {}).filter(([id]) => toolPages[id].group === group);
-      const remaining = tools.filter(([id, page]) => page.alsoIn === group || (page.group === group && !copy.directory.featured?.[id]));
+      const remaining = tools.filter(([id, page]) => (!converters || !converterPairs.includes(id)) &&
+        (page.alsoIn === group || (page.group === group && !copy.directory.featured?.[id])));
       return <section className="tool-group" key={group} aria-labelledby={toolGroupHeadingId(group)}>
         <h3 id={toolGroupHeadingId(group)}><Icon size={18} aria-hidden="true" />{copy.groups[group]}</h3>
         {group === 'pdf' && pdfActions}
         {converters && <ul className="converter-source-links">{Object.keys(converterStarts).map((source) =>
           <li key={source}><a href={'#' + converterAnchor(source)}><span>{copy.groups[source]}</span><ArrowDown size={14} aria-hidden="true" /></a></li>,
         )}</ul>}
+        {converters && <ul className="converter-pairs">
+          {converterPairs.map((id) => <DirectoryLink key={id} id={id} href={toolHref(id, locale.id)}
+            title={copy.tools[id][0]} note={copy.tools[id][1]} />)}
+        </ul>}
         {featured.length > 0 && <ul className="home-featured-tools">
           {featured.map(([id, note]) => <DirectoryLink key={id} id={'home-' + id} href={toolHref(id, locale.id)}
             title={copy.tools[id][0]} note={note} />)}
@@ -428,11 +440,35 @@ function ReservedAction({ icon: Icon, variant = '', className = '', children }) 
   return <span className={'button ' + variant + ' ' + className}>{Icon && <span className="reserved-icon" />}{children}</span>;
 }
 
+export function ToolWalkthrough({ id, locale, content }) {
+  const { heading, steps, example, result } = content;
+  return <section className="tool-walkthrough" id="tool-walkthrough" data-tool={id} data-language={locale.id}>
+    <h3>{heading}</h3>
+    {example && <pre dir="ltr"><code>{example}</code></pre>}
+    <ol>{steps.map(step => <li key={step}>{step}</li>)}</ol>
+    <p>{result}</p>
+  </section>;
+}
+
+// Only load an additional translation if someone switches language without leaving the page.
+function TranslatedWalkthrough({ id, locale }) {
+  const [translations, setTranslations] = useState(null);
+  useEffect(() => {
+    let current = true;
+    const load = id === 'pdf-editor' ? import('./guides/pdf-start.js') : import('./guides/diagram-start.js');
+    load.then(module => {
+      if (current) setTranslations(module.default);
+    }).catch(() => { /* The basic instructions and file controls remain available offline. */ });
+    return () => { current = false; };
+  }, [id]);
+  return translations && <ToolWalkthrough id={id} locale={locale} content={translations[locale.id]} />;
+}
+
 // The article is part of the static page. Keep the original node when React mounts,
 // including open questions and text selected before the app finished loading.
-const initialArticle = typeof document !== 'undefined' && document.querySelector('#root .tool-landing > div > #tool-guide');
+const initialArticle = typeof document !== 'undefined' && document.querySelector('#root .tool-landing > div > #tool-guide, #root .tool-instructions > div > #tool-walkthrough');
 function PageGuide({ id, locale, article, controls, page }) {
-  const node = initialArticle && locale.id === initialArticle.dataset.language && initialArticle.dataset.guide === id && initialArticle;
+  const node = initialArticle && locale.id === initialArticle.dataset.language && (initialArticle.dataset.guide ?? initialArticle.dataset.tool) === id && initialArticle;
   const mount = useRef(null);
   React.useLayoutEffect(() => {
     if (!node || !mount.current) return;
@@ -440,6 +476,9 @@ function PageGuide({ id, locale, article, controls, page }) {
     if (location.hash === '#example') node.querySelector('#example')?.scrollIntoView({ block: 'start' });
   }, [node]);
 
+  if (!article && !node && (id === 'pdf-editor' || id === 'diagram-editor')) {
+    return <TranslatedWalkthrough key={id} id={id} locale={locale} />;
+  }
   const sample = node && node.querySelector('[data-open-example]');
   return (article || node) ? <>
     <div ref={mount}>{article}</div>
@@ -568,9 +607,17 @@ export function ToolLanding({ id, locale, copy, actions, controls, latexWorkbenc
   const exportGuide = exportStep(page, locale, t, pdfGuideTitle);
   const example = id === 'jsonl-viewer' && weekendExportExample(locale.base);
   const templates = page.input === 'latex-templates';
+  const inlineGuide = id === 'pdf-editor' || id === 'diagram-editor';
+  const guide = <PageGuide id={id} locale={locale} article={article} controls={controls} page={page} />;
   return <article className="tool-landing">
-    <a className="tool-back" href={toolHref(null, locale.id) + '#' + directoryHeadingId}><ArrowLeft size={16} aria-hidden="true" />
-      {copy.directory.label}</a>
+    <div className="tool-breadcrumbs">
+      <a className="tool-back" href={toolHref(null, locale.id) + '#' + directoryHeadingId}><ArrowLeft size={16} aria-hidden="true" />
+        {copy.directory.label}</a>
+      {(page.group === 'converters' || page.alsoIn === 'converters') &&
+        <a className="tool-converters-back" href={toolHref(null, locale.id) + '#' + toolGroupHeadingId('converters')}>
+          <ChevronRight size={16} aria-hidden="true" />{copy.groups.converters}
+        </a>}
+    </div>
     <div className="tool-intro">
       <div className="tool-intro-copy">
         <h1>{title}</h1>
@@ -603,6 +650,7 @@ export function ToolLanding({ id, locale, copy, actions, controls, latexWorkbenc
           {exportGuide && <li>{exportGuide}</li>}
           {example && <JsonlColumnExportStep example={example} />}
         </ol>
+        {inlineGuide && guide}
         {id === 'search-pdf' && <PdfSearchGuide locale={locale} copy={copy} />}
         {example && <JsonlExportPreview example={example} />}
         {id === 'excel-to-csv' && <WorksheetCsvExample />}
@@ -616,13 +664,17 @@ export function ToolLanding({ id, locale, copy, actions, controls, latexWorkbenc
           const label = id === 'image-converter' && related === 'diagram-editor'
             ? <><bdi dir="ltr">SVG</bdi> · {t('绘图工作台', 'Diagram Studio')}</>
             : copy.tools[related][0];
-          return <li key={related}><a href={toolHref(related, locale.id) + (fragment ? '#' + fragment : '')}>
-            <span>{label}</span><ArrowRight size={14} aria-hidden="true" />
+          const summaryId = id === 'excel-viewer' || id === 'json-viewer' ? 'related-' + related : undefined;
+          return <li key={related}><a href={toolHref(related, locale.id) + (fragment ? '#' + fragment : '')}
+            aria-label={summaryId && copy.tools[related][0]} aria-describedby={summaryId}>
+            <span>{label}{summaryId &&
+              <small id={summaryId} className="tool-related-summary">{copy.tools[related][1]}</small>}</span>
+            <ArrowRight size={14} aria-hidden="true" />
           </a></li>;
         })}</ul>
       </nav>}
     </div>
-    <PageGuide id={id} locale={locale} article={article} controls={controls} page={page} />
+    {!inlineGuide && guide}
   </article>;
 }
 

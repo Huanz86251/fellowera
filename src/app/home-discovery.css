@@ -181,15 +181,20 @@
 .public-home .home-hero-actions .sample-options > summary .sample-icon { display: none; }
 .public-home .home-hero-actions .sample-chevron { color: var(--discovery-accent); }
 
+.home-conversion-shortcuts,
 .home-hero-links {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 24px;
-  margin-block-start: 8px;
 }
-
-.home-convert-link, .home-privacy-link {
+.home-conversion-shortcuts {
+  gap: 0 clamp(10px, 1.5vw, 21px);
+  margin-block-start: 8px;
+  font-weight: 650;
+}
+.home-conversion-shortcuts > span { display: flex; flex-wrap: wrap; gap: inherit; }
+.home-conversion-shortcuts a, .home-privacy-link {
   display: inline-flex;
   align-items: center;
   max-inline-size: 100%;
@@ -199,8 +204,16 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.home-convert-link { gap: 8px; font: 690 clamp(17px, 1.4vw, 21px)/1.23 var(--discovery-serif); }
-.home-convert-link:hover, .home-privacy-link:hover { color: #225c51; }
+.home-conversion-shortcuts .home-convert-link {
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: #e5eee3;
+  font: 690 clamp(16px, 1.3vw, 20px)/1.23 var(--discovery-serif);
+  text-decoration: none;
+}
+.home-conversion-shortcuts a:hover, .home-privacy-link:hover { color: #225c51; }
+.home-conversion-shortcuts .home-convert-link:hover { background: #d4e4d3; }
 .home-convert-link > svg { flex: none; }
 
 .home-previews {
@@ -350,10 +363,11 @@
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: minmax(0, .7fr) repeat(2, minmax(0, 1fr));
-  gap: clamp(14px, 2.5vw, 36px);
+  gap: 8px clamp(14px, 2.5vw, 36px);
   padding-block-start: 18px;
   border-block-start: 1px solid var(--discovery-rule);
 }
+.home-local-work > p:last-child { grid-column: 2 / -1; }
 .home-local-work h2 {
   font: 700 clamp(21px, 1.9vw, 28px)/1.14 var(--discovery-serif);
   letter-spacing: -.025em;
@@ -368,4 +382,5 @@
 }
 @media (max-width: 840px) {
   .home-local-work { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .home-local-work > p:last-child { grid-column: auto; }
 }

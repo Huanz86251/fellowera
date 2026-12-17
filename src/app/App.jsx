@@ -23,7 +23,7 @@ import { HomeHero } from './HomeDiscovery.jsx';
 import { HomeActions, HomePdfActions, HomeQuickActions, HomeToolSearch, ToolDirectory, ToolLanding, comparisonFileHint, toolFileLabel, toolPasteLabel } from './ToolDiscovery.jsx';
 import { embeddedImageSearchTerms, formResetSearchTerms, organizePageSearchTerms, signatureVerificationSearchTerms, toolPageMetadata } from './tool-copy.js';
 import { toolPages } from './tool-pages.js';
-import { defaultWebLocale, toolHref } from './web-locales.js';
+import { defaultWebLocale, toolHref, webLocales } from './web-locales.js';
 import { cachedWebCopy, loadWebCopy } from './web-locale-loader.js';
 import { BatchCompressionEntry } from '../pdf/BatchCompressionEntry.jsx';
 import { BatchNumberingEntry } from '../pdf/BatchNumberingEntry.jsx';
@@ -146,6 +146,40 @@ const articleMeta = typeof document !== 'undefined' && document.querySelector('#
   description: document.head.querySelector('meta[name="description"]')?.content,
 };
 
+// A language change can stay on the same document while a file is open.
+// A tool may have fewer search alternates than it has selectable languages.
+function updateToolLanguage(canonical, toolId, locale) {
+  const href = language => new URL(toolHref(toolId, language), canonical.href).href;
+  const target = href(locale.id);
+  if (canonical.href === target) return;
+  canonical.href = target;
+  document.head.querySelector('meta[property="og:url"]')?.setAttribute('content', target);
+  const scope = document.getElementById('root').dataset.indexLanguages;
+  if (!scope) return;
+  const languages = scope.split(' ');
+  for (const link of document.head.querySelectorAll('link[rel="alternate"][hreflang]')) link.remove();
+  const robots = document.head.querySelector('meta[name="robots"]');
+  if (!languages.includes(locale.id)) {
+    if (!robots) {
+      const tag = document.createElement('meta');
+      tag.name = 'robots';
+      tag.content = 'noindex, follow';
+      document.head.append(tag);
+    }
+    return;
+  }
+  robots?.remove();
+  const add = (tag, language) => {
+    const link = document.createElement('link');
+    link.rel = 'alternate';
+    link.hreflang = tag;
+    link.href = href(language);
+    document.head.append(link);
+  };
+  for (const { id, searchTag } of webLocales) if (languages.includes(id)) add(searchTag, id);
+  add('x-default', defaultWebLocale);
+}
+
 export function App({ toolId, initialLocale, initialCopy, languageSuggestion }) {
   const [{ locale, copy }, setLocale] = useState({ locale: initialLocale, copy: initialCopy });
   const switchNumber = useRef(0);
@@ -161,14 +195,7 @@ export function App({ toolId, initialLocale, initialCopy, languageSuggestion }) 
     document.head.querySelector('meta[property="og:description"]')?.setAttribute('content', description);
 
     const canonical = document.head.querySelector('link[rel="canonical"]');
-    if (canonical) {
-      // The static alternate links carry the configured origin and deployment path.
-      const alternate = document.head.querySelector(`link[rel="alternate"][hreflang="${locale.searchTag}"]`);
-      if (alternate && alternate.href !== canonical.href) {
-        canonical.href = alternate.href;
-        document.head.querySelector('meta[property="og:url"]')?.setAttribute('content', alternate.href);
-      }
-    }
+    if (canonical) updateToolLanguage(canonical, toolId, locale);
   }, [locale, copy, toolId]);
 
   const loadWorkspace = useCallback((onError) => {

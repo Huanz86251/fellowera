@@ -4,6 +4,8 @@ import { excelRangePdfSectionId, splitBookmarkSectionId, toolGroupHeadingId, too
 import { baseToolCopy, jsonlColumnExportStep, pdfTextExportStep, validateToolCopy } from '../../src/app/tool-copy.js';
 import { privacyPolicyPath, publicInfoPaths } from '../../src/app/privacy-policy.js';
 import localizedGuides from '../../src/app/guides/localized.js';
+import diagramStart from '../../src/app/guides/diagram-start.js';
+import pdfStart from '../../src/app/guides/pdf-start.js';
 import organizeGuides from '../../src/app/guides/pdf-organize.js';
 import convertGuides from '../../src/app/guides/pdf-convert.js';
 import moreGuides from '../../src/app/guides/more-tools.js';
@@ -36,6 +38,7 @@ import { navigationPacketPdf } from '../pdf-page-label-fixture.mjs';
 import { inspectPdfProperties } from '../../src/pdf/document-properties.js';
 import { legacyGraphml } from '../diagram-graphml-fixture.mjs';
 import { localizationReport } from '../../tools/localization-report.mjs';
+import { isIndexableTool } from '../../tools/search-index.js';
 import { unexpectedPdfRequests } from './pdf-reader-tool.js';
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
@@ -43,8 +46,16 @@ const dialog = (page, name) => page.getByRole('dialog', { name, exact: true });
 const toolUrl = (id, language = 'en') => toolHref(id, language);
 const apexPublicRelease = process.env.STRATA_PUBLIC_RELEASE === '1' &&
   process.env.STRATA_SITE_URL?.trim().replace(/\/?$/u, '/') === 'https://fellowera.com/';
+const indexable = (tool, language) => !apexPublicRelease || isIndexableTool(tool, language);
+function expectedAlternates(tool, language, base) {
+  if (!base || !indexable(tool, language)) return [];
+  const peers = webLocales.filter(({ id }) => indexable(tool, id));
+  return [...peers, { id: defaultWebLocale, searchTag: 'x-default' }].map(({ id, searchTag }) =>
+    [searchTag, new URL(canonicalToolHref(tool, id), base).href]);
+}
 const latexEntryOptions = { accountEnabled: apexPublicRelease && process.env.FELLOWERA_PUBLIC_ACCOUNT === '1' };
 const englishGuides = { ...latexGuides, ...pdfGuides, ...sheetGuides, ...jsonGuides, ...organizeGuides, ...convertGuides, ...moreGuides };
+const walkthroughs = { 'pdf-editor': pdfStart, 'diagram-editor': diagramStart };
 const publicGuide = (id, language) => apexPublicRelease && (language === 'en' ? englishGuides[id] : localizedGuides[language]?.[id]);
 const siteName = 'fellowera.com';
 const workbenchBase = apexPublicRelease ? 'https://fellowera.com/latex/' : './latex/';
@@ -121,6 +132,16 @@ function textFor(localeId) {
 function expectedCompileErrorGuide(step, tr) {
   return step.replace('{log}', () => tr('Raw log', '查看原始日志'))
     .replace('{diagnostics}', () => tr('English diagnostics', '英文诊断'));
+}
+
+function expectedFirstStep(id, step, tr) {
+  if (id.startsWith('latex-')) return expectedLatexStep(id, step, tr);
+  const labels = {
+    find: tr('Find original text', '查找原有文字'), with: tr('Replace with', '替换为'),
+    matches: tr('Find matches', '查找匹配'), revised: tr('Revised', '修订版本'),
+    swap: tr('Swap versions', '交换版本'), compare: tr('Compare versions', '开始对比'),
+  };
+  return step.replace(/\{([a-z]+)\}/gu, (token, key) => labels[key] ?? token);
 }
 
 function expectedLatexStep(tool, step, tr) {
@@ -567,7 +588,7 @@ test('retries the named workbook example after its initial load fails', async ({
 
 for (const { action, replacement, heading } of [
   { action: 'choosing another file', replacement: 'replacement', heading: 'replacement' },
-  { action: 'closing the file', replacement: null, heading: 'Work with files in your browser' },
+  { action: 'closing the file', replacement: null, heading: copies.get('en').directory.heading },
 ]) {
   test('discards a pending workbook example after ' + action, async ({ page }) => {
     const codec = /\/ooxml(?:-[\w-]+)?\.js(?:\?.*)?$/u;
@@ -753,7 +774,7 @@ test.describe('public tool discovery without JavaScript', () => {
     await expectHorizontalFit(latex, '.latex-entry, .latex-entry a');
     await returnLink.press('Enter');
     await expect(latex).toHaveURL(new URL(toolUrl(null), baseURL).href);
-    await expect(latex.getByRole('heading', { name: 'Work with files in your browser' })).toBeVisible();
+    await expect(latex.getByRole('heading', { name: copies.get('en').directory.heading })).toBeVisible();
   });
 
   const guides = [
@@ -814,9 +835,7 @@ test.describe('public tool discovery without JavaScript', () => {
           await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', new URL(href, siteBase).href);
           const alternates = await page.locator('link[rel="alternate"][hreflang]').evaluateAll((links) =>
             links.map((link) => [link.getAttribute('hreflang'), link.href]));
-          const canonical = (id) => new URL(canonicalToolHref(tool, id), siteBase).href;
-          expect(alternates).toEqual([...webLocales.map(({ id, searchTag }) => [searchTag, canonical(id)]),
-            ['x-default', canonical(defaultWebLocale)]]);
+          expect(alternates).toEqual(expectedAlternates(tool, language, siteBase));
         }
         if (!apexPublicRelease) {
           await cta.press('Enter');
@@ -830,7 +849,8 @@ test.describe('public tool discovery without JavaScript', () => {
         const locations = [...(await response.text()).matchAll(/<loc>([^<]+)<\/loc>/gu)].map(([, url]) => url);
         const guideUrl = new RegExp('/' + tool + '(?:-[^/]+)?\\.html$', 'u');
         expect(locations.filter((url) => guideUrl.test(url)).sort()).toEqual(
-          webLocales.map(({ id }) => new URL(canonicalToolHref(tool, id), siteBase).href).sort());
+          webLocales.filter(({ id }) => indexable(tool, id))
+            .map(({ id }) => new URL(canonicalToolHref(tool, id), siteBase).href).sort());
         const workbench = new URL('./latex/', siteBase);
         expect(locations.filter((url) => new URL(url).pathname === workbench.pathname)).toEqual([workbench.href]);
       }
@@ -937,8 +957,8 @@ test.describe('public tool discovery without JavaScript', () => {
     test.setTimeout(240_000);
     const site = process.env.STRATA_SITE_URL;
     const documents = [null, ...Object.keys(toolPages)];
-    const alternateLocales = [...webLocales, { id: defaultWebLocale, searchTag: 'x-default' }];
     const canonicals = new Set();
+    const indexed = new Set();
     const homepage = await request.get(new URL('./', baseURL).href, { headers: { 'Accept-Language': 'zh-CN' } });
     expect(homepage.ok()).toBe(true);
     const homepageHtml = await homepage.text();
@@ -977,6 +997,13 @@ test.describe('public tool discovery without JavaScript', () => {
       const descriptions = new Set();
       await page.goto(toolUrl(null, locale.id));
       const directory = page.locator('.tool-directory');
+      const shortcuts = page.locator('.home-conversion-shortcuts');
+      for (const id of ['pdf-to-word', 'csv-to-excel']) {
+        await expect(shortcuts.getByRole('link', { name: copy.tools[id][0], exact: true }))
+          .toHaveAttribute('href', toolUrl(id, locale.id));
+      }
+      await expect(page.locator('.home-task-actions a[href="' + toolUrl('diagram-editor', locale.id) + '"]'))
+        .toHaveAccessibleName(textFor(locale.id)('Draw a diagram', '绘制示意图'));
       const toolLists = directory.locator('.tool-group > ul:not(.converter-source-links)');
       const expectedLinks = Object.entries(copy.tools).flatMap(([id, [title]]) => {
         const { group, alsoIn } = toolPages[id];
@@ -1013,15 +1040,32 @@ test.describe('public tool discovery without JavaScript', () => {
         expect(response.headers()['x-robots-tag'] ?? '', route).not.toMatch(/noindex/i);
         const html = await response.text();
         expect(html).toContain('<html lang="' + locale.tag + '" dir="' + locale.dir + '">');
-        expect(html).not.toMatch(/<meta name="robots"[^>]*noindex/i);
+        const included = indexable(id, locale.id);
+        const head = html.slice(0, html.indexOf('</head>'));
+        expect(head.match(/<meta name="robots"[^>]*>/giu) ?? [], route + ' robots').toEqual(
+          included ? [] : ['<meta name="robots" content="noindex, follow">']);
+        const menu = /<nav class="language-menu"[^>]*>(.*?)<\/nav>/su.exec(html)?.[1];
+        const routes = [...menu.matchAll(/<a href="([^"]+)" lang="([^"]+)"/gu)].map(([, url, tag]) => [tag, url]);
+        expect(routes, route + ' language menu').toEqual(webLocales.map(option => [option.tag, toolUrl(id, option.id)]));
         expect(html.match(/<h1>/g)).toHaveLength(1);
         if (id) {
           expect(html).toContain('<h1>' + htmlText(copy.tools[id][0]) + '</h1>');
           const instructions = ['latex-pdf-appendix', 'extract-pdf-pages', 'json-diff'].includes(id)
             ? html.replaceAll(/<bdi dir="ltr"><code(?: style="white-space:nowrap")?>([^<]+)<\/code><\/bdi>/gu, '$1') : html;
-          const firstStep = id.startsWith('latex-') ? expectedLatexStep(id, copy.tools[id][2], textFor(locale.id)) : copy.tools[id][2];
+          const firstStep = expectedFirstStep(id, copy.tools[id][2], textFor(locale.id));
           expect(instructions).toContain(htmlText(firstStep));
+          const walkthrough = walkthroughs[id]?.[locale.id];
+          if (walkthroughs[id]) {
+            const article = /<section class="tool-walkthrough"[^>]*>.*?<\/section>/su.exec(html)?.[0];
+            expect(article, route + ' walkthrough').toContain('<h3>' + htmlText(walkthrough.heading) + '</h3>');
+            for (const step of walkthrough.steps) expect(article).toContain('<li>' + htmlText(step) + '</li>');
+            expect(article).toContain('<p>' + htmlText(walkthrough.result) + '</p>');
+            if (id === 'diagram-editor') expect(article).toContain('<code>' + htmlText(walkthrough.example) + '</code>');
+          }
           expect(html).toContain('class="tool-back" href="' + toolUrl(null, locale.id) + '#tool-directory-title"');
+          const converter = [toolPages[id].group, toolPages[id].alsoIn].includes('converters');
+          const back = /class="tool-converters-back" href="([^"]+)"/u.exec(html)?.[1];
+          expect(back, route + ' converter shortcut').toBe(converter ? toolUrl(null, locale.id) + '#tool-group-converters' : undefined);
           if (id === 'pdf-opening-view') {
             const [, , , settings] = copy.tools[id];
             expect(instructions).toContain('<li>' + htmlText(settings) + '</li>');
@@ -1226,6 +1270,9 @@ test.describe('public tool discovery without JavaScript', () => {
           for (const related of toolPages[id].related) {
             const fragment = toolPages[id].relatedFragments?.[related];
             expect(html).toContain('href="' + toolUrl(related, locale.id) + (fragment ? '#' + fragment : '') + '"');
+            if (id === 'json-viewer' || id === 'excel-viewer') {
+              expect(html).toContain(htmlText(copy.tools[related][1]) + '</small>');
+            }
           }
         } else {
           expect(html).toContain('<h2 id="tool-directory-title">' + htmlText(copy.directory.label) + '</h2>');
@@ -1245,15 +1292,14 @@ test.describe('public tool discovery without JavaScript', () => {
         }
         titles.add(title);
         descriptions.add(description);
-        const canonical = /<link rel="canonical" href="([^"]+)">/.exec(html)?.[1];
-        if (site) expect(canonical).toBe(new URL(route, site.endsWith('/') ? site : site + '/').href);
+        const canonical = /<link rel="canonical" href="([^"]+)">/u.exec(head)?.[1];
+        if (site) expect(canonical, route).toBe(new URL(route, site.endsWith('/') ? site : site + '/').href);
         if (canonical) {
           canonicals.add(canonical);
-          const alternates = [...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/gu)]
+          if (included) indexed.add(canonical);
+          const alternates = [...head.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/gu)]
             .map(([, language, href]) => [language, href]);
-          const expectedAlternates = alternateLocales.map(({ id: language, searchTag }) =>
-            [searchTag, new URL(canonicalToolHref(id, language), canonical).href]);
-          expect(alternates, route + ' language alternates').toEqual(expectedAlternates);
+          expect(alternates, route + ' language alternates').toEqual(expectedAlternates(id, locale.id, canonical));
         }
       }
       expect(titles.size, locale.id).toBe(documents.length);
@@ -1282,9 +1328,22 @@ test.describe('public tool discovery without JavaScript', () => {
       const reports = apexPublicRelease ? latexPackageReportLocales.map(({ id }) =>
         new URL(latexPackageReportFilename(id), [...canonicals][0]).href) : [];
       const information = publicInfoPaths.map(path => new URL(path, base).href);
-      const expectedLocations = [...canonicals, ...editors, ...information, ...reports];
+      const expectedLocations = [...indexed, ...editors, ...information, ...reports];
       expect(locations).toHaveLength(expectedLocations.length);
       expect(new Set(locations)).toEqual(new Set(expectedLocations));
+      if (apexPublicRelease) {
+        expect(locations).toHaveLength(339);
+        const readLocations = async path => {
+          const response = await request.get(new URL(path, baseURL).href);
+          expect(response.status(), path).toBe(200);
+          return [...(await response.text()).matchAll(/<loc>([^<]+)<\/loc>/gu)].map(([, url]) => url);
+        };
+        const files = await readLocations('./sitemap-index.xml');
+        const groups = ['priority', ...webLocales.map(({ id }) => id)].map(key => 'sitemap-' + key + '.xml');
+        expect(files.sort()).toEqual(groups.map(file => new URL(file, base).href).sort());
+        const parts = await Promise.all(groups.map(readLocations));
+        expect(parts.flat().sort()).toEqual(locations.sort());
+      }
     } else {
       expect(rules).toBe('User-agent: *\nAllow: /\n');
       expect(sitemap.status()).toBe(404);
@@ -1546,7 +1605,8 @@ for (const [language, width] of [['pt-br', 390], ['ar', 1366]]) {
       await page.goto(toolUrl('jsonl-viewer', language), { waitUntil: 'commit' });
       await requested;
       await expect(landing.getByRole('status')).toHaveText(copies.get(language).messages['Loading…']);
-      await expect(landing.getByRole('button')).toHaveCount(0);
+      await expect(landing.getByRole('button', { disabled: false })).toHaveCount(0);
+      await expect(landing.getByRole('button', { name: /places\.ndjson/u })).toBeDisabled();
       await back.focus();
       await page.evaluate(() => document.fonts.ready);
       before = await bounds();
@@ -1555,6 +1615,10 @@ for (const [language, width] of [['pt-br', 390], ['ar', 1366]]) {
     await expect(page.locator('.static-tool-shell')).toHaveCount(0);
     await expect(back).toBeFocused();
     expect(await bounds()).toEqual(before);
+    await page.keyboard.press('Tab');
+    const converters = landing.locator('.tool-converters-back');
+    await expect(converters).toBeFocused();
+    await expect(converters).toHaveAttribute('href', toolUrl(null, language) + '#tool-group-converters');
     await page.keyboard.press('Tab');
     const choose = button(landing, copies.get(language).messages['Choose JSONL/NDJSON file']);
     await expect(choose).toBeFocused();
@@ -1573,7 +1637,8 @@ test('keeps the no-script file notice ahead of the Japanese JSONL instructions',
     await expect(notice).toBeVisible();
     await expect(notice).toHaveText(copies.get('ja').site.script);
     await expect(intro.getByRole('status')).toHaveCount(0);
-    await expect(intro.getByRole('button')).toHaveCount(0);
+    await expect(intro.getByRole('button', { disabled: false })).toHaveCount(0);
+    await expect(intro.getByRole('button', { name: /places\.ndjson/u })).toBeDisabled();
     await expect(page.locator('.tool-related a').first()).toBeVisible();
   } finally { await page.close(); }
 });
@@ -1646,7 +1711,7 @@ test('keeps public desktop menu labels on one line beside translated account con
     await expect(header.locator('button.workspace-guide-button')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const links = header.locator('.discovery-wide-nav > *');
-    await expect(links).toHaveCount(6);
+    await expect(links).toHaveCount(7);
     const geometry = await links.evaluateAll((items) => items.map((item) => {
       const { top, bottom } = item.getBoundingClientRect();
       return { top, bottom, clipped: item.scrollWidth > item.clientWidth + 1 };
@@ -1871,6 +1936,27 @@ test('returns from a tool page to the directory in its current locale', async ({
   }
 });
 
+test('keeps localized walkthroughs available after switching languages', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  for (const [id, content] of Object.entries(walkthroughs)) {
+    await page.goto(toolUrl(id));
+    await expect(page.locator('.static-tool-shell')).toHaveCount(0);
+    const guide = page.locator('.tool-instructions .tool-walkthrough');
+    for (const language of ['en', 'ar', 'ja', 'en']) {
+      if (await page.locator('html').getAttribute('lang') !== language) await chooseLanguage(page, webLocale(language).name);
+      const { heading, steps, example, result } = content[language];
+      await expect(guide.getByRole('heading')).toHaveText(heading);
+      await expect(guide.getByRole('listitem')).toHaveText(steps);
+      await expect(guide.locator('p')).toHaveText(result);
+      if (example) {
+        await expect(guide.locator('pre')).toHaveAttribute('dir', 'ltr');
+        expect(await guide.locator('code').textContent()).toBe(example);
+      }
+      await expectHorizontalFit(page, '.tool-walkthrough');
+    }
+  }
+});
+
 test('keeps the selected public guide section when changing languages', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(toolUrl(null, 'fr'));
@@ -1895,6 +1981,7 @@ test('keeps the selected public guide section when changing languages', async ({
 });
 
 test('reaches localized Converters and explains the existing tool workflows', async ({ browser, baseURL }) => {
+  test.setTimeout(90_000);
   const toolIds = ['image-converter', 'pdf-to-png', 'pdf-to-jpg', 'jpg-to-pdf', 'pdf-to-word', 'pdf-to-excel', 'pdf-to-text',
     'json-viewer', 'jsonl-viewer', 'excel-viewer', 'csv-viewer', 'csv-to-excel', 'excel-to-csv'];
   for (const { locale, viewport, touch, destination } of [
@@ -1922,8 +2009,12 @@ test('reaches localized Converters and explains the existing tool workflows', as
       await expect(page.locator('.workspace-utilities')).toBeVisible();
 
       const group = page.getByRole('region', { name: copy.groups.converters, exact: true });
-      await expect(group.getByRole('heading')).toBeInViewport();
+      await expect(group.getByRole('heading', { level: 3 })).toBeInViewport();
       await expect(group.locator('.tool-converter > a')).toHaveCount(toolIds.length + 1);
+      const firstConversions = await group.locator('.tool-converter > a').evaluateAll(links =>
+        links.slice(0, 4).map(link => link.getAttribute('href')));
+      expect(firstConversions).toEqual(['pdf-to-word', 'csv-to-excel', 'excel-to-csv', 'pdf-to-excel']
+        .map(id => toolUrl(id, locale)));
       const drawingTitle = copy.tools['diagram-editor'][0];
       const drawingHref = toolUrl('diagram-editor', locale);
       const drawing = group.getByRole('link', { name: drawingTitle, exact: true });
@@ -2006,6 +2097,13 @@ test('reaches localized Converters and explains the existing tool workflows', as
       else await link.click();
       await expect(page).toHaveURL(new URL(toolUrl(destination, locale), baseURL).href);
       await expect(page.getByRole('region', { name: copy.site.instructions }).getByText(guide, { exact: true })).toBeVisible();
+      const back = page.locator('.tool-converters-back');
+      await expect(back).toHaveAccessibleName(copy.groups.converters);
+      await expect(back).toHaveAttribute('href', href);
+      if (touch) await back.tap();
+      else await back.press('Enter');
+      await expect(page).toHaveURL(new URL(href, baseURL).href);
+      await expect(group.getByRole('heading', { level: 3 })).toBeInViewport();
     } finally { await context.close(); }
   }
 });
@@ -2524,6 +2622,7 @@ test('keeps localized desktop tool labels and keyboard menus inside the header',
         await expect(group).toBeInViewport();
       }
       await expect(header.locator('.discovery-directory-link')).toBeInViewport();
+      await expect(header.locator('.discovery-wide-nav .discovery-converters-link')).toBeInViewport();
     }
     await page.setViewportSize({ width: 1312, height: 820 });
     await summary.press('Enter');
@@ -2656,7 +2755,7 @@ test('preserves an open file when the visitor switches the homepage language', a
 test('opens a dedicated JSON tool from the directory on a narrow screen and switches its language', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('./');
-  await expect(page.getByRole('heading', { name: 'Work with files in your browser' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: copies.get('en').directory.heading })).toBeVisible();
   await chooseLanguage(page, '简体中文');
   await expect(page).toHaveURL(/\/zh\.html$/);
   await page.locator('section[aria-labelledby="' + toolGroupHeadingId('structured') + '"]')
@@ -3513,7 +3612,7 @@ test('extracts pages in a non-sequential order typed with Thai digits', async ({
   expect(pdf.getPages().map((page) => page.getWidth())).toEqual([246, 241, 240]);
 });
 
-for (const [tool, from, to] of [[null, 'en', 'fil-ph'], ['json-viewer', 'fr', 'ar']]) {
+for (const [tool, from, to] of [[null, 'en', 'fil-ph'], ['json-viewer', 'fr', 'ar'], ['jsonl-viewer', 'ar', 'de']]) {
   test('synchronizes localized page metadata with an open file from ' + (tool ?? 'the directory'), async ({ page, baseURL }) => {
     const original = webLocales.find(({ id }) => id === from);
     const translated = webLocales.find(({ id }) => id === to);
@@ -3522,24 +3621,31 @@ for (const [tool, from, to] of [[null, 'en', 'fil-ph'], ['json-viewer', 'fr', 'a
       links.map((link) => [link.hreflang, link.href]));
     const location = (locale, query = '') => new URL(toolUrl(tool, locale.id) + '?' + query + 'source=guide#selection', baseURL).href;
     await page.goto(location(original, 'lang=' + from + '&'));
-    const alternates = await alternateLinks();
+    const canonical = page.locator('head link[rel="canonical"]');
+    const base = site ? (site.endsWith('/') ? site : site + '/') :
+      await canonical.evaluateAll(links => links[0]?.href);
     const verifyLocale = async (locale) => {
       await expect(page.locator('html')).toHaveAttribute('lang', locale.tag);
       await expect(page.locator('html')).toHaveAttribute('dir', locale.dir);
       await expectPageMetadata(page, tool, locale.id);
-      const canonical = page.locator('head link[rel="canonical"]');
-      const href = site ? new URL(canonicalToolHref(tool, locale.id), site.endsWith('/') ? site : site + '/').href :
-        alternates.find(([tag]) => tag === locale.searchTag)?.[1];
-      if (href) await expect(canonical).toHaveAttribute('href', href);
-      else await expect(canonical).toHaveCount(0);
-      expect(await alternateLinks()).toEqual(alternates);
+      if (base) {
+        const href = new URL(canonicalToolHref(tool, locale.id), base).href;
+        await expect(canonical).toHaveAttribute('href', href);
+        if (apexPublicRelease) await expect(page.locator('head meta[property="og:url"]')).toHaveAttribute('content', href);
+      } else await expect(canonical).toHaveCount(0);
+      const robots = page.locator('head meta[name="robots"]');
+      if (indexable(tool, locale.id)) await expect(robots).toHaveCount(0);
+      else await expect(robots).toHaveAttribute('content', 'noindex, follow');
+      expect(await alternateLinks()).toEqual(expectedAlternates(tool, locale.id, base));
     };
     await verifyLocale(original);
 
     const tr = textFor(from);
-    const picker = tool ? tr('Choose JSON file') : tr('Choose a local file');
+    const jsonl = tool === 'jsonl-viewer';
+    const picker = jsonl ? tr('Choose JSONL/NDJSON file') : tool ? tr('Choose JSON file') : tr('Choose a local file');
     await page.getByLabel(picker, { exact: true }).setInputFiles({
-      name: 'révision-原文.json', mimeType: 'application/json', buffer: Buffer.from('{"evidence":"ready–準備"}'),
+      name: jsonl ? 'révision-原文.jsonl' : 'révision-原文.json',
+      mimeType: jsonl ? 'application/x-ndjson' : 'application/json', buffer: Buffer.from('{"evidence":"ready–準備"}'),
     });
     const opened = page.getByRole('heading', { name: 'révision-原文', exact: true });
     await button(page, tr('Tree diagram', '树状图')).click();
@@ -3554,7 +3660,7 @@ for (const [tool, from, to] of [[null, 'en', 'fil-ph'], ['json-viewer', 'fr', 'a
       await expect(selected).toHaveAttribute('aria-current', 'true');
       await expect(selectedValue).toContainText('ready–準備');
       await expect(button(page, textFor(locale.id)('Download copy'))).toBeVisible();
-      if (locale.dir === 'rtl') await expect(page.locator('.reader-document-view')).toHaveAttribute('dir', 'ltr');
+      if (locale.dir === 'rtl') await expect(page.locator('.reader-document-view .tree-world')).toHaveCSS('direction', 'ltr');
     }
     await page.reload();
     const copy = copies.get(from);

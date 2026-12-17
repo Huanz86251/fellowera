@@ -40,6 +40,8 @@ export function DiscoveryToolLinks({ locale, toolId, copy, onDraw, onDirectory, 
     <a href={home + '?tool=diagram&view=projects'}>{drawing}</a>;
   const latexLink = <a href={latexWorkbenchHref(locale.id, undefined, latexWorkbench)} target="_blank" rel="noopener"
     aria-label={t('LaTeX 工作台', 'LaTeX workbench')} title={t('在新标签页打开', 'Open in a new tab')}>LaTeX</a>;
+  const conversions = <a className="discovery-converters-link" href={directory + toolGroupHeadingId('converters')}
+    onClick={directoryClick}>{copy.groups.converters}</a>;
   const allTools = <a className="discovery-directory-link" href={directory + directoryHeadingId} onClick={directoryClick}>{copy.directory.label}</a>;
   return <>
     <div className="discovery-wide-nav">
@@ -57,14 +59,15 @@ export function DiscoveryToolLinks({ locale, toolId, copy, onDraw, onDirectory, 
       </ToolMenu>
       {drawLink}
       {latexLink}
+      {conversions}
       {allTools}
     </div>
     <ToolMenu className="discovery-tool-menu discovery-compact-nav" panelClass="discovery-tool-options" name={t('工具', 'Tools')}>
       <a href={directory + directoryHeadingId} onClick={directoryClick}>{copy.directory.label}</a>
+      {conversions}
       {drawLink}
       {latexLink}
       {links(['pdf-viewer', 'pdf-editor', 'fill-pdf', 'merge-pdf', 'json-viewer', 'jsonl-viewer', 'json-formatter', 'excel-viewer', 'csv-viewer'])}
-      <a href={directory + toolGroupHeadingId('converters')} onClick={directoryClick}>{copy.groups.converters}</a>
     </ToolMenu>
   </>;
 }

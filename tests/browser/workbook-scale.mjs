@@ -94,7 +94,7 @@ try {
   }
 
   await button('Close file').click();
-  await page.getByRole('heading', { name: 'Work with files in your browser' }).waitFor();
+  await page.locator('.home-hero').getByRole('heading', { level: 1 }).waitFor();
   summary.workersAfterClose = liveWorkers.size;
   summary.storage = await page.evaluate(async () => ({
     local: localStorage.length, session: sessionStorage.length, databases: (await indexedDB.databases()).length,

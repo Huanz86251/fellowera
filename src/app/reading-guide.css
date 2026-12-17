@@ -45,3 +45,22 @@
   border-radius: .55rem;
   box-sizing: border-box;
 }
+
+.tool-walkthrough {
+  margin-block-start: 1.4rem;
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 1.2rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.tool-walkthrough h3 { margin: 0; font-size: 1.05rem; }
+.tool-walkthrough pre {
+  background: var(--hover);
+  border-inline-start: 3px solid var(--accent);
+  padding: 12px;
+  white-space: pre-wrap;
+  text-align: start;
+  user-select: all;
+}
+.tool-walkthrough p { color: var(--muted); margin-block-end: 0; }
+.tool-related-summary { display: block; margin-block-start: .35em; color: var(--muted); line-height: 1.5; font-weight: 400; }

@@ -1,6 +1,19 @@
 import { expect, test } from '@playwright/test';
 import { toolGroupHeadingId, toolPages } from '../../src/app/tool-pages.js';
-import { toolHref } from '../../src/app/web-locales.js';
+import { latexWorkbenchHref, toolHref } from '../../src/app/web-locales.js';
+
+const apex = process.env.STRATA_PUBLIC_RELEASE === '1' &&
+  process.env.STRATA_SITE_URL?.trim().replace(/\/?$/u, '/') === 'https://fellowera.com/';
+const workbench = latexWorkbenchHref('en', undefined, apex ? 'https://fellowera.com/latex/' : './latex/');
+
+async function expectCompleteDirectory(page, language) {
+  const links = page.locator('.tool-directory .tool-group').getByRole('link');
+  const routes = await links.evaluateAll(anchors => anchors.map(link => link.getAttribute('href'))
+    .filter(href => !href.startsWith('#')));
+  const expected = Object.keys(toolPages).map(id => toolHref(id, language));
+  expect(expected).toHaveLength(72);
+  expect(new Set(routes)).toEqual(new Set(expected));
+}
 
 const featured = [
   'search-pdf', 'remove-pdf-metadata', 'batch-replace-pdf-text', 'flatten-pdf-form-fields',
@@ -21,6 +34,18 @@ for (const javaScriptEnabled of [false, true]) {
       await expect(hero).toContainText('online project');
       await expect(hero.getByRole('link', { name: 'LaTeX editor', exact: true })).toHaveAttribute('href', './latex/');
 
+      await expectCompleteDirectory(page, 'en');
+      const quick = page.locator('.home-task-actions').getByRole('link');
+      const routes = await quick.evaluateAll(links => links.map(link => link.getAttribute('href')));
+      expect(routes.sort()).toEqual([...['pdf-editor', 'json-viewer', 'jsonl-viewer', 'json-schema-generator',
+        'excel-viewer', 'csv-viewer', 'diagram-editor'].map(id => toolHref(id, 'en')), workbench].sort());
+      await expect(hero.getByRole('link', { name: 'Convert files', exact: true }))
+        .toHaveAttribute('href', '#tool-group-converters');
+      for (const id of ['pdf-to-word', 'csv-to-excel']) {
+        const shortcut = hero.locator('a[href="' + toolHref(id, 'en') + '"]');
+        await expect(shortcut).toBeVisible();
+        await expect(shortcut).toHaveAccessibleName(toolPages[id].title[1]);
+      }
       const directory = page.locator('.tool-directory');
       await expect(directory.locator('.home-featured-tools a')).toHaveCount(featured.length);
       for (const id of featured) {
@@ -33,14 +58,43 @@ for (const javaScriptEnabled of [false, true]) {
       const hasStyles = javaScriptEnabled || await page.locator('link[rel="stylesheet"]').count() > 0;
       if (hasStyles) for (const width of [320, 1280]) {
         await page.setViewportSize({ width, height: 720 });
-        const overflow = await page.locator('.home-hero, .home-local-work, .home-featured-tools, .tool-conversion-note')
+        const overflow = await page.locator('.home-hero, .home-local-work, .home-featured-tools, .tool-conversion-note, .home-conversion-shortcuts, .home-task-actions')
           .evaluateAll((nodes) => nodes.filter(node => node.scrollWidth > node.clientWidth + 1).map(node => node.className));
         expect(overflow).toEqual([]);
       }
       await page.goto(toolHref(null, 'zh'));
       await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+      if (javaScriptEnabled) await expect(page.locator('button.home-open')).toBeVisible();
+      await expectCompleteDirectory(page, 'zh');
       await expect(page.locator('.home-local-work, .home-featured-tools')).toHaveCount(0);
       await expect(page.locator('.tool-directory a[href="' + toolHref('search-pdf', 'zh') + '"]')).toHaveCount(1);
+    });
+
+    test('reaches converters from the header and returns from a conversion', async ({ page, baseURL }) => {
+      const target = '#tool-group-converters';
+      for (const width of [1280, 320]) {
+        await page.setViewportSize({ width, height: 720 });
+        await page.goto('./');
+        if (javaScriptEnabled) await expect(page.locator('button.home-open')).toBeVisible();
+        // Development pages without JavaScript have no CSS to switch the header layout.
+        const compact = width === 320 && (javaScriptEnabled || await page.locator('link[rel="stylesheet"]').count() > 0);
+        const nav = page.locator(compact ? '.discovery-compact-nav' : '.discovery-wide-nav');
+        if (compact) await nav.locator('summary').press('Enter');
+        const jump = nav.locator('.discovery-converters-link');
+        await expect(jump).toHaveAccessibleName('Converters');
+        await expect(jump).toHaveAttribute('href', target);
+        await jump.press('Enter');
+        await expect(page.locator(target)).toBeInViewport();
+        const path = toolHref('pdf-to-word', 'en');
+        await page.locator('.tool-converter > a[href="' + path + '"]').press('Enter');
+        await expect(page).toHaveURL(new URL(path, baseURL).href);
+        if (javaScriptEnabled) await expect(page.locator('.static-tool-shell')).toHaveCount(0);
+        const back = page.locator('.tool-converters-back');
+        await expect(back).toHaveAccessibleName('Converters');
+        await back.press('Enter');
+        await expect(page).toHaveURL(new URL('./' + target, baseURL).href);
+        await expect(page.locator(target)).toBeInViewport();
+      }
     });
   });
 }

@@ -292,7 +292,7 @@ test('reports a saved tree copy when navigation to its drawing throws', async ({
 test('returns from an open document to the directory and protects an unsaved edit', async ({ page, baseURL }) => {
   await open(page);
   const documents = page.getByRole('banner').getByRole('link', { name: 'FellowEra', exact: true });
-  const heading = page.getByRole('heading', { name: 'Work with files in your browser', exact: true });
+  const heading = page.locator('.home-hero').getByRole('heading', { level: 1 });
   await documents.click();
   await expect(heading).toBeVisible();
   await expect(page.getByRole('heading', { name: 'All tools', exact: true })).toBeVisible();
@@ -1357,7 +1357,7 @@ test('keeps a dropped document in memory and clears it when the session closes',
   await mode(page, 'Tree diagram');
   await expect(card(page, 's')).toContainText('local-sentinel');
   await page.getByRole('button', { name: 'Close file', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Work with files in your browser', exact: true })).toBeVisible();
+  await expect(page.locator('.home-hero').getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByText('local-sentinel')).toHaveCount(0);
   const storage = await page.evaluate(async () => ({
     local: localStorage.length, session: sessionStorage.length, dbs: (await indexedDB.databases()).length, caches: (await caches.keys()).length,

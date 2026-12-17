@@ -92,7 +92,7 @@ test('corrects multiple imported PDF tables in place, keeps pending fields and r
   await expect(cell(reopened, 'E4')).toHaveValue('');
   await action(reopened, 'Cancel').click();
   await action(page, 'Close file').click();
-  await expect(page.getByRole('heading', { name: 'Work with files in your browser', exact: true })).toBeVisible();
+  await expect(page.locator('.home-hero').getByRole('heading', { level: 1 })).toBeVisible();
   await expect.poll(() => page.workers().length).toBe(0);
   expect(traffic.filter(([origin, method]) => origin !== new URL(baseURL).origin || method !== 'GET')).toEqual([]);
 });

@@ -99,7 +99,7 @@ try {
   timings.englishOcrMs = Math.round(performance.now() - start);
   await capture('pdf-ocr');
   await page.getByRole('button', { name: 'Close file', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Work with files in your browser', exact: true })).toBeVisible();
+  await expect(page.locator('.home-hero').getByRole('heading', { level: 1 })).toBeVisible();
 
   const large = path.join(suite, process.argv[3] ?? 'million-notes.jsonl');
   const source = await stat(large);
@@ -149,7 +149,7 @@ try {
   await rail.locator('.rail-item[aria-current="true"]').click();
   await expect(page.locator('.syntax')).toHaveText('malformed line for validation');
   await page.getByRole('button', { name: 'Close file', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Work with files in your browser', exact: true })).toBeVisible();
+  await expect(page.locator('.home-hero').getByRole('heading', { level: 1 })).toBeVisible();
   const storage = await page.evaluate(async () => ({
     local: localStorage.length, session: sessionStorage.length, dbs: (await indexedDB.databases()).length, caches: (await caches.keys()).length,
   }));
