@@ -459,6 +459,9 @@ test('extracts and downloads the PDF to Excel stock-table example', async ({ pag
   await table.getByRole('textbox', { name: 'Cell C3', exact: true }).fill('10');
   await expect(table.getByLabel('Export column A as numbers')).not.toBeChecked();
   const quantityNumbers = table.getByLabel('Export column C as numbers');
+  // The stock example suggests numbers for quantities but preserves zero-padded identifiers.
+  await expect(quantityNumbers).toBeChecked();
+  await quantityNumbers.uncheck();
   await expect(quantityNumbers).not.toBeChecked();
   await quantityNumbers.check();
 
@@ -655,6 +658,12 @@ test.describe('public tool discovery without JavaScript', () => {
     expect(JSON.parse(website[0][1])).toEqual({
       '@context': 'https://schema.org', '@type': 'WebSite', '@id': url + '#website', name: siteBrand,
       alternateName: siteName, url, inLanguage: webLocales.map(({ tag }) => tag),
+      ...(apexPublicRelease && {
+        publisher: {
+          '@type': 'Organization', '@id': url + '#publisher', name: siteBrand, url,
+          logo: new URL('favicon.svg', url).href, sameAs: ['https://github.com/Huanz86251/fellowera'],
+        },
+      }),
     });
     expect(localized).not.toContain('application/ld+json');
     if (new URL(site).href === 'https://fellowera.com/') {
@@ -954,7 +963,9 @@ test.describe('public tool discovery without JavaScript', () => {
   });
 
   test('serves the localized directory, task HTML and crawl files over HTTP', async ({ page, request, baseURL }) => {
-    test.setTimeout(240_000);
+    // The production Worker also serves all localized pages outside the sitemap.
+    // Allow for all 2,190 directory/tool responses and trace recording on slower CI.
+    test.setTimeout(360_000);
     const site = process.env.STRATA_SITE_URL;
     const documents = [null, ...Object.keys(toolPages)];
     const canonicals = new Set();
@@ -1130,8 +1141,12 @@ test.describe('public tool discovery without JavaScript', () => {
           if (id === 'crop-pdf') {
             const tr = textFor(locale.id);
             const [, intro, setup, guide] = copy.tools[id];
-            expect(intro).toContain(tr('Cropping changes the visible page area. Original content stays in the PDF.',
-              '裁切只改变页面显示范围，原有内容仍保存在 PDF 中。'));
+            const notice = locale.id === 'pt-br'
+              ? 'O recorte muda a área visível, mas mantém o conteúdo original no arquivo.'
+              : tr('Cropping changes the visible page area. Original content stays in the PDF.',
+                '裁切只改变页面显示范围，原有内容仍保存在 PDF 中。');
+            expect(intro).toContain(notice);
+            expect(html).toContain(htmlText(notice));
             expect(setup).toContain(tr('Pages to crop', '应用范围'));
             for (const [english, chinese] of [['Suggest crops', '逐页建议裁切'], ['Preview cropped pages', '预览裁切结果'],
               ['Download cropped PDF', '下载裁切后的 PDF']]) expect(guide).toContain(tr(english, chinese));
@@ -1474,6 +1489,7 @@ test('uses the public site name on the homepage, PDF editor and LaTeX workbench'
 test('groups desktop tool entries by file type and puts PDF Editor first', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('./en.html');
+  const home = page.url();
   const convert = page.locator('.home-hero').getByRole('link', { name: 'Convert files', exact: true });
   await expect(convert).toBeInViewport({ ratio: 1 });
   await expect(convert).toHaveAttribute('href', '#' + toolGroupHeadingId('converters'));
@@ -1520,12 +1536,12 @@ test('groups desktop tool entries by file type and puts PDF Editor first', async
     await expect(worksheets.locator(`a[href="./${id}-en.html"]`)).toBeVisible();
   }
   await convert.press('Enter');
-  await expect(page).toHaveURL(/\/en\.html#tool-group-converters$/);
+  await expect(page).toHaveURL(new URL('#tool-group-converters', home).href);
   await expect(page.getByRole('heading', { name: 'Converters', exact: true })).toBeInViewport();
   const directory = header.getByRole('link', { name: 'All tools', exact: true });
   await expect(directory).toHaveCount(1);
   await directory.click();
-  await expect(page).toHaveURL(/\/en\.html#tool-directory-title$/);
+  await expect(page).toHaveURL(new URL('#tool-directory-title', home).href);
   await expect(page.getByRole('heading', { name: 'All tools', exact: true })).toBeInViewport();
 });
 
@@ -1783,12 +1799,13 @@ test('reaches existing JSON and JSONL conversions from the desktop file-type men
   const menu = (current) => current.locator('.discovery-tool-menu').filter({ hasText: 'JSON / JSONL' });
   const anchor = '#tool-converters-structured';
   await page.goto('./en.html');
+  const home = page.url();
   await menu(page).locator('summary').press('Enter');
   const conversions = menu(page).getByRole('link', { name: copies.get('en').groups.converters, exact: true });
   await expect(conversions).toHaveAttribute('href', anchor);
   await expect(page.getByRole('link', { name: 'Convert files', exact: true })).toHaveCount(1);
   await conversions.press('Enter');
-  await expect(page).toHaveURL(/\/en\.html#tool-converters-structured$/);
+  await expect(page).toHaveURL(new URL('#tool-converters-structured', home).href);
   await expect(menu(page)).not.toHaveAttribute('open');
   await expect(page.locator(anchor)).toBeInViewport();
   await expect(page.locator(anchor)).toHaveAccessibleDescription(/Download another format.*CSV.*XLSX/);
@@ -1813,6 +1830,7 @@ test('reaches existing JSON and JSONL conversions from the desktop file-type men
 
 test('reaches localized worksheet conversion links and the directory shortcut from the header', async ({ page, browser, baseURL }, evidence) => {
   await page.goto('./en.html');
+  const home = page.url();
   const menus = worksheetMenu(page);
   await menus.locator('summary').press('Enter');
   await expect(page.getByRole('link', { name: 'Convert files', exact: true })).toHaveCount(1);
@@ -1828,12 +1846,12 @@ test('reaches localized worksheet conversion links and the directory shortcut fr
   await page.keyboard.press('Tab');
   await expect(exportLink).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/en\.html#tool-converters-worksheet$/);
+  await expect(page).toHaveURL(new URL('#tool-converters-worksheet', home).href);
   await expect(menus).not.toHaveAttribute('open');
   await expect(page.locator('#tool-converters-worksheet')).toBeInViewport();
   await expect(page.locator('#tool-converters-worksheet')).toHaveAccessibleDescription(/Export table.*PDF/);
 
-  const staticContext = await browser.newContext({ baseURL, javaScriptEnabled: false, viewport: { width: 320, height: 568 } });
+  const staticContext = await browser.newContext({ baseURL, javaScriptEnabled: false, viewport: { width: 1024, height: 720 } });
   try {
     const staticPage = await staticContext.newPage();
     const menu = worksheetMenu(staticPage);
@@ -1850,7 +1868,7 @@ test('reaches localized worksheet conversion links and the directory shortcut fr
         await expect(link).toBeInViewport({ ratio: 1 });
       }
       await expectHorizontalFit(staticPage, '.discovery-tool-menu[open] .discovery-tool-options');
-      if (locale === 'ar') await staticPage.screenshot({ path: evidence.outputPath('worksheet-menu-arabic-320.png') });
+      if (locale === 'ar') await staticPage.screenshot({ path: evidence.outputPath('worksheet-menu-arabic-wide.png') });
       await staticPage.keyboard.press('Enter');
       await expect(staticPage).toHaveURL(new URL(toolUrl('excel-to-csv', locale), baseURL).href);
       await expect(staticPage.getByRole('heading', { level: 1 })).toHaveText(copy.tools['excel-to-csv'][0]);
@@ -1872,6 +1890,33 @@ test('reaches localized worksheet conversion links and the directory shortcut fr
   } finally {
     await staticContext.close();
   }
+});
+
+test('reaches both worksheet converters from the compact header without scripts', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false, viewport: { width: 320, height: 568 } });
+  try {
+    const page = await context.newPage();
+    for (const language of ['en', 'pt-pt', 'ar']) {
+      const copy = copies.get(language);
+      await page.goto(toolUrl('csv-viewer', language));
+      const compact = page.locator('.discovery-compact-nav');
+      // The unbundled development page has no media queries when scripts are off.
+      const menu = await compact.isVisible() ? compact : worksheetMenu(page);
+      await menu.locator('summary').press('Enter');
+      const jump = menu.locator('a[href$="#tool-group-converters"], a[href$="#tool-converters-worksheet"]');
+      await expect(jump).toBeInViewport();
+      await jump.press('Enter');
+      const group = page.locator('[aria-labelledby="tool-group-converters"]');
+      for (const id of ['excel-to-csv', 'csv-to-excel']) {
+        const link = group.getByRole('link', { name: copy.tools[id][0], exact: true });
+        await expect(link).toHaveAttribute('href', toolUrl(id, language));
+        await link.press('Enter');
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(copy.tools[id][0]);
+        await page.locator('.tool-converters-back').press('Enter');
+        await expect(page.locator('#tool-group-converters')).toBeInViewport();
+      }
+    }
+  } finally { await context.close(); }
 });
 
 test('reaches File Security and Link tools through the directory and shares one PDF password page', async ({ page }) => {
@@ -2117,6 +2162,7 @@ test('reaches localized File Security through the RTL directory', async ({ brows
     await page.goto('./pdf-editor-ar.html');
     await expect(page.locator('.workspace-utilities')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await page.locator('.discovery-compact-nav > summary').tap();
     await page.locator('.topbar').getByRole('link', { name: copy.directory.label, exact: true }).tap();
     await page.locator('.tool-directory-index').getByRole('link', { name: copy.groups['file-security'], exact: true }).tap();
     await expect(page).toHaveURL(/\/ar\.html#tool-group-file-security$/);
