@@ -240,7 +240,8 @@ test('measures a single PDF against its byte limit and keeps missed targets expl
   const dialog = page.getByRole('dialog', { name: 'Compress PDF' });
   const input = dialog.getByLabel('Maximum file size (optional)', { exact: true });
   const unit = dialog.getByRole('combobox', { name: 'File size unit', exact: true });
-  await expect(unit).toHaveValue('B');
+  await expect(unit).toHaveValue('KB');
+  await unit.selectOption('B');
   const prepare = action(dialog, 'Prepare preview');
   const delivery = action(dialog, 'Download compressed PDF');
   const bytes = new Intl.NumberFormat('en', { style: 'unit', unit: 'byte', unitDisplay: 'long' }).format;
@@ -278,7 +279,10 @@ test('measures a single PDF against its byte limit and keeps missed targets expl
   await expect(dialog.getByRole('img', { name: 'Compressed page 3' })).toBeVisible({ timeout: 22_000 });
   const achieved = await download(page, dialog);
   expect(achieved.bytes.length).toBeLessThanOrEqual(limit);
-  const within = dialog.getByText(`The copy is ${bytes(achieved.bytes.length)}, within the limit of ${bytes(limit)}.`);
+  const copySize = (achieved.bytes.length / 1_000_000) + ' MB';
+  await expect(dialog.locator('.compress-result strong').nth(1)).toHaveText(copySize);
+  await expect(dialog.locator('.compress-result')).not.toContainText(/KiB|MiB/u);
+  const within = dialog.getByText(`The copy is ${copySize} (${bytes(achieved.bytes.length)}), within the limit of 0.14 MB (${bytes(limit)}).`);
   await expect(within).toBeVisible();
   const achievedPdf = await PDFDocument.load(achieved.bytes, { updateMetadata: false });
   expect(images(achievedPdf)[0].dict.lookup(key('Height')).asNumber()).toBeLessThan(2200);

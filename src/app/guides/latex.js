@@ -1,5 +1,6 @@
 export default {
   'latex-editor': {
+    updated: '2026-12-17',
     title: 'Online LaTeX Editor – Free PDF Compiler, No Sign-up | FellowEra',
     description: 'Write LaTeX and compile a PDF in your browser without signing in. Open a .tex file or ZIP, try a thesis template and download editable source.',
     sections: [
@@ -13,7 +14,7 @@ export default {
           'Open main.tex and replace its entire contents with the example below.',
           'Choose Compile and look for a numbered heading followed by a centred equation.',
           'Change the second reading from 16 to 18 and update the mean from 14 to 15.',
-          'Compile again, check both numbers and choose Download PDF from Export.',
+          'Compile again, check both numbers and choose File → Download PDF.',
         ],
         example: String.raw`\documentclass{article}
 \begin{document}
@@ -72,11 +73,12 @@ The mean temperature was
       ['How do I find a mistake I spotted in the PDF?',
         'Double-click the affected passage in the preview to jump to the corresponding source. If compilation failed, the visible PDF may be from an earlier run. Start with the first reported error and use its file and line number to inspect the current text.'],
       ['Which files should I send to a reviewer?',
-        'Send the PDF for reading or choose Download source ZIP in Export for someone who needs to edit the LaTeX files. To carry FellowEra comments with the manuscript, use a review ZIP. Check the included files and comments before sharing it.'],
+        'Send the PDF for reading or choose File → Download source ZIP for someone who needs to edit the LaTeX files. To carry FellowEra comments with the manuscript, use a review ZIP. Check the included files and comments before sharing it.'],
     ],
     related: ['latex-zip-to-pdf', 'latex-templates', 'latex-citations', 'latex-word-import', 'latex-pdf-appendix'],
   },
   'latex-zip-to-pdf': {
+    updated: '2026-12-17',
     title: 'LaTeX to PDF Online – Compile a .tex File or ZIP | FellowEra',
     description: 'Compile a .tex file or LaTeX project ZIP to PDF in your browser. Choose the main document, check missing files and download the PDF without signing in.',
     sections: [
@@ -90,7 +92,7 @@ The mean temperature was
           'Find the main document by looking for \\documentclass and \\begin{document}.',
           'Follow the paths in that document and its chapters to collect figures, references and supplementary text.',
           'Include any custom class and style files supplied with the template.',
-          'Compress the files together, preserving the relative paths, then open the ZIP and compile the main document.',
+          'Compress the files together without changing the relative paths. Drop the ZIP on this page. The editor starts compiling the project. If the PDF opens on the wrong chapter, check which file is set as the main document.',
         ],
       },
       {
@@ -132,11 +134,12 @@ The mean temperature was
       ['What if the log says a .cls file is missing?',
         'A .cls file defines the document class. Check the publisher’s original download for the exact file named in the log. If the class came from a standard distribution, look it up in Supported LaTeX packages and check the tested engine.'],
       ['How do I keep the fixes I made?',
-        'Choose Download source ZIP in Export after correcting the project. Save the new archive alongside the PDF and keep the original archive separately. Reopen the new ZIP and compile it once to check that a colleague can reproduce your result.'],
+        'Choose File → Download source ZIP after correcting the project. Save the new archive alongside the PDF and keep the original archive separately. Reopen the new ZIP and compile it once to check that a colleague can reproduce your result.'],
     ],
     related: ['latex-templates', 'latex-citations', 'latex-pdf-appendix', 'pdf-viewer'],
   },
   'latex-templates': {
+    updated: '2026-12-17',
     title: 'LaTeX Templates for Theses, IEEE Papers and Beamer | FellowEra',
     description: 'Choose an editable LaTeX template for a thesis, research article, IEEE paper or Beamer slides. Preview the layout and download the PDF or source ZIP.',
     sections: [
@@ -190,11 +193,12 @@ The mean temperature was
       ['Can I use my university’s thesis format?',
         'Check whether the university supplies its own LaTeX files. If it does, start from that ZIP. The built-in Thesis example gives you chapter structure and an appendix, but the university may require a specific title page, binding margin or declaration.'],
       ['How can I reuse my edited template?',
-        'Remove names, results and references that belong only to the finished paper. Compile this clean version, then choose Download source ZIP in Export. Open that archive to start a fresh draft and keep the clean ZIP for the next project.'],
+        'Remove names, results and references that belong only to the finished paper. Compile this clean version, then choose File → Download source ZIP. Open that archive to start a fresh draft and keep the clean ZIP for the next project.'],
     ],
     related: ['latex-word-import', 'latex-citations', 'latex-zip-to-pdf', 'latex-pdf-appendix'],
   },
   'latex-citations': {
+    updated: '2026-12-17',
     title: 'LaTeX Bibliography and Citations – Import BibTeX | FellowEra',
     description: 'Import BibTeX, RIS or CSL JSON into a LaTeX project, insert citations and check the PDF. Fix missing references, duplicate keys and outdated entries.',
     sections: [
@@ -206,7 +210,7 @@ The mean temperature was
         steps: [
           'Export the works you need from your reference manager as BibTeX, RIS or CSL JSON.',
           'Place the cursor after the claim you want to support and choose Insert reference.',
-          'Choose Import bibliography, open the export and review the proposed keys and publication details.',
+          'Choose Import bibliography and open the export. You can also drop the reference file on this page to start an import. Check the proposed keys and publication details.',
           'Choose a new .bib file or append to an existing one, select the records and choose Add to project.',
           'Select the work, choose Insert and compile or Link, insert and compile, then compare the citation with the printed entry.',
         ],
@@ -252,6 +256,7 @@ The mean temperature was
     related: ['latex-templates', 'latex-word-import', 'latex-zip-to-pdf'],
   },
   'latex-word-import': {
+    updated: '2026-12-17',
     title: 'Word to LaTeX – Import a .docx into a Template | FellowEra',
     description: 'Move selected Word sections into an editable LaTeX template. Compare tracked revisions, check tables in a PDF preview and download the source ZIP.',
     sections: [
@@ -262,8 +267,8 @@ The mean temperature was
         ],
         steps: [
           'In Word, apply Heading 1 to the main sections and Heading 2 to their subheadings, then save a .docx copy.',
-          'In the LaTeX project, open File actions and choose Import Word manuscript.',
-          'Select the copy and, if there are tracked changes, choose Use revised text or Use original text.',
+          'Drop the copy on this page. If your project is already open in the editor, choose File → Import Word manuscript there.',
+          'If the copy contains tracked changes, choose Use revised text or Use original text.',
           'Select the sections you want and choose their destination under Append to LaTeX file.',
           'Choose Preview PDF and inspect the text, tables and new files before selecting Apply import.',
         ],

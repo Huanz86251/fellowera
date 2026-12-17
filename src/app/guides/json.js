@@ -1,5 +1,6 @@
 export default {
   'json-formatter': {
+    updated: '2026-12-17',
     title: 'JSON Formatter and Minifier – Keep Large Integers | FellowEra',
     description: 'Pretty-print JSON with spaces or tabs, or minify it for a single line. Preview the result and copy or download it with long numbers intact.',
     sections: [
@@ -7,7 +8,7 @@ export default {
         heading: 'How to use the JSON formatter',
         paragraphs: ['A compact API response can hide where one object ends and the next begins. Indent it while you check the fields, then switch back to a compact version for a request body.'],
         steps: [
-          'Choose a JSON file or select Paste JSON and paste one complete value.',
+          'Paste one complete JSON value into the box to format it immediately, or choose a JSON file.',
           'Compare Original text with Formatted result to see how the fields nest.',
           'Under Indentation, choose two spaces, four spaces or a tab.',
           'Select JSON · Compact if you need the data on one line.',
@@ -42,6 +43,7 @@ export default {
     related: ['json-validator', 'json-viewer', 'json-diff'],
   },
   'json-viewer': {
+    updated: '2026-12-17',
     title: 'JSON Viewer Online – Explore, Search and Export Data | FellowEra',
     description: 'Explore a JSON tree, search keys and values, copy exact field paths and filter nested arrays. Export selected records to CSV, Excel or JSONL.',
     sections: [
@@ -84,6 +86,7 @@ export default {
     related: ['jsonl-viewer', 'json-formatter', 'json-validator', 'json-diff'],
   },
   'json-validator': {
+    updated: '2026-12-16',
     title: 'JSON Validator – Check Syntax and JSON Schema Online | FellowEra',
     description: 'Check JSON syntax, review a suggested repair and validate data against your JSON Schema. Follow error paths to missing fields or incorrect types.',
     sections: [
@@ -126,6 +129,7 @@ export default {
     related: ['json-schema-generator', 'json-formatter', 'json-viewer', 'json-diff'],
   },
   'json-diff': {
+    updated: '2026-12-16',
     title: 'JSON Diff Online – Compare Files and Array Records | FellowEra',
     description: 'Compare two JSON files by structure. Match array records by id, key or name and see which values changed, moved, appeared or disappeared.',
     sections: [
@@ -168,6 +172,7 @@ export default {
     related: ['json-viewer', 'json-validator', 'json-formatter'],
   },
   'json-schema-generator': {
+    updated: '2026-12-16',
     title: 'JSON Schema Generator – Infer Rules from Example JSON | FellowEra',
     description: 'Generate a draft JSON Schema from sample data. Review inferred types, required fields and date formats, then copy the schema for validation.',
     sections: [

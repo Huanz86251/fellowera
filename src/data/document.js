@@ -304,7 +304,7 @@ export class StructuredDocument {
     if (sourceView) this.#check(revision);
     if (line.state !== 'valid') {
       return { ref: refAt([], ref.row), node: { kind: line.state }, children: [], message: line.message,
-        issue: line.issue, raw: line.excerpt ?? line.text ?? '', truncated: Boolean(line.truncated),
+        issue: line.issue, ...(line.syntax && { syntax: line.syntax }), raw: line.excerpt ?? line.text ?? '', truncated: Boolean(line.truncated),
         ...(sourceView && { sourceKind: line.truncated || line.issue === 'record-encoding' ? 'record-preview' : 'original' }) };
     }
     const path = canonicalPath(line.value, ref.path);
@@ -904,7 +904,7 @@ async function* branchRecords(value, expand, check, projection) {
 }
 
 function packRow(row, ref, columns, summaries = false) {
-  return { ref, key: row.key, state: row.state, message: row.message, issue: row.issue,
+  return { ref, key: row.key, state: row.state, message: row.message, issue: row.issue, ...(row.syntax && { syntax: row.syntax }),
     reading: summaries && row.state === 'valid' ? readingSummary(row.value) : undefined,
     cells: row.state === 'valid' ? columns.map((column) => tableCell(row.value, column.path)) : [] };
 }

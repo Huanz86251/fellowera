@@ -6,24 +6,13 @@ import { countJsonLines } from '../data/json-lines-intake.js';
 import { readStructuredText } from '../data/json-text.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, Loader } from '../shared/ui.jsx';
-import { DuplicateKeyDetails, EncodingFailure, ReaderFailure } from '../reader/ReaderFeedback.jsx';
+import { DuplicateKeyDetails, EncodingFailure, JsonSyntaxNotice, ReaderFailure } from '../reader/ReaderFeedback.jsx';
 import { StructuredDiagnostic } from '../reader/StructuredDiagnostic.jsx';
 
 const intakeChoices = new Set(['json-intake-encoding', 'json-intake-expected-lines', 'json-intake-array-size']);
 const encodingOptions = [
   ['utf-8', 'UTF-8'], ['utf-16le', 'UTF-16LE'], ['utf-16be', 'UTF-16BE'], ['iso-8859-1', 'ISO-8859-1 (Latin-1)'], ['gbk', 'GBK'],
 ];
-
-function syntaxMessage(kind, t) {
-  switch (kind) {
-    case 'comma': return t('此处前面缺少逗号。', 'A comma is missing before this position.');
-    case 'colon': return t('字段名后缺少冒号。', 'A colon is missing after the field name.');
-    case 'trailing-comma': return t('最后一项后多了逗号。', 'There is an extra comma after the last item.');
-    case 'end': return t('文件在 JSON 内容完成前结束。', 'The file ended before the JSON was complete.');
-    case 'string': return t('请检查文字两端的引号。', 'Check that the text is enclosed in matching quotation marks.');
-    default: return t('请检查此处的 JSON 语法。', 'Check the JSON syntax at this position.');
-  }
-}
 
 export function DuplicateKeysNotice({ duplicates, onDismiss }) {
   const { t } = useLanguage();
@@ -38,13 +27,6 @@ export function DuplicateKeysNotice({ duplicates, onDismiss }) {
 export function RecoveryDialog(props) {
   if (intakeChoices.has(props.issue)) return <IntakeChoice {...props} />;
   return props.largeRepair ? <LargeJsonRepair {...props} /> : <JsonRepair {...props} />;
-}
-
-function JsonSyntaxNotice({ details }) {
-  const { t, formatNumber } = useLanguage();
-  return <p>{t('第 {line} 行，第 {column} 列。', 'Line {line}, column {column}.', {
-    line: formatNumber(details.line), column: formatNumber(details.column),
-  })} {syntaxMessage(details.kind, t)}</p>;
 }
 
 function LargeJsonRepair({ file, details, onClose, onOpen }) {

@@ -3,6 +3,7 @@ import { Eye } from 'lucide-react';
 import { createFeatureLoader } from '../shared/feature-module.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Loader, number, useFocusRequest } from '../shared/ui.jsx';
+import { missingFormulaNotice } from '../spreadsheet/formula-notice.js';
 import { GeneratedPdfPreview } from './GeneratedPdfPreview.jsx';
 
 const loadWriter = createFeatureLoader('workbook-pdf', ['workbookPdf'], () => import('./edit/workbook-pdf.js'));
@@ -69,8 +70,8 @@ export function WorksheetSourceReview({ row, workbookCodec, remainingBytes, busy
     if (!opened || !area || switching) return;
     let active = true;
     const key = opened.info.index + ':' + range;
-    opened.client.call('window', { offset: area.top, count: Math.min(rows, sampleRows), left: area.left, columns })
-      .then((value) => { if (active && !opened.signal.aborted) setSample({ key, rows: value.rows }); })
+    opened.client.call('window', { offset: area.top, count: Math.min(rows, sampleRows), left: area.left, columns, physical: true, printRows: rows })
+      .then((value) => { if (active && !opened.signal.aborted) setSample({ key, rows: value.rows, missingFormulaCell: value.missingFormulaCell }); })
       .catch(() => {});
     return () => { active = false; };
   }, [opened, range, switching]);
@@ -139,6 +140,7 @@ export function WorksheetSourceReview({ row, workbookCodec, remainingBytes, busy
       <p className="muted">{t(`工作表范围 · ${number(info.height)} 行 × ${number(info.width)} 列。可直接输入任意位置的单元格范围。`,
         `Sheet size · ${number(info.height)} ${info.height === 1 ? 'row' : 'rows'} × ${number(info.width)} ${info.width === 1 ? 'column' : 'columns'}. Enter a range anywhere in the sheet.`)}</p>
       <p className="muted">{t('打印页用表格版式呈现工作表的显示值。', 'Print pages use a table layout and the worksheet’s displayed values.')}</p>
+      {shown && sample.missingFormulaCell && <p role="status" className="error-text">{missingFormulaNotice(t, sample.missingFormulaCell)}</p>}
       {reason && <p role="status" className="error-text">{reason === 'bounds' ?
         t('请选择此工作表范围内的单元格。', 'Choose cells within this worksheet.') : reason === 'limit' ?
           t(`每段最多 ${pdfLimits.rows} 行、${pdfLimits.columns} 列。请选择更小的范围。`,

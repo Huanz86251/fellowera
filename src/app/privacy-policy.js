@@ -2,7 +2,13 @@ import { webLocale } from './web-locales.js';
 
 export const privacyPolicyPath = 'privacy/';
 export const mcpGuidePath = 'latex-mcp/';
-export const publicInfoPaths = [privacyPolicyPath, 'support/', 'terms/', mcpGuidePath];
+export const publicInfoUpdated = {
+  [privacyPolicyPath]: '2026-12-16',
+  'support/': '2026-12-16',
+  'terms/': '2026-12-15',
+  [mcpGuidePath]: '2026-12-16',
+};
+export const publicInfoPaths = Object.keys(publicInfoUpdated);
 
 export function mcpGuideLabel(locale) {
   return locale === 'en' ? 'LaTeX MCP guide' : 'LaTeX MCP guide (English)';

@@ -5,6 +5,7 @@ const deliveryCsv = `Ref,Address,Status,Delivery,Quantity
 
 export default {
   'csv-to-excel': {
+    updated: '2026-12-17',
     sample: deliverySample,
     title: 'CSV to Excel Converter – Keep Leading Zeros in XLSX | FellowEra',
     description: 'Convert CSV or TSV to an Excel workbook in your browser. Keep leading zeros in codes, review number and date columns and download an XLSX file.',
@@ -31,7 +32,7 @@ export default {
       {
         heading: 'Choose how to recognise numbers',
         paragraphs: [
-          'For a semicolon-separated CSV with prices such as 12,50, choose 1,23 under Decimal separator. The semicolon separates fields and the comma marks the fraction.',
+          'For a semicolon-separated CSV with prices such as 12,50, choose 1,23 under Decimal separator. A suggestion shows an example from your column. Check it against the original before switching the separator. The semicolon separates fields and the comma marks the fraction.',
           'For a TSV, expand Convert selected columns to numbers and enter column letters such as B, D. With a CSV you can reach the same controls by turning off Suggest number and date types.',
         ],
       },
@@ -50,6 +51,7 @@ export default {
     related: ['csv-viewer', 'excel-viewer', 'excel-to-csv'],
   },
   'csv-viewer': {
+    updated: '2026-12-16',
     sample: deliverySample,
     title: 'CSV Viewer Online – Search and Filter CSV or TSV | FellowEra',
     description: 'Open CSV and TSV files without uploading them. Check quoted fields and text encoding, filter rows and save just the matches as CSV or Excel.',
@@ -94,6 +96,7 @@ export default {
     related: ['csv-to-excel', 'excel-viewer', 'excel-to-csv'],
   },
   'excel-to-csv': {
+    updated: '2026-12-16',
     title: 'Excel to CSV Converter – Export XLSX or XLSM to UTF-8 | FellowEra',
     description: 'Convert an Excel worksheet to comma-delimited UTF-8 CSV. Choose raw or displayed values, keep padded IDs and export a sheet, range or filtered view.',
     sections: [
@@ -137,6 +140,7 @@ export default {
     related: ['excel-viewer', 'csv-viewer', 'csv-to-excel'],
   },
   'excel-viewer': {
+    updated: '2026-12-17',
     title: 'Excel Viewer Online – Open XLSX and Inspect Formulas | FellowEra',
     description: 'View Excel workbooks in your browser without installing Excel. Find a cell, inspect a saved formula result, edit XLSX data and download a copy.',
     sections: [

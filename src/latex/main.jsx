@@ -29,8 +29,8 @@ import { applyLatexTheme, latexThemeKey, latexThemeOptions, readLatexTheme, save
 
 const loadBackup = accountProjectsEnabled ? () => import('./accountBackup.js') : null;
 const root = document.getElementById('root');
-// Keep the public article before React replaces the entry page. Other languages
-// and the standalone workbench do not need a second copy of the English guide.
+// Reuse the article for this route after React replaces the entry page.
+// Do not show it under a different language override.
 const editorGuide = root.querySelector('.latex-entry article#latex-quick-guide.reading-guide')?.cloneNode(true);
 // A language override may already have changed the tab title during startup.
 const entryTitle = document.documentElement.lang === 'en' ? document.title
@@ -75,7 +75,7 @@ function App({ initialLocale, initialCopy, initialFailure }) {
   const theme = useLatexTheme();
   const latestSwitch = useRef(0);
   const entryCopy = publicEntry ? publicLatexCopy(locale.id, { accountEnabled: publicAccountEnabled }) : undefined;
-  const guide = locale.id === 'en' ? editorGuide : null;
+  const guide = locale.id === editorGuide?.dataset.language ? editorGuide : null;
   useLayoutEffect(() => {
     document.documentElement.lang = locale.tag;
     document.documentElement.dir = locale.dir;

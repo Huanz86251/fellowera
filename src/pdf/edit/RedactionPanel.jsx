@@ -3,7 +3,7 @@ import { Scan, Search, X } from 'lucide-react';
 import { useLanguage } from '../../shared/locale.jsx';
 import { Button, IconButton, Loader, Pagination, number } from '../../shared/ui.jsx';
 import { pageSelection, pastePageRange } from '../delivery.js';
-import { redactionMatches, redactionTerms } from './redaction.js';
+import { identifierQuery, redactionMatches, redactionTerms } from './redaction.js';
 import { MatchSnippet, useEditTextSearch } from './text-search.jsx';
 
 const defaults = { matchCase: false, wholeWord: false, regex: false, ignoreWhitespace: false, ignoreAccents: true };
@@ -16,6 +16,8 @@ export function RedactionPanel({ active, doc, pages, marks, drawing, focus, busy
   const [terms, setTerms] = useState('');
   const [range, setRange] = useState('');
   const [options, setOptions] = useState(defaults);
+  const [queries, setQueries] = useState([]);
+  const partialLabel = t('仅匹配了编号的一部分', 'Part of a longer ID');
   const [margin, setMargin] = useState(0);
   const [resultOffset, setResultOffset] = useState(0);
   const [markOffset, setMarkOffset] = useState(0);
@@ -33,19 +35,24 @@ export function RedactionPanel({ active, doc, pages, marks, drawing, focus, busy
   const missing = useMemo(() => {
     if (!value) return [];
     const found = new Set(value.matches.filter(({ segments }) => segments.length).map(({ term }) => term));
-    return redactionTerms(terms, options).map(({ text }) => text).filter((term) => !found.has(term));
-  }, [value, terms, options]);
+    return redactionTerms(terms, options).filter((_, i) => !found.has(queries[i]?.text)).map(({ text }) => text);
+  }, [value, terms, options, queries]);
+  const expanded = useMemo(() => {
+    const partial = new Set(scoped.filter((hit) => hit.partial).map(({ match }) => match.term));
+    const next = queries.map((query) => partial.has(query.text) ? identifierQuery(query) : query);
+    return next.some((query, i) => query !== queries[i]) ? next : null;
+  }, [queries, scoped]);
   const current = focus && byId.get(focus.id);
   const coveredPages = new Set(marks.map(({ page }) => page)).size;
 
   function pageLabel(index) {
     return t('第 ' + number(index + 1) + ' 页', 'Page ' + number(index + 1));
   }
-  function find(event) {
-    event.preventDefault();
+  function find(next) {
     show(null);
     setResultOffset(0);
-    void search(redactionTerms(terms, options));
+    setQueries(next);
+    void search(next);
   }
   function configure(key, checked) {
     setOptions({ ...options, [key]: checked });
@@ -71,7 +78,7 @@ export function RedactionPanel({ active, doc, pages, marks, drawing, focus, busy
       {drawing ? t('结束框选', 'Finish marking areas') : t('在页面上框选', 'Mark an area')}
     </Button>
     {drawing && <p>{t('在页面上拖出矩形，可连续标记多个区域。', 'Drag a rectangle on the page. You can mark several areas.')}</p>}
-    <form className="redaction-search" onSubmit={find}>
+    <form className="redaction-search" onSubmit={(event) => { event.preventDefault(); find(redactionTerms(terms, options)); }}>
       <label className="field">{t('要查找的词或短语', 'Words or phrases to find')}
         <textarea rows={3} value={terms} placeholder={t('每行一项', 'One per line')}
           onChange={(event) => { clear(); setTerms(event.target.value); }} /></label>
@@ -113,6 +120,12 @@ export function RedactionPanel({ active, doc, pages, marks, drawing, focus, busy
         <Button onClick={() => setMargin(14)}>{t('为新标记留出扫描余量', 'Use scan margin for new marks')}</Button>
       </div>
       {range.trim() && !allowed && <p className="error-text" role="status">{t('请输入有效页码，例如 1、3–5。', 'Enter a valid range, such as 1, 3-5.')}</p>}
+      {expanded && <div className="redaction-partial">
+        <strong role="status">{partialLabel}</strong>
+        <Button disabled={busy || pending} onClick={() => find(expanded)}>
+          {t('重新查找完整编号', 'Find full IDs')} <bdi dir="ltr">(A–Z, 0–9, -, _)</bdi>
+        </Button>
+      </div>}
       <div className="redaction-list-heading">
         <strong role="status">{t(number(scoped.length) + ' 个匹配', number(scoped.length) + (scoped.length === 1 ? ' match' : ' matches'))}</strong>
         <Button disabled={busy || !scoped.some(({ id }) => !byId.has(id))} onClick={markAll}>{t('标记全部匹配', 'Mark all matches')}</Button>
@@ -127,7 +140,9 @@ export function RedactionPanel({ active, doc, pages, marks, drawing, focus, busy
             aria-label={t('标记 ' + markText(result) + ' · ' + pageLabel(result.page), 'Mark ' + markText(result) + ' · ' + pageLabel(result.page))}
             onChange={(event) => markResult(result, event.target.checked)} />
           <button type="button" aria-pressed={focus?.id === result.id} onClick={() => show(byId.get(result.id) ?? { ...result, margin })}>
-            <strong>{pageLabel(result.page)}</strong><span><MatchSnippet match={result.match} find={result.match.term} /></span>
+            <strong>{pageLabel(result.page)}</strong>
+            {result.partial && <span className="redaction-warning">{partialLabel}</span>}
+            <span><MatchSnippet match={result.match} find={result.match.term} /></span>
           </button>
         </div>)}
       </div> : !range.trim() && <p>{t('没有可搜索的匹配。可在页面上框选，或先制作可搜索副本。', 'No searchable matches. Mark an area or make a searchable copy first.')}</p>}
@@ -143,7 +158,9 @@ export function RedactionPanel({ active, doc, pages, marks, drawing, focus, busy
       {marks.length > 0 && <div className="redaction-list">
         {marks.slice(marksOffset, marksOffset + resultsPerPage).map((mark) => <div className="redaction-row" key={mark.id}>
           <button type="button" aria-pressed={focus?.id === mark.id} onClick={() => show(mark)}>
-            <strong>{pageLabel(mark.page)}</strong><span>{markText(mark) ?? t('框选区域', 'Marked area')}</span>
+            <strong>{pageLabel(mark.page)}</strong>
+            {mark.partial && <span className="redaction-warning">{partialLabel}</span>}
+            <span>{markText(mark) ?? t('框选区域', 'Marked area')}</span>
           </button>
           <IconButton icon={X} disabled={busy} label={t('移除此标记', 'Remove this mark')} onClick={() => {
             update((previous) => previous.filter(({ id }) => id !== mark.id));

@@ -745,12 +745,15 @@
   .reader-shell[data-structured] .document-actions .sample-icon { display: block; }
 }
 
+.json-syntax-notice { overflow-wrap: anywhere; margin-block: 4px; color: var(--ink); }
 .json-formatter { flex: 1; display: flex; flex-direction: column; min-height: 0; gap: 8px; }
 .formatter-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .formatter-tools > label { display: inline-flex; align-items: center; gap: 5px; }
 .formatter-tools .segmented { max-inline-size: 100%; }
 .formatter-paste { order: 1; flex: 1 0 100%; display: flex; flex-direction: column; gap: 5px; }
 .formatter-paste textarea { min-block-size: 88px; padding: 8px; }
+.tool-page-actions .formatter-paste { min-width: 0; }
+.tool-page-actions .formatter-paste textarea { height: 7rem; }
 .formatter-paste button { align-self: start; }
 .formatter-panes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 1; min-height: 0; gap: 8px; }
 .formatter-text { overflow: hidden; display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--border); border-radius: 9px; background: var(--panel); }

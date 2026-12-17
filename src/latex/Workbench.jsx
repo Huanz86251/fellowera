@@ -10,7 +10,7 @@ import { Button, Dialog, IconButton, Loader, ResizeHandle, sizeLabel, Toast, use
 import { createFeatureLoader } from '../shared/feature-module.js';
 import { downloadBlob } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
-import { publicSiteName as siteName } from '../shared/site-name.js';
+import { publicSiteName as siteName, siteBrand } from '../shared/site-name.js';
 import { EvidenceEntry } from '../evidence/EvidenceEntry.jsx';
 import { useAbortAction } from '../shared/use-abort-action.js';
 import { chineseTemplateFontSubsetReference } from './publicFont.js';
@@ -438,7 +438,10 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
   const currentExchange = reviewExchange(settings.get('reviewExchange'));
   const reviewRequest = currentExchange?.kind === 'request' ? currentExchange : null;
   // Keep reading the same source even when another editor moves it and reuses its old path.
-  const [openedFile, setOpenedFile] = useState(() => ({ path: project.main, value: files.get(project.main) }));
+  const [openedFile, setOpenedFile] = useState(() => {
+    const path = session.toolLaunch?.path ?? project.main;
+    return { path, value: files.get(path) };
+  });
   function setPath(path, preview = false) {
     setOpenedFile({ path, value: files.get(path), preview });
   }
@@ -471,7 +474,18 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
   const [reviewCollapsed, setReviewCollapsed] = useState(false);
   const [reviewStripInfo, setReviewStripInfo] = useState(null);
   const paneIds = useId();
-  const [modal, setModal] = useState(null);
+  const [modal, setModal] = useState(() => {
+    const file = session.toolLaunch?.file;
+    if (!file) return null;
+    const path = project.main;
+    const compiled = snapshot(doc);
+    if (isWordManuscript(file.name)) return { type: 'word-manuscript', file, preferredPath: path, compiled };
+    // Start citations in the body of the new blank article, not before its preamble.
+    const text = project.files[path];
+    const from = text.indexOf('\\begin{document}\n') + '\\begin{document}\n'.length;
+    return { type: 'references', file, compiled, target: { path, from, to: from, ...sourcePoint(text, from) },
+      anchor: Y.createRelativePositionFromTypeIndex(files.get(path), from) };
+  });
   const [editorTour, setEditorTour] = useState(null);
   const [sourceImageReceipt, setSourceImageReceipt] = useState(null);
   const [sourceImageDragCount, setSourceImageDragCount] = useState(0);
@@ -858,6 +872,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
     ? openedFile.path : projectFilePath(doc, openedFile.value) ??
       (Object.hasOwn(project.files, openedFile.path) ? openedFile.path : project.main);
   const file = files.get(active);
+  const activeSyntax = liveSyntaxReport?.path === active && liveSyntaxReport.text === file ? liveSyntaxReport : null;
   useLayoutEffect(() => {
     if (openedFile.path !== active || openedFile.value !== file) setOpenedFile({ path: active, value: file });
   }, [active, file, openedFile]);
@@ -4592,8 +4607,8 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
         event.currentTarget.value = '';
       }} />
     <header className="latex-topbar" data-trial-targets={trialTargets.length > 0} data-room-attention={roomNeedsAttention}>
-      <a className="latex-home" href={'../?lang=' + webLocale(locale).id} aria-label={siteName} title={t('返回', 'Back') + ' · ' + siteName}>
-        <span className="latex-brand"><Layers3 size={19} strokeWidth={1.85} aria-hidden="true" /></span><span>{siteName}</span>
+      <a className="latex-home" href={'../?lang=' + webLocale(locale).id} aria-label={siteBrand} title={t('返回', 'Back') + ' · ' + siteName}>
+        <span className="latex-brand"><Layers3 size={19} strokeWidth={1.85} aria-hidden="true" /></span><span>{siteBrand}</span>
       </a>
       <span className="latex-product">LaTeX</span>
       <Button icon={Plus} className="latex-new-project" aria-haspopup="dialog" aria-label={t('新建项目', 'New project')}
@@ -5110,9 +5125,9 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
             }} dismiss={closeSourceSpelling} />}
         {view.liveSyntax && !openingProject && activeText && texFile(active) &&
           <LiveSyntaxStatus key={session.id + '/' + active}
-            report={liveSyntaxReport?.path === active && liveSyntaxReport.text === file ? liveSyntaxReport : null}
+            report={activeSyntax}
             onSelect={issue => {
-              if (!liveSyntaxReport?.isCurrent?.() || liveSyntaxReport.path !== active || liveSyntaxReport.text !== file) return false;
+              if (!activeSyntax?.isCurrent()) return false;
               selected({ path: active, line: issue.line, column: issue.column, selectionLength: issue.to - issue.from });
               return true;
             }} />}
@@ -5122,7 +5137,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
               'Successful browser compilation reported for saved version {revision}.', { revision: formatNumber(projectCompilation.receipt.revision) })}
           </Button>
         </div>}
-        {showIssues && <IssuePanel switchEngine={switchCompileEngine} issues={compile.issues} log={compile.log} logTruncated={compile.logTruncated}
+        {showIssues && <IssuePanel liveSyntax={activeSyntax} switchEngine={switchCompileEngine} issues={compile.issues} log={compile.log} logTruncated={compile.logTruncated}
           logTruncatedAtEnd={compile.logTruncatedAtEnd} bibliographyLog={compile.bibliographyLog}
           compiledProject={diagnosticProject} diagnosticRequest={diagnosticRequest} englishDiagnostics
           diagnosticSourceCurrent={diagnosticProject ? sameTypesetting(diagnosticProject, project) : undefined}
@@ -5357,7 +5372,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
     {modal?.type === 'figure' && <FigureDialog project={modal.compiled} prepare={prepareFigures} file={modal.file} location={modal.location} existing={modal.existing}
       previewPreferences={view.figurePreview} rememberPreview={(figurePreview) => setView({ figurePreview })}
       submit={(change) => applyInsertion(change, true)} dismiss={() => { closeModal(); modal.restoreFocus?.(); }} />}
-    {modal?.type === 'references' && <ReferenceDialog project={project} bibliography={bibliography} target={modal.target} build={compile.result}
+    {modal?.type === 'references' && <ReferenceDialog initialFile={modal.file} project={project} bibliography={bibliography} target={modal.target} build={compile.result}
       compile={confirmReferenceTargets} compiling={Boolean(compile.task)} dismiss={dismissReferencePicker} resume={modal.resume}
       checkFormat={checkReferenceFormat} applyFormat={applyReferenceFormat} FormatReview={ReferenceFormatReview}
       staleTarget={!sameTypesetting(modal.compiled, project)}

@@ -708,3 +708,23 @@ test('keeps the first error above tools and labels the previous PDF only for its
   await expect(freshDownload).toBeDisabled();
   await writeFile(info.outputPath('first-screen.json'), JSON.stringify(firstScreen, null, 2) + '\n');
 });
+
+test('a runaway argument leads with a clickable brace location and keeps the original TeX error', async ({ page, baseURL }) => {
+  await open(page, baseURL, { 'main.tex': String.raw`\documentclass{article}
+\usepackage{amsmath}
+\begin{document}
+\begin{equation}
+\bar{x = 3
+\end{equation}
+\end{document}` });
+  await expect(page.locator('.latex-home')).toHaveText('FellowEra');
+  await button(page, 'Compile').click();
+  const row = page.locator('.latex-issue.error').first();
+  const jump = button(row, 'Line 5, column 5. This opening brace is missing a matching closing brace.');
+  await expect(jump).toBeVisible({ timeout: 65000 });
+  await expect(row.locator('small').first()).toHaveText(String.raw`File ended while scanning use of \mathaccentV.`);
+  await jump.click();
+  await expect.poll(() => selection(page)).toBe('{');
+  await page.keyboard.insertText('{x}');
+  await expect(jump).toHaveCount(0);
+});

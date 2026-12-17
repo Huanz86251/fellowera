@@ -11,7 +11,7 @@ import { webLocales } from '../../src/app/web-locales.js';
 import { compileDiagnosticQuestion, compileDiagnosticTranslator, describeCompileDiagnostic } from '../../src/latex/diagnosticPresentation.js';
 import { diagnostics, missingCompilePackage } from '../../src/latex/diagnostics.js';
 import { diagnosticGuidance, diagnosticSubject, missingGraphicRepair } from '../../src/latex/diagnosticRepairs.js';
-import { compileEnvironmentStart, compileRunawayStart, textUnderscoreError } from '../../src/latex/diagnosticSourceDetails.js';
+import { compileEnvironmentStart, compileRunawayBrace, compileRunawayStart, textUnderscoreError } from '../../src/latex/diagnosticSourceDetails.js';
 import copy from '../../src/latex/compile-diagnostic-copy.json' with { type: 'json' };
 
 function english(chinese, label, values) {
@@ -604,4 +604,21 @@ test('an epstopdf timestamp cannot be the first compile error or hide an externa
   assert.deepEqual(native.map(({ severity, message }) => [severity, message]), [['error', packageFailure]]);
   const unlocated = diagnostics({ success: false, log: timestamp, error }, project);
   assert.deepEqual(unlocated.map(({ severity, message }) => [severity, message]), [['error', 'The compiler did not produce a PDF.']]);
+});
+
+test('promotes one matching opening brace even if TeX reports a different macro name', () => {
+  const issue = { severity: 'error', message: String.raw`File ended while scanning use of \mathaccentV.` };
+  const files = { 'main.tex': String.raw`\bar{x`, 'refs.bib': '' };
+  const brace = { kind: 'unclosed-brace', from: 4, to: 5, line: 1, column: 5 };
+  const report = { path: 'main.tex', issues: [{ kind: 'unclosed-environment' }, brace] };
+  assert.equal(compileRunawayBrace(issue, files, report), brace);
+  const multiple = { ...files, 'other.tex': 'other' };
+  assert.equal(compileRunawayBrace(issue, multiple, report), null);
+  assert.equal(compileRunawayBrace({ ...issue, path: 'other.tex' }, multiple, report), null);
+  assert.equal(compileRunawayBrace({ ...issue, path: 'main.tex' }, multiple, report), brace);
+  assert.equal(compileRunawayBrace({ ...issue, severity: 'warning' }, files, report), null);
+  assert.equal(compileRunawayBrace({ ...issue, message: 'Undefined control sequence.' }, files, report), null);
+  assert.equal(compileRunawayBrace(issue, files, { ...report, issues: [brace, { ...brace, from: 8 }] }), null);
+  assert.equal(compileRunawayBrace(issue, { 'main.tex': 'Other source' }, report), null);
+  assert.equal(compileRunawayBrace(issue, files, null), null);
 });

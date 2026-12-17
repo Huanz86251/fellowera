@@ -130,7 +130,10 @@ function assetHeaders(files, pilot, customDomain) {
   const sidecars = [...files.values()].filter(({ path }) => busyTexStaticPath.test(path)).map(({ path, size }) =>
     immutableCache(path) + '  Content-Type: application/octet-stream\n  X-Strata-Encoded-Length: ' + size + '\n').join('');
   const transport = customDomain === fellowEraApex ? '  Strict-Transport-Security: max-age=31536000\n' : '';
-  return deliveryHeaders + transport + challenge + revalidated + immutable + fonts + sidecars +
+  // Keep the lesson as the search result. The standalone output is still public.
+  const examples = learningPaths.slice(1).map(path => path + 'example.pdf').filter(path => files.has(path))
+    .map(path => '/' + path + '\n  X-Robots-Tag: noindex\n').join('');
+  return deliveryHeaders + transport + challenge + revalidated + immutable + fonts + sidecars + examples +
     (pilot ? pilotEntryHeaders : '') + siteRecoveryHeaders(files);
 }
 

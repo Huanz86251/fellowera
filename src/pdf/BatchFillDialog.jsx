@@ -3,6 +3,7 @@ import { Archive, ArrowDownToLine, ArrowLeft, FileSpreadsheet, FileUp } from 'lu
 import { saveCopy } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, DiagnosticDetails, Loader, useFocusRequest } from '../shared/ui.jsx';
+import { missingFormulaNotice } from '../spreadsheet/formula-notice.js';
 import { BatchFillMapping, BatchFillRows } from './BatchFillViews.jsx';
 import { DeliveryComparison } from './DeliveryComparison.jsx';
 import { autoBatchMapping, batchFormFields, planBatchFill, worksheetColumns } from './batch-fill.js';
@@ -231,6 +232,8 @@ export function BatchFillDialog({ initial, sessionSignal, workbookCodec, close, 
               <input value={range} disabled={busy} onChange={(event) => setRange(event.target.value)} required spellCheck={false} /></label>
             <Button type="submit" disabled={busy}>{t('读取区域', 'Read range')}</Button>
           </form>}
+          {table?.range === range && table.missingFormulaCell &&
+            <p role="status" className="error-text">{missingFormulaNotice(t, table.missingFormulaCell)}</p>}
         </section>
       </div>
       {fields.length > 0 && columns.length > 0 && <BatchFillMapping fields={fields} columns={columns} mapping={mapping}

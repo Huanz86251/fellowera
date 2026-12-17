@@ -13,7 +13,8 @@ import { latexProblemCopy } from './problemReport.js';
 import { DiagnosticFilters } from './DiagnosticFilters.jsx';
 import { SpellingDictionary } from './SpellingReview.jsx';
 import { compileLogRange, missingCompilePackage } from './diagnostics.js';
-import { compileEnvironmentStart, compileRunawayStart } from './diagnosticSourceDetails.js';
+import { liveSyntaxIssueLabel, liveSyntaxPosition } from './LiveSyntaxStatus.jsx';
+import { compileEnvironmentStart, compileRunawayBrace, compileRunawayStart } from './diagnosticSourceDetails.js';
 import { compileDiagnosticTranslator } from './diagnosticPresentation.js';
 import { compileFailureLabel, compileRuntimeDownloadLabel } from './compileFailureLabel.js';
 import { compilePackageRepair, diagnosticSubject, filterDiagnostics, graphicRepairTopic, missingGraphicRepair } from './diagnosticRepairs.js';
@@ -125,7 +126,7 @@ function GraphicRepair({ plan, repair }) {
   </div>;
 }
 
-export function IssuePanel({ issues, log, logTruncated, logTruncatedAtEnd, bibliographyLog, compiledProject, project, select, dismiss, recover, repair, repairPackage, headingRef,
+export function IssuePanel({ issues, liveSyntax, log, logTruncated, logTruncatedAtEnd, bibliographyLog, compiledProject, project, select, dismiss, recover, repair, repairPackage, headingRef,
   englishDiagnostics, collectErrors, onReport, shareCompilation, withdrawCompilation, diagnosticSourceCurrent,
   openProjectCompilation, commentOnDiagnostic, diagnosticRequest, switchEngine }) {
   const { locale, t, formatNumber } = useLanguage();
@@ -201,8 +202,10 @@ export function IssuePanel({ issues, log, logTruncated, logTruncatedAtEnd, bibli
       const spelling = topic?.type === 'spelling' ? topic.fix : null;
       const matchedLocations = !project ? [] : issue.index ? topic?.locations || [] : (topic?.type === 'database' ? [{ path: topic.path }]
         : diagnosticLocations(topic || { type: 'warning' }, [issue], index, project));
-      const opening = compiledProject && (compileEnvironmentStart(issue, compiledProject.files) ??
-        compileRunawayStart(issue, compiledProject.files));
+      const brace = diagnosticSourceCurrent && compiledProject && compileRunawayBrace(issue, compiledProject.files, liveSyntax);
+      const braceLocation = brace && { path: liveSyntax.path, line: brace.line, column: brace.column, selectionLength: brace.to - brace.from };
+      const opening = braceLocation || (compiledProject && (compileEnvironmentStart(issue, compiledProject.files) ??
+        compileRunawayStart(issue, compiledProject.files)));
       const locations = spelling ? [spelling] : opening ? [...matchedLocations, opening] : matchedLocations;
       const missingPackage = missingCompilePackage(issue);
       const packageLookup = missingPackage && (spelling ? spelling.insert + '.sty' : missingPackage);
@@ -215,8 +218,9 @@ export function IssuePanel({ issues, log, logTruncated, logTruncatedAtEnd, bibli
         ['text-underscore', 'text-ampersand', 'environment-mismatch', 'package', 'unicode'].includes(issue.hint);
       const localizedSummary = engineIssue || showNativeMessage || localizedHints && (spelling || issue.hint === 'command' && issue.commandLocation)
         ? hint?.summary : undefined;
-      const heading = issue.offlineRecovery ? t('新版编译资源尚未就绪。可以在离线版本继续编译当前项目。',
-        'The updated compiler is still being prepared. Open the offline version to compile this project.')
+      const heading = brace ? liveSyntaxPosition(brace, t, formatNumber) + ' ' + liveSyntaxIssueLabel(brace, t)
+        : issue.offlineRecovery ? t('新版编译资源尚未就绪。可以在离线版本继续编译当前项目。',
+          'The updated compiler is still being prepared. Open the offline version to compile this project.')
         : compileFailureLabel(issue.compileFailure, locale) ??
           compileRuntimeDownloadLabel(issue.runtimeDownload, locale, t) ?? localizedSummary ?? issue.message;
       const indexLabel = issue.index ? t('生成索引第 ' + issue.index.line + ' 行', 'Generated index line ' + issue.index.line) : '';
@@ -226,11 +230,11 @@ export function IssuePanel({ issues, log, logTruncated, logTruncatedAtEnd, bibli
       const guidance = !spelling && hint?.guidance;
       const graphic = !topic && diagnosticSourceCurrent && missingGraphicRepair(issue, project);
       const searchText = [heading, issue.compilerContext, indexLabel, ...notes, guidance, topic?.fix?.insert].filter(Boolean).join(' ');
-      return { issue, id, topic, spelling, graphic, locations, packageLookup, packagePlan, commentRange, heading, indexLabel, notes, guidance, searchText, suggestedEngine,
+      return { issue, id, topic, spelling, graphic, locations, braceLocation, packageLookup, packagePlan, commentRange, heading, indexLabel, notes, guidance, searchText, suggestedEngine,
         key: topic?.key ?? packagePlan?.issue.packageRepair.package, message: issue.message };
     });
     return { entries, notices };
-  }, [issues, project, packageActions, commentActions, engineActions, diagnosticSourceCurrent, compiledProject, englishDiagnostics, locale, t, formatNumber]);
+  }, [issues, liveSyntax, project, packageActions, commentActions, engineActions, diagnosticSourceCurrent, compiledProject, englishDiagnostics, locale, t, formatNumber]);
   const files = [...new Set(entries.flatMap(({ locations }) => locations.map(({ path }) => path)))].sort();
   const activeFile = files.includes(file) ? file : '';
   const visible = filterDiagnostics(entries, query, activeFile).sort((a, b) =>
@@ -301,17 +305,22 @@ export function IssuePanel({ issues, log, logTruncated, logTruncatedAtEnd, bibli
         : <pre tabIndex={0}>{bibliographyLog}</pre>}
       {provenance && <div className="latex-diagnostic-notice">{provenance}</div>}
     </> : <div className="latex-diagnostics" ref={diagnostics}>
-      {visible.map(({ issue, id, topic, spelling, graphic, locations, packageLookup, packagePlan, commentRange, heading, indexLabel, notes, guidance, suggestedEngine }) => {
+      {visible.map(({ issue, id, topic, spelling, graphic, locations, braceLocation, packageLookup, packagePlan, commentRange, heading, indexLabel, notes, guidance, suggestedEngine }) => {
         const selected = currentTarget?.request.kind === 'first' && currentTarget.issue === issue;
         return <div key={id} className={'latex-issue ' + issue.severity + (issue.fatal ? ' fatal' : '')}
           data-diagnostic-selected={selected || undefined} ref={selected ? selectedRow : undefined}
           role={selected ? 'group' : undefined} tabIndex={selected ? -1 : undefined} aria-labelledby={selected ? selectedRowLabel : undefined}>
           <CircleAlert size={16} /><div>
-            <strong id={selected ? selectedRowLabel : undefined}>{heading}</strong>
+            <strong id={selected ? selectedRowLabel : undefined}>{braceLocation
+              ? <button type="button" className="latex-link-button" onClick={() => {
+                if (liveSyntax.isCurrent()) select(braceLocation);
+              }}>{heading}</button> : heading}</strong>
+            {braceLocation && <small dir="ltr">{issue.message}</small>}
             {issue.compilerContext && <small dir="ltr">{issue.compilerContext}</small>}
             {issue.index && <small>{indexLabel}</small>}
-            {diagnosticSourceCurrent !== false && compileDiagnosticLocations(locations).map((location) => <button className="latex-link-button"
-              key={location.path + ':' + location.line} onClick={() => select(location)}><bdi dir="ltr">{location.path}:{location.line}</bdi></button>)}
+            {diagnosticSourceCurrent !== false && compileDiagnosticLocations(locations).filter(location => location !== braceLocation)
+              .map(location => <button className="latex-link-button" key={location.path + ':' + location.line} onClick={() => select(location)}>
+                <bdi dir="ltr">{location.path}:{location.line}</bdi></button>)}
             {notes.map((note, index) => <small dir="auto" key={index}>{
               issue.commandLocation && note.endsWith(issue.commandLocation.command)
                 ? <>{note.slice(0, -issue.commandLocation.command.length)}<bdi dir="ltr">{issue.commandLocation.command}</bdi></>

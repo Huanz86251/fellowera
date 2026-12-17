@@ -23,7 +23,8 @@ import { HomeHero } from './HomeDiscovery.jsx';
 import { HomeActions, HomePdfActions, HomeQuickActions, HomeToolSearch, ToolDirectory, ToolLanding, comparisonFileHint, toolFileLabel, toolPasteLabel } from './ToolDiscovery.jsx';
 import { embeddedImageSearchTerms, formResetSearchTerms, organizePageSearchTerms, signatureVerificationSearchTerms, toolPageMetadata } from './tool-copy.js';
 import { toolPages } from './tool-pages.js';
-import { defaultWebLocale, toolHref, webLocales } from './web-locales.js';
+import { latexToolFiles, stageLatexFile } from '../shared/latex-tool-file.js';
+import { defaultWebLocale, latexWorkbenchHref, toolHref, webLocales } from './web-locales.js';
 import { cachedWebCopy, loadWebCopy } from './web-locale-loader.js';
 import { BatchCompressionEntry } from '../pdf/BatchCompressionEntry.jsx';
 import { BatchNumberingEntry } from '../pdf/BatchNumberingEntry.jsx';
@@ -98,6 +99,7 @@ const diagramExtension = /\.strata-(diagram|template|library)$/i;
 const pdfAccept = '.pdf,application/pdf';
 const pdfBatchIntake = { accept: pdfAccept, multiple: true };
 const toolFileTypes = {
+  ...latexToolFiles,
   pdf: { accept: pdfAccept },
   photos: { accept: photoInputAccept, multiple: true },
   merge: { accept: [pdfAccept, photoInputAccept, workbookInputAccept].join(','), multiple: true },
@@ -287,7 +289,7 @@ function DocumentRefreshNotice({ status }) {
 function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, languageSuggestion }) {
   const { language, t, formatNumber } = useLanguage();
   const tool = toolPages[toolId];
-  const filelessTool = tool?.input === 'magnet' || tool?.input === 'diagram' || tool?.group === 'latex';
+  const filelessTool = tool?.input === 'magnet' || tool?.input === 'diagram' || tool?.input === 'latex-templates';
   const [document, setDocument] = useState(null);
   const [retainedDocuments, setRetainedDocuments] = useState([]);
   const [linkedBook, setLinkedBook] = useState(null);
@@ -992,6 +994,21 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
     const run = runNumber.current;
     const file = files[0];
     const entry = activeSession.current ? null : tool;
+    if (entry?.group === 'latex') {
+      const { accept } = latexToolFiles[entry.input];
+      if (files.length !== 1 || !file.size || !accept.split(',').some(ext => file.name.toLowerCase().endsWith(ext))) {
+        report(<>{toolFileLabel(entry, t)} <bdi dir="ltr">({accept.replaceAll(',', ', ')})</bdi></>, true);
+        return;
+      }
+      report(t('正在打开文件', 'Opening document'));
+      try {
+        const href = await stageLatexFile(file, latexWorkbenchHref(locale.id));
+        if (request === intakeNumber.current && !leaving.current) location.assign(href);
+      } catch {
+        if (request === intakeNumber.current) report(t('文件打开失败', 'Could not open file'), true);
+      }
+      return;
+    }
     if (entry?.action === 'compare' && files.length > 1) {
       if (files.length > 2) { report(comparisonFileHint(t), true); return; }
       return accept(file, false, 'pdf', { initialAction: 'compare', comparisonFile: files[1], selectedFile: true });
@@ -1080,7 +1097,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
       if (!window.document.querySelector('dialog[open]')) onFiles(event.dataTransfer.files);
     };
     const onPaste = (event) => {
-      if (filelessTool && !activeSession.current) return;
+      if ((filelessTool || tool?.group === 'latex') && !activeSession.current) return;
       if (event.defaultPrevented || writeLock.current || window.document.querySelector('dialog[open]') ||
         event.target.closest?.('input, textarea, [contenteditable]:not([contenteditable=false]), select, [role=textbox], [role=searchbox]')) return;
       const clipboard = event.clipboardData;
@@ -1567,7 +1584,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
       </> : <div className="discovery-scroll">{landing ?
         <ToolLanding id={toolId} locale={locale} copy={copy} actions={magnetLanding ? <MagnetParser /> : undefined}
           controls={landingType && { picker: documentPicker, openPicker, openPaste, openExample,
-            formatter: landing.action === 'format-json' && <FormatterPaste onText={pasteText} onFiles={pasteFiles} /> }} /> : <>
+            formatter: landing.action === 'format-json' && <FormatterPaste inline onText={pasteText} onFiles={pasteFiles} /> }} /> : <>
           <HomeEntry locale={locale} copy={copy} picker={documentPicker} open={openPicker} paste={openPaste} languageSuggestion={languageSuggestion}
             combinePdfs={() => setCombineIntake({ files: [] })}
             photos={() => openPhotos()} compress={() => setDialog({ type: 'batch-compression' })}
@@ -1622,6 +1639,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
     </div>}
     {drop && !dialog && <div className="drop-overlay"><div><ArrowUpFromLine size={30} /><strong>{t('松开就能打开', 'Drop to open')}</strong><span>{drawing ?
       'diagrams.net · Mermaid · GraphML · DOT · D2 · DBML · SQL · Excel · Strata' : landing && tool.input === 'photos' ? 'JPG · PNG · WebP · AVIF' :
+        landing && tool.group === 'latex' ? <bdi dir="ltr">{landingAccept.replaceAll(',', ' · ')}</bdi> :
         landing && tool.input === 'batch-numbering' ? 'PDF' :
         landing && tool.input === 'form-responses' ? 'PDF · XFDF · JSON' : 'PDF · Excel · CSV · JSON · JSONL'}</span></div></div>}
     {dialog?.type === 'paste' && <PasteDialog onClose={() => setDialog(null)}

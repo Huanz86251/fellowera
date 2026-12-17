@@ -503,6 +503,7 @@ export class ExcelBook {
     let { height, width } = this.projectedExtents[index] ?? { height: 0, width: 0 };
     let count = 0;
     let protectedSheet = this.restricted;
+    let missingFormulaCell;
     cellsIn(xml, {
       grid: layout,
       conditions,
@@ -533,6 +534,7 @@ export class ExcelBook {
         const visualStyle = appearance && styleIndex(entry.attrs.s);
         const hasNumberStyle = style !== 0 && this.styles[style] !== defaultFormat;
         const decoded = decodeCell(entry, this.strings, this.styles, this.date1904);
+        if (!missingFormulaCell && missingFormulaCache(decoded)) missingFormulaCell = address(entry.row, entry.col);
         const calendarStyle = calendarStyles[style];
         if (decoded.type === 'n' && calendarStyle) decoded.calendarStyle = calendarStyle;
         if (!decoded.raw && decoded.formula === undefined && !decoded.locked && !decoded[emptyLiteralString]) {
@@ -609,7 +611,7 @@ export class ExcelBook {
       const comment = comments.get(key);
       return format || href || comment !== undefined ? { appearance: format, href, comment } : null;
     }
-    return { rows, height, width, regions, protectedSheet, blankNumberStyles, defaultStyleAt, grid, gridCell };
+    return { rows, height, width, regions, protectedSheet, missingFormulaCell, blankNumberStyles, defaultStyleAt, grid, gridCell };
   }
 
   async worksheetAnnotations(path, drawings) {

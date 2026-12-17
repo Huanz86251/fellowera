@@ -155,7 +155,7 @@ export default {
   'jsonl-viewer': {
     title: 'JSONL and NDJSON Viewer — Find and Fix Bad Lines | FellowEra',
     description: 'Open JSON Lines in your browser, isolate unreadable records and repair a line. Download a corrected copy or export filtered rows to CSV or Excel.',
-    updated: '2026-12-16',
+    updated: '2026-12-17',
     image: { width: 1180, height: 608, alt: 'JSONL format check showing four readable records and one invalid line. Record 2 contains a trailing comma after the pending status.' },
     sections: [
       {
@@ -166,7 +166,7 @@ export default {
         steps: [
           'Open a .jsonl or .ndjson file, or choose “Paste JSONL/NDJSON” and paste several complete lines.',
           'Choose “Check record format”. Read the counts for readable and invalid records, then select an unreadable line.',
-          'Inspect the original text and expand “Technical details” if you need help locating the error. Compare the punctuation with a neighbouring valid record.',
+          'Check the line and column beside the error. If a field name is missing quotes, compare it with the same key in the previous record before making a correction.',
           'Choose “Edit”. Correct the text yourself or select “Suggest a repair” and check the proposed value. Choose “Apply edit” when the record is complete.',
           'Review the updated counts. Choose “Reset” to clear the filter, then choose “Download copy” to save the corrected log.',
         ],

@@ -11,6 +11,7 @@ import { address, bounds, cellText, columnName, coordinates, keyOf, readRange, w
 import { worksheetPdfLimits, worksheetSourceEncodings } from './format.js';
 import { worksheetIssue } from './diagnostics.js';
 import { copyWorksheetCell } from './worksheet-clipboard.js';
+import { missingFormulaNotice } from './formula-notice.js';
 import { WorkbookFailure } from './WorkbookFeedback.jsx';
 import { SheetGrid, SheetSelectionSummary, segmentAt, segmentSize } from './SheetGrid.jsx';
 import './spreadsheet.css';
@@ -342,6 +343,9 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
           charts: formatNumber(info.grid.charts ?? 0), images: formatNumber(info.grid.images ?? 0),
         })}</span>
     </div>}
+    {!info.formulasStale && info.missingFormulaCell && <div className="sheet-results" role="status">
+      {missingFormulaNotice(t, info.missingFormulaCell)}
+    </div>}
     {info.formulasStale && <div className="sheet-results" role="status">
       {t('改动后公式尚未重算。请用 Excel 或 LibreOffice 打开工作簿副本重新计算。',
         'Formulas have not recalculated after your changes. Open the workbook copy in Excel or LibreOffice to recalculate.')}
@@ -425,7 +429,7 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
       busy={busy} progress={working} error={dialogError} clearError={() => setDialogError(null)} />}
     {dialog?.type === 'filter' && <FilterDialog client={client} info={info} view={view} start={selection?.col ?? 0} close={() => setDialog(null)} busy={busy} error={dialogError} apply={applyView} />}
     {dialog?.type === 'replace' && <ReplaceDialog info={info} start={selection?.col ?? 0} close={() => setDialog(null)} busy={busy} error={dialogError} apply={(values) => mutate('replace', values)} />}
-    {dialog?.type === 'convert' && <ExportDialog encodingCopy={encodingCopy} client={client} revision={info.revision} sourceFormat={info.format} preset={exportPreset} selection={selection} header={view.header} headerRow={headerRow} formulasStale={info.formulasStale}
+    {dialog?.type === 'convert' && <ExportDialog encodingCopy={encodingCopy} client={client} revision={info.revision} sourceFormat={info.format} preset={exportPreset} selection={selection} header={view.header} headerRow={headerRow} formulasStale={info.formulasStale} missingFormulaCell={info.missingFormulaCell}
       filtered={filterCount > 0} close={closeExport} busy={busy} progress={working} error={dialogError} clearError={() => setDialogError(null)} apply={convert} />}
   </section>;
 }
@@ -617,19 +621,30 @@ const columnTypePageSize = 12;
 
 function ColumnTypePreview({ types, offset, setOffset, textColumns, setTextColumns, header, setHeader, decimal, setDecimal, busy, clearError }) {
   const { t } = useLanguage();
-  const columns = types.value ?? [];
+  const { columns = [], suggestion } = types.value ?? {};
+  function changeDecimal(separator) {
+    setDecimal(separator);
+    setOffset(0);
+    clearError();
+  }
   const pageOffset = Math.min(offset, Math.max(0, Math.ceil(columns.length / columnTypePageSize) - 1) * columnTypePageSize);
   return <fieldset className="sheet-column-types">
     <legend>{t('列类型', 'Column types')}</legend>
     <div className="sheet-field-row">
       <label className="field">{t('小数分隔符', 'Decimal separator')}
-        <select value={decimal} dir="ltr" disabled={busy} onChange={event => { setDecimal(event.target.value); setOffset(0); clearError(); }}>
+        <select value={decimal} dir="ltr" disabled={busy} onChange={event => changeDecimal(event.target.value)}>
           <option value=".">1.23</option><option value=",">1,23</option>
         </select>
       </label>
       <label className="check-label"><input type="checkbox" checked={header} disabled={busy}
         onChange={event => { setHeader(event.target.checked); setOffset(0); clearError(); }} />{t('首行是表头', 'First row is a header')}</label>
     </div>
+    {suggestion && !textColumns.includes(suggestion.col) && <div className="sheet-decimal-suggestion" role="status">
+      <span><bdi>{suggestion.label || columnName(suggestion.col)}</bdi> · <bdi dir="ltr">{suggestion.example}</bdi> → {t('数字', 'Number')}</span>
+      <Button disabled={busy} onClick={() => changeDecimal(suggestion.separator)}>
+        {t('本次导出使用 {example} 格式', 'Use {example} for this export', { example: '1' + suggestion.separator + '23' })}
+      </Button>
+    </div>}
     {types.pending && <Loader>{t('正在读取列类型…', 'Reading column types…')}</Loader>}
     {types.failure && <div role="alert" className="error-text"><WorkbookFailure error={types.failure} action="types" /></div>}
     {columns.length > 0 && <ul className="sheet-type-options">
@@ -654,7 +669,7 @@ function ColumnTypePreview({ types, offset, setOffset, textColumns, setTextColum
   </fieldset>;
 }
 
-function ExportDialog({ encodingCopy, client, revision, sourceFormat, preset, selection, header: hasHeader, headerRow, formulasStale, filtered, close, busy, progress, error, clearError, apply }) {
+function ExportDialog({ encodingCopy, client, revision, sourceFormat, preset, selection, header: hasHeader, headerRow, formulasStale, missingFormulaCell, filtered, close, busy, progress, error, clearError, apply }) {
   const { t, formatNumber } = useLanguage();
   const hasRange = selection && (selection.area.top !== selection.area.bottom || selection.area.left !== selection.area.right);
   const [inspectEncoding, setInspectEncoding] = useState(false);
@@ -695,7 +710,7 @@ function ExportDialog({ encodingCopy, client, revision, sourceFormat, preset, se
   const options = { format, scope, range: rangeAddress, header, displayValues, orientation, numberColumns, decimal, clean: { omitEmpty, distinct, keepHeader: header } };
   const preview = useRemote(client, 'previewNumbers', valid && numberColumns.length ? JSON.stringify([revision, scope, rangeAddress, header, numberColumns, decimal]) : null, options);
   const types = useRemote(client, 'previewColumnTypes', valid && showColumnTypes ? JSON.stringify([revision, scope, rangeAddress, header, decimal]) : null,
-    { scope, range: rangeAddress, header, decimal, revision });
+    { scope, range: rangeAddress, header, decimal, revision, suggestDecimal: true });
   const canDownload = valid && !busy && (!showColumnTypes || Boolean(types.value));
   const typedOptions = showColumnTypes ? { ...options, columnTypes: { revision, textColumns } } : options;
   useEffect(() => {
@@ -736,7 +751,7 @@ function ExportDialog({ encodingCopy, client, revision, sourceFormat, preset, se
     t('生成数据副本。要保留整份 Excel 工作簿的工作表、公式和格式，请用上方的「下载副本」。',
       'Create a data copy. To keep the workbook’s worksheets, formulas and formatting, use Download copy above.'),
     formulasStale ? t('公式结果尚未重新计算。导出会留空这些值。', 'Formula results are out of date. Their exported values will be blank.') :
-      t('导出使用工作簿已保存的公式结果。', 'Exports use the formula results saved in the workbook.'),
+      missingFormulaCell ? missingFormulaNotice(t, missingFormulaCell) : t('导出使用工作簿已保存的公式结果。', 'Exports use the formula results saved in the workbook.'),
   ].join(' ') : t('「下载副本」以 {format} 格式保存整个文件。导出时，可选择文件格式和范围。',
     'Download copy saves the entire file in {format}. Choose the format and scope for this export.', { format: sourceFormat.toUpperCase() });
   return <Dialog title={t('导出表格', 'Export table')} dismiss={busy ? () => {} : close} description={description}>

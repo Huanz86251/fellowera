@@ -14,6 +14,23 @@ export function redactionTerms(input, { regex, matchCase, wholeWord, ignoreWhite
   }));
 }
 
+// Use snippet boundaries only to flag possible partial IDs. Never infer PDF
+// character offsets or redaction geometry from the displayed context.
+export function partialIdentifier({ before = '', match = '', after = '' } = {}) {
+  if (!/^[A-Za-z0-9_-]+$/u.test(match)) return false;
+  const prefix = /[A-Za-z0-9_-]+$/u.exec(before)?.[0] ?? '';
+  const suffix = /^[A-Za-z0-9_-]+/u.exec(after)?.[0] ?? '';
+  return (/[A-Za-z0-9_]/u.test(prefix + suffix) && /[0-9]/u.test(prefix + match + suffix));
+}
+
+export function identifierQuery(query) {
+  // Expand only simple literal codes. Names, CJK phrases, custom expressions
+  // and OCR queries keep their own matching rules. Bound the surrounding run.
+  if (query.regex || query.ignoreWhitespace || !/^[A-Za-z0-9_-]{1,96}$/u.test(query.text) || !/\d/u.test(query.text)) return query;
+  const edge = '[A-Za-z0-9_-]{0,96}';
+  return { text: '\\b' + edge + query.text + edge + '\\b', regex: true, matchCase: query.matchCase, wholeWord: query.wholeWord };
+}
+
 export function redactionMatches(matches, pages) {
   const indices = new Map(pages.map((page) => [pageKey(page.ref), page.index]));
   const unique = new Map();
@@ -21,7 +38,7 @@ export function redactionMatches(matches, pages) {
     const page = indices.get(pageKey(match.page));
     if (page == null || !match.segments.length) continue;
     const id = 'text:' + page + ':' + match.start + ':' + match.count;
-    unique.set(id, { id, page, match, margin: 0 });
+    unique.set(id, { id, page, match, margin: 0, partial: partialIdentifier(match.snippet) });
   }
   return [...unique.values()].sort((a, b) => a.page - b.page || a.match.start - b.match.start);
 }

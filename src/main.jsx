@@ -81,11 +81,18 @@ else {
     const section = isPublicPageAnchor(root.dataset.tool, hash.slice(1)) ? hash : '';
     for (const link of root.querySelectorAll('.static-tool-shell .language-menu a[href]')) link.hash = section;
   };
+  // Only announce a wait if we actually need the locale chunk. Static pages
+  // remain readable when JavaScript is disabled or a request never starts.
+  for (const status of root.querySelectorAll('.tool-starting [role="status"]')) {
+    status.textContent = status.dataset.message;
+    status.parentElement.removeAttribute('aria-busy');
+  }
   preserveSection();
   window.addEventListener('hashchange', preserveSection);
   loadEntryCopy(locale).then(render).catch(() => {
     const notice = root.querySelector('[data-translation-error]');
     if (!notice) return;
+    for (const item of notice.querySelectorAll('[data-message]')) item.textContent = item.dataset.message;
     notice.hidden = false;
     notice.querySelector('button').addEventListener('click', () => window.location.reload());
   }).finally(() => window.removeEventListener('hashchange', preserveSection));

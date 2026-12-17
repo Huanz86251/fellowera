@@ -402,7 +402,7 @@ export class Workbook {
       sheets: this.sheets.map(({ name, hidden }) => ({ name, hidden })), index: this.index, skipped: this.source?.skipped ?? 0,
       protectedSheet: this.current.protectedSheet, ...extent, visible: this.indexRows?.length ?? extent.height,
       readOnly: this.format === 'xlsm' || Boolean(this.source?.restricted),
-      formulasStale: this.formulasStale && this.hasFormulaCells,
+      formulasStale: this.formulasStale && this.hasFormulaCells, missingFormulaCell: this.current.missingFormulaCell,
       header: this.headerRow !== null, headerRow: this.headerRow,
       headerPosition: this.headerRow === null ? undefined : this.indexRows?.indexOf(this.headerRow) ?? this.headerRow,
       grid: this.current.grid, ...this.measureColumns(extent),
@@ -504,7 +504,20 @@ export class Workbook {
       ...(this.readonly(row, col) && { locked: true }), ...metadata };
   }
 
-  window({ offset, count, left, columns, columnIndices, anchors, physical = false }) {
+  // Inspect the full physical print/table selection even when only a few rows are shown.
+  formulaWarning({ top, bottom, left, right }) {
+    if (this.current.missingFormulaCell && !this.formulasStale) {
+      for (let row = top; row <= bottom; row++) {
+        for (let col = left; col <= right; col++) {
+          const cell = this.base(row, col);
+          if (cell && missingFormulaCache(cell)) return { missingFormulaCell: address(row, col) };
+        }
+      }
+    }
+    return {};
+  }
+
+  window({ offset, count, left, columns, columnIndices, anchors, physical = false, printRows }) {
     const { height, width } = this.extent();
     const order = physical ? null : this.indexRows;
     const total = order?.length ?? height;
@@ -521,7 +534,9 @@ export class Workbook {
     }
     const extra = Array.isArray(anchors) ? anchors.slice(0, 96).filter(({ row, col }) => this.validCell(row, col) && row < height && col < width)
       .map(({ row, col }) => ({ row, col, cell: this.gridValue(row, col, appearance) })) : undefined;
-    return { rows, offset, left, ...(extra && { anchors: extra }) };
+    const warning = physical && printRows && printRows <= worksheetPdfLimits.rows && columns <= worksheetPdfLimits.columns &&
+      this.formulaWarning({ top: offset, bottom: offset + printRows - 1, left, right: left + columns - 1 });
+    return { rows, offset, left, ...warning, ...(extra && { anchors: extra }) };
   }
 
   stats({ range, sheet, dataRevision }) {
@@ -566,7 +581,7 @@ export class Workbook {
       }
       rows.push({ row, cells });
     }
-    const projected = { left: range.left, rows };
+    const projected = { left: range.left, rows, ...this.formulaWarning(range) };
     return detailed ? { ...projected, sheet: { index: this.index, name: this.sheets[this.index].name },
       dataRevision: this.cursor, file: this.file } : projected;
   }
@@ -841,7 +856,7 @@ export class Workbook {
     return row >= area.top && row <= area.bottom ? row - area.top : -1;
   }
 
-  previewColumnTypes({ scope, range, header, decimal, revision }) {
+  previewColumnTypes({ scope, range, header, decimal, revision, suggestDecimal = false }) {
     if (this.format !== 'csv' || revision !== this.revision) throw new Error('The worksheet changed. Read the current range again.');
     const { area, width, viewRows, count } = this.exportScope(scope, range);
     if (count * width > maxExportRangeCells) {
@@ -851,7 +866,7 @@ export class Workbook {
     const skip = Math.max(0, headerAt);
     const rowAt = index => viewRows?.[index + skip] ?? area.top + index + skip;
     return inferredCsvColumns({ area, count: count - skip, hasHeader: headerAt >= 0, sourceHasHeader: header || this.headerRow !== null,
-      headerRow: headerAt >= 0 ? rowAt(0) : this.headerRow ?? 0, decimal, rowAt, get: (row, col) => this.get(row, col) });
+      headerRow: headerAt >= 0 ? rowAt(0) : this.headerRow ?? 0, decimal, suggestDecimal, rowAt, get: (row, col) => this.get(row, col) });
   }
 
   previewNumbers({ scope, range, header, numberColumns, decimal }) {
@@ -940,7 +955,7 @@ export class Workbook {
       let rows = tracked(this.records(area, indices, columns, null, date1904));
       let dateColumns;
       if (columnTypes) {
-        const inferred = this.previewColumnTypes({ ...columnTypes, scope, range, header, decimal });
+        const inferred = this.previewColumnTypes({ revision: columnTypes.revision, scope, range, header, decimal });
         const textColumns = new Set(columnTypes.textColumns);
         const types = new Map(inferred.filter(({ col }) => !textColumns.has(col)).map((specification) => [specification.col, specification]));
         dateColumns = [...types.values()].filter(({ type }) => type === 'd').map(({ col }) => col - area.left);

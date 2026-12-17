@@ -70,7 +70,7 @@ export default {
   'compress-pdf': {
     title: 'Compress a PDF Online with a Size Limit | FellowEra',
     description: 'Shrink a PDF in your browser without uploading it. Set a limit in KB or MB, compare the same page and check the final byte count before downloading.',
-    updated: '2026-12-16',
+    updated: '2026-12-17',
     image: {
       width: 780, height: 1026,
       alt: 'The North inlet scan under a 500 KB limit, with a movable comparison divider across the chart and a compressed size of 145,509 bytes.',
@@ -84,7 +84,7 @@ export default {
         steps: [
           'Choose one unsigned, unencrypted PDF. Keep the original for another attempt if the first copy loses detail.',
           'Start with “Balanced” for a scan. If the pictures must stay at their original resolution and quality, choose “Preserve images”.',
-          'Enter 500 in “Maximum file size (optional)” and choose KB for a 500 KB limit. You can leave this field empty when you only want a smaller copy.',
+          'For a 500 KB limit, enter 500 in “Maximum file size (optional)” and leave the unit set to KB. You can leave this field empty when you only want a smaller copy.',
           'Choose “Prepare preview”. Read the actual byte count and check whether the copy fits.',
           'Move the comparison divider across small text and use “Zoom detail” to inspect it. Choose “Download compressed PDF” once you are happy with the result.',
         ],
@@ -137,7 +137,7 @@ export default {
   'merge-pdf': {
     title: 'Merge PDF Files and Select Page Ranges Online | FellowEra',
     description: 'Combine selected PDF pages, photos and spreadsheet ranges into one file in your browser. Check page order and bookmarks before saving, with no sign-up.',
-    updated: '2026-12-16',
+    updated: '2026-12-17',
     image: {
       width: 1120, height: 858,
       alt: 'Review combined PDF shows Field-packet.pdf with five pages from three files. The preview identifies the cover as page one of Field-notes.pdf.',
@@ -184,7 +184,7 @@ export default {
       ],
       [
         'Can I include just one table from Excel?',
-        'Add an XLSX file, select the worksheet and choose the cell range containing the table. Include the row with the column headings and check the rightmost column in the preview. CSV and TSV files also work.',
+        'Add an XLSX file, select the worksheet and choose the cell range containing the table. Include the heading row and check the rightmost column in the preview. If a formula has no saved result, recalculate and save the workbook in Excel, then add it again. CSV and TSV files also work.',
       ],
       [
         'Why does the page number printed on my chart still say six?',

@@ -79,7 +79,26 @@ function identifierHeading(label) {
   return identifierWords.test(words) || identifierLabels.test(label);
 }
 
-export function inferredCsvColumns({ area, count, hasHeader, sourceHasHeader = hasHeader, headerRow = 0, decimal, rowAt, get }) {
+// Suggest only a consistent alternative. A three-digit suffix could be a thousands group.
+function alternativeDecimal(count, start, valueAt, decimal) {
+  const separator = decimal === ',' ? '.' : ',';
+  let example;
+  for (let position = start; position < count; position++) {
+    const cell = valueAt(position);
+    if (!cell?.raw && cell?.formula === undefined) continue;
+    const candidate = csvExcelCell(cell, separator);
+    if (candidate?.type !== 'n' || candidate.numberKind) return;
+    const digits = normalizeDigits(cell.raw);
+    if (digits.includes(separator)) {
+      if (!/[.,]\d{1,2}$/u.test(digits)) return;
+      example ??= cell.raw.slice(0, 80);
+    } else if (!/^[+−-]?\d+$/u.test(digits)) return;
+  }
+  if (example) return { separator, example };
+}
+
+export function inferredCsvColumns({ area, count, hasHeader, sourceHasHeader = hasHeader, headerRow = 0, decimal, suggestDecimal, rowAt, get }) {
+  let suggestion;
   const columns = [];
   const start = hasHeader ? 1 : 0;
   for (let col = area.left; col <= area.right; col++) {
@@ -95,6 +114,10 @@ export function inferredCsvColumns({ area, count, hasHeader, sourceHasHeader = h
       if (slashOrder === undefined && shortSlashDate.test(cell.raw)) slashOrder = columnSlashOrder(count, start, valueAt);
       const typed = csvExcelCell(cell, decimal, slashOrder);
       if (!typed || inferred && (typed.type !== inferred.type || typed.numberKind !== inferred.numberKind || typed.currency !== inferred.currency)) {
+        if (suggestDecimal && !suggestion && !typed && /[.,，．]/u.test(cell.raw)) {
+          const alternative = alternativeDecimal(count, start, valueAt, decimal);
+          if (alternative) suggestion = { ...alternative, col, ...(hasHeader && { label: label?.slice(0, 80) }) };
+        }
         inferred = undefined;
         break;
       }
@@ -107,5 +130,5 @@ export function inferredCsvColumns({ area, count, hasHeader, sourceHasHeader = h
         ...(slashOrder && { slashOrder }), ...(numberKind && { numberKind }) });
     }
   }
-  return columns;
+  return suggestDecimal ? { columns, suggestion } : columns;
 }

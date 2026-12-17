@@ -714,7 +714,8 @@ test.describe('public tool discovery without JavaScript', () => {
       const chineseLocale = webLocale('zh');
       await localized.getByRole('link', { name: chineseLocale.name, exact: true }).press('Enter');
       await expect(page).toHaveURL(new URL(publicLatexPath('zh'), baseURL).href);
-      await expect(page.locator('#latex-quick-guide')).toHaveCount(0);
+      await expect(page.locator('#latex-quick-guide')).toHaveAttribute('data-language', 'zh');
+      await expect(page.locator('#latex-quick-guide code')).toContainText('The mean is');
       const chineseGuide = copies.get('zh').tools['latex-zip-to-pdf'][0];
       const chinese = page.getByRole('link', { name: chineseGuide, exact: true });
       await chinese.press('Enter');
@@ -1408,6 +1409,19 @@ test('keeps one copy of the public editor guide when opening and closing the rea
   await expect(gallery).toHaveCount(0);
   await expect(page.locator('.latex-landing-guide #latex-quick-guide')).toBeVisible();
   await expectGuideArticle(page, 'latex-editor');
+});
+
+test('keeps the localized LaTeX starter available after the editor starts', async ({ page }) => {
+  test.skip(!apexPublicRelease, 'Requires the public apex build.');
+  await page.goto('./latex/editor-ja.html');
+  const gallery = page.locator('dialog.latex-template-dialog');
+  await gallery.getByRole('button', { name: 'LaTeX エディター入門' }).click();
+  const guide = page.locator('dialog.latex-editor-guide #latex-quick-guide');
+  await expect(guide).toHaveAttribute('data-language', 'ja');
+  await expect(guide.locator('code')).toContainText('The mean is');
+  await expect(guide).toContainText('(12 + 18)/2 = 15');
+  await page.keyboard.press('Escape');
+  await expect(gallery).toBeVisible();
 });
 
 test('keeps localized apex navigation on-site and opens the public editor on the apex', async ({ page, context, baseURL }) => {

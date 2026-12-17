@@ -303,7 +303,11 @@ export function createCompiler(progress, packages) {
       else report(stage, detail);
     },
     onLog: (detail) => {
-      if (/\[(?:TEXLIVE|CTAN)\] Fetching /.test(detail)) report('packages', detail.replace(/^.*?Fetching /, '').split(' from ')[0]);
+      // Worker bundles include fonts fetched mid-pass. Unlike CTAN archives,
+      // the worker reports their names but no byte counts.
+      const bundle = /^  Fetching: ([\w.-]+)$/u.exec(detail)?.[1];
+      if (bundle) report('packages', bundle);
+      else if (/\[(?:TEXLIVE|CTAN)\] Fetching /.test(detail)) report('packages', detail.replace(/^.*?Fetching /, '').split(' from ')[0]);
     },
   }, root, packages, () => compileAttempt, (detail) => report('packages', detail));
   const loadBundle = runner.bundleManager.loadBundle.bind(runner.bundleManager);

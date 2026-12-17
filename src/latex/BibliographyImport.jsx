@@ -74,7 +74,7 @@ function ImportEntry({ row, choice, issue, statusId, edit, reviewMatch, reviewBu
   </li>;
 }
 
-export function BibliographyImport({ project, cancel, complete, reuse }) {
+export function BibliographyImport({ initialFile, project, cancel, complete, reuse }) {
   const { t } = useLanguage();
   const [choose, focusChoose] = useFocusRequest();
   const [reviewHeading, focusReview] = useFocusRequest();
@@ -115,6 +115,10 @@ export function BibliographyImport({ project, cancel, complete, reuse }) {
   const ready = draft && !stale && !busy && selection.selected.length && !selection.issues.size && !destination;
 
   useEffect(() => { focusChoose(); return () => pending.current?.abort(); }, [focusChoose]);
+
+  useEffect(() => {
+    if (initialFile) void analyze(initialFile);
+  }, [initialFile]);
 
   async function analyze(file, before = project) {
     pending.current?.abort();

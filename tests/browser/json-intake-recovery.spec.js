@@ -14,6 +14,32 @@ test.beforeEach(async ({ context, baseURL }) => {
   await context.route(/^https?:/u, route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
 });
 
+test('shows a one-step JSON paste box on mobile and preserves a partially typed draft', async ({ page, context, baseURL }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(baseURL).origin });
+  await page.setViewportSize({ width: 375, height: 760 });
+  await page.goto('./json-formatter-en.html');
+  const field = page.locator('.formatter-paste textarea');
+  await expect(field).toBeInViewport({ ratio: 1 });
+  await field.fill('{"id":');
+  await page.evaluate(() => navigator.clipboard.writeText('9007199254740993}'));
+  await field.press('ControlOrMeta+v');
+  await expect(field).toHaveValue('{"id":9007199254740993}');
+  await field.fill('');
+  await page.evaluate(() => navigator.clipboard.writeText('{"id":9007199254740993}'));
+  await field.press('ControlOrMeta+v');
+  await expect(page.getByRole('region', { name: 'Formatted result' })).toContainText('"id": 9007199254740993');
+});
+
+test('explains malformed JSONL keys inline without opening technical details', async ({ page }) => {
+  await page.goto('./jsonl-viewer-en.html');
+  await choose(page, linesPicker, 'Records.jsonl', '{"id":1}\n{"id":2, ok:true}\n{"id":3}\n');
+  await page.locator('.unreadable .rail-item').click();
+  const notice = page.locator('.source-message .json-syntax-notice');
+  await expect(notice).toContainText('Line 2, column 10. Enclose field names in double quotes.');
+  await expect(notice.locator('mark')).toHaveText('ok');
+  await expect(notice).toContainText('ok → "ok"');
+});
+
 async function originalCopy(page) {
   const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Download copy').press('Enter')]);
   return readFile(await download.path());

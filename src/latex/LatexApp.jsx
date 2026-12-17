@@ -3,6 +3,7 @@ import { mcpGuideLabel, mcpGuidePath, privacyPolicyLabel, privacyPolicyPath, pub
 import { WorkspaceAccount } from '../app/WorkspaceAccount.jsx';
 import { watchWorkspaceAccountChanges } from '../app/workspaceAccount.js';
 import { webLocale } from '../app/web-locales.js';
+import { isLatexFileEntry, takeLatexFile } from '../shared/latex-tool-file.js';
 import { BrandWait } from '../shared/BrandWait.jsx';
 import { useLanguage } from '../shared/locale.jsx';
 import { publicSiteName as siteName } from '../shared/site-name.js';
@@ -130,7 +131,10 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
   const { t, locale } = useLanguage();
   const localeId = webLocale(locale).id;
   const [invitation, setInvitation] = useState(readInvite);
-  const [projectInvitation, setProjectInvitation] = useState(() => accountProjectsEnabled ? readProjectInvitation() : null);
+  // A pending sign-in can leave an invitation in this tab. A fresh local
+  // file takes precedence without consuming or cancelling the invitation.
+  const [projectInvitation, setProjectInvitation] = useState(() =>
+    accountProjectsEnabled && !isLatexFileEntry(new URL(location.href)) ? readProjectInvitation() : null);
   const [directAccess, setDirectAccess] = useState(() => accountProjectsEnabled ? readProjectShare() : null);
   const [joinedProject, setJoinedProject] = useState(null);
   const [session, setSession] = useState(null);
@@ -205,7 +209,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
     setCatalog(target?.projectId && target.checkpointOwner ? { kind, target } : kind);
   }
   const projectListNotice = reportedNotice?.source === 'project-list-import' || reportedNotice?.source === 'project-list-open';
-  const tourEligible = Boolean(visibleSession && openedDraft?.importOrigin !== 'lesson' && !pausedReload && !openRoom && !rememberedRoom(visibleSession.id) &&
+  const tourEligible = Boolean(visibleSession && openedDraft?.importOrigin !== 'lesson' && !visibleSession.toolLaunch && !pausedReload && !openRoom && !rememberedRoom(visibleSession.id) &&
     !activeDraft?.sharedLinkCopy && !activeDraft?.sharedGuestRoom && !accountRoom?.project.sharedAccess &&
     (!accountRoom || ['owner', 'editor'].includes(accountRoom.project.role)));
   const editorTourPreference = useEditorTourPreference(tourEligible, accountProjectsEnabled);
@@ -407,7 +411,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
 
   async function open(id, data, room, onFailure, signal, {
     preserveAccountDraft, cloudCopyRevision, cloudCopyReview, verifyCopyAccess, importOrigin, compileOnOpen, sharedLinkCopy, restoredPause, waitForLocalStorage,
-    verifiedDraftAccount, guestEntry, offerStart,
+    verifiedDraftAccount, guestEntry, offerStart, toolLaunch,
   } = {}) {
     if (lockedUnsavedDraft) {
       report(lockedDraftMessage, true);
@@ -489,6 +493,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
         if (signal?.aborted || !hasCurrentDraftAccount(verifiedDraftAccount)) { discardUnadopted(); return false; }
         rememberDraftAccount(verifiedDraftAccount, id);
       }
+      if (toolLaunch) selected.toolLaunch = toolLaunch;
       adoptProject(selected, room, null, cloudCopyReview, draftAccess, compileOnOpen, restoredPause, guestEntry);
       if (offerStart && !draftAccess?.importOrigin && !draftAccess?.sharedLinkCopy) {
         // Older releases created this project automatically. Offer a choice
@@ -596,6 +601,35 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
   async function openLocal(requestedView, signal = AbortSignal.timeout(30_000)) {
     const entry = new URL(location.href);
     const query = entry.searchParams;
+    if (isLatexFileEntry(entry) && !invitation && !projectInvitation && !directAccess && !pilotEntry) {
+      const revision = request.current;
+      try {
+        const file = await takeLatexFile(entry.hash);
+        if (signal.aborted || request.current !== revision) return;
+        entry.hash = '';
+        history.replaceState(history.state, '', entry);
+        if (!file) throw new Error();
+        if (/\.(zip|tex)$/i.test(file.name)) return await importProject(file, { launchSignal: signal });
+        // Always start a local draft. Never append to a restored draft or a shared project.
+        const title = suggestedTitle(file.name.replace(/\.[^.]+$/, ''), projects().filter(item => !privateRoomDraft(item)));
+        const data = projectTemplate('blank', title);
+        const toolLaunch = {};
+        if (/\.pdf$/i.test(file.name)) {
+          // The blank starter's \null would generate an unwanted page before the appendix.
+          data.files[data.main] = '\\documentclass{article}\n\\begin{document}\n\n\\end{document}\n';
+          toolLaunch.path = 'appendix.pdf';
+          const asset = new File([file], toolLaunch.path, { type: 'application/pdf' });
+          Object.assign(data.files, await localFiles([asset], { signal }));
+          if (signal.aborted || request.current !== revision) return;
+        } else toolLaunch.file = file;
+        await open(undefined, data, null, undefined, signal, { toolLaunch });
+      } catch {
+        if (!signal.aborted && request.current === revision) report(t('无法打开文件', 'Could not open file'), true);
+      } finally {
+        if (!signal.aborted) setRestoring(false);
+      }
+      return;
+    }
     const lesson = query.get('lesson');
     if (entry.pathname.endsWith('/latex/') && lessonSlugs.includes(lesson) && query.getAll('lesson').length === 1 &&
         !query.has('view') && !query.has('project') && !query.has('account-status') && !query.has('invite-status') &&
@@ -1097,7 +1131,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
     void importProject(file, options);
   }
 
-  async function importProject(file, { inspectZip = false, reviewFileNames = false, fromOverleaf = false } = {}) {
+  async function importProject(file, { launchSignal, inspectZip = false, reviewFileNames = false, fromOverleaf = false } = {}) {
     if (!file) return;
     cancelLocalDraftOpen();
     const noticeSource = catalog === 'projects' ? 'project-list-import' : undefined;
@@ -1105,7 +1139,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
     dismissImport();
     const revision = importRequest.current;
     const projectRequest = request.current;
-    const latest = () => revision === importRequest.current && projectRequest === request.current;
+    const latest = () => !launchSignal?.aborted && revision === importRequest.current && projectRequest === request.current;
     const zip = /\.zip$/i.test(file.name);
     if (fromOverleaf && !zip) {
       setProjectImport({ revision, kind: 'zip', fromOverleaf, file, failureText: t('请选择一个 ZIP 文件。', 'Choose one ZIP file.') });
@@ -1137,7 +1171,8 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
       }
       if (choice.main) {
         setOpeningProject({ phase: 'open' });
-        await open(undefined, { ...data, engine: data.engine || importedProjectEngine(data.files, choice.main) });
+        await open(undefined, { ...data, engine: data.engine || importedProjectEngine(data.files, choice.main) },
+          undefined, undefined, launchSignal, launchSignal ? { toolLaunch: {}, compileOnOpen: true } : undefined);
       }
       else setProjectImport({ revision, kind: 'project', plan: { ...data, choice } });
     } catch (error) {
@@ -1297,10 +1332,10 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
   };
   const publicLinks = (entryCopy || openSharedProject) && <div className="latex-landing-links">
     {editorGuide && <button type="button" className="latex-link-button" aria-haspopup="dialog" onClick={openEditorGuide}>
-      {editorGuideLabel}
+      {editorGuideLabel(locale)}
     </button>}
     {openSharedProject ? <Button onClick={openSharedProject}>{t('打开共享项目', 'Open shared project')}</Button>
-      : <a href={publicAccountLink.href}>{publicAccountLink.label}</a>}
+      : <a href={publicAccountLink.href} rel="nofollow">{publicAccountLink.label}</a>}
     {entryCopy && localeId === 'en' && <a href="../learn/latex/">Learn LaTeX</a>}
     {entryCopy && <a href={'../' + mcpGuidePath} lang="en" hrefLang="en">{mcpGuideLabel(localeId)}</a>}
     {entryCopy && <a href={'../' + privacyPolicyPath} hrefLang="en">{privacyPolicyLabel(localeId)}</a>}

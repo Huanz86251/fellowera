@@ -80,6 +80,20 @@ test('locates syntax failures using original line and column across CRLF and UTF
   await assert.rejects(openDocument(input('[\r\n  {"id": 1,}\r\n]'), 'json'), (error) => error.details?.line === 2 && error.details.kind === 'trailing-comma');
 });
 
+test('reports JSONL causes and one-based source locations without rewriting or copying an entire key', async () => {
+  const bad = '{"id": 99, "sku": "000099", "price": 1.0, ok: true}';
+  const lines = ['{"id": 1}', '', '[]', '{}', bad, '{"a":1,}', '{"k":}', '{"a" 0}', '[1 2]', '{"z":1', '{"k":"x', '{' + 'x'.repeat(80) + ':1}'];
+  const doc = await openDocument(input('\ufeff' + lines.join('\r\n'), 'logs.jsonl'), 'lines');
+  const { rows } = await doc.page({ ref: { path: [] }, offset: 0, limit: lines.length });
+  const selected = await doc.describe({ ref: { row: 4, path: [] }, source: true, original: true });
+  assert.equal(selected.raw, bad);
+  assert.deepEqual(selected.syntax, { line: 5, column: 43, offset: 42, kind: 'quoted-key', key: 'ok' });
+  assert.deepEqual(rows[4].syntax, selected.syntax);
+  assert.equal(rows[1].syntax, undefined);
+  assert.deepEqual(rows.slice(5).map((row) => row.syntax.kind), ['trailing-comma', 'value', 'colon', 'comma', 'line-end', 'string', 'quoted-key']);
+  assert.equal(rows.at(-1).syntax.key, undefined);
+});
+
 test('keeps the JSONL suggestion when file detection encounters a long parser diagnostic', async () => {
   const text = '{\r\n  "reading": ' + '7'.repeat(1_010_000) + 'e}\r\n';
   await assert.rejects(openDocument(input(text, 'Readings.txt'), 'auto'), {

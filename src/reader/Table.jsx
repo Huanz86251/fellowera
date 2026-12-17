@@ -5,7 +5,7 @@ import { StructuredIssue } from '../data/diagnostics.js';
 import { pathLabel, readPath } from '../data/json.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { TypeMark, Value, columnNames, isBranch, itemName, recordLabel, refKey } from './value.jsx';
-import { ReaderFailure, recordMessage } from './ReaderFeedback.jsx';
+import { JsonSyntaxNotice, ReaderFailure, recordMessage } from './ReaderFeedback.jsx';
 import { StructuredDiagnostic } from './StructuredDiagnostic.jsx';
 import { Tree } from './Tree.jsx';
 import './reading.css';
@@ -139,7 +139,8 @@ export function Table({ client, fields, info, selected, select, onEdit, tableRef
                 }}>{t('阅读全文', 'Read full value')}</Button>}
               </td>;
             }) : <td colSpan={columns.length} className="record-issue">
-              <TypeMark kind={row.state} /><span className="row-error">{recordMessage(row.issue, t)}</span></td>}
+              <TypeMark kind={row.state} /><span className="row-error">{recordMessage(row.issue, t)}</span>
+              {row.syntax && <JsonSyntaxNotice details={row.syntax} />}</td>}
           </tr>;
         })}
       </tbody></table>}

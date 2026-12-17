@@ -1,4 +1,4 @@
-import { byteLength, formatJson, limits, moveBranch, mutation, parseDraftJson, parseJson } from './json.js';
+import { byteLength, formatJson, jsonSyntaxLocation, limits, moveBranch, mutation, parseDraftJson, parseJson } from './json.js';
 import { boundedDiagnostic, StructuredIssue } from './diagnostics.js';
 import { detectJsonEditLayout, formatCopyCharacters, formatEditedJson, formatJsonLine } from './edit-layout.js';
 
@@ -136,8 +136,17 @@ function inspectBytes(bytes, line, allowPreview = false) {
   try {
     return { state: 'valid', value: parseJson(text), text: allowPreview ? text : undefined };
   } catch (error) {
+    const syntax = allowPreview && jsonSyntaxLocation(text, error);
+    if (syntax) {
+      syntax.line = line + 1;
+      if (syntax.kind === 'end') syntax.kind = 'line-end';
+      if (syntax.kind === 'quoted-key') {
+        const key = /^([\p{L}\p{N}_$.-]+)\s*:/u.exec(text.slice(syntax.offset, syntax.offset + 72));
+        if (key) syntax.key = key[1];
+      }
+    }
     return { state: 'invalid', issue: 'record-syntax', message: boundedDiagnostic(error.message),
-      ...(allowPreview && linePreview(bytes, start, end, text)) };
+      ...(syntax && { syntax }), ...(allowPreview && linePreview(bytes, start, end, text)) };
   }
 }
 

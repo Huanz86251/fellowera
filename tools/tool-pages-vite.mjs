@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { mcpGuideLabel, mcpGuidePath, privacyPolicyLabel, privacyPolicyPath, publicInfoPaths, publicInfoLabels } from '../src/app/privacy-policy.js';
+import { mcpGuideLabel, mcpGuidePath, privacyPolicyLabel, privacyPolicyPath, publicInfoPaths, publicInfoUpdated, publicInfoLabels } from '../src/app/privacy-policy.js';
+import { LatexStarter } from './latex-starter.jsx';
 import { learningHtml, learningPages } from './latex-learn.mjs';
-import { isIndexableTool, isWorkspaceEntry } from './search-index.js';
+import { isIndexableTool, packageReportUpdated, toolUpdated } from './search-index.js';
 import { guideFor, ReadingGuide } from './reading-guides.jsx';
 import pdfStart from '../src/app/guides/pdf-start.js';
 import diagramStart from '../src/app/guides/diagram-start.js';
@@ -180,7 +181,8 @@ function localizedLatexHtml(html, locale, copy, site, accountEnabled) {
   const description = guide ? guide.description : summary;
   const href = (id) => new URL(publicLatexPath(id), site).href;
   const canonical = href(locale.id);
-  const link = (path, label) => '<a href="' + escapeMarkup(path) + '">' + escapeMarkup(label) + '</a>';
+  const link = (path, label, rel = '') => '<a href="' + escapeMarkup(path) + '"' +
+    (rel ? ' rel="' + rel + '"' : '') + '>' + escapeMarkup(label) + '</a>';
   const guideLinks = latexGuides.map((id) => link('../' + toolHref(id, locale.id).slice(2), copy.tools[id][0]));
   if (latexPackageReportLocales.includes(locale)) {
     const label = locale.id === 'zh' ? '支持的 LaTeX 宏包' : copy.messages['Supported LaTeX packages'] ?? 'Supported LaTeX packages';
@@ -191,14 +193,15 @@ function localizedLatexHtml(html, locale, copy, site, accountEnabled) {
     ...guideLinks,
     ...(locale.id === 'en' ? [link('../learn/latex/', 'Learn LaTeX')] : []),
     link('../' + toolHref(null, locale.id).slice(2), copy.directory.heading),
-    link(publicLatexAccountHref(locale.id), publicLatexAccountLabel(locale.id, workspaceAccountMessages(locale.id)['Online projects'])),
+    link(publicLatexAccountHref(locale.id), publicLatexAccountLabel(locale.id, workspaceAccountMessages(locale.id)['Online projects']), 'nofollow'),
     '<a href="../' + mcpGuidePath + '" lang="en" hreflang="en">' + mcpGuideLabel(locale.id) + '</a>',
     '<a href="../' + privacyPolicyPath + '" hreflang="en">' + escapeMarkup(privacyPolicyLabel(locale.id)) + '</a>',
     ...publicInfoLabels(locale.id).map(({ path, label }) =>
       '<a href="../' + path + '" hreflang="en">' + escapeMarkup(label) + '</a>'),
     link('../site-recovery.html?lang=' + locale.id + '&from=latex', recovery).replace('<a ', '<a rel="nofollow" '),
   ];
-  const article = guide ? renderToStaticMarkup(createElement(ReadingGuide, { id: 'latex-editor', copy })) : '';
+  const article = renderToStaticMarkup(guide ? createElement(ReadingGuide, { id: 'latex-editor', copy })
+    : createElement(LatexStarter, { language: locale.id }));
   const body = '<main class="latex-entry" aria-labelledby="latex-entry-title">' +
     '<h1 id="latex-entry-title">' + escapeMarkup(heading) + '</h1>' +
     [summary, access].map((line) => '<p>' + escapeMarkup(line) + '</p>').join('\n') +
@@ -328,19 +331,17 @@ function buildSitemaps(site, apexRelease) {
     if (apexRelease && !isIndexableTool(id, locale.id)) continue;
     const guide = guideFor(id, locale.id);
     const priority = locale.id === defaultWebLocale && (!id || guide);
-    const revised = isWorkspaceEntry(id);
-    add(canonicalToolHref(id, locale.id), priority ? 'priority' : locale.id,
-      revised ? '2026-12-17' : guide?.updated ?? (priority ? '2026-12-16' : undefined));
+    add(canonicalToolHref(id, locale.id), priority ? 'priority' : locale.id, toolUpdated(id, guide));
   }
-  add(latexPath, 'priority', '2026-12-16');
+  const editorDate = locale => toolUpdated('latex-editor', guideFor('latex-editor', locale));
+  add(latexPath, 'priority', editorDate(defaultWebLocale));
   for (const path of publicInfoPaths) {
-    const updated = [privacyPolicyPath, 'support/', mcpGuidePath].includes(path) ? '2026-12-16' : undefined;
-    add(path, path === mcpGuidePath ? 'priority' : 'en', updated);
+    add(path, path === mcpGuidePath ? 'priority' : 'en', publicInfoUpdated[path]);
   }
-  for (const { path } of learningPages) add(path, 'priority', '2026-12-17');
+  for (const { path, updated } of learningPages) add(path, 'priority', updated);
   if (apexRelease) {
-    for (const { id } of webLocales) if (id !== defaultWebLocale) add(publicLatexPath(id), id);
-    for (const [file, id] of packageReports) add(file, id);
+    for (const { id } of webLocales) if (id !== defaultWebLocale) add(publicLatexPath(id), id, editorDate(id));
+    for (const [file, id] of packageReports) add(file, id, packageReportUpdated);
     const index = [];
     for (const [key, rows] of groups) {
       const file = 'sitemap-' + key + '.xml';

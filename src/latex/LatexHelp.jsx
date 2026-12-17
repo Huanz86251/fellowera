@@ -27,10 +27,18 @@ const helpTitle = {
   'help-about': 'About FellowEra',
 };
 
-export const editorGuideLabel = 'LaTeX editor guide';
+const starterLabels = {
+  zh: 'LaTeX 编辑器入门', ja: 'LaTeX エディター入門', de: 'Einstieg in den LaTeX-Editor',
+  nl: 'Aan de slag met LaTeX', 'pt-br': 'Primeiros passos no LaTeX', 'es-es': 'Primeros pasos con LaTeX',
+};
+
+export function editorGuideLabel(locale) {
+  return starterLabels[webLocale(locale).id] ?? 'LaTeX editor guide';
+}
 
 export function EditorGuideDialog({ article, dismiss }) {
   const reader = useRef(null);
+  const title = editorGuideLabel(article.dataset.language);
   useLayoutEffect(() => {
     // Keep links to other tools from navigating away from a working draft.
     for (const link of article.querySelectorAll('a[href]:not([href^="#"])')) {
@@ -40,8 +48,8 @@ export function EditorGuideDialog({ article, dismiss }) {
     reader.current.append(article);
     return () => article.remove();
   }, [article]);
-  return <Dialog title={editorGuideLabel} wide className="latex-editor-guide" dismiss={dismiss} initialFocus={reader}>
-    <div ref={reader} className="latex-guide-reader" tabIndex={0} role="region" aria-label="Guide and frequently asked questions" />
+  return <Dialog title={title} wide className="latex-editor-guide" dismiss={dismiss} initialFocus={reader}>
+    <div ref={reader} className="latex-guide-reader" tabIndex={0} role="region" aria-label={article.dataset.language === 'en' ? 'Guide and frequently asked questions' : title} />
   </Dialog>;
 }
 
@@ -51,7 +59,7 @@ export function latexHelpOptions({ t, locale, open, report, onLanguage, openEdit
     { id: 'palette', icon: Search, label: copy('Command palette'), view: 'tool-finder' },
     { id: 'shortcuts', icon: Keyboard, label: t(...latexShortcutLabel('keyboard-shortcuts')), view: 'keyboard-shortcuts' },
     { id: 'start', icon: BookOpenCheck, label: copy('Getting started'), view: 'help-start' },
-    ...(openEditorGuide ? [{ id: 'editor-guide', icon: BookMarked, label: editorGuideLabel, action: openEditorGuide }] : []),
+    ...(openEditorGuide ? [{ id: 'editor-guide', icon: BookMarked, label: editorGuideLabel(locale), action: openEditorGuide }] : []),
     { id: 'reference', icon: BookOpen, label: copy('LaTeX quick reference'), view: 'help-reference' },
     { id: 'updates', icon: Sparkles, label: copy('New features'), view: 'help-updates' },
     { id: 'report', icon: ClipboardList, label: latexProblemCopy(locale).report, action: report },

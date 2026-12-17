@@ -160,6 +160,11 @@
 
 .sheet-column-types { min-inline-size: 0; margin: 12px 0; padding: 8px 12px 12px; border: 1px solid #d9e6db; border-radius: 8px; }
 .sheet-column-types legend { padding-inline: 5px; font-weight: 650; }
+.sheet-decimal-suggestion {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+  padding: 8px; margin-block: 8px; background: #f1f8f2; border-radius: 6px; overflow-wrap: anywhere;
+}
+.sheet-decimal-suggestion .button { white-space: normal; }
 .sheet-type-options { list-style: none; padding: 0; margin: 0; }
 .sheet-type-options .field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(100px, 33%); align-items: center; gap: 8px; }
 .sheet-type-options .field > span { overflow-wrap: anywhere; }

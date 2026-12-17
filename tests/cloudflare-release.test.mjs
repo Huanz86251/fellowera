@@ -598,6 +598,7 @@ test('stages both FellowEra LaTeX entries and version markers on the existing ap
   const dist = await compiledVersion(join(tmp, 'apex'), 'public', {
     '.well-known/openai-apps-challenge': 'public-challenge-sample',
     'media/paper.mp4': 'sample recording', 'media/paper.vtt': 'WEBVTT',
+    'learn/latex/equations/example.pdf': 'sample output', 'other/example.pdf': 'unrelated file',
     'index.html': '<link rel="canonical" href="' + apex + '/">',
     'latex/index.html': publicHtml, 'latex/sw.js': 'public only',
     'robots.txt': 'User-agent: *\nSitemap: ' + apex + '/sitemap.xml\n', 'sitemap.xml': sitemap,
@@ -627,6 +628,8 @@ test('stages both FellowEra LaTeX entries and version markers on the existing ap
     { pattern: 'api.fellowera.com/.well-known/openai-apps-challenge', zone_name: 'fellowera.com' },
   ]);
   assert.equal(await read('.well-known/openai-apps-challenge'), 'public-challenge-sample');
+  assert.ok((await read('_headers')).includes('/learn/latex/equations/example.pdf\n  X-Robots-Tag: noindex\n'));
+  assert.doesNotMatch(await read('_headers'), /\/other\/example\.pdf|\/learn\/latex\/\*/u);
   assert.ok((await read('_headers')).includes('/.well-known/openai-apps-challenge\n  Content-Type: text/plain; charset=utf-8'));
   assert.equal(config.workers_dev, false);
   assert.equal(config.preview_urls, false);

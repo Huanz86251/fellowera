@@ -5,6 +5,37 @@ import { defaultWebLocale } from '../src/app/web-locales.js';
 // generate routes or gate features. The converter directory lives on each home.
 const workspaces = new Set(['pdf-editor', 'diagram-editor', 'excel-viewer', 'json-viewer']);
 
+// Publication of the public tool copy (0a8c42f). Guide revisions live with
+// each article. Record later changes to the shared workflow separately so
+// an English-only copy edit never refreshes every translation.
+const initialCopy = '2026-12-16';
+const workflowUpdated = {
+  home: '2026-12-17',
+  'pdf-editor': '2026-12-17',
+  'diagram-editor': '2026-12-17',
+  'excel-viewer': '2026-12-17',
+  'json-viewer': '2026-12-17',
+  'json-formatter': '2026-12-17',
+  'jsonl-viewer': '2026-12-17',
+  'latex-editor': '2026-12-17',
+  'latex-word-import': '2026-12-17',
+  'latex-zip-to-pdf': '2026-12-17',
+  'latex-citations': '2026-12-17',
+  'latex-pdf-appendix': '2026-12-17',
+  'compress-pdf': '2026-12-17',
+  'redact-pdf': '2026-12-17',
+  'merge-pdf': '2026-12-17',
+  'csv-to-excel': '2026-12-17',
+};
+
+export function toolUpdated(id, guide) {
+  const shared = workflowUpdated[id || 'home'] ?? initialCopy;
+  return guide?.updated > shared ? guide.updated : shared;
+}
+
+// All eight reports refer to the same compatibility run (UTC).
+export const packageReportUpdated = '2026-12-14';
+
 // Keep established entry points while local guides are being written. Route
 // names only. No search queries, traffic logs or runtime analytics dependency.
 const additionalLocales = {

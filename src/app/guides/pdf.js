@@ -1,5 +1,6 @@
 export default {
   'search-pdf': {
+    updated: '2026-12-16',
     title: 'Search a PDF for Words, Phrases and Numbers | FellowEra',
     description: 'Search one PDF in your browser, jump between matches and check the surrounding text. Match whole words, ignore accents or use OCR for scanned pages.',
     sections: [
@@ -62,6 +63,7 @@ export default {
     related: ['ocr-pdf', 'batch-replace-pdf-text', 'pdf-to-text'],
   },
   'remove-pdf-metadata': {
+    updated: '2026-12-16',
     title: 'Remove Metadata from a PDF and Check the Copy | FellowEra',
     description: 'Remove author, title, file identifiers and XMP metadata from a PDF in your browser. Check the findings and compare pages before saving a separate copy.',
     sections: [
@@ -124,6 +126,7 @@ export default {
     related: ['redact-pdf', 'pdf-document-title', 'extract-pdf-attachments'],
   },
   'batch-replace-pdf-text': {
+    updated: '2026-12-16',
     title: 'Find and Replace Text Across PDF Pages | FellowEra',
     description: 'Find and replace selectable text across pages of one PDF. Choose matches by page and wording, preview the changes and download an edited copy.',
     sections: [
@@ -187,6 +190,7 @@ export default {
     related: ['edit-pdf-text', 'search-pdf', 'compare-pdf', 'redact-pdf'],
   },
   'flatten-pdf-form-fields': {
+    updated: '2026-12-16',
     title: 'Flatten PDF Form Fields and Keep Others Fillable | FellowEra',
     description: 'Flatten selected PDF form fields into page content and leave others fillable. Compare answers with the original before downloading the fixed copy.',
     sections: [
@@ -249,6 +253,7 @@ export default {
     related: ['fill-pdf', 'flatten-pdf-annotations', 'pdf-editor'],
   },
   'add-pdf-table-of-contents': {
+    updated: '2026-12-16',
     title: 'Add a Clickable Table of Contents to a PDF | FellowEra',
     description: 'Turn PDF bookmarks into printable contents pages with clickable links. Choose which levels to include, where to insert them and how to show page numbers.',
     sections: [
@@ -312,6 +317,7 @@ export default {
     related: ['add-pdf-bookmarks', 'pdf-page-labels', 'add-page-numbers-to-pdf'],
   },
   'pdf-bates-numbering': {
+    updated: '2026-12-16',
     title: 'Bates Numbering for Multiple PDF Files | FellowEra',
     description: 'Add continuous Bates numbers across selected PDF pages. Set a prefix, skip covers and preview the sequence, then download separate PDFs and a CSV index.',
     sections: [

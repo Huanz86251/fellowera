@@ -13,6 +13,7 @@ import { excelCsvExample, samples, weekendExportExample } from '../shared/sample
 import { jsonlColumnExportStep, pdfTextExportStep, searchPublicToolPages } from './tool-copy.js';
 import { converterAnchor, converterStarts, directoryHeadingId, excelRangePdfSectionId, isDirectoryAnchor, jsonlExampleSectionId, splitBookmarkSectionId, toolGroupHeadingId, toolGroups, toolPages } from './tool-pages.js';
 import { latexWorkbenchHref, searchResultHref, toolHref } from './web-locales.js';
+import { latexToolFiles } from '../shared/latex-tool-file.js';
 
 const tools = Object.entries(toolPages);
 // Put single-purpose conversions first. The remaining tools offer a choice of
@@ -99,12 +100,12 @@ export function HomePdfActions({ combinePdfs, photos, compress, numberPdfs, coll
 
 function PendingHome() {
   const { t } = useLanguage();
-  return <div className="tool-starting" data-nosnippet="" style={{ display: 'none' }}>
+  return <div className="tool-starting" aria-busy="true" data-nosnippet="" style={{ display: 'none' }}>
     <div aria-hidden="true" inert>
       <div className="home-tool-search"><div className="home-tool-search-input" /></div>
       <div className="home-hero-actions"><HomeActions /></div>
     </div>
-    <span role="status">{t('正在加载…', 'Loading…')}</span>
+    <span role="status" data-message={t('正在加载…', 'Loading…')} />
   </div>;
 }
 
@@ -427,6 +428,7 @@ export function comparisonFileHint(t) {
 }
 
 export function toolFileLabel(page, t) {
+  if (latexToolFiles[page.input]) return t('选择文件', 'Choose a file');
   return t(...pickerLabels[page.input]);
 }
 
@@ -513,14 +515,14 @@ function PendingTool({ page, copy }) {
   const { t } = useLanguage();
   return <>
     <noscript><p className="tool-script-note">{copy.site.script}</p></noscript>
-    <div className="tool-starting" data-nosnippet="" style={{ display: 'none' }}>
+    <div className="tool-starting" aria-busy="true" data-nosnippet="" style={{ display: 'none' }}>
       <div aria-hidden="true" inert>
         {page.input === 'magnet' ? <div className="magnet-parser">
           <label>{t('磁力链接', 'Magnet link')}<textarea rows={3} disabled /></label>
           <ReservedAction>{t('解析链接', 'Parse link')}</ReservedAction>
         </div> : <FileActions page={page} />}
       </div>
-      <span role="status">{t('正在加载…', 'Loading…')}</span>
+      <span role="status" data-message={t('正在加载…', 'Loading…')} />
     </div>
   </>;
 }
@@ -623,12 +625,17 @@ export function ToolLanding({ id, locale, copy, actions, controls, latexWorkbenc
         <h1>{title}</h1>
         <p>{description}</p>
         {page.group === 'latex' ? <div className="tool-page-actions">
-          <a className="button primary" href={latexWorkbenchHref(locale.id, page.workbenchView, latexWorkbench)}>
+          {controls && <Button ref={controls.picker} icon={ArrowUpFromLine} variant="primary" onClick={controls.openPicker}>
+            <span>{toolFileLabel(page, t)} <bdi dir="ltr">({latexToolFiles[page.input].accept.replaceAll(',', ', ')})</bdi></span>
+          </Button>}
+          <a className={controls ? 'button' : 'button primary'} href={latexWorkbenchHref(locale.id, page.workbenchView, latexWorkbench)}
+            rel={page.workbenchView ? 'nofollow' : undefined}>
             {templates ? t('浏览 LaTeX 模板', 'Browse LaTeX templates') : t('打开 LaTeX 工作台', 'Open LaTeX workbench')}
             <ArrowRight size={16} aria-hidden="true" />
           </a>
+          {controls && <p className="file-drop-hint">{t('也可把文件拖到页面上。', 'You can also drop files on this page.')}</p>}
         </div> : page.input === 'diagram' ? <div className="tool-page-actions">
-          <a className="button primary" href={toolHref(id, locale.id) + '?tool=diagram&view=projects'}>
+          <a className="button primary" href={toolHref(id, locale.id) + '?tool=diagram&view=projects'} rel="nofollow">
             {t('绘图工作台', 'Diagram Studio')}<ArrowRight size={16} aria-hidden="true" />
           </a>
         </div> : actions ?? (controls ? <FileActions page={page} controls={controls} /> : <PendingTool page={page} copy={copy} />)}
@@ -688,7 +695,7 @@ export function StaticToolEntry({ id, locale, copy, accountEnabled, latexWorkben
       <WorkspaceHeader discovery locale={locale} toolId={id} copy={copy} accountEnabled={accountEnabled} latexWorkbench={latexWorkbench}
         staticEntry staticAccountPath={staticAccountPath} />
       <div className="tool-script-note" hidden data-translation-error role="alert">
-        {copy.site.loadError}<button className="button" type="button">{copy.site.retry}</button>
+        <span data-message={copy.site.loadError} /><button className="button" type="button" data-message={copy.site.retry} />
       </div>
       <main className="workspace">
         <div className="discovery-scroll">

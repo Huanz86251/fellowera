@@ -60,7 +60,8 @@ export function jsonSyntaxLocation(text, error) {
   const offset = Number(position[1]) + Number(text.startsWith('\uFEFF'));
   if (!Number.isSafeInteger(offset) || offset > text.length) return undefined;
   let kind = 'syntax';
-  if (message.includes('reached end of input')) kind = 'end';
+  if (message.startsWith('End of string ')) kind = 'string';
+  else if (message.includes('reached end of input')) kind = 'end';
   else if (message.startsWith('Comma ')) kind = 'comma';
   else if (message.startsWith('Colon ')) kind = 'colon';
   else if (text[offset] === ']' || text[offset] === '}') {
@@ -68,7 +69,10 @@ export function jsonSyntaxLocation(text, error) {
     while (previous >= 0 && /[\t\n\r ]/u.test(text[previous])) previous--;
     if (text[previous] === ',') kind = 'trailing-comma';
   }
-  else if (message.startsWith('End of string ')) kind = 'string';
+  if (kind === 'syntax') {
+    if (message.startsWith('Quoted object key expected')) kind = 'quoted-key';
+    else if (/^(Object value|Array item|JSON value) expected/u.test(message)) kind = 'value';
+  }
   return { ...jsonLocation(text, offset), kind };
 }
 

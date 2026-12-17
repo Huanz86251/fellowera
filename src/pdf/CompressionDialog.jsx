@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowDownToLine, FileStack, Minimize2 } from 'lucide-react';
 import { saveCopy } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
-import { Button, DiagnosticDetails, Dialog, Loader, sizeLabel, useFocusRequest } from '../shared/ui.jsx';
+import { Button, DiagnosticDetails, Dialog, Loader, useFocusRequest } from '../shared/ui.jsx';
 import { BatchCompressionEntry } from './BatchCompressionEntry.jsx';
 import { balancedCompression, CompressionSettings, compressionComparisonLabels, compressionEdge, compressionProgressMessage, compressionSaving } from './CompressionSettings.jsx';
 import { DeliveryComparison } from './DeliveryComparison.jsx';
@@ -16,7 +16,7 @@ export function CompressionDialog({ filename, page, pages, source, reader, loadF
   const [settings, setSettings] = useState(balancedCompression);
   const [initialLimit] = useState(() => compressionLimitFromLocation(globalThis.location, locale));
   const [targetInput, setTargetInput] = useState(initialLimit?.input ?? '');
-  const [targetUnit, setTargetUnit] = useState(initialLimit?.unit ?? 'B');
+  const [targetUnit, setTargetUnit] = useState(initialLimit?.unit ?? 'KB');
   useEffect(() => {
     if (initialLimit && window.location.hash.startsWith('#max=')) {
       window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
@@ -125,9 +125,15 @@ export function CompressionDialog({ filename, page, pages, source, reader, loadF
 
   const busy = progress !== null || saving;
   const stats = result?.stats;
+  // Keep the selected decimal unit throughout the comparison. A one-byte
+  // overrun must not round down to the same displayed size as the target.
+  const factor = compressionSizeUnits[targetUnit];
+  const amount = result && new Intl.NumberFormat(locale, { maximumFractionDigits: Math.log10(factor) }).format;
+  const displaySize = (bytes) => amount(bytes / factor) + ' ' + targetUnit;
   const byteCount = result?.targetBytes && new Intl.NumberFormat(locale, { style: 'unit', unit: 'byte', unitDisplay: 'long' }).format;
-  const targetSize = byteCount ? { limit: byteCount(result.targetBytes),
-    actual: byteCount(result.compressed?.size ?? result.original.size) } : null;
+  const exactSize = (bytes) => targetUnit === 'B' ? byteCount(bytes) : displaySize(bytes) + ' (' + byteCount(bytes) + ')';
+  const targetSize = byteCount ? { limit: exactSize(result.targetBytes),
+    actual: exactSize(result.compressed?.size ?? result.original.size) } : null;
   const targetHint = invalidTarget ? (targetUnit === 'B' ?
     t('请输入正整数字节数。', 'Enter a positive whole number of bytes.') :
     t('请输入正数，最多三位小数。', 'Enter a positive size with up to three decimal places.')) :
@@ -179,10 +185,10 @@ export function CompressionDialog({ filename, page, pages, source, reader, loadF
       t('当前设置未缩小文件。可以尝试更小的档位，或继续使用原件。', 'These settings did not reduce file size. Try a smaller preset or keep the original.')}</p>}
     {result?.compressed && <>
       <div className="compress-result" aria-live="polite">
-        <div><small>{t('原件', 'Original')}</small><strong><bdi dir="ltr">{sizeLabel(result.original.size, locale)}</bdi></strong></div>
-        <div><small>{t('压缩副本', 'Compressed copy')}</small><strong><bdi dir="ltr">{sizeLabel(result.compressed.size, locale)}</bdi></strong></div>
+        <div><small>{t('原件', 'Original')}</small><strong><bdi dir="ltr">{displaySize(result.original.size)}</bdi></strong></div>
+        <div><small>{t('压缩副本', 'Compressed copy')}</small><strong><bdi dir="ltr">{displaySize(result.compressed.size)}</bdi></strong></div>
         <div><small>{t('节省体积', 'Size saved')}</small><strong>
-          <bdi dir="ltr">{sizeLabel(result.original.size - result.compressed.size, locale)}</bdi>
+          <bdi dir="ltr">{displaySize(result.original.size - result.compressed.size)}</bdi>
           {' · '}<bdi>{compressionSaving(result.original.size, result.compressed.size, locale)}</bdi></strong></div>
       </div>
       <p className="muted compress-count">{stats.compressed === 1 ?

@@ -98,7 +98,7 @@ export function WorkspaceAccount({ enabled = workspaceAccountEnabled, staticEntr
   const signIn = t('登录', 'Sign in');
   const accountLabel = t('账号', 'Account');
   const checking = !state && profileRead === 'loading';
-  if (staticEntry) return <a className="workspace-account-trigger" href={staticAccountPath ?? accountProjectsHref(locale)}>
+  if (staticEntry) return <a className="workspace-account-trigger" href={staticAccountPath ?? accountProjectsHref(locale)} rel="nofollow">
     <UserRound size={16} aria-hidden="true" /><bdi>{accountLabel}</bdi>
   </a>;
   const account = state?.account;

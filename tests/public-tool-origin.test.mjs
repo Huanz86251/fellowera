@@ -18,7 +18,7 @@ import { publicLatexCopy } from '../src/latex/public-entry.js';
 import { latexShortcutText } from '../src/latex/shortcuts.js';
 import { findPdfTools } from '../src/pdf/tool-catalog.js';
 import { learningPaths } from '../src/latex/lesson-slugs.js';
-import { isIndexableTool } from '../tools/search-index.js';
+import { isIndexableTool, toolUpdated } from '../tools/search-index.js';
 import pdfStart from '../src/app/guides/pdf-start.js';
 import diagramStart from '../src/app/guides/diagram-start.js';
 import { localizationReport } from '../tools/localization-report.mjs';
@@ -2977,6 +2977,14 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
   assert.equal(cohorts.length, webLocales.length + 1);
   const urls = file => [...files.get(file).matchAll(/<loc>([^<]+)<\/loc>/gu)].map(([, url]) => url);
   assert.deepEqual(cohorts.flatMap(urls).sort(), names(files).sort());
+  assert.equal([...files.get('sitemap.xml').matchAll(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/gu)].length, 347);
+  for (const [key, html] of [...account.files, ['latex/index.html', account.workbenchHtml]]) {
+    if (!key.endsWith('.html')) continue;
+    for (const [tag] of html.matchAll(/<a\b[^>]*href="[^"]*(?:\?|&amp;)(?:view|lesson)=[^"]*"[^>]*>/gu)) {
+      assert.match(tag, /rel="[^"]*\bnofollow\b/u, key + ' ' + tag);
+    }
+    assert.doesNotMatch(html, /<span role="status"[^>]*>[^<]+<\/span>/u, key);
+  }
   const focus = urls('sitemap-priority.xml');
   assert.equal(focus.length, 42);
   assert.ok(focus.includes(apex + 'latex-mcp/'));
@@ -2994,19 +3002,36 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
       assert.ok(!page.includes('Frequently asked questions'), filename);
       for (const slug of guide.related) assert.ok(page.includes('href="' + canonicalToolHref(slug, language) + '"'), filename);
       assert.ok(files.get('sitemap-' + language + '.xml').includes('<loc>' + apex + filename +
-        '</loc><lastmod>' + guide.updated + '</lastmod>'), filename);
+        '</loc><lastmod>' + toolUpdated(id, guide) + '</lastmod>'), filename);
     }
   }
   for (const url of focus) {
-    const updated = url === apex || url.startsWith(apex + 'learn/latex/') || /\/(?:excel-viewer|json-viewer)-en.html$/u.test(url) ? '2026-12-17' : '2026-12-16';
+    const updated = url === apex || url === apex + 'latex/' || url.startsWith(apex + 'learn/latex/') ||
+      /\/(?:latex-[\w-]+|excel-viewer|json-viewer|json-formatter|jsonl-viewer|compress-pdf|merge-pdf|csv-to-excel)-en\.html$/u.test(url)
+      ? '2026-12-17' : '2026-12-16';
     assert.ok(files.get('sitemap-priority.xml').includes('<loc>' + url + '</loc><lastmod>' + updated + '</lastmod>'), url);
   }
   for (const path of learningPaths) {
     const html = files.get(path + 'index.html');
     assert.ok(focus.includes(apex + path));
     assert.ok(html.includes('<link rel="canonical" href="' + apex + path + '">'));
-    assert.doesNotMatch(html, /noindex|<script/iu);
-    if (path === 'learn/latex/') continue;
+    assert.doesNotMatch(html, /noindex|<script(?! type="application\/ld\+json">)/iu);
+    const scripts = [...html.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/gu)];
+    assert.equal(scripts.length, 1);
+    const [crumbs, resource] = JSON.parse(scripts[0][1])['@graph'];
+    assert.equal(crumbs['@type'], 'BreadcrumbList');
+    assert.equal(crumbs.itemListElement.at(-1).item, apex + path);
+    assert.equal(resource.url, apex + path);
+    assert.equal(resource.dateModified, '2026-12-17');
+    if (path === 'learn/latex/') {
+      assert.equal(resource['@type'], 'CollectionPage');
+      assert.deepEqual(resource.hasPart.map(item => item.url), learningPaths.slice(1).map(item => apex + item));
+      continue;
+    }
+    assert.equal(crumbs.itemListElement.length, 3);
+    assert.equal(resource['@type'], 'LearningResource');
+    assert.match(resource.timeRequired, /^PT\d+M$/u);
+    assert.equal(resource.isPartOf['@id'], apex + learningPaths[0]);
     const slug = path.split('/')[2];
     assert.ok(files.get('learn/latex/index.html').includes('href="' + slug + '/"'));
     assert.ok(html.includes('href="../../../latex/?lesson=' + slug + '"'));
@@ -3049,6 +3074,11 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
       assert.ok(report.includes(`<link rel="canonical" href="${apex}${file}">`), locale.id);
       assert.doesNotMatch(report, /noindex/iu);
     } else assert.doesNotMatch(editor, /href="\.\.\/latex-package-compatibility/u);
+    if (['de', 'zh', 'ja', 'nl', 'es-es', 'pt-br'].includes(locale.id)) {
+      assert.ok(editor.includes('id="latex-quick-guide" data-language="' + locale.id + '"'));
+      assert.ok(editor.includes('The mean is $ (12+16)/2=14 $.'));
+      assert.ok(editor.includes('(12 + 18)/2 = 15'));
+    }
     assert.ok(editor.includes(entryBootstrap), locale.id);
     assert.ok(editor.includes(`<html lang="${locale.tag}" dir="${locale.dir}">`), locale.id);
     if (locale.id === 'en') assert.match(editor, /<title>Online LaTeX Editor .*No Sign-up .*FellowEra<\/title>/u);
@@ -3202,7 +3232,7 @@ test('ordinary builds and private previews preserve the LaTeX entry without prod
     assert.ok(workbenchHtml.includes('<title>LaTeX Workbench | FellowEra</title>'));
     assert.ok(workbenchHtml.includes('<noscript><p lang="en">' + publicLatexCopy('en').scriptsRequired + '</p></noscript>'));
     const guide = files.get('latex-templates-ja.html');
-    assert.ok(guide.includes('class="button primary" href="./latex/?lang=ja&amp;view=templates"'));
+    assert.ok(guide.includes('class="button primary" href="./latex/?lang=ja&amp;view=templates" rel="nofollow"'));
     assert.ok(guide.includes('<meta property="og:site_name" content="fellowera.com">'));
     assert.equal(definitions, undefined);
     assert.equal(files.has(indexNowKey + '.txt'), false);

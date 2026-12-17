@@ -7,7 +7,7 @@ import { useLanguage } from '../shared/locale.jsx';
 import { StructuredDiagnostic } from './StructuredDiagnostic.jsx';
 import { SourceText } from './Source.jsx';
 
-export function FormatterPaste({ onText, onFiles, disabled }) {
+export function FormatterPaste({ onText, onFiles, disabled, inline = false }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
@@ -20,13 +20,15 @@ export function FormatterPaste({ onText, onFiles, disabled }) {
     finish();
   }
   return <>
-    <Button ref={trigger} icon={ClipboardPaste} disabled={disabled} aria-expanded={open} onClick={() => {
-      if (open) finish();
+    <Button ref={trigger} icon={ClipboardPaste} disabled={disabled} aria-expanded={inline ? undefined : open} onClick={() => {
+      if (inline) focusInput();
+      else if (open) finish();
       else { setOpen(true); focusInput(); }
     }}>{t('粘贴 JSON', 'Paste JSON')}</Button>
-    {open && <form className="formatter-paste" onSubmit={(event) => { event.preventDefault(); submit(text); }}
-      onKeyDown={(event) => { if (event.key === 'Escape') { finish(); focusTrigger(); } }}>
+    {(inline || open) && <form className="formatter-paste" onSubmit={(event) => { event.preventDefault(); submit(text); }}
+      onKeyDown={(event) => { if (!inline && event.key === 'Escape') { finish(); focusTrigger(); } }}>
       <textarea ref={input} className="code-editor" dir="ltr" spellCheck={false}
+        placeholder={inline ? t('粘贴 JSON', 'Paste JSON') + '  ·  {"id": 42, "tags": ["a", "b"]}' : undefined}
         aria-label={t('粘贴的内容', 'Pasted content')} value={text} onChange={(event) => setText(event.target.value)}
         onPaste={(event) => {
           if (event.clipboardData.files.length) {
@@ -35,10 +37,15 @@ export function FormatterPaste({ onText, onFiles, disabled }) {
             finish();
             return;
           }
+          // Paste into a draft like a normal editor. Only a complete replacement opens immediately.
+          const field = event.currentTarget;
+          if (field.selectionStart !== 0 || field.selectionEnd !== field.value.length) return;
           const value = event.clipboardData.getData('text/plain');
           if (value.trim()) { event.preventDefault(); submit(value); }
         }} />
-      <button type="submit" className="button primary" disabled={!text.trim()}>{t('打开这段内容', 'Open pasted content')}</button>
+      {(!inline || text.trim()) && <button type="submit" className="button primary" disabled={!text.trim()}>
+        {t('打开这段内容', 'Open pasted content')}
+      </button>}
     </form>}
   </>;
 }

@@ -34,6 +34,9 @@
 }
 .redaction-row > button:hover, .redaction-row > button[aria-pressed=true] { background: #e9f4eb; }
 .redaction-row > button strong { color: #365d4c; font-size: 12px; }
+.redaction-warning, .redaction-partial { color: #83440b; font-size: 12px; font-weight: 600; }
+.redaction-partial { display: grid; gap: 5px; background: #fff4d9; padding: 7px; border-radius: 7px; }
+.redaction-partial .button { font-size: 12px; flex-wrap: wrap; }
 .redaction-row mark { color: #4a381d; background: #ffedba; }
 .redaction-row .icon-button { min-width: 30px; min-height: 30px; border-color: transparent; }
 .redaction-queue { border-top: 1px solid #dce8df; padding-top: 8px; }

@@ -133,7 +133,7 @@ export function CitationLinkDialog({ citation, stale, dismiss, apply, visit }) {
   </Dialog>;
 }
 
-export function ReferenceDialog({ project, bibliography, target, build, compile, compiling, dismiss, select, insert, importLibrary, visit, resume,
+export function ReferenceDialog({ initialFile, project, bibliography, target, build, compile, compiling, dismiss, select, insert, importLibrary, visit, resume,
   checkFormat, applyFormat, FormatReview, staleTarget }) {
   const { t, formatNumber } = useLanguage();
   const [input, focusInput] = useFocusRequest();
@@ -160,7 +160,7 @@ export function ReferenceDialog({ project, bibliography, target, build, compile,
   const [rebuild, setRebuild] = useState(false);
   const [reviewFullBuild, setReviewFullBuild] = useState(null);
   const [openConflicts, setOpenConflicts] = useState([]);
-  const [intake, setIntake] = useState(false);
+  const [intake, setIntake] = useState(initialFile && { file: initialFile });
   const [recent, setRecent] = useState(resume?.recent ?? null);
   const [showRecent, setShowRecent] = useState(resume?.showRecent ?? false);
   useEffect(() => {
@@ -340,7 +340,7 @@ export function ReferenceDialog({ project, bibliography, target, build, compile,
     stale={!sameTypesetting(formatAttempt.plan.current, project)} retry={() => previewFormat(formatAttempt.plan)} />;
 
   return <Dialog wide title={t('插入引用', 'Insert reference')} initialFocus={input} dismiss={intake ? cancelIntake : dismiss} className="latex-writing-dialog latex-content-dialog latex-reference-dialog">
-    {intake ? <BibliographyImport project={project} cancel={cancelIntake} complete={finishIntake} reuse={reuseLibraryEntry} />
+    {intake ? <BibliographyImport initialFile={intake.file} project={project} cancel={cancelIntake} complete={finishIntake} reuse={reuseLibraryEntry} />
     : <form className="latex-dialog-form latex-content-form latex-reference-form" onSubmit={(event) => event.preventDefault()} onKeyDown={dismissPicked}>
       <div className="latex-content-fields">
         {inspected?.path ? <section className="latex-reference-context" ref={preview} tabIndex={-1} aria-label={t('引用源码预览', 'Reference source preview')}>
@@ -356,7 +356,7 @@ export function ReferenceDialog({ project, bibliography, target, build, compile,
               placeholder={t('图表题注、章节标题、作者、引用键', 'Caption, section title, author, key')} />
           </div>
         </label>
-          <Button ref={importButton} icon={FilePlus2} onClick={() => setIntake(true)}>{t('导入文献…', 'Import bibliography…')}</Button>
+          <Button ref={importButton} icon={FilePlus2} onClick={() => setIntake({})}>{t('导入文献…', 'Import bibliography…')}</Button>
         </div>
         {recent && showRecent && <div className="latex-intake-notice" role="status">
           <p>{t('已添加 {count} 条到 ', 'Added {count} to ', { count: formatNumber(recent.count) })}<code>{recent.path}</code></p>

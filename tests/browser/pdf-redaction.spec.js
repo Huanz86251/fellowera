@@ -85,6 +85,31 @@ async function digitalFixture() {
   return pdf.save({ updateFieldAppearances: false });
 }
 
+test('flags partial IDs and finds whole codes on request without changing accent-insensitive names', async ({ page }) => {
+  const document = await PDFDocument.create();
+  const sheet = document.addPage([520, 640]);
+  sheet.drawText('INV-04100   INV-0410   X-INV-04101   INV-04110', { x: 32, y: 520, size: 16 });
+  sheet.drawText('José Álvarez', { x: 32, y: 470, size: 16 });
+  const panel = await open(page, await document.save(), 'invoices.pdf');
+  await find(panel, 'INV-0410\nJose Alvarez', 4);
+  const rows = panel.locator('.redaction-matches');
+  await expect(rows.locator('mark')).toHaveText(['INV-0410', 'INV-0410', 'INV-0410', 'José Álvarez']);
+  await expect(rows.locator('.redaction-warning')).toHaveCount(2);
+  await rows.getByRole('checkbox').first().check();
+  await expect(panel.locator('.redaction-queue')).toContainText('Part of a longer ID');
+  await button(panel, 'Clear marks').click();
+  await panel.getByRole('button', { name: /Find full IDs/u }).click();
+  await expect(rows.locator('mark')).toHaveText(['INV-04100', 'INV-0410', 'X-INV-04101', 'José Álvarez']);
+  await expect(rows.locator('.redaction-warning')).toHaveCount(0);
+  await expect(rows.getByRole('checkbox', { checked: true })).toHaveCount(0);
+  await button(panel, 'Mark all matches').click();
+  await button(panel, 'Review redacted copy').click();
+  const review = page.getByRole('dialog', { name: 'Review redacted copy', exact: true });
+  await button(review, 'Generate preview').click();
+  const bytes = await download(page, review, 'invoices.redacted.pdf');
+  expect(await textPages(bytes, [1])).toEqual(['INV-04110']);
+});
+
 test('pastes a long redaction list without marking a cut-off prefix or missing its last entry', async ({ page }) => {
   test.setTimeout(70_000);
   const codes = Array.from({ length: 235 }, (_, i) => 'BH-A-2026-' + String(i + 1).padStart(6, '0'));

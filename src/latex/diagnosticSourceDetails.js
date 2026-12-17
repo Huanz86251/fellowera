@@ -44,12 +44,29 @@ export function compileEnvironmentStart({ severity, message, path, line }, files
   return has(opening, 'begin', opened) && has(closing, 'end', closed) ? { path, line: start } : null;
 }
 
-export function compileRunawayStart({ severity, message, path }, files) {
+function runawaySource({ severity, message, path }, files) {
   const command = severity === 'error' && /^(?:File ended while scanning use of|Paragraph ended before) \\([A-Za-z@]+)(?:\s*\.|\s+was complete\.?)$/u.exec(message)?.[1];
   if (!command) return null;
   const sources = Object.keys(files).filter(name => /\.(?:tex|sty|cls)$/iu.test(name) && typeof files[name] === 'string');
   const file = path ?? (sources.length === 1 && sources[0]);
-  if (!sources.includes(file)) return null;
+  return sources.includes(file) ? { file, command } : null;
+}
+
+// TeX may name an internal macro (e.g. mathaccentV for a bar) that never
+// appears in the source. Only promote a single, corroborated opening brace.
+export function compileRunawayBrace(issue, files, report) {
+  if (!report?.path || runawaySource(issue, files)?.file !== report.path) return null;
+  const braces = report.issues.filter(({ kind }) => kind === 'unclosed-brace');
+  if (braces.length !== 1) return null;
+  const [brace] = braces;
+  if ((issue.line != null && brace.line > issue.line) || files[report.path][brace.from] !== '{') return null;
+  return brace;
+}
+
+export function compileRunawayStart(issue, files) {
+  const source = runawaySource(issue, files);
+  if (!source) return null;
+  const { file, command } = source;
   const code = literalSource(files[file]);
   const starters = [...sourceCommands(code)].filter(({ name, to }) =>
     name === command && /^\s*\{/u.test(code.slice(to)) && !texGroup(code, to));

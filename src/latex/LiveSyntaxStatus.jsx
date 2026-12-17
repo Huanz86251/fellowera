@@ -26,6 +26,12 @@ export function liveSyntaxIssueLabel(issue, t) {
   }
 }
 
+export function liveSyntaxPosition(issue, t, formatNumber) {
+  return t('第 {line} 行，第 {column} 列。', 'Line {line}, column {column}.', {
+    line: formatNumber(issue.line), column: formatNumber(issue.column),
+  });
+}
+
 export function LiveSyntaxStatus({ report, onSelect }) {
   const { t, formatNumber } = useLanguage();
   const count = report ? formatNumber(report.issues.length) : '';
@@ -48,9 +54,7 @@ export function LiveSyntaxStatus({ report, onSelect }) {
           <button type="button" onClick={event => {
             if (onSelect(issue)) event.currentTarget.closest('details').open = false;
           }}>
-            <span>{t('第 {line} 行，第 {column} 列。', 'Line {line}, column {column}.', {
-              line: formatNumber(issue.line), column: formatNumber(issue.column),
-            })}</span>
+            <span>{liveSyntaxPosition(issue, t, formatNumber)}</span>
             {liveSyntaxIssueLabel(issue, t)}
           </button>
         </li>)}

@@ -17,9 +17,9 @@ const arrow = '<span aria-hidden="true">→</span>';
 const read = path => readFile(new URL('../learn/' + path, import.meta.url), 'utf8');
 const parts = lessonSlugs.map((slug, i) => {
   const [title, time, intro] = courses[slug];
-  return { path: learningPaths[i + 1], slug, i, title, time, intro };
+  return { path: learningPaths[i + 1], slug, i, title, time, intro, updated: '2026-12-17' };
 });
-export const learningPages = [{ path: hub, title: 'Learn LaTeX', intro: 'Seven hands-on LaTeX tutorials with editable projects and compiled PDFs. Practice equations, figures, citations, debugging and AI-assisted review.' }, ...parts];
+export const learningPages = [{ path: hub, updated: '2026-12-17', title: 'Learn LaTeX', intro: 'Seven hands-on LaTeX tutorials with editable projects and compiled PDFs. Practice equations, figures, citations, debugging and AI-assisted review.' }, ...parts];
 
 function indexContent() {
   return `<section class="cover">
@@ -60,7 +60,7 @@ async function article(p) {
     <header class="lesson-head">
       <p class="kicker"><a href="../">Learn LaTeX</a> / ${number(i)} of 07 / ${time}&nbsp;min</p>
       <h1>${title}</h1><p class="deck">${intro}</p>
-      <div class="actions"><a class="primary" href="../../../latex/?lesson=${slug}" target="_blank" rel="noopener">Open in editor <span aria-hidden="true">→</span></a>
+      <div class="actions"><a class="primary" href="../../../latex/?lesson=${slug}" target="_blank" rel="noopener nofollow">Open in editor <span aria-hidden="true">→</span></a>
       <a download="fellowera-${slug}.zip" href="project.zip">Download ZIP</a>
       <a href="example.pdf">View PDF</a></div>
       <p class="hint">Opens a local copy in a new tab. ${slug === 'ai-review' ? 'Sign in only when you reach the connected review.' : 'No sign-in needed.'}</p>
@@ -79,10 +79,35 @@ async function article(p) {
     <a href="${next ? '../' + next.slug + '/' : '../'}">${next?.title ?? 'Back to all lessons'} ${arrow}</a></nav>`;
 }
 
+function learningSchema(page, canonical) {
+  const home = new URL('/', canonical).href;
+  const course = new URL(hub, home).href;
+  const item = (name, url) => ({ name, url, '@id': url });
+  const trail = [item('FellowEra', home), item(learningPages[0].title, course)];
+  if (page.slug) trail.push(item(page.title, canonical));
+  const breadcrumb = {
+    '@type': 'BreadcrumbList',
+    itemListElement: trail.map(({ name, url }, i) => ({ '@type': 'ListItem', position: i + 1, name, item: url })),
+  };
+  const resource = {
+    ...item(page.title, canonical), description: page.intro, inLanguage: 'en', dateModified: page.updated,
+    ...(page.slug ? {
+      '@type': 'LearningResource', learningResourceType: 'Tutorial',
+      educationalLevel: ['templates', 'ai-review'].includes(page.slug) ? 'Intermediate' : 'Beginner',
+      timeRequired: 'PT' + page.time + 'M', isPartOf: { '@id': course },
+    } : {
+      '@type': 'CollectionPage',
+      hasPart: parts.map(part => ({ '@type': 'LearningResource', ...item(part.title, new URL(part.path, home).href) })),
+    }),
+  };
+  return JSON.stringify({ '@context': 'https://schema.org', '@graph': [breadcrumb, resource] }).replaceAll('<', '\\u003c');
+}
+
 export async function learningHtml(page, site) {
   const base = page.slug ? '../../../' : '../../';
   const course = page.slug ? '../' : './';
-  const url = escape(new URL(page.path, site || 'https://fellowera.com/').href);
+  const canonical = new URL(page.path, site || 'https://fellowera.com/').href;
+  const url = escape(canonical);
   const title = page.title + (page.slug ? ' | FellowEra LaTeX' : ' with seven practical projects | FellowEra');
   return `<!doctype html>
 <html lang="en"><head>
@@ -91,6 +116,7 @@ export async function learningHtml(page, site) {
   <title>${title}</title>
   <meta name="description" content="${escape(page.intro)}">
   <link rel="canonical" href="${url}">
+  <script type="application/ld+json">${learningSchema(page, canonical)}</script>
   <meta property="og:url" content="${url}">
   <meta property="og:title" content="${title}">
   <meta property="og:description" content="${escape(page.intro)}">
