@@ -45,14 +45,14 @@ export function HomeHero({ copy, actions, search, languageSuggestion }) {
           <a className="home-privacy-link" key={path} href={'./' + path} hrefLang="en">{label}</a>)}
       </div>
     </div>
-    <div className="home-previews" aria-hidden="true">
+    <div className="home-previews">
       <div className="home-preview home-preview-data">
         <span className="home-preview-title"><FileCode2 size={20} /><bdi>inventory.jsonl</bdi></span>
-        <img src="./home/inventory-sample.webp" alt="" width={1280} height={486} loading="lazy" />
+        <img src="./home/inventory-sample.webp" alt={copy.tools['jsonl-viewer'][0]} width={1280} height={486} loading="lazy" />
       </div>
       <div className="home-preview home-preview-pdf">
         <span className="home-preview-title"><FileText size={20} /><bdi>reading-field-notes.pdf</bdi></span>
-        <img src="./home/pdf-sample.webp" alt="" width={860} height={492} loading="lazy" />
+        <img src="./home/pdf-sample.webp" alt={copy.tools['pdf-viewer'][0]} width={860} height={492} loading="lazy" />
       </div>
     </div>
     {locale === 'en' && <section className="home-local-work">
@@ -61,6 +61,8 @@ export function HomeHero({ copy, actions, search, languageSuggestion }) {
         The <a href={'./' + publicLatexPath(locale)}>LaTeX editor</a> can compile a paper the same way.</p>
       <p>Your browser may keep local drafts on this device. If you choose an online project,
         FellowEra stores the project files so you can share them.</p>
+      <p><a href="./support/#local-processing">Check what leaves your browser</a> ·{' '}
+        <a href="https://github.com/Huanz86251/fellowera">Explore the source on GitHub</a></p>
     </section>}
   </section>;
 }

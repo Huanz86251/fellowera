@@ -122,7 +122,7 @@ const publicLatexWorkbench = typeof __STRATA_PUBLIC_LATEX_WORKBENCH__ === 'undef
 
 export function latexWorkbenchHref(language, view, base = publicLatexWorkbench) {
   const { id } = webLocale(language);
-  if (base === 'https://fellowera.com/latex/' && id !== defaultWebLocale) {
+  if (base === 'https://fellowera.com/latex/') {
     const url = new URL('/' + publicLatexPath(id), base);
     if (view) url.searchParams.set('view', view);
     return url.href;

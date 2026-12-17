@@ -35,3 +35,13 @@
 .reading-guide :is(summary, a):hover { text-decoration: underline; text-underline-offset: .2em; }
 .reading-guide .guide-sample { display: flex; flex-wrap: wrap; align-items: center; gap: .6em 1.25em; }
 .reading-guide .guide-sample span:empty { display: none; }
+.reading-guide figure { margin: 1.4em 0 0; }
+.reading-guide figure img {
+  display: block;
+  margin-inline: auto;
+  max-inline-size: 100%;
+  block-size: auto;
+  border: 1px solid var(--border, #8885);
+  border-radius: .55rem;
+  box-sizing: border-box;
+}

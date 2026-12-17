@@ -113,6 +113,17 @@ function AccountCatalog({ manageTarget, close, openCopy, beginJoin, requireSaved
   </Dialog>;
 }
 
+// The landing page and the in-editor reader share the same article. Keep
+// the text and its links in the page after the workbench has started.
+function LandingGuide({ article }) {
+  const mount = useRef(null);
+  useLayoutEffect(() => {
+    mount.current.append(article);
+    return () => article.remove();
+  }, [article]);
+  return <div className="latex-landing-guide" ref={mount} />;
+}
+
 export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
   const retainedCompiler = useRef({ workbench: null, standalone: compileWithoutEditor }).current;
   const { t, locale } = useLanguage();
@@ -1316,6 +1327,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
         {openSharedProject && <Button onClick={openSharedProject}>{t('打开共享项目', 'Open shared project')}</Button>}
       </>}
       </main>
+      {!restoring && editorGuide && !readingGuide && <LandingGuide article={editorGuide} />}
     </>}
     <input ref={importer} type="file" className="sr-only latex-project-picker" tabIndex={-1} accept=".zip,.tex" aria-label={t('选择 LaTeX 项目', 'Choose LaTeX project')}
       onChange={importPickedProject} />

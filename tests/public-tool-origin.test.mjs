@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { loadConfigFromFile } from 'vite';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import localizedGuides from '../src/app/guides/localized.js';
 import { toolPages } from '../src/app/tool-pages.js';
 import { baseToolCopy, searchPublicToolPages, validateToolCopy, webCopyWithMessages } from '../src/app/tool-copy.js';
 import { canonicalToolHref, latexWorkbenchHref, latexPackageReportFilename, latexPackageReportLocales, publicLatexPath, searchResultHref, toolHref, webLocales } from '../src/app/web-locales.js';
@@ -491,7 +492,7 @@ test('finds the LaTeX workbench in every directory without replacing specific gu
       assert.equal(results[0].name, label);
       assert.ok(results.length <= 8);
       assert.equal(searchResultHref(results[0].id, id, './latex/'), './latex/?lang=' + id);
-      assert.equal(searchResultHref(results[0].id, id, apex + 'latex/'), apex + publicLatexPath(id) + (id === 'en' ? '?lang=en' : ''));
+      assert.equal(searchResultHref(results[0].id, id, apex + 'latex/'), apex + publicLatexPath(id));
     }
     for (const [name] of Object.entries(toolPages).filter(([, page]) => page.group === 'latex')) {
       const heading = copy.tools[name][0];
@@ -2969,13 +2970,38 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
   const urls = file => [...files.get(file).matchAll(/<loc>([^<]+)<\/loc>/gu)].map(([, url]) => url);
   assert.deepEqual(cohorts.flatMap(urls).sort(), names(files).sort());
   const focus = urls('sitemap-priority.xml');
-  assert.equal(focus.length, 21);
+  assert.equal(focus.length, 34);
+  assert.ok(focus.includes(apex + 'latex-mcp/'));
+  assert.ok(files.get('index.html').includes('https://github.com/Huanz86251/fellowera'));
+  assert.ok(!files.get('index.html').includes(apex + 'latex/?lang=en'));
+  assert.ok(files.get('support/index.html').includes('id="local-processing"'));
+  for (const [language, tools] of Object.entries(localizedGuides)) {
+    for (const [id, guide] of Object.entries(tools)) {
+      const filename = canonicalToolHref(id, language).slice(2);
+      const page = files.get(filename);
+      assert.ok(page.includes('data-guide="' + id + '" data-language="' + language + '"'), filename);
+      assert.ok(page.includes('<h2>' + guide.labels.faq + '</h2>'), filename);
+      assert.ok(page.includes(guide.title.slice(0, 10)), filename);
+      assert.ok(!page.includes('Frequently asked questions'), filename);
+      for (const slug of guide.related) assert.ok(page.includes('href="' + canonicalToolHref(slug, language) + '"'), filename);
+      assert.ok(files.get('sitemap-' + language + '.xml').includes('<loc>' + apex + filename +
+        '</loc><lastmod>' + guide.updated + '</lastmod>'), filename);
+    }
+  }
   assert.equal(files.get('sitemap-priority.xml').match(/<lastmod>2026-12-16<\/lastmod>/gu).length, focus.length);
   const titles = new Set(), descriptions = new Set();
-  for (const url of focus.filter(url => url !== apex)) {
+  for (const url of focus.filter(url => url !== apex && url !== apex + 'latex-mcp/')) {
     const page = url === apex + 'latex/' ? workbenchHtml : files.get(url.slice(apex.length));
     const article = page.match(/<article class="reading-guide"[^>]*>([\s\S]*?)<\/article>/u)?.[1];
     assert.ok(article && article.match(/<h2>/gu).length >= 5 && article.includes('<summary>'), url);
+    const image = article.match(/<img src="([^"]+)" width="(\d+)" height="(\d+)" alt="([^"]+)" loading="lazy"/u);
+    assert.ok(image && image[4].length > 20, url);
+    const path = new URL(image[1], url).pathname;
+    assert.ok(path.startsWith('/images/guides/'), url);
+    const bytes = await readFile(new URL('../public' + path, import.meta.url));
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    assert.ok(bytes.length < 150000, path);
+    assert.ok(article.includes('support/#local-processing'), url);
     const count = article.replace(/<[^>]+>/gu, ' ').trim().split(/\s+/u).length;
     assert.ok(count >= (url.endsWith('/latex/') ? 700 : 420), url + ' ' + count);
     const title = page.match(/<title>([^<]+)<\/title>/u)[1];
@@ -2983,7 +3009,7 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
     assert.ok(title.length <= 65 && description.length >= 120 && description.length <= 155, url);
     titles.add(title); descriptions.add(description);
   }
-  assert.deepEqual([titles.size, descriptions.size], [20, 20]);
+  assert.deepEqual([titles.size, descriptions.size], [32, 32]);
   for (const html of files.values()) assert.doesNotMatch(html, /href="\.\.?\/en\.html[?#"]/u);
   assert.match(files.get('pdf-editor-en.html'), /<h1>Free Online PDF Editor<\/h1>/u);
   assert.match(files.get('pdf-editor.html'), /<h1>免费在线 PDF 编辑器<\/h1>/u);

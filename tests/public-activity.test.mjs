@@ -162,7 +162,7 @@ function discovery({ guest = true, offline = false, marker = true, navigator = {
   });
   const select = (length = 1, isTrusted = true) => listeners.get('change')?.({ type: 'change', isTrusted,
     target: { matches: () => true, files: { length, get 0() { throw new Error('file access'); } } } });
-  const open = (path = '/latex/?lang=en') => listeners.get('click')?.({ type: 'click', isTrusted: true,
+  const open = (path = '/latex/') => listeners.get('click')?.({ type: 'click', isTrusted: true,
     target: { closest: () => ({ href: origin + path, hasAttribute: () => false }) } });
   return { win, calls, select, open };
 }

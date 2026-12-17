@@ -3,16 +3,27 @@ import latex from '../src/app/guides/latex.js';
 import pdf from '../src/app/guides/pdf.js';
 import sheets from '../src/app/guides/sheets.js';
 import json from '../src/app/guides/json.js';
-import { canonicalToolHref } from '../src/app/web-locales.js';
+import organize from '../src/app/guides/pdf-organize.js';
+import convert from '../src/app/guides/pdf-convert.js';
+import more from '../src/app/guides/more-tools.js';
+import screenshots from '../src/app/guides/screens.js';
+import localized from '../src/app/guides/localized.js';
+import { canonicalToolHref, webLocale } from '../src/app/web-locales.js';
 
-export const guides = { ...latex, ...pdf, ...sheets, ...json };
+const english = { ...latex, ...pdf, ...sheets, ...json, ...organize, ...convert, ...more };
+
+export function guideFor(id, language) {
+  return language === 'en' ? english[id] : localized[language]?.[id];
+}
 
 // Build only. The browser reuses this page's article without downloading any of the other guides.
-export function ReadingGuide({ id, copy }) {
-  const { sections, faq, related, sample } = guides[id];
+export function ReadingGuide({ id, copy, language = 'en' }) {
+  const { sections, faq, related, sample, labels, image = screenshots[id] } = guideFor(id, language);
   const editor = id === 'latex-editor';
-  return <article className="reading-guide" id={editor ? 'latex-quick-guide' : 'tool-guide'} data-guide={id} lang="en">
-    {sections.map(({ heading, paragraphs, steps, example }) =>
+  const base = editor ? '../' : './';
+  return <article className="reading-guide" id={editor ? 'latex-quick-guide' : 'tool-guide'}
+    data-guide={id} data-language={language} lang={webLocale(language).tag}>
+    {sections.map(({ heading, paragraphs, steps, example }, index) =>
       <section key={heading} id={example && sample ? 'example' : undefined}>
         <h2>{heading}</h2>
         {paragraphs.map(line => <p key={line}>{line}</p>)}
@@ -21,18 +32,26 @@ export function ReadingGuide({ id, copy }) {
         {sample && example && <div className="guide-sample"><span data-open-example="" />
           <a href={'./' + sample.file} download="">{sample.label}</a>
         </div>}
+        {index === 0 && language === 'en' && image &&
+          <figure><img src={base + 'images/guides/' + id + '.webp'} width={image.width} height={image.height}
+            alt={image.alt} loading="lazy" decoding="async" /></figure>}
       </section>)}
     <section>
-      <h2>Frequently asked questions</h2>
+      <h2>{labels?.faq ?? 'Frequently asked questions'}</h2>
       {faq.map(([question, answer]) => <details key={question}>
         <summary>{question}</summary><p>{answer}</p>
       </details>)}
     </section>
-    <nav aria-label="Further reading">
-      {related.map(slug => <a key={slug} href={(editor ? '../' : './') + canonicalToolHref(slug, 'en').slice(2)}>
+    <nav aria-label={labels?.related ?? 'Further reading'}>
+      {related.map(slug => <a key={slug} href={base + canonicalToolHref(slug, language).slice(2)}>
         {copy.tools[slug][0]}
       </a>)}
-      {id.startsWith('latex-') && <a href={(editor ? '../' : './') + 'latex-package-compatibility.html'}>Check supported LaTeX packages</a>}
+      {id.startsWith('latex-') && <>
+        <a href={base + 'latex-package-compatibility.html'}>Check supported LaTeX packages</a>
+        <a href={base + 'latex-mcp/'}>Connect an AI client to a LaTeX project with MCP</a>
+      </>}
+      {language === 'en' ? <a href={base + 'support/#local-processing'}>How to check local file processing</a>
+        : <a href={base + 'privacy/'} hrefLang="en">{labels.privacy}</a>}
     </nav>
   </article>;
 }

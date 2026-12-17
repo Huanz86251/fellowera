@@ -21,6 +21,17 @@
       <p class="note">Leave out passwords, sign-in codes, tokens, invitation links and unpublished files. Crop or redact personal details in screenshots.</p>
     </div>
 
+    <h2 id="local-processing">Check what leaves your browser</h2>
+    <p>Try a small experiment with the <a href="../csv-to-excel-en.html#example">sample delivery records</a>. It includes two identifiers that look like the same number, <code>0017</code> and <code>17</code>. You can check both the exported spreadsheet and the network activity without using a private file.</p>
+    <ol>
+      <li>Download the sample CSV. Open your browser’s developer tools, choose <strong>Network</strong> and clear the request list. Keep recording on and leave all request types visible.</li>
+      <li>In the converter, open the downloaded CSV and choose <strong>Download export</strong>. In the workbook, check that cells A2 and A3 still show <code>0017</code> and <code>17</code> as separate text values.</li>
+      <li>Inspect the outgoing request headers and payloads. You may see requests for program files and a signal that the file picker was used. The conversion should send neither the file name nor the rows. The workbook is created in the browser.</li>
+      <li>For a second check, set the Network panel to <strong>Offline</strong> after the first export. Keep the same sheet open. Double-click B3, change <code>8 Station Road</code> to <code>9 Station Road</code> and choose <strong>Apply cell edit</strong>. Choose <strong>Export table</strong>, select Excel (XLSX) and choose <strong>Download export</strong>. Check B3 in the second workbook, then restore the network setting. Opening a new file or refreshing may need a connection.</li>
+    </ol>
+    <p>This checks one local workflow. Other tools can fetch additional components on first use. Saving an online project sends its files to FellowEra. An authorised AI client can read shared material under its permissions. See the <a href="../privacy/">privacy policy</a> for those data flows.</p>
+    <p>FellowEra is an open-source project. You can <a href="https://github.com/Huanz86251/fellowera">inspect the code</a> and <a href="https://github.com/Huanz86251/fellowera/commits/main/">review recent changes</a>. If you find unexpected behaviour, send us reproduction steps using sample data. Never send a raw network log containing account or file details.</p>
+
     <h2 id="connect">Connect an AI client</h2>
     <p><a href="../latex-mcp/"><strong>FellowEra LaTeX MCP guide</strong></a> · Watch the captioned walkthrough, practise with a sample paper and look up <a href="../latex-mcp/#tools">all MCP tools</a>.</p>
     <p>In a client that supports remote MCP servers, add <strong>FellowEra LaTeX</strong> using this server address and choose OAuth if prompted.</p>

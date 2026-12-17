@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { mcpGuideLabel, mcpGuidePath, privacyPolicyLabel, privacyPolicyPath, publicInfoPaths, publicInfoLabels } from '../src/app/privacy-policy.js';
-import { guides, ReadingGuide } from './reading-guides.jsx';
+import { guideFor, ReadingGuide } from './reading-guides.jsx';
 import { StaticToolEntry } from '../src/app/ToolDiscovery.jsx';
 import { baseToolCopy, siteBrand, siteName, toolPageMetadata, validateToolCopy } from '../src/app/tool-copy.js';
 import { toolPages } from '../src/app/tool-pages.js';
@@ -97,7 +97,8 @@ function websiteMarkup(site, name) {
     alternateName: name,
     url,
     ...(url === apexSite && { publisher: { '@type': 'Organization', '@id': url + '#publisher',
-      name: siteBrand, url, logo: new URL('favicon.svg', url).href } }),
+      name: siteBrand, url, logo: new URL('favicon.svg', url).href,
+      sameAs: ['https://github.com/Huanz86251/fellowera'] } }),
     inLanguage: webLocales.map(({ tag }) => tag),
   };
   return jsonLd(data);
@@ -167,7 +168,7 @@ function socialTags(site, canonical, locale, title, description) {
 
 function localizedLatexHtml(html, locale, copy, site, accountEnabled) {
   const { heading, summary, access, scriptsRequired } = publicLatexCopy(locale.id, { accountEnabled });
-  const guide = locale.id === defaultWebLocale && guides['latex-editor'];
+  const guide = guideFor('latex-editor', locale.id);
   const title = guide ? guide.title : heading + ' | ' + siteBrand;
   const description = guide ? guide.description : summary;
   const href = (id) => new URL(publicLatexPath(id), site).href;
@@ -216,7 +217,7 @@ function localizedLatexHtml(html, locale, copy, site, accountEnabled) {
 }
 
 function metadata(id, locale, copy, { site, website, accountPreview, name, apexRelease }) {
-  const { title, description } = (apexRelease && locale.id === 'en' && guides[id]) || toolPageMetadata(id, copy);
+  const { title, description } = (apexRelease && guideFor(id, locale.id)) || toolPageMetadata(id, copy);
   const tags = [
     '<meta name="description" content="' + escapeMarkup(description) + '">',
     '<meta property="og:site_name" content="' + escapeMarkup(name) + '">',
@@ -247,8 +248,8 @@ function toolHtml(template, { id, locale }, copy, options) {
   const { accountPreview, publicAccount, latexWorkbench } = options;
   const staticAccountPath = publicAccount ? './latex/?' + new URLSearchParams({ view: 'account', lang: locale.id }) : undefined;
   const body = renderToStaticMarkup(createElement(StaticToolEntry, { id, locale, copy, accountEnabled: accountPreview || publicAccount,
-    latexWorkbench, staticAccountPath, article: options.apexRelease && locale.id === 'en' && guides[id]
-      ? createElement(ReadingGuide, { id, copy }) : undefined }));
+    latexWorkbench, staticAccountPath, article: options.apexRelease && guideFor(id, locale.id)
+      ? createElement(ReadingGuide, { id, copy, language: locale.id }) : undefined }));
   const tool = id ? ' data-tool="' + id + '"' : '';
   return template.replace('<html lang="zh-CN">', '<html lang="' + locale.tag + '" dir="' + locale.dir + '">')
     .replace('<!-- strata:metadata -->', () => metadata(id, locale, copy, options))
@@ -302,17 +303,22 @@ function buildSitemaps(site, apexRelease) {
     ' xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + rows.join('\n') + '\n</' + tag + '>\n';
   const loc = path => '<loc>' + escapeMarkup(new URL(path, site)) + '</loc>';
   // These dates refer to reviewed content revisions, never the build time.
-  function add(path, language, changed = false) {
-    const row = '  <url>' + loc(path) + (apexRelease && changed ? '<lastmod>2026-12-16</lastmod>' : '') + '</url>';
+  function add(path, language, updated) {
+    const row = '  <url>' + loc(path) + (apexRelease && updated ? '<lastmod>' + updated + '</lastmod>' : '') + '</url>';
     all.push(row);
     groups.get(language).push(row);
   }
   for (const { id, locale } of entries) {
-    const priority = locale.id === 'en' && (!id || guides[id]);
-    add(canonicalToolHref(id, locale.id), priority ? 'priority' : locale.id, priority);
+    const guide = guideFor(id, locale.id);
+    const priority = locale.id === defaultWebLocale && (!id || guide);
+    add(canonicalToolHref(id, locale.id), priority ? 'priority' : locale.id,
+      guide?.updated ?? (priority ? '2026-12-16' : undefined));
   }
-  add(latexPath, 'priority', true);
-  for (const path of publicInfoPaths) add(path, 'en', path === 'privacy/');
+  add(latexPath, 'priority', '2026-12-16');
+  for (const path of publicInfoPaths) {
+    const updated = [privacyPolicyPath, 'support/', mcpGuidePath].includes(path) ? '2026-12-16' : undefined;
+    add(path, path === mcpGuidePath ? 'priority' : 'en', updated);
+  }
   if (apexRelease) {
     for (const { id } of webLocales) if (id !== defaultWebLocale) add(publicLatexPath(id), id);
     for (const [file, id] of packageReports) add(file, id);

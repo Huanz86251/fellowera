@@ -432,7 +432,7 @@ function ReservedAction({ icon: Icon, variant = '', className = '', children }) 
 // including open questions and text selected before the app finished loading.
 const initialArticle = typeof document !== 'undefined' && document.querySelector('#root .tool-landing > div > #tool-guide');
 function PageGuide({ id, locale, article, controls, page }) {
-  const node = locale.id === 'en' && initialArticle?.dataset?.guide === id && initialArticle;
+  const node = initialArticle && locale.id === initialArticle.dataset.language && initialArticle.dataset.guide === id && initialArticle;
   const mount = useRef(null);
   React.useLayoutEffect(() => {
     if (!node || !mount.current) return;

@@ -141,7 +141,8 @@ function DelimitedPreviewDialog({ request, close }) {
 }
 
 const articleMeta = typeof document !== 'undefined' && document.querySelector('#root #tool-guide') && {
-  id: document.getElementById('root').dataset.tool, title: document.title,
+  id: document.getElementById('root').dataset.tool, language: document.getElementById('root').dataset.language,
+  title: document.title,
   description: document.head.querySelector('meta[name="description"]')?.content,
 };
 
@@ -150,7 +151,7 @@ export function App({ toolId, initialLocale, initialCopy, languageSuggestion }) 
   const switchNumber = useRef(0);
   useLayoutEffect(() => {
     const { document } = window;
-    const { title, description } = articleMeta && articleMeta.id === toolId && locale.id === 'en'
+    const { title, description } = articleMeta && articleMeta.id === toolId && locale.id === articleMeta.language
       ? articleMeta : toolPageMetadata(toolId, copy);
     document.documentElement.lang = locale.tag;
     document.documentElement.dir = locale.dir;

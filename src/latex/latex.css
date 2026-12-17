@@ -2334,6 +2334,8 @@ dialog.latex-report-dialog { width: min(552px, calc(100% - 28px)); }
 }
 .latex-landing .latex-dialog-form { width: min(100%, 400px); }
 .latex-landing h1 { text-align: center; }
+.latex-landing-guide { padding-inline: clamp(16px, 4vw, 40px); }
+.latex-landing-guide .reading-guide { margin-block-start: 0; }
 .latex-landing-intro { max-inline-size: 42rem; text-align: center; }
 .latex-landing-intro p + p { margin-block-start: 6px; }
 .latex-landing-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 20px; }

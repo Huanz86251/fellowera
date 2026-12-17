@@ -3,6 +3,10 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { excelRangePdfSectionId, splitBookmarkSectionId, toolGroupHeadingId, toolPages } from '../../src/app/tool-pages.js';
 import { baseToolCopy, jsonlColumnExportStep, pdfTextExportStep, validateToolCopy } from '../../src/app/tool-copy.js';
 import { privacyPolicyPath, publicInfoPaths } from '../../src/app/privacy-policy.js';
+import localizedGuides from '../../src/app/guides/localized.js';
+import organizeGuides from '../../src/app/guides/pdf-organize.js';
+import convertGuides from '../../src/app/guides/pdf-convert.js';
+import moreGuides from '../../src/app/guides/more-tools.js';
 import latexGuides from '../../src/app/guides/latex.js';
 import pdfGuides from '../../src/app/guides/pdf.js';
 import sheetGuides from '../../src/app/guides/sheets.js';
@@ -40,8 +44,8 @@ const toolUrl = (id, language = 'en') => toolHref(id, language);
 const apexPublicRelease = process.env.STRATA_PUBLIC_RELEASE === '1' &&
   process.env.STRATA_SITE_URL?.trim().replace(/\/?$/u, '/') === 'https://fellowera.com/';
 const latexEntryOptions = { accountEnabled: apexPublicRelease && process.env.FELLOWERA_PUBLIC_ACCOUNT === '1' };
-const englishGuides = { ...latexGuides, ...pdfGuides, ...sheetGuides, ...jsonGuides };
-const publicGuide = (id, language) => apexPublicRelease && language === 'en' ? englishGuides[id] : undefined;
+const englishGuides = { ...latexGuides, ...pdfGuides, ...sheetGuides, ...jsonGuides, ...organizeGuides, ...convertGuides, ...moreGuides };
+const publicGuide = (id, language) => apexPublicRelease && (language === 'en' ? englishGuides[id] : localizedGuides[language]?.[id]);
 const siteName = 'fellowera.com';
 const workbenchBase = apexPublicRelease ? 'https://fellowera.com/latex/' : './latex/';
 const workbenchHref = (language, query = '') => latexWorkbenchHref(language, new URLSearchParams(query.slice(1)).get('view'), workbenchBase);
@@ -162,12 +166,12 @@ async function expectPageMetadata(page, id, language) {
   }
 }
 
-async function expectGuideArticle(page, id) {
-  const { sections, faq } = englishGuides[id];
+async function expectGuideArticle(page, id, language = 'en') {
+  const { sections, faq, labels } = publicGuide(id, language);
   const article = page.locator(id === 'latex-editor' ? '#latex-quick-guide' : '#tool-guide');
   await expect(article).toHaveAttribute('data-guide', id);
-  await expect(article).toHaveAttribute('lang', 'en');
-  await expect(article.locator('h2')).toHaveText([...sections.map(section => section.heading), 'Frequently asked questions']);
+  await expect(article).toHaveAttribute('lang', webLocales.find(locale => locale.id === language).tag);
+  await expect(article.locator('h2')).toHaveText([...sections.map(section => section.heading), labels?.faq ?? 'Frequently asked questions']);
   await expect(article.locator('details summary')).toHaveText(faq.map(([question]) => question));
   await expect(article.locator('details p')).toHaveText(faq.map(([, answer]) => answer));
 }
@@ -787,7 +791,7 @@ test.describe('public tool discovery without JavaScript', () => {
         await expect(page.locator('html')).toHaveAttribute('dir', locale.dir);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
         await expectPageMetadata(page, tool, language);
-        if (publicGuide(tool, language)) await expectGuideArticle(page, tool);
+        if (publicGuide(tool, language)) await expectGuideArticle(page, tool, language);
         else await expect(page.locator('#tool-guide')).toHaveCount(0);
         const tr = textFor(language);
         await expect(page.locator('.tool-instructions li')).toHaveText(steps.map(step => expectedLatexStep(tool, step, tr)));
@@ -1300,6 +1304,35 @@ test('retains English guide metadata and content after each public tool opens', 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(copies.get('en').tools[id][0]);
     await expectGuideArticle(page, id);
   }
+});
+
+test('keeps translated articles in their own language after startup', async ({ page }) => {
+  test.skip(!apexPublicRelease, 'Requires the public apex build.');
+  test.setTimeout(90_000);
+  for (const [language, tools] of Object.entries(localizedGuides)) {
+    for (const id of Object.keys(tools)) {
+      await page.goto(toolUrl(id, language));
+      await expect(page.locator('.static-tool-shell')).toHaveCount(0);
+      await expectPageMetadata(page, id, language);
+      await expectGuideArticle(page, id, language);
+    }
+  }
+});
+
+test('keeps one copy of the public editor guide when opening and closing the reader', async ({ page }) => {
+  test.skip(!apexPublicRelease, 'Requires the public apex build.');
+  await page.goto('./latex/');
+  const gallery = page.locator('dialog.latex-template-dialog');
+  await expect(gallery).toBeVisible();
+  await expectGuideArticle(page, 'latex-editor');
+  await gallery.getByRole('button', { name: 'LaTeX editor guide' }).click();
+  await expect(page.locator('dialog.latex-editor-guide #latex-quick-guide')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(gallery).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(gallery).toHaveCount(0);
+  await expect(page.locator('.latex-landing-guide #latex-quick-guide')).toBeVisible();
+  await expectGuideArticle(page, 'latex-editor');
 });
 
 test('keeps localized apex navigation on-site and opens the public editor on the apex', async ({ page, context, baseURL }) => {
