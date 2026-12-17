@@ -1,7 +1,10 @@
 ---
 name: Report a problem
 about: Show us where a document workflow became difficult
-title: ""
+title: ''
+labels: ''
+assignees: ''
+
 ---
 
 **What were you trying to do?**

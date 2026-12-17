@@ -1,7 +1,10 @@
 ---
 name: Improve a translation or font
 about: Suggest a better phrase or show a character that does not display correctly
-title: ""
+title: ''
+labels: ''
+assignees: ''
+
 ---
 
 **Language or region and the tool you opened**
