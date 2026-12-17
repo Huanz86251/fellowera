@@ -35,7 +35,8 @@ import { overleafArchivePlan } from './overleafImport.js';
 import { publicLatexAccountHref, publicLatexAccountLabel } from './public-entry.js';
 import { EditorGuideDialog, editorGuideLabel } from './LatexHelp.jsx';
 import { Workbench } from './Workbench.jsx';
-import { TemplateGallery } from './TemplateGallery.jsx';
+import { suggestedTitle, TemplateGallery } from './TemplateGallery.jsx';
+import { lessonSlugs } from './lesson-slugs.js';
 import { useEditorTourPreference } from './useEditorTourPreference.js';
 import { compileRetainedVersion, RetainedCompilerContext } from './useCompile.js';
 import { readViewPreferences } from './viewPreferences.js';
@@ -158,6 +159,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
   const notice = reportedNotice?.source === 'room-recovery-failed'
     ? { ...reportedNotice, text: roomOverlapMessages(locale).failed } : reportedNotice;
   const [failure, setFailure] = useState('');
+  const [lessonRetry, setLessonRetry] = useState(null);
   const [, update] = useState(0);
   const requestedDraftStorage = useRef(false);
   function retainLocalDrafts() {
@@ -203,7 +205,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
     setCatalog(target?.projectId && target.checkpointOwner ? { kind, target } : kind);
   }
   const projectListNotice = reportedNotice?.source === 'project-list-import' || reportedNotice?.source === 'project-list-open';
-  const tourEligible = Boolean(visibleSession && !pausedReload && !openRoom && !rememberedRoom(visibleSession.id) &&
+  const tourEligible = Boolean(visibleSession && openedDraft?.importOrigin !== 'lesson' && !pausedReload && !openRoom && !rememberedRoom(visibleSession.id) &&
     !activeDraft?.sharedLinkCopy && !activeDraft?.sharedGuestRoom && !accountRoom?.project.sharedAccess &&
     (!accountRoom || ['owner', 'editor'].includes(accountRoom.project.role)));
   const editorTourPreference = useEditorTourPreference(tourEligible, accountProjectsEnabled);
@@ -276,6 +278,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
     setCatalog(false);
     dismissImport();
     setFailure('');
+    setLessonRetry(null);
     if (selected.reviewEvidenceUnavailable) report(selected.reviewEvidence.length ?
       t('随稿证据已打开。此浏览器未能保留证据，请保存原审阅 ZIP。', 'Manuscript evidence is open. Keep the review ZIP because this browser could not retain the evidence.') :
       t('项目已打开。随稿证据无法读取，请核对原审阅 ZIP。', 'The project opened. Check the review ZIP because its manuscript evidence could not be read.'), true);
@@ -561,9 +564,44 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
     setCatalog('templates');
   }
 
+  async function openLesson(entry, slug, signal) {
+    const revision = request.current;
+    const retry = { href: entry.href, lesson: new URL('../learn/latex/' + slug + '/', entry).pathname };
+    const failed = () => setLessonRetry(retry);
+    try {
+      // Consume the launch once. A reload must resume the edited draft, not import another copy.
+      entry.searchParams.delete('lesson');
+      history.replaceState(history.state, '', entry);
+      const response = await fetch(retry.lesson + 'project.zip', {
+        mode: 'same-origin', credentials: 'omit', redirect: 'error',
+        signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
+      });
+      if (!response.ok) throw new Error('Lesson ZIP unavailable.');
+      const { files, main } = await openProjectArchive(new File([await response.blob()], slug + '.zip'));
+      if (main !== 'main.tex') throw new Error('Missing lesson source.');
+      if (signal.aborted || revision !== request.current) return;
+      const name = slug === 'figures-tables' ? 'Figures and Tables' : slug === 'ai-review' ? 'AI Review'
+        : slug.replaceAll('-', ' ').replace(/\b[a-z]/g, letter => letter.toUpperCase());
+      const title = suggestedTitle('Lesson · ' + name, projects().filter(item => !privateRoomDraft(item)));
+      // Use the same fresh local session as a manual import, never the previous project or room.
+      await open(undefined, { title, files, main, engine: importedProjectEngine(files, main) },
+        null, failed, signal, { importOrigin: 'lesson', compileOnOpen: true });
+    } catch {
+      if (!signal.aborted && revision === request.current) failed();
+    } finally {
+      if (!signal.aborted) setRestoring(false);
+    }
+  }
+
   async function openLocal(requestedView, signal = AbortSignal.timeout(30_000)) {
     const entry = new URL(location.href);
     const query = entry.searchParams;
+    const lesson = query.get('lesson');
+    if (entry.pathname.endsWith('/latex/') && lessonSlugs.includes(lesson) && query.getAll('lesson').length === 1 &&
+        !query.has('view') && !query.has('project') && !query.has('account-status') && !query.has('invite-status') &&
+        !entry.hash && !invitation && !projectInvitation && !directAccess) {
+      return openLesson(entry, lesson, signal);
+    }
     // An account-only return needs a stable account dialog, never a project or template picker underneath it.
     if (['export', 'account-closure'].includes(requestedView) && accountProjectsEnabled && !entry.hash && !query.has('project') && !projectInvitation && !directAccess) {
       setRestoring(false);
@@ -1263,6 +1301,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
     </button>}
     {openSharedProject ? <Button onClick={openSharedProject}>{t('打开共享项目', 'Open shared project')}</Button>
       : <a href={publicAccountLink.href}>{publicAccountLink.label}</a>}
+    {entryCopy && localeId === 'en' && <a href="../learn/latex/">Learn LaTeX</a>}
     {entryCopy && <a href={'../' + mcpGuidePath} lang="en" hrefLang="en">{mcpGuideLabel(localeId)}</a>}
     {entryCopy && <a href={'../' + privacyPolicyPath} hrefLang="en">{privacyPolicyLabel(localeId)}</a>}
     {entryCopy && publicInfoLabels(localeId).map(({ path, label }) =>
@@ -1314,6 +1353,11 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
           {catalog !== 'templates' && catalog !== 'projects' && publicLinks}
         </div>}
         {(notice?.error || failure) && <p role="alert">{notice?.error ? notice.text : failure}</p>}
+        {lessonRetry && <>
+          <p role="alert">{t('无法打开本机项目。', 'Could not open the local project.')}</p>
+          <Button onClick={() => location.replace(lessonRetry.href)}>{t('重试', 'Retry')}</Button>
+          <a lang="en" href={lessonRetry.lesson}>Back to the lesson</a>
+        </>}
         {lastDraftAccess === 'unavailable' && <>
           <p role="status">{t('账号服务暂时不可用，请重试。', 'The account service is temporarily unavailable. Try again.')}</p>
           <Button onClick={startLocalRestore}>{t('重试', 'Retry')}</Button>

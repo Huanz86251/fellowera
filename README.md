@@ -4,7 +4,7 @@
 
 FellowEra brings a LaTeX editor, a PDF reader, spreadsheet and JSON tools, and a diagram editor into the browser. You can work with local files on your own. For a shared cloud project, invite a collaborator or connect an AI assistant to the projects you choose.
 
-[Open FellowEra](https://fellowera.com/) · [Try the LaTeX editor](https://fellowera.com/latex/) · [Watch the captioned walkthrough](https://fellowera.com/latex-mcp/) · [Contribute](CONTRIBUTING.md)
+[Open FellowEra](https://fellowera.com/) · [Learn LaTeX with seven projects](https://fellowera.com/learn/latex/) · [Try the LaTeX editor](https://fellowera.com/latex/) · [Watch the captioned walkthrough](https://fellowera.com/latex-mcp/) · [Contribute](CONTRIBUTING.md)
 
 ## Try one sentence
 

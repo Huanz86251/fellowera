@@ -47,6 +47,7 @@ export function ReadingGuide({ id, copy, language = 'en' }) {
         {copy.tools[slug][0]}
       </a>)}
       {id.startsWith('latex-') && <>
+        {language === 'en' && <a href={base + 'learn/latex/'}>Learn LaTeX with practice projects</a>}
         <a href={base + 'latex-package-compatibility.html'}>Check supported LaTeX packages</a>
         <a href={base + 'latex-mcp/'}>Connect an AI client to a LaTeX project with MCP</a>
       </>}

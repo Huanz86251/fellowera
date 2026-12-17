@@ -70,3 +70,23 @@ Use the site verification files issued for the domain. Never put a provider API 
 Before publishing, check the staged public and pilot versions, verify the two files against their originals, and confirm the account API origin. Test the staging code locally with `node --test tests/cloudflare-release.test.mjs tests/cloudflare-readback.test.mjs tests/public-activity.test.mjs`.
 
 For account service email configuration and delivery limits, see [Deploy transactional email](DEPLOYMENT.md).
+
+## Maintaining the English LaTeX lessons
+
+The syllabus at `/learn/latex/` and individual lesson pages are static HTML.
+Edit the article fragments in `learn/<slug>/lesson.html` and the original projects beside them.
+The syllabus titles, links and navigation come from `tools/latex-learn.mjs`.
+Register new slugs in `src/latex/lesson-slugs.js` so only known course projects can be launched.
+The learner opens a new local project. The launcher removes the selector from the URL
+so refreshing the tab resumes the edited project.
+
+Run `python3 tools/build-latex-lessons.py` with TeX Live (pdfLaTeX and BibTeX) and
+Poppler (pdftoppm and pdftotext) to regenerate the tracked downloads and previews.
+The garden chart is typeset separately from chart.tex. Check the chart, page breaks
+and bibliography in the PDFs, then check the exercises against the edited files.
+No TeX installation is needed for a regular site build.
+
+With the Vite server running and the browser TeX runtime installed, run
+`STRATA_LATEX_TEST_URL=http://127.0.0.1:5173/ npx playwright test -c tests/latex/playwright.config.js learning-center.spec.js lesson-launch.spec.js`
+using the actual Vite port. These exercises compare exported PDFs with the reference text,
+check visual editing and citation insertion, and cover failed imports and local draft recovery.

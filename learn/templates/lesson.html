@@ -1,0 +1,39 @@
+<h2>Start with a result you can check</h2>
+<p>A lab partner corrects one stopwatch reading. The table changes, the PDF looks fine, and the period printed below it is now wrong. You’ll make that mistake on purpose, fix it, then turn the report into a blank form for the next group.</p>
+<p>Choose <strong>Open in editor</strong>. Wait for the PDF or click <strong>Compile</strong>. Look for a single page headed “Timing a pendulum”. Three fictional measurements appear in the table. The displayed calculation ends in 1.00 s.</p>
+
+<h2>Find the three moving parts</h2>
+<p>In the project sidebar, expand <code>sections</code>. The folder structure matters when you share this project.</p>
+<pre><code>main.tex
+sections/
+  readings.tex
+  report.tex</code></pre>
+<ul>
+  <li><code>main.tex</code> sets the page design. Change <code>Lab group 4</code> to <code>Lab group 7</code> in the definition of <code>\labAuthor</code>. Compile and check the top right corner.</li>
+  <li><code>sections/readings.tex</code> gives each measurement a short name. The line <code>\newcommand{\trialC}{9.9}</code> tells LaTeX to print 9.9 wherever the report uses <code>\trialC</code>.</li>
+  <li><code>sections/report.tex</code> contains the question, method, table and limits. Look for <code>\cycles</code> in the method, table and equation. Changing its definition once updates all three.</li>
+</ul>
+<p>Follow the two <code>\input</code> lines in <code>main.tex</code>. Each reads a file at that exact spot, much like pasting its contents there. The readings come first so their names are defined by the time the report uses them. Keep <code>main.tex</code> as the main document even when you’re editing a different file.</p>
+
+<h2>Correct the stopwatch reading</h2>
+<ol>
+  <li>In <code>readings.tex</code>, change only trial C from <code>9.9</code> to <code>10.5</code>. Leave trial A alone. The table heading supplies the unit, so enter just the number.</li>
+  <li>Compile. Trial C should read 10.5, yet the equation still ends in 1.00 s. The commands store values exactly as you typed them. Nothing in the file calculates an average.</li>
+  <li>Each trial timed ten complete cycles. Work out the mean of the three times, then the time for one cycle. Which two other definitions need to change?</li>
+</ol>
+<details>
+  <summary>Check the arithmetic and the corrected source</summary>
+  <p>The times add up to 30.6 s. Divide by three trials to get 10.2 s, then by ten cycles to get 1.02 s. In <code>readings.tex</code>, replace the last two lines with these definitions.</p>
+  <pre><code>\newcommand{\meanTime}{10.2}
+\newcommand{\periodSecs}{1.02}</code></pre>
+  <p>Compile again. Check the sentence below the table and the numerator of the fraction. Both should show 10.2 s.</p>
+</details>
+
+<h2>Keep a blank copy for next week</h2>
+<ol>
+  <li>Choose <strong>File → Download source ZIP</strong>. Rename the download <code>pendulum-worked.zip</code> so you can return to this calculation. Use <strong>File → Download PDF</strong> for a reading copy.</li>
+  <li>In <code>main.tex</code>, change the group name to “Group name” and replace the fictional data notice with “Fill in the measurements before submission.”</li>
+  <li>Replace each of the seven numbers in <code>readings.tex</code> with a short printed line. For example, the entire trial C definition becomes <code>\newcommand{\trialC}{\rule{2em}{0.4pt}}</code>. Keep the nested braces.</li>
+  <li>Compile and check for blanks in the question, method, table and equation. Download the source ZIP again and name this copy <code>pendulum-master.zip</code>.</li>
+</ol>
+<p>Test the handoff with <strong>File → Open ZIP / .tex</strong>. Choose the master ZIP and compile. A missing <code>sections/readings.tex</code> usually means someone sent only <code>main.tex</code> or flattened the folders. For the next lab, open the intact archive, revise the method to match what you actually did and save the new work under a different name.</p>

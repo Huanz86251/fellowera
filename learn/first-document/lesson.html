@@ -1,0 +1,32 @@
+<h2>Make a page from a field note</h2>
+<p>Imagine you’re keeping the log for a bird survey. You have ten minutes of observations, a count and one detail to correct. Open the project above. The editor makes a local copy. If you already have a ZIP from a classmate, you can use <strong>File → Open ZIP / .tex</strong> instead.</p>
+<p>On a wide screen, <code>main.tex</code> opens on the left and a PDF appears on the right. Give the first build a moment to load its typesetting files. Choose <strong>Compile</strong> if the preview hasn’t started. Check for the title “Swifts over the old mill” and two numbered sections. On a narrow screen, switch between the source and preview views.</p>
+
+<h2>Change the title at its source</h2>
+<p>The opening lines separate the information about your paper from the point where it appears on the page.</p>
+<pre><code>\documentclass[11pt]{article}
+\title{Swifts over the old mill}
+\author{Field notebook}
+\date{12 June}
+\begin{document}
+\maketitle</code></pre>
+<p>The <code>article</code> class supplies a layout. The optional <code>11pt</code> sets the base type size. The next three commands store the title, author and date. Everything before <code>\begin{document}</code> is the <em>preamble</em>. The command <code>\maketitle</code> takes those stored values and prints them together.</p>
+<ol>
+  <li>On line 2, replace just the words between the braces with <strong>Swifts above Mill Bridge</strong>. Keep both braces.</li>
+  <li>Replace <code>Field notebook</code> with your name. Choose <strong>Compile</strong> and check both changes in the PDF.</li>
+  <li>Try <code>\date{}</code>. Compile again. The empty braces suppress the date. Removing the entire command would let this class insert today’s date. Put <code>12 June</code> back for the field record.</li>
+</ol>
+
+<h2>Edit a sentence in the PDF</h2>
+<p>Your partner’s notebook gives the time as sunset. On the right, click once in “We counted eight swifts at dusk.” In the small editor, replace <em>dusk</em> with <em>sunset</em>. Leave the period in place.</p>
+<figure><a href="inline-edit.png" target="_blank" rel="noopener"><img loading="lazy" src="inline-edit.png" width="1440" height="900" alt="Source line 9 still says dusk while the PDF editor shows sunset and a green checkmark."></a><figcaption>Before you apply the change, the source still says “dusk”. Open the screenshot for a larger view.</figcaption></figure>
+<p>Choose the checkmark, <strong>Apply and recompile</strong>. After the build, read line 9 on the left. It should now say “We counted eight swifts at sunset.” You changed the manuscript itself. Click again, select “eight” and try the bold button. Press <kbd>Esc</kbd> to cancel that experiment.</p>
+<aside><p><strong>No text box?</strong> Start with a current PDF. Try the plain sentence under Observation. The editor needs to trace the words back to one place in the source. For a generated title, a page number or text built by several commands, edit the source directly.</p></aside>
+
+<h2>Add a section of your own</h2>
+<p>Just before <code>\end{document}</code>, add a heading and a question. Leave a blank line before the heading.</p>
+<pre><code>\section{Next visit}
+Can we see the chimney from the east bank?</code></pre>
+<p>After compilation, look for section 3. Move these two lines above the second section and compile again. LaTeX updates the numbers. A blank line begins a new paragraph, while a single line break in ordinary prose usually behaves like a space.</p>
+<details><summary>How would you make the question an unnumbered note?</summary><p>Use <code>\section*{Next visit}</code>. The star removes the number. The next numbered section resumes where the earlier sequence left off.</p></details>
+<p>Finish with <strong>File → Download PDF</strong> for your partner and <strong>File → Download source ZIP</strong> for yourself. The ZIP is the copy to reopen for the next survey.</p>

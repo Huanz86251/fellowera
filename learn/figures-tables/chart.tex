@@ -1,0 +1,28 @@
+% Build the original plot for counts.png separately from the lesson project.
+\documentclass{article}
+\usepackage{xcolor}
+\pdfhorigin=0pt
+\pdfvorigin=0pt
+\setlength{\oddsidemargin}{0pt}
+\setlength{\topmargin}{0pt}
+\setlength{\headheight}{0pt}
+\setlength{\headsep}{0pt}
+\setlength{\textwidth}{308pt}
+\pagestyle{empty}
+\definecolor{ink}{HTML}{174E44}
+\definecolor{bar}{HTML}{328779}
+\newcommand{\row}[3]{%
+  \put(0,#1){\makebox(48,12)[r]{#2}}%
+  \put(56,#1){\color{bar}\rule{\dimexpr 34pt*#3\relax}{12pt}}%
+  \put(\numexpr 62+34*#3\relax,#1){\makebox(16,12)[l]{\textbf{#3}}}%
+}
+\begin{document}
+\pdfpagewidth=308pt
+\pdfpageheight=106pt
+\noindent\sffamily\color{ink}\begin{picture}(308,100)
+  \put(56,80){\textbf{Mean butterflies per observer}}
+  \row{55}{Gate}{3}
+  \row{32}{Pond}{6}
+  \row{9}{Bench}{5}
+\end{picture}
+\end{document}

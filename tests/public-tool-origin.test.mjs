@@ -17,6 +17,7 @@ import projectSearchCopy from '../src/latex/project-search-copy.json' with { typ
 import { publicLatexCopy } from '../src/latex/public-entry.js';
 import { latexShortcutText } from '../src/latex/shortcuts.js';
 import { findPdfTools } from '../src/pdf/tool-catalog.js';
+import { learningPaths } from '../src/latex/lesson-slugs.js';
 import { isIndexableTool } from '../tools/search-index.js';
 import pdfStart from '../src/app/guides/pdf-start.js';
 import diagramStart from '../src/app/guides/diagram-start.js';
@@ -2915,9 +2916,9 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
   const publicPaths = [null, ...Object.keys(toolPages)].flatMap(id => webLocales
     .filter(locale => isIndexableTool(id, locale.id)).map(locale => new URL(canonicalToolHref(id, locale.id), apex).href));
   assert.equal(publicPaths.length, 297);
-  assert.equal(names(files).length, 339);
+  assert.equal(names(files).length, 347);
   assert.deepEqual(names(files), [...publicPaths,
-    editorUrl('en'), apex + 'privacy/', apex + 'support/', apex + 'terms/', apex + 'latex-mcp/', ...webLocales.filter(({ id }) => id !== 'en').map(({ id }) => editorUrl(id)),
+    editorUrl('en'), apex + 'privacy/', apex + 'support/', apex + 'terms/', apex + 'latex-mcp/', ...learningPaths.map(path => apex + path), ...webLocales.filter(({ id }) => id !== 'en').map(({ id }) => editorUrl(id)),
     ...latexPackageReportLocales.map(({ id }) => apex + latexPackageReportFilename(id))]);
   assert.equal(account.files.get('sitemap.xml'), files.get('sitemap.xml'));
   for (const route of ['support', 'terms', 'privacy']) {
@@ -2977,8 +2978,9 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
   const urls = file => [...files.get(file).matchAll(/<loc>([^<]+)<\/loc>/gu)].map(([, url]) => url);
   assert.deepEqual(cohorts.flatMap(urls).sort(), names(files).sort());
   const focus = urls('sitemap-priority.xml');
-  assert.equal(focus.length, 34);
+  assert.equal(focus.length, 42);
   assert.ok(focus.includes(apex + 'latex-mcp/'));
+  assert.ok(files.get('index.html').includes('href="./learn/latex/"'));
   assert.ok(files.get('index.html').includes('https://github.com/Huanz86251/fellowera'));
   assert.ok(!files.get('index.html').includes(apex + 'latex/?lang=en'));
   assert.ok(files.get('support/index.html').includes('id="local-processing"'));
@@ -2996,11 +2998,24 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
     }
   }
   for (const url of focus) {
-    const updated = url === apex || /\/(?:excel-viewer|json-viewer)-en.html$/u.test(url) ? '2026-12-17' : '2026-12-16';
+    const updated = url === apex || url.startsWith(apex + 'learn/latex/') || /\/(?:excel-viewer|json-viewer)-en.html$/u.test(url) ? '2026-12-17' : '2026-12-16';
     assert.ok(files.get('sitemap-priority.xml').includes('<loc>' + url + '</loc><lastmod>' + updated + '</lastmod>'), url);
   }
+  for (const path of learningPaths) {
+    const html = files.get(path + 'index.html');
+    assert.ok(focus.includes(apex + path));
+    assert.ok(html.includes('<link rel="canonical" href="' + apex + path + '">'));
+    assert.doesNotMatch(html, /noindex|<script/iu);
+    if (path === 'learn/latex/') continue;
+    const slug = path.split('/')[2];
+    assert.ok(files.get('learn/latex/index.html').includes('href="' + slug + '/"'));
+    assert.ok(html.includes('href="../../../latex/?lesson=' + slug + '"'));
+    assert.match(html, /href="project.zip"/u);
+    assert.match(html, /href="example.pdf"/u);
+    assert.match(html, /<details>/u);
+  }
   const titles = new Set(), descriptions = new Set();
-  for (const url of focus.filter(url => url !== apex && url !== apex + 'latex-mcp/')) {
+  for (const url of focus.filter(url => url !== apex && url !== apex + 'latex-mcp/' && !url.startsWith(apex + 'learn/latex/'))) {
     const page = url === apex + 'latex/' ? workbenchHtml : files.get(url.slice(apex.length));
     const article = page.match(/<article class="reading-guide"[^>]*>([\s\S]*?)<\/article>/u)?.[1];
     assert.ok(article && article.match(/<h2>/gu).length >= 5 && article.includes('<summary>'), url);
@@ -3192,7 +3207,7 @@ test('ordinary builds and private previews preserve the LaTeX entry without prod
     assert.equal(definitions, undefined);
     assert.equal(files.has(indexNowKey + '.txt'), false);
     if (config.site && !config.privatePreview) {
-      assert.deepEqual(names(files), [...sitemapPaths, 'latex/', 'privacy/', 'support/', 'terms/', 'latex-mcp/'].map((path) => new URL(path, config.site).href));
+      assert.deepEqual(names(files), [...sitemapPaths, 'latex/', 'privacy/', 'support/', 'terms/', 'latex-mcp/', ...learningPaths].map((path) => new URL(path, config.site).href));
       assert.equal(workbenchTags[0].attrs.href, config.site + 'latex/');
     } else {
       assert.equal(files.has('sitemap.xml'), false);

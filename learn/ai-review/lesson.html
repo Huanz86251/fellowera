@@ -1,0 +1,41 @@
+<h2>Would you fund a second roof?</h2>
+<p>The library wants to know whether putting a roof over its second bike rack would attract more riders. Two students count bikes at noon, hand you a one-page report and point to the last sentence.</p>
+<blockquote>The roof increased bike rack occupancy by 20%.</blockquote>
+<p>Open the example and compile <code>main.tex</code>. The sentence prints perfectly. Before asking anyone else, read Method and Results. Write down what the student counted, which rack was closer to the door and what the word “increased” implies.</p>
+<details>
+  <summary>Check your reading of the field notes</summary>
+  <p>At noon, 24 of 30 spaces under cover were occupied (80%). Across the courtyard, 18 of 30 were occupied (60%). The gap was 20 <em>percentage points</em>. Relative to 60%, the gap was about 33%.</p>
+  <p>The racks also differed in distance from the door. There was no count before the roof went up. A comparison at one moment cannot tell us how many extra riders a new roof would attract.</p>
+</details>
+
+<h2>Give the reviewer one saved copy</h2>
+<p>For this part you need a FellowEra account and an AI client that supports remote MCP connections. MCP lets the client ask FellowEra for specific project files and send a proposal back. The example you opened locally stays in your browser. The following steps share a separate copy of the fictional report.</p>
+<ol>
+  <li>Download the project ZIP and extract <code>main.tex</code>. In FellowEra, open <strong>Online projects</strong>, sign in and choose <strong>New cloud project</strong>. Name it <strong>Library bike racks</strong> and choose <strong>Create project</strong>.</li>
+  <li>In that new project, replace the contents of <code>main.tex</code> with the extracted source. Choose <strong>Cloud save → Save cloud version</strong>. Wait for the saved version number and make a note of it.</li>
+  <li>In your AI client, add a remote connector named <strong>FellowEra</strong>. Enter <code>https://api.fellowera.com/mcp</code> in the server field. Choose <strong>Streamable HTTP</strong> and <strong>OAuth</strong> if prompted. If asked how the client identifies itself, choose <strong>Client ID Metadata Document (CIMD)</strong>.</li>
+  <li>Check the requesting app and account. Choose <strong>Selected projects</strong> and tick only <strong>Library bike racks</strong>. Keep saved source and review task access. Allow review proposals. Leave the other optional permissions off, including <strong>Edit files and save cloud versions</strong>. Choose <strong>Allow access</strong>.</li>
+</ol>
+<p>Enable FellowEra in a new chat. The client will receive the source it reads. Use the fictional project throughout this exercise.</p>
+
+<h2>Ask for evidence before a rewrite</h2>
+<blockquote>In FellowEra, read the saved main.tex in Library bike racks. Give the revision number. Quote both counts and the sentence about the open rack’s location with line numbers. Does the conclusion follow? Show the calculation. Leave the project unchanged.</blockquote>
+<p>Compare the revision number with your note. In the original file, line 15 gives the distance and lines 19–20 give the counts. If the reviewer invents a survey about why people chose a rack, point it to line 16. The students interviewed nobody.</p>
+<aside><p><strong>Different text?</strong> Check the project name and save status. Changes in a local tab never update this cloud copy. After saving a new version, ask the client to read it again.</p></aside>
+<p>Once the evidence matches, ask for a single proposal. This gives you a change you can inspect in FellowEra.</p>
+<blockquote>Use FellowEra’s suggest tool on the current saved version of Library bike racks. Propose replacing only the sentence under Interpretation with one sentence comparing occupancy at noon. Give both percentages and the gap in percentage points. Avoid a causal claim. Escape percent signs for LaTeX. Leave the decision to me.</blockquote>
+
+<h2>Read the typeset sentence before accepting</h2>
+<p>In the cloud project, choose <strong>Review → Awaiting my decision → Review proposal</strong>. Compare the original and proposed source. A defensible replacement might read like this.</p>
+<pre><code>At noon, occupancy was 80\% at the covered rack and
+60\% at the open rack, a gap of 20 percentage points.</code></pre>
+<p>Check <strong>Accept change 1</strong> and choose <strong>Compile selected changes</strong>. Read the line in the trial PDF all the way to “points.” A bare <code>%</code> turns the rest of a source line into a comment. A successful compile can still leave half a sentence missing.</p>
+<p>If both the evidence and the PDF check out, choose <strong>Apply selected changes</strong> and confirm if prompted. To decline, clear the checkbox and choose <strong>Decline all changes</strong>. Compile the saved paper again and check which sentence survived.</p>
+<h2>Ask what actually compiled</h2>
+<p>Try one final read-only question. An AI client can describe a build only when it has a report to read. The PDF on your own screen may belong to a different version.</p>
+<blockquote>Use get_compile to check the latest saved version of Library bike racks. Give the revision, status and any reported error. If no report is available, tell me that. Do not request a new build.</blockquote>
+<p>Compare the revision with your saved copy. <code>unreported</code> means the client has no build result. <code>withheld</code> means access is restricted. Neither tells you that the paper failed to compile.</p>
+<details><summary>Can I let the AI request a build?</summary><p>Yes, separately. For a project you own, authorize the client for the whole project source and compile requests. In <strong>Compiler settings</strong>, select <strong>Allow AI compile requests on this browser</strong> and keep the workbench open. Ask the client to request one build of the current saved revision with <code>request_compile</code>, then check that request with <code>get_compile</code>. A queued request still needs the browser to do the work. The returned page count or errors tell you about typesetting, not whether the conclusion is true. Turn off the browser option after the test.</p></details>
+<p>To finish, open your account in FellowEra, go to <strong>Settings → AI connections</strong> and choose <strong>Revoke access</strong> for the practice connection. This stops future requests through that approval. Saved edits and copies already received by the client remain. The <a href="../../../latex-mcp/">MCP walkthrough</a> covers comments and direct edits in a separate example.</p>
+
+<figure><video controls playsinline preload="none" width="1280" height="720" poster="../../../media/fellowera-latex-mcp.webp" aria-label="An MCP review of the Orchard Study paper"><source src="../../../media/fellowera-latex-mcp.mp4" type="video/mp4"><track kind="captions" default src="../../../media/fellowera-latex-mcp.en.vtt" srclang="en" label="English"></video><figcaption>Another worked example. Follow a client built with the MCP SDK as it reads Orchard Study and sends a suggestion for review. <a href="../../../latex-mcp/">Read the steps</a>.</figcaption></figure>

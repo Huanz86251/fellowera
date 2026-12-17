@@ -1,0 +1,40 @@
+\documentclass[11pt]{article}
+\title{Two patterns, one correlation}
+\author{A statistics notebook}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section*{Why draw a scatterplot?}
+Matejka and Fitzmaurice used simulated annealing to make
+strikingly different plots with nearly identical summary
+statistics~\cite{matejka2017}.
+
+% Add the missing citation just before the period after "sets".
+Decades earlier, Anscombe illustrated the same danger with
+four small data sets.
+
+\section*{A test with eight points}
+Try plotting these two examples by hand. Each column gives
+an $x$ coordinate and two possible heights.
+
+\begin{center}
+\begin{tabular}{r|rrrrrrrr}
+$x$   & $-4$ & $-3$ & $-2$ & $-1$ & 1 & 2 & 3 & 4 \\
+\hline
+$y_A$ & 4 & 3 & 2 & 1 & 1 & 2 & 3 & 4 \\
+$y_B$ & 1 & 2 & 3 & 4 & 4 & 3 & 2 & 1
+\end{tabular}
+\end{center}
+
+Both rows have mean height $2.5$. In each row, the points
+at $x$ and $-x$ have the same height, so their contributions
+to the covariance cancel. Both Pearson correlations are zero.
+
+Yet one plot dips in the middle and the other peaks there.
+A reader given only the correlations would miss both patterns.
+
+\bibliographystyle{plain}
+\bibliography{reading}
+\end{document}

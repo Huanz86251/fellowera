@@ -1,0 +1,29 @@
+<h2>Decide what the units mean</h2>
+<p>On a six-kilometre climb, the rider averages 12 km/h. Coming back down the same road, the rider averages 24 km/h. Before opening the project, choose a number for the whole trip. If you picked 18, what would have to be equal about the two legs for that average to work?</p>
+<p>Open the sample. In the first sentence, find <code>$12$ km/h</code>. The paired dollar signs switch into and out of inline math. Keep the words outside that pair. To see why, replace it temporarily with <code>$12 km/h$</code> and compile. Look at the spacing and the italic letters. LaTeX has treated the letters like variables.</p>
+
+<h2>Line up the two times</h2>
+<p>Put the original sentence back. The preamble loads <code>amsmath</code>, which supplies the <code>align</code> environment and the <code>\text</code> command used here.</p>
+<pre><code>\begin{align*}
+  t_{\text{up}}   &amp;= \frac{6}{12} = \frac{1}{2}\ \text{h}, \\
+  t_{\text{down}} &amp;= \frac{6}{24} = \frac{1}{4}\ \text{h}.
+\end{align*}</code></pre>
+<ul>
+  <li><code>t_{...}</code> puts the whole group below the baseline. Inside the group, <code>\text{up}</code> prints the word upright.</li>
+  <li>The <code>&amp;</code> marks the alignment point just before each equals sign. The two backslashes end the first row. Spaces in the source make the rows easier to read but don’t align the PDF.</li>
+  <li><code>\frac{6}{12}</code> divides distance by speed. The backslash followed by a space before <code>\text{h}</code> separates the value from its unit.</li>
+</ul>
+<p>Temporarily remove the star from both <code>align*</code> commands. Compile and look in the right margin. Each row now has its own number. The final equation should move from (1) to (3). Check that the sentence below it has moved with it, then restore both stars.</p>
+
+<h2>Refer to the calculation by name</h2>
+<pre><code>\begin{equation}
+  \label{eq:ride}
+  \bar{v} = \frac{12}{1/2 + 1/4} = 16\ \text{km/h}.
+\end{equation}
+Equation~\eqref{eq:ride} gives the slower leg more weight.</code></pre>
+<p>The numerator counts both six-kilometre legs. The denominator adds the half hour uphill to the quarter hour downhill. The whole trip took three quarters of an hour, so 12 divided by 0.75 gives 16 km/h. A simple average of the two speeds would work for <em>equal times</em>. Here the cyclist spent twice as long at the lower speed.</p>
+<p><code>\label</code> gives the equation a stable name. <code>\eqref</code> prints its current number in parentheses. The tilde keeps “Equation” and its number on the same line. A pair of question marks means the reference hasn’t resolved. Check the two names and compile again.</p>
+
+<h2>Change the hill</h2>
+<p>Keep both distances at 6 km and the downhill speed at 24 km/h. Reduce the uphill speed to 8 km/h. Update the question, the time fractions, the final equation and the last sentence. LaTeX typesets the arithmetic you give it. It won’t spot an old value left in a paragraph.</p>
+<details><summary>Check your new answer</summary><p>The climb takes 6/8 = 3/4 hour. The descent still takes 1/4 hour. Twelve kilometres in one hour gives <strong>12 km/h</strong>. The rider now spends three times as long climbing as descending. The tempting arithmetic mean in the question becomes 16 km/h.</p></details>

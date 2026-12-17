@@ -1,0 +1,43 @@
+<h2>Read the table before the chart</h2>
+<p>Three people walk through a garden and count butterflies for one minute at each stop. If you had to take a class to just one spot, where would you go? Open the project. Use Table 1 to find the stop with the highest mean. Then find the observer whose largest count was at a different stop.</p>
+<p>The ZIP contains <code>main.tex</code> and <code>counts.png</code>. Keep the two together. The table is editable text in the TeX file. The green bars are an image of the original means. Changing a number in the table won’t redraw them.</p>
+
+<h2>Give each column a job</h2>
+<p>Find these lines between <code>\begin{table}</code> and <code>\end{table}</code>. The outer environment lets LaTeX place and number the table. The inner <code>tabular</code> sets the rows.</p>
+<pre><code>\begin{tabular}{lrrr}
+  \hline
+  Stop &amp; A &amp; B &amp; C \\
+  \hline
+  Gate &amp; 2 &amp; 3 &amp; 4 \\
+  Pond &amp; 7 &amp; 6 &amp; 5 \\
+  Bench &amp; 4 &amp; 5 &amp; 6 \\
+  \hline
+\end{tabular}</code></pre>
+<p>The first column aligns left. The three <code>r</code>s put the numbers against their right edges. Each ampersand moves to the next cell and <code>\\</code> ends the row.</p>
+<ol>
+  <li>Change <code>{lrrr}</code> to <code>{lrrrr}</code> to make space for a fifth column.</li>
+  <li>Insert <code>&amp; Mean</code> before the row ending in the header. Add a mean to each data row in the same way. The pond row should read <code>Pond &amp; 7 &amp; 6 &amp; 5 &amp; 6 \\</code>.</li>
+  <li>Compile. If a row wraps unexpectedly or the log mentions an extra alignment tab, count the ampersands. Each five-cell row needs four.</li>
+</ol>
+<details><summary>Check the new column and your recommendation</summary><p>The means are 3 at the gate, 6 at the pond and 5 at the bench. The pond has the largest mean, but C counted six butterflies at the bench and five at the pond. One minute of observations is a thin basis for predicting tomorrow’s visit.</p></details>
+
+<h2>Fit the chart to the text</h2>
+<p>The preamble loads <code>graphicx</code>. This is the complete figure from the example.</p>
+<pre><code>\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\linewidth]{counts.png}
+  \caption{Mean counts at the three stops, in walking order.}
+  \label{fig:means}
+\end{figure}</code></pre>
+<p>Change <code>0.85</code> to <code>0.60</code>. Compare the label size with the text above it. Specifying only the width preserves the proportions. Restore the larger version if the labels are hard to read.</p>
+<p>The letters in <code>[htbp]</code> allow placement here, at the top, at the bottom or on a page of floats. If the figure moves, “the chart below” can become misleading. Use <code>Figure~\ref{fig:means}</code> so the sentence still works.</p>
+
+<h2>Test the numbering</h2>
+<p>Insert this small key immediately before the original figure. It uses a separate label. Keep both labels after their captions because the caption advances the figure counter.</p>
+<pre><code>\begin{figure}[htbp]
+  \centering
+  \fbox{Gate $\rightarrow$ Pond $\rightarrow$ Bench}
+  \caption{Walking route.}
+  \label{fig:route}
+\end{figure}</code></pre>
+<p>Compile again. The route should become Figure 1 and the bar chart Figure 2. Look at the last paragraph. Its first two words should now be “Figure 2”. Table 1 keeps its number because tables have their own counter.</p>

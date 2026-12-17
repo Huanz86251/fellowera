@@ -1,0 +1,137 @@
+:root {
+  color-scheme: light;
+  --paper: #fcfbf7;
+  --ink: #162f2b;
+  --green: #146249;
+  --line: #cdd5cd;
+  --dim: #4d625d;
+  --rust: #963e20;
+  --book: Georgia, 'Times New Roman', serif;
+  font: 16px/1.6 system-ui, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, p, figure, ol, ul { margin: 0 }
+img, video { display: block; max-width: 100%; height: auto }
+a { color: var(--green); text-underline-offset: .21em; text-decoration-thickness: 1px }
+a:hover { color: var(--rust) }
+:focus-visible { outline: 3px solid #b65929; outline-offset: 4px }
+:target { scroll-margin-top: 1.4rem }
+.wrap { width: min(1110px, 90%); margin-inline: auto }
+.skip { position: absolute; left: 1em; top: -10em; padding: .6em; background: white; z-index: 2 }
+.skip:focus { top: 1em }
+.mast { border-bottom: 1px solid var(--line) }
+.mast nav, .actions, .brand, .list-head, .adjacent, footer { display: flex; align-items: center; gap: 1.8rem }
+.mast nav { min-height: 76px; font-size: .94rem; font-weight: 550 }
+.mast a, .adjacent a, .syllabus a, .kicker a { text-decoration: none }
+.brand { margin-right: auto; color: var(--ink); font: bold 1.4rem var(--book); letter-spacing: -.05em; gap: .55rem }
+.editor { border: 1px solid #85a596; padding: .42em 1em; border-radius: 5px }
+.cover, .layout, .teaching { display: grid; align-items: center; gap: 5%; grid-template-columns: 1fr 1fr }
+.cover { padding-block: clamp(2rem, 5vw, 4.3rem) }
+.kicker, .num, .time, .list-head span { font: 600 .79rem/1.5 ui-monospace, monospace; color: var(--green) }
+.kicker { letter-spacing: .105em; text-transform: uppercase }
+h1, h2, h3, .brief strong { font-family: var(--book); text-wrap: balance }
+h1 { font-size: clamp(3rem, 6.9vw, 5.75rem); font-weight: 400; line-height: 1.08; letter-spacing: -.055em; margin: .19em 0 .24em }
+h2 { font-size: clamp(2rem,3.3vw,2.65rem); font-weight: 400; line-height: 1.17; letter-spacing: -.037em }
+.deck { font: 1.34rem/1.48 var(--book); color: #334943; max-width: 46ch }
+.actions { margin-top: 1.9rem; flex-wrap: wrap; gap: 1rem 1.45rem; font-size: .96rem; font-weight: 600 }
+.primary { display: inline-flex; align-items: center; gap: 1.25rem; color: white; background: var(--green); padding: .75rem 1.3rem; border-radius: 5px; text-decoration: none }
+.primary:hover { background: #0f4835; color: white }
+.primary span { font: 1.32rem/1 system-ui }
+.list-head, .adjacent { justify-content: space-between; border-top: 1px solid #738981; padding-top: 1.8rem; gap: .5rem }
+.intro { max-width: 75ch; margin: .85rem 0 1.75rem; color: var(--dim) }
+.syllabus { list-style: none; padding: 0 }
+.syllabus li { border-top: 1px solid var(--line) }
+.syllabus a { display: grid; grid-template-columns: 6% 1fr 5rem 2.6rem; align-items: center; gap: 1.5rem; padding: 1.55rem 0; color: var(--ink) }
+.syllabus a:hover, .syllabus a:focus-visible { background: #eef3ec }
+.syllabus a:hover strong, .mast a:hover, .adjacent a:hover, .kicker a:hover { text-decoration: underline }
+.num { align-self: start; font-size: 1.05rem; color: var(--rust); padding-top: .25em }
+.brief strong { display: block; font-size: 1.65rem; font-weight: 500; line-height: 1.22; letter-spacing: -.025em }
+.brief span { display: block; max-width: 70ch; margin-top: .4rem; color: var(--dim) }
+.time { font-weight: 500; justify-self: end; font-size: .9rem }
+.syllabus a > :last-child { font-size: 1.6rem; color: var(--green); justify-self: end }
+.teaching { margin-block: 2rem 4rem; background: #eaf1e9; padding: clamp(1.4rem,4vw,3.4rem); align-items: start; grid-template-columns: 30% 1fr }
+.teaching h2 { margin-block: .5rem }
+.teaching ol { padding-left: 1.25em; margin-block: 1rem }
+.layout { grid-template-columns: minmax(0, 708px) minmax(235px, 300px); justify-content: space-between; align-items: start; padding: 3.5rem 0 }
+.lesson-head { padding-bottom: 2rem; border-bottom: 1px solid var(--line) }
+.lesson-head h1 { font-size: clamp(2.6rem,5.2vw,4.3rem); letter-spacing: -.045em; margin: .28em 0 .32em }
+.hint, figcaption { color: var(--dim); font-size: .89rem; margin-top: .7rem; line-height: 1.5 }
+.rail { align-self: stretch }
+.rail > div { position: sticky; top: 1.5rem }
+.rail figure { padding: 1rem; background: #edf0e9; text-align: center }
+.rail img { width: 100%; box-shadow: 0 1px 5px #112e2425 }
+.rail nav { padding: 1.6rem .5rem .2rem; font-size: .94rem }
+.rail ol { list-style: none; padding: 0 }
+.rail li { line-height: 1.34; margin-top: .8rem }
+.rail a { text-decoration: none }
+.rail a:hover { text-decoration: underline }
+.prose { font-size: 1.08rem; line-height: 1.73; overflow-wrap: anywhere }
+.prose h2 { font-size: clamp(1.65rem,3vw,2.05rem); margin: 2.5rem 0 .95rem }
+.prose p, .prose ul, .prose ol { margin: 1em 0 }
+.prose ol, .prose ul { padding-left: 1.4em }
+li::marker { color: var(--green); font-weight: 650 }
+.prose li, .teaching li { margin: .62em 0; padding-left: .28em }
+.prose figure { margin: 1.5em 0 }
+.prose img { border: 1px solid var(--line); cursor: zoom-in }
+code, kbd { font: .93em/1.5 ui-monospace, 'DejaVu Sans Mono', monospace; background: #e9eee8; border-radius: .18em; padding: .06em .22em }
+pre { background: #142f2a; color: #f6faf3; padding: 1.1em 1.3em; border-radius: 5px; font-size: .95rem; line-height: 1.5; max-width: 100%; overflow: auto; tab-size: 2 }
+pre code { padding: 0; background: none; color: inherit }
+details { margin: 1.25rem 0; background: #eef3ec; border: 1px solid #c9d8ca; padding: .88em 1.1em; border-radius: 4px }
+summary { cursor: pointer; color: var(--green); font-weight: 600; line-height: 1.45 }
+details > :last-child, .prose aside > :last-child { margin-bottom: 0 }
+details.source { background: transparent; margin-top: 2rem }
+.prose aside, blockquote { margin: 1.5rem 0; padding: .2em 0 .2em 1.2em; border-left: 3px solid #be6e41 }
+.prose aside { font-size: .96em }
+.prose aside > :first-child { margin-top: 0 }
+blockquote { font: 1.25rem/1.55 var(--book); border-color: #52967a }
+.adjacent { margin-bottom: 3.5rem; font-weight: 600; align-items: baseline }
+.adjacent a:last-child { text-align: right }
+footer { padding-block: 1.6rem 2.8rem; border-top: 1px solid var(--line); font-size: .9rem; color: var(--dim); gap: 1.25rem; flex-wrap: wrap }
+footer span { margin-right: auto }
+@media (max-height: 775px) { .rail > div { position: static } }
+@media (max-width: 850px) {
+  .layout { display: block; padding: 2.5rem 0 1.6rem }
+  .rail { display: none }
+  .cover { grid-template-columns: 1fr 42%; gap: 3% }
+  .deck { font-size: 1.2rem }
+  .teaching { grid-template-columns: 1fr; gap: .7rem }
+  .brief strong { font-size: 1.42rem }
+  .syllabus a { gap: 1rem }
+}
+@media (max-width: 680px) {
+  .kicker { letter-spacing: .05em; font-size: .73rem }
+  .mast nav { min-height: 64px; font-size: .84rem; gap: .85rem }
+  .brand { font-size: 1.18rem; gap: .32rem }
+  .brand img { width: 26px }
+  .editor { padding: .36rem .54rem }
+  .editor span, .mcp { display: none }
+  .cover { display: flex; flex-direction: column; gap: 1.5rem; align-items: start }
+  .cover img { width: min(100%, 390px); align-self: center }
+  .list-head { display: block; padding-top: 1.4rem }
+  .list-head span { display: block; margin-top: .6rem }
+  .syllabus a { grid-template-columns: 1.6rem 1fr auto; align-items: baseline; gap: .35rem }
+  .brief { grid-column: 2/4 }
+  .num, .time, .adjacent { font-size: .86rem }
+  .time { grid-column: 2; justify-self: start }
+  .syllabus a > :last-child { line-height: 1 }
+  .actions { gap: .85rem 1.2rem; margin-top: 1.4rem }
+  .primary { gap: .75rem; padding-inline: 1rem }
+  .lesson-head .primary { flex-basis: 100%; justify-content: center }
+  .prose { font-size: 1rem }
+  .prose pre { white-space: pre-wrap; font-size: .89rem; padding: 1em }
+  .adjacent { gap: 1.8rem }
+  footer { gap: .8rem }
+  footer span { width: 100% }
+}
+@media print {
+  .mast, .actions, footer, .rail, .skip, .adjacent, .hint, .cover img { display: none }
+  .wrap { width: auto }
+  .cover, .layout, .teaching { display: block; padding: 0 }
+  .prose { font: 11pt/1.4 var(--book) }
+  a, pre { color: black }
+  pre { white-space: pre-wrap; padding: 0 }
+  h2, h3, summary { break-after: avoid }
+  pre, figure, li { break-inside: avoid }
+}

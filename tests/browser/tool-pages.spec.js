@@ -1,3 +1,4 @@
+import { learningPaths } from '../../src/latex/lesson-slugs.js';
 import { expect, test } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { excelRangePdfSectionId, splitBookmarkSectionId, toolGroupHeadingId, toolPages } from '../../src/app/tool-pages.js';
@@ -1342,12 +1343,12 @@ test.describe('public tool discovery without JavaScript', () => {
       expect(await privacy.text()).toContain('<link rel="canonical" href="' + privacyCanonical + '">');
       const reports = apexPublicRelease ? latexPackageReportLocales.map(({ id }) =>
         new URL(latexPackageReportFilename(id), [...canonicals][0]).href) : [];
-      const information = publicInfoPaths.map(path => new URL(path, base).href);
+      const information = [...publicInfoPaths, ...learningPaths].map(path => new URL(path, base).href);
       const expectedLocations = [...indexed, ...editors, ...information, ...reports];
       expect(locations).toHaveLength(expectedLocations.length);
       expect(new Set(locations)).toEqual(new Set(expectedLocations));
       if (apexPublicRelease) {
-        expect(locations).toHaveLength(339);
+        expect(locations).toHaveLength(347);
         const readLocations = async path => {
           const response = await request.get(new URL(path, baseURL).href);
           expect(response.status(), path).toBe(200);

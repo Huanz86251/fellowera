@@ -47,7 +47,7 @@ function templateStartupQuery(query, t, locale) {
   return findToolNameInPhrase(query, templateSearchTerms) ?? '';
 }
 
-function suggestedTitle(name, drafts) {
+export function suggestedTitle(name, drafts) {
   const taken = new Set(drafts.map(item => item.title.trim().normalize()));
   let title = name;
   for (let i = 2; taken.has(title.normalize()); i++) title = name + ' (' + i + ')';

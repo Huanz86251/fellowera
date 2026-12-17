@@ -64,7 +64,8 @@ export function HomeHero({ copy, actions, search, languageSuggestion }) {
     {locale === 'en' && <section className="home-local-work">
       <h2>What stays on your device?</h2>
       <p>Your browser can search a PDF or convert a spreadsheet without sending a copy to a server.
-        The <a href={'./' + publicLatexPath(locale)}>LaTeX editor</a> can compile a paper the same way.</p>
+        The <a href={'./' + publicLatexPath(locale)}>LaTeX editor</a> can compile a paper the same way.{' '}
+        <a href="./learn/latex/">Learn LaTeX with seven practice projects</a>.</p>
       <p>Your browser may keep local drafts on this device. If you choose an online project,
         FellowEra stores the project files so you can share them.</p>
       <p><a href="./support/#local-processing">Check what leaves your browser</a> ·{' '}

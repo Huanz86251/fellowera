@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { mcpGuideLabel, mcpGuidePath, privacyPolicyLabel, privacyPolicyPath, publicInfoPaths, publicInfoLabels } from '../src/app/privacy-policy.js';
+import { learningHtml, learningPages } from './latex-learn.mjs';
 import { isIndexableTool, isWorkspaceEntry } from './search-index.js';
 import { guideFor, ReadingGuide } from './reading-guides.jsx';
 import pdfStart from '../src/app/guides/pdf-start.js';
@@ -34,6 +35,9 @@ const entryWordmark = new URL('../src/shared/brand-wait-wordmark.json', import.m
 const latexEntryBootstrapUrl = new URL('../latex/entry-bootstrap.js', import.meta.url);
 const latexEntryBootstrapMarker = '<!-- strata:latex-entry-bootstrap -->';
 const infoPages = publicInfoPaths.map(path => ({ path, file: path + 'index.html', route: '/' + path }));
+for (const lesson of learningPages) {
+  infoPages.push({ lesson, path: lesson.path, file: lesson.path + 'index.html', route: '/' + lesson.path });
+}
 const infoTitles = { 'privacy/': 'Privacy', 'support/': 'Support', 'terms/': 'Terms' };
 const latexGuides = ['latex-templates', 'latex-word-import', 'latex-zip-to-pdf', 'latex-citations', 'latex-pdf-appendix'];
 const socialTerritories = {
@@ -185,6 +189,7 @@ function localizedLatexHtml(html, locale, copy, site, accountEnabled) {
   const recovery = locale.id === 'zh' ? '打开站点恢复' : copy.messages['Open site recovery'] ?? 'Open site recovery';
   const localLinks = [
     ...guideLinks,
+    ...(locale.id === 'en' ? [link('../learn/latex/', 'Learn LaTeX')] : []),
     link('../' + toolHref(null, locale.id).slice(2), copy.directory.heading),
     link(publicLatexAccountHref(locale.id), publicLatexAccountLabel(locale.id, workspaceAccountMessages(locale.id)['Online projects'])),
     '<a href="../' + mcpGuidePath + '" lang="en" hreflang="en">' + mcpGuideLabel(locale.id) + '</a>',
@@ -272,6 +277,7 @@ function robots(site, apexRelease) {
 }
 
 async function informationHtml(page, site) {
+  if (page.lesson) return learningHtml(page.lesson, site);
   const guide = page.path === mcpGuidePath;
   const [template, sharedStyle, guideStyle, tools] = await Promise.all([
     page.file, 'src/app/public-information.css', ...(guide ? ['src/app/latex-mcp.css', 'latex-mcp/tools.html'] : []),
@@ -331,6 +337,7 @@ function buildSitemaps(site, apexRelease) {
     const updated = [privacyPolicyPath, 'support/', mcpGuidePath].includes(path) ? '2026-12-16' : undefined;
     add(path, path === mcpGuidePath ? 'priority' : 'en', updated);
   }
+  for (const { path } of learningPages) add(path, 'priority', '2026-12-17');
   if (apexRelease) {
     for (const { id } of webLocales) if (id !== defaultWebLocale) add(publicLatexPath(id), id);
     for (const [file, id] of packageReports) add(file, id);

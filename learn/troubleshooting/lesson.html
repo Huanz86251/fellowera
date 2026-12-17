@@ -1,0 +1,28 @@
+<h2>Keep a known good page</h2>
+<p>Open the water audit. The first meter reading is 50 litres and the second is 40. Check that the preview says “We used 20% less water after the repair.” The final paragraph should point to Section 1. Keep the <a href="example.pdf" target="_blank" rel="noopener">original PDF</a> open beside your work.</p>
+<p>You’ll break this page in three different ways. Undo each change and compile successfully before moving on. This way each symptom has one cause.</p>
+
+<h2>A sentence disappears without an error</h2>
+<p>In the source, find <code>20\%</code>. Delete just the backslash. The line should now look like this.</p>
+<pre><code>We used 20% less water after the repair.</code></pre>
+<p>Compile and read to the end of the first paragraph. The sentence stops at “20”. A bare percent sign begins a comment. Everything after it on the same source line is invisible to TeX, including the full stop. The compiler has followed a valid instruction and has no reason to complain.</p>
+<p>Restore <code>20\%</code> and check that “after the repair” returns. A search for the missing words in the source is often faster than reading a clean log.</p>
+
+<h2>The build stops at the wrong line</h2>
+<p>Under Calculation, remove the closing dollar sign immediately after <code>10</code>. Leave the opening one in place.</p>
+<pre><code>The difference was $50 - 40 = 10 litres.</code></pre>
+<ol>
+  <li>Compile. If the last successful PDF is still visible, check the build status before trusting it. Choose <strong>View diagnostics</strong> when offered.</li>
+  <li>Read the first error. Look for <code>Missing $ inserted</code>. The line reported can be the blank line at the end of the paragraph. That’s where TeX finally runs out of ways to interpret the input.</li>
+  <li>Work backwards. The line beginning “Dividing” has two dollar signs. The line above has only one. Restore <code>$50 - 40 = 10$ litres</code> and recompile.</li>
+</ol>
+<p>Resist the temptation to add a dollar sign at the reported blank line. That could leave the prose inside math mode. A word such as “litres” would look like a string of italic variables.</p>
+
+<h2>A number turns into question marks</h2>
+<p>In the final paragraph, change only <code>\ref{sec:calculation}</code> to <code>\ref{sec:calculations}</code>. The extra “s” creates a reference to a label that doesn’t exist. Compile. This time the PDF can be produced, but you should see “Section ??” and an undefined reference warning.</p>
+<p>Compare that key character by character with the earlier <code>\label{sec:calculation}</code>. Correct the reference and compile again. On a desktop TeX installation you may need another pass to update cross-references. Repeated builds alone cannot repair a misspelt key.</p>
+
+<h2>Check the result as a reader</h2>
+<p>Read the final PDF without looking at the source. Does it show 20% in the first paragraph, 10 litres in Calculation and Section 1 in Check? Why does the last sentence say 25% when the difference is still ten litres?</p>
+<details><summary>Check the two percentages</summary><p>The decrease starts at 50 litres, so the change is 10/50. The return trip starts at 40, so the change is 10/40. Both statements are correct. A compiler can’t decide which baseline your question requires.</p></details>
+<aside><p><strong>When asking for help</strong>, give the first error message, the file name and the smallest example that still fails. Remove names and private data before sharing it. Keep the working copy of your full project separate.</p></aside>

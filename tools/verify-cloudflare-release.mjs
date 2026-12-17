@@ -1,3 +1,4 @@
+import { learningPaths } from '../src/latex/lesson-slugs.js';
 import { publicInfoPaths } from '../src/app/privacy-policy.js';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -184,7 +185,7 @@ async function stagedStatic(stage, origin) {
       ![siteUrl, new URL(toolRoute, siteUrl).href].every((url) => html('/sitemap.xml').includes('<loc>' + url + '</loc>'))) {
     throw new Error('Staged public canonical, robots and sitemap URLs must agree on an HTTPS site at the origin root.');
   }
-  for (const path of publicInfoPaths) {
+  for (const path of [...publicInfoPaths, ...learningPaths]) {
     const page = await readFile(join(assets, path, 'index.html')).catch((error) => {
       if (error.code === 'ENOENT') return null;
       throw error;

@@ -1,0 +1,41 @@
+<h2>Which claim needs a source?</h2>
+<p>Open the project and compile <code>main.tex</code>. The example asks how two scatterplots can look completely different when both have a correlation of zero. Run a finger across the rows of the table. One dips in the middle, the other rises. You can check that observation without leaving the page.</p>
+<p>Now read the first two paragraphs. Could a reader find the four data sets Anscombe published? The only entry under References is a conference paper by Matejka and Fitzmaurice. The sentence about Anscombe needs its own citation.</p>
+
+<h2>Find the key in the library</h2>
+<p>Open <code>reading.bib</code> in the project sidebar. The first record begins like this.</p>
+<pre><code>@article{anscombe1973,
+  author  = {Anscombe, F. J.},
+  title   = {Graphs in Statistical Analysis},</code></pre>
+<p><code>article</code> tells BibTeX what kind of work this is. The text between the opening brace and the first comma, <code>anscombe1973</code>, is its citation key. You choose that short name when you make the record. Keep it unique across the project.</p>
+<p>Check the record against <a href="https://doi.org/10.1080/00031305.1973.10478966">the journal article</a>. Its year, volume and first page should be 1973, 27 and 17. The other record describes <a href="https://doi.org/10.1145/3025453.3025912">the 2017 conference paper</a>. Both records live in this file, but a paper only appears in this example’s bibliography when the text cites it.</p>
+
+<h2>Insert the missing citation</h2>
+<ol>
+  <li>Return to <code>main.tex</code>. Put the cursor immediately before the period in <em>four small data sets.</em> Leave the word intact.</li>
+  <li>Open <strong>Insert</strong> and choose <strong>Insert reference</strong>. Select <strong>Citations</strong>. The <strong>Labels</strong> option is for things like numbered figures and sections.</li>
+  <li>Search for <code>anscombe1973</code>. Check the box beside <em>Graphs in Statistical Analysis</em>, then choose <strong>Insert and compile</strong>.</li>
+</ol>
+<figure><a href="insert.png" target="_blank" rel="noopener"><img src="insert.png" width="1440" height="900" loading="lazy" alt="The Citations tab with one checked match for anscombe1973 from reading.bib and the Insert and compile button."></a><figcaption>Before inserting, check the title, year and destination in main.tex. Open the screenshot for a larger view.</figcaption></figure>
+<p>Compare the end of the sentence in the source with this line. If you prefer typing, this is the entire change.</p>
+<pre><code>four small data sets~\cite{anscombe1973}.</code></pre>
+<p>The tilde inserts a space that keeps the citation on the same line as “sets”. The key stays in your source. The reader sees a number.</p>
+
+<h2>Why did the first citation become [2]?</h2>
+<p>Look at the last two commands before <code>\end{document}</code>.</p>
+<pre><code>\bibliographystyle{plain}
+\bibliography{reading}</code></pre>
+<p>The second command points to <code>reading.bib</code> and puts the list here. Leave off the file extension. The first chooses a style that sorts these papers alphabetically by author. Anscombe now comes first in the list, so the paragraph about Matejka and Fitzmaurice ends in [2] and the next one ends in [1]. Typing the numbers by hand would have left the first paragraph pointing to the wrong paper.</p>
+
+<h2>Try the journal’s house style</h2>
+<p>An editor asks for references numbered in order of first appearance. Change <code>plain</code> to <code>unsrt</code> and compile again. Predict which entry will move before you look.</p>
+<details>
+  <summary>Check the revised order</summary>
+  <p>Matejka and Fitzmaurice move to [1]. Anscombe moves to [2]. Both citation keys and both records in <code>reading.bib</code> stay the same.</p>
+</details>
+<aside><p><strong>Still seeing [?]?</strong> Check the spelling of the key, including capitals. If both citations fail, check that the project contains <code>reading.bib</code> alongside <code>main.tex</code>. Opening the TeX file alone leaves its library behind. FellowEra runs the bibliography passes during compilation. On a desktop with TeX installed, run these commands in the project folder.</p>
+<pre><code>pdflatex main.tex
+bibtex main
+pdflatex main.tex
+pdflatex main.tex</code></pre>
+<p>Use <code>bibtex main</code> because BibTeX reads the list of requested citations from <code>main.aux</code>, which the first run creates.</p></aside>

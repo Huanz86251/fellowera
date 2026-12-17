@@ -8,6 +8,7 @@ import { pipeline } from 'node:stream/promises';
 import { parseArgs } from 'node:util';
 import { constants as brotli, createBrotliCompress, createGzip } from 'node:zlib';
 import { decodeHTMLAttribute } from 'entities';
+import { learningPaths } from '../src/latex/lesson-slugs.js';
 import { publicInfoPaths } from '../src/app/privacy-policy.js';
 import { toolPages } from '../src/app/tool-pages.js';
 import { publicLatexPath, toolHref, webLocales } from '../src/app/web-locales.js';
@@ -28,7 +29,7 @@ const publicEntries = webLocales.flatMap(({ id }) => [
 ]);
 const retiredPdfReviewRoutes = webLocales.map(({ id }) =>
   toolHref('document-evidence-review', id).slice(1) + ' ' + toolHref('pdf-viewer', id).slice(1) + ' 301\n').join('');
-const infoFiles = new Map(publicInfoPaths.map(path => [path + 'index.html', '/' + path]));
+const infoFiles = new Map([...publicInfoPaths, ...learningPaths].map(path => [path + 'index.html', '/' + path]));
 const challengeFile = '.well-known/openai-apps-challenge';
 function infoRedirects(files) {
   return [...infoFiles].filter(([file]) => files.has(file)).map(([file, route]) =>

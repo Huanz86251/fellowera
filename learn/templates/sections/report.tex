@@ -1,0 +1,32 @@
+\section*{Question}
+How long does one complete swing take for a pendulum of length
+\(\lengthCM\,\mathrm{cm}\)?
+
+\section*{Method}
+We measured the length from the pivot to the centre of the bob.
+We released the bob from a small angle without pushing it.
+Starting at the first pass through the centre, we timed \cycles{}
+returns to the centre in the same direction. We repeated the
+measurement twice.
+
+\section*{Results}
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}lrrr@{}}
+\hline
+Trial & A & B & C \\
+\hline
+Time for \cycles{} cycles (s) & \trialA & \trialB & \trialC \\
+\hline
+\end{tabular}
+\end{center}
+The mean time for \cycles{} cycles was \(\meanTime\,\mathrm{s}\).
+Dividing by the number of cycles gives the period \(T\) for one swing:
+\[
+  T = \frac{\meanTime\,\mathrm{s}}{\cycles} = \periodSecs\,\mathrm{s}.
+\]
+
+\section*{Limits}
+Starting the watch a little late shortens the measured time.
+Timing several swings spreads that error over more cycles.
+A light gate at the centre would let us check the hand timings.
