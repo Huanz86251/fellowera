@@ -2,181 +2,151 @@
   "en": {
     "summary": "FellowEra rating (90 days)",
     "count": "Ratings",
-    "question": "How would you rate FellowEra overall?",
-    "share": "Include my stars in FellowEra’s public average, which may appear in search results. My comment stays private."
+    "question": "How would you rate FellowEra overall?"
   },
   "zh": {
     "summary": "FellowEra 评分（近 90 天）",
     "count": "评分数",
-    "question": "你会给 FellowEra 的整体体验打几分？",
-    "share": "将我的评分计入 FellowEra 整体的公开平均分。该平均分可能会显示在搜索结果中。我的留言不会公开。"
+    "question": "你会给 FellowEra 的整体体验打几分？"
   },
   "zh-hant": {
     "summary": "FellowEra 評分（近 90 天）",
     "count": "評分次數",
-    "question": "你會給 FellowEra 的整體使用體驗打幾分？",
-    "share": "將我的星等計入 FellowEra 的整體公開平均分數。平均分數可能會顯示在搜尋結果中。我的留言不會公開。"
+    "question": "你會給 FellowEra 的整體使用體驗打幾分？"
   },
   "fr": {
     "summary": "Note de FellowEra (90 jours)",
     "count": "Notes",
-    "question": "Quelle note donneriez-vous à FellowEra dans son ensemble ?",
-    "share": "Inclure ma note dans la moyenne générale publique de FellowEra. Cette moyenne peut apparaître dans les résultats de recherche. Mon commentaire reste privé."
+    "question": "Quelle note donneriez-vous à FellowEra dans son ensemble ?"
   },
   "es-es": {
     "summary": "Valoración de FellowEra (90 días)",
     "count": "Valoraciones",
-    "question": "¿Cómo valorarías FellowEra en general?",
-    "share": "Incluir mis estrellas en la valoración media pública de FellowEra, que puede aparecer en los resultados de búsqueda. Mi comentario seguirá siendo privado."
+    "question": "¿Cómo valorarías FellowEra en general?"
   },
   "es-ar": {
     "summary": "Calificación de FellowEra (90 días)",
     "count": "Calificaciones",
-    "question": "¿Qué puntaje le darías a FellowEra en general?",
-    "share": "Incluir mis estrellas en el promedio general público de FellowEra, que puede aparecer en los resultados de búsqueda. Mi comentario seguirá siendo privado."
+    "question": "¿Qué puntaje le darías a FellowEra en general?"
   },
   "pt-pt": {
     "summary": "Classificação do FellowEra (90 dias)",
     "count": "Classificações",
-    "question": "Como classifica o FellowEra no geral?",
-    "share": "Incluir a minha classificação na média global pública do FellowEra. Esta média pode aparecer nos resultados de pesquisa. O meu comentário permanece privado."
+    "question": "Como classifica o FellowEra no geral?"
   },
   "pt-br": {
     "summary": "Avaliação do FellowEra (90 dias)",
     "count": "Avaliações",
-    "question": "Como você avalia o FellowEra de modo geral?",
-    "share": "Incluir minhas estrelas na média geral pública do FellowEra. Essa média pode aparecer nos resultados de pesquisa. Meu comentário continuará privado."
+    "question": "Como você avalia o FellowEra de modo geral?"
   },
   "vi": {
     "summary": "Điểm FellowEra (90 ngày)",
     "count": "Lượt đánh giá",
-    "question": "Bạn đánh giá tổng thể FellowEra như thế nào?",
-    "share": "Tính số sao tôi chọn vào điểm trung bình chung được công bố của FellowEra. Điểm này có thể xuất hiện trong kết quả tìm kiếm. Nhận xét của tôi vẫn được giữ riêng tư."
+    "question": "Bạn đánh giá tổng thể FellowEra như thế nào?"
   },
   "fil-ph": {
     "summary": "Rating ng FellowEra (90 araw)",
     "count": "Mga rating",
-    "question": "Paano mo ire-rate ang FellowEra sa kabuuan?",
-    "share": "Isama ang mga bituin ko sa pampublikong average na rating ng buong FellowEra. Maaaring lumabas ang average sa mga resulta ng paghahanap. Mananatiling pribado ang komento ko."
+    "question": "Paano mo ire-rate ang FellowEra sa kabuuan?"
   },
   "ms-my": {
     "summary": "Penilaian FellowEra (90 hari)",
     "count": "Bilangan penilaian",
-    "question": "Bagaimanakah anda menilai FellowEra secara keseluruhan?",
-    "share": "Sertakan bintang saya dalam purata penilaian keseluruhan FellowEra yang dipaparkan kepada umum. Purata ini mungkin muncul dalam hasil carian. Komen saya kekal peribadi."
+    "question": "Bagaimanakah anda menilai FellowEra secara keseluruhan?"
   },
   "ar": {
     "summary": "تقييم FellowEra (آخر 90 يومًا)",
     "count": "عدد التقييمات",
-    "question": "كيف تقيّم تطبيق FellowEra بشكل عام؟",
-    "share": "أوافق على احتساب تقييمي بالنجوم ضمن متوسط التقييم العام المعلن لتطبيق FellowEra، الذي قد يظهر في نتائج البحث. سيبقى تعليقي خاصًا."
+    "question": "كيف تقيّم تطبيق FellowEra بشكل عام؟"
   },
   "de": {
     "summary": "Bewertung von FellowEra (90 Tage)",
     "count": "Bewertungen",
-    "question": "Wie bewerten Sie FellowEra insgesamt?",
-    "share": "Meine Sterne in die öffentliche Durchschnittsbewertung von FellowEra einbeziehen. Sie kann in den Suchergebnissen erscheinen. Mein Kommentar bleibt privat."
+    "question": "Wie bewerten Sie FellowEra insgesamt?"
   },
   "it": {
     "summary": "Voto di FellowEra (90 giorni)",
     "count": "Voti",
-    "question": "Come valuti FellowEra nel complesso?",
-    "share": "Includi il mio voto nella media pubblica complessiva di FellowEra. La media potrebbe apparire nei risultati di ricerca. Il mio commento rimane privato."
+    "question": "Come valuti FellowEra nel complesso?"
   },
   "ja": {
     "summary": "FellowEra の評価（過去90日間）",
     "count": "評価件数",
-    "question": "FellowEra 全体の使い心地はいかがですか？",
-    "share": "選んだ星の数を、公開される FellowEra 全体の平均評価に含めます。平均評価は検索結果に表示される場合があります。コメントは非公開です。"
+    "question": "FellowEra 全体の使い心地はいかがですか？"
   },
   "ko": {
     "summary": "FellowEra 평점(최근 90일)",
     "count": "평가 수",
-    "question": "FellowEra를 전반적으로 어떻게 평가하시나요?",
-    "share": "내 별점을 FellowEra의 공개된 전체 평균 평점에 포함합니다. 평균 평점은 검색 결과에 표시될 수 있습니다. 내 의견은 공개되지 않습니다."
+    "question": "FellowEra를 전반적으로 어떻게 평가하시나요?"
   },
   "hi": {
     "summary": "FellowEra की रेटिंग (पिछले 90 दिन)",
     "count": "रेटिंग की संख्या",
-    "question": "कुल मिलाकर आप FellowEra को कितने स्टार देंगे?",
-    "share": "मेरे दिए स्टार FellowEra की सार्वजनिक औसत रेटिंग में शामिल करें। यह औसत खोज नतीजों में दिख सकता है। मेरी टिप्पणी निजी रहेगी।"
+    "question": "कुल मिलाकर आप FellowEra को कितने स्टार देंगे?"
   },
   "id": {
     "summary": "Penilaian FellowEra (90 hari)",
     "count": "Jumlah penilaian",
-    "question": "Bagaimana penilaian Anda terhadap FellowEra secara keseluruhan?",
-    "share": "Sertakan bintang saya dalam nilai rata-rata keseluruhan FellowEra yang ditampilkan kepada publik. Nilai ini dapat muncul di hasil pencarian. Komentar saya tetap pribadi."
+    "question": "Bagaimana penilaian Anda terhadap FellowEra secara keseluruhan?"
   },
   "ru": {
     "summary": "Оценка FellowEra (за 90 дней)",
     "count": "Число оценок",
-    "question": "Как вы оцениваете FellowEra в целом?",
-    "share": "Учесть мои звёзды в общедоступной средней оценке FellowEra. Она может появиться в результатах поиска. Мой комментарий останется закрытым."
+    "question": "Как вы оцениваете FellowEra в целом?"
   },
   "th": {
     "summary": "คะแนน FellowEra (90 วันที่ผ่านมา)",
     "count": "จำนวนการให้คะแนน",
-    "question": "คุณให้คะแนน FellowEra โดยรวมเท่าไร",
-    "share": "รวมคะแนนดาวของฉันในคะแนนเฉลี่ยโดยรวมของ FellowEra ที่เผยแพร่ต่อสาธารณะ คะแนนเฉลี่ยอาจปรากฏในผลการค้นหา ส่วนความคิดเห็นของฉันจะไม่เผยแพร่"
+    "question": "คุณให้คะแนน FellowEra โดยรวมเท่าไร"
   },
   "tr": {
     "summary": "FellowEra puanı (son 90 gün)",
     "count": "Oy sayısı",
-    "question": "FellowEra’ya genel olarak kaç yıldız verirsiniz?",
-    "share": "Verdiğim yıldızlar FellowEra’nın herkese açık genel puan ortalamasına dahil edilsin. Bu ortalama arama sonuçlarında görünebilir. Yorumum gizli kalır."
+    "question": "FellowEra’ya genel olarak kaç yıldız verirsiniz?"
   },
   "nl": {
     "summary": "Score van FellowEra (90 dagen)",
     "count": "Beoordelingen",
-    "question": "Hoe beoordeelt u FellowEra als geheel?",
-    "share": "Tel mijn sterren mee voor de openbare gemiddelde score van FellowEra. Die score kan in zoekresultaten verschijnen. Mijn opmerking blijft privé."
+    "question": "Hoe beoordeelt u FellowEra als geheel?"
   },
   "pl": {
     "summary": "Ocena FellowEra (ostatnie 90 dni)",
     "count": "Liczba ocen",
-    "question": "Jak oceniasz FellowEra jako całość?",
-    "share": "Uwzględnij moje gwiazdki w publicznej średniej ocen całej aplikacji FellowEra. Średnia może pojawić się w wynikach wyszukiwania. Mój komentarz pozostanie prywatny."
+    "question": "Jak oceniasz FellowEra jako całość?"
   },
   "uk": {
     "summary": "Оцінка FellowEra (за 90 днів)",
     "count": "Кількість оцінок",
-    "question": "Як ви оцінюєте FellowEra загалом?",
-    "share": "Врахувати мої зірки в загальнодоступній середній оцінці FellowEra. Вона може з’являтися в результатах пошуку. Мій коментар залишиться приватним."
+    "question": "Як ви оцінюєте FellowEra загалом?"
   },
   "bn": {
     "summary": "FellowEra-এর রেটিং (গত ৯০ দিন)",
     "count": "রেটিংয়ের সংখ্যা",
-    "question": "সব মিলিয়ে আপনি FellowEra-কে কত তারা দেবেন?",
-    "share": "আমার দেওয়া তারাগুলো FellowEra-এর প্রকাশিত সামগ্রিক গড় রেটিংয়ে অন্তর্ভুক্ত করুন। এই গড় রেটিং সার্চের ফলাফলে দেখা যেতে পারে। আমার মন্তব্য গোপন থাকবে।"
+    "question": "সব মিলিয়ে আপনি FellowEra-কে কত তারা দেবেন?"
   },
   "fa": {
     "summary": "امتیاز FellowEra (۹۰ روز گذشته)",
     "count": "تعداد امتیازها",
-    "question": "در مجموع به FellowEra چند ستاره می‌دهید؟",
-    "share": "امتیاز ستاره‌ای من در میانگین عمومی امتیازهای کل برنامهٔ FellowEra محاسبه شود. این میانگین ممکن است در نتایج جستجو نمایش داده شود. نظر من خصوصی می‌ماند."
+    "question": "در مجموع به FellowEra چند ستاره می‌دهید؟"
   },
   "ur": {
     "summary": "FellowEra کی درجہ بندی (گزشتہ ۹۰ دن)",
     "count": "درجہ بندیوں کی تعداد",
-    "question": "آپ مجموعی طور پر FellowEra کو کتنے ستارے دیں گے؟",
-    "share": "میرے دیے گئے ستارے FellowEra کی مجموعی اوسط درجہ بندی میں شامل کریں۔ یہ اوسط عوامی ہے اور تلاش کے نتائج میں نظر آ سکتی ہے۔ میری رائے نجی رہے گی۔"
+    "question": "آپ مجموعی طور پر FellowEra کو کتنے ستارے دیں گے؟"
   },
   "he": {
     "summary": "דירוג FellowEra (90 הימים האחרונים)",
     "count": "מספר דירוגים",
-    "question": "כמה כוכבים מגיעים ל־FellowEra בסך הכול?",
-    "share": "לכלול את הכוכבים שנתתי בממוצע הדירוג הפומבי של FellowEra כולה. הממוצע עשוי להופיע בתוצאות החיפוש. ההערה שלי תישאר פרטית."
+    "question": "כמה כוכבים מגיעים ל־FellowEra בסך הכול?"
   },
   "sw": {
     "summary": "Ukadiriaji wa FellowEra (siku 90)",
     "count": "Idadi ya tathmini",
-    "question": "Ungeipa FellowEra nyota ngapi kwa ujumla?",
-    "share": "Jumuisha nyota nilizotoa katika wastani wa ukadiriaji wa FellowEra kwa ujumla unaoonyeshwa kwa umma. Wastani huo unaweza kuonekana katika matokeo ya utafutaji. Maoni yangu yatabaki ya faragha."
+    "question": "Ungeipa FellowEra nyota ngapi kwa ujumla?"
   },
   "ta": {
     "summary": "FellowEra மதிப்பீடு (கடந்த 90 நாட்கள்)",
     "count": "மதிப்பீடுகளின் எண்ணிக்கை",
-    "question": "ஒட்டுமொத்தமாக FellowEra-க்கு எத்தனை நட்சத்திரங்கள் அளிப்பீர்கள்?",
-    "share": "நான் அளிக்கும் நட்சத்திரங்களைப் பொதுவில் காட்டப்படும் FellowEra-வின் ஒட்டுமொத்த சராசரி மதிப்பீட்டில் சேர்க்கவும். இந்தச் சராசரி தேடல் முடிவுகளில் தோன்றலாம். எனது கருத்து பொதுவில் காட்டப்படாது."
+    "question": "ஒட்டுமொத்தமாக FellowEra-க்கு எத்தனை நட்சத்திரங்கள் அளிப்பீர்கள்?"
   }
 }

@@ -5,7 +5,14 @@ test.setTimeout(60_000);
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 const dialog = page => page.getByRole('dialog', { name: 'How would you rate FellowEra overall?' });
-const consent = card => card.getByRole('checkbox', { name: /FellowEra’s public average.*search results.*comment stays private/iu });
+
+const receipt = '8ae6d3cd-2f22-43d2-9b24-c878ce5b3b34';
+
+async function expectManualForm(card) {
+  await expect(card.getByRole('textbox')).toBeVisible();
+  await expect(card.locator('details, .feedback-notice, input[type="checkbox"], textarea[placeholder], [id$="-hint"]')).toHaveCount(0);
+  await expect(card).not.toContainText(/include my stars|public average|overall average|نتائج البحث/iu);
+}
 
 // The hosted build enables the prompt on its own hostname only. Serve every
 // asset from the test server and intercept feedback before it leaves the page.
@@ -19,7 +26,9 @@ async function open(page, baseURL, path, statuses) {
     const url = new URL(request.url());
     if (url.pathname === '/api/feedback') {
       requests.push({ method: request.method(), headers: await request.allHeaders(), body: request.postDataJSON() });
-      return route.fulfill({ status: statuses.shift() || 503, json: {} });
+      const status = statuses.shift() || 503;
+      const headers = status === 201 && request.postDataJSON().quick ? { 'X-Feedback-Receipt': receipt } : {};
+      return route.fulfill({ status, headers, json: {} });
     }
     if (request.method() !== 'GET' || url.origin !== site || url.pathname.startsWith('/api/')) return route.fulfill({ status: 401 });
     if (site === local.origin) return route.continue();
@@ -45,9 +54,12 @@ test('waits 20 seconds before offering a rating, leaves focus alone and remember
   await expect(invite).toBeHidden();
   await page.clock.runFor(3_000);
   await expect(invite).toBeVisible();
+  await expect(invite.getByRole('heading')).toHaveText('How would you rate FellowEra overall?');
   await expect(invite.locator('button.feedback-pick')).toHaveCount(5);
+  await expect(invite.getByRole('button')).toHaveCount(5);
+  await expect(invite.locator('.feedback-close, .feedback-send, .feedback-notice, textarea, input')).toHaveCount(0);
   await expect(shortcut).toBeFocused();
-  await invite.locator('button.feedback-close').click();
+  await page.keyboard.press('Escape');
   await expect(invite).toBeHidden();
   await page.clock.runFor(25_000);
   await expect(invite).toBeHidden();
@@ -56,11 +68,11 @@ test('waits 20 seconds before offering a rating, leaves focus alone and remember
   await page.clock.runFor(25_000);
   await expect(invite).toBeHidden();
   await trigger.click();
-  await expect(consent(dialog(page))).not.toBeChecked();
+  await expectManualForm(dialog(page));
   expect(requests).toEqual([]);
 });
 
-test('defers the invitation while typing or in a dialog and only previews a picked star', async ({ page, baseURL }) => {
+test('defers the invitation while typing or in a dialog and dismisses it on an outside click', async ({ page, baseURL }) => {
   await page.clock.install();
   const requests = await open(page, baseURL, '/?lang=en', []);
   await page.bringToFront();
@@ -78,19 +90,79 @@ test('defers the invitation while typing or in a dialog and only previews a pick
   await expect(button(page, 'Give feedback')).toBeVisible();
   await page.clock.runFor(22_000);
   await expect(invite).toBeVisible();
-  await invite.locator('button.feedback-pick').nth(2).click();
-  const card = dialog(page);
-  await expect(card.getByRole('radio', { name: '3 out of 5' })).toBeChecked();
-  await expect(consent(card)).not.toBeChecked();
-  await expect(button(card, 'Send feedback')).toBeEnabled();
-  await consent(card).check();
-  await button(card, 'Close').click();
+  await search.click();
+  await expect(search).toBeFocused();
+  await expect(invite).toBeHidden();
   await page.clock.runFor(25_000);
   await expect(invite).toBeHidden();
-  await button(page, 'Give feedback').click();
-  await expect(consent(card)).not.toBeChecked();
   expect(requests).toEqual([]);
 });
+
+async function offerRating(page, baseURL, statuses) {
+  await page.clock.install();
+  const requests = await open(page, baseURL, '/?lang=en', statuses);
+  await page.bringToFront();
+  await page.clock.runFor(21_000);
+  const invite = page.locator('.feedback-invite');
+  await expect(invite).toBeVisible();
+  expect(requests).toEqual([]);
+  return { invite, requests };
+}
+
+test('a double click sends a single quick rating and later feedback adds only the comment', async ({ page, baseURL }) => {
+  const { invite, requests } = await offerRating(page, baseURL, [201, 201]);
+  await invite.locator('.feedback-pick').nth(2).dblclick();
+  const thanks = invite.getByRole('status');
+  await expect(thanks).toContainText(/thank/iu);
+  await expect(dialog(page)).toHaveCount(0);
+  const vote = { rating: 3, message: '', locale: 'en', tool: 'home', shareRating: true, quick: true };
+  expect(requests.map(request => request.body)).toEqual([vote]);
+  expect(requests[0].method).toBe('POST');
+  expect(requests[0].headers.cookie).toBeUndefined();
+  expect(requests[0].headers.referer).toBeUndefined();
+  await page.clock.runFor(1000);
+  await expect(thanks).toBeVisible();
+  await page.clock.runFor(1300);
+  await expect(invite).toBeHidden();
+  await page.locator('.feedback-trigger').click();
+  const card = page.locator('.feedback-card[role="dialog"]');
+  await expectManualForm(card);
+  await expect(card.getByRole('radio')).toHaveCount(0);
+  await card.getByRole('textbox').fill('My comment.');
+  expect(requests).toHaveLength(1);
+  await card.locator('.feedback-send').click();
+  await expect(card.getByRole('textbox')).toHaveCount(0);
+  expect(requests.map(request => request.body)).toEqual([vote, { receipt, message: 'My comment.' }]);
+});
+
+for (const [key, rating] of [['Space', 1], ['Enter', 5]]) {
+  test('quick rating with ' + key + ' sends only one vote', async ({ page, baseURL }) => {
+    const { invite, requests } = await offerRating(page, baseURL, [201]);
+    const star = invite.locator('.feedback-pick').nth(rating - 1);
+    await star.focus();
+    expect(requests).toEqual([]);
+    await star.press(key);
+    await expect(invite.getByRole('status')).toBeVisible();
+    await page.clock.runFor(25_000);
+    await expect(invite).toBeHidden();
+    expect(requests.map(request => request.body)).toEqual([
+      { rating, message: '', locale: 'en', tool: 'home', shareRating: true, quick: true },
+    ]);
+  });
+}
+
+for (const status of [503, 429]) {
+  test('reports a quick rating error without retrying automatically · ' + status, async ({ page, baseURL }) => {
+    const { invite, requests } = await offerRating(page, baseURL, [status]);
+    await invite.locator('.feedback-pick').first().click();
+    await expect(invite.getByRole('alert')).toBeVisible();
+    await expect(invite.getByRole('status')).toHaveCount(0);
+    await page.clock.fastForward(70_000);
+    expect(requests.map(request => request.body)).toEqual([
+      { rating: 1, message: '', locale: 'en', tool: 'home', shareRating: true, quick: true },
+    ]);
+  });
+}
 
 test('keeps feedback optional, keyboard accessible and separate from the active document', async ({ page, baseURL }) => {
   const requests = await open(page, baseURL, '/?lang=en', [201]);
@@ -99,7 +171,7 @@ test('keeps feedback optional, keyboard accessible and separate from the active 
   await expect(card).toHaveCount(0);
   await trigger.press('Enter');
   await expect(card.getByRole('radio')).toHaveCount(5);
-  await expect(consent(card)).not.toBeChecked();
+  await expectManualForm(card);
   await expect(card.getByRole('radio').first()).toBeFocused();
   await expect(button(card, 'Send feedback')).toBeDisabled();
   await page.keyboard.press('Enter');
@@ -116,11 +188,12 @@ test('keeps feedback optional, keyboard accessible and separate from the active 
   await expect(card).toHaveCount(0);
   expect(requests).toEqual([]);
   await trigger.click();
+  await expectManualForm(card);
   await button(card, 'Send feedback').click();
   await expect(page.getByRole('dialog', { name: 'Thank you for your feedback!' })).toBeVisible();
   expect(requests).toHaveLength(1);
   expect(requests[0].method).toBe('POST');
-  expect(requests[0].body).toEqual({ rating: 2, message: '', locale: 'en', tool: 'home' });
+  expect(requests[0].body).toEqual({ rating: 2, message: '', locale: 'en', tool: 'home', shareRating: true });
   expect(requests[0].headers.origin).toBe(new URL(page.url()).origin);
   expect(requests[0].headers.cookie).toBeUndefined();
   expect(requests[0].headers.referer).toBeUndefined();
@@ -134,44 +207,39 @@ test('keeps feedback optional, keyboard accessible and separate from the active 
   expect(requests).toHaveLength(1);
 });
 
-test('the compression page asks about FellowEra overall and shares only with explicit consent', async ({ page, baseURL }) => {
+test('the compression page counts one and five stars equally only after submission', async ({ page, baseURL }) => {
   const requests = await open(page, baseURL, '/compress-pdf-en.html', [201, 201]);
   const trigger = button(page, 'Give feedback');
   const card = dialog(page);
-  const share = consent(card);
   const send = button(card, 'Send feedback');
-  await trigger.click();
-  await expect(card.getByRole('radio')).toHaveCount(5);
-  await card.getByRole('radio', { name: '5 out of 5' }).check();
-  await expect(share).not.toBeChecked();
-  await card.getByRole('textbox').fill('A private comment.');
-  await send.click();
-  await expect(button(page, 'Done')).toBeVisible();
-  expect(requests[0].body).toEqual({ rating: 5, message: 'A private comment.', locale: 'en', tool: 'compress-pdf' });
-
-  await page.reload();
-  await trigger.click({ timeout: 25_000 });
-  await card.getByRole('radio', { name: '1 out of 5' }).check();
-  await share.press('Enter');
-  await expect(share).toBeChecked();
-  expect(requests).toHaveLength(1);
-  await share.press('Escape');
-  await trigger.click();
-  await expect(share).not.toBeChecked();
-  await card.getByRole('textbox').fill('Still private.');
-  await share.press('Space');
-  await expect(share).toBeChecked();
-  await send.click();
-  await expect(button(page, 'Done')).toBeVisible();
-  expect(requests).toHaveLength(2);
-  expect(requests[1].body).toEqual({ rating: 1, message: 'Still private.', locale: 'en', tool: 'compress-pdf', shareRating: true });
+  for (const [index, rating] of [5, 1].entries()) {
+    if (index) await page.reload();
+    await trigger.click({ timeout: 25_000 });
+    await expect(card.getByRole('radio')).toHaveCount(5);
+    await expect(card.locator('input:checked')).toHaveCount(0);
+    const star = card.getByRole('radio', { name: rating + ' out of 5' });
+    await star.check();
+    await expectManualForm(card);
+    await card.getByRole('textbox').fill('A private comment.');
+    await page.keyboard.press('Escape');
+    await trigger.click();
+    await expect(star).toBeChecked();
+    await expect(card.getByRole('textbox')).toHaveValue('A private comment.');
+    expect(requests).toHaveLength(index);
+    await send.click();
+    await expect(button(page, 'Done')).toBeVisible();
+    expect(requests).toHaveLength(index + 1);
+    expect(requests[index].body).toEqual({
+      rating, message: 'A private comment.', locale: 'en', tool: 'compress-pdf', shareRating: true,
+    });
+  }
 });
 
 test('offers the same optional rating on YAML and retains a Unicode comment for an explicit retry', async ({ page, baseURL }) => {
   const requests = await open(page, baseURL, '/yaml-json-en.html', [503, 400, 201]);
   await button(page, 'Give feedback').click();
   const card = dialog(page);
-  await expect(consent(card)).not.toBeChecked();
+  await expectManualForm(card);
   await card.getByRole('radio', { name: '1 out of 5' }).check();
   const field = card.getByRole('textbox', { name: 'Comment (optional)' });
   const send = button(card, 'Send feedback');
@@ -184,11 +252,11 @@ test('offers the same optional rating on YAML and retains a Unicode comment for 
   await expect(card.getByRole('alert')).toContainText('Please try again');
   await expect(field).toHaveValue(message);
   expect(requests).toHaveLength(1);
-  expect(requests[0].body).toEqual({ rating: 1, message, locale: 'en', tool: 'yaml-json' });
+  expect(requests[0].body).toEqual({ rating: 1, message, locale: 'en', tool: 'yaml-json', shareRating: true });
   await send.click();
   await expect(card.getByRole('alert')).toContainText('500 characters');
+  expect(requests[1].body).toEqual(requests[0].body);
   await field.fill('Check the small print.');
-  await consent(card).check();
   await send.click();
   await expect(button(page, 'Done')).toBeVisible();
   expect(requests).toHaveLength(3);
@@ -209,10 +277,8 @@ test.describe('phone layout', () => {
     const stars = card.getByRole('radio');
     expect((await stars.first().boundingBox()).x).toBeGreaterThan((await stars.last().boundingBox()).x);
     await stars.last().tap();
-    const share = card.getByRole('checkbox', { name: /نتائج البحث/u });
-    await expect(share).not.toBeChecked();
-    await share.tap();
-    await expect(share).toBeChecked();
+    await expectManualForm(card);
+    expect(requests).toEqual([]);
     const send = button(card, 'إرسال رأيك');
     await send.tap();
     await expect(card.getByRole('alert')).toContainText('24 ساعة');

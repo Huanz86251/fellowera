@@ -349,7 +349,6 @@ dialog.latex-editor-guide.wide { width: min(60rem, calc(100% - 20px)); overflow:
   color: var(--ink);
 }
 .latex-help-feedback .feedback-card :is(form bdi, p, .feedback-stars label) { color: var(--muted); }
-.latex-help-feedback .feedback-card .feedback-share { border-color: var(--border); }
 .latex-help-feedback .feedback-card p[role=alert] { color: var(--danger); }
 .latex-help-feedback .feedback-card textarea[aria-invalid=true] { border-color: var(--danger); }
 .latex-help-feedback .feedback-box .feedback-card .feedback-close:hover,

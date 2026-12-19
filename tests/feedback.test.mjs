@@ -332,3 +332,111 @@ test('the 90-day window and cleanup agree on the oldest day and ignore invalid a
   add.run(-3, 30, 151);
   assert.equal(await readPublicRating(env.FEEDBACK_DB), null);
 });
+
+const quick = { ...shared, quick: true };
+const receiptHeader = 'X-Feedback-Receipt';
+
+test('a quick star submits once and its receipt can attach one private comment without another vote', async t => {
+  const { post, sql, submitted, count, advance } = fixture(t);
+  const reactions = await Promise.all(Array.from({ length: 5 }, () => post(quick)));
+  assert.equal(reactions.filter(r => r.status === 201).length, 1);
+  assert.equal(reactions.filter(r => r.status === 429 && !r.headers.has(receiptHeader)).length, 4);
+  const accepted = reactions.find(r => r.status === 201);
+  assert.equal(accepted.headers.get('Cache-Control'), 'no-store');
+  assert.equal(await accepted.text(), '');
+  const receipt = accepted.headers.get(receiptHeader);
+  assert.match(receipt, /^[0-9a-f-]{36}$/u);
+  const hash = Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(receipt))).toString('hex');
+  const receiptRow = sql.prepare('SELECT * FROM feedback_followups').get();
+  assert.deepEqual({ ...receiptRow }, {
+    digest: hash, feedback_id: 1, expires_at: Date.parse('2026-12-20T23:59:30Z') / 1000,
+  });
+  assert.equal(count('feedback_limits'), 1);
+  advance(3600);
+  const comments = await Promise.all(['First message', 'Second message'].map(message => post({ receipt, message })));
+  assert.deepEqual(comments.map(r => r.status).sort(), [201, 400]);
+  const winner = comments[0].status === 201 ? 'First message' : 'Second message';
+  assert.equal((await post({ receipt, message: 'Replacement' })).status, 400);
+  assert.equal((await post(quick)).status, 429);
+  assert.equal(sql.prepare('SELECT message FROM feedback').get().message, winner);
+  assert.equal(count(), 1);
+  assert.equal(count('feedback_limits'), 1);
+  assert.equal(count('feedback_followups'), 0);
+  assert.equal(submitted.includes(receipt), false);
+  assert.deepEqual({ ...sql.prepare('SELECT votes, stars FROM app_rating_days').get() }, { votes: 1, stars: quick.rating });
+});
+
+test('only quick ratings issue receipts and follow-ups accept only a valid receipt and a comment', async t => {
+  const { post, submitted, count, sql, env } = fixture(t);
+  for (const extra of [{ quick: 'true' }, { quick: false }, { quick: null }, { shareRating: false }, { message: 'text' }]) {
+    assert.equal((await post({ ...quick, ...extra })).status, 400);
+  }
+  assert.equal((await post({ ...example, quick: true })).status, 400);
+  assert.equal(submitted.length, 0);
+  const ordinary = await post(shared);
+  assert.equal(ordinary.status, 201);
+  assert.equal(ordinary.headers.has(receiptHeader), false);
+  assert.equal(count('feedback_followups'), 0);
+  const first = await post(quick, '192.0.2.1');
+  const second = await post({ ...quick, message: '', rating: 1 }, '192.0.2.2');
+  const receipt = first.headers.get(receiptHeader);
+  assert.notEqual(receipt, second.headers.get(receiptHeader));
+  const record = { receipt, message: 'A comment' };
+  for (const extra of [{ receipt: 1 }, { receipt: 'invalid' }, { receipt: '' }, { rating: 2 }, { quick: true },
+    { shareRating: true }, { tool: 'home' }, { message: null }, { message: '  ' }, { message: '😁'.repeat(501) },
+    { message: 'null\0byte' }, { message: 'unpaired \ud800' }]) {
+    assert.equal((await post({ ...record, ...extra })).status, 400);
+  }
+  assert.equal((await post({ receipt })).status, 400);
+  assert.equal((await post({ ...record, receipt: crypto.randomUUID() })).status, 400);
+  assert.equal((await post(record, client, { headers: { Origin: 'null' } })).status, 400);
+  const burst = env.FEEDBACK_BURST_LIMIT;
+  env.FEEDBACK_BURST_LIMIT = { limit: () => ({ success: false }) };
+  assert.equal((await post(record)).status, 429);
+  env.FEEDBACK_BURST_LIMIT = burst;
+  assert.equal(count('feedback_followups'), 2);
+  const message = '😁'.repeat(500);
+  const response = await post({ receipt, message });
+  assert.equal(response.status, 201);
+  assert.equal(response.headers.has(receiptHeader), false);
+  assert.equal(await response.text(), '');
+  assert.deepEqual(sql.prepare('SELECT message FROM feedback ORDER BY id').all().map(r => r.message), ['', message, '']);
+  assert.equal(count('feedback_followups'), 1);
+  assert.deepEqual({ ...sql.prepare('SELECT votes, stars FROM app_rating_days').get() }, { votes: 3, stars: 9 });
+});
+
+test('receipts expire after 24 hours even before cleanup and are removed by the hourly job', async t => {
+  const { post, count, sql, env, advance } = fixture(t);
+  const first = (await post(quick)).headers.get(receiptHeader);
+  const second = (await post(quick, '192.0.2.1')).headers.get(receiptHeader);
+  advance(86399);
+  await cleanupFeedback(env);
+  assert.equal(count('feedback_followups'), 2);
+  assert.equal((await post({ receipt: first, message: '  Late but valid  ' })).status, 201);
+  advance(1);
+  assert.equal((await post({ receipt: second, message: 'Too late' })).status, 400);
+  await cleanupFeedback(env);
+  assert.equal(count('feedback_followups'), 0);
+  assert.deepEqual(sql.prepare('SELECT message FROM feedback ORDER BY id').all().map(r => r.message), ['Late but valid', '']);
+});
+
+test('feedback, receipts and public totals commit atomically and a failed follow-up is retryable', async t => {
+  const { post, count, sql } = fixture(t);
+  for (const table of ['feedback_followups', 'app_rating_days']) {
+    sql.exec(`CREATE TRIGGER reject BEFORE INSERT ON ${table} BEGIN SELECT RAISE(ABORT, 'unavailable'); END`);
+    const failed = await post(quick);
+    assert.equal(failed.status, 503);
+    assert.equal(failed.headers.has(receiptHeader), false);
+    sql.exec('DROP TRIGGER reject');
+    for (const name of ['feedback', 'feedback_limits', 'feedback_followups', 'app_rating_days']) assert.equal(count(name), 0);
+  }
+  const receipt = (await post(quick)).headers.get(receiptHeader);
+  sql.exec("CREATE TRIGGER reject BEFORE DELETE ON feedback_followups BEGIN SELECT RAISE(ABORT, 'unavailable'); END");
+  const record = { receipt, message: 'Retry' };
+  assert.equal((await post(record)).status, 503);
+  assert.equal(sql.prepare('SELECT message FROM feedback').get().message, '');
+  assert.equal(count('feedback_followups'), 1);
+  sql.exec('DROP TRIGGER reject');
+  assert.equal((await post(record)).status, 201);
+  assert.equal(count('feedback_followups'), 0);
+});

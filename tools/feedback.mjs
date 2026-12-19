@@ -45,15 +45,22 @@ async function readSubmission(body) {
       bytes.set(value, count - value.byteLength);
     }
     const data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, count)));
-    if (!data || typeof data !== 'object' || Array.isArray(data) ||
-        Object.keys(data).some(key => !['rating', 'message', 'locale', 'tool', 'shareRating'].includes(key))) return;
-    const { rating, message = '', locale, tool } = data;
-    const shareRating = Object.hasOwn(data, 'shareRating') ? data.shareRating : false;
-    if (!Number.isInteger(rating) || rating < 1 || rating > 5 || !locales.has(locale) || !tools.has(tool) ||
-        typeof shareRating !== 'boolean' ||
-        typeof message !== 'string' || [...message].length > 500 ||
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return;
+    const { message = '' } = data;
+    if (typeof message !== 'string' || [...message].length > 500 ||
         /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\ud800-\udfff]/u.test(message)) return;
-    return { rating, message: message.trim(), locale, tool, shareRating };
+    if (Object.hasOwn(data, 'receipt')) {
+      if (Object.keys(data).length !== 2 || !message.trim() || typeof data.receipt !== 'string' ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(data.receipt)) return;
+      return { receipt: data.receipt, message: message.trim() };
+    }
+    if (Object.keys(data).some(key => !['rating', 'message', 'locale', 'tool', 'shareRating', 'quick'].includes(key))) return;
+    const { rating, locale, tool } = data;
+    const shareRating = Object.hasOwn(data, 'shareRating') ? data.shareRating : false;
+    const quick = Object.hasOwn(data, 'quick');
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5 || !locales.has(locale) || !tools.has(tool) ||
+        typeof shareRating !== 'boolean' || (quick && (data.quick !== true || !shareRating || message !== ''))) return;
+    return { rating, message: message.trim(), locale, tool, shareRating, quick };
   } catch {
     return;
   } finally {
@@ -91,7 +98,26 @@ const waitSeconds = `max(
 
 const removeExpiredTags = 'DELETE FROM feedback_limits WHERE expires_at <= unixepoch()';
 
-async function save(db, address, { rating, message, locale, tool, shareRating }) {
+async function receiptDigest(receipt) {
+  return hex(await crypto.subtle.digest('SHA-256', encoder.encode(receipt)));
+}
+
+async function addComment(db, { receipt, message }) {
+  const digest = await receiptDigest(receipt);
+  // Only a live receipt can fill an empty comment. It cannot grant a read,
+  // replace a comment or change the public score. Consume it in the same batch.
+  const [updated] = await db.batch([
+    db.prepare(`UPDATE feedback SET message = ?
+      WHERE message = '' AND id = (SELECT feedback_id FROM feedback_followups
+        WHERE digest = ? AND expires_at > unixepoch()) RETURNING 1 AS saved`).bind(message, digest),
+    db.prepare('DELETE FROM feedback_followups WHERE digest = ? AND changes() = 1').bind(digest),
+  ]);
+  return reply(updated.results[0]?.saved === 1 ? 201 : 400);
+}
+
+async function save(db, address, { rating, message, locale, tool, shareRating, quick }) {
+  const receipt = quick ? crypto.randomUUID() : null;
+  const digest = quick ? await receiptDigest(receipt) : null;
   const { current, previous, day } = await tagsFor(db, address);
   const reservation = crypto.randomUUID();
   // D1 runs the batch in one transaction. Only this request's reservation
@@ -107,15 +133,24 @@ async function save(db, address, { rating, message, locale, tool, shareRating })
     db.prepare(`INSERT INTO feedback (rating, message, locale, tool)
       SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM feedback_limits WHERE tag = ? AND reservation = ?)
       RETURNING 1 AS saved`).bind(rating, message, locale, tool, current, reservation),
-    // Keep immediately after the feedback insert: changes() checks that it
-    // wrote exactly one row. Never read a private feedback row for publication.
+    // Read the inserted feedback ID before any other insert in this batch.
+    // Each conditional insert must follow a single successful write. A blocked
+    // request never issues a receipt and never changes the aggregate.
+    ...(quick ? [db.prepare(`INSERT INTO feedback_followups (digest, feedback_id, expires_at)
+      SELECT ?, last_insert_rowid(), unixepoch() + 86400 WHERE changes() = 1
+        AND EXISTS (SELECT 1 FROM feedback_limits WHERE tag = ? AND reservation = ?)`)
+      .bind(digest, current, reservation)] : []),
     ...(shareRating ? [db.prepare(`INSERT INTO app_rating_days (day, votes, stars)
       SELECT ?, 1, ? WHERE changes() = 1
         AND EXISTS (SELECT 1 FROM feedback_limits WHERE tag = ? AND reservation = ?)
       ON CONFLICT(day) DO UPDATE SET votes = votes + 1, stars = stars + excluded.stars`)
       .bind(day, rating, current, reservation)] : []),
   ]);
-  if (saved.results[0]?.saved === 1) return reply(201);
+  if (saved.results[0]?.saved === 1) {
+    const response = reply(201);
+    if (receipt) response.headers.set('X-Feedback-Receipt', receipt);
+    return response;
+  }
   const retry = blocked.results[0]?.seconds;
   // If midnight fell between the two transactions, don't commit an old tag.
   return retry > 0 ? reply(429, retry) : reply(503, 1);
@@ -141,6 +176,7 @@ export async function cleanupFeedback(env) {
   const db = env.FEEDBACK_DB;
   await db.batch([
     db.prepare(removeExpiredTags),
+    db.prepare('DELETE FROM feedback_followups WHERE expires_at <= unixepoch()'),
     db.prepare('DELETE FROM feedback_keys WHERE utc_day < unixepoch() / 86400 - 1'),
     db.prepare('DELETE FROM feedback WHERE created_at <= unixepoch() - 7776000'),
     db.prepare('DELETE FROM app_rating_days WHERE day < unixepoch() / 86400 - 90'),
@@ -168,6 +204,7 @@ export async function handleFeedback(request, env) {
         !(await env.FEEDBACK_BURST_LIMIT.limit({ key: 'feedback' })).success) return reply(429, 60);
     const submission = await readSubmission(request.body);
     if (!submission) return reply(400);
+    if (submission.receipt) return await addComment(env.FEEDBACK_DB, submission);
     return await save(env.FEEDBACK_DB, address, submission);
   } catch {
     // Do not include user input, D1 diagnostics or stack traces in responses or logs.

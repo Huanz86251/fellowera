@@ -100,18 +100,6 @@
 }
 .feedback-card form > label { flex-wrap: wrap; font-size: 13px; }
 .feedback-card form bdi, .feedback-card p { font-size: 12px; color: #50665d; font-weight: 400; }
-.feedback-card form > .feedback-share {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  align-items: start;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid #dce5da;
-  font-weight: 400;
-  line-height: 1.45;
-  cursor: pointer;
-}
-.feedback-share input[type=checkbox] { width: 18px; height: 18px; margin: 1px 0 0; cursor: pointer; }
 .feedback-card textarea {
   display: block;
   background: white;
@@ -149,7 +137,6 @@
   .feedback-card { padding-block: 10px; }
   .feedback-card .feedback-stars { margin-block: 2px 8px; }
   .feedback-card textarea { height: 4em; }
-  .feedback-card form > .feedback-share { margin-top: 8px; padding-top: 8px; }
 }
 @media (forced-colors: active) {
   .feedback-stars [data-filled] svg { fill: Highlight; color: Highlight; }
@@ -159,11 +146,14 @@
 }
 
 .feedback-card.feedback-invite {
-  width: min(292px, 100vw - 20px);
+  width: min(272px, 100vw - 20px);
   padding: 10px 14px;
 }
-.feedback-invite h2 { font-size: 14px; line-height: 1.35; }
-.feedback-invite .feedback-stars { margin: 2px 0 0; }
+.feedback-invite [role=status] { display: flex; align-items: center; justify-content: center; min-height: 68px; gap: 8px; padding-block: 8px; }
+.feedback-invite [role=status] svg { flex: none; }
+.feedback-invite .feedback-stars[data-pending] { opacity: .75; }
+.feedback-invite h2 { text-align: center; font-size: 14px; line-height: 1.35; }
+.feedback-invite .feedback-stars { display: grid; margin: 2px 0 0; }
 .feedback-invite button.feedback-pick {
   justify-content: center;
   min-height: 44px;
@@ -172,8 +162,8 @@
   padding: 0;
   border-radius: 8px;
 }
-.feedback-invite .feedback-pick:is(:hover, :focus-visible) { background: #fcf1d9; }
-.feedback-invite .feedback-pick:is(:hover, :focus-visible) svg,
-.feedback-invite .feedback-pick:has(~ .feedback-pick:is(:hover, :focus-visible)) svg {
+.feedback-invite .feedback-pick:enabled:is(:hover, :focus-visible) { background: #fcf1d9; }
+.feedback-invite .feedback-pick:enabled:is(:hover, :focus-visible) svg,
+.feedback-invite .feedback-pick:enabled:has(~ .feedback-pick:is(:hover, :focus-visible)) svg {
   color: #926208; fill: #efb63c;
 }

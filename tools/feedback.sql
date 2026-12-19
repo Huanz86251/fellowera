@@ -9,6 +9,15 @@ CREATE TABLE IF NOT EXISTS feedback (
 ) STRICT;
 CREATE INDEX IF NOT EXISTS feedback_time ON feedback (created_at);
 
+-- A quick rating can receive one private comment for up to 24 hours.
+-- Keep only the receipt digest. Never store a raw receipt or an address tag here.
+CREATE TABLE IF NOT EXISTS feedback_followups (
+  digest TEXT PRIMARY KEY CHECK (length(digest) = 64),
+  feedback_id INTEGER NOT NULL UNIQUE REFERENCES feedback(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS feedback_followup_expiry ON feedback_followups (expires_at);
+
 -- Short-lived admission records. The reservation is never written to feedback.
 CREATE TABLE IF NOT EXISTS feedback_limits (
   tag TEXT PRIMARY KEY,
@@ -22,7 +31,7 @@ CREATE TABLE IF NOT EXISTS feedback_keys (
   secret TEXT NOT NULL CHECK (length(secret) = 64)
 ) STRICT;
 
--- Only new submissions with explicit consent can increment these counters.
+-- Count submitted ratings equally. Older private feedback stays private.
 -- One FellowEra total per UTC day, without tool, locale or user-level metadata.
 -- Never populate this table from feedback.
 CREATE TABLE IF NOT EXISTS app_rating_days (

@@ -24,13 +24,13 @@ function remember(value) {
 
 // An invitation is shown at most once per tab. Never store a rating, comment,
 // account ID, filename or route in the reminder preferences.
-export function silenceInvitation(days = 0) {
+export function silenceInvitation(days = 0, { close = true } = {}) {
   seen = true;
   remember('seen');
   if (days) {
     try { localStorage.setItem(quietKey, String(Date.now() + days * 86400000)); } catch { /* Session-only. */ }
   }
-  document.dispatchEvent(new Event(stopEvent));
+  if (close) document.dispatchEvent(new Event(stopEvent));
 }
 
 function busy() {
