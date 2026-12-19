@@ -487,6 +487,24 @@
       "在瀏覽器中，用 PDF 現有的書籤製作可列印的目錄頁。選擇插入位置，預覽後下載副本。目錄項目可跳到文件中的對應頁面。",
       "開啟相容、未加密且沒有數位簽章的 PDF。文件至少要有一個指向內部頁面的書籤。用「書籤層級」選擇要納入的層級，再用「插入位置」指定新頁面的位置。",
       "選擇「預覽目錄」檢查新頁面，再選「下載 PDF」儲存一份副本。開啟副本後，點擊目錄項目即可跳到對應頁面。"
+    ],
+    "office-to-pdf": [
+      "Office 轉 PDF",
+      "在裝置上將 Word、Excel 或 PowerPoint 檔案轉成 PDF，無需上傳。",
+      "選擇 DOCX、XLSX 或 PPTX 檔案。首次使用時瀏覽器會下載 LibreOffice 轉換元件。",
+      "下載 PDF 後，請核對字型、分頁和表格寬度。"
+    ],
+    "pdf-to-pdfa": [
+      "PDF 轉 PDF/A-2b",
+      "將每一頁儲存為影像，建立 PDF/A-2b 封存副本。",
+      "選擇一份 PDF。150 dpi 能節省空間，300 dpi 可保留更多細節。",
+      "請保留原檔。副本無法搜尋文字，也不會保留互動式表單或數位簽章。"
+    ],
+    "yaml-json": [
+      "YAML 與 JSON 互轉",
+      "在瀏覽器中將 YAML 轉為 JSON，或將 JSON 轉為 YAML。",
+      "選擇檔案或貼上文字，確認轉換方向。",
+      "檢查結果後複製或下載。JSON 無法保留 YAML 註解。"
     ]
   },
   "searchTerms": {
@@ -11506,6 +11524,41 @@
     "An image could not be made for this page.": "無法產生此頁的圖片。",
     "No corresponding page": "沒有對應頁面",
     "No additional source page": "此版本沒有其他原始頁面",
-    "No corresponding wording here": "此處沒有對應文字"
+    "No corresponding wording here": "此處沒有對應文字",
+    "Check the YAML syntax and indentation.": "請檢查 YAML 語法與縮排。",
+    "Use unique text keys. Quote numeric keys.": "請使用不重複的文字鍵。數字鍵請加上引號。",
+    "An alias must refer to a completed value above it.": "別名必須指向先前已完整定義的值。",
+    "JSON cannot represent infinity or NaN.": "JSON 無法表示無限大或 NaN。",
+    "Use one YAML 1.2 document without custom tags or merge keys.": "請使用單一 YAML 1.2 文件，且不含自訂標籤或合併鍵。",
+    "Reduce the input size or nesting. Input limit 2 MiB.": "請縮小輸入或減少巢狀層數。輸入上限為 2 MiB。",
+    "Use valid UTF-8 text.": "請使用有效的 UTF-8 文字。",
+    "Convert to {format}": "轉為 {format}",
+    "Use result as input": "將結果作為輸入",
+    "Choose an Office file": "選擇 Office 檔案",
+    "Choose a PDF": "選擇 PDF",
+    "Change file": "更換檔案",
+    "Drop one file here": "將一個檔案拖放到這裡",
+    "Convert to PDF": "轉換成 PDF",
+    "Create PDF/A-2b": "建立 PDF/A-2b",
+    "The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.": "首次轉換會下載 LibreOffice 和字型（約 100 MB）。檔案會留在此裝置上。",
+    "Use a current browser with cross-origin isolation enabled to run LibreOffice.": "請使用已啟用跨來源隔離功能的新版瀏覽器執行 LibreOffice。",
+    "Check fonts, page breaks and print areas before sharing.": "分享前請檢查字型、分頁位置和列印範圍。",
+    "Each page becomes an image. Searchable text, clickable links, attachments, interactive fields and digital signatures are lost. Keep the original.": "每一頁都會轉成圖片。文字將無法搜尋，可點選的連結、附件、互動式欄位及數位簽章也會消失。請保留原始檔案。",
+    "Resolution": "解析度",
+    "Downloading LibreOffice and fonts…": "正在下載 LibreOffice 和字型…",
+    "Starting LibreOffice…": "正在啟動 LibreOffice…",
+    "Converting…": "正在轉換…",
+    "Page {done} of {total}": "第 {done} 頁，共 {total} 頁",
+    "Download PDF/A-2b": "下載 PDF/A-2b",
+    "Choose one DOCX, XLSX or PPTX file.": "請選擇一個 DOCX、XLSX 或 PPTX 檔案。",
+    "Choose one PDF file.": "請選擇一個 PDF 檔案。",
+    "This file is too large for local conversion. Try a smaller file.": "檔案太大，無法在此裝置上轉換。請改用較小的檔案。",
+    "This file is protected. Open an unprotected copy you have permission to convert.": "此檔案受保護。請開啟您有權轉換且未受保護的副本。",
+    "This document could not be converted. Check that it opens correctly and try saving a new copy.": "無法轉換此文件。請先確認文件能正常開啟，再嘗試另存新檔。",
+    "The local converter could not load. Check your connection and try again.": "無法載入本機轉換工具。請檢查網路連線後再試一次。",
+    "Conversion took too long. Try a smaller file.": "轉換逾時。請改用較小的檔案。",
+    "Loading converter…": "正在載入轉換工具…",
+    "Conversion complete.": "轉換完成。",
+    "Some linked content may be missing. External files are never fetched.": "部分連結的內容可能會遺失。系統不會擷取外部檔案。"
   }
 }

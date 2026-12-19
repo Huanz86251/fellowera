@@ -487,6 +487,24 @@
       "Erstellen Sie im Browser druckbare Inhaltsverzeichnisseiten aus vorhandenen PDF-Lesezeichen. Wählen Sie die Einfügeposition, prüfen Sie die Vorschau und speichern Sie eine Kopie mit Links zu den Dokumentseiten.",
       "Öffnen Sie ein geeignetes PDF ohne Verschlüsselung und digitale Signatur. Mindestens ein Lesezeichen muss auf eine Seite in derselben Datei verweisen. Wählen Sie unter „Lesezeichenebenen“ die Ebenen und unter „Einfügeposition“ die Position für die neuen Seiten.",
       "Prüfen Sie die neuen Seiten mit „Inhaltsverzeichnis ansehen“ und speichern Sie mit „PDF herunterladen“ eine Kopie. Klicken Sie in der geöffneten Kopie auf einen Eintrag, um zum jeweiligen Ziel zu springen."
+    ],
+    "office-to-pdf": [
+      "Office in PDF umwandeln",
+      "Wandeln Sie Word-, Excel- oder PowerPoint-Dateien direkt auf Ihrem Gerät in PDF um, ohne sie hochzuladen.",
+      "Wählen Sie eine DOCX-, XLSX- oder PPTX-Datei. Beim ersten Mal lädt der Browser den LibreOffice-Konverter herunter.",
+      "Laden Sie die PDF herunter und prüfen Sie Schriftarten, Seitenumbrüche und Tabellenbreiten."
+    ],
+    "pdf-to-pdfa": [
+      "PDF in PDF/A-2b umwandeln",
+      "Erstellen Sie eine Archivkopie im Format PDF/A-2b, in der jede Seite als Bild gespeichert ist.",
+      "Wählen Sie eine PDF. Mit 150 dpi wird die Datei kleiner, mit 300 dpi bleiben mehr Details erhalten.",
+      "Bewahren Sie das Original auf. Textsuche, interaktive Formulare und digitale Signaturen entfallen in der Kopie."
+    ],
+    "yaml-json": [
+      "YAML-JSON-Konverter",
+      "Wandeln Sie YAML im Browser in JSON um oder umgekehrt.",
+      "Wählen Sie eine Datei oder fügen Sie Text ein und prüfen Sie die Richtung der Umwandlung.",
+      "Prüfen Sie das Ergebnis, bevor Sie es kopieren oder herunterladen. JSON kann YAML-Kommentare nicht übernehmen."
     ]
   },
   "searchTerms": {
@@ -11570,6 +11588,41 @@
     "Excel · XLSX": "Excel · XLSX",
     ", ": ", ",
     ".": ".",
-    "$": "$"
+    "$": "$",
+    "Check the YAML syntax and indentation.": "Prüfen Sie YAML-Syntax und Einrückung.",
+    "Use unique text keys. Quote numeric keys.": "Verwenden Sie eindeutige Textschlüssel. Setzen Sie numerische Schlüssel in Anführungszeichen.",
+    "An alias must refer to a completed value above it.": "Ein Alias muss auf einen zuvor vollständig definierten Wert verweisen.",
+    "JSON cannot represent infinity or NaN.": "JSON kann weder Unendlich noch NaN darstellen.",
+    "Use one YAML 1.2 document without custom tags or merge keys.": "Verwenden Sie ein einzelnes YAML-1.2-Dokument ohne eigene Tags oder Merge-Schlüssel.",
+    "Reduce the input size or nesting. Input limit 2 MiB.": "Verringern Sie die Größe oder die Verschachtelungstiefe. Die Eingabe darf maximal 2 MiB groß sein.",
+    "Use valid UTF-8 text.": "Verwenden Sie gültigen UTF-8-Text.",
+    "Convert to {format}": "In {format} konvertieren",
+    "Use result as input": "Ergebnis als Eingabe verwenden",
+    "Choose an Office file": "Office-Datei auswählen",
+    "Choose a PDF": "PDF auswählen",
+    "Change file": "Datei wechseln",
+    "Drop one file here": "Eine Datei hier ablegen",
+    "Convert to PDF": "In PDF umwandeln",
+    "Create PDF/A-2b": "PDF/A-2b erstellen",
+    "The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.": "Bei der ersten Umwandlung werden LibreOffice und Schriftarten heruntergeladen (ca. 100 MB). Ihre Datei bleibt auf diesem Gerät.",
+    "Use a current browser with cross-origin isolation enabled to run LibreOffice.": "Verwenden Sie für LibreOffice einen aktuellen Browser mit aktivierter Cross-Origin-Isolation.",
+    "Check fonts, page breaks and print areas before sharing.": "Prüfen Sie vor der Weitergabe Schriftarten, Seitenumbrüche und Druckbereiche.",
+    "Each page becomes an image. Searchable text, clickable links, attachments, interactive fields and digital signatures are lost. Keep the original.": "Jede Seite wird zu einem Bild. Durchsuchbarer Text, anklickbare Links, Anhänge, interaktive Felder und digitale Signaturen gehen verloren. Bewahren Sie das Original auf.",
+    "Resolution": "Auflösung",
+    "Downloading LibreOffice and fonts…": "LibreOffice und Schriftarten werden heruntergeladen…",
+    "Starting LibreOffice…": "LibreOffice wird gestartet…",
+    "Converting…": "Datei wird umgewandelt…",
+    "Page {done} of {total}": "Seite {done} von {total}",
+    "Download PDF/A-2b": "PDF/A-2b herunterladen",
+    "Choose one DOCX, XLSX or PPTX file.": "Wählen Sie eine einzelne DOCX-, XLSX- oder PPTX-Datei aus.",
+    "Choose one PDF file.": "Wählen Sie eine einzelne PDF-Datei aus.",
+    "This file is too large for local conversion. Try a smaller file.": "Diese Datei ist für die lokale Umwandlung zu groß. Versuchen Sie es mit einer kleineren Datei.",
+    "This file is protected. Open an unprotected copy you have permission to convert.": "Diese Datei ist geschützt. Öffnen Sie eine ungeschützte Kopie, die Sie umwandeln dürfen.",
+    "This document could not be converted. Check that it opens correctly and try saving a new copy.": "Das Dokument konnte nicht umgewandelt werden. Prüfen Sie, ob es sich korrekt öffnen lässt, und speichern Sie eine neue Kopie.",
+    "The local converter could not load. Check your connection and try again.": "Der lokale Konverter konnte nicht geladen werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+    "Conversion took too long. Try a smaller file.": "Die Umwandlung hat zu lange gedauert. Versuchen Sie es mit einer kleineren Datei.",
+    "Loading converter…": "Konverter wird geladen…",
+    "Conversion complete.": "Umwandlung abgeschlossen.",
+    "Some linked content may be missing. External files are never fetched.": "Einige verknüpfte Inhalte fehlen möglicherweise. Externe Dateien werden nie abgerufen."
   }
 }

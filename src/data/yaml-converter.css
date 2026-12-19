@@ -1,0 +1,28 @@
+.yaml-converter { display: grid; gap: 16px; margin-block-start: 20px; min-inline-size: 0; }
+.yaml-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.yaml-actions .button { min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
+.yaml-directions { display: flex; border: 1px solid var(--border); border-radius: 9px; background: var(--panel); }
+.yaml-directions button {
+  min-block-size: 44px; padding: 6px clamp(7px, 1.2vw, 16px); cursor: pointer; border: 0; border-radius: 8px;
+  font-weight: 650; color: var(--ink); background: transparent; font-size: 13px;
+}
+.yaml-directions [aria-pressed=true] { background: var(--discovery-accent, #176647); color: white; }
+.yaml-editors { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 16px; align-items: start; }
+.yaml-panel, .yaml-panel label { display: grid; min-width: 0; gap: 9px; }
+.yaml-panel label > span {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  font-weight: 600; overflow-wrap: anywhere; color: var(--muted);
+}
+.yaml-panel label bdi:first-child { color: var(--ink); font-size: 15px; }
+.yaml-panel textarea { width: 100%; resize: vertical; font: 14px/1.55 var(--mono); padding: 12px; tab-size: 2; }
+.yaml-panel textarea[aria-invalid=true] { border-color: var(--danger); }
+.yaml-panel textarea[readonly] { background-color: var(--panel); }
+.yaml-panel [role=status] { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.yaml-panel [role=status]:empty { display: none; }
+.yaml-panel [role=alert] { line-height: 1.6; }
+.yaml-panel [role=alert] button { padding: 0; border: 0; background: none; text-decoration: underline; color: inherit; cursor: pointer; }
+@media (max-width: 600px) {
+  .yaml-panel textarea { font-size: 16px; min-block-size: 142px; block-size: 185px; }
+}
+.yaml-converter .yaml-actions .button.primary:not(:disabled):hover { color: white; background: #124235; border-color: #124235; }
+.yaml-converter .button.primary svg { color: currentColor; }

@@ -487,6 +487,24 @@
       "أنشئ في المتصفح صفحات قابلة للطباعة لجدول المحتويات من الإشارات المرجعية الموجودة في ملف PDF. اختر موضع الإدراج، وعاين الصفحات، ثم نزّل نسخة تربط بنود الجدول بصفحات المستند.",
       "افتح ملف PDF متوافقًا بلا تشفير أو توقيع رقمي، وفيه إشارة مرجعية واحدة على الأقل تقود إلى صفحة داخله. اختر المستويات من «مستويات الإشارات المرجعية» وحدد موقع الصفحات الجديدة من «موضع الإدراج».",
       "اختر «معاينة جدول المحتويات» للتحقق من الصفحات الجديدة ثم «تنزيل PDF» لحفظ نسخة. افتح النسخة واضغط على بند في جدول المحتويات للانتقال إلى الصفحة المرتبطة به."
+    ],
+    "office-to-pdf": [
+      "تحويل ملفات Office إلى PDF",
+      "حوّل ملفات Word أو Excel أو PowerPoint إلى PDF على جهازك دون رفعها.",
+      "اختر ملف DOCX أو XLSX أو PPTX. ينزّل المتصفح أداة التحويل من LibreOffice عند أول استخدام.",
+      "نزّل ملف PDF وتحقق من الخطوط وفواصل الصفحات وعرض الجداول."
+    ],
+    "pdf-to-pdfa": [
+      "تحويل PDF إلى PDF/A-2b",
+      "أنشئ نسخة أرشيفية بصيغة PDF/A-2b تحفظ كل صفحة كصورة.",
+      "اختر ملف PDF واحدًا. استخدم 150 نقطة في البوصة لحجم أصغر أو 300 لتفاصيل أدق.",
+      "احتفظ بالأصل. تفقد النسخة إمكانية البحث في النص والنماذج التفاعلية والتوقيعات الرقمية."
+    ],
+    "yaml-json": [
+      "التحويل بين YAML وJSON",
+      "حوّل YAML إلى JSON أو JSON إلى YAML في متصفحك.",
+      "اختر ملفًا أو الصق النص وتحقق من اتجاه التحويل.",
+      "راجع النتيجة ثم انسخها أو نزّلها. لا يمكن حفظ تعليقات YAML في JSON."
     ]
   },
   "searchTerms": {
@@ -11496,6 +11514,41 @@
     "An image could not be made for this page.": "تعذّر إنشاء صورة لهذه الصفحة.",
     "No corresponding page": "لا توجد صفحة مقابلة",
     "No additional source page": "لا توجد صفحة إضافية في المصدر",
-    "No corresponding wording here": "لا يوجد نص مقابل هنا"
+    "No corresponding wording here": "لا يوجد نص مقابل هنا",
+    "Check the YAML syntax and indentation.": "تحقّق من صياغة YAML والمسافات البادئة.",
+    "Use unique text keys. Quote numeric keys.": "استخدم مفاتيح نصية فريدة. ضع المفاتيح الرقمية بين علامتي اقتباس.",
+    "An alias must refer to a completed value above it.": "يجب أن يشير الاسم المستعار إلى قيمة اكتمل تعريفها أعلاه.",
+    "JSON cannot represent infinity or NaN.": "لا يستطيع JSON تمثيل اللانهاية أو NaN.",
+    "Use one YAML 1.2 document without custom tags or merge keys.": "استخدم مستند YAML 1.2 واحدًا بلا وسوم مخصّصة أو مفاتيح دمج.",
+    "Reduce the input size or nesting. Input limit 2 MiB.": "قلّل حجم المدخلات أو مستويات التداخل. الحد الأقصى للمدخلات 2 MiB.",
+    "Use valid UTF-8 text.": "استخدم نصًا صالحًا بترميز UTF-8.",
+    "Convert to {format}": "تحويل إلى {format}",
+    "Use result as input": "استخدام النتيجة كمدخل",
+    "Choose an Office file": "اختر ملف Office",
+    "Choose a PDF": "اختر ملف PDF",
+    "Change file": "تغيير الملف",
+    "Drop one file here": "أفلت ملفًا واحدًا هنا",
+    "Convert to PDF": "تحويل إلى PDF",
+    "Create PDF/A-2b": "إنشاء PDF/A-2b",
+    "The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.": "عند التحويل لأول مرة، ينزّل المتصفح LibreOffice والخطوط (حوالي 100 ميغابايت). يبقى ملفك على هذا الجهاز.",
+    "Use a current browser with cross-origin isolation enabled to run LibreOffice.": "لتشغيل LibreOffice، استخدم متصفحًا حديثًا يدعم عزل المصادر المختلفة مع تفعيل هذه الميزة.",
+    "Check fonts, page breaks and print areas before sharing.": "تحقّق من الخطوط وفواصل الصفحات ومناطق الطباعة قبل مشاركة الملف.",
+    "Each page becomes an image. Searchable text, clickable links, attachments, interactive fields and digital signatures are lost. Keep the original.": "تتحوّل كل صفحة إلى صورة. ستفقد إمكانية البحث في النص والروابط القابلة للنقر والمرفقات والحقول التفاعلية والتوقيعات الرقمية. احتفظ بالملف الأصلي.",
+    "Resolution": "الدقة",
+    "Downloading LibreOffice and fonts…": "جارٍ تنزيل LibreOffice والخطوط…",
+    "Starting LibreOffice…": "جارٍ تشغيل LibreOffice…",
+    "Converting…": "جارٍ التحويل…",
+    "Page {done} of {total}": "الصفحة {done} من {total}",
+    "Download PDF/A-2b": "تنزيل PDF/A-2b",
+    "Choose one DOCX, XLSX or PPTX file.": "اختر ملفًا واحدًا بصيغة DOCX أو XLSX أو PPTX.",
+    "Choose one PDF file.": "اختر ملف PDF واحدًا.",
+    "This file is too large for local conversion. Try a smaller file.": "حجم الملف أكبر من أن يُحوّل على هذا الجهاز. جرّب ملفًا أصغر.",
+    "This file is protected. Open an unprotected copy you have permission to convert.": "الملف محمي. افتح نسخة غير محمية لديك إذن بتحويلها.",
+    "This document could not be converted. Check that it opens correctly and try saving a new copy.": "تعذّر تحويل المستند. تأكّد من أنه يفتح بشكل صحيح وجرّب حفظ نسخة جديدة.",
+    "The local converter could not load. Check your connection and try again.": "تعذّر تحميل أداة التحويل المحلية. تحقّق من اتصالك وأعِد المحاولة.",
+    "Conversion took too long. Try a smaller file.": "استغرق التحويل وقتًا طويلًا جدًا. جرّب ملفًا أصغر.",
+    "Loading converter…": "جارٍ تحميل أداة التحويل…",
+    "Conversion complete.": "اكتمل التحويل.",
+    "Some linked content may be missing. External files are never fetched.": "قد لا تظهر بعض المحتويات المرتبطة. لا تُجلب الملفات الخارجية مطلقًا."
   }
 }

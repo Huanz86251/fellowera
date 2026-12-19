@@ -487,6 +487,24 @@
       "Crea nel browser pagine di sommario stampabili a partire dai segnalibri del PDF. Scegli dove inserirle, controlla l’anteprima e salva una copia con collegamenti alle pagine del documento.",
       "Apri un PDF compatibile, privo di crittografia e di firma digitale, con almeno un segnalibro diretto a una pagina del file. Scegli i livelli in «Livelli dei segnalibri» e la posizione delle nuove pagine in «Posizione di inserimento».",
       "Seleziona «Anteprima del sommario» per controllare le nuove pagine e «Scarica PDF» per salvare una copia. Apri la copia e fai clic su una voce del sommario per raggiungere la pagina corrispondente."
+    ],
+    "office-to-pdf": [
+      "Da Office a PDF",
+      "Converti file di Word, Excel o PowerPoint in PDF sul tuo dispositivo senza caricarli online.",
+      "Scegli un file DOCX, XLSX o PPTX. Al primo utilizzo il browser scarica il convertitore di LibreOffice.",
+      "Scarica il PDF e controlla i caratteri, le interruzioni di pagina e la larghezza delle tabelle."
+    ],
+    "pdf-to-pdfa": [
+      "Da PDF a PDF/A-2b",
+      "Crea una copia di archiviazione PDF/A-2b salvando ogni pagina come immagine.",
+      "Scegli un PDF. Usa 150 dpi per una copia più leggera o 300 dpi per conservare più dettagli.",
+      "Conserva l’originale. La copia perde la ricerca nel testo, i moduli interattivi e le firme digitali."
+    ],
+    "yaml-json": [
+      "Convertitore YAML ↔ JSON",
+      "Converti YAML in JSON o JSON in YAML nel browser.",
+      "Scegli un file o incolla il testo e verifica il verso della conversione.",
+      "Controlla il risultato, poi copialo o scaricalo. JSON non conserva i commenti YAML."
     ]
   },
   "searchTerms": {
@@ -11497,6 +11515,41 @@
     "An image could not be made for this page.": "Non è stato possibile creare un’immagine di questa pagina.",
     "No corresponding page": "Nessuna pagina corrispondente",
     "No additional source page": "Nessun’altra pagina di origine",
-    "No corresponding wording here": "Nessun testo corrispondente in questo punto"
+    "No corresponding wording here": "Nessun testo corrispondente in questo punto",
+    "Check the YAML syntax and indentation.": "Controlla la sintassi e il rientro YAML.",
+    "Use unique text keys. Quote numeric keys.": "Usa chiavi di testo univoche. Metti tra virgolette le chiavi numeriche.",
+    "An alias must refer to a completed value above it.": "Un alias deve fare riferimento a un valore già definito per intero più sopra.",
+    "JSON cannot represent infinity or NaN.": "JSON non può rappresentare l’infinito o NaN.",
+    "Use one YAML 1.2 document without custom tags or merge keys.": "Usa un solo documento YAML 1.2 senza tag personalizzati né chiavi di unione.",
+    "Reduce the input size or nesting. Input limit 2 MiB.": "Riduci le dimensioni o i livelli di annidamento. Il limite di ingresso è 2 MiB.",
+    "Use valid UTF-8 text.": "Usa testo UTF-8 valido.",
+    "Convert to {format}": "Converti in {format}",
+    "Use result as input": "Usa il risultato come input",
+    "Choose an Office file": "Scegli un file Office",
+    "Choose a PDF": "Scegli un PDF",
+    "Change file": "Cambia file",
+    "Drop one file here": "Trascina qui un solo file",
+    "Convert to PDF": "Converti in PDF",
+    "Create PDF/A-2b": "Crea PDF/A-2b",
+    "The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.": "Alla prima conversione verranno scaricati LibreOffice e i caratteri (circa 100 MB). Il file resta su questo dispositivo.",
+    "Use a current browser with cross-origin isolation enabled to run LibreOffice.": "Per eseguire LibreOffice, usa un browser aggiornato con l’isolamento tra origini attivo.",
+    "Check fonts, page breaks and print areas before sharing.": "Controlla i caratteri, le interruzioni di pagina e le aree di stampa prima di condividere il file.",
+    "Each page becomes an image. Searchable text, clickable links, attachments, interactive fields and digital signatures are lost. Keep the original.": "Ogni pagina diventa un’immagine. Non potrai più cercare nel testo e perderai i link cliccabili, gli allegati, i campi interattivi e le firme digitali. Conserva l’originale.",
+    "Resolution": "Risoluzione",
+    "Downloading LibreOffice and fonts…": "Download di LibreOffice e dei caratteri…",
+    "Starting LibreOffice…": "Avvio di LibreOffice…",
+    "Converting…": "Conversione in corso…",
+    "Page {done} of {total}": "Pagina {done} di {total}",
+    "Download PDF/A-2b": "Scarica PDF/A-2b",
+    "Choose one DOCX, XLSX or PPTX file.": "Scegli un solo file DOCX, XLSX o PPTX.",
+    "Choose one PDF file.": "Scegli un solo file PDF.",
+    "This file is too large for local conversion. Try a smaller file.": "Il file è troppo grande per la conversione locale. Prova con un file più piccolo.",
+    "This file is protected. Open an unprotected copy you have permission to convert.": "Il file è protetto. Apri una copia non protetta che hai il permesso di convertire.",
+    "This document could not be converted. Check that it opens correctly and try saving a new copy.": "Impossibile convertire il documento. Verifica che si apra correttamente e prova a salvarne una nuova copia.",
+    "The local converter could not load. Check your connection and try again.": "Impossibile caricare il convertitore locale. Controlla la connessione e riprova.",
+    "Conversion took too long. Try a smaller file.": "La conversione ha richiesto troppo tempo. Prova con un file più piccolo.",
+    "Loading converter…": "Caricamento del convertitore…",
+    "Conversion complete.": "Conversione completata.",
+    "Some linked content may be missing. External files are never fetched.": "Alcuni contenuti collegati potrebbero mancare. I file esterni non vengono mai scaricati."
   }
 }

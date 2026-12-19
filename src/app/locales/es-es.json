@@ -487,6 +487,24 @@
       "Crea en el navegador páginas de índice imprimibles a partir de los marcadores del PDF. Elige dónde insertarlas, revisa la vista previa y guarda una copia con enlaces a las páginas del documento.",
       "Abre un PDF compatible, sin cifrar ni firmar, con al menos un marcador que lleve a una página del documento. Elige los niveles en «Niveles de marcadores» y la posición de las páginas nuevas en «Insertar en».",
       "Pulsa «Previsualizar índice» para revisar las páginas nuevas y «Descargar PDF» para guardar una copia. Abre la copia y haz clic en una entrada del índice para ir a su destino."
+    ],
+    "office-to-pdf": [
+      "Office a PDF",
+      "Convierte archivos de Word, Excel o PowerPoint a PDF en tu dispositivo sin subirlos.",
+      "Elige un archivo DOCX, XLSX o PPTX. El navegador descarga el conversor de LibreOffice la primera vez.",
+      "Descarga el PDF y revisa las fuentes, los saltos de página y el ancho de las tablas."
+    ],
+    "pdf-to-pdfa": [
+      "PDF a PDF/A-2b",
+      "Crea una copia de archivo en PDF/A-2b con cada página guardada como imagen.",
+      "Elige un PDF. Usa 150 ppp para reducir el tamaño o 300 ppp para conservar más detalles.",
+      "Conserva el original. La copia pierde la búsqueda de texto, los formularios interactivos y las firmas digitales."
+    ],
+    "yaml-json": [
+      "Conversor de YAML y JSON",
+      "Convierte YAML a JSON o JSON a YAML en tu navegador.",
+      "Elige un archivo o pega texto y comprueba el sentido de la conversión.",
+      "Revisa el resultado y cópialo o descárgalo. JSON no conserva los comentarios de YAML."
     ]
   },
   "searchTerms": {
@@ -11522,6 +11540,41 @@
     "Excel · XLSX": "Excel · XLSX",
     ", ": ", ",
     ".": ".",
-    "$": "$"
+    "$": "$",
+    "Check the YAML syntax and indentation.": "Comprueba la sintaxis y la sangría de YAML.",
+    "Use unique text keys. Quote numeric keys.": "Usa claves de texto únicas. Pon las claves numéricas entre comillas.",
+    "An alias must refer to a completed value above it.": "Un alias debe apuntar a un valor ya definido por completo más arriba.",
+    "JSON cannot represent infinity or NaN.": "JSON no puede representar el infinito ni NaN.",
+    "Use one YAML 1.2 document without custom tags or merge keys.": "Usa un único documento YAML 1.2 sin etiquetas personalizadas ni claves de combinación.",
+    "Reduce the input size or nesting. Input limit 2 MiB.": "Reduce el tamaño o los niveles de anidamiento. La entrada admite hasta 2 MiB.",
+    "Use valid UTF-8 text.": "Usa texto UTF-8 válido.",
+    "Convert to {format}": "Convertir a {format}",
+    "Use result as input": "Usar el resultado como entrada",
+    "Choose an Office file": "Elegir un archivo de Office",
+    "Choose a PDF": "Elegir un PDF",
+    "Change file": "Cambiar archivo",
+    "Drop one file here": "Suelta aquí un solo archivo",
+    "Convert to PDF": "Convertir a PDF",
+    "Create PDF/A-2b": "Crear PDF/A-2b",
+    "The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.": "En la primera conversión se descargan LibreOffice y las fuentes (unos 100 MB). Tu archivo permanece en este dispositivo.",
+    "Use a current browser with cross-origin isolation enabled to run LibreOffice.": "Para usar LibreOffice, utiliza un navegador actualizado con el aislamiento entre orígenes activado.",
+    "Check fonts, page breaks and print areas before sharing.": "Comprueba las fuentes, los saltos de página y las áreas de impresión antes de compartir el archivo.",
+    "Each page becomes an image. Searchable text, clickable links, attachments, interactive fields and digital signatures are lost. Keep the original.": "Cada página se convierte en una imagen. Se pierden la búsqueda de texto, los enlaces activos, los archivos adjuntos, los campos interactivos y las firmas digitales. Conserva el original.",
+    "Resolution": "Resolución",
+    "Downloading LibreOffice and fonts…": "Descargando LibreOffice y las fuentes…",
+    "Starting LibreOffice…": "Iniciando LibreOffice…",
+    "Converting…": "Convirtiendo…",
+    "Page {done} of {total}": "Página {done} de {total}",
+    "Download PDF/A-2b": "Descargar PDF/A-2b",
+    "Choose one DOCX, XLSX or PPTX file.": "Elige un solo archivo DOCX, XLSX o PPTX.",
+    "Choose one PDF file.": "Elige un solo archivo PDF.",
+    "This file is too large for local conversion. Try a smaller file.": "El archivo es demasiado grande para convertirlo en este dispositivo. Prueba con uno más pequeño.",
+    "This file is protected. Open an unprotected copy you have permission to convert.": "El archivo está protegido. Abre una copia sin protección que tengas permiso para convertir.",
+    "This document could not be converted. Check that it opens correctly and try saving a new copy.": "No se ha podido convertir el documento. Comprueba que se abre correctamente e intenta guardar una nueva copia.",
+    "The local converter could not load. Check your connection and try again.": "No se ha podido cargar el conversor local. Comprueba tu conexión y vuelve a intentarlo.",
+    "Conversion took too long. Try a smaller file.": "La conversión ha tardado demasiado. Prueba con un archivo más pequeño.",
+    "Loading converter…": "Cargando el conversor…",
+    "Conversion complete.": "Conversión completada.",
+    "Some linked content may be missing. External files are never fetched.": "Puede que falten algunos contenidos vinculados. Nunca se descargan archivos externos."
   }
 }

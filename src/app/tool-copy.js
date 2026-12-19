@@ -571,8 +571,31 @@ const fileEntries = new Map([
   ...['excel', 'xlsx', 'xlsm'].map(name => [name, 'excel-viewer']),
   ...['jpg', 'jpeg', 'png', 'webp'].map(name => [name, 'image-converter']),
   ...['svg', 'dxf', 'graphml', 'mermaid', 'mmd', 'graphmlz', 'drawio', 'vsdx'].map(name => [name, 'diagram-editor']),
-  ['docx', 'latex-word-import'],
+  ['docx', 'latex-word-import'], ['pptx', 'office-to-pdf'], ['powerpoint', 'office-to-pdf'], ['office', 'office-to-pdf'],
+  ['yaml', 'yaml-json'], ['yml', 'yaml-json'],
 ]);
+
+// Preserve the direction before search normalisation strips arrows and the
+// slash in PDF/A. A spreadsheet range or a PDF form belongs to its own tool.
+function localConverter(input, query) {
+  if (!/ya?ml|pdf/u.test(query.compact)) return;
+  const directed = input.replace(/←|<-/gu, ' from ').replace(/→|->/gu, ' to ');
+  const text = (directed === input ? query.text : prepareToolQuery(directed, toolSearchStopWords).text)
+    .normalize('NFC').replace(/^(?:convertir|converter|convert|turn|make|create|export|save|تحويل|แปลง) */u, '')
+    .replace(/^(?:an? |the |my |把|将|將)/u, '')
+    .replace(/(?: online| converter|に変換|へ変換| 변환| umwandeln)$/u, '')
+    .replace(/\b(?:document|presentation|workbook|file)\b|ファイル|文書/gu, '')
+    .replace(/\bpower point\b/u, 'powerpoint').replace(/ワード/gu, 'word')
+    .trim().replace(/pdf ?a(?: ?2b)?(?=$| from )/gu, 'pdfa');
+  if (text === 'pdfa' || text === 'archive pdf') return 'pdf-to-pdfa';
+  const pair = text.match(/^(word|docx|excel|xlsx|pptx|powerpoint|office|pdf|pdfa|json|ya?ml) *(to|from|as|into|in|vers|en|para|a|naar|zu|als|sang|ke|إلى|الى|به|转为|轉為|转|轉|から|を|을|를|เป็น) *(pdf|pdfa|word|docx|excel|xlsx|pptx|powerpoint|office|json|ya?ml)(?:로|으로)?$/u);
+  if (!pair) return;
+  const [, first, direction, second] = pair;
+  const [source, target] = direction === 'from' ? [second, first] : [first, second];
+  if (['pdf', 'pdfa'].includes(target) && ['office', 'word', 'docx', 'excel', 'xlsx', 'powerpoint', 'pptx'].includes(source)) return 'office-to-pdf';
+  if (source === 'pdf' && target === 'pdfa') return 'pdf-to-pdfa';
+  if (source === 'json' && /^ya?ml$/u.test(target) || target === 'json' && /^ya?ml$/u.test(source)) return 'yaml-json';
+}
 
 // JSON Lines conversion starts in the reader for the source format. Retain
 // the direction before punctuation is removed by normal search tokenisation.
@@ -599,7 +622,7 @@ export function searchPublicToolPages(input, copy, workbenchName = copy.messages
   if (limit?.invalid) return { active: true, results: [], unsupported: 'invalid-size', unit: limit.unit };
   const fileEntry = fileEntries.get(query.text);
   const workbook = query.text === 'xls' || query.text === 'ods' ? 'legacy-workbook' : undefined;
-  const requested = limit ? 'compress-pdf' : workbook ?? jsonLinesConversion(input, query) ??
+  const requested = limit ? 'compress-pdf' : workbook ?? localConverter(input, query) ?? jsonLinesConversion(input, query) ??
     worksheetConversion(input, query) ?? appendixIntent(query) ??
     pdfExportIntent(query) ?? mergeIntent(query) ?? pageImageIntent(query) ?? revisionIntent(query) ??
     pdfTextIntent(query) ?? pdfSearchIntent(query) ?? pdfPageIntent(query);

@@ -758,13 +758,19 @@ export class StructuredDocument {
       exportRef = refAt(canonicalPath(value, ref.path), ref.row);
       branch = atPath(value, exportRef.path);
     } else if (this.mode === 'json' && !results) branch = this.#body.value;
-    if (format === 'pretty' || format === 'compact') {
-      if (branch === undefined && this.mode === 'lines' && scope === 'file') {
+    if (format === 'pretty' || format === 'compact' || format === 'yaml') {
+      if (format !== 'yaml' && branch === undefined && this.mode === 'lines' && scope === 'file') {
         return this.#body.formatBlob({ spaced: format === 'pretty', check, progress });
       }
       if (branch === undefined) throw new StructuredIssue('export-selection', 'Select valid JSON before formatting it.');
       const space = indent === 'tab' ? '\t' : indent === 4 ? 4 : 2;
       const value = results ? Array.from({ length: results.count }, (_, index) => branch[results.key(index)]) : branch;
+      if (format === 'yaml') {
+        const { yamlFromValue } = await import('./yaml-conversion.js');
+        check();
+        const blob = new Blob([yamlFromValue(value)], { type: 'application/yaml' });
+        return { blob, written: results?.count ?? 1, skipped: 0 };
+      }
       const text = boundedText(value, 96 * 1024 * 1024, format === 'pretty' ? space : undefined);
       if (text === null) throw new StructuredIssue('export-size', 'This formatted copy is too large. Choose a smaller branch.');
       check();

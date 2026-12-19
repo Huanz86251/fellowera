@@ -487,6 +487,24 @@
       "สร้างหน้าสารบัญที่พิมพ์ได้จากบุ๊กมาร์กเดิมของ PDF ในเบราว์เซอร์ เลือกตำแหน่งแทรก ดูตัวอย่าง แล้วบันทึกสำเนาที่ลิงก์ไปยังหน้าต่าง ๆ ในเอกสารได้",
       "เปิด PDF ที่รองรับซึ่งไม่ได้เข้ารหัสหรือเซ็นดิจิทัล และมีบุ๊กมาร์กอย่างน้อยหนึ่งรายการที่พาไปยังหน้าในไฟล์นั้น เลือกระดับที่ “ระดับบุ๊กมาร์ก” แล้วเลือกตำแหน่งหน้าใหม่ที่ “ตำแหน่งที่จะแทรก”",
       "เลือก “ดูตัวอย่างสารบัญ” เพื่อตรวจดูหน้าใหม่ จากนั้นเลือก “ดาวน์โหลด PDF” เพื่อบันทึกสำเนา เมื่อเปิดสำเนาแล้ว ให้คลิกรายการในสารบัญเพื่อไปยังหน้าที่เชื่อมโยงไว้"
+    ],
+    "office-to-pdf": [
+      "แปลง Office เป็น PDF",
+      "แปลงไฟล์ Word, Excel หรือ PowerPoint เป็น PDF บนอุปกรณ์ของคุณโดยไม่ต้องอัปโหลด",
+      "เลือกไฟล์ DOCX, XLSX หรือ PPTX เมื่อใช้ครั้งแรก เบราว์เซอร์จะดาวน์โหลดตัวแปลง LibreOffice",
+      "ดาวน์โหลด PDF แล้วตรวจสอบแบบอักษร ตัวแบ่งหน้า และความกว้างของตาราง"
+    ],
+    "pdf-to-pdfa": [
+      "แปลง PDF เป็น PDF/A-2b",
+      "สร้างสำเนา PDF/A-2b สำหรับจัดเก็บระยะยาวโดยบันทึกแต่ละหน้าเป็นรูปภาพ",
+      "เลือก PDF หนึ่งไฟล์ ใช้ 150 dpi เพื่อให้ไฟล์เล็กลง หรือ 300 dpi เพื่อเก็บรายละเอียดให้มากขึ้น",
+      "เก็บต้นฉบับไว้ สำเนาจะค้นหาข้อความไม่ได้ และจะไม่มีแบบฟอร์มแบบโต้ตอบหรือลายเซ็นดิจิทัล"
+    ],
+    "yaml-json": [
+      "ตัวแปลง YAML ↔ JSON",
+      "แปลง YAML เป็น JSON หรือ JSON เป็น YAML ในเบราว์เซอร์",
+      "เลือกไฟล์หรือวางข้อความ แล้วตรวจสอบทิศทางการแปลง",
+      "ตรวจสอบผลลัพธ์แล้วคัดลอกหรือดาวน์โหลด JSON ไม่สามารถเก็บความคิดเห็นใน YAML ได้"
     ]
   },
   "searchTerms": {
@@ -11491,6 +11509,41 @@
     "An image could not be made for this page.": "สร้างภาพของหน้านี้ไม่ได้",
     "No corresponding page": "ไม่มีหน้าที่ตรงกัน",
     "No additional source page": "ฉบับนี้ไม่มีหน้าต้นฉบับเพิ่มเติม",
-    "No corresponding wording here": "บริเวณนี้ไม่มีข้อความที่ตรงกัน"
+    "No corresponding wording here": "บริเวณนี้ไม่มีข้อความที่ตรงกัน",
+    "Check the YAML syntax and indentation.": "ตรวจสอบไวยากรณ์และการเยื้องของ YAML",
+    "Use unique text keys. Quote numeric keys.": "ใช้คีย์ข้อความที่ไม่ซ้ำกัน ใส่คีย์ตัวเลขในเครื่องหมายคำพูด",
+    "An alias must refer to a completed value above it.": "นามแฝงต้องอ้างถึงค่าที่กำหนดไว้ครบถ้วนข้างต้น",
+    "JSON cannot represent infinity or NaN.": "JSON ไม่สามารถแทนค่าอนันต์หรือ NaN ได้",
+    "Use one YAML 1.2 document without custom tags or merge keys.": "ใช้เอกสาร YAML 1.2 เพียงฉบับเดียวที่ไม่มีแท็กกำหนดเองหรือคีย์ผสาน",
+    "Reduce the input size or nesting. Input limit 2 MiB.": "ลดขนาดข้อมูลหรือระดับการซ้อน ขนาดข้อมูลเข้าสูงสุด 2 MiB",
+    "Use valid UTF-8 text.": "ใช้ข้อความ UTF-8 ที่ถูกต้อง",
+    "Convert to {format}": "แปลงเป็น {format}",
+    "Use result as input": "ใช้ผลลัพธ์เป็นข้อมูลเข้า",
+    "Choose an Office file": "เลือกไฟล์ Office",
+    "Choose a PDF": "เลือก PDF",
+    "Change file": "เปลี่ยนไฟล์",
+    "Drop one file here": "วางไฟล์หนึ่งไฟล์ที่นี่",
+    "Convert to PDF": "แปลงเป็น PDF",
+    "Create PDF/A-2b": "สร้าง PDF/A-2b",
+    "The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.": "เมื่อแปลงครั้งแรก เบราว์เซอร์จะดาวน์โหลด LibreOffice และแบบอักษร (ประมาณ 100 MB) ไฟล์ของคุณจะยังอยู่ในอุปกรณ์นี้",
+    "Use a current browser with cross-origin isolation enabled to run LibreOffice.": "หากต้องการใช้ LibreOffice โปรดใช้เบราว์เซอร์รุ่นล่าสุดที่เปิดใช้การแยกข้ามต้นทาง",
+    "Check fonts, page breaks and print areas before sharing.": "ตรวจสอบแบบอักษร ตัวแบ่งหน้า และพื้นที่พิมพ์ก่อนแชร์",
+    "Each page becomes an image. Searchable text, clickable links, attachments, interactive fields and digital signatures are lost. Keep the original.": "แต่ละหน้าจะกลายเป็นรูปภาพ คุณจะค้นหาข้อความไม่ได้ และลิงก์ที่คลิกได้ ไฟล์แนบ ช่องแบบโต้ตอบ และลายเซ็นดิจิทัลจะหายไป โปรดเก็บต้นฉบับไว้",
+    "Resolution": "ความละเอียด",
+    "Downloading LibreOffice and fonts…": "กำลังดาวน์โหลด LibreOffice และแบบอักษร…",
+    "Starting LibreOffice…": "กำลังเริ่ม LibreOffice…",
+    "Converting…": "กำลังแปลง…",
+    "Page {done} of {total}": "หน้า {done} จาก {total}",
+    "Download PDF/A-2b": "ดาวน์โหลด PDF/A-2b",
+    "Choose one DOCX, XLSX or PPTX file.": "เลือกไฟล์ DOCX, XLSX หรือ PPTX หนึ่งไฟล์",
+    "Choose one PDF file.": "เลือกไฟล์ PDF หนึ่งไฟล์",
+    "This file is too large for local conversion. Try a smaller file.": "ไฟล์มีขนาดใหญ่เกินกว่าจะแปลงบนอุปกรณ์นี้ได้ ลองใช้ไฟล์ที่เล็กลง",
+    "This file is protected. Open an unprotected copy you have permission to convert.": "ไฟล์นี้มีการป้องกัน โปรดเปิดสำเนาที่ไม่มีการป้องกันและคุณมีสิทธิ์แปลง",
+    "This document could not be converted. Check that it opens correctly and try saving a new copy.": "แปลงเอกสารนี้ไม่ได้ ตรวจสอบว่าเปิดเอกสารได้ตามปกติแล้วลองบันทึกสำเนาใหม่",
+    "The local converter could not load. Check your connection and try again.": "โหลดเครื่องมือแปลงในอุปกรณ์ไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "Conversion took too long. Try a smaller file.": "การแปลงใช้เวลานานเกินไป ลองใช้ไฟล์ที่เล็กลง",
+    "Loading converter…": "กำลังโหลดเครื่องมือแปลง…",
+    "Conversion complete.": "แปลงเสร็จแล้ว",
+    "Some linked content may be missing. External files are never fetched.": "เนื้อหาที่เชื่อมโยงบางส่วนอาจหายไป ระบบจะไม่ดึงไฟล์จากภายนอก"
   }
 }

@@ -487,6 +487,24 @@
       "PDF-এর বিদ্যমান বুকমার্ক থেকে ব্রাউজারেই ছাপার উপযোগী সূচিপত্রের পৃষ্ঠা তৈরি করুন। কোথায় বসবে তা বেছে নিন, প্রিভিউ দেখুন এবং নথির পৃষ্ঠাগুলোর লিঙ্কসহ একটি অনুলিপি সংরক্ষণ করুন।",
       "সমর্থিত PDF খুলুন যাতে এনক্রিপশন বা ডিজিটাল স্বাক্ষর নেই। অন্তত একটি বুকমার্ককে একই ফাইলের কোনো পৃষ্ঠায় যেতে হবে। “বুকমার্কের স্তর” থেকে স্তর বেছে নিন এবং “ঢোকানোর জায়গা” দিয়ে নতুন পৃষ্ঠার অবস্থান ঠিক করুন।",
       "“সূচিপত্রের প্রিভিউ দেখুন” বেছে নিয়ে নতুন পৃষ্ঠাগুলো যাচাই করুন, তারপর “PDF ডাউনলোড করুন” দিয়ে একটি অনুলিপি সংরক্ষণ করুন। অনুলিপি খুলে সূচিপত্রের কোনো আইটেমে ক্লিক করলে সংশ্লিষ্ট পৃষ্ঠায় যাবেন।"
+    ],
+    "office-to-pdf": [
+      "Office থেকে PDF",
+      "Word, Excel বা PowerPoint ফাইল আপলোড না করেই নিজের ডিভাইসে PDF তৈরি করুন।",
+      "একটি DOCX, XLSX বা PPTX ফাইল বেছে নিন। প্রথমবার ব্রাউজার LibreOffice কনভার্টার ডাউনলোড করবে।",
+      "PDF ডাউনলোড করে ফন্ট, পৃষ্ঠা বিভাজন ও টেবিলের প্রস্থ পরীক্ষা করুন।"
+    ],
+    "pdf-to-pdfa": [
+      "PDF থেকে PDF/A-2b",
+      "সংরক্ষণের জন্য PDF/A-2b কপি তৈরি করুন যেখানে প্রতিটি পৃষ্ঠা ছবি হিসেবে থাকবে।",
+      "একটি PDF বেছে নিন। ছোট ফাইলের জন্য 150 dpi বা আরও সূক্ষ্ম বিবরণের জন্য 300 dpi ব্যবহার করুন।",
+      "আসল ফাইলটি রাখুন। কপিতে লেখা খোঁজার সুবিধা, ইন্টার‌্যাক্টিভ ফর্ম ও ডিজিটাল স্বাক্ষর থাকবে না।"
+    ],
+    "yaml-json": [
+      "YAML ↔ JSON কনভার্টার",
+      "ব্রাউজারে YAML থেকে JSON বা JSON থেকে YAML তৈরি করুন।",
+      "ফাইল বেছে নিন বা লেখা পেস্ট করে রূপান্তরের দিক যাচাই করুন।",
+      "ফলাফল দেখে কপি বা ডাউনলোড করুন। JSON-এ YAML-এর মন্তব্য রাখা যায় না।"
     ]
   },
   "searchTerms": {
@@ -11507,6 +11525,41 @@
     "An image could not be made for this page.": "এই পৃষ্ঠার ছবি তৈরি করা যায়নি।",
     "No corresponding page": "সমতুল্য পৃষ্ঠা নেই",
     "No additional source page": "মূল ফাইলে আর কোনো পৃষ্ঠা নেই",
-    "No corresponding wording here": "এখানে সমতুল্য পাঠ্য নেই"
+    "No corresponding wording here": "এখানে সমতুল্য পাঠ্য নেই",
+    "Check the YAML syntax and indentation.": "YAML-এর সিনট্যাক্স ও ইন্ডেন্টেশন পরীক্ষা করুন।",
+    "Use unique text keys. Quote numeric keys.": "অনন্য টেক্সট কী ব্যবহার করুন। সংখ্যার কীগুলো উদ্ধৃতি চিহ্নের মধ্যে রাখুন।",
+    "An alias must refer to a completed value above it.": "উপনামটি উপরে সম্পূর্ণ সংজ্ঞায়িত কোনো মানকে নির্দেশ করবে।",
+    "JSON cannot represent infinity or NaN.": "JSON দিয়ে অসীম বা NaN প্রকাশ করা যায় না।",
+    "Use one YAML 1.2 document without custom tags or merge keys.": "কাস্টম ট্যাগ বা মার্জ কী ছাড়া একটি YAML 1.2 নথি ব্যবহার করুন।",
+    "Reduce the input size or nesting. Input limit 2 MiB.": "ইনপুটের আকার বা নেস্টিং কমান। ইনপুটের সীমা 2 MiB।",
+    "Use valid UTF-8 text.": "বৈধ UTF-8 টেক্সট ব্যবহার করুন।",
+    "Convert to {format}": "{format}-এ রূপান্তর করুন",
+    "Use result as input": "ফলাফল ইনপুট হিসেবে ব্যবহার করুন",
+    "Choose an Office file": "Office ফাইল বেছে নিন",
+    "Choose a PDF": "PDF বেছে নিন",
+    "Change file": "ফাইল বদলান",
+    "Drop one file here": "এখানে একটি ফাইল ছাড়ুন",
+    "Convert to PDF": "PDF-এ রূপান্তর করুন",
+    "Create PDF/A-2b": "PDF/A-2b তৈরি করুন",
+    "The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.": "প্রথমবার রূপান্তরের সময় ব্রাউজার LibreOffice ও ফন্ট ডাউনলোড করে (প্রায় 100 MB)। আপনার ফাইল এই ডিভাইসেই থাকে।",
+    "Use a current browser with cross-origin isolation enabled to run LibreOffice.": "LibreOffice চালাতে হালনাগাদ ব্রাউজার ব্যবহার করুন যেখানে ক্রস-অরিজিন আইসোলেশন চালু আছে।",
+    "Check fonts, page breaks and print areas before sharing.": "শেয়ার করার আগে ফন্ট, পৃষ্ঠা বিভাজন ও প্রিন্টের এলাকা দেখে নিন।",
+    "Each page becomes an image. Searchable text, clickable links, attachments, interactive fields and digital signatures are lost. Keep the original.": "প্রতিটি পৃষ্ঠা একটি ছবিতে পরিণত হয়। লেখায় খোঁজার সুবিধা, ক্লিকযোগ্য লিংক, সংযুক্তি, ইন্টার‍্যাক্টিভ ফিল্ড ও ডিজিটাল স্বাক্ষর হারিয়ে যায়। মূল ফাইলটি রেখে দিন।",
+    "Resolution": "রেজোলিউশন",
+    "Downloading LibreOffice and fonts…": "LibreOffice ও ফন্ট ডাউনলোড হচ্ছে…",
+    "Starting LibreOffice…": "LibreOffice চালু হচ্ছে…",
+    "Converting…": "রূপান্তর চলছে…",
+    "Page {done} of {total}": "মোট {total} পৃষ্ঠার মধ্যে {done}",
+    "Download PDF/A-2b": "PDF/A-2b ডাউনলোড করুন",
+    "Choose one DOCX, XLSX or PPTX file.": "একটি DOCX, XLSX বা PPTX ফাইল বেছে নিন।",
+    "Choose one PDF file.": "একটি PDF ফাইল বেছে নিন।",
+    "This file is too large for local conversion. Try a smaller file.": "ফাইলটি এত বড় যে এই ডিভাইসে রূপান্তর করা যাচ্ছে না। ছোট কোনো ফাইল ব্যবহার করে দেখুন।",
+    "This file is protected. Open an unprotected copy you have permission to convert.": "এই ফাইলটি সুরক্ষিত। এমন একটি সুরক্ষাহীন কপি খুলুন যা রূপান্তর করার অনুমতি আপনার আছে।",
+    "This document could not be converted. Check that it opens correctly and try saving a new copy.": "নথিটি রূপান্তর করা যায়নি। এটি ঠিকমতো খোলে কি না দেখে নতুন একটি কপি সেভ করার চেষ্টা করুন।",
+    "The local converter could not load. Check your connection and try again.": "স্থানীয় রূপান্তরকারী লোড করা যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
+    "Conversion took too long. Try a smaller file.": "রূপান্তরে খুব বেশি সময় লেগেছে। ছোট কোনো ফাইল ব্যবহার করে দেখুন।",
+    "Loading converter…": "রূপান্তরকারী লোড হচ্ছে…",
+    "Conversion complete.": "রূপান্তর সম্পন্ন হয়েছে।",
+    "Some linked content may be missing. External files are never fetched.": "লিংক করা কিছু বিষয়বস্তু অনুপস্থিত থাকতে পারে। বাইরের ফাইল কখনো ডাউনলোড করা হয় না।"
   }
 }

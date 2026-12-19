@@ -1,3 +1,4 @@
+import { officeRuntime } from './tools/office-runtime.mjs';
 import { cp, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -430,6 +431,7 @@ function engineAssets() {
         pako: 'pako/LICENSE',
         'zip.js': '@zip.js/zip.js/LICENSE',
         docx: 'docx/LICENSE',
+        YAML: 'yaml/LICENSE',
         PKIjs: 'pkijs/LICENSE',
         ASN1js: 'asn1js/LICENSE',
         'Forge (BSD-3-Clause option)': 'node-forge/LICENSE',
@@ -474,6 +476,8 @@ function engineAssets() {
       notices.push(await readFile(path.join(root, 'public/latex/THIRD-PARTY-BIBLIOGRAPHY.txt'), 'utf-8'));
       const nanoid = createRequire(sourceFor('docx/package.json')).resolve('nanoid');
       notices.push('NanoID for docx\n\n' + await readFile(path.join(path.dirname(nanoid), 'LICENSE'), 'utf-8'));
+      notices.push(await readFile(path.join(root, 'public/licenses/office-NOTICE.txt'), 'utf-8'));
+      notices.push('sRGB-v2-magic.icc from Compact ICC Profiles (CC0-1.0), used for PDF/A-2b. https://github.com/saucecontrol/Compact-ICC-Profiles');
       notices.push('Saxes\n\n' + await readFile(path.join(root, 'public/licenses/saxes-6.0.0.txt'), 'utf-8'));
       notices.push('Brotli decoder\nCopyright 2013 Google Inc. All Rights Reserved.\n\n' +
         await readFile(path.join(root, 'public/licenses/brotli-decoder-Apache-2.0.txt'), 'utf-8'));
@@ -556,7 +560,7 @@ export default defineConfig({
       },
     },
   },
-  plugins: [react(), webLocaleAssets(), embedPdfCompatibility(), pdfJsOpeningDestinations(), pdfJsAnnotationResources(), reportPdfJsImageLimit(), exposePdfActualText(), postgresWasmUrl(), engineAssets(),
+  plugins: [react(), officeRuntime(), webLocaleAssets(), embedPdfCompatibility(), pdfJsOpeningDestinations(), pdfJsAnnotationResources(), reportPdfJsImageLimit(), exposePdfActualText(), postgresWasmUrl(), engineAssets(),
     latexRuntimeAssets({ strictPublicFonts: publicRelease || accountPreview }), workspaceActionCatalog(), publicToolPages({ accountPreview, publicAccount, loadLatexEntryBootstrap }), {
     name: 'document-content-policy',
     apply: 'build',

@@ -97,6 +97,26 @@ test('bare file formats open the matching input tool across all public languages
   }
 });
 
+test('local converters are discoverable in every language without changing existing file and reverse lookups', async () => {
+  const tasks = [
+    ['office-to-pdf', 'Office', 'Word document to PDF', 'XLSX → PDF', 'PDF from PowerPoint', '.pptx', 'DOCX 转 PDF', 'WordからPDFに変換', 'DOCX to PDF/A', 'PDF/A-2b from Excel'],
+    ['pdf-to-pdfa', 'PDF/A', 'PDF to PDF/A-2b', 'PDF 转 PDF/A', 'PDF/A-2b'],
+    ['yaml-json', '.yml', 'YAML', 'JSON to YAML', 'YAML → JSON', 'JSON 转 YAML', 'YAMLからJSONに変換'],
+  ];
+  for (const locale of webLocales) {
+    const copy = await copyFor(locale);
+    const first = query => searchPublicToolPages(query, copy).results[0]?.id;
+    for (const [tool, ...queries] of tasks) {
+      for (const q of [copy.tools[tool][0], ...queries]) assert.equal(first(q), tool, locale.id + ' ' + q);
+      assert.equal(isIndexableTool(tool, locale.id), false);
+    }
+    for (const q of ['PDF to Word', 'PDF to Excel', 'PDF to PPTX', 'XLS to PDF', 'XLSX to PDF/A-1a', 'Excel to PDF form', 'export a selected Excel range to PDF']) {
+      assert.notEqual(first(q), 'office-to-pdf', locale.id + ' ' + q);
+    }
+    for (const q of ['PDF/A-1a', 'PDF/A to PDF', 'PDF accessibility']) assert.notEqual(first(q), 'pdf-to-pdfa', q);
+  }
+});
+
 test('JSON Lines conversions open the reader for the input in every language', async () => {
   const tasks = [
     ['jsonl-viewer', 'NDJSON to CSV', 'JSON Lines to CSV', 'JSONL to XLSX', 'convert an NDJSON file to JSON',

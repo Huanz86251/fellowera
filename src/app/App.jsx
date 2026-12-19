@@ -73,6 +73,20 @@ const loadTreeDrawing = createFeatureLoader('project-import', ['structuredTreePr
 const loadDrawingStore = createFeatureLoader('local-store', ['openDrawingStore', 'saveLocalDrawings'], () => import('../diagram/local-store.js'));
 const loadImageConverter = createFeatureLoader('ImageConverter', ['ImageConverter'], () => import('./ImageConverter.jsx'));
 const loadDiagram = createFeatureLoader('DrawingHub', ['default'], () => import('../diagram/DrawingHub.jsx'));
+const loadYamlConverter = createFeatureLoader('YamlConverter', ['default'], () => import('../data/YamlConverter.jsx'));
+const loadPdfConverter = createFeatureLoader('PdfConverter', ['default'], () => import('./PdfConverter.jsx'));
+
+function ConverterEntry({ input }) {
+  const { t } = useLanguage();
+  const { View, failed, retry } = useFeatureView(input === 'yaml' ? loadYamlConverter : loadPdfConverter, 'default');
+  if (View) return <View input={input} />;
+  if (!failed) return <Loader>{t('正在加载转换器…', 'Loading converter…')}</Loader>;
+  return <div role="alert">
+    <p>{t('无法加载本地转换器。请检查网络后重试。', 'The local converter could not load. Check your connection and try again.')}</p>
+    <Button onClick={retry}>{t('重试', 'Retry')}</Button>
+  </div>;
+}
+
 function ImageConverterEntry({ title, initialFile, close }) {
   const { t, direction } = useLanguage();
   const { View, failed, retry } = useFeatureView(loadImageConverter, 'ImageConverter');
@@ -291,7 +305,8 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
   const pdfTerms = useMemo(() => pdfActionSearchTerms(copy, locale.id), [copy, locale.id]);
   const { language, t, formatNumber } = useLanguage();
   const tool = toolPages[toolId];
-  const filelessTool = tool?.input === 'magnet' || tool?.input === 'diagram' || tool?.input === 'latex-templates';
+  const converter = ['office', 'archive', 'yaml'].includes(tool?.input);
+  const filelessTool = converter || tool?.input === 'magnet' || tool?.input === 'diagram' || tool?.input === 'latex-templates';
   const [document, setDocument] = useState(null);
   const [retainedDocuments, setRetainedDocuments] = useState([]);
   const [linkedBook, setLinkedBook] = useState(null);
@@ -1439,7 +1454,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
       onPrivacy={() => setDialog({ type: 'privacy' })}
       locale={locale} toolId={toolId} copy={copy}
       preserveAccountTab={Boolean(info || failedOpen || reading || drawing || combineIntake || photoIntake)}
-      onLanguage={info || reading || failedOpen || dialog || combineIntake || photoIntake || magnetLanding ? selectLanguage : undefined} />
+      onLanguage={info || reading || failedOpen || dialog || combineIntake || photoIntake || magnetLanding || converter ? selectLanguage : undefined} />
     {(!landing || !filelessTool) && <input ref={fileInput} className="sr-only" type="file" multiple={!landing || landingType.multiple} tabIndex={-1}
       aria-hidden={landing ? true : undefined}
       aria-label={landingType ? toolFileLabel(landing, t) : t('选择本地文件', 'Choose a local file')}
@@ -1546,7 +1561,8 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
         {linkedBook && <div className="reader-document-view" dir={locale.dir === 'rtl' ? 'ltr' : undefined}
           hidden={!showingBook}>{workbookView(linkedBook, findSignals.workbook)}</div>}
       </> : <div className="discovery-scroll">{landing ?
-        <ToolLanding id={toolId} locale={locale} copy={copy} actions={magnetLanding ? <MagnetParser /> : undefined}
+        <ToolLanding id={toolId} locale={locale} copy={copy} actions={magnetLanding ? <MagnetParser /> :
+          converter ? <ConverterEntry key={landing.input} input={landing.input} /> : undefined}
           controls={landingType && { picker: documentPicker, openPicker, openPaste, openExample,
             formatter: landing.action === 'format-json' && <FormatterPaste inline onText={pasteText} onFiles={pasteFiles} /> }} /> : <>
           <HomeEntry locale={locale} copy={copy} picker={documentPicker} open={openPicker} paste={openPaste} languageSuggestion={languageSuggestion}

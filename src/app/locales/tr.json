@@ -487,6 +487,24 @@
       "PDF’nizdeki yer işaretlerinden tarayıcıda yazdırılabilir içindekiler sayfaları oluşturun. Sayfaların yerini seçin, önizleyin ve belge içi bağlantılar içeren bir kopya kaydedin.",
       "Dijital imzası ve şifrelemesi olmayan uyumlu bir PDF açın. En az bir yer işareti aynı dosyadaki bir sayfaya gitmelidir. “Yer işareti düzeyleri” ile düzeyleri, “Ekleme konumu” ile yeni sayfaların yerini seçin.",
       "Yeni sayfaları “İçindekileri önizle” ile kontrol edin, ardından “PDF indir” ile bir kopya kaydedin. Kopyayı açıp bir içindekiler öğesine tıklayarak ilgili sayfaya gidin."
+    ],
+    "office-to-pdf": [
+      "Office dosyasını PDF’ye dönüştür",
+      "Word, Excel veya PowerPoint dosyalarını yüklemeden cihazınızda PDF’ye dönüştürün.",
+      "Bir DOCX, XLSX veya PPTX dosyası seçin. Tarayıcı ilk kullanımda LibreOffice dönüştürücüsünü indirir.",
+      "PDF’yi indirin ve yazı tiplerini, sayfa sonlarını ve tablo genişliklerini kontrol edin."
+    ],
+    "pdf-to-pdfa": [
+      "PDF’yi PDF/A-2b’ye dönüştür",
+      "Her sayfanın resim olarak kaydedildiği bir PDF/A-2b arşiv kopyası oluşturun.",
+      "Bir PDF seçin. Daha küçük bir dosya için 150 dpi, daha fazla ayrıntı için 300 dpi kullanın.",
+      "Asıl dosyayı saklayın. Kopyada metin arama özelliği, etkileşimli formlar ve dijital imzalar korunmaz."
+    ],
+    "yaml-json": [
+      "YAML ↔ JSON dönüştürücü",
+      "Tarayıcınızda YAML’ı JSON’a veya JSON’ı YAML’a dönüştürün.",
+      "Dosya seçin veya metin yapıştırın ve dönüşüm yönünü kontrol edin.",
+      "Sonucu gözden geçirip kopyalayın veya indirin. JSON, YAML yorumlarını koruyamaz."
     ]
   },
   "searchTerms": {
@@ -11503,6 +11521,41 @@
     "An image could not be made for this page.": "Bu sayfanın görüntüsü oluşturulamadı.",
     "No corresponding page": "Eşleşen sayfa yok",
     "No additional source page": "Ek kaynak sayfa yok",
-    "No corresponding wording here": "Burada eşleşen metin yok"
+    "No corresponding wording here": "Burada eşleşen metin yok",
+    "Check the YAML syntax and indentation.": "YAML söz dizimini ve girintileri kontrol edin.",
+    "Use unique text keys. Quote numeric keys.": "Benzersiz metin anahtarları kullanın. Sayısal anahtarları tırnak içine alın.",
+    "An alias must refer to a completed value above it.": "Takma ad, yukarıda tamamen tanımlanmış bir değere başvurmalıdır.",
+    "JSON cannot represent infinity or NaN.": "JSON, sonsuzluğu veya NaN değerini gösteremez.",
+    "Use one YAML 1.2 document without custom tags or merge keys.": "Özel etiketler veya birleştirme anahtarları içermeyen tek bir YAML 1.2 belgesi kullanın.",
+    "Reduce the input size or nesting. Input limit 2 MiB.": "Girdi boyutunu veya iç içe geçme düzeyini azaltın. Girdi sınırı 2 MiB.",
+    "Use valid UTF-8 text.": "Geçerli UTF-8 metin kullanın.",
+    "Convert to {format}": "{format} biçimine dönüştür",
+    "Use result as input": "Sonucu girdi olarak kullan",
+    "Choose an Office file": "Office dosyası seç",
+    "Choose a PDF": "PDF seç",
+    "Change file": "Dosyayı değiştir",
+    "Drop one file here": "Buraya tek bir dosya bırakın",
+    "Convert to PDF": "PDF’ye dönüştür",
+    "Create PDF/A-2b": "PDF/A-2b oluştur",
+    "The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.": "İlk dönüştürmede LibreOffice ve yazı tipleri indirilir (yaklaşık 100 MB). Dosyanız bu cihazda kalır.",
+    "Use a current browser with cross-origin isolation enabled to run LibreOffice.": "LibreOffice’i çalıştırmak için kaynaklar arası yalıtımın etkin olduğu güncel bir tarayıcı kullanın.",
+    "Check fonts, page breaks and print areas before sharing.": "Paylaşmadan önce yazı tiplerini, sayfa sonlarını ve yazdırma alanlarını kontrol edin.",
+    "Each page becomes an image. Searchable text, clickable links, attachments, interactive fields and digital signatures are lost. Keep the original.": "Her sayfa bir görüntüye dönüşür. Metin arama özelliği, tıklanabilir bağlantılar, ekler, etkileşimli alanlar ve dijital imzalar kaybolur. Asıl dosyayı saklayın.",
+    "Resolution": "Çözünürlük",
+    "Downloading LibreOffice and fonts…": "LibreOffice ve yazı tipleri indiriliyor…",
+    "Starting LibreOffice…": "LibreOffice başlatılıyor…",
+    "Converting…": "Dönüştürülüyor…",
+    "Page {done} of {total}": "Sayfa {done} / {total}",
+    "Download PDF/A-2b": "PDF/A-2b indir",
+    "Choose one DOCX, XLSX or PPTX file.": "Tek bir DOCX, XLSX veya PPTX dosyası seçin.",
+    "Choose one PDF file.": "Tek bir PDF dosyası seçin.",
+    "This file is too large for local conversion. Try a smaller file.": "Dosya, bu cihazda dönüştürmek için çok büyük. Daha küçük bir dosya deneyin.",
+    "This file is protected. Open an unprotected copy you have permission to convert.": "Bu dosya korumalı. Dönüştürme izniniz olan korumasız bir kopyayı açın.",
+    "This document could not be converted. Check that it opens correctly and try saving a new copy.": "Belge dönüştürülemedi. Düzgün açıldığından emin olun ve yeni bir kopya kaydetmeyi deneyin.",
+    "The local converter could not load. Check your connection and try again.": "Yerel dönüştürücü yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.",
+    "Conversion took too long. Try a smaller file.": "Dönüştürme çok uzun sürdü. Daha küçük bir dosya deneyin.",
+    "Loading converter…": "Dönüştürücü yükleniyor…",
+    "Conversion complete.": "Dönüştürme tamamlandı.",
+    "Some linked content may be missing. External files are never fetched.": "Bağlantılı bazı içerikler eksik olabilir. Harici dosyalar hiçbir zaman indirilmez."
   }
 }

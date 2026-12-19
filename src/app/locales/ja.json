@@ -487,6 +487,24 @@
       "PDF にあるしおりを使って、印刷できる目次ページをブラウザーで作成します。挿入位置を選び、プレビューしてから、本文のページに移動できる目次付きのコピーを保存できます。",
       "同じファイル内のページを指すしおりが一つ以上ある、暗号化も電子署名もされていない対応 PDF を開きます。「しおりの階層」で含める階層を選び、「挿入位置」で新しいページを置く場所を指定します。",
       "「目次をプレビュー」で新しいページを確認し、「PDF をダウンロード」でコピーを保存します。コピーを開き、目次の項目をクリックすると該当ページに移動できます。"
+    ],
+    "office-to-pdf": [
+      "Office ファイルを PDF に変換",
+      "Word、Excel、PowerPoint ファイルをアップロードせずに、端末上で PDF に変換します。",
+      "DOCX、XLSX、PPTX のいずれかを選びます。初回はブラウザーが LibreOffice の変換ツールをダウンロードします。",
+      "PDF をダウンロードし、フォント、改ページ、表の幅を確認します。"
+    ],
+    "pdf-to-pdfa": [
+      "PDF を PDF/A-2b に変換",
+      "各ページを画像として保存し、長期保存用の PDF/A-2b を作成します。",
+      "PDF を 1 件選びます。容量を抑える場合は 150 dpi、細部まで残す場合は 300 dpi を選びます。",
+      "元のファイルは保管してください。コピーでは文字検索、フォーム入力、デジタル署名は利用できません。"
+    ],
+    "yaml-json": [
+      "YAML と JSON の相互変換",
+      "ブラウザーで YAML から JSON に、または JSON から YAML に変換します。",
+      "ファイルを選ぶかテキストを貼り付け、変換の向きを確認します。",
+      "結果を確認し、コピーまたはダウンロードします。JSON では YAML のコメントは保持されません。"
     ]
   },
   "searchTerms": {
@@ -11592,6 +11610,41 @@
     "An image could not be made for this page.": "このページの画像を生成できませんでした。",
     "No corresponding page": "対応するページがありません",
     "No additional source page": "この版には元のページがこれ以上ありません",
-    "No corresponding wording here": "ここに対応する文言はありません"
+    "No corresponding wording here": "ここに対応する文言はありません",
+    "Check the YAML syntax and indentation.": "YAML の構文とインデントを確認してください。",
+    "Use unique text keys. Quote numeric keys.": "重複しない文字列をキーにしてください。数値のキーは引用符で囲んでください。",
+    "An alias must refer to a completed value above it.": "エイリアスは、それより前に定義が完了した値を指す必要があります。",
+    "JSON cannot represent infinity or NaN.": "JSON では無限大や NaN を表せません。",
+    "Use one YAML 1.2 document without custom tags or merge keys.": "カスタムタグやマージキーを含まない単一の YAML 1.2 ドキュメントを使用してください。",
+    "Reduce the input size or nesting. Input limit 2 MiB.": "入力サイズまたはネストの深さを減らしてください。入力の上限は 2 MiB です。",
+    "Use valid UTF-8 text.": "有効な UTF-8 テキストを使用してください。",
+    "Convert to {format}": "{format} に変換",
+    "Use result as input": "結果を入力に使用",
+    "Choose an Office file": "Office ファイルを選択",
+    "Choose a PDF": "PDF を選択",
+    "Change file": "ファイルを変更",
+    "Drop one file here": "ここにファイルを 1 つドロップ",
+    "Convert to PDF": "PDF に変換",
+    "Create PDF/A-2b": "PDF/A-2b を作成",
+    "The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.": "初回の変換時に LibreOffice とフォント（約 100 MB）をダウンロードします。ファイルはこの端末内で処理されます。",
+    "Use a current browser with cross-origin isolation enabled to run LibreOffice.": "LibreOffice を実行するには、クロスオリジン分離が有効な最新のブラウザーをお使いください。",
+    "Check fonts, page breaks and print areas before sharing.": "共有前にフォント、改ページ位置、印刷範囲をご確認ください。",
+    "Each page becomes an image. Searchable text, clickable links, attachments, interactive fields and digital signatures are lost. Keep the original.": "各ページが画像になります。テキスト検索はできなくなり、クリックできるリンク、添付ファイル、入力欄などのインタラクティブなフィールド、電子署名は失われます。元のファイルは保管してください。",
+    "Resolution": "解像度",
+    "Downloading LibreOffice and fonts…": "LibreOffice とフォントをダウンロード中…",
+    "Starting LibreOffice…": "LibreOffice を起動中…",
+    "Converting…": "変換中…",
+    "Page {done} of {total}": "{done} / {total} ページ",
+    "Download PDF/A-2b": "PDF/A-2b をダウンロード",
+    "Choose one DOCX, XLSX or PPTX file.": "DOCX、XLSX、PPTX のいずれかのファイルを 1 つ選択してください。",
+    "Choose one PDF file.": "PDF ファイルを 1 つ選択してください。",
+    "This file is too large for local conversion. Try a smaller file.": "ファイルが大きすぎるため、この端末では変換できません。より小さいファイルをお試しください。",
+    "This file is protected. Open an unprotected copy you have permission to convert.": "このファイルは保護されています。変換する権限がある保護されていないコピーを開いてください。",
+    "This document could not be converted. Check that it opens correctly and try saving a new copy.": "文書を変換できませんでした。正常に開けることを確認し、別名で保存してみてください。",
+    "The local converter could not load. Check your connection and try again.": "ローカル変換ツールを読み込めませんでした。接続を確認してもう一度お試しください。",
+    "Conversion took too long. Try a smaller file.": "変換がタイムアウトしました。より小さいファイルをお試しください。",
+    "Loading converter…": "変換ツールを読み込み中…",
+    "Conversion complete.": "変換が完了しました。",
+    "Some linked content may be missing. External files are never fetched.": "リンク先のコンテンツが一部表示されないことがあります。外部ファイルは一切取得しません。"
   }
 }

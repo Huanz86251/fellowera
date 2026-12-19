@@ -487,6 +487,24 @@
       "Tạo trang mục lục có thể in từ các dấu trang sẵn có trong PDF, ngay trong trình duyệt. Chọn vị trí chèn, xem trước và lưu một bản sao có liên kết đến các trang trong tài liệu.",
       "Mở PDF tương thích, không mã hóa, không có chữ ký số và có ít nhất một dấu trang dẫn tới một trang trong chính tệp đó. Chọn các cấp ở “Cấp dấu trang”, rồi chọn vị trí đặt trang mới ở “Vị trí chèn”.",
       "Chọn “Xem trước mục lục” để kiểm tra các trang mới, sau đó chọn “Tải PDF” để lưu một bản sao. Khi mở bản sao, bạn có thể nhấp vào một mục để tới trang tương ứng."
+    ],
+    "office-to-pdf": [
+      "Chuyển Office sang PDF",
+      "Chuyển tệp Word, Excel hoặc PowerPoint sang PDF ngay trên thiết bị mà không cần tải tệp lên.",
+      "Chọn tệp DOCX, XLSX hoặc PPTX. Lần đầu sử dụng, trình duyệt sẽ tải bộ chuyển đổi LibreOffice.",
+      "Tải PDF xuống và kiểm tra phông chữ, dấu ngắt trang và chiều rộng bảng."
+    ],
+    "pdf-to-pdfa": [
+      "Chuyển PDF sang PDF/A-2b",
+      "Tạo bản lưu trữ PDF/A-2b với từng trang được lưu dưới dạng ảnh.",
+      "Chọn một tệp PDF. Dùng 150 dpi để giảm dung lượng hoặc 300 dpi để giữ nhiều chi tiết hơn.",
+      "Giữ lại bản gốc. Bản sao không hỗ trợ tìm kiếm văn bản, biểu mẫu tương tác hay chữ ký số."
+    ],
+    "yaml-json": [
+      "Chuyển đổi YAML ↔ JSON",
+      "Chuyển YAML sang JSON hoặc JSON sang YAML trong trình duyệt.",
+      "Chọn tệp hoặc dán văn bản và kiểm tra chiều chuyển đổi.",
+      "Kiểm tra kết quả rồi sao chép hoặc tải xuống. JSON không giữ được chú thích của YAML."
     ]
   },
   "searchTerms": {
@@ -11485,6 +11503,41 @@
     "An image could not be made for this page.": "Không thể tạo ảnh cho trang này.",
     "No corresponding page": "Không có trang tương ứng",
     "No additional source page": "Phiên bản này không còn trang gốc nào khác",
-    "No corresponding wording here": "Không có câu chữ tương ứng ở đây"
+    "No corresponding wording here": "Không có câu chữ tương ứng ở đây",
+    "Check the YAML syntax and indentation.": "Kiểm tra cú pháp và thụt lề YAML.",
+    "Use unique text keys. Quote numeric keys.": "Dùng khóa văn bản không trùng nhau. Đặt khóa dạng số trong dấu ngoặc kép.",
+    "An alias must refer to a completed value above it.": "Bí danh phải trỏ đến một giá trị đã được định nghĩa đầy đủ ở trên.",
+    "JSON cannot represent infinity or NaN.": "JSON không thể biểu diễn vô cực hoặc NaN.",
+    "Use one YAML 1.2 document without custom tags or merge keys.": "Dùng một tài liệu YAML 1.2 không có thẻ tùy chỉnh hoặc khóa hợp nhất.",
+    "Reduce the input size or nesting. Input limit 2 MiB.": "Giảm kích thước hoặc số cấp lồng nhau. Dữ liệu đầu vào tối đa 2 MiB.",
+    "Use valid UTF-8 text.": "Dùng văn bản UTF-8 hợp lệ.",
+    "Convert to {format}": "Chuyển sang {format}",
+    "Use result as input": "Dùng kết quả làm đầu vào",
+    "Choose an Office file": "Chọn tệp Office",
+    "Choose a PDF": "Chọn tệp PDF",
+    "Change file": "Đổi tệp",
+    "Drop one file here": "Thả một tệp vào đây",
+    "Convert to PDF": "Chuyển sang PDF",
+    "Create PDF/A-2b": "Tạo PDF/A-2b",
+    "The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.": "Trong lần chuyển đổi đầu tiên, trình duyệt sẽ tải LibreOffice và phông chữ (khoảng 100 MB). Tệp của bạn vẫn ở trên thiết bị này.",
+    "Use a current browser with cross-origin isolation enabled to run LibreOffice.": "Để chạy LibreOffice, hãy dùng trình duyệt mới có bật tính năng cô lập nguồn gốc chéo.",
+    "Check fonts, page breaks and print areas before sharing.": "Hãy kiểm tra phông chữ, ngắt trang và vùng in trước khi chia sẻ.",
+    "Each page becomes an image. Searchable text, clickable links, attachments, interactive fields and digital signatures are lost. Keep the original.": "Mỗi trang sẽ trở thành một hình ảnh. Bạn sẽ mất khả năng tìm kiếm văn bản, các liên kết có thể nhấp, tệp đính kèm, trường tương tác và chữ ký số. Hãy giữ lại bản gốc.",
+    "Resolution": "Độ phân giải",
+    "Downloading LibreOffice and fonts…": "Đang tải LibreOffice và phông chữ…",
+    "Starting LibreOffice…": "Đang khởi động LibreOffice…",
+    "Converting…": "Đang chuyển đổi…",
+    "Page {done} of {total}": "Trang {done} trên {total}",
+    "Download PDF/A-2b": "Tải PDF/A-2b",
+    "Choose one DOCX, XLSX or PPTX file.": "Chọn một tệp DOCX, XLSX hoặc PPTX.",
+    "Choose one PDF file.": "Chọn một tệp PDF.",
+    "This file is too large for local conversion. Try a smaller file.": "Tệp này quá lớn để chuyển đổi trên thiết bị này. Hãy thử một tệp nhỏ hơn.",
+    "This file is protected. Open an unprotected copy you have permission to convert.": "Tệp này được bảo vệ. Hãy mở một bản sao không được bảo vệ mà bạn có quyền chuyển đổi.",
+    "This document could not be converted. Check that it opens correctly and try saving a new copy.": "Không thể chuyển đổi tài liệu này. Hãy kiểm tra xem tài liệu có mở bình thường không rồi thử lưu một bản sao mới.",
+    "The local converter could not load. Check your connection and try again.": "Không thể tải công cụ chuyển đổi cục bộ. Hãy kiểm tra kết nối và thử lại.",
+    "Conversion took too long. Try a smaller file.": "Quá trình chuyển đổi mất quá nhiều thời gian. Hãy thử một tệp nhỏ hơn.",
+    "Loading converter…": "Đang tải công cụ chuyển đổi…",
+    "Conversion complete.": "Đã chuyển đổi xong.",
+    "Some linked content may be missing. External files are never fetched.": "Một số nội dung được liên kết có thể bị thiếu. Công cụ không bao giờ tải tệp bên ngoài."
   }
 }

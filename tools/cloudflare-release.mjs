@@ -1,3 +1,4 @@
+import { officeHeaders } from './office-runtime.mjs';
 import { createHash } from 'node:crypto';
 import { constants, createReadStream, createWriteStream } from 'node:fs';
 import { copyFile, link, lstat, mkdir, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
@@ -131,7 +132,8 @@ function assetHeaders(files, pilot, customDomain) {
   // Keep the lesson as the search result. The standalone output is still public.
   const examples = learningPaths.slice(1).map(path => path + 'example.pdf').filter(path => files.has(path))
     .map(path => '/' + path + '\n  X-Robots-Tag: noindex\n').join('');
-  return deliveryHeaders + transport + challenge + revalidated + immutable + fonts + sidecars + examples +
+  const office = files.has('office-to-pdf-en.html') ? officeHeaders : '';
+  return deliveryHeaders + transport + office + challenge + revalidated + immutable + fonts + sidecars + examples +
     (pilot ? pilotEntryHeaders : '') + siteRecoveryHeaders(files);
 }
 

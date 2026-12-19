@@ -487,6 +487,24 @@
       "Hasilkan halaman isi kandungan yang boleh dicetak daripada penanda buku PDF dalam pelayar. Pilih tempat untuk menyisipkannya, semak pratonton dan simpan salinan yang mempunyai pautan ke halaman dalam dokumen.",
       "Buka PDF yang serasi, tanpa penyulitan atau tandatangan digital, dengan sekurang-kurangnya satu penanda buku yang menuju ke halaman dalam fail itu sendiri. Pilih aras di “Aras penanda buku” dan kedudukan halaman baharu di “Kedudukan sisipan”.",
       "Pilih “Pratonton isi kandungan” untuk menyemak halaman baharu, kemudian “Muat turun PDF” untuk menyimpan salinan. Buka salinan dan klik entri isi kandungan untuk pergi ke halaman berkenaan."
+    ],
+    "office-to-pdf": [
+      "Office ke PDF",
+      "Tukar fail Word, Excel atau PowerPoint kepada PDF pada peranti anda tanpa memuat naik fail.",
+      "Pilih fail DOCX, XLSX atau PPTX. Pelayar memuat turun penukar LibreOffice pada penggunaan pertama.",
+      "Muat turun PDF dan semak fon, pemisah halaman dan lebar jadual."
+    ],
+    "pdf-to-pdfa": [
+      "PDF ke PDF/A-2b",
+      "Cipta salinan arkib PDF/A-2b dengan setiap halaman disimpan sebagai imej.",
+      "Pilih satu PDF. Gunakan 150 dpi untuk fail yang lebih kecil atau 300 dpi untuk butiran yang lebih halus.",
+      "Simpan dokumen asal. Salinan tidak mengekalkan carian teks, borang interaktif atau tandatangan digital."
+    ],
+    "yaml-json": [
+      "Penukar YAML ↔ JSON",
+      "Tukar YAML kepada JSON atau JSON kepada YAML dalam pelayar anda.",
+      "Pilih fail atau tampal teks dan semak arah penukaran.",
+      "Semak hasil, kemudian salin atau muat turun. JSON tidak boleh menyimpan komen YAML."
     ]
   },
   "searchTerms": {
@@ -11498,6 +11516,41 @@
     "An image could not be made for this page.": "Imej untuk halaman ini tidak dapat dijana.",
     "No corresponding page": "Tiada halaman yang sepadan",
     "No additional source page": "Tiada halaman sumber tambahan",
-    "No corresponding wording here": "Tiada teks yang sepadan di sini"
+    "No corresponding wording here": "Tiada teks yang sepadan di sini",
+    "Check the YAML syntax and indentation.": "Semak sintaks dan inden YAML.",
+    "Use unique text keys. Quote numeric keys.": "Gunakan kunci teks yang unik. Letakkan kunci angka dalam tanda petik.",
+    "An alias must refer to a completed value above it.": "Alias mesti merujuk kepada nilai yang telah ditakrifkan sepenuhnya di atas.",
+    "JSON cannot represent infinity or NaN.": "JSON tidak dapat mewakili infiniti atau NaN.",
+    "Use one YAML 1.2 document without custom tags or merge keys.": "Gunakan satu dokumen YAML 1.2 tanpa tag tersuai atau kunci gabung.",
+    "Reduce the input size or nesting. Input limit 2 MiB.": "Kurangkan saiz atau aras sarang. Had input ialah 2 MiB.",
+    "Use valid UTF-8 text.": "Gunakan teks UTF-8 yang sah.",
+    "Convert to {format}": "Tukar kepada {format}",
+    "Use result as input": "Gunakan hasil sebagai input",
+    "Choose an Office file": "Pilih fail Office",
+    "Choose a PDF": "Pilih PDF",
+    "Change file": "Tukar fail",
+    "Drop one file here": "Lepaskan satu fail di sini",
+    "Convert to PDF": "Tukar kepada PDF",
+    "Create PDF/A-2b": "Cipta PDF/A-2b",
+    "The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.": "Semasa penukaran pertama, pelayar memuat turun LibreOffice dan fon (kira-kira 100 MB). Fail anda kekal pada peranti ini.",
+    "Use a current browser with cross-origin isolation enabled to run LibreOffice.": "Untuk menjalankan LibreOffice, gunakan pelayar terkini dengan pengasingan rentas asal yang diaktifkan.",
+    "Check fonts, page breaks and print areas before sharing.": "Semak fon, pemisah halaman dan kawasan cetakan sebelum berkongsi fail.",
+    "Each page becomes an image. Searchable text, clickable links, attachments, interactive fields and digital signatures are lost. Keep the original.": "Setiap halaman akan menjadi imej. Fungsi carian teks, pautan yang boleh diklik, lampiran, medan interaktif dan tandatangan digital akan hilang. Simpan fail asal.",
+    "Resolution": "Resolusi",
+    "Downloading LibreOffice and fonts…": "Memuat turun LibreOffice dan fon…",
+    "Starting LibreOffice…": "Memulakan LibreOffice…",
+    "Converting…": "Menukar…",
+    "Page {done} of {total}": "Halaman {done} daripada {total}",
+    "Download PDF/A-2b": "Muat turun PDF/A-2b",
+    "Choose one DOCX, XLSX or PPTX file.": "Pilih satu fail DOCX, XLSX atau PPTX.",
+    "Choose one PDF file.": "Pilih satu fail PDF.",
+    "This file is too large for local conversion. Try a smaller file.": "Fail terlalu besar untuk ditukar pada peranti ini. Cuba fail yang lebih kecil.",
+    "This file is protected. Open an unprotected copy you have permission to convert.": "Fail ini dilindungi. Buka salinan tanpa perlindungan yang anda dibenarkan untuk tukar.",
+    "This document could not be converted. Check that it opens correctly and try saving a new copy.": "Dokumen tidak dapat ditukar. Pastikan dokumen boleh dibuka dengan betul dan cuba simpan salinan baharu.",
+    "The local converter could not load. Check your connection and try again.": "Penukar setempat tidak dapat dimuatkan. Semak sambungan anda dan cuba lagi.",
+    "Conversion took too long. Try a smaller file.": "Penukaran mengambil masa terlalu lama. Cuba fail yang lebih kecil.",
+    "Loading converter…": "Memuatkan penukar…",
+    "Conversion complete.": "Penukaran selesai.",
+    "Some linked content may be missing. External files are never fetched.": "Sesetengah kandungan yang dipautkan mungkin tiada. Fail luaran tidak pernah dimuat turun."
   }
 }

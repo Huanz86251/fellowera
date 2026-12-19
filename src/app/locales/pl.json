@@ -487,6 +487,24 @@
       "Utwórz w przeglądarce strony spisu treści do druku na podstawie zakładek w PDF. Wybierz miejsce wstawienia, sprawdź podgląd i zapisz kopię z odsyłaczami do stron dokumentu.",
       "Otwórz zgodny PDF bez szyfrowania i podpisu cyfrowego. Plik musi mieć co najmniej jedną zakładkę prowadzącą do jego strony. Wybierz poziomy w polu „Poziomy zakładek”, a miejsce nowych stron w polu „Miejsce wstawienia”.",
       "Sprawdź nowe strony za pomocą „Podgląd spisu treści”, a następnie użyj „Pobierz PDF”, aby zapisać kopię. Otwórz kopię i kliknij pozycję spisu treści, aby przejść do odpowiedniej strony."
+    ],
+    "office-to-pdf": [
+      "Z pakietu Office do PDF",
+      "Konwertuj pliki Word, Excel lub PowerPoint do PDF na swoim urządzeniu bez wysyłania ich na serwer.",
+      "Wybierz plik DOCX, XLSX lub PPTX. Przy pierwszym użyciu przeglądarka pobierze konwerter LibreOffice.",
+      "Pobierz PDF i sprawdź czcionki, podziały stron oraz szerokości tabel."
+    ],
+    "pdf-to-pdfa": [
+      "Z PDF do PDF/A-2b",
+      "Utwórz kopię archiwalną PDF/A-2b, w której każda strona jest zapisana jako obraz.",
+      "Wybierz jeden PDF. Ustaw 150 dpi, aby zmniejszyć plik, lub 300 dpi, aby zachować więcej szczegółów.",
+      "Zachowaj oryginał. Kopia traci funkcję wyszukiwania tekstu, interaktywne formularze i podpisy cyfrowe."
+    ],
+    "yaml-json": [
+      "Konwerter YAML ↔ JSON",
+      "Konwertuj YAML do JSON lub JSON do YAML w przeglądarce.",
+      "Wybierz plik lub wklej tekst i sprawdź kierunek konwersji.",
+      "Sprawdź wynik, a następnie skopiuj go lub pobierz. JSON nie zachowuje komentarzy YAML."
     ]
   },
   "searchTerms": {
@@ -11522,6 +11540,41 @@
     "An image could not be made for this page.": "Nie udało się utworzyć obrazu tej strony.",
     "No corresponding page": "Brak odpowiadającej strony",
     "No additional source page": "Brak dodatkowej strony źródłowej",
-    "No corresponding wording here": "W tym miejscu nie ma odpowiadającego tekstu"
+    "No corresponding wording here": "W tym miejscu nie ma odpowiadającego tekstu",
+    "Check the YAML syntax and indentation.": "Sprawdź składnię i wcięcia YAML.",
+    "Use unique text keys. Quote numeric keys.": "Użyj unikatowych kluczy tekstowych. Klucze liczbowe ujmij w cudzysłów.",
+    "An alias must refer to a completed value above it.": "Alias musi wskazywać na wartość w pełni zdefiniowaną powyżej.",
+    "JSON cannot represent infinity or NaN.": "JSON nie obsługuje nieskończoności ani NaN.",
+    "Use one YAML 1.2 document without custom tags or merge keys.": "Użyj jednego dokumentu YAML 1.2 bez własnych tagów i kluczy scalających.",
+    "Reduce the input size or nesting. Input limit 2 MiB.": "Zmniejsz rozmiar danych lub poziom zagnieżdżenia. Limit wejściowy wynosi 2 MiB.",
+    "Use valid UTF-8 text.": "Użyj poprawnego tekstu UTF-8.",
+    "Convert to {format}": "Konwertuj na {format}",
+    "Use result as input": "Użyj wyniku jako danych wejściowych",
+    "Choose an Office file": "Wybierz plik pakietu Office",
+    "Choose a PDF": "Wybierz PDF",
+    "Change file": "Zmień plik",
+    "Drop one file here": "Upuść tutaj jeden plik",
+    "Convert to PDF": "Konwertuj do PDF",
+    "Create PDF/A-2b": "Utwórz PDF/A-2b",
+    "The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.": "Podczas pierwszej konwersji przeglądarka pobierze LibreOffice i czcionki (około 100 MB). Twój plik pozostanie na tym urządzeniu.",
+    "Use a current browser with cross-origin isolation enabled to run LibreOffice.": "Aby uruchomić LibreOffice, użyj aktualnej przeglądarki z włączoną izolacją między źródłami.",
+    "Check fonts, page breaks and print areas before sharing.": "Przed udostępnieniem pliku sprawdź czcionki, podziały stron i obszary wydruku.",
+    "Each page becomes an image. Searchable text, clickable links, attachments, interactive fields and digital signatures are lost. Keep the original.": "Każda strona stanie się obrazem. Utracisz możliwość wyszukiwania tekstu, aktywne linki, załączniki, pola interaktywne i podpisy cyfrowe. Zachowaj oryginał.",
+    "Resolution": "Rozdzielczość",
+    "Downloading LibreOffice and fonts…": "Pobieranie LibreOffice i czcionek…",
+    "Starting LibreOffice…": "Uruchamianie LibreOffice…",
+    "Converting…": "Konwertowanie…",
+    "Page {done} of {total}": "Strona {done} z {total}",
+    "Download PDF/A-2b": "Pobierz PDF/A-2b",
+    "Choose one DOCX, XLSX or PPTX file.": "Wybierz jeden plik DOCX, XLSX lub PPTX.",
+    "Choose one PDF file.": "Wybierz jeden plik PDF.",
+    "This file is too large for local conversion. Try a smaller file.": "Plik jest za duży do konwersji lokalnej. Spróbuj użyć mniejszego pliku.",
+    "This file is protected. Open an unprotected copy you have permission to convert.": "Plik jest chroniony. Otwórz niezabezpieczoną kopię, którą wolno Ci przekonwertować.",
+    "This document could not be converted. Check that it opens correctly and try saving a new copy.": "Nie udało się przekonwertować dokumentu. Sprawdź, czy otwiera się poprawnie, i spróbuj zapisać nową kopię.",
+    "The local converter could not load. Check your connection and try again.": "Nie udało się wczytać lokalnego konwertera. Sprawdź połączenie i spróbuj ponownie.",
+    "Conversion took too long. Try a smaller file.": "Konwersja trwała zbyt długo. Spróbuj użyć mniejszego pliku.",
+    "Loading converter…": "Wczytywanie konwertera…",
+    "Conversion complete.": "Konwersja zakończona.",
+    "Some linked content may be missing. External files are never fetched.": "Część powiązanej zawartości może być niedostępna. Pliki zewnętrzne nigdy nie są pobierane."
   }
 }

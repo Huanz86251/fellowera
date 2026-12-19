@@ -39,6 +39,7 @@
     "@fontsource/ibm-plex-mono": "^5",
     "@lezer/highlight": "1.2.5",
     "@lezer/markdown": "1.8.1",
+    "@matbee/libreoffice-converter": "2.7.2",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@neslinesli93/qpdf-wasm": "0.3.1",
     "@noble/hashes": "2.4.0",
@@ -130,6 +131,7 @@
     "y-indexeddb": "9.0.12",
     "y-protocols": "1.0.7",
     "y-websocket": "3.1.0",
+    "yaml": "2.9.1",
     "yjs": "13.6.33"
   },
   "devDependencies": {

@@ -487,6 +487,24 @@
       "Crie no navegador páginas de índice que pode imprimir, a partir dos marcadores do PDF. Escolha onde as inserir, veja a pré-visualização e guarde uma cópia com ligações para as páginas do ficheiro.",
       "Abra um PDF compatível, sem encriptação nem assinatura digital, com pelo menos um marcador que aponte para uma página do ficheiro. Escolha os níveis em «Níveis de marcadores» e a posição das novas páginas em «Inserir em».",
       "Selecione «Pré-visualizar índice» para verificar as novas páginas e «Transferir PDF» para guardar uma cópia. Abra a cópia e clique numa entrada do índice para ir para a página correspondente."
+    ],
+    "office-to-pdf": [
+      "Office para PDF",
+      "Converta ficheiros do Word, Excel ou PowerPoint em PDF no seu dispositivo sem os enviar.",
+      "Escolha um ficheiro DOCX, XLSX ou PPTX. Na primeira utilização, o navegador transfere o conversor do LibreOffice.",
+      "Transfira o PDF e verifique os tipos de letra, as quebras de página e a largura das tabelas."
+    ],
+    "pdf-to-pdfa": [
+      "PDF para PDF/A-2b",
+      "Crie uma cópia de arquivo em PDF/A-2b com cada página guardada como imagem.",
+      "Escolha um PDF. Use 150 ppp para reduzir o tamanho ou 300 ppp para conservar mais pormenores.",
+      "Guarde o original. A cópia perde a pesquisa de texto, os formulários interativos e as assinaturas digitais."
+    ],
+    "yaml-json": [
+      "Conversor de YAML e JSON",
+      "Converta YAML em JSON ou JSON em YAML no navegador.",
+      "Escolha um ficheiro ou cole texto e confirme o sentido da conversão.",
+      "Reveja o resultado e copie-o ou transfira-o. O JSON não conserva os comentários do YAML."
     ]
   },
   "searchTerms": {
@@ -11525,6 +11543,41 @@
     "Excel · XLSX": "Excel · XLSX",
     ", ": ", ",
     ".": ".",
-    "$": "$"
+    "$": "$",
+    "Check the YAML syntax and indentation.": "Verifique a sintaxe e a indentação do YAML.",
+    "Use unique text keys. Quote numeric keys.": "Use chaves de texto únicas. Coloque as chaves numéricas entre aspas.",
+    "An alias must refer to a completed value above it.": "Um alias deve referir-se a um valor já definido por completo acima.",
+    "JSON cannot represent infinity or NaN.": "O JSON não pode representar o infinito nem NaN.",
+    "Use one YAML 1.2 document without custom tags or merge keys.": "Use um único documento YAML 1.2 sem etiquetas personalizadas nem chaves de fusão.",
+    "Reduce the input size or nesting. Input limit 2 MiB.": "Reduza o tamanho ou os níveis de aninhamento. O limite de entrada é de 2 MiB.",
+    "Use valid UTF-8 text.": "Use texto UTF-8 válido.",
+    "Convert to {format}": "Converter para {format}",
+    "Use result as input": "Usar o resultado como entrada",
+    "Choose an Office file": "Escolher um ficheiro do Office",
+    "Choose a PDF": "Escolher um PDF",
+    "Change file": "Mudar de ficheiro",
+    "Drop one file here": "Largue aqui um único ficheiro",
+    "Convert to PDF": "Converter em PDF",
+    "Create PDF/A-2b": "Criar PDF/A-2b",
+    "The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.": "Na primeira conversão, são transferidos o LibreOffice e os tipos de letra (cerca de 100 MB). O seu ficheiro permanece neste dispositivo.",
+    "Use a current browser with cross-origin isolation enabled to run LibreOffice.": "Para executar o LibreOffice, utilize um navegador atualizado com o isolamento entre origens ativado.",
+    "Check fonts, page breaks and print areas before sharing.": "Verifique os tipos de letra, as quebras de página e as áreas de impressão antes de partilhar o ficheiro.",
+    "Each page becomes an image. Searchable text, clickable links, attachments, interactive fields and digital signatures are lost. Keep the original.": "Cada página passa a ser uma imagem. Perde a pesquisa de texto, as ligações clicáveis, os anexos, os campos interativos e as assinaturas digitais. Guarde o original.",
+    "Resolution": "Resolução",
+    "Downloading LibreOffice and fonts…": "A transferir o LibreOffice e os tipos de letra…",
+    "Starting LibreOffice…": "A iniciar o LibreOffice…",
+    "Converting…": "A converter…",
+    "Page {done} of {total}": "Página {done} de {total}",
+    "Download PDF/A-2b": "Transferir PDF/A-2b",
+    "Choose one DOCX, XLSX or PPTX file.": "Escolha um único ficheiro DOCX, XLSX ou PPTX.",
+    "Choose one PDF file.": "Escolha um único ficheiro PDF.",
+    "This file is too large for local conversion. Try a smaller file.": "O ficheiro é demasiado grande para a conversão local. Experimente um ficheiro mais pequeno.",
+    "This file is protected. Open an unprotected copy you have permission to convert.": "O ficheiro está protegido. Abra uma cópia sem proteção que tenha autorização para converter.",
+    "This document could not be converted. Check that it opens correctly and try saving a new copy.": "Não foi possível converter o documento. Verifique se abre corretamente e tente guardar uma nova cópia.",
+    "The local converter could not load. Check your connection and try again.": "Não foi possível carregar o conversor local. Verifique a ligação e tente novamente.",
+    "Conversion took too long. Try a smaller file.": "A conversão demorou demasiado tempo. Experimente um ficheiro mais pequeno.",
+    "Loading converter…": "A carregar o conversor…",
+    "Conversion complete.": "Conversão concluída.",
+    "Some linked content may be missing. External files are never fetched.": "Alguns conteúdos ligados poderão não aparecer. Nunca são transferidos ficheiros externos."
   }
 }

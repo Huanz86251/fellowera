@@ -487,6 +487,24 @@
       "PDF-இல் ஏற்கெனவே உள்ள புக்மார்க்குகளைப் பயன்படுத்தி உலாவியில் அச்சிடக்கூடிய பொருளடக்கப் பக்கங்களை உருவாக்குங்கள். செருகும் இடத்தைத் தேர்ந்தெடுத்து, முன்னோட்டம் பார்த்து, ஆவணப் பக்கங்களுக்கான இணைப்புகளுடன் நகலைச் சேமியுங்கள்.",
       "மறையாக்கமும் டிஜிட்டல் கையொப்பமும் இல்லாத, ஆதரிக்கப்படும் PDF-ஐத் திறக்கவும். அதே கோப்பின் ஒரு பக்கத்தைக் காட்டும் புக்மார்க் குறைந்தது ஒன்று இருக்க வேண்டும். “புக்மார்க் நிலைகள்” மூலம் நிலைகளையும் “சேர்க்கும் இடம்” மூலம் புதிய பக்கங்களுக்கான இடத்தையும் தேர்ந்தெடுக்கவும்.",
       "“பொருளடக்க முன்னோட்டம்” மூலம் புதிய பக்கங்களைச் சரிபார்த்து, “PDF-ஐப் பதிவிறக்கவும்” மூலம் நகலைச் சேமிக்கவும். நகலைத் திறந்து, பொருளடக்கத்தில் உள்ள ஓர் உருப்படியைக் கிளிக் செய்து அதற்குரிய பக்கத்திற்குச் செல்லவும்."
+    ],
+    "office-to-pdf": [
+      "Office இலிருந்து PDF",
+      "Word, Excel அல்லது PowerPoint கோப்புகளைப் பதிவேற்றாமல் உங்கள் சாதனத்திலேயே PDF ஆக மாற்றவும்.",
+      "DOCX, XLSX அல்லது PPTX கோப்பைத் தேர்ந்தெடுக்கவும். முதல் பயன்பாட்டில் உலாவி LibreOffice மாற்றியைப் பதிவிறக்கும்.",
+      "PDF ஐப் பதிவிறக்கி எழுத்துருக்கள், பக்கப் பிரிப்புகள் மற்றும் அட்டவணை அகலங்களைச் சரிபார்க்கவும்."
+    ],
+    "pdf-to-pdfa": [
+      "PDF இலிருந்து PDF/A-2b",
+      "ஒவ்வொரு பக்கத்தையும் படமாகச் சேமிக்கும் PDF/A-2b காப்பக நகலை உருவாக்கவும்.",
+      "ஒரு PDF ஐத் தேர்ந்தெடுக்கவும். சிறிய கோப்புக்கு 150 dpi அல்லது நுணுக்கமான விவரங்களுக்கு 300 dpi பயன்படுத்தவும்.",
+      "அசல் கோப்பை வைத்திருக்கவும். நகலில் உரைத் தேடல், ஊடாடும் படிவங்கள் மற்றும் டிஜிட்டல் கையொப்பங்கள் இருக்காது."
+    ],
+    "yaml-json": [
+      "YAML ↔ JSON மாற்றி",
+      "உலாவியில் YAML ஐ JSON ஆகவோ JSON ஐ YAML ஆகவோ மாற்றவும்.",
+      "ஒரு கோப்பைத் தேர்ந்தெடுக்கவும் அல்லது உரையை ஒட்டி மாற்றும் திசையைச் சரிபார்க்கவும்.",
+      "முடிவைச் சரிபார்த்து நகலெடுக்கவும் அல்லது பதிவிறக்கவும். JSON இல் YAML குறிப்புகளைத் தக்கவைக்க முடியாது."
     ]
   },
   "searchTerms": {
@@ -11478,6 +11496,41 @@
     "An image could not be made for this page.": "இந்தப் பக்கத்திற்குப் படம் உருவாக்க முடியவில்லை.",
     "No corresponding page": "பொருந்தும் பக்கம் இல்லை",
     "No additional source page": "மூலக் கோப்பில் கூடுதல் பக்கம் இல்லை",
-    "No corresponding wording here": "இங்கு பொருந்தும் உரை இல்லை"
+    "No corresponding wording here": "இங்கு பொருந்தும் உரை இல்லை",
+    "Check the YAML syntax and indentation.": "YAML தொடரியலையும் உள்தள்ளலையும் சரிபார்க்கவும்.",
+    "Use unique text keys. Quote numeric keys.": "தனித்துவமான உரை விசைகளைப் பயன்படுத்தவும். எண் விசைகளை மேற்கோள் குறிகளுக்குள் எழுதவும்.",
+    "An alias must refer to a completed value above it.": "மாற்றுப்பெயர் மேலே முழுமையாக வரையறுக்கப்பட்ட மதிப்பைக் குறிக்க வேண்டும்.",
+    "JSON cannot represent infinity or NaN.": "JSON இல் முடிவிலி அல்லது NaN ஐக் குறிப்பிட முடியாது.",
+    "Use one YAML 1.2 document without custom tags or merge keys.": "தனிப்பயன் குறிச்சொற்கள் அல்லது இணைப்பு விசைகள் இல்லாத ஒரே YAML 1.2 ஆவணத்தைப் பயன்படுத்தவும்.",
+    "Reduce the input size or nesting. Input limit 2 MiB.": "உள்ளீட்டின் அளவு அல்லது அடுக்கு ஆழத்தைக் குறைக்கவும். உள்ளீட்டு வரம்பு 2 MiB.",
+    "Use valid UTF-8 text.": "செல்லுபடியாகும் UTF-8 உரையைப் பயன்படுத்தவும்.",
+    "Convert to {format}": "{format} ஆக மாற்றவும்",
+    "Use result as input": "முடிவை உள்ளீடாகப் பயன்படுத்தவும்",
+    "Choose an Office file": "Office கோப்பைத் தேர்வுசெய்க",
+    "Choose a PDF": "PDF-ஐத் தேர்வுசெய்க",
+    "Change file": "கோப்பை மாற்றுக",
+    "Drop one file here": "ஒரு கோப்பை இங்கே இழுத்து விடுங்கள்",
+    "Convert to PDF": "PDF ஆக மாற்றுக",
+    "Create PDF/A-2b": "PDF/A-2b உருவாக்குக",
+    "The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.": "முதல்முறை மாற்றும்போது LibreOffice மற்றும் எழுத்துருக்கள் பதிவிறக்கப்படும் (சுமார் 100 MB). உங்கள் கோப்பு இந்தச் சாதனத்திலேயே இருக்கும்.",
+    "Use a current browser with cross-origin isolation enabled to run LibreOffice.": "LibreOffice-ஐ இயக்க, வெவ்வேறு மூலங்களைத் தனிமைப்படுத்தும் வசதி (Cross-Origin Isolation) இயக்கப்பட்டுள்ள புதிய உலாவியைப் பயன்படுத்துங்கள்.",
+    "Check fonts, page breaks and print areas before sharing.": "பகிர்வதற்கு முன் எழுத்துருக்கள், பக்கப் பிரிப்புகள், அச்சுப் பகுதிகள் ஆகியவற்றைச் சரிபாருங்கள்.",
+    "Each page becomes an image. Searchable text, clickable links, attachments, interactive fields and digital signatures are lost. Keep the original.": "ஒவ்வொரு பக்கமும் படமாக மாறும். உரையைத் தேட முடியாது. சொடுக்கக்கூடிய இணைப்புகள், இணைப்புக் கோப்புகள், ஊடாடும் புலங்கள் மற்றும் டிஜிட்டல் கையொப்பங்கள் நீக்கப்படும். அசல் கோப்பைப் பாதுகாத்து வையுங்கள்.",
+    "Resolution": "தெளிவுத்திறன்",
+    "Downloading LibreOffice and fonts…": "LibreOffice மற்றும் எழுத்துருக்கள் பதிவிறக்கப்படுகின்றன…",
+    "Starting LibreOffice…": "LibreOffice தொடங்குகிறது…",
+    "Converting…": "மாற்றப்படுகிறது…",
+    "Page {done} of {total}": "மொத்தம் {total} பக்கங்களில் பக்கம் {done}",
+    "Download PDF/A-2b": "PDF/A-2b-ஐப் பதிவிறக்கவும்",
+    "Choose one DOCX, XLSX or PPTX file.": "ஒரு DOCX, XLSX அல்லது PPTX கோப்பைத் தேர்வுசெய்யுங்கள்.",
+    "Choose one PDF file.": "ஒரு PDF கோப்பைத் தேர்வுசெய்யுங்கள்.",
+    "This file is too large for local conversion. Try a smaller file.": "இந்தச் சாதனத்தில் மாற்ற முடியாத அளவுக்குக் கோப்பு பெரிதாக உள்ளது. சிறிய கோப்பை முயற்சிக்கவும்.",
+    "This file is protected. Open an unprotected copy you have permission to convert.": "இந்தக் கோப்பு பாதுகாக்கப்பட்டுள்ளது. மாற்ற உங்களுக்கு அனுமதியுள்ள பாதுகாப்பற்ற நகலைத் திறக்கவும்.",
+    "This document could not be converted. Check that it opens correctly and try saving a new copy.": "ஆவணத்தை மாற்ற முடியவில்லை. அது சரியாகத் திறக்கிறதா எனச் சரிபார்த்து, புதிய நகலைச் சேமிக்க முயற்சிக்கவும்.",
+    "The local converter could not load. Check your connection and try again.": "உள்ளூர் மாற்றியை ஏற்ற முடியவில்லை. இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.",
+    "Conversion took too long. Try a smaller file.": "மாற்ற அதிக நேரம் எடுத்தது. சிறிய கோப்பை முயற்சிக்கவும்.",
+    "Loading converter…": "மாற்றி ஏற்றப்படுகிறது…",
+    "Conversion complete.": "மாற்றம் முடிந்தது.",
+    "Some linked content may be missing. External files are never fetched.": "இணைக்கப்பட்ட சில உள்ளடக்கங்கள் விடுபடலாம். வெளிப்புறக் கோப்புகள் ஒருபோதும் பதிவிறக்கப்படாது."
   }
 }

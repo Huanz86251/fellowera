@@ -487,6 +487,24 @@
       "Gamitin ang mga bookmark sa PDF upang gumawa sa browser ng mga pahina ng talaan ng nilalaman na puwedeng i-print. Piliin kung saan ilalagay ang mga ito, tingnan ang preview, at mag-save ng kopyang may mga link papunta sa mga pahina ng dokumento.",
       "Magbukas ng tugmang PDF na walang encryption o digital na lagda at may kahit isang bookmark papunta sa pahina sa mismong file. Piliin ang mga antas sa “Mga antas ng bookmark” at ang puwesto ng mga bagong pahina sa “Puwesto ng pagsingit”.",
       "Piliin ang “I-preview ang talaan ng nilalaman” para suriin ang mga bagong pahina, saka ang “I-download ang PDF” para mag-save ng kopya. Buksan ang kopya at i-click ang isang entry para pumunta sa pahinang tinutukoy nito."
+    ],
+    "office-to-pdf": [
+      "Office patungong PDF",
+      "Gawing PDF ang Word, Excel o PowerPoint file sa iyong device nang hindi ito ina-upload.",
+      "Pumili ng DOCX, XLSX o PPTX file. Ida-download ng browser ang LibreOffice converter sa unang gamit.",
+      "I-download ang PDF at suriin ang mga font, paghahati ng mga pahina at lapad ng mga talahanayan."
+    ],
+    "pdf-to-pdfa": [
+      "PDF patungong PDF/A-2b",
+      "Gumawa ng kopyang PDF/A-2b para sa archive na may larawan ng bawat pahina.",
+      "Pumili ng isang PDF. Gamitin ang 150 dpi para sa mas maliit na file o 300 dpi para sa mas malinaw na detalye.",
+      "Itago ang orihinal. Mawawala sa kopya ang paghahanap ng teksto, mga interactive na form at digital na lagda."
+    ],
+    "yaml-json": [
+      "Pang-convert ng YAML at JSON",
+      "Gawing JSON ang YAML o gawing YAML ang JSON sa iyong browser.",
+      "Pumili ng file o mag-paste ng teksto at tingnan kung tama ang direksiyon ng pag-convert.",
+      "Suriin ang resulta, pagkatapos ay kopyahin o i-download ito. Hindi napapanatili sa JSON ang mga komento ng YAML."
     ]
   },
   "searchTerms": {
@@ -11493,6 +11511,41 @@
     "An image could not be made for this page.": "Hindi makagawa ng larawan para sa pahinang ito.",
     "No corresponding page": "Walang katumbas na pahina",
     "No additional source page": "Wala nang karagdagang pahina sa pinagmulang file",
-    "No corresponding wording here": "Walang katumbas na teksto rito"
+    "No corresponding wording here": "Walang katumbas na teksto rito",
+    "Check the YAML syntax and indentation.": "Suriin ang syntax at pag-indent sa YAML.",
+    "Use unique text keys. Quote numeric keys.": "Gumamit ng mga natatanging key na teksto. Lagyan ng panipi ang mga key na numero.",
+    "An alias must refer to a completed value above it.": "Dapat tumukoy ang alias sa isang halagang ganap nang tinukoy sa itaas.",
+    "JSON cannot represent infinity or NaN.": "Hindi kayang katawanin ng JSON ang infinity o NaN.",
+    "Use one YAML 1.2 document without custom tags or merge keys.": "Gumamit ng iisang dokumentong YAML 1.2 nang walang custom na tag o merge key.",
+    "Reduce the input size or nesting. Input limit 2 MiB.": "Bawasan ang laki o antas ng nesting. Hanggang 2 MiB lang ang input.",
+    "Use valid UTF-8 text.": "Gumamit ng wastong tekstong UTF-8.",
+    "Convert to {format}": "Gawing {format}",
+    "Use result as input": "Gamitin ang resulta bilang input",
+    "Choose an Office file": "Pumili ng Office file",
+    "Choose a PDF": "Pumili ng PDF",
+    "Change file": "Palitan ang file",
+    "Drop one file here": "Mag-drop ng isang file dito",
+    "Convert to PDF": "I-convert sa PDF",
+    "Create PDF/A-2b": "Gumawa ng PDF/A-2b",
+    "The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.": "Sa unang pag-convert, ida-download ng browser ang LibreOffice at mga font (mga 100 MB). Mananatili ang file mo sa device na ito.",
+    "Use a current browser with cross-origin isolation enabled to run LibreOffice.": "Para magamit ang LibreOffice, gumamit ng bagong bersyon ng browser na naka-on ang cross-origin isolation.",
+    "Check fonts, page breaks and print areas before sharing.": "Suriin ang mga font, page break at print area bago ibahagi ang file.",
+    "Each page becomes an image. Searchable text, clickable links, attachments, interactive fields and digital signatures are lost. Keep the original.": "Magiging larawan ang bawat pahina. Mawawala ang kakayahang maghanap sa teksto, mga naki-click na link, attachment, interactive na field at digital na lagda. Itago ang orihinal.",
+    "Resolution": "Resolusyon",
+    "Downloading LibreOffice and fonts…": "Dina-download ang LibreOffice at mga font…",
+    "Starting LibreOffice…": "Sinisimulan ang LibreOffice…",
+    "Converting…": "Kino-convert…",
+    "Page {done} of {total}": "Pahina {done} ng {total}",
+    "Download PDF/A-2b": "I-download ang PDF/A-2b",
+    "Choose one DOCX, XLSX or PPTX file.": "Pumili ng isang DOCX, XLSX o PPTX file.",
+    "Choose one PDF file.": "Pumili ng isang PDF file.",
+    "This file is too large for local conversion. Try a smaller file.": "Masyadong malaki ang file para i-convert sa device na ito. Sumubok ng mas maliit na file.",
+    "This file is protected. Open an unprotected copy you have permission to convert.": "Protektado ang file na ito. Magbukas ng kopyang walang proteksyon na may pahintulot kang i-convert.",
+    "This document could not be converted. Check that it opens correctly and try saving a new copy.": "Hindi ma-convert ang dokumento. Tiyaking nabubuksan ito nang maayos at subukang mag-save ng bagong kopya.",
+    "The local converter could not load. Check your connection and try again.": "Hindi ma-load ang lokal na converter. Suriin ang koneksyon at subukang muli.",
+    "Conversion took too long. Try a smaller file.": "Masyadong matagal ang pag-convert. Sumubok ng mas maliit na file.",
+    "Loading converter…": "Nilo-load ang converter…",
+    "Conversion complete.": "Tapos na ang pag-convert.",
+    "Some linked content may be missing. External files are never fetched.": "Maaaring may nawawalang naka-link na nilalaman. Hindi kailanman kinukuha ang mga file mula sa labas."
   }
 }

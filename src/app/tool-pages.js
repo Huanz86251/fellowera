@@ -120,6 +120,36 @@ export const toolPages = {
     ],
     related: [],
   },
+  'office-to-pdf': {
+    group: 'converters', input: 'office', exactSearch: true,
+    title: ['Office 转 PDF', 'Office to PDF'],
+    description: ['在设备上将 Word、Excel 或 PowerPoint 文件转为 PDF，无需上传。', 'Convert Word, Excel or PowerPoint files to PDF on your device without uploading them.'],
+    steps: [
+      ['选择 DOCX、XLSX 或 PPTX 文件。首次使用时需下载 LibreOffice 转换组件。', 'Choose a DOCX, XLSX or PPTX file. The browser downloads the LibreOffice converter on first use.'],
+      ['下载 PDF 后核对字体、分页和表格宽度。', 'Download the PDF and check fonts, page breaks and table widths.'],
+    ],
+    related: ['pdf-to-word', 'pdf-to-excel', 'excel-viewer', 'pdf-to-pdfa'],
+  },
+  'pdf-to-pdfa': {
+    group: 'pdf', alsoIn: 'converters', input: 'archive', exactSearch: true,
+    title: ['PDF 转 PDF/A-2b', 'PDF to PDF/A-2b'],
+    description: ['将每页保存为图像，生成供归档的 PDF/A-2b 副本。', 'Make a PDF/A-2b archive copy with each page saved as an image.'],
+    steps: [
+      ['选择一份 PDF。150 dpi 适合节省空间，300 dpi 能保留更多细节。', 'Choose one PDF. Use 150 dpi for a smaller copy or 300 dpi for finer detail.'],
+      ['请保留原件。副本中的文字无法搜索，也不会保留交互式表单或数字签名。', 'Keep the original. The copy loses text search, interactive forms and digital signatures.'],
+    ],
+    related: ['pdf-viewer', 'compare-pdf', 'ocr-pdf'],
+  },
+  'yaml-json': {
+    group: 'structured', alsoIn: 'converters', input: 'yaml', exactSearch: true,
+    title: ['YAML 与 JSON 互转', 'YAML ↔ JSON Converter'],
+    description: ['在浏览器中将 YAML 转为 JSON，也可将 JSON 转为 YAML。', 'Convert YAML to JSON or JSON to YAML in your browser.'],
+    steps: [
+      ['选择文件或粘贴文本，确认转换方向。', 'Choose a file or paste text and check the conversion direction.'],
+      ['核对转换结果后复制或下载。JSON 无法保留 YAML 注释。', 'Review the result, then copy or download it. JSON cannot preserve YAML comments.'],
+    ],
+    related: ['json-viewer', 'json-formatter', 'json-validator', 'json-diff'],
+  },
   'image-converter': {
     group: 'converters', input: 'image',
     title: ['图片转换器', 'Image Converter'],
@@ -155,7 +185,7 @@ export const toolPages = {
       ['选择本地 PDF。受密码保护的文件会提示输入打开密码。', 'Choose a local PDF. If it requires an opening password, enter it when prompted.'],
       ['用缩略图、书签或页码跳转，或切换到文字阅读后复制可选文字。如 PDF 含内嵌文件，可以点击回形针按钮，或在 PDF 工具中搜索「PDF 附件」。如果文件允许提取内容，可以下载原附件，也可以把其中的 CSV 文件作为表格打开。', 'Navigate by thumbnail, bookmark or page number. Switch to Reading to copy selectable text. For embedded files, open “PDF attachments” using the paperclip button or tool finder. If the PDF allows extraction, download the original attachment or open an attached CSV as a spreadsheet.'],
     ],
-    related: ['search-pdf', 'compare-pdf', 'pdf-editor', 'pdf-opening-view', 'pdf-document-title', 'pdf-page-labels', 'organize-pdf', 'extract-pdf-pages', 'crop-pdf', 'split-pdf', 'protect-pdf', 'ocr-pdf', 'pdf-to-png', 'pdf-to-jpg', 'extract-images-from-pdf', 'pdf-to-text', 'extract-pdf-attachments', 'add-pdf-bookmarks', 'add-pdf-table-of-contents', 'create-pdf-booklet'],
+    related: ['search-pdf', 'compare-pdf', 'pdf-editor', 'pdf-opening-view', 'pdf-document-title', 'pdf-page-labels', 'pdf-to-pdfa', 'organize-pdf', 'extract-pdf-pages', 'crop-pdf', 'split-pdf', 'protect-pdf', 'ocr-pdf', 'pdf-to-png', 'pdf-to-jpg', 'extract-images-from-pdf', 'pdf-to-text', 'extract-pdf-attachments', 'add-pdf-bookmarks', 'add-pdf-table-of-contents', 'create-pdf-booklet'],
     relatedFragments: { 'split-pdf': splitBookmarkSectionId },
   },
   'extract-pdf-attachments': {
@@ -824,7 +854,7 @@ export const toolPages = {
       ['打开 PDF，选择需要转成 Word 的页面，并查看读取预览。', 'Open a PDF and select the pages to convert. Check paragraphs, lists and tables in the preview. The layout can change in Word.'],
       ['检查扫描页识别结果和表格区域，下载 DOCX 后可在 Word 中继续编辑。', 'Choose the language of the scan. Add a second language for bilingual pages. Check the recognised text and table regions, then choose “Download Word”.'],
     ],
-    related: ['pdf-to-excel', 'ocr-pdf', 'edit-pdf-text'],
+    related: ['office-to-pdf', 'pdf-to-excel', 'ocr-pdf', 'edit-pdf-text'],
   },
   'pdf-to-excel': {
     group: 'pdf', alsoIn: 'converters', input: 'pdf', action: 'table-extract', sample: 'pdf-table',
@@ -959,7 +989,7 @@ export const toolPages = {
       ['选择 .json 文件或粘贴一段 JSON，例如含有多层对象的 API 响应。', 'Open a .json file or paste JSON, such as an API response with nested objects.'],
       ['展开目标节点，查看字段的值和路径，或切换到列表和原文。', 'Expand a node to inspect its value and path, or switch to the list or source view.'],
     ],
-    related: ['jsonl-viewer', 'json-formatter', 'json-validator', 'json-diff'],
+    related: ['jsonl-viewer', 'json-formatter', 'json-validator', 'json-diff', 'yaml-json'],
   },
   'jsonl-viewer': {
     group: 'structured', alsoIn: 'converters', input: 'lines', sample: 'weekend', exportFormats: ['CSV', 'XLSX', 'JSON'],
@@ -1030,7 +1060,7 @@ export const toolPages = {
       ['要清理导出的数据，打开「导出表格」，展开「清理导出数据」，按需选择「去除空白行」或「去除重复行」。',
         'To clean the exported copy, open “Export table” and expand “Clean exported data”. Choose “Remove empty rows” or “Remove duplicate rows” as needed.'],
     ],
-    related: ['excel-to-csv', 'csv-viewer', 'pdf-to-excel'],
+    related: ['excel-to-csv', 'csv-viewer', 'pdf-to-excel', 'office-to-pdf'],
   },
   'csv-viewer': {
     group: 'worksheet', alsoIn: 'converters', input: 'csv', sample: 'workbook', exportFormats: ['XLSX', 'CSV', 'TSV', 'JSON', 'JSONL', 'PDF'],

@@ -487,6 +487,24 @@
       "Tengeneza kwenye kivinjari kurasa za jedwali la yaliyomo zinazoweza kuchapishwa kutoka kwa vialamisho vya PDF. Chagua mahali pa kuziweka, hakiki matokeo na hifadhi nakala yenye viungo vya kurasa za hati.",
       "Fungua PDF inayotumika ambayo haina usimbaji fiche wala sahihi ya kidijitali. Angalau kialamisho kimoja kipeleke kwenye ukurasa ndani ya faili hilo. Tumia “Viwango vya vialamisho” kuchagua viwango na “Mahali pa kuingiza” kuchagua mahali pa kuweka kurasa mpya.",
       "Chagua “Hakiki jedwali la yaliyomo” kukagua kurasa mpya, kisha “Pakua PDF” kuhifadhi nakala. Fungua nakala na ubofye kipengee katika jedwali la yaliyomo ili kwenda kwenye ukurasa unaolengwa."
+    ],
+    "office-to-pdf": [
+      "Office hadi PDF",
+      "Badilisha faili za Word, Excel au PowerPoint kuwa PDF kwenye kifaa chako bila kuzipakia.",
+      "Chagua faili ya DOCX, XLSX au PPTX. Kivinjari hupakua kigeuzi cha LibreOffice mara ya kwanza.",
+      "Pakua PDF na ukague fonti, migawanyo ya kurasa na upana wa majedwali."
+    ],
+    "pdf-to-pdfa": [
+      "PDF hadi PDF/A-2b",
+      "Unda nakala ya kuhifadhi ya PDF/A-2b yenye picha ya kila ukurasa.",
+      "Chagua PDF moja. Tumia 150 dpi kwa faili ndogo au 300 dpi kwa maelezo zaidi.",
+      "Hifadhi faili asili. Nakala haitakuwa na utafutaji wa maandishi, fomu shirikishi wala sahihi za kidijitali."
+    ],
+    "yaml-json": [
+      "Kigeuzi cha YAML na JSON",
+      "Badilisha YAML kuwa JSON au JSON kuwa YAML kwenye kivinjari chako.",
+      "Chagua faili au ubandike maandishi kisha uhakiki mwelekeo wa ubadilishaji.",
+      "Kagua matokeo kisha uyanakili au uyapakue. JSON haiwezi kuhifadhi maoni ya YAML."
     ]
   },
   "searchTerms": {
@@ -11475,6 +11493,41 @@
     "An image could not be made for this page.": "Picha ya ukurasa huu haikuweza kutengenezwa.",
     "No corresponding page": "Hakuna ukurasa unaolingana",
     "No additional source page": "Hakuna ukurasa mwingine katika faili asili",
-    "No corresponding wording here": "Hakuna maandishi yanayolingana hapa"
+    "No corresponding wording here": "Hakuna maandishi yanayolingana hapa",
+    "Check the YAML syntax and indentation.": "Kagua sintaksia na ujongezaji wa YAML.",
+    "Use unique text keys. Quote numeric keys.": "Tumia funguo za maandishi za kipekee. Weka funguo za nambari ndani ya alama za kunukuu.",
+    "An alias must refer to a completed value above it.": "Jina mbadala lazima lirejelee thamani iliyofafanuliwa kikamilifu hapo juu.",
+    "JSON cannot represent infinity or NaN.": "JSON haiwezi kuwakilisha thamani isiyo na kikomo au NaN.",
+    "Use one YAML 1.2 document without custom tags or merge keys.": "Tumia hati moja ya YAML 1.2 bila lebo maalumu au funguo za kuunganisha.",
+    "Reduce the input size or nesting. Input limit 2 MiB.": "Punguza ukubwa wa ingizo au viwango vya kupachika. Kikomo cha ingizo ni 2 MiB.",
+    "Use valid UTF-8 text.": "Tumia maandishi halali ya UTF-8.",
+    "Convert to {format}": "Badilisha kuwa {format}",
+    "Use result as input": "Tumia matokeo kama ingizo",
+    "Choose an Office file": "Chagua faili la Office",
+    "Choose a PDF": "Chagua PDF",
+    "Change file": "Badilisha faili",
+    "Drop one file here": "Dondosha faili moja hapa",
+    "Convert to PDF": "Geuza kuwa PDF",
+    "Create PDF/A-2b": "Unda PDF/A-2b",
+    "The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.": "Katika ugeuzaji wa kwanza, kivinjari kitapakua LibreOffice na fonti (takribani 100 MB). Faili lako litabaki kwenye kifaa hiki.",
+    "Use a current browser with cross-origin isolation enabled to run LibreOffice.": "Ili kutumia LibreOffice, tumia kivinjari cha kisasa kilichowezesha utenganishaji wa vyanzo tofauti.",
+    "Check fonts, page breaks and print areas before sharing.": "Kagua fonti, migawanyo ya kurasa na maeneo ya kuchapisha kabla ya kushiriki faili.",
+    "Each page becomes an image. Searchable text, clickable links, attachments, interactive fields and digital signatures are lost. Keep the original.": "Kila ukurasa utakuwa picha. Utapoteza uwezo wa kutafuta kwenye maandishi, viungo vinavyobofyekeka, viambatisho, sehemu shirikishi na sahihi za kidijitali. Hifadhi faili asili.",
+    "Resolution": "Ubainifu",
+    "Downloading LibreOffice and fonts…": "Inapakua LibreOffice na fonti…",
+    "Starting LibreOffice…": "Inaanzisha LibreOffice…",
+    "Converting…": "Inageuza…",
+    "Page {done} of {total}": "Ukurasa wa {done} kati ya {total}",
+    "Download PDF/A-2b": "Pakua PDF/A-2b",
+    "Choose one DOCX, XLSX or PPTX file.": "Chagua faili moja la DOCX, XLSX au PPTX.",
+    "Choose one PDF file.": "Chagua faili moja la PDF.",
+    "This file is too large for local conversion. Try a smaller file.": "Faili hili ni kubwa mno kugeuzwa kwenye kifaa hiki. Jaribu faili dogo zaidi.",
+    "This file is protected. Open an unprotected copy you have permission to convert.": "Faili hili limelindwa. Fungua nakala isiyolindwa ambayo una ruhusa ya kuigeuza.",
+    "This document could not be converted. Check that it opens correctly and try saving a new copy.": "Imeshindikana kugeuza hati hii. Hakikisha inafunguka vizuri kisha ujaribu kuhifadhi nakala mpya.",
+    "The local converter could not load. Check your connection and try again.": "Imeshindikana kupakia zana ya kugeuza faili kwenye kifaa hiki. Kagua muunganisho wako na ujaribu tena.",
+    "Conversion took too long. Try a smaller file.": "Ugeuzaji umechukua muda mrefu mno. Jaribu faili dogo zaidi.",
+    "Loading converter…": "Inapakia zana ya kugeuza faili…",
+    "Conversion complete.": "Ugeuzaji umekamilika.",
+    "Some linked content may be missing. External files are never fetched.": "Huenda baadhi ya maudhui yaliyounganishwa yasipatikane. Faili za nje hazipakuliwi kamwe."
   }
 }

@@ -487,6 +487,24 @@
       "Maak in je browser een afdrukbare inhoudsopgave van de bestaande bladwijzers in je PDF. Kies waar de nieuwe pagina’s komen, controleer het voorbeeld en sla een kopie op met links naar de documentpagina’s.",
       "Open een geschikte PDF zonder versleuteling of digitale handtekening. Minstens één bladwijzer moet naar een pagina in hetzelfde bestand verwijzen. Kies de niveaus bij ‘Bladwijzerniveaus’ en de plaats van de nieuwe pagina’s bij ‘Invoegpositie’.",
       "Controleer de nieuwe pagina’s met ‘Inhoudsopgave bekijken’ en sla met ‘PDF downloaden’ een kopie op. Open de kopie en klik op een regel in de inhoudsopgave om naar de bijbehorende pagina te gaan."
+    ],
+    "office-to-pdf": [
+      "Office naar PDF",
+      "Zet Word-, Excel- of PowerPoint-bestanden op je apparaat om naar PDF zonder ze te uploaden.",
+      "Kies een DOCX-, XLSX- of PPTX-bestand. De browser downloadt bij het eerste gebruik de LibreOffice-converter.",
+      "Download de PDF en controleer de lettertypen, pagina-einden en tabelbreedtes."
+    ],
+    "pdf-to-pdfa": [
+      "PDF naar PDF/A-2b",
+      "Maak een archiefkopie in PDF/A-2b waarin elke pagina als afbeelding wordt opgeslagen.",
+      "Kies één PDF. Gebruik 150 dpi voor een kleiner bestand of 300 dpi voor fijnere details.",
+      "Bewaar het origineel. De kopie verliest de tekstzoekfunctie, interactieve formulieren en digitale handtekeningen."
+    ],
+    "yaml-json": [
+      "YAML- en JSON-converter",
+      "Zet YAML om naar JSON of JSON naar YAML in je browser.",
+      "Kies een bestand of plak tekst en controleer de richting van de conversie.",
+      "Controleer het resultaat en kopieer of download het. JSON kan YAML-opmerkingen niet behouden."
     ]
   },
   "searchTerms": {
@@ -11504,6 +11522,41 @@
     "Excel · XLSX": "Excel · XLSX",
     ", ": ", ",
     ".": ".",
-    "$": "$"
+    "$": "$",
+    "Check the YAML syntax and indentation.": "Controleer de YAML-syntaxis en inspringing.",
+    "Use unique text keys. Quote numeric keys.": "Gebruik unieke tekstsleutels. Zet numerieke sleutels tussen aanhalingstekens.",
+    "An alias must refer to a completed value above it.": "Een alias moet verwijzen naar een waarde die hierboven volledig is gedefinieerd.",
+    "JSON cannot represent infinity or NaN.": "JSON kan oneindigheid en NaN niet weergeven.",
+    "Use one YAML 1.2 document without custom tags or merge keys.": "Gebruik één YAML 1.2-document zonder aangepaste tags of samenvoegsleutels.",
+    "Reduce the input size or nesting. Input limit 2 MiB.": "Verklein de invoer of gebruik minder geneste niveaus. Maximaal 2 MiB invoer.",
+    "Use valid UTF-8 text.": "Gebruik geldige UTF-8-tekst.",
+    "Convert to {format}": "Converteren naar {format}",
+    "Use result as input": "Resultaat als invoer gebruiken",
+    "Choose an Office file": "Office-bestand kiezen",
+    "Choose a PDF": "PDF kiezen",
+    "Change file": "Ander bestand kiezen",
+    "Drop one file here": "Zet hier één bestand neer",
+    "Convert to PDF": "Omzetten naar PDF",
+    "Create PDF/A-2b": "PDF/A-2b maken",
+    "The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.": "Bij de eerste conversie worden LibreOffice en lettertypen gedownload (ongeveer 100 MB). Je bestand blijft op dit apparaat.",
+    "Use a current browser with cross-origin isolation enabled to run LibreOffice.": "Gebruik voor LibreOffice een recente browser waarin cross-origin-isolatie is ingeschakeld.",
+    "Check fonts, page breaks and print areas before sharing.": "Controleer de lettertypen, pagina-einden en afdrukbereiken voordat je het bestand deelt.",
+    "Each page becomes an image. Searchable text, clickable links, attachments, interactive fields and digital signatures are lost. Keep the original.": "Elke pagina wordt een afbeelding. Doorzoekbare tekst, klikbare links, bijlagen, interactieve velden en digitale handtekeningen gaan verloren. Bewaar het origineel.",
+    "Resolution": "Resolutie",
+    "Downloading LibreOffice and fonts…": "LibreOffice en lettertypen downloaden…",
+    "Starting LibreOffice…": "LibreOffice starten…",
+    "Converting…": "Bezig met omzetten…",
+    "Page {done} of {total}": "Pagina {done} van {total}",
+    "Download PDF/A-2b": "PDF/A-2b downloaden",
+    "Choose one DOCX, XLSX or PPTX file.": "Kies één DOCX-, XLSX- of PPTX-bestand.",
+    "Choose one PDF file.": "Kies één PDF-bestand.",
+    "This file is too large for local conversion. Try a smaller file.": "Dit bestand is te groot om lokaal om te zetten. Probeer een kleiner bestand.",
+    "This file is protected. Open an unprotected copy you have permission to convert.": "Dit bestand is beveiligd. Open een onbeveiligde kopie die je mag omzetten.",
+    "This document could not be converted. Check that it opens correctly and try saving a new copy.": "Het omzetten van dit document is mislukt. Controleer of het goed opent en probeer een nieuwe kopie op te slaan.",
+    "The local converter could not load. Check your connection and try again.": "De lokale converter kan niet worden geladen. Controleer je verbinding en probeer het opnieuw.",
+    "Conversion took too long. Try a smaller file.": "Het omzetten duurde te lang. Probeer een kleiner bestand.",
+    "Loading converter…": "Converter laden…",
+    "Conversion complete.": "Conversie voltooid.",
+    "Some linked content may be missing. External files are never fetched.": "Sommige gekoppelde inhoud kan ontbreken. Externe bestanden worden nooit opgehaald."
   }
 }

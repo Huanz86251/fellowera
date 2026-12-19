@@ -49,7 +49,7 @@ export function FileTools({ initial, client, info, target, recordRef, filtered, 
   }
   function changeScope(next) {
     setScope(next);
-    if (lines && next !== 'selection' && ['pretty', 'compact'].includes(format)) setFormat('csv');
+    if (lines && next !== 'selection' && ['pretty', 'compact', 'yaml'].includes(format)) setFormat('csv');
   }
   async function run(task, phase) {
     if (active.current) return;
@@ -141,6 +141,7 @@ export function FileTools({ initial, client, info, target, recordRef, filtered, 
               {(!lines || scope === 'selection') && <>
                 <option value="pretty">{t('JSON · 易读排版', 'JSON · Indented')}</option>
                 <option value="compact">{t('JSON · 紧凑排版', 'JSON · Compact')}</option>
+                <option value="yaml">YAML</option>
               </>}
               {lines && <option value="json">{t('JSON · 记录数组', 'JSON · Array of records')}</option>}
               <option value="jsonl">JSONL</option>

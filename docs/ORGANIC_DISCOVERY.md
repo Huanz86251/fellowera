@@ -12,6 +12,9 @@ This index lists the English entry points for the public document tools. The rou
 | [LaTeX citations](https://fellowera.com/latex-citations-en.html) |
 | [LaTeX PDF appendix](https://fellowera.com/latex-pdf-appendix-en.html) |
 | [Magnet link parser](https://fellowera.com/magnet-link-parser-en.html) |
+| [Office to PDF](https://fellowera.com/office-to-pdf-en.html) |
+| [PDF to PDF/A-2b](https://fellowera.com/pdf-to-pdfa-en.html) |
+| [YAML ↔ JSON converter](https://fellowera.com/yaml-json-en.html) |
 | [Image converter](https://fellowera.com/image-converter-en.html) |
 | [Diagram editor](https://fellowera.com/diagram-editor-en.html) |
 | [PDF attachments](https://fellowera.com/attach-files-to-pdf-en.html) |

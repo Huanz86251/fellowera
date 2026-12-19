@@ -49,6 +49,7 @@ The static build runs separately from the account, collaboration and remote MCP 
 ## Work on FellowEra
 
 - [Contribute a translation, example, bug report or patch](CONTRIBUTING.md)
+- [Convert Office files, archive PDFs and work with YAML locally](docs/LOCAL_CONVERTERS.md)
 - [Explore the browser editor and compiler](docs/LATEX_WORKBENCH.md)
 - [Connect an MCP client](docs/FELLOWERA_MCP_CLIENTS.md) or [look up a tool](public/media/fellowera-mcp-tools.md)
 - [Find the code for a feature](docs/PROJECT_MAP.generated.md)

@@ -487,6 +487,24 @@
       "PDF کے موجودہ بُک مارکس سے براؤزر میں فہرستِ مضامین کے ایسے صفحات بنائیں جو چھاپے جا سکیں۔ صفحات کی جگہ منتخب کریں، پیش منظر دیکھیں اور دستاویز کے صفحات کے لنکس والی ایک نقل محفوظ کریں۔",
       "ایسی مطابقت رکھنے والی PDF کھولیں جس پر انکرپشن یا ڈیجیٹل دستخط نہ ہوں۔ کم از کم ایک بُک مارک اسی فائل کے کسی صفحے پر جانا چاہیے۔ سطحوں کے لیے «بُک مارکس کی سطحیں» اور نئے صفحات کی جگہ کے لیے «داخل کرنے کی جگہ» استعمال کریں۔",
       "نئے صفحات کی جانچ کے لیے «فہرستِ مضامین کا پیش منظر» منتخب کریں، پھر «PDF ڈاؤن لوڈ کریں» سے نقل محفوظ کریں۔ نقل کھول کر متعلقہ صفحے تک جانے کے لیے فہرست کے کسی اندراج پر کلک کریں۔"
+    ],
+    "office-to-pdf": [
+      "Office سے PDF",
+      "Word، Excel یا PowerPoint فائل کو اپ لوڈ کیے بغیر اپنے آلے پر PDF میں تبدیل کریں۔",
+      "ایک DOCX، XLSX یا PPTX فائل منتخب کریں۔ پہلے استعمال پر براؤزر LibreOffice کنورٹر ڈاؤن لوڈ کرے گا۔",
+      "PDF ڈاؤن لوڈ کریں اور فونٹ، صفحات کی تقسیم اور جدولوں کی چوڑائی دیکھیں۔"
+    ],
+    "pdf-to-pdfa": [
+      "PDF سے PDF/A-2b",
+      "محفوظ رکھنے کے لیے PDF/A-2b نقل بنائیں جس میں ہر صفحہ تصویر کی صورت میں ہو۔",
+      "ایک PDF منتخب کریں۔ کم حجم کے لیے 150 dpi یا زیادہ تفصیل کے لیے 300 dpi استعمال کریں۔",
+      "اصل فائل رکھیں۔ نقل میں متن کی تلاش، انٹرایکٹو فارم اور ڈیجیٹل دستخط باقی نہیں رہیں گے۔"
+    ],
+    "yaml-json": [
+      "YAML اور JSON کنورٹر",
+      "براؤزر میں YAML کو JSON یا JSON کو YAML میں تبدیل کریں۔",
+      "فائل منتخب کریں یا متن پیسٹ کریں اور تبدیلی کی سمت دیکھیں۔",
+      "نتیجہ دیکھ کر کاپی یا ڈاؤن لوڈ کریں۔ JSON میں YAML کے تبصرے محفوظ نہیں رہتے۔"
     ]
   },
   "searchTerms": {
@@ -11489,6 +11507,41 @@
     "An image could not be made for this page.": "اس صفحے کی تصویر نہیں بن سکی۔",
     "No corresponding page": "کوئی مماثل صفحہ نہیں",
     "No additional source page": "اصل فائل میں کوئی اضافی صفحہ نہیں",
-    "No corresponding wording here": "یہاں کوئی مماثل متن نہیں"
+    "No corresponding wording here": "یہاں کوئی مماثل متن نہیں",
+    "Check the YAML syntax and indentation.": "YAML کی نحوی ساخت اور حاشیے کی جانچ کریں۔",
+    "Use unique text keys. Quote numeric keys.": "منفرد متنی کلیدیں استعمال کریں۔ عددی کلیدوں کو واوین میں رکھیں۔",
+    "An alias must refer to a completed value above it.": "متبادل نام کو اوپر مکمل طور پر متعین کردہ قدر کا حوالہ دینا چاہیے۔",
+    "JSON cannot represent infinity or NaN.": "JSON لامحدود قدر یا NaN ظاہر نہیں کر سکتا۔",
+    "Use one YAML 1.2 document without custom tags or merge keys.": "ایک YAML 1.2 دستاویز استعمال کریں جس میں حسب ضرورت ٹیگ یا انضمام کی کلیدیں نہ ہوں۔",
+    "Reduce the input size or nesting. Input limit 2 MiB.": "ان پٹ کا حجم یا اندرونی سطحیں کم کریں۔ ان پٹ کی حد 2 MiB ہے۔",
+    "Use valid UTF-8 text.": "درست UTF-8 متن استعمال کریں۔",
+    "Convert to {format}": "{format} میں تبدیل کریں",
+    "Use result as input": "نتیجے کو ان پٹ کے طور پر استعمال کریں",
+    "Choose an Office file": "Office فائل منتخب کریں",
+    "Choose a PDF": "PDF منتخب کریں",
+    "Change file": "فائل تبدیل کریں",
+    "Drop one file here": "یہاں ایک فائل چھوڑیں",
+    "Convert to PDF": "PDF میں تبدیل کریں",
+    "Create PDF/A-2b": "PDF/A-2b بنائیں",
+    "The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.": "پہلی بار تبدیلی کے دوران براؤزر LibreOffice اور فونٹس (تقریباً 100 ایم بی) ڈاؤن لوڈ کرتا ہے۔ آپ کی فائل اسی ڈیوائس پر رہتی ہے۔",
+    "Use a current browser with cross-origin isolation enabled to run LibreOffice.": "LibreOffice چلانے کے لیے جدید براؤزر استعمال کریں جس میں کراس اوریجن آئسولیشن فعال ہو۔",
+    "Check fonts, page breaks and print areas before sharing.": "شیئر کرنے سے پہلے فونٹس، صفحے کے وقفے اور پرنٹ کے حصے چیک کریں۔",
+    "Each page becomes an image. Searchable text, clickable links, attachments, interactive fields and digital signatures are lost. Keep the original.": "ہر صفحہ ایک تصویر بن جاتا ہے۔ متن میں تلاش کی سہولت، قابلِ کلک لنکس، منسلک فائلیں، انٹرایکٹو فیلڈز اور ڈیجیٹل دستخط ختم ہو جاتے ہیں۔ اصل فائل محفوظ رکھیں۔",
+    "Resolution": "ریزولیوشن",
+    "Downloading LibreOffice and fonts…": "LibreOffice اور فونٹس ڈاؤن لوڈ ہو رہے ہیں…",
+    "Starting LibreOffice…": "LibreOffice شروع ہو رہا ہے…",
+    "Converting…": "تبدیلی جاری ہے…",
+    "Page {done} of {total}": "صفحہ {done} از {total}",
+    "Download PDF/A-2b": "PDF/A-2b ڈاؤن لوڈ کریں",
+    "Choose one DOCX, XLSX or PPTX file.": "ایک DOCX، XLSX یا PPTX فائل منتخب کریں۔",
+    "Choose one PDF file.": "ایک PDF فائل منتخب کریں۔",
+    "This file is too large for local conversion. Try a smaller file.": "یہ فائل اس ڈیوائس پر تبدیل کرنے کے لیے بہت بڑی ہے۔ کوئی چھوٹی فائل آزمائیں۔",
+    "This file is protected. Open an unprotected copy you have permission to convert.": "یہ فائل محفوظ ہے۔ ایسی غیر محفوظ نقل کھولیں جسے تبدیل کرنے کی آپ کو اجازت ہو۔",
+    "This document could not be converted. Check that it opens correctly and try saving a new copy.": "اس دستاویز کو تبدیل نہیں کیا جا سکا۔ چیک کریں کہ یہ درست طریقے سے کھلتی ہے اور ایک نئی نقل محفوظ کرنے کی کوشش کریں۔",
+    "The local converter could not load. Check your connection and try again.": "مقامی کنورٹر لوڈ نہیں ہو سکا۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔",
+    "Conversion took too long. Try a smaller file.": "تبدیلی میں بہت زیادہ وقت لگا۔ کوئی چھوٹی فائل آزمائیں۔",
+    "Loading converter…": "کنورٹر لوڈ ہو رہا ہے…",
+    "Conversion complete.": "تبدیلی مکمل ہو گئی۔",
+    "Some linked content may be missing. External files are never fetched.": "لنکس کے ذریعے منسلک کچھ مواد غائب ہو سکتا ہے۔ بیرونی فائلیں کبھی ڈاؤن لوڈ نہیں کی جاتیں۔"
   }
 }

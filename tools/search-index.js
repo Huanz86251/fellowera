@@ -69,7 +69,11 @@ export function isWorkspaceEntry(id) {
   return !id || workspaces.has(id);
 }
 
+// These converters remain available in the directory while their guides are in progress.
+const awaitingGuides = new Set(['office-to-pdf', 'pdf-to-pdfa', 'yaml-json']);
+
 export function isIndexableTool(id, language) {
+  if (awaitingGuides.has(id)) return false;
   return isWorkspaceEntry(id) || language === defaultWebLocale ||
     Boolean(localized[language]?.[id] || additionalLocales[id]?.includes(language));
 }

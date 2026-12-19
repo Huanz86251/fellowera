@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { test } from 'node:test';
+import { PDFDocument, PDFName } from 'pdf-lib';
+import { archiveGeometry, archiveWriter } from '../src/pdf/archive/archive-file.js';
+import { readRaster } from '../src/pdf/stream-predictors.js';
+
+const key = PDFName.of;
+const signal = new AbortController().signal;
+
+function sample(width, height) {
+  const rgb = new Uint8Array(width * height * 3);
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  for (let i = 0; i < width * height; i++) {
+    rgb[i * 3] = rgba[i * 4] = i % 251;
+    rgb[i * 3 + 1] = rgba[i * 4 + 1] = (i >> 6) % 253;
+    rgb[i * 3 + 2] = rgba[i * 4 + 2] = 255 - (i % 256);
+    rgba[i * 4 + 3] = 255;
+  }
+  const reads = [];
+  const canvas = { width, height, getContext: () => ({
+    getImageData(x, y, w, h) {
+      assert.equal(x, 0);
+      assert.equal(w, width);
+      reads.push(h);
+      return { data: rgba.subarray(y * width * 4, (y + h) * width * 4) };
+    },
+  }) };
+  return { canvas, reads, rgba, rgb };
+}
+
+test('plans an outward-rounded canvas in the displayed page orientation and limits oversized pages before allocation', () => {
+  const { width, height, scale, area } = archiveGeometry({ width: 625, height: 312.5 }, 200);
+  assert.deepEqual([width, height], [625, 312.5]);
+  assert.equal(Math.floor(area.width * scale), Math.ceil(625 * 200 / 72));
+  assert.equal(Math.floor(area.height * scale), Math.ceil(312.5 * 200 / 72));
+  assert.doesNotThrow(() => archiveGeometry({ width: 595.28, height: 841.89 }, 300));
+  assert.throws(() => archiveGeometry({ width: 2000, height: 42 }, 300), { code: 'large' });
+  assert.throws(() => archiveGeometry({ width: 1024, height: 1024 }, 300), { code: 'large' });
+  assert.throws(() => archiveGeometry({ width: Infinity, height }, 150), { code: 'unsupported' });
+  assert.throws(() => archiveGeometry({ width, height: 0 }, 150), { code: 'unsupported' });
+  assert.throws(() => archiveGeometry({ width, height }, -1), { code: 'unsupported' });
+});
+
+test('writes PDF/A-2b identification, an embedded sRGB output intent and lossless RGB images across stripe boundaries', async () => {
+  const writer = await archiveWriter();
+  const first = sample(1056, 269);
+  const second = sample(53, 21);
+  await writer.append(first.canvas, { width: 505.75, height: 128.83 }, signal);
+  await writer.append(second.canvas, { width: 25.44, height: 10.08 }, signal);
+  const blob = await writer.finish(signal);
+  assert.equal(blob.type, 'application/pdf');
+  const pdf = await PDFDocument.load(await blob.arrayBuffer(), { updateMetadata: false });
+  const { context, catalog } = pdf;
+  assert.equal(context.trailerInfo.Info, undefined);
+  assert.equal(context.trailerInfo.ID.size(), 2);
+  assert.match(context.trailerInfo.ID.get(0).toString(), /^<[0-9a-f]{32}>$/i);
+  assert.equal(context.trailerInfo.ID.get(1).toString(), context.trailerInfo.ID.get(0).toString());
+  assert.deepEqual(catalog.keys().map(String).sort(), ['/Metadata', '/OutputIntents', '/Pages', '/Type']);
+  const metadata = catalog.lookup(key('Metadata'));
+  assert.equal(String(metadata.dict.get(key('Subtype'))), '/XML');
+  const xmp = new TextDecoder().decode(metadata.getContents());
+  assert.match(xmp, /pdfaid:part="2" pdfaid:conformance="B"/);
+  const intents = catalog.lookup(key('OutputIntents'));
+  assert.equal(intents.size(), 1);
+  const intent = intents.lookup(0);
+  assert.equal(String(intent.get(key('S'))), '/GTS_PDFA1');
+  const icc = intent.lookup(key('DestOutputProfile'));
+  assert.equal(icc.dict.lookup(key('N')).asNumber(), 3);
+  assert.equal(createHash('sha256').update(icc.getContents()).digest('hex'),
+    'af4efe28f6d311799865f325ba39184a2e978b113ca74124d60af7de22b105f4');
+  assert.equal(pdf.getPageCount(), 2);
+  assert.deepEqual(pdf.getPage(0).getSize(), { width: 505.75, height: 128.83 });
+  assert.deepEqual(pdf.getPage(1).getSize(), { width: 25.44, height: 10.08 });
+  assert(first.reads.length > 1);
+  for (const [index, { canvas, rgb }] of [first, second].entries()) {
+    const page = pdf.getPage(index).node;
+    assert.equal(page.has(key('Annots')), false);
+    const image = page.Resources().lookup(key('XObject')).lookup(key('Im'));
+    assert.equal(String(image.dict.get(key('ColorSpace'))), '/DeviceRGB');
+    assert.equal(String(image.dict.get(key('Filter'))), '/FlateDecode');
+    const params = image.dict.lookup(key('DecodeParms'));
+    assert.equal(params.get(key('Colors')).asNumber(), 3);
+    assert.equal(params.get(key('Columns')).asNumber(), canvas.width);
+    const decoded = await readRaster(image.getContents(), canvas.width, canvas.height, 3,
+      params.get(key('Predictor')).asNumber(), true, signal);
+    assert.deepEqual(decoded, rgb);
+  }
+});
+
+test('rejects empty archives, unexpected transparency and cancellation without publishing a partial document', async () => {
+  const writer = await archiveWriter();
+  await assert.rejects(writer.finish(signal), { code: 'unsupported' });
+  const { canvas, rgba } = sample(10, 10);
+  rgba[3] = 0;
+  const page = { width: 5, height: 5 };
+  await assert.rejects(writer.append(canvas, page, signal), { code: 'unsupported' });
+  await assert.rejects(writer.finish(signal), { code: 'unsupported' });
+  rgba[3] = 255;
+  const aborted = AbortSignal.abort();
+  await assert.rejects(writer.append(canvas, page, aborted), { name: 'AbortError' });
+  await writer.append(canvas, page, signal);
+  await assert.rejects(writer.finish(aborted), { name: 'AbortError' });
+});

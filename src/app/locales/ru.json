@@ -487,6 +487,24 @@
       "Создайте в браузере страницы оглавления для печати из закладок PDF. Выберите место вставки, проверьте результат и сохраните копию со ссылками на страницы документа.",
       "Откройте совместимый PDF без шифрования и цифровой подписи. В нём должна быть хотя бы одна закладка, ведущая на страницу этого файла. Выберите уровни в поле «Уровни закладок» и место для новых страниц в поле «Место вставки».",
       "Проверьте новые страницы с помощью «Просмотр оглавления», а затем сохраните копию через «Скачать PDF». Откройте копию и нажмите пункт оглавления, чтобы перейти к нужной странице."
+    ],
+    "office-to-pdf": [
+      "Из Office в PDF",
+      "Преобразуйте файлы Word, Excel или PowerPoint в PDF на своём устройстве без отправки на сервер.",
+      "Выберите файл DOCX, XLSX или PPTX. При первом запуске браузер загрузит конвертер LibreOffice.",
+      "Скачайте PDF и проверьте шрифты, разрывы страниц и ширину таблиц."
+    ],
+    "pdf-to-pdfa": [
+      "Из PDF в PDF/A-2b",
+      "Создайте архивную копию PDF/A-2b, где каждая страница сохранена как изображение.",
+      "Выберите один PDF. При 150 dpi файл будет меньше, при 300 dpi сохранится больше деталей.",
+      "Сохраните оригинал. В копии не будет поиска по тексту, интерактивных форм и цифровых подписей."
+    ],
+    "yaml-json": [
+      "Конвертер YAML ↔ JSON",
+      "Преобразуйте YAML в JSON или JSON в YAML в браузере.",
+      "Выберите файл или вставьте текст и проверьте направление преобразования.",
+      "Проверьте результат, затем скопируйте или скачайте его. В JSON нельзя сохранить комментарии YAML."
     ]
   },
   "searchTerms": {
@@ -11497,6 +11515,41 @@
     "An image could not be made for this page.": "Не удалось создать изображение этой страницы.",
     "No corresponding page": "Нет соответствующей страницы",
     "No additional source page": "Нет дополнительной исходной страницы",
-    "No corresponding wording here": "Здесь нет соответствующего текста"
+    "No corresponding wording here": "Здесь нет соответствующего текста",
+    "Check the YAML syntax and indentation.": "Проверьте синтаксис и отступы YAML.",
+    "Use unique text keys. Quote numeric keys.": "Используйте уникальные строковые ключи. Числовые ключи заключите в кавычки.",
+    "An alias must refer to a completed value above it.": "Псевдоним должен ссылаться на значение, полностью определённое выше.",
+    "JSON cannot represent infinity or NaN.": "JSON не поддерживает бесконечность и NaN.",
+    "Use one YAML 1.2 document without custom tags or merge keys.": "Используйте один документ YAML 1.2 без пользовательских тегов и ключей слияния.",
+    "Reduce the input size or nesting. Input limit 2 MiB.": "Уменьшите размер данных или глубину вложенности. Допустимый размер ввода — 2 МиБ.",
+    "Use valid UTF-8 text.": "Используйте корректный текст в UTF-8.",
+    "Convert to {format}": "Преобразовать в {format}",
+    "Use result as input": "Использовать результат как ввод",
+    "Choose an Office file": "Выбрать файл Office",
+    "Choose a PDF": "Выбрать PDF",
+    "Change file": "Сменить файл",
+    "Drop one file here": "Перетащите сюда один файл",
+    "Convert to PDF": "Преобразовать в PDF",
+    "Create PDF/A-2b": "Создать PDF/A-2b",
+    "The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.": "При первом преобразовании браузер загрузит LibreOffice и шрифты (около 100 МБ). Ваш файл останется на этом устройстве.",
+    "Use a current browser with cross-origin isolation enabled to run LibreOffice.": "Для запуска LibreOffice используйте современный браузер с включённой изоляцией источников.",
+    "Check fonts, page breaks and print areas before sharing.": "Перед отправкой проверьте шрифты, разрывы страниц и области печати.",
+    "Each page becomes an image. Searchable text, clickable links, attachments, interactive fields and digital signatures are lost. Keep the original.": "Каждая страница станет изображением. Поиск по тексту, активные ссылки, вложения, интерактивные поля и цифровые подписи будут утрачены. Сохраните оригинал.",
+    "Resolution": "Разрешение",
+    "Downloading LibreOffice and fonts…": "Загрузка LibreOffice и шрифтов…",
+    "Starting LibreOffice…": "Запуск LibreOffice…",
+    "Converting…": "Преобразование…",
+    "Page {done} of {total}": "Страница {done} из {total}",
+    "Download PDF/A-2b": "Скачать PDF/A-2b",
+    "Choose one DOCX, XLSX or PPTX file.": "Выберите один файл DOCX, XLSX или PPTX.",
+    "Choose one PDF file.": "Выберите один файл PDF.",
+    "This file is too large for local conversion. Try a smaller file.": "Файл слишком велик для преобразования на этом устройстве. Попробуйте файл меньшего размера.",
+    "This file is protected. Open an unprotected copy you have permission to convert.": "Файл защищён. Откройте незащищённую копию, которую вам разрешено преобразовывать.",
+    "This document could not be converted. Check that it opens correctly and try saving a new copy.": "Не удалось преобразовать документ. Убедитесь, что он открывается корректно, и попробуйте сохранить новую копию.",
+    "The local converter could not load. Check your connection and try again.": "Не удалось загрузить локальный конвертер. Проверьте подключение и повторите попытку.",
+    "Conversion took too long. Try a smaller file.": "Преобразование заняло слишком много времени. Попробуйте файл меньшего размера.",
+    "Loading converter…": "Загрузка конвертера…",
+    "Conversion complete.": "Преобразование завершено.",
+    "Some linked content may be missing. External files are never fetched.": "Некоторые связанные материалы могут отсутствовать. Внешние файлы никогда не загружаются."
   }
 }

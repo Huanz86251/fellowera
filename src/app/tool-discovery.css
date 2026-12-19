@@ -108,6 +108,7 @@
   overflow-wrap: anywhere;
 }
 .tool-intro-copy { min-inline-size: 0; }
+.tool-converter-panel .tool-intro-copy { flex: 1; }
 .tool-intro p { max-width: 54ch; margin-top: 14px; font-size: 15px; color: var(--muted); line-height: 1.65; }
 .tool-compression-limit { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; margin-top: 4px; font-size: 14px; color: var(--ink); }
 .tool-compression-limit strong { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--accent); }
@@ -371,6 +372,11 @@
   background: var(--discovery-accent);
   border-color: var(--discovery-accent);
   color: white;
+}
+.public-tool .tool-intro .button.primary:not(:disabled):hover {
+  color: white;
+  background: #124235;
+  border-color: #124235;
 }
 .tool-jsonl-repair {
   flex: 0 0 min(43%, 360px);

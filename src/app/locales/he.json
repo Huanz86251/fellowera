@@ -487,6 +487,24 @@
       "השתמשו בסימניות הקיימות ב־PDF כדי ליצור בדפדפן עמודי תוכן עניינים שאפשר להדפיס. בחרו מיקום, בדקו את התצוגה ושמרו עותק עם קישורים לעמודי המסמך.",
       "פתחו PDF תואם ללא הצפנה או חתימה דיגיטלית. לפחות סימנייה אחת צריכה להפנות לעמוד באותו קובץ. בחרו את הרמות דרך ״רמות סימניות״ ואת מקום העמודים החדשים דרך ״מיקום ההוספה״.",
       "בדקו את העמודים החדשים בעזרת ״תצוגה מקדימה של תוכן העניינים״ ובחרו ״הורדת PDF״ לשמירת עותק. בעותק, לחצו על פריט בתוכן העניינים כדי להגיע לעמוד המתאים."
+    ],
+    "office-to-pdf": [
+      "המרת Office ל־PDF",
+      "המירו קובצי Word, Excel או PowerPoint ל־PDF במכשיר שלכם ללא העלאה.",
+      "בחרו קובץ DOCX, XLSX או PPTX. בשימוש הראשון הדפדפן יוריד את ממיר LibreOffice.",
+      "הורידו את ה־PDF ובדקו את הגופנים, מעברי העמודים ורוחב הטבלאות."
+    ],
+    "pdf-to-pdfa": [
+      "המרת PDF ל־PDF/A-2b",
+      "צרו עותק לארכיון בתבנית PDF/A-2b שבו כל עמוד נשמר כתמונה.",
+      "בחרו קובץ PDF אחד. השתמשו ב־150 dpi לקובץ קטן יותר או ב־300 dpi לשמירת פרטים עדינים.",
+      "שמרו על המקור. בעותק לא יישמרו אפשרות החיפוש בטקסט, טפסים אינטראקטיביים וחתימות דיגיטליות."
+    ],
+    "yaml-json": [
+      "המרה בין YAML ל־JSON",
+      "המירו YAML ל־JSON או JSON ל־YAML בדפדפן.",
+      "בחרו קובץ או הדביקו טקסט ובדקו את כיוון ההמרה.",
+      "בדקו את התוצאה והעתיקו או הורידו אותה. JSON אינו שומר הערות של YAML."
     ]
   },
   "searchTerms": {
@@ -11481,6 +11499,41 @@
     "An image could not be made for this page.": "לא ניתן היה ליצור תמונה של עמוד זה.",
     "No corresponding page": "אין עמוד מקביל",
     "No additional source page": "אין עמוד נוסף במקור",
-    "No corresponding wording here": "אין כאן נוסח מקביל"
+    "No corresponding wording here": "אין כאן נוסח מקביל",
+    "Check the YAML syntax and indentation.": "בדקו את התחביר וההזחה של YAML.",
+    "Use unique text keys. Quote numeric keys.": "השתמשו במפתחות טקסט ייחודיים. הקיפו מפתחות מספריים במירכאות.",
+    "An alias must refer to a completed value above it.": "כינוי חייב להפנות לערך שהוגדר במלואו קודם לכן.",
+    "JSON cannot represent infinity or NaN.": "JSON אינו יכול לייצג אינסוף או NaN.",
+    "Use one YAML 1.2 document without custom tags or merge keys.": "השתמשו במסמך YAML 1.2 יחיד ללא תגיות מותאמות אישית או מפתחות מיזוג.",
+    "Reduce the input size or nesting. Input limit 2 MiB.": "הקטינו את הקלט או הפחיתו את עומק הקינון. מגבלת הקלט היא 2 MiB.",
+    "Use valid UTF-8 text.": "השתמשו בטקסט UTF-8 תקין.",
+    "Convert to {format}": "המרה ל־{format}",
+    "Use result as input": "שימוש בתוצאה כקלט",
+    "Choose an Office file": "בחירת קובץ Office",
+    "Choose a PDF": "בחירת PDF",
+    "Change file": "החלפת קובץ",
+    "Drop one file here": "יש לגרור לכאן קובץ אחד",
+    "Convert to PDF": "המרה ל־PDF",
+    "Create PDF/A-2b": "יצירת PDF/A-2b",
+    "The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.": "בהמרה הראשונה הדפדפן מוריד את LibreOffice ואת הגופנים (כ־100 MB). הקובץ נשאר במכשיר הזה.",
+    "Use a current browser with cross-origin isolation enabled to run LibreOffice.": "להפעלת LibreOffice יש להשתמש בדפדפן עדכני עם בידוד בין מקורות מופעל.",
+    "Check fonts, page breaks and print areas before sharing.": "לפני השיתוף כדאי לבדוק את הגופנים, מעברי העמוד ואזורי ההדפסה.",
+    "Each page becomes an image. Searchable text, clickable links, attachments, interactive fields and digital signatures are lost. Keep the original.": "כל עמוד הופך לתמונה. לא ניתן יהיה לחפש בטקסט, וקישורים לחיצים, קבצים מצורפים, שדות אינטראקטיביים וחתימות דיגיטליות יאבדו. יש לשמור את המקור.",
+    "Resolution": "רזולוציה",
+    "Downloading LibreOffice and fonts…": "מוריד את LibreOffice ואת הגופנים…",
+    "Starting LibreOffice…": "מפעיל את LibreOffice…",
+    "Converting…": "ההמרה מתבצעת…",
+    "Page {done} of {total}": "עמוד {done} מתוך {total}",
+    "Download PDF/A-2b": "הורדת PDF/A-2b",
+    "Choose one DOCX, XLSX or PPTX file.": "יש לבחור קובץ DOCX, XLSX או PPTX אחד.",
+    "Choose one PDF file.": "יש לבחור קובץ PDF אחד.",
+    "This file is too large for local conversion. Try a smaller file.": "הקובץ גדול מדי להמרה מקומית. כדאי לנסות קובץ קטן יותר.",
+    "This file is protected. Open an unprotected copy you have permission to convert.": "הקובץ מוגן. יש לפתוח עותק לא מוגן שיש לך הרשאה להמיר.",
+    "This document could not be converted. Check that it opens correctly and try saving a new copy.": "לא ניתן להמיר את המסמך. יש לבדוק שהוא נפתח כראוי ולנסות לשמור עותק חדש.",
+    "The local converter could not load. Check your connection and try again.": "לא ניתן לטעון את הממיר המקומי. יש לבדוק את החיבור ולנסות שוב.",
+    "Conversion took too long. Try a smaller file.": "ההמרה נמשכה זמן רב מדי. כדאי לנסות קובץ קטן יותר.",
+    "Loading converter…": "טוען את הממיר…",
+    "Conversion complete.": "ההמרה הושלמה.",
+    "Some linked content may be missing. External files are never fetched.": "ייתכן שחלק מהתוכן המקושר יחסר. קבצים חיצוניים לעולם אינם נטענים."
   }
 }

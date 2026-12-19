@@ -1,0 +1,64 @@
+import { PDFDocument, PDFName, PDFRawStream, PDFRef } from 'pdf-lib';
+import { contentOperations, contentText, rewrittenContent } from '../../pdf/content-stream.js';
+
+const key = PDFName.of;
+
+// LibreOffice 24.8 Impress can open a Figure tag in a transparency form
+// and close it on the slide, where the structure tree actually points.
+// Move only that opening marker. Never edit text, paths or image data.
+function splitFigure(form) {
+  if (form.dict.has(key('StructParents'))) return;
+  const text = contentText([form]);
+  const marker = /^\/Figure\s*<<\s*\/MCID\s+\d+\s*>>\s*BDC\b/.exec(text)?.[0];
+  if (!marker) return;
+  let depth = 0;
+  for (const op of contentOperations(text)) {
+    if (op.value === 'BMC' || op.value === 'BDC') depth++;
+    if (op.value === 'EMC' && --depth <= 0) return;
+  }
+  if (depth === 1) return { marker, bytes: rewrittenContent(text, [[0, marker.length, '']]) };
+}
+
+export async function balanceSlideTags(bytes, signal) {
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  if (!doc.catalog.has(key('StructTreeRoot'))) return bytes;
+  const edits = [];
+  const used = new Set();
+  for (const page of doc.getPages()) {
+    signal?.throwIfAborted();
+    const objects = page.node.Resources()?.lookup(key('XObject'));
+    const content = page.node.Contents();
+    const ref = page.node.get(key('Contents'));
+    if (!objects || !(ref instanceof PDFRef) || !(content instanceof PDFRawStream)) continue;
+    const text = contentText([content]);
+    const changes = [];
+    let depth = 0;
+    for (const op of contentOperations(text)) {
+      if (op.value === 'Do' && op.operands[0]?.value.startsWith('/')) {
+        const formRef = objects.get(key(op.operands[0].value.slice(1)));
+        const form = doc.context.lookup(formRef);
+        if (!(formRef instanceof PDFRef) || !(form instanceof PDFRawStream) ||
+            form.dict.get(key('Subtype')) !== key('Form')) continue;
+        if (used.has(formRef)) return bytes;
+        const figure = splitFigure(form);
+        if (!figure) continue;
+        used.add(formRef);
+        changes.push([op.start, op.start, figure.marker]);
+        edits.push([formRef, form, figure.bytes]);
+        depth++;
+      } else if (op.value === 'BMC' || op.value === 'BDC') depth++;
+      else if (op.value === 'EMC' && --depth < 0) return bytes;
+    }
+    if (depth !== 0) return bytes;
+    if (changes.length) edits.push([ref, content, rewrittenContent(text, changes)]);
+  }
+  if (!edits.length) return bytes;
+  for (const [ref, original, data] of edits) {
+    const replacement = doc.context.flateStream(data);
+    for (const [name, value] of original.dict.entries()) {
+      if (!['/Length', '/Filter', '/DecodeParms'].includes(name.toString())) replacement.dict.set(name, value);
+    }
+    doc.context.assign(ref, replacement);
+  }
+  return doc.save({ useObjectStreams: false, updateFieldAppearances: false, addDefaultPage: false });
+}

@@ -2042,7 +2042,8 @@ test('keeps the selected public guide section when changing languages', async ({
 
 test('reaches localized Converters and explains the existing tool workflows', async ({ browser, baseURL }) => {
   test.setTimeout(90_000);
-  const toolIds = ['image-converter', 'pdf-to-png', 'pdf-to-jpg', 'jpg-to-pdf', 'pdf-to-word', 'pdf-to-excel', 'pdf-to-text',
+  const toolIds = ['office-to-pdf', 'pdf-to-pdfa', 'yaml-json',
+    'image-converter', 'pdf-to-png', 'pdf-to-jpg', 'jpg-to-pdf', 'pdf-to-word', 'pdf-to-excel', 'pdf-to-text',
     'json-viewer', 'jsonl-viewer', 'excel-viewer', 'csv-viewer', 'csv-to-excel', 'excel-to-csv'];
   for (const { locale, viewport, touch, destination } of [
     { locale: 'pt-pt', viewport: { width: 1280, height: 800 }, touch: false, destination: 'jsonl-viewer' },

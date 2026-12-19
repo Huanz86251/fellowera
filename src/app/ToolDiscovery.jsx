@@ -21,6 +21,7 @@ const tools = Object.entries(toolPages);
 // exports, so keep the source links and workflow explanations for those.
 const converterPairs = [
   'pdf-to-word', 'csv-to-excel', 'excel-to-csv', 'pdf-to-excel',
+  'office-to-pdf', 'pdf-to-pdfa', 'yaml-json',
   'pdf-to-png', 'pdf-to-jpg', 'jpg-to-pdf', 'pdf-to-text',
 ];
 const groupIcons = {
@@ -412,6 +413,9 @@ function WorksheetRangePdfGuide({ title, chooseWorksheet }) {
 const choosePdfs = ['选择多份 PDF', 'Choose PDFs'];
 const pickerLabels = {
   pdf: ['选择 PDF', 'Choose PDF'],
+  archive: ['选择 PDF', 'Choose PDF'],
+  office: ['选择文件', 'Choose a file'],
+  yaml: ['选择文件', 'Choose a file'],
   photos: ['添加照片', 'Add photos'],
   merge: ['选择要合并的文件', 'Choose files to merge'],
   'form-responses': ['选择响应文件', 'Choose response files'],
@@ -610,6 +614,7 @@ export function ToolLanding({ id, locale, copy, actions, controls, latexWorkbenc
   const exportGuide = exportStep(page, locale, t, pdfGuideTitle);
   const example = id === 'jsonl-viewer' && weekendExportExample(locale.base);
   const templates = page.input === 'latex-templates';
+  const converter = ['office', 'archive', 'yaml'].includes(page.input);
   const inlineGuide = id === 'pdf-editor' || id === 'diagram-editor';
   const guide = <PageGuide id={id} locale={locale} article={article} controls={controls} page={page} />;
   return <article className="tool-landing">
@@ -621,7 +626,7 @@ export function ToolLanding({ id, locale, copy, actions, controls, latexWorkbenc
           <ChevronRight size={16} aria-hidden="true" />{copy.groups.converters}
         </a>}
     </div>
-    <div className="tool-intro">
+    <div className={converter ? 'tool-intro tool-converter-panel' : 'tool-intro'}>
       <div className="tool-intro-copy">
         <h1>{title}</h1>
         <p>{description}</p>
@@ -647,7 +652,7 @@ export function ToolLanding({ id, locale, copy, actions, controls, latexWorkbenc
           {(id === 'compress-pdf' || id === 'batch-compress-pdf') && <CompressionPhoneTip />}
         </p>
       </div>
-      {id === 'pdf-to-word' ? <WordExportExample /> : example ? <JsonlRepairExample controls={controls} page={page} /> :
+      {converter ? null : id === 'pdf-to-word' ? <WordExportExample /> : example ? <JsonlRepairExample controls={controls} page={page} /> :
         <div className="tool-intro-icon" aria-hidden="true"><Icon size={54} strokeWidth={1.25} /></div>}
     </div>
     <div className="tool-details">

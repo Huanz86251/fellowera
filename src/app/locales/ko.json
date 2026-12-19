@@ -487,6 +487,24 @@
       "PDF에 이미 있는 책갈피로 인쇄할 수 있는 목차 페이지를 브라우저에서 만듭니다. 삽입 위치를 정하고 미리 본 뒤 문서 안의 페이지로 이동하는 링크가 담긴 사본을 저장합니다.",
       "같은 파일 안의 페이지로 연결되는 책갈피가 하나 이상 있고 암호화나 디지털 서명이 없는 호환 PDF를 엽니다. ‘책갈피 단계’에서 포함할 단계를 정하고 ‘삽입 위치’에서 새 페이지의 위치를 선택합니다.",
       "‘목차 미리 보기’로 새 페이지를 확인한 후 ‘PDF 다운로드’로 사본을 저장합니다. 사본을 열어 목차 항목을 클릭하면 해당 페이지로 이동합니다."
+    ],
+    "office-to-pdf": [
+      "Office 파일을 PDF로 변환",
+      "Word, Excel 또는 PowerPoint 파일을 업로드하지 않고 기기에서 PDF로 변환합니다.",
+      "DOCX, XLSX 또는 PPTX 파일을 선택하세요. 처음 사용할 때 브라우저에서 LibreOffice 변환기를 다운로드합니다.",
+      "PDF를 다운로드한 뒤 글꼴, 페이지 나누기, 표 너비를 확인하세요."
+    ],
+    "pdf-to-pdfa": [
+      "PDF를 PDF/A-2b로 변환",
+      "각 페이지를 이미지로 저장한 보관용 PDF/A-2b 사본을 만듭니다.",
+      "PDF 하나를 선택하세요. 파일 크기를 줄이려면 150 dpi, 세부 묘사를 살리려면 300 dpi를 선택하세요.",
+      "원본을 보관하세요. 사본에는 텍스트 검색, 대화형 양식 및 디지털 서명이 유지되지 않습니다."
+    ],
+    "yaml-json": [
+      "YAML ↔ JSON 변환기",
+      "브라우저에서 YAML을 JSON으로 또는 JSON을 YAML로 변환합니다.",
+      "파일을 선택하거나 텍스트를 붙여넣고 변환 방향을 확인하세요.",
+      "결과를 확인한 뒤 복사하거나 다운로드하세요. JSON은 YAML 주석을 보존할 수 없습니다."
     ]
   },
   "searchTerms": {
@@ -11513,6 +11531,41 @@
     "An image could not be made for this page.": "이 페이지의 이미지를 만들지 못했습니다.",
     "No corresponding page": "대응하는 페이지 없음",
     "No additional source page": "이 버전에 원본 페이지가 더 없음",
-    "No corresponding wording here": "여기에 대응하는 문구 없음"
+    "No corresponding wording here": "여기에 대응하는 문구 없음",
+    "Check the YAML syntax and indentation.": "YAML 구문과 들여쓰기를 확인하세요.",
+    "Use unique text keys. Quote numeric keys.": "고유한 텍스트 키를 사용하세요. 숫자 키는 따옴표로 묶으세요.",
+    "An alias must refer to a completed value above it.": "별칭은 위에서 정의가 끝난 값을 참조해야 합니다.",
+    "JSON cannot represent infinity or NaN.": "JSON은 무한대나 NaN을 표현할 수 없습니다.",
+    "Use one YAML 1.2 document without custom tags or merge keys.": "사용자 지정 태그나 병합 키가 없는 YAML 1.2 문서 하나를 사용하세요.",
+    "Reduce the input size or nesting. Input limit 2 MiB.": "입력 크기나 중첩 깊이를 줄이세요. 최대 입력 크기는 2 MiB입니다.",
+    "Use valid UTF-8 text.": "유효한 UTF-8 텍스트를 사용하세요.",
+    "Convert to {format}": "{format} 형식으로 변환",
+    "Use result as input": "결과를 입력으로 사용",
+    "Choose an Office file": "Office 파일 선택",
+    "Choose a PDF": "PDF 선택",
+    "Change file": "파일 변경",
+    "Drop one file here": "여기에 파일 하나를 놓으세요",
+    "Convert to PDF": "PDF로 변환",
+    "Create PDF/A-2b": "PDF/A-2b 만들기",
+    "The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.": "처음 변환할 때 LibreOffice와 글꼴을 다운로드합니다(약 100 MB). 파일은 이 기기에서만 처리됩니다.",
+    "Use a current browser with cross-origin isolation enabled to run LibreOffice.": "LibreOffice를 실행하려면 교차 출처 격리가 활성화된 최신 브라우저를 사용하세요.",
+    "Check fonts, page breaks and print areas before sharing.": "공유하기 전에 글꼴, 페이지 나누기, 인쇄 영역을 확인하세요.",
+    "Each page becomes an image. Searchable text, clickable links, attachments, interactive fields and digital signatures are lost. Keep the original.": "각 페이지가 이미지로 바뀝니다. 텍스트를 검색할 수 없게 되며 클릭할 수 있는 링크, 첨부 파일, 대화형 필드와 디지털 서명이 사라집니다. 원본을 보관하세요.",
+    "Resolution": "해상도",
+    "Downloading LibreOffice and fonts…": "LibreOffice와 글꼴 다운로드 중…",
+    "Starting LibreOffice…": "LibreOffice 시작 중…",
+    "Converting…": "변환 중…",
+    "Page {done} of {total}": "{done} / {total}페이지",
+    "Download PDF/A-2b": "PDF/A-2b 다운로드",
+    "Choose one DOCX, XLSX or PPTX file.": "DOCX, XLSX 또는 PPTX 파일 하나를 선택하세요.",
+    "Choose one PDF file.": "PDF 파일 하나를 선택하세요.",
+    "This file is too large for local conversion. Try a smaller file.": "이 기기에서 변환하기에는 파일이 너무 큽니다. 더 작은 파일로 시도하세요.",
+    "This file is protected. Open an unprotected copy you have permission to convert.": "보호된 파일입니다. 변환 권한이 있고 보호되지 않은 사본을 여세요.",
+    "This document could not be converted. Check that it opens correctly and try saving a new copy.": "문서를 변환할 수 없습니다. 문서가 정상적으로 열리는지 확인한 후 새 사본을 저장해 보세요.",
+    "The local converter could not load. Check your connection and try again.": "로컬 변환기를 불러올 수 없습니다. 연결을 확인하고 다시 시도하세요.",
+    "Conversion took too long. Try a smaller file.": "변환 시간이 너무 오래 걸렸습니다. 더 작은 파일로 시도하세요.",
+    "Loading converter…": "변환기 불러오는 중…",
+    "Conversion complete.": "변환이 완료되었습니다.",
+    "Some linked content may be missing. External files are never fetched.": "연결된 일부 콘텐츠가 누락될 수 있습니다. 외부 파일은 가져오지 않습니다."
   }
 }

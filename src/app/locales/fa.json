@@ -487,6 +487,24 @@
       "از نشانک‌های موجود در PDF، صفحه‌های فهرست قابل چاپ را در مرورگر بسازید. محل درج را انتخاب کنید، پیش‌نمایش را ببینید و نسخه‌ای با پیوند به صفحه‌های سند ذخیره کنید.",
       "یک PDF سازگار و بدون رمزگذاری یا امضای دیجیتال باز کنید که دست‌کم یک نشانک به صفحه‌ای در همان فایل داشته باشد. سطح‌ها را در «سطح‌های نشانک» و جای صفحه‌های جدید را در «محل درج» انتخاب کنید.",
       "برای بررسی صفحه‌های جدید «پیش‌نمایش فهرست مطالب» را بزنید، سپس با «بارگیری PDF» نسخه‌ای ذخیره کنید. نسخه را باز کنید و برای رفتن به صفحهٔ مربوط، روی یکی از موارد فهرست بزنید."
+    ],
+    "office-to-pdf": [
+      "تبدیل Office به PDF",
+      "فایل‌های Word، Excel یا PowerPoint را بدون بارگذاری روی دستگاه خود به PDF تبدیل کنید.",
+      "یک فایل DOCX، XLSX یا PPTX انتخاب کنید. مرورگر در اولین استفاده مبدل LibreOffice را دانلود می‌کند.",
+      "PDF را دانلود کنید و قلم‌ها، محل شکست صفحه‌ها و عرض جدول‌ها را بررسی کنید."
+    ],
+    "pdf-to-pdfa": [
+      "تبدیل PDF به PDF/A-2b",
+      "یک نسخهٔ بایگانی PDF/A-2b بسازید که هر صفحه را به‌صورت تصویر ذخیره می‌کند.",
+      "یک PDF انتخاب کنید. برای حجم کمتر وضوح ۱۵۰ و برای جزئیات بیشتر ۳۰۰ نقطه در اینچ را انتخاب کنید.",
+      "اصل فایل را نگه دارید. نسخهٔ جدید قابلیت جستجوی متن، فرم‌های تعاملی و امضاهای دیجیتال را از دست می‌دهد."
+    ],
+    "yaml-json": [
+      "مبدل YAML و JSON",
+      "در مرورگر خود YAML را به JSON یا JSON را به YAML تبدیل کنید.",
+      "فایلی را انتخاب کنید یا متن را جای‌گذاری کنید و جهت تبدیل را بررسی کنید.",
+      "نتیجه را بررسی و سپس کپی یا دانلود کنید. JSON نمی‌تواند توضیحات YAML را نگه دارد."
     ]
   },
   "searchTerms": {
@@ -11499,6 +11517,41 @@
     "An image could not be made for this page.": "ساخت تصویر این صفحه ممکن نبود.",
     "No corresponding page": "صفحهٔ متناظری وجود ندارد",
     "No additional source page": "فایل اصلی صفحهٔ دیگری ندارد",
-    "No corresponding wording here": "اینجا متن متناظری وجود ندارد"
+    "No corresponding wording here": "اینجا متن متناظری وجود ندارد",
+    "Check the YAML syntax and indentation.": "نحو و تورفتگی YAML را بررسی کنید.",
+    "Use unique text keys. Quote numeric keys.": "از کلیدهای متنی یکتا استفاده کنید. کلیدهای عددی را در گیومه قرار دهید.",
+    "An alias must refer to a completed value above it.": "نام مستعار باید به مقداری اشاره کند که در بالا به‌طور کامل تعریف شده است.",
+    "JSON cannot represent infinity or NaN.": "JSON نمی‌تواند بی‌نهایت یا NaN را نمایش دهد.",
+    "Use one YAML 1.2 document without custom tags or merge keys.": "از یک سند YAML 1.2 بدون برچسب سفارشی یا کلید ادغام استفاده کنید.",
+    "Reduce the input size or nesting. Input limit 2 MiB.": "اندازه یا عمق تودرتویی ورودی را کاهش دهید. سقف ورودی 2 MiB است.",
+    "Use valid UTF-8 text.": "از متن معتبر UTF-8 استفاده کنید.",
+    "Convert to {format}": "تبدیل به {format}",
+    "Use result as input": "استفاده از نتیجه به‌عنوان ورودی",
+    "Choose an Office file": "انتخاب فایل Office",
+    "Choose a PDF": "انتخاب PDF",
+    "Change file": "تغییر فایل",
+    "Drop one file here": "یک فایل را اینجا رها کنید",
+    "Convert to PDF": "تبدیل به PDF",
+    "Create PDF/A-2b": "ایجاد PDF/A-2b",
+    "The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.": "در اولین تبدیل، مرورگر LibreOffice و قلم‌ها را بارگیری می‌کند (حدود 100 مگابایت). فایل شما روی همین دستگاه می‌ماند.",
+    "Use a current browser with cross-origin isolation enabled to run LibreOffice.": "برای اجرای LibreOffice از مرورگری به‌روز با قابلیت جداسازی مبدأها (Cross-Origin Isolation) فعال استفاده کنید.",
+    "Check fonts, page breaks and print areas before sharing.": "پیش از اشتراک‌گذاری، قلم‌ها، محل شکست صفحه‌ها و محدوده‌های چاپ را بررسی کنید.",
+    "Each page becomes an image. Searchable text, clickable links, attachments, interactive fields and digital signatures are lost. Keep the original.": "هر صفحه به تصویر تبدیل می‌شود. امکان جست‌وجو در متن، پیوندهای قابل کلیک، پیوست‌ها، فیلدهای تعاملی و امضاهای دیجیتال از بین می‌روند. فایل اصلی را نگه دارید.",
+    "Resolution": "وضوح",
+    "Downloading LibreOffice and fonts…": "در حال بارگیری LibreOffice و قلم‌ها…",
+    "Starting LibreOffice…": "در حال راه‌اندازی LibreOffice…",
+    "Converting…": "در حال تبدیل…",
+    "Page {done} of {total}": "صفحهٔ {done} از {total}",
+    "Download PDF/A-2b": "بارگیری PDF/A-2b",
+    "Choose one DOCX, XLSX or PPTX file.": "یک فایل DOCX، XLSX یا PPTX انتخاب کنید.",
+    "Choose one PDF file.": "یک فایل PDF انتخاب کنید.",
+    "This file is too large for local conversion. Try a smaller file.": "این فایل برای تبدیل روی دستگاه بیش از حد بزرگ است. فایل کوچک‌تری را امتحان کنید.",
+    "This file is protected. Open an unprotected copy you have permission to convert.": "این فایل محافظت شده است. نسخه‌ای بدون محافظت را باز کنید که اجازهٔ تبدیل آن را دارید.",
+    "This document could not be converted. Check that it opens correctly and try saving a new copy.": "تبدیل سند انجام نشد. مطمئن شوید که سند درست باز می‌شود و سعی کنید نسخه‌ای جدید ذخیره کنید.",
+    "The local converter could not load. Check your connection and try again.": "بارگذاری مبدل محلی انجام نشد. اتصال خود را بررسی و دوباره تلاش کنید.",
+    "Conversion took too long. Try a smaller file.": "تبدیل بیش از حد طول کشید. فایل کوچک‌تری را امتحان کنید.",
+    "Loading converter…": "در حال بارگذاری مبدل…",
+    "Conversion complete.": "تبدیل انجام شد.",
+    "Some linked content may be missing. External files are never fetched.": "ممکن است برخی از محتوای پیوندشده در دسترس نباشد. فایل‌های خارجی هرگز دریافت نمی‌شوند."
   }
 }
