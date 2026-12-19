@@ -1011,7 +1011,7 @@ test('normal account CLI enables staged discovery only for exact approved regist
         once(output, 'line', { signal: AbortSignal.timeout(5000) }),
         closed.then(() => assert.fail(diagnostics)),
       ]);
-      assert.equal(startup, 'Strata LaTeX accounts on ' + loopbackHost + ':' + port);
+      assert.equal(startup, 'FellowEra LaTeX accounts on ' + loopbackHost + ':' + port);
       const endpoint = new URL('http://' + loopbackHost + ':' + port + '/mcp');
       const browserSession = await fetch(new URL('/api/latex/auth/session?include=checkpoint-owner', endpoint), {
         headers: { Origin: siteOrigin, Cookie: '__Host-strata-latex-session=' + f.owner.credential.sessionToken },

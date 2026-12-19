@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, ArrowRight, FileSpreadsheet, Plus, ShieldCheck } from 'lucide-react';
 import { saveCopy } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
-import { siteName } from '../shared/site-name.js';
 import { Button, Dialog, Loader, WaitProgress, number, useFocusRequest } from '../shared/ui.jsx';
 import { pageSelection, pastePageRange } from './delivery.js';
 import { OcrLanguage } from './OcrLanguage.jsx';
@@ -332,7 +331,7 @@ export function TableExtractDialog({ filename, page, pages, source, reader, load
           <div className="table-region-card">
             <p>{addingArea ? t('拖动框选另一张表，或在下方填写新区域的位置。', 'Draw around another table, or enter the new area’s coordinates below.') :
               region ? t('已框选区域。可以拖动重画。', 'Area selected. Drag to redraw it.') :
-                t('在原页拖动框选。也可以让 Strata 从整页检测表格。', 'Drag over a table, or let Strata detect tables on the full page.').replaceAll('Strata', siteName)}</p>
+                t('在原页拖动框选。也可以让 FellowEra 从整页检测表格。', 'Drag over a table, or let FellowEra detect tables on the full page.')}</p>
             {!areas.length && ocrMode !== 'always' && <label className="table-check"><input type="checkbox" checked={suggestAligned} disabled={busy}
               onChange={(event) => setSuggestAligned(event.target.checked)} />
               {t('从无框线页面建议独立表格', 'Suggest separate borderless tables')}</label>}

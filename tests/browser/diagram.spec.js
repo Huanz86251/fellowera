@@ -4239,7 +4239,7 @@ test('drops a picture and imports three small legacy worksheets, then reopens th
   await button(figure, 'Excalidraw').click();
   const worksheetNotice = figure.getByText('Excalidraw keeps worksheet names on shapes and omits cell values.', { exact: false });
   await expect(worksheetNotice).toContainText('Choose PowerPoint or draw.io for the visible cells.');
-  await expect(worksheetNotice).toContainText('Choose Strata (.strata-diagram) to keep the complete workbook.');
+  await expect(worksheetNotice).toContainText('Choose FellowEra (.strata-diagram) to keep the complete workbook.');
   await button(figure, 'PowerPoint (PPTX)').click();
   await expect(worksheetNotice).toHaveCount(0);
   const pptx = await download(page, 'Download PPTX');

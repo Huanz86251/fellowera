@@ -17,7 +17,7 @@ import { photoPdfTitle } from './tool-catalog.js';
 import './photo-pdf.css';
 
 function PhotoRow({ row, index, total, selected, inspecting, busy, splitStale, choose, move, remove, retry, drag }) {
-  const { t } = useLanguage(), url = useBlobUrl(row.preview?.blob);
+  const { t, locale } = useLanguage(), url = useBlobUrl(row.preview?.blob);
   return <li className={'photo-pdf-row' + (selected ? ' selected' : '')} data-photo-id={row.id} draggable={!busy}
     onDragStart={(event) => { if (busy) return; event.dataTransfer.setData('application/x-strata-photo', String(row.id)); drag.current = row.id; event.dataTransfer.effectAllowed = 'move'; }}
     onDragEnd={() => { drag.current = null; }} onDragOver={(event) => { if (!busy && drag.current != null) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; } }}
@@ -25,7 +25,7 @@ function PhotoRow({ row, index, total, selected, inspecting, busy, splitStale, c
     <GripVertical size={17} aria-hidden="true" className="photo-pdf-grip" />
     <button className="photo-pdf-select" type="button" disabled={busy} aria-pressed={selected} aria-label={t('查看照片 ' + row.file.name, 'View photo ' + row.file.name)} onClick={choose}>
       <span className="photo-pdf-thumb">{url ? <img draggable={false} alt="" src={url} /> : <Images size={22} />}</span>
-      <span><strong dir="auto">{index + 1}. {row.file.name}</strong><small>{sizeLabel(row.file.size)} · {row.error ? t('需要重试', 'Retry needed') :
+      <span><strong dir="auto">{index + 1}. {row.file.name}</strong><small>{sizeLabel(row.file.size, locale)} · {row.error ? t('需要重试', 'Retry needed') :
         inspecting ? t('正在读取', 'Reading') : splitStale ? t('分页待复查', 'Review breaks') : row.split ?
           t(`${row.split.cuts.length + 1} 页`, `${row.split.cuts.length + 1} pages`) : row.preview ? t('已就绪', 'Ready') : t('等待读取', 'Waiting')}</small></span>
     </button>
@@ -153,7 +153,7 @@ export function PhotoPdfDialog({ initialFiles = [], active = true, close, open }
         <input ref={input} type="file" multiple accept={photoInputAccept} aria-label={t('添加照片', 'Add photos')} disabled={busy}
           onChange={(event) => { add(event.target.files); event.target.value = ''; }} />
         <Button icon={ImagePlus} disabled={busy} onClick={() => input.current.click()}>{t('添加照片', 'Add photos')}</Button>
-        <span>{t('也可拖入或粘贴图片', 'Or drop or paste images')} · {number(rows.length)} / 100 · {sizeLabel(rows.reduce((sum, row) => sum + row.file.size, 0))}</span>
+        <span>{t('也可拖入或粘贴图片', 'Or drop or paste images')} · {number(rows.length)} / 100 · {sizeLabel(rows.reduce((sum, row) => sum + row.file.size, 0), locale)}</span>
       </div>
       {!rows.length ? <Empty icon={Images} title={t('把照片整理成一份文件', 'Bring your photos into one document')}>
         <p>{t('支持 PNG、JPG、WebP、AVIF。每张最多 30 MiB，总计 256 MiB。', 'PNG, JPG, WebP and AVIF. Up to 30 MiB per photo and 256 MiB in total.')}</p>
@@ -176,7 +176,7 @@ export function PhotoPdfDialog({ initialFiles = [], active = true, close, open }
           {layout.paper === 'image' && <p className="muted">{t('用图片像素和 DPI 换算纸张尺寸；提高 DPI，纸张会变小。', 'Photo pixels and DPI set the paper size. A higher DPI makes a smaller page.')}</p>}
           {rows.some((row) => !row.split?.source.nativeBands && row.preview?.sourceWidth * row.preview?.sourceHeight > 10_000_000) && <p className="photo-pdf-notice">{t('大于 1,000 万像素的单页或已调整图片会缩小处理。按图片大小时，纸张仍按缩小前的尺寸换算。',
             'Single-page or adjusted images above 10 megapixels are resized. Image-size paper still uses their dimensions before resizing.')}</p>}
-          {result && <p className="muted">{result.name} · {sizeLabel(result.blob.size)} · {number(result.pages)} {t('页', 'pages')}</p>}
+          {result && <p className="muted">{result.name} · {sizeLabel(result.blob.size, locale)} · {number(result.pages)} {t('页', 'pages')}</p>}
         </section>
       </div>}
       {stale.size > 0 && <p className="photo-pdf-notice" role="status">{t('有图片需要复查分页，才能更新 PDF。', 'Review the changed photo breaks before updating the PDF.')}{' '}

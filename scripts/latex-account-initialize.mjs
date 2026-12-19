@@ -25,7 +25,7 @@ function checkAccountDatabase(filename, existingProject) {
     for (const [table, required] of Object.entries(accountSchema)) {
       const columns = new Set(tableColumns.all(table, table).map(({ name }) => name));
       if (!required.every((name) => columns.has(name))) {
-        throw Object.assign(new Error('Use an initialized ViTeX account database.'), { code: 'wrong-account-database' });
+        throw Object.assign(new Error('Use an initialized LaTeX account database.'), { code: 'wrong-account-database' });
       }
     }
     if (existingProject) {

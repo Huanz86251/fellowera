@@ -10,7 +10,7 @@ const rgbDistance = (left, right) => [16, 8, 0].reduce((sum, shift) => {
   const a = (left >> shift) & 255, b = (right >> shift) & 255;
   return sum + (a - b) ** 2;
 }, 0);
-const dimensionStyleName = 'Strata';
+const dimensionStyleName = 'FellowEra';
 const pair = (code, [x, y]) => [[code, x], [code + 10, y]];
 export const dxfPosition = (code, point) => [...pair(code, point), [code + 20, 0]];
 
@@ -173,7 +173,7 @@ export function createDxfDrawing({ layers, coordinate, precision, unit, version,
     }
     const objects = [
       dictionary(root, '0', [['ACAD_GROUP', groupDictionary], ['ACAD_LAYOUT', layoutDictionary]]),
-      dictionary(groupDictionary, root, groups.map(({ id }, i) => ['Strata-' + (i + 1), id])),
+      dictionary(groupDictionary, root, groups.map(({ id }, i) => ['FellowEra-' + (i + 1), id])),
       dictionary(layoutDictionary, root, [[model.title, model.layout], [paper.title, paper.layout]]),
       ...[model, paper].map(({ title, owner, layout, tab }) => pairs([[0, 'LAYOUT'], [5, layout], [330, layoutDictionary],
         [100, 'AcDbPlotSettings'], [1, ''], [4, 'A4'], [44, 297], [45, 210], [70, tab ? 0 : 1024], [72, 1], [142, 1], [143, 1],
@@ -181,7 +181,7 @@ export function createDxfDrawing({ layers, coordinate, precision, unit, version,
         ...dxfPosition(12, [0, 0]), ...dxfPosition(14, lower), ...dxfPosition(15, upper), ...dxfPosition(13, [0, 0]),
         ...dxfPosition(16, [1, 0]), ...dxfPosition(17, [0, 1]), [76, 1], [330, owner]])),
       ...groups.map(({ id, members }) => pairs([[0, 'GROUP'], [5, id], [330, groupDictionary],
-        [100, 'AcDbGroup'], [300, 'Strata drawing group'], [70, 0], [71, 1], ...members.map((member) => [340, member])])),
+        [100, 'AcDbGroup'], [300, 'FellowEra drawing group'], [70, 0], [71, 1], ...members.map((member) => [340, member])])),
     ];
     const header = pairs([[9, '$ACADVER'], [1, versionCodes[version] ?? versionCodes.r2000], [9, '$DWGCODEPAGE'], [3, 'ANSI_1252'],
       [9, '$HANDSEED'], [5, handle()], [9, '$INSUNITS'], [70, dxfUnitCodes[unit] ?? 0],

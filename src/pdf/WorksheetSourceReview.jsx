@@ -3,7 +3,7 @@ import { Eye } from 'lucide-react';
 import { createFeatureLoader } from '../shared/feature-module.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Loader, number, useFocusRequest } from '../shared/ui.jsx';
-import { missingFormulaNotice } from '../spreadsheet/formula-notice.js';
+import { missingFormulaNotice } from '../shared/formula-notice.js';
 import { GeneratedPdfPreview } from './GeneratedPdfPreview.jsx';
 
 const loadWriter = createFeatureLoader('workbook-pdf', ['workbookPdf'], () => import('./edit/workbook-pdf.js'));

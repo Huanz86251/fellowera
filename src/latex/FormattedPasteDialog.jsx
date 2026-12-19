@@ -4,7 +4,7 @@ import { Button, Dialog } from '../shared/ui.jsx';
 import { useLanguage } from '../shared/locale.jsx';
 import { readClipboard } from './clipboard.js';
 import { formattedClipboard, formattedPastePlan } from './formattedPaste.js';
-import { sameTypesetting } from './project.js';
+import { engineNames, sameTypesetting } from './project.js';
 import { PreparedTrialDialog } from './ReferenceFormatReview.jsx';
 import { locateInsertionTrial } from './preparedInsertTrial.js';
 import { usePreparedTrial } from './usePreparedTrial.js';
@@ -90,6 +90,7 @@ export function FormattedPasteDialog({ initial, initialClipboard, location, open
             {t('纯文本', 'Plain text')}
           </Button>)}
       </div>
+      {plan.importSettings && <p className="latex-help">{t('编译器 · {name}', 'Compiler · {name}', { name: engineNames[plan.draft.engine] })}</p>}
       {omitted.length > 0 && <p className="latex-help">{t('本次粘贴略过 ', 'This paste skips ')}{omitted.map((kind) => omittedNames[kind]).join(t('、', ', '))}</p>}
       <details className="latex-reference-format-source">
         <summary>{t('查看待写入源码', 'Review source changes')}</summary>

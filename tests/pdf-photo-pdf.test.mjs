@@ -45,6 +45,7 @@ test('creates ordered native PDF pages with Unicode bookmarks, a white backgroun
   const photo = { blob: transparentPng(), width: 2, height: 1 };
   await writer.append({ ...photo, name: '第一页.png' }); await writer.append({ ...photo, name: 'Second.png' });
   const saved = await PDFDocument.load(await (await writer.finish()).arrayBuffer());
+  assert.equal(saved.getCreator(), 'FellowEra');
   assert.equal(saved.getTitle(), '本地照片'); assert.equal(saved.getPageCount(), 2);
   const outline = saved.catalog.lookup(PDFName.of('Outlines')), first = outline.lookup(PDFName.of('First'));
   assert.equal(first.lookup(PDFName.of('Title')).decodeText(), '第一页.png');

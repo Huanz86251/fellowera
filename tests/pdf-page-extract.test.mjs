@@ -374,6 +374,10 @@ test('uses unique physical cut points and rounds a byte limit down without enlar
   assert.deepEqual(splitAfterPages('Guide.pdf', 12, [1, 12]), []);
   assert.equal(splitSizeLimit('０．００１', 'KiB'), 1);
   assert.equal(splitSizeLimit('.5', 'MiB'), 524288);
+  assert.equal(splitSizeLimit('.5', 'MB'), 500000);
+  assert.equal(splitSizeLimit('19,5', 'KB', ','), 19500);
+  assert.equal(splitSizeLimit('０．００１', 'KB'), 1);
+  assert.equal(splitSizeLimit('1.5', 'B'), 0);
   assert.equal(splitSizeLimit('0.9', 'B'), 0);
   assert.equal(splitSizeLimit('0.025', 'MiB'), 26214);
   assert.equal(splitSizeLimit('1e2', 'B'), 0);

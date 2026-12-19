@@ -53,7 +53,7 @@ test('requests only the encoded DOI and emits a stable UTF-8 article', async () 
     request: { method: 'GET', redirect: 'error', credentials: 'omit', headers: { Accept: 'application/json' } } }]);
   const { entry, fields } = readEntry(bibtex);
   assert.equal(entry.type, 'article');
-  assert.match(entry.key, /^Garcia2026-[0-9a-f]{12}$/);
+  assert.equal(entry.key, 'Garcia2026');
   assert.deepEqual(fields, {
     title: '{Évaluer 東京 \\& la fiabilité}', author: 'García, Ana and {Center for Data and Society} and 林, 美葉',
     year: '2026', journal: 'Data \\& Science', doi, volume: '8', number: '2', pages: '17--24',

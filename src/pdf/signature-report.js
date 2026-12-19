@@ -164,7 +164,7 @@ export async function createSignatureReport(file, evidence, signal, base) {
   const messages = [...summary, ...anchors, ...sections.flatMap(({ lines }) => lines)].map(({ text }) => text).filter(Boolean);
   const pdf = await PDFDocument.create();
   pdf.setTitle(title);
-  pdf.setCreator('Strata');
+  pdf.setCreator('FellowEra');
   const { font, missing } = await selectPdfTextFont(pdf,
     [...labels, ...messages, ...sections.map(({ title }) => title)].map(normalizePdfText), signal, base);
   const unavailable = new Set(missing);
@@ -241,7 +241,7 @@ export async function createSignatureReport(file, evidence, signal, base) {
   bookmarkReport(pdf, outline);
   const pages = pdf.getPages();
   for (const [i, page] of pages.entries()) {
-    const footer = 'Strata  ·  ' + (i + 1) + ' / ' + pages.length;
+    const footer = 'FellowEra  ·  ' + (i + 1) + ' / ' + pages.length;
     page.drawLine({ start: { x: margin, y: 42 }, end: { x: width - margin, y: 42 }, thickness: .6, color: rule });
     page.drawText(footer, { x: width - margin - measure(footer, 9), y: 26, font, size: 9, color: muted });
   }

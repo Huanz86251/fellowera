@@ -16,7 +16,7 @@ Use Streamable HTTP and OAuth. The client discovers FellowEra’s authorization 
 
 ## Claude on the web
 
-1. Open **Customize → Connectors**, choose **+ Add**, then **Add custom connector**. A managed workspace may require an administrator to add the web connector first from **Organization settings → Connectors**.
+1. Open **Plugins → Connectors** or **Customize → Connectors**. Search for **FellowEra**. If available, select **Connect** and continue with approval. For manual setup choose **+ Add → Add custom connector**. A managed workspace may require an administrator to add the web connector first from **Organization settings → Connectors**.
 2. Enter **FellowEra** for the name and `https://api.fellowera.com/mcp` for the remote MCP server URL.
 3. Choose **OAuth** if the form asks for the authentication type. For **OAuth client**, choose **Claude’s OAuth client (CIMD)**. Leave manual client credentials and request headers empty.
 4. Add the connector and choose **Connect**. Follow the FellowEra sign-in and approval prompts. Enable **FellowEra** from the connector picker in the chat.

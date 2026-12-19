@@ -80,7 +80,7 @@ function SavedChartDialog({ signal, dismiss, onReady }) {
 
   return <Dialog className="evidence-capture evidence-reopen-chart" title={t('打开已存图表', 'Open saved chart')}
     description={t('选择「下载数据与出处」保存的 JSON，然后选择原始工作簿。图表会按记录的范围和公式重算。',
-      'Choose the data and sources JSON and its original workbooks. Strata rebuilds the chart from the recorded ranges and formula.')}
+      'Choose the data and sources JSON and its original workbooks. FellowEra rebuilds the chart from the recorded ranges and formula.')}
     initialFocus={recordInput} dismiss={dismiss}>
     <form onSubmit={rebuild}>
       <label className="evidence-file-picker">{t('选择图表记录', 'Choose a chart record')}

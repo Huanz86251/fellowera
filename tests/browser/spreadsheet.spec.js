@@ -1530,7 +1530,7 @@ test('offers JSONL in the same spreadsheet dialog when a JSON copy is above the 
     await range.fill('A1:B561');
     await header.check();
     await dialog.getByRole('button', { name: /^Open in /u }).press('Enter');
-    await expect(dialog.getByRole('alert')).toContainText('This JSON copy exceeds the 48 MiB opening limit.');
+    await expect(dialog.getByRole('alert')).toContainText('This JSON copy exceeds the 50.331648 MB opening limit.');
     await expect(page.locator('dialog[open]')).toHaveCount(1);
     await expect(range).toHaveValue('A1:B561');
     await expect(header).toBeChecked();

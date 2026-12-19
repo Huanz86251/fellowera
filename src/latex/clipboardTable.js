@@ -10,7 +10,16 @@ const clipboardLimit = 2_000_000;
 function fromHtml(html, breakText, rowLimit) {
   if (!/<table(?:\s|>)/i.test(html)) return null;
   if (html.length > clipboardLimit) throw tableError(rowLimit);
-  const table = clipboardFragment(html).querySelector('table');
+  return htmlTableRows(clipboardFragment(html).querySelector('table'), (cell) => {
+    cell.querySelectorAll('style, script, table').forEach((node) => node.remove());
+    cell.querySelectorAll('br').forEach((node) => node.replaceWith(breakText));
+    return cell.textContent;
+  }, rowLimit);
+}
+
+// Share the limits and span expansion between a spreadsheet range and a
+// table embedded in a longer excerpt. The latter can keep inline styles.
+export function htmlTableRows(table, readCell, rowLimit = tableRowLimit) {
   if (!table?.rows.length) return null;
   if (table.rows.length > rowLimit) throw tableError(rowLimit);
   const output = Array.from(table.rows, () => []);
@@ -20,12 +29,10 @@ function fromHtml(html, breakText, rowLimit) {
       while (output[index][column] !== undefined) column++;
       const right = column + cell.colSpan;
       if (right > tableColumnLimit) throw tableError(rowLimit);
-      cell.querySelectorAll('style, script, table').forEach((node) => node.remove());
-      cell.querySelectorAll('br').forEach((node) => node.replaceWith(breakText));
       const bottom = Math.min(output.length, index + (cell.rowSpan || output.length));
       for (let r = index; r < bottom; r++) {
         for (let c = column; c < right; c++) {
-          output[r][c] ??= r === index && c === column ? cell.textContent : '';
+          output[r][c] ??= r === index && c === column ? readCell(cell) : '';
         }
       }
       column = right;

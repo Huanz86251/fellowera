@@ -11,7 +11,7 @@ import { neutralPhotoSettings as neutral, enhancedPhotoSettings as scanQuality, 
 import { linkDialogDescription } from './dialog-description.js';
 
 export function PhotoDialog({ scan, signature = false, replacement = false, perspective = false, review = false, initialSettings, input, dropPage, close, place, placementError }) {
-  const { t, direction } = useLanguage();
+  const { t, direction, locale } = useLanguage();
   const descriptionId = useId();
   const description = [
     dropPage && t('第 {page} 页', 'Page {page}', { page: dropPage }),
@@ -62,7 +62,7 @@ export function PhotoDialog({ scan, signature = false, replacement = false, pers
     description={description && <span id={descriptionId} ref={linkDialogDescription}>{description}</span>} onPaste={(event) => {
     if (canChoosePhoto && !exporting && !photo.detecting && event.clipboardData.files[0]) { event.preventDefault(); accept(event.clipboardData.files[0]); }
   }}>
-    {review && file && <p className="photo-current-file" dir="auto">{file.name} · {sizeLabel(file.size)}</p>}
+    {review && file && <p className="photo-current-file" dir="auto">{file.name} · {sizeLabel(file.size, locale)}</p>}
     {canChoosePhoto && <div className="photo-intake" onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); }}
       onDrop={(event) => { event.preventDefault(); if (!exporting && !photo.detecting) accept(event.dataTransfer.files[0]); }}>
       <div className="photo-intake-controls">
@@ -71,7 +71,7 @@ export function PhotoDialog({ scan, signature = false, replacement = false, pers
           disabled={intakeBusy} onChange={(event) => { accept(event.target.files[0]); event.target.value = ''; }} />
         <span className="muted">{t('也可将图片拖到这里，或粘贴剪贴板中的图片。', 'You can also drop a picture here or paste it from the clipboard.')}</span>
       </div>
-      {file && <p className="photo-current-file" dir="auto">{file.name || t('已选图片', 'Selected image')} · {sizeLabel(file.size)}
+      {file && <p className="photo-current-file" dir="auto">{file.name || t('已选图片', 'Selected image')} · {sizeLabel(file.size, locale)}
         {photo.original && ' · ' + photo.original.sourceWidth + ' × ' + photo.original.sourceHeight + ' px'}</p>}
     </div>}
     {!file && <Empty icon={ImagePlus} title={t('先选择一张图片', 'Choose a picture first')} />}

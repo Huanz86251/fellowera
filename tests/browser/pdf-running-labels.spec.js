@@ -150,7 +150,7 @@ test('numbers an interior range, previews a rotated crop and reopens native sett
   await dialog.getByLabel('Pages to label').fill('5-6');
   await dialog.getByLabel('Starting number').fill('7');
   await dialog.getByLabel('Number format').selectOption('roman-upper');
-  await dialog.getByRole('checkbox', { name: 'Clear Strata labels outside the selection' }).check();
+  await dialog.getByRole('checkbox', { name: 'Clear FellowEra labels outside the selection' }).check();
   await button(dialog, 'Preview changes').click();
   await button(dialog, 'Apply to PDF').click();
   const updated = await savePdf(page, button(page, 'Download PDF'), testInfo.outputPath('updated-packet.pdf'));
@@ -171,7 +171,7 @@ test('removes selected running labels from a reopened PDF and downloads the exac
     signal: new AbortController().signal });
   await load(page, numbered.bytes);
   const dialog = await start(page);
-  await button(dialog, 'Remove Strata labels').click();
+  await button(dialog, 'Remove FellowEra labels').click();
   await dialog.getByLabel('Pages to clear').fill('5');
   await button(dialog, 'Preview changes').click();
   const result = await savePdf(page, button(dialog, 'Download PDF copy'), testInfo.outputPath('removed-packet.pdf'));

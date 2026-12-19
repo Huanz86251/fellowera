@@ -335,7 +335,7 @@ export class Workbook {
   static async open(file, progress) {
     const format = await workbookFileFormat(file);
     if (file.size > maxInput) throw worksheetIssue('workbook-size', 'Choose a workbook or delimited file up to 96 MiB.');
-    if (format === 'xls') throw worksheetIssue('workbook-legacy', 'Save this file as .xlsx in Excel first. Strata opens .xlsx, .csv and .tsv files.');
+    if (format === 'xls') throw worksheetIssue('workbook-legacy', 'Save this file as .xlsx in Excel first. FellowEra opens .xlsx, .csv and .tsv files.');
     if (!format) throw new Error('Choose an .xlsx, .csv or .tsv file.');
     progress?.({ phase: 'workbook' });
     let source;

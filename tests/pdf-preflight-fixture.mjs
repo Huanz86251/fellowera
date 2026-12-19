@@ -188,7 +188,7 @@ export async function makeTableHeaderFixture({ extraIdentifiers = 0 } = {}) {
   context.assign(table, context.obj({ Type: 'StructElem', S: 'Table', P: packetRef, T: PDFString.of('Daily passenger report'), K: [head, body] }));
   packet.lookup(name('K'), PDFArray).push(table);
   for (let index = 0; index < extraIdentifiers; index++) {
-    const identity = index === 0 ? PDFString.of('Strata table header 1') : PDFHexString.fromText(`Section ${index}`);
+    const identity = index === 0 ? PDFString.of('FellowEra table header 1') : PDFHexString.fromText(`Section ${index}`);
     const section = context.register(context.obj({ Type: 'StructElem', S: 'Sect', P: packetRef, Pg: pages[0].ref, ID: identity }));
     packet.lookup(name('K'), PDFArray).push(section);
     ids.push([identity, section]);

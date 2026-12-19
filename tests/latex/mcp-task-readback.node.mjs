@@ -195,7 +195,7 @@ test('project OAuth and PAT read only saved task-linked human discussion and a s
   assert.equal(readOAuth(unrelatedOAuth, get(), otherProjectId).discussion[0].body, otherProjectComment);
 });
 
-test('task summaries leave draft text and private decision fields in SQLite while retaining the original proposal', t => {
+test('project task reads expose exact edits but keep private rationale and decision fields in SQLite', t => {
   const { cloud, owner, thread, task, oauth, readOAuth, claim, liveRoom } = fixture(t);
   const token = oauth();
   const get = context => cloud.readMcpConnectionTask(context, { taskId: task.id }, legacyAudience);
@@ -208,7 +208,7 @@ test('task summaries leave draft text and private decision fields in SQLite whil
   });
   const proposal = { round: 1, baseRevision: 1, submittedAt: receipt.submittedAt, questions };
   const operation = 'private-human-decline';
-  function readSummary() {
+  function readSummary(status) {
     const read = StatementSync.prototype.get;
     const fields = [];
     const watch = t.mock.method(StatementSync.prototype, 'get', function (...args) {
@@ -219,16 +219,17 @@ test('task summaries leave draft text and private decision fields in SQLite whil
     let result;
     try { result = readOAuth(token, get); } finally { watch.mock.restore(); }
     assert.ok(fields.some(value => value.includes('Which')), 'the stored question was read');
-    for (const text of [rationale, replacement, operation]) {
+    for (const text of [rationale, operation]) {
       assert.ok(!fields.some(value => value.includes(text)), 'private proposal and decision data stayed in SQLite');
     }
-    assert.deepEqual(result.proposal, proposal);
+    assert.deepEqual(result.proposal, { ...proposal, changes: [{ changeId: 1, threadId: thread.id, path,
+      fromLine: 4, toLine: 4, before: 'ten', after: replacement, status }] });
     return result;
   }
-  assert.equal(readSummary().decision, undefined);
+  assert.equal(readSummary('pending').decision, undefined);
   cloud.decideAiTaskProposal(owner.principal, projectId, task.id, operation,
     { acceptedChangeIds: [], expectedRevision: 1, roomEpoch }, owner.displayName, liveRoom);
-  assert.equal(readSummary().decision.outcome, 'declined');
+  assert.equal(readSummary('declined').decision.outcome, 'declined');
   const original = cloud.readAiTaskProposal(owner.principal, projectId, task.id, 1).proposal;
   assert.equal(original.rationale, rationale);
   assert.equal(original.changes[0].after, replacement);
@@ -246,10 +247,12 @@ test('a historical proposal distinguishes missing questions from an explicit nul
     const args = [projectId, task.id, 1];
     const get = () => readPersonal(pat, scope => cloud.readMcpConnectionTask(scope, { taskId: task.id }, legacyAudience)).proposal;
     assert.deepEqual(get().questions, []);
-    db.prepare(`UPDATE latex_ai_task_proposals SET proposal = json_remove(proposal, '$.questions')
+    db.prepare(`UPDATE latex_ai_task_proposals SET proposal = json_remove(proposal, '$.questions', '$.changeLines')
       WHERE project_id = ? AND task_id = ? AND round = ?`).run(...args);
     const missing = get();
     assert.equal(missing.questions, undefined);
+    assert.deepEqual(missing.changes, [{ changeId: 1, threadId: thread.id, path, fromLine: 4, toLine: 4,
+      before: 'ten', after: 'eleven', status: 'pending' }]);
     assert.ok(!Object.hasOwn(JSON.parse(JSON.stringify(missing)), 'questions'));
     db.prepare(`UPDATE latex_ai_task_proposals SET proposal = json_set(proposal, '$.questions', NULL)
       WHERE project_id = ? AND task_id = ? AND round = ?`).run(...args);
@@ -298,7 +301,8 @@ test('project task listing and follow-up bind current saved revisions, round dec
   assert.equal(proposed.proposal.baseRevision, 1);
   assert.equal(proposed.proposal.round, 1);
   assert.equal(proposed.decision, undefined);
-  assert.equal(proposed.proposal.changes, undefined);
+  assert.deepEqual(proposed.proposal.changes, [{ ...change, changeId: 1, path, fromLine: 4, toLine: 4, status: 'pending' }]);
+  assert.equal(authorization.authenticate(limited, resource, get()).proposal.changes, undefined);
   assert.ok(!JSON.stringify(proposed).includes('Private draft rationale'));
   assert.equal(readOAuth(token, list()).tasks[0].round, 1);
   assert.deepEqual(listLimited().tasks, [{ ...taskEntry, status: 'review', round: 1 }]);
@@ -307,6 +311,7 @@ test('project task listing and follow-up bind current saved revisions, round dec
   const reviewed = readOAuth(token, get());
   assert.equal(reviewed.status, 'reviewed');
   assert.equal(reviewed.nextRound, 2);
+  assert.equal(reviewed.proposal.changes[0].status, 'declined');
   assert.deepEqual(reviewed.decision, { round: 1, outcome: 'declined', acceptedChangeIds: [], declinedChangeIds: [1],
     revision: 1, decidedAt: decline.decidedAt });
   assert.equal(readOAuth(token, list()).tasks[0].outcome, 'declined');
@@ -332,6 +337,8 @@ test('project task listing and follow-up bind current saved revisions, round dec
   assert.equal(accepted.status, 'reviewed');
   assert.equal(accepted.nextRound, 3);
   assert.equal(accepted.proposal.baseRevision, 1);
+  assert.deepEqual(accepted.proposal.changes.map(edit => edit.status), ['accepted', 'declined']);
+  assert.equal(accepted.commentResolution, 'independent');
   assert.deepEqual(accepted.decision, { round: 2, outcome: 'accepted', acceptedChangeIds: [1], declinedChangeIds: [2],
     revision: 2, decidedAt: acceptance.decision.decidedAt });
   assert.throws(() => readOAuth(token, get({ expectedRevision: 1 })), { code: 'revision-conflict', currentRevision: 2 });
@@ -345,6 +352,8 @@ test('project task listing and follow-up bind current saved revisions, round dec
   undo.publish();
   const reverted = readOAuth(token, get({ expectedRevision: 3 }));
   assert.equal(reverted.decision.outcome, 'reverted');
+  assert.deepEqual(reverted.proposal.changes.map(edit => edit.status), ['reverted', 'declined']);
+  assert.deepEqual(readOAuth(token, get({ round: 1 })).proposal, reviewed.proposal);
   assert.deepEqual(reverted.decision, { ...accepted.decision, outcome: 'reverted' });
   const reversal = { fromRevision: 2, revision: 3, reversedChangeIds: [1], reversedAt: undo.reversal.reversedAt };
   assert.deepEqual(reverted.reversal, reversal);
@@ -362,4 +371,20 @@ test('project task listing and follow-up bind current saved revisions, round dec
     'appliedAnchors', 'threadContinuations', 'Private Host Fixture', 'Private draft rationale']) {
     assert.ok(!JSON.stringify([accepted, reverted]).includes(internal), internal);
   }
+});
+
+test('one project read preserves all eight ordered edits, including a deletion and the maximum replacement', t => {
+  const { cloud, task, thread, claim, personal, readPersonal } = fixture(t);
+  const replacements = ['Tide', '🌊'.repeat(1_024), 'level', 'Its', '', 'reached', '15', '!'];
+  const changes = ['Wave', '🌊', 'count', 'The', 'peak', 'was', 'ten', '.'].map((before, index) =>
+    ({ threadId: thread.id, before, after: replacements[index] }));
+  cloud.submitAiTaskProposal(legacyAudience, claim(), {
+    operationId: 'full-round', baseRevision: 1, rationale: 'Keep the edits as separate decisions.', changes,
+  });
+  const result = readPersonal(personal(['review']), scope =>
+    cloud.readMcpConnectionTask(scope, { taskId: task.id, limit: 1 }, legacyAudience));
+  assert.deepEqual(result.proposal.changes, changes.map((edit, index) => {
+    const line = index < 3 ? 3 : 4;
+    return { ...edit, changeId: index + 1, path, fromLine: line, toLine: line, status: 'pending' };
+  }));
 });

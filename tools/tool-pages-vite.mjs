@@ -13,7 +13,7 @@ import { StaticToolEntry, ToolWalkthrough } from '../src/app/ToolDiscovery.jsx';
 import { baseToolCopy, siteBrand, siteName, toolPageMetadata, validateToolCopy } from '../src/app/tool-copy.js';
 import { toolPages } from '../src/app/tool-pages.js';
 import { workspaceAccountMessages } from '../src/app/workspace-account-copy.js';
-import { canonicalToolHref, defaultWebLocale, latexPackageReportFilename, latexPackageReportLocales, publicLatexPath, toolHref, webLocale, webLocaleRequestCodes, webLocales } from '../src/app/web-locales.js';
+import { canonicalToolHref, defaultWebLocale, latexPackageReportFilename, latexPackageReportLocales, publicLatexPath, toolHref, webLocale, webLocaleRequestCodes, webLocales, webPreferenceKey } from '../src/app/web-locales.js';
 import { latexWorkbenchHeading, publicLatexAccountHref, publicLatexAccountLabel, publicLatexCopy } from '../src/latex/public-entry.js';
 import entryBrowserCopy from '../latex/entry-browser-copy.json' with { type: 'json' };
 import entryFailureCopy from '../latex/entry-failure-copy.json' with { type: 'json' };
@@ -77,7 +77,7 @@ export async function createLatexEntryBootstrap(accountPreview) {
   const codes = Object.fromEntries(webLocaleRequestCodes().map(code => [code, webLocale(code).id]));
   const recoveryFrom = siteRecoveryWorkbenchSource(accountPreview);
   const wordmark = JSON.parse(wordmarkSource);
-  const data = JSON.stringify({ locales: Object.fromEntries(entries), codes, siteBrand, recoveryFrom, themeKey: latexThemeKey, wordmark }).replaceAll('<', '\\u003c');
+  const data = JSON.stringify({ locales: Object.fromEntries(entries), codes, siteBrand, recoveryFrom, webPreferenceKey, themeKey: latexThemeKey, wordmark }).replaceAll('<', '\\u003c');
   const body = script.trim().replace(/\r\n?/gu, '\n') + '(' + data + ');';
   return {
     html: '<script id="latex-entry-bootstrap">' + body + '</script>',
@@ -454,7 +454,7 @@ export function publicToolPages({ accountPreview, publicAccount, loadLatexEntryB
       async handler(_options, bundle) {
         const root = bundle['index.html'];
         if (!root || typeof root.source !== 'string' || !root.source.includes('<!-- strata:metadata -->')) {
-          throw new Error('The compiled Strata HTML entry is missing its tool page template.');
+          throw new Error('The compiled FellowEra HTML entry is missing its tool page template.');
         }
         const template = root.source;
         const copies = new Map(await Promise.all(webLocales.map(async (locale) => [locale.id, await toolCopy(locale)])));

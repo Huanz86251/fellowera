@@ -336,7 +336,9 @@ function visualRanges(source, line, rows = sourceLines(source)) {
     const heading = headingRange(row, command, line);
     if (heading) return [heading];
   }
-  if (state?.[1] !== 'begin' && !/^\s*\\/.test(row.code.replace(encodedToken, ''))) {
+  // A previous PDF edit can wrap the very first word or the entire line.
+  // Let styleRuns verify the wrapper before offering another selection edit.
+  if (state?.[1] !== 'begin' && !/^\s*\\(?!text(?:bf|it)\{)/u.test(row.code.replace(encodedToken, ''))) {
     const title = scopedTitle(row);
     if (title) return [title];
     // End an editable paragraph before trailing index commands so a replacement preserves them.
@@ -489,10 +491,10 @@ function protectedProseParts(row, line, inheritedStyle) {
     // Keep escaped user characters within the editable range.
     if (name && flowEscapes.exec(row.code)) { tokens.lastIndex = flowEscapes.lastIndex; continue; }
     if (!addText(token.index)) return null;
-    if (raw === '{') {
+    if (raw === '{' || name === 'textbf' || name === 'textit') {
       // A previous PDF edit may have formatted only part of this sentence.
       // Reuse the same font parser as ordinary styling to keep it editable.
-      const group = texGroup(row.code, token.index);
+      const group = texGroup(row.code, name ? tokens.lastIndex : token.index);
       if (!group) return null;
       const runs = styleRuns(row.code.slice(token.index, group.to), row.start + token.index, inheritedStyle);
       if (!runs?.length || runs.length + parts.length > 96) return null;
@@ -837,7 +839,7 @@ function selectionPattern(selected, renderedApostrophe) {
   return escaped.join('(?:- ?)?');
 }
 
-const formattingStart = new RegExp('\\{((?:' + fontCommands + ')+) ', 'g');
+const formattingStart = new RegExp('\\{((?:' + fontCommands + ')+) |\\\\(textbf|textit)\\{', 'g');
 
 function styleRuns(raw, offset, inheritedStyle, depth = 0) {
   if (depth > 8) return null;
@@ -853,11 +855,11 @@ function styleRuns(raw, offset, inheritedStyle, depth = 0) {
   // unrelated command still makes the entire region ineligible.
   for (const match of raw.matchAll(formattingStart)) {
     if (match.index < previous) continue;
-    const group = texGroup(raw, match.index);
-    if (!group || !literal(match.index)) return null;
     const start = match.index + match[0].length;
+    const group = texGroup(raw, match[2] ? start - 1 : match.index);
+    if (!group || !literal(match.index)) return null;
     const body = raw.slice(start, group.end);
-    const style = currentStyle(match[1]);
+    const style = currentStyle(match[1] ?? (match[2] === 'textbf' ? weights.bold : shapes.italic));
     if (inheritedStyle) {
       for (const key of Object.keys(style)) style[key] ||= inheritedStyle[key];
     }
@@ -969,6 +971,10 @@ export function inlineFormat(raw, style) {
   if (style.size && (!Number.isFinite(size) || size < 6 || size > 48)) throw new Error('Enter a font size between 6 and 48 pt.');
   const sizeCommand = size ? '\\fontsize{' + size + 'pt}{' + +(size * 1.2).toFixed(2) + 'pt}\\selectfont' : '';
   const commands = [(families[style.family] || ''), (weights[style.weight] || ''), (shapes[style.shape] || ''), sizeCommand].join('');
+  // A single style can use a standard LaTeX argument. Use textit for
+  // explicit italic, since emph toggles back to upright in italic text.
+  if (commands === weights.bold) return '\\textbf{' + raw + '}';
+  if (commands === shapes.italic) return '\\textit{' + raw + '}';
   return commands ? '{' + commands + ' ' + raw + '}' : raw;
 }
 
@@ -1041,7 +1047,7 @@ export function assetInsertionAt(project, path, at, snippet, neededPackage) {
   return withPreamblePackages(project, { path, line, changes }, neededPackage);
 }
 
-export function preamblePackagePatch(project, neededPackage, { afterPackages = false, verifiedMissing = false } = {}) {
+export function preamblePackagePatch(project, neededPackage, { afterPackages = false, verifiedMissing = false, configuration = '' } = {}) {
   if (!neededPackage) return null;
   const main = project.files[project.main];
   const code = literalSource(main);
@@ -1060,7 +1066,7 @@ export function preamblePackagePatch(project, neededPackage, { afterPackages = f
   const preamble = code.slice(0, preambleEnd);
   const loaded = preamblePackages(preamble);
   const missing = neededPackage.split(',').filter((name) => verifiedMissing || !loaded.has(name));
-  if (!missing.length) return null;
+  if (!missing.length && !configuration) return null;
   if (classEnd === undefined) throw new Error('Add a document class before inserting the required package.');
   const rowBreak = main.indexOf('\n', classEnd);
   const rowEnd = rowBreak === -1 ? main.length : rowBreak;
@@ -1075,7 +1081,8 @@ export function preamblePackagePatch(project, neededPackage, { afterPackages = f
     const nextBreak = main.indexOf('\n', preambleEnd);
     const openingLineEnd = nextBreak === -1 ? lineStart - 1 : nextBreak;
     const newline = main[openingLineEnd - 1] === '\r' ? '\r\n' : '\n';
-    insert = (sharesLine ? newline : '') + '\\usepackage{' + missing.join(',') + '}' + newline;
+    insert = (sharesLine ? newline : '') + (missing.length ? '\\usepackage{' + missing.join(',') + '}' + newline : '') +
+      configuration.replaceAll('\n', newline);
   }
   return { patch: { from: begin, to: begin, insert }, packages: missing };
 }
@@ -1103,11 +1110,13 @@ export function figureCaptionSource(value, mode = 'text') {
   return source;
 }
 
+export const latexCaptionMarker = '  % FellowEra LaTeX caption';
+
 export function figureSource(relative, caption, label, width, { captionMode = 'text', fitPage = false } = {}) {
   const content = caption ? figureCaptionSource(caption, captionMode) : '';
   return ['\\begin{figure}[htbp]', '  \\centering',
     '  \\includegraphics[width=' + width + '\\linewidth' + (fitPage ? ',height=0.75\\textheight,keepaspectratio' : '') + ']{' + relative + '}',
-    content && captionMode === 'latex' ? '  % Strata LaTeX caption' : '',
+    content && captionMode === 'latex' ? latexCaptionMarker : '',
     content ? '  \\caption{' + content + '}' : '',
     label ? '  \\label{' + label + '}' : '', '\\end{figure}'].filter(Boolean).join('\n');
 }
@@ -1132,7 +1141,8 @@ function tableCells(row, fit) {
 }
 
 export function preparedTableRow(cells) {
-  return '  ' + cells.join(' & ') + ' \\\\';
+  // A leading bracket after a row break is otherwise parsed as row spacing.
+  return '  ' + (/^\s*\[/.test(cells[0]) ? '{}' : '') + cells.join(' & ') + ' \\\\';
 }
 
 export function tableRowSource(row, fit) {

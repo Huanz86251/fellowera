@@ -7,7 +7,7 @@ import { LanguagePicker } from './LanguagePicker.jsx';
 import { DiscoveryToolLinks } from './WorkspaceToolLinks.jsx';
 import { WorkspaceAccount } from './WorkspaceAccountEntry.jsx';
 import { publicAccountEnabled } from './workspaceAccount.js';
-import { siteBrand, siteName } from './tool-copy.js';
+import { siteBrand } from './tool-copy.js';
 import { isPublicPageAnchor } from './tool-pages.js';
 import { latexWorkbenchHref, toolHref } from './web-locales.js';
 
@@ -51,7 +51,7 @@ export function WorkspaceGuide({ close }) {
     [Workflow, t('绘图工作台', 'Diagram Studio'), t('新建或继续本地绘图。用「图形库」和「模板」添加图形，用「导入」添加图片、表格、tldraw (.tldr)、Excalidraw、Visio、diagrams.net、Markdown、Mermaid 或 GraphML 文件。在「从文字生成」粘贴 Markdown 提纲或 Mermaid 流程图。',
       'Start or resume a local drawing. Use Shapes and Templates for artwork. Import pictures, worksheet windows, tldraw (.tldr), Excalidraw, Visio, diagrams.net, Markdown, Mermaid or GraphML files. Paste a Markdown outline or Mermaid flowchart in Build from text.')],
     [ArrowUpFromLine, t('保存与导出绘图', 'Save and export drawings'), t('下载可编辑文件用于恢复工程。要继续在幻灯片里修改，就导出 PPTX。只需要插图时，可下载或复制透明 PNG。',
-      'Download an editable drawing to reopen it in Strata. Use PPTX for editable slides or a transparent PNG to insert as a picture.').replaceAll('Strata', siteName)],
+      'Download an editable drawing to reopen it in FellowEra. Use PPTX for editable slides or a transparent PNG to insert as a picture.')],
     [FileCode2, 'LaTeX', t('在新标签页打开。可用模板新建项目，整理源文件，在浏览器里编译并下载 PDF。',
       'Open in a separate tab to start from a template, manage your source files, compile in the browser and download the PDF.')],
   ];

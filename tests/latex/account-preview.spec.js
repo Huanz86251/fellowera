@@ -7224,7 +7224,7 @@ test('summarizes long proposal changes at the difference and expands each questi
     await expect(item.locator('.latex-source-change-after')).toContainText('30 min');
     await expect(item).not.toContainText(prefix);
   }
-  const chosen = dialog.getByRole('checkbox', { name: 'Accept change 2' });
+  const chosen = dialog.getByRole('checkbox', { name: 'Select change 2' });
   await expect(chosen).toBeEnabled();
   await chosen.check();
   await toggles.first().press('Enter');
@@ -7245,7 +7245,7 @@ test('summarizes long proposal changes at the difference and expands each questi
   await expect(rows.nth(1).locator('p')).toHaveJSProperty('textContent', questions[1]);
   await expect(button(rows.nth(2), 'Show more')).toHaveAttribute('aria-expanded', 'false');
   await expect(chosen).toBeChecked();
-  await expect(dialog.getByRole('checkbox', { name: 'Accept change 1' })).not.toBeChecked();
+  await expect(dialog.getByRole('checkbox', { name: 'Select change 1' })).not.toBeChecked();
 });
 
 test('opens an earlier AI proposal round without losing the current decision selections', async ({ page }) => {
@@ -7276,14 +7276,14 @@ test('opens an earlier AI proposal round without losing the current decision sel
   await button(review.getByRole('article').filter({ hasText: task.instructions }), 'Review proposal').click();
   const proposal = page.getByRole('dialog', { name: 'Review proposal', exact: true });
   await expect(proposal.getByText('Newest saved proposal.')).toBeVisible();
-  await proposal.getByRole('checkbox', { name: 'Accept change 1' }).check();
+  await proposal.getByRole('checkbox', { name: 'Select change 1' }).check();
   await button(proposal, 'View round 1').click();
   await expect(proposal.getByText('Original saved proposal.')).toBeVisible();
-  await expect(proposal.getByRole('checkbox', { name: 'Accept change 1' })).toHaveCount(0);
+  await expect(proposal.getByRole('checkbox', { name: 'Select change 1' })).toHaveCount(0);
   await expect(button(proposal, 'Apply selected changes')).toHaveCount(0);
   await button(proposal, 'View latest round').click();
   await expect(proposal.getByText('Newest saved proposal.')).toBeVisible();
-  await expect(proposal.getByRole('checkbox', { name: 'Accept change 1' })).toBeChecked();
+  await expect(proposal.getByRole('checkbox', { name: 'Select change 1' })).toBeChecked();
   expect(reads).toEqual([2, 1, 2]);
 });
 
@@ -7332,7 +7332,7 @@ test('keeps an open older proposal readable when new rounds arrive for the same 
   const proposal = page.getByRole('dialog', { name: 'Review proposal', exact: true });
   const originalComments = proposal.locator('details.latex-cloud-original-comments');
   await expect(proposal.getByText('Saved rationale for round 1.')).toBeVisible();
-  await expect(proposal.getByRole('checkbox', { name: 'Accept change 1' })).toBeEnabled();
+  await expect(proposal.getByRole('checkbox', { name: 'Select change 1' })).toBeEnabled();
   await originalComments.locator('summary').press('Enter');
   await expect(originalComments.getByText('Earlier cloud comment.', { exact: true })).toBeVisible();
   latest = 2;
@@ -7341,7 +7341,7 @@ test('keeps an open older proposal readable when new rounds arrive for the same 
   await expect(proposal.getByText('Saved rationale for round 1.')).toBeVisible();
   await expect(originalComments).toHaveAttribute('open', '');
   await expect(proposal.getByText('Review decision saved.', { exact: true })).toBeVisible();
-  await expect(proposal.getByRole('checkbox', { name: 'Accept change 1' })).toHaveCount(0);
+  await expect(proposal.getByRole('checkbox', { name: 'Select change 1' })).toHaveCount(0);
   await expect.poll(() => reads.slice()).toEqual(['1', '1']);
 
   await button(proposal, 'View latest round').click();
@@ -7357,7 +7357,7 @@ test('keeps an open older proposal readable when new rounds arrive for the same 
   expect(reads).toEqual(['1', '1', '2', '1']);
   await button(proposal, 'View latest round').click();
   await expect(proposal.getByText('Saved rationale for round 3.')).toBeVisible();
-  await expect(proposal.getByRole('checkbox', { name: 'Accept change 1' })).toBeEnabled();
+  await expect(proposal.getByRole('checkbox', { name: 'Select change 1' })).toBeEnabled();
   expect(reads).toEqual(['1', '1', '2', '1', '3']);
   accessLost = true;
   await notifyAiTask(1);
@@ -7394,8 +7394,8 @@ test('live review deselects only an edited target even when its original text st
   await button(review, 'AI tasks').click();
   await button(review, 'Review proposal').click();
   const dialog = page.getByRole('dialog', { name: 'Review proposal', exact: true });
-  const first = dialog.getByRole('checkbox', { name: 'Accept change 1', exact: true });
-  const second = dialog.getByRole('checkbox', { name: 'Accept change 2', exact: true });
+  const first = dialog.getByRole('checkbox', { name: 'Select change 1', exact: true });
+  const second = dialog.getByRole('checkbox', { name: 'Select change 2', exact: true });
   await first.check();
   await second.check();
   const insert = '% Earlier insertion\n';
@@ -7441,7 +7441,7 @@ test('live review deselects only an edited target even when its original text st
   await expect.poll(() => decisions.length ? decisions : confirm.isVisible()).toBe(true);
   expect(decisions).toEqual([]);
   await expect(dialog.getByText('The draft changed. These changes were unchecked automatically and will be declined if you confirm.')).toBeVisible();
-  await expect(dialog.getByText('1 to accept · 1 to decline')).toBeVisible();
+  await expect(dialog.getByText('1 selected · 1 will be declined on apply')).toBeVisible();
   await button(dialog, 'Cancel').press('Enter');
   await expect(apply).toBeFocused();
   await button(dialog, 'Review change 2').press('Enter');
@@ -7516,7 +7516,7 @@ test('reveals exact saved proposal source only on request while another file is 
   await button(review, 'Review proposal').click();
   const dialog = page.getByRole('dialog', { name: 'Review proposal', exact: true });
   const open = button(dialog, 'View saved source');
-  const accept = dialog.getByRole('checkbox', { name: 'Accept change 1', exact: true });
+  const accept = dialog.getByRole('checkbox', { name: 'Select change 1', exact: true });
   const cards = dialog.locator('.latex-cloud-proposal-changes > li');
   await expect(open).toBeEnabled();
   await expect(open).toHaveAttribute('aria-expanded', 'false');
@@ -7703,7 +7703,7 @@ test('opens exact proposal change text only from a verified saved baseline and k
   const open = button(review, 'Review proposal');
   const dialog = page.getByRole('dialog', { name: 'Review proposal', exact: true });
   const openChange = button(dialog, 'Open change 1 in source');
-  const accept = dialog.getByRole('checkbox', { name: 'Accept change 1', exact: true });
+  const accept = dialog.getByRole('checkbox', { name: 'Select change 1', exact: true });
   const cards = dialog.locator('.latex-cloud-proposal-changes > li');
   const original = cards.first().locator('.latex-source-change-before .latex-source-change-text');
   const context = cards.first().locator('.latex-proposal-context-line');
@@ -8044,8 +8044,8 @@ test('applies selected proposal changes with an exact decision receipt and compi
   const open = button(review, 'Review proposal');
   await open.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Review proposal', exact: true });
-  const acceptFirst = dialog.getByRole('checkbox', { name: 'Accept change 1', exact: true });
-  const acceptSecond = dialog.getByRole('checkbox', { name: 'Accept change 2', exact: true });
+  const acceptFirst = dialog.getByRole('checkbox', { name: 'Select change 1', exact: true });
+  const acceptSecond = dialog.getByRole('checkbox', { name: 'Select change 2', exact: true });
   const apply = button(dialog, 'Apply selected changes');
   const deselectConflicting = button(dialog, 'Deselect conflicting changes');
   await openProposalDetails(dialog);
@@ -8054,10 +8054,10 @@ test('applies selected proposal changes with an exact decision receipt and compi
   await expect(acceptFirst).not.toBeChecked();
   await acceptFirst.press('Space');
   await acceptSecond.check();
-  await expect(dialog.getByText('2 to accept · 0 to decline')).toBeVisible();
+  await expect(dialog.getByText('2 selected · 0 will be declined on apply')).toBeVisible();
   await apply.press('Enter');
   await expect(dialog.getByRole('alert')).toHaveText('Some selected changes conflict with the current source. Clear those changes before trying again.');
-  const conflicted = dialog.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: 'Accept change 2', exact: true }) });
+  const conflicted = dialog.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: 'Select change 2', exact: true }) });
   const marker = conflicted.getByText('Conflicts with the current source', { exact: true });
   await expect(marker).toBeVisible();
   await expect(acceptFirst).toBeChecked();
@@ -8069,7 +8069,7 @@ test('applies selected proposal changes with an exact decision receipt and compi
   await expect(acceptFirst).toBeChecked();
   await expect(acceptSecond).not.toBeChecked();
   await expect(marker).toBeVisible();
-  await expect(dialog.getByText('1 to accept · 1 to decline')).toBeVisible();
+  await expect(dialog.getByText('1 selected · 1 will be declined on apply')).toBeVisible();
   await expect(dialog.getByText('Conflicting changes are deselected. Review the remaining choices.', { exact: true })).toHaveAttribute('role', 'status');
   await expect(deselectConflicting).toHaveCount(0);
   await expect(apply).toBeEnabled();
@@ -8089,7 +8089,7 @@ test('applies selected proposal changes with an exact decision receipt and compi
   await button(dialog, 'Refresh proposal').click();
   await expect(acceptFirst).toBeChecked();
   await expect(acceptSecond).not.toBeChecked();
-  await expect(dialog.getByText('1 to accept · 1 to decline')).toBeVisible();
+  await expect(dialog.getByText('1 selected · 1 will be declined on apply')).toBeVisible();
   await apply.click();
   const retry = button(dialog, 'Retry saving decision');
   await expect(retry).toBeEnabled();
@@ -8222,7 +8222,7 @@ test('reverts an accepted proposal as a new cloud version and retries the same u
   const revert = button(dialog, 'Revert accepted changes');
   const confirm = button(dialog, 'Confirm reversal');
   const originalReceipt = dialog.getByRole('region', { name: 'Review decision' });
-  await dialog.getByRole('checkbox', { name: 'Accept change 1', exact: true }).check();
+  await dialog.getByRole('checkbox', { name: 'Select change 1', exact: true }).check();
   await button(dialog, 'Apply selected changes').click();
   await expect(originalReceipt).toContainText('Accepted changes were saved as cloud version 2.');
   await expect(source).toContainText(after);
@@ -8403,8 +8403,8 @@ test('reopens an all-declined proposal for a separate decision and retains the o
   const reopening = dialog.getByRole('region', { name: 'Reopening receipt', exact: true });
   const reopen = button(dialog, 'Reopen for review');
   const confirm = button(dialog, 'Confirm reopening');
-  const firstChange = dialog.getByRole('checkbox', { name: 'Accept change 1', exact: true });
-  const secondChange = dialog.getByRole('checkbox', { name: 'Accept change 2', exact: true });
+  const firstChange = dialog.getByRole('checkbox', { name: 'Select change 1', exact: true });
+  const secondChange = dialog.getByRole('checkbox', { name: 'Select change 2', exact: true });
   const viewOriginal = button(dialog, 'View round 1');
 
   await openProposal();
@@ -8496,7 +8496,7 @@ test('restores proposal choices and the exact manual decision retry after a veri
   });
 
   const dialog = page.getByRole('dialog', { name: 'Review proposal', exact: true });
-  const accept = dialog.getByRole('checkbox', { name: 'Accept change 1', exact: true });
+  const accept = dialog.getByRole('checkbox', { name: 'Select change 1', exact: true });
   const retry = button(dialog, 'Retry saving decision');
   const apply = button(dialog, 'Apply selected changes');
   async function openProposal() {
@@ -8598,7 +8598,7 @@ test('refreshes a rejected proposal retry after rejoining and saves only after a
   const open = button(review, 'Review proposal');
   await open.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Review proposal', exact: true });
-  const accept = dialog.getByRole('checkbox', { name: 'Accept change 1', exact: true });
+  const accept = dialog.getByRole('checkbox', { name: 'Select change 1', exact: true });
   const apply = button(dialog, 'Apply selected changes');
   const retry = button(dialog, 'Retry saving decision');
   const refresh = button(dialog, 'Refresh proposal');
@@ -8638,6 +8638,30 @@ test('refreshes a rejected proposal retry after rejoining and saves only after a
   await apply.press('Enter');
   await expect(dialog.getByRole('status').filter({ hasText: 'Accepted changes were saved as cloud version 2.' })).toBeVisible();
   expect(writes).toHaveLength(3);
+});
+
+test('identifies proposed references by new title, year and key instead of the shared insertion anchor', async ({ page }) => {
+  const quote = '@book{example, title={Original unrelated work}}';
+  const { review, openReview } = await cloudReviewDraftFixture(page, undefined, 2, {
+    files: { 'refs.bib': quote + '\n' }, threadQuotes: [quote, quote], threadPaths: ['refs.bib', 'refs.bib'],
+  });
+  const member = { id: 'm'.repeat(43), role: 'editor', displayName: 'Study author' };
+  const createdAt = '2026-11-26T08:14:00.000Z';
+  const tasks = ['Deep learning', 'Representation learning'].map((title, i) => ({
+    id: i + 1, revision: 1, threadIds: [i + 1], actor: { ...member, kind: 'ai', hostConnectionNumber: 1,
+      mcpClient: { name: 'Research assistant', kind: 'oauth' } },
+    createdAt, proposalSubmittedAt: createdAt, status: 'review', instructions: 'Background for the methods section.',
+    reference: { path: 'refs.bib', title, key: i ? 'LeCun2015-2' : 'LeCun2015', year: '2015' },
+  }));
+  await page.route('**/api/latex/projects/*/ai-tasks*', route => route.fulfill({ json: { member, tasks, hasMore: false } }));
+  await openReview();
+  await button(review, 'AI tasks').click();
+  for (const { reference } of tasks) {
+    const card = review.getByRole('article', { name: reference.title + ' (2015)', exact: true });
+    await expect(card.getByText(reference.key, { exact: true })).toBeVisible();
+    await expect(card.getByText('refs.bib', { exact: true })).toBeVisible();
+    await expect(card).not.toContainText(quote);
+  }
 });
 
 test('trial compiles only selected cloud changes while keeping the saved source and regular PDF', async ({ page }, testInfo) => {
@@ -8692,8 +8716,8 @@ test('trial compiles only selected cloud changes while keeping the saved source 
   await page.screenshot({ path: testInfo.outputPath('before-selecting-review-changes.png') });
   const trial = dialog.getByRole('region', { name: 'Trial compile selected changes' });
   const compileTrial = button(trial, 'Compile selected changes');
-  const first = dialog.getByRole('checkbox', { name: 'Accept change 1', exact: true });
-  const second = dialog.getByRole('checkbox', { name: 'Accept change 2', exact: true });
+  const first = dialog.getByRole('checkbox', { name: 'Select change 1', exact: true });
+  const second = dialog.getByRole('checkbox', { name: 'Select change 2', exact: true });
   const decline = button(dialog, 'Decline all changes');
   await expect(decline).not.toHaveClass(/\bprimary\b/u);
   await decline.press('Enter');
@@ -8703,6 +8727,7 @@ test('trial compiles only selected cloud changes while keeping the saved source 
   await cancelDecline.press('Enter');
   await expect(decline).toBeFocused();
   expect(writes).toEqual([]);
+  await expect(dialog.getByText('Select changes to preview. Nothing is saved until you apply them.')).toBeVisible();
   await expect(compileTrial).toHaveCount(0);
   await first.check();
   await expect(trial.getByText('Trial compile failed')).toHaveCount(0);
@@ -8759,6 +8784,7 @@ test('trial compiles only selected cloud changes while keeping the saved source 
   });
   await compileTrial.click();
   await expect(trial.getByText('Trial compile complete', { exact: true })).toBeVisible({ timeout: 80_000 });
+  await expect(dialog.locator('.latex-cloud-decision-actions').getByRole('status')).toContainText('Trial compile complete');
   const comparison = trial.getByRole('region', { name: 'PDF comparison before applying' });
   await expect(comparison).toBeVisible();
   await expect(comparison.locator('.latex-fit-pane[data-active=true] .latex-paper[data-rendered=true]').first()).toBeVisible();
@@ -8786,7 +8812,7 @@ test('trial compiles only selected cloud changes while keeping the saved source 
 
   const remote = publishProposalSource({ ...changes[1], after: '23' });
   await expect(page.locator('.cm-content')).toContainText('The mean loss is 23 units.');
-  const conflict = dialog.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: 'Accept change 2' }) });
+  const conflict = dialog.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: 'Select change 2' }) });
   await expect(conflict.getByRole('status')).toHaveText('The original text has changed in the live draft.');
   await expect(second).toBeDisabled();
   await expect(second).not.toBeChecked();
@@ -8862,7 +8888,7 @@ test('trial compiles selected changes from a signed saved version during peer ed
   await button(review, 'AI tasks').click();
   await button(review, 'Review proposal').click();
   const dialog = page.getByRole('dialog', { name: 'Review proposal', exact: true });
-  const select = dialog.getByRole('checkbox', { name: 'Accept change 1', exact: true });
+  const select = dialog.getByRole('checkbox', { name: 'Select change 1', exact: true });
   const trial = dialog.getByRole('region', { name: 'Trial compile selected changes' });
   const compile = button(trial, 'Compile selected changes');
   await select.check();
@@ -9034,7 +9060,7 @@ test('compiles the accepted saved version separately from a collaborator’s uns
   await button(review, 'AI tasks').click();
   await button(review, 'Review proposal').click();
   const dialog = page.getByRole('dialog', { name: 'Review proposal', exact: true });
-  await dialog.getByRole('checkbox', { name: 'Accept change 1', exact: true }).check();
+  await dialog.getByRole('checkbox', { name: 'Select change 1', exact: true }).check();
   await button(dialog, 'Apply selected changes').click();
   const build = dialog.getByRole('region', { name: 'Browser compilation', exact: true });
   const start = button(build, 'Compile saved version 2');
@@ -9346,7 +9372,7 @@ for (const scenario of ['exact trial', 'a separately compiled baseline', 'unrela
     await button(review, 'Review proposal').click();
     const dialog = page.getByRole('dialog', { name: 'Review proposal', exact: true });
     const trial = dialog.getByRole('region', { name: 'Trial compile selected changes' });
-    await dialog.getByRole('checkbox', { name: 'Accept change 1', exact: true }).check();
+    await dialog.getByRole('checkbox', { name: 'Select change 1', exact: true }).check();
     await button(trial, 'Compile selected changes').click();
     await expect(trial.getByText('Trial compile complete', { exact: true })).toBeVisible({ timeout: 80_000 });
     const trialPdf = await download('trial.pdf', () => button(trial, 'Download trial PDF').click());
@@ -9517,15 +9543,15 @@ test('compiles only the verified saved version of a confirmed proposal and retur
   const source = page.locator('.cm-content');
 
   const pdfJump = button(dialog, 'Jump to PDF').first();
-  await expect(dialog.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: 'Accept change 1', exact: true }) })
+  await expect(dialog.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: 'Select change 1', exact: true }) })
     .getByText('Line 3', { exact: true })).toBeVisible();
-  await expect(dialog.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: 'Accept change 2', exact: true }) })
+  await expect(dialog.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: 'Select change 2', exact: true }) })
     .getByText('Line 3', { exact: true })).toBeVisible();
   await pdfJump.click();
   await expect(page.locator('.latex-paper[data-page="1"] .latex-pdf-highlight').first()).toBeVisible();
   await expect(dialog).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('proposal-preview-location.png') });
-  await dialog.getByRole('checkbox', { name: 'Accept change 1', exact: true }).check();
+  await dialog.getByRole('checkbox', { name: 'Select change 1', exact: true }).check();
   await button(dialog, 'Apply selected changes').click();
   await expect(receipt.getByRole('status')).toHaveText('Accepted changes were saved as cloud version 2.');
   await expect(button(receipt, 'Open review thread 1')).toBeEnabled();
@@ -10257,7 +10283,7 @@ test('updates visible AI tasks from room notices and checks a collaborator’s d
     const open = button(record, 'Review proposal');
     await open.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Review proposal', exact: true });
-    await dialog.getByRole('checkbox', { name: 'Accept change 1', exact: true }).check();
+    await dialog.getByRole('checkbox', { name: 'Select change 1', exact: true }).check();
     await button(dialog, 'Apply selected changes').click();
     await expect.poll(() => writes.length).toBe(1);
     decision = { projectId: project.id, taskId: task.id, operationId: 'owner-decision', acceptedChangeIds: [], declinedChangeIds: [1],
@@ -10981,7 +11007,7 @@ test.describe('AI proposal on a short touch viewport', () => {
       await button(dialog, 'Show more').tap();
       await expect(dialog.locator('.latex-source-change-after .latex-source-change-text')).toHaveJSProperty('textContent', after);
       expect(await dialog.evaluate((element) => element.scrollWidth === element.clientWidth)).toBe(true);
-      const choice = dialog.getByRole('checkbox', { name: 'Accept change 1', exact: true });
+      const choice = dialog.getByRole('checkbox', { name: 'Select change 1', exact: true });
       await expect(choice).toBeEnabled();
       const choiceLabel = choice.locator('..');
       expect((await choiceLabel.boundingBox()).height).toBeGreaterThanOrEqual(44);
@@ -11134,7 +11160,7 @@ test('refreshes a comment author’s proposal decision after live access is remo
   await button(review, 'Review proposal').click();
   const desk = page.getByRole('dialog', { name: 'Review proposal', exact: true });
   await expect(desk.getByText('AI host reported client Synthetic MCP Client (1.0.0)', { exact: true })).toBeVisible();
-  const choice = desk.getByRole('checkbox', { name: 'Accept change 1' });
+  const choice = desk.getByRole('checkbox', { name: 'Select change 1' });
   await choice.check();
   const apply = button(desk, 'Apply selected changes');
   const confirm = button(desk, 'Confirm decision');
@@ -11184,7 +11210,7 @@ test('names the current owner when confirming a proposal for an editor’s task'
   await button(review, 'AI tasks').click();
   await button(review, 'Review proposal').click();
   const desk = page.getByRole('dialog', { name: 'Review proposal', exact: true });
-  const choice = desk.getByRole('checkbox', { name: 'Accept change 1', exact: true });
+  const choice = desk.getByRole('checkbox', { name: 'Select change 1', exact: true });
   await choice.check();
   const apply = button(desk, 'Apply selected changes');
   const attribution = desk.getByRole('status').filter({ hasText: 'Study editor started this task.' });

@@ -20,7 +20,7 @@ const idPattern = /^[a-zA-Z0-9_-]{1,160}$/u;
 const protocols = new Set(['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25']);
 const resultError = (code, message) => ({ error: { code, message } });
 const clientKeyMessage = 'The local review relay rejected the client key. Update STRATA_REVIEW_CLIENT_KEY and restart the MCP server.';
-const copyReviewRequestMessage = 'Use Copy review request in the paired Strata browser to get the current review ID.';
+const copyReviewRequestMessage = 'Use Copy review request in the paired FellowEra browser to get the current review ID.';
 const pausedMessage = 'Workspace access is paused. Resume the review before requesting or sending results.';
 const closingMessage = 'The local workspace review relay is closing.';
 
@@ -35,7 +35,7 @@ class RouteError extends Error {
 function originFor(value) {
   const origin = new URL(value);
   if (!['http:', 'https:'].includes(origin.protocol) || origin.username || origin.password || origin.origin !== value) {
-    throw new Error('Choose the exact HTTP or HTTPS origin of the Strata workspace.');
+    throw new Error('Choose the exact HTTP or HTTPS origin of the FellowEra workspace.');
   }
   return origin.origin;
 }
@@ -82,7 +82,7 @@ export async function startWorkspaceReview({ origin, port = 0 }) {
 
   function checkSession(now = Date.now()) {
     if (active && now - active.seen > browsersIdle) {
-      endSession('The review connection expired. Return to Strata, enter the browser pairing code and choose Grant access and connect. ' +
+      endSession('The review connection expired. Return to FellowEra, enter the browser pairing code and choose Grant access and connect. ' +
         copyReviewRequestMessage);
     }
     return active;
@@ -220,7 +220,7 @@ export async function startWorkspaceReview({ origin, port = 0 }) {
     if (request.method === 'GET' && path === '/healthz') return send(response, 200, { status: 'ready' });
     const browser = typeof path === 'string' && path.startsWith('/browser/');
     if (browser) {
-      if (request.headers.origin !== expectedOrigin) throw new RouteError(403, 'origin', 'Use the paired Strata origin.');
+      if (request.headers.origin !== expectedOrigin) throw new RouteError(403, 'origin', 'Use the paired FellowEra origin.');
       response.setHeader('Access-Control-Allow-Origin', expectedOrigin);
       response.setHeader('Vary', 'Origin');
       if (request.method === 'OPTIONS') {
@@ -326,15 +326,15 @@ async function mcp(endpoint, client, key) {
       if (response?.status !== 200 || (runId !== null && (typeof runId !== 'string' || !idPattern.test(runId)))) {
         throw new RouteError(-32011, 'relay-unavailable', 'The local review relay could not be reached. Start it and check the configured HTTP address.');
       }
-      let instructions = 'Pair a Strata browser review and supply the run ID from its Assistant pane.';
+      let instructions = 'Pair a FellowEra browser review and supply the run ID from its Assistant pane.';
       if (runId) {
         const guidance = state.paused === true ?
-          'Access was paused when this client connected. After the reader chooses Resume access in Strata, use this same connection to read the review brief.' :
+          'Access was paused when this client connected. After the reader chooses Resume access in FellowEra, use this same connection to read the review brief.' :
           'Review only explicitly granted materials. Read the review brief for the reader’s latest instructions. Submit each verified finding as it is ready and report brief progress when it helps the reader follow the review.';
         instructions = 'Use runId ' + runId + '. ' + guidance;
       }
       supportsStructuredContent = protocolVersion >= '2025-06-18';
-      return { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'Strata Workspace Review', version: '1.1.0' }, instructions };
+      return { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'FellowEra Workspace Review', version: '1.1.0' }, instructions };
     }
     if (method === 'ping') return {};
     if (method === 'tools/list') return { tools: supportsStructuredContent ? evidenceTools : legacyEvidenceTools };

@@ -15,6 +15,18 @@ test('keeps the localized entry compact and the complete workspace identical to 
     const file = fileURLToPath(new URL('../src/app/locales/' + id + '.json', import.meta.url));
     const full = await webCopyWithMessages(id, JSON.parse(await readFile(file, 'utf8')));
     assert.deepEqual(JSON.parse(await load(file + '?workspace')), full, id);
+    for (const key of [
+      'Checking project access…', 'Leave live room', 'Select change {number}',
+      'Select changes to preview. Nothing is saved until you apply them.',
+      '{accepted} selected · {declined} will be declined on apply',
+      'Trial compile complete', 'Apply as uncompiled draft', 'Edit PDF text',
+      'Click text in the PDF to edit it.', 'Extract text by page', 'Resume extraction',
+      'Extract PDF text page by page. Check equations against the original. For scans, use OCR on this device.',
+    ]) {
+      const translated = full.messages[key];
+      assert.ok(translated && translated !== key, id + ' missing ' + key);
+      assert.deepEqual(translated.match(/\{\w+\}/gu)?.sort(), key.match(/\{\w+\}/gu)?.sort(), id + ' placeholders in ' + key);
+    }
     const source = await load(file + '?entry');
     const entry = validateToolCopy(id, JSON.parse(source));
     assert.ok(gzipSync(source).length < 60_000, id + ' entry exceeds 60 KB');

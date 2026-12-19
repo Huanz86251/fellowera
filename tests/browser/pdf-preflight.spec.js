@@ -134,7 +134,7 @@ test('links a header without an ID across pages and keeps the selected cell and 
   await expect(dialog.getByText('Table headers verified', { exact: true })).toBeFocused();
   const saved = await figureDownload(button(dialog, 'Download PDF copy'), run, 'linked-headers-reader.pdf');
   const { records: [{ cells }] } = tableInventory(saved.pdf);
-  expect(cells[0].identityLabel).toBe('Strata table header 2');
+  expect(cells[0].identityLabel).toBe('FellowEra table header 2');
   expect(cells[4].headers.map(({ key }) => key)).toEqual([cells[0].identity, cells[1].identity]);
   expect(cells[6].headers).toEqual(cells[4].headers);
   expect(cells[5].headers.map(({ label }) => label)).toEqual(['route-header', 'period-header']);

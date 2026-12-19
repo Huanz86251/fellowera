@@ -218,6 +218,24 @@ test('defaults the unqualified LaTeX entry to English with a supported browser l
   await expect(page).toHaveURL(entry.href);
 });
 
+test('the neutral LaTeX URL follows the tool language while explicit links keep their own language', async ({ page, baseURL }) => {
+  await page.goto(new URL('json-viewer-en.html', baseURL).href);
+  const picker = page.locator('details.language-picker').first();
+  await picker.locator('summary').click();
+  await picker.getByRole('link', { name: '简体中文', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+  const neutral = new URL('latex/?view=receipt#heading', baseURL);
+  const explicit = new URL(neutral);
+  explicit.searchParams.set('lang', 'ar');
+  for (const [url, language, dir] of [[neutral, 'zh-CN', 'ltr'], [explicit, 'ar', 'rtl'], [neutral, 'zh-CN', 'ltr']]) {
+    await page.goto(url.href);
+    await expect(page.locator('.latex-template-dialog')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
+    await expect(page.locator('html')).toHaveAttribute('dir', dir);
+    await expect(page).toHaveURL(url.href);
+  }
+});
+
 test('uses German labels for project actions, source formatting and a named local version', async ({ page, baseURL }) => {
   await page.addInitScript(() => localStorage.setItem('strata.latex.editor-tour.v1', 'complete'));
   await page.goto(new URL('latex/?lang=de', baseURL).href);

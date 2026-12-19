@@ -187,7 +187,7 @@ function selectedChanges(inventory, changes) {
     if (!cell.canAssignIdentifier) throw new Error('The selected table header cannot receive an identifier.');
     if (!created.has(cell.path)) {
       let key;
-      do { key = tableStringBytes(PDFString.of(`Strata table header ${nextIdentifier++}`)); }
+      do { key = tableStringBytes(PDFString.of(`FellowEra table header ${nextIdentifier++}`)); }
       while (inventory.identifiers.ids.has(key));
       created.set(cell.path, { key, cell });
     }

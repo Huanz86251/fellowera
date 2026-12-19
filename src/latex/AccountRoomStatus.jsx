@@ -236,7 +236,7 @@ export default function AccountRoomStatus({ status, issue, retryState, cloud, wo
         if (compact) event.currentTarget.closest('dialog')?.close();
         leave();
       }}>
-      {t('离开', 'Leave')}
+      {t('离开协作', 'Leave live room')}
     </Button>
     {(showCloud || showRetry || showSourceDownload || recoveryReadOnly && openAccountProjects) && <div className="latex-account-cloud" data-cloud-save={showCloud ? cloudStatus : undefined}
       data-cloud-revision={showCloud ? cloud.revision : undefined}>

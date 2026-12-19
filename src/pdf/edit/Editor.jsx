@@ -6,7 +6,7 @@ import { pageBoxOf } from '@embedpdf/engine-core/public';
 import { createWorkerClient } from '../../data/client.js';
 import { copyText, downloadBlob, saveCopy, writeBlobToFile } from '../../shared/io.js';
 import { useLanguage } from '../../shared/locale.jsx';
-import { Button, Dialog, DownloadCopyNotice, IconButton, Loader, number, scrollItemIntoView, useFocusRequest } from '../../shared/ui.jsx';
+import { Button, Dialog, DownloadCopyNotice, IconButton, Loader, number, scrollItemIntoView, sizeLabel, useFocusRequest } from '../../shared/ui.jsx';
 import { usePdfRequest, usePdfValue } from '../usePdfValue.js';
 import { DeliveryDialog } from '../DeliveryDialog.jsx';
 import { ConfirmPdfDownload, PdfFileNotices } from '../PdfFileNotices.jsx';
@@ -2123,7 +2123,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
       if (mode === 'text') return editor.addFreeText(page, transform.pixelsToPage(pixels), {
         subtype: 'free-text', rotation, fontSize: text.size, fontFamily: text.family, contents: text.value,
         fontColor: text.color, strokeWidth: 0, print: true, opacity: text.watermark ? .24 : 1,
-        textAlign: text.watermark ? 'center' : text.align, subject: text.watermark ? 'Strata watermark' : undefined,
+        textAlign: text.watermark ? 'center' : text.align, subject: text.watermark ? 'FellowEra watermark' : undefined,
       }, automatic && !text.watermark);
       const annotations = currentPage().annotations;
       if (['image', 'table'].includes(mode)) return addStamp(annotations, box, rotation, asset);
@@ -4341,8 +4341,8 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
           </>}
           {canDownloadTextRevision && <>
             {lastEdit.textAdditions.some(({ cjkBytes }) => cjkBytes) && <p className="muted">
-              {t('字体嵌入', 'Embedded fonts')} · Noto CJK ≈ {formatNumber(Math.ceil(lastEdit.textAdditions.reduce(
-                (sum, value) => sum + (value.cjkBytes || 0), 0) / 1024))} KB
+              {t('字体嵌入', 'Embedded fonts')} · Noto CJK ≈ {sizeLabel(lastEdit.textAdditions.reduce(
+                (sum, value) => sum + (value.cjkBytes || 0), 0), locale)}
             </p>}
             <RevisionCopyAction busy={Boolean(busy)} download={() => downloadRevision('text')} />
           </>}

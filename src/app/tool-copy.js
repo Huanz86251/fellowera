@@ -134,7 +134,7 @@ export const shellMessages = [
   'Open PDF, Excel, CSV, JSON or JSONL. Find editing, search and download controls below the file heading.',
   'Start or resume a local drawing. Use Shapes and Templates for artwork. Import pictures, worksheet windows, tldraw (.tldr), Excalidraw, Visio, diagrams.net, Markdown, Mermaid or GraphML files. Paste a Markdown outline or Mermaid flowchart in Build from text.',
   'Save and export drawings',
-  'Download an editable drawing to reopen it in Strata. Use PPTX for editable slides or a transparent PNG to insert as a picture.',
+  'Download an editable drawing to reopen it in FellowEra. Use PPTX for editable slides or a transparent PNG to insert as a picture.',
   'Open in a separate tab to start from a template, manage your source files, compile in the browser and download the PDF.',
   '{count} pages', '{count} worksheet', '{count} worksheets', '{count} records', '{count} branches',
   'The reader could not load. You can try opening “{name}” again.', 'Download {name} first if you want to keep its edits.',

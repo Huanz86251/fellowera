@@ -4,14 +4,13 @@ import { Button, Dialog, DownloadCopyNotice, IconButton, Loader, Pagination, use
 import { copyText, downloadBlob } from '../shared/io.js';
 import { isCompositionKey } from '../shared/keyboard.js';
 import { useLanguage } from '../shared/locale.jsx';
-import { siteName } from '../shared/site-name.js';
 import { normalizeDecimal, normalizeDigits } from '../shared/locale-number.js';
 import { preserveTextBreaks, textareaText } from '../shared/textarea-text.js';
 import { address, bounds, cellText, columnName, coordinates, keyOf, readRange, worksheetCellTextIssue, worksheetCellTextLimit, worksheetDecimal } from './cells.js';
 import { worksheetPdfLimits, worksheetSourceEncodings } from './format.js';
 import { worksheetIssue } from './diagnostics.js';
 import { copyWorksheetCell } from './worksheet-clipboard.js';
-import { missingFormulaNotice } from './formula-notice.js';
+import { missingFormulaNotice } from '../shared/formula-notice.js';
 import { WorkbookFailure } from './WorkbookFeedback.jsx';
 import { SheetGrid, SheetSelectionSummary, segmentAt, segmentSize } from './SheetGrid.jsx';
 import './spreadsheet.css';
@@ -810,7 +809,7 @@ function ExportDialog({ encodingCopy, client, revision, sourceFormat, preset, se
       {error && <div className="error-text" role="alert"><WorkbookFailure error={error} action="save" /></div>}
       <div className="dialog-actions"><Button disabled={busy} onClick={close}>{t('取消', 'Cancel')}</Button>
         {isJson && <Button ref={openTrigger} disabled={!valid || busy} onClick={openExport}>{openAsLines ? t('按 JSONL 打开', 'Open as JSONL') :
-          t('在 Strata 中查看', 'Open in Strata').replaceAll('Strata', siteName)}</Button>}
+          t('在 FellowEra 中查看', 'Open in FellowEra')}</Button>}
         <Button disabled={!valid || busy} onClick={() => submit({ ...options, format: copyFormat, displayValues: true }, 'copy')}>
           {t('复制', 'Copy')} <bdi dir="ltr">({copyFormat.toUpperCase()})</bdi>
         </Button>

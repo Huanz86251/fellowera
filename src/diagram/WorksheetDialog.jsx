@@ -10,7 +10,7 @@ import { SheetPlot } from './SheetPlot.jsx';
 import { WorksheetSlides } from './WorksheetSlides.jsx';
 
 export function WorksheetDialog({ asset, item, refresh, source, close, apply, build, plot, download, available }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const client = useRef(null);
   const [sheets, setSheets] = useState(null);
   const [index, setIndex] = useState(item?.sheet ?? source?.sheet ?? 0);
@@ -91,7 +91,7 @@ export function WorksheetDialog({ asset, item, refresh, source, close, apply, bu
     title={refresh ? t('从工作表更新流程图', 'Update flowchart from worksheet') :
       flow ? t('从工作表生成流程图', 'Build flowchart from worksheet') : chart ? t('从工作表绘图', 'Plot worksheet data') :
       slides ? t('工作表转幻灯片', 'Worksheet to slides') : item ? t('选择显示区域', 'Choose a worksheet window') : t('导入工作表', 'Import worksheets')}
-    dismiss={slides ? backFromSlides : close} description={asset ? `${asset.name} · ${sizeLabel(asset.blob.size)}` : undefined}>
+    dismiss={slides ? backFromSlides : close} description={asset ? `${asset.name} · ${sizeLabel(asset.blob.size, locale)}` : undefined}>
     {mode !== 'table' && !page && (error ? <p className="error-text" role="alert">{error}</p> : <Loader>{t('正在读取工作表…', 'Reading the worksheet…')}</Loader>)}
     {flow && page && <SheetWorkflow page={page} client={client.current} index={index} sheet={sheets[index]} available={available} refresh={refresh}
       onBack={() => { setMode('table'); focusBuild(); }} onInsert={build} />}

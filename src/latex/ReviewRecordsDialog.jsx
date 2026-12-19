@@ -136,7 +136,7 @@ export function ReviewRecordsDialog({ session, project, unsaved, renameUnsaved, 
       const receipts = records.map((item) => ({
         id: item.id, name: item.name, time: item.time, status: item.status, text: recordText(item, t),
       }));
-      downloadBlob(await exportReviewRecordArchive(project.title, receipts, setArchiveProgress), 'strata-review-records.zip');
+      downloadBlob(await exportReviewRecordArchive(project.title, receipts, setArchiveProgress), 'fellowera-review-records.zip');
     } catch {
       setError(t('无法生成审阅记录 ZIP。', 'Could not create the review records ZIP.'));
     } finally { setPending(''); setArchiveProgress(null); }
@@ -183,7 +183,7 @@ export function ReviewRecordsDialog({ session, project, unsaved, renameUnsaved, 
         </Button>
         <Button icon={ArrowDownToLine} variant="primary" disabled={Boolean(pending) || naming} onClick={() => {
           const receipt = new Blob([recordText(entry, t)], { type: 'text/plain;charset=utf-8' });
-          downloadBlob(receipt, 'strata-review-' + entry.id + '.txt');
+          downloadBlob(receipt, 'fellowera-review-' + entry.id + '.txt');
         }}>{t('下载记录', 'Download record')}</Button>
       </div>
     </>)}

@@ -6,7 +6,7 @@ To rebuild, check out the pinned GlyphTeX commit with recursive submodules and r
 
 The distributed WebAssembly file is 3,667,511 bytes with SHA-256 6c4dc60f25e765a387ec0557a27eba8082bbdc20b03ad246dae8f452b65b8707.
 
-The optional index and companion-reference packs contain selected files from the hash-pinned Siglum 0.2.2 TeX Live 2026 release tl2026-0cc2592f50103429. Run `python -X utf8 tools/latex-index-packs.py public/engines/latex/glyphtex-0.1.6-sync2` in a Strata checkout that has fetched those pinned assets. The script checks the input hashes and prints each output checksum. The packages retain their existing licenses and their notices. [TeX Live sources and licensing](https://tug.org/texlive/copying.html) · [Exact upstream archives](https://github.com/SiglumProject/siglum/releases/tag/v0.2.2)
+The optional index and companion-reference packs contain selected files from the hash-pinned Siglum 0.2.2 TeX Live 2026 release tl2026-0cc2592f50103429. Run `python -X utf8 tools/latex-index-packs.py public/engines/latex/glyphtex-0.1.6-sync2` in a FellowEra checkout that has fetched those pinned assets. The script checks the input hashes and prints each output checksum. The packages retain their existing licenses and their notices. [TeX Live sources and licensing](https://tug.org/texlive/copying.html) · [Exact upstream archives](https://github.com/SiglumProject/siglum/releases/tag/v0.2.2)
 
 | Archive | Bytes | SHA-256 |
 | --- | ---: | --- |

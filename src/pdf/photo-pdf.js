@@ -9,7 +9,7 @@ import { keepPhotoRecognitionBounds } from './searchable-coverage.js';
 export class PhotoPdfWriter {
   static async create(options, title, base) {
     const pdf = await PDFDocument.create();
-    pdf.setTitle(String(title || 'Photos').slice(0, 200)); pdf.setCreator('Strata');
+    pdf.setTitle(String(title || 'Photos').slice(0, 200)); pdf.setCreator('FellowEra');
     return new PhotoPdfWriter(pdf, options, base);
   }
   constructor(pdf, options, base) { this.pdf = pdf; this.options = options; this.base = base; this.outline = []; this.bytes = 0; }

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowDownToLine, FileStack, Minimize2 } from 'lucide-react';
 import { saveCopy } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
-import { Button, DiagnosticDetails, Dialog, Loader, useFocusRequest } from '../shared/ui.jsx';
+import { Button, DiagnosticDetails, Dialog, Loader, sizeLabel, useFocusRequest } from '../shared/ui.jsx';
 import { BatchCompressionEntry } from './BatchCompressionEntry.jsx';
 import { balancedCompression, CompressionSettings, compressionComparisonLabels, compressionEdge, compressionProgressMessage, compressionSaving } from './CompressionSettings.jsx';
 import { DeliveryComparison } from './DeliveryComparison.jsx';
@@ -129,7 +129,7 @@ export function CompressionDialog({ filename, page, pages, source, reader, loadF
   // overrun must not round down to the same displayed size as the target.
   const factor = compressionSizeUnits[targetUnit];
   const amount = result && new Intl.NumberFormat(locale, { maximumFractionDigits: Math.log10(factor) }).format;
-  const displaySize = (bytes) => amount(bytes / factor) + ' ' + targetUnit;
+  const displaySize = (bytes) => result?.targetBytes ? amount(bytes / factor) + ' ' + targetUnit : sizeLabel(bytes, locale);
   const byteCount = result?.targetBytes && new Intl.NumberFormat(locale, { style: 'unit', unit: 'byte', unitDisplay: 'long' }).format;
   const exactSize = (bytes) => targetUnit === 'B' ? byteCount(bytes) : displaySize(bytes) + ' (' + byteCount(bytes) + ')';
   const targetSize = byteCount ? { limit: exactSize(result.targetBytes),
@@ -207,7 +207,7 @@ export function CompressionDialog({ filename, page, pages, source, reader, loadF
     <div className="dialog-actions">
       <Button onClick={close}>{t('关闭', 'Close')}</Button>
       <Button icon={FileStack} disabled={busy} onClick={openBatch}>{t('添加更多 PDF', 'Add more PDFs')}</Button>
-      {result?.compressed && !targetSize && <small className="muted"><bdi>{formatNumber(result.compressed.size)} B</bdi></small>}
+      {result?.compressed && !targetSize && <small className="muted"><bdi dir="ltr">{displaySize(result.compressed.size)}</bdi></small>}
       <Button icon={ArrowDownToLine} variant="primary" disabled={!ready || !result?.compressed || saving} onClick={download}>
         {t('下载压缩 PDF', 'Download compressed PDF')}</Button>
     </div>

@@ -425,6 +425,7 @@ test('reports a later oversized page, prepares an exact fitting archive, and reu
   await button(dialog, 'By file size').click();
   const limit = dialog.getByRole('textbox', { name: 'Maximum size per PDF' });
   const units = dialog.getByRole('combobox', { name: 'Unit' });
+  await expect(units).toHaveValue('MB');
   await units.selectOption('B');
   await limit.fill('20000');
   const downloads = [], extractionWorkers = [];

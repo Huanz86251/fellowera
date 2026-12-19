@@ -4,7 +4,7 @@ import test from 'node:test';
 import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } from '@zip.js/zip.js';
 import { webLocales } from '../src/app/web-locales.js';
 import { Workbook } from '../src/spreadsheet/book.js';
-import { missingFormulaNotice } from '../src/spreadsheet/formula-notice.js';
+import { missingFormulaNotice } from '../src/shared/formula-notice.js';
 import { makeExcel } from '../src/spreadsheet/ooxml.js';
 
 async function formulaFile(uncached) {

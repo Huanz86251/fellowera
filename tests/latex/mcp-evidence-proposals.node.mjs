@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -38,6 +38,17 @@ const calculation = { name: 'Relative increase', key: ['worksheet', 'difference'
     originalFormula: '=AVERAGE(B2:B8)', usedFormulaCache: true }, { id: 'C9', value: '0.387', exact: '0.387', unit: '' }],
   steps: [{ id: 'difference', op: 'subtract', args: ['B9', 'C9'], exact: '0.025', unit: '' },
     { id: 'relative', op: 'divide', args: ['difference', 'C9'], exact: '25/387', unit: '' }] };
+
+test('the HTML and downloadable MCP calculation examples agree and replay exactly', async () => {
+  const html = await readFile(new URL('../../latex-mcp/tools.html', import.meta.url), 'utf8');
+  const markdown = await readFile(new URL('../../public/media/fellowera-mcp-tools.md', import.meta.url), 'utf8');
+  const example = JSON.parse(markdown.match(/\x60{3}json\s+([\s\S]*?)\x60{3}/u)[1]);
+  const published = [...html.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/gu)]
+    .find(([, code]) => code.includes('"Mean difference"'));
+  assert.deepEqual(JSON.parse(published[1]), example);
+  const { data } = normalizeMcpEvidenceProposal({ ...base, kind: 'calculation', data: example });
+  assert.deepEqual(replayCarriedCalculation(data), { status: 'matched', display: '0.025' });
+});
 
 async function fixture(t, savedFiles = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'fellow-evidence-sidecar-'));

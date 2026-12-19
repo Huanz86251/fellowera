@@ -14,7 +14,7 @@ function HomeLanguageSuggestion({ locale }) {
   const hash = isDirectoryAnchor(locationHash.slice(1)) ? locationHash : '';
   return <div className="home-language-suggestion" role="region" aria-label="Language suggestion">
     <a href={toolHref(null, locale.id) + window.location.search + hash} lang={locale.tag} hrefLang={locale.searchTag}
-      onClick={rememberWebLanguageChoice}><bdi dir={locale.dir}>{locale.name}</bdi></a>
+      onClick={() => rememberWebLanguageChoice(locale.id)}><bdi dir={locale.dir}>{locale.name}</bdi></a>
     <IconButton icon={X} label="Dismiss language suggestion" onClick={(event) => {
       rememberWebLanguageChoice();
       setVisible(false);

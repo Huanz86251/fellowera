@@ -55,7 +55,7 @@ async function verifyReviewCopy(copy, name, perPage, noteCount, signal, assetBas
   try {
     await reader.info;
     const meta = await reader.metadata();
-    if (meta.evidenceArchive !== name) throw new Error('Strata could not recognize the prepared evidence archive.');
+    if (meta.evidenceArchive !== name) throw new Error('FellowEra could not recognize the prepared evidence archive.');
     const archive = await openEvidenceArchive(copy, reader, name, signal, assetBase);
     if (archive.records.length !== noteCount || !archive.originalIsCurrent) throw new Error('The prepared PDF has incomplete evidence records or revisions.');
     for (const { page, crop, marks, previous } of perPage) {
@@ -131,7 +131,7 @@ export async function prepareEvidencePdf({ file, pdf, target, notes, assetBase }
     const archive = makeEvidenceArchive(file, target, notes, pages.length);
     if (archive.size > evidenceArchiveBytes) throw new Error('This evidence PDF can carry up to 512 KiB of review notes. Choose fewer notes for this copy.');
     const ops = perPage.flatMap(({ ref, marks }) => marks.map((data) => ({ type: 'annotations.create', page: ref, data })));
-    ops.push(...attachmentAddOps([{ name: archive.name, file: archive, description: 'Strata manuscript evidence' }]),
+    ops.push(...attachmentAddOps([{ name: archive.name, file: archive, description: 'FellowEra manuscript evidence' }]),
       { type: 'metadata.updateCustom', patch: { [evidenceArchiveKey]: archive.name } });
     await cancellable(doc.apply({ ops }), signal);
     const bytes = await cancellable(doc.download({ mode: 'incremental' }), signal);

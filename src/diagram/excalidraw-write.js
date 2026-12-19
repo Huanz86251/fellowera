@@ -154,7 +154,7 @@ export function excalidrawDocument(board, panels, pictures, signal, assets = new
   }
   const elements = [...seen.values()];
   for (const frame of frames) elements.push(element('frame-' + frame.id, 'frame', frame, { name: frame.name }));
-  return { type: 'excalidraw', version: 2, source: 'Strata', elements, appState: {
+  return { type: 'excalidraw', version: 2, source: 'FellowEra', elements, appState: {
     viewBackgroundColor: '#ffffff', gridSize: 20, gridStep: 5, gridModeEnabled: false,
   }, files };
 }

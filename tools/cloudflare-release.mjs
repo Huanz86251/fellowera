@@ -8,6 +8,7 @@ import { pipeline } from 'node:stream/promises';
 import { parseArgs } from 'node:util';
 import { constants as brotli, createBrotliCompress, createGzip } from 'node:zlib';
 import { decodeHTMLAttribute } from 'entities';
+import { notFoundPage } from './not-found-page.mjs';
 import { learningPaths } from '../src/latex/lesson-slugs.js';
 import { publicInfoPaths } from '../src/app/privacy-policy.js';
 import { toolPages } from '../src/app/tool-pages.js';
@@ -46,9 +47,6 @@ const fingerprintDirectories = ['assets/', 'latex/runtime/workers/', 'latex-pilo
 const pilotEntryRedirects = '/latex-pilot/ /latex-pilot/index.html 200\n/latex-pilot /latex-pilot/ 308\n/latex-pilot/index.html /latex-pilot/ 308\n';
 const pilotEntryHeaders = '/latex-pilot/\n  X-Robots-Tag: noindex\n  Cache-Control: private, no-store, no-transform\n' +
   '  Referrer-Policy: no-referrer\n/latex-pilot/version.json\n  X-Robots-Tag: noindex\n  Cache-Control: private, no-store\n';
-const notFoundPage = '<!doctype html>\n<html lang="en">\n<meta charset="utf-8">\n' +
-  '<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="robots" content="noindex">\n' +
-  '<title>Page not found</title>\n<main><h1>Page not found</h1><p><a href="/">All tools</a></p></main>\n';
 const viteFingerprint = /^(?:assets\/[\w.-]+-[\w-]{8}\.(?:js|css|wasm(?:\.gz)?|woff2?|ttf)|latex\/runtime\/workers\/[\w.-]+\.worker-[\w-]{8}\.js)$/u;
 const versionedStaticPath = (path) => viteFingerprint.test(path) || runtimePublicFontAssets.has(path) || busyTexStaticPath.test(path);
 const busyTexPublishPath = `latex/runtime/releases/${runtimeRelease}/${busyTexWasmPin.path}`;
@@ -513,7 +511,7 @@ export async function prepareCloudflareRelease(input, output, bucket, priorManif
       staticFiles++;
     }
     paths.sort();
-    if (needsNotFoundPage) await writeFile(join(target, 'assets/404.html'), notFoundPage, { flag: 'wx' });
+    if (needsNotFoundPage) await writeFile(join(target, 'assets/404.html'), notFoundPage(), { flag: 'wx' });
     for (const { path, component } of versions) {
       await writeFile(join(target, 'assets', path), JSON.stringify({ commit: sourceRevision, component }) + '\n', { flag: 'wx' });
     }

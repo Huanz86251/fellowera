@@ -15,8 +15,8 @@ const blocked = {
 
 export function runningLabelProblem(t, result, formatNumber = number) {
   if (result.status === 'position-occupied') return t(
-    '第 {page} 页的这处位置已有 Strata 标记。请选择其他位置或调整边距。',
-    'This position on page {page} already has a Strata label. Choose another position or adjust the margins.', { page: formatNumber(result.page) });
+    '第 {page} 页的这处位置已有 FellowEra 标记。请选择其他位置或调整边距。',
+    'This position on page {page} already has a FellowEra label. Choose another position or adjust the margins.', { page: formatNumber(result.page) });
   return labelFileProblem(t, result);
 }
 

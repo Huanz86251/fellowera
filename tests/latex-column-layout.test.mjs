@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { webLocales } from '../src/app/web-locales.js';
 import { columnLayoutCopy } from '../src/latex/columnLayoutCopy.js';
 import {
-  columnBlockProblem, columnFitPlan, columnLayoutSource, generatedColumnLayout, splitColumnText,
+  columnBlockProblem, columnFitPlan, columnLayoutAnchors, columnLayoutSource, generatedColumnLayout, splitColumnText,
 } from '../src/latex/columnLayout.js';
 
 const text = (value) => ({ mode: 'text', value });
@@ -54,6 +54,21 @@ test('reopens a broken saved block for repair but never auto-fits it', () => {
   assert.throws(() => columnLayoutSource(opened), /figure/);
   const issue = { type: 'width', box: { anchor } };
   assert.equal(columnFitPlan({ main: path, files }, [issue], issue), null);
+});
+
+test('reads older layout markers without changing author text, offsets or PDF anchors', () => {
+  const path = 'main.tex';
+  const blocks = [text('Strata survey'), text('Data'), text('West'), text('East')];
+  const current = columnLayoutSource({ ...layout(blocks[1]), blocks });
+  assert.ok(current.startsWith('% FellowEra content layout\n'));
+  const old = current.replaceAll('FellowEra', 'Strata').replaceAll('\n', '\r\n');
+  const files = { [path]: 'Introduction.\r\n' + old + '\r\nResult.' };
+  const record = generatedColumnLayout(files, { path, line: 2 });
+  assert.equal(files[path].slice(record.from, record.to), old);
+  assert.equal(columnLayoutSource(record), current);
+  assert.equal(columnLayoutAnchors(files).size, 4);
+  assert.equal(generatedColumnLayout({ [path]: old.replace('% End Strata content layout', '% End FellowEra content layout') },
+    { path, line: 1 }), null);
 });
 
 test('splitting at the cursor preserves both columns and never overwrites a hidden draft', () => {

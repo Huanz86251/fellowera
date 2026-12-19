@@ -499,7 +499,7 @@ function runLuaLatex(Module, sourcePath) {
       "                        }\n                        workerProgress('compile', 'Building bibliography…');"],
   );
   for (const [before, after, occurrences = 1] of changes) {
-    if (source.split(before).length !== occurrences + 1) throw new Error('Recheck the Strata compiler patches against this Siglum release.');
+    if (source.split(before).length !== occurrences + 1) throw new Error('Recheck the FellowEra compiler patches against this Siglum release.');
     source = source.replaceAll(before, () => after);
   }
   if (preservesGeneratedBibliography) source += '\n' + generatedBibtexInputs.toString() + '\n';

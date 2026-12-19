@@ -126,7 +126,7 @@ test('reviews and reverts a first bibliography entry without accepting a filled 
   const { cloud, doc, owner, editor, personal, savedFile, storedCounts, decide, room } = fixture(t, { bibliography: '' });
   const bibliography = 'library.bib';
   const bibtex = '@article{baikal2026, title={A quiet lake calibration}, author={Ada Shore}, year={2026}}';
-  const input = { operationId: 'first-library-entry', expectedRevision: 1, bibtex };
+  const input = { operationId: 'first-library-entry', expectedRevision: 1, bibtex, rationale: 'Compare the background reading.' };
   const credential = personal(editor, ['source', 'propose'], 'Reference editor').token;
   const submit = change => cloud.mcpPersonalTokens.authenticate(credential, current => {
     const scope = cloud.mcpProjectContext(current, projectId, 'source');
@@ -137,6 +137,8 @@ test('reviews and reverts a first bibliography entry without accepting a filled 
   const { receipt, changed } = submit(input);
   assert.ok(changed);
   assert.equal(receipt.key, 'baikal2026');
+  assert.equal(cloud.readAiTaskProposal(owner.principal, projectId, receipt.taskId).proposal.rationale, input.rationale);
+  assert.throws(() => submit({ ...input, rationale: 'A different reason.' }), { code: 'operation-conflict' });
   assert.equal(receipt.baseRevision, 1);
   assert.deepEqual(submit(input), { receipt, changed: false });
   assert.deepEqual(savedFile(bibliography), { revision: 1, source: '' });
@@ -280,6 +282,66 @@ test('an authorized editor asks to fix a compile error, then a human reviews the
   assert.deepEqual(storedCounts(), { threadEvents: 2, tasks: 2, proposals: 2, decisions: 2, writerNumbers: 2, snapshots: 2 });
 });
 
+test('pending DOI proposals reserve keys across bibliographies and release declined entries', t => {
+  const old = '@book{example, title={Completely unrelated saved entry}}\n@misc{note, title={Extra context for a stable end anchor}}\n';
+  const { cloud, editor, owner, personal, savedFile, storedCounts, decide, room } = fixture(t, {
+    bibliography: old, extraBibliography: '@book{prior, title={Earlier work}, ids={LeCun2015-2}}\n',
+  });
+  const token = personal(editor, ['source', 'propose'], 'Citation assistant').token;
+  const submit = input => cloud.mcpPersonalTokens.authenticate(token, current => {
+    const scope = cloud.mcpProjectContext(current, projectId, 'propose');
+    return cloud.suggestMcpReference(scope, input, { grantId: current.grantId, kind: 'personal', name: current.name,
+      displayName: editor.displayName });
+  }, true);
+  const entry = (n, bibPath = 'library.bib') => ({
+    operationId: 'candidate-' + n, expectedRevision: 1, bibPath, doi: '10.1234/article-' + n,
+    bibtex: '@article{LeCun2015, title={{Learning \\& perception ' + n + '}}, year=2015, doi={10.1234/article-' + n + '}}',
+  });
+  assert.throws(() => submit({ ...entry(1), rationale: '   ' }), { code: 'reference-input' });
+  assert.throws(() => submit({ ...entry(1), rationale: 'x'.repeat(2001) }), { code: 'reference-input' });
+  const first = submit(entry(1));
+  assert.equal(first.receipt.key, 'LeCun2015');
+  assert.deepEqual(submit(entry(1)), { ...first, changed: false });
+  assert.throws(() => submit({ ...entry(1), rationale: 'Review this bibliography entry.' }), { code: 'operation-conflict' });
+  const before = storedCounts();
+  assert.throws(() => submit({ ...entry(1, 'supplement.bib'), operationId: 'duplicate-doi', doi: undefined }), {
+    code: 'reference-entry-pending',
+  });
+  assert.deepEqual(storedCounts(), before);
+  const second = submit(entry(2, 'supplement.bib'));
+  assert.equal(second.receipt.key, 'LeCun2015-3');
+  const third = submit(entry(3));
+  assert.equal(third.receipt.key, 'LeCun2015-4');
+  const { tasks } = cloud.readAiTasks(owner.principal, projectId, 0, owner.displayName, null, { verifiedCheckpoint: true });
+  assert.deepEqual(tasks.map(({ reference }) => reference.title), [
+    'Learning & perception 1', 'Learning & perception 2', 'Learning & perception 3',
+  ]);
+  const proposal = cloud.readAiTaskProposal(owner.principal, projectId, third.receipt.taskId).proposal;
+  assert.equal(proposal.changes[0].to, old.length);
+  assert.ok(!proposal.changes[0].before.includes('example'));
+  assert.equal(savedFile('library.bib').source, old);
+  decide(first.receipt.taskId, false, 'decline-first');
+  const resubmitted = submit({ ...entry(1), operationId: 'resubmit-first' });
+  assert.equal(resubmitted.receipt.key, 'LeCun2015');
+  assert.deepEqual(submit(entry(3)), { ...third, changed: false });
+  const temporary = submit(entry(4));
+  const decision = decide(temporary.receipt.taskId, true, 'accept-temporary');
+  const revert = cloud.reverseAiTaskProposal(owner.principal, projectId, temporary.receipt.taskId, 'revert-temporary', {
+    type: 'revert', round: 1, decisionOperationId: decision.operationId, expectedRevision: 2, roomEpoch,
+  }, owner.displayName, room);
+  revert.publish();
+  assert.equal(savedFile('library.bib').source, old);
+  decide(third.receipt.taskId, true, 'accept-third');
+  assert.ok(savedFile('library.bib').source.includes('LeCun2015-4'));
+  decide(second.receipt.taskId, true, 'accept-second');
+  assert.ok(savedFile('supplement.bib').source.includes('LeCun2015-3'));
+  decide(resubmitted.receipt.taskId, true, 'accept-first-again');
+  const saved = savedFile('library.bib').source;
+  assert.ok(saved.includes('LeCun2015-4,') && saved.includes('LeCun2015,'));
+  assert.throws(() => submit({ ...entry(3), expectedRevision: savedFile().revision, operationId: 'duplicate-saved' }),
+    { code: 'reference-entry-duplicate' });
+});
+
 test('verifies a requested DOI outside the write transaction and replays the stored bibliography suggestion', { timeout: 15_000 }, async t => {
   const oldBib = '@article{basin2026,\r\n  title={Calibration Baseline},\r\n  year={2026}\r\n}\r\n';
   const extraBibliography = '@misc{appendix2026, title={Supplementary calibration}}\n';
@@ -329,7 +391,8 @@ test('verifies a requested DOI outside the write transaction and replays the sto
   const first = await connect(active.token);
   const next = await connect(oauth(editor, true));
   assert.ok((await next.listTools()).tools.some(tool => tool.name === 'add_reference'));
-  const args = { expectedRevision: 1, operationId: 'create-cited-ref', bibPath: 'library.bib', doi };
+  const args = { expectedRevision: 1, operationId: 'create-cited-ref', bibPath: 'library.bib', doi,
+    rationale: 'The instrument calibration is described in this article.' };
   const call = (client, changes) => client.callTool({ name: 'add_reference', arguments: { ...args, ...changes } });
   const empty = storedCounts();
   const wrongProject = await call(next, { projectId: neighborId });
@@ -357,7 +420,16 @@ test('verifies a requested DOI outside the write transaction and replays the sto
   assert.equal(received.isError, undefined);
   const receipt = received.structuredContent;
   assert.equal(receipt.baseRevision, 1);
-  assert.match(receipt.key, /^[A-Za-z][A-Za-z0-9_.:+-]+$/u);
+  assert.equal(receipt.key, 'Basin2026-2');
+  assert.deepEqual((await call(next, { doi: doi.toUpperCase() })).structuredContent, receipt);
+  assert.equal((await call(next, { rationale: 'Revised reason' })).structuredContent.error, 'operation-conflict');
+  assert.equal((await call(next, { operationId: 'already-proposed' })).structuredContent.error, 'reference-entry-pending');
+  assert.equal(lookups, 2);
+  const { tasks } = cloud.readAiTasks(owner.principal, projectId, 0, owner.displayName, null, { verifiedCheckpoint: true });
+  assert.equal(tasks[0].instructions, args.rationale);
+  assert.deepEqual(tasks[0].reference, { path: 'library.bib', key: receipt.key, title: 'Instrument drift and response', year: '2026' });
+  assert.equal(JSON.stringify(tasks).includes('referenceAddition'), false);
+  assert.equal(cloud.readAiTasks(owner.principal, projectId, 0, owner.displayName, null).tasks[0].reference, undefined);
   const proposal = cloud.readAiTaskProposal(owner.principal, projectId, receipt.taskId).proposal;
   assert.equal(proposal.changes.length, 1);
   assert.match(proposal.changes[0].after, /Instrument drift and response/u);
@@ -654,4 +726,81 @@ test('attributes stored suggestion roots in verified member and approved comment
   for (const value of ['assistantSuggestion', 'Registered Survey CLI', 'hostConnectionNumber', 'submittingGrant',
     older.submittedBy.id, editor.principal.accountId]) assert.ok(!publicDiscussion.includes(value));
   assert.deepEqual(savedFile(), { revision: 1, source: rawSource });
+});
+
+test('a second MCP client reads the full authorized round while threadId only filters discussion', async t => {
+  const { cloud, database, owner, editor, viewer, oauth, personal, decide } = fixture(t);
+  const { sdk: writer } = await suggestionClient(t, database, oauth(editor, true, true));
+  const { sdk: reviewer } = await suggestionClient(t, database, personal(viewer, ['review'], 'Peer reviewer').token);
+  const { sdk: other } = await suggestionClient(t, database, personal(viewer, ['source'], 'Source only').token);
+  const changes = [
+    { path, quote: rawQuote, replacement: fixedQuote },
+    { path: alternatePath, quote: longQuote + '\r\nReference calibration.', replacement: '修订值 🌊' },
+  ];
+  const receipt = await writer.callTool({ name: 'suggest', arguments: {
+    projectId, operationId: 'compare-two-files', expectedRevision: 1, rationale: 'Align the measurements.', changes,
+  } });
+  assert.equal(receipt.isError, undefined);
+  const { taskId, threadIds } = receipt.structuredContent;
+  for (const threadId of threadIds) {
+    cloud.commitReviewAction(owner.principal, projectId, 'reply-' + threadId,
+      { type: 'reply', threadId, expectedAiAccessEventId: threadId, body: 'Check this measurement.' }, owner.displayName);
+  }
+  const selection = { projectId, taskId, round: 1, threadId: threadIds[0] };
+  const read = (sdk, expectedRevision) => sdk.callTool({ name: 'get_task', arguments: { ...selection, expectedRevision } });
+  const tools = (await reviewer.listTools()).tools;
+  assert.match(tools.find(tool => tool.name === 'get_task').description, /proposal\.changes/u);
+  assert.equal((await other.listTools()).tools.some(tool => tool.name === 'get_task'), false);
+  const denied = await read(other, 1);
+  assert.equal(denied.isError, true);
+  assert.ok(!JSON.stringify(denied).includes(changes[1].replacement));
+  const pending = await read(reviewer, 1);
+  assert.equal(pending.isError, undefined);
+  assert.deepEqual(pending.structuredContent.discussion.map(entry => entry.threadId), [threadIds[0]]);
+  assert.deepEqual(pending.structuredContent.proposal.changes, changes.map(({ path, quote, replacement }, index) => ({
+    changeId: index + 1, threadId: threadIds[index], path, fromLine: index ? 2 : 3, toLine: 3,
+    before: quote, after: replacement, status: 'pending',
+  })));
+  assert.deepEqual(JSON.parse(pending.content[0].text), pending.structuredContent);
+  const ahead = await read(reviewer, 2);
+  assert.deepEqual(ahead.structuredContent, { error: 'revision-conflict', currentRevision: 1 });
+  assert.match(JSON.parse(ahead.content[0].text).message, /revision 2 is newer .* revision 1/u);
+  decide(taskId, true, 'adopt-main-change');
+  const stale = await read(reviewer, 1);
+  assert.deepEqual(stale.structuredContent, { error: 'revision-conflict', currentRevision: 2 });
+  assert.match(JSON.parse(stale.content[0].text).message, /revision 1 is older .* revision 2/u);
+  const decided = (await read(reviewer, 2)).structuredContent;
+  assert.deepEqual(decided.proposal.changes.map(item => item.status), ['accepted', 'declined']);
+  assert.equal(decided.proposal.changes[0].before, rawQuote);
+  assert.equal(decided.commentResolution, 'independent');
+  const thread = await writer.callTool({ name: 'get_comment', arguments: { projectId, id: threadIds[0] } });
+  assert.equal(thread.structuredContent.comment.status, 'open');
+  assert.ok(!JSON.stringify(thread.structuredContent).includes(changes[1].replacement));
+  cloud.writeProjectFileVisibility(owner.principal, projectId, { path: alternatePath, visible: false, revision: 2, epoch: 0 });
+  for (const expected of [1, 2]) {
+    const hidden = await read(reviewer, expected);
+    assert.equal(hidden.structuredContent.error, 'access-denied');
+    assert.ok(!JSON.stringify(hidden).includes(changes[1].replacement));
+  }
+});
+
+test('a visible discussion of an empty bibliography cannot reveal an entry after the library is hidden', async t => {
+  const { cloud, database, owner, editor, personal } = fixture(t, { bibliography: '' });
+  const token = personal(editor, ['source', 'propose', 'review'], 'Library editor').token;
+  const { sdk } = await suggestionClient(t, database, token);
+  const bibtex = '@article{hidden2026, title={Hidden measurements}, author={Ada Shore}, year={2026}}';
+  const submitted = await sdk.callTool({ name: 'add_reference', arguments: {
+    projectId, operationId: 'first-entry-review', expectedRevision: 1, bibtex,
+  } });
+  assert.equal(submitted.isError, undefined);
+  const { taskId } = submitted.structuredContent;
+  const read = async () => (await sdk.callTool({ name: 'get_task', arguments: { projectId, taskId } })).structuredContent;
+  assert.equal((await read()).proposal.changes[0].after, bibtex + '\n');
+  cloud.writeProjectFileVisibility(owner.principal, projectId, { path: 'library.bib', visible: false, revision: 1, epoch: 0 });
+  const hidden = await read();
+  assert.equal(hidden.proposal.changesRestricted, true);
+  assert.equal(hidden.proposal.changes, undefined);
+  assert.ok(!JSON.stringify(hidden).includes('Hidden measurements'));
+  cloud.writeProjectFileVisibility(owner.principal, projectId, { path: 'library.bib', visible: true, revision: 1, epoch: 1 });
+  assert.equal((await read()).proposal.changes[0].after, bibtex + '\n');
 });

@@ -42,7 +42,7 @@ function fitsBatch(rows, id, result) {
 }
 
 function ResponseFiles({ rows, active, busy, limitReached, add, move, include, remove, inspect, unlocking, unlock, password, prompt, drag, dropRow }) {
-  const { t, formatNumber } = useLanguage();
+  const { t, formatNumber, locale } = useLanguage();
   const input = useRef(null);
   return <>
     <div className="response-intake" onDragOver={(event) => {
@@ -67,7 +67,7 @@ function ResponseFiles({ rows, active, busy, limitReached, add, move, include, r
         }} onDrop={(event) => dropRow(event, position)}>
         <div className="response-file-info">
           <strong dir="auto">{row.name}</strong>
-          <span className="muted">{row.file ? sizeLabel(row.file.size) : t('当前 PDF', 'Current PDF')}</span>
+          <span className="muted">{row.file ? sizeLabel(row.file.size, locale) : t('当前 PDF', 'Current PDF')}</span>
           {active?.id === row.id ? <span className="response-file-state working">{t('正在读取', 'Reading')}</span> : row.result?.values ?
             <span className="response-file-state ready">{t('{count} 个已填值', '{count} filled', { count: formatNumber(row.result.answered) })}</span> :
             <span className={'response-file-state' + (row.result?.issue ? ' problem' : '')}>

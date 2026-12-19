@@ -99,7 +99,7 @@ async function prepareField(doc, snapshot, target, signal) {
   if (!page) throw new Error('field');
   const layout = target.placement;
   const widgets = layout ? [{ ...layout, page: page.ref }] : [];
-  const { field } = await cancellable(doc.forms.create({ kind: 'signature', name: 'StrataSignature-' + crypto.randomUUID(), widgets }), signal);
+  const { field } = await cancellable(doc.forms.create({ kind: 'signature', name: 'FellowEraSignature-' + crypto.randomUUID(), widgets }), signal);
   return { field: field.ref, size: layout ? { ...layout.box, rotation: layout.rotation } : null };
 }
 
@@ -124,7 +124,7 @@ export async function signCertificateCopy(editor, source, target, identity, opti
         doc.security.allows('doc.sign') && doc.security.allows('doc.forms.modify');
     }, signal);
     if (allowed && target.kind === 'new') {
-      const name = 'StrataSignature-' + crypto.randomUUID();
+      const name = 'FellowEraSignature-' + crypto.randomUUID();
       const prepared = await appendCertificateField(input, target, name).catch(() => null);
       signal.throwIfAborted();
       if (prepared) {

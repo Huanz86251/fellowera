@@ -44,7 +44,7 @@ Use the returned `revision` as `expectedRevision` wherever supported. Lines star
 
 - `list_comments` needs project comment access. It lists open threads by default. Filter by `status` (`open`, `resolved` or `all`), exact `path` or a returned `author` ID. Task replies have their own history.
 - `get_comment` takes the comment `id` and returns the anchor and project discussion. Check the author, current status and top-level `revision`. Look for the comment ID in the `threadIds` returned by `list_review_tasks`. Use `get_task` with each matching task and thread to find separate task replies.
-- `create_comment` needs saved source and permission to post comments. Send `revision`, `operationId`, `path`, a unique exact `quote` and `body`. It opens an attributed, AI-enabled discussion visible to members. Check the returned `commentId` in the workbench.
+- `create_comment` needs saved source and permission to post comments. Send `revision`, `operationId`, `path`, a unique exact `quote` and `body`. It opens an attributed, AI-enabled discussion visible to members. Use plain text for comments and replies. The editor displays double asterisks as bold and backticks as inline code. Check the returned `commentId` in the workbench.
 - `reply_to_comment` needs comment reading and posting permissions. For an open thread, send `projectId`, `id`, `revision`, `operationId` and `body`. Find the returned `replyId` in the discussion. The reply leaves source and review tasks unchanged.
 
 Post only when asked. New comments and replies accept up to 4,000 characters for the body. Threads marked People only are hidden from AI clients. If a quote repeats, include enough neighbouring text to identify one passage.
@@ -55,7 +55,7 @@ Post only when asked. New comments and replies accept up to 4,000 characters for
 
 - `list_review_tasks` gives shared task and thread IDs, status and saved revision. Check the proposal round and outcome if present. One thread can belong to several tasks.
 - `list_review_updates` finds recent replies across tasks, newest first. Optional `filter` values are `disagree`, `partial` and `decision`. Use `nextBefore` as `before` for older results. Keep the first page’s `newestReplyId` as `after` for the next visit. If `includesAssistantReplies` is false, only human updates are visible.
-- `get_task` takes `taskId` and optionally `threadId`, `round` and `expectedRevision`. Check instructions, discussion, mode and decisions. Set `includeAssistantReplies` to false for human replies only. Check `disagreesWithReplyId` before attributing a disagreement to a particular reply.
+- `get_task` takes `taskId` and optionally `threadId`, `round` and `expectedRevision`. With project review access, compare each `proposal.changes` entry using `before` and `after`. Match `changeId` and `threadId` to its `status`. Line numbers refer to `proposal.baseRevision` and may be unavailable for an older save. A thread filter narrows the discussion. A task-only grant or restricted source may omit the changes. Applying a change leaves comment resolution to the author. Set `includeAssistantReplies` to false for human replies only. Check `disagreesWithReplyId` before attributing a disagreement to a particular reply.
 - `read_review_source` takes `taskId`, `threadId` and optionally `expectedRevision`. Check the selected span and up to 512 UTF-16 units on either side. The surrounding text can contain partial lines. Keep proposed changes inside the selection.
 - `read_review_citation` needs review and saved source access on a project connection. Pass `taskId`, `threadId`, `expectedRevision` and the literal `key` of a citation wholly within the selection. It returns one linked BibTeX entry. FellowEra can record the reference read for project members.
 - `post_review_reply` requires reply permission. Send `projectId`, `taskId`, an open `threadId`, `expectedRevision`, `operationId` and a short `conclusion` of up to 120 characters. Add a `body` up to 4,000 characters or a `structuredReply` with `summary` and optional `points` or `sections`. Check the attributed reply in the task. The source stays unchanged.
@@ -70,7 +70,7 @@ Respect the author’s task mode. In `comments` mode reply only. In `propose` mo
 
 - `suggest` creates a proposal without requiring an existing task. Supply `expectedRevision`, `operationId`, `rationale` and one `path`, `quote` and `replacement`, or put up to eight such edits in `changes`. Quotes must be unique and ranges must not overlap. Each edit creates an anchored comment.
 - `submit_review_proposal` targets an active `taskId`. Send `operationId`, `baseRevision`, `rationale`, optional `questions` and up to eight `changes`, each with `threadId`, exact `before` and proposed `after`. For repeated text specify a one-based `occurrence` or absolute `from` and `to` offsets. An empty array submits advice. Wait for a decision before increasing `round` from 1 to 2, 3 or 4.
-- `add_reference` takes `expectedRevision`, `operationId` and either one standalone `bibtex` entry or a `doi`. A DOI is sent to Crossref for lookup. Set `bibPath` to choose among existing bibliographies. Check the assigned citation key or use the existing key for a duplicate.
+- `add_reference` takes `expectedRevision`, `operationId` and either one standalone `bibtex` entry or a `doi`. A DOI is sent to Crossref for lookup. Set `bibPath` to choose among existing bibliographies. Explain the choice in `rationale`. DOI keys normally use surname and year. Check the assigned key for a numeric suffix. For a duplicate, use the saved key or check the pending proposal first.
 
 These tools require proposal permission. For source suggestions and bibliography changes, also grant access to the relevant saved files. A person can inspect and accept or decline the proposal. Check the decision and reread the saved passage before reporting a change. A reversal can undo an earlier acceptance.
 
@@ -80,6 +80,55 @@ These tools require proposal permission. For source suggestions and bibliography
 
 - `get_evidence` lists records and attachments explicitly shared with a `taskId`. Add one `evidenceId` or `attachmentId` to inspect an item. Access can cover a worksheet range, PDF quotation, image or text. A local reference gives identifying details only. Check the revision and treat stored formula results as cached values.
 - `attach_evidence` needs separate permission to propose evidence. Supply `taskId`, `threadId`, `expectedRevision`, `operationId`, `title`, `why`, `kind` and `data`. A `note` takes `text`, a `link` takes a public `url`, and a `calculation` takes `name`, `key`, `result`, `inputs` and `steps`. For `local_file` send a relative `path`, `bytes` and lowercase `sha256`. Omit private links, device paths and file contents. Check the pending proposal. Approval to share leaves verification to the reader.
+
+For a `calculation`, supply up to four key labels, 32 inputs and 24 steps. Reference input or earlier step IDs in `args`. Supply number strings and use an empty unit for dimensionless values. A workbook input may include `location` with a relative `name`, `sheet`, A1 `range` and `revision` (sha256: followed by 64 lowercase hex digits). Check the reported `field` and `hint` if validation fails. A formula records your reasoning and is never executed.
+
+Use this example as the `data` field for 0.412 minus 0.387.
+
+```json
+{
+  "name": "Mean difference",
+  "key": [
+    "difference"
+  ],
+  "result": {
+    "display": "0.025",
+    "exact": "0.025",
+    "unit": "",
+    "fraction": [
+      "1",
+      "40"
+    ]
+  },
+  "inputs": [
+    {
+      "id": "A",
+      "value": "0.412",
+      "exact": "0.412",
+      "unit": ""
+    },
+    {
+      "id": "B",
+      "value": "0.387",
+      "exact": "0.387",
+      "unit": ""
+    }
+  ],
+  "steps": [
+    {
+      "id": "difference",
+      "op": "subtract",
+      "args": [
+        "A",
+        "B"
+      ],
+      "exact": "0.025",
+      "unit": ""
+    }
+  ],
+  "formula": "A - B"
+}
+```
 
 ### Compare saved versions
 

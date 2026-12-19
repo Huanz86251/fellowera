@@ -8,7 +8,7 @@ function issueMessage({ issue, details }, t, locale, formatNumber) {
     case 'workbook-legacy': return t('对于 .xls 或 .ods，请用 LibreOffice 等免费软件另存为 .xlsx 副本。',
       'For .xls or .ods, save an .xlsx copy with a free app such as LibreOffice.');
     case 'workbook-size': return t('请选择不超过 {size} 的工作簿或分隔文本文件。', 'Choose a workbook or delimited file up to {size}.',
-      { size: sizeLabel(workbookInputBytes, locale) });
+      { size: sizeLabel(workbookInputBytes, locale, { exact: true }) });
     case 'workbook-cell-limit': return t('这份工作表超过 {count} 个非空单元格的完整打开上限。请选择较小的文件。',
       'This worksheet exceeds the full opening limit of {count} populated cells. Choose a smaller file.', { count: formatNumber(maxCells) });
     case 'workbook-row-limit': return t('这份工作表超过 {count} 行的完整打开上限。请选择较小的文件。',
@@ -20,7 +20,7 @@ function issueMessage({ issue, details }, t, locale, formatNumber) {
     case 'workbook-tsv-encoding': return t('无法确定 TSV 的字节序。请另存为 UTF-8，或另存为带字节顺序标记的 UTF-16，然后重新打开。',
       'The TSV byte order is unclear. Save a UTF-8 copy or a UTF-16 copy with a byte-order mark, then reopen it.');
     case 'workbook-source-copy-size': return t('UTF-8 副本超过 {size} 的打开上限。', 'The UTF-8 copy exceeds the {size} opening limit.',
-      { size: sizeLabel(workbookInputBytes, locale) });
+      { size: sizeLabel(workbookInputBytes, locale, { exact: true }) });
     case 'workbook-source-encoding': return t('无法用所选编码读取原文件。', 'The original file could not be decoded with this encoding.');
     case 'workbook-protected': return t('此工作簿受保护。', 'This workbook is protected.');
     case 'sheet-missing': return t('请选择现有的工作表。', 'Choose an existing worksheet.');
@@ -38,7 +38,7 @@ function issueMessage({ issue, details }, t, locale, formatNumber) {
       'A cell can hold up to {count} characters. Shorten the value.', { count: formatNumber(details?.limit ?? maxText) });
     case 'sheet-json-open-size': return t('JSON 副本超出 {size} 的打开上限。可按 JSONL 打开，或下载 JSON 副本。',
       'This JSON copy exceeds the {size} opening limit. Open as JSONL or download the JSON copy.',
-      { size: sizeLabel(details.limit, locale) });
+      { size: sizeLabel(details.limit, locale, { exact: true }) });
     case 'sheet-jsonl-open-line-size': return t('这行超出了 8 MiB 的解析上限。', 'This line exceeds the 8 MiB parsing limit.');
     case 'sheet-xlsx-cell-text-limit': return t('Excel 单元格最多可包含 {count} 个字符。要保留更长的值，请导出 CSV 或 JSONL。',
       'An Excel cell can contain up to {count} characters. Export CSV or JSONL to keep longer values.',

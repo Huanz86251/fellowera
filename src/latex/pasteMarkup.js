@@ -59,6 +59,10 @@ export function clipboardWords(text, state) {
   state.text.push(text);
 }
 
+const mathSymbols = {
+  '≥': 'geq', '≤': 'leq', '≠': 'neq', '≈': 'approx', '∞': 'infty', '∈': 'in', '→': 'rightarrow', '←': 'leftarrow',
+};
+
 export function clipboardText(text, state, code = false) {
   if (code) {
     clipboardWords(text, state);
@@ -68,7 +72,8 @@ export function clipboardText(text, state, code = false) {
   context.previous = state.text.at(-1)?.at(-1);
   const prose = proseQuotes(text.replace(/[ \t\r\n\f]+/g, ' '), context);
   clipboardWords(prose, state);
-  return escapeText(texQuotes(prose)).replaceAll('\u00a0', '~');
+  return escapeText(texQuotes(prose)).replaceAll('\u00a0', '~')
+    .replace(/[≥≤≠≈∞∈→←]/gu, symbol => mark('ensuremath', '\\' + mathSymbols[symbol]));
 }
 
 export function clipboardLink(href, label, state, inHeading) {

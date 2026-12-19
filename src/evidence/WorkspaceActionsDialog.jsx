@@ -3,7 +3,7 @@ import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, Loader } from '../shared/ui.jsx';
 
 const formats = [['current', '当前工作台', 'Current workspace'], ['all', '全部格式', 'All formats'],
-  ['pdf', 'PDF', 'PDF'], ['latex', 'ViTeX', 'ViTeX'], ['workbook', '工作表', 'Worksheets'],
+  ['pdf', 'PDF', 'PDF'], ['latex', 'LaTeX', 'LaTeX'], ['workbook', '工作表', 'Worksheets'],
   ['diagram', '工程图', 'Drawings'], ['structured', 'JSON 和 JSONL', 'JSON and JSONL'], ['workspace', '通用能力', 'Workspace features']];
 const states = {
   authorized: ['会话可用', 'Available in this session'], 'requires-grant': ['需要授权', 'Needs permission'],

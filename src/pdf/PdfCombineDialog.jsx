@@ -11,7 +11,7 @@ import { assemblySourceLabel, combineSelectedPages } from './edit/page-import.js
 import { prepareMixedPageSources } from './mixed-page-sources.js';
 
 export function PdfCombineDialog({ initialFiles, workbookCodec, active, close, open }) {
-  const { t, formatNumber } = useLanguage();
+  const { t, formatNumber, locale } = useLanguage();
   const [lifetime] = useState(() => new AbortController());
   const [output, setOutput] = useState(null);
   const [prepared, setPrepared] = useState(false);
@@ -94,7 +94,7 @@ export function PdfCombineDialog({ initialFiles, workbookCodec, active, close, o
         <strong>{t('来自 {files} 份文件，共 {pages} 页', '{pages} pages from {files} files', {
           files: formatNumber(output.sources), pages: formatNumber(output.pages),
         })}</strong>
-        <span>{sizeLabel(output.blob.size)} · {t('从第 {page} 页打开', 'Opens on page {page}', { page: formatNumber(output.openingPage || 1) })}</span>
+        <span>{sizeLabel(output.blob.size, locale)} · {t('从第 {page} 页打开', 'Opens on page {page}', { page: formatNumber(output.openingPage || 1) })}</span>
       </div>
       {output.skippedLinks > 0 && <p className="muted">{t('有 {count} 处内部链接的目标未包含或无法定位。',
         '{count} internal link targets were outside the selection or unavailable.', { count: number(output.skippedLinks) })}</p>}

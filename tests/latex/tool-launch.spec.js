@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
+import { Document, HeadingLevel, Packer, Paragraph } from 'docx';
 import { readFile } from 'node:fs/promises';
 import { exportProject } from '../../src/latex/archive.js';
 import { wordManuscriptFixture } from '../fixtures/latex-word-manuscript.mjs';
@@ -58,7 +59,46 @@ test('a Word manuscript opens straight into editable section selection', async (
   const dialog = page.getByRole('dialog', { name: 'Import Word manuscript' });
   await expect(dialog.getByRole('radio', { name: 'Use revised text' })).toBeVisible({ timeout: 55_000 });
   await dialog.getByRole('radio', { name: 'Use original text' }).check();
-  await expect(dialog.getByRole('checkbox', { name: 'Results', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('checkbox', { name: 'Results', exact: true })).toBeChecked();
+  await dialog.getByRole('button', { name: 'Clear all' }).click();
+  await expect(dialog.getByRole('button', { name: 'Preview PDF' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Select all' }).click();
+  await expect(dialog.getByRole('button', { name: 'Preview PDF' })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(await drafts(page)).toEqual([]);
+});
+
+const drafts = page => page.evaluate(() => JSON.parse(localStorage.getItem('strata.latex.projects.v1') || '[]'));
+
+test('an unreadable Word file creates no draft and the replacement is saved only after a successful multilingual trial', async ({ page }) => {
+  test.setTimeout(185_000);
+  const mimeType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  await pick(page, 'word-import', { name: 'Invalid.docx', mimeType, buffer: Buffer.from('Invalid file') });
+  const dialog = page.getByRole('dialog', { name: 'Import Word manuscript' });
+  await expect(dialog.getByRole('alert')).toBeVisible({ timeout: 55_000 });
+  expect(await drafts(page)).toEqual([]);
+  const heading = text => new Paragraph({ text, heading: HeadingLevel.HEADING_1 });
+  const buffer = await Packer.toBuffer(new Document({ sections: [{ children: [
+    heading('Introduction'), new Paragraph('Measurements ≥ α. 中文，50% & $10.'),
+    heading('Results'), new Paragraph('日本語 한국어'),
+  ] }] }));
+  await dialog.locator('input[type=file]').setInputFiles({ name: 'Forest.docx', mimeType, buffer });
+  await expect(dialog.getByRole('checkbox', { name: 'Results' })).toBeChecked({ timeout: 55_000 });
+  await expect(dialog.getByRole('checkbox', { name: 'Introduction' })).toBeChecked();
+  await dialog.getByRole('button', { name: 'Preview PDF' }).click();
+  const trial = page.getByRole('dialog', { name: 'Word import preview' });
+  await expect(trial).toContainText('XeLaTeX');
+  const apply = trial.getByRole('button', { name: 'Apply import' });
+  await expect(apply).toBeEnabled({ timeout: 85_000 });
+  await expect(trial.locator('.textLayer').first()).toContainText(/中\s*文[^]*日\s*本\s*語[^]*한\s*국\s*어/);
+  expect(await drafts(page)).toEqual([]);
+  await apply.click();
+  await compiled(page);
+  await expect(page.locator('.latex-source .cm-content')).not.toContainText('\\null');
+  const saved = await drafts(page);
+  expect(saved).toHaveLength(1);
+  expect(saved[0].title).toBe('Forest');
 });
 
 test('the bibliography page rejects a wrong file and transfers RIS once', async ({ page }) => {

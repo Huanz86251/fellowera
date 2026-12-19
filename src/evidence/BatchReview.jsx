@@ -83,12 +83,12 @@ export function BatchReview({ adapter, signal, askAssistant }) {
 
   const caption = (index) => t('第 ' + index + ' 页', 'Page ' + index);
   const rows = issuesOnly ? concerns.current : collected.current;
-  return <section className="evidence-batch" aria-label={t('全文检查', 'Document review')}>
-    <p className="muted">{t('按页读取正文。缺少文字的页面可单独选择本机识别。', 'Read the document by page. Select local recognition on pages that need it.')}</p>
+  return <section className="evidence-batch" aria-label={t('逐页提取文字', 'Extract text by page')}>
+    <p className="muted">{t('逐页提取 PDF 文字。请对照原页核实公式，扫描页可在设备上使用 OCR。', 'Extract PDF text page by page. Check equations against the original. For scans, use OCR on this device.')}</p>
     <div className="evidence-actions">
       {!running && coverage.count < adapter.total && <Button variant="primary" onClick={scan}>
-        {coverage.count ? t('继续检查', 'Resume review') : t('开始检查全文', 'Review entire document')}</Button>}
-      {running && <Button onClick={() => scanner.current?.abort()}>{t('停止检查', 'Stop review')}</Button>}
+        {coverage.count ? t('继续提取', 'Resume extraction') : t('逐页提取文字', 'Extract text by page')}</Button>}
+      {running && <Button onClick={() => scanner.current?.abort()}>{t('停止', 'Stop')}</Button>}
       <Button onClick={askAssistant}>{t('让助手核对这些页', 'Ask an assistant about these pages')}</Button>
       {coverage.count > 0 && <label className="evidence-check">
         <input type="checkbox" checked={issuesOnly} onChange={(event) => { setIssuesOnly(event.target.checked); setOffset(0); }} />
@@ -97,7 +97,7 @@ export function BatchReview({ adapter, signal, askAssistant }) {
     <div role="status" className="evidence-coverage">
       {t('已读取 ' + coverage.count + ' / ' + adapter.total + ' 页', 'Read ' + coverage.count + ' of ' + adapter.total + ' pages')}
       {coverage.failed > 0 && <span>{t(coverage.failed + ' 页读取失败', coverage.failed + ' unreadable pages')}</span>}
-      <progress value={coverage.count} max={adapter.total} aria-label={t('全文检查进度', 'Document review progress')} />
+      <progress value={coverage.count} max={adapter.total} aria-label={t('进度', 'Progress')} />
     </div>
     <ul className="evidence-page-results">{rows.slice(offset, offset + 8).map((row) => (
       <li key={row.index}>

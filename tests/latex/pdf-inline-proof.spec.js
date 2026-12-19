@@ -80,7 +80,7 @@ test('edits the guide title and practice sentence with a single click, then inse
   await field.evaluate(input => input.setSelectionRange(0, 6));
   await field.press('Control+b');
   await action('Apply and recompile').click();
-  await expect(source(page)).toContainText('\\bfseries Change}');
+  await expect(source(page)).toContainText('\\textbf{Change}');
   await expect(textItems(page).filter({ hasText: 'Try this.' })).toBeVisible({ timeout: 85_000 });
   await textItems(page).filter({ hasText: 'Try this.' }).click();
   await action('Insert content').click();
@@ -199,7 +199,7 @@ test('edits literal runs beside printed math, references and footnotes without c
   await field.press('Control+b');
   await field.press('Control+Enter');
   await expect(printed('arrived')).toBeVisible({ timeout: 85_000 });
-  await expect(source(page)).toContainText('Section~\\ref{obs} for details.\\footnote{Late arrivals are counted separately.} Adults {\\bfseries arrived} on days 1--10.');
+  await expect(source(page)).toContainText('Section~\\ref{obs} for details.\\footnote{Late arrivals are counted separately.} Adults \\textbf{arrived} on days 1--10.');
   await clickWord(page, printed('arrived'), 'arrived');
   await expect(field).toHaveValue('arrived');
   await expect(paper(page).getByRole('button', { name: 'Bold', exact: true })).toHaveAttribute('aria-pressed', 'true');

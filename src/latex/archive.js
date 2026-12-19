@@ -10,7 +10,7 @@ import { equalFile } from './versionRecovery.js';
 
 const reviewPath = '.strata-review.json';
 export { reviewPath as projectReviewArchivePath };
-const projectCommentPrefix = 'Strata LaTeX project\n';
+const projectCommentPrefix = 'FellowEra LaTeX project\n';
 // Allow room for ZIP headers, duplicate UTF-8 paths, and bounded compression expansion.
 const archiveByteLimit = projectByteLimit + 1024 * 1024;
 const bundledFontProfiles = publicFontVersions.map(publicFontVersion);
@@ -144,8 +144,9 @@ function sourceArchiveData(comment) {
   if (!comment?.length || comment.length > 4096) return {};
   try {
     const text = decoder.decode(comment);
-    if (!text.startsWith(projectCommentPrefix)) return {};
-    const data = JSON.parse(text.slice(projectCommentPrefix.length));
+    const prefix = [projectCommentPrefix, 'Strata LaTeX project\n'].find((value) => text.startsWith(value));
+    if (!prefix) return {};
+    const data = JSON.parse(text.slice(prefix.length));
     if (data?.version !== 1 || !engines.includes(data.engine) || typeof data.main !== 'string') return {};
     return { main: data.main, engine: data.engine, projectPaths: data.projectPaths === true,
       backup: data.backup === true, bundledFonts: data.bundledFonts,

@@ -1,6 +1,6 @@
 import { figureCandidate } from './figureMedia.js';
 import { isPrivateAssetReference } from './privateAssetReference.js';
-import { assetInsertion, figureSource, isImageAsset, plainText, referenceDefinitions, safeTextContext, sameGeneratedText, sourceLines, texEscape, withPreamblePackages } from './authoring.js';
+import { assetInsertion, figureSource, isImageAsset, latexCaptionMarker, plainText, referenceDefinitions, safeTextContext, sameGeneratedText, sourceLines, texEscape, withPreamblePackages } from './authoring.js';
 import { literalCrossReferences, unsupportedLabelUses } from './manuscript.js';
 import { relativeProjectPath, resolveProjectPath } from './projectPaths.js';
 
@@ -55,7 +55,10 @@ export function generatedFigure(project, { path, line }) {
   const fitPage = Boolean(fit);
   const width = Number(value);
   const captionLine = body.find(({ raw }) => raw.startsWith('  \\caption{'));
-  const captionMode = body.some(({ raw }) => raw === '  % Strata LaTeX caption') ? 'latex' : 'text';
+  // Normalize only the generated marker during comparison. Keep the original
+  // bytes and offsets for preview mapping and undo, including CRLF documents.
+  const canonical = body.map(({ raw }) => raw === '  % Strata LaTeX caption' ? latexCaptionMarker : raw);
+  const captionMode = canonical.includes(latexCaptionMarker) ? 'latex' : 'text';
   const rawCaption = captionLine?.raw.slice(11, -1) ?? '';
   const caption = rawCaption && captionMode === 'text' ? plainText(rawCaption) : rawCaption;
   const labelLine = body.find(({ raw }) => raw.startsWith('  \\label{'));
@@ -68,7 +71,7 @@ export function generatedFigure(project, { path, line }) {
     if (caption === null || label && !keyPattern.test(label) || width < 0.1 || width > 1 || unsafePath.test(relative)
       || !(project.files[asset] instanceof Uint8Array || isPrivateAssetReference(project.files[asset])) || !isImageAsset(asset)
       || !sameGeneratedText(figureSnippet(relative, caption, label, width, '', { captionMode, fitPage, placement }),
-        raw.replace(/\r\n?/gu, '\n'))) return null;
+        canonical.join('\n'))) return null;
   } catch { return null; }
   return { kind: 'figure', path, line: first + 1, last: last + 1, from, to, raw, asset, relative, caption, captionMode, fitPage, label, width, placement, newline };
 }

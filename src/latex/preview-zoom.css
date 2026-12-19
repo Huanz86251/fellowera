@@ -27,7 +27,8 @@
   white-space: pre;
 }
 .latex-preview-zoom-caption > svg { flex: none; }
-@container latex-preview (max-width: 310px) {
+@container latex-preview (max-width: 416px) {
+  .latex-preview-tools-desktop .latex-preview-zoom-caption { padding-inline: 0; }
   .latex-preview-zoom-caption > svg { display: none; }
   .latex-preview-zoom-caption > span { justify-content: center; }
 }

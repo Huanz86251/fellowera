@@ -2236,7 +2236,7 @@ export default function Diagram({ session, onSnapshot, onClose, report, storageS
             canvasRef={canvasRef} instructions={instructions} modeHint={!reviewingPath && !placement && <span id={instructions}>{description}</span>}
             gestureHint={showHint && !inlineText && !placement && !pathItem && !penActive && <GestureHint dismiss={dismissHint} shortcuts={showShortcuts} />}
             dropSymbol={insertSymbol} dropFiles={(files, point) => {
-              if (!routeFiles(files, point)) report(t('可拖入图片、工作簿、脑图 (.mm、.xmind)、OPML 提纲、tldraw、Excalidraw、Visio、diagrams.net、Markdown、Mermaid、GraphML 或 Strata 文件。', 'Drop images, workbooks, mind maps (.mm, .xmind), OPML outlines, tldraw, Excalidraw, Visio, diagrams.net, Markdown, Mermaid, GraphML or Strata files here.'), true);
+              if (!routeFiles(files, point)) report(t('可拖入图片、工作簿、脑图 (.mm、.xmind)、OPML 提纲、tldraw、Excalidraw、Visio、diagrams.net、Markdown、Mermaid、GraphML 或 FellowEra 文件。', 'Drop images, workbooks, mind maps (.mm, .xmind), OPML outlines, tldraw, Excalidraw, Visio, diagrams.net, Markdown, Mermaid, GraphML or FellowEra files here.'), true);
             }}
             label={t('绘图画布', 'Diagram canvas')} blank={<div className="diagram-empty-hint">
               <Workflow size={30} aria-hidden="true" />
@@ -2359,7 +2359,7 @@ export default function Diagram({ session, onSnapshot, onClose, report, storageS
     <input ref={fileInput} type="file" className="sr-only" multiple tabIndex={-1} aria-label={t('选择要导入的文件', 'Choose files to import')}
       accept={drawingIntakeAccept} onChange={(event) => {
         const files = Array.from(event.currentTarget.files);
-        if (files.length && !routeFiles(files)) report(t('请选择图片、工作簿、DXF 工程图、PostgreSQL (.sql)、DBML、脑图 (.mm、.xmind)、OPML 提纲、tldraw、Excalidraw、Visio、diagrams.net、Markdown、Mermaid、GraphML 或 Strata 文件。', 'Choose an image, workbook, DXF drawing, PostgreSQL (.sql), DBML schema, mind map (.mm, .xmind), OPML outline, tldraw, Excalidraw, Visio, diagrams.net, Markdown, Mermaid, GraphML or Strata file.'), true);
+        if (files.length && !routeFiles(files)) report(t('请选择图片、工作簿、DXF 工程图、PostgreSQL (.sql)、DBML、脑图 (.mm、.xmind)、OPML 提纲、tldraw、Excalidraw、Visio、diagrams.net、Markdown、Mermaid、GraphML 或 FellowEra 文件。', 'Choose an image, workbook, DXF drawing, PostgreSQL (.sql), DBML schema, mind map (.mm, .xmind), OPML outline, tldraw, Excalidraw, Visio, diagrams.net, Markdown, Mermaid, GraphML or FellowEra file.'), true);
         event.currentTarget.value = '';
       }} />
     <input ref={pictureInput} type="file" className="sr-only" multiple tabIndex={-1}

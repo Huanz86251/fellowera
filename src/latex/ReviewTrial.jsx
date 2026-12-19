@@ -175,7 +175,7 @@ export function ReviewTrial({ trial, plan, savedVersion, task, stage, compilePro
               : <p>{t('下方显示的是所选修改生成的试编译稿。', 'Only the PDF generated from the selected changes is shown below.')}</p>}
           </details>}
           <ReviewTrialComparison current={review.baseline} baselineLabel={baselineLabel} candidate={build.result}
-            download={() => downloadBlob(build.result.pdf, 'strata-review-trial.pdf')}
+            download={() => downloadBlob(build.result.pdf, 'fellowera-review-trial.pdf')}
             navigation={navigation} inspect={target} inspectFocus={pdfFocus} />
         </>}
       </>}

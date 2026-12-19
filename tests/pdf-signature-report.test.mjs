@@ -68,6 +68,7 @@ test('writes searchable paginated evidence with an index linked to signature det
   const loader = getDocument({ data, verbosity: 0 });
   try {
     const pdf = await loader.promise;
+    assert.equal((await pdf.getMetadata()).info.Creator, 'FellowEra');
     assert.ok(pdf.numPages >= 4);
     const outline = await pdf.getOutline();
     assert.deepEqual(outline.map(({ title }) => title), [
@@ -80,6 +81,7 @@ test('writes searchable paginated evidence with an index linked to signature det
     const content = [];
     for (let i = 1; i <= pdf.numPages; i++) {
       const { items } = await (await pdf.getPage(i)).getTextContent();
+      assert.ok(items.some(({ str }) => str.includes('FellowEra')));
       content.push(items.map((item) => item.str).join(' '));
     }
     const all = content.join(' ');

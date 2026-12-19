@@ -171,7 +171,7 @@ export function latexRuntimeAssets({ strictPublicFonts = false } = {}) {
     transform(source, id) {
       const address = id.replaceAll('\\', '/').split('?')[0];
       if (address.endsWith('/@siglum/engine/src/compiler.js')) {
-        // A fresh reference proof changes the preamble each time ViTeX typesets a document.
+        // A fresh reference proof changes the preamble each time LaTeX typesets a document.
         const eligibility = "const canUseFormat = projectFiles.length === 0 && !mainFile.includes('/');";
         const handler = '    async _handleBundleFetchRequest(msg) {';
         const packageHandler = '    async _handleCtanFetchRequest(msg) {';

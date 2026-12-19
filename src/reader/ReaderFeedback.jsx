@@ -31,16 +31,16 @@ function issueMessage(issue, t, formatNumber, locale, details) {
     case 'field-exists': return t('该字段名已存在。', 'That field name already exists.');
     case 'field-unchanged': return t('请输入不同的字段名。', 'Enter a different field name.');
     case 'record-edit-unreadable': return t('编辑记录的字段前，请先修复整行 JSON。', 'Repair the full JSON line before editing its fields.');
-    case 'record-edit-size': return t('编辑后的行不能超过 {size}。', 'The edited line cannot exceed {size}.', { size: sizeLabel(limits.lineBytes, locale) });
+    case 'record-edit-size': return t('编辑后的行不能超过 {size}。', 'The edited line cannot exceed {size}.', { size: sizeLabel(limits.lineBytes, locale, { exact: true }) });
     case 'json-array-item-size': return t('每个数组项最多可有 {size} 的 UTF-8 源文本，包含两侧空白。',
       'An array item can contain up to {size} of UTF-8 source text, including surrounding whitespace.',
-      { size: sizeLabel(limits.arrayItemSourceBytes, locale) });
+      { size: sizeLabel(limits.arrayItemSourceBytes, locale, { exact: true }) });
     case 'jsonl-output-record-size': return t('转换后的 JSONL 记录最多为 {size}，包含换行符。',
       'A converted JSONL record can contain up to {size}, including its line ending.',
-      { size: sizeLabel(limits.lineBytes, locale) });
+      { size: sizeLabel(limits.lineBytes, locale, { exact: true }) });
     case 'record-index-limit': return t('文件最多可包含 {count} 条记录。', 'The file can contain up to {count} records.', { count: formatNumber(limits.lineCount) });
     case 'json-intake-size': return t('单个 JSON 文件最大为 {size}。逐行记录请用 JSONL 打开。', 'A JSON file can be up to {size}. Open line-delimited records as JSONL.',
-      { size: sizeLabel(limits.jsonBytes, locale) });
+      { size: sizeLabel(limits.jsonBytes, locale, { exact: true }) });
     case 'structured-detect': return t('无法识别格式。请明确选择 JSON 或 JSONL。', 'The format could not be detected. Choose JSON or JSONL explicitly.');
     case 'batch-count': return t('本次批量修改至少涉及 {count} 处，超过 {limit} 处上限。请缩小范围后再应用。',
       'This batch would change at least {count} values, exceeding the limit of {limit}. Narrow the scope to apply the edits.',
@@ -148,5 +148,5 @@ export function recordMessage(issue, t) {
 export function RecordExcerpt() {
   const { t, locale } = useLanguage();
   return t('正在预览此记录开头的 {size}。', 'Showing the first {size} of the record.',
-    { size: sizeLabel(limits.linePreviewBytes, locale) });
+    { size: sizeLabel(limits.linePreviewBytes, locale, { exact: true }) });
 }

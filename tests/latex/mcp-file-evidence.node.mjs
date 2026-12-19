@@ -1772,6 +1772,42 @@ test('recognizes only unambiguous full-commit GitHub file line locations', async
   ]) assert.equal(gitHubRepositorySource(candidate), null, candidate);
 });
 
+test('attach_evidence accepts its calculation example and reports the first incorrect field without echoing data', async t => {
+  const space = await fixture(t);
+  const { owner, task } = space;
+  const client = await space.client(space.pat(owner, ['review', 'propose-evidence']).token);
+  const definition = (await client.listTools()).tools.find(tool => tool.name === 'attach_evidence');
+  const example = JSON.parse(definition.inputSchema.properties.data.description.split('Calculation data example ')[1]);
+  const attach = (data, kind = 'calculation') => client.callTool({ name: 'attach_evidence', arguments: {
+    projectId, taskId: task.id, threadId: task.threadIds[0], expectedRevision: 1,
+    operationId: 'check-mean-difference', title: 'Mean difference', why: 'Verify two reported averages.', kind, data,
+  } });
+  for (const [data, field, kind] of [
+    [{ ...example, key: 'diff', inputs: { A: '0.412' } }, 'data.key'],
+    [{ ...example, result: '0.025' }, 'data.result'],
+    [{ ...example, inputs: { A: '0.412' } }, 'data.inputs'],
+    [{ ...example, steps: ['private-text'] }, 'data.steps[0].id'],
+    [{ ...example, result: { ...example.result, fraction: ['2', '0'] } }, 'data.result.fraction[1]'],
+    [{ ...example, inputs: [{ ...example.inputs[0], location: { name: 'private-text' } }] }, 'data.inputs[0].location'],
+    [{ ...example, inputs: [{ ...example.inputs[0], location: {
+      name: 'measurements.xlsx', sheet: 'Data', range: 'private-text', revision: 'sha256:' + 'b'.repeat(64),
+    } }] }, 'data.inputs[0].location.range'],
+    [{ url: 'private-text' }, 'data.url', 'link'],
+    [{ path: 'private-text', sha256: 'private-text', bytes: 1 }, 'data.sha256', 'local_file'],
+  ]) {
+    const response = await attach(data, kind);
+    assert.equal(response.isError, true);
+    assert.equal(response.structuredContent.error, 'cloud-evidence-input');
+    assert.equal(response.structuredContent.field, field);
+    assert.ok(JSON.parse(response.content[0].text).message.includes(field));
+    assert.doesNotMatch(JSON.stringify(response), /private-text/u);
+  }
+  const { structuredContent: proposal } = await attach(example);
+  assert.equal(proposal.state, 'pending');
+  assert.equal(proposal.verification, 'unverified');
+  assert.equal((await attach(example)).structuredContent.id, proposal.id);
+});
+
 test('approved local file evidence returns a precise reference only and binds retries to its location', async t => {
   const space = await fixture(t);
   const { owner, viewer, request, task, taskApi } = space;

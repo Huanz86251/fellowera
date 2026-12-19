@@ -11,6 +11,7 @@ const previewTitle = (page) => page.locator('.latex-preview > .latex-pane-title'
 async function checkDesktopRow(page) {
   await expect(toolbar(page)).toHaveClass(/latex-preview-tools-desktop/u);
   await expect(previewTitle(page)).toBeHidden();
+  await expect(toolbar(page).locator('.latex-preview-actions > .latex-preview-edit')).toBeVisible();
   await expect.poll(() => toolbar(page).evaluate((row) => {
     const selectors = '.latex-page-controls > button, .latex-page-controls input, .latex-preview-zoom > button, '
       + '.latex-preview-zoom > select, .latex-preview-actions > button, .latex-preview-more > summary';
@@ -25,7 +26,7 @@ async function checkDesktopRow(page) {
       oneLine: controls.every((rect) => Math.abs(rect.top + rect.height / 2 - center) <= 1),
       separated: controls.every((rect, index) => index === 0 || rect.left - controls[index - 1].right >= 3.5),
     };
-  })).toEqual({ count: 10, fits: true, oneLine: true, separated: true });
+  })).toEqual({ count: 11, fits: true, oneLine: true, separated: true });
 }
 
 async function checkZoomCaption(page, fullMode) {
@@ -439,7 +440,7 @@ test('keeps a compiled selection through More and the existing context action', 
   const chosen = await selectPrintedText();
   await more(page).click();
   const actions = toolbar(page).locator('.latex-preview-more > .latex-menu-pop');
-  await expect(actions.getByRole('button').first()).toHaveAccessibleName('Edit PDF text');
+  await expect(actions.getByRole('button').first()).toHaveAccessibleName('Format selected text');
   await expect.poll(() => page.evaluate(() => window.getSelection().toString())).toBe(chosen.text);
   await actions.getByRole('button', { name: 'Format selected text', exact: true }).click();
   const format = page.getByRole('dialog', { name: 'Format selected text', exact: true });
@@ -514,7 +515,7 @@ test('formats a printed selection, edits it and opens insertion tools without mo
   await select('Measure the notebook');
   const initialText = await sentence.elementHandle();
   await action('Bold').click();
-  await expect(source).toContainText('{\\bfseries Measure the notebook}');
+  await expect(source).toContainText('\\textbf{Measure the notebook}');
   await initialText.waitForElementState('hidden', { timeout: 35_000 });
   await select('Measure the notebook');
   await expect(action('Bold')).toHaveAttribute('aria-pressed', 'true');

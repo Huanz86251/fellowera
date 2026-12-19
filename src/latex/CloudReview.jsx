@@ -1,3 +1,4 @@
+import { reviewText } from './reviewText.js';
 import { ChevronRight, History, Laptop, MessageSquareText, RefreshCw } from 'lucide-react';
 import { Activity, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import * as Y from 'yjs';
@@ -380,7 +381,7 @@ function SuggestionThreadGroup({ suggestion, threads, renderThread, openTask }) 
     </header>
     <details className="latex-cloud-suggestion-details">
       <summary><ChevronRight size={14} aria-hidden="true" />
-        <span dir="auto" className="latex-cloud-suggestion-rationale">{body}</span>
+        <span dir="auto" className="latex-cloud-suggestion-rationale">{reviewText(body)}</span>
         <span className="latex-cloud-suggestion-disclosure">{t('查看原批注', 'Read original comments')} · {formatNumber(threads.length)}</span>
       </summary>
       <div className="latex-cloud-suggestion-threads">{threads.map((thread, index) => renderThread(thread, labels[index]))}</div>
@@ -574,7 +575,7 @@ function ReviewThread({ thread, location, groupLabel, guestReview, doc, select, 
       {compact ? <span className="latex-cloud-discussion-preview" dir="auto">{discussionPreview(thread.anchor.quote)}</span> : citation}
     </div>
     {!grouped && <div className="latex-cloud-thread-message">
-      <p className={compact ? 'latex-cloud-discussion-preview' : undefined} dir="auto">{preview}</p>
+      <p className={compact ? 'latex-cloud-discussion-preview' : undefined} dir="auto">{reviewText(preview)}</p>
     </div>}
     <div className="latex-cloud-thread-links">
       {!overview && ask}
@@ -583,7 +584,7 @@ function ReviewThread({ thread, location, groupLabel, guestReview, doc, select, 
     {decisionCard?.({ overview, displayRevision, repliesById })}
     {overview && compact && recent && !recent.actor.kind && !recent.reviewDecision &&
       <div className="latex-review-recent-comment"><ReviewActor {...recent} compact />
-        <p className="latex-cloud-discussion-preview" dir="auto">{discussionPreview(recent.body)}</p>
+        <p className="latex-cloud-discussion-preview" dir="auto">{reviewText(discussionPreview(recent.body))}</p>
       </div>}
     {!compact && replies}
     {reply && <div className="latex-inline-actions">
@@ -597,7 +598,7 @@ function ReviewThread({ thread, location, groupLabel, guestReview, doc, select, 
     {compact && <details className="latex-cloud-discussion-details">
       <summary>{overview ? <>{t('讨论记录', 'Discussion history')} · {formatNumber(thread.replies.length)}</> : t('详情', 'Details')}</summary>
       <div className="latex-cloud-discussion-history">
-        <p dir="auto">{thread.body}</p>
+        <p dir="auto">{reviewText(thread.body)}</p>
         <div className="latex-cloud-review-citation">{citation}</div>
         {replies}
       </div>
@@ -1834,9 +1835,9 @@ function ProjectReview({ active, project, connection, checkpoint, saver, settled
         {canCompose && (!diagnosticSelection || diagnosticAdmitted) && <form className="latex-dialog-form latex-cloud-compose" onSubmit={submit}>
           {pendingState ? <div className="latex-cloud-review-citation">
             <span>{pendingState.type === 'reopen' ? t('重新打开批注', 'Reopen comment') : t('标为已解决', 'Resolve comment')}</span>
-            <blockquote dir="auto">{threads.find(({ id }) => id === pendingState.threadId)?.body}</blockquote>
+            <blockquote dir="auto">{reviewText(threads.find(({ id }) => id === pendingState.threadId)?.body)}</blockquote>
           </div> : replyThread ? <div className="latex-cloud-review-citation">
-            <span>{t('回复云端批注', 'Reply to cloud comment')}</span><blockquote dir="auto">{replyThread.body}</blockquote>
+            <span>{t('回复云端批注', 'Reply to cloud comment')}</span><blockquote dir="auto">{reviewText(replyThread.body)}</blockquote>
             {!guestReview && replyThread.actor.guest && <p role="status">{t('只有项目成员能看到这条回复。', 'Only project members can see this reply.')}</p>}
           </div> : shownAnchor && <div className="latex-cloud-review-citation">
             <span><bdi>{shownAnchor.path}</bdi>{shownRevision !== null && ' · ' + t('云端版本 {revision}', 'Cloud version {revision}', { revision: formatNumber(shownRevision) })}</span>

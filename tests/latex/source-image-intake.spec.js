@@ -344,7 +344,7 @@ test('drops a mixed file batch into the editor, shows the count, and leaves proj
   await choosePart(page);
   await goToText(page, sourceAfter);
   await drop(page, line(page, sourceAfter), [{ name: 'oversized.png', type: 'image/png', oversized: true }]);
-  await expect(page.getByText(/32\s+MiB/u)).toBeVisible();
+  await expect(page.getByText(/33\.554432\s+MB/u)).toBeVisible();
   expect(await sources(page)).toEqual(files);
   expect(rejected).toEqual([]);
   await witness(info, 'mixed-drop', {

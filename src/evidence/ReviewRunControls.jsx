@@ -62,8 +62,8 @@ export function ReviewRunControls({ session, statusRef, changing, request, log, 
 
   async function copyRequest() {
     const text = t(
-      `请用已配置的 Strata MCP 连接核对评审号 ${runId}。先调用 read_evidence_brief 获取问题和范围。按需读取已授权资料，每核实一项就把结论和出处挂回相应位置。`,
-      `Use the configured Strata MCP connection for review ${runId}. Start with read_evidence_brief for the question and scope. Read granted material as needed and submit each finding with its evidence and location as soon as it is ready.`,
+      `请用已配置的 FellowEra MCP 连接核对评审号 ${runId}。先调用 read_evidence_brief 获取问题和范围。按需读取已授权资料，每核实一项就把结论和出处挂回相应位置。`,
+      `Use the configured FellowEra MCP connection for review ${runId}. Start with read_evidence_brief for the question and scope. Read granted material as needed and submit each finding with its evidence and location as soon as it is ready.`,
     );
     if (await onCopy(text)) setCopied(true);
   }

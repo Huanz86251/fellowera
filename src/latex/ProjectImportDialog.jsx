@@ -61,7 +61,7 @@ function RootChoiceNotice({ choice }) {
 }
 
 export function ProjectImportDialog({ intake, choose, dismiss, confirm, reviewZipEncoding, readLegacyBibliography }) {
-  const { t, formatNumber } = useLanguage();
+  const { t, formatNumber, locale } = useLanguage();
   const { failure, kind, progress, encoding } = intake;
   const fromOverleaf = intake.fromOverleaf === true;
   const [appliedRepair, setAppliedRepair] = useState(null);
@@ -224,10 +224,10 @@ export function ProjectImportDialog({ intake, choose, dismiss, confirm, reviewZi
           {t('重试', 'Try again')}
         </Button>}
         {report?.main && <>
-          <Button icon={Download} disabled={saving} onClick={() => downloadOverleafReport(plan.title, report, t, formatNumber)}>
+          <Button icon={Download} disabled={saving} onClick={() => downloadOverleafReport(plan.title, report, t, locale)}>
             {t('下载报告', 'Download report')}
           </Button>
-          <Button disabled={saving} onClick={() => downloadOverleafReport(plan.title, report, t, formatNumber, 'json')}>
+          <Button disabled={saving} onClick={() => downloadOverleafReport(plan.title, report, t, locale, 'json')}>
             {t('下载 JSON', 'Download JSON')}
           </Button>
         </>}

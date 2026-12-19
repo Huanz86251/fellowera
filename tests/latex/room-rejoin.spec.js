@@ -148,7 +148,8 @@ test('direct member links retry safe lookups and never load or send an unrelated
     await page.addInitScript(() => {
       window.exposedDraft = false;
       new MutationObserver(() => {
-        if (document.querySelector('.latex-room-rejoin') || document.body?.textContent.includes('Keep this local edit until I rejoin.')) {
+        if (document.querySelector('.latex-room-rejoin') || document.body?.textContent.includes('Opening local project…') ||
+            document.body?.textContent.includes('Keep this local edit until I rejoin.')) {
           window.exposedDraft = true;
         }
       }).observe(document, { childList: true, subtree: true });

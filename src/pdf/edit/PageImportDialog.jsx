@@ -463,7 +463,7 @@ export function PageImportDialog({ doc, files, workbookCodec, WorksheetReview, i
                   t('正在读取照片', 'Reading photo') : row.total ?
                   t('{selected} / {total} 页已选', '{selected} of {total} selected', {
                     selected: pageNumber(row.numbers.length), total: pageNumber(row.total),
-                  }) : sizeLabel(row.file.size)}</small>
+                  }) : sizeLabel(row.file.size, locale)}</small>
                 {inserting && row.numbers.length > 0 && !row.issue && <small>
                   {orderPrefix}<bdo dir="ltr">{displayedOrder(row.numbers)}</bdo>{orderSuffix}</small>}
               </button>

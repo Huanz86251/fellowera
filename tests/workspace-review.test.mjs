@@ -307,7 +307,7 @@ test('relays only the paired run and finishes pending calls when it disconnects'
   assert.deepEqual(await post('/client/call', { ...request, input: {} }), genericScope);
   assert.deepEqual(await post('/client/call', request), {
     status: 403, body: { error: { code: 'out-of-scope',
-      message: 'Use Copy review request in the paired Strata browser to get the current review ID.' } },
+      message: 'Use Copy review request in the paired FellowEra browser to get the current review ID.' } },
   });
   assert.deepEqual((await post('/browser/poll', { sessionId: currentSession })).body, { requests: [] });
   assert.equal((await post('/browser/state', { sessionId: currentSession, paused: true })).status, 200);
@@ -497,7 +497,7 @@ test('discovers tools before the authenticated relay has a paired browser', asyn
   const { relay, post, poll } = await open(t);
   const { send, receive } = openStdio(t, relay);
   send('initialize', { protocolVersion: '2025-03-26' }, 1);
-  assert.match((await receive()).result.instructions, /^Pair a Strata browser review/u);
+  assert.match((await receive()).result.instructions, /^Pair a FellowEra browser review/u);
   send('tools/list', {}, 2);
   assert.ok((await receive()).result.tools.some(({ name }) => name === 'read_evidence_brief'));
 
@@ -560,7 +560,7 @@ test('reports the expired MCP client key at startup and during a tool call after
   const { relay: previous } = await open(t);
   const waiting = openStdio(t, previous);
   waiting.send('initialize', { protocolVersion: '2025-03-26' }, 1);
-  assert.match((await waiting.receive()).result.instructions, /^Pair a Strata browser review/u);
+  assert.match((await waiting.receive()).result.instructions, /^Pair a FellowEra browser review/u);
 
   const port = Number(new URL(previous.endpoint).port);
   await previous.close();

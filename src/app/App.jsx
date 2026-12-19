@@ -24,7 +24,7 @@ import { HomeActions, HomePdfActions, HomeQuickActions, HomeToolSearch, ToolDire
 import { embeddedImageSearchTerms, formResetSearchTerms, organizePageSearchTerms, signatureVerificationSearchTerms, toolPageMetadata } from './tool-copy.js';
 import { toolPages } from './tool-pages.js';
 import { latexToolFiles, stageLatexFile } from '../shared/latex-tool-file.js';
-import { defaultWebLocale, latexWorkbenchHref, toolHref, webLocales } from './web-locales.js';
+import { rememberWebLanguageChoice, defaultWebLocale, latexWorkbenchHref, toolHref, webLocales } from './web-locales.js';
 import { cachedWebCopy, loadWebCopy } from './web-locale-loader.js';
 import { BatchCompressionEntry } from '../pdf/BatchCompressionEntry.jsx';
 import { BatchNumberingEntry } from '../pdf/BatchNumberingEntry.jsx';
@@ -219,6 +219,7 @@ export function App({ toolId, initialLocale, initialCopy, languageSuggestion }) 
       url.search = here.search;
       url.hash = here.hash;
       window.history.replaceState(window.history.state, '', url);
+      rememberWebLanguageChoice(next.id);
       setLocale({ locale: next, copy: nextCopy });
     } catch {
       if (attempt === switchNumber.current) onError(copy.site.loadError);
@@ -1475,7 +1476,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
                   (info.total === 1 ? t('{count} 张工作表', '{count} worksheet', { count }) : t('{count} 张工作表', '{count} worksheets', { count })) :
                   info.mode === 'lines' ? t('{count} 条记录', '{count} records', { count }) :
                     t('{count} 个主要分支', '{count} branches', { count })}</span><i />
-                <span>{sizeLabel(info.size)}</span>
+                <span>{sizeLabel(info.size, locale.tag)}</span>
                 {currentDocument.sample && <span className="sample-tag">{t('样例', 'Example')}</span>}
                 {info.dirty && <span className="edited-tag">{t('有未保存的改动', 'Unsaved changes')}</span>}
               </div>
@@ -1638,7 +1639,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
       }} />
     </div>}
     {drop && !dialog && <div className="drop-overlay"><div><ArrowUpFromLine size={30} /><strong>{t('松开就能打开', 'Drop to open')}</strong><span>{drawing ?
-      'diagrams.net · Mermaid · GraphML · DOT · D2 · DBML · SQL · Excel · Strata' : landing && tool.input === 'photos' ? 'JPG · PNG · WebP · AVIF' :
+      'diagrams.net · Mermaid · GraphML · DOT · D2 · DBML · SQL · Excel · FellowEra' : landing && tool.input === 'photos' ? 'JPG · PNG · WebP · AVIF' :
         landing && tool.group === 'latex' ? <bdi dir="ltr">{landingAccept.replaceAll(',', ' · ')}</bdi> :
         landing && tool.input === 'batch-numbering' ? 'PDF' :
         landing && tool.input === 'form-responses' ? 'PDF · XFDF · JSON' : 'PDF · Excel · CSV · JSON · JSONL'}</span></div></div>}

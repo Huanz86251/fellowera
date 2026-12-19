@@ -1497,7 +1497,7 @@ test('reviews a bibliography batch across files and rejects the old trial after 
     for (const entry of entries) await expect(card.getByText(entry.key, { exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('bibliography-proposal-' + operation + '.png') });
     await control(card, 'Open native preview').click();
-    await review.getByRole('checkbox', { name: 'Accept this change', exact: true }).first().check();
+    await review.getByRole('checkbox', { name: 'Select this change', exact: true }).first().check();
     await control(review, 'Review choices (1)').click();
     await expect(review.getByRole('alert')).toContainText('Review every bibliography file in this proposal together.');
     await control(review, 'Select all safe').click();
@@ -1816,7 +1816,7 @@ test('reviews granted compiled pages and carries a finding from one exact printe
     await expect(source(page)).toContainText('input{chapters/january}');
     await control(page, 'Compile').click();
     await expect(printedText(page).first()).toContainText('Methods and definitions.', { timeout: 65_000 });
-    await (await pdfToolbarAction(page, 'Check whole document')).click();
+    await (await pdfToolbarAction(page, 'Extract text by page')).click();
     const evidence = page.getByRole('complementary', { name: 'Evidence review' });
     await expect(control(evidence, 'Whole document')).toHaveAttribute('aria-pressed', 'true');
     await control(evidence, 'Ask an assistant about these pages').click();

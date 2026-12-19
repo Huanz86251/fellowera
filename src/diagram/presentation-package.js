@@ -21,10 +21,10 @@ function theme() {
   const swatches = Object.entries(colors).map(([name, hex]) => `<a:${name}><a:srgbClr val="${hex}"/></a:${name}>`).join('');
   const font = '<a:latin typeface="Arial"/><a:ea typeface="Microsoft YaHei"/><a:cs typeface="Arial"/>';
   const fill = '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>';
-  return `<a:theme xmlns:a="${drawing}" name="Strata"><a:themeElements>
-    <a:clrScheme name="Strata">${swatches}</a:clrScheme>
-    <a:fontScheme name="Strata"><a:majorFont>${font}</a:majorFont><a:minorFont>${font}</a:minorFont></a:fontScheme>
-    <a:fmtScheme name="Strata"><a:fillStyleLst>${fill.repeat(3)}</a:fillStyleLst>
+  return `<a:theme xmlns:a="${drawing}" name="FellowEra"><a:themeElements>
+    <a:clrScheme name="FellowEra">${swatches}</a:clrScheme>
+    <a:fontScheme name="FellowEra"><a:majorFont>${font}</a:majorFont><a:minorFont>${font}</a:minorFont></a:fontScheme>
+    <a:fmtScheme name="FellowEra"><a:fillStyleLst>${fill.repeat(3)}</a:fillStyleLst>
     <a:lnStyleLst>${[9525, 25400, 38100].map((w) => `<a:ln w="${w}">${fill}<a:prstDash val="solid"/></a:ln>`).join('')}</a:lnStyleLst>
     <a:effectStyleLst>${'<a:effectStyle><a:effectLst/></a:effectStyle>'.repeat(3)}</a:effectStyleLst>
     <a:bgFillStyleLst>${fill.repeat(3)}</a:bgFillStyleLst></a:fmtScheme>
@@ -39,12 +39,12 @@ export async function packPresentation({ title, width, height, slides, images, b
   const order = slides.map((slide, index) => ({ ...slide, number: index + 1, id: index + 256, relation: index + 2 }));
   const parts = [
     ['docProps/core.xml', 'core', `<cp:coreProperties xmlns:cp="${packageNs}/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/">
-      <dc:title>${xmlText(title)}</dc:title><dc:creator>Strata</dc:creator></cp:coreProperties>`],
+      <dc:title>${xmlText(title)}</dc:title><dc:creator>FellowEra</dc:creator></cp:coreProperties>`],
     ['ppt/presentation.xml', 'presentation.main', `<p:presentation ${namespaces}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>
       <p:sldIdLst>${order.map(({ id, relation }) => `<p:sldId id="${id}" r:id="rId${relation}"/>`).join('')}</p:sldIdLst>
       <p:sldSz cx="${width}" cy="${height}"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`],
     ['ppt/presProps.xml', 'presProps', `<p:presentationPr ${namespaces}/>`],
-    ['ppt/slideMasters/slideMaster1.xml', 'slideMaster', `<p:sldMaster ${namespaces}><p:cSld name="Strata">${tree()}</p:cSld>${colorMap}
+    ['ppt/slideMasters/slideMaster1.xml', 'slideMaster', `<p:sldMaster ${namespaces}><p:cSld name="FellowEra">${tree()}</p:cSld>${colorMap}
       <p:sldLayoutIdLst>${layouts.map(({ number }) => `<p:sldLayoutId id="${2147483648 + number}" r:id="rId${number}"/>`).join('')}</p:sldLayoutIdLst><p:txStyles/></p:sldMaster>`],
     ...layouts.map(({ number, name, objects, type }) => [`ppt/slideLayouts/slideLayout${number}.xml`, 'slideLayout',
       `<p:sldLayout ${namespaces} type="${type}" preserve="1"><p:cSld name="${xmlAttribute(name)}">${tree(objects)}</p:cSld>${useMaster}</p:sldLayout>`]),

@@ -371,7 +371,13 @@ test('stages only oversized public TeX files in R2 and preserves an earlier mani
   assert.equal((await stat(join(stage, 'r2', path))).size, size);
   assert.equal((await stat(input)).size, size);
   assert.equal(await readFile(join(stage, 'assets/index.html'), 'utf8'), 'directory');
-  assert.match(await readFile(join(stage, 'assets/404.html'), 'utf8'), /<h1>Page not found<\/h1>/);
+  const fallback = await readFile(join(stage, 'assets/404.html'), 'utf8');
+  assert.match(fallback, /<h1>Page not found<\/h1>/);
+  assert.match(fallback, /<meta name="robots" content="noindex">/);
+  assert.match(fallback, /<form role="search"/);
+  assert.match(fallback, /href="\/latex\/"/);
+  assert.match(fallback, /href="\/pdf-editor-en\.html"/);
+  assert.doesNotMatch(fallback, /rel="canonical"|(?:src|href)="(?!\/(?!\/))/);
   await assert.rejects(stat(join(dist, '404.html')), { code: 'ENOENT' });
   assert.equal(await readFile(join(stage, 'assets/_redirects'), 'utf8'),
     '/ /index.html 200\n/latex/ /latex/index.html 200\n/latex /latex/ 308\n');

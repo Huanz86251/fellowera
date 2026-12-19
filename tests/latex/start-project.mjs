@@ -62,11 +62,13 @@ export async function sourceToolbarAction(page, category, label) {
 export async function pdfToolbarAction(page, name) {
   const toolbar = page.locator('.latex-preview-tools');
   await expect(toolbar).toBeVisible();
+  const action = toolbar.getByRole('button', { name, exact: true });
+  if (await action.isVisible()) return action;
   const more = toolbar.locator('.latex-preview-more > summary');
   if (await more.isVisible() && !await more.evaluate(summary => summary.parentElement.open)) {
     await more.click();
   }
-  return toolbar.getByRole('button', { name, exact: true });
+  return action;
 }
 
 export function editPdfTextAction(page) {

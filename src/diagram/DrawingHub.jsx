@@ -711,7 +711,7 @@ export default function DrawingHub({ session, onDirty, report, intakeRef, projec
         for (const pair of record.assets) assets.set(...pair);
         entries.push(record);
       }
-      await download('library', entries, assets, 'Strata-library');
+      await download('library', entries, assets, 'FellowEra-library');
     });
   }
 
@@ -786,7 +786,7 @@ export default function DrawingHub({ session, onDirty, report, intakeRef, projec
       {!projects.length && examples}
       <div className="diagram-home-projects">
         <div className="diagram-home-project-title"><h2>{t('本地项目', 'Local projects')}</h2>
-          <span><HardDrive size={15} />{sizeLabel(library.bytes)} / {sizeLabel(storageBudget)}</span></div>
+          <span><HardDrive size={15} />{sizeLabel(library.bytes, locale)} / {sizeLabel(storageBudget, locale, { exact: true })}</span></div>
         <progress value={capacity} max={100} aria-label={t('本地绘图存储用量', 'Local drawing storage use')} />
         {capacity >= 78 && <p className="diagram-storage-note" role="status">{t('本地存储快满了。可先下载项目文件，再清理旧项目。', 'Local storage is filling up. Download your projects before removing older copies.')}</p>}
         {warning && <p className="error-text" role="alert">{warning}</p>}

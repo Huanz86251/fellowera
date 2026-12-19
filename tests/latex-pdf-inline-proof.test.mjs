@@ -48,13 +48,13 @@ test('edits text and formats just the selection, including selections inside a r
   assert.equal(next.slice(part.from, part.to), 'draft');
   const italic = toggleInlineStyle(part.style, 'shape');
   const nested = patch(next, part, formattedReplacement(part, 'paper', italic));
-  assert.equal(nested, next.replace('draft', '{\\itshape paper}'));
+  assert.equal(nested, next.replace('draft', '\\textit{paper}'));
   const inner = visualTarget({ [path]: nested }, point, 'paper');
   assert.equal(inner.style.shape, 'italic');
   assert.equal(inner.style.size, '18');
-  assert.equal(literalReplacement(inner, 'paper #2'), '{\\itshape paper \\#2}');
+  assert.equal(literalReplacement(inner, 'paper #2'), '\\textit{paper \\#2}');
   const partial = formattedReplacement(target, text, toggleInlineStyle(target.style, 'shape'), 4, 9);
-  assert.equal(partial, 'New {\\itshape draft} \\& results');
+  assert.equal(partial, 'New \\textit{draft} \\& results');
   assert.equal(sourceTitle(partial), text);
   assert.throws(() => formattedReplacement(target, 'a😄b', italic, 1, 2), RangeError);
 });
@@ -85,7 +85,7 @@ test('resolves a local title from the maketitle SyncTeX line and rejects ambiguo
   assert.equal(patch(source, target, literalReplacement(target, 'New report')), source.replace('My report', 'New report'));
   const author = visualStyleTarget({ [path]: source }, points, points, 'A. Writer');
   assert.equal(author.line, 3);
-  assert.equal(formatPrintedTarget(author, toggleInlineStyle(author.style, 'weight')), '{\\bfseries A. Writer}');
+  assert.equal(formatPrintedTarget(author, toggleInlineStyle(author.style, 'weight')), '\\textbf{A. Writer}');
   const map = (edited) => visualTarget({ [path]: edited }, points, 'My report');
   assert.equal(map(source.replace('A. Writer', 'My report')), null);
   assert.equal(map(source.replace('\\author', '\\title')), null);
@@ -96,7 +96,7 @@ test('resolves a local title from the maketitle SyncTeX line and rejects ambiguo
 
 test('partial styling in a multiline cell keeps one shortstack with correctly escaped text', () => {
   const result = formattedReplacement({ kind: 'cell' }, 'A & B\nC D', { weight: 'bold' }, 4, 7);
-  assert.equal(result, '\\shortstack[l]{A \\& {\\bfseries B}\\\\{\\bfseries C} D}');
+  assert.equal(result, '\\shortstack[l]{A \\& \\textbf{B}\\\\\\textbf{C} D}');
 });
 
 test('preserves font declarations in the Chinese article and line breaks in the résumé header', () => {
@@ -249,13 +249,36 @@ test('keeps authored hyphens and ignores a TeX line-break hyphen only at a PDF i
   assert.equal(clickProse('The groundwater flow was steady at $4$.', [items.join('')], 'flow').target, null);
 });
 
+test('keeps selection tools available when the first word or entire line was just styled', () => {
+  const path = 'paper.tex';
+  const point = [location(path, 3)];
+  const target = (body, word) => visualStyleTarget({
+    [path]: '\\documentclass{article}\n\\begin{document}\n' + body + '\n\n\\end{document}',
+  }, point, point, word);
+  for (const [command, key, style] of [['textbf', 'weight', 'bold'], ['textit', 'shape', 'italic']]) {
+    const wrapped = '\\' + command + '{Measure the notebook}';
+    const selected = target(wrapped, 'Measure the notebook');
+    assert.equal(selected.style[key], style);
+    assert.equal(selected.to - selected.from, wrapped.length);
+    assert.equal(target('\\' + command + '{Measure} the notebook', 'notebook').style[key], '');
+    assert.equal(target('\\' + command + '{Measure} the notebook', 'Measure').style[key], style);
+  }
+  assert.equal(target('\\textbf{Measure the notebook', 'Measure'), null);
+  assert.equal(target('\\textbfCustom{Measure}', 'Measure'), null);
+});
+
 test('supports another edit after formatting a word next to a formula or TeX logo', () => {
-  const body = 'Write {\\bfseries another} report in \\LaTeX{} on $\\Delta t$.';
+  const body = 'Write \\textbf{another} report in \\LaTeX{} on $\\Delta t$.';
+  const legacy = body.replace('\\textbf{another}', '{\\bfseries another}');
   const items = ['Write ', 'another', ' report in LATEX on Δt.'];
   const { source, target } = clickProse(body, items, 'another', 3, 1);
   assert.equal(target.style.weight, 'bold');
   assert.equal(patch(source, target, literalReplacement(target, 'this')), source.replace('another', 'this'));
   const { target: after } = clickProse(body, items, 'report', 3, 2);
+  const old = clickProse(legacy, items, 'another', 3, 1);
+  assert.equal(old.target.style.weight, 'bold');
+  assert.equal(patch(old.source, old.target, literalReplacement(old.target, 'this')),
+    source.replace('another', 'this'));
   assert.equal(after.text, 'report in');
   assert.equal(after.caret, 1);
   assert.equal(pick({ 'paper.tex': source }, location('paper.tex', 3), items, 2, 1).caret, 0);

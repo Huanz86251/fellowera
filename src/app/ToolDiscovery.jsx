@@ -551,7 +551,7 @@ function BatchCompressionLimits() {
   const { maxFiles, maxFileBytes, maxBatchBytes } = batchCompressionLimits;
   return <>{' '}{t('最多 {count} 份，每份 {each}，合计 {total}。',
     'Up to {count} files, {each} each, {total} total.', {
-      count: formatNumber(maxFiles), each: sizeLabel(maxFileBytes, locale), total: sizeLabel(maxBatchBytes, locale),
+      count: formatNumber(maxFiles), each: sizeLabel(maxFileBytes, locale, { exact: true }), total: sizeLabel(maxBatchBytes, locale, { exact: true }),
     })}</>;
 }
 

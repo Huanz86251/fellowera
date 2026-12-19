@@ -32,7 +32,6 @@ function widthNumber(text) {
   return /^(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/iu.test(text) ? Number(text) : NaN;
 }
 
-const branded = (text) => text.replaceAll('Strata', siteBrand);
 
 function FormatChoice({ format, setFormat, busy, hasTopics, figuresOnly }) {
   const { t } = useLanguage();
@@ -164,15 +163,15 @@ export function ExportDialog({ title, objects, layers, dimensionScale, panels, i
           'Open in PowerPoint to copy the objects or reuse the slide. In Google Slides, use File → Import slides.')}
       </p>}
       {format === 'pptx' && contents.some((item) => item.groupIds?.length > 1) && <p className="diagram-format-note">
-        {branded(t('PowerPoint 可能把嵌套组合显示为一层。draw.io 和 Strata 文件可保留组合层级。',
-          'PowerPoint may show nested groups as one group. draw.io and Strata files preserve the group levels.'))}
+        {t('PowerPoint 可能把嵌套组合显示为一层。draw.io 和 FellowEra 文件可保留组合层级。',
+          'PowerPoint may show nested groups as one group. draw.io and FellowEra files preserve the group levels.')}
       </p>}
       {format === 'pptx' && contents.some((item) => item.avoidShapes || item.waypoints?.length) && <p className="diagram-format-note">
-        {branded(t('带导入折点或自动绕行的连线保留为可编辑路径。Strata 文件保存走向和吸附关系。',
-          'Routed bends stay editable as paths. The Strata file preserves automatic routing, imported bends and snap attachments.'))}
+        {t('带导入折点或自动绕行的连线保留为可编辑路径。FellowEra 文件保存走向和吸附关系。',
+          'Routed bends stay editable as paths. The FellowEra file preserves automatic routing, imported bends and snap attachments.')}
       </p>}
-      {tables && !graph && !excalidraw && format !== 'strata-diagram' && <p className="diagram-format-note">{branded(t('此格式导出画布当前显示的工作表区域。可编辑的 Strata 文件包含完整工作簿。',
-        'This format exports the worksheet windows on the canvas. The editable Strata file includes the complete workbook.'))}</p>}
+      {tables && !graph && !excalidraw && format !== 'strata-diagram' && <p className="diagram-format-note">{t('此格式导出画布当前显示的工作表区域。可编辑的 FellowEra 文件包含完整工作簿。',
+        'This format exports the worksheet windows on the canvas. The editable FellowEra file includes the complete workbook.')}</p>}
       {format === 'drawio' && <p className="diagram-format-note">{t('图形、文字和连接关系可继续编辑。带端头的双线导出为单线，双箭镞显示为双空心箭头。',
         'Shapes, labels and connections remain editable. Double connectors with markers export as single shafts. Double chevrons use paired hollow arrowheads.')}</p>}
       {excalidraw && (!archivePages || approximate) && <p className="diagram-format-note">
@@ -180,10 +179,10 @@ export function ExportDialog({ title, objects, layers, dimensionScale, panels, i
         {approximate ?
           ' ' + t('部分特殊图形和样式会简化。', 'Some specialized shapes and styles are simplified.') : ''}
       </p>}
-      {excalidraw && tables && <p className="diagram-format-note">{branded(t(
-        'Excalidraw 会保留图形上的工作表名称，并省略单元格值。选择 PowerPoint 或 draw.io 可保留可见单元格。选择 Strata（.strata-diagram）可保留完整工作簿。',
-        'Excalidraw keeps worksheet names on shapes and omits cell values. Choose PowerPoint or draw.io for the visible cells. Choose Strata (.strata-diagram) to keep the complete workbook.',
-      ))}</p>}
+      {excalidraw && tables && <p className="diagram-format-note">{t(
+        'Excalidraw 会保留图形上的工作表名称，并省略单元格值。选择 PowerPoint 或 draw.io 可保留可见单元格。选择 FellowEra（.strata-diagram）可保留完整工作簿。',
+        'Excalidraw keeps worksheet names on shapes and omits cell values. Choose PowerPoint or draw.io for the visible cells. Choose FellowEra (.strata-diagram) to keep the complete workbook.',
+      )}</p>}
       {graph && !archivePages && <p className="diagram-format-note">{t('导出当前页的可见图形、文字以及两端均附着的连线。接收方可编辑节点、分组和折点。',
         'Exports visible shapes, text and connectors with two attached ends on the current page. Nodes, groups and bends stay editable.')}
         {graph.omitted > 0 || backgrounds.length > 0 ? ' ' + t('图片、表格、笔迹、底图和游离线段可用其他格式保留。',
@@ -194,7 +193,7 @@ export function ExportDialog({ title, objects, layers, dimensionScale, panels, i
             'Exports the current page in ' + dimensionScale.unit + '. Edit layers, geometry, text and linear dimensions in CAD.')
           : t('以无单位坐标导出当前页。图层、图形、文字和线性尺寸可以在 CAD 中编辑。',
             'Exports the current page in unitless coordinates. Edit layers, geometry, text and linear dimensions in CAD.'))}
-          {pictures && ' ' + branded(t('图片可随 Strata 项目或 SVG 一同交付。', 'Use Strata or SVG to include pictures.'))}
+          {pictures && ' ' + t('图片可随 FellowEra 项目或 SVG 一同交付。', 'Use FellowEra or SVG to include pictures.')}
         </p>}
         <label className="field">{t('CAD 版本', 'CAD version')}
           <select value={dxfVersion} disabled={busy} onChange={(event) => { setDxfVersion(event.target.value); clearError(); }}>

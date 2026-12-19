@@ -1,4 +1,4 @@
-(function startLatexEntry({ locales, codes, siteBrand, recoveryFrom, themeKey, wordmark }) {
+(function startLatexEntry({ locales, codes, siteBrand, recoveryFrom, webPreferenceKey, themeKey, wordmark }) {
   try {
     const choice = localStorage.getItem(themeKey);
     if (choice === 'light' || choice === 'dark') document.documentElement.dataset.latexTheme = choice;
@@ -6,7 +6,13 @@
   const script = document.currentScript;
   const root = script.parentElement;
   const authored = root.dataset.language || 'en';
-  const requested = new URLSearchParams(location.search).get('lang');
+  let requested = new URLSearchParams(location.search).get('lang');
+  if (requested === null && /\/latex\/(?:index\.html)?$/.test(location.pathname)) {
+    try {
+      const preferred = localStorage.getItem(webPreferenceKey);
+      if (preferred && Object.prototype.hasOwnProperty.call(codes, preferred)) requested = preferred;
+    } catch { /* Use the authored language when storage is unavailable. */ }
+  }
   let code = (requested ?? authored).trim().toLowerCase();
   const known = value => Object.prototype.hasOwnProperty.call(codes, value);
   while (!known(code) && code.includes('-')) code = code.slice(0, code.lastIndexOf('-'));

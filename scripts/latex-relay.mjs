@@ -48,7 +48,7 @@ async function verifyStoredRoom({ req }, accept) {
     if (docs.get(room) === document) {
       docs.delete(room);
       document.destroy();
-      console.error('Strata LaTeX relay could not restore a stored room.', error);
+      console.error('FellowEra LaTeX relay could not restore a stored room.', error);
     }
     accept(false, 503);
     return;
@@ -61,7 +61,7 @@ async function verifyStoredRoom({ req }, accept) {
 const server = createServer((request, response) => {
   const healthy = request.url === '/healthz' && ['GET', 'HEAD'].includes(request.method);
   response.writeHead(healthy ? 200 : 404, { 'Content-Type': 'text/plain' });
-  response.end(healthy ? 'OK' : 'Strata LaTeX collaboration uses a room WebSocket.');
+  response.end(healthy ? 'OK' : 'FellowEra LaTeX collaboration uses a room WebSocket.');
 });
 const relay = new WebSocketServer({
   noServer: true, maxPayload: 128 * 1024 * 1024,
@@ -83,4 +83,4 @@ server.on('upgrade', (request, socket, head) => {
     client.once('close', () => expireIdleRoom(room));
   });
 });
-server.listen(port, host, () => process.stdout.write('Strata LaTeX relay on ' + host + ':' + server.address().port + '\n'));
+server.listen(port, host, () => process.stdout.write('FellowEra LaTeX relay on ' + host + ':' + server.address().port + '\n'));

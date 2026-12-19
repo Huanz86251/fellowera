@@ -142,7 +142,7 @@ const replyConclusionInput = {
 const validReplyConclusion = input => normalizeReviewReplyConclusion(input) !== null;
 const projectReviewReplyInput = z.strictObject({
   projectId: workspaceProject, taskId: z.int().positive(), threadId: z.int().positive(), expectedRevision: z.int().positive(),
-  operationId: reviewOperationId, body: z.string().min(1).max(replyLimits.body).optional(), structuredReply: structuredReply.optional(),
+  operationId: reviewOperationId, body: z.string().min(1).max(replyLimits.body).describe('Plain text with optional **bold** and inline `code`. No HTML.').optional(), structuredReply: structuredReply.optional(),
   ...replyConclusionInput,
 }).refine(({ body, structuredReply, conclusion }) => (body === undefined || structuredReply === undefined) &&
   (body !== undefined || structuredReply !== undefined || conclusion !== undefined), 'Supply a body, structuredReply, or conclusion.')
@@ -265,6 +265,7 @@ const toolErrors = new Map([
   ['suggest-quote-ambiguous', 'The quote occurs more than once. Include nearby source to identify one occurrence.'],
   ['reference-input', 'Provide one BibTeX entry or DOI and the current saved revision.'],
   ['reference-entry-invalid', 'Supply one complete standalone BibTeX entry without macros or references to other entries.'],
+  ['reference-entry-pending', 'A proposed entry with this DOI is already awaiting review. Review it before adding the same reference again.'],
   ['reference-entry-duplicate', 'A saved bibliography already contains this reference. Use its existing citation key.'],
   ['reference-library-unavailable', 'Choose an existing saved BibTeX file with bibPath. The project must allow bibliography access.'],
   ['reference-doi-input', 'Provide a DOI such as 10.1000/182 or a doi.org link.'],
@@ -352,16 +353,35 @@ function reviewWriteFailure(error, copy) {
   }), isError: true };
 }
 
-function toolErrorResult(error, fallback, fallbackMessage, accessDeniedMessage, receiptConnection) {
+const calculationDataExample = {
+  name: 'Mean difference', key: ['difference'],
+  result: { display: '0.025', exact: '0.025', unit: '', fraction: ['1', '40'] },
+  inputs: [{ id: 'A', value: '0.412', exact: '0.412', unit: '' }, { id: 'B', value: '0.387', exact: '0.387', unit: '' }],
+  steps: [{ id: 'difference', op: 'subtract', args: ['A', 'B'], exact: '0.025', unit: '' }],
+  formula: 'A - B',
+};
+
+function requestedRevisionMessage({ code, currentRevision }, payload) {
+  if (code !== 'revision-conflict' || !Number.isSafeInteger(currentRevision) || currentRevision < 1) return;
+  const input = payload?.params?.arguments;
+  const requested = input?.expectedRevision ?? input?.baseRevision;
+  if (!Number.isSafeInteger(requested) || requested < 1 || requested === currentRevision) return;
+  const direction = requested > currentRevision ? 'newer' : 'older';
+  return 'Requested revision ' + requested + ' is ' + direction + ' than the current saved revision ' + currentRevision +
+    '. Check the project and read the current revision before retrying.';
+}
+
+function requestToolError(payload, error, fallback, fallbackMessage, accessDeniedMessage, receiptConnection) {
   const storageBusy = isAccountDatabaseContention(error);
   const code = storageBusy ? 'account-storage-busy' : error.code;
   const text = code === 'access-denied' && accessDeniedMessage ? accessDeniedMessage : toolErrors.get(code);
   const revision = error.restoredReceiptRevision;
   const recovery = receiptConnection && error.code === 'review-source-unavailable' && Number.isSafeInteger(revision) && revision > 0
-    ? restoredReceiptMessage(revision, receiptConnection) : savedChangesRevisionMessage(error);
+    ? restoredReceiptMessage(revision, receiptConnection) : savedChangesRevisionMessage(error) ?? requestedRevisionMessage(error, payload);
   const details = {
     error: text ? code : fallback,
     ...(storageBusy && { retryAfterSeconds: 1 }),
+    ...(code === 'cloud-evidence-input' && error.field && { field: error.field, hint: error.hint }),
     ...(error.code === 'revision-conflict' && { currentRevision: error.currentRevision }),
     ...(error.code === 'project-template-main-required' && Array.isArray(error.mainCandidates) &&
       { mainCandidates: error.mainCandidates }),
@@ -374,7 +394,8 @@ function toolErrorResult(error, fallback, fallbackMessage, accessDeniedMessage, 
   };
   return {
     isError: true,
-    content: [{ type: 'text', text: JSON.stringify({ ...details, message: recovery ?? text ?? fallbackMessage }) }],
+    content: [{ type: 'text', text: JSON.stringify({ ...details, message: details.field
+      ? details.field + ' — ' + details.hint : recovery ?? text ?? fallbackMessage }) }],
     structuredContent: details,
   };
 }
@@ -460,6 +481,7 @@ export function serveLatexMcpConnection(request, response, payload, {
   listTemplates, createProject, prepareProjectImport, editProjectFiles, listWorkspaceFiles, readWorkspaceFile, getConnectionInfo, observeConnectionVerification, postReviewReply,
   acceptsCompileRequests, requestCompile, readPdfPage, observeConnectionUse,
 }) {
+  const toolErrorResult = requestToolError.bind(null, payload);
   const projectSelection = listProjects ? workspaceProjectSelection : {};
   const meta = payload?.params?._meta;
   const locale = requestWebLocale(request.headers['accept-language'], meta?.['openai/locale'] ?? meta?.locale);
@@ -503,7 +525,7 @@ export function serveLatexMcpConnection(request, response, payload, {
         'Use get_overview to locate individually approved full files when available. ') +
       (getChanges ? 'Use get_changes for a line range comparison explicitly approved for this connection in FellowEra Connected apps. ' : '') +
       (getDiff ? 'Use get_diff for changed source lines only when their sharing is approved for the same comparison. ' : '') +
-      (readTask ? 'Use get_task for the author’s original instructions and discussion. ' : '') +
+      (readTask ? 'Use get_task for the author’s instructions, discussion and permitted proposal details. ' : '') +
       (listReviewUpdates ? 'Use list_review_updates when someone asks what another reviewer just said or disputed without naming a task. ' : '') +
       (search ? 'Use search to locate literal text in approved saved files or project discussion. ' : '') +
       (listComments ? 'Use list_comments and get_comment for project comments. Task replies are separate.' + commentReplyGuide + taskReplyGuide + ' ' : '') +
@@ -770,7 +792,7 @@ export function serveLatexMcpConnection(request, response, payload, {
       description: 'Return shared task IDs, linked thread IDs, statuses, and the saved manuscript revision. ' +
         'Include the current proposal round and outcome when available (accepted, declined or reverted). ' +
         (listComments ? 'A comment ID can appear in the threadIds of multiple tasks. ' : '') +
-        (readTask ? 'Use get_task to read a task and pass nextAfter as after to continue.' : 'Use read_review_source to read an approved excerpt.'),
+        (readTask ? 'Use get_task to read a task and its proposal, and pass nextAfter as after to continue.' : 'Use read_review_source to read an approved excerpt.'),
       inputSchema: readTask ? readInputs.list_review_tasks : z.strictObject(projectSelection),
       annotations,
     }, (selection) => {
@@ -796,7 +818,9 @@ export function serveLatexMcpConnection(request, response, payload, {
     });
     if (readTask && (!only || only === 'get_task')) server.registerTool('get_task', {
       title: 'Read a shared review task and its discussion',
-      description: 'Return the original task instructions, linked comments, human replies, and review status. ' +
+      description: 'Return instructions, linked comments, human replies and review status. ' +
+        (listProjects ? 'Read proposal.changes for before/after text, lines at baseRevision and each decision. ' +
+          'Omit round for the latest. threadId filters discussion only. Decisions leave comment status unchanged. ' : '') +
         'Respect mode: comments means reply only, propose means seek approval, edit requests a direct save only if permitted. ' +
         'If absent, choose based on the instructions. Include taskId on task-related writes. Replied means an assistant answered, not author approval. ' +
         'If decision.outcome is reverted, the accepted IDs are historical. Check reversal.revision and read the current text before suggesting edits. ' +
@@ -829,6 +853,7 @@ export function serveLatexMcpConnection(request, response, payload, {
       description: 'Read the original anchor and project comments. Task replies are separate.' + commentReplyGuide + taskReplyGuide +
         ' Use actor.displayName with actor.mcpClient.name for attributed AI comments. ' +
         'For comment.origin="suggestion", list_comments with author=comment.actor.id finds visible anchors of that proposal in this project. ' +
+        (listTasks && readTask ? 'Match the comment ID in list_review_tasks.threadIds and read get_task for edits. A decision leaves comment status unchanged. ' : '') +
         'Pass nextCursor as cursor with the same comment ID for more messages.',
       inputSchema: readInputs.get_comment, annotations,
     }, selection => {
@@ -841,7 +866,7 @@ export function serveLatexMcpConnection(request, response, payload, {
     description: 'Attach an attributed comment to a unique passage at the current saved revision. Opens an AI-enabled discussion for project members. ' +
       'Leaves project files unchanged. To retry, reuse operationId with the same input.',
     inputSchema: z.strictObject({ ...projectSelection, revision: expectedRevision, operationId: reviewOperationId,
-      path: suggestionEdit.path, quote: suggestionEdit.quote, body: z.string().min(1).max(4_000) }),
+      path: suggestionEdit.path, quote: suggestionEdit.quote, body: z.string().min(1).max(4_000).describe('Plain text with optional **bold** and inline `code`. No HTML.') }),
     annotations: reviewProposalAnnotations,
   }, ({ revision, ...selection }) => {
     try { return taskResult(createComment({ ...selection, expectedRevision: revision })); }
@@ -853,7 +878,7 @@ export function serveLatexMcpConnection(request, response, payload, {
       'Add an attributed project reply visible to members and approved comment readers. Reuse operationId and the same input to retry. ' +
       'This leaves the manuscript and review tasks unchanged. Read the reply by its replyId in get_comment.discussion.',
     inputSchema: z.strictObject({ projectId: workspaceProject, id: z.int().positive(), revision: expectedRevision,
-      operationId: reviewOperationId, body: z.string().min(1).max(4_000) }),
+      operationId: reviewOperationId, body: z.string().min(1).max(4_000).describe('Plain text with optional **bold** and inline `code`. No HTML.') }),
     annotations: reviewProposalAnnotations,
   }, ({ revision, ...selection }) => {
     try { return taskResult(replyToComment({ ...selection, expectedRevision: revision })); }
@@ -1101,7 +1126,11 @@ export function serveLatexMcpConnection(request, response, payload, {
       ...projectSelection, taskId: z.int().positive(), threadId: z.int().positive(), expectedRevision,
       operationId: reviewOperationId, title: z.string().min(1).max(80), why: z.string().min(1).max(300),
       kind: z.enum(['note', 'link', 'local_file', 'calculation']),
-      data: z.record(z.string(), z.unknown()).describe('For local_file use path, bytes and sha256. Optional location is an A1 range with optional sheet, a physical page or inclusive line numbers.'),
+      data: z.record(z.string(), z.unknown()).describe(
+        'For local_file use path, bytes and sha256. Optional location is an A1 range with optional sheet, a physical page or inclusive line numbers. ' +
+        'For calculation, key is a string array. Each input may also include location {name, sheet, range, revision} with a relative path, A1 range and sha256: digest. ' +
+        'Use strings for numbers, a numerator and denominator for fraction, and input or earlier step IDs for args. Calculation data example ' +
+        JSON.stringify(calculationDataExample)),
       origin: z.enum(['web_chat', 'local_agent', 'cloud_agent']).optional(),
     }),
     annotations: reviewProposalAnnotations,
@@ -1190,11 +1219,11 @@ export function serveLatexMcpConnection(request, response, payload, {
     title: 'Suggest adding a bibliography reference',
     description: 'Use the saved revision from get_overview. Provide a standalone BibTeX entry or a DOI, which FellowEra checks with Crossref. ' +
       'Use bibPath to select an existing saved BibTeX file when more than one is available. An empty file can receive its first entry. ' +
-      'Reuse operationId to recover the original receipt. ' +
+      'Optionally explain why this work belongs in the bibliography with rationale. Retry with the same operationId and input. ' +
       'The result includes the assigned citation key and opens a proposal for the author. The saved bibliography changes only after approval.',
     inputSchema: z.strictObject({ ...projectSelection, ...taskContext, expectedRevision, operationId: reviewOperationId,
       bibPath: suggestionEdit.path.optional(), doi: z.string().min(1).max(512).optional(),
-      bibtex: z.string().min(1).max(maxMcpReferenceBibtexBytes).optional(),
+      bibtex: z.string().min(1).max(maxMcpReferenceBibtexBytes).optional(), rationale: reviewRationale.optional(),
     }).refine(({ doi, bibtex }) => (doi === undefined) !== (bibtex === undefined), 'Provide either doi or bibtex.'),
     annotations: { ...reviewProposalAnnotations, openWorldHint: true },
   }, async (selection, { signal }) => {
@@ -1208,6 +1237,7 @@ export async function serveLatexMcp(request, response, payload, {
   claim, readDiscussion, readSource, readCitation, submitProposal, readStatus, waitForUpdates, postReply, listProjectTasks, listEvidence, readEvidence,
   observeClient,
 }) {
+  const toolErrorResult = requestToolError.bind(null, payload);
   const server = createLatexMcpServer('FellowEra Paper Review');
   const deniedTaskMessage = listProjectTasks
     ? 'This project connection cannot access the selected task. Call list_review_tasks with the same connection to see its current task IDs. ' +
@@ -1335,7 +1365,7 @@ export async function serveLatexMcp(request, response, payload, {
     inputSchema: scoped({
       threadId: z.int().positive(),
       operationId: reviewOperationId,
-      body: z.string().min(1).max(1_000).optional(),
+      body: z.string().min(1).max(1_000).describe('Plain text with optional **bold** and inline `code`. No HTML.').optional(),
       expectedRevision: z.int().positive().optional(),
       ...replyConclusionInput,
     }).refine(({ body, conclusion, expectedRevision }) => (body !== undefined || conclusion !== undefined) &&

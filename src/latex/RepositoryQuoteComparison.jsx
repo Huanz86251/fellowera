@@ -12,7 +12,7 @@ function comparisonMessage(status, t, locale) {
     case 'range': return t('所选文件没有完整的引用行范围。', 'The cited lines are outside the selected file.');
     case 'unsupported': return t('请选择 UTF-8 文本文件。', 'Choose a UTF-8 text file.');
     case 'size': return t('请选择不超过 {size} 的文件。', 'Choose a file of {size} or smaller.', {
-      size: sizeLabel(maxRepositoryQuoteFileBytes, locale),
+      size: sizeLabel(maxRepositoryQuoteFileBytes, locale, { exact: true }),
     });
     default: return t('无法读取此文件', 'Could not read this file');
   }

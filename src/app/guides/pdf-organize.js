@@ -33,12 +33,12 @@ export default {
         paragraphs: [
           'We ran “Balanced” in Chromium on two simulated scans, each containing a single 1,440 × 1,920 pixel JPEG, and an eleven-page workbook drawn with text and vector shapes. The scans contained textured paper, a chart and a table. We downloaded the ZIP and checked each entry against its result row.',
         ],
-        example: 'North-inlet.pdf     1.1 MiB → 142.1 KiB\nSouth-inlet.pdf     1.1 MiB → 142.7 KiB\nField-notes.pdf       9 KiB →   6.3 KiB',
+        example: 'North-inlet.pdf    ≈ 1.15 MB → 145.5 KB\nSouth-inlet.pdf    ≈ 1.15 MB → 146.1 KB\nField-notes.pdf    ≈ 9.2 KB  →   6.5 KB',
       },
       {
         heading: 'Check the archive before sending it',
         paragraphs: [
-          'The scans accounted for almost all of the 1.9 MiB saved in this example. A folder of small text documents might show very little improvement. Look at each final size if the recipient sets a limit per attachment.',
+          'The scans accounted for almost all of the roughly 2 MB saved in this example. A folder of small text documents might show very little improvement. Look at each final size if the recipient sets a limit per attachment.',
           'Some rows may keep the original, including signed or encrypted files and documents that did not shrink. If “Include kept originals in the ZIP” appears, clear it to collect only smaller copies. Compare the ZIP count with your original list again. Extract the archive and open the files you plan to send.',
         ],
       },
@@ -46,7 +46,7 @@ export default {
     faq: [
       [
         'How many PDFs can I add at once?',
-        'A batch accepts up to 20 PDFs, at most 128 MiB each and 256 MiB in total. For example, three 100 MiB files fit individually but need two batches.',
+        'A batch accepts up to 20 PDFs, at most 134.217728 MB each and 268.435456 MB in total. For example, three 100 MB files fit individually but need two batches.',
       ],
       [
         'Can I set a 2 MB limit for every PDF?',
@@ -240,7 +240,7 @@ export default {
       {
         heading: 'Stay within a per-file upload limit',
         paragraphs: [
-          'Use “By file size” and enter the “Maximum size per PDF”. Choose B for an exact byte allowance. For a portal specifying 2,000,000 bytes, enter 2000000 and select B. Choosing 2 MiB would allow 2,097,152 bytes. Select “Prepare ZIP” to check the actual sizes before downloading.',
+          'Use “By file size” and enter the “Maximum size per PDF”. For a 2,000,000-byte allowance, enter 2 and select MB. For an exact limit in bytes, choose B and enter the whole number. Select “Prepare ZIP” to check the actual sizes before downloading.',
           'A full-page photograph can take more space than a whole chapter of text. Expect uneven page counts with this method. If a single page exceeds the allowance, try compressing a copy of the source and splitting that copy again.',
         ],
       },

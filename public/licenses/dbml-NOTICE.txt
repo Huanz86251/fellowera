@@ -1,11 +1,11 @@
-DBML source import in Strata
+DBML source import in FellowEra
 
 @dbml/parse 12.1.0 Copyright Holistics. Apache License 2.0.
 Source: https://github.com/holistics/dbml/tree/abfb18f9b5797966113259cdcd8a6353de88033e/packages/dbml-parse
 Package: https://registry.npmjs.org/@dbml/parse/-/parse-12.1.0.tgz
 License: dbml-Apache-2.0.txt
 
-Strata uses the published DBML parser in a local worker to read an in-memory file.
+FellowEra uses the published DBML parser in a local worker to read an in-memory file.
 
 lodash-es 4.18.1
 

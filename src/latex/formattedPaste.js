@@ -1,14 +1,16 @@
-import { plainText, sourcePoint, withPreamblePackages } from './authoring.js';
+import { plainText, sourcePoint, tableColumns, tabularLines, withPreamblePackages } from './authoring.js';
+import { htmlTableRows } from './clipboardTable.js';
 import { clipboardFragment } from './clipboard.js';
 import { sourceProseTarget } from './compose.js';
 import { applySourcePatches } from './project.js';
 import { checkDepth, clipboardLink, clipboardState, clipboardText, clipSpace, mark, maximumClipboardMarkup,
   plainClipboard, renderClipboard } from './pasteMarkup.js';
 import { markdownClipboard } from './markdownPaste.js';
+import { importLanguage, importSettings } from './importLanguage.js';
 
 const containers = new Set(['body', 'main', 'article', 'section', 'div', 'header', 'footer']);
 const boldElements = new Set(['b', 'strong']);
-const proseBlocks = [...containers, 'p', 'pre', 'blockquote', 'ol', 'ul', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'].join(',');
+const proseBlocks = [...containers, 'p', 'pre', 'blockquote', 'ol', 'ul', 'table', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'].join(',');
 const invisible = new Set(['script', 'style', 'link', 'base', 'meta', 'title', 'head', 'template', 'noscript']);
 const media = new Set(['img', 'svg', 'picture', 'iframe', 'object', 'video', 'audio', 'canvas', 'embed', 'math']);
 
@@ -36,9 +38,9 @@ function styledInline(node, text, state, inHeading) {
   return text.slice(0, at) + source + text.slice(at + content.length);
 }
 
-function omit(node, state) {
+function omit(node, state, block = false) {
   const name = node.localName;
-  if (name === 'table') state.omitted.add('tables');
+  if (name === 'table' && !block) state.omitted.add('tables');
   else if (media.has(name)) state.omitted.add('media');
   else return invisible.has(name) || node.hasAttribute('hidden') || name === 'input' || name === 'button' ||
     name === 'br' && node.classList.contains('Apple-interchange-newline') ||
@@ -118,6 +120,27 @@ function officeList(nodes, start, state, depth, first) {
   return { part: { kind: 'list', ordered, items }, end: index };
 }
 
+function embeddedTable(table, state, depth) {
+  const rows = htmlTableRows(table, (cell) => {
+    if (omit(cell, state)) return '';
+    // Word wraps each line of a cell in its own paragraph.
+    for (const block of cell.querySelectorAll('p, div, li')) {
+      if (block.nextSibling) block.after(document.createElement('br'));
+    }
+    const value = clipParagraph(inlines(cell.childNodes, state, depth + 1));
+    return value && cell.localName === 'th' ? mark('textbf', value) : value;
+  });
+  if (!rows?.some(row => row.some(Boolean))) {
+    state.omitted.add('tables');
+    return null;
+  }
+  const count = Math.max(...rows.map(row => row.length));
+  for (const row of rows) while (row.length < count) row.push('');
+  const header = table.tHead?.rows.length || Number(Boolean(table.rows[0].querySelector('th')));
+  state.formatted = true;
+  return { kind: 'native', table: true, source: '\\noindent\n' + tabularLines(rows, tableColumns(count, true), header).join('\n') };
+}
+
 function readBlocks(container, state, depth = 0) {
   checkDepth(depth);
   const output = [];
@@ -130,11 +153,16 @@ function readBlocks(container, state, depth = 0) {
   for (let index = 0; index < nodes.length; index++) {
     const node = nodes[index];
     if (node.nodeType !== Node.ELEMENT_NODE) { pending.push(node); continue; }
-    if (omit(node, state)) continue;
+    if (omit(node, state, true)) continue;
     const name = node.localName;
     const heading = /^h([1-6])$/.exec(name);
     const office = wordListMarker(node);
-    if (office) {
+    if (name === 'table') {
+      flush();
+      if (node.caption) output.push(...readBlocks(node.caption, state, depth + 1));
+      const table = embeddedTable(node, state, depth);
+      if (table) output.push(table);
+    } else if (office) {
       flush();
       const list = officeList(nodes, index, state, depth + 1, office);
       output.push(list.part);
@@ -177,7 +205,18 @@ export function formattedClipboard({ html = '', text = '', markdown = '' } = {},
   if (html) {
     if (html.length > maximumClipboardMarkup || original.length > maximumClipboardMarkup) throw new Error('Paste a smaller excerpt.');
     const state = clipboardState();
-    const parts = readBlocks(clipboardFragment(html), state);
+    const fragment = clipboardFragment(html);
+    // Leave a standalone grid to the table editor, including long tables
+    // whose row limit is higher than that for a formatted excerpt.
+    if (!acceptPlain) {
+      const tables = fragment.querySelectorAll('table');
+      if (tables.length === 1 && !tables[0].caption) {
+        const surrounding = fragment.cloneNode(true);
+        surrounding.querySelectorAll('table, style, script, head, title').forEach(node => node.remove());
+        if (!surrounding.textContent.trim()) return null;
+      }
+    }
+    const parts = readBlocks(fragment, state);
     if (parts.length && (parts.length > 1 || state.formatted || state.omitted.size)) return renderClipboard(parts, state, 'html');
     if (!parts.length && state.omitted.size) return null;
   }
@@ -200,11 +239,14 @@ export function formattedPastePlan(project, location, content, additions = {}) {
   const start = sourcePoint(source, from);
   const insert = content.block ? '\n\n' + content.source + '\n\n' : content.source;
   const line = start.line + (content.block ? 2 : 0);
+  const language = importLanguage(project, content.source);
+  const packages = [language?.packages, content.packages].filter(Boolean).join(',');
   const plan = withPreamblePackages(project, { path, line, changes: { [path]: [{ from, to, insert }] } },
-    content.packages, { afterPackages: true });
+    packages, { afterPackages: true, configuration: language?.configuration });
   const files = applySourcePatches({ ...project.files, ...additions }, plan.changes);
+  const settings = importSettings(project, files, language);
   return {
-    ...plan, current: project, draft: { ...project, files }, content, additions, undoPath: path,
+    ...plan, current: project, draft: { ...project, ...settings, files }, content, additions, undoPath: path, importSettings: settings,
     printedPhrase: content.block ? '' : inlinePrintedPhrase(source, from, to, content.text),
     focus: { path, line: plan.line, column: content.block ? 1 : start.column },
   };

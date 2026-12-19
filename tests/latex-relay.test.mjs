@@ -62,7 +62,7 @@ async function openStoredRelay(t) {
   relay.stderr.setEncoding('utf8').on('data', (chunk) => { diagnostics += chunk; });
   const output = createInterface({ input: relay.stdout, signal: t.signal });
   for await (const line of output) {
-    const port = /^Strata LaTeX relay on 127\.0\.0\.1:(\d+)$/.exec(line)?.[1];
+    const port = /^FellowEra LaTeX relay on 127\.0\.0\.1:(\d+)$/.exec(line)?.[1];
     if (port) return {
       endpoint: 'ws://127.0.0.1:' + port,
       async waitForRead() {

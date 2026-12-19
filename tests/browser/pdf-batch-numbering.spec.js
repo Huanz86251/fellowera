@@ -253,7 +253,7 @@ test('keeps batch settings and retries when the saved footer overlaps a rotated 
   await batch.getByLabel('Text size (pt)').fill('16');
   const prepare = button(batch, 'Prepare and preview');
   await prepare.click();
-  await expect(batch.getByRole('alert')).toContainText('Plans with footer.pdf · This position on page 2 already has a Strata label.');
+  await expect(batch.getByRole('alert')).toContainText('Plans with footer.pdf · This position on page 2 already has a FellowEra label.');
   await expect(button(batch, 'Download ZIP')).toHaveCount(0);
   await expect(batch.getByRole('listitem')).toHaveCount(2);
   await expect(prefix).toHaveValue('CASE-');
@@ -296,7 +296,7 @@ test('numbers the current editing copy, keeps its original running text and remo
   await batch.getByLabel('Prefix', { exact: true }).fill('EX-');
   await batch.getByLabel('Page position').selectOption('0');
   await button(batch, 'Prepare and preview').click();
-  await expect(batch.getByRole('alert')).toContainText('already has a Strata label');
+  await expect(batch.getByRole('alert')).toContainText('already has a FellowEra label');
   await batch.getByLabel('Page position').selectOption('5');
   await button(batch, 'Prepare and preview').click();
   await expect(batch.getByRole('img', { name: 'Numbered page 1' })).toBeVisible();

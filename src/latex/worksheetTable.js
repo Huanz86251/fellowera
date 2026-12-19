@@ -8,8 +8,7 @@ import { canonicalWorksheetLink, newWorksheetBinding, worksheetBindingMarker, wo
 
 export { newWorksheetBinding, worksheetBindingMarker };
 
-const prefix = '% Strata worksheet ';
-const precisionPrefix = '% FellowEra worksheet ';
+const prefix = '% FellowEra worksheet ';
 const normalize = (value) => value.replace(/\r\n?/g, '\n').replaceAll('\t', '  ');
 
 export function worksheetDigest(rows) {
@@ -35,7 +34,7 @@ export async function createWorksheetLink(path, worksheet, repeat, headerRows = 
 }
 
 export function worksheetLinkLine(link) {
-  return (link.version === 3 ? precisionPrefix : prefix) + JSON.stringify(link);
+  return prefix + JSON.stringify(link);
 }
 
 export function readWorksheetLink(source, table, bindings) {
@@ -50,7 +49,7 @@ export function readWorksheetLink(source, table, bindings) {
     const link = bindings && Object.hasOwn(bindings, id) && canonicalWorksheetLink(bindings[id], table);
     return link ? { from, to, id, link } : null;
   }
-  const marker = [prefix, precisionPrefix].find(value => line.startsWith(value));
+  const marker = [prefix, '% Strata worksheet '].find(value => line.startsWith(value));
   if (!marker || line.length > 1800) return null;
   try {
     const link = canonicalWorksheetLink(JSON.parse(line.slice(marker.length)), table);

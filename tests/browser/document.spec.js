@@ -1104,6 +1104,18 @@ test('waits for the JSONL filter before opening result-scoped file tools', async
   expect(await download(page)).toBe(plantNotes);
 });
 
+test('shows a small JSONL record in decimal KB without changing a filename containing units', async ({ page }) => {
+  await page.goto('./jsonl-viewer-en.html');
+  const buffer = Buffer.from(JSON.stringify({ text: 'A'.repeat(44) }));
+  expect(buffer.byteLength).toBe(55);
+  await page.getByLabel('Choose JSONL/NDJSON file', { exact: true }).setInputFiles({
+    name: '128 MiB.jsonl', mimeType: 'application/x-ndjson', buffer,
+  });
+  const heading = page.locator('.document-name');
+  await expect(heading.getByRole('heading')).toHaveText('128 MiB');
+  await expect(heading).toContainText('0.055 KB');
+});
+
 test('stops a JSONL conversion without losing settings or delivering its late result', async ({ page }) => {
   await page.addInitScript(() => {
     const NativeWorker = window.Worker;
@@ -1203,7 +1215,7 @@ test('keeps sorted JSONL download settings when a generated record crosses the l
   await format.selectOption('jsonl');
   await create.click();
   const error = converter.getByRole('alert');
-  await expect(error).toContainText('A converted JSONL record can contain up to 8 MiB, including its line ending.');
+  await expect(error).toContainText('A converted JSONL record can contain up to 8.388608 MB, including its line ending.');
   await expect(error).toContainText('Record 3');
   await expect(scope).toHaveValue('results');
   await expect(format).toHaveValue('jsonl');

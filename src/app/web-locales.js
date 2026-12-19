@@ -1,6 +1,7 @@
 export const defaultWebLocale = 'en';
 const unsuffixedToolLocale = 'zh';
 const webLanguageChoice = 'strata.web.language-choice.v1';
+export const webPreferenceKey = 'strata.web.preferred-language.v1';
 
 export const webLocales = [
   { id: 'zh', tag: 'zh-CN', searchTag: 'zh-CN', name: '简体中文', base: 'zh', dir: 'ltr' },
@@ -82,9 +83,17 @@ export function hasWebLanguageChoice() {
   catch { return false; }
 }
 
-export function rememberWebLanguageChoice() {
-  try { localStorage.setItem(webLanguageChoice, '1'); }
-  catch { /* Language selection also works without browser storage. */ }
+export function rememberWebLanguageChoice(id) {
+  // Dismissing the language suggestion is not a preference for English.
+  try {
+    localStorage.setItem(webLanguageChoice, '1');
+    if (byCode.has(id)) localStorage.setItem(webPreferenceKey, byCode.get(id).id);
+  } catch { /* Language selection also works without browser storage. */ }
+}
+
+export function rememberedWebLanguage() {
+  try { return byCode.get(localStorage.getItem(webPreferenceKey))?.id; }
+  catch { return undefined; }
 }
 
 export function toolHref(id, language) {

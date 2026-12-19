@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { FileText, LocateFixed } from 'lucide-react';
 import { Button, DiagnosticDetails, Dialog, IconButton, Loader } from '../shared/ui.jsx';
 import { useLanguage } from '../shared/locale.jsx';
-import { sameTypesetting } from './project.js';
+import { engineNames, sameTypesetting } from './project.js';
+import { useCompile } from './useCompile.js';
 import { PreparedTrialDialog } from './ReferenceFormatReview.jsx';
 import { SourceLocationDisclosure } from './SourceExcerpt.jsx';
 import { reviewWordTrial } from './wordManuscriptTrial.js';
@@ -16,7 +17,7 @@ const key = (title) => title.trim().normalize('NFKC').toLowerCase();
 function defaultSections(sections, preferred) {
   const matches = preferred?.heading && sections.filter(({ title }) => key(title) === key(preferred.heading.title));
   if (matches?.length === 1) return new Set([matches[0].id]);
-  return sections.length === 1 ? new Set([sections[0].id]) : new Set();
+  return new Set(sections.map(({ id }) => id));
 }
 
 function ReviewWordChanges({ review }) {
@@ -50,6 +51,7 @@ function WordTrialChanges({ plan }) {
   return <>
     <div className="latex-native-trial-context latex-multipage-context"><FileText size={18} aria-hidden="true" />
       <code title={plan.path + ':' + plan.line}>{plan.path}:{plan.line}</code>
+      {plan.importSettings && <span>{t('编译器 · {name}', 'Compiler · {name}', { name: engineNames[plan.draft.engine] })}</span>}
     </div>
     {plan.packageRepairs.length > 0 && <p className="latex-help">
       {t('宏包修复会随导入一起应用 ', 'The import includes these package repairs ')}
@@ -131,7 +133,23 @@ function WordTableLocation({ review, path, files, reveal, disabled, retained }) 
   </div>;
 }
 
-export function WordManuscriptDialog({ initial, preferredPath, opened, project, compile, baselineLog, busy, apply, dismiss }) {
+export function WordProjectImport({ file, project, externalPackages, create, dismiss }) {
+  const { trialCompile, task } = useCompile(project, externalPackages, false);
+  const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState('');
+  async function apply(plan, verified, selectedFile) {
+    if (saving) return;
+    setSaving(true);
+    setFailure('');
+    try {
+      if (await create(plan, verified, selectedFile, error => setFailure(error.message))) dismiss();
+    } finally { setSaving(false); }
+  }
+  return <WordManuscriptDialog initial={file} preferredPath={project.main} opened={project} project={project}
+    compile={trialCompile} busy={saving || Boolean(task)} apply={apply} dismiss={dismiss} saveError={failure} />;
+}
+
+export function WordManuscriptDialog({ initial, preferredPath, opened, project, compile, baselineLog, busy, apply, dismiss, saveError }) {
   const { t } = useLanguage();
   const picker = useRef(null);
   const choose = useRef(null);
@@ -193,7 +211,8 @@ export function WordManuscriptDialog({ initial, preferredPath, opened, project, 
       previous.filter((section) => key(section.title) === key(title)).length === 1 &&
       nextSections.filter((section) => key(section.title) === key(title)).length === 1).map(({ id }) => id));
     setVersion(next);
-    setPicked(remembered.size ? remembered : defaultSections(nextSections, preferred));
+    const all = version && previous.length === intake.versions[version].length;
+    setPicked(all ? defaultSections(nextSections) : remembered.size ? remembered : defaultSections(nextSections, preferred));
     setProblem('');
   }
 
@@ -270,10 +289,12 @@ export function WordManuscriptDialog({ initial, preferredPath, opened, project, 
     compactActionLabels={{ back: t('导入选项', 'Options'),
       retry: attempt.packageTrial ? t('原样重试', 'Retry as is') : t('重试', 'Retry'), restore: t('恢复上次', 'Restore'),
       preview: t('查看上次试编 PDF', 'View previous trial PDF') }}
-    back={clear} retry={() => begin(attempt.plan)} apply={apply} locateText={attempt.plan.content.lead}
+    back={clear} retry={() => begin(attempt.plan)} apply={(plan, verified) => apply(plan, verified, intake.file)}
+    locateText={attempt.plan.content.lead}
     recovery={recoveryAction}
     downloadName="word-import-trial.pdf" showDownloadLabel>
     <WordTrialChanges plan={attempt.plan} />
+    {saveError && <p role="alert" className="error-text">{saveError}</p>}
     <TableWidthOptions plan={attempt.plan} disabled={busy || stale || attempt.pending}
       preview={(columnWidths) => changeLayout({ columnWidths })} />
     {(recovery === 'full-width' || attempt.plan.fullWidth) && <p className="latex-help">
@@ -332,6 +353,10 @@ export function WordManuscriptDialog({ initial, preferredPath, opened, project, 
           </fieldset>}
           {sections.length > 0 && <fieldset className="latex-word-choices">
             <legend>{t('选择要导入的 Word 章节', 'Choose Word sections to import')}</legend>
+            {sections.length > 1 && <Button onClick={() => {
+              setPicked(chosen.length === sections.length ? new Set() : defaultSections(sections));
+              setProblem('');
+            }}>{chosen.length === sections.length ? t('取消全选', 'Clear all') : t('全选', 'Select all')}</Button>}
             {sections.map(({ id, title }) => <label key={id}>
               <input type="checkbox" checked={picked.has(id)} onChange={() => toggle(id)} />
               <span dir="auto">{title || t('开篇正文', 'Opening text')}</span>

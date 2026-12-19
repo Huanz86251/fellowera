@@ -36,6 +36,8 @@ import { overleafArchivePlan } from './overleafImport.js';
 import { publicLatexAccountHref, publicLatexAccountLabel } from './public-entry.js';
 import { EditorGuideDialog, editorGuideLabel } from './LatexHelp.jsx';
 import { Workbench } from './Workbench.jsx';
+import { WordProjectImport } from './WordManuscriptDialog.jsx';
+import { isWordManuscript } from './wordManuscriptFormat.js';
 import { suggestedTitle, TemplateGallery } from './TemplateGallery.jsx';
 import { lessonSlugs } from './lesson-slugs.js';
 import { useEditorTourPreference } from './useEditorTourPreference.js';
@@ -167,6 +169,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
     ? { ...reportedNotice, text: roomOverlapMessages(locale).failed } : reportedNotice;
   const [failure, setFailure] = useState('');
   const [lessonRetry, setLessonRetry] = useState(null);
+  const [wordLaunch, setWordLaunch] = useState(null);
   const [, update] = useState(0);
   const requestedDraftStorage = useRef(false);
   function retainLocalDrafts() {
@@ -619,9 +622,14 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
         const title = suggestedTitle(file.name.replace(/\.[^.]+$/, ''), projects().filter(item => !privateRoomDraft(item)));
         const data = projectTemplate('blank', title);
         const toolLaunch = {};
-        if (/\.pdf$/i.test(file.name)) {
-          // The blank starter's \null would generate an unwanted page before the appendix.
+        if (isWordManuscript(file.name) || /\.pdf$/i.test(file.name)) {
+          // Both importers supply the entire body, including the first page.
           data.files[data.main] = '\\documentclass{article}\n\\begin{document}\n\n\\end{document}\n';
+          if (isWordManuscript(file.name)) {
+            // Do not register a draft or replace the last project until Apply.
+            setWordLaunch({ project: data, file });
+            return;
+          }
           toolLaunch.path = 'appendix.pdf';
           const asset = new File([file], toolLaunch.path, { type: 'application/pdf' });
           Object.assign(data.files, await localFiles([asset], { signal }));
@@ -1414,7 +1422,8 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
       </> : sharedEntry ? <main className="latex-landing">{sharedEntry}</main> : <>
       {welcomeAccount && catalog !== 'templates' && <header className="latex-account-entry">{welcomeAccount}</header>}
       <main className="latex-landing" onDragOver={allowProjectDrop} onDrop={dropProject}>
-      {restoring ? <BrandWait label={t('正在打开本机项目…', 'Opening local project…')}>
+      {restoring ? <BrandWait label={isolatedEntry ? t('正在核对项目访问权限…', 'Checking project access…')
+        : t('正在打开本机项目…', 'Opening local project…')}>
         <Button onClick={cancelInitialRestore}>{t('取消', 'Cancel')}</Button>
       </BrandWait> : checkingAccess ? <BrandWait label={t('正在核对项目访问权限…', 'Checking project access…')}>
         <Button onClick={() => checkingDraft.abort()}>{t('取消', 'Cancel')}</Button>
@@ -1445,6 +1454,11 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
       </main>
       {!restoring && editorGuide && !readingGuide && <LandingGuide article={editorGuide} />}
     </>}
+    {wordLaunch && <WordProjectImport {...wordLaunch} externalPackages={readViewPreferences().externalPackages}
+      dismiss={() => setWordLaunch(null)} create={(plan, verified, selected, fail) => {
+        const title = suggestedTitle(selected.name.replace(/\.docx$/i, '') || plan.draft.title, projects().filter(item => !privateRoomDraft(item)));
+        return open(undefined, { ...plan.draft, title }, null, fail, undefined, { toolLaunch: { verified }, compileOnOpen: true });
+      }} />}
     <input ref={importer} type="file" className="sr-only latex-project-picker" tabIndex={-1} accept=".zip,.tex" aria-label={t('选择 LaTeX 项目', 'Choose LaTeX project')}
       onChange={importPickedProject} />
     <input ref={zipOptionsPicker} type="file" className="sr-only latex-project-picker" tabIndex={-1} accept=".zip"

@@ -1162,7 +1162,7 @@ body[data-latex-pane-dragging] { user-select: none; }
   border-block-end: 1px solid var(--border);
 }
 .latex-preview-evidence-status:empty { display: none; }
-@container latex-preview (max-width: 520px) {
+@container latex-preview (max-width: 548px) {
   .latex-preview-tools.latex-preview-tools-desktop { --latex-preview-control-size: 26px; }
   .latex-preview-tools-desktop .latex-preview-zoom > select { padding-inline: 3px; }
   .latex-preview-tools-desktop .latex-page-controls input { inline-size: 29px; }
@@ -1178,6 +1178,77 @@ body[data-latex-pane-dragging] { user-select: none; }
   }
   .latex-preview-tools-desktop .latex-page-controls input { inline-size: 25px; }
 }
+.latex-preview-tools .latex-preview-actions > .latex-preview-edit {
+  flex: none;
+  color: var(--accent);
+  background: var(--selected);
+  border-color: var(--accent);
+  gap: 4px;
+}
+.latex-preview-tools .latex-preview-actions > .latex-preview-edit svg { color: inherit; }
+.latex-preview-tools .latex-preview-actions > .latex-preview-edit[aria-pressed=true] {
+  background: var(--accent);
+  color: var(--latex-on-accent);
+}
+.latex-preview-tools .latex-preview-actions > .latex-preview-edit span {
+  max-inline-size: 8em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@container latex-preview (min-width: 430px) {
+  .latex-preview-tools.latex-preview-tools-desktop .latex-preview-actions > .latex-preview-edit {
+    inline-size: auto;
+    padding-inline: 5px;
+  }
+  .latex-preview-tools-desktop .latex-preview-actions > .latex-preview-edit span {
+    display: inline;
+    max-inline-size: clamp(4em, 13cqi, 8em);
+  }
+}
+@container latex-preview (min-width: 370px) {
+  .latex-preview-tools:not(.latex-preview-tools-desktop) .latex-preview-actions > .latex-preview-edit {
+    inline-size: auto;
+    padding-inline: 4px;
+  }
+  .latex-preview-tools:not(.latex-preview-tools-desktop) .latex-preview-actions > .latex-preview-edit span {
+    display: inline;
+    max-inline-size: 4em;
+  }
+}
+@container latex-preview (max-width: 429px) {
+  .latex-preview-tools-desktop .latex-preview-actions > .latex-preview-edit span { display: none; }
+}
+@container latex-preview (max-width: 369px) {
+  .latex-preview-tools .latex-preview-actions > .latex-preview-edit span { display: none; }
+}
+@container latex-preview (max-width: 321px) {
+  .latex-preview-tools-desktop .latex-preview-page-total { display: none; }
+}
+@container latex-preview (max-width: 612px) {
+  .latex-preview-tools:not(.latex-preview-tools-desktop) .latex-preview-actions > .button:not(.latex-preview-edit) span { display: none; }
+  .latex-preview-tools:not(.latex-preview-tools-desktop) .latex-preview-actions {
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+}
+.latex-edit-discovery {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-end: 14px;
+  max-inline-size: calc(100% - 28px);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  z-index: 4;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 12px;
+  color: var(--latex-on-accent);
+  background: var(--accent);
+  pointer-events: none;
+}
+.latex-edit-discovery svg { flex: none; }
 .latex-stage-frame { position: relative; display: flex; flex: 1; min-height: 0; min-width: 0; }
 .latex-preview-stale, .latex-guest-draft {
   display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: baseline; gap: 3px 10px;
@@ -2776,14 +2847,40 @@ dialog.latex-report-dialog { width: min(552px, calc(100% - 28px)); }
 @media (max-width: 360px) {
   .latex-mobile-tabs button svg { display: none; }
 }
-@media (max-width: 480px) {
-  .latex-topbar { display: grid; grid-template-columns: auto minmax(0, 1fr); }
-  .latex-topbar .latex-project-title { min-height: 44px; }
-  .latex-topbar .latex-project-title svg { display: block; }
-  .latex-topbar .latex-top-actions { grid-column: 1 / -1; grid-row: 2; margin-inline-start: 0; flex-wrap: wrap; }
-  .latex-topbar .latex-pane-controls { grid-column: 1 / -1; grid-row: 3; }
-  .latex-topbar .latex-top-actions > .room-reconnecting { width: auto; max-width: 100%; }
-  .latex-topbar .latex-top-actions > .room-reconnecting > span { display: inline; white-space: normal; }
+/* Keep project/account, commands and panel switching in three short rows.
+   The compact source strip reuses the same menus as the desktop editor. */
+@media (max-width: 620px) {
+  .latex-topbar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    gap: 3px;
+    padding: 4px 6px;
+  }
+  .latex-topbar .latex-home { grid-row: 1; grid-column: 1; }
+  .latex-topbar .latex-project-title { grid-row: 1; grid-column: 2; min-inline-size: 0; margin: 0; }
+  .latex-topbar .latex-top-actions { display: contents; }
+  .latex-topbar .latex-top-actions > :not(.latex-workbench-menus) { grid-row: 1; }
+  .latex-topbar .workspace-account-trigger { max-inline-size: 24vw; min-inline-size: 44px; padding-inline: 6px; }
+  .latex-topbar .latex-top-actions > .room-reconnecting {
+    grid-row: 4; grid-column: 1 / -1;
+    inline-size: 100%; white-space: normal;
+  }
+  .latex-topbar .latex-workbench-menus {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: space-between;
+  }
+  .latex-topbar .latex-pane-controls { grid-column: 1 / -1; grid-row: 3; flex-wrap: nowrap; }
+  .latex-topbar .latex-mobile-tabs { flex-basis: 0; }
+  .latex-topbar .latex-mobile-tabs button { line-height: 1.15; }
+  .latex-topbar .latex-run-action .button { min-inline-size: 44px; padding-inline: 8px; font-size: 12px; }
+  .latex-topbar .latex-run-action .latex-cloud-share-trigger { inline-size: 44px; }
+  .latex-cloud-share-trigger span { display: none; }
+  .latex-source-compact .latex-source-zoom .latex-source-zoom-step { display: none; }
+}
+@media (max-width: 440px) {
+  .latex-topbar .latex-mobile-tabs button svg { display: none; }
+  .latex-topbar .latex-run-action .button { padding-inline: 6px; }
 }
 @media (pointer: coarse) {
   .latex-shell :is(.latex-tree-row, .latex-mobile-tabs button, .latex-run-action button) { min-height: 44px; }
@@ -3024,14 +3121,17 @@ dialog.latex-report-dialog { width: min(552px, calc(100% - 28px)); }
 }
 @media (max-width: 375px) {
   .latex-preview .latex-pane-title { padding-inline: 7px; }
-  .latex-preview .latex-pane-title > div:first-child { display: none; }
-  .latex-preview .latex-pane-title .latex-inline-actions { width: 100%; justify-content: space-between; gap: 3px; }
+  .latex-preview .latex-pane-title .latex-inline-actions { gap: 3px; }
   .latex-preview .latex-pane-title :is(.button, .icon-button) { min-width: 44px; min-height: 44px; }
   .latex-preview .latex-insert-layout summary { width: auto; padding-inline: 3px; }
 }
-@container latex-preview (max-width: 375px) {
-  .latex-preview-actions .button:not(.latex-format-button) span { display: none; }
-  .latex-preview-actions .button:not(.latex-format-button) { width: 36px; justify-content: center; }
+@container latex-preview (max-width: 440px) {
+  .latex-preview-tools:not(.latex-preview-tools-desktop) .latex-preview-actions > :is(.button, .icon-button):not(.latex-preview-edit) {
+    flex: 1 1 30px;
+    min-inline-size: 30px;
+    max-inline-size: 44px;
+    padding-inline: 0;
+  }
 }
 @media (min-width: 741px) and (max-height: 820px) {
   .latex-template-page { block-size: 54px; }

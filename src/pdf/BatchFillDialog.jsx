@@ -3,7 +3,7 @@ import { Archive, ArrowDownToLine, ArrowLeft, FileSpreadsheet, FileUp } from 'lu
 import { saveCopy } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, DiagnosticDetails, Loader, useFocusRequest } from '../shared/ui.jsx';
-import { missingFormulaNotice } from '../spreadsheet/formula-notice.js';
+import { missingFormulaNotice } from '../shared/formula-notice.js';
 import { BatchFillMapping, BatchFillRows } from './BatchFillViews.jsx';
 import { DeliveryComparison } from './DeliveryComparison.jsx';
 import { autoBatchMapping, batchFormFields, planBatchFill, worksheetColumns } from './batch-fill.js';

@@ -216,25 +216,21 @@ function ProjectSharing({ room, doc, title, draftSlot, copySlot, localDraftId, d
     </Dialog>;
 }
 
-const singlePaneQuery = '(max-width: 900px)';
-
-function subscribeSinglePane(onChange) {
-  const media = matchMedia(singlePaneQuery);
-  media.addEventListener('change', onChange);
-  return () => media.removeEventListener('change', onChange);
+function mediaStore(query) {
+  return [
+    (listener) => {
+      const media = matchMedia(query);
+      media.addEventListener('change', listener);
+      return () => media.removeEventListener('change', listener);
+    },
+    () => matchMedia(query).matches,
+    () => false,
+  ];
 }
 
-const usesSinglePane = () => matchMedia(singlePaneQuery).matches;
-
-const desktopPreviewQuery = '(min-width: 901px) and (pointer: fine)';
-
-function watchDesktopPreview(listener) {
-  const media = matchMedia(desktopPreviewQuery);
-  media.addEventListener('change', listener);
-  return () => media.removeEventListener('change', listener);
-}
-
-const usesDesktopPreview = () => matchMedia(desktopPreviewQuery).matches;
+const singlePane = mediaStore('(max-width: 900px)');
+const desktopToolbar = mediaStore('(min-width: 901px) and (pointer: fine)');
+const phoneToolbar = mediaStore('(max-width: 620px)');
 
 function caretPdfLocation(build, { path, line, column }, follow, locateFormula) {
   const source = build?.project.files[path];
@@ -423,8 +419,9 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
   const findProjectLabel = projectSearchPhrase(locale, 'Find in project');
   const peekPdfLabel = latexShortcutText(locale, 'Peek at PDF') ?? t(...latexShortcutLabel('source-pdf-peek'));
   const actionTooltip = useActionTooltip();
-  const narrow = useSyncExternalStore(subscribeSinglePane, usesSinglePane, () => false);
-  const desktopPreview = useSyncExternalStore(watchDesktopPreview, usesDesktopPreview);
+  const narrow = useSyncExternalStore(...singlePane);
+  const desktopPreview = useSyncExternalStore(...desktopToolbar);
+  const phone = useSyncExternalStore(...phoneToolbar);
   const { doc, id } = session;
   const cloudShareCopy = useRef(null);
   // A disconnected room draft belongs to its original project. Rejoin it before sharing.
@@ -456,7 +453,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
   const focusDeskLauncher = useRef(null);
   const focusDeskOpen = Boolean(focusDesk);
   const focusedDesk = !narrow && focusDeskOpen;
-  const compactSourceToolbar = !narrow && !focusedDesk;
+  const compactSourceToolbar = phone || (!narrow && !focusedDesk);
   const sourceCollapsed = !focusedDesk && layoutView === 'source-collapsed';
   const layout = focusedDesk ? 'split' : sourceCollapsed ? 'pdf' : layoutView;
   const sideRailsHidden = !narrow && (focusedDesk || layoutView === 'source' || layoutView === 'pdf');
@@ -480,7 +477,6 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
     if (!file) return null;
     const path = project.main;
     const compiled = snapshot(doc);
-    if (isWordManuscript(file.name)) return { type: 'word-manuscript', file, preferredPath: path, compiled };
     // Start citations in the body of the new blank article, not before its preamble.
     const text = project.files[path];
     const from = text.indexOf('\\begin{document}\n') + '\\begin{document}\n'.length;
@@ -1880,7 +1876,10 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       if (canceled || doc.isDestroyed) return;
       importCompileStarted.current = true;
       showPdfTab();
-      void compile.runRequested(snapshot(doc));
+      const draft = snapshot(doc);
+      const verified = session.toolLaunch?.verified;
+      if (verified?.result && sameTypesetting(verified.project, draft)) compile.publishBuild(verified);
+      else void compile.runRequested(draft);
     });
     return () => { canceled = true; };
   }, [session.compileOnOpen, openingProject, project.main, doc]);
@@ -3621,7 +3620,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
     if (failure.message?.startsWith('Project file is too large: ') || failure.code === 'source-image-file-limit') {
       const name = failure.path ?? failure.message.slice('Project file is too large: '.length);
       return sourceImageText(locale, 'sourceImageFileLimit', {
-        name, size: sizeLabel(textFile(name) ? textByteLimit : fileByteLimit, locale),
+        name, size: sizeLabel(textFile(name) ? textByteLimit : fileByteLimit, locale, { exact: true }),
       });
     }
     return formatProjectEncodingError(failure, t) ??
@@ -3811,9 +3810,9 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
 
   function applyInsertion({
     additions = {}, removals = [], changes, path: destination, line, focus: sourceFocus, project: before, regenerateBibliography, undoPath, build = true, verified,
-    sourceLineMoves, worksheetBinding, imageHistory,
+    sourceLineMoves, worksheetBinding, imageHistory, importSettings,
   }, keepPreview = false, keepDialog = false) {
-    const after = insertionSnapshot({ additions, removals, changes, project: before });
+    const after = { ...insertionSnapshot({ additions, removals, changes, project: before }), ...importSettings };
     const binding = worksheetBinding && prepareWorksheetBindingEdit(doc, worksheetBinding, before.files, after.files);
     if (worksheetBinding && !binding) {
       throw new Error(t('项目已变化。请重新打开表格后再编辑。', 'The project changed. Reopen the table to edit the current source.'));
@@ -3831,7 +3830,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
     const history = managerFor(files.get(owner));
     const types = paths.map((name) => files.get(name)).filter((text) => text instanceof Y.Text);
     if (undoPath && (Object.keys(additions).length || removals.length)) types.push(files);
-    if (regenerateBibliography) types.push(settings);
+    if (regenerateBibliography || importSettings) types.push(settings);
     if (anchors.length) types.push(comments);
     if (binding) types.push(binding.map);
     const writeFiles = target => writeInsertionFiles(target, before.files, { additions, removals, changes });
@@ -3843,6 +3842,10 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       writeFiles(doc);
       if (anchors.length) reanchorFileComments(doc, anchors);
       if (regenerateBibliography) settings.set('regenerateBibliography', true);
+      if (importSettings) {
+        settings.set('engine', importSettings.engine);
+        if (importSettings.publicFont) settings.set('publicFont', importSettings.publicFont);
+      }
       binding?.apply();
     }, origin), Boolean(undoPath));
     if (capture) return capture.record() ?? { item: null };
@@ -5299,7 +5302,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
         {compilationRoom && <ProjectCompilationSuccess {...projectCompilation} compile={previewProjectCompilation}
           groupRef={projectCompilationResult}
           stage={stageTask ? stage : undefined} progress={stageTask ? compileProgress : undefined} />}
-        <Preview desktopToolbar={desktopPreview} paneVisible={previewShown} result={result ?? compile.partial} readingProject={session.persistent ? id : null} busy={Boolean(compile.task && !compile.task.diagnostics)} stage={stage} fresh={fresh} mapping={previewMode} evidenceBoundary={evidenceBoundary}
+        <Preview desktopToolbar={desktopPreview} phone={phone} paneVisible={previewShown} result={result ?? compile.partial} readingProject={session.persistent ? id : null} busy={Boolean(compile.task && !compile.task.diagnostics)} stage={stage} fresh={fresh} mapping={previewMode} evidenceBoundary={evidenceBoundary}
           checkPrintedText={checkPrintedText} refreshText={Boolean(refreshText && refreshText === result && !fresh && !inline)}
           dismissRefresh={() => setRefreshText(null)}
           animatingRails={railMotion}

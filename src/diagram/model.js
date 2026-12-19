@@ -290,7 +290,7 @@ export function parseDiagram(text) {
 
 export function readDiagramRecord(record) {
   if (!record || record.format !== 'strata-diagram' || record.version !== 1 || !Array.isArray(record.objects)) {
-    throw new Error('Unsupported Strata diagram.');
+    throw new Error('Unsupported FellowEra diagram.');
   }
   if (record.objects.length > maxObjects) {
     throw Object.assign(new Error('Too many objects on one drawing page.'), {

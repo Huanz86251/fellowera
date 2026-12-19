@@ -187,7 +187,7 @@ export async function createPdfWordDocument({ pages, filename, language, keepPag
     }
   }
 
-  const document = new Document({ creator: 'Strata', title: clean(filename.replace(/\.pdf$/i, '')),
+  const document = new Document({ creator: 'FellowEra', title: clean(filename.replace(/\.pdf$/i, '')),
     numbering: { config: numbering.config },
     styles: { default: {
       document: { run: { font, size: 22, color: '20242A' }, paragraph: { spacing: { line: 310, after: 105 } } },

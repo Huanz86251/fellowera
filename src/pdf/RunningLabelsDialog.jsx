@@ -138,11 +138,11 @@ export function RunningLabelsDialog({ filename, page, pages, encrypted, source, 
       <div className="running-label-scope">
         {(scan.labeled.length > 0 || sequences.length > 0) && <Segmented label={t('页眉页脚操作', 'Label operation')} value={mode} onChange={changeMode}
           items={[{ id: 'apply', label: t('添加或更新', 'Add or update'), disabled: Boolean(busy) },
-            ...(scan.labeled.length ? [{ id: 'remove', label: t('移除已有设置', 'Remove Strata labels'), disabled: Boolean(busy) }] : []),
+            ...(scan.labeled.length ? [{ id: 'remove', label: t('移除已有设置', 'Remove FellowEra labels'), disabled: Boolean(busy) }] : []),
             ...(sequences.length ? [{ id: 'remove-sequence', label: t('移除批次编号', 'Remove batch numbers'), disabled: Boolean(busy) }] : [])]} />}
         {existing.size > 0 && <p className="muted">{removingSequence ?
-          t(`${number(existing.size)} 页有 Strata 批次编号。`, `${number(existing.size)} pages have Strata batch numbers.`) :
-          t(`${number(existing.size)} 页使用了 Strata 页眉页脚。`, `${number(existing.size)} pages have Strata headers or footers.`)}
+          t(`${number(existing.size)} 页有 FellowEra 批次编号。`, `${number(existing.size)} pages have FellowEra batch numbers.`) :
+          t(`${number(existing.size)} 页使用了 FellowEra 页眉页脚。`, `${number(existing.size)} pages have FellowEra headers or footers.`)}
           {!removingSequence && scan.variants > 1 && (' ' + t('这份文件有多组设置。可在所选页面应用一组新设置。', 'This file contains multiple designs. Apply one design to the selected pages.'))}</p>}
         <fieldset disabled={Boolean(busy)} className="running-page-fields">
           <label className="field">{remove ? t('移除页眉页脚的页面', 'Pages to clear') : t('应用页码范围', 'Pages to label')}
@@ -203,7 +203,7 @@ export function RunningLabelsDialog({ filename, page, pages, encrypted, source, 
           </details>
           <RunningLabelAppearance draft={draft} setting={setting} />
           {existing.size > 0 && <label className="running-check"><input type="checkbox" checked={clearOutside}
-            onChange={(event) => change(() => setClearOutside(event.target.checked))} />{t('清除所选范围外的 Strata 页眉页脚', 'Clear Strata labels outside the selection')}</label>}
+            onChange={(event) => change(() => setClearOutside(event.target.checked))} />{t('清除所选范围外的 FellowEra 页眉页脚', 'Clear FellowEra labels outside the selection')}</label>}
         </fieldset>}
         {output ? <section className="running-label-result">
           <Button className="running-label-edit" icon={Pencil} disabled={Boolean(busy)} onClick={() => { change(focusScope); }}>
@@ -218,8 +218,8 @@ export function RunningLabelsDialog({ filename, page, pages, encrypted, source, 
         </section>}
       </div>
       {remove && selection?.length > 0 && !matchesRemoval && <p className="muted">{removingSequence ?
-        t('所选页没有 Strata 批次编号。', 'The selected pages have no Strata batch numbers.') :
-        t('所选页没有 Strata 页眉页脚。', 'The selected pages have no Strata headers or footers.')}</p>}
+        t('所选页没有 FellowEra 批次编号。', 'The selected pages have no FellowEra batch numbers.') :
+        t('所选页没有 FellowEra 页眉页脚。', 'The selected pages have no FellowEra headers or footers.')}</p>}
       {!remove && !settings && <p className="muted" role="status">{t('请至少输入一处文字，并检查日期和数字设置。',
         'Enter at least one label and review its date and number settings.')}</p>}
     </>}

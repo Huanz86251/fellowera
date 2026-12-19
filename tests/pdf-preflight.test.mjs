@@ -108,8 +108,8 @@ test('adds only referenced header IDs and retains the byte strings and owners in
   assert.equal(report.missing, 0);
   assert.equal(report.unresolved, 0);
   const cells = report.records[0].cells;
-  assert.equal(cells[0].identityLabel, 'Strata table header 2');
-  assert.equal(cells[4].identityLabel, 'Strata table header 3');
+  assert.equal(cells[0].identityLabel, 'FellowEra table header 2');
+  assert.equal(cells[4].identityLabel, 'FellowEra table header 3');
   assert.deepEqual(cells[6].headers.map(({ key }) => key), [cells[0].identity, cells[4].identity]);
   assert.equal(cells[5].headers[0].key, table.cells[5].headers[0].key);
   const names = (document) => {

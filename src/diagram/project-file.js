@@ -17,7 +17,7 @@ const encoder = new TextEncoder();
 const formats = { project: 'strata-diagram', template: 'strata-template', library: 'strata-library' };
 export const drawingFile = (name) => /\.strata-(?:diagram|template|library)$/i.test(name);
 export const displayName = (value, fallback = 'Untitled drawing') => typeof value === 'string' && value.trim() ? value.trim().slice(0, 160) : fallback;
-export const exportName = (value) => displayName(value).replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/[. ]+$/, '') || 'strata-diagram';
+export const exportName = (value) => displayName(value).replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/[. ]+$/, '') || 'FellowEra-diagram';
 export const favoriteShapes = (items) => Array.isArray(items) ? [...new Set(items.filter((id) => shapesById.has(id)))] : [];
 
 export function readBoardSettings(raw = {}) {
@@ -280,7 +280,7 @@ export async function openDrawingFile(file, signal) {
     const type = Object.keys(formats).find((key) => formats[key] === raw?.format);
     const segmented = type === 'project' && raw.version === 3 && zip;
     const multipage = type === 'project' && (raw.version === 2 || segmented && raw.pages !== undefined);
-    if (!type || !segmented && !multipage && (raw.version !== 1 || raw.pages !== undefined)) throw new Error('Unsupported Strata drawing file.');
+    if (!type || !segmented && !multipage && (raw.version !== 1 || raw.pages !== undefined)) throw new Error('Unsupported FellowEra drawing file.');
     if (multipage) validatePageList(raw.pages, raw.activePageId);
     const layout = segmented ? projectDrawingLayout(multipage ? raw.pages : [raw], parts) : null;
     const aliases = new Map();

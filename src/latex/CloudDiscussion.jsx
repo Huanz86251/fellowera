@@ -1,3 +1,4 @@
+import { reviewText } from './reviewText.js';
 import { useMemo } from 'react';
 import { MessageSquareText } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -67,9 +68,9 @@ function ReplySections({ sections, revision }) {
   if (!sections?.length) return null;
   return <ul className="latex-cloud-reply-sections">{sections.map(({ title, text, evidence }, index) => <li key={index}>
     <details className="latex-cloud-reply-rationale">
-      <summary><strong dir="auto">{title}</strong></summary>
+      <summary><strong dir="auto">{reviewText(title)}</strong></summary>
       <div className="latex-cloud-reply-rationale-body">
-        <p dir="auto">{text}</p>
+        <p dir="auto">{reviewText(text)}</p>
         <ReplyEvidence items={evidence} revision={revision} />
       </div>
     </details>
@@ -119,11 +120,11 @@ function ReplyPoints({ points, revision, entry }) {
     <details className="latex-cloud-reply-rationale">
       <summary><span className="latex-cloud-reply-point-title">
         <ReplyPosition position={stance} entry={entry} />
-        <strong dir="auto">{topic || option || discussionPreview(text)}</strong>
+        <strong dir="auto">{reviewText(topic || option || discussionPreview(text))}</strong>
       </span></summary>
       <div className="latex-cloud-reply-rationale-body">
-        {topic && option && option !== text && <p dir="auto"><strong>{option}</strong></p>}
-        <p dir="auto">{text}</p>
+        {topic && option && option !== text && <p dir="auto"><strong>{reviewText(option)}</strong></p>}
+        <p dir="auto">{reviewText(text)}</p>
         <ReplyEvidence items={evidence} revision={revision} />
         <ReplySections sections={sections} revision={revision} />
       </div>
@@ -145,13 +146,13 @@ function ReplyContent({ entry, previewBody }) {
   const preview = entry.conclusion ?? structured?.summary ?? previewBody;
   const extra = Boolean(structured?.points?.length || structured?.sections?.length);
   const collapsible = extra || summary !== preview || summary.length > 280 || summary.split(/\r\n?|\n/u, 4).length === 4;
-  if (!collapsible) return <p className="latex-cloud-reply-text" dir="auto">{summary}</p>;
+  if (!collapsible) return <p className="latex-cloud-reply-text" dir="auto">{reviewText(summary)}</p>;
   return <div className="latex-cloud-reply-content">
-    <p className="latex-cloud-reply-preview" dir="auto">{discussionPreview(preview)}</p>
+    <p className="latex-cloud-reply-preview" dir="auto">{reviewText(discussionPreview(preview))}</p>
     <details className="latex-cloud-reply-details">
       <summary>{t('阅读完整回复', 'Read full reply')}</summary>
       <div className="latex-cloud-reply-full">
-        <p className="latex-cloud-reply-text" dir="auto">{summary}</p>
+        <p className="latex-cloud-reply-text" dir="auto">{reviewText(summary)}</p>
         <ReplyPoints points={structured?.points} revision={entry.revision} entry={entry} />
         <ReplySections sections={structured?.sections} revision={entry.revision} />
       </div>

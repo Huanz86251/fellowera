@@ -70,7 +70,7 @@ export function svgFigure(scene, options, pictures = new Map(), { box, regions }
     `<rect x="${x}" y="${y}" width="${width}" height="${height}"/>`).join('') + '</clipPath></defs>' : '';
   const content = figureHierarchy(scene).map(render).join('\n');
   const symbols = options.symbolFont ?
-    '<defs><style>@font-face{font-family:"Strata Figure Sans";src:url("' + options.symbolFont + '") format("truetype");unicode-range:' +
+    '<defs><style>@font-face{font-family:"FellowEra Figure Sans";src:url("' + options.symbolFont + '") format("truetype");unicode-range:' +
     figureSymbolRanges + '}</style></defs>' : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" role="img" width="${round(width)}mm" height="${round(height)}mm" viewBox="${box.x} ${box.y} ${box.width} ${box.height}"><title>${xmlText(options.title)}</title>\n${bg}${clip}${symbols}<g font-family="${xmlText(portableFigureFamily)}"${cropped ? ' clip-path="url(#figure-panels)"' : ''}>\n${content}\n</g></svg>`;
 }

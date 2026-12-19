@@ -1,3 +1,4 @@
+import { compressionSizeUnits } from '../compression-target.js';
 import { pdfBase } from '../compression-archive.js';
 import { normalizeDigits } from '../../shared/locale-number.js';
 
@@ -45,13 +46,16 @@ export function splitByBookmarks(pageCount, bookmarks, frontTitle) {
   }));
 }
 
-export const splitSizeUnits = { B: 1, KiB: 1024, MiB: 1024 ** 2 };
+export const splitSizeUnits = compressionSizeUnits;
+// Keep explicit legacy units valid for callers, never reinterpret an old cap.
+const acceptedSizeUnits = { ...splitSizeUnits, KiB: 1024, MiB: 1024 ** 2 };
 
 export function splitSizeLimit(input, unit, decimal = '.') {
   const text = normalizeDigits(input).trim().replaceAll(decimal, '.').replaceAll('٫', '.');
-  if (!/^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/u.test(text) || !Object.hasOwn(splitSizeUnits, unit)) return 0;
+  if (!/^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/u.test(text) || !Object.hasOwn(acceptedSizeUnits, unit)) return 0;
   const [whole, fraction = ''] = text.split('.');
-  const factor = splitSizeUnits[unit];
+  const factor = acceptedSizeUnits[unit];
+  if (unit === 'B' && fraction) return 0;
   const bytes = Number(whole) * factor + Math.floor(Number(fraction.padEnd(3, '0')) * factor / 1000);
   return Number.isSafeInteger(bytes) && bytes > 0 ? bytes : 0;
 }

@@ -3,10 +3,16 @@ import { paragraphSource } from './compose.js';
 import { scanLiveSourceSyntax } from './liveSourceSyntax.js';
 import { literalSource, splitsSurrogatePair } from './sourceSyntax.js';
 
-const layoutStart = '% Strata content layout';
-const layoutEnd = '% End Strata content layout';
-const blockEnd = '% End Strata content block';
-const markers = new Set([layoutStart, layoutEnd, blockEnd]);
+const layoutStart = '% FellowEra content layout';
+const layoutEnd = '% End FellowEra content layout';
+const blockEnd = '% End FellowEra content block';
+// The opening marker selects the exact delimiters for the entire layout.
+// Do not rewrite old source before measuring positions or pairing anchors.
+const formats = new Map([
+  [layoutStart, { layoutEnd, blockEnd }],
+  ['% Strata content layout', { layoutEnd: '% End Strata content layout', blockEnd: '% End Strata content block' }],
+]);
+const markers = new Set([...formats].flatMap(([start, format]) => [start, format.layoutEnd, format.blockEnd]));
 const spacings = {
   compact: { width: 98, row: '\\smallskip' },
   standard: { width: 96, row: '\\medskip' },
@@ -120,7 +126,13 @@ export function columnLayoutSource({ blocks, widths, spacing, leftShare, project
   return [layoutStart, rows.join('\n' + spacings[spacing].row + '\n'), layoutEnd].join('\n');
 }
 
-function readRow(rows, start, legacy) {
+function layoutRows(source) {
+  return sourceLines(source.replace(/\r(?!\n)/gu, '\n')).map((row) =>
+    row.raw.endsWith('\r') ? { ...row, raw: row.raw.slice(0, -1) } : row);
+}
+
+function readRow(rows, start, format) {
+  const legacy = !format;
   if (rows[start]?.raw !== '\\noindent') return null;
   let next = start + 1;
   const blocks = [];
@@ -134,7 +146,7 @@ function readRow(rows, start, legacy) {
     if (rows[align]?.raw !== '\\raggedright') return null;
     const bodyFrom = align + 1;
     let boundary = bodyFrom;
-    const delimiter = legacy ? close : blockEnd;
+    const delimiter = legacy ? close : format.blockEnd;
     while (rows[boundary] && rows[boundary].raw !== delimiter && !markers.has(rows[boundary].raw)) boundary++;
     if (boundary <= bodyFrom || rows[boundary]?.raw !== delimiter) return null;
     const last = legacy ? boundary : boundary + 1;
@@ -153,8 +165,10 @@ function readRow(rows, start, legacy) {
   return { blocks, widths, precision, next: next + 1 };
 }
 
-function readLayout(rows, first, legacy) {
-  const row = readRow(rows, first + (legacy ? 0 : 1), legacy);
+function readLayout(rows, first) {
+  const format = formats.get(rows[first].raw);
+  const legacy = !format;
+  const row = readRow(rows, first + (legacy ? 0 : 1), format);
   if (!row) return null;
   const total = row.widths[0] + row.widths[1];
   const spacing = Object.keys(spacings).find((name) => (!legacy || name === 'standard') && spacings[name].width * 100 === total);
@@ -167,12 +181,12 @@ function readLayout(rows, first, legacy) {
   let next = row.next;
   const blocks = row.blocks;
   if (!legacy && rows[next]?.raw === spacings[spacing].row) {
-    const second = readRow(rows, next + 1, false);
+    const second = readRow(rows, next + 1, format);
     if (!second || second.widths.some((value, index) => value !== row.widths[index] || second.precision[index] !== row.precision[index])) return null;
     blocks.push(...second.blocks);
     next = second.next;
   }
-  if (!legacy && rows[next]?.raw !== layoutEnd) return null;
+  if (!legacy && rows[next]?.raw !== format.layoutEnd) return null;
   return { spacing, widths: preset || 'custom', leftShare: preset ? undefined : share,
     blocks, first, last: legacy ? next - 1 : next };
 }
@@ -180,13 +194,13 @@ function readLayout(rows, first, legacy) {
 export function generatedColumnLayout(files, { path, line }) {
   const source = files[path];
   if (typeof source !== 'string' || !line || !/\.tex$/i.test(path)) return null;
-  const rows = sourceLines(source);
-  const found = rows.findLastIndex(({ raw }, index) => index < line && raw === layoutStart);
+  const rows = layoutRows(source);
+  const found = rows.findLastIndex(({ raw }, index) => index < line && formats.has(raw));
   const legacy = rows.findLastIndex(({ raw }, index) => index < line && raw === '\\noindent'
     && rows[index + 1]?.raw.startsWith('\\begin{minipage}[t]') && rows[index + 2]?.raw === '\\raggedright');
-  const marked = found < 0 ? null : readLayout(rows, found, false);
+  const marked = found < 0 ? null : readLayout(rows, found);
   const layout = marked && line <= marked.last + 1 ? marked
-    : legacy < 0 ? null : readLayout(rows, legacy, true);
+    : legacy < 0 ? null : readLayout(rows, legacy);
   if (!layout || line > layout.last + 1 || !safeTextContext(rows, layout.first + 1)) return null;
   return {
     path,
@@ -236,14 +250,14 @@ export function columnLayoutAnchors(files) {
   const anchors = new Map();
   for (const [path, source] of Object.entries(files)) {
     if (!/\.tex$/i.test(path) || typeof source !== 'string' ||
-      !source.includes(layoutStart) && !source.includes('\\begin{minipage}[t]')) continue;
-    const rows = sourceLines(source);
+      !source.includes('\\begin{minipage}[t]')) continue;
+    const rows = layoutRows(source);
     for (let index = 0; index < rows.length; index++) {
-      const marked = rows[index].raw === layoutStart;
+      const marked = formats.has(rows[index].raw);
       const legacy = rows[index].raw === '\\noindent' &&
         rows[index + 1]?.raw.startsWith('\\begin{minipage}[t]') && rows[index + 2]?.raw === '\\raggedright';
       if (!marked && !legacy) continue;
-      const layout = readLayout(rows, index, legacy);
+      const layout = readLayout(rows, index);
       if (!layout || !safeTextContext(rows, index + 1)) continue;
       const key = path + ':' + (index + 1);
       layout.blocks.forEach(({ first, last }, block) => {

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { FileArchive } from 'lucide-react';
 import { downloadBlob } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
-import { Button, Dialog } from '../shared/ui.jsx';
+import { Button, Dialog, sizeLabel } from '../shared/ui.jsx';
 import { engineNames } from './project.js';
 import './overleaf-import.css';
 
@@ -38,12 +38,6 @@ export function OverleafUploadDialog({ choose, importFile, dismiss }) {
     </div>
     {failure && <p className="error-text" role="alert">{t('请选择一个 ZIP 文件。', 'Choose one ZIP file.')}</p>}
   </Dialog>;
-}
-
-function sizeLabel(bytes, formatNumber, t) {
-  return bytes >= 1024 * 1024
-    ? t('{size} MiB', '{size} MiB', { size: formatNumber(Math.round(bytes / 1024 / 1024 * 10) / 10) })
-    : t('{size} KiB', '{size} KiB', { size: formatNumber(Math.ceil(bytes / 1024)) });
 }
 
 const packageGroups = [
@@ -112,7 +106,7 @@ function downloadBytes(items) {
   return [...archives.values()].reduce((total, bytes) => total + bytes, 0);
 }
 
-export function downloadOverleafReport(title, report, t, formatNumber, format = 'text') {
+export function downloadOverleafReport(title, report, t, locale, format = 'text') {
   const name = title.replace(/[\\/:*?"<>|\u0000-\u001f]/gu, '-').trim() || 'LaTeX';
   if (format === 'json') {
     const payload = { schemaVersion: 1, projectTitle: title, ...report, estimatedDownloadBytes: downloadBytes(report.packages) };
@@ -130,7 +124,7 @@ export function downloadOverleafReport(title, report, t, formatNumber, format = 
     const packages = report.packages.filter(item => group.states.includes(item.state));
     if (!packages.length) continue;
     const bytes = downloadBytes(packages);
-    lines.push(t(...group.label) + (bytes ? ' · ' + sizeLabel(bytes, formatNumber, t) : ''));
+    lines.push(t(...group.label) + (bytes ? ' · ' + sizeLabel(bytes, locale) : ''));
     for (const item of packages) {
       lines.push(item.name + ' · ' + packageStatus(item.state, t) + ' · ' + item.path + ':' + item.line);
     }
@@ -159,7 +153,7 @@ function MintedRepairPreview({ repair, applied, toggle, saving }) {
 }
 
 export function OverleafCompatibilityReport({ report, repair, applied, toggleRepair, saving }) {
-  const { t, formatNumber } = useLanguage();
+  const { t, formatNumber, locale } = useLanguage();
   if (!report.main) return null;
   return <section className="latex-overleaf-report" aria-label={t('迁移兼容性报告', 'Import compatibility report')}>
     <div className="latex-overleaf-bibliography">
@@ -172,10 +166,10 @@ export function OverleafCompatibilityReport({ report, repair, applied, toggleRep
       if (!packages.length) return null;
       const bytes = downloadBytes(packages);
       return <details key={group.states[0]} className="latex-folder-inventory">
-        <summary>{t(...group.label)} · {formatNumber(packages.length)}{bytes ? ' · ' + sizeLabel(bytes, formatNumber, t) : ''}</summary>
+        <summary>{t(...group.label)} · {formatNumber(packages.length)}{bytes ? ' · ' + sizeLabel(bytes, locale) : ''}</summary>
         <ul>{packages.map(item => <li key={item.kind + item.name}>
           <code>{item.name}</code> · {packageStatus(item.state, t)}
-          {item.bytes ? ' · ' + sizeLabel(item.bytes, formatNumber, t) : ''} · <bdi>{item.path}:{item.line}</bdi>
+          {item.bytes ? ' · ' + sizeLabel(item.bytes, locale) : ''} · <bdi>{item.path}:{item.line}</bdi>
         </li>)}</ul>
       </details>;
     })}

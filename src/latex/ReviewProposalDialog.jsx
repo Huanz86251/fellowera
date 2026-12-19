@@ -156,7 +156,7 @@ function ProposalCard({ row, choice, decide, labels, folder }) {
           onChange={(event) => decide({ ...choice, text: event.target.value })} /></label>}
     </div> : <label className="latex-version-check latex-version-whole">
       <input type="checkbox" checked={mode === 'accept'} onChange={(event) => decide({ ...choice, mode: event.target.checked ? 'accept' : 'keep' })} />
-      {discussion ? t('纳入这条批注', 'Include this discussion change') : t('采纳这处修改', 'Accept this change')}
+      {discussion ? t('纳入这条批注', 'Include this discussion change') : t('选择这一处变更', 'Select this change')}
     </label>}
     {row.kind === 'thread' && mode === 'accept' && <label className="latex-proposal-anchor">
       {t('附到结果中的行号（选填）', 'Line in the resulting file (optional)')}

@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDownToLine, ArrowLeft, BookMarked, ChevronLeft, ChevronRight, Ellipsis, FileCode2, FileText, Info, ListTree, LocateFixed, MessageSquareText, MousePointer2, Redo2, ScanText, Search, Settings2, Type, Undo2, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowLeft, BookMarked, ChevronLeft, ChevronRight, Ellipsis, FileCode2, FileText, Info, ListTree, LocateFixed, MessageSquareText, PencilLine, Redo2, ScanText, Search, Settings2, Type, Undo2, X } from 'lucide-react';
 import { webLocale } from '../app/web-locales.js';
 import { useActionTooltip } from '../shared/ActionTooltip.jsx';
 import { useLanguage } from '../shared/locale.jsx';
@@ -208,6 +208,7 @@ function SourceRecoveryNotice({ recovery, onOpen, onDismiss, restoreFocus }) {
   </div>;
 }
 
+const firstEditKey = 'fellowera.latex.pdf-edit-hint.v1';
 const undoHintKey = 'strata.latex.shared-undo-hint.v1';
 
 function undoHintDismissed() {
@@ -228,7 +229,7 @@ export function LastPdfStamp({ completedAt }) {
   </>;
 }
 
-export function Preview({ desktopToolbar, paneVisible, result, readingProject, busy, stage, fresh, checkPrintedText, refreshText, dismissRefresh, previousPdf, restoredMatches, onViewDiagnostics, mapping, onMode, onPick, onDrop, onFormat, onSelectionAction, onIndex, onEvidence, onPaste, downloadLabel, onDownload, onCompile, onCompilerSettings, highlight, followLocator, previewPosition, definitionDestination, sectionTarget, onSectionPrint, indexTarget, onIndexPrint, focusRequest, inline, onInlineApply, onInlineDismiss, onInlineTable, onInlinePaste, onInlineLayout, onInlineFormula, onInlineSection, onLayoutChecks, inspection, fitPlan, onLayoutAction, onLayoutPage, history, sourceRecovery, onOpenSource, onDismissSource, pdfPeek, onDismissPeek, onExpandPeek, onSelectPeek, evidenceBoundary, publicationAction, publicationFind, onPublicationFind, pageEvidence, navigation, setNavigation, animatingRails = false }) {
+export function Preview({ desktopToolbar, phone, paneVisible, result, readingProject, busy, stage, fresh, checkPrintedText, refreshText, dismissRefresh, previousPdf, restoredMatches, onViewDiagnostics, mapping, onMode, onPick, onDrop, onFormat, onSelectionAction, onIndex, onEvidence, onPaste, downloadLabel, onDownload, onCompile, onCompilerSettings, highlight, followLocator, previewPosition, definitionDestination, sectionTarget, onSectionPrint, indexTarget, onIndexPrint, focusRequest, inline, onInlineApply, onInlineDismiss, onInlineTable, onInlinePaste, onInlineLayout, onInlineFormula, onInlineSection, onLayoutChecks, inspection, fitPlan, onLayoutAction, onLayoutPage, history, sourceRecovery, onOpenSource, onDismissSource, pdfPeek, onDismissPeek, onExpandPeek, onSelectPeek, evidenceBoundary, publicationAction, publicationFind, onPublicationFind, pageEvidence, navigation, setNavigation, animatingRails = false }) {
   const { t, locale, direction } = useLanguage();
   const [, pendingChanges, sharedUndo, partialLabel] = previewStatusCopy[webLocale(locale).id] ?? previewStatusCopy.en;
   const restored = result?.restored;
@@ -247,6 +248,10 @@ export function Preview({ desktopToolbar, paneVisible, result, readingProject, b
   const [layoutReviewButton, focusLayoutReview] = useFocusRequest();
   const [layoutFitButton, focusLayoutFit] = useFocusRequest();
   const [hideUndoHint, setHideUndoHint] = useState(undoHintDismissed);
+  const [editHint, setEditHint] = useState(() => {
+    try { return !localStorage.getItem(firstEditKey); }
+    catch { return true; }
+  });
   const [hideMarks, setHideMarks] = useState(false);
   const [bookmarkButton, focusBookmarks] = useFocusRequest();
   const anchorRef = useRef({ number: 1, fraction: 0 });
@@ -303,6 +308,11 @@ export function Preview({ desktopToolbar, paneVisible, result, readingProject, b
   const [pageField, setPageField] = useState('1');
   const [requestedPage, setRequestedPage] = useState(null);
   const [zoom, setZoom] = useState({ kind: 'width', factor: 1 });
+  // Restore the page and vertical reading anchor on a phone, but do not
+  // reopen a desktop zoom in the middle of a line. Manual zoom still works.
+  useLayoutEffect(() => {
+    if (phone) setZoom(current => current.kind === 'width' ? current : { kind: 'width', factor: 1 });
+  }, [phone]);
   const [savedReading] = useState(() => readPdfReadingView(readingProject));
   const openingReading = useRef(savedReading);
   const openingInlineOffset = useRef(null);
@@ -694,10 +704,10 @@ export function Preview({ desktopToolbar, paneVisible, result, readingProject, b
       const pageNumber = Math.min(saved.page, layout.pages.length);
       const samePage = pageNumber === saved.page;
       openingReading.current = null;
-      openingInlineOffset.current = samePage ? saved.offsetX : 0;
+      openingInlineOffset.current = !phone && samePage ? saved.offsetX : 0;
       anchorRef.current = { number: pageNumber, fraction: samePage ? saved.offsetY : 0 };
       setRequestedPage(samePage && saved.offsetY > 0 ? null : pageNumber);
-      setZoom(saved.mode === 'percent' ? { kind: 'percent', percent: saved.percent } : { kind: saved.mode, factor: 1 });
+      setZoom(phone ? { kind: 'width', factor: 1 } : saved.mode === 'percent' ? { kind: 'percent', percent: saved.percent } : { kind: saved.mode, factor: 1 });
       return;
     }
     const top = current.top + current.height * fraction;
@@ -738,7 +748,26 @@ export function Preview({ desktopToolbar, paneVisible, result, readingProject, b
       frame.scrollTop = positionedScroll.current;
       frame.scrollLeft = scroller.scrollLeft;
     }
-  }, [captureScroll, layout, direction, viewZoom]);
+  }, [captureScroll, layout, direction, viewZoom, phone]);
+
+  // The floating form can pan an enlarged page so all of its buttons fit.
+  // Restore the reader's horizontal position on dismissal, including Escape
+  // and Apply. Leave explicit zoom changes and vertical navigation alone.
+  const beforeEdit = useRef(null);
+  useLayoutEffect(() => {
+    const scroller = stageRef.current;
+    if (inline) {
+      beforeEdit.current ??= { zoom: viewZoom, left: scroller.scrollLeft, ...inlineViewport(scroller, direction) };
+      return;
+    }
+    const saved = beforeEdit.current;
+    beforeEdit.current = null;
+    if (!saved || saved.zoom !== viewZoom || !scroller.clientWidth) return;
+    const viewport = inlineViewport(scroller, direction);
+    const offset = saved.overflow ? Math.abs(saved.left) / saved.overflow : 0;
+    restoreInlineOffset(scroller, viewport, offset);
+    inlineReading.current = { ...viewport, zoom: viewZoom, left: scroller.scrollLeft, offset };
+  }, [inline, direction, viewZoom]);
 
   useLayoutEffect(() => {
     if (positionedLayout.current === layout) queueReading();
@@ -990,6 +1019,18 @@ export function Preview({ desktopToolbar, paneVisible, result, readingProject, b
   }
   const zoomPercent = previewZoomPercent(layout.pages[page - 1]?.scale);
   const allowPdfShortcuts = layout.pages.length > 0 && !inline && !navigation && !reviewSearch && !pdfPeek;
+  const quickEdit = paneVisible && allowPdfShortcuts && textActions && !mapping && !busy && !drag &&
+    !inspection && !citationPick && !evidenceMenu && Boolean(onSelectionAction);
+  const showEditHint = editHint && quickEdit && evidencePainted && fresh && !result.sample;
+  useEffect(() => {
+    if (!showEditHint) return;
+    try { localStorage.setItem(firstEditKey, 'seen'); } catch { /* Storage may be unavailable. */ }
+    const timer = setTimeout(() => setEditHint(false), 7500);
+    return () => clearTimeout(timer);
+  }, [showEditHint]);
+  useEffect(() => {
+    if (inline || mapping === 'edit') setEditHint(false);
+  }, [inline, mapping]);
   useLayoutEffect(() => {
     if (paneVisible && allowPdfShortcuts) return bindPreviewPan(stageRef.current);
   }, [paneVisible, allowPdfShortcuts, stageRef]);
@@ -1043,7 +1084,7 @@ export function Preview({ desktopToolbar, paneVisible, result, readingProject, b
       onIndex(picked, focusStage);
     },
   });
-  const wholeAction = extraAction(ScanText, t('检查整份文档', 'Check whole document'), {
+  const wholeAction = extraAction(ScanText, t('逐页提取文字', 'Extract text by page'), {
     disabled: !canMap || Boolean(inline),
     onClick: () => {
       closeMore();
@@ -1080,9 +1121,12 @@ export function Preview({ desktopToolbar, paneVisible, result, readingProject, b
     {historyButton('undo', Undo2, t('撤销 PDF 编辑', 'Undo PDF edit'))}
     {historyButton('redo', Redo2, t('重做 PDF 编辑', 'Redo PDF edit'))}
   </>;
+  const editAction = <Button icon={PencilLine} className="latex-preview-edit" aria-label={visibleEditLabel}
+    title={textDisabledReason} tooltip={{ label: textDisabledReason || visibleEditLabel }} aria-pressed={edit}
+    disabled={!textActions} onClick={() => { closeMore(); onMode('edit'); }}>
+    {(!toolbarHistory || metrics.width >= 592) && <span>{desktopToolbar && metrics.width >= 580 ? visibleEditLabel : t('编辑', 'Edit')}</span>}
+  </Button>;
   const editingActions = <>
-    <Button icon={MousePointer2} aria-label={visibleEditLabel} title={textDisabledReason} tooltip={{ label: textDisabledReason || visibleEditLabel }} aria-pressed={edit}
-      disabled={!textActions} onClick={() => { closeMore(); onMode('edit'); }}><span>{visibleEditLabel}</span></Button>
     <Button icon={Type} className="latex-format-button" aria-label={formatLabel}
       title={textDisabledReason} tooltip={{ label: textDisabledReason || formatLabel }} aria-pressed={mapping === 'format'} disabled={!textActions}
       onPointerDown={(event) => holdSelection(event, 'format')} onClick={(event) => {
@@ -1141,6 +1185,7 @@ export function Preview({ desktopToolbar, paneVisible, result, readingProject, b
         <div className="latex-preview-actions">
           {desktopToolbar ? <>
             {toolbarHistory && historyActions}
+            {editAction}
             {locateAction}
             {findAction}
             {downloadAction}
@@ -1169,6 +1214,7 @@ export function Preview({ desktopToolbar, paneVisible, result, readingProject, b
           </> : <>
             {findAction}
             {bookmarksAction}
+            {editAction}
             {locateAction}
             {editingActions}
             {evidenceAction}
@@ -1228,6 +1274,9 @@ export function Preview({ desktopToolbar, paneVisible, result, readingProject, b
     </div>}
     {evidenceMenu}
     <div className="latex-stage-frame">
+    {showEditHint && <div role="status" className="latex-edit-discovery">
+      <PencilLine size={15} aria-hidden="true" />{t('单击 PDF 中的文字即可修改。', 'Click text in the PDF to edit it.')}
+    </div>}
     {sourceRecovery && <SourceRecoveryNotice recovery={sourceRecovery} onOpen={onOpenSource}
       onDismiss={onDismissSource} restoreFocus={focusStage} />}
     <div ref={stageRef} className={'latex-stage' + (drag ? ' is-dragging' : '') + ((edit && textActions || locate && canMap) ? ' is-editing' : '') +
@@ -1289,8 +1338,7 @@ export function Preview({ desktopToolbar, paneVisible, result, readingProject, b
         {renderedPages.map((item) => <PreviewPageSlot key={item.number} data={data} build={result} number={item.number} geometry={item} active={item.number === page} fresh={canMap} textActions={textActions}
             retainZoomRaster={liveData === data || liveFit} retainWheelText={liveData === data && viewZoom.wheel === true}
             paintScale={paintAtDisplayScale ? item.scale : previewScale(paintZoom, item.basis, paintMetrics)}
-            quickEdit={paneVisible && allowPdfShortcuts && textActions && !mapping && !busy && !drag &&
-              !inspection && !citationPick && !evidenceMenu && Boolean(onSelectionAction)}
+            quickEdit={quickEdit}
             edit={edit} locate={locate} layoutMarks={layoutMarks.get(item.number)} highlight={visibleHighlight?.page === item.number ? visibleHighlight : null}
             textHit={textHit?.number === item.number ? textHit : null} selectingFormat={mapping === 'format'}
             selectingCitation={citationPick} onFollow={goTo}

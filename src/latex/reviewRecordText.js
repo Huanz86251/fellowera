@@ -13,7 +13,7 @@ export function compileStatus(status, t) {
 export function recordText(entry, t) {
   const field = (label, value) => label + '  ' + singleLine(value);
   const lines = [
-    t('Strata 审阅采纳记录 v1', 'Strata review application record v1'),
+    t('FellowEra 审阅采纳记录 v1', 'FellowEra review application record v1'),
     field(t('采纳时间（UTC）', 'Applied (UTC)'), new Date(entry.time).toISOString()),
     field(t('记录编号', 'Record ID'), entry.id),
     field(t('项目', 'Project'), entry.title),

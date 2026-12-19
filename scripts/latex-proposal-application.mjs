@@ -132,7 +132,7 @@ function orderSingleCharacterReplacements(saved, projected) {
 }
 
 export function prepareProposalApplication({ changes, anchors, savedPayload, liveDoc, currentRevision, reviewScopes = [], validateProjection,
-  maxSavedLocations = 0, resolveChanges = resolveProposalChanges }) {
+  maxSavedLocations = 0, resolveChanges = resolveProposalChanges, referenceChange = false }) {
   const saved = new Y.Doc();
   const projected = new Y.Doc();
   try {
@@ -162,7 +162,13 @@ export function prepareProposalApplication({ changes, anchors, savedPayload, liv
         const prefix = codePointLength(before);
         const inside = from + prefix;
         // Keep the replacement structurally inside the old range so concurrent boundary inserts stay on their original sides.
-        if (from === to) {
+        if (referenceChange && insert.startsWith(before)) {
+          // Sibling references may share this exact insertion point. Preserve the existing
+          // Yjs text so their saved anchors survive, while checking both projections below.
+          file.insert(to, insert.slice(before.length));
+        } else if (referenceChange && before.startsWith(insert)) {
+          file.delete(from + insert.length, before.length - insert.length);
+        } else if (from === to) {
           file.insert(from, insert);
         } else if (insert && inside < to) {
           file.insert(inside, insert);

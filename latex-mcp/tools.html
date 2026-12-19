@@ -39,7 +39,7 @@
         <ul>
           <li><code>list_comments</code> needs project comment access. It lists open threads by default. Filter by <code>status</code> (<code>open</code>, <code>resolved</code> or <code>all</code>), exact <code>path</code> or a returned <code>author</code> ID. Task replies have their own history.</li>
           <li><code>get_comment</code> takes the comment <code>id</code> and returns the anchor and project discussion. Check the author, current status and top-level <code>revision</code>. Look for the comment ID in the <code>threadIds</code> returned by <code>list_review_tasks</code>. Use <code>get_task</code> with each matching task and thread to find separate task replies.</li>
-          <li><code>create_comment</code> needs saved source and permission to post comments. Send <code>revision</code>, <code>operationId</code>, <code>path</code>, a unique exact <code>quote</code> and <code>body</code>. It opens an attributed, AI-enabled discussion visible to members. Check the returned <code>commentId</code> in the workbench.</li>
+          <li><code>create_comment</code> needs saved source and permission to post comments. Send <code>revision</code>, <code>operationId</code>, <code>path</code>, a unique exact <code>quote</code> and <code>body</code>. It opens an attributed, AI-enabled discussion visible to members. Use plain text for comments and replies. The editor displays double asterisks as bold and backticks as inline code. Check the returned <code>commentId</code> in the workbench.</li>
           <li><code>reply_to_comment</code> needs comment reading and posting permissions. For an open thread, send <code>projectId</code>, <code>id</code>, <code>revision</code>, <code>operationId</code> and <code>body</code>. Find the returned <code>replyId</code> in the discussion. The reply leaves source and review tasks unchanged.</li>
         </ul>
         <p>Post only when asked. New comments and replies accept up to 4,000 characters for the body. Threads marked People only are hidden from AI clients. If a quote repeats, include enough neighbouring text to identify one passage.</p>
@@ -50,7 +50,7 @@
         <ul>
           <li><code>list_review_tasks</code> gives shared task and thread IDs, status and saved revision. Check the proposal round and outcome if present. One thread can belong to several tasks.</li>
           <li><code>list_review_updates</code> finds recent replies across tasks, newest first. Optional <code>filter</code> values are <code>disagree</code>, <code>partial</code> and <code>decision</code>. Use <code>nextBefore</code> as <code>before</code> for older results. Keep the first page’s <code>newestReplyId</code> as <code>after</code> for the next visit. If <code>includesAssistantReplies</code> is false, only human updates are visible.</li>
-          <li><code>get_task</code> takes <code>taskId</code> and optionally <code>threadId</code>, <code>round</code> and <code>expectedRevision</code>. Check instructions, discussion, mode and decisions. Set <code>includeAssistantReplies</code> to false for human replies only. Check <code>disagreesWithReplyId</code> before attributing a disagreement to a particular reply.</li>
+          <li><code>get_task</code> takes <code>taskId</code> and optionally <code>threadId</code>, <code>round</code> and <code>expectedRevision</code>. With project review access, compare each <code>proposal.changes</code> entry using <code>before</code> and <code>after</code>. Match <code>changeId</code> and <code>threadId</code> to its <code>status</code>. Line numbers refer to <code>proposal.baseRevision</code> and may be unavailable for an older save. A thread filter narrows the discussion. A task-only grant or restricted source may omit the changes. Applying a change leaves comment resolution to the author. Set <code>includeAssistantReplies</code> to false for human replies only. Check <code>disagreesWithReplyId</code> before attributing a disagreement to a particular reply.</li>
           <li><code>read_review_source</code> takes <code>taskId</code>, <code>threadId</code> and optionally <code>expectedRevision</code>. Check the selected span and up to 512 UTF-16 units on either side. The surrounding text can contain partial lines. Keep proposed changes inside the selection.</li>
           <li><code>read_review_citation</code> needs review and saved source access on a project connection. Pass <code>taskId</code>, <code>threadId</code>, <code>expectedRevision</code> and the literal <code>key</code> of a citation wholly within the selection. It returns one linked BibTeX entry. FellowEra can record the reference read for project members.</li>
           <li><code>post_review_reply</code> requires reply permission. Send <code>projectId</code>, <code>taskId</code>, an open <code>threadId</code>, <code>expectedRevision</code>, <code>operationId</code> and a short <code>conclusion</code> of up to 120 characters. Add a <code>body</code> up to 4,000 characters or a <code>structuredReply</code> with <code>summary</code> and optional <code>points</code> or <code>sections</code>. Check the attributed reply in the task. The source stays unchanged.</li>
@@ -64,7 +64,7 @@
         <ul>
           <li><code>suggest</code> creates a proposal without requiring an existing task. Supply <code>expectedRevision</code>, <code>operationId</code>, <code>rationale</code> and one <code>path</code>, <code>quote</code> and <code>replacement</code>, or put up to eight such edits in <code>changes</code>. Quotes must be unique and ranges must not overlap. Each edit creates an anchored comment.</li>
           <li><code>submit_review_proposal</code> targets an active <code>taskId</code>. Send <code>operationId</code>, <code>baseRevision</code>, <code>rationale</code>, optional <code>questions</code> and up to eight <code>changes</code>, each with <code>threadId</code>, exact <code>before</code> and proposed <code>after</code>. For repeated text specify a one-based <code>occurrence</code> or absolute <code>from</code> and <code>to</code> offsets. An empty array submits advice. Wait for a decision before increasing <code>round</code> from 1 to 2, 3 or 4.</li>
-          <li><code>add_reference</code> takes <code>expectedRevision</code>, <code>operationId</code> and either one standalone <code>bibtex</code> entry or a <code>doi</code>. A DOI is sent to Crossref for lookup. Set <code>bibPath</code> to choose among existing bibliographies. Check the assigned citation key or use the existing key for a duplicate.</li>
+          <li><code>add_reference</code> takes <code>expectedRevision</code>, <code>operationId</code> and either one standalone <code>bibtex</code> entry or a <code>doi</code>. A DOI is sent to Crossref for lookup. Set <code>bibPath</code> to choose among existing bibliographies. Explain the choice in <code>rationale</code>. DOI keys normally use surname and year. Check the assigned key for a numeric suffix. For a duplicate, use the saved key or check the pending proposal first.</li>
         </ul>
         <p>These tools require proposal permission. For source suggestions and bibliography changes, also grant access to the relevant saved files. A person can inspect and accept or decline the proposal. Check the decision and reread the saved passage before reporting a change. A reversal can undo an earlier acceptance.</p>
       </details>
@@ -75,6 +75,50 @@
           <li><code>get_evidence</code> lists records and attachments explicitly shared with a <code>taskId</code>. Add one <code>evidenceId</code> or <code>attachmentId</code> to inspect an item. Access can cover a worksheet range, PDF quotation, image or text. A local reference gives identifying details only. Check the revision and treat stored formula results as cached values.</li>
           <li><code>attach_evidence</code> needs separate permission to propose evidence. Supply <code>taskId</code>, <code>threadId</code>, <code>expectedRevision</code>, <code>operationId</code>, <code>title</code>, <code>why</code>, <code>kind</code> and <code>data</code>. A <code>note</code> takes <code>text</code>, a <code>link</code> takes a public <code>url</code>, and a <code>calculation</code> takes <code>name</code>, <code>key</code>, <code>result</code>, <code>inputs</code> and <code>steps</code>. For <code>local_file</code> send a relative <code>path</code>, <code>bytes</code> and lowercase <code>sha256</code>. Omit private links, device paths and file contents. Check the pending proposal. Approval to share leaves verification to the reader.</li>
         </ul>
+        <p>For a <code>calculation</code>, supply up to four key labels, 32 inputs and 24 steps. Reference input or earlier step IDs in <code>args</code>. Supply number strings and use an empty unit for dimensionless values. A workbook input may include <code>location</code> with a relative <code>name</code>, <code>sheet</code>, A1 <code>range</code> and <code>revision</code> (sha256: followed by 64 lowercase hex digits). Check the reported <code>field</code> and <code>hint</code> if validation fails. A formula records your reasoning and is never executed.</p>
+        <p>Use this example as the <code>data</code> field for 0.412 minus 0.387.</p>
+        <pre><code>{
+  "name": "Mean difference",
+  "key": [
+    "difference"
+  ],
+  "result": {
+    "display": "0.025",
+    "exact": "0.025",
+    "unit": "",
+    "fraction": [
+      "1",
+      "40"
+    ]
+  },
+  "inputs": [
+    {
+      "id": "A",
+      "value": "0.412",
+      "exact": "0.412",
+      "unit": ""
+    },
+    {
+      "id": "B",
+      "value": "0.387",
+      "exact": "0.387",
+      "unit": ""
+    }
+  ],
+  "steps": [
+    {
+      "id": "difference",
+      "op": "subtract",
+      "args": [
+        "A",
+        "B"
+      ],
+      "exact": "0.025",
+      "unit": ""
+    }
+  ],
+  "formula": "A - B"
+}</code></pre>
       </details>
       <details>
         <summary>Compare saved versions</summary>

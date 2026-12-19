@@ -31,7 +31,7 @@ async function currentPageNumbers(current, refs, signal) {
 }
 
 export async function openEvidenceArchive(file, pdf, name, signal, assetBase) {
-  if (!isEvidenceArchiveName(name)) throw new Error('This PDF has no readable Strata evidence archive.');
+  if (!isEvidenceArchiveName(name)) throw new Error('This PDF has no readable FellowEra evidence archive.');
   const { bytes } = await runAttachmentObjectTask('read-evidence', { file, target: name }, signal);
   const archive = decodeEvidenceArchive(bytes, file.size, name);
   const original = new File([file.slice(0, archive.base.byteLength)], archive.base.name, { type: 'application/pdf' });

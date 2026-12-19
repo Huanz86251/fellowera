@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { cachedWebCopy, loadWebCopy } from '../app/web-locale-loader.js';
 import { AccountBackupLoader } from '../app/WorkspaceAccount.jsx';
 import { publicAccountEnabled } from '../app/workspaceAccount.js';
-import { publicLatexLocale, webLocale } from '../app/web-locales.js';
+import { publicLatexLocale, rememberedWebLanguage, rememberWebLanguageChoice, webLocale } from '../app/web-locales.js';
 import { ActionTooltipProvider } from '../shared/ActionTooltip.jsx';
 import { LanguageProvider } from '../shared/locale.jsx';
 import { SiteRecoveryNotice } from '../shared/SiteRecoveryNotice.jsx';
@@ -92,6 +92,7 @@ function App({ initialLocale, initialCopy, initialFailure }) {
       const url = new URL(location.href);
       url.searchParams.set('lang', next.id);
       history.replaceState(history.state, '', url);
+      rememberWebLanguageChoice(next.id);
       setLocale({ locale: next, copy: nextCopy });
     } catch {
       if (attempt === latestSwitch.current) setFailedLanguage(next);
@@ -129,7 +130,8 @@ if (resumedLocale) {
   try { history.replaceState(history.state, '', entry); }
   catch { /* The invitation can still open in its retained language. */ }
 }
-const initialLocale = resumedLocale ?? webLocale(requested ?? routeLanguage ?? root.dataset.language);
+const preference = /\/latex\/(?:index\.html)?$/u.test(entry.pathname) ? rememberedWebLanguage() : undefined;
+const initialLocale = resumedLocale ?? webLocale(requested ?? routeLanguage ?? preference ?? root.dataset.language);
 const render = (locale, copy, failure = null) => createRoot(root).render(
   <App initialLocale={locale} initialCopy={copy} initialFailure={failure} />);
 const cached = cachedWebCopy(initialLocale);

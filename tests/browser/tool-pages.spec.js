@@ -746,7 +746,7 @@ test.describe('public tool discovery without JavaScript', () => {
     const [latex] = await Promise.all([page.waitForEvent('popup'),
       page.getByRole('link', { name: 'LaTeX workbench', exact: true }).press('Enter')]);
     await expect(latex).toHaveURL(new URL('./latex/?lang=en', baseURL).href);
-    await expect(latex).toHaveTitle('ViTeX – LaTeX Editor and PDF Compiler | fellowera.com');
+    await expect(latex).toHaveTitle('LaTeX Workbench | FellowEra');
     const site = process.env.STRATA_SITE_URL?.trim();
     if (site) {
       const canonical = new URL('./latex/', site.endsWith('/') ? site : site + '/').href;
@@ -756,8 +756,8 @@ test.describe('public tool discovery without JavaScript', () => {
       const locations = (await sitemap.text()).match(/<loc>[^<]+<\/loc>/gu);
       expect(locations?.filter((location) => location === '<loc>' + canonical + '</loc>')).toHaveLength(1);
     }
-    const entry = latex.getByRole('main', { name: 'ViTeX · LaTeX Editor' });
-    await expect(entry.getByRole('heading', { level: 1 })).toHaveText('ViTeX · LaTeX Editor');
+    const entry = latex.getByRole('main', { name: 'FellowEra LaTeX Workbench' });
+    await expect(entry.getByRole('heading', { level: 1 })).toHaveText('FellowEra LaTeX Workbench');
     await expect(entry.locator('p[lang="en"]').first()).toContainText('Open a self-contained .tex file or a ZIP with multiple project files');
     await expect(entry.locator('p[lang^="zh"]')).toHaveCount(0);
     await expect(latex.locator('meta[name="description"]')).toHaveAttribute('content', /Open a \.tex file or LaTeX project ZIP/u);
@@ -851,7 +851,7 @@ test.describe('public tool discovery without JavaScript', () => {
         if (!apexPublicRelease) {
           await cta.press('Enter');
           await expect(page).toHaveURL(new URL(target, baseURL).href);
-          await expect(page.getByRole('main', { name: 'ViTeX · LaTeX Editor' })).toBeVisible();
+          await expect(page.getByRole('main', { name: 'FellowEra LaTeX Workbench' })).toBeVisible();
         }
       }
       if (siteBase) {
@@ -1497,7 +1497,7 @@ test('uses the public site name on the homepage, PDF editor and LaTeX workbench'
   await gallery.getByRole('button', { name: 'Create project', exact: true }).click();
   await expect(page.getByRole('link', { name: siteName, exact: true })).toBeVisible();
   if (apexPublicRelease) await expectPageMetadata(page, 'latex-editor', 'en');
-  else await expect(page).toHaveTitle('ViTeX – LaTeX Editor and PDF Compiler | ' + siteName);
+  else await expect(page).toHaveTitle('LaTeX Workbench | ' + siteBrand);
   await expect(meta).toHaveAttribute('content', siteName);
 });
 
@@ -3217,7 +3217,7 @@ test('uses the Dutch decimal separator and repairs a measured size limit before 
   await button(split, tr('By file size')).click();
   const limit = split.getByRole('textbox', { name: tr('Maximum size per PDF'), exact: true });
   const units = split.getByRole('combobox', { name: tr('Unit'), exact: true });
-  await units.selectOption('KiB');
+  await units.selectOption('KB');
   await limit.fill('19,5');
   const prepare = button(split, tr('Prepare ZIP'));
   await expect(prepare).toBeEnabled();
@@ -3230,7 +3230,7 @@ test('uses the Dutch decimal separator and repairs a measured size limit before 
   await expect(limit).toBeFocused();
   await expect(units).toHaveValue('B');
   const cap = Number(await limit.inputValue());
-  expect(cap).toBeGreaterThan(19.5 * 1024);
+  expect(cap).toBeGreaterThan(19.5 * 1000);
   expect(warning).toBe(tr('Page {page} alone needs {count} bytes. Raise the limit or compress the source first.', '',
     { page: '3', count: new Intl.NumberFormat('nl').format(cap) }));
   await prepare.click();

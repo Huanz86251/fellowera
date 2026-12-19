@@ -347,7 +347,7 @@ function AttachmentList({ doc, pages, revision, signal, filename, currentPage, l
 }
 
 function AttachmentDetails({ row, signal, read, detailButton, canRead, busy, locate, edit, openTable, download }) {
-  const { t, formatNumber } = useLanguage();
+  const { t, formatNumber, locale } = useLanguage();
   const [attempt, preview] = useState(0);
   const result = usePdfRequest(attempt || null, signal, async (request) => row.sizeBytes > attachmentLimits.preview ? { limited: true } :
     makeAttachmentPreview(attachmentName(row.name), await read(row, request), request));
@@ -355,7 +355,7 @@ function AttachmentDetails({ row, signal, read, detailButton, canRead, busy, loc
   return <section className="attachment-details" aria-label={t('文件详情', 'File details')}>
     <h3 ref={detailButton} tabIndex={-1} dir="auto">{displayName(row.name)}</h3>
     <p className="attachment-detail-meta" title={row.mimeType ?? undefined}>{attachmentOrigin(row, t, formatNumber)}
-      {row.sizeBytes != null && <> · <bdi dir="ltr">{sizeLabel(row.sizeBytes)}</bdi></>}</p>
+      {row.sizeBytes != null && <> · <bdi dir="ltr">{sizeLabel(row.sizeBytes, locale)}</bdi></>}</p>
     {row.description && <p className="attachment-description" dir="auto">{row.description}</p>}
     {row.kind === 'associated' && row.pages.length > 0 && <p className="attachment-detail-meta">{t('关联页面', 'Associated pages')} {row.pages.map(formatNumber).join(', ')}</p>}
     {!canReadAttachment(row) && <p className="muted">{t('该附件超过 64 MiB。', 'This attachment exceeds 64 MiB.')}</p>}
@@ -413,7 +413,7 @@ function AttachmentAdd({ pages, currentPage, rows, signal, canEditDocument, canE
     </div>
     {files.length > 0 && <ul className="attachment-staged">
       {files.map(({ id, file, description }, index) => <li key={id}>
-        <div><strong dir="auto">{prepared[index].name}</strong><span dir="ltr">{sizeLabel(file.size)}</span></div>
+        <div><strong dir="auto">{prepared[index].name}</strong><span dir="ltr">{sizeLabel(file.size, locale)}</span></div>
         <label className="field"><span>{t('说明（可选）', 'Description (optional)')}</span>
           <input value={description} maxLength={1000} disabled={busy}
             onChange={(event) => setFiles(files.map((entry) => entry.id === id ? { ...entry, description: event.target.value } : entry))} /></label>

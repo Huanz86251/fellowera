@@ -93,6 +93,42 @@ function evidenceArchiveName(version) {
   return 'strata-evidence-v' + version + '-' + evidenceDocumentId().slice(0, 24) + '.json';
 }
 
+// The archive reader and MCP use the same limits. Only return schema field
+// names and numeric indexes, never values supplied by the author.
+export function calculationIssue(source) {
+  if (!text(source.name, 500)) return 'name';
+  if (!Array.isArray(source.key) || source.key.length > 4 || !source.key.every(key => word(key, 4000))) return 'key';
+  const { result, inputs, steps } = source;
+  if (!result || typeof result !== 'object') return 'result';
+  if (!text(result.display, 4000)) return 'result.display';
+  if (!text(result.exact, 4000)) return 'result.exact';
+  if (!word(result.unit, 400)) return 'result.unit';
+  if (!Array.isArray(result.fraction) || result.fraction.length !== 2 ||
+      !result.fraction.every(number => typeof number === 'string' && /^-?\d{1,2000}$/u.test(number))) return 'result.fraction';
+  if (!Array.isArray(inputs) || inputs.length > 32) return 'inputs';
+  for (const [i, item] of inputs.entries()) {
+    const field = 'inputs[' + i + '].';
+    if (!text(item?.id, 48)) return field + 'id';
+    if (item.location && !workbookRange(item.location)) return field + 'location';
+    if (!word(item.value, 230)) return field + 'value';
+    if (!text(item.exact, 4000)) return field + 'exact';
+    if (!word(item.unit, 400)) return field + 'unit';
+    if (item.measure != null && !text(item.measure, 48)) return field + 'measure';
+    if (item.originalFormula !== undefined && (item.measure != null || !validOriginalWorkbookFormula(item.originalFormula) ||
+        !workbookFormulaCell(item.location))) return field + 'originalFormula';
+  }
+  if (!Array.isArray(steps) || steps.length > 24) return 'steps';
+  for (const [i, step] of steps.entries()) {
+    const field = 'steps[' + i + '].';
+    if (!text(step?.id, 48)) return field + 'id';
+    if (!text(step.op, 20)) return field + 'op';
+    if (!Array.isArray(step.args) || step.args.length > 16 || !step.args.every(arg => text(arg, 48))) return field + 'args';
+    if (!text(step.exact, 4000)) return field + 'exact';
+    if (!word(step.unit, 400)) return field + 'unit';
+  }
+  return null;
+}
+
 function validSource(source) {
   if (!source) return true;
   if (source.kind === 'pdf') return text(source.name, 500) && validPage(source.page) && revision(source.revision) && text(source.quote, 4000) &&
@@ -103,18 +139,7 @@ function validSource(source) {
       row.every((entry) => validWorkbookEntry(entry, source)));
   if (source.kind === 'web') return text(source.name, 500) && text(source.url, 2048) && /^https?:\/\//iu.test(source.url) &&
     text(source.quote, 4000) && text(source.accessedAt, 80) && (source.variant == null || word(source.variant, 200));
-  if (source.kind === 'calculation') return text(source.name, 500) && Array.isArray(source.key) && source.key.length <= 4 &&
-    source.key.every((key) => word(key, 4000)) && text(source.result?.display, 4000) && text(source.result.exact, 4000) &&
-    word(source.result.unit, 400) && Array.isArray(source.result.fraction) && source.result.fraction.length === 2 &&
-    source.result.fraction.every((number) => typeof number === 'string' && /^-?\d{1,2000}$/u.test(number)) &&
-    Array.isArray(source.inputs) && source.inputs.length <= 32 && source.inputs.every((item) => text(item?.id, 48) &&
-      (!item.location || workbookRange(item.location)) && word(item.value, 230) && text(item.exact, 4000) && word(item.unit, 400) &&
-      (item.measure == null || text(item.measure, 48)) &&
-      (item.originalFormula === undefined || item.measure == null && validOriginalWorkbookFormula(item.originalFormula) &&
-        workbookFormulaCell(item.location))) &&
-    Array.isArray(source.steps) && source.steps.length <= 24 && source.steps.every((step) => text(step?.id, 48) &&
-      text(step.op, 20) && Array.isArray(step.args) && step.args.length <= 16 && step.args.every((arg) => text(arg, 48)) &&
-      text(step.exact, 4000) && word(step.unit, 400));
+  if (source.kind === 'calculation') return !calculationIssue(source);
   return false;
 }
 
@@ -213,7 +238,7 @@ export function decodeEvidenceArchive(bytes, totalBytes, name) {
       (name && Number(archiveName.exec(name)?.[1]) !== version) || !base || !text(base.name, 500) ||
       !Number.isSafeInteger(base.byteLength) || base.byteLength < 8 || base.byteLength >= totalBytes ||
       !revision(base.revision) || !validPage(base.pages) || !Array.isArray(records) || !records.length) {
-    throw new Error('This PDF does not contain a supported Strata evidence archive.');
+    throw new Error('This PDF does not contain a supported FellowEra evidence archive.');
   }
   return { format: data.format, version, base: { name: base.name, byteLength: base.byteLength,
     revision: base.revision, pages: base.pages }, records: decodeEvidenceRecords(records, version, base.pages) };

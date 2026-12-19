@@ -1,3 +1,4 @@
+import { reviewText } from './reviewText.js';
 import { useState } from 'react';
 import { useLanguage } from '../shared/locale.jsx';
 import { discussionChoices } from './CloudDiscussion.jsx';
@@ -23,7 +24,7 @@ export function OriginalTaskComments({ threadIds, threads, Actor, summary, descr
               aria-description={labels[available.indexOf(thread)] ?? t('打开审阅线程 {number}', 'Open review thread {number}', { number })}>{discussionLabel}</button>
             : <span className="muted">{t('线程 {number}', 'Thread {number}', { number })}</span>}
           <Actor actor={actor} assistantSuggestion={thread.assistantSuggestion} committedAt={committedAt} />
-          <p className="latex-cloud-proposal-text" dir="auto">{body}</p>
+          <p className="latex-cloud-proposal-text" dir="auto">{reviewText(body)}</p>
           <div className="latex-cloud-review-citation">
             <span className="muted"><bdi>{anchor.path}</bdi> · {t('原选区 · 云端版本 {revision}', 'Original selection · Cloud version {revision}', {
               revision: formatNumber(revision),

@@ -88,6 +88,11 @@ test('keeps transparency group mask pixels while compressing an independent page
     await dialog.getByRole('radio', { name: preset, exact: true }).check();
     await action(dialog, 'Prepare preview').click();
     await expect(dialog.getByRole('img', { name: 'Compressed page ' + initialPage })).toBeVisible({ timeout: 20_000 });
+    const preview = dialog.locator('.compress-result strong');
+    await expect(preview.first()).toHaveText(await page.locator('.document-name span').filter({ hasText: /[KM]B$/u }).last().innerText());
+    const amount = await preview.nth(1).innerText();
+    expect(amount).toMatch(/ [KM]B$/u);
+    await expect(dialog.locator('.dialog-actions small')).toHaveText(amount);
     const saved = await download(page, dialog);
     expect(saved.bytes.length).toBeLessThan(source.length);
     const reopened = await PDFDocument.load(saved.bytes, { updateMetadata: false });
@@ -611,7 +616,7 @@ test('keeps encrypted, signed and already-packed originals and releases comparis
 
 test('shows the batch limits before selection and keeps one output per PDF', async ({ page }) => {
   await page.goto('./batch-compress-pdf-en.html');
-  const limits = 'Up to 20 files, 128 MiB each, 256 MiB total.';
+  const limits = 'Up to 20 files, 134.217728 MB each, 268.435456 MB total.';
   await expect(page.locator('.tool-local-note')).toContainText(limits);
   const [picker] = await Promise.all([page.waitForEvent('filechooser'), action(page, 'Choose PDFs').click()]);
   expect(picker.isMultiple()).toBe(true);

@@ -599,7 +599,7 @@ function parseMcpSuggestion(input) {
     questions: questions.map(question => question.trim()) };
 }
 
-const referenceInputKeys = ['operationId', 'expectedRevision', 'bibPath', 'bibtex', 'doi'];
+const referenceInputKeys = ['operationId', 'expectedRevision', 'bibPath', 'bibtex', 'doi', 'rationale'];
 const referenceLibraryLimit = 16;
 const referenceLibraryBytes = 128 * 1024;
 const referenceAnchorUnits = 512;
@@ -609,19 +609,21 @@ const linkedReferenceFields = new Set(['crossref', 'xref', 'xdata', 'related', '
 
 function parseMcpReference(input, probe) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) fail('reference-input');
-  const { operationId, expectedRevision, bibPath, bibtex, doi: rawDoi } = input;
+  const { operationId, expectedRevision, bibPath, bibtex, doi: rawDoi, rationale } = input;
   const validEntry = probe ? rawDoi !== undefined && bibtex === undefined
     : suggestionText(bibtex, maxMcpReferenceBibtexBytes) && Buffer.byteLength(bibtex) <= maxMcpReferenceBibtexBytes;
   if (Object.keys(input).some(key => !referenceInputKeys.includes(key)) || typeof operationId !== 'string' ||
       !/^[A-Za-z0-9_-]{1,128}$/u.test(operationId) || !positiveId(expectedRevision) ||
-      !validEntry) fail('reference-input');
+      !validEntry || rationale !== undefined && (!suggestionText(rationale, 2_000) || !rationale.trim())) fail('reference-input');
   if (bibPath !== undefined) {
     if (!suggestionText(bibPath, 240) || !bibFile.test(bibPath)) fail('reference-input');
     try { projectPath(bibPath); } catch { fail('reference-input'); }
   }
   const doi = rawDoi === undefined ? undefined : normalizeReferenceDoi(rawDoi);
+  // Keep the digest of older operations without rationale stable across upgrades.
   return { operationId, expectedRevision, reference: { ...(bibPath !== undefined && { bibPath }),
-    ...(doi ? { doi } : { bibtex }) }, rationale: 'Review this bibliography entry.', questions: [] };
+    ...(doi ? { doi } : { bibtex }), ...(rationale !== undefined && { customRationale: true }) },
+    rationale: rationale?.trim() ?? 'Review this bibliography entry.', questions: [] };
 }
 
 function referenceBlocks(source, errorCode) {
@@ -692,11 +694,15 @@ function planMcpReferenceAppend({ path, source, entries, bytes }, entry) {
   if (bytes + Buffer.byteLength(addition) > referenceLibraryBytes) fail('reference-library-unavailable');
   if (!source.length) return { key, edit: { path, quote: '', replacement: addition } };
   const anchorUnits = Math.min(referenceAnchorUnits, suggestionEditUnits - addition.length);
-  let start = Math.max(0, source.length - anchorUnits);
-  if (splitsSurrogatePair(source, start) || source[start - 1] === '\r' && source[start] === '\n') start++;
-  const quote = source.slice(start);
-  if (!quote.trim()) fail('reference-library-unavailable');
-  return { key, edit: { path, quote, replacement: quote + addition } };
+  // Keep the anchor on the tail of the saved file. Grow it only when a
+  // repeated suffix would be ambiguous. Never split a UTF-16 pair or CRLF.
+  for (const units of [48, 96, 192, 384, anchorUnits]) {
+    let start = Math.max(0, source.length - Math.min(units, anchorUnits));
+    if (splitsSurrogatePair(source, start) || source[start - 1] === '\r' && source[start] === '\n') start++;
+    const quote = source.slice(start);
+    if (quote.trim() && source.indexOf(quote) === start) return { key, edit: { path, quote, replacement: quote + addition } };
+  }
+  fail('reference-library-unavailable');
 }
 
 // The discussion uses actual saved TeX. The first-entry change has its own private file identity.
@@ -735,6 +741,19 @@ function firstMcpReferenceDiscussion(doc, bibPath) {
   const quote = from >= 0 && source.slice(from, to);
   if (!quote || !quote.isWellFormed() || locateUniqueSavedQuote(file, quote).from !== from) fail('reference-library-unavailable');
   return { file, path, from, quote };
+}
+
+// The member feed only needs the proposed entry's display fields. The saved
+// quote is an insertion anchor and may describe a completely unrelated work.
+function referenceCard(change) {
+  const { path, before, after } = JSON.parse(change);
+  if (!after.startsWith(before)) return;
+  const [entry] = bibtexBlocks(after.slice(before.length).trim());
+  if (!entry?.key) return;
+  const field = name => bibtexFieldLiteral(entry.fields.find(item => item.name === name))?.contents ?? '';
+  const title = field('title').replace(/[{}]/gu, '').replace(/\\([%#$&_])/gu, '$1').replace(/\s+/gu, ' ').trim();
+  const year = /^(\d{4})(?:-|$)/u.exec((field('year') || field('date')).trim())?.[1];
+  return { key: entry.key, path, ...(title && { title: [...title].slice(0, 240).join('') }), ...(year && { year }) };
 }
 
 function storedMcpReference(proposal) {
@@ -1000,6 +1019,15 @@ export function prepareLatexAiTasks(db, {
   const latestProposalJoin = `LEFT JOIN latex_ai_task_proposals AS s
     ON s.project_id = t.project_id AND s.task_id = t.task_id AND s.round = ${latestRound}`;
   const automatedSuggestion = `t.create_operation GLOB '${mcpSuggestionOperationPrefix}*'`;
+  // A pending addition already has a public key in its receipt. Reserve it
+  // across files and authors until a decision or cancellation releases it.
+  const pendingReferences = db.prepare(`SELECT
+      json_extract(s.proposal, '$.anchors.referenceAddition.key') AS key,
+      json_extract(s.proposal, '$.anchors.referenceAddition.doi') AS doi
+    FROM latex_ai_tasks AS t ${latestProposalJoin}
+    LEFT JOIN latex_ai_proposal_decisions AS d ON d.project_id = t.project_id AND d.task_id = t.task_id AND d.round = s.round
+    WHERE t.project_id = ? AND t.canceled_at IS NULL AND d.round IS NULL
+      AND json_type(s.proposal, '$.anchors.referenceAddition.key') = 'text'`);
   const pendingReviews = db.prepare(`SELECT t.task_id, t.actor_id, s.round AS proposal_round,
       ${automatedSuggestion} AS automated_suggestion
     FROM latex_ai_tasks AS t ${latestProposalJoin}
@@ -1037,6 +1065,8 @@ export function prepareLatexAiTasks(db, {
     ON CONFLICT(project_id, task_id, revision) DO NOTHING`);
   const page = db.prepare(`SELECT t.task_id, t.waiting_task, t.canceled_at, t.actor_id, h.claimed_at, h.expires_ms, h.digest AS host_digest,
       ${evidenceColumns}, ${automatedSuggestion} AS automated_suggestion,
+      CASE WHEN json_type(s.proposal, '$.anchors.referenceAddition') = 'object'
+        THEN json_extract(s.proposal, '$.changes[0]') END AS reference_change,
       s.round AS proposal_round, s.submitted_at AS proposal_submitted_at, d.decided_at AS proposal_decided_at,
       r.receipt AS reversal_receipt
     FROM latex_ai_tasks AS t JOIN latex_projects AS p ON p.id = t.project_id
@@ -1268,15 +1298,18 @@ export function prepareLatexAiTasks(db, {
     ORDER BY e.event_id DESC LIMIT $limit`);
   const storedProposal = db.prepare(`SELECT proposal FROM latex_ai_task_proposals
     WHERE project_id = ? AND task_id = ? AND round = ?`);
-  // A task reader needs the public summary of a single round. Leave the proposed edits,
-  // evidence, rationale and private decision metadata in SQLite, even on repeat reads.
+  // Project review grants can compare one round. Keep legacy task-only grants
+  // on the summary and never fetch private rationale, evidence or actor metadata.
   const mcpProposalSummary = db.prepare(`SELECT
       p.proposal -> '$.baseRevision' AS baseRevision, p.proposal -> '$.submittedAt' AS submittedAt,
       p.proposal -> '$.questions' AS questions, d.round AS decisionRound,
+      CASE WHEN $includeChanges THEN p.proposal -> '$.changes' END AS changes,
+      CASE WHEN $includeChanges THEN p.proposal -> '$.changeLines' END AS changeLines,
+      CASE WHEN $includeChanges THEN p.proposal -> '$.anchors.ranges[0].emptyFileIdentity' END AS emptyIdentity,
       d.decision -> '$.acceptedChangeIds' AS accepted, d.decision -> '$.declinedChangeIds' AS declined,
       d.decision -> '$.decidedAt' AS decidedAt, d.decision -> '$.revision' AS revision
     FROM latex_ai_task_proposals AS p LEFT JOIN latex_ai_proposal_decisions AS d USING (project_id, task_id, round)
-    WHERE p.project_id = ? AND p.task_id = ? AND p.round = ?`);
+    WHERE p.project_id = $project AND p.task_id = $task AND p.round = $round`);
   const previousProposal = db.prepare(`SELECT digest, proposal FROM latex_ai_task_proposals
     WHERE project_id = ? AND task_id = ? AND operation_id = ?`);
   const proposalStatus = db.prepare(`SELECT round, submitted_at, json_extract(proposal, '$.baseRevision') AS base_revision
@@ -1527,21 +1560,60 @@ export function prepareLatexAiTasks(db, {
     return json === null ? undefined : JSON.parse(json);
   }
 
-  function mcpProposalReview(projectId, taskId, round, latest, status) {
+  // Older records contain absolute offsets only. Never infer a historical line
+  // from today's manuscript. An expired baseline still leaves the exact edit.
+  function historicalChangeLines(projectId, baseRevision, changes) {
+    if (!changes.length) return [];
+    const saved = proposalBaseline.get(projectId, baseRevision);
+    if (saved?.format !== sourceFormat || saved.payload.length > maxRoomUpdateBytes) return [];
+    return withSourceDocument(saved.payload, doc => changes.map(({ path, from, to, before }) => {
+      const source = openProjectManuscriptFile(doc, path)?.toString();
+      return source?.slice(from, to) === before ? sourceLineRange(source, from, to) : null;
+    }), ManuscriptReadDecoder);
+  }
+
+  function mcpProposalReview(projectId, task, round, latest, wholeProject, visibility) {
     if (round === undefined) return {};
-    const row = mcpProposalSummary.get(projectId, taskId, round);
+    const { id: taskId, threadIds, status } = task;
+    const row = mcpProposalSummary.get({ $project: projectId, $task: taskId, $round: round, $includeChanges: Number(Boolean(wholeProject)) });
     if (!row) fail('ai-task-missing');
     const proposal = { round, baseRevision: summaryField(row.baseRevision), submittedAt: summaryField(row.submittedAt),
       questions: summaryField(row.questions) };
-    if (row.decisionRound === null) return { proposal };
+    const result = { proposal, commentResolution: 'independent' };
     const acceptedChangeIds = summaryField(row.accepted);
     const declinedChangeIds = summaryField(row.declined);
-    const decidedAt = summaryField(row.decidedAt);
-    const revision = summaryField(row.revision);
-    const reversal = taskReversal(projectId, taskId, round);
-    const decision = { round, outcome: decisionOutcome(acceptedChangeIds.length, reversal), acceptedChangeIds, declinedChangeIds, decidedAt, revision };
-    return { proposal, decision, ...(reversal && { reversal }),
-      ...(status === 'reviewed' && round === latest && round < proposalRoundLimit && { nextRound: round + 1 }) };
+    if (row.decisionRound !== null) {
+      const reversal = taskReversal(projectId, taskId, round);
+      result.decision = { round, outcome: decisionOutcome(acceptedChangeIds.length, reversal), acceptedChangeIds, declinedChangeIds,
+        decidedAt: summaryField(row.decidedAt), revision: summaryField(row.revision) };
+      if (reversal) result.reversal = reversal;
+      if (status === 'reviewed' && round === latest && round < proposalRoundLimit) result.nextRound = round + 1;
+    }
+    if (!wholeProject) return result;
+
+    // The task query checks every linked thread and file identity. A first
+    // bibliography entry can target a different file from its discussion.
+    const edits = summaryField(row.changes) ?? [];
+    function readableChange(change) {
+      if (!threadIds.includes(change.threadId) || !suggestionText(change.before, suggestionEditUnits) ||
+          !suggestionText(change.after, suggestionEditUnits)) return false;
+      if (!visibility) return true;
+      const identity = visibility.sources.get(change.path);
+      return Boolean(identity) && (!isFirstBibliographyEntryChange(change) || identity === summaryField(row.emptyIdentity));
+    }
+    if (edits.length > suggestionChangeLimit || !edits.every(readableChange)) {
+      proposal.changesRestricted = true;
+      return result;
+    }
+    const lines = summaryField(row.changeLines) ?? historicalChangeLines(projectId, proposal.baseRevision, edits);
+    proposal.changes = edits.map(({ id: changeId, threadId, path, before, after }, index) => {
+      const { fromLine = null, toLine = null } = lines[index] ?? {};
+      const state = result.reversal?.reversedChangeIds.includes(changeId) ? 'reverted' :
+        acceptedChangeIds?.includes(changeId) ? 'accepted' : declinedChangeIds?.includes(changeId) ? 'declined' :
+        status === 'canceled' ? 'canceled' : 'pending';
+      return { changeId, threadId, path, fromLine, toLine, before, after, status: state };
+    });
+    return result;
   }
 
   function savedSourcePayload(grant) {
@@ -1942,9 +2014,10 @@ export function prepareLatexAiTasks(db, {
           fail('reference-library-unavailable');
         }
         requireCurrentTaskAnchor(doc, { projectId, taskId, threadId, revision: baseRevision });
-        return { changes: [change], anchors: [{ emptyFileIdentity }] };
+        return { changes: [change], anchors: [{ emptyFileIdentity }], changeLines: [{ fromLine: 1, toLine: 1 }] };
       }
       const accepted = [];
+      const changeLines = [];
       for (const change of proposal.changes) {
         const id = accepted.length + 1;
         const { threadId, before, after } = change;
@@ -1955,8 +2028,9 @@ export function prepareLatexAiTasks(db, {
           fail('proposal-change-conflict', { changeId: id, reason: 'overlapping-changes' });
         }
         accepted.push({ id, threadId, from, to, before, after, path });
+        changeLines.push(sourceLineRange(target.source, from, to));
       }
-      return { changes: accepted, anchors: proposalChangeAnchors(doc, accepted) };
+      return { changes: accepted, changeLines, anchors: proposalChangeAnchors(doc, accepted) };
     };
     const details = !proposal.changes.length ? { changes: [] } : stale ?
       withSourceDocument(older.payload, verifyChanges) : withSavedSource(grant, verifyChanges);
@@ -1990,7 +2064,7 @@ export function prepareLatexAiTasks(db, {
     // Keep the verified activity origin in the existing private, rollback-compatible anchor array.
     if (activityApproval && anchors?.[0]) anchors[0] = { ...anchors[0], activityApproval };
     const payload = JSON.stringify({ ...visible, submittingGrant, hostConnectionNumber, preparedEvidence, ...(evidenceOrigins && { evidenceOrigins }),
-      ...(anchors && { anchors }) });
+      ...(anchors && { anchors, changeLines: details.changeLines }) });
     writeProposal({ projectId, taskId, ownerId: grant.owner_id, round, operationId, digest, submittedAt, payload });
     return { receipt: { projectId, taskId, baseRevision, submittedAt, ...roundMetadata(round) }, changed: true };
   }
@@ -2048,14 +2122,17 @@ export function prepareLatexAiTasks(db, {
         const entryDoi = entry?.doi ?? doi;
         const library = readMcpReferenceLibrary(doc, bibPath, entryDoi);
         if (entryDoi && library.entries.some(item => item.doi === entryDoi)) fail('reference-entry-duplicate');
+        const pending = pendingReferences.all(projectId);
+        if (entryDoi && pending.some(item => item.doi === entryDoi)) fail('reference-entry-pending');
+        library.entries.push(...pending);
         const discussion = library.source === '' ? firstMcpReferenceDiscussion(doc, library.path) : null;
         if (probe) return null;
         const planned = planMcpReferenceAppend(library, entry);
         referenceAddition = { path: library.path, key: planned.key, ...(entryDoi && { doi: entryDoi }) };
+        if (input.rationale === undefined) rationale = 'Add ' + planned.key + ' to ' + library.path + '.';
         if (discussion) {
           emptyFileIdentity = projectManuscriptFileIdentity(doc, library.path);
           if (!emptyFileIdentity) fail('reference-library-unavailable');
-          rationale = 'Review the first bibliography entry for ' + library.path + '.';
           return [commitSuggestion({ ...discussion, replacement: planned.edit.replacement }, 0, '')];
         }
         edits = [planned.edit];
@@ -2176,7 +2253,6 @@ export function prepareLatexAiTasks(db, {
       const head = savedHead.get(projectId);
       if (!head) fail('access-denied');
       const { revision } = head;
-      if (expectedRevision !== undefined && expectedRevision !== revision) fail('revision-conflict', { currentRevision: revision });
       const time = now();
       // Read the same verified file identities as the task list, even after a restore.
       const visibility = visibleSavedFileVisibility(projectId, { allowRestoredHead: true });
@@ -2185,6 +2261,7 @@ export function prepareLatexAiTasks(db, {
       if (row?.task_id !== taskId) fail('access-denied');
       const task = readMcpTaskRow(row, projectId, audience, time);
       if (threadId !== undefined && !task.threadIds.includes(threadId)) fail('review-thread-not-authorized');
+      if (expectedRevision !== undefined && expectedRevision !== revision) fail('revision-conflict', { currentRevision: revision });
       const selected = threadId === undefined ? task.threadIds : [threadId];
       const capacityResolvedThreadIds = capacityResolvedThreads.all(projectId, JSON.stringify(selected)).map(({ id }) => id);
       const latest = row.proposal_round ?? undefined;
@@ -2192,7 +2269,7 @@ export function prepareLatexAiTasks(db, {
       return { projectId, revision, taskId, taskRevision: task.revision, threadIds: task.threadIds,
         instructions: task.instructions, ...responseDetails(projectId, task, includeReplies),
         ...(capacityResolvedThreadIds.length && { capacityResolvedThreadIds }),
-        ...mcpProposalReview(projectId, taskId, round ?? latest, latest, task.status),
+        ...mcpProposalReview(projectId, task, round ?? latest, latest, wholeProject, visibility),
         ...mcpDiscussionPage(projectId, selected, after, limit, { taskId: wholeProject ? taskId : undefined, includeReplies, visibleReplyEvidence }) };
     },
     readMcpConnectionSource(context, selection) {
@@ -2376,6 +2453,7 @@ export function prepareLatexAiTasks(db, {
         const tasks = rows.slice(0, pageSize).map((row) => {
           const projectClaim = projectHosts.claimed(projectId, row.task_id, audience, time);
           const task = readTask({ ...row, claimed_at: row.claimed_at ?? projectClaim?.claimed_at });
+          if (verifiedCheckpoint && row.reference_change) task.reference = referenceCard(row.reference_change);
           const report = verifiedCheckpoint && taskId !== undefined && row.proposal_decided_at &&
             latestCompilation.get(projectId, taskId, row.proposal_round);
           const pendingForMember = task.status === 'review' && (queued?.has(task.id) ||
@@ -2565,7 +2643,7 @@ export function prepareLatexAiTasks(db, {
         const saved = round && storedProposal.get(projectId, taskId, round);
         if (!saved) fail('ai-task-missing');
         const original = JSON.parse(saved.proposal);
-        const { anchors, ...proposal } = original;
+        const { anchors, changeLines, ...proposal } = original;
         const history = head.round > 1 ? { previousRounds: proposalHistory.all(projectId, taskId, head.round) } : {};
         const reopenedFrom = round > 1 && storedReconsideration.get(projectId, taskId, round - 1);
         const result = { currentRevision, proposal, compilationSharing: true, historicalEvidenceReadback: true,
@@ -2730,7 +2808,7 @@ export function prepareLatexAiTasks(db, {
             ...(!reference && { resolveChanges: resolveMemberProposalChanges }),
             savedPayload: head.payload, liveDoc: room.doc, currentRevision, reviewScopes,
             ...(activityApproval && { maxSavedLocations: suggestionChangeLimit }),
-            ...(reference && { validateProjection: (saved, live) => validateMcpReferenceApplication(saved, live, proposal, currentRevision) }) });
+            ...(reference && { referenceChange: true, validateProjection: (saved, live) => validateMcpReferenceApplication(saved, live, proposal, currentRevision) }) });
           snapshot = saveProposalSnapshot(principal, { projectId, operationId, expectedRevision, application });
         }
         const decidedAt = new Date(now()).toISOString();
@@ -2765,7 +2843,7 @@ export function prepareLatexAiTasks(db, {
         const savedDecision = storedDecision.get(projectId, taskId, round);
         const savedProposal = storedProposal.get(projectId, taskId, round);
         if (!savedDecision || !savedProposal) fail('proposal-reversal-unavailable');
-        const { changes } = JSON.parse(savedProposal.proposal);
+        const { changes, anchors: originalAnchors } = JSON.parse(savedProposal.proposal);
         if (!mayRevisitProposalDecision(project, taskId, task, accountId, savedDecision, changes)) fail('proposal-decision-access');
 
         const previous = previousReversal.get(projectId, accountId, operationId);
@@ -2786,7 +2864,7 @@ export function prepareLatexAiTasks(db, {
         const anchors = changes.map(({ id }) => decision.appliedAnchors?.[id]);
         const inverse = accepted.map(({ kind: _kind, ...change }) => ({ ...change, before: change.after, after: change.before }));
         const reviewScopes = proposalReviewScopes(head.payload, { projectId, taskId, revision: currentRevision }, accepted);
-        const application = prepareProposalApplication({ changes: inverse, anchors,
+        const application = prepareProposalApplication({ changes: inverse, anchors, referenceChange: Boolean(originalAnchors?.referenceAddition),
           resolveChanges: resolveMemberProposalChanges, savedPayload: head.payload, liveDoc: room.doc, currentRevision, reviewScopes });
         const snapshot = saveProposalSnapshot(principal, { projectId, operationId, expectedRevision, application, reversal: true });
         if (snapshot.status !== 'committed' || snapshot.headRevision !== currentRevision + 1) fail('proposal-reversal-unavailable');

@@ -1,4 +1,4 @@
-PostgreSQL drawing import in Strata
+PostgreSQL drawing import in FellowEra
 
 The optional SQL import uses libpg-query 18.2.4 and @pgsql/types 18.0.0 from Constructive.
 Wrapper source: https://github.com/constructive-io/libpg-query-node

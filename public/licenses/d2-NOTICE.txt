@@ -1,4 +1,4 @@
-D2 source layout in Strata
+D2 source layout in FellowEra
 
 D2.js 0.1.34 is distributed under the Mozilla Public License 2.0.
 Package: https://registry.npmjs.org/@d2lang/d2/-/d2-0.1.34.tgz
@@ -8,4 +8,4 @@ Build provenance: https://registry.npmjs.org/-/npm/v1/attestations/@d2lang%2fd2@
 License: d2-license-0.1.34.txt
 Bundled dependency notices: d2-third-party-0.1.34.txt
 
-Strata uses the published browser layout engine and converts its result to local editable shapes.
+FellowEra uses the published browser layout engine and converts its result to local editable shapes.

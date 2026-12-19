@@ -1777,6 +1777,9 @@ test('packs editable presentation geometry, Unicode, tables, connected ports and
       new SaxesParser({ xmlns: true }).write(xml).close();
       parts.set(entry.filename, xml);
     }
+    assert.match(parts.get('docProps/core.xml'), /<dc:creator>FellowEra<\/dc:creator>/);
+    assert.match(parts.get('ppt/theme/theme1.xml'), /name="FellowEra"/);
+    assert.match(parts.get('ppt/slideMasters/slideMaster1.xml'), /name="FellowEra"/);
     const slideXml = parts.get('ppt/slides/slide1.xml');
     assert.match([...slideXml.matchAll(/<a:t>([^<]+)<\/a:t>/g)].map((match) => match[1]).join(' '), /输入 &amp; données/);
     assert.match(slideXml, /b="1" i="1" u="sng"/);
@@ -2620,7 +2623,7 @@ test('imports editable Visio pages, inherited colors and routes through package 
   assert.deepEqual(notes, [{ code: 'externalLinks', count: 1 }]);
 });
 
-test('keeps imported Visio contours editable in Strata files, vector output and PPTX', async () => {
+test('keeps imported Visio contours editable in FellowEra files, vector output and PPTX', async () => {
   const signal = new AbortController().signal;
   const input = new File([await visioFixture({ image: false })], 'Process.vsdx');
   const { project } = await readVisioFile(input, signal);
@@ -3518,6 +3521,7 @@ test('keeps editable relationship styles across draw.io, GraphML, Excalidraw and
   assert.match(graphml, /source="crows_foot_one_mandatory" target="crows_foot_many_optional"/);
   assert.deepEqual(edges(planGraphmlDrawing(graphml).objects), original);
   const external = excalidrawDocument({ objects, layers: defaultDiagramLayers }, [], new Map(), signal);
+  assert.equal(external.source, 'FellowEra');
   assert.deepEqual(external.elements.filter(({ type }) => type === 'arrow').map(({ startArrowhead, endArrowhead }) =>
     [startArrowhead, endArrowhead]), [['cardinality_exactly_one', 'cardinality_zero_or_many'], ['cardinality_zero_or_one', 'cardinality_one_or_many']]);
   const elements = new Map(external.elements.map((item) => [item.id, item]));

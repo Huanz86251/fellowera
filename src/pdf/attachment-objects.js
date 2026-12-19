@@ -261,7 +261,7 @@ export async function attachmentObjectTask(action, { file, target, changes }) {
     return clearEmptyEmbeddedFiles(pdf) ? { bytes: await saveRewritablePdf(pdf) } : {};
   }
   if (action === 'read-evidence') {
-    if (!isEvidenceArchiveName(target)) throw new Error('The PDF has no Strata evidence archive name.');
+    if (!isEvidenceArchiveName(target)) throw new Error('The PDF has no FellowEra evidence archive name.');
     const matches = nameSlots(pdf).filter(([key]) => text(key) === target);
     const spec = matches.length === 1 && pdf.context.lookup(matches[0][1]);
     const stream = spec instanceof PDFDict && embeddedResource(spec);

@@ -67,7 +67,7 @@ function RevisionFile({ slot, entry, opened, choose, range, updateRange, disable
   const openError = failure === 'invalid' ? t('该文件不是完整有效的 PDF。请选择其他 PDF。',
     'The file is not a complete, valid PDF. Choose another PDF.') : failure === 'size' ?
     t('当前 PDF 为空或超过 {size}。请选择其他 PDF。', 'The current PDF is empty or larger than {size}. Choose another PDF.',
-      { size: sizeLabel(readerPdfByteLimit, locale) }) : t('文件打开失败', 'Could not open file');
+      { size: sizeLabel(readerPdfByteLimit, locale, { exact: true }) }) : t('文件打开失败', 'Could not open file');
   function chooseFile(file) {
     setPassword('');
     choose(file);

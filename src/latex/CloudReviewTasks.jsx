@@ -399,13 +399,15 @@ function TaskRecord({ task, Actor, threads, openThread, focus, mayCancel, cancel
     threads: new Intl.ListFormat(locale).format(task.threadIds.map(formatNumber)),
   });
   const passage = task.threadIds.length === 1 && threads.get(task.threadIds[0])?.anchor;
+  const reference = task.reference;
+  const title = reference && [reference.title || reference.key, reference.year && '(' + reference.year + ')'].filter(Boolean).join(' ');
   const taskActions = !canceled && mayCancel && (hostAccess || !reviewed) && <>
     {hostAccess && <AiTaskHostAccess task={task} threads={threads} disabled={disabled} {...hostAccess} />}
     {!reviewed && <div className="latex-inline-actions">
       <Button disabled={disabled} onClick={() => cancel(task)}>{t('取消任务', 'Cancel task')}</Button>
     </div>}
   </>;
-  return <article className="latex-cloud-thread" data-review-task={task.id} aria-label={discussionPreview(task.instructions)} tabIndex={-1} ref={focus}>
+  return <article className="latex-cloud-thread" data-review-task={task.id} aria-label={discussionPreview(title || task.instructions)} tabIndex={-1} ref={focus}>
     <header><Actor actor={task.actor} committedAt={task.createdAt} compact />
       <span className="latex-cloud-review-state" data-task-status={replied ? 'replied' : task.status}>
         {canceled ? t('已取消', 'Canceled') : task.reversal ? t('修改已撤回', 'Changes reverted')
@@ -413,7 +415,10 @@ function TaskRecord({ task, Actor, threads, openThread, focus, mayCancel, cancel
           : replied ? t('AI 已回复 · {count}', 'AI replied · {count}', { count: formatNumber(task.replyCount) })
           : claimed ? t('已由 AI 宿主领取', 'Claimed by an AI host') : t('尚无稿件提案', 'No manuscript proposal yet')}
       </span></header>
-    {passage?.quote && <div className="latex-cloud-review-citation">
+    {reference ? <div className="latex-cloud-review-citation">
+      <strong dir="auto">{title}</strong>
+      <span><bdi>{reference.path}</bdi>{reference.title && <> · <bdi>{reference.key}</bdi></>}</span>
+    </div> : passage?.quote && <div className="latex-cloud-review-citation">
       <span><bdi>{passage.path}</bdi></span>
       <blockquote className="latex-cloud-discussion-preview" dir="auto">{discussionPreview(passage.quote)}</blockquote>
     </div>}

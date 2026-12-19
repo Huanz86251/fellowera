@@ -22,6 +22,7 @@ async function contents(model) {
   try {
     const entries = await reader.getEntries();
     const part = (name) => entries.find(({ filename }) => filename === name).getData(new TextWriter());
+    assert.match(await part('docProps/core.xml'), /<dc:creator>FellowEra<\/dc:creator>/);
     return { document: await part('word/document.xml'), links: await part('word/_rels/document.xml.rels'),
       files: entries.map(({ filename }) => filename) };
   } finally { await reader.close(); }

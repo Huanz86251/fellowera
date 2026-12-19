@@ -81,7 +81,7 @@ export function PageExtractDialog({ pageCount, filename, range: initialRange, se
   const [pagesPerFile, setPagesPerFile] = useState(() => String(Math.max(1, Math.min(5, pageCount - 1))));
   const [breakInput, setBreakInput] = useState('');
   const [limitValue, setLimitValue] = useState('1');
-  const [limitUnit, setLimitUnit] = useState('MiB');
+  const [limitUnit, setLimitUnit] = useState('MB');
   const [prepared, setPrepared] = useState(null);
   const [limitIssue, setLimitIssue] = useState(null);
   const [bookmarkAttempt, setBookmarkAttempt] = useState(() => split && loadBookmarks ? 1 : 0);
@@ -212,7 +212,7 @@ export function PageExtractDialog({ pageCount, filename, range: initialRange, se
         {splitMethod === 'size' && <>
           <div className="pdf-split-size-fields">
             <label className="field">{t('每份 PDF 的大小上限', 'Maximum size per PDF')}
-              <input form={formId} ref={limitInput} value={limitValue} dir="ltr" inputMode="decimal" maxLength={16} disabled={Boolean(busy)} aria-invalid={!sizeLimit || undefined}
+              <input form={formId} ref={limitInput} value={limitValue} dir="ltr" inputMode={limitUnit === 'B' ? 'numeric' : 'decimal'} maxLength={16} disabled={Boolean(busy)} aria-invalid={!sizeLimit || undefined}
                 onChange={(event) => { setLimitValue(event.target.value); clearPreparation(); }} />
             </label>
             <label className="field">{t('单位', 'Unit')}

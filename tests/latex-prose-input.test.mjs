@@ -27,8 +27,8 @@ test('TeX double quotes round-trip as single glyphs, including source selection 
 test('paragraph formatting follows normalization, preserving line breaks and reopening blocks', () => {
   const text = 'A  "warm evening".\r\n \r\nThen\nnext.';
   const edited = formattedReplacement(paragraph, text, bold, 4, 16);
-  assert.equal(edited, "A ``{\\bfseries warm evening}''.\n\nThen\\newline{}next.");
-  assert.equal(formattedReplacement(paragraph, 'First\n\nLast', bold), '{\\bfseries First}\n\n{\\bfseries Last}');
+  assert.equal(edited, "A ``\\textbf{warm evening}''.\n\nThen\\newline{}next.");
+  assert.equal(formattedReplacement(paragraph, 'First\n\nLast', bold), '\\textbf{First}\n\n\\textbf{Last}');
   const leading = literalReplacement(paragraph, '\nStarts on the next line.');
   assert.equal(leading, '\\leavevmode\\newline{}Starts on the next line.');
   assert.equal(plainText(leading), '\nStarts on the next line.');

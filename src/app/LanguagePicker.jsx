@@ -51,8 +51,7 @@ export function LanguagePicker({ locale, toolId, label, onLanguage, preserveAnch
           aria-current={option.id === locale.id ? 'page' : undefined}
           onClick={(event) => {
             if (event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-            rememberWebLanguageChoice();
-            if (!onLanguage) return;
+            if (!onLanguage) { rememberWebLanguageChoice(option.id); return; }
             event.preventDefault();
             close();
             onLanguage(option);

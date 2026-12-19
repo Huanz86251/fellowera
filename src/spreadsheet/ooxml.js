@@ -88,7 +88,7 @@ function relationshipMap(xml, path, includeHyperlinks = false) {
 
 function checkXmlEntry(entry) {
   if (!entry || entry.directory) throw new Error('A required Excel workbook part is missing.');
-  if (entry.encrypted) throw new Error('Open this workbook in Excel to remove its password before using Strata.');
+  if (entry.encrypted) throw new Error('Open this workbook in Excel to remove its password before using FellowEra.');
 }
 
 function xmlDecoder(prefix) {

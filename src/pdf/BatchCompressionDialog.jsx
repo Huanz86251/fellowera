@@ -79,8 +79,8 @@ function FileRow({ row, active, previewing, outdated, busy, compare, retry, down
 export function BatchCompressionDialog({ initialFile, initialFiles, initialSettings = balancedCompression, sessionSignal, close }) {
   const language = useLanguage();
   const { t, direction, locale, formatNumber } = language;
-  const oneFileLimit = sizeLabel(maxFileBytes, locale);
-  const batchSizeLimit = sizeLabel(maxBatchBytes, locale);
+  const oneFileLimit = sizeLabel(maxFileBytes, locale, { exact: true });
+  const batchSizeLimit = sizeLabel(maxBatchBytes, locale, { exact: true });
   const initialFits = initialFile && initialFile.size > 0 && initialFile.size <= maxFileBytes;
   const [rows, setRows] = useState(() => initialFits ? [{ id: 1, file: initialFile }] : []);
   const [settings, setSettings] = useState(initialSettings);

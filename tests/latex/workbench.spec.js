@@ -12320,7 +12320,7 @@ test('matches the original request on another device and resolves a missing disc
   const safe = dialog.getByRole('button', { name: 'Select all safe' });
   await expect(safe).toBeInViewport({ ratio: 1 });
   await safe.click();
-  await expect(row.getByRole('checkbox', { name: 'Accept this change' })).toBeChecked();
+  await expect(row.getByRole('checkbox', { name: 'Select this change' })).toBeChecked();
   await expect(missing.getByLabel('Resolve this conflict')).toHaveValue('keep');
   await missing.getByLabel('Resolve this conflict').selectOption('accept');
   const review = dialog.getByRole('button', { name: 'Review choices (2)' });
@@ -12404,7 +12404,7 @@ test('refreshes a returned review when a live collaborator invalidates the compi
     const dialog = await readReturnZip(page, response);
     await expect(dialog.getByRole('button', { name: 'Open original request ZIP' })).toBeVisible();
     await dialog.getByLabel('Choose original request ZIP').setInputFiles(zipInput('baseline.review-request.zip', Buffer.from(await zip.arrayBuffer())));
-    const acceptance = dialog.getByRole('checkbox', { name: 'Accept this change', exact: true });
+    const acceptance = dialog.getByRole('checkbox', { name: 'Select this change', exact: true });
     await acceptance.check();
     await dialog.getByRole('button', { name: 'Review choices (1)' }).click();
     await dialog.getByRole('button', { name: 'Compile selected changes', exact: true }).click();
@@ -12506,7 +12506,7 @@ test('cancels a returned review trial during local engine loading and can retry 
       files: { ...original.files, 'parts/results.tex': recoveryResults.replace('Saved endpoint.', 'Retried proof endpoint.') },
     }, [], exchange, 'Reviewer')).arrayBuffer());
     const dialog = await readReturnZip(page, response);
-    await dialog.getByRole('checkbox', { name: 'Accept this change', exact: true }).check();
+    await dialog.getByRole('checkbox', { name: 'Select this change', exact: true }).check();
     await dialog.getByRole('button', { name: 'Review choices (1)' }).click();
     const compileSelection = dialog.getByRole('button', { name: 'Compile selected changes' });
     const fetching = page.waitForRequest(runtime);
@@ -12524,7 +12524,7 @@ test('cancels a returned review trial during local engine loading and can retry 
       .toContainText('Retried proof endpoint.', { timeout: 70_000 });
     expect(workers).toHaveLength(1);
     await dialog.getByRole('button', { name: 'Back to choices' }).click();
-    await expect(dialog.getByRole('checkbox', { name: 'Accept this change', exact: true })).toBeChecked();
+    await expect(dialog.getByRole('checkbox', { name: 'Select this change', exact: true })).toBeChecked();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'results.tex', exact: true }).click();
     await expect(source(page)).toContainText('Saved endpoint.');
@@ -18179,7 +18179,9 @@ test('pastes a formatted Word excerpt into an included chapter, previews the PDF
 
 test('keeps headings and list boundaries inside a Google Docs clipboard wrapper', async ({ page, baseURL }, evidence) => {
   test.setTimeout(110_000);
-  const original = '\\documentclass{article}\n\\begin{document}\nReplace this passage.\n\\end{document}\n';
+  // Undo rebuilds the PDF even with automatic compilation off. Keep the
+  // fixture deterministic so the byte comparison covers the complete file.
+  const original = '\\pdfinfoomitdate=1\n\\pdftrailerid{}\n\\documentclass{article}\n\\begin{document}\nReplace this passage.\n\\end{document}\n';
   const archive = await exportProject({ files: { 'main.tex': original }, main: 'main.tex', engine: 'pdflatex' }, []);
   await open(page, baseURL);
   await chooseProjectZip(page, 'web-excerpt.zip', Buffer.from(await archive.arrayBuffer()));
@@ -18194,7 +18196,10 @@ test('keeps headings and list boundaries inside a Google Docs clipboard wrapper'
     '<h2><span style="font-weight:400;">Field evidence</span></h2>' +
     '<p><strong style="font-weight:400;">The value is </strong><span style="font-weight:700;">13%</span>' +
     ' <span style="font-style:italic;font-weight:400;">on review</span>.</p>' +
-    '<ol><li><p>Verify the station log.</p></li></ol><h3>Follow-up</h3></b><br class="Apple-interchange-newline">';
+    '<ol><li><p>Verify the station log.</p></li></ol>' +
+    '<table><tr><th>Station</th><th>Count</th></tr><tr><td rowspan="2"><p>South</p><p>Pier</p></td><td>14</td></tr>' +
+    '<tr><td><strong>18</strong></td></tr><tr><td colspan="2">[Estimate] 50% &amp; $10</td></tr></table>' +
+    '<h3>Follow-up</h3></b><br class="Apple-interchange-newline">';
   await pasteClipboard(editor, 'Field evidence\nThe value is 13% on review.\n1. Verify the station log.\nFollow-up', html);
 
   const dialog = page.getByRole('dialog', { name: 'Formatted paste preview', exact: true });
@@ -18202,6 +18207,9 @@ test('keeps headings and list boundaries inside a Google Docs clipboard wrapper'
   const rendered = dialog.getByRole('region', { name: 'Trial PDF', exact: true }).locator('.latex-paper[data-active=true] .textLayer');
   await expect(apply).toBeEnabled({ timeout: 85_000 });
   await expect(rendered).toContainText(/Field evidence[^]*The value is 13% on review[^]*1\.\s+Verify the station log[^]*Follow-up/);
+  await expect(rendered).toContainText(/Station[^]*Count[^]*South[^]*18[^]*Estimate[^]*50%/);
+  await expect(rendered).toContainText('Pier');
+  await expect(dialog).not.toContainText('skips tables');
   await expect(editor).toContainText('Replace this passage.');
   const trial = await binaryDownload(page, () => dialog.getByRole('button', { name: 'Download trial PDF' }).click());
   await apply.click();
@@ -18211,6 +18219,13 @@ test('keeps headings and list boundaries inside a Google Docs clipboard wrapper'
     '\\section{Field evidence}',
     'The value is \\textbf{13\\%} \\emph{on review}.',
     '\\begin{enumerate}\n\\item Verify the station log.\n\\end{enumerate}',
+    [
+      '\\noindent',
+      '  \\begin{tabular}{p{\\dimexpr\\linewidth/2-2\\tabcolsep\\relax}p{\\dimexpr\\linewidth/2-2\\tabcolsep\\relax}}',
+      '  \\hline', '  \\textbf{Station} & \\textbf{Count} \\\\', '  \\hline',
+      '  South\\newline{}Pier & 14 \\\\', '   & \\textbf{18} \\\\',
+      '  {}[Estimate] 50\\% \\& \\$10 &  \\\\', '  \\hline', '  \\end{tabular}',
+    ].join('\n'),
     '\\subsection{Follow-up}',
   ].join('\n\n');
   expect(saved.files['main.tex']).toBe(original.replace('Replace this passage.', '\n\n' + expected + '\n\n'));

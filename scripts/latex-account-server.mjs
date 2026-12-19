@@ -4070,7 +4070,7 @@ async function runAccountWriterCommand(args, databasePath, writerLease) {
   server.on('mcpTokenFailure', stage => console.warn(JSON.stringify({ event: 'mcp-token-failure', stage })));
   server.on('roomUnavailable', roomUnavailableReporter(record => console.warn(JSON.stringify(record))));
   const announce = () => {
-    console.log('Strata LaTeX accounts on 127.0.0.1:' + port);
+    console.log('FellowEra LaTeX accounts on 127.0.0.1:' + port);
     reportStandaloneLimits(snapshotPolicy, admissionLimits, 'started-listener');
     if (productionInvitations || emailMode === 'production') {
       console.info(JSON.stringify({

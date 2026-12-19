@@ -7,11 +7,7 @@ import { boundPanelWidth, createPanelResizeFrame, panelWidthForKey } from './pan
 import { formatWaitDuration, remainingWait, sampleWait, waitFraction } from './wait-progress.js';
 
 export const number = (value) => new Intl.NumberFormat('en-US').format(value);
-export function sizeLabel(bytes, locale) {
-  if (bytes < 1024) return (locale ? new Intl.NumberFormat(locale, { useGrouping: false }).format(bytes) : bytes) + ' B';
-  const scale = Math.min(4, Math.floor(Math.log(bytes) / Math.log(1024)));
-  return new Intl.NumberFormat(locale ?? 'en-US', { maximumFractionDigits: 1 }).format(bytes / 1024 ** scale) + ' ' + ['', 'KiB', 'MiB', 'GiB', 'TiB'][scale];
-}
+export { sizeLabel } from './file-size.js';
 
 export const formatName = (mode) => ({ json: 'JSON', lines: 'JSONL', pdf: 'PDF', workbook: 'Excel' })[mode];
 

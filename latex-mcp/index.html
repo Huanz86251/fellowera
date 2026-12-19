@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Connect an AI client to FellowEra LaTeX over MCP. Follow a captioned demo, try five prompts on a sample paper, review a proposal and revoke access.">
+  <meta name="description" content="Connect Claude, Codex CLI or ChatGPT to FellowEra LaTeX with MCP. Try five prompts on a sample paper, compare revisions and revoke access.">
   <title>Connect an AI client to FellowEra LaTeX with MCP | FellowEra</title>
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="alternate" type="text/markdown" href="../media/fellowera-mcp-tools.md" title="FellowEra LaTeX MCP tool reference">
@@ -16,6 +16,7 @@
       <p class="eyebrow">FellowEra LaTeX · MCP guide</p>
       <h1 id="guide-title">Connect an AI client to your paper</h1>
       <p class="lead">Use the Model Context Protocol (MCP) to ask about a saved paper, read a shared comment and propose a clearer sentence. You choose which projects to share and whether the client can save changes.</p>
+      <p class="guide-links"><a href="#claude">Claude</a><a href="#codex">Codex CLI</a><a href="#chatgpt">ChatGPT</a><a href="#video">Watch the walkthrough</a></p>
       <figure id="video">
         <video controls playsinline preload="none" width="1280" height="720" poster="../media/fellowera-latex-mcp.webp" aria-describedby="video-description" aria-label="FellowEra LaTeX MCP walkthrough">
           <source src="../media/fellowera-latex-mcp.mp4" type="video/mp4">
@@ -52,9 +53,18 @@ The change was large.
       </details>
       <p>For the comment example, select the sentence under Methods. Open <strong>Review → Review comments → Cloud review</strong>. Under <strong>New cloud comment</strong>, enter “How many trees were in each group?” Choose <strong>Allow AI</strong>, then <strong>Add cloud comment</strong>. Leave the discussion open. You can add a second, fictional comment marked <strong>People only</strong> to test privacy. Comments are separate from the ZIP.</p>
 
-      <h2 id="connect">Connect with OAuth</h2>
+      <h2 id="connect">Connect your AI client</h2>
       <p>In an AI client that supports remote MCP servers, add a server named <strong>FellowEra LaTeX</strong>. Choose <strong>Streamable HTTP</strong> and <strong>OAuth</strong> if prompted. Paste this server address into the client’s connection settings.</p>
       <p class="endpoint"><code dir="ltr">https://api.fellowera.com/mcp</code></p>
+      <h3 id="claude">Claude</h3>
+      <p>Open <strong>Plugins → Connectors</strong> or <strong>Customize → Connectors</strong> and search for <strong>FellowEra</strong>. If it appears, choose <strong>Connect</strong>. Otherwise, choose <strong>Add → Add custom connector</strong> and enter the address above. If prompted, choose Claude’s OAuth client (CIMD). Leave client credentials and extra headers empty. A managed workspace may require an administrator to add the connector.</p>
+      <h3 id="codex">Codex CLI</h3>
+      <p>For a personal connection, open <strong>Account → Settings → AI connections → Advanced connection settings</strong> in FellowEra. Issue a personal access token for just the sample project with read access. Set <code>FELLOWERA_MCP_TOKEN</code> in your local environment using your secret manager. Run this command in a terminal that has access to the variable.</p>
+      <pre><code>codex mcp add fellowera --url https://api.fellowera.com/mcp --bearer-token-env-var FELLOWERA_MCP_TOKEN</code></pre>
+      <p>Run <code>codex mcp list</code> to check the entry, then start a new Codex session. With a token, the project permissions come from the token settings. Skip the OAuth screen below and <a href="#verify-client">verify access</a>. Revoke the token from the same settings when finished.</p>
+      <h3 id="chatgpt">ChatGPT</h3>
+      <p>If your workspace supports custom MCP apps, open <strong>Plugins → Add custom MCP server</strong> or <strong>Settings → Apps</strong> and find the creation form. Enter the address above and choose <strong>OAuth</strong>. If asked, choose <strong>CIMD</strong>. Select the installed app in your chat. If there is no creation option, check workspace permissions with an administrator.</p>
+      <h3>Choose what to share on the OAuth screen</h3>
       <ol>
         <li>Start the connection and sign in on FellowEra. Verify the requesting app and your account. Never paste a password, sign-in code or token into chat.</li>
         <li>Choose <strong>Selected projects</strong> and check only <strong>Orchard Study</strong>. <strong>All projects</strong> can include shared projects and those you join later.</li>
@@ -62,6 +72,7 @@ The change was large.
         <li>For prompt 3, allow reading project comments and replies. For prompt 4, allow review proposals. Leave <strong>Edit files and save cloud versions</strong> off unless you want the direct save in prompt 5.</li>
         <li>Choose <strong>Allow access</strong> and return to your client. To add permissions later, reconnect and review the selection again.</li>
       </ol>
+      <p id="verify-client"><strong>Check the connection.</strong> Ask “Which FellowEra projects can you see? List their titles without opening any files.” For the sample, you should see only Orchard Study. If the list is different, check the signed-in account and the projects you approved before continuing.</p>
       <p class="note">Only share material you have permission to disclose. Check how your client handles the text it receives. See the <a href="../privacy/" hreflang="en">FellowEra Privacy Policy</a>.</p>
 
       <details>
@@ -90,6 +101,12 @@ The change was large.
       <h3>4. Review a proposed change</h3>
       <blockquote lang="en">In Orchard Study, propose replacing “The change was large.” with “The two means differed by 3 days.” for author review. Do not apply it.</blockquote>
       <p>In the editor, choose <strong>Review → Awaiting my decision → Review proposal</strong>. Compare the original sentence on line 7 with the replacement. Leave the proposal pending for this exercise. The saved sentence should still read “The change was large.”</p>
+      <details>
+        <summary>Get a second opinion on the proposed sentence</summary>
+        <p>Connect a second client to the same project with review access. Give it the task ID and round from the first client. Reading the saved manuscript will still show the old sentence.</p>
+        <blockquote>Read this proposal with <code>get_task</code>. Quote the original and replacement from each change, then check the difference against the Results section. Leave the decision to me.</blockquote>
+        <p>Look for “The change was large.” and “The two means differed by 3 days.” A task-only connection or hidden file can limit what the second client sees. If the changes are unavailable, check the proposal in the editor.</p>
+      </details>
       <h3>5. Save a new file directly (optional)</h3>
       <p>Only try this on the sample project. Direct editing lets the client write to the project immediately. It requires an owner or editor role and file editing permission.</p>
       <blockquote lang="en">In Orchard Study, create a new file reviewer-note.tex with the single line “% Check the group sizes.” Save it directly and leave main.tex unchanged. If the file exists, stop.</blockquote>

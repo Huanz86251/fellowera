@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { proposalExcerpt } from './proposalExcerpt.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, Loader, useFocusRequest } from '../shared/ui.jsx';
@@ -353,6 +353,8 @@ function ProposalContent({ result, task, currentRevision, choices, openThread, l
 
     {proposal.changes.length > 0 ? <section>
       <h3>{t('拟议修改', 'Proposed changes')}</h3>
+      {choices?.canPreview && <p className="latex-help">{t('勾选修改后可试编译，点击应用前不会保存任何修改。',
+        'Select changes to preview. Nothing is saved until you apply them.')}</p>}
       {savedScope && <>
         <div className="latex-inline-actions">
           <Button aria-expanded={expanded} aria-controls={savedViewId} onClick={() => void toggleSavedSource()}>
@@ -423,7 +425,7 @@ function ProposalContent({ result, task, currentRevision, choices, openThread, l
             </span> : choices && <label className="latex-cloud-change-choice">
               <input type="checkbox" checked={!conflict && choices.accepted.includes(change.id)} disabled={choices.disabled || Boolean(conflict)}
                 onChange={() => choices.toggle(change.id)} />
-              {t('采纳第 {number} 项修改', 'Accept change {number}', { number: formatNumber(change.id) })}
+              {t('选择第 {number} 项修改', 'Select change {number}', { number: formatNumber(change.id) })}
             </label>}
             {choices?.conflicts.includes(change.id) && <p className="latex-cloud-change-conflict">
               {t('与当前源码冲突', 'Conflicts with the current source')}
@@ -939,7 +941,8 @@ export function AiTaskProposal({ liveDoc, task, taskStatus, proposalDecidedAt, t
         (change, baseRevision, sourceAnchor) => !writing.current && openProposalSource(change, baseRevision, sourceAnchor) : null}
       openChangePdf={canOpenChange && openProposalPdf ? (change, baseRevision) => !writing.current && openProposalPdf(change, baseRevision) : null}
       savedProposalSource={sameProposalBase && !canOpenChange && !historical && savedProposalSource?.revision === currentRevision ? savedProposalSource : null}
-      choices={canChoose ? { accepted: acceptedChangeIds, conflicts, liveConflicts, disabled: choicesDisabled, toggle, targetId } : null}>
+      choices={canChoose ? { accepted: acceptedChangeIds, conflicts, liveConflicts, disabled: choicesDisabled, toggle, targetId,
+        canPreview: TrialView && sameProposalBase && !blocked && !pending } : null}>
       {canTrial && <TrialView key={JSON.stringify([roomEpoch, currentRevision, Boolean(savedTrial), savedTrial?.digest, trialCompiler.externalPackages, result.proposal.round,
         result.proposal.submittedAt, acceptedChangeIds, result.proposal.changes])}
         proposal={result.proposal} selectedIds={acceptedChangeIds} compiler={trialCompiler} savedTrial={savedTrial}
@@ -954,7 +957,7 @@ export function AiTaskProposal({ liveDoc, task, taskStatus, proposalDecidedAt, t
       {renderPreparedEvidence?.(result.proposal, currentRevision, canReadSavedBaseline ? readSavedBaseline : null)}
     </ProposalContent>}
     {canSend && <div className="latex-cloud-decision-actions">
-      {count > 0 && <p className="muted">{t('采纳 {accepted} 项 · 拒绝 {declined} 项', '{accepted} to accept · {declined} to decline', {
+      {count > 0 && <p className="muted">{t('已选 {accepted} 项 · 应用时将拒绝 {declined} 项', '{accepted} selected · {declined} will be declined on apply', {
         accepted: formatNumber(acceptedChangeIds.length), declined: formatNumber(count - acceptedChangeIds.length),
       })}</p>}
       {selectionChanged && <div className="latex-cloud-proposal-stale latex-cloud-selection-notice">
@@ -981,6 +984,7 @@ export function AiTaskProposal({ liveDoc, task, taskStatus, proposalDecidedAt, t
           'No changes are selected. To retry a conflicting change, save the draft to the cloud, refresh the proposal and select it again.')}</p>
         : error && <p role="alert">{decisionProblem(error, t, rejoined)}</p>}
       {trial?.failed && <p className="error-text" role="alert">{t('试编译失败', 'Trial compile failed')}</p>}
+      {trial?.passed && <p role="status"><Check size={15} aria-hidden="true" /> {t('试编译完成', 'Trial compile complete')}</p>}
       {canConfirmDecision && confirmOtherAuthor && <p role="status">
         {t('这项任务由 {author} 发起。决定将记录为由你作出。', '{author} started this task. The decision will be attributed to you.', {
           author: task.actor.displayName || t('另一位成员', 'Another member'),

@@ -208,7 +208,7 @@ test('preserves legacy pixels and shares the header zoom with settings and compa
   await page.setViewportSize({ width: 320, height: 760 });
   await expect(header).toBeVisible();
   await expect(source(page).getByRole('button', { name: 'Zoom in source', exact: true })).toBeHidden();
-  const title = source(page).locator('.latex-pane-title');
+  const title = source(page).locator('.latex-editbar');
   expect(await title.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   await title.screenshot({ path: info.outputPath('source-zoom-compact.png') });
   await header.selectOption('80');

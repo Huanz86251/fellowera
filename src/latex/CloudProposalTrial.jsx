@@ -29,7 +29,7 @@ export function CloudProposalTrial({ proposal, selectedIds, compiler, savedTrial
     // comparison and the final revision/access checks have completed.
     reportTrial(pending || review || error ? {
       proposal, selectedIds, pending: Boolean(pending), failed: Boolean(error || review && !review.trial.result),
-      build: !isolated && review?.trial.result ? review.trial : null, externalPackages,
+      passed: Boolean(review?.trial.result), build: !isolated && review?.trial.result ? review.trial : null, externalPackages,
     } : null);
     return () => reportTrial(null);
   }, [reportTrial, proposal, selectedIds, pending, error, review, isolated, externalPackages]);

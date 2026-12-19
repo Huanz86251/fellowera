@@ -3093,6 +3093,11 @@ test('reads a wrapped foreign ZIP and reopens an explicitly chosen main with exa
 
   for (const engine of ['pdflatex', 'xelatex', 'lualatex']) {
     const native = await exportProject({ files, main: alternate, engine });
+    const reader = new ZipReader(new BlobReader(native));
+    try {
+      await reader.getEntries();
+      assert.match(new TextDecoder().decode(reader.comment), /^FellowEra LaTeX project\n/);
+    } finally { await reader.close(); }
     const result = await openProjectArchive(new File([native], 'portable.zip'), { includeChoice: true });
     assert.equal(result.choice.reason, 'saved');
     assert.equal(result.main, alternate);
@@ -4325,6 +4330,13 @@ test('preserves a native LaTeX caption and page height fit while renaming its ow
   const snippet = figureSource('image.png', caption, 'fig:old', 0.333351, { captionMode: 'latex', fitPage: true });
   const project = { main: 'main.tex', files: { 'main.tex': '\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n' + snippet + '\n\\end{document}\n', 'image.png': new Uint8Array([1]) } };
   const target = generatedFigure(project, { path: 'main.tex', line: 6 });
+  assert.match(snippet, /^  % FellowEra LaTeX caption$/mu);
+  const prior = project.files['main.tex'].replace('% FellowEra LaTeX caption', '% Strata LaTeX caption').replaceAll('\n', '\r\n');
+  const previous = generatedFigure({ ...project, files: { ...project.files, 'main.tex': prior } }, { path: 'main.tex', line: 6 });
+  assert.equal(previous.captionMode, 'latex');
+  assert.equal(previous.caption, caption);
+  assert.equal(prior.slice(previous.from, previous.to), previous.raw);
+  assert.match(previous.raw, /% Strata LaTeX caption\r\n/u);
   assert.equal(target.caption, caption);
   assert.equal(target.captionMode, 'latex');
   assert.equal(target.fitPage, true);
@@ -6685,8 +6697,13 @@ test('preserves linked worksheet values and author edits while previewing a chos
   assert.equal(marker.version, 3);
   const legacy = await createWorksheetLink(path, worksheet, 0, 1);
   assert.equal(legacy.digest, marker.digest);
-  assert.match(worksheetLinkLine(legacy), /^% Strata worksheet /u);
+  assert.match(worksheetLinkLine(legacy), /^% FellowEra worksheet /u);
   assert.match(worksheetLinkLine(marker), /^% FellowEra worksheet /u);
+  const previous = '% Strata worksheet ' + JSON.stringify(legacy);
+  const oldSource = preamble + tableSource(worksheet.rows, 'Measured outcomes', 'tab:trial', true, false, false, previous, true) +
+    '\n\\end{document}\n';
+  const oldTable = nativeTable({ [main]: oldSource }, { path: main, line: oldSource.split('\n').findIndex(row => row.includes('001.23456')) + 1 });
+  assert.deepEqual(readWorksheetLink(oldSource, oldTable).link, legacy);
   const source = preamble + tableSource(shown, 'Measured outcomes', 'tab:trial', true, false, false, worksheetLinkLine(marker), true) +
     '\n\\end{document}\n';
   const line = source.split('\n').findIndex(row => row.includes('001.23456')) + 1;

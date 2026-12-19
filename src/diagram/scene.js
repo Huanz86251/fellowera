@@ -16,7 +16,7 @@ import { swimlaneLayout } from './swimlanes.js';
 const portableFallback = '"Segoe UI Symbol", "DejaVu Sans", sans-serif';
 export const figureFamily = 'Arial, "Strata Figure Sans", "Strata Diagram CJK", "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", ' + portableFallback;
 export const figureFontFamily = (face) => face ? '"' + face + '", ' + figureFamily : figureFamily;
-export const portableFigureFamily = 'Arial, "Strata Figure Sans", "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", ' + portableFallback;
+export const portableFigureFamily = 'Arial, "FellowEra Figure Sans", "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", ' + portableFallback;
 const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 
 export function loadFigureFont(objects) {

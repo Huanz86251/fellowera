@@ -120,6 +120,10 @@ function validTask(task) {
     (task.sourceRange === undefined || validAiTaskSourceRange(task.sourceRange, task.threadIds) &&
       Object.keys(task.sourceRange).length === 4 && validAiTaskSourcePath(task.sourceRange.path) && task.requestedRevision === undefined) &&
     validReviewTaskMode(task.mode) && (task.replyCount === undefined || positiveId(task.replyCount)) &&
+    (task.reference === undefined || validAiTaskSourcePath(task.reference?.path) && /\.bib$/iu.test(task.reference.path) &&
+      typeof task.reference.key === 'string' && validReferenceKey(task.reference.key) &&
+      (task.reference.title === undefined || typeof task.reference.title === 'string' && task.reference.title.length <= 480) &&
+      (task.reference.year === undefined || typeof task.reference.year === 'string' && /^\d{4}$/u.test(task.reference.year))) &&
     typeof task.instructions === 'string' && task.instructions.length > 0 && task.instructions.length <= maxAiTaskInstructions &&
     ['waiting', 'processing', 'review', 'reviewed', 'canceled'].includes(task.status) &&
     (task.awaitingMyDecision === undefined || task.awaitingMyDecision === true && task.status === 'review') &&

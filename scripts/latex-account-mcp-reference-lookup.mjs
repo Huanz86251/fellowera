@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { texEscape } from '../src/latex/authoring.js';
 import { bibliographyPlainText, bibliographyTextParts } from '../src/latex/bibliographyText.js';
 
@@ -68,11 +67,10 @@ function yearOf(work) {
     .map(date => date?.['date-parts']?.[0]?.[0]).find(year => Number.isInteger(year) && year >= 1 && year <= 9999);
 }
 
-function citationKey(work, doi, year) {
+function citationKey(work, year) {
   const family = plainText(work.author?.[0]?.family || work.editor?.[0]?.family);
   const stem = family.normalize('NFKD').replace(/[^a-z0-9]/gi, '').slice(0, 24) || 'ref';
-  const suffix = createHash('sha256').update(doi).digest('hex').slice(0, 12);
-  return stem + (year ?? '') + '-' + suffix;
+  return stem + (year ?? '');
 }
 
 function formatBibtex(work, doi) {
@@ -96,7 +94,7 @@ function formatBibtex(work, doi) {
     isbn: literal(plainText(work.ISBN)), issn: literal(plainText(work.ISSN)),
   };
   const fieldLine = ([key, value]) => '  ' + key + ' = {' + value + '},\n';
-  let entry = '@' + type + '{' + citationKey(work, doi, year) + ',\n' +
+  let entry = '@' + type + '{' + citationKey(work, year) + ',\n' +
     Object.entries(essential).filter(([, value]) => value).map(fieldLine).join('');
   if (Buffer.byteLength(entry) + 2 > maxMcpReferenceBibtexBytes) throw failure('reference-doi-unavailable');
   for (const field of Object.entries(optional)) {
