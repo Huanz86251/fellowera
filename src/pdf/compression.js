@@ -198,13 +198,13 @@ export async function optimizePdf(bytes, { targetBytes, ...settings }, progress 
     }
   }
 
-  let best, triedSameResolution = false;
+  let best, retries = 0;
   const run = (trial, attempt, attempts) => compressPdfOnce(bytes, trial,
     (step) => progress({ ...step, attempt, attempts }), recode);
   // Measure each complete copy from the original bytes. Successive rewrites would compound image loss.
   for (const [index, trial] of trials.entries()) {
-    const attempt = index + 1 + Number(triedSameResolution);
-    const result = await run(trial, attempt, trials.length + Number(triedSameResolution));
+    const attempt = index + 1 + retries;
+    const result = await run(trial, attempt, trials.length + retries);
     if (result.status === 'same') {
       best ??= result;
       continue;
@@ -215,17 +215,23 @@ export async function optimizePdf(bytes, { targetBytes, ...settings }, progress 
       return refineFit(trials[index - 1], trial, result, targetBytes, attempt, run);
     }
     if (!best?.bytes || result.bytes.byteLength < best.bytes.byteLength) best = result;
-    // Try to keep the current resolution once. Extra contrast on pale
-    // printing can cost more than a small change in JPEG quality.
+    // Limit extra attempts to one resolution per document.
+    // If recovering faded ink narrowly missed the cap, try a lighter
+    // pass before removing the extra contrast altogether.
     const boosted = result.stats.inkBoost && result.bytes.byteLength <= targetBytes * 2;
     const near = trial.quality >= 48 && result.bytes.byteLength <= targetBytes * 1.15;
-    if (result.stats.sharpened && !triedSameResolution && index < trials.length - 1 && (boosted || near)) {
-      triedSameResolution = true;
-      const retry = boosted ? { ...trial, skipInkBoost: true } : { ...trial, quality: trial.quality - 6 };
-      const alternative = await run(retry, attempt + 1, trials.length + 1);
-      if (alternative.status === 'smaller' && alternative.bytes.byteLength < best.bytes.byteLength) {
-        best = alternative;
-        if (best.bytes.byteLength <= targetBytes) return best;
+    if (result.stats.sharpened && !retries && index < trials.length - 1 && (boosted || near)) {
+      const options = [boosted ? { skipInkBoost: true } : { quality: trial.quality - 6 }];
+      if (result.stats.inkRecovery && result.bytes.byteLength <= targetBytes * 1.25) {
+        options.unshift({ lightInkBoost: true });
+      }
+      for (const option of options) {
+        retries++;
+        const alternative = await run({ ...trial, ...option }, attempt + retries, trials.length + options.length);
+        if (alternative.status === 'smaller' && alternative.bytes.byteLength < best.bytes.byteLength) {
+          best = alternative;
+          if (best.bytes.byteLength <= targetBytes) return best;
+        }
       }
     }
     // At the lowest setting, native scaling may be the only way to fit.
@@ -333,6 +339,7 @@ async function compressPdfOnce(bytes, settings, progress, recode) {
       stats.compressed++;
       if (result.sharpened) stats.sharpened = (stats.sharpened ?? 0) + 1;
       if (result.inkBoost) stats.inkBoost = true;
+      if (result.inkRecovery) stats.inkRecovery = true;
       if (result.resized) stats.resampled++;
     }
   }

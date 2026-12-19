@@ -50,6 +50,29 @@ test('tries gentler ink contrast before reducing a faint form below its requeste
   assert.ok(result.bytes.length <= 6000);
 });
 
+test('measures lighter ink at the same resolution and respects the whole PDF limit', async () => {
+  const input = await fixture((pdf, add) => add(pdf.addPage(), 2000, 1200));
+  const options = { quality: 78, edge: 1800, targetBytes: 8000 };
+  for (const fits of [true, false]) {
+    const attempts = [];
+    const result = await optimizePdf(input, options,
+      step => { if (step.phase === 'read') attempts.push(step.attempt); },
+      (_, { edge, quality, skipInkBoost, lightInkBoost }) => {
+        assert.equal(edge, 1800);
+        assert.equal(quality, 78);
+        // A 7999-byte image alone fits, but its PDF does not.
+        const size = skipInkBoost ? 5100 : lightInkBoost ? (fits ? 6400 : 7999) : 8200;
+        return candidate(edge, 1080, size, {
+          sharpened: true, inkBoost: !skipInkBoost, inkRecovery: !skipInkBoost && !lightInkBoost,
+        });
+      });
+    assert.deepEqual(attempts, fits ? [1, 2] : [1, 2, 3]);
+    assert.equal(result.status, 'smaller');
+    assert.ok(result.bytes.length <= options.targetBytes);
+    assert.equal(!!result.stats.inkBoost, fits);
+  }
+});
+
 test('uses the sharper kernel only on bright pages with fine marks', () => {
   const canvas = createCanvas(1200, 1800);
   const context = canvas.getContext('2d');

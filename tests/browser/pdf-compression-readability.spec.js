@@ -157,6 +157,56 @@ test('preserves fine vertical rules better than native scaling in the downloaded
   expect(requests).toEqual([]);
 });
 
+test('keeps faint dots and strokes separate in the downloaded multilingual scan', async ({ page, baseURL }) => {
+  test.slow();
+  const requests = unexpectedPdfRequests(page, baseURL);
+  const scan = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1700;
+    canvas.height = 2200;
+    const c = canvas.getContext('2d', { alpha: false });
+    c.fillStyle = '#f8f8f8';
+    c.fillRect(0, 0, canvas.width, canvas.height);
+    c.fillStyle = '#dcdcdc';
+    c.font = '24px sans-serif';
+    for (let y = 160; y < 2100; y += 72) {
+      c.fillText('Confirm the reference number before signing.  I0-1l  87249', 110, y);
+      c.fillText('書類をご確認ください', 850, y);
+      c.fillText('يرجى التأكد من رقم الطلب', 1250, y);
+    }
+    // Use known geometry for the measurements, independent of font fallback.
+    for (let x = 100; x < 1560; x += 23) {
+      c.fillRect(x, 52, 3, 3);
+      c.fillRect(x + 8, 52, 3, 3);
+      c.fillRect(x, 63, 11, 2);
+    }
+    return canvas.toDataURL('image/jpeg', .96);
+  });
+  await page.goto(toolHref('compress-pdf', 'en'));
+  const dialog = await choose(page, 'Choose PDF', upload('reference.pdf', await packet('Reference', scan)));
+  await preset(dialog, 'Balanced').check();
+  await button(dialog, 'Prepare preview').click();
+  await checkSecondPage(dialog);
+  const copy = await inspectCopy(await save(page, button(dialog, 'Download compressed PDF')));
+  expect(copy.height).toBe(1800);
+  const contrast = await page.evaluate(async encoded => {
+    const jpeg = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([jpeg], { type: 'image/jpeg' }));
+    const context = new OffscreenCanvas(image.width, 70).getContext('2d');
+    context.drawImage(image, 0, 0);
+    const row = context.getImageData(0, Math.floor(image.height * 53.5 / 2200), image.width, 1).data;
+    const level = x => row[4 * Math.floor(x * image.width / 1700) + 1];
+    const gaps = [];
+    for (let x = 100; x < 1560; x += 23) {
+      gaps.push(level(x + 5.5) - Math.max(level(x + 1.5), level(x + 9.5)));
+    }
+    image.close();
+    return gaps.reduce((sum, delta) => sum + delta, 0) / gaps.length;
+  }, copy.bytes.toString('base64'));
+  expect(contrast).toBeGreaterThan(32);
+  expect(requests).toEqual([]);
+});
+
 test('checks the JPEGli candidate against a native fallback under the same upload cap', async ({ page, baseURL }) => {
   test.slow();
   const requests = unexpectedPdfRequests(page, baseURL);

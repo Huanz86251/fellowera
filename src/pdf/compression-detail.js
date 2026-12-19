@@ -163,22 +163,58 @@ export function sampleDetails(original, createCanvas) {
     const data = uniform && sampleTiles(context, original, original, tileWidth, tileHeight, tiles);
     const regions = uniform ? findStrokes(luma(data), width, height, tileWidth, tileHeight, paper) : [];
     const scan = regions.length > 0 && paper >= 190;
-    let colored = 0, weak = 0, total = 0;
+    let colored = 0, weak = 0, faded = 0, total = 0;
     for (const region of regions) {
       for (const { i, strength } of region) {
         const j = i * 4;
         const r = data[j], g = data[j + 1], b = data[j + 2];
         if (Math.max(r, g, b) - Math.min(r, g, b) >= 42) colored++;
         if (Math.abs(strength) <= 60) weak++;
+        if (strength > 0 && strength <= 40) faded++;
         total++;
       }
     }
-    return { width, height, tileWidth, tileHeight, tiles, regions, scan,
-      coloredMarks: scan && colored >= 6, faint: scan && weak >= total * .55 };
+    return { width, height, tileWidth, tileHeight, tiles, regions, scan, paper,
+      coloredMarks: scan && colored >= 6, faint: scan && weak >= total * .55,
+      fadedInk: scan && faded >= total * .6 };
   } catch {
     return null;
   } finally {
     if (scratch) scratch.width = scratch.height = 0;
+  }
+}
+
+// Very pale ink can disappear during JPEG quantization. Increase only the
+// dark side of a local edge. A symmetric unsharp mask can brighten the gaps
+// between strokes and introduce halos around small dots and vowel marks.
+export function strengthenInk(frame, paper, scale, light = false) {
+  const { data, width, height } = frame;
+  const levels = luma(data);
+  const reduced = scale < .7;
+  // For a tight size limit retain the weakest edges at lower gain.
+  const gain = light ? .8 : reduced ? 2 : 1.5;
+  const threshold = light ? 3 : 4;
+  const ceiling = reduced ? 36 : 32;
+  const step = 2 * width;
+  for (let y = 2; y < height - 2; y++) {
+    for (let i = y * width + 2; i < (y + 1) * width - 2; i++) {
+      const value = levels[i];
+      const density = paper - value;
+      if (density <= 4 || density >= 96) continue;
+      const j = i * 4;
+      const r = data[j], g = data[j + 1], b = data[j + 2];
+      if (Math.max(r, g, b) - Math.min(r, g, b) > 12) continue;
+      // Read the original neighbourhood throughout the pass. Flat fills,
+      // paper grain and edges inside darker pictures get no added contrast.
+      const background = Math.max(levels[i - 2], levels[i + 2], levels[i - step], levels[i + step]);
+      if (background < paper - 12) continue;
+      const edge = Math.min(paper, background) - value;
+      if (edge <= threshold) continue;
+      const extra = Math.min((edge - threshold) * gain, ceiling, (96 - density) * .75);
+      data[j] -= extra;
+      data[j + 1] -= extra;
+      data[j + 2] -= extra;
+    }
   }
 }
 

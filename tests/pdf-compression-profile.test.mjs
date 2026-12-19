@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
-import { imageDetailRisk, measureDetailLoss, sampleDetails } from '../src/pdf/compression-detail.js';
+import { imageDetailRisk, measureDetailLoss, sampleDetails, strengthenInk } from '../src/pdf/compression-detail.js';
 
 function page(color = '#f8f8f8') {
   const context = createCanvas(1700, 2200).getContext('2d');
@@ -29,11 +29,57 @@ test('finds pale details between grid centres and checks the same marks after en
   const profile = sampleDetails(before, scratch);
   assert.equal(profile.scan, true);
   assert.equal(profile.faint, true);
+  assert.equal(profile.fadedInk, true);
+  assert.equal(profile.paper, 248);
   assert.equal(profile.coloredMarks, false);
   assert.ok(profile.regions.length <= 25);
   assert.equal(await measureDetailLoss(before, before, null, scratch, profile), 0);
   const faded = form('#f5f5f5');
   assert.ok(await measureDetailLoss(before, faded, null, scratch, profile) > .7);
+});
+
+test('separates ordinary light print from very faint strokes relative to the paper', () => {
+  const midtone = sampleDetails(form('#c3c3c3'), createCanvas);
+  assert.equal(midtone.faint, true);
+  assert.equal(midtone.fadedInk, false);
+  const gray = sampleDetails(form('#b8b8b8', '#d4d4d4'), createCanvas);
+  assert.equal(gray.paper, 212);
+  assert.equal(gray.fadedInk, true);
+});
+
+test('keeps gaps, dots and fine strokes distinct without light halos or recolouring stamps', () => {
+  const c = createCanvas(32, 24).getContext('2d');
+  c.fillStyle = '#f8f8f8';
+  c.fillRect(0, 0, 32, 24);
+  // A pair of detached dots above a joining stroke, a narrow counter
+  // and a one-pixel gap between two verticals, independent of system fonts.
+  c.fillStyle = '#dcdcdc';
+  for (const x of [5, 8]) c.fillRect(x, 4, 1, 1);
+  c.fillRect(4, 8, 7, 1);
+  for (const x of [14, 16]) c.fillRect(x, 4, 1, 12);
+  c.fillRect(14, 15, 3, 1);
+  for (const [x, color] of [[4, '#eeeeff'], [7, '#888888'], [10, '#f6f6f6']]) {
+    c.fillStyle = color;
+    c.fillRect(x, 19, 1, 1);
+  }
+  c.fillStyle = '#cecece';
+  c.fillRect(21, 3, 10, 17);
+  c.fillStyle = '#bbbbbb';
+  c.fillRect(25, 7, 1, 8);
+  const input = c.getImageData(0, 0, 32, 24);
+  const output = c.getImageData(0, 0, 32, 24);
+  const light = c.getImageData(0, 0, 32, 24);
+  strengthenInk(output, 248, .6);
+  strengthenInk(light, 248, .6, true);
+  for (let i = 0; i < input.data.length; i += 4) {
+    if (input.data[i] === 220) {
+      assert.ok(output.data[i] < light.data[i] && light.data[i] < 220);
+      assert.ok(220 - output.data[i] <= 36);
+      assert.equal(output.data[i + 3], 255);
+    } else if (i / 4 % 32 < 20 || input.data[i] === 187) {
+      assert.deepEqual(output.data.slice(i, i + 4), input.data.slice(i, i + 4));
+    }
+  }
 });
 
 test('a single thin rule does not vanish between the overview sample rows', () => {

@@ -1,5 +1,5 @@
 import { inflateBounded, readRaster } from './stream-predictors.js';
-import { measureDetailLoss, sampleDetails } from './compression-detail.js';
+import { measureDetailLoss, sampleDetails, strengthenInk } from './compression-detail.js';
 import { compactRaster } from './compression-palette.js';
 import { compareJpeg } from './compression-jpeg.js';
 
@@ -168,7 +168,7 @@ export function reducesImageSize(result, size) {
 }
 
 let resizer;
-async function resizeDetails(source, canvas, faint, signal) {
+async function resizeDetails(source, canvas, mode, paper, signal) {
   try {
     // The PDF worker already runs off the UI thread. Keep one tile in
     // flight and use the local JS implementation where WASM is unavailable.
@@ -176,10 +176,14 @@ async function resizeDetails(source, canvas, faint, signal) {
       pica({ features: ['js', 'wasm'], concurrency: 1, tile: 768 }));
     const engine = await resizer;
     if (signal?.aborted) return false;
-    // Keep ordinary pages on the built-in kernel. Only pale printing gets
-    // extra local contrast, without changing the paper's overall brightness.
-    const options = faint ? { unsharpAmount: 125, unsharpRadius: .7, unsharpThreshold: 2 } : {};
+    const options = mode === 'unsharp' ? { unsharpAmount: 125, unsharpRadius: .7, unsharpThreshold: 2 } : {};
     await engine.resize(source, canvas, { filter: 'mks2013', ...options });
+    if ((mode === 'ink' || mode === 'light') && !signal?.aborted) {
+      const context = canvas.getContext('2d');
+      const frame = context.getImageData(0, 0, canvas.width, canvas.height);
+      strengthenInk(frame, paper, canvas.width / source.width, mode === 'light');
+      context.putImageData(frame, 0, 0);
+    }
     return true;
   } catch {
     // Offline chunk misses and restricted canvas implementations still
@@ -232,7 +236,7 @@ export async function recodeImage(image, settings, signal) {
     // A full-size JPEG canvas temporarily costs another four bytes per
     // pixel. Keep the existing low-memory path for oversized pages.
     const pixelBudget = globalThis.navigator?.deviceMemory <= 4 ? 5_000_000 : 10_000_000;
-    let profile, filtered = false;
+    let profile, mode, filtered = false;
     // The fallback for browsers with no worker canvas must not do the
     // more expensive filter on the UI thread.
     if (typeof WorkerGlobalScope !== 'undefined' && resized && !settings.nativeScale &&
@@ -247,7 +251,13 @@ export async function recodeImage(image, settings, signal) {
           bitmap = null;
         } catch { /* Retain the decoded bitmap for native scaling. */ }
       }
-      if (profile?.scan && !bitmap) filtered = await resizeDetails(source, canvas, profile.faint && !settings.skipInkBoost, signal);
+      if (profile?.scan && !bitmap) {
+        // Bound the additional RGBA and luminance buffers to 15 MiB.
+        if (profile.faint && !settings.skipInkBoost) {
+          mode = profile.fadedInk && w * h <= 3_145_728 ? (settings.lightInkBoost ? 'light' : 'ink') : 'unsharp';
+        }
+        filtered = await resizeDetails(source, canvas, mode, profile.paper, signal);
+      }
       signal?.throwIfAborted();
     }
     if (!filtered) {
@@ -289,7 +299,8 @@ export async function recodeImage(image, settings, signal) {
       output = null;
     }
     if (filtered) result.sharpened = true;
-    if (filtered && profile.faint && !settings.skipInkBoost) result.inkBoost = true;
+    if (filtered && mode) result.inkBoost = true;
+    if (filtered && mode === 'ink') result.inkRecovery = true;
     // Large JPEGs were decoded directly to thumbnails. Never allocate a
     // full-resolution bitmap just for the optional detail estimate.
     if (!large && result.lossy && reducesImageSize(result, bytes.length)) {
