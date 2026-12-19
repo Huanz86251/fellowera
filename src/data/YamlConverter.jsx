@@ -157,7 +157,11 @@ export default function YamlConverter() {
             placeholder={t('粘贴文本', 'Paste text') + ' · ' + from.toUpperCase()} onChange={(event) => replace(event.target.value, from, filename)} />
         </label>
         <div className="yaml-actions">
-          {busy ? <Button onClick={stop}>{t('停止', 'Stop')}</Button> :
+          {busy ? <Button type="button" onClick={(event) => {
+            // React reuses this button for Submit before the browser runs the default click action.
+            event.preventDefault();
+            stop();
+          }}>{t('停止', 'Stop')}</Button> :
             <Button icon={Play} variant="primary" type="submit" disabled={!source.trim()}>
               {t('转为 {format}', 'Convert to {format}', { format: target })}
             </Button>}

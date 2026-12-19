@@ -48,6 +48,42 @@ test('reads a local YAML file, copies and downloads exact JSON, and reverses wit
   expect(unexpected).toEqual([]);
 });
 
+test('stops a pending YAML conversion without resubmitting and retries only on request', async ({ page, context }) => {
+  await page.goto('/yaml-json-en.html');
+  const form = page.locator('.yaml-converter');
+  const convert = button(form, 'Convert to JSON');
+  await button(form, 'Try an example').click();
+  const original = await input(form).inputValue();
+  const submissions = await form.evaluateHandle(node => {
+    const events = [];
+    node.addEventListener('submit', event => events.push(event.submitter?.textContent));
+    return events;
+  });
+  const release = Promise.withResolvers();
+  let requests = 0;
+  await context.route(/\/yaml-conversion\.worker(?:-[\w-]+)?\.js(?:\?|$)/u, async route => {
+    requests++;
+    await release.promise;
+    await route.continue().catch(() => {});
+  });
+  try {
+    await convert.click();
+    await expect.poll(() => requests).toBe(1);
+    await button(form, 'Stop').click();
+    // The click must not activate a submit button rendered in place of Stop.
+    expect(await submissions.jsonValue()).toEqual(['Convert to JSON']);
+    await expect(convert).toBeEnabled();
+    await expect(input(form)).toHaveValue(original);
+    await expect(output(form)).toHaveValue('');
+    await expect(button(form, 'Download JSON')).toBeDisabled();
+    expect(requests).toBe(1);
+  } finally { release.resolve(); }
+  await convert.click();
+  await expect(output(form)).toHaveValue(/"station": "0042"/u);
+  await expect(button(form, 'Download JSON')).toBeEnabled();
+  expect(requests).toBe(2);
+});
+
 test('clears stale output on edit, links to duplicate keys and handles JSON drops', async ({ page }) => {
   await page.goto('/yaml-json-en.html');
   const form = page.locator('.yaml-converter');
