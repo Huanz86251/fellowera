@@ -19,6 +19,12 @@ If you see a problem on the hosted site, note the date and time zone. If possibl
 
 To investigate, start with the [component map](docs/PROJECT_MAP.generated.md). Add the smallest example that fails to the relevant test suite. Link the issue, test and fix in the pull request. Once a fix is deployed, record the deployed revision and recheck the original steps on that version.
 
+## Write for an international audience
+
+Start with plain English for product copy, documentation, examples and demo files. Use an English interface for general screenshots and walkthroughs. When illustrating a translation or reporting a language-specific problem, show that language.
+
+For shared tool links, use `toolHref` from `src/app/web-locales.js`. For example, `toolHref('compress-pdf')` opens [Compress PDF in English](https://fellowera.com/compress-pdf-en.html). Some older URLs without a language suffix open the Simplified Chinese version. Check links in a fresh browser session and verify that choosing another language still works.
+
 ## Work on a translation
 
 Start with `src/app/web-locales.js`. English and Simplified Chinese often appear together in the source. The other interface dictionaries live in `src/app/locales/`. Some LaTeX features have their own copy files under `src/latex/`.

@@ -4,8 +4,23 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { validateToolCopy, webCopyWithMessages } from '../src/app/tool-copy.js';
-import { webLocales } from '../src/app/web-locales.js';
+import { toolPages } from '../src/app/tool-pages.js';
+import { latexWorkbenchHref, toolHref, webLocale, webLocales } from '../src/app/web-locales.js';
 import { webLocaleAssets } from '../tools/web-locale-vite.mjs';
+
+test('starts in English and preserves explicitly localized links', () => {
+  for (const language of [undefined, 'und', 'zz-ZZ']) {
+    assert.equal(webLocale(language).id, 'en');
+    assert.equal(toolHref(null, language), './');
+    assert.equal(latexWorkbenchHref(language, undefined, 'https://fellowera.com/latex/'), 'https://fellowera.com/latex/');
+    for (const id of Object.keys(toolPages)) {
+      assert.equal(toolHref(id, language), './' + id + '-en.html');
+    }
+  }
+  assert.equal(toolHref('compress-pdf', 'nl-NL'), './compress-pdf-nl.html');
+  assert.equal(toolHref('compress-pdf', 'zh-CN'), './compress-pdf.html');
+  assert.equal(toolHref('compress-pdf', 'ar'), './compress-pdf-ar.html');
+});
 
 test('keeps the localized entry compact and the complete workspace identical to the audited catalog', async () => {
   const plugin = webLocaleAssets();
