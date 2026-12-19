@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, Search, X } from 'lucide-react';
+import { Feedback } from '../app/Feedback.jsx';
 import { webLocale } from '../app/web-locales.js';
 import { Button, Dialog, IconButton, scrollItemIntoView, useFocusRequest } from '../shared/ui.jsx';
 import { fillMessage, useLanguage } from '../shared/locale.jsx';
@@ -13,7 +14,8 @@ const emptyProjectFiles = Object.freeze({});
 
 export function LatexToolFinder({ commands, files = emptyProjectFiles, active, recent, dismiss, run, shown = true, help }) {
   const { t, locale, formatNumber } = useLanguage();
-  const messages = paletteCopy[webLocale(locale).id];
+  const language = webLocale(locale).id;
+  const messages = paletteCopy[language];
   const copy = (key, values) => fillMessage(messages?.[key] ?? paletteCopy.en[key] ?? key,
     values && Object.fromEntries(Object.entries(values).map(([placeholder, value]) =>
       [placeholder, typeof value === 'number' ? formatNumber(value) : value])));
@@ -180,5 +182,12 @@ export function LatexToolFinder({ commands, files = emptyProjectFiles, active, r
         </div>)}
       </div>
     </> : help.menu}
+    {help && (import.meta.env.DEV || window.location.hostname === 'fellowera.com') &&
+      <footer className="latex-help-feedback" onFocusCapture={event => {
+        const card = event.target.closest('.feedback-card');
+        if (card && !card.contains(event.relatedTarget)) card.scrollIntoView({ block: 'nearest' });
+      }}>
+        <Feedback locale={language} tool="latex-editor" hidden={!shown || showResults} />
+      </footer>}
   </Dialog>;
 }

@@ -533,12 +533,16 @@ export async function prepareCloudflareRelease(input, output, bucket, priorManif
     const workerOptions = apexPilot && Object.keys(videos).length ? ', ' + JSON.stringify({ latexPilot: true, videos }) :
       pilot ? ', { latexPilot: true }' : '';
     if (feedbackDatabase) {
-      await copyReleaseAsset(fileURLToPath(new URL('./feedback.mjs', import.meta.url)), join(target, 'feedback.mjs'));
+      for (const file of ['feedback.mjs', 'rating-policy.mjs', 'rating-display.mjs', '../src/app/ratings-copy.json']) {
+        await copyReleaseAsset(fileURLToPath(new URL(file, import.meta.url)), join(target, basename(file)));
+      }
     }
     await writeFile(join(target, 'index.mjs'), "import { cloudflareWorker } from './worker.mjs';\n" +
       "import manifest from './runtime-objects.json' with { type: 'json' };\n" +
-      (feedbackDatabase ? "import { withFeedback } from './feedback.mjs';\n" : '') +
-      `const site = cloudflareWorker(manifest.objects${workerOptions}${apexPilot ? ', ' + JSON.stringify(publicEntries) : ''});\n` +
+      (feedbackDatabase ? "import { withFeedback } from './feedback.mjs';\n" +
+        "import { ratedAsset } from './rating-display.mjs';\n" +
+        "import labels from './ratings-copy.json' with { type: 'json' };\n" : '') +
+      `const site = cloudflareWorker(manifest.objects${workerOptions}${apexPilot ? ', ' + JSON.stringify(publicEntries) : ''}${feedbackDatabase ? ', ratedAsset.bind(null, labels)' : ''});\n` +
       (feedbackDatabase ? 'export default withFeedback(site);\n' : 'export default site;\n'));
     await writeFile(join(target, 'wrangler.json'), JSON.stringify({
       name: apexPilot ? fellowEraApexWorker : 'strata-tools',

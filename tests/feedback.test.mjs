@@ -5,11 +5,13 @@ import test from 'node:test';
 import { officePages } from '../src/app/office-pages.js';
 import { toolPages } from '../src/app/tool-pages.js';
 import { webLocales } from '../src/app/web-locales.js';
-import { cleanupFeedback, handleFeedback, withFeedback } from '../tools/feedback.mjs';
+import { cleanupFeedback, handleFeedback, readPublicRating, withFeedback } from '../tools/feedback.mjs';
+import { minimumRatings } from '../tools/rating-policy.mjs';
 
 const schema = readFileSync(new URL('../tools/feedback.sql', import.meta.url), 'utf8');
 const origin = 'https://fellowera.com';
 const example = { rating: 4, locale: 'en', tool: 'home' };
+const shared = { ...example, tool: 'compress-pdf', shareRating: true };
 const client = '192.0.2.5';
 
 function fixture(t) {
@@ -27,7 +29,11 @@ function fixture(t) {
       prepare(text) {
         const statement = sql.prepare(text);
         return {
-          bind(...args) { submitted.push(...args); return { run: () => statement.all(...args) }; },
+          bind(...args) {
+            submitted.push(...args);
+            const run = () => statement.all(...args);
+            return { run, first: async () => statement.get(...args) ?? null };
+          },
           run: () => statement.all(),
         };
       },
@@ -160,8 +166,8 @@ test('concurrent submissions receive one admission per rolling day, even over UT
 });
 
 test('the 100th hourly and 500th daily slots cannot be double booked', async t => {
-  const { post, count, advance } = fixture(t);
-  const send = i => post(example, '2001:db8::' + (i + 1).toString(16));
+  const { post, count, advance, sql } = fixture(t);
+  const send = i => post(shared, '2001:db8::' + (i + 1).toString(16));
   for (let hour = 0; hour < 5; hour++) {
     if (hour) advance(3600);
     const rows = await Promise.all(Array.from({ length: 101 }, (_, i) => send(hour * 110 + i)));
@@ -175,6 +181,8 @@ test('the 100th hourly and 500th daily slots cannot be double booked', async t =
   assert.equal(full.headers.get('Retry-After'), '68400');
   assert.equal(count(), 500);
   assert.equal(count('feedback_limits'), 500);
+  assert.equal(sql.prepare('SELECT sum(votes) AS accepted FROM app_rating_days').get().accepted, 500);
+  assert.equal(sql.prepare('SELECT sum(stars) AS total FROM app_rating_days').get().total, 500 * shared.rating);
   advance(68400);
   assert.equal((await send(1000)).status, 201);
 });
@@ -225,4 +233,102 @@ test('the wrapper handles only the exact API path and runs scheduled maintenance
   assert.equal(count('feedback_limits'), 0);
   assert.equal(count('feedback_keys'), 0);
   assert.equal(count(), 0);
+});
+
+test('sharing requires a literal true and never backfills existing private feedback', async t => {
+  const { post, count, env, sql, advance } = fixture(t);
+  for (const flag of [0, 1, 'yes', 'false', 'true', null, [], {}]) {
+    assert.equal((await post({ ...shared, shareRating: flag })).status, 400);
+  }
+  for (const tool of ['not-a-tool', 'private.document']) {
+    assert.equal((await post({ ...shared, tool })).status, 400);
+  }
+  assert.equal(count(), 0);
+  assert.equal(count('feedback_limits'), 0);
+  const privateRating = { ...example, tool: shared.tool, message: 'Keep this private' };
+  for (let i = 0; i < minimumRatings; i++) {
+    const record = i % 2 ? privateRating : { ...privateRating, shareRating: false };
+    assert.equal((await post(record, '192.0.2.' + (i + 1))).status, 201);
+  }
+  sql.exec(schema);
+  advance(86400);
+  assert.equal(count(), minimumRatings);
+  assert.equal(count('app_rating_days'), 0);
+  assert.equal(await readPublicRating(env.FEEDBACK_DB), null);
+});
+
+test('a shared score increments once, without comment, locale or an identifying field', async t => {
+  const { post, count, sql, advance } = fixture(t);
+  const record = { ...shared, rating: 1, message: 'Private comment', locale: 'ar' };
+  const results = await Promise.all(Array.from({ length: 6 }, () => post(record)));
+  assert.equal(results.filter(response => response.status === 201).length, 1);
+  assert.equal(results.filter(response => response.status === 429).length, 5);
+  assert.equal((await post({ ...shared, rating: 5 }, '2001:db8::123')).status, 201);
+  const day = sql.prepare('SELECT unixepoch() / 86400 AS day').get().day;
+  assert.deepEqual({ ...sql.prepare('SELECT * FROM app_rating_days').get() },
+    { day, votes: 2, stars: 6 });
+  advance(31);
+  assert.equal((await post(record)).status, 429);
+  assert.equal(count('app_rating_days'), 1);
+  assert.equal(count(), 2);
+});
+
+test('both inserts and the quota reservation roll back together on database errors', async t => {
+  const { post, sql, count } = fixture(t);
+  for (const table of ['feedback', 'app_rating_days']) {
+    sql.exec(`CREATE TRIGGER reject BEFORE INSERT ON ${table} BEGIN SELECT RAISE(ABORT, 'unavailable'); END`);
+    assert.equal((await post(shared)).status, 503);
+    sql.exec('DROP TRIGGER reject');
+    for (const name of ['feedback', 'app_rating_days', 'feedback_limits']) assert.equal(count(name), 0);
+  }
+  assert.equal((await post(shared)).status, 201);
+  assert.equal(count('app_rating_days'), 1);
+});
+
+test('all entry points and languages contribute to one overall FellowEra score after ten shared ratings', async t => {
+  const { post, env, advance, sql } = fixture(t);
+  assert.equal(minimumRatings, 10);
+  const toolIds = ['home', 'latex-editor', 'word-to-pdf', 'pdf', 'office-to-pdf', 'compress-pdf', 'latex',
+    'latex-editor', 'home', 'word-to-pdf'];
+  const stars = [4, 1, 2, 5, 1, 5, 3, 4, 2, 5];
+  for (const [i, tool] of toolIds.entries()) {
+    const locale = webLocales[i].id;
+    const response = await post({ ...shared, tool, locale, rating: stars[i] }, '192.0.2.' + (i + 1));
+    assert.equal(response.status, 201, tool);
+    if (i === 8) {
+      advance(86400);
+      assert.equal(await readPublicRating(env.FEEDBACK_DB), null);
+    }
+  }
+  assert.deepEqual(sql.prepare('SELECT tool FROM feedback ORDER BY id').all().map(row => row.tool), toolIds);
+  assert.equal(await readPublicRating(env.FEEDBACK_DB), null);
+  advance(30);
+  assert.deepEqual(await readPublicRating(env.FEEDBACK_DB), { count: 10, value: 3.2 });
+  assert.equal((await post({ ...shared, locale: 'ja', rating: 1 }, '198.51.100.1')).status, 201);
+  assert.equal((await post({ ...shared, locale: 'ar', rating: 5 }, '198.51.100.2')).status, 201);
+  assert.equal((await post({ ...shared, shareRating: false }, '198.51.100.3')).status, 201);
+  advance(86400);
+  // Public reads still work even if every private table is unavailable.
+  sql.exec('DROP TABLE feedback; DROP TABLE feedback_limits; DROP TABLE feedback_keys');
+  assert.deepEqual(await readPublicRating(env.FEEDBACK_DB), { count: 12, value: 3.2 });
+});
+
+test('the 90-day window and cleanup agree on the oldest day and ignore invalid and future records', async t => {
+  const { env, sql } = fixture(t);
+  const add = sql.prepare('INSERT INTO app_rating_days VALUES (unixepoch() / 86400 + ?, ?, ?)');
+  add.run(-91, 100, 500);
+  add.run(-90, 2, 2);
+  add.run(-1, 8, 40);
+  add.run(0, 300, 1500);
+  add.run(1, 400, 2000);
+  assert.throws(() => add.run(-3, 100, 501));
+  assert.throws(() => add.run(-3, 501, 1000));
+  const expected = { count: 10, value: 4.2 };
+  assert.deepEqual(await readPublicRating(env.FEEDBACK_DB), expected);
+  await cleanupFeedback(env);
+  assert.equal(sql.prepare('SELECT min(day) = unixepoch() / 86400 - 90 AS oldest FROM app_rating_days').get().oldest, 1);
+  assert.deepEqual(await readPublicRating(env.FEEDBACK_DB), expected);
+  sql.exec('PRAGMA ignore_check_constraints = ON');
+  add.run(-3, 30, 151);
+  assert.equal(await readPublicRating(env.FEEDBACK_DB), null);
 });

@@ -1,3 +1,5 @@
+import ratingLabels from './ratings-copy.json' with { type: 'json' };
+import { validRating } from '../../tools/rating-policy.mjs';
 import React, { useState } from 'react';
 import { Archive, ArrowDown, Braces, FileCode2, FileSpreadsheet, FileText, Presentation, Sheet, X } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -57,11 +59,22 @@ function ConversionShortcuts({ copy }) {
   </nav>;
 }
 
+// The Worker renders these numbers for the whole application. Keep them
+// when React replaces the static home page, without a second request.
+const score = typeof document !== 'undefined' && document.querySelector('#root [data-app-rating]')?.dataset;
+const appRating = score && { count: Number(score.count), value: Number(score.value) };
+
 export function HomeHero({ copy, actions, search, languageSuggestion }) {
   const { locale } = useLanguage();
+  const labels = ratingLabels[webLocale(locale).id];
   return <section className="home-hero">
     <div className="home-hero-copy">
       <h1>{copy.directory.heading}</h1>
+      {validRating(appRating) && <div className="app-rating" data-app-rating="" data-count={appRating.count} data-value={appRating.value}>
+        <span>{labels.summary}</span>
+        <bdi dir="ltr"><span aria-hidden="true">★ </span>{appRating.value.toFixed(1)} / 5</bdi>
+        <span>{labels.count} <bdi>{appRating.count}</bdi></span>
+      </div>}
       <p>{copy.directory.description}</p>
       <div className="home-search-row">
         {search}

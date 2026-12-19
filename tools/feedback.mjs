@@ -1,3 +1,5 @@
+import { minimumRatings } from './rating-policy.mjs';
+
 const origin = 'https://fellowera.com';
 const bodyLimit = 4096;
 const encoder = new TextEncoder();
@@ -44,12 +46,14 @@ async function readSubmission(body) {
     }
     const data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, count)));
     if (!data || typeof data !== 'object' || Array.isArray(data) ||
-        Object.keys(data).some(key => !['rating', 'message', 'locale', 'tool'].includes(key))) return;
+        Object.keys(data).some(key => !['rating', 'message', 'locale', 'tool', 'shareRating'].includes(key))) return;
     const { rating, message = '', locale, tool } = data;
+    const shareRating = Object.hasOwn(data, 'shareRating') ? data.shareRating : false;
     if (!Number.isInteger(rating) || rating < 1 || rating > 5 || !locales.has(locale) || !tools.has(tool) ||
+        typeof shareRating !== 'boolean' ||
         typeof message !== 'string' || [...message].length > 500 ||
         /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\ud800-\udfff]/u.test(message)) return;
-    return { rating, message: message.trim(), locale, tool };
+    return { rating, message: message.trim(), locale, tool, shareRating };
   } catch {
     return;
   } finally {
@@ -87,27 +91,50 @@ const waitSeconds = `max(
 
 const removeExpiredTags = 'DELETE FROM feedback_limits WHERE expires_at <= unixepoch()';
 
-async function save(db, address, { rating, message, locale, tool }) {
+async function save(db, address, { rating, message, locale, tool, shareRating }) {
   const { current, previous, day } = await tagsFor(db, address);
   const reservation = crypto.randomUUID();
   // D1 runs the batch in one transaction. Only this request's reservation
   // may insert a rating. A failed insert rolls the reservation back too.
-  const [, , saved, blocked] = await db.batch([
+  const [, , blocked, saved] = await db.batch([
     db.prepare(removeExpiredTags),
     db.prepare(`INSERT INTO feedback_limits (tag, expires_at, reservation)
       SELECT ?1, unixepoch() + 86400, ?3 WHERE unixepoch() / 86400 = ?4 AND (${waitSeconds}) <= 0`)
       .bind(current, previous, reservation, day),
-    db.prepare(`INSERT INTO feedback (rating, message, locale, tool)
-      SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM feedback_limits WHERE tag = ? AND reservation = ?)
-      RETURNING 1 AS saved`).bind(rating, message, locale, tool, current, reservation),
     db.prepare(`SELECT ${waitSeconds} AS seconds
       WHERE NOT EXISTS (SELECT 1 FROM feedback_limits WHERE tag = ?1 AND reservation = ?3)`)
       .bind(current, previous, reservation),
+    db.prepare(`INSERT INTO feedback (rating, message, locale, tool)
+      SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM feedback_limits WHERE tag = ? AND reservation = ?)
+      RETURNING 1 AS saved`).bind(rating, message, locale, tool, current, reservation),
+    // Keep immediately after the feedback insert: changes() checks that it
+    // wrote exactly one row. Never read a private feedback row for publication.
+    ...(shareRating ? [db.prepare(`INSERT INTO app_rating_days (day, votes, stars)
+      SELECT ?, 1, ? WHERE changes() = 1
+        AND EXISTS (SELECT 1 FROM feedback_limits WHERE tag = ? AND reservation = ?)
+      ON CONFLICT(day) DO UPDATE SET votes = votes + 1, stars = stars + excluded.stars`)
+      .bind(day, rating, current, reservation)] : []),
   ]);
   if (saved.results[0]?.saved === 1) return reply(201);
   const retry = blocked.results[0]?.seconds;
   // If midnight fell between the two transactions, don't commit an old tag.
   return retry > 0 ? reply(429, retry) : reply(503, 1);
+}
+
+// Each shared rating has the same weight across all entry points and languages.
+// Publish one FellowEra score over complete UTC days, excluding today's votes.
+export async function readPublicRating(db) {
+  const row = await db.prepare(`SELECT sum(votes) AS votes, sum(stars) AS stars
+    FROM app_rating_days
+    WHERE day >= unixepoch() / 86400 - 90 AND day < unixepoch() / 86400
+    HAVING sum(votes) >= ?
+      AND min(votes BETWEEN 1 AND 500 AND stars BETWEEN votes AND 5 * votes) = 1`)
+    .bind(minimumRatings).first();
+  if (!row) return null;
+  const { votes, stars } = row;
+  if (!Number.isSafeInteger(votes) || votes < minimumRatings || votes > 90 * 500 ||
+      !Number.isSafeInteger(stars) || stars < votes || stars > 5 * votes) return null;
+  return { count: votes, value: Math.round(10 * stars / votes) / 10 };
 }
 
 export async function cleanupFeedback(env) {
@@ -116,6 +143,7 @@ export async function cleanupFeedback(env) {
     db.prepare(removeExpiredTags),
     db.prepare('DELETE FROM feedback_keys WHERE utc_day < unixepoch() / 86400 - 1'),
     db.prepare('DELETE FROM feedback WHERE created_at <= unixepoch() - 7776000'),
+    db.prepare('DELETE FROM app_rating_days WHERE day < unixepoch() / 86400 - 90'),
   ]);
 }
 

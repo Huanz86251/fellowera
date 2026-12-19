@@ -426,3 +426,11 @@
   .home-local-work { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .home-local-work > p:last-child { grid-column: auto; }
 }
+
+.app-rating {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px;
+  margin-block-start: 10px; color: var(--muted); font-size: 13px; line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.app-rating > bdi { font-weight: 650; color: var(--ink, #183b33); white-space: nowrap; }
+.app-rating > bdi > span { color: #a96104; }

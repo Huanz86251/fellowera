@@ -280,7 +280,7 @@ async function serveVideo(request, assets, bytes) {
   return new Response(body, { status: 206, headers });
 }
 
-export function cloudflareWorker(entries, { latexPilot = false, videos = {} } = {}, publicPages = []) {
+export function cloudflareWorker(entries, { latexPilot = false, videos = {} } = {}, publicPages = [], renderPage) {
   const runtime = new Map(entries.map((entry) => ['/' + entry.path, entry]));
   if (latexPilot === true) {
     for (const entry of entries) runtime.set(latexPilotRuntimePath('/' + entry.path), entry);
@@ -293,7 +293,7 @@ export function cloudflareWorker(entries, { latexPilot = false, videos = {} } = 
     catalog.set(page.join(':'), page);
   }
   return {
-    async fetch(request, env) {
+    async fetch(request, env, ctx) {
       const path = new URL(request.url).pathname;
       const entry = runtime.get(path);
       if (entry) return serveRuntime(request, env, entry);
@@ -308,8 +308,8 @@ export function cloudflareWorker(entries, { latexPilot = false, videos = {} } = 
       if (Object.hasOwn(videos, path) && (request.method === 'GET' || request.method === 'HEAD')) {
         return serveVideo(request, env.ASSETS, videos[path]);
       }
-      const asset = await env.ASSETS.fetch(request);
       const page = pages.get(path);
+      const asset = page && renderPage ? await renderPage(request, env, ctx, page) : await env.ASSETS.fetch(request);
       return page ? publicHtmlResponse(request, asset, env, page) : asset;
     },
   };

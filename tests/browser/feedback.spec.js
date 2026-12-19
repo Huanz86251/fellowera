@@ -4,7 +4,8 @@ test.use({ serviceWorkers: 'block' });
 test.setTimeout(60_000);
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
-const dialog = page => page.getByRole('dialog', { name: 'How was your experience?' });
+const dialog = page => page.getByRole('dialog', { name: 'How would you rate FellowEra overall?' });
+const consent = card => card.getByRole('checkbox', { name: /FellowEra’s public average.*search results.*comment stays private/iu });
 
 // The hosted build enables the prompt on its own hostname only. Serve every
 // asset from the test server and intercept feedback before it leaves the page.
@@ -38,6 +39,7 @@ test('keeps feedback optional, keyboard accessible and separate from the active 
   await expect(card).toHaveCount(0);
   await trigger.press('Enter');
   await expect(card.getByRole('radio')).toHaveCount(5);
+  await expect(consent(card)).not.toBeChecked();
   await expect(card.getByRole('radio').first()).toBeFocused();
   await expect(button(card, 'Send feedback')).toBeDisabled();
   await page.keyboard.press('Enter');
@@ -72,10 +74,44 @@ test('keeps feedback optional, keyboard accessible and separate from the active 
   expect(requests).toHaveLength(1);
 });
 
-test('counts Unicode characters and retains the comment for an explicit retry', async ({ page, baseURL }) => {
-  const requests = await open(page, baseURL, '/pdf-to-pdfa-en.html', [503, 400, 201]);
+test('the compression page asks about FellowEra overall and shares only with explicit consent', async ({ page, baseURL }) => {
+  const requests = await open(page, baseURL, '/compress-pdf-en.html', [201, 201]);
+  const trigger = button(page, 'Give feedback');
+  const card = dialog(page);
+  const share = consent(card);
+  const send = button(card, 'Send feedback');
+  await trigger.click();
+  await expect(card.getByRole('radio')).toHaveCount(5);
+  await card.getByRole('radio', { name: '5 out of 5' }).check();
+  await expect(share).not.toBeChecked();
+  await card.getByRole('textbox').fill('A private comment.');
+  await send.click();
+  await expect(button(page, 'Done')).toBeVisible();
+  expect(requests[0].body).toEqual({ rating: 5, message: 'A private comment.', locale: 'en', tool: 'compress-pdf' });
+
+  await page.reload();
+  await trigger.click({ timeout: 25_000 });
+  await card.getByRole('radio', { name: '1 out of 5' }).check();
+  await share.press('Enter');
+  await expect(share).toBeChecked();
+  expect(requests).toHaveLength(1);
+  await share.press('Escape');
+  await trigger.click();
+  await expect(share).not.toBeChecked();
+  await card.getByRole('textbox').fill('Still private.');
+  await share.press('Space');
+  await expect(share).toBeChecked();
+  await send.click();
+  await expect(button(page, 'Done')).toBeVisible();
+  expect(requests).toHaveLength(2);
+  expect(requests[1].body).toEqual({ rating: 1, message: 'Still private.', locale: 'en', tool: 'compress-pdf', shareRating: true });
+});
+
+test('offers the same optional rating on YAML and retains a Unicode comment for an explicit retry', async ({ page, baseURL }) => {
+  const requests = await open(page, baseURL, '/yaml-json-en.html', [503, 400, 201]);
   await button(page, 'Give feedback').click();
   const card = dialog(page);
+  await expect(consent(card)).not.toBeChecked();
   await card.getByRole('radio', { name: '1 out of 5' }).check();
   const field = card.getByRole('textbox', { name: 'Comment (optional)' });
   const send = button(card, 'Send feedback');
@@ -88,33 +124,39 @@ test('counts Unicode characters and retains the comment for an explicit retry', 
   await expect(card.getByRole('alert')).toContainText('Please try again');
   await expect(field).toHaveValue(message);
   expect(requests).toHaveLength(1);
-  expect(requests[0].body).toEqual({ rating: 1, message, locale: 'en', tool: 'pdf-to-pdfa' });
+  expect(requests[0].body).toEqual({ rating: 1, message, locale: 'en', tool: 'yaml-json' });
   await send.click();
   await expect(card.getByRole('alert')).toContainText('500 characters');
   await field.fill('Check the small print.');
+  await consent(card).check();
   await send.click();
   await expect(button(page, 'Done')).toBeVisible();
   expect(requests).toHaveLength(3);
+  expect(requests[2].body).toEqual({ rating: 1, message: 'Check the small print.', locale: 'en', tool: 'yaml-json', shareRating: true });
 });
 
 test.describe('phone layout', () => {
   test.use({ viewport: { width: 320, height: 600 }, hasTouch: true, isMobile: true });
   test('keeps the RTL tool controls clear and explains the daily limit', async ({ page, baseURL }) => {
-    const requests = await open(page, baseURL, '/pdf-to-pdfa-ar.html', [429]);
+    const requests = await open(page, baseURL, '/compress-pdf-ar.html', [429]);
     const trigger = button(page, 'إبداء الرأي');
     const scroll = await page.locator('.discovery-scroll').boundingBox();
     expect((await trigger.boundingBox()).y).toBeGreaterThanOrEqual(scroll.y + scroll.height - 1);
     await trigger.tap();
-    const card = page.getByRole('dialog', { name: 'كيف كانت تجربتك؟' });
+    const card = page.getByRole('dialog', { name: 'كيف تقيّم تطبيق FellowEra بشكل عام؟' });
     await expect(card).toHaveCSS('direction', 'rtl');
     expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     const stars = card.getByRole('radio');
     expect((await stars.first().boundingBox()).x).toBeGreaterThan((await stars.last().boundingBox()).x);
     await stars.last().tap();
+    const share = card.getByRole('checkbox', { name: /نتائج البحث/u });
+    await expect(share).not.toBeChecked();
+    await share.tap();
+    await expect(share).toBeChecked();
     const send = button(card, 'إرسال رأيك');
     await send.tap();
     await expect(card.getByRole('alert')).toContainText('24 ساعة');
     await expect(send).toBeDisabled();
-    expect(requests.map(({ body }) => body)).toEqual([{ rating: 5, message: '', locale: 'ar', tool: 'pdf-to-pdfa' }]);
+    expect(requests.map(({ body }) => body)).toEqual([{ rating: 5, message: '', locale: 'ar', tool: 'compress-pdf', shareRating: true }]);
   });
 });

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { CircleCheck, MessageSquareText, Star, X } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
+import ratingsCopy from './ratings-copy.json' with { type: 'json' };
 import './feedback.css';
 
 const ratings = [1, 2, 3, 4, 5];
@@ -14,8 +15,15 @@ function lengthOf(text) {
   return count;
 }
 
+// Keep Enter on a star or the consent checkbox from submitting the form.
+function selectOnEnter(event) {
+  if (event.key !== 'Enter') return;
+  event.preventDefault();
+  if (!event.repeat) event.currentTarget.click();
+}
+
 export function Feedback({ locale, tool, hidden }) {
-  const { t, formatNumber } = useLanguage();
+  const { t, formatNumber, direction } = useLanguage();
   const id = useId();
   const box = useRef(null);
   const trigger = useRef(null);
@@ -64,13 +72,15 @@ export function Feedback({ locale, tool, hidden }) {
   async function send(event) {
     event.preventDefault();
     if (!rating || invalid || pending.current || saved || status === 429) return;
+    // Consent belongs to this open form only, never to a saved draft.
+    const shareRating = event.currentTarget.elements.namedItem('shareRating')?.checked;
     pending.current = true;
     setStatus('sending');
     try {
       const response = await fetch('/api/feedback', {
         method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rating, message: message.trim(), locale, tool }),
+        body: JSON.stringify({ rating, message: message.trim(), locale, tool, ...(shareRating && { shareRating: true }) }),
         signal: AbortSignal.timeout(15000),
       });
       if (response.status === 201) setMessage('');
@@ -87,7 +97,8 @@ export function Feedback({ locale, tool, hidden }) {
   }
 
   if (hidden) return null;
-  return <section className="feedback-box" ref={box}
+  const copy = ratingsCopy[locale] ?? ratingsCopy.en;
+  return <section className="feedback-box" ref={box} dir={direction}
     onKeyDown={event => {
       if (open && event.key === 'Escape' && !event.nativeEvent.isComposing) {
         event.preventDefault();
@@ -102,8 +113,7 @@ export function Feedback({ locale, tool, hidden }) {
     </button>
     {open && <section id={id} role="dialog" aria-labelledby={id + '-title'} className="feedback-card">
       <header>
-        <h2 id={id + '-title'} aria-live="polite">{saved ? t('感谢您的反馈！', 'Thank you for your feedback!') :
-          t('这次使用体验如何？', 'How was your experience?')}</h2>
+        <h2 id={id + '-title'} aria-live="polite">{saved ? t('感谢您的反馈！', 'Thank you for your feedback!') : copy.question}</h2>
         <button type="button" className="feedback-close" onClick={dismiss} aria-label={t('关闭', 'Close')}>
           <X aria-hidden="true" size={18} />
         </button>
@@ -117,12 +127,7 @@ export function Feedback({ locale, tool, hidden }) {
             <input type="radio" name={id + '-rating'} value={value} required checked={rating === value}
               autoFocus={value === (rating || 1)}
               aria-label={t('{rating} 分（满分 5 分）', '{rating} out of 5', { rating: formatNumber(value) })}
-              onKeyDown={event => {
-                // Enter on a star should select it, never submit the form.
-                if (event.key !== 'Enter') return;
-                event.preventDefault();
-                event.currentTarget.click();
-              }}
+              onKeyDown={selectOnEnter}
               onChange={() => { setRating(value); if (status !== 429) setStatus(null); }} />
             <Star aria-hidden="true" size={28} strokeWidth={1.6} />
           </label>)}
@@ -134,6 +139,11 @@ export function Feedback({ locale, tool, hidden }) {
           aria-invalid={invalid} aria-describedby={id + '-count ' + id + '-hint'} value={message}
           onChange={event => { setMessage(event.target.value); if (status !== 429) setStatus(null); }} />
         <p id={id + '-hint'}>{t('请勿填写姓名、联系方式或其他隐私信息。', 'Please leave out names, contact details and private information.')}</p>
+        <label className="feedback-share" key={tool}>
+          <input type="checkbox" name="shareRating" autoComplete="off" defaultChecked={false}
+            onKeyDown={selectOnEnter} disabled={sending} />
+          {copy.share}
+        </label>
         {error && <p role="alert">{error}</p>}
         <button className="feedback-send" type="submit" disabled={!rating || invalid || sending || status === 429}>
           {sending ? t('正在发送反馈…', 'Sending feedback…') : t('发送反馈', 'Send feedback')}

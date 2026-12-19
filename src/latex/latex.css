@@ -319,6 +319,41 @@ dialog.latex-editor-guide.wide { width: min(60rem, calc(100% - 20px)); overflow:
 .latex-guide-reader .reading-guide { margin-block: 0; font-size: max(1rem, 16px); }
 .latex-guide-reader .reading-guide section:first-child { margin-block-start: 0; border: 0; padding-block-start: 0; }
 .latex-landing-links .latex-link-button { min-height: 44px; text-decoration: underline; }
+/* Keep feedback in Help's native modal and scroll area. It never floats over the manuscript. */
+.latex-help-feedback:empty { display: none; }
+.latex-help-feedback .feedback-box { max-inline-size: 100%; }
+.latex-help-feedback .feedback-box button.feedback-trigger {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--accent);
+  min-block-size: 40px;
+  font-size: 13px;
+}
+.latex-help-feedback .feedback-box button.feedback-trigger:is(:hover, [aria-expanded=true]) { background: var(--selected); }
+.latex-help-feedback .feedback-card {
+  position: static;
+  width: 100%;
+  max-height: none;
+  margin-block-start: 8px;
+  padding: 12px;
+  scroll-margin-block-end: 14px;
+  box-shadow: none;
+  color-scheme: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  border-color: var(--border);
+}
+.latex-help-feedback .feedback-card textarea {
+  background: var(--surface);
+  border-color: var(--latex-control);
+  color: var(--ink);
+}
+.latex-help-feedback .feedback-card :is(form bdi, p, .feedback-stars label) { color: var(--muted); }
+.latex-help-feedback .feedback-card .feedback-share { border-color: var(--border); }
+.latex-help-feedback .feedback-card p[role=alert] { color: var(--danger); }
+.latex-help-feedback .feedback-card textarea[aria-invalid=true] { border-color: var(--danger); }
+.latex-help-feedback .feedback-box .feedback-card .feedback-close:hover,
+.latex-help-feedback .feedback-stars:enabled label:hover { background: var(--hover); }
 .latex-help-navigation ul { list-style: none; padding: 0; margin: 0; }
 .latex-help-navigation li + li { border-block-start: 1px solid var(--border); }
 .latex-help-navigation :is(li > button, li > a, .latex-help-language > summary) {
