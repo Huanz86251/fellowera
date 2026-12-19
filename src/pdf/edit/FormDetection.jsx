@@ -1,7 +1,8 @@
+import { RecognitionLoader } from '../RecognitionLoader.jsx';
 import { useMemo, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, ScanLine, X } from 'lucide-react';
 import { useLanguage } from '../../shared/locale.jsx';
-import { Button, IconButton, Loader, number } from '../../shared/ui.jsx';
+import { Button, IconButton, number } from '../../shared/ui.jsx';
 import { pageSelection, pastePageRange } from '../delivery.js';
 import { OcrLanguage } from '../OcrLanguage.jsx';
 import { defaultOcrLanguage } from '../ocr-languages.js';
@@ -32,9 +33,9 @@ export function FormDetection({ state, page, pages, selected, pending, busy, err
     {review ? <DetectionReview {...{ state, page, selected, busy, error, open, openPage, update, selectPage, apply, close, clearSelection }} /> :
       <div className="form-detection-body">
         {scanning ? <>
-          <Loader value={state.scanned} max={state.total} progressLabel={t('字段识别进度', 'Form detection progress')}>
+          <RecognitionLoader ocrLoad={state.ocrLoad} value={state.scanned} max={state.total} progressLabel={t('字段识别进度', 'Form detection progress')}>
             {state.recognizing ? t(`正在读取第 ${state.page} 页扫描文字…`, `Reading labels on scanned page ${state.page}…`) :
-            t(`正在检查第 ${state.page} 页…`, `Checking page ${state.page}…`)}</Loader>
+            t(`正在检查第 ${state.page} 页…`, `Checking page ${state.page}…`)}</RecognitionLoader>
           <p>{t(`已检查 ${number(state.scanned)} / ${number(state.total)} 页`, `${number(state.scanned)} of ${number(state.total)} pages checked`)}</p>
           <Button onClick={cancelScan}>{t('取消识别', 'Cancel detection')}</Button>
         </> :

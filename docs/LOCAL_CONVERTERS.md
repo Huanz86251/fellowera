@@ -20,6 +20,12 @@ Text extraction depends on the PDF reader. In a multilingual DOCX test, MuPDF ex
 
 Protected files, VBA projects and legacy DOC, XLS and PPT formats are unsupported. Office input is limited to 96 MiB and 384 MiB after unpacking. A four-minute timeout bounds the conversion. For PDF input, the visible area at the chosen resolution must fit within 16 million pixels and 8,192 pixels per side. The archive writer limits output to 128 MiB. Try a lower resolution if a page is too large.
 
+### Reading the progress display
+
+During an Office download, the counter combines the compressed LibreOffice parts with the fallback fonts. The filename shows one active component at a time and refreshes about every two seconds. The bar can move between filename changes. If the connection pauses, the estimate disappears and a waiting message appears after eight seconds without new data.
+
+The remaining time estimates the current transfer using observed throughput. Starting LibreOffice and converting the document are separate steps. Their duration depends on your device and file, so those steps show elapsed time. Cancel stops the current operation. No download history is written to the account.
+
 ## YAML and JSON
 
 Choose **YAML ↔ JSON Converter**, open a file or paste the source, and choose the direction. Convert, review and copy or download the result. In the JSON reader you can also export the whole JSON document, a selection or an individual JSONL record as YAML.

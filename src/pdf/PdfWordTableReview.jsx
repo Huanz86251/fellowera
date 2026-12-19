@@ -1,7 +1,8 @@
+import { RecognitionLoader } from './RecognitionLoader.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Crosshair, Plus, ScanSearch, Table2, Trash2 } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
-import { Button, Dialog, Loader, Pagination, useFocusRequest } from '../shared/ui.jsx';
+import { Button, Dialog, Pagination, useFocusRequest } from '../shared/ui.jsx';
 import { TableColumnGuides, TableRegionFields, TableReviewGrid, TableScanCheck, TableSourcePreview } from './TableExtractView.jsx';
 import { scanCoversArea } from './pdf-word-mixed.js';
 import { addWordCellMerge, indexWordCellMerges, removeWordMergeRow, wordCellRangeFits } from './pdf-word-table-model.js';
@@ -72,6 +73,7 @@ export function PdfWordTableReview({ reader, signal, page, scan, mixed, language
   const [mergeButton, focusMergeButton] = useFocusRequest();
   const [suggestedApply, focusSuggestedApply] = useFocusRequest();
   const job = usePdfCopyOperation(signal);
+  const [ocrLoad, setOcrLoad] = useState(null);
   const current = regions.find(({ id }) => id === active);
   const grid = current?.grid;
   const merges = current?.merges ?? empty;
@@ -138,6 +140,7 @@ export function PdfWordTableReview({ reader, signal, page, scan, mixed, language
       job.setError(t('表格区域有重叠。请分别框选每张表。', 'The selections overlap. Draw a separate area for each table.'));
       return;
     }
+    setOcrLoad(null);
     void job.run('read', async (jobSignal) => {
       const protectedScan = scanned && Boolean(mixed);
       if (protectedScan && !scanCoversArea(box, mixed.areas)) {
@@ -148,7 +151,8 @@ export function PdfWordTableReview({ reader, signal, page, scan, mixed, language
       const { results } = await extractPdfTables({ reader, selected: [page], regionForPage: () => box,
         ocrMode: scanned ? retained ? 'auto' : 'always' : 'off', language, scanForPage: retained ? () => retained : undefined,
         protectSelectable: protectedScan,
-        retainRuns: true, reviewMerges: true, signal: jobSignal, progress: () => {} });
+        retainRuns: true, reviewMerges: true, signal: jobSignal,
+        progress: state => { if (!jobSignal.aborted) setOcrLoad(state.ocrLoad); } });
       jobSignal.throwIfAborted();
       const found = results[0];
       if (!found?.grid?.cells.length || found.ignored) {
@@ -398,8 +402,8 @@ export function PdfWordTableReview({ reader, signal, page, scan, mixed, language
       </section>
     </div>
     <div className="table-extract-footer">
-      {working && <Loader>{job.busy === 'find' ? t('正在查找本页表格…', 'Finding tables on this page…') :
-        job.busy === 'read' ? t('正在读取表格…', 'Reading the table…') : t('正在更新 Word 预览…', 'Updating the Word preview…')}</Loader>}
+      {working && <RecognitionLoader ocrLoad={job.busy === 'read' && ocrLoad}>{job.busy === 'find' ? t('正在查找本页表格…', 'Finding tables on this page…') :
+        job.busy === 'read' ? t('正在读取表格…', 'Reading the table…') : t('正在更新 Word 预览…', 'Updating the Word preview…')}</RecognitionLoader>}
       <div className="table-extract-actions">
         {working ? <Button onClick={job.stop}>{t('停止', 'Stop')}</Button> :
           <Button icon={ArrowLeft} onClick={cancel}>{t('返回 Word 预览', 'Back to Word preview')}</Button>}

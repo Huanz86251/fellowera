@@ -543,6 +543,7 @@ export default defineConfig({
       'pdfjs-dist/image_decoders/pdf.image_decoders.mjs',
       '@embedpdf/engine-runtime-wasm32',
       '@neslinesli93/qpdf-wasm',
+      'strata-pandoc-core', 'nspell',
     ],
     exclude: ['@winrisef/jpegli-wasm', 'harfbuzzjs', 'pdfjs-dist', 'pdfjs-dist/legacy/build/pdf.mjs', 'libpg-query', '@embedpdf/engine', '@embedpdf/engine-core', '@embedpdf/engine-services'],
   },

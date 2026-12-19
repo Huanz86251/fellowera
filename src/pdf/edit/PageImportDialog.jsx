@@ -1,3 +1,4 @@
+import { RecognitionLoader } from '../RecognitionLoader.jsx';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowUp, Bookmark, Check, Eye, FileCheck2, FilePlus2, Files, GripVertical, Image, Table2, X } from 'lucide-react';
 import { useLanguage } from '../../shared/locale.jsx';
@@ -675,7 +676,7 @@ export function PageImportDialog({ doc, files, workbookCodec, WorksheetReview, i
     {canceled && !busy && <p role="status" className="muted">{combining ?
       t('合并已停止。可以继续调整文件和选页。', 'Combination stopped. Your files and page selections are ready to edit.') :
       t('已取消替换。页面配对仍可继续调整。', 'Replacement canceled. Your page pairs are still selected.')}</p>}
-    {busy && <Loader {...(inserting ? insertionProgress : progress)}>{busy}</Loader>}
+    {busy && <RecognitionLoader {...(inserting ? insertionProgress : progress)}>{busy}</RecognitionLoader>}
     <div className="dialog-actions">
       {showOrder && <span className="page-import-summary" aria-live="polite">
         {t('共 {count} 页', order.length === 1 ? '{count} page' : '{count} pages', { count: number(order.length) })}</span>}

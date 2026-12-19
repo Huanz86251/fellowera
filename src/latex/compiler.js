@@ -10,7 +10,7 @@ import { supplyBusytexPaths } from './projectPaths.js';
 import { materializePublicFont } from './publicFont.js';
 import { biberRuntime, busytexDiagnosticMode, glyphtexAssets, glyphtexWasm, luaLatexBundles, runtimeRelease, runtimeTexLiveYear, runtimeWorker } from './runtime-config.js';
 import { loadRuntimeWasm } from './runtimeWasm.js';
-import { observeRuntimeTransfer } from './runtimeTransfer.js';
+import { busyTexTransfer, observeRuntimeTransfer } from './runtimeTransfer.js';
 import { instrumentReferenceProject } from './compiledReferences.js';
 import { compileCompanionReferences, externalReferenceRequests } from './companionReferences.js';
 import { observeExternalReferences } from './externalReferenceProof.js';
@@ -123,7 +123,7 @@ class LocalPackageFetcher extends RetryablePackageFetcher {
       idle = setTimeout(() => source.abort(), 8_000);
     };
     resetIdle();
-    const report = detail => this.reportPackage({ name, ...detail, catalogIndex: true });
+    const report = detail => this.reportPackage({ name, ...detail, catalogIndex: true, assetNames: [name + '.json'] });
     try {
       report({ value });
       const response = await fetch(this.bundlesUrl + '/' + name + '.json', { cache, signal: transferSignal });
@@ -239,8 +239,8 @@ class LocalSiglumCompiler extends SiglumCompiler {
   async _loadWasm() {
     this.wasmModule = await loadRuntimeWasm(this.wasmUrl, this.runtimeSignal, (transfer, complete) => {
       if (complete) this.onProgress('init', '');
-      else this.onProgress('runtime-download', transfer);
-    }, () => this.onProgress('runtime-download', { value: 0 }));
+      else this.onProgress('runtime-download', busyTexTransfer(transfer));
+    }, () => this.onProgress('runtime-download', busyTexTransfer()));
   }
 
   get runtimeSignal() { return this.#runtimeLoad.signal; }

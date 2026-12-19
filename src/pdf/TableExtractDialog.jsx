@@ -1,3 +1,4 @@
+import { RecognitionLoader } from './RecognitionLoader.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, ArrowRight, FileSpreadsheet, Plus, ShieldCheck } from 'lucide-react';
 import { saveCopy } from '../shared/io.js';
@@ -368,10 +369,10 @@ export function TableExtractDialog({ filename, page, pages, source, reader, load
             </select></label>
             {ocrMode !== 'off' && <OcrLanguage value={recognitionLanguage} change={setRecognitionLanguage} disabled={busy} />}
           </div>
-          {progress ? <div className="table-progress"><Loader value={progress.done} max={progress.total}>{progress.recognizing ? progress.table ?
+          {progress ? <div className="table-progress"><RecognitionLoader ocrLoad={progress.ocrLoad} value={progress.done} max={progress.total}>{progress.recognizing ? progress.table ?
             t('正在识别第 {page} 页的表 {table}…', 'Recognizing page {page}, table {table}…', { page: progress.page, table: progress.table }) :
             t('正在识别第 {page} 页…', 'Recognizing page {page}…', { page: progress.page }) :
-            t('已处理 {done} / {total} 页', '{done} of {total} pages processed', { done: progress.done, total: progress.total })}</Loader>
+            t('已处理 {done} / {total} 页', '{done} of {total} pages processed', { done: progress.done, total: progress.total })}</RecognitionLoader>
             <Button onClick={() => task.current?.abort()}>{t('取消提取', 'Cancel extraction')}</Button></div> : <>
             {adjustment && <Button icon={ArrowLeft} onClick={endAdjustment}>{t('返回', 'Back')}</Button>}
             <button type="submit" disabled={addingArea} className="button primary table-extract-run">{t('提取并核对', 'Extract and review')}<ArrowRight size={16} aria-hidden="true" /></button>

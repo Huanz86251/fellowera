@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createWorkerClient } from '../data/client.js';
+import { reportAsset } from '../shared/asset-activity.js';
 import workerUrl from './spelling.worker.js?worker&url';
 
 export const spellingWorkerUrl = workerUrl;
@@ -23,13 +24,26 @@ export function createSpellingSession(language) {
   const root = new URL('./runtime/spelling/', document.baseURI).href;
   async function call(action, payload) {
     let expired = false;
-    const timer = setTimeout(() => { expired = true; client.close(); }, 12_000);
+    const expire = () => { expired = true; client.close(); };
+    let timer = setTimeout(expire, 12_000);
+    let downloading = false;
     try {
-      return await client.call(action, { ...payload, language, root });
+      return await client.call(action, { ...payload, language, root }, progress => {
+        const pending = progress.completed !== progress.count;
+        if (downloading !== pending) {
+          downloading = pending;
+          clearTimeout(timer);
+          timer = setTimeout(expire, pending ? 120_000 : 12_000);
+        }
+        reportAsset(client, pending ? { ...progress, dictionary: language } : null);
+      });
     } catch (error) {
       if (expired) throw new DOMException('The spelling check took too long.', 'TimeoutError');
       throw error;
-    } finally { clearTimeout(timer); }
+    } finally {
+      clearTimeout(timer);
+      if (downloading) reportAsset(client, null);
+    }
   }
   return {
     scan: (project, currentFile, vocabulary) => call('scan', {

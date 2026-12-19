@@ -326,9 +326,12 @@ export async function preparePdfWord({ reader, file, password, pages, recognizeS
     return true;
   }
 
+  let reading;
   function recognizePage(number) {
-    progress({ page: number, done: result.length, total: pages.length, recognizing: true });
-    return recognition ??= openRecognition(language, recognitionAssets(), signal);
+    reading = { page: number, done: result.length, total: pages.length, recognizing: true };
+    progress(reading);
+    return recognition ??= openRecognition(language, recognitionAssets(), signal,
+      ocrLoad => progress({ ...reading, ocrLoad }));
   }
 
   async function glyphs(number) {

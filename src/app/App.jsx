@@ -1,3 +1,4 @@
+import { AssetActivity } from '../shared/AssetActivity.jsx';
 import { preloadPdfParser } from '../pdf/parser-preload.js';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, ChevronDown, FileSpreadsheet, FileStack, FileText, Keyboard, Minus, Plus, Redo2, Undo2, X } from 'lucide-react';
@@ -240,6 +241,7 @@ export function App({ toolId, initialLocale, initialCopy, languageSuggestion }) 
     }
   }
   return <LanguageProvider language={locale.base} locale={locale.tag} direction={locale.dir} messages={copy.messages}>
+    <AssetActivity />
     <ReaderApp toolId={toolId} locale={locale} copy={copy} loadWorkspace={loadWorkspace} changeLanguage={changeLanguage}
       languageSuggestion={locale.id === defaultWebLocale ? languageSuggestion : null} />
   </LanguageProvider>;

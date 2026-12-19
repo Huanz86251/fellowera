@@ -147,6 +147,7 @@ test('keeps the first TeX engine preparation alive past the compilation deadline
     const preview = page.getByRole('region', { name: 'PDF preview' });
     const activity = page.locator('.latex-compile-progress');
     await expect(activity.getByRole('status')).toHaveText('Downloading compiler runtime…');
+    await expect(activity.locator('.latex-transfer-details')).toHaveText('busytex.wasm');
     const progress = activity.getByRole('progressbar', { name: 'Downloading compiler runtime…' });
     await expect(progress).toBeVisible();
     expect(await progress.getAttribute('value')).toBeNull();

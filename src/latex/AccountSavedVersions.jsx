@@ -4,6 +4,7 @@ import { webLocale } from '../app/web-locales.js';
 import { downloadBlob } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button } from '../shared/ui.jsx';
+import { TransferDetails } from './TransferDetails.jsx';
 import { BrandWait } from '../shared/BrandWait.jsx';
 import { prepareSavedVersionPdf, prepareSavedVersionZip, prepareWorkingDraftZip, readAccountSavedVersions } from './accountSavedVersions.js';
 import { accountQuotaMessage } from './accountStorageQuota.js';
@@ -43,6 +44,7 @@ export function SavedVersionActivity({ working, problem, downloaded, cancel, cla
   const activity = <>
     {working && <div className="latex-account-project-actions">
       <BrandWait {...working} label={phaseLabel} phase={working.stage ?? working.phase} immediate />
+      <TransferDetails progress={working} />
       <Button onClick={cancel}>{t('取消', 'Cancel')}</Button>
     </div>}
     {problem && <p className="error-text" role="alert">{problemLabel}{detail && <> <bdi>{detail}</bdi></>}</p>}

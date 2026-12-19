@@ -9,7 +9,7 @@ for (const id of ids) {
   if (!webLocales.some(locale => locale.id === id) || id === 'en' || id === 'zh') throw new Error(`Expected a translated locale ID: ${id}`);
   const translation = JSON.parse(await readFile(new URL(`../src/app/locales/${id}.json`, import.meta.url), 'utf8'));
   const { messages } = await webCopyWithMessages(id, translation);
-  const key = '1 planned pages';
+  const key = '1 planned page';
   const missing = !Object.hasOwn(messages, key) || !messages[key].trim();
   if (missing) missingCount++;
   console.log(JSON.stringify({ locale: id, total: 1, missing: missing ? [key] : [] }));

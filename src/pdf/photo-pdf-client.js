@@ -30,7 +30,8 @@ async function writePhotoDocuments(batches, options, signal, progress, receive) 
         try {
           if (!recognition) {
             report(name, 'load');
-            recognition = await openRecognition(options.ocr, recognitionAssets(), signal);
+            recognition = await openRecognition(options.ocr, recognitionAssets(), signal,
+              ocrLoad => progress({ done, total: pages, name, phase: 'load', fraction: 0, ocrLoad }));
           }
           report(name, 'recognize');
           const cjk = options.ocr.split('+').some((code) => ['chi_sim', 'chi_tra', 'jpn'].includes(code));

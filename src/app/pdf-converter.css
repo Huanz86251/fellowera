@@ -25,7 +25,10 @@
 .pdf-converter-settings .segmented { max-width: 100%; flex-wrap: wrap; }
 .pdf-converter .button { height: auto; min-block-size: 40px; max-inline-size: 100%; white-space: normal; text-align: start; }
 .pdf-converter-actions > span { color: #165940; flex: 1 1 180px; gap: 6px; }
-.pdf-converter-status progress { display: block; width: 100%; accent-color: var(--accent); margin-top: 6px; }
+.pdf-converter-status { flex-basis: min(100%, 360px); }
+.pdf-converter-status > .wait-progress { display: flex; width: 100%; margin-top: 6px; }
+.pdf-converter-status .wait-progress-details { font-variant-numeric: tabular-nums; }
+.pdf-converter-status progress { display: block; width: 100%; accent-color: var(--accent); }
 .tool-intro .pdf-converter p { max-width: 76ch; font-size: 14px; line-height: 1.5; }
 .tool-intro .pdf-converter .pdf-converter-issue { color: #9c2c22; font-weight: 600; }
 @media (max-width: 520px) {

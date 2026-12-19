@@ -1,3 +1,4 @@
+import { RecognitionLoader } from './RecognitionLoader.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, FileText, ScanText, Table2 } from 'lucide-react';
 import { downloadBlob } from '../shared/io.js';
@@ -335,12 +336,12 @@ export function PdfWordDialog({ filename, page, pages, source, reader, loadFile,
         {t('转换并预览', 'Convert and preview')}</button></div>}
     </form>}
     {progress && <div className="word-progress">
-      <Loader value={progress.done} max={progress.total} phase={progress.stage}
+      <RecognitionLoader ocrLoad={progress.ocrLoad} value={progress.done} max={progress.total} phase={progress.stage}
         progressLabel={progress.stage === 'prepare' ? t('已处理页数', 'Pages processed') : undefined}>
         {progress.stage === 'export' ? t('正在生成 Word 文档…', 'Creating the Word document…') : progress.recognizing ?
         t('正在识别第 {page} 页…', 'Recognizing page {page}…', { page: formatNumber(progress.page) }) :
         t('正在处理第 {page} 页…', 'Preparing page {page}…',
-          { page: formatNumber(progress.page ?? selected?.[0] ?? page) })}</Loader>
+          { page: formatNumber(progress.page ?? selected?.[0] ?? page) })}</RecognitionLoader>
       <Button onClick={() => task.current?.abort()}>{t('取消', 'Cancel')}</Button>
     </div>}
     {record && <section className="word-review">

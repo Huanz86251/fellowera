@@ -173,6 +173,14 @@ dialog::backdrop { background: var(--latex-backdrop, #090b10be); }
   font-size: 12px;
   pointer-events: none;
 }
+.latex-transfer-details {
+  display: block;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
 .latex-compile-progress .loader { color: inherit; flex-wrap: wrap; }
 .latex-source-compile-progress {
   position: relative;

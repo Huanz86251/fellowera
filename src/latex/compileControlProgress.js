@@ -13,7 +13,9 @@ export function createCompileControlProgress(engine) {
 
     if (transferStages.has(stage) && Number.isSafeInteger(detail?.value) && detail.value >= 0) {
       const { value, max } = detail;
-      return { stage, pass: null, value, max: Number.isSafeInteger(max) && max > 0 && value <= max ? max : undefined };
+      const assetNames = stage !== 'attachments' && !detail.downloadComplete && Array.isArray(detail.assetNames)
+        ? detail.assetNames.filter(file => typeof file === 'string' && /^[a-z0-9][a-z0-9_.-]{0,128}$/iu.test(file)) : [];
+      return { stage, pass: null, value, ...(assetNames.length && { assetNames }), max: Number.isSafeInteger(max) && max > 0 && value <= max ? max : undefined };
     }
     if (stage !== 'compile') return { stage, pass: null };
     if (detail === 'Building bibliography…') return { stage: 'bibliography', pass: null };

@@ -1,3 +1,4 @@
+import { RecognitionLoader } from './RecognitionLoader.jsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowDownToLine, ScanLine } from 'lucide-react';
 import { saveCopy } from '../shared/io.js';
@@ -146,14 +147,14 @@ export function SearchablePdfDialog({ filename, page, pages, source, reader, loa
           {result ? t('重新识别', 'Recognize again') : t('识别扫描文字', 'Recognize scanned text')}</button>}
         {corrections.size > 0 && <small className="muted">{t('重新识别会替换这次核对结果。', 'Recognizing again replaces this review.')}</small>}
         {progress && <div className="searchable-progress">
-          <Loader value={progress.phase === 'write' ? undefined : progress.done + (progress.fraction || 0)} max={progress.total}
+          <RecognitionLoader ocrLoad={progress.ocrLoad} value={progress.phase === 'write' ? undefined : progress.done + (progress.fraction || 0)} max={progress.total}
             phase={progress.phase === 'write' ? 'write' : 'pages'}
             progressLabel={progress.phase !== 'write' ? t('页面识别进度', 'Page recognition progress') : undefined}>
             {progress.phase === 'write' ? t('正在写入可搜索的 PDF…', 'Writing the searchable PDF…') : progress.page ?
             t(progress.areas > 1 ? '正在处理第 {page} 页 · 区域 {area} / {total}' : '正在处理第 {page} 页',
               progress.areas > 1 ? 'Processing page {page} · area {area} of {total}' : 'Processing page {page}',
               { page: number(progress.page), area: progress.area, total: progress.areas }) :
-            t('正在打开当前 PDF…', 'Opening the current PDF…')}</Loader>
+            t('正在打开当前 PDF…', 'Opening the current PDF…')}</RecognitionLoader>
           <span>{t('{done} / {total} 页完成', progress.total === 1 ? '{done} of {total} page complete' : '{done} of {total} pages complete',
             { done: number(progress.done), total: number(progress.total) })}</span>
           <Button onClick={() => task.current?.abort()}>{t('取消识别', 'Cancel recognition')}</Button>

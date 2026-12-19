@@ -290,6 +290,7 @@ test('retains page angles through ranges and bounded page lists and retries a fa
   const modelGate = new Promise((resolve) => { releaseModel = resolve; });
   await page.route('**/eng.traineddata.gz', async (route) => { await modelGate; await route.continue().catch(() => {}); });
   await button(panel, 'Detect tilt on selected pages').click();
+  await expect(panel.locator('.download-file')).toContainText('eng.traineddata.gz');
   await button(panel, 'Stop').click();
   releaseModel(); await page.unroute('**/eng.traineddata.gz');
   await expect(button(panel, 'Detect tilt on selected pages')).toBeEnabled();
@@ -318,7 +319,9 @@ test('retains page angles through ranges and bounded page lists and retries a fa
   await saveEvidence('straightened-mobile-result.pdf', output);
   if (evidence) await page.screenshot({ path: join(evidence, 'straightened-mobile.png') });
   await button(panel, 'Close').click(); await button(page, 'Close file').click();
-  await expect.poll(() => page.workers().length).toBe(0);
+  // OCR closes immediately. The shared PDF parser has a 15-second idle lease.
+  await expect.poll(() => page.workers().some(worker => worker.url().includes('/engines/ocr/'))).toBe(false);
+  await expect.poll(() => page.workers().length, { timeout: 20_000 }).toBe(0);
 });
 
 test('straightens the current editing copy with native mark appearances and leaves its undo history available', async ({ page }) => {

@@ -31,6 +31,7 @@ test('keeps the localized entry compact and the complete workspace identical to 
     const full = await webCopyWithMessages(id, JSON.parse(await readFile(file, 'utf8')));
     assert.deepEqual(JSON.parse(await load(file + '?workspace')), full, id);
     for (const key of [
+      'Downloading {name}…', 'Loading {name} from cache…', 'Waiting for more data…',
       'Checking project access…', 'Leave live room', 'Select change {number}',
       'Select changes to preview. Nothing is saved until you apply them.',
       '{accepted} selected · {declined} will be declined on apply',
@@ -45,7 +46,8 @@ test('keeps the localized entry compact and the complete workspace identical to 
     const source = await load(file + '?entry');
     const entry = validateToolCopy(id, JSON.parse(source));
     assert.ok(gzipSync(source).length < 60_000, id + ' entry exceeds 60 KB');
-    for (const key of ['Account', 'Account: {name}', 'Sign in', 'Sign in with Google', 'Online projects']) {
+    for (const key of ['Account', 'Account: {name}', 'Sign in', 'Sign in with Google', 'Online projects',
+      'Downloading {name}…', 'Loading {name} from cache…', 'Waiting for more data…']) {
       assert.equal(entry.messages[key], full.messages[key], id + ' ' + key);
     }
     for (const [key, value] of Object.entries(entry.messages)) assert.equal(value, full.messages[key], id + ' ' + key);

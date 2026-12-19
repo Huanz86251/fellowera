@@ -4,6 +4,7 @@ import { planGraphvizDrawing } from './graphviz-drawing.js';
 self.onmessage = async ({ data: { id, payload: { source, available } } }) => {
   try {
     const viz = await instance();
+    self.postMessage({ id, progress: { phase: 'objects' } });
     // Keep the browser's layout environment independent of DOT-specified file locations.
     const rendered = viz.render(source, { format: 'json' });
     const syntax = rendered.errors.find(({ level, message }) => level === 'error' && /syntax error/i.test(message));

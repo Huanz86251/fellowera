@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCompileControlProgress } from '../../src/latex/compileControlProgress.js';
-import { observeRuntimeTransfer } from '../../src/latex/runtimeTransfer.js';
+import { busyTexTransfer, observeRuntimeTransfer } from '../../src/latex/runtimeTransfer.js';
 
 test('BusyTeX reports only observed TeX starts across bibliography and indexing', () => {
   const progress = createCompileControlProgress('pdflatex');
@@ -99,4 +99,15 @@ test('determinate transfer progress uses measured bytes and a trustworthy positi
   assert.deepEqual(progress('packages', { value: '3', max: 3 }), { stage: 'packages', pass: null });
   assert.deepEqual(progress('packages', { value: -1, max: 3 }), { stage: 'packages', pass: null });
   assert.deepEqual(progress('index', { value: 3, max: 3 }), { stage: 'index', pass: null });
+});
+
+test('shows only current public asset basenames and omits project attachments and completed transfers', () => {
+  const progress = createCompileControlProgress('pdflatex');
+  assert.deepEqual(progress('runtime-download', busyTexTransfer()).assetNames, ['busytex.wasm']);
+  assert.deepEqual(progress('runtime-download', busyTexTransfer({ name: 'BusyTeX', value: 20 })).assetNames, ['busytex.wasm.gz']);
+  const detail = { value: 0, max: 30, assetNames: ['tectonic_wasm.wasm', 'tectonic-bundle.tar.gz',
+    '../project.tex', '/local/file.otf', 'https://example.com/private', 'private?token=abc'] };
+  assert.deepEqual(progress('runtime-download', detail).assetNames, ['tectonic_wasm.wasm', 'tectonic-bundle.tar.gz']);
+  assert.equal(progress('attachments', detail).assetNames, undefined);
+  assert.equal(progress('font-assets', { ...detail, downloadComplete: true }).assetNames, undefined);
 });

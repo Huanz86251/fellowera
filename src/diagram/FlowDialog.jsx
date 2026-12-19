@@ -9,7 +9,8 @@ import { describeDatabase } from './database-summary.js';
 import { isPostgresText, maxPostgresBytes } from './postgres-format.js';
 import { postgresMessages } from './postgres-messages.js';
 import { isD2Text } from './d2-format.js';
-import { d2Messages, describeD2, describeD2Progress } from './d2-messages.js';
+import { d2Messages, describeD2 } from './d2-messages.js';
+import { describeLayoutProgress } from './layout-progress.js';
 import { isGraphvizText } from './graphviz-format.js';
 import { graphvizMessages } from './graphviz-messages.js';
 import { planMermaidFlow } from './mermaid-flow.js';
@@ -100,7 +101,7 @@ export function FlowDialog({ close, add, available, fileName, initial = '' }) {
   const [preview, setPreview] = useState(null);
   const [issue, setIssue] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [d2Progress, setD2Progress] = useState(null);
+  const [layoutProgress, setLayoutProgress] = useState(null);
   const activeReview = useRef(null);
   useEffect(() => () => activeReview.current?.abort(), []);
   const [inputRef, focusInput] = useFocusRequest();
@@ -120,7 +121,8 @@ export function FlowDialog({ close, add, available, fileName, initial = '' }) {
   const dbml = looseText && !postgres && isDbmlText(text);
   const database = postgres || dbml;
   const d2 = !database && !fileName && !graphviz && !plantUml && !mermaidKind && isD2Text(text);
-  const laidOut = graphviz || d2 || database;
+  const layoutFormat = d2 ? 'd2' : graphviz ? 'graphviz' : postgres ? 'postgres' : dbml ? 'dbml' : null;
+  const laidOut = Boolean(layoutFormat);
   const mermaid = !laidOut && !outlineFile && (Boolean(fileName) || Boolean(mermaidKind));
   const mode = chosenMode ?? (looksLikeOutline(text) ? 'outline' : 'pipeline');
   const outline = !laidOut && !sequence && !mermaid && (outlineFile || mode === 'outline');
@@ -193,17 +195,17 @@ export function FlowDialog({ close, add, available, fileName, initial = '' }) {
     activeReview.current = controller;
     const { signal } = controller;
     const startedAt = performance.now();
-    const track = ({ phase }) => { if (!signal.aborted) setD2Progress({ phase, startedAt }); };
-    if (d2) track({ phase: 'source' });
+    const track = ({ phase }) => { if (!signal.aborted) setLayoutProgress({ phase, startedAt }); };
+    if (laidOut) track({ phase: 'loading' });
     setIssue(null);
     setBusy(true);
     try {
       let plan;
-      if (postgres) plan = await (await loadPostgres(signal)).readPostgresText(text, available, signal);
+      if (postgres) plan = await (await loadPostgres(signal)).readPostgresText(text, available, signal, track);
       else if (plantUml) plan = (await loadPlantUml(signal)).planPlantUmlSequence(text, available);
-      else if (dbml) plan = await (await loadDbml(signal)).readDbmlText(text, available, signal);
+      else if (dbml) plan = await (await loadDbml(signal)).readDbmlText(text, available, signal, track);
       else if (d2) plan = await (await loadD2(signal)).readD2Text(text, available, signal, track);
-      else if (graphviz) plan = await (await loadGraphviz(signal)).readGraphvizText(text, available, signal);
+      else if (graphviz) plan = await (await loadGraphviz(signal)).readGraphvizText(text, available, signal, track);
       else if (outline) {
         const { planMarkdownOutline } = await import('./outline-drawing.js');
         const name = fileName?.replace(/\.(?:md|markdown)$/i, '').trim() || t('思维导图', 'Mind map');
@@ -230,7 +232,7 @@ export function FlowDialog({ close, add, available, fileName, initial = '' }) {
         focusInput();
         return;
       }
-      if (d2) track({ phase: 'preview' });
+      if (laidOut) track({ phase: 'preview' });
       const { drawingPreview } = await import('./export.js');
       signal.throwIfAborted();
       setPreview({ ...plan, image: drawingPreview(figureScene(plan.objects), drawingName) });
@@ -291,7 +293,9 @@ export function FlowDialog({ close, add, available, fileName, initial = '' }) {
         <ul>{preview.notes.map((note) => <li key={note.code + ':' + note.line}>{lineMessage(note)}</li>)}</ul>
       </details>}
     </section>}
-    {busy && (d2 && d2Progress ? <Loader phase={d2Progress.phase} startedAt={d2Progress.startedAt}>{describeD2Progress(t, d2Progress.phase)}</Loader> :
+    {busy && (laidOut && layoutProgress ? <Loader phase={layoutProgress.phase} startedAt={layoutProgress.startedAt}>
+      {describeLayoutProgress(t, layoutFormat, layoutProgress.phase)}
+    </Loader> :
       <WaitProgress label={t('正在生成预览…', 'Preparing preview…')} />)}
     <div className="dialog-actions"><Button onClick={close}>{t('取消', 'Cancel')}</Button>
       {structured ? preview ?

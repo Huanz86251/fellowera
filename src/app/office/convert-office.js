@@ -1,7 +1,8 @@
 import { BlobReader, ZipReader } from '@zip.js/zip.js';
 import { archives, officeRoot, parts } from './runtime.js';
 import { balanceSlideTags } from './slide-tags.js';
-import { loadOfficeFonts } from './office-fonts.js';
+import { createTransfer } from '../../shared/download-progress.js';
+import { loadOfficeFonts, officeFontFiles } from './office-fonts.js';
 
 const documentParts = { docx: 'word/document.xml', xlsx: 'xl/workbook.xml', pptx: 'ppt/presentation.xml' };
 const MiB = 1024 * 1024;
@@ -33,16 +34,17 @@ export async function officeFormat(file, signal) {
   } finally { await zip.close(); }
 }
 
-async function runtimeBlob(archive, signal, advance) {
+async function runtimeBlob(archive, signal, transfer) {
   const blobs = [];
   for (const part of parts(archive)) {
+    transfer.start(part.file);
     const response = await fetch(officeRoot + part.file, { signal, credentials: 'omit', mode: 'same-origin', redirect: 'error' });
     if (!response.ok || !response.body) throw failure('load');
-    const stream = response.body.pipeThrough(new DecompressionStream('gzip'), { signal });
+    const stream = transfer.stream(part.file, response).pipeThrough(new DecompressionStream('gzip'), { signal });
     const blob = await new Response(stream).blob();
     if (blob.size !== part.length) throw failure('load');
     blobs.push(blob);
-    advance(part.length);
+    transfer.finish(part.file);
   }
   return new Blob(blobs, { type: archive.mime });
 }
@@ -84,15 +86,12 @@ export async function convertOffice({ file, signal, progress, archival = false }
   let worker;
   let loading = true;
   try {
-    const total = archives.reduce((sum, archive) => sum + archive.bytes, 0);
-    let done = 0;
-    const advance = length => {
-      done += length;
-      progress?.({ phase: 'download', total, done });
-    };
-    advance(0);
-    const [fonts, wasm, data] = await Promise.all([loadOfficeFonts({ signal: active }),
-      ...archives.map(archive => runtimeBlob(archive, active, advance))]);
+    const files = archives.flatMap(parts).map(({ file, packed }) => ({ name: file, bytes: packed }));
+    const transfer = createTransfer([...files, ...officeFontFiles], progress);
+    const [wasm, data, fonts] = await Promise.all([
+      ...archives.map(archive => runtimeBlob(archive, active, transfer)),
+      loadOfficeFonts({ signal: active, transfer }),
+    ]);
     active.throwIfAborted();
     progress?.({ phase: 'start' });
     const root = new URL(officeRoot, location.origin).href;

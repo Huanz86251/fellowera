@@ -29,7 +29,7 @@ export function PdfCombineDialog({ initialFiles, workbookCodec, active, close, o
       t('正在准备照片页面…', 'Preparing photo pages…');
   const phase = working?.phase;
   const progress = phase === 'photos' && photoProgress && photoProgress.phase !== 'finish' ? {
-    phase, value: photoProgress.done + photoProgress.fraction, max: photoProgress.total,
+    phase, value: photoProgress.done + photoProgress.fraction, max: photoProgress.total, ocrLoad: photoProgress.ocrLoad,
   } : { phase, value: working?.done, max: working?.total };
   function caption(page) {
     const origin = output.origins[page - 1];

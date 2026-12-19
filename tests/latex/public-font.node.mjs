@@ -235,7 +235,8 @@ test('reports one aggregate of streamed pinned bytes before requests and exclude
   let now = 0;
   t.mock.method(performance, 'now', () => now);
   const progress = [];
-  const events = total => ({ name: 'fonts', value: 0, max: total, downloadComplete: false });
+  const events = total => ({ name: 'fonts', value: 0, max: total, downloadComplete: false,
+    assetNames: total === font.size ? ['NotoSansCJKsc-Regular.otf'] : ['NotoSansCJKsc-Regular.otf', 'Noto-Sans-CJK-OFL.txt'] });
   let expected = font.size + license.size;
   const fetch = t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(options.cache, 'no-store');
@@ -377,7 +378,8 @@ test('resets only the rejected transfer and persists the single successful no-st
   assert.equal(fontRequests, 2);
   assert.deepEqual(writes.sort(), [font.sha256, license.sha256].sort());
   assert.ok(progress.some(({ name, value }) => name === 'fonts' && value > license.size));
-  assert.deepEqual(progress.find(({ name }) => name === 'fonts-2'), { name: 'fonts-2', value: license.size, max, downloadComplete: false });
+  assert.deepEqual(progress.find(({ name }) => name === 'fonts-2'), { name: 'fonts-2', value: license.size, max, downloadComplete: false,
+    assetNames: ['NotoSansCJKsc-Regular.otf'] });
   assert.deepEqual(progress.filter(({ downloadComplete }) => downloadComplete), [
     { name: 'fonts-2', value: max, max, downloadComplete: true },
   ]);
@@ -612,7 +614,8 @@ test('seeds the public cache from a nested pilot archive and reads verified font
     return assetResponse(url.pathname.endsWith('.otf') ? fontBytes : licenseBytes);
   } });
   assert.deepEqual(recoveryRequests, publicFontAssets.map(asset => [new URL(asset.source, site.origin).href, 'GET', 'same-origin', 'omit', 'error']));
-  assert.deepEqual(recoveryProgress[0], { name: 'fonts', value: 0, max: font.size + license.size, downloadComplete: false });
+  assert.deepEqual(recoveryProgress[0], { name: 'fonts', value: 0, max: font.size + license.size, downloadComplete: false,
+    assetNames: ['NotoSansCJKsc-Regular.otf', 'Noto-Sans-CJK-OFL.txt'] });
   assert.deepEqual(recoveryProgress.at(-1), { name: 'fonts', value: font.size + license.size, max: font.size + license.size, downloadComplete: true });
 
   cached.set(address(font), new Response('Damaged cached font'));

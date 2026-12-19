@@ -331,6 +331,7 @@ test('cancel releases OCR and retry exports only the chosen scan with the curren
     await button(panel, 'Recognize scanned text').click();
     await loading;
     await expect(panel.locator('.searchable-progress')).toContainText('0 of 1 page complete');
+    await expect(panel.locator('.download-file')).toContainText('eng.traineddata.gz');
     await button(panel, 'Cancel recognition').click();
     await expect(button(panel, 'Recognize scanned text')).toBeEnabled();
     await expect.poll(() => page.workers().length).toBeLessThanOrEqual(baseline);

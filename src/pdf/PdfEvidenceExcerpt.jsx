@@ -1,8 +1,9 @@
+import { RecognitionLoader } from './RecognitionLoader.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Copy, ScanLine } from 'lucide-react';
 import { AnnotationMode } from 'pdfjs-dist';
 import { useLanguage } from '../shared/locale.jsx';
-import { Button, Dialog, Loader, useBlobUrl, useFocusRequest } from '../shared/ui.jsx';
+import { Button, Dialog, useBlobUrl, useFocusRequest } from '../shared/ui.jsx';
 import { copyText } from '../shared/io.js';
 import { pdfSourceCrop } from '../evidence/evidence-archive.js';
 import { EvidenceChangeForm } from '../evidence/EvidenceChangeForm.jsx';
@@ -513,9 +514,9 @@ export function PdfEvidenceExcerpt({ source, pdf, optionalContent, signal, asset
     {!source.target.quote && (source.text ? <details className="evidence-change">
       <summary>{t('本机识别', 'Local recognition')}</summary>{recognition}
     </details> : recognition)}
-    {progress && <Loader value={progress.status === 'recognizing text' ? progress.progress : undefined} max={1} phase={progress.status}>
+    {progress && <RecognitionLoader ocrLoad={progress.ocrLoad} value={progress.status === 'recognizing text' ? progress.progress : undefined} max={1} phase={progress.status}>
       {progress.status === 'recognizing text' ? t('正在识别文字…', 'Recognizing text…') :
-        t('正在准备识别…', 'Preparing recognition…')}</Loader>}
+        t('正在准备识别…', 'Preparing recognition…')}</RecognitionLoader>}
     <div className="evidence-actions">
       {show && source.target.bounds && <Button onClick={() => show(source.target)}>{t('在当前页标出', 'Highlight on page')}</Button>}
       <Button ref={originalButton} icon={ArrowUpRight} onClick={() => setOriginal(true)}>{t('打开原始 PDF', 'Open original PDF')}</Button>

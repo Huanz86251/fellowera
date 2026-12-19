@@ -461,6 +461,12 @@ test('draws an accurate region on a rotated CropBox and adjusts borderless colum
   if (evidence) await writeFile(join(evidence, 'rotated-borderless-source.pdf'), input);
 });
 
+async function expectScanWorkersClosed(page) {
+  // OCR closes immediately. The shared PDF parser has a 15-second idle lease.
+  await expect.poll(() => page.workers().some(worker => /table-rules|engines\/ocr/.test(worker.url()))).toBe(false);
+  await expect.poll(() => page.workers().length, { timeout: 20_000 }).toBe(0);
+}
+
 test('cancels local scan recognition, retries, and marks an empty page before export', async ({ page }) => {
   test.setTimeout(90_000);
   await page.goto('./?lang=en');
@@ -468,9 +474,15 @@ test('cancels local scan recognition, retries, and marks an empty page before ex
   await open(page, input, 'Scanned table.pdf');
   const panel = await tableTool(page);
   await panel.getByLabel('Pages to extract').fill('1–2');
-  await action(panel, 'Extract and review').click();
-  await expect(panel.getByText('Recognizing page 1…')).toBeVisible();
-  await action(panel, 'Cancel extraction').click();
+  let releaseModel;
+  const modelGate = new Promise(resolve => { releaseModel = resolve; });
+  await page.route('**/eng.traineddata.gz', async route => { await modelGate; await route.continue().catch(() => {}); });
+  try {
+    await action(panel, 'Extract and review').click();
+    await expect(panel.getByText('Recognizing page 1…')).toBeVisible();
+    await expect(panel.locator('.download-file')).toContainText('eng.traineddata.gz');
+    await action(panel, 'Cancel extraction').click();
+  } finally { releaseModel(); await page.unroute('**/eng.traineddata.gz'); }
   await expect.poll(() => page.workers().some((worker) => /table-rules|engines\/ocr/.test(worker.url()))).toBe(false);
   await extract(panel);
   await expect(panel.getByText('Grid lines detected · Scanned text')).toBeVisible();
@@ -484,7 +496,7 @@ test('cancels local scan recognition, retries, and marks an empty page before ex
   if (evidence) await writeFile(join(evidence, 'scan-source.pdf'), input);
   await action(panel, 'Close dialog').click();
   await action(page, 'Close file').click();
-  await expect.poll(() => page.workers().length).toBe(0);
+  await expectScanWorkersClosed(page);
 });
 
 test('localizes PDF table scan progress and skipped pages in Traditional Chinese', async ({ page }, proof) => {
@@ -773,7 +785,7 @@ test('recognizes a scanned table on a page that also contains a native table', a
   await expect(panel.getByText('7 rows · 2 sheets', { exact: true })).toBeVisible();
   await action(panel, 'Close dialog').click();
   await action(page, 'Close file').click();
-  await expect.poll(() => page.workers().length).toBe(0);
+  await expectScanWorkersClosed(page);
 });
 
 test('keeps horizontal scrolling in the grid on a 390 px touch viewport', async ({ browser, baseURL }) => {

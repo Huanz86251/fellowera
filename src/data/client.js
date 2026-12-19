@@ -1,3 +1,5 @@
+import { reportAsset } from '../shared/asset-activity.js';
+
 export function createDocumentClient() {
   return createWorkerClient(new Worker(new URL('./document.worker.js', import.meta.url), { type: 'module' }));
 }
@@ -8,11 +10,14 @@ export function createWorkerClient(worker, down = 'The document worker stopped. 
   let closed = false;
   const fail = (error) => {
     closed = true;
+    reportAsset(worker, null);
     worker.terminate();
     for (const request of requests.values()) request.reject(error);
     requests.clear();
   };
   worker.onmessage = ({ data }) => {
+    if (closed) return;
+    if (data.type === 'asset-download') return reportAsset(worker, data.progress);
     const task = requests.get(data.id);
     if (!task) return;
     if (data.progress) task.progress?.(data.progress);

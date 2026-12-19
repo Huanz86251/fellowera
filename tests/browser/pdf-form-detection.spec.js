@@ -138,6 +138,7 @@ test('reviews, adjusts and applies detected native fields as one undoable change
 });
 
 test('cancels local scanned-label OCR, retries, and exports fillable fields from an image-only page', async ({ page }) => {
+  test.setTimeout(60_000);
   const source = await makeRaster(page);
   const requests = [];
   page.on('request', (request) => { if (/^https?:/.test(request.url())) requests.push(request.url()); });
@@ -157,6 +158,7 @@ test('cancels local scanned-label OCR, retries, and exports fillable fields from
     await button(panel, 'Find fields').click();
     await held;
     await expect(panel.getByText(/Reading labels on scanned page 1/)).toBeVisible();
+    await expect(panel.locator('.download-file')).toContainText('eng.traineddata.gz');
     await button(panel, 'Cancel detection').click();
     await expect(button(panel, 'Find fields')).toBeEnabled();
     await expect(button(page, 'Undo PDF edit')).toBeDisabled();
@@ -183,7 +185,9 @@ test('cancels local scanned-label OCR, retries, and exports fillable fields from
   await button(page, 'Close file').click();
   const discard = page.getByRole('dialog', { name: 'Discard unsaved changes?', exact: true });
   await button(discard, 'Discard changes').click();
-  await expect.poll(() => page.workers().length).toBe(0);
+  // OCR closes immediately. The shared PDF parser has a 15-second idle lease.
+  await expect.poll(() => page.workers().some(worker => worker.url().includes('/engines/ocr/'))).toBe(false);
+  await expect.poll(() => page.workers().length, { timeout: 20_000 }).toBe(0);
   expect(requests.every((url) => new URL(url).origin === new URL(page.url()).origin)).toBe(true);
 });
 

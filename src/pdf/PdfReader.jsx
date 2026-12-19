@@ -1,6 +1,8 @@
+import { RecognitionLoader } from './RecognitionLoader.jsx';
 import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { fetchEditorRuntime, preloadEditorRuntime } from './editor-runtime.js';
+import { DownloadDetails } from '../shared/DownloadProgress.jsx';
 import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowRightLeft, ArrowUpRight, BadgeCheck, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Copy, Crop, FileCheck2, FileImage, FileKey2, FileSpreadsheet, FileText, GitCompareArrows, Layers, LayoutGrid, Link2, ListOrdered, ListTree, LockKeyhole, Maximize2, Minimize2, PanelLeft, PanelRight, Paperclip, Pencil, Printer, ScanLine, ScanSearch, Scissors, Search, Share2, ShieldCheck, SquarePen, TriangleAlert, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { Button, Dialog, DownloadCopyNotice, Empty, IconButton, Loader, Segmented, SideHeader, StartupNotice, Workbench, number, useFeatureView, useFocusRequest } from '../shared/ui.jsx';
 import { createFeatureLoader } from '../shared/feature-module.js';
@@ -114,6 +116,7 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
   const recoveredAnnotations = useRef(recoveredView?.annotationDrafts);
   const [redactionDraft, setRedactionDraft] = useState(null);
   const [editorStart, setEditorStart] = useState(null);
+  const editorWait = editorStart?.transfer ?? editorStart?.progress;
   const panel = Object.hasOwn(openingNavigation, info.openingView?.mode) ? openingNavigation[info.openingView.mode] : null;
   const [navigationTab, setNavigation] = useState(() => panel || 'outline');
   const [browse, setBrowse] = useState(() => info.openingView?.mode !== 'UseNone');
@@ -826,7 +829,11 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
     setEditorStart({ tool, initialAction, loading: true, startedAt: performance.now() });
     try {
       // Join the idle preload if available, or start both downloads together.
-      const runtime = fetchEditorRuntime(signal).catch(() => null);
+      const runtime = fetchEditorRuntime(signal, transfer => {
+        if (!signal.aborted && editorController.current === controller) {
+          setEditorStart(state => ({ ...state, transfer: transfer.completed ? null : transfer }));
+        }
+      }).catch(() => null);
       const module = await loadEditor(signal);
       const opened = await module.openPdfEditor(session, signal, null, (progress) => {
         if (!signal.aborted && editorController.current === controller) {
@@ -1254,15 +1261,17 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
     </div>}
     {editorStart && !fileOpenNotice && createPortal(<StartupNotice floating={!startupNoticeRoot?.current}
       label={t('打开 PDF 编辑器', 'Open PDF editor')} loading={editorStart.loading}
-      value={editorStart.progress?.read} max={editorStart.progress?.total} phase={editorStart.progress?.phase}
+      value={editorWait?.done ?? editorWait?.read} max={editorWait?.total} phase={editorWait?.phase}
       startedAt={editorStart.startedAt}
-      message={editorStart.loading ? (editorStart.progress?.phase === 'pdf-read' ? t('正在读取 PDF…', 'Reading the PDF…') :
-        editorStart.progress?.phase === 'pdf-runtime' ? t('正在加载 PDF 编辑引擎…', 'Loading the PDF editing engine…') :
-        editorStart.progress?.phase === 'pdf-open' ? t('正在本机准备 PDF…', 'Preparing the PDF on this device…') :
+      message={editorStart.loading ? (editorWait?.phase === 'pdf-read' ? t('正在读取 PDF…', 'Reading the PDF…') :
+        editorWait?.phase === 'download' || editorWait?.phase === 'pdf-runtime' ? t('正在加载 PDF 编辑引擎…', 'Loading the PDF editing engine…') :
+        editorWait?.phase === 'pdf-open' ? t('正在本机准备 PDF…', 'Preparing the PDF on this device…') :
         t('正在本机打开 PDF 编辑器…', 'Opening the local PDF editor…')) :
         t('编辑器暂时无法打开。可以继续阅读，或再试一次。', 'The editor could not open. You can keep reading or try again.')}
       retry={!editorStart.loading && { label: t('重试打开编辑器', 'Retry opening editor'), run: () => startEditing(editorStart.tool, editorStart.initialAction) }}
-      dismiss={{ label: editorStart.loading ? t('取消打开编辑器', 'Cancel opening editor') : t('继续阅读', 'Keep reading'), run: cancelEditor }} />,
+      dismiss={{ label: editorStart.loading ? t('取消打开编辑器', 'Cancel opening editor') : t('继续阅读', 'Keep reading'), run: cancelEditor }}>
+      {editorStart.transfer && <DownloadDetails progress={editorStart.transfer} />}
+    </StartupNotice>,
       startupNoticeRoot?.current ?? document.body)}
     {matchPosition && <div className="pdf-mobile-find" role="group" aria-label={t('搜索结果导航', 'Search result navigation')}>
       <IconButton icon={Search} label={t('修改 PDF 搜索', 'Change PDF search')} onClick={showFind} />
@@ -1397,10 +1406,11 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
       </div>
       {info.extractAllowed && (!text.pending && !text.value?.sourceText || recognition) && <div className="inspector-group ocr-actions">
         <div className="group-label">{t('识别扫描文字', 'Text recognition')}</div>
-        {recognition ? <div className="scan-progress"><Loader max={1} phase={recognition.status}
+        {recognition ? <div className="scan-progress"><RecognitionLoader ocrLoad={recognition.ocrLoad} max={1} phase={recognition.status}
           value={recognition.status === 'recognizing text' ? recognition.progress : undefined}
           progressLabel={t('识别进度', 'Recognition progress')}>
-          {t(`正在识别第 ${recognition.page} 页`, `Page ${recognition.page} · ${recognition.status}`)}</Loader>
+          {recognition.status === 'preparing' ? t('正在准备识别…', 'Preparing recognition…') :
+            t(`正在识别第 ${recognition.page} 页`, `Page ${recognition.page} · ${recognition.status}`)}</RecognitionLoader>
           <IconButton icon={X} label={t('取消识别', 'Cancel recognition')} onClick={() => ocrController.current?.abort()} />
         </div> : <>
           <OcrLanguage value={language} change={setLanguage} />

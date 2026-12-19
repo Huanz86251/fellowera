@@ -1555,6 +1555,7 @@ test('cancels OCR on a phone, then converts a scanned grid and retains an unread
   try {
     await button(dialog, 'Convert and preview').click();
     await requestStarted;
+    await expect(dialog.locator('.download-file')).toContainText('eng.traineddata.gz');
     await button(dialog, 'Cancel').click();
     await expect(button(dialog, 'Convert and preview')).toBeEnabled();
     await expect.poll(() => page.workers().some((worker) => /\/engines\/ocr\/worker/.test(worker.url()))).toBe(false);

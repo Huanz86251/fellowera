@@ -1,5 +1,6 @@
 import { BlobReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js';
 import { createPandocInstance } from 'strata-pandoc-core';
+import { observeRuntimeTransfer } from './runtimeTransfer.js';
 import { isImageAsset } from './authoring.js';
 import { wordManuscriptLimit } from './wordManuscriptFormat.js';
 import { applyWordTableMetadata, readWordTableMetadata } from './wordTableMetadata.js';
@@ -36,11 +37,13 @@ async function inspectWordArchive(file) {
   } finally { await zip.close(); }
 }
 
-async function wordConverter(address, reload) {
+async function wordConverter(address, reload, progress) {
   try {
     const response = await fetch(address, { cache: reload ? 'reload' : 'default' });
     if (!response.ok || !response.body) throw new Error('The Word reader is unavailable.');
-    const binary = await response.blob();
+    const binary = await observeRuntimeTransfer(response, (transfer, complete) => {
+      progress('reader', complete ? undefined : transfer);
+    }).blob();
     const prefix = new Uint8Array(await binary.slice(0, 4).arrayBuffer());
     let bytes;
     if (prefix[0] === 0x1f && prefix[1] === 0x8b && prefix[2] === 8) {
@@ -62,8 +65,8 @@ async function readWord({ bytes, runtime, reload }, progress) {
   }
   const file = new Blob([bytes]);
   const tableMetadata = await inspectWordArchive(file);
-  progress('reader');
-  const { convert } = await wordConverter(runtime, reload);
+  progress('reader', { value: 0 });
+  const { convert } = await wordConverter(runtime, reload, progress);
   progress('structure');
   const media = Object.create(null);
   const reports = new Set();
@@ -110,7 +113,7 @@ function wordReviewNeedsVersions(value) {
 self.addEventListener('message', async ({ data: { id, action, payload } }) => {
   try {
     if (action !== 'read') throw new Error('Unknown Word manuscript operation.');
-    const value = await readWord(payload, (phase) => self.postMessage({ id, progress: { phase } }));
+    const value = await readWord(payload, (phase, transfer) => self.postMessage({ id, progress: { phase, transfer } }));
     self.postMessage({ id, value }, Object.values(value.media).map((image) => image.buffer));
   } catch (error) {
     self.postMessage({ id, error: { name: error.name, message: error.message } });

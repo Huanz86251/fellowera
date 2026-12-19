@@ -244,7 +244,10 @@ export async function ruledMergeControlsPdf() {
 }
 
 export async function scanTablePdf(page) {
-  const png = await page.evaluate(() => {
+  const png = await page.evaluate(async () => {
+    // Pin the glyphs in A117. Some Linux Arial substitutes look like All7 to OCR.
+    const font = new FontFace('ScanTableFixture', 'url(' + new URL('engines/pdf-edit/NotoSans-Regular.ttf', document.baseURI) + ')');
+    document.fonts.add(await font.load());
     const canvas = document.createElement('canvas');
     canvas.width = 1050;
     canvas.height = 1250;
@@ -262,7 +265,7 @@ export async function scanTablePdf(page) {
       context.beginPath(); context.moveTo(x[0], top); context.lineTo(x.at(-1), top); context.stroke();
     }
     context.fillStyle = '#111';
-    context.font = '42px Arial';
+    context.font = '42px ScanTableFixture';
     const rows = [['Code', 'Product', 'Count'], ['A117', 'Valve housing', '23'], ['B204', 'Service seal', '16']];
     rows.forEach((row, index) => row.forEach((value, col) => context.fillText(value, x[col] + 29, y[index] + 67)));
     return canvas.toDataURL('image/png').split(',')[1];

@@ -9,6 +9,7 @@ import { SourceLocationDisclosure } from './SourceExcerpt.jsx';
 import { reviewWordTrial } from './wordManuscriptTrial.js';
 import { usePreparedTrial } from './usePreparedTrial.js';
 import { wordDestinations, wordManuscriptPlan, wordReview, wordSections } from './wordManuscript.js';
+import { TransferDetails } from './TransferDetails.jsx';
 import { loadWordManuscript } from './wordManuscriptClient.js';
 import { WordTrialDiagnostic } from './WordTrialDiagnostic.jsx';
 
@@ -180,8 +181,8 @@ export function WordManuscriptDialog({ initial, preferredPath, opened, project, 
     const request = new AbortController();
     active.current = request;
     try {
-      const imported = await loadWordManuscript(file, request.signal, ({ phase }) => {
-        if (!request.signal.aborted) setIntake({ file, phase });
+      const imported = await loadWordManuscript(file, request.signal, ({ phase, transfer }) => {
+        if (!request.signal.aborted) setIntake({ file, phase, transfer });
       }, reload);
       if (request.signal.aborted) return;
       const review = wordReview(imported.review);
@@ -335,7 +336,10 @@ export function WordManuscriptDialog({ initial, preferredPath, opened, project, 
           </Button>
           {intake && <span title={intake.file.name}>{intake.file.name}</span>}
         </div>
-        {intake?.phase && <div role="status"><Loader>{phase[intake.phase]}</Loader></div>}
+        {intake?.phase && <div>
+          <Loader phase={intake.phase} {...intake.transfer}>{phase[intake.phase]}</Loader>
+          {intake.transfer && <TransferDetails progress={{ ...intake.transfer, assetNames: ['pandoc.wasm.gz'] }} />}
+        </div>}
         {readError && <div role="alert" className="latex-word-read-error">
           <p className="error-text">{readError}</p>
           {intake.failure.name !== 'InvalidWordFile' && <Button onClick={() => read(intake.file, intake.failure.name === 'RuntimeUnavailable')}>{t('重试读取', 'Retry reading')}</Button>}

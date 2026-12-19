@@ -130,7 +130,9 @@ test('opens the editor while a cold runtime download advances past twenty second
   await network.send('Network.enable');
   await network.send('Network.setCacheDisabled', { cacheDisabled: true });
   await network.send('Network.setBypassServiceWorker', { bypass: true });
-  const asset = /\/assets\/embedpdf-[\w-]+\.wasm$/u;
+  // Exercise the original-size fallback even when the production build also ships gzip.
+  await page.route(/\/assets\/embedpdf-[\w-]+\.wasm\.gz$/u, route => route.abort());
+  const asset = /\/(?:assets\/embedpdf-[\w-]+|node_modules\/@embedpdf\/engine-runtime-wasm32\/lib\/embedpdf)\.wasm$/u;
   let runtime;
   const chunks = [];
   network.on('Network.requestWillBeSent', ({ request, requestId }) => {
@@ -140,11 +142,15 @@ test('opens the editor while a cold runtime download advances past twenty second
     if (requestId === runtime && dataLength > 0) chunks.push(timestamp);
   });
   try {
-    await network.send('Network.emulateNetworkConditionsByRule', { matchedNetworkConditions: [{
-      urlPattern: new URL('./assets/embedpdf-*.wasm', page.url()).href,
-      latency: 80, downloadThroughput: 375_000, uploadThroughput: -1,
-    }] });
+    const paths = ['./assets/embedpdf-*.wasm', './node_modules/@embedpdf/engine-runtime-wasm32/lib/embedpdf.wasm?no-inline'];
+    await network.send('Network.emulateNetworkConditionsByRule', { matchedNetworkConditions: paths.map(path => ({
+      urlPattern: new URL(path, page.url()).href, latency: 80, downloadThroughput: 375_000, uploadThroughput: -1,
+    })) });
     await button(page, 'Edit PDF').click();
+    const notice = page.getByRole('complementary', { name: 'Open PDF editor', exact: true });
+    await expect(notice.locator('.download-file')).toHaveText(/Downloading .*embedpdf(?:-[\w-]+)?\.wasm/u, { timeout: 10_000 });
+    await expect(notice.locator('.download-bytes')).toHaveText(/\d.* \/ \d+(?:\.\d+)? MB/u);
+    await expect(notice.getByRole('progressbar')).toHaveAttribute('aria-valuetext', /%.*remaining/u);
     const readerRetry = retryEditor(page);
     const preview = editSheet(page).locator('img').first();
     await expect(readerRetry.or(preview).first()).toBeVisible({ timeout: 45_000 });
@@ -158,7 +164,7 @@ test('opens the editor while a cold runtime download advances past twenty second
 });
 
 test('names the PDF editing engine while it loads in French', async ({ page }, proof) => {
-  const runtime = /\/(?:assets\/embedpdf-[\w-]+|node_modules\/@embedpdf\/engine-runtime-wasm32\/lib\/embedpdf)\.wasm(?:\?|$)/u;
+  const runtime = /\/(?:assets\/embedpdf-[\w-]+|node_modules\/@embedpdf\/engine-runtime-wasm32\/lib\/embedpdf)\.wasm(?:\.gz)?(?:\?|$)/u;
   const engineRequest = (request) => runtime.test(request.url()) && request.resourceType() === 'fetch';
   const release = Promise.withResolvers();
   await page.route(runtime, async (route) => {
@@ -173,6 +179,9 @@ test('names the PDF editing engine while it loads in French', async ({ page }, p
     const notice = page.getByRole('complementary', { name: 'Ouvrir l’éditeur PDF', exact: true });
     const caption = 'Chargement du moteur d’édition PDF…';
     await expect(notice.getByRole('status')).toHaveText(caption);
+    const runtimeName = new URL(request.url()).pathname.split('/').pop();
+    await expect(notice.locator('.download-file')).toContainText(runtimeName);
+    await expect(notice.locator('.download-file')).not.toContainText('runtime-fr.pdf');
     const progress = notice.getByRole('progressbar', { name: caption });
     await expect(progress).toHaveAttribute('aria-valuetext', /^Temps écoulé \d+\s*s$/u);
     const firstElapsed = await progress.getAttribute('aria-valuetext');
@@ -185,7 +194,7 @@ test('names the PDF editing engine while it loads in French', async ({ page }, p
     }) });
     await expect(page.locator('.pdf-sheet canvas').first()).toBeVisible();
     release.resolve();
-    await expect(editSheet(page).locator('img').first()).toBeVisible();
+    await expect(editSheet(page).locator('img').first()).toBeVisible({ timeout: 15_000 });
     await expect(notice).toBeHidden();
     await button(page, 'Revenir à la lecture').click();
     await expect(button(page, 'Aller à la page')).toHaveAttribute('data-page-count', '2 / 3');
@@ -295,9 +304,16 @@ test('retires the editor worker when canceling after a PDF has opened', async ({
 
 test('keeps PDF open progress continuous and the reader steady during editor startup', async ({ page }) => {
   const worker = /\/assets\/pdf\.worker-[\w-]+\.m?js(?:\?|$)/u;
-  const runtime = /\/assets\/embedpdf-[\w-]+\.wasm(?:\?|$)/u;
+  const runtime = /\/assets\/embedpdf-[\w-]+\.wasm(?:\.gz)?(?:\?|$)/u;
   const finishReader = Promise.withResolvers(), finishRuntime = Promise.withResolvers();
-  await page.route(worker, async (route) => { await finishReader.promise; await route.continue().catch(() => {}); });
+  // The reader can preload its script while the file stream is still held.
+  // Capture the first matching request even when it precedes the phase change.
+  const readerStarted = Promise.withResolvers();
+  await page.route(worker, async (route) => {
+    readerStarted.resolve();
+    await finishReader.promise;
+    await route.continue().catch(() => {});
+  });
   await page.route(runtime, async (route) => { await finishRuntime.promise; await route.continue().catch(() => {}); });
   await page.addInitScript(() => {
     const stream = File.prototype.stream;
@@ -320,7 +336,7 @@ test('keeps PDF open progress continuous and the reader steady during editor sta
     await expect(intake.getByRole('status')).toHaveText('Reading the PDF…');
     await expect(progress).toHaveAttribute('aria-valuetext', /Elapsed 1/u);
     await progress.evaluate((node) => { window.openingMeter = node; });
-    await Promise.all([page.waitForRequest(worker), page.evaluate(() => window.openingTraceReleases['Opening trace.pdf']())]);
+    await Promise.all([readerStarted.promise, page.evaluate(() => window.openingTraceReleases['Opening trace.pdf']())]);
     await expect(intake.getByRole('status')).toHaveText('Opening document');
     expect(await progress.evaluate((node) => node === window.openingMeter)).toBe(true);
     await expect(progress).toHaveAttribute('aria-valuetext', /^Elapsed [1-9]/u);

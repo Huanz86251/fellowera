@@ -1,3 +1,4 @@
+import { RecognitionLoader } from './RecognitionLoader.jsx';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowDownUp, FileText, GitCompareArrows, Upload } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -246,7 +247,7 @@ export function RevisionDialog({ source, filename, loadFile, earlierFile, revise
       </div>
     </>}
     {progress && <div className="revision-progress">
-      <Loader value={progress.current} max={progress.total} phase={progress.stage === 'ocr' ? 'read' : progress.stage}
+      <RecognitionLoader ocrLoad={progress.ocrLoad} value={progress.current} max={progress.total} phase={progress.stage === 'ocr' ? 'read' : progress.stage}
         progressLabel={progress.total > 0 && (progress.stage === 'read' || progress.stage === 'ocr')
           ? t('已处理页数', 'Pages processed') : undefined}>
         {progress.stage === 'read' ? t('正在读取页面…', 'Reading pages…') :
@@ -257,7 +258,7 @@ export function RevisionDialog({ source, filename, loadFile, earlierFile, revise
         progress.stage === 'align' ? (options.continuousText ? t('正在匹配页面并比较正文…', 'Matching pages and comparing wording…') :
           t('正在配对…', 'Matching pages…')) :
           progress.stage === 'report' ? t('正在生成报告…', 'Creating report…') :
-          progress.stage === 'adjust' ? t('正在更新配对…', 'Updating pairing…') : t('正在检查页面外观…', 'Checking appearance…')}</Loader>
+          progress.stage === 'adjust' ? t('正在更新配对…', 'Updating pairing…') : t('正在检查页面外观…', 'Checking appearance…')}</RecognitionLoader>
       {progress.total > 0 && <bdi dir="ltr">{formatNumber(progress.current)} / {formatNumber(progress.total)}</bdi>}
       {progress.stage === 'report' && <Button onClick={() => operation.current?.abort()}>{t('取消导出', 'Cancel export')}</Button>}
     </div>}

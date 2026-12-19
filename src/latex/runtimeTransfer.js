@@ -1,3 +1,7 @@
+export function busyTexTransfer(detail = { value: 0 }) {
+  return { ...detail, assetNames: [detail.name === 'BusyTeX' ? 'busytex.wasm.gz' : 'busytex.wasm'] };
+}
+
 export function observeRuntimeTransfer(response, onProgress) {
   if (!onProgress || !response.body) return response;
   const encoding = response.headers.get('Content-Encoding')?.trim().toLowerCase();

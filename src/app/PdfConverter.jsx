@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, CheckCircle, ExternalLink, FileUp, FileText, X } from 'lucide-react';
-import { Button, IconButton, Segmented, sizeLabel, useBlobUrl } from '../shared/ui.jsx';
+import { DownloadProgress } from '../shared/DownloadProgress.jsx';
+import { Button, WaitProgress, IconButton, Segmented, sizeLabel, useBlobUrl } from '../shared/ui.jsx';
 import { downloadBlob, fitSuggestedFilename, withCleanFilename } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
 import './pdf-converter.css';
@@ -21,15 +22,19 @@ function issueText(code, office, t) {
 
 function Status({ progress }) {
   const { t, formatNumber } = useLanguage();
+  const [startedAt] = useState(() => performance.now());
   const { phase, done, total } = progress;
   const label = phase === 'download' ? t('正在下载 LibreOffice 和字体…', 'Downloading LibreOffice and fonts…') :
+    phase === 'load' ? t('正在加载转换器…', 'Loading converter…') :
     phase === 'start' ? t('正在启动 LibreOffice…', 'Starting LibreOffice…') :
     phase === 'render' ? t('第 {done} 页，共 {total} 页', 'Page {done} of {total}', {
       done: formatNumber(Math.min(done + 1, total)), total: formatNumber(total),
     }) : t('正在转换…', 'Converting…');
   return <div className="pdf-converter-status">
-    <span role="status">{label}</span>
-    <progress aria-label={label} max={total} value={done} />
+    {phase === 'download' ? <DownloadProgress label={label} progress={progress} startedAt={startedAt} /> : <>
+      <span role="status">{label}</span>
+      <WaitProgress label={label} phase={phase} startedAt={startedAt} value={done} max={total} />
+    </>}
   </div>;
 }
 
@@ -85,7 +90,7 @@ export default function PdfConverter({ input }) {
     const { signal } = controller;
     operation.current = controller;
     const report = next => { if (!signal.aborted) setProgress(next); };
-    report({ phase: 'convert' });
+    report({ phase: 'load' });
     let loaded = false;
     try {
       const engine = office ? await import('./office/convert-office.js') : await import('../pdf/archive/archive.js');

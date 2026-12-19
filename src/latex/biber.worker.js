@@ -26,7 +26,7 @@ async function buildBibliography({ base, control, main, files }, log, report) {
     const now = performance.now();
     if (now - reported >= 100) {
       reported = now;
-      report('bibliography-assets', { value, max });
+      report('bibliography-assets', { value, max, assetNames: ['biber.data'] });
     }
   }
 

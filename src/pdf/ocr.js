@@ -1,4 +1,6 @@
+import { createTransfer } from '../shared/download-progress.js';
 import { ocrSelection } from './ocr-languages.js';
+import { ocrModelBytes } from './ocr-model-sizes.js';
 
 export const recognitionAssets = (base = document.baseURI) => new URL('engines/ocr/', base).href;
 export const recognitionRasterLimits = Object.freeze({ pixels: 6_000_000, edge: 4096 });
@@ -50,8 +52,8 @@ export function scanWords(blocks, area, scale, inspect) {
 // Fetch the selected compressed models alongside worker initialization.
 // The versioned cache contains model data only. Browsers that do not
 // expose Cache Storage still use the same local model request.
-async function recognitionModel(code, assets, signal) {
-  const url = new URL(code + '.traineddata.gz', assets).href;
+async function recognitionModel({ code, name }, assets, signal, transfer) {
+  const url = new URL(name, assets).href;
   let cache;
   let cached;
   try {
@@ -59,9 +61,13 @@ async function recognitionModel(code, assets, signal) {
     cached = await cache?.match(url);
   } catch { /* Storage can be unavailable in private browsing. */ }
   signal.throwIfAborted();
+  transfer.start(name, Boolean(cached));
   const response = cached ?? await fetch(url, { signal });
   if (!response.ok) throw new Error('The recognition language could not load.');
-  const data = new Uint8Array(await response.arrayBuffer());
+  const stream = transfer.stream(name, response, Boolean(cached));
+  const data = new Uint8Array(await new Response(stream).arrayBuffer());
+  signal.throwIfAborted();
+  transfer.finish(name);
   return { code, data, cache, url, cached: Boolean(cached) };
 }
 
@@ -90,14 +96,14 @@ export async function openRecognition(language, assets, signal, onLoad = () => {
   signal.addEventListener('abort', close, { once: true });
   worker.onmessage = ({ data }) => {
     if (!waiting || data.jobId !== waiting.jobId) return;
-    if (data.status === 'progress') { waiting.progress(data.data); return; }
+    if (data.status === 'progress') { waiting.progress?.(data.data); return; }
     const task = waiting;
     waiting = undefined;
     if (data.status === 'reject') task.reject(new Error(String(data.data)));
     if (data.status === 'resolve') task.resolve(data.data);
   };
   worker.onerror = (event) => waiting?.reject(new Error(event.message || 'The recognition worker could not load.'));
-  function run(action, payload, transfer = [], progress = onLoad) {
+  function run(action, payload, transfer = [], progress) {
     signal.throwIfAborted();
     if (closed || waiting) throw new Error('The recognition worker is unavailable.');
     return new Promise((resolve, reject) => {
@@ -108,8 +114,16 @@ export async function openRecognition(language, assets, signal, onLoad = () => {
   }
   let models;
   try {
+    // The worker selects its own SIMD build in parallel. Its startup is
+    // indeterminate. Only count bytes read from the selected language files.
+    const files = codes.map(code => ({ code, name: code + '.traineddata.gz', bytes: ocrModelBytes[code] }));
+    const report = update => { if (!closed) onLoad(update); };
+    const transfer = createTransfer(files, report);
     [models] = await Promise.all([
-      Promise.all(codes.map((code) => recognitionModel(code, assets, loading.signal))),
+      Promise.all(files.map(file => recognitionModel(file, assets, loading.signal, transfer))).then(result => {
+        report({ phase: 'start' });
+        return result;
+      }),
       run('load', { options: { lstmOnly: true, corePath: assets, logging: false } }),
     ]);
     const packages = models.map(({ code, data }) => ({ code, data }));
@@ -124,6 +138,8 @@ export async function openRecognition(language, assets, signal, onLoad = () => {
       if (cached) void cache.delete(url).catch(() => {});
     }
     throw error;
+  } finally {
+    if (!signal.aborted) onLoad(null);
   }
   async function read(image, { output = { text: true }, options = {}, progress } = {}) {
     // Automatic segmentation can omit isolated Arabic lines. Preserve
@@ -143,14 +159,14 @@ export async function openRecognition(language, assets, signal, onLoad = () => {
       signal.throwIfAborted();
       if (closed) throw new Error('The recognition worker is unavailable.');
       if (langs === 'eng') return read(image, options);
-      english ??= openRecognition('eng', assets, signal);
+      english ??= openRecognition('eng', assets, signal, onLoad);
       return (await english).read(image, options);
     },
   };
 }
 
 export async function recognizeImage(image, language, assets, onProgress, signal) {
-  const recognition = await openRecognition(language, assets, signal, onProgress);
+  const recognition = await openRecognition(language, assets, signal, ocrLoad => onProgress?.({ status: 'preparing', ocrLoad }));
   try { return (await recognition.read(image, { progress: onProgress })).text.trim(); }
   finally { recognition.close(); }
 }

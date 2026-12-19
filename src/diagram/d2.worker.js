@@ -56,6 +56,7 @@ async function layout(compiler, { source, available, limit, insert }, objectsRea
 // The pinned browser wrapper selects its browser worker messaging branch through window.
 self.window = self;
 self.onmessage = async ({ data: { id, payload } }) => {
+  self.postMessage({ id, progress: { phase: 'layout' } });
   const compiler = new D2();
   let value;
   try { value = await layout(compiler, payload, () => self.postMessage({ id, progress: { phase: 'objects' } })); }

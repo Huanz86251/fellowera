@@ -107,8 +107,10 @@ export function comparePdfRevisions(earlier, revised, selection, options, signal
     };
     let recognition;
     const forSide = (side) => options.text && options.ocr && (async (page, number) => {
-      progress({ stage: 'ocr', side, page: number, current: read, total });
-      recognition ??= openRecognition(options.ocr.language, recognitionAssets(), signal);
+      const reading = { stage: 'ocr', side, page: number, current: read, total };
+      progress(reading);
+      recognition ??= openRecognition(options.ocr.language, recognitionAssets(), signal,
+        ocrLoad => progress({ ...reading, ocrLoad }));
       const engine = await recognition;
       const { blob } = await recognitionRaster(page, canvas, signal);
       return engine.read(await blob.arrayBuffer());

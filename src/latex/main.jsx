@@ -6,6 +6,7 @@ import { AccountBackupLoader } from '../app/WorkspaceAccount.jsx';
 import { publicAccountEnabled } from '../app/workspaceAccount.js';
 import { publicLatexLocale, rememberedWebLanguage, rememberWebLanguageChoice, webLocale } from '../app/web-locales.js';
 import { ActionTooltipProvider } from '../shared/ActionTooltip.jsx';
+import { AssetActivity } from '../shared/AssetActivity.jsx';
 import { LanguageProvider } from '../shared/locale.jsx';
 import { SiteRecoveryNotice } from '../shared/SiteRecoveryNotice.jsx';
 import { siteBrand } from '../shared/site-name.js';
@@ -113,6 +114,7 @@ function App({ initialLocale, initialCopy, initialFailure }) {
         </SourceEditorDarkMode.Provider>
       </LatexLanguageFailure.Provider>
     </ActionTooltipProvider>
+    <AssetActivity />
     <SiteRecoveryNotice />
   </LanguageProvider>;
 }

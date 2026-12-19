@@ -25,10 +25,3 @@ export function describeD2(t, { nodeCount, tableCount, fieldCount, edgeCount }) 
     nodeCount + ' 个节点 · ' + edgeCount + ' 条连线', nodeCount + (nodeCount === 1 ? ' node' : ' nodes') +
       ' · ' + edgeCount + (edgeCount === 1 ? ' connector' : ' connectors'));
 }
-
-export function describeD2Progress(t, phase) {
-  if (phase === 'layout') return t('正在启动本地 D2 引擎并排版…', 'Starting the local D2 engine and laying out the drawing…');
-  if (phase === 'objects') return t('正在准备可编辑图稿…', 'Preparing the editable drawing…');
-  if (phase === 'preview') return t('正在本机准备预览…', 'Preparing the preview on this device…');
-  return t('正在本地读取图稿…', 'Reading the drawing locally…');
-}

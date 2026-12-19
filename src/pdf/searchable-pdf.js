@@ -94,6 +94,7 @@ export async function makeSearchablePdf({ file, reader, selected, language, tota
     const pages = [];
     const total = selected.length;
     let retainedWords = 0;
+    let currentArea;
     async function recognizePage(page) {
       let source;
       try {
@@ -112,8 +113,11 @@ export async function makeSearchablePdf({ file, reader, selected, language, tota
         let confidence = 100;
         let failed = false;
         for (const [index, area] of plan.areas.entries()) {
-          const report = (fraction) => progress({ phase: 'recognize', page, done: pages.length, total,
-            area: index + 1, areas: plan.areas.length, fraction: (index + fraction) / plan.areas.length });
+          const report = fraction => {
+            currentArea = { phase: 'recognize', page, done: pages.length, total,
+              area: index + 1, areas: plan.areas.length, fraction: (index + fraction) / plan.areas.length };
+            progress(currentArea);
+          };
           report(0);
           let input;
           try {
@@ -124,7 +128,8 @@ export async function makeSearchablePdf({ file, reader, selected, language, tota
             failed = true;
             continue;
           }
-          recognition ??= await openRecognition(language, recognitionAssets(), signal);
+          recognition ??= await openRecognition(language, recognitionAssets(), signal,
+            ocrLoad => progress({ ...currentArea, ocrLoad }));
           let result = await recognizeTextLayer(recognition, input.blob, {
             blocks: true, segmentation: plan.mixed ? '11' : '3',
             progress: (update) => { if (update.status === 'recognizing text') report(update.progress); },

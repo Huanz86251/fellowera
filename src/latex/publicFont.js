@@ -214,14 +214,16 @@ function fontTransfer(downloads, signal, onProgress, name = 'fonts') {
   let value = 0;
   let reportedValue = 0;
   let reportedAt = performance.now();
-  let verified = 0;
+  const pending = new Set(downloads);
   let attempt = 1;
   let active = true;
   function report(downloadComplete) {
     if (!active || signal?.aborted) return;
     reportedValue = value;
     reportedAt = performance.now();
-    onProgress({ name: attempt === 1 ? name : name + '-' + attempt, value, max, downloadComplete });
+    const assetNames = Array.from(pending, plan => plan.asset.source.split('/').at(-1));
+    onProgress({ name: attempt === 1 ? name : name + '-' + attempt, value, max, downloadComplete,
+      ...(!downloadComplete && { assetNames }) });
   }
   report(false);
   return {
@@ -236,8 +238,9 @@ function fontTransfer(downloads, signal, onProgress, name = 'fonts') {
       attempt++;
       report(false);
     },
-    verified() {
-      if (++verified === downloads.length) report(true);
+    verified(plan) {
+      pending.delete(plan);
+      report(!pending.size);
     },
     stop() { active = false; },
   };
@@ -256,7 +259,7 @@ async function downloadPinnedFont(plan, signal, transfer) {
     transfer?.retry(plan);
     bytes = await read('reload');
   }
-  transfer?.verified();
+  transfer?.verified(plan);
   signal?.throwIfAborted();
   if (store) {
     try { await waitForFont(putPublicFont(store, url, asset, bytes), signal); }
@@ -310,7 +313,7 @@ export async function materializeRecoveryPublicFont(project, { workbenchOrigin, 
       const { url, asset } = plan;
       const receive = transfer && (received => transfer.receive(plan, received));
       const bytes = await readAsset(url, asset, signal, undefined, { request, recovery: true, receive });
-      transfer?.verified();
+      transfer?.verified(plan);
       return [asset.path, bytes];
     }));
     return { ...project, files: { ...project.files, ...Object.fromEntries(files) } };

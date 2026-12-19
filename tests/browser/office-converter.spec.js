@@ -176,3 +176,53 @@ test('rejects invalid files before downloading the engine and allows cancellatio
   await expect(pane.getByRole('progressbar')).toHaveCount(0);
   expect(unexpected).toEqual([]);
 });
+
+test('keeps one readable download meter while Office assets are pending and resets it on cancel', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const { pane, unexpected } = await openOffice(page, baseURL);
+  await choose(page, pane, await report());
+  const held = new Set();
+  const release = Promise.withResolvers();
+  const origin = new URL(baseURL).origin;
+  // Stall only same-origin runtime GETs. Anything else still goes through the privacy guard.
+  await page.route(url => url.origin === origin && !url.search &&
+    (runtime(url) || url.pathname.startsWith('/engines/pdf-edit/')), async route => {
+    const request = route.request();
+    if (request.method() !== 'GET' || request.postData() || /private-|Orchard|Garden/.test(request.url())) return route.fallback();
+    held.add(new URL(request.url()).pathname.split('/').pop());
+    await release.promise;
+    await route.abort();
+  });
+  try {
+    const changes = await pane.evaluateHandle(root => {
+      const labels = [];
+      const observer = new MutationObserver(() => {
+        const text = root.querySelector('.download-file')?.textContent;
+        if (text && text !== labels.at(-1)?.text) labels.push({ text, time: performance.now() });
+      });
+      observer.observe(root, { childList: true, subtree: true, characterData: true });
+      return { labels, observer };
+    });
+    await button(pane, 'Convert to PDF').click();
+    const meter = pane.getByRole('progressbar');
+    const name = pane.locator('.download-file');
+    await expect.poll(() => held.size).toBeGreaterThan(1);
+    await expect(meter).toHaveCount(1);
+    await expect(name).toBeVisible();
+    await expect(pane.locator('.download-bytes')).toHaveText(/^0 MB \/ \d+(?:\.\d+)? MB$/);
+    await expect(meter).toHaveAttribute('aria-valuetext', /Elapsed [1-9]/);
+    await expect(pane.getByText(/^Elapsed [2-9]/)).toBeVisible();
+    const labels = await changes.evaluate(({ labels, observer }) => { observer.disconnect(); return labels; });
+    expect(labels.length).toBeGreaterThan(0);
+    for (const [index, { text, time }] of labels.entries()) {
+      expect([...held].some(file => text.includes(file)), text).toBe(true);
+      if (index) expect(time - labels[index - 1].time).toBeGreaterThanOrEqual(1900);
+    }
+    expect(await pane.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+    await button(pane, 'Cancel').click();
+    await expect(meter).toHaveCount(0);
+    await expect(name).toHaveCount(0);
+    await expect(button(pane, 'Convert to PDF')).toBeEnabled();
+    expect(unexpected).toEqual([]);
+  } finally { release.resolve(); }
+});

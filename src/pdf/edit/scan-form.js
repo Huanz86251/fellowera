@@ -110,8 +110,10 @@ export async function scanForm({ doc, pages, currentForm, pdf, language, signal,
         const geometry = await worker.call('detect', { blob: picture.blob, scale });
         if (!hints.words.length && geometry.length && !ocrFailed && language) {
           try {
-            progress({ scanned, total: pages.length, page: page.index + 1, recognizing: true });
-            recognition ??= await openRecognition(language, recognitionAssets(), signal);
+            const reading = { scanned, total: pages.length, page: page.index + 1, recognizing: true };
+            progress(reading);
+            recognition ??= await openRecognition(language, recognitionAssets(), signal,
+              ocrLoad => progress({ ...reading, ocrLoad }));
             const result = await recognition.read(await picture.blob.arrayBuffer(), { output: { blocks: true }, options: { tessedit_pageseg_mode: '11' } });
             hints.words = recognizedHints(result.blocks);
             scans++;

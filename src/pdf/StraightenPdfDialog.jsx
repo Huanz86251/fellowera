@@ -1,3 +1,4 @@
+import { RecognitionLoader } from './RecognitionLoader.jsx';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, RotateCcw, ScanLine } from 'lucide-react';
 import { saveCopy } from '../shared/io.js';
@@ -169,6 +170,7 @@ function ScanCorrectionWorkspace({ input, source, reader, filename, page, pages,
     invalidate();
     return operate('detect', (signal) => detectScanAngles(opened, eligible.map(({ page }) => page), signal, (result) => {
       if (signal.aborted) return;
+      if (result.page === undefined) { setProgress({ ...result, phase: 'detect' }); return; }
       if (result.angle !== null) setAngles((previous) => new Map(previous).set(result.page, result.angle));
       setDetected((previous) => new Map(previous).set(result.page, result.angle === null ? 'uncertain' : result.angle ? 'suggested' : 'level'));
       setProgress({ ...result, phase: 'detect' });
@@ -281,10 +283,10 @@ function ScanCorrectionWorkspace({ input, source, reader, filename, page, pages,
       }}>{t('继续调整角度', 'Continue adjusting angles')}</Button>}
     </>}
     {progress && <div className="scan-correction-progress">
-      <Loader value={progress.done} max={progress.total} phase={progress.phase}>{progress.phase === 'detect' ?
+      <RecognitionLoader ocrLoad={progress.ocrLoad} value={progress.done} max={progress.total} phase={progress.phase}>{progress.phase === 'detect' ?
         t('正在估算扫描角度… {done} / {total}', 'Estimating scan angles… {done} of {total}', {
           done: formatNumber(progress.done), total: formatNumber(progress.total),
-        }) : t('正在生成校正副本…', 'Preparing the straightened copy…')}</Loader>
+        }) : t('正在生成校正副本…', 'Preparing the straightened copy…')}</RecognitionLoader>
       <Button onClick={() => task.current?.abort()}>{t('停止', 'Stop')}</Button></div>}
     <div className="dialog-actions">
       <Button onClick={close}>{t('关闭', 'Close')}</Button>

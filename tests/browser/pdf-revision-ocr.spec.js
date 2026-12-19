@@ -124,6 +124,7 @@ test('cancels during OCR model loading and retries recognition on a text-layer p
   try {
     await button(dialog, 'Compare versions').click();
     await requestStarted;
+    await expect(dialog.locator('.download-file')).toContainText('eng.traineddata.gz');
     expect(page.workers().some((worker) => ocrWorker.test(worker.url()))).toBe(true);
     await button(dialog, 'Cancel comparison').click();
     await expect(button(dialog, 'Compare versions')).toBeEnabled();

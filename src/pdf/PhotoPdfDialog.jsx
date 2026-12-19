@@ -1,7 +1,8 @@
+import { RecognitionLoader } from './RecognitionLoader.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowDownToLine, ArrowUp, FileText, GripVertical, ImagePlus, Images, RotateCcw, X } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
-import { Button, Dialog, Empty, IconButton, Loader, number, sizeLabel, useBlobUrl, useFocusRequest } from '../shared/ui.jsx';
+import { Button, Dialog, Empty, IconButton, number, sizeLabel, useBlobUrl, useFocusRequest } from '../shared/ui.jsx';
 import { saveCopy } from '../shared/io.js';
 import { isPhotoInput, neutralPhotoSettings, photoInputAccept } from './edit/photo-settings.js';
 import { photoInputBytes } from './edit/photo-input.js';
@@ -176,22 +177,24 @@ export function PhotoPdfDialog({ initialFiles = [], active = true, close, open }
           {layout.paper === 'image' && <p className="muted">{t('用图片像素和 DPI 换算纸张尺寸；提高 DPI，纸张会变小。', 'Photo pixels and DPI set the paper size. A higher DPI makes a smaller page.')}</p>}
           {rows.some((row) => !row.split?.source.nativeBands && row.preview?.sourceWidth * row.preview?.sourceHeight > 10_000_000) && <p className="photo-pdf-notice">{t('大于 1,000 万像素的单页或已调整图片会缩小处理。按图片大小时，纸张仍按缩小前的尺寸换算。',
             'Single-page or adjusted images above 10 megapixels are resized. Image-size paper still uses their dimensions before resizing.')}</p>}
-          {result && <p className="muted">{result.name} · {sizeLabel(result.blob.size, locale)} · {number(result.pages)} {t('页', 'pages')}</p>}
+          {!busy && result && <p className="muted">{result.name} · {sizeLabel(result.blob.size, locale)} · {number(result.pages)} {t('页', result.pages === 1 ? 'page' : 'pages')}</p>}
         </section>
       </div>}
       {stale.size > 0 && <p className="photo-pdf-notice" role="status">{t('有图片需要复查分页，才能更新 PDF。', 'Review the changed photo breaks before updating the PDF.')}{' '}
         <Button disabled={busy} onClick={() => { setSelected(stale.values().next().value); setShowResult(false); }}>{t('查看待复查图片', 'Show photo needing review')}</Button></p>}
       {tooManyPages && <p role="alert" className="error-text">{t('一份照片 PDF 最多 300 页。请减少图片，或改用较高的纸张。', 'A photo PDF can have up to 300 pages. Use fewer photos or taller paper.')}</p>}
-      {outdated && <p className="photo-pdf-notice" role="status">{t('设置或顺序已改变。更新 PDF 后才会包含这些调整；之前的 PDF 仍可下载。', 'Settings or order changed. Update the PDF to include them; the previous PDF is still downloadable.')}</p>}
+      {!busy && outdated && <p className="photo-pdf-notice" role="status">{t('设置或顺序已改变。更新 PDF 后才会包含这些调整；之前的 PDF 仍可下载。', 'Settings or order changed. Update the PDF to include them; the previous PDF is still downloadable.')}</p>}
       {error && <p className="error-text photo-pdf-error" role="alert">{error}</p>}
       {notice && <p role="status" className="photo-pdf-notice">{notice}</p>}
       {busy && <div className="photo-pdf-progress">
-        <Loader value={finalizing ? undefined : (progress?.done ?? 0) + (progress?.fraction ?? 0)}
+        <RecognitionLoader ocrLoad={progress?.ocrLoad} value={finalizing ? undefined : (progress?.done ?? 0) + (progress?.fraction ?? 0)}
           max={progress?.total ?? pageCount} phase={finalizing ? progress.phase : 'pages'}
-          progressLabel={t('照片处理进度', 'Photo processing progress')}>{progressLabel}</Loader>
+          progressLabel={t('照片处理进度', 'Photo processing progress')}>{progressLabel}</RecognitionLoader>
       </div>}
       <div className="dialog-actions"><Button onClick={close}>{t('关闭', 'Close')}</Button>
-        {rows.length > 0 && <span className="photo-pdf-count" aria-live="polite">{t(`预计 ${number(pageCount)} 页`, `${number(pageCount)} planned pages`)}</span>}
+        {rows.length > 0 && <span className="photo-pdf-count" aria-live="polite">
+          {pageCount === 1 ? t('预计 1 页', '1 planned page') : t(`预计 ${number(pageCount)} 页`, `${number(pageCount)} planned pages`)}
+        </span>}
         {!busy && result && <><Button icon={ArrowDownToLine} onClick={download}>{outdated ? t('下载之前的 PDF', 'Download previous PDF') : t('下载 PDF', 'Download PDF')}</Button>
           <Button icon={FileText} onClick={() => open(new File([result.blob], result.name, { type: 'application/pdf' }))}>{outdated ? t('打开之前的 PDF', 'Open previous PDF') : t('打开 PDF', 'Open PDF')}</Button></>}
         <Button variant={busy ? '' : 'primary'} icon={busy ? undefined : Images} disabled={!busy && (!canCreate || Boolean(result && !outdated))}

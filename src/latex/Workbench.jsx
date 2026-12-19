@@ -5,6 +5,8 @@ import { ArrowDownToLine, ArrowLeft, ArrowRight, Bold, BookMarked, BookOpen, Che
 import { webLocale } from '../app/web-locales.js';
 import { WorkspaceAccount } from '../app/WorkspaceAccount.jsx';
 import { isCompositionKey } from '../shared/keyboard.js';
+import { TransferDetails } from './TransferDetails.jsx';
+import { useActivityName } from '../shared/use-activity-name.js';
 import { useActionTooltip } from '../shared/ActionTooltip.jsx';
 import { Button, Dialog, IconButton, Loader, ResizeHandle, sizeLabel, Toast, useBlobUrl, useFocusRequest } from '../shared/ui.jsx';
 import { createFeatureLoader } from '../shared/feature-module.js';
@@ -4540,6 +4542,8 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
   const compileCopy = compileControlsCopy[webLocale(locale).id] ?? compileControlsCopy.en;
   const compileProgress = { phase: stageTask?.phase, value: stageTask?.value, max: stageTask?.max };
   const templateFontBytes = stageTask?.stage === 'font-assets' && detail?.name?.startsWith(chineseTemplateFontSubsetReference) && detail.max;
+  const packageName = useActivityName(stageTask?.stage === 'packages' && !detail?.catalogIndex && !detail?.switchingSource
+    ? (typeof detail === 'string' ? detail : detail?.name) ?? '' : '');
   const stage = stageTask?.stage === 'attachments' ? compileCopy.preparingAttachments
     : stageTask?.stage === 'font-assets' ? (templateFontBytes
     ? compileCopy.templateFontAssets.replace('{size}', sizeLabel(templateFontBytes, locale)) : compileCopy.fontAssets)
@@ -4549,8 +4553,8 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
     : stageTask?.stage === 'preview' ? t('正在准备 PDF 预览…', 'Preparing PDF preview…')
     : stageTask?.stage === 'packages' && detail?.switchingSource ? compilePackageSourceSwitchLabel(locale)
     : stageTask?.stage === 'packages' ? t('正在加载 TeX 包 {name}…', 'Loading TeX package {name}…', {
-      name: typeof detail === 'string' ? detail : stageTask?.max
-        ? detail.name + ' (' + sizeLabel(stageTask.max, locale) + ')' : detail?.name,
+      name: packageName === detail?.name && stageTask.max
+        ? packageName + ' (' + sizeLabel(stageTask.max, locale) + ')' : packageName,
     })
     : stageTask?.stage === 'companion' ? t('正在编译关联文档 ', 'Compiling companion document ') + stageTask.detail
     : stageTask?.stage === 'bibliography-assets' || stageTask?.stage === 'bibliography-preparing' ? compileCopy.bibliographyPreparing
@@ -4879,6 +4883,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       </div>
       {floatingCompileStatus && <div className="latex-compile-progress" data-source-compile-progress="">
         <Loader {...compileProgress}>{compileStage}</Loader>
+        <TransferDetails progress={stageTask} />
         {compile.manualQueued && <span data-compile-queued="" role="status">{compileCopy.pending}</span>}
       </div>}
     </header>
@@ -4901,6 +4906,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
         <Loader {...archiveProgress}>{archiveProgress.fileName
           ? t('下载文件', 'Download file') + ' · ' + archiveProgress.fileName
           : archiveProgress.phase === 'font-assets' ? compileCopy.fontAssets : t('正在打包项目…', 'Preparing project ZIP…')}</Loader>
+        <TransferDetails progress={archiveProgress} />
         <Button onClick={cancelArchive}>{t('取消', 'Cancel')}</Button>
       </>}
     </div>
@@ -5051,6 +5057,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
         </div>}
         {sourceCompileActive && <div className="latex-compile-progress latex-source-compile-progress" data-source-compile-progress="">
           <Loader {...compileProgress}>{compileStage}</Loader>
+          <TransferDetails progress={stageTask} />
           {compile.manualQueued && <span data-compile-queued="" role="status">{compileCopy.pending}</span>}
           <Button ref={sourceStopRef} icon={Square} className="latex-source-compile-stop"
             tooltip={t('停止', 'Stop')} onClick={compile.stopRequested}

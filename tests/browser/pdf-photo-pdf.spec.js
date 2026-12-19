@@ -359,8 +359,15 @@ test('stops and retries photo text recognition after a failed model at 390px wit
     await loading;
     await expect.poll(() => ocrWorkers(page).length).toBe(1);
     await expect(dialog.getByText('Loading local text recognition…', { exact: true })).toBeVisible();
+    await expect(dialog.locator('.download-file')).toContainText('eng.traineddata.gz');
+    await expect(dialog.locator('.download-bytes')).toHaveText('0 MB / 3 MB');
+    await expect(dialog.locator('.photo-pdf-count')).toHaveText('1 planned page');
+    await expect(dialog.getByText(/Settings or order changed/)).toHaveCount(0);
+    await expect(dialog.locator('.download-progress progress')).toHaveAttribute('value', '0');
+    expect(await dialog.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
     await button(dialog, 'Stop creating PDF').click();
     await expect(button(dialog, 'Update PDF')).toBeEnabled();
+    await expect(dialog.locator('.download-progress')).toHaveCount(0);
     await expect.poll(() => ocrWorkers(page).length).toBe(0);
   } finally { release(); await page.unroute(model); }
   await page.route('**/engines/ocr/worker.min.js', (route) => route.abort(), { times: 1 });
@@ -425,7 +432,10 @@ test('creates an ordered photo PDF with retained corrections, actual previews, U
   restoreReader = true;
   await button(dialog, 'Open PDF').click(); await expect(dialog).toBeHidden();
   await expect(page.locator('.pdf-sheet canvas').first()).toBeVisible();
-  await button(page, 'Close file').click(); await expect.poll(() => page.workers().length).toBe(0);
+  await button(page, 'Close file').click();
+  // The photo workers must stop now. The PDF parser stays warm for 15 seconds.
+  await expect.poll(() => workers(page).length).toBe(0);
+  await expect.poll(() => page.workers().length, { timeout: 20_000 }).toBe(0);
 });
 
 test('accepts clipboard and dropped photos at 390px with oriented JPEG, transparent PNG and local smaller-file output', async ({ page, baseURL }) => {

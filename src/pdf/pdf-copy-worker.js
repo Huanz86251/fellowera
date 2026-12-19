@@ -1,3 +1,4 @@
+import { activeAsset, watchAssetActivity } from '../shared/asset-activity.js';
 import { loadRewritablePdf } from './rewritable-pdf.js';
 
 export const pdfCopyByteLimit = 128 * 1024 * 1024;
@@ -12,6 +13,7 @@ export async function readPdfCopyInput({ file, original }, inspectOriginal = loa
 }
 
 export function installPdfTaskWorker(run) {
+  watchAssetActivity(() => self.postMessage({ type: 'asset-download', progress: activeAsset()?.progress }));
   self.onmessage = async ({ data: { id, action, payload } }) => {
     try {
       const value = await run(action, payload, (progress) => self.postMessage({ id, progress }));

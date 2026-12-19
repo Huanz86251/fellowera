@@ -7,7 +7,8 @@ import { loadBpmnFile, loadD2, loadDbml, loadDxfFile, loadExcalidrawFile, loadGr
 import { dbmlMessages } from './dbml-messages.js';
 import { describeDatabase } from './database-summary.js';
 import { postgresMessages } from './postgres-messages.js';
-import { d2Messages, describeD2, describeD2Progress } from './d2-messages.js';
+import { d2Messages, describeD2 } from './d2-messages.js';
+import { describeLayoutProgress, layoutEngines } from './layout-progress.js';
 import { graphvizMessages } from './graphviz-messages.js';
 import { maxDrawingImageBytes } from './media.js';
 import { describeDiagramObjectCapacity } from './model.js';
@@ -225,8 +226,8 @@ export function DrawingImportDialog({ file, format, located, signal, close, open
   const [expandBranches, setExpandBranches] = useState(false);
   const [layoutProgress, setLayoutProgress] = useState(null);
   const d2 = format === 'd2';
-  const d2StartedAt = useMemo(() => d2 ? performance.now() : undefined, [d2, file, signal]);
-  const layoutPhase = layoutProgress?.startedAt === d2StartedAt ? layoutProgress?.phase : 'source';
+  const layoutStartedAt = useMemo(() => Object.hasOwn(layoutEngines, format) ? performance.now() : undefined, [format, file, signal]);
+  const layoutPhase = layoutProgress?.startedAt === layoutStartedAt ? layoutProgress?.phase : 'source';
   const svg = format === 'svg';
   const dxf = format === 'dxf';
   const loaded = prepared?.file === file && prepared?.format === format ? prepared.opened : null;
@@ -259,6 +260,9 @@ export function DrawingImportDialog({ file, format, located, signal, close, open
           protectedTopic: t('加密主题', 'Protected topic'),
           protectedNote: t('请在原始文件中解锁此主题。', 'Open the original file to unlock this topic.'),
         };
+        const track = ({ phase }) => {
+          if (!active.aborted) setLayoutProgress({ phase, startedAt: layoutStartedAt });
+        };
         let opened;
         if (svg) {
           const { readSvgFile, svgFreeEndpoints } = await loadSvgFile(active);
@@ -269,14 +273,12 @@ export function DrawingImportDialog({ file, format, located, signal, close, open
         else if (format === 'tldraw') opened = await (await loadTldrawFile(active)).readTldrawFile(file, active, labels);
         else if (format === 'mind-map') opened = await (await loadMindMapFile(active)).readMindMapFile(file, active, labels);
         else if (format === 'xmind') opened = await (await loadXmindFile(active)).readXmindFile(file, active, labels);
-        else if (format === 'postgres') opened = await (await loadPostgres(active)).readPostgresFile(file, active, labels);
-        else if (format === 'dbml') opened = await (await loadDbml(active)).readDbmlFile(file, active, labels);
-        else if (d2) opened = await (await loadD2(active)).readD2File(file, active, labels, ({ phase }) => {
-          if (!active.aborted) setLayoutProgress({ phase, startedAt: d2StartedAt });
-        });
+        else if (format === 'postgres') opened = await (await loadPostgres(active)).readPostgresFile(file, active, labels, track);
+        else if (format === 'dbml') opened = await (await loadDbml(active)).readDbmlFile(file, active, labels, track);
+        else if (d2) opened = await (await loadD2(active)).readD2File(file, active, labels, track);
         else if (format === 'plantuml') opened = await (await loadPlantUml(active)).readPlantUmlFile(file, active, labels);
         else if (format === 'bpmn') opened = await (await loadBpmnFile(active)).readBpmnFile(file, active, labels);
-        else if (format === 'graphviz') opened = await (await loadGraphviz(active)).readGraphvizFile(file, active, labels);
+        else if (format === 'graphviz') opened = await (await loadGraphviz(active)).readGraphvizFile(file, active, labels, track);
         else if (opml) opened = await (await loadOpmlFile(active)).readOpmlFile(file, active, labels);
         else opened = await (await loadDrawioFile(active)).readDrawioFile(file, located, active, labels);
         if (!active.aborted) setPrepared({ file, format, opened });
@@ -286,7 +288,7 @@ export function DrawingImportDialog({ file, format, located, signal, close, open
     }
     void prepare();
     return () => controller.abort();
-  }, [file, format, located, opml, svg, dxf, d2, d2StartedAt, signal, t]);
+  }, [file, format, located, opml, svg, dxf, d2, layoutStartedAt, signal, t]);
 
   useEffect(() => {
     if (!page) return;
@@ -335,8 +337,8 @@ export function DrawingImportDialog({ file, format, located, signal, close, open
     description={svg ? undefined : dxf || plantUml || database || ((bpmn || d2) && (!project || project.pages.length === 1)) || graphviz || sketch || opml || format === 'mind-map' ? t('预览画布。打开后会保存为一个新的本地绘图。', 'Review the canvas, then open it as a new local drawing.') :
       t('先查看各页。打开后会保存为一个新的本地绘图。', 'Review the pages, then open them as a new local drawing.')}>
     <p className="diagram-source-name muted" dir="auto">{file.name}</p>
-    {!result && <Loader phase={d2 ? layoutPhase : undefined} startedAt={d2StartedAt}>
-      {d2 ? describeD2Progress(t, layoutPhase) : t('正在本地读取图稿…', 'Reading the drawing locally…')}
+    {!result && <Loader phase={layoutPhase} startedAt={layoutStartedAt}>
+      {describeLayoutProgress(t, format, layoutPhase)}
     </Loader>}
     {loaded?.branches && <OpmlBranchChoice source={loaded.branches} branch={branch} choose={setBranch} busy={busy} />}
     {result?.issue && <p className="error-text" role="alert">{explain(result.issue)}</p>}
@@ -391,8 +393,8 @@ export function DrawingImportDialog({ file, format, located, signal, close, open
       </div>}
       {showOriginal && imageUrl && imageFailed !== file && <img src={imageUrl} alt={t('SVG 原图', 'Original SVG')} onError={() => setImageFailed(file)} />}
       {showOriginal && (!original || imageFailed === file) && <p className="muted">{t('暂无法显示原图预览。', 'The original preview is unavailable.')}</p>}
-      {page && !showOriginal && !currentPreview && <Loader phase={d2 ? 'preview' : undefined} startedAt={d2StartedAt}>
-        {d2 ? describeD2Progress(t, 'preview') : t('正在绘制预览…', 'Preparing the preview…')}
+      {page && !showOriginal && !currentPreview && <Loader phase="preview" startedAt={layoutStartedAt}>
+        {layoutStartedAt !== undefined ? describeLayoutProgress(t, format, 'preview') : t('正在绘制预览…', 'Preparing the preview…')}
       </Loader>}
       {plantUml ? <SequencePreview key={file.name} summary={summary && <p role="status">{describeSequence(t, summary)}</p>}
         image={previewImage} /> : previewImage}

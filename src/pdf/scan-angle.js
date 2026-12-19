@@ -6,7 +6,8 @@ export async function detectScanAngles(reader, pages, signal, report) {
   const canvas = document.createElement('canvas');
   let worker;
   try {
-    worker = await openRecognition('eng', recognitionAssets(), signal);
+    worker = await openRecognition('eng', recognitionAssets(), signal,
+      ocrLoad => report({ ocrLoad, done: 0, total: pages.length }));
     for (const [index, number] of pages.entries()) {
       signal.throwIfAborted();
       let source;

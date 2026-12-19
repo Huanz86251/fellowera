@@ -92,30 +92,9 @@ async function readEditorRuntime(signal, report, runtime) {
   const response = await (runtime ?? fetchEditorRuntime(signal));
   signal.throwIfAborted();
   if (!response?.ok) throw new Error('The local PDF editing engine could not be loaded.');
-  // The stream is already decoded by Fetch, so a compressed length cannot measure it.
-  const total = response.headers.has('content-encoding') ? 0 : Number(response.headers.get('content-length'));
-  let bytes;
-  if (response.body && Number.isSafeInteger(total) && total > 0) {
-    bytes = await readBlobBytes({ size: total, stream: () => response.body }, (read) => report({ phase, read, total }), signal);
-  } else if (response.body) {
-    let read = 0;
-    let reported = 0;
-    let reportedAt = -Infinity;
-    const measured = response.body.pipeThrough(new TransformStream({ transform(chunk, stream) {
-      read += chunk.byteLength;
-      const now = performance.now();
-      if (read > reported && now - reportedAt >= 75) {
-        reported = read;
-        reportedAt = now;
-        report({ phase, read });
-      }
-      stream.enqueue(chunk);
-    } }), { signal });
-    bytes = await new Response(measured).arrayBuffer();
-    if (read > reported) report({ phase, read });
-  } else {
-    bytes = await response.arrayBuffer();
-  }
+  // The runtime loader tracks the actual download, including an in-flight
+  // preload. Counting here would report the uncompressed bytes a second time.
+  const bytes = await response.arrayBuffer();
   signal.throwIfAborted();
   report({ phase: 'pdf-open' });
   return bytes;

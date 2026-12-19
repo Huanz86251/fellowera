@@ -10,7 +10,6 @@ async function layoutD2(text, available, signal, insert, progress) {
   const source = d2Source(text);
   if (!source.trim()) return { issue: { code: 'd2Empty' } };
   if (source.includes('\0')) return { issue: { code: 'd2Syntax' } };
-  progress?.({ phase: 'layout' });
   return runDrawingLayout(new Worker(new URL('./d2.worker.js', import.meta.url), { type: 'module' }),
     { source, available, limit: maxDiagramPages, insert }, signal,
     { unavailable: 'd2Engine', timeout: 'd2Timeout', milliseconds: 25_000, progress });

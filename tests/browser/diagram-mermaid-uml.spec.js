@@ -73,7 +73,7 @@ test('shows elapsed D2 layout wait and opens the local file after the worker is 
   try {
     await page.getByLabel('Choose a local file').setInputFiles({ name: 'Small.d2', mimeType: 'text/plain', buffer: Buffer.from(source) });
     const dialog = page.getByRole('dialog', { name: 'Open D2 drawing' });
-    const layout = 'Starting the local D2 engine and laying out the drawing…';
+    const layout = 'D2 · Loading…';
     await expect(dialog.getByText(layout, { exact: true })).toBeVisible();
     const progress = dialog.getByRole('progressbar', { name: layout });
     await expect(progress).toHaveAttribute('aria-valuetext', /^Elapsed /);

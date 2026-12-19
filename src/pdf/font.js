@@ -1,9 +1,33 @@
+import { createTransfer } from '../shared/download-progress.js';
+import { reportAsset } from '../shared/asset-activity.js';
+
+const largeFonts = new Map([
+  ['NotoSansCJKsc-Regular.otf', 16437364],
+  ['NotoSerifCJKsc-Regular.otf', 24543080],
+  ['FellowEraTemplateSong-Regular.otf', 4890812],
+  ['NotoEmoji.ttf', 1982596],
+]);
+
+async function fontBytes(url, signal, message) {
+  const name = url.pathname.split('/').pop();
+  const bytes = largeFonts.get(name);
+  const request = {};
+  const transfer = bytes && createTransfer([{ name, bytes }], progress => reportAsset(request, progress));
+  try {
+    transfer?.start(name);
+    const response = await fetch(url, { signal });
+    if (!response.ok) throw new Error(message);
+    const body = transfer && response.body ? new Response(transfer.stream(name, response)) : response;
+    return new Uint8Array(await body.arrayBuffer());
+  } finally {
+    if (transfer) reportAsset(request, null);
+  }
+}
+
 // The shared sans face also covers uncommon CJK characters outside the Song subset.
 export async function readCjkFont(signal, base = document.baseURI) {
   const url = new URL('engines/pdf-edit/NotoSansCJKsc-Regular.otf', base);
-  const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error('The local Chinese font could not be loaded.');
-  return new Uint8Array(await response.arrayBuffer());
+  return fontBytes(url, signal, 'The local Chinese font could not be loaded.');
 }
 
 // PDF-lib 1.17 reads a stream of byte chunks. Fontkit 3 returns the encoded subset as one byte array.
@@ -44,9 +68,7 @@ export async function replacementSongFont(pdf, text, signal, base = document.bas
     const extended = language !== 'zh-Hans';
     const url = new URL(extended ? 'engines/latex/fonts/noto-cjk-sc-v2/NotoSerifCJKsc-Regular.otf' :
       'engines/latex/fonts/chinese-template-subset-v1/FellowEraTemplateSong-Regular.otf', base);
-    const response = await fetch(url, { signal });
-    if (!response.ok) return null;
-    bytes = new Uint8Array(await response.arrayBuffer());
+    bytes = await fontBytes(url, signal, 'The local Song font could not be loaded.');
     signal.throwIfAborted();
     const fontkit = await import('fontkit');
     if (extended) bytes = await preparePdfFont(bytes, text, language, signal);
@@ -79,9 +101,7 @@ export function embedContentsFont(pdf, signal, base) {
 export async function readPdfFont(file, signal, base = document.baseURI) {
   if (file === 'NotoSans-Regular.ttf') return readContentsFont(signal, base);
   if (file === 'NotoSansCJKsc-Regular.otf') return readCjkFont(signal, base);
-  const response = await fetch(new URL('engines/pdf-edit/' + file, base), { signal });
-  if (!response.ok) throw new Error('The local contents font could not be loaded.');
-  return new Uint8Array(await response.arrayBuffer());
+  return fontBytes(new URL('engines/pdf-edit/' + file, base), signal, 'The local contents font could not be loaded.');
 }
 
 export function readSerifFont(signal, base) {

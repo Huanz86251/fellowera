@@ -5,7 +5,7 @@ import { createWorkerClient } from '../data/client.js';
 import { createIndexSession, indexSyncInputs } from './indexing.js';
 import { loadGlyphtexBundle, loadGlyphtexWasm } from './glyphtexBundle.js';
 import { missingGlyphtexFandol, unpackGlyphtexFandol } from './glyphtexFandol.js';
-import { observeRuntimeTransfer } from './runtimeTransfer.js';
+import { busyTexTransfer, observeRuntimeTransfer } from './runtimeTransfer.js';
 import { loadRuntimeWasm } from './runtimeWasm.js';
 import { compilerInputs, compilerSourcePath, glyphtexInputPath, relativeProjectPath, resolveProjectPath, supplyMissingCompilerPaths } from './projectPaths.js';
 import { materializeChineseTemplateFontSubset, materializePublicFont } from './publicFont.js';
@@ -61,7 +61,7 @@ async function initialize(base, wasm, progress) {
   const archive = { url: new URL('tectonic-bundle.tar.gz', base), sha256: glyphtexBundleSha256 };
   const transfers = new Map();
   function reportTransfer(url, transfer, complete) {
-    transfers.set(url.href, { ...transfer, complete });
+    transfers.set(url.href, { ...transfer, complete, asset: url.pathname.split('/').at(-1) });
     const metrics = [...transfers.values()];
     if (metrics.every((item) => item.complete)) {
       progress({ stage: 'init' });
@@ -70,7 +70,8 @@ async function initialize(base, wasm, progress) {
     const value = metrics.reduce((sum, item) => sum + item.value, 0);
     const max = metrics.length === 2 && metrics.every((item) => item.max !== undefined)
       ? metrics.reduce((sum, item) => sum + item.max, 0) : undefined;
-    progress({ stage: 'runtime-download', detail: { value, max } });
+    const assetNames = metrics.filter(item => !item.complete).map(item => item.asset);
+    progress({ stage: 'runtime-download', detail: { value, max, assetNames } });
   }
   async function download(url, options) {
     reportTransfer(url, { value: 0 }, false);
@@ -278,8 +279,8 @@ async function compileWithFonts(project, { base, wasm, indexWorker, auxiliary, f
       // Stopping the compile terminates this worker and its pending runtime load.
       indexWasm = await loadRuntimeWasm(url, new AbortController().signal, (detail, complete) => {
         if (complete) progress({ stage: 'init' });
-        else progress({ stage: 'runtime-download', detail });
-      }, () => progress({ stage: 'runtime-download', detail: { value: 0 } }));
+        else progress({ stage: 'runtime-download', detail: busyTexTransfer(detail) });
+      }, () => progress({ stage: 'runtime-download', detail: busyTexTransfer() }));
       progress({ stage: 'runtime-ready' });
       progress({ stage: 'index', detail: job.input });
     }

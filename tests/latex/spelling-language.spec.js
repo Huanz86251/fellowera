@@ -9,6 +9,29 @@ async function dictionary(page, code) {
   await dialog.getByRole('button', { name: 'Done', exact: true }).click();
 }
 
+test('names the local spelling download on a slow connection and clears it after setup', async ({ page, context, baseURL }) => {
+  await openWithExample(page, new URL('latex/?lang=en', baseURL).href);
+  const gate = Promise.withResolvers();
+  const url = '**/spelling/en-us-4.0.0/index.dic';
+  // The production service worker may issue the dictionary fetch on behalf of the page.
+  await context.route(url, async route => { await gate.promise; await route.continue().catch(() => {}); });
+  const activity = page.locator('.asset-activity');
+  try {
+    await dictionary(page, 'en-US');
+    await expect(activity).toContainText('Dictionary · en-US');
+    await expect(activity).toContainText('index.dic');
+    await expect(activity.locator('.download-bytes')).toContainText('3 KB / 555 KB');
+    await expect(activity).toContainText('Waiting for more data…');
+    // The former 12-second scan timeout must not interrupt a slow download.
+    await expect(activity).toContainText(/Elapsed (1[3-9]|[2-5]\d) sec/);
+  } finally {
+    gate.resolve();
+    await context.unroute(url);
+  }
+  await expect(activity).toHaveCount(0);
+  await expect(page.locator('.latex-source-spelling-status')).toContainText(/spelling issue/i);
+});
+
 test('checks only the selected dictionary in mixed LaTeX, with no remote spell service', async ({ page, context, baseURL }, info) => {
   test.setTimeout(120_000);
   const files = new Set();

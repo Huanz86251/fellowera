@@ -8546,7 +8546,8 @@ test('selects the original PostgreSQL error line and inserts one reviewed schema
 
 test('cancels a pending PostgreSQL worker and retries the same local SQL drop', async ({ page }) => {
   await open(page);
-  const loader = '**/libpg-query-*.wasm';
+  const loader = (url) => /\/libpg-query(?:-[^/]+)?\.wasm$/.test(url.pathname);
+  const postgresWorker = worker => /\/postgres\.worker(?:-[^/]+)?\.js$/.test(new URL(worker.url()).pathname);
   let allow, pending = false;
   const released = new Promise((resolve) => { allow = resolve; });
   await page.route(loader, async (route) => {
@@ -8567,9 +8568,12 @@ test('cancels a pending PostgreSQL worker and retries the same local SQL drop', 
   try {
     const review = await drop();
     await expect.poll(() => pending).toBe(true);
-    expect(page.workers().filter((worker) => /postgres\.worker-/.test(worker.url()))).toHaveLength(1);
+    expect(page.workers().filter(postgresWorker)).toHaveLength(1);
+    const waiting = review.getByRole('progressbar', { name: 'PostgreSQL · Loading…' });
+    await expect(waiting).toHaveAttribute('aria-valuetext', /^Elapsed /);
+    await expect(waiting).not.toHaveAttribute('value');
     await button(review, 'Cancel').click();
-    await expect.poll(() => page.workers().filter((worker) => /postgres\.worker-/.test(worker.url())).length).toBe(0);
+    await expect.poll(() => page.workers().filter(postgresWorker).length).toBe(0);
     await expect(objects(page, 'edge')).toHaveCount(0);
   } finally {
     allow();

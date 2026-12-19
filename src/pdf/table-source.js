@@ -281,7 +281,7 @@ async function tablePlans(detector, page, view, choices, signal, reviewMerges) {
 export async function extractPdfTables({ reader, selected, regionForPage, ocrMode, language, signal, progress,
   suggestAligned = true, retainRuns = false, reviewMerges = false, scanForPage, protectSelectable = false, trimBlankTail = false }) {
   const detector = openPdfTableDetection(signal);
-  let recognition;
+  let recognition, reading;
   const results = [];
   const limited = new Set();
   let remainingCells = tablePageLimit * tableRowLimit * tableColumnLimit;
@@ -326,13 +326,15 @@ export async function extractPdfTables({ reader, selected, regionForPage, ocrMod
             let ignored = native.ignored.filter((run) => runInTableArea(run, area)).length;
             const recognize = ocrMode === 'always' || ocrMode === 'auto' && !runs.length && !unread.length;
             if (recognize) {
-              progress({ ...phase, recognizing: true, ...(plans.length > 1 && { table: identity.table }) });
+              reading = { ...phase, recognizing: true, ...(plans.length > 1 && { table: identity.table }) };
+              progress(reading);
               if (protectSelectable && !masks) {
                 const text = await readSelectableText(page, signal, view);
                 if (text.limited) throw new Error('There is too much selectable text to isolate this scan safely.');
                 masks = text.masks;
               }
-              recognition ??= await openRecognition(language, recognitionAssets(), signal);
+              recognition ??= await openRecognition(language, recognitionAssets(), signal,
+                ocrLoad => progress({ ...reading, ocrLoad }));
               const scan = await recognizeTableWords(page, recognition, signal, { area, selection, scale, rulings, masks });
               runs = scan.words;
               unread = scan.unread;
