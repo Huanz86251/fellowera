@@ -1936,7 +1936,7 @@ test('reviews granted compiled pages and carries a finding from one exact printe
       await openWithExample(recipient, new URL('latex/?lang=en', baseURL).href);
       await expect(control(recipient, 'Compile')).toBeEnabled();
       const transfer = await recipient.evaluateHandle((contents) => {
-        const compile = document.querySelector('.latex-run-action button');
+        const compile = document.querySelector('.latex-run-action [data-editor-tour-anchor="compile"]');
         const observer = new MutationObserver(() => {
           if (!compile.disabled || !compile.textContent.includes('Opening')) return;
           document.documentElement.dataset.openingProjectObserved = 'true';
@@ -1950,6 +1950,9 @@ test('reviews granted compiled pages and carries a finding from one exact printe
       await recipient.locator('.latex-shell').dispatchEvent('drop', { dataTransfer: transfer });
       await transfer.dispose();
       await expect(recipient.locator('html')).toHaveAttribute('data-opening-project-observed', 'true');
+      const inspection = recipient.getByRole('dialog', { name: 'Open LaTeX project', exact: true });
+      await expect(inspection).toContainText(project.title);
+      await control(inspection, 'Open local copy').click();
       await expect(source(recipient)).toContainText('Approved new preface.');
       await control(recipient, 'Compile').click();
       await expect(printedText(recipient).first()).toContainText('Approved new preface.', { timeout: 65_000 });
