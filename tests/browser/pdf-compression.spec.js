@@ -381,12 +381,7 @@ test('compares and compresses a shared scan while preserving document navigation
   pdf.catalog.set(key('Outlines'), outline);
   await pdf.attach(new Uint8Array([5, 9, 8]), 'control.dat');
   const bytes = await pdf.save({ updateFieldAppearances: false });
-  const network = [];
-  const site = new URL(evidence.project.use.baseURL).origin;
-  page.on('request', (request) => {
-    const uri = new URL(request.url());
-    if (['http:', 'https:'].includes(uri.protocol) && (uri.origin !== site || request.method() !== 'GET')) network.push(uri.href);
-  });
+  const network = unexpectedPdfRequests(page, evidence.project.use.baseURL);
   await open(page, bytes);
   const parser = previewParser(page);
   await (await readerPdfTool(page, 'Compress PDF')).click();
@@ -664,12 +659,7 @@ test('shows the batch limits before selection and keeps one output per PDF', asy
 test('compresses a batch locally and shows exactly which originals are included in the ZIP', async ({ page }, evidence) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 390, height: 844 });
-  const origin = new URL(evidence.project.use.baseURL).origin;
-  const network = [];
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (/^https?:$/.test(url.protocol) && (url.origin !== origin || request.method() !== 'GET')) network.push(url.href);
-  });
+  const network = unexpectedPdfRequests(page, evidence.project.use.baseURL);
   const dialog = await openBatch(page);
   const form = await PDFDocument.load(await editablePdf(), { updateMetadata: false });
   const packed = Buffer.from(await form.save({ updateFieldAppearances: false }));
