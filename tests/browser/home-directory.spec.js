@@ -11,9 +11,27 @@ async function expectCompleteDirectory(page, language) {
   const routes = await links.evaluateAll(anchors => anchors.map(link => link.getAttribute('href'))
     .filter(href => !href.startsWith('#')));
   const expected = Object.keys(toolPages).map(id => toolHref(id, language));
-  expect(expected).toHaveLength(72);
+  expect(expected).toHaveLength(75);
+  for (const id of ['office-to-pdf', 'pdf-to-pdfa', 'yaml-json']) {
+    expect(routes).toContain(toolHref(id, language));
+  }
   expect(new Set(routes)).toEqual(new Set(expected));
 }
+
+test('closes the phone tools menu so the drawing action can be tapped', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, viewport: { width: 320, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    const page = await context.newPage();
+    await page.goto('./?lang=en');
+    const menu = page.locator('.discovery-compact-nav');
+    await menu.locator('summary').tap();
+    await menu.getByRole('button', { name: 'Diagram Studio', exact: true }).tap();
+    await expect(menu).toHaveJSProperty('open', false);
+    await page.getByRole('button', { name: 'New drawing', exact: true }).tap({ trial: true });
+  } finally {
+    await context.close();
+  }
+});
 
 const featured = [
   'search-pdf', 'remove-pdf-metadata', 'batch-replace-pdf-text', 'flatten-pdf-form-fields',

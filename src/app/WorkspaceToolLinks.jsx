@@ -36,7 +36,14 @@ export function DiscoveryToolLinks({ locale, toolId, copy, onDraw, onDirectory, 
     {id === 'pdf-editor' ? t('PDF 编辑器', 'PDF Editor') : copy.tools[id][0]}
   </a>);
   const drawing = t('绘图工作台', 'Diagram Studio');
-  const drawLink = onDraw ? <button type="button" onClick={onDraw}>{drawing}</button> :
+  const drawLink = onDraw ? <button type="button" onClick={(event) => {
+    const menu = event.currentTarget.closest('.discovery-compact-nav');
+    if (menu) {
+      menu.open = false;
+      menu.querySelector('summary').focus({ preventScroll: true });
+    }
+    onDraw();
+  }}>{drawing}</button> :
     <a href={home + '?tool=diagram&view=projects'} rel="nofollow">{drawing}</a>;
   const latexLink = <a href={latexWorkbenchHref(locale.id, undefined, latexWorkbench)} target="_blank" rel="noopener"
     aria-label={t('LaTeX 工作台', 'LaTeX workbench')} title={t('在新标签页打开', 'Open in a new tab')}>LaTeX</a>;
