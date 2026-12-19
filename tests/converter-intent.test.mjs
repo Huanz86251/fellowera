@@ -92,3 +92,14 @@ test('search suggestions use only the active catalogue and never carry previous 
   assert.equal(searchPublicToolPages(phrase, custom).results[0]?.id, 'yaml-json');
   assert.equal(searchPublicToolPages(phrase, original).results.length, 0);
 });
+
+test('each localized tool can be found using its display name', async () => {
+  for (const { id, base } of webLocales) {
+    const copy = id === base ? baseToolCopy(id) : validateToolCopy(id,
+      JSON.parse(await readFile(new URL('../src/app/locales/' + id + '.json', import.meta.url), 'utf8')));
+    for (const [tool, [title]] of Object.entries(copy.tools)) {
+      const hits = searchPublicToolPages(title, copy).results;
+      assert.ok(hits.some(hit => hit.id === tool), id + ' ' + title + ' → ' + tool);
+    }
+  }
+});

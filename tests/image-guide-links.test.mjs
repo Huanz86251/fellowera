@@ -37,6 +37,6 @@ test('links PDF page images to the image converter and SVG to the localised Diag
       assert.ok(related?.includes('href="' + toolHref(target, id) + '"><span>' + label + '</span>'), id + ' ' + source);
     }
     const launch = /<div class="tool-page-actions">[\s\S]*?<\/div>/u.exec(guide('diagram-editor'))?.[0];
-    assert.ok(launch?.includes('href="' + toolHref('diagram-editor', id) + '?tool=diagram&amp;view=projects">' + studio), id);
+    assert.ok(launch?.includes('href="' + toolHref('diagram-editor', id) + '?tool=diagram&amp;view=projects" rel="nofollow">' + studio), id);
   }
 });
