@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import * as Y from 'yjs';
 import { ArrowDownToLine, ArrowLeft, ArrowRight, Bold, BookMarked, BookOpen, Check, ChevronDown, CircleAlert, CircleHelp, ClipboardPaste, Clock3, FileArchive, FileCode2, FileSearch, FileText, FolderOpen, FolderSync, Italic, LayoutGrid, Layers3, ListChecks, ListPlus, ListTree, MessageSquare, MoreHorizontal, Pencil, Pin, Play, Plug, Plus, ScanEye, Search, Settings2, Square, SquareFunction, Table2, Upload, UserPlus, Users, WifiOff, X } from 'lucide-react';
 import { webLocale } from '../app/web-locales.js';
+import { Feedback } from '../app/Feedback.jsx';
 import { WorkspaceAccount } from '../app/WorkspaceAccount.jsx';
 import { isCompositionKey } from '../shared/keyboard.js';
 import { TransferDetails } from './TransferDetails.jsx';
@@ -4643,7 +4644,8 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       </details>
   </>;
 
-  return <div className="latex-shell" data-tab={tab} data-layout={centerLayout} data-rail={!projectCollapsed}
+  return <>
+  <div className="latex-shell" data-tab={tab} data-layout={centerLayout} data-rail={!projectCollapsed}
     data-focus-layout={focusedDesk || undefined} data-source-collapsed={sourceCollapsed || undefined}
     onFocusCapture={rememberResponsiveFocus}
     onKeyDown={focusedDesk ? leaveFocusDesk : undefined}
@@ -5654,5 +5656,10 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
     {cloudReviewAvailable && <RoomNotice panes={paneLayout} notice={notice || modal ? null : activity.notice} dismiss={activity.dismiss}
       view={viewRoomActivity} doc={doc} activePath={active} />}
     <Toast notice={staleFolderConfirmation ? null : notice} onClose={() => report('')} />
-  </div>;
+  </div>
+  {/* Keep rating controls outside the editor's focus, keyboard and file-drop handlers. */}
+  {(import.meta.env.DEV || window.location.hostname === 'fellowera.com') &&
+    <Feedback locale={webLocale(locale).id} tool="latex-editor" inviteOnly
+      hidden={Boolean(modal || focusedDesk || inline || editorTour || openingProject || accountCatalogOpen || problemReport)} />}
+  </>;
 }

@@ -187,7 +187,7 @@ export function LatexToolFinder({ commands, files = emptyProjectFiles, active, r
         const card = event.target.closest('.feedback-card');
         if (card && !card.contains(event.relatedTarget)) card.scrollIntoView({ block: 'nearest' });
       }}>
-        <Feedback locale={language} tool="latex-editor" hidden={!shown || showResults} />
+        <Feedback locale={language} tool="latex-editor" invite={false} hidden={!shown || showResults} />
       </footer>}
   </Dialog>;
 }

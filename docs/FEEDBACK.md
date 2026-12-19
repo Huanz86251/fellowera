@@ -2,6 +2,8 @@
 
 Visitors can send a rating from 1 to 5 stars and an optional comment. The site accepts feedback at `POST https://fellowera.com/api/feedback`. Only a user action submits the form. The Worker has no public feedback API for reading submissions. Visitors can choose whether to include their stars in a public average for the entire FellowEra app.
 
+A compact invitation can appear after 20 seconds in a visible, focused tab. It waits while an input or dialog is active. Clicking a star opens the form with that star selected and sharing unchecked. It never submits a rating. The manual entry remains in the bottom bar and in LaTeX Help. The invitation appears at most once per tab, with a local 30-day pause on dismissal and 90 days after sending feedback.
+
 ## Set up the production Worker
 
 1. Use a dedicated Cloudflare D1 database named `fellowera-feedback`. On the first deployment create it using the Cloudflare console or `wrangler d1 create fellowera-feedback`. Keep the database ID in the private release environment. Reuse the same database on subsequent releases.

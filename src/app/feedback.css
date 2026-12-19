@@ -1,4 +1,4 @@
-/* Use the bottom toolbar so the invitation never covers a page or an action. */
+/* The manual feedback button stays in the toolbar, separate from the optional prompt. */
 .reader-shell.public-discovery .statusbar:has(> .feedback-box) {
   display: flex;
   justify-content: flex-end;
@@ -156,4 +156,24 @@
 }
 @media print {
   .feedback-box { display: none; }
+}
+
+.feedback-card.feedback-invite {
+  width: min(292px, 100vw - 20px);
+  padding: 10px 14px;
+}
+.feedback-invite h2 { font-size: 14px; line-height: 1.35; }
+.feedback-invite .feedback-stars { margin: 2px 0 0; }
+.feedback-invite button.feedback-pick {
+  justify-content: center;
+  min-height: 44px;
+  background: transparent;
+  color: #526c5c;
+  padding: 0;
+  border-radius: 8px;
+}
+.feedback-invite .feedback-pick:is(:hover, :focus-visible) { background: #fcf1d9; }
+.feedback-invite .feedback-pick:is(:hover, :focus-visible) svg,
+.feedback-invite .feedback-pick:has(~ .feedback-pick:is(:hover, :focus-visible)) svg {
+  color: #926208; fill: #efb63c;
 }

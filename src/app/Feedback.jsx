@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { CircleCheck, MessageSquareText, Star, X } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
 import ratingsCopy from './ratings-copy.json' with { type: 'json' };
+import { silenceInvitation, useFeedbackInvitation } from './feedback-invitation.js';
 import './feedback.css';
 
 const ratings = [1, 2, 3, 4, 5];
@@ -22,7 +23,7 @@ function selectOnEnter(event) {
   if (!event.repeat) event.currentTarget.click();
 }
 
-export function Feedback({ locale, tool, hidden }) {
+export function Feedback({ locale, tool, hidden, invite = true, inviteOnly = false }) {
   const { t, formatNumber, direction } = useLanguage();
   const id = useId();
   const box = useRef(null);
@@ -33,6 +34,7 @@ export function Feedback({ locale, tool, hidden }) {
   const [rating, setRating] = useState(0);
   const [message, setMessage] = useState('');
   const [status, setStatus] = useState(null);
+  const inviting = useFeedbackInvitation(invite, hidden || open, box);
   const count = lengthOf(message);
   const sending = status === 'sending';
   const saved = status === 201;
@@ -64,6 +66,12 @@ export function Feedback({ locale, tool, hidden }) {
     return () => clearTimeout(timer);
   }, [status]);
 
+  function start(value) {
+    silenceInvitation();
+    if (value) setRating(value);
+    setOpen(true);
+  }
+
   function dismiss() {
     setOpen(false);
     trigger.current?.focus({ preventScroll: true });
@@ -83,7 +91,7 @@ export function Feedback({ locale, tool, hidden }) {
         body: JSON.stringify({ rating, message: message.trim(), locale, tool, ...(shareRating && { shareRating: true }) }),
         signal: AbortSignal.timeout(15000),
       });
-      if (response.status === 201) setMessage('');
+      if (response.status === 201) { setMessage(''); silenceInvitation(90); }
       if (response.status === 429) {
         const seconds = Number(response.headers.get('Retry-After'));
         retryDelay.current = (seconds > 0 && seconds <= 86400 ? seconds : 60) * 1000;
@@ -96,7 +104,7 @@ export function Feedback({ locale, tool, hidden }) {
     }
   }
 
-  if (hidden) return null;
+  if (hidden || (inviteOnly && !open && !inviting)) return null;
   const copy = ratingsCopy[locale] ?? ratingsCopy.en;
   return <section className="feedback-box" ref={box} dir={direction}
     onKeyDown={event => {
@@ -106,11 +114,26 @@ export function Feedback({ locale, tool, hidden }) {
         dismiss();
       }
     }}>
-    <button type="button" className="feedback-trigger" ref={trigger} aria-haspopup="dialog"
-      aria-controls={open ? id : undefined} aria-expanded={open} onClick={() => setOpen(!open)}>
+    {!inviteOnly && <button type="button" className="feedback-trigger" ref={trigger} aria-haspopup="dialog"
+      aria-controls={open ? id : undefined} aria-expanded={open} onClick={() => open ? dismiss() : start()}>
       {saved ? <CircleCheck aria-hidden="true" size={16} /> : <MessageSquareText aria-hidden="true" size={16} />}
       {t('提供反馈', 'Give feedback')}
-    </button>
+    </button>}
+    {inviting && <section className="feedback-card feedback-invite" aria-labelledby={id + '-invite'}>
+      <header>
+        <h2 id={id + '-invite'}>{copy.question}</h2>
+        <button type="button" className="feedback-close" onClick={() => silenceInvitation(30)} aria-label={t('关闭', 'Close')}>
+          <X aria-hidden="true" size={17} />
+        </button>
+      </header>
+      <div className="feedback-stars">
+        {ratings.map(value => <button type="button" className="feedback-pick" key={value} aria-haspopup="dialog"
+          aria-label={t('{rating} 分（满分 5 分）', '{rating} out of 5', { rating: formatNumber(value) })}
+          onClick={() => start(value)}>
+          <Star aria-hidden="true" size={23} />
+        </button>)}
+      </div>
+    </section>}
     {open && <section id={id} role="dialog" aria-labelledby={id + '-title'} className="feedback-card">
       <header>
         <h2 id={id + '-title'} aria-live="polite">{saved ? t('感谢您的反馈！', 'Thank you for your feedback!') : copy.question}</h2>

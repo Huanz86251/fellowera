@@ -32,6 +32,66 @@ async function open(page, baseURL, path, statuses) {
   return requests;
 }
 
+test('waits 20 seconds before offering a rating, leaves focus alone and remembers dismissal', async ({ page, baseURL }) => {
+  await page.clock.install();
+  const requests = await open(page, baseURL, '/?lang=en', []);
+  await page.bringToFront();
+  const invite = page.locator('.feedback-box > .feedback-invite');
+  const trigger = button(page, 'Give feedback');
+  const shortcut = button(page, 'Shortcuts');
+  await shortcut.focus();
+  await expect(trigger).toBeEnabled();
+  await page.clock.runFor(18_000);
+  await expect(invite).toBeHidden();
+  await page.clock.runFor(3_000);
+  await expect(invite).toBeVisible();
+  await expect(invite.locator('button.feedback-pick')).toHaveCount(5);
+  await expect(shortcut).toBeFocused();
+  await invite.locator('button.feedback-close').click();
+  await expect(invite).toBeHidden();
+  await page.clock.runFor(25_000);
+  await expect(invite).toBeHidden();
+  await page.reload();
+  await expect(trigger).toBeVisible({ timeout: 25_000 });
+  await page.clock.runFor(25_000);
+  await expect(invite).toBeHidden();
+  await trigger.click();
+  await expect(consent(dialog(page))).not.toBeChecked();
+  expect(requests).toEqual([]);
+});
+
+test('defers the invitation while typing or in a dialog and only previews a picked star', async ({ page, baseURL }) => {
+  await page.clock.install();
+  const requests = await open(page, baseURL, '/?lang=en', []);
+  await page.bringToFront();
+  const invite = page.locator('.feedback-box > .feedback-invite');
+  const search = page.locator('.home-tool-search input').first();
+  await search.fill('PDF');
+  await page.clock.runFor(22_000);
+  await expect(search).toBeFocused();
+  await expect(invite).toBeHidden();
+  await search.clear();
+  await button(page, 'Shortcuts').click();
+  await page.clock.runFor(22_000);
+  await expect(invite).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(button(page, 'Give feedback')).toBeVisible();
+  await page.clock.runFor(22_000);
+  await expect(invite).toBeVisible();
+  await invite.locator('button.feedback-pick').nth(2).click();
+  const card = dialog(page);
+  await expect(card.getByRole('radio', { name: '3 out of 5' })).toBeChecked();
+  await expect(consent(card)).not.toBeChecked();
+  await expect(button(card, 'Send feedback')).toBeEnabled();
+  await consent(card).check();
+  await button(card, 'Close').click();
+  await page.clock.runFor(25_000);
+  await expect(invite).toBeHidden();
+  await button(page, 'Give feedback').click();
+  await expect(consent(card)).not.toBeChecked();
+  expect(requests).toEqual([]);
+});
+
 test('keeps feedback optional, keyboard accessible and separate from the active document', async ({ page, baseURL }) => {
   const requests = await open(page, baseURL, '/?lang=en', [201]);
   const trigger = button(page, 'Give feedback');

@@ -3,10 +3,7 @@ import { openWithExample } from './start-project.mjs';
 
 test.use({ serviceWorkers: 'block' });
 
-for (const { locale, width, share } of [
-  { locale: 'en', width: 1280, share: false },
-  { locale: 'ar', width: 320, share: true },
-]) test('rates FellowEra from LaTeX Help without sending draft contents · ' + locale, async ({ page, baseURL }, info) => {
+async function openEditor(page, baseURL, locale, width) {
   const base = new URL(baseURL);
   const html = await (await page.request.get(new URL('/latex/', base).href)).text();
   // A built release uses a hostname gate. Serve its assets entirely from the local fixture.
@@ -30,6 +27,14 @@ for (const { locale, width, share } of [
   await page.setViewportSize({ width, height: 720 });
   await page.emulateMedia({ colorScheme: locale === 'ar' ? 'dark' : 'light' });
   await openWithExample(page, origin + '/latex/?lang=' + locale);
+  return submissions;
+}
+
+for (const { locale, width, share } of [
+  { locale: 'en', width: 1280, share: false },
+  { locale: 'ar', width: 320, share: true },
+]) test('rates FellowEra from LaTeX Help without sending draft contents · ' + locale, async ({ page, baseURL }, info) => {
+  const submissions = await openEditor(page, baseURL, locale, width);
   const launcher = page.locator('.latex-topbar .latex-help-trigger');
   await expect(page.locator('.feedback-trigger')).toHaveCount(0);
   await launcher.press('Enter');
@@ -73,4 +78,34 @@ for (const { locale, width, share } of [
   await expect(trigger).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(launcher).toBeFocused();
+});
+
+test('offers an optional rating after 20 seconds without taking focus or triggering LaTeX actions', async ({ page, baseURL }) => {
+  const submissions = await openEditor(page, baseURL, 'en', 1024);
+  const launcher = page.locator('.latex-topbar .latex-help-trigger');
+  const source = page.locator('.latex-source .cm-content');
+  await expect(source).toBeVisible();
+  const before = await source.textContent();
+  await launcher.focus();
+  const invitation = page.locator('.feedback-invite');
+  await expect(invitation).toHaveCount(0);
+  await expect(invitation).toBeVisible({ timeout: 35_000 });
+  await expect(launcher).toBeFocused();
+  await expect(page.locator('.feedback-trigger')).toHaveCount(0);
+  await invitation.locator('.feedback-pick').nth(3).click();
+  const card = page.locator('.feedback-card:not(.feedback-invite)');
+  await expect(card.getByRole('radio').nth(3)).toBeChecked();
+  await expect(card.getByRole('checkbox')).not.toBeChecked();
+  const comment = card.getByRole('textbox');
+  await comment.fill('Useful preview');
+  await comment.press('Control+K');
+  await expect(comment).toBeFocused();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  expect(submissions).toEqual([]);
+  await card.locator('.feedback-send').click();
+  await expect(card.getByRole('textbox')).toHaveCount(0);
+  expect(submissions.map(request => request.body)).toEqual([
+    { locale: 'en', tool: 'latex-editor', rating: 4, message: 'Useful preview' },
+  ]);
+  expect(await source.textContent()).toBe(before);
 });
