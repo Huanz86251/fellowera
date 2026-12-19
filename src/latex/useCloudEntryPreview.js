@@ -1,6 +1,28 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { privateProjectAssets } from './privateAssetReference.js';
 import { snapshot, texFile } from './project.js';
+
+// Keep the room transport and its access checks live from the first render.
+// Give the editor a paint before starting independent background requests.
+export function useCloudEntryPainted(room) {
+  const [painted, setPainted] = useState(null);
+  useEffect(() => {
+    if (!room) { setPainted(null); return; }
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(ready); });
+    // Background tabs can suspend animation frames indefinitely.
+    const timeout = setTimeout(ready, 250);
+    function cancel() {
+      cancelAnimationFrame(frame);
+      clearTimeout(timeout);
+    }
+    function ready() {
+      cancel();
+      setPainted(room);
+    }
+    return cancel;
+  }, [room]);
+  return Boolean(room && painted === room);
+}
 
 function verifiedSavedEntry(room, doc) {
   if (room.project.sharedAccess || room.project.format !== 'yjs-v1' ||

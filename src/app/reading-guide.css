@@ -27,6 +27,23 @@
   overflow-wrap: anywhere;
   tab-size: 2;
 }
+.reading-guide table {
+  border-collapse: collapse;
+  inline-size: 100%;
+  table-layout: fixed;
+  margin-block: 1em;
+  font-size: .95em;
+  line-height: 1.5;
+}
+.reading-guide caption { font-weight: 600; text-align: start; padding-block-end: .55em; }
+.reading-guide :is(th, td) {
+  text-align: start;
+  vertical-align: top;
+  padding: .6em clamp(.3em, 1.5vw, .8em);
+  border-block-end: 1px solid var(--border, #8885);
+  overflow-wrap: anywhere;
+}
+.reading-guide thead { background: rgb(100 120 140 / 10%); }
 .reading-guide summary { padding: .68em 0; cursor: pointer; font-weight: 600; }
 .reading-guide details + details { border-top: 1px solid var(--border, #8885); }
 .reading-guide details p { margin: 0 0 1em; }

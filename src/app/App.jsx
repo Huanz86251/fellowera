@@ -1,5 +1,5 @@
 import { preloadPdfParser } from '../pdf/parser-preload.js';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, ChevronDown, FileSpreadsheet, FileStack, FileText, Keyboard, Minus, Plus, Redo2, Undo2, X } from 'lucide-react';
 import { createDocumentClient } from '../data/client.js';
 import { Button, DiagnosticDetails, Dialog, DownloadCopyNotice, FormatIcon, IconButton, Loader, StartupNotice, Toast, formatName, sizeLabel,
@@ -21,7 +21,7 @@ import { imageConversionAccept } from './image-conversion.js';
 import { WorkspaceGuide, WorkspaceHeader } from './WorkspaceHeader.jsx';
 import { HomeHero } from './HomeDiscovery.jsx';
 import { HomeActions, HomePdfActions, HomeQuickActions, HomeToolSearch, ToolDirectory, ToolLanding, comparisonFileHint, toolFileLabel, toolPasteLabel } from './ToolDiscovery.jsx';
-import { embeddedImageSearchTerms, formResetSearchTerms, organizePageSearchTerms, signatureVerificationSearchTerms, toolPageMetadata } from './tool-copy.js';
+import { pdfActionSearchTerms, toolPageMetadata } from './tool-copy.js';
 import { toolPages } from './tool-pages.js';
 import { latexToolFiles, stageLatexFile } from '../shared/latex-tool-file.js';
 import { rememberWebLanguageChoice, defaultWebLocale, latexWorkbenchHref, toolHref, webLocales } from './web-locales.js';
@@ -288,6 +288,7 @@ function DocumentRefreshNotice({ status }) {
 }
 
 function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, languageSuggestion }) {
+  const pdfTerms = useMemo(() => pdfActionSearchTerms(copy, locale.id), [copy, locale.id]);
   const { language, t, formatNumber } = useLanguage();
   const tool = toolPages[toolId];
   const filelessTool = tool?.input === 'magnet' || tool?.input === 'diagram' || tool?.input === 'latex-templates';
@@ -1519,45 +1520,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
               onRecoveryCopy={document.session.onRecoveryCopy} onRecoveryPending={document.session.onRecoveryPending}
               report={report} tableWorkbookCodec={tableWorkbookCodec}
               onPhotos={(restore) => openPhotos([], restore)}
-              exactActionTerms={{
-                'document-properties': [copy.tools['pdf-document-title'][0], ...copy.searchTerms['pdf-document-title']],
-                redaction: copy.searchTerms?.['redact-pdf'],
-                compare: copy.searchTerms?.['compare-pdf'],
-                'verify-signatures': signatureVerificationSearchTerms(copy, locale.id),
-                'form-reset': formResetSearchTerms(copy),
-                'organize-pages': organizePageSearchTerms(copy),
-                'copy-pages': copy.searchTerms?.['copy-pages-within-one-pdf'],
-                'delete-pages': copy.searchTerms?.['delete-pdf-pages'],
-                'rotate-pages': copy.searchTerms?.['rotate-pdf'],
-                'insert-pages': copy.searchTerms?.['insert-pdf-pages'],
-                'blank-pages': copy.searchTerms?.['remove-blank-pdf-pages'],
-                'duplicate-pages': copy.searchTerms?.['remove-duplicate-pdf-pages'],
-                'running-labels': copy.searchTerms?.['add-page-numbers-to-pdf'],
-                watermark: copy.searchTerms?.['add-watermark-to-pdf'],
-                'replace-pages': copy.searchTerms?.['replace-pdf-pages'],
-                replace: copy.searchTerms?.['edit-pdf-text'],
-                'batch-replace': copy.searchTerms?.['batch-replace-pdf-text'],
-                'page-images': copy.searchTerms?.['replace-image-in-pdf'],
-                'extract-pages': copy.searchTerms?.['extract-pdf-pages'],
-                'split-pages': copy.searchTerms?.['split-pdf'],
-                'spread-split': copy.searchTerms?.['split-pdf-spreads'],
-                searchable: copy.searchTerms?.['ocr-pdf'],
-                'word-export': copy.searchTerms?.['pdf-to-word'],
-                'table-extract': copy.searchTerms?.['pdf-to-excel'],
-                'form-responses': copy.searchTerms?.['pdf-form-responses-to-excel'],
-                'batch-fill': copy.searchTerms?.['fill-pdf-from-spreadsheet'],
-                'fixed-form': copy.searchTerms?.['flatten-pdf-form-fields'],
-                'review-copy': copy.searchTerms?.['flatten-pdf-annotations'],
-                'page-size': copy.searchTerms?.['resize-pdf-pages'],
-                'page-crop': copy.searchTerms?.['crop-pdf'],
-                straighten: copy.searchTerms?.['straighten-pdf'],
-                'contents-pages': copy.searchTerms?.['add-pdf-table-of-contents'],
-                'embedded-images': embeddedImageSearchTerms(copy, locale.id),
-                'image-export': copy.searchTerms?.['pdf-to-png'],
-                'image-export-jpg': copy.searchTerms?.['pdf-to-jpg'],
-                'photo-pdf': copy.searchTerms?.['jpg-to-pdf'],
-                booklet: copy.searchTerms?.['create-pdf-booklet'],
-              }}
+              exactActionTerms={pdfTerms}
               tableWorkspace={{ visible: showingBook, hasWorkbook: Boolean(linkedBook),
                 open: (blob, name, signal) => openLinkedBook(document.session, blob, name, signal), resume: () => showLinkedBook(true) }}
               onDirty={(dirty, workingPageCount, { annotationDraft = false, annotationDetached = false } = {}) => {

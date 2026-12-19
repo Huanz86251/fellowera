@@ -182,8 +182,13 @@
 .replace-results button span { white-space: normal; overflow-wrap: anywhere; }
 .replacement-entry { display: grid; gap: 8px; padding: 10px; border: 1px solid #cde0d2; border-radius: 10px; background: #f3f8f3; }
 .replacement-entry textarea { min-height: 64px; resize: vertical; }
-.replace-modes .segmented { display: grid; grid-template-columns: 1fr 1fr; margin: 0; }
-.replace-modes .segmented button { white-space: normal; min-height: 36px; }
+.source-text-format { min-inline-size: 0; display: grid; gap: 5px; }
+.source-format-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; overflow-wrap: anywhere; }
+.source-format-fields { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 6px; align-items: end; }
+.source-format-fields :is(select, input) { min-width: 0; width: 100%; }
+.source-format-fields input[aria-invalid=true] { border-color: var(--danger, #aa3838); }
+.source-text-format .segmented, .replace-modes .segmented { display: grid; grid-template-columns: 1fr 1fr; margin: 0; }
+.source-text-format .segmented button, .replace-modes .segmented button { white-space: normal; min-height: 36px; }
 .paragraph-layout { display: grid; gap: 8px; }
 .paragraph-layout input[type=range] { width: 100%; margin: 0; accent-color: #2b694f; }
 .paragraph-layout label > span { display: flex; justify-content: space-between; gap: 7px; }

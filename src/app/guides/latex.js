@@ -1,11 +1,11 @@
 export default {
   'latex-editor': {
-    updated: '2026-12-17',
+    updated: '2026-12-19',
     title: 'Online LaTeX Editor – Free PDF Compiler, No Sign-up | FellowEra',
-    description: 'Write LaTeX and compile a PDF in your browser without signing in. Open a .tex file or ZIP, try a thesis template and download editable source.',
+    description: 'Compile LaTeX to PDF online without signing in. Edit a worked equation, fix a missing brace and open a full project from a .tex file or source ZIP.',
     sections: [
       {
-        heading: 'How to write your first page in the LaTeX editor',
+        heading: 'Compile a one-page report and check the equation in the PDF',
         paragraphs: [
           'A LaTeX project has a main document that sets the page layout and tells the compiler what to print. For a one-page exercise, you can put everything in that file. Try this short report to see how a change in the source affects the PDF.',
         ],
@@ -24,6 +24,22 @@ The mean temperature was
   \frac{12 + 16}{2} = 14\,{}^{\circ}\mathrm{C}.
 \]
 \end{document}`,
+      },
+      {
+        heading: 'A missing brace can hide the rest of a report',
+        paragraphs: [
+          'Try this in a copy of the short example. Delete the closing brace after Morning readings and compile. LaTeX keeps looking for the end of the section title. The log may report the problem several lines later, even at the end of the file.',
+          'Return to the opening brace of the section heading. Close the title before the next line of prose, then compile again. The heading should contain only Morning readings. The sentence and fraction should appear below it.',
+        ],
+        example: String.raw`\section{Morning readings}
+The mean temperature was`,
+      },
+      {
+        heading: 'Edit the sentence beside an equation',
+        paragraphs: [
+          'Open the PDF editing controls and select the words “mean temperature” in the preview. Change them to “average temperature” and check the matching sentence in main.tex. To change the fraction itself, edit its numbers in the source and compile.',
+          'When a phrase occurs twice, use the surrounding words and source line to identify the intended occurrence. If the text has changed since the last compile, refresh the preview before trying again.',
+        ],
       },
       {
         heading: 'Open an existing .tex file or a whole project',
@@ -198,12 +214,12 @@ The mean temperature was
     related: ['latex-word-import', 'latex-citations', 'latex-zip-to-pdf', 'latex-pdf-appendix'],
   },
   'latex-citations': {
-    updated: '2026-12-17',
+    updated: '2026-12-19',
     title: 'LaTeX Bibliography and Citations – Import BibTeX | FellowEra',
-    description: 'Import BibTeX, RIS or CSL JSON into a LaTeX project, insert citations and check the PDF. Fix missing references, duplicate keys and outdated entries.',
+    description: 'Import BibTeX, RIS or CSL JSON into LaTeX. Try a complete citation, trace a missing key across .tex and .bib files and check the reference in the PDF.',
     sections: [
       {
-        heading: 'How to build a LaTeX bibliography from a reference file',
+        heading: 'From a reference export to a citation in the PDF',
         paragraphs: [
           'A citation connects a sentence to a record in a .bib file. Each record has a short name called a citation key. The bibliography style turns the record into a formatted reference, so you can change styles without retyping every entry.',
         ],
@@ -227,6 +243,21 @@ The mean temperature was
   publisher = {Addison-Wesley},
   year = {1984}
 }`,
+      },
+      {
+        heading: 'Trace a question mark back to the citation key',
+        paragraphs: [
+          'Keep the book entry above in references.bib. Compare these three lines before changing the bibliography style. The key in the chapter and the key after @book must agree. The bibliography command names the file that holds the record.',
+        ],
+        comparison: {
+          caption: 'The three connections in the Research article example',
+          columns: ['File', 'What to find'],
+          rows: [
+            ['sections/introduction.tex', String.raw`\cite{knuth1984}`],
+            ['references.bib', '@book{knuth1984,'],
+            ['main.tex', String.raw`\bibliography{references}`],
+          ],
+        },
       },
       {
         heading: 'Check how the template prints references',

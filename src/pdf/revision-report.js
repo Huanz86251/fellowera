@@ -1,5 +1,6 @@
 import { PDFDocument, rgb } from 'pdf-lib';
-import { normalizePdfText, pdfTextWithFallback, selectPdfTextFont, wrapPdfText } from './pdf-text-layout.js';
+import { normalizePdfText, wrapPdfText } from './pdf-text-layout.js';
+import { reportText } from './report-text.js';
 import { ocrLanguageNames, ocrSelection } from './ocr-languages.js';
 import { revisionReportLabels } from './revision-report-labels.js';
 import { bookmarkReport, linkReportPage } from './report-navigation.js';
@@ -51,7 +52,7 @@ function changedLines(context, change, tail, clean, measure) {
 export async function createRevisionReport(model, signal, base) {
   const label = model.labels ?? revisionReportLabels((zh, en) => model.language === 'zh' ? zh : en);
   const { names, selection, rows, scope, filter, options, wording: comparedWording } = model;
-  const localizedFilter = scope === 'filtered' && model.direction !== 'rtl' ? normalizePdfText(model.filterLabel ?? '') : '';
+  const localizedFilter = scope === 'filtered' && (model.labels || model.direction !== 'rtl') ? normalizePdfText(model.filterLabel ?? '') : '';
   const excerpts = rows.flatMap(({ text }) => (text?.changes ?? []).flatMap(({ lead, before, after, tail, revisedLead, revisedTail }) =>
     [lead, before, after, tail, revisedLead, revisedTail].filter((value) => value !== undefined)));
   if (excerpts.reduce((sum, value) => sum + value.length, 0) > 1_500_000) {
@@ -67,13 +68,9 @@ export async function createRevisionReport(model, signal, base) {
     recognition = languages.get(options.ocr.language) ?? ocrSelection(options.ocr.language).map((code) => display[code]).join(' + ');
   }
   const reportContents = [...Object.values(label), ...names, ...excerpts, recognition].map(normalizePdfText);
-  const { font, missing } = await selectPdfTextFont(pdf, [...reportContents, localizedFilter], signal, base);
-  const unavailable = new Set(missing);
-  const clean = (value) => pdfTextWithFallback(value, unavailable);
-  const measure = (text, size = bodySize) => font.widthOfTextAtSize(text, size);
-  const textAt = (surface, text, x, y, size, color) => {
-    if (text) surface.drawText(text, { x, y, size, color, font });
-  };
+  const { clean, missing, measure: widthAt, draw: textAt } =
+    await reportText(pdf, [...reportContents, localizedFilter], signal, base);
+  const measure = (text, size = bodySize) => widthAt(text, size);
   const sourceLabel = (side, pages, compact = false) => {
     if (!pages.length) return label[side] + ' · ' + label.missingPage;
     const range = pageRangeText(pages);
@@ -95,13 +92,13 @@ export async function createRevisionReport(model, signal, base) {
     page = pdf.addPage([width, height]);
     pages.push(page);
     page.drawRectangle({ x: margin, y: height - 51, width: 27, height: 3, color: green });
-    textAt(page, label.title, margin, height - 77, 21, ink);
-    textAt(page, section, margin, height - 98, 10, muted);
+    textAt(page, label.title, margin, height - 77, 21, ink, room);
+    textAt(page, section, margin, height - 98, 10, muted, room);
     y = height - 124;
   }
 
   function line(value, size = bodySize, color = ink) {
-    textAt(page, value, margin, y, size, color);
+    textAt(page, value, margin, y, size, color, room);
     y -= size + 5;
   }
 
@@ -201,7 +198,7 @@ export async function createRevisionReport(model, signal, base) {
       sides.forEach((entries, side) => {
         const x = margin + side * (column + gutter);
         page.drawRectangle({ x, y: y - cardHeight, width: column, height: cardHeight, color: panel, borderColor: border, borderWidth: .6 });
-        textAt(page, pairLabel(row, side ? 'revised' : 'earlier'), x + 12, y - 16, 9, green);
+        textAt(page, pairLabel(row, side ? 'revised' : 'earlier'), x + 12, y - 16, 9, green, column - 24);
         entries.slice(first, first + count).forEach((entry, i) => {
           const baseline = y - 33 - i * leading;
           if (entry.width > 0) page.drawRectangle({ x: x + 12 + entry.x, y: baseline - 2, width: entry.width, height: bodySize + 3, color: highlight[side] });
@@ -220,10 +217,10 @@ export async function createRevisionReport(model, signal, base) {
     for (const [i, side] of ['earlier', 'revised'].entries()) {
       const x = margin + i * (column + gutter);
       const number = pictures.pages[side];
-      textAt(page, number ? sourceLabel(side, [number]) : label[side] + ' · ' + (row.sources ? label.noMorePages : label.missingPage), x + 5, y - 10, 9, muted);
+      textAt(page, number ? sourceLabel(side, [number]) : label[side] + ' · ' + (row.sources ? label.noMorePages : label.missingPage), x + 5, y - 10, 9, muted, column - 10);
       page.drawRectangle({ x, y: y - frame - 15, width: column, height: frame, color: panel, borderColor: border, borderWidth: .6 });
       if (!pictures[side]) {
-        textAt(page, number ? label.imageFailure : row.sources ? label.noMorePages : label.missingPage, x + 12, y - 46, 10, muted);
+        textAt(page, number ? label.imageFailure : row.sources ? label.noMorePages : label.missingPage, x + 12, y - 46, 10, muted, column - 24);
         continue;
       }
       const image = await pdf.embedPng(pictures[side]);

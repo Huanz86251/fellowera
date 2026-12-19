@@ -23,12 +23,19 @@ export function ReadingGuide({ id, copy, language = 'en' }) {
   const base = editor ? '../' : './';
   return <article className="reading-guide" id={editor ? 'latex-quick-guide' : 'tool-guide'}
     data-guide={id} data-language={language} lang={webLocale(language).tag}>
-    {sections.map(({ heading, paragraphs, steps, example }, index) =>
+    {sections.map(({ heading, paragraphs, steps, example, comparison }, index) =>
       <section key={heading} id={example && sample ? 'example' : undefined}>
         <h2>{heading}</h2>
         {paragraphs.map(line => <p key={line}>{line}</p>)}
         {steps && <ol>{steps.map(step => <li key={step}>{step}</li>)}</ol>}
         {example && <pre><code>{example}</code></pre>}
+        {comparison && <table>
+          <caption>{comparison.caption}</caption>
+          <thead><tr>{comparison.columns.map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+          <tbody>{comparison.rows.map(([key, ...values]) =>
+            <tr key={key}><th scope="row">{key}</th>{values.map((value, i) =>
+              <td key={comparison.columns[i + 1]}>{value}</td>)}</tr>)}</tbody>
+        </table>}
         {sample && example && <div className="guide-sample"><span data-open-example="" />
           <a href={'./' + sample.file} download="">{sample.label}</a>
         </div>}

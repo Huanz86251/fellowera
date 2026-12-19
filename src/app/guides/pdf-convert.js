@@ -1,12 +1,12 @@
 export default {
   'pdf-to-word': {
     title: 'Convert PDF to Editable Word (DOCX) Without Uploading | FellowEra',
-    description: 'Turn selected PDF pages into an editable Word document in your browser. Preview text, check scanned words and review tables before saving a DOCX.',
-    updated: '2026-12-16',
+    description: 'Convert a PDF to editable Word in your browser. Preview scanned pages with OCR and check table columns, lists and reading order before saving the DOCX.',
+    updated: '2026-12-19',
     image: { width: 690, height: 470, alt: 'Word preview of Orchard field notes with five instructions in one editable paragraph and a button to show the original PDF.' },
     sections: [
       {
-        heading: 'How to turn selected pages into a Word document',
+        heading: 'Convert one difficult PDF page to Word first',
         paragraphs: [
           'If you need to revise a report, try a page with a heading, a list and a table first. A PDF records where each item appears on paper. Word needs to know which words belong to the same paragraph and which numbers belong in the same column. A short test shows how much editing to expect.',
         ],
@@ -30,6 +30,21 @@ export default {
         paragraphs: [
           'Check a row with an empty cell. If a blank discount column disappears, the total can end up under the wrong heading. On a page with selectable text, choose “Select table areas” when available. Mark the table from the header through the last row, leaving the caption outside.',
           'Compare the column dividers with the original, especially where a heading spans two columns. Choose “Apply to Word” and check both the first and last amounts in the updated preview. A misplaced divider can split a decimal number even if the headings look right.',
+        ],
+        comparison: {
+          caption: 'Two invoice rows to check in the editable Word table',
+          columns: ['Item', 'Discount', 'Total'],
+          rows: [
+            ['Paper', '2.50', '17.50'],
+            ['Ink', '', '32.00'],
+          ],
+        },
+      },
+      {
+        heading: 'Test the blank cell in Word',
+        paragraphs: [
+          'In the example above, put the cursor in the empty discount cell beside Ink. Enter 0.00. The total should stay under Total and the Paper row should stay unchanged. Undo the test. An empty discount field may mean the supplier never supplied a value.',
+          'If pressing Tab jumps straight from Ink to 32.00, compare the column boundaries again before you send the DOCX. The amount can look aligned on screen even when it occupies the wrong cell.',
         ],
       },
       {

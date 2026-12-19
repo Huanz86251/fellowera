@@ -1,4 +1,5 @@
-import { compareScalar, kindOf, members, pathLabel, summarize } from './json.js';
+import { boundedText, compareScalar, kindOf, members, pathLabel, summarize } from './json.js';
+import { sequenceIndex, sequencePairs } from './array-alignment.js';
 
 const snippetLimit = 150;
 const maxPreviewRows = 1000;
@@ -85,7 +86,10 @@ function identityToken(value) {
   if (kind === 'string') return value.length && value.length <= 256 ? 's:' + value : undefined;
   if (kind !== 'number') return undefined;
   const text = String(value);
-  if (text.length > 256) return undefined;
+  return text.length <= 256 ? numberToken(text) : undefined;
+}
+
+function numberToken(text) {
   // Keep lossless numeric identity consistent across equivalent spellings without converting through Number.
   const [significand, exponent = '0'] = text.toLowerCase().split('e');
   const negative = significand.startsWith('-');
@@ -93,8 +97,12 @@ function identityToken(value) {
   const digits = whole + fraction;
   const first = digits.search(/[1-9]/u);
   if (first < 0) return 'n:0';
-  return 'n:' + (negative ? '-' : '') + digits.slice(first).replace(/0+$/u, '') +
-    'e' + (BigInt(exponent) + BigInt(whole.length - first - 1));
+  const power = exponent.replace(/^([+-]?)0+/u, '$1');
+  if (power.length > 4096) return 'literal:' + text;
+  let end = digits.length;
+  while (digits[end - 1] === '0') end--;
+  return 'n:' + (negative ? '-' : '') + digits.slice(first, end) +
+    'e' + (BigInt(power === '+' || power === '-' ? '0' : power) + BigInt(whole.length - first - 1));
 }
 
 function identityCandidates() {
@@ -184,13 +192,7 @@ function comparisonState(check, yieldStep, progress, alignment) {
   };
 }
 
-async function arrayAlignment(left, right, state) {
-  if (!left.length || !right.length) return null;
-  if (Math.max(left.length, right.length) > keyedRecordLimit) {
-    const fallback = state.result.arrayPositionFallback ??= { count: 0, limit: keyedRecordLimit };
-    fallback.count++;
-    return null;
-  }
+async function keyedAlignment(left, right, state) {
   const indexes = [identityCandidates(), identityCandidates()];
   for (const [side, values] of [left, right].entries()) {
     const candidates = indexes[side];
@@ -218,21 +220,48 @@ function differenceRow(stack, pair, before, after) {
     ...(pair.match && { match: { field: pair.match.field, text: shortIdentity(pair.match.identity) } }), before, after };
 }
 
+function movedExample(value) {
+  const text = boundedText(value, snippetLimit);
+  return text === null ? snippet(value) : { kind: 'order', text };
+}
+
 async function compareInto(left, right, state, record = {}) {
   const stack = [];
+  let indexSequence;
+  async function arrayKeys(pair) {
+    const { left, right } = pair;
+    if (!left.length || !right.length) return indexedPairs(left, right);
+    if (Math.max(left.length, right.length) > keyedRecordLimit) {
+      const fallback = state.result.arrayPositionFallback ??= { count: 0, limit: keyedRecordLimit };
+      fallback.count++;
+      return indexedPairs(left, right);
+    }
+    const plan = await keyedAlignment(left, right, state);
+    if (plan) {
+      const order = comparedOrder(plan);
+      if (order) state.record('reordered', () => ({ ...record,
+        ...differenceRow(stack, pair, order.before, order.after), field: plan.field }));
+      return keyedPairs(plan);
+    }
+    if (left.length === 1 && right.length === 1) return indexedPairs(left, right);
+    indexSequence ??= sequenceIndex(numberToken);
+    const before = await indexSequence(left, state);
+    const after = await indexSequence(right, state);
+    return (await sequencePairs(before, after, state)).values();
+  }
+
   let pair = { left, right, match: record.match };
   while (pair || stack.length) {
     if (pair) {
       const leftKind = kindOf(pair.left);
       const rightKind = kindOf(pair.right);
-      if (leftKind === rightKind && (leftKind === 'object' || leftKind === 'array')) {
-        const plan = leftKind === 'array' && state.alignment !== 'position' ? await arrayAlignment(pair.left, pair.right, state) : null;
-        if (plan) {
-          const order = comparedOrder(plan);
-          if (order) state.record('reordered', () => ({ ...record,
-            ...differenceRow(stack, pair, order.before, order.after), field: plan.field }));
-        }
-        stack.push({ ...pair, keys: plan ? keyedPairs(plan) : indexedPairs(pair.left, pair.right) });
+      if (pair.reordered) {
+        state.record('reordered', () => ({ ...record,
+          ...differenceRow(stack, pair, movedExample(pair.left), movedExample(pair.right)) }));
+      } else if (leftKind === rightKind && (leftKind === 'object' || leftKind === 'array')) {
+        const keys = leftKind === 'array' && state.alignment !== 'position'
+          ? await arrayKeys(pair) : indexedPairs(pair.left, pair.right);
+        stack.push({ ...pair, keys });
       } else if (pair.left !== pair.right &&
         !(leftKind === 'number' && rightKind === 'number' && compareScalar(pair.left, pair.right) === 0)) {
         const type = pair.left === undefined ? 'added' : pair.right === undefined ? 'removed' : 'changed';
@@ -249,8 +278,8 @@ async function compareInto(left, right, state, record = {}) {
     const next = branch.keys.next();
     if (next.done) stack.pop();
     else {
-      const { leftKey, rightKey, match = branch.match } = next.value;
-      pair = { leftKey, rightKey, match,
+      const { leftKey, rightKey, match = branch.match, reordered } = next.value;
+      pair = { leftKey, rightKey, match, reordered,
         left: leftKey !== undefined && Object.hasOwn(branch.left, leftKey) ? branch.left[leftKey] : undefined,
         right: rightKey !== undefined && Object.hasOwn(branch.right, rightKey) ? branch.right[rightKey] : undefined };
     }

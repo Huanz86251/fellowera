@@ -69,15 +69,15 @@ export default {
   },
   'compress-pdf': {
     title: 'Compress a PDF Online with a Size Limit | FellowEra',
-    description: 'Shrink a PDF in your browser without uploading it. Set a limit in KB or MB, compare the same page and check the final byte count before downloading.',
-    updated: '2026-12-17',
+    description: 'Compress a PDF to a KB or MB target in your browser. Check a scan under 500 KB, compare fine print page by page and verify the saved size.',
+    updated: '2026-12-19',
     image: {
       width: 780, height: 1026,
       alt: 'The North inlet scan under a 500 KB limit, with a movable comparison divider across the chart and a compressed size of 145,509 bytes.',
     },
     sections: [
       {
-        heading: 'How to make a PDF small enough for an upload form',
+        heading: 'How to compress a PDF for a 500 KB upload limit',
         paragraphs: [
           'Read the size rule on the form first. A limit of 500 KB per document and a limit of 500 KB for all attachments call for different targets. If two files must share the allowance, reserve enough space for the second before compressing the first.',
         ],
@@ -95,6 +95,21 @@ export default {
           'We made a one-page field log with a chart, probe numbers and temperature readings on a textured background. The PDF contained one simulated scan, a 1,440 × 1,920 pixel JPEG. We tested it in Chromium with “Balanced” and a 500 KB maximum. The preview reported one image reduced in resolution. The downloaded file matched the displayed byte count.',
         ],
         example: 'Original      1,121,412 bytes\nLimit           500,000 bytes\nSaved copy      145,509 bytes   (87% smaller)',
+      },
+      {
+        heading: 'Check the faintest page before you upload',
+        paragraphs: [
+          'On a two-page application the first page may be a clean form and the second a faded receipt. Switch to the receipt and slide the divider across a small amount such as 18.05. Losing the point changes the amount even when every digit survives.',
+          'A detail warning is a reason to inspect the scan. If you choose “Try higher quality without the size limit”, check the byte count again. The clearer copy may exceed the allowance.',
+        ],
+        comparison: {
+          caption: 'What fits a 500 KB allowance?',
+          columns: ['Upload rule', 'Bytes available for this PDF'],
+          rows: [
+            ['One PDF up to 500 KB', '500,000 bytes. A copy of 500,001 bytes is over the limit.'],
+            ['500 KB shared with a 162,000-byte attachment', '338,000 bytes remain. Set the PDF target to 338 KB or less.'],
+          ],
+        },
       },
       {
         heading: 'Choose what to trade for a smaller file',
@@ -136,17 +151,17 @@ export default {
   },
   'merge-pdf': {
     title: 'Merge PDF Files and Select Page Ranges Online | FellowEra',
-    description: 'Combine selected PDF pages, photos and spreadsheet ranges into one file in your browser. Check page order and bookmarks before saving, with no sign-up.',
-    updated: '2026-12-17',
+    description: 'Merge selected PDF pages, photos and spreadsheet ranges in your browser. Alternate front and back scans and check the final order before saving.',
+    updated: '2026-12-19',
     image: {
       width: 1120, height: 858,
       alt: 'Review combined PDF shows Field-packet.pdf with five pages from three files. The preview identifies the cover as page one of Field-notes.pdf.',
     },
     sections: [
       {
-        heading: 'How to combine parts of several PDFs into one file',
+        heading: 'Merge page ranges from three PDFs into one five-page packet',
         paragraphs: [
-          'Start with a list of what the reader should see. A cover, two selected pages from a handbook and two separate scans should give you five pages. Counting them before you begin makes it easy to spot an extra cover or a missing scan in the review.',
+          'Take the cover and two pages from a field workbook, then add two one-page scans. You should have five pages in all. Counting them before you begin makes it easy to spot an extra cover or a missing scan in the review.',
         ],
         steps: [
           'Choose the source files together. Use “Add files” to bring in another PDF, a photo or a worksheet from a different folder.',
@@ -169,6 +184,15 @@ export default {
           'If you scanned all the fronts in one pass and all the backs in another, put the fronts first and choose “Alternate pages”. Read the first two pairs in the preview. A feeder can return the backs in reverse order, so the back of the last sheet may appear behind the first front.',
           'Check the two source sequences independently. For a three-sheet example, you could select 3, 2, 1 in the backs file to reverse that sequence. A missing blank back can also shift every later pair. Check the final sheet as well as the first.',
         ],
+        comparison: {
+          caption: 'Three sheets when the backs come out in reverse order',
+          columns: ['Sheet', 'Source pages to pair', 'Pages in the merged PDF'],
+          rows: [
+            ['First', 'Front 1 with back 3', '1 and 2'],
+            ['Second', 'Front 2 with back 2', '3 and 4'],
+            ['Third', 'Front 3 with back 1', '5 and 6'],
+          ],
+        },
       },
       {
         heading: 'Make a long packet easier to navigate',

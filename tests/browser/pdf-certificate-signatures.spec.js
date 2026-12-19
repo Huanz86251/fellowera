@@ -102,6 +102,46 @@ for (const [locale, verify, compare] of certificateQueries) {
   });
 }
 
+for (const locale of ['de', 'ja']) {
+  test('exports a localized signature report with readable text and bookmarks (' + locale + ')', async ({ page, baseURL }) => {
+    test.setTimeout(60_000);
+    const { messages } = JSON.parse(await readFile(new URL('../../src/app/locales/' + locale + '.json', import.meta.url), 'utf8'));
+    const unexpected = unexpectedPdfRequests(page, baseURL);
+    const current = await fixture('reviewed.pdf');
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    await page.goto(toolHref('pdf-viewer', locale));
+    await page.locator('input[type=file]').first().setInputFiles({
+      name: 'Dispatch review.pdf', mimeType: 'application/pdf', buffer: current,
+    });
+    const verify = messages['Verify PDF signatures'];
+    await button(page, verify).click();
+    const dialog = page.getByRole('dialog', { name: verify, exact: true });
+    const bytes = await captureDownload(page, button(dialog, messages['Download PDF verification report']));
+    const { text, headings } = await readReport(bytes);
+    const title = messages['PDF signature verification report'];
+    expect((await PDFDocument.load(bytes)).getTitle()).toBe(title);
+    expect(headings).toEqual([
+      messages['Verification overview'], messages['Findings by signature'],
+      ...['Jon Reyes', 'Maya Chen'].map((name, i) => messages['Signature {number}'].replace('{number}', i + 1) + ' · ' + name),
+    ]);
+    // PDF.js can split CJK text into separate runs around Latin glyphs.
+    const body = text.replace(/\s+/gu, '');
+    for (const key of [
+      'PDF signature verification report', 'Local check time (UTC)', 'Source file size', 'Current file SHA-256',
+      '{checked} of {total} signatures checked', 'Form values and comment text are omitted.', 'Signed content verified',
+      'Signed revision SHA-256', 'Certificate validity (UTC)', 'Signer certificate SHA-256',
+    ]) {
+      const translated = messages[key].replace(/\{(?:checked|total)\}/gu, '2');
+      expect(body).toContain(translated.replace(/\s+/gu, ''));
+      expect(body).not.toContain(key.replace(/\s+/gu, ''));
+    }
+    expect(body).not.toMatch(/\{(?:number|checked|total|size)\}|Reviewnoteaddedaftersigning/u);
+    expect(body).toContain(sha256(current));
+    expect(body).toContain(sha256(await fixture('approved.pdf')));
+    expect(unexpected).toEqual([]);
+  });
+}
+
 test('verifies two local signatures, compares the signed revision, and downloads the original signed bytes', async ({ page, baseURL }, evidence) => {
   const expected = await fixture('approved.pdf');
   const current = await fixture('reviewed.pdf');

@@ -20,7 +20,7 @@ import { accountProjects, pinAccountCatalogProject, readAccountProjectPage, read
 import { deleteCloudProject, openCloudProjectDeletion } from './accountProjectDeletion.js';
 import { pausedRoomMessages } from './accountRoomCopy.js';
 import { accountQuotaMessage } from './accountStorageQuota.js';
-import { readLocalDraftAccount } from './accountLocalDrafts.js';
+import { localDraftAccountGeneration, readLocalDraftAccount } from './accountLocalDrafts.js';
 import { canEditAccountRoom, connectAccountRoom, readAccountRoomAccess, readAccountRoomRefusal } from './accountRoom.js';
 import { accountRoomMatchesSession, createAccountRoomIdleDraft, readAccountRoomDraftTarget } from './accountRoomDraft.js';
 import { canReviewNamedCommenterProject, openProjectShare, pastedProjectShareToken, readGuestCommenterProject, readGuestCommenterSession,
@@ -160,6 +160,7 @@ function createAccountRoomRecovery(session) {
   return {
     captureDraft: base => captureRoomDraft(session, base),
     saveDraft: () => saveRoomDraft(session),
+    savePeerDraft: originals => saveRoomDraft(session, originals),
     restored(saved) {
       void saved.then(entries => {
         if (entries?.[0]?.reason === 'before-room-sync') publish({ entry: entries[0] });
@@ -194,6 +195,7 @@ async function joinRoom(project, beginJoin, signal, {
     connection?.close();
   };
   const releaseJoinCancellation = () => signal.removeEventListener('abort', cancel);
+  const identity = new AbortController();
   signal.addEventListener('abort', cancel, { once: true });
   try {
     signal.throwIfAborted();
@@ -206,14 +208,23 @@ async function joinRoom(project, beginJoin, signal, {
     // Only a bound room draft may start with local data. Other joins use an empty replica.
     connection = connectAccountRoom(selected.doc, project.id, undefined, { expectedCheckpointOwner, expectedHistoryId, minimumRevision, recovery,
       namedAccount: project.sharedAccess !== true, admissionCheckpointOwner, ...(idlePause && { idlePause }) });
-    await connection.ready;
+    // A fresh named room starts empty. Its account lookup and socket can
+    // run together, but adoption still checks the signed checkpoint owner.
+    const [, initialAccount] = await Promise.all([
+      connection.ready,
+      !draft && project.sharedAccess !== true
+        ? readLocalDraftAccount(AbortSignal.any([signal, identity.signal, AbortSignal.timeout(30_000)]), { retryUnavailable: true })
+        : null,
+    ]);
     signal.throwIfAborted();
     if (connection.getStatus() !== 'synced') throw issue('room-unavailable');
     validateAccountDocument(selected.doc);
     saver = createAccountSnapshotSaver(selected.doc, project, { checkpoint: connection.checkpoint });
-    adopted = await adopt(selected, { connection, saver, project, recovery, Panel: AccountRoomPanel, leave: cancel }, signal, releaseJoinCancellation);
+    adopted = await adopt(selected, { connection, saver, project, recovery, Panel: AccountRoomPanel, leave: cancel },
+      signal, releaseJoinCancellation, initialAccount);
     return adopted;
   } catch (error) {
+    identity.abort();
     if (project.sharedAccess !== true) {
       const refusal = await readAccountRoomRefusal(error, project.id, admissionCheckpointOwner, signal);
       if (refusal) throw issue(refusal);
@@ -271,7 +282,7 @@ export function SharedProjectAccessError({ error }) {
   return <p role="alert">{message ?? fallback}</p>;
 }
 
-export function SharedProjectAccessDialog({ access, standalone, dismiss, onGranted, onAdopted, openCopy, beginJoin, requireSavedDraft }) {
+export function SharedProjectAccessDialog({ access, standalone, initialLookup, dismiss, onGranted, onAdopted, openCopy, beginJoin, requireSavedDraft }) {
   const { t, locale } = useLanguage();
   const [project, setProject] = useState(null);
   const [reviewCheckpoint, setReviewCheckpoint] = useState(null);
@@ -288,6 +299,7 @@ export function SharedProjectAccessDialog({ access, standalone, dismiss, onGrant
   const [entryField, focusEntry] = useFocusRequest();
   const [passwordField, focusPassword] = useFocusRequest();
   const action = useRef(null);
+  const firstLookup = useRef(initialLookup);
 
   async function join(target, signal) {
     setJoining(true);
@@ -319,7 +331,11 @@ export function SharedProjectAccessDialog({ access, standalone, dismiss, onGrant
           }
           return;
         }
-        const target = await readSharedProject(access.id, signal, undefined, undefined, onRetry);
+        // A retry, sign-in, or account switch during the download needs a fresh read.
+        const lookup = firstLookup.current?.generation === localDraftAccountGeneration() ? firstLookup.current : null;
+        firstLookup.current = null;
+        if (lookup?.error) throw lookup.error;
+        const target = lookup ? lookup.project : await readSharedProject(access.id, signal, undefined, undefined, onRetry);
         signal.throwIfAborted();
         if (!validAccountProject(target) || target.id !== access.id) throw issue('share-unavailable');
         if (canReviewNamedCommenterProject(target)) {

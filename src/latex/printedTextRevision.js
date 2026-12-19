@@ -36,9 +36,16 @@ export function currentPrintedText(compiled, current, target) {
   if (kind !== 'paragraph' && kind !== 'heading') return null;
   const prior = passage(before, from, to);
   if (!prior || !prior.raw.trim()) return null;
-  const offset = after.indexOf(prior.raw);
-  if (offset < 0 || offset !== after.lastIndexOf(prior.raw) ||
-      before.indexOf(prior.raw) !== before.lastIndexOf(prior.raw)) return null;
+  let offset = after.indexOf(prior.raw);
+  if (offset < 0) return null;
+  const first = before.indexOf(prior.raw), last = before.lastIndexOf(prior.raw);
+  if (first !== last) {
+    // Keep the compiled coordinates only when the entire repeated span
+    // remains unchanged in place. Never search for the nearest surviving copy.
+    if (offset !== first || after.lastIndexOf(prior.raw) !== last ||
+        before.slice(first, last + prior.raw.length) !== after.slice(first, last + prior.raw.length)) return null;
+    offset = prior.start;
+  } else if (offset !== after.lastIndexOf(prior.raw)) return null;
   const delta = offset - prior.start;
   const next = passage(after, from + delta, to + delta);
   if (!next || offset !== next.start || next.raw !== prior.raw || next.environments !== prior.environments) return null;

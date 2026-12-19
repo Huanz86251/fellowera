@@ -6,7 +6,7 @@ import * as Y from 'yjs';
 import { createRoomMergeReview, roomBeforeMerge, roomMergeSummary } from '../../src/latex/accountRoomMerge.js';
 import { projectMaps, putProject, snapshot } from '../../src/latex/project.js';
 import { captureRoomDeparture, restoreRoomDeparture, roomDepartureRecord, roomDepartureSnapshot } from '../../src/latex/roomDeparture.js';
-import { captureRoomDraft } from '../../src/latex/useRecoveryJournal.js';
+import { captureRoomDraft, saveRoomDraft } from '../../src/latex/useRecoveryJournal.js';
 
 const path = 'main.tex';
 const baseline = 'A\r\nShared sentence.\r\nB\r\nC\r\n';
@@ -378,6 +378,8 @@ test('reviewing two replacements never broadcasts the raw splice, including afte
     assert.deepEqual(states, [expected]);
     assert.equal(draft.toString(), expected);
     assert.ok(Y.equalSnapshots(Y.snapshot(local), Y.snapshot(room)));
+    review.finish(() => {});
+    assert.deepEqual(review.getSnapshot().summary.resolved, { local: 1, room: 1 });
   }
 });
 
@@ -412,6 +414,8 @@ test('a deliberate deletion can be kept instead of a conflicting replacement', a
   Y.applyUpdate(room, Y.encodeStateAsUpdate(local, Y.encodeStateVector(room)));
   assert.equal(draft.toString(), baseline.replace('Shared ', ''));
   assert.equal(peer.toString(), draft.toString());
+  review.finish(() => {});
+  assert.deepEqual(review.getSnapshot().summary.resolved, { local: 0, room: 1 });
 });
 
 test('adjacent unseparated inserts inside prose require review, while separate lines and spaced inserts do not', t => {
@@ -448,5 +452,82 @@ test('a reload keeps the deletion clock for a delete vs. replace conflict, in ei
     assert.equal(changes[0].room.text, deleteLocally ? 'Revised ' : '');
     restoreRoomDeparture(cold, null);
     assert.equal(roomDepartureSnapshot(cold), undefined);
+  }
+});
+
+test('the receiver saves only on the room notice and locates overwritten text in the previous copy', async t => {
+  for (const choice of ['local', 'room']) {
+    const { approveRoomText } = await import('../../src/latex/roomTextConflict.js');
+    const { roomSourceConflicts } = await import('../../src/latex/roomSourceConflict.js');
+    const { local, room, draft, peer } = copies(t);
+    const review = createRoomMergeReview(local);
+    review.leave();
+    replaceWord(draft, 'Shared', '新しい');
+    draft.insert(0, 'New heading\r\n');
+    replaceWord(peer, 'Shared', 'Evening');
+    const previous = peer.toString();
+    const saved = [];
+    const session = { persistent: true, doc: room, saveRecovery(entry) { saved.push(entry); return [entry]; } };
+    const receiver = createRoomMergeReview(room, files => saveRoomDraft(session, files));
+    assert.equal(previewExchange(review, local, room), true);
+    assert.ok(approveRoomText(local, roomSourceConflicts(local).getSnapshot(), [choice]));
+    assert.equal(previewExchange(review, local, room), false);
+    Y.applyUpdate(local, review.resolution());
+    room.once('afterTransaction', receiver.incoming);
+    Y.applyUpdate(room, Y.encodeStateAsUpdate(local, Y.encodeStateVector(room)));
+    assert.equal(saved.length, 0);
+    const merged = Y.encodeStateAsUpdate(room);
+    receiver.peer({ displayName: 'Chris', lines: choice === 'local' ? 2 : 1 });
+    const { replacement } = receiver.getSnapshot().peer;
+    if (choice === 'room') {
+      assert.equal(replacement, undefined);
+      assert.equal(saved.length, 0);
+    } else {
+      assert.equal(replacement.path, path);
+      assert.equal(replacement.line, 2);
+      const id = await replacement.backup;
+      assert.equal(saved.length, 1);
+      assert.equal(saved[0].id, id);
+      assert.equal(saved[0].files[path], previous);
+      assert.deepEqual(await replacement.unsaved, []);
+      assert.deepEqual(Y.encodeStateAsUpdate(room), merged);
+      receiver.dismissPeer();
+      receiver.peer({ displayName: 'Chris', lines: 1 });
+      assert.equal(receiver.getSnapshot().peer.replacement, undefined);
+      assert.equal(saved.length, 1);
+    }
+    receiver.close();
+  }
+});
+
+test('fallback shares no originals and keeps only replaced text locally until dismissal or an account change', async t => {
+  for (const scenario of ['storage-failed', 'mixed', 'expired', 'account-changed']) {
+    const { local, room, draft } = copies(t);
+    const attempts = [];
+    const receiver = createRoomMergeReview(room, originals => {
+      attempts.push(originals);
+      throw new Error('Storage full.');
+    });
+    replaceWord(draft, 'Shared', 'Evening');
+    if (scenario === 'mixed') {
+      const { files } = projectMaps(local);
+      files.set('figure.png', new Uint8Array([1, 2, 3]));
+      files.set('new.tex', new Y.Text('Added text'));
+    }
+    room.once('afterTransaction', receiver.incoming);
+    Y.applyUpdate(room, Y.encodeStateAsUpdate(local, Y.encodeStateVector(room)));
+    if (scenario === 'expired') receiver.clearPrevious();
+    if (scenario === 'account-changed') receiver.clearNotices();
+    receiver.peer({ displayName: null, lines: null });
+    const { replacement } = receiver.getSnapshot().peer;
+    if (scenario === 'storage-failed' || scenario === 'mixed') {
+      assert.equal(await replacement.backup, null);
+      assert.deepEqual(await replacement.unsaved, [[path, baseline]]);
+      assert.equal(JSON.stringify(receiver.getSnapshot()).includes('Shared sentence'), false);
+    } else assert.equal(replacement, undefined);
+    assert.equal(attempts.length, Number(scenario === 'storage-failed'));
+    receiver.clearNotices();
+    assert.deepEqual(receiver.getSnapshot(), {});
+    receiver.close();
   }
 });

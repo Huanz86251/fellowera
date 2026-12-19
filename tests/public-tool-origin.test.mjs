@@ -2915,8 +2915,19 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
   const editorUrl = (id) => new URL(publicLatexPath(id), apex).href;
   const publicPaths = [null, ...Object.keys(toolPages)].flatMap(id => webLocales
     .filter(locale => isIndexableTool(id, locale.id)).map(locale => new URL(canonicalToolHref(id, locale.id), apex).href));
-  assert.equal(publicPaths.length, 297);
-  assert.equal(names(files).length, 347);
+  assert.equal(publicPaths.length, 306);
+  for (const language of ['de', 'ja', 'nl', 'pt-br', 'vi']) {
+    for (const tool of ['compress-pdf', 'pdf-to-word', 'csv-to-excel', 'search-pdf']) {
+      const url = new URL(canonicalToolHref(tool, language), apex).href;
+      assert.ok(publicPaths.includes(url), url);
+      assert.ok(files.get('sitemap-' + language + '.xml').includes('<loc>' + url + '</loc><lastmod>2026-12-19</lastmod>'), url);
+    }
+  }
+  for (const tool of ['pdf-editor', 'json-diff']) {
+    const url = new URL(canonicalToolHref(tool, 'en'), apex).href;
+    assert.ok(files.get('sitemap.xml').includes('<loc>' + url + '</loc><lastmod>2026-12-19</lastmod>'), url);
+  }
+  assert.equal(names(files).length, 356);
   assert.deepEqual(names(files), [...publicPaths,
     editorUrl('en'), apex + 'privacy/', apex + 'support/', apex + 'terms/', apex + 'latex-mcp/', ...learningPaths.map(path => apex + path), ...webLocales.filter(({ id }) => id !== 'en').map(({ id }) => editorUrl(id)),
     ...latexPackageReportLocales.map(({ id }) => apex + latexPackageReportFilename(id))]);
@@ -2977,7 +2988,7 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
   assert.equal(cohorts.length, webLocales.length + 1);
   const urls = file => [...files.get(file).matchAll(/<loc>([^<]+)<\/loc>/gu)].map(([, url]) => url);
   assert.deepEqual(cohorts.flatMap(urls).sort(), names(files).sort());
-  assert.equal([...files.get('sitemap.xml').matchAll(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/gu)].length, 347);
+  assert.equal([...files.get('sitemap.xml').matchAll(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/gu)].length, 356);
   for (const [key, html] of [...account.files, ['latex/index.html', account.workbenchHtml]]) {
     if (!key.endsWith('.html')) continue;
     for (const [tag] of html.matchAll(/<a\b[^>]*href="[^"]*(?:\?|&amp;)(?:view|lesson)=[^"]*"[^>]*>/gu)) {
@@ -3006,8 +3017,10 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
     }
   }
   for (const url of focus) {
-    const updated = url === apex || url === apex + 'latex/' || url.startsWith(apex + 'learn/latex/') ||
-      /\/(?:latex-[\w-]+|excel-viewer|json-viewer|json-formatter|jsonl-viewer|compress-pdf|merge-pdf|csv-to-excel)-en\.html$/u.test(url)
+    const revised = url === apex + 'latex/' ||
+      /\/(?:latex-citations|json-viewer|json-formatter|json-validator|json-diff|compress-pdf|merge-pdf|pdf-to-word|csv-to-excel)-en\.html$/u.test(url);
+    const updated = revised ? '2026-12-19' : url === apex || url.startsWith(apex + 'learn/latex/') ||
+      /\/(?:latex-[\w-]+|excel-viewer|jsonl-viewer)-en\.html$/u.test(url)
       ? '2026-12-17' : '2026-12-16';
     assert.ok(files.get('sitemap-priority.xml').includes('<loc>' + url + '</loc><lastmod>' + updated + '</lastmod>'), url);
   }

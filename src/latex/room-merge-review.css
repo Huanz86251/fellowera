@@ -75,3 +75,11 @@
 .merge-choice span { min-width: 0; }
 .merge-choice input { accent-color: var(--latex-accent); }
 .merge-choice mark { background: var(--latex-warning-background); color: var(--latex-warning-ink); font-weight: bold; }
+.latex-merge-toast:has(.latex-merge-replaced) {
+  pointer-events: auto;
+  max-height: 48dvh;
+  overflow-y: auto;
+}
+.latex-merge-replaced { margin-block-start: 6px; }
+.latex-merge-replaced .dialog-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 8px; }
+.latex-merge-replaced .button { white-space: normal; max-width: 100%; }

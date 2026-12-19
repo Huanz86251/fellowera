@@ -37,10 +37,81 @@ test('keeps exact large numeric and string identities, and ignores shifts caused
   assert.deepEqual(totals, { added: 1, removed: 1, changed: 1 });
   assert.equal(byType.changed[0].match.text, '"9007199254740993"');
   const duplicate = await compare('[{"id":1,"state":"A"},{"id":1e0,"state":"B"}]', '[{"id":1,"state":"B"},{"id":1.0,"state":"A"}]');
-  assert.deepEqual(duplicate.totals, { added: 0, removed: 0, changed: 2 });
+  assert.deepEqual(duplicate.totals, { added: 0, removed: 0, changed: 0, reordered: 1 });
   assert.ok(duplicate.differences.every(({ match }) => match === undefined));
   const inserted = await compare('[{"id":"B"},{"id":"C"}]', '[{"id":"A"},{"id":"B"},{"id":"C"}]');
   assert.deepEqual(inserted.totals, { added: 1, removed: 0, changed: 0 });
+});
+
+test('matches sequences between insertions and removals even with repeated values', async () => {
+  const forward = await compare('[1,2,3,4]', '[0,1,2,3,4]');
+  assert.deepEqual(forward.totals, { added: 1, removed: 0, changed: 0 });
+  assert.deepEqual(forward.differences[0].path, [0]);
+  assert.equal(forward.differences[0].after.text, '0');
+  const back = await compare('[false,null,"end",false,null]', '[false,"end",null]');
+  assert.deepEqual(back.totals, { added: 0, removed: 2, changed: 0 });
+  assert.deepEqual(back.differences.map(item => item.path), [[1], [3]]);
+  const both = await compare('[1,2,3]', '[0,1,3,4]');
+  assert.deepEqual(both.totals, { added: 2, removed: 1, changed: 0 });
+  assert.deepEqual(both.byType.removed[0].path, [1]);
+  const duplicate = await compare('[1,2,1]', '[2,1,2,1,3]');
+  assert.deepEqual(duplicate.totals, { added: 2, removed: 0, changed: 0 });
+  assert.deepEqual(duplicate.differences.map(item => item.path), [[0], [4]]);
+});
+
+test('reports moves in arrays without identities and keeps the original path navigable', async () => {
+  const a = '{"items":[{"x":1},{"x":2}]}';
+  const b = '{"items":[{"x":2},{"x":1}]}';
+  const result = await compare(a, b);
+  assert.deepEqual(result.totals, { added: 0, removed: 0, changed: 0, reordered: 1 });
+  const [move] = result.differences;
+  assert.deepEqual(move.path, ['items', 0]);
+  assert.equal(move.rightLabel, '$.items[1]');
+  assert.equal(move.before.text, '{"x":1}');
+  assert.deepEqual((await compare(a, b, 'position')).totals, { added: 0, removed: 0, changed: 2 });
+  const mixed = await compare('[1,"A",1,4,2,5]', '[1,1,"A",4,3,5,0]');
+  assert.deepEqual(mixed.totals, { added: 1, removed: 0, changed: 1, reordered: 1 });
+  assert.deepEqual(mixed.byType.changed[0].path, [4]);
+  assert.deepEqual(mixed.byType.added[0].path, [6]);
+  const crossing = await compare('[1,{"x":2},3]', '[3,{"x":7},1]');
+  assert.deepEqual(crossing.totals, { added: 0, removed: 0, changed: 1, reordered: 1 });
+  assert.equal(crossing.byType.changed[0].label, '$[1].x');
+});
+
+test('unkeyed matches use the full structure, object key sets and lossless numeric values', async () => {
+  const large = '9'.repeat(340);
+  const a = '[{"x":[1e1000000000000000,-0,9007199254740993],"__proto__":true},' + large + ',9007199254740994]';
+  const b = '["start",{"__proto__":true,"x":[10e999999999999999,0.0,9007199254740993.0]},' + large + '.0,9007199254740995]';
+  const result = await compare(a, b);
+  assert.deepEqual(result.totals, { added: 1, removed: 0, changed: 1 });
+  assert.deepEqual(result.byType.changed[0].path, [2]);
+  assert.equal(result.byType.changed[0].rightLabel, '$[3]');
+  const varied = await compare('[["a,b"],["a","b"],1,"1",true,"true",null,"null"]',
+    '[null,["a,b"],["a","b"],"1",1,"true",true,"null"]');
+  assert.deepEqual(varied.totals, { added: 0, removed: 0, changed: 0, reordered: 1 });
+});
+
+test('retains different source and destination indexes for edits inside a shifted keyed record', async () => {
+  const a = '[{"id":"a","data":[{"x":1},{"x":2},{"x":3}]},{"id":"b"}]';
+  const b = '[{"id":"b"},{"id":"a","data":[{"x":0},{"x":1},{"x":20},{"x":3}]}]';
+  const result = await compare(a, b);
+  assert.deepEqual(result.totals, { added: 1, removed: 0, changed: 1, reordered: 1 });
+  const [change] = result.byType.changed;
+  assert.deepEqual(change.path, [0, 'data', 1, 'x']);
+  assert.equal(change.rightLabel, '$[1].data[2].x');
+  assert.deepEqual(change.match, { field: 'id', text: '"a"' });
+  assert.equal(result.byType.added[0].label, '$[1].data[0]');
+});
+
+test('bounds repeated matches and yields during unkeyed comparisons', async () => {
+  const before = Array.from({ length: 50_000 }, (_, index) => index % 2);
+  const after = [...before.slice(1), before[0]];
+  let checks = 0;
+  const result = await compareValues(before, after, () => checks++, noOp);
+  assert.ok(checks > 10);
+  assert.deepEqual(result.totals, { added: 0, removed: 0, changed: 0, reordered: 1 });
+  assert.equal(result.arrayPositionFallback, undefined);
+  await assert.rejects(compareValues(before, after, () => { throw new Error('cancelled'); }, noOp), /cancelled/u);
 });
 
 test('shows the divergent part of long unique identities in a record-order difference', async () => {

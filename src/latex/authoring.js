@@ -94,7 +94,8 @@ export function formattedReplacement(target, text, style, start = 0, end = text.
   if ((target.kind === 'paragraph' && !target.tableCell) || target.kind === 'heading') {
     // Normalise before splitting styles so a selection crossing two spaces
     // or a quote still applies to the intended characters.
-    const normal = value => value.replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ');
+    const normal = value => target.preserveSpaces ? value.replace(/\r\n?/g, '\n') :
+      value.replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ');
     const whole = start === end || start === 0 && end === text.length;
     if (!whole) {
       start = normal(text.slice(0, start)).length;
@@ -412,8 +413,8 @@ export function inlineTextCaret(text, printed, offset, locateLine) {
   return at === null ? null : place.start + at;
 }
 
-export function nearbySource(items) {
-  return items.filter((point) => point.vertical <= 4 && point.horizontal <= 28 && point.score <= items[0].score + 20).slice(0, 10);
+export function nearbySource(items, limit = 10) {
+  return items.filter((point) => point.vertical <= 4 && point.horizontal <= 28 && point.score <= items[0].score + 20).slice(0, limit);
 }
 
 export function cellText(raw) {
@@ -701,13 +702,15 @@ export function visualTarget(files, candidates, visibleText, { printedFlow, offs
   if (matches.size + wraps.size > 1) return null;
   const exact = matches.values().next().value ?? wraps.values().next().value;
   if (exact) {
-    // A single PDF item cannot establish which identical standalone
-    // paragraph it came from, even if SyncTeX supplied only one location.
-    if (printedFlow && exact.kind === 'paragraph') {
+    // Identical paragraphs are editable only when all nearby SyncTeX hits
+    // identify the same source line, including hits beyond the search cap.
+    if (exact.kind === 'paragraph') {
       const rows = parsed.get(exact.path);
       const row = rows[exact.line - 1];
       const value = row.code.trim();
-      if (rows.some(other => other !== row && other.code.trim() === value)) return null;
+      if (rows.some(other => other !== row && other.code.trim() === value) &&
+          (!matches.size || nearbySource(candidates, candidates.length).some(point =>
+            point.path !== exact.path || mappedTextLine(rows, point.line) !== exact.line))) return null;
     }
     return exact;
   }

@@ -65,7 +65,14 @@ function MergeDialog({ summary, current, handedOff, dismiss, compare, selectSour
   }
   return <Dialog wide title={t('合并摘要', 'Merge summary')} dismiss={id ? dismiss : minimize} className="latex-merge-dialog">
     <p>{t('离开期间的修改已合并。', 'Changes made while you were away have been merged.')}</p>
-    {!summary.incomplete && <p className="latex-merge-counts">{t('本机修改 {local} 处，房间修改 {room} 处，其中 {both} 处在同一行。',
+    {summary.resolved && <p className="latex-merge-counts">
+      {t('已解决冲突 {count} 处 · 保留本机 {local} 处 · 保留房间 {room} 处',
+        'Resolved conflicts · {count} · Kept local · {local} · Kept room · {room}', {
+          count: formatNumber(summary.resolved.local + summary.resolved.room),
+          local: formatNumber(summary.resolved.local), room: formatNumber(summary.resolved.room),
+        })}
+    </p>}
+    {!summary.incomplete && !summary.resolved && <p className="latex-merge-counts">{t('本机修改 {local} 处，房间修改 {room} 处，其中 {both} 处在同一行。',
         'Local changes · {local} · Room changes · {room} · Same line · {both}', {
           local: formatNumber(summary.local), room: formatNumber(summary.room), both: formatNumber(summary.both),
         })}</p>}
@@ -122,19 +129,21 @@ function Review({ merge, disabled, ...actions }) {
   const [minimized, setMinimized] = useState(null);
   const [seen, setSeen] = useState(null);
   const [backup, setBackup] = useState(null);
-  const current = backup?.summary === summary ? backup : null;
+  const replacement = peer?.replacement;
+  const notice = summary ?? replacement;
+  const current = backup?.notice === notice ? backup : null;
   useEffect(() => {
     setBackup(null);
-    if (!summary) return;
+    if (!notice) return;
     let active = true;
-    void Promise.all([summary.backup, summary.unsaved]).then(([id, files]) => {
-      if (active) setBackup({ summary, id, files, remaining: new Set(files.map(([path]) => path)) });
+    void Promise.all([notice.backup, notice.unsaved]).then(([id, files]) => {
+      if (active) setBackup({ notice, id, files, remaining: new Set(files.map(([path]) => path)) });
     });
     return () => { active = false; };
-  }, [summary]);
+  }, [notice]);
   // A saved merged draft does not imply that the pre-merge copy was stored.
   // Even after handing a download to the browser we cannot confirm a disk write.
-  const temporary = Boolean(summary && (!current || current.files.length));
+  const temporary = Boolean(notice && (!current || current.files.length));
   useLayoutEffect(() => {
     if (!temporary) return;
     function warn(event) {
@@ -146,7 +155,7 @@ function Review({ merge, disabled, ...actions }) {
   }, [temporary]);
   function handedOff(path) {
     setBackup(previous => {
-      if (previous?.summary !== summary) return previous;
+      if (previous?.notice !== notice) return previous;
       const remaining = new Set(previous.remaining);
       if (path === undefined) remaining.clear();
       else remaining.delete(path);
@@ -156,11 +165,9 @@ function Review({ merge, disabled, ...actions }) {
   useEffect(() => {
     if (minimized && minimized !== summary) setMinimized(null);
   }, [minimized, summary]);
+  useEffect(() => watchWorkspaceAccountChanges(merge.clearNotices), [merge]);
   useEffect(() => {
-    if (summary) return watchWorkspaceAccountChanges(merge.dismiss);
-  }, [merge, summary]);
-  useEffect(() => {
-    if (!peer || disabled || summary) return;
+    if (!peer || peer.replacement || disabled || summary) return;
     const timer = setTimeout(() => setSeen(peer), 6000);
     return () => clearTimeout(timer);
   }, [peer, disabled, summary]);
@@ -175,6 +182,26 @@ function Review({ merge, disabled, ...actions }) {
       {peer.lines === null ? t('带回了离线期间的修改。', 'brought back offline changes.')
         : t('带回了离线期间的修改，涉及 {count} 行。', 'brought back offline changes. Lines affected · {count}',
           { count: formatNumber(peer.lines) })}
+      {replacement && <div className="latex-merge-replaced">
+        <strong>{t('房间中的文字已被替换。', 'Room text was replaced.')}</strong>{' '}
+        <bdi>{replacement.path}</bdi>{' '}
+        {replacement.line && t('第 {line} 行', 'Line {line}', { line: formatNumber(replacement.line) })}
+        {current?.files.length > 0 && <>
+          <p>{t('未能保存合并前的本机版本。', 'Could not save a local version before the merge.')}{' '}
+            {t('此处原文仅临时保留。请在确认关闭摘要、离开协作或再次合并前下载。',
+              'These originals are temporary. Download them before dismissing this summary, leaving the room or merging again.')}</p>
+          {current.files.map(([path, source], index) => <Button key={path} onClick={() => {
+            download(path, source, 'local-' + (index + 1));
+            handedOff(path);
+          }}>{t('下载本机文件', 'Download local file')} · <bdi>{path}</bdi></Button>)}
+        </>}
+        <div className="dialog-actions">
+          {current?.id && <Button onClick={() => actions.compare(current.id)}>
+            {t('对比合并前的本机稿', 'Compare with local draft before merge')}</Button>}
+          <Button onClick={merge.dismissPeer} disabled={!current}>{current?.remaining.size
+            ? t('丢弃临时副本', 'Discard temporary copies') : t('知道了', 'Got it')}</Button>
+        </div>
+      </div>}
     </div>}
   </div>;
 }

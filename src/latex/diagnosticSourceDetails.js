@@ -1,4 +1,5 @@
 import { mathBlocks } from './mathEditing.js';
+import { scanLiveSourceSyntax } from './liveSourceSyntax.js';
 import { literalSource, sourceCommands, sourceLineRange, sourceSpanForLines, stripComment, texGroup } from './sourceSyntax.js';
 
 export const unclosedInlineMath = 'unclosed-inline-math';
@@ -45,8 +46,9 @@ export function compileEnvironmentStart({ severity, message, path, line }, files
 }
 
 function runawaySource({ severity, message, path }, files) {
-  const command = severity === 'error' && /^(?:File ended while scanning use of|Paragraph ended before) \\([A-Za-z@]+)(?:\s*\.|\s+was complete\.?)$/u.exec(message)?.[1];
-  if (!command) return null;
+  if (severity !== 'error') return null;
+  const command = /^(?:File ended while scanning use of|Paragraph ended before) \\([A-Za-z@]+)(?:\s*\.?|\s+was complete\.?)$/u.exec(message)?.[1];
+  if (!command && message !== 'Runaway argument?') return null;
   const sources = Object.keys(files).filter(name => /\.(?:tex|sty|cls)$/iu.test(name) && typeof files[name] === 'string');
   const file = path ?? (sources.length === 1 && sources[0]);
   return sources.includes(file) ? { file, command } : null;
@@ -63,9 +65,26 @@ export function compileRunawayBrace(issue, files, report) {
   return brace;
 }
 
+// A compiler error may come from a closed source tab or arrive before the
+// live checker. Use the same bounded syntax reader on the compiled snapshot.
+export function runawayOpening(issue, files, live) {
+  const origin = runawaySource(issue, files);
+  if (!origin) return null;
+  const { file: path, command } = origin;
+  const text = files[path];
+  const reported = live?.path === path && live.text === text && (live.status !== 'limited' || live.issues.length);
+  const report = reported ? live : { path, ...scanLiveSourceSyntax(text) };
+  const brace = compileRunawayBrace(issue, files, report);
+  if (!brace) return null;
+  const line = sourceLineRange(text, brace.from, brace.to).fromLine;
+  if (issue.line != null && line > issue.line) return null;
+  const row = sourceSpanForLines(text, line, line);
+  return { ...brace, path, command, line, column: brace.from - row.from + 1 };
+}
+
 export function compileRunawayStart(issue, files) {
   const source = runawaySource(issue, files);
-  if (!source) return null;
+  if (!source?.command) return null;
   const { file, command } = source;
   const code = literalSource(files[file]);
   const starters = [...sourceCommands(code)].filter(({ name, to }) =>

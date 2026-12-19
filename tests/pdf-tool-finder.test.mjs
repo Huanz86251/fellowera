@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import germanCopy from '../src/app/locales/de.json' with { type: 'json' };
-import { baseToolCopy, embeddedImageSearchTerms, formResetSearchTerms, organizePageSearchTerms, searchPublicToolPages, signatureVerificationSearchTerms, validateToolCopy } from '../src/app/tool-copy.js';
+import { baseToolCopy, embeddedImageSearchTerms, formResetSearchTerms, organizePageSearchTerms, pdfActionSearchTerms, searchPublicToolPages, signatureVerificationSearchTerms, validateToolCopy } from '../src/app/tool-copy.js';
 import { toolPages } from '../src/app/tool-pages.js';
 import { webLocales } from '../src/app/web-locales.js';
 import { bookletTitle, editorToolPermissions, encryptedPdfToolRequirements, findPdfTools, findWebAddressesTitle, pdfLinkEditTitle, pdfToolDetails, pdfToolRestriction,
@@ -11,6 +11,25 @@ import { bookletTitle, editorToolPermissions, encryptedPdfToolRequirements, find
 const tools = ['signature', 'certificate-sign', 'verify-signatures', 'find-text', 'organize-pages', 'replace-pages', 'page-labels', 'running-labels', 'batch-numbering', 'extract-pages', 'split-pages', 'word-export', 'table-extract', 'image-export', 'searchable', 'straighten', 'recognize-page', 'compress', 'image', 'photo-correct', 'form-data', 'form-responses', 'batch-fill', 'review-exchange', 'attachments', 'links', 'contents-pages', 'heading-bookmarks', 'printed-bookmarks']
   .concat('bookmark-transfer', 'spread-split', 'page-size', 'page-crop', 'blank-pages', 'duplicate-pages', 'watermark', 'marks', 'page-tables', 'existing-table', 'replace', 'batch-replace', 'design', 'protection', 'redaction').map((id) => ({ id }));
 const first = (input) => findPdfTools(tools, input)[0]?.id;
+
+test('each public PDF title finds its reader action in the same language, including JPG and PNG', () => {
+  const pages = Object.entries(toolPages).filter(([, page]) => page.action && ['pdf', 'form-responses'].includes(page.input));
+  const aliases = { 'image-export-jpg': 'image-export', 'privacy-metadata': 'privacy', 'attachment-add': 'attachments' };
+  const actions = [...new Set([...readerEditorTools, ...tools.map(tool => tool.id), 'photo-pdf',
+    ...pages.map(([, { action }]) => aliases[action] ?? action)])].map(id => ({ id }));
+  for (const { id, base } of webLocales) {
+    const copy = id === base ? baseToolCopy(id) : validateToolCopy(id, JSON.parse(readFileSync(
+      new URL('../src/app/locales/' + id + '.json', import.meta.url), 'utf8')));
+    const t = (zh, en) => copy.messages[en] ?? (id === 'zh' ? zh : en);
+    const terms = pdfActionSearchTerms(copy, id);
+    for (const [slug, { action }] of [...pages, ['jpg-to-pdf', { action: 'photo-pdf' }]]) {
+      const title = copy.tools[slug][0];
+      const [match] = findPdfTools(actions, title, undefined, t, terms);
+      assert.equal(match?.id, aliases[action] ?? action, id + ' ' + slug + ' ' + title);
+      if (slug === 'pdf-to-jpg' || slug === 'pdf-to-png') assert.equal(match.initialFormat === 'jpg', slug === 'pdf-to-jpg');
+    }
+  }
+});
 
 test('finds straight lines and arrows by their localized names under the same permissions as shapes', () => {
   const actions = readerEditorTools.map((id) => ({ id }));
@@ -258,7 +277,7 @@ test('opens localized form response collection and spreadsheet batch fill as dis
       assert.deepEqual(findPdfTools(available, control, undefined, t, exact), findPdfTools(available, control, undefined, t), control);
     }
   }
-  assert.equal(batchFillTerms, 67);
+  assert.equal(batchFillTerms, 68);
 });
 
 test('finds French and Japanese form reset through the filling guide and the existing restore action', () => {
@@ -486,7 +505,7 @@ test('finds qualified whole-document PDF splits and preserves adjacent page task
       assert.deepEqual(searchPublicToolPages('แยก PDF', copy).results.map(({ id }) => id), ['extract-pdf-pages', guide]);
     }
   }
-  assert.deepEqual([found, locales], [61, 30]);
+  assert.deepEqual([found, locales], [62, 30]);
 });
 
 test('finds the existing scanned PDF spread action from all localized guide phrases', () => {
@@ -558,7 +577,7 @@ test('finds the existing PDF table extraction tool from Japanese and Brazilian P
     const copy = JSON.parse(readFileSync(path, 'utf8'));
     const t = (_zh, en) => copy.messages[en] ?? en;
     for (const phrase of [copy.tools['pdf-to-excel'][0], ...phrases]) {
-      assert.equal(findPdfTools(tools, phrase, undefined, t)[0]?.id, 'table-extract', phrase);
+      assert.equal(findPdfTools(tools, phrase, undefined, t, pdfActionSearchTerms(copy, locale))[0]?.id, 'table-extract', phrase);
     }
   }
   assert.equal(first('PDF table to XLSX'), 'table-extract');
@@ -834,7 +853,7 @@ test('finds localized PDF margin crops and preserves nearby page and privacy sea
     }
   }
   assert.ok(cropCount >= 52);
-  assert.deepEqual([cropLocales, extractCount], [30, 92]);
+  assert.deepEqual([cropLocales, extractCount], [30, 94]);
 });
 
 test('finds localized paper sizes without promoting crop, rotation or file compression', () => {

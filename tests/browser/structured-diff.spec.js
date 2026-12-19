@@ -106,6 +106,29 @@ test('aligns reordered records by a unique field in a wide JSON comparison', asy
   expect(fit.gridFits).toBe(true);
 });
 
+test('matches unkeyed values and opens the original moved item on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./json-diff-en.html');
+  await choose(page, button(page, 'Choose JSON file'), 'old.json', '{"log":[{"x":1},{"x":2}],"days":[1,2,3,4]}');
+  const dialog = comparison(page);
+  await expect(dialog.getByRole('combobox', { name: 'Align by' })).toHaveValue('auto');
+  await dialog.getByRole('textbox', { name: 'Paste JSON', exact: true })
+    .fill('{"log":[{"x":2},{"x":1}],"days":[0,1,2,3,4]}');
+  await button(dialog, 'Compare').click();
+  await expect(button(dialog, 'All 2')).toBeVisible();
+  await expect(button(dialog, 'Added 1')).toBeVisible();
+  await expect(button(dialog, 'Changed 0')).toBeVisible();
+  await expect(resultRows(dialog).filter({ hasText: '$.days[0]' }).getByRole('button')).toHaveCount(0);
+  await button(dialog, 'Reordered 1').click();
+  await expect(resultRows(dialog)).toHaveCount(1);
+  await expect(resultRows(dialog)).toContainText('$.log[1]');
+  await button(dialog, '$.log[0]').click();
+  await expect(dialog).toHaveCount(0);
+  await expect(button(page, 'Tree diagram')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, 'log')).toBeVisible();
+  await expect(button(page, 'Item 1')).toBeVisible();
+});
+
 test('reports an oversized JSON array compared by position without changing keyed siblings', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('./json-diff-en.html');

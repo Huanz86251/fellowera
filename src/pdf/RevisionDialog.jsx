@@ -198,9 +198,8 @@ export function RevisionDialog({ source, filename, loadFile, earlierFile, revise
   function exportReport({ scope, filter, query, filterLabel, includeImages }) {
     const rows = reportFindings(findings, { scope, filter, query, textAllowed });
     const wording = result.wording && { coverage: result.wording.coverage, limited: result.wording.limited, hidden: result.wording.hidden };
-    const labels = ['de', 'nl', 'fr', 'es-ES', 'es-AR', 'pt-PT', 'pt-BR'].includes(locale)
-      ? revisionReportLabels(t) : undefined;
-    const model = { names, selection, rows, scope, filter, filterLabel, options, language, locale: labels && locale, direction, wording, labels };
+    const labels = revisionReportLabels(t);
+    const model = { names, selection, rows, scope, filter, filterLabel, options, language, locale, direction, wording, labels };
     run((signal) => exportRevisionReport({ model, readers: { earlier: earlier.reader, revised: revised.reader }, includeImages, signal,
       progress: (current, total) => setProgress({ stage: 'report', current, total }) }),
     { stage: 'report', current: 0, total: rows.length }, (blob) => downloadBlob(blob, t('PDF版本对比报告.pdf', 'PDF-comparison-report.pdf')));

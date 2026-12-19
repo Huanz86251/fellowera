@@ -1,3 +1,4 @@
+import { webLocales } from '../src/app/web-locales.js';
 import { readFile } from 'node:fs/promises';
 import { revisionReportLabels } from '../src/pdf/revision-report-labels.js';
 import assert from 'node:assert/strict';
@@ -155,5 +156,39 @@ test('localises all comparison report labels and bookmarks without translating s
     } finally {
       await reading.destroy();
     }
+  }
+});
+
+test('reports keep their selected language when fonts change within a line', async (context) => {
+  context.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(url.origin, 'https://local.example');
+    assert.match(url.pathname, /^\/engines\/pdf-edit\/Noto[\w-]+\.(?:otf|ttf)$/u);
+    return new Response(await readFile('public' + url.pathname));
+  });
+  for (const { id, tag, base, dir } of webLocales) {
+    const messages = id === base ? {} : JSON.parse(await readFile(
+      new URL('../src/app/locales/' + id + '.json', import.meta.url), 'utf8')).messages;
+    const labels = revisionReportLabels((zh, en) => {
+      const label = id === 'zh' ? zh : id === 'en' ? en : messages[en];
+      assert.ok(label?.trim(), id + ' ' + en);
+      assert.equal(label.split('%').length, en.split('%').length, id + ' ' + en);
+      return label;
+    });
+    const report = await createRevisionReport({
+      rows: [{ earlier: 1, revised: 2, text: wording }], names: ['Before.pdf', 'After.pdf'],
+      selection: { earlier: [1], revised: [2] }, scope: 'all', options: { text: true, appearance: false },
+      language: base, locale: tag, direction: dir, labels,
+    }, new AbortController().signal, 'https://local.example/');
+    await report.append([{ pages: { earlier: 1, revised: 2 } }]);
+    const reading = getDocument({ data: await report.finish(), verbosity: 0 });
+    try {
+      const doc = await reading.promise;
+      assert.equal((await doc.getMetadata()).info.Title, labels.title, id);
+      assert.equal((await doc.getOutline())[0].title, labels.overview, id);
+      const page = await doc.getPage(1);
+      const text = (await page.getTextContent()).items.map(item => item.str).join('');
+      assert.doesNotMatch(text, /\[U\+[0-9A-F]+\]/u, id);
+      assert.ok(text.includes('Before.pdf'), id);
+    } finally { await reading.destroy(); }
   }
 });

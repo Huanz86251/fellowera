@@ -43,9 +43,18 @@ function shape(run) {
   const positions = positionsFor(run);
   const boundaries = [...new Set(positions.map(({ cluster }) => cluster))].sort((a, b) => a - b);
   const source = new Map(boundaries.map((start, i) => [start, text.slice(start, boundaries[i + 1])]));
-  return positions.map(({ codepoint, cluster, xAdvance, xOffset, yOffset }) => {
-    const original = source.get(cluster);
-    source.delete(cluster);
+  return positions.map(({ codepoint, cluster, xAdvance, xOffset, yOffset }, index) => {
+    let original = source.get(cluster);
+    const next = positions[index + 1];
+    // A right-to-left mark can precede its base in visual order. Giving the
+    // base an empty mapping would also erase every unmarked use of that glyph
+    // from the subset's shared ToUnicode table.
+    if (run.level % 2 && !xAdvance && next?.cluster === cluster && next.xAdvance &&
+        /^\p{Letter}\p{Mark}$/u.test(original)) {
+      const [base, mark] = [...original];
+      source.set(cluster, base);
+      original = mark;
+    } else source.delete(cluster);
     if (!codepoint) throw new Error('The PDF font cannot draw “' + original + '”.');
     return { font, glyph: font.face.getGlyph(codepoint), original, xAdvance, xOffset, yOffset };
   });
@@ -94,7 +103,7 @@ export function scriptLayout(faces) {
     return result;
   }
 
-  async function embed(pdf, signal) {
+  async function embed(pdf, signal, { visualRtlLigatures = false } = {}) {
     const fonts = {};
     for (const font of faces) {
       // Route the already shaped glyph through pdf-lib's existing subset and
@@ -105,6 +114,12 @@ export function scriptLayout(faces) {
       fonts[key] = subset.ref;
       font.key = PDFName.of(key);
       font.encode = ({ glyph, original }) => {
+        // The report draws glyphs in visual order. Readers applying bidi
+        // reordering to ToUnicode must also reorder letters within a ligature.
+        // Keep the full ActualText span and the underlying source logical.
+        if (visualRtlLigatures && /^\p{Script=Arabic}{2}$/u.test(original) && /^\p{Letter}{2}$/u.test(original)) {
+          original = [...original].reverse().join('');
+        }
         current = Object.create(glyph, { codePoints: { value: Array.from(original || '\u200b', (char) => char.codePointAt(0)) } });
         return subset.encodeText(original ?? '');
       };

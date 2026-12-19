@@ -223,7 +223,22 @@ test('does not guess protected content or choose between duplicate source or pri
   const body = 'Counts were $45$ here.';
   assert.equal(clickProse(body, ['Counts were 45 here.'], '45').target, null);
   assert.equal(clickProse(body, ['Counts were 45 here.', 'Counts were 45 here.'], 'Counts').target, null);
-  assert.equal(clickProse('Counts rose.\n\nCounts rose.', ['Counts rose.'], 'rose').target, null);
+  const first = location('paper.tex', 3), second = location('paper.tex', 5);
+  const files = { 'paper.tex': '\\documentclass{article}\n\\begin{document}\nCounts rose.\n\nCounts rose.\n\\end{document}' };
+  const printedFlow = () => ({ items: ['Counts rose.'], index: 0, offset: 8 });
+  for (const hits of [[first, second], [second, first], [...Array(10).fill(first), second]]) {
+    assert.equal(visualTarget(files, hits, 'Counts rose.', { offset: 8, printedFlow }), null);
+  }
+});
+
+test('edits the SyncTeX line when the same standalone paragraph occurs twice', () => {
+  for (const line of [3, 5]) {
+    const { source, target } = clickProse('Counts rose.\n\nCounts rose.', ['Counts rose.'], 'rose', line);
+    assert.equal(target.line, line);
+    const expected = source.split('\n');
+    expected[line - 1] = 'Counts fell.';
+    assert.equal(patch(source, target, 'Counts fell.'), expected.join('\n'));
+  }
 });
 
 test('keeps heading numbering, title styling, equations and citation arguments outside the edited phrase', () => {

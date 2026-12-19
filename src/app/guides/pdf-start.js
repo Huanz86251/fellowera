@@ -9,13 +9,14 @@ export default {
     result: '下载 PDF，重新打开副本，核对姓名并检查是否遮住了旁边的文字。',
   },
   en: {
-    heading: 'Correct a guest’s name or add a missing one',
+    heading: 'Edit one name on a PDF guest list without changing the other matches',
+    example: 'Page 1 · Table 4   Lee Chen  →  Lee Chen\nPage 2 · Table 7   Lee Chen  →  Leah Chen',
     steps: [
-      'If you can select the name, choose “Replace original text”. Search for the name as it appears on the list and pick the right match.',
-      'Type the correct spelling and choose “Replace this match”. Check the spacing in the preview before confirming.',
-      'If a name is missing, choose “Add text”, type the name and click a blank spot to place the text box. The box leaves the original text intact.',
+      'Try selecting the name on page 2. If you can select individual letters, choose “Replace original text” and search for Lee Chen. Check the table number beside each match.',
+      'At table 7, enter Leah Chen and choose “Replace this match”. Preview the longer name. Check that it clears the next column before confirming. Leave the guest at table 4 alone.',
+      'For a missing guest, choose “Add text”, type the name and click an empty line to place it. A text box leaves the underlying page intact. If you need to remove a name from a scan, redact the old name before adding the correction.',
     ],
-    result: 'Download the PDF and reopen the copy. Check the spelling and make sure the name fits without covering nearby text.',
+    result: 'Download the PDF and reopen the copy. Search for each spelling. You should find Lee on page 1 and Leah on page 2. For scanned pages, inspect both rows visually.',
   },
   'zh-hant': {
     heading: '更正或補上賓客姓名',

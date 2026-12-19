@@ -1,6 +1,7 @@
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Replace, Search } from 'lucide-react';
+import { Bold, Italic, Replace, Search, Type } from 'lucide-react';
 import { sliceText } from '@embedpdf/engine-core';
+import { normalizeDecimal } from '../../shared/locale-number.js';
 import { useLanguage } from '../../shared/locale.jsx';
 import { Button, Dialog, Loader, Pagination, Segmented, scrollItemIntoView, useFocusRequest } from '../../shared/ui.jsx';
 import { cleanScriptSpacing } from '../script-spacing.js';
@@ -18,6 +19,67 @@ import { TextMatches, useEditTextSearch } from './text-search.jsx';
 
 const draftsPerPage = 12;
 const layoutDefaults = { alignment: 'source', width: 100 };
+
+function pointSize(value, locale) {
+  const number = normalizeDecimal(value, locale);
+  return /^\d+(?:\.\d*)?$/u.test(number) ? Number(number) : NaN;
+}
+
+function FormatSummary({ style }) {
+  const { t } = useLanguage();
+  const features = [
+    { sans: 'Helvetica', serif: 'Times Roman', mono: 'Courier' }[style.family],
+    style.weight && (style.weight === 'bold' ? t('粗体', 'Bold') : t('常规', 'Regular')),
+    style.shape && (style.shape === 'italic' ? t('斜体', 'Italic') : t('正体', 'Upright')),
+    style.size && style.size + ' pt',
+  ];
+  return <bdi>{features.filter(Boolean).join(' · ')}</bdi>;
+}
+
+function SourceTextFormat({ style, update, originalSize, size, invalid }) {
+  const { t, formatNumber } = useLanguage();
+  function set(key, value) {
+    const next = { ...style, [key]: value };
+    if (!value) delete next[key];
+    update(Object.keys(next).length ? next : undefined);
+  }
+  // The layout only reports size. Leave both axes unselected to inherit
+  // the actual font, including bold and italic, until the user overrides it.
+  return <section className="source-text-format">
+    <div className="source-format-heading">
+      <strong>{t('设置所选文字格式', 'Format selected text')}</strong>
+      {style && <Button onClick={() => update(undefined)}>{t('重置', 'Reset')}</Button>}
+    </div>
+    <Segmented label={t('字重', 'Weight')} value={style?.weight}
+      onChange={(value) => set('weight', style?.weight === value ? '' : value)}
+      items={[{ id: 'bold', label: t('粗体', 'Bold'), icon: Bold }, { id: 'normal', label: t('常规', 'Regular') }]} />
+    <Segmented label={t('字体样式', 'Shape')} value={style?.shape}
+      onChange={(value) => set('shape', style?.shape === value ? '' : value)}
+      items={[{ id: 'italic', label: t('斜体', 'Italic'), icon: Italic }, { id: 'upright', label: t('正体', 'Upright') }]} />
+    <div className="source-format-fields">
+      <label className="field">{t('字体', 'Font family')}
+        <select value={style?.family ?? ''} onChange={(event) => set('family', event.target.value)}>
+          <option value="">{t('原字体', 'Original typeface')}</option>
+          <option value="sans">Helvetica</option>
+          <option value="serif">Times Roman</option>
+          <option value="mono">Courier</option>
+        </select></label>
+      <label className="field">{t('字号（pt）', 'Font size (pt)')}
+        <input type="text" role="spinbutton" dir="ltr" inputMode="decimal" maxLength={16}
+          aria-valuemin={6} aria-valuemax={48} aria-valuenow={invalid ? undefined : size ?? originalSize} aria-invalid={invalid}
+          placeholder={originalSize ? formatNumber(originalSize) : '6–48'}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+            event.preventDefault();
+            const current = Number.isFinite(size) ? size : originalSize ?? 12;
+            set('size', formatNumber(Math.min(48, Math.max(6, current + (event.key === 'ArrowUp' ? 1 : -1)))));
+          }}
+          value={style?.size ?? ''} onChange={(event) => set('size', event.target.value)} />
+      </label>
+    </div>
+    {invalid && <p role="alert" className="error-text">{t('字号', 'Font size')} · <bdi>6–48 pt</bdi></p>}
+  </section>;
+}
 
 function sourceContext(snapshot, selection) {
   const start = Math.max(0, selection.start - 24);
@@ -105,8 +167,9 @@ function PendingTextDelivery({ delivery, changes, pages, canResume, seen, setPar
       return <div className="pdf-form-field" key={key}>
         <strong>{pageLabel}</strong>
         <p>{t('原文', 'Original text')} · <bdi dir="auto">{item.old.slice(0, 90)}{item.old.length > 90 && '…'}</bdi></p>
-        <label className="field">{t('替换后的文字', 'Replacement text')}
-          <textarea ref={!target && index === 0 ? first : undefined} dir="auto" rows={2} readOnly value={item.text} /></label>
+        {item.formatStyle ? <p>{t('文字与字体', 'Text and typeface')} · <FormatSummary style={item.formatStyle} /></p> :
+          <label className="field">{t('替换后的文字', 'Replacement text')}
+            <textarea ref={!target && index === 0 ? first : undefined} dir="auto" rows={2} readOnly value={item.text} /></label>}
         {target ? <Button ref={index === 0 ? first : undefined} variant={index === 0 ? 'primary' : undefined} onClick={() => {
           delivery.dismiss();
           setParagraphMode(item.paragraphMode);
@@ -174,10 +237,19 @@ function ReplacementSelection({ active, doc, pages, page, busy, layout, selectio
   const replacement = draft?.text ?? initial;
   const settings = draft?.settings ?? layoutDefaults;
   const changed = draft?.changed;
+  const formatStyle = draft?.formatStyle;
+  const paragraphLine = paragraphMode && lines?.length === 1 && !changed &&
+    { ...lines[0].range, segments: paragraph.segments, fromToolbar: true };
+  const canFormat = !paragraphMode && lines?.length === 1 && !/[\r\n]/u.test(old) && replacement === initial;
+  const size = formatStyle?.size ? pointSize(formatStyle.size, locale) : undefined;
+  const invalidSize = size !== undefined && !(size >= 6 && size <= 48);
+  const originalSize = canFormat && layout.value?.runs?.find((run) =>
+    run.start < selection.start + selection.count && run.start + run.glyphs.length > selection.start)?.fontSize;
   const missing = changed ? unsupportedPdfGlyphs(replacement).filter((char) => !initial.includes(char)) : [];
 
+  const canPreview = changed && !missing.length && !busy && (!formatStyle || canFormat && !invalidSize);
   // A direct preview accounts for a single visible draft. List all changes if any would be omitted.
-  useImperativeHandle(previewForSave, () => changes.length === 1 && active && old && changed && !missing.length && !busy ? review : null);
+  useImperativeHandle(previewForSave, () => changes.length === 1 && active && old && canPreview ? review : null);
   const waiting = changes.find(([key]) => key !== selectionKey);
   const discard = (key) => setDrafts(prior => {
     const next = new Map(prior);
@@ -189,12 +261,14 @@ function ReplacementSelection({ active, doc, pages, page, busy, layout, selectio
   const resume = parked?.detached ? <section className="pdf-tool-section">
     <p role="status">{t('所选文字已改变。请重新选择。', 'The text selection changed. Select it again.')}</p>
     <p>{t('原文', 'Original text')} · <bdi dir="auto">{parked.old.slice(0, 90)}{parked.old.length > 90 && '…'}</bdi></p>
-    <label className="field">{pendingTitle}
-      <textarea readOnly rows={2} dir="auto" value={parked.text} />
-    </label>
+    {parked.formatStyle ? <p>{pendingTitle} · <FormatSummary style={parked.formatStyle} /></p> :
+      <label className="field">{pendingTitle}
+        <textarea readOnly rows={2} dir="auto" value={parked.text} />
+      </label>}
     <Button disabled={busy} onClick={() => discard(waiting[0])}>{t('丢弃改动', 'Discard changes')}</Button>
   </section> : parked && <section className="pdf-tool-section">
-    <p role="status">{pendingTitle} · <bdi dir="auto">{parked.old.slice(0, 38)}</bdi> → <bdi dir="auto">{parked.text.slice(0, 38)}</bdi></p>
+    <p role="status">{pendingTitle} · <bdi dir="auto">{parked.old.slice(0, 38)}</bdi> → {parked.formatStyle ?
+      <FormatSummary style={parked.formatStyle} /> : <bdi dir="auto">{parked.text.slice(0, 38)}</bdi>}</p>
     <Button icon={Replace} disabled={busy || !canResume} onClick={() => {
       setParagraphMode(parked.paragraphMode);
       seen(pages[parked.index], { ...parked.selection, fromToolbar: true });
@@ -214,9 +288,9 @@ function ReplacementSelection({ active, doc, pages, page, busy, layout, selectio
       next.delete(selectionKey);
       const value = { text: replacement, settings, ...update };
       const reflow = paragraphMode && (value.settings.alignment !== layoutDefaults.alignment || value.settings.width !== layoutDefaults.width);
-      if (value.text !== initial || reflow) {
+      if (value.text !== initial || reflow || value.formatStyle) {
         next.set(selectionKey, { ...value, old, initial, selection, paragraphMode, index: page.index,
-          changed: value.text.trim() !== initial || reflow, charCount: snapshot.value.charCount, context: sourceContext(snapshot.value, selection) });
+          changed: value.text.trim() !== initial || reflow || Boolean(value.formatStyle), charCount: snapshot.value.charCount, context: sourceContext(snapshot.value, selection) });
       }
       return next;
     });
@@ -226,12 +300,14 @@ function ReplacementSelection({ active, doc, pages, page, busy, layout, selectio
       charCount: snapshot.value.charCount, lines, old, replacement, protectDetachedAccents: true,
       ...(!paragraphMode && selection.ranges && { ranges: selection.ranges }),
       ...(!paragraphMode && old !== initial && { rawOld: old, old: initial }),
+      ...(formatStyle && { keepStyle: true, verifyQuote: true,
+        formatStyle: { ...formatStyle, ...(size && { size }) } }),
       ...(paragraphMode && { paragraph: settings }) }, processor.current?.take, saveTo,
       drafts.size > 1 ? { drafts, key: selectionKey } : undefined, () => discard(selectionKey));
   }
   function preview(event) {
     event.preventDefault();
-    if (!busy && changed && !missing.length) review();
+    if (canPreview) review();
   }
   function findBatch(continuation = false) {
     seen(null);
@@ -242,7 +318,7 @@ function ReplacementSelection({ active, doc, pages, page, busy, layout, selectio
     <label className="field">{paragraphMode ? t('段落文字', 'Paragraph text') : t('替换后的文字', 'Replacement text')}
       <textarea dir="auto" rows={Math.min(6, Math.max(paragraphMode ? 4 : 2, lines.length + 1))}
         ref={paragraphMode ? paragraphInput : replacementInput}
-        value={replacement} onChange={(event) => updateDraft({ text: event.target.value })}
+        readOnly={Boolean(formatStyle)} value={replacement} onChange={(event) => updateDraft({ text: event.target.value })}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) preview(event);
         }} /></label>
@@ -261,10 +337,22 @@ function ReplacementSelection({ active, doc, pages, page, busy, layout, selectio
     {missing.length > 0 && <p className="error-text" role="status">
       {t('当前 PDF 字体无法显示「{characters}」。', 'The PDF font cannot draw “{characters}”.', { characters: missing.slice(0, 8).join(' ') })}
     </p>}
-    <Button type="submit" icon={Replace} variant="primary" disabled={busy || !changed || Boolean(missing.length)}>
+    {!formatStyle && <Button type="submit" icon={Replace} variant="primary" disabled={!canPreview}>
       {replacement.trim() ? paragraphMode ? t('预览段落', 'Preview paragraph') : t('替换这一处', 'Replace this match') :
         t('预览删除', 'Preview text removal')}
-    </Button>
+    </Button>}
+    {paragraphLine && replacementLines(page, paragraphLine) && <Button icon={Type} disabled={busy} onClick={() => {
+      setParagraphMode(false);
+      seen(page, paragraphLine);
+    }}>{t('设置所选文字格式', 'Format selected text')}</Button>}
+    {!paragraphMode && <>
+      {canFormat && <SourceTextFormat style={formatStyle} originalSize={originalSize} size={size} invalid={invalidSize}
+        update={(style) => updateDraft({ formatStyle: style })} />}
+      <p className="muted">{t('每次可设置一行文字的格式。文字内容请另行修改。', 'Format one line at a time. Apply text changes separately.')}</p>
+    </>}
+    {formatStyle && <Button type="submit" icon={Type} variant="primary" disabled={!canPreview}>
+      {t('预览文字格式', 'Preview text formatting')}
+    </Button>}
   </form>;
   return <section className="pdf-tool-section replace-panel" dir={direction} aria-label={t('替换页面上的文字', 'Replace text on the page')}>
     <h3>{t('替换原有文字', 'Replace existing text')}</h3>

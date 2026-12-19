@@ -6,6 +6,7 @@ import { Button, Dialog, Loader } from '../shared/ui.jsx';
 import { downloadBlob } from '../shared/io.js';
 import { createFeatureLoader } from '../shared/feature-module.js';
 import { signatureLimit } from './signature-ranges.js';
+import { signatureReportContent } from './signature-report-content.js';
 import { exportSignatureReport, signatureReportEvidence, signatureReviewHasContent } from './signature-report-client.js';
 import { integrityLabels, signatureResultName, trustLabels, verificationFindings } from './signature-review-labels.js';
 import { readSignatureCertificates, verifyPdfSignatures } from './verify-signatures.js';
@@ -70,7 +71,7 @@ function SignatureResult({ result, file, compare, showLocation, review }) {
 }
 
 export function SignatureVerificationDialog({ file, reader, inventory, source, allowCopy, hidden, compare, showLocation, close }) {
-  const { t, language, formatNumber } = useLanguage();
+  const { t, locale, formatNumber } = useLanguage();
   const [verification, setVerification] = useState(null);
   const [includeContent, setIncludeContent] = useState(false);
   const [proposed, setProposed] = useState(null);
@@ -131,10 +132,13 @@ export function SignatureVerificationDialog({ file, reader, inventory, source, a
   }
 
   function downloadReport() {
-    run('report', (signal) => exportSignatureReport(file, signatureReportEvidence({
-      verification, review, inventoryCount: signatures.length, language, allowCopy, includeContent: reportContentAvailable && includeContent,
-      recordedDate: (value) => PDFDateString.toDateObject(value)?.toISOString(),
-    }), signal), (pdf) => downloadBlob(pdf, file.name.replace(/\.pdf$/i, '') + t('-验签报告.pdf', '-verification-report.pdf')));
+    run('report', (signal) => {
+      const evidence = signatureReportEvidence({
+        verification, review, inventoryCount: signatures.length, allowCopy, includeContent: reportContentAvailable && includeContent,
+        recordedDate: (value) => PDFDateString.toDateObject(value)?.toISOString(),
+      });
+      return exportSignatureReport(file, signatureReportContent(file, evidence, t, locale), signal);
+    }, (pdf) => downloadBlob(pdf, file.name.replace(/\.pdf$/i, '') + t('-验签报告.pdf', '-verification-report.pdf')));
   }
 
   function choose(files) {

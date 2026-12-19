@@ -15,10 +15,10 @@ const sourceOnlyMathCommands = /\\(?:label|tag|notag|nonumber|ref|eqref|pageref|
 const mathDraftArgument = '#?';
 export const formulaDraftMarker = '\\placeholder{' + mathDraftArgument + '}';
 
-export function paragraphSource(value) {
+export function paragraphSource(value, { preserveSpaces = false } = {}) {
   const text = value.replace(/\r\n?/g, '\n').replace(/^(?:[ \t]*\n)+|(?:\n[ \t]*)+$/g, '');
   if (!text.trim()) throw new Error('Enter some text first.');
-  return text.split(/\n(?:[ \t]*\n)+/).map((paragraph) => literalReplacement({ kind: 'paragraph' }, paragraph)).join('\n\n');
+  return text.split(/\n(?:[ \t]*\n)+/).map((paragraph) => literalReplacement({ kind: 'paragraph', preserveSpaces }, paragraph)).join('\n\n');
 }
 
 export function formulaBody(value) {

@@ -58,3 +58,16 @@ test('never retarget a missing, repeated, or structurally incompatible source', 
   const heading = visualStyleTarget(printed.files, hit(4), hit(4), 'Temperatures');
   assert.equal(currentPrintedText(printed, updated, heading)?.line, 5);
 });
+
+test('keeps an identical paragraph only at verified coordinates with the entire repeated span intact', () => {
+  const repeated = 'Counts rose.';
+  const body = ['\\begin{document}', repeated, '', repeated, '', 'A report.', '\\end{document}'].join('\n');
+  const from = body.lastIndexOf(repeated);
+  const target = { path, kind: 'paragraph', line: 4, from, to: from + repeated.length };
+  const compiled = project(body);
+  assert.equal(currentPrintedText(compiled, project(body.replace('A report.', 'Changed.')), target)?.from, from);
+  for (const change of [
+    body.replace(repeated, 'Counts fell.'), body.replace(repeated, ''), body.replace('A report.', repeated),
+    '% a new line\n' + body, body.replace('\n\n', '\n \n'), body.slice(0, from),
+  ]) assert.equal(currentPrintedText(compiled, project(change), target), null, change);
+});

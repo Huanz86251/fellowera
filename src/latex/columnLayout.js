@@ -91,7 +91,7 @@ function legacyColumnBody(text) {
 export function columnBody({ mode, value, legacyValue }, project) {
   const text = value.replace(/\r\n?/g, '\n');
   if (mode === 'text' && value === legacyValue) return legacyColumnBody(text);
-  if (mode === 'text') return text.trim() ? paragraphSource(text) : '\\null';
+  if (mode === 'text') return text.trim() ? paragraphSource(text, { preserveSpaces: true }) : '\\null';
   const problem = columnBlockProblem({ mode, value: text }, project);
   if (problem) throw new Error('Move ' + problem + ' outside the column layout.');
   return text;

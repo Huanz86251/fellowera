@@ -33,7 +33,7 @@ test('paragraph formatting follows normalization, preserving line breaks and reo
   assert.equal(leading, '\\leavevmode\\newline{}Starts on the next line.');
   assert.equal(plainText(leading), '\nStarts on the next line.');
   const block = columnBody({ mode: 'text', value: text });
-  assert.equal(columnPlainText(block), 'A “warm evening”.\n\nThen\nnext.');
+  assert.equal(columnPlainText(block), 'A  “warm evening”.\n\nThen\nnext.');
 });
 
 test('data cells preserve repeated spaces, quotes, apostrophes and multi-line values in both table formats', () => {
@@ -44,7 +44,7 @@ test('data cells preserve repeated spaces, quotes, apostrophes and multi-line va
   }
 });
 
-test('resizing an old column preserves its original explicit spacing until the text changes', () => {
+test('resizing and editing an old column preserve its original explicit spacing', () => {
   const path = 'main.tex';
   const blocks = [{ mode: 'text', value: 'A B' }, { mode: 'text', value: 'C' }];
   const old = columnLayoutSource({ blocks, widths: 'equal', spacing: 'standard' }).replace('A B', 'A\\ {}\\ {}B');
@@ -53,7 +53,18 @@ test('resizing an old column preserves its original explicit spacing until the t
   assert.equal(reopened.blocks[0].value, 'A  B');
   assert.equal(columnLayoutSource(reopened), old);
   reopened.blocks[0].value = 'A  D';
-  assert.equal(columnLayoutSource(reopened), old.replace('A\\ {}\\ {}B', 'A D'));
+  assert.equal(columnLayoutSource(reopened), old.replace('A\\ {}\\ {}B', 'A\\ {}\\ {}D'));
+});
+
+test('column text retains repeated spaces around literal symbols, newlines and paragraph breaks', () => {
+  const path = 'study.tex';
+  const value = 'Profit 50% & cost $10 #1 ~x^2 {a}\n\nSecond paragraph with   three spaces.\n  More rows.  ';
+  const blocks = [value, 'B'].map(value => ({ mode: 'text', value }));
+  const raw = columnLayoutSource({ blocks, widths: 'custom', spacing: 'compact', leftShare: 61.5 });
+  const reopened = generatedColumnLayout({ [path]: raw }, { path, line: 6 });
+  assert.equal(reopened.blocks[0].mode, 'text');
+  assert.equal(reopened.blocks[0].value, value);
+  assert.equal(columnLayoutSource(reopened), raw);
 });
 
 test('Word and Markdown can split quoted prose across styles without changing code literals', () => {

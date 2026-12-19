@@ -168,7 +168,12 @@ export function connectAccountRoom(doc, projectId, onStatus, {
   const ready = new Promise((resolve, reject) => { resolveReady = resolve; rejectReady = reject; });
   // A caller can close before it starts awaiting the first synchronization.
   void ready.catch(() => {});
-  const merge = namedAccount ? createRoomMergeReview(doc) : undefined;
+  const merge = namedAccount ? createRoomMergeReview(doc, originals => {
+    if (stopped || !checkpoint.canStartSave() || !recovery?.savePeerDraft) return;
+    const saved = recovery.savePeerDraft(originals);
+    if (saved) recovery.restored?.(saved);
+    return saved;
+  }) : undefined;
   const checkpoint = createRoomCheckpointTransport({
     merge,
     onCursor: message => cursors?.receive(message),
@@ -235,7 +240,7 @@ export function connectAccountRoom(doc, projectId, onStatus, {
   });
   const unsubscribeIdle = idlePause && checkpoint.subscribe(offerIdleSupport);
   doc.on('update', draftChanged);
-  if (recovery) {
+  if (recovery || merge) {
     doc.on('beforeTransaction', beforeUpdate);
     doc.on('afterTransaction', afterUpdate);
   }
@@ -270,6 +275,10 @@ export function connectAccountRoom(doc, projectId, onStatus, {
   }
 
   function afterUpdate(transaction) {
+    if (merge && transaction.changed.size) {
+      if (transaction.origin === provider && status === 'synced' && checkpoint.canStartSave()) merge.incoming(transaction);
+      else merge.clearPrevious();
+    }
     if (transaction.origin !== provider || !interruption?.pending) return;
     const capture = before;
     before = undefined;
@@ -349,6 +358,7 @@ export function connectAccountRoom(doc, projectId, onStatus, {
     if (status === next && issue === nextIssue && retryState === nextRetry) return;
     retryState = nextRetry;
     const changed = status !== next;
+    if (next !== 'synced') merge?.clearPrevious();
     status = next;
     issue = nextIssue;
     if (changed) onStatus?.(next);

@@ -60,6 +60,94 @@ async function savedPdf(page) {
   return readFile(await (await pending).path());
 }
 
+test('previews and exports manual formatting on one chosen line, then undoes it', async ({ page }) => {
+  test.setTimeout(75_000);
+  const pdf = await PDFDocument.create();
+  const font = await pdf.embedFont(StandardFonts.TimesRoman);
+  const sheet = pdf.addPage([540, 580]);
+  sheet.setCropBox(24, 37, 490, 500);
+  sheet.drawText('January record: 14.2%', { x: 68, y: 320, font, size: 18 });
+  sheet.drawText('Control record: 14.2%', { x: 68, y: 212, font, size: 18 });
+  sheet.drawLine({ start: { x: 260, y: 306 }, end: { x: 260, y: 364 }, thickness: .6 });
+  const source = await pdf.save();
+  await open(page, source);
+  await chooseTool(page, 'Replace original text');
+  const panel = tool(page);
+  const locate = async () => {
+    await panel.getByLabel('Find original text').fill('14.2%');
+    await button(panel, 'Find').click();
+    await expect(panel.locator('.replace-results button')).toHaveCount(2);
+    await panel.locator('.replace-results button').first().click();
+  };
+  await locate();
+  await button(panel, 'Bold').click();
+  await button(panel, 'Italic').click();
+  await panel.getByLabel('Font family').selectOption('sans');
+  const size = panel.getByLabel('Font size (pt)');
+  await size.fill('49');
+  const action = button(panel, 'Preview text formatting');
+  await expect(action).toBeDisabled();
+  await expect(input(page)).not.toBeEditable();
+  await size.fill('48');
+  await action.click();
+  const dialog = page.getByRole('dialog', { name: 'Preview text formatting' });
+  await expect(dialog.getByRole('alert')).toContainText('overlap nearby page content', { timeout: 15_000 });
+  await expect(button(dialog, 'Confirm formatting')).toHaveCount(0);
+  await button(dialog, 'Back to editing').click();
+  await expect(button(panel, 'Bold')).toHaveAttribute('aria-pressed', 'true');
+  await size.fill('٢١');
+  await action.click();
+  await expect(dialog).toContainText('Times-Roman · 18 pt');
+  await expect(dialog).toContainText('Helvetica-BoldOblique · 21 pt');
+  await button(dialog, 'Confirm formatting').click();
+  await expect(button(page, 'Undo PDF edit')).toBeEnabled();
+  const edited = await savedPdf(page);
+  const copy = await PDFDocument.load(edited);
+  expect(copy.getPage(0).getCropBox()).toEqual(sheet.getCropBox());
+  const fonts = copy.getPage(0).node.Resources().lookup(PDFName.of('Font'));
+  expect(fonts.entries().some(([, ref]) => copy.context.lookup(ref).get(PDFName.of('BaseFont')).toString() === '/Helvetica-BoldOblique')).toBe(true);
+  await button(page, 'Undo PDF edit').click();
+  await expect(button(page, 'Redo PDF edit')).toBeEnabled();
+  expect(await savedPdf(page)).toEqual(Buffer.from(source));
+  await open(page, edited);
+  await chooseTool(page, 'Replace original text');
+  await locate();
+  await button(panel, 'Regular').click();
+  await button(panel, 'Upright').click();
+  await button(page, 'Download PDF').click();
+  await expect(dialog).toContainText('Helvetica-BoldOblique · 21 pt');
+  await expect(dialog).toContainText('Helvetica · 21 pt');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'), button(dialog, 'Confirm formatting · Download PDF').click(),
+  ]);
+  const restored = await PDFDocument.load(await readFile(await download.path()));
+  expect(restored.getPage(0).getCropBox()).toEqual(sheet.getCropBox());
+});
+
+test('keeps a pending style separate from wording edits and supports reset on narrow screens', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, await originalTextPdf());
+  await chooseTool(page, 'Replace original text');
+  const panel = tool(page);
+  await button(panel, 'Whole paragraph').click();
+  await find(page, 'Service continuity notice', 1);
+  await button(panel, 'Format selected text').click();
+  await expect(input(page)).toHaveValue('Service continuity notice');
+  await button(panel, 'Italic').click();
+  await panel.getByLabel('Font size (pt)').fill('19.5');
+  await find(page, 'A17', 1);
+  await expect(panel).toContainText('Italic · 19.5 pt');
+  await button(panel, 'Resume text edit').click();
+  await expect(panel.getByLabel('Font size (pt)')).toHaveValue('19.5');
+  expect(await panel.locator('.source-text-format').evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await button(panel, 'Reset').click();
+  await expect(input(page)).toBeEditable();
+  await input(page).fill('Existing notice');
+  await expect(button(panel, 'Bold')).toHaveCount(0);
+  await expect(button(panel, 'Replace this match')).toBeEnabled();
+  await expect(button(panel, 'Preview text formatting')).toHaveCount(0);
+});
+
 test('uses the entire reference in Find, text marks and single replacement and preserves oversized drafts', async ({ page }) => {
   const pdf = await PDFDocument.create();
   const sheet = pdf.addPage([1191, 842]);
@@ -604,7 +692,7 @@ test('never moves an unsent reply to another comment with the same wording', asy
   await expect(button(review, 'Keep editing')).toHaveCount(0);
 });
 
-test('keeps the replacement action stationary when a parked draft becomes active', async ({ page }) => {
+test('keeps the replacement action stationary and both drafts available across pages', async ({ page }) => {
   await open(page, await originalTextPdf());
   await chooseTool(page, 'Replace original text');
   await find(page, 'A17', 1);
@@ -615,8 +703,13 @@ test('keeps the replacement action stationary when a parked draft becomes active
   const action = button(tool(page), 'Replace this match');
   const before = await action.boundingBox();
   await input(page).fill('B25');
-  await expect(button(page, 'Resume text edit')).toHaveCount(0);
+  const resume = button(tool(page), 'Resume text edit');
+  await expect(resume).toBeVisible();
   expect((await action.boundingBox()).y).toBeCloseTo(before.y, 0);
+  await resume.click();
+  await expect(input(page)).toHaveValue('B24');
+  await resume.click();
+  await expect(input(page)).toHaveValue('B25');
 });
 
 test('shows the original wording before leaving a PDF with a reply and a hidden text edit', async ({ page }) => {

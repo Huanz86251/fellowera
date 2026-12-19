@@ -4,6 +4,7 @@ import * as sync from 'y-protocols/sync';
 import * as Y from 'yjs';
 import { coldDeletedSources, inspectRoomSources, needsColdRoomState, renameCheck, roomSourceConflicts } from './roomSourceConflict.js';
 import { inspectRoomText, takeRoomApproval } from './roomTextConflict.js';
+import { peerReplacement, priorRoomText } from './roomPeerRecovery.js';
 import { roomDeparture } from './roomDeparture.js';
 import { inspectRoomAssets, needsColdAssetState } from './roomAssetConflict.js';
 import { changedVersionFiles, versionFileDiff, versionLines } from './versionRecovery.js';
@@ -112,10 +113,15 @@ export function roomMergeSummary(local, remote, merged) {
   return { rows, files, incomplete, both, local: count('local') + both, room: count('room') + both };
 }
 
-export function createRoomMergeReview(doc) {
+export function createRoomMergeReview(doc, savePeerDraft) {
   const listeners = new Set();
   let state = {};
   let pending;
+  let previous, timer;
+  function clearPrevious() {
+    clearTimeout(timer);
+    previous = undefined;
+  }
   function publish(next) {
     state = next;
     for (const listener of listeners) listener();
@@ -124,7 +130,25 @@ export function createRoomMergeReview(doc) {
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     getSnapshot: () => state,
     dismiss: () => publish({ ...state, summary: null }),
-    peer: peer => publish({ ...state, peer }),
+    dismissPeer: () => publish({ ...state, peer: null }),
+    clearNotices() {
+      clearPrevious();
+      if (state.peer || state.summary) publish({});
+    },
+    clearPrevious,
+    incoming(transaction) {
+      clearPrevious();
+      try { previous = priorRoomText(transaction); }
+      catch { return; } // Recovery is optional. Never interrupt synchronization.
+      if (previous) timer = setTimeout(clearPrevious, 2000);
+    },
+    peer(peer) {
+      let replacement;
+      try { replacement = peerReplacement(previous, savePeerDraft); }
+      finally { clearPrevious(); }
+      if (!replacement && state.peer?.replacement) return;
+      publish({ ...state, peer: { ...peer, replacement } });
+    },
     leave() {
       if (doc.isDestroyed) return;
       try { departures.set(doc, Y.encodeStateAsUpdate(doc)); }
@@ -132,6 +156,7 @@ export function createRoomMergeReview(doc) {
     },
     begin() {
       roomSourceConflicts(doc).dismiss();
+      clearPrevious();
       pending = { approval: takeRoomApproval(doc), local: sources(doc), before: Y.snapshot(doc), baseline: roomDeparture(doc) };
     },
     needsRoomState() {
@@ -182,6 +207,7 @@ export function createRoomMergeReview(doc) {
         }
         if (result?.requestFull) pending.retryFull = pending.full = true;
         pending.resolution = result?.update;
+        pending.resolved = result?.resolved;
         return false;
       } finally {
         original?.destroy();
@@ -216,7 +242,7 @@ export function createRoomMergeReview(doc) {
       catch { /* Continue with unattributed differences if the replica is incomplete. */ }
       departures.delete(doc);
       const merged = sources(doc);
-      const summary = roomMergeSummary(local, remote, merged);
+      const summary = roomMergeSummary(local, remote, merged) ?? (pending.resolved && { rows: [], files: {}, incomplete: true });
       if (summary) {
         // Saving after the exchange is safe only when the live replica is
         // exactly the original local one, including comments and settings.
@@ -226,10 +252,10 @@ export function createRoomMergeReview(doc) {
         // Nothing here is added to the shared document or to a later saved version.
         const unsaved = Promise.resolve(backup).then(id => id ? [] :
           Object.entries(local).filter(([path, source]) => source !== merged[path]));
-        publish({ ...state, summary: { ...summary, backup, unsaved } });
+        publish({ ...state, summary: { ...summary, resolved: pending.resolved, backup, unsaved } });
       }
       pending = null;
     },
-    close() { listeners.clear(); pending = undefined; state = {}; },
+    close() { clearPrevious(); listeners.clear(); pending = undefined; state = {}; },
   };
 }

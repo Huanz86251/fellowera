@@ -1013,8 +1013,8 @@ export const toolPages = {
       'Compare JSON by object and array structure to find values that were added, removed or changed.'],
     steps: [
       ['打开或粘贴第一份 JSON，再在对比面板粘贴第二份 JSON 或选择文件。', 'Open or paste the first JSON document, then paste the second JSON document or choose a file in the compare panel.'],
-      ['比较时忽略对象键的顺序和字符串外的空白。数组中的记录可按共有的唯一 id、key 或 name 对齐。其他数组按位置比较，所以 [1,2] 和 [2,1] 有差异。',
-        'The comparison ignores object key order and whitespace outside strings. Objects in an array can match by a shared unique id, key, or name field. Other arrays are compared by position, so [1,2] differs from [2,1].'],
+      ['比较时忽略对象键的顺序和字符串外的空白。数组中的记录优先按共有的唯一 id、key 或 name 对齐。否则根据相同的值识别新增、删除和顺序变化，例如从 [1,2] 改为 [2,1]。',
+        'The comparison ignores object key order and whitespace outside strings. Arrays match by a unique id, key or name when possible. Otherwise, matching values help identify insertions, removals and changes in order, such as [1,2] becoming [2,1].'],
     ],
     related: ['json-viewer', 'json-formatter', 'json-validator'],
   },

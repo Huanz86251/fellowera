@@ -14,7 +14,7 @@ import { DiagnosticFilters } from './DiagnosticFilters.jsx';
 import { SpellingDictionary } from './SpellingReview.jsx';
 import { compileLogRange, missingCompilePackage } from './diagnostics.js';
 import { liveSyntaxIssueLabel, liveSyntaxPosition } from './LiveSyntaxStatus.jsx';
-import { compileEnvironmentStart, compileRunawayBrace, compileRunawayStart } from './diagnosticSourceDetails.js';
+import { compileEnvironmentStart, compileRunawayStart, runawayOpening } from './diagnosticSourceDetails.js';
 import { compileDiagnosticTranslator } from './diagnosticPresentation.js';
 import { compileFailureLabel, compileRuntimeDownloadLabel } from './compileFailureLabel.js';
 import { compilePackageRepair, diagnosticSubject, filterDiagnostics, graphicRepairTopic, missingGraphicRepair } from './diagnosticRepairs.js';
@@ -194,16 +194,16 @@ export function IssuePanel({ issues, liveSyntax, log, logTruncated, logTruncated
       const identity = JSON.stringify([issue.severity, issue.fatal, issue.path, issue.line, issue.message]);
       const occurrence = occurrences.get(identity) ?? 0;
       occurrences.set(identity, occurrence + 1);
-      return [{ issue, id: identity + occurrence, topic: diagnosticSubject(issue, project) }];
+      const brace = diagnosticSourceCurrent && compiledProject ? runawayOpening(issue, compiledProject.files, liveSyntax) : null;
+      return [{ issue, id: identity + occurrence, brace, topic: diagnosticSubject(issue, project, brace) }];
     });
     const index = actionable.some(({ topic }) => topic && ['citation', 'reference', 'duplicate'].includes(topic.type))
       ? diagnosticSourceIndex(project) : null;
-    const entries = actionable.map(({ issue, id, topic }) => {
+    const entries = actionable.map(({ issue, id, topic, brace }) => {
       const spelling = topic?.type === 'spelling' ? topic.fix : null;
       const matchedLocations = !project ? [] : issue.index ? topic?.locations || [] : (topic?.type === 'database' ? [{ path: topic.path }]
         : diagnosticLocations(topic || { type: 'warning' }, [issue], index, project));
-      const brace = diagnosticSourceCurrent && compiledProject && compileRunawayBrace(issue, compiledProject.files, liveSyntax);
-      const braceLocation = brace && { path: liveSyntax.path, line: brace.line, column: brace.column, selectionLength: brace.to - brace.from };
+      const braceLocation = brace && { path: brace.path, line: brace.line, column: brace.column, selectionLength: brace.to - brace.from };
       const opening = braceLocation || (compiledProject && (compileEnvironmentStart(issue, compiledProject.files) ??
         compileRunawayStart(issue, compiledProject.files)));
       const locations = spelling ? [spelling] : opening ? [...matchedLocations, opening] : matchedLocations;
@@ -227,7 +227,7 @@ export function IssuePanel({ issues, liveSyntax, log, logTruncated, logTruncated
       const notes = compileDiagnosticSourceNotes(issue, t, formatNumber);
       if (spelling && localizedSummary && !issue.commandLocation) notes.push(spelling.expected + '.sty');
       if (showNativeMessage && issue.message !== heading) notes.push(issue.message);
-      const guidance = !spelling && hint?.guidance;
+      const guidance = !spelling && !brace && hint?.guidance;
       const graphic = !topic && diagnosticSourceCurrent && missingGraphicRepair(issue, project);
       const searchText = [heading, issue.compilerContext, indexLabel, ...notes, guidance, topic?.fix?.insert].filter(Boolean).join(' ');
       return { issue, id, topic, spelling, graphic, locations, braceLocation, packageLookup, packagePlan, commentRange, heading, indexLabel, notes, guidance, searchText, suggestedEngine,
@@ -313,7 +313,7 @@ export function IssuePanel({ issues, liveSyntax, log, logTruncated, logTruncated
           <CircleAlert size={16} /><div>
             <strong id={selected ? selectedRowLabel : undefined}>{braceLocation
               ? <button type="button" className="latex-link-button" onClick={() => {
-                if (liveSyntax.isCurrent()) select(braceLocation);
+                if (liveSyntax?.path !== braceLocation.path || liveSyntax.isCurrent()) select(braceLocation);
               }}>{heading}</button> : heading}</strong>
             {braceLocation && <small dir="ltr">{issue.message}</small>}
             {issue.compilerContext && <small dir="ltr">{issue.compilerContext}</small>}

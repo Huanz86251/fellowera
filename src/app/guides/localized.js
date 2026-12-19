@@ -1,7 +1,11 @@
+import compression from './compression-locales.js';
+import word from './word-locales.js';
+
 const csv = { updated: '2026-12-16', related: ['csv-viewer', 'excel-viewer', 'excel-to-csv'] };
 const pdf = { updated: '2026-12-16', related: ['ocr-pdf', 'pdf-to-text', 'batch-replace-pdf-text'] };
 
 const labels = {
+  vi: { faq: 'Câu hỏi thường gặp', related: 'Công cụ liên quan', privacy: 'Cách xử lý tệp của bạn' },
   nl: { faq: 'Veelgestelde vragen', related: 'Verwante hulpmiddelen', privacy: 'Hoe worden je bestanden verwerkt?' },
   ja: { faq: 'よくある質問', related: '関連ツール', privacy: 'ファイルの取り扱いを確認する' },
   'pt-br': { faq: 'Perguntas frequentes', related: 'Ferramentas relacionadas', privacy: 'Veja como seus arquivos são processados' },
@@ -11,7 +15,78 @@ const labels = {
   id: { faq: 'Pertanyaan umum', related: 'Alat terkait', privacy: 'Pelajari cara kami memproses file Anda' },
 };
 
+const updated = '2026-12-19';
+function documentGuides(language) {
+  const common = { updated, labels: labels[language] };
+  return {
+    'compress-pdf': { ...common, related: ['batch-compress-pdf', 'split-pdf', 'merge-pdf'], ...compression[language] },
+    'pdf-to-word': { ...common, related: ['ocr-pdf', 'search-pdf', 'pdf-to-text'], ...word[language] },
+  };
+}
+
 export default {
+  vi: {
+    ...documentGuides('vi'),
+    'csv-to-excel': {
+      ...csv, updated, labels: labels.vi,
+      title: 'Chuyển CSV sang Excel giữ số 0 ở đầu mã đơn | FellowEra',
+      description: 'Đổi CSV sang XLSX ngay trên trình duyệt. Giữ mã đơn hàng dưới dạng văn bản, chọn dấu phẩy thập phân và kiểm tra tổng tiền trong Excel.',
+      sections: [
+        {
+          heading: 'Giữ nguyên hai mã đơn 0007 và 7 khi mở bằng Excel',
+          paragraphs: ['Hai mã đơn này có thể thuộc về hai khách hàng khác nhau. Nếu cùng chuyển thành số, cả hai sẽ hiển thị là 7. Hãy dùng tệp CSV gốc để giữ đủ ký tự.'],
+          steps: [
+            'Mở CSV và chọn Excel · XLSX trong mục “Xuất bảng”. Chọn “Toàn bộ trang tính”.',
+            'Bật “Gợi ý kiểu dữ liệu số hoặc ngày tháng cho các cột”. Nếu hàng đầu ghi tên cột, chọn “Dùng hàng đầu làm tiêu đề cột”.',
+            'Đặt “Dấu phân cách thập phân” thành 1,23 khi giá trị dùng dấu phẩy. Giữ mã đơn dưới dạng “Văn bản” nếu cột này xuất hiện trong danh sách.',
+            'Chọn “Tải tệp đã xuất” rồi mở bản XLSX trong Excel.',
+          ],
+        },
+        {
+          heading: 'Kiểm tra hai khoản phí giao hàng',
+          paragraphs: ['Trong ví dụ này, dấu chấm phẩy ngăn cách các cột. Dấu phẩy nằm trong số tiền. Sau khi chuyển đổi, ô A2 phải còn đủ bốn ký tự 0007. Nhập =SUM(C2:C3) vào ô C4 để kiểm tra tổng phí là 30 nghìn đồng.'],
+          example: 'Mã đơn;Quận;Phí (nghìn đồng)\n0007;Ba Đình;18,50\n7;Hoàn Kiếm;11,50',
+        },
+        {
+          heading: 'Nếu tổng bằng 0 thay vì 30',
+          paragraphs: ['Quay lại bản CSV, kiểm tra xem phí có bị tách thành hai cột hay không. Nếu mỗi khoản vẫn nằm trong một ô, hãy xác nhận dấu thập phân rồi chọn kiểu “Số” cho cột phí. Giữ đơn vị tiền ở tiêu đề để các ô bên dưới chỉ chứa số.'],
+        },
+      ],
+      faq: [
+        ['Tại sao mã đơn không có trong danh sách gợi ý?', 'Công cụ chỉ gợi ý những cột có thể chuyển thành số hoặc ngày tháng. Mã 0007 có số 0 ở đầu nên cột này được giữ dưới dạng văn bản.'],
+        ['Nếu tệp CSV đã mất số 0 thì sao?', 'Mở bản gốc bằng trình soạn thảo văn bản. Nếu chỉ còn số 7, hãy đối chiếu với danh sách đơn hàng trước khi thêm lại số 0.'],
+      ],
+    },
+    'search-pdf': {
+      ...pdf, updated, labels: labels.vi,
+      title: 'Tìm tên và mã hồ sơ trong PDF tiếng Việt | FellowEra',
+      description: 'Tìm chữ trong PDF có dấu hoặc không dấu. Kiểm tra kết quả theo từng trang, tìm mã bị ngắt bằng khoảng trắng và nhận dạng chữ trên bản quét.',
+      sections: [
+        {
+          heading: 'Tìm họ tên trong danh sách PDF khi chưa rõ cách viết dấu',
+          paragraphs: ['Nếu bạn chỉ nhớ tên An và họ Nguyễn, hãy thử tìm theo tên trước. Với danh sách có nhiều người trùng tên, hãy đối chiếu thêm mã hồ sơ cùng hàng.'],
+          steps: [
+            'Mở PDF và nhập An vào ô tìm kiếm. Bật “Chỉ khớp từ hoàn chỉnh” để tránh các tên dài hơn như Anh.',
+            'Bấm “Tìm kiếm” rồi chọn một trang trong danh sách kết quả. Đọc cả dòng được đánh dấu.',
+            'Nếu chưa thấy tên, thử tìm Nguyen với “Bỏ qua dấu”. Tắt tùy chọn này khi cần phân biệt những tên chỉ khác nhau ở dấu thanh.',
+          ],
+        },
+        {
+          heading: 'Tìm mã bị tách thành hai phần',
+          paragraphs: ['Tìm HS-0048 và bật “Bỏ qua khoảng trắng”. Trong ví dụ dưới đây, bạn sẽ thấy kết quả ở trang 2 và 7. Mã ở trang 9 dùng dấu gạch chéo nên cần tìm riêng.'],
+          example: 'Trang 2   HS-0048\nTrang 7   HS-00 48\nTrang 9   HS/0048',
+        },
+        {
+          heading: 'Khi nhìn thấy tên nhưng tìm kiếm không ra',
+          paragraphs: ['Thử chọn một từ trên trang. Nếu cả trang là ảnh, hãy dùng “Cho phép tìm kiếm trong các trang quét” khi tùy chọn này xuất hiện. Chọn tiếng Việt, nhận dạng chữ rồi tìm lại. Đối chiếu mã và dấu thanh trực tiếp với ảnh gốc.'],
+        },
+      ],
+      faq: [
+        ['Vì sao số kết quả lớn hơn số trang?', 'Một tên có thể xuất hiện ở nhiều dòng trên cùng một trang. Dùng “Kết quả tiếp theo” để kiểm tra từng vị trí.'],
+        ['Có thể kết luận hồ sơ bị thiếu nếu không tìm thấy mã không?', 'Hãy kiểm tra cảnh báo về những trang không đọc được và thử một đoạn mã ngắn hơn. Bản quét mờ hoặc ký tự bị nhận dạng sai có thể khiến tìm kiếm bỏ sót kết quả.'],
+      ],
+    },
+  },
   id: {
     'csv-to-excel': {
       ...csv, labels: labels.id,
@@ -54,8 +129,9 @@ export default {
     },
   },
   nl: {
+    ...documentGuides('nl'),
     'csv-to-excel': {
-      ...csv, labels: labels.nl,
+      ...csv, updated, labels: labels.nl,
       title: 'CSV omzetten naar Excel met behoud van voorloopnullen | FellowEra',
       description: 'Maak een XLSX-bestand van je CSV in de browser. Bewaar artikelnummers als tekst en controleer of Excel bedragen met een decimale komma kan optellen.',
       sections: [
@@ -82,6 +158,10 @@ export default {
           heading: 'Als een huisnummer een extra kolom oplevert',
           paragraphs: ['Gebruikt je CSV komma’s tussen de velden, zet dan een adres zoals "Markt 4, Delft" in dubbele aanhalingstekens. Controleer ook de regels met een toevoeging. Een extra komma op één regel kan de prijs van die bestelling een kolom opschuiven.'],
         },
+        {
+          heading: 'Controleer of artikel 0008 echt vier tekens telt',
+          paragraphs: ['Typ in een lege cel van de Nederlandse Excel-versie =LENGTE(A2). De uitkomst hoort 4 te zijn. Staat er 1, kijk dan naar de formulebalk. Met een getalnotatie kan een losse 8 er in de cel toch uitzien als 0008.'],
+        },
       ],
       faq: [
         ['Waarom staat kolom A niet bij de voorstellen?', 'Alleen kolommen die als getal of datum herkend zijn, krijgen een keuzelijst. De waarde 0008 zorgt ervoor dat de artikelkolom in het voorbeeld tekst blijft.'],
@@ -91,7 +171,7 @@ export default {
       ],
     },
     'search-pdf': {
-      ...pdf, labels: labels.nl,
+      ...pdf, updated, labels: labels.nl,
       title: 'Tekst zoeken in een PDF en alle vindplaatsen bekijken | FellowEra',
       description: 'Zoek in je browser naar een woord, zin of factuurnummer in een PDF. Ga naar de juiste pagina en controleer of scans ook doorzoekbaar zijn.',
       sections: [
@@ -116,6 +196,10 @@ export default {
           heading: 'Controleer het bereik van de zoekopdracht',
           paragraphs: ['Let op waarschuwingen over pagina’s zonder selecteerbare tekst of met gedeeltelijk uitgelezen tekst. Probeer op zo’n pagina een woord te selecteren. Bij een ingescande bijlage kun je, als die optie verschijnt, “Gescande pagina’s doorzoekbaar maken” kiezen en de taal voor tekstherkenning controleren. Vergelijk bedragen daarna met de scan.'],
         },
+        {
+          heading: 'Controleer of een bijlage de termijn wijzigt',
+          paragraphs: ['Zoek na de eerste treffer ook op “aanvulling” en “wijziging”. Noteer bij iedere termijn het artikelnummer, de datum en de partij die wordt genoemd. Zo kun je de bepaling in het contract naast de tekst in de bijlage leggen.'],
+        },
       ],
       faq: [
         ['Hoe zoek ik op “huur” zonder “huurprijs” mee te nemen?', 'Zet “Hele woorden” aan. Wil je ook samenstellingen zoals “huurverhoging” zien, zet die optie dan weer uit.'],
@@ -126,8 +210,9 @@ export default {
     },
   },
   ja: {
+    ...documentGuides('ja'),
     'csv-to-excel': {
-      ...csv, labels: labels.ja,
+      ...csv, updated, labels: labels.ja,
       title: 'CSV を Excel に変換して郵便番号の先頭の 0 を残す | FellowEra',
       description: 'ブラウザで CSV から Excel 用の XLSX ファイルを作成。郵便番号や会員番号の先頭の 0 を残し、日付や数量が正しく変換されたかを確認できます。',
       sections: [
@@ -154,6 +239,10 @@ export default {
           heading: '日本語が文字化けするとき',
           paragraphs: ['変換前の画面で宛名と住所を確認します。すでに文字が崩れている場合は、出力元の設定で文字コードを UTF-8 にして CSV を出し直してください。文字化けした状態で上書きすると元の漢字を復元できないことがあります。'],
         },
+        {
+          heading: '表示だけでなく値の桁数を確認する',
+          paragraphs: ['空いているセルに =LEN(A2) と入力します。札幌の郵便番号 0600001 なら結果は 7 です。表示形式で 0 を補っただけなら、数式バーには短い数値が表示されます。会員番号も 0012 と 12 が別の値になっているか確認します。'],
+        },
       ],
       faq: [
         ['郵便番号が変換候補に出ないのはなぜですか？', '候補には数値や日付として扱える列だけが表示されます。「郵便番号」という見出しの列は文字列として残るので、そのまま出力できます。'],
@@ -162,7 +251,7 @@ export default {
       ],
     },
     'search-pdf': {
-      ...pdf, labels: labels.ja,
+      ...pdf, updated, labels: labels.ja,
       title: 'PDF 内の文字を検索して該当ページに移動 | FellowEra',
       description: 'ブラウザで PDF のキーワードや品番を検索。空白が入った文字列を探す方法や、スキャンしたページを文字認識する手順も紹介します。',
       sections: [
@@ -185,6 +274,10 @@ export default {
           heading: 'スキャンした保証書だけ検索できない場合',
           paragraphs: ['本文で検索できても、巻末の保証書は画像で貼り付けられている場合があります。該当ページの文字を選択できるか確認します。「スキャンしたページを検索可能にする」が表示されたら、認識言語を確認して文字認識（OCR）を行います。品番の O と 0 は原本と照合してください。'],
         },
+        {
+          heading: '旧型と新型で同じ品番が出てきたら',
+          paragraphs: ['交換部品の一覧と作業手順に同じ品番が出る場合があります。該当ページの上部にある対象機種と、図の下にある注記を確認します。改訂版を見比べるときは、ページ番号と一緒に説明書の版も控えてください。'],
+        },
       ],
       faq: [
         ['日本語の一部だけを検索できますか？', '「単語全体に一致」をオフにして、探したい箇所の漢字を数文字入力します。縦書きや段組みで長い文が見つからない場合にも有効です。'],
@@ -194,8 +287,9 @@ export default {
     },
   },
   'pt-br': {
+    ...documentGuides('pt-br'),
     'csv-to-excel': {
-      ...csv, labels: labels['pt-br'],
+      ...csv, updated, labels: labels['pt-br'],
       title: 'Converter CSV para Excel sem perder os zeros do CEP | FellowEra',
       description: 'Converta CSV em XLSX no navegador. Mantenha os oito dígitos do CEP, confira valores com vírgula decimal e some os fretes no Excel.',
       sections: [
@@ -222,6 +316,10 @@ export default {
           heading: 'O que fazer quando o frete fica como texto',
           paragraphs: ['Procure células como “a combinar” ou “R$ 18,90” misturadas com valores simples. Em uma cópia, separe as observações em outra coluna, mantenha os valores em reais sem o símbolo e confira a vírgula decimal. Deixe em branco um frete que ainda depende de cotação.'],
         },
+        {
+          heading: 'Confira se o CEP continua com oito dígitos',
+          paragraphs: ['Na planilha do exemplo, clique em A2 e leia o valor na barra de fórmulas. O CEP deve começar com 0. Em uma célula livre, use =NÚM.CARACT(A2) no Excel em português para confirmar o resultado 8. Um formato visual de oito casas pode esconder a perda do zero no valor real.'],
+        },
       ],
       faq: [
         ['Por que o CEP não aparece nas sugestões?', 'O conversor reconhece o cabeçalho CEP e preserva a coluna como texto. A lista exibe apenas as sugestões de número e data.'],
@@ -231,7 +329,7 @@ export default {
       ],
     },
     'search-pdf': {
-      ...pdf, labels: labels['pt-br'],
+      ...pdf, updated, labels: labels['pt-br'],
       title: 'Pesquisar palavras e nomes em um PDF online | FellowEra',
       description: 'Busque nomes com ou sem acento, confira cada ocorrência no PDF e saiba como pesquisar uma lista digitalizada usando reconhecimento de texto.',
       sections: [
@@ -254,6 +352,10 @@ export default {
           heading: 'Se a página do anexo for uma imagem',
           paragraphs: ['Tente selecionar uma palavra do anexo. Se a página vier de um scanner, procure a opção “Tornar pesquisáveis as páginas digitalizadas”. Confira o idioma antes de iniciar o reconhecimento de texto (OCR). Compare o número encontrado com a imagem para distinguir o algarismo 1 da letra I.'],
         },
+        {
+          heading: 'Desempate duas inscrições com o mesmo nome',
+          paragraphs: ['Se houver dois João Costa, anote o número da primeira inscrição e pesquise 0102 com o zero inicial. Compare a coluna do cargo e o cabeçalho da lista. Uma página pode trazer o resultado preliminar e outra, uma retificação.'],
+        },
       ],
       faq: [
         ['Como localizar um número com espaços no meio?', 'Ative “Ignorar espaços” e digite 12345 para incluir também 12 345. Se o edital usar 12-345, pesquise a versão com hífen separadamente.'],
@@ -264,8 +366,9 @@ export default {
     },
   },
   de: {
+    ...documentGuides('de'),
     'csv-to-excel': {
-      ...csv, labels: labels.de,
+      ...csv, updated, labels: labels.de,
       title: 'CSV in Excel umwandeln und führende Nullen behalten | FellowEra',
       description: 'Erstellen Sie im Browser eine XLSX-Datei aus einer CSV mit Semikolon. Behalten Sie Postleitzahlen als Text und prüfen Sie Beträge mit Dezimalkomma.',
       sections: [
@@ -292,6 +395,10 @@ export default {
           heading: 'Wenn Excel das Porto nicht addiert',
           paragraphs: ['Prüfen Sie in der CSV, ob einzelne Einträge wie „frei Haus“ zwischen den Beträgen stehen. Legen Sie dafür eine eigene Spalte an. Tragen Sie nur dann 0 ein, wenn der Versand tatsächlich kostenlos war. Ein noch unbekannter Betrag kann leer bleiben.'],
         },
+        {
+          heading: 'Führende Null oder nur ein Zahlenformat?',
+          paragraphs: ['Geben Sie in einer freien Zelle =LÄNGE(A2) ein. Für die Dresdner Postleitzahl 01067 muss das Ergebnis 5 sein. Erscheint eine 4, prüfen Sie die Bearbeitungsleiste. Ein benutzerdefiniertes Zahlenformat kann eine fehlende Null in der Anzeige ergänzen.'],
+        },
       ],
       faq: [
         ['Warum fehlt die PLZ in der Auswahlliste?', 'Der Konverter erkennt die Überschrift PLZ und belässt die Werte als Text. In der Liste stehen nur Vorschläge für Zahlen und Datumswerte.'],
@@ -301,7 +408,7 @@ export default {
       ],
     },
     'search-pdf': {
-      ...pdf, labels: labels.de,
+      ...pdf, updated, labels: labels.de,
       title: 'PDF nach Wörtern und Rechnungsnummern durchsuchen | FellowEra',
       description: 'Durchsuchen Sie eine PDF im Browser. Springen Sie zu einzelnen Treffern, finden Sie Nummern mit Leerzeichen und prüfen Sie gescannte Belege.',
       sections: [
@@ -323,6 +430,10 @@ export default {
         {
           heading: 'Wenn die Suche einen sichtbaren Betrag überspringt',
           paragraphs: ['Versuchen Sie, die Ziffern auf der Seite zu markieren. Eine eingescannte Quittung kann als Bild in einer ansonsten durchsuchbaren Datei stecken. Wählen Sie „Gescannte Seiten durchsuchbar machen“, sofern angeboten, und prüfen Sie die Sprache der Texterkennung. Vergleichen Sie Komma und Centbetrag anschließend mit dem Scan.'],
+        },
+        {
+          heading: 'Rechnung und Storno auseinanderhalten',
+          paragraphs: ['Eine zweite Fundstelle für RE-2407 kann eine Stornorechnung sein. Prüfen Sie den Belegtyp über der Trefferzeile und den Betrag darunter. Suchen Sie dann gezielt nach „Storno“ und vergleichen Sie das Ausstellungsdatum beider Belege.'],
         },
       ],
       faq: [

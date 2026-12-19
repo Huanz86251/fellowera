@@ -212,6 +212,7 @@ test('explains both text replacement scopes while keeping the search order', asy
 for (const [locale, query, action, title] of [
   ['fr', 'supprimer les pages en double d’un PDF', 'duplicate-pages', 'Find repeated PDF pages'],
   ['ja', 'スキャンしたPDFから白紙ページを削除', 'blank-pages', 'Find blank PDF pages'],
+  ['pt-br', 'Converter tabelas de PDF em planilhas do Excel', 'table-extract', 'PDF to Excel'],
 ]) test(`opens ${action} from its localized guide phrase in both PDF workspaces`, async ({ page }) => {
   const { messages } = JSON.parse(await readFile(new URL('../../src/app/locales/' + locale + '.json', import.meta.url), 'utf8'));
   const bytes = await editablePdf();

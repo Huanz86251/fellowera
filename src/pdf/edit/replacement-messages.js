@@ -12,6 +12,10 @@ const sourceMessages = {
 };
 
 const translations = {
+  'Choose a font family for this PDF text.': '请为这段 PDF 文字选择字体。',
+  'This font style cannot draw the selected PDF text. Try upright, regular sans serif.': '该字体样式无法显示所选文字。请尝试使用常规、正体的无衬线字体。',
+  'The selected text already has this font and point size.': '所选文字已经使用此字体和字号。',
+  'The requested font would overlap nearby page content. Try a smaller size or a narrower font.': '所选字体会与其他页面内容重叠。请减小字号或选择更窄的字体。',
   'The new text does not fit these lines. Shorten it or select more of this paragraph.': '新文字在这些行里放不下。请缩短内容，或多选几行同一段的文字。',
   'The paragraph needs more room. Shorten the wording or increase its width.': '页面内剩余空间不足。请缩短段落，或调宽换行区域。',
   'The new lines would overlap other page content. Shorten the paragraph or change its width.': '新段落会与页面上的其他内容重叠。请缩短段落，或调整宽度。',

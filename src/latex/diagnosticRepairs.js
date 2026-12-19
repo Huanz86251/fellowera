@@ -1,6 +1,7 @@
-import { preamblePackagePatch, sourcePoint, sourceScope } from './authoring.js';
+import { plainText, preamblePackagePatch, sourcePoint, sourceScope } from './authoring.js';
 import { bibliographyLinkPlan } from './bibtexLink.js';
-import { compileCommandMatchesSource, compileEnvironmentStart, mismatchedEnvironment, textUnderscoreError } from './diagnosticSourceDetails.js';
+import { compileCommandMatchesSource, compileEnvironmentStart, mismatchedEnvironment, runawayOpening, textUnderscoreError } from './diagnosticSourceDetails.js';
+import { scanLiveSourceSyntax } from './liveSourceSyntax.js';
 import { compileWarningTopic, missingCompilePackage } from './diagnostics.js';
 import { graphicAlternatives } from './figures.js';
 import { mathBlocks } from './mathEditing.js';
@@ -8,7 +9,7 @@ import { closestReferenceKey, manuscriptReferences } from './manuscript.js';
 import { projectPath, resolveProjectPath } from './projectPaths.js';
 import { referenceRows, referenceSearchForm } from './referenceTools.js';
 import { commonTexPackages, coreTexCommandNames } from './sourceCompletion.js';
-import { literalSource, sourceCommands, sourceLineRange, sourceSpanForLines, texGroup } from './sourceSyntax.js';
+import { literalSource, sourceCommands, sourceLineRange, sourceSpanForLines, stripComment, texGroup } from './sourceSyntax.js';
 
 export function compilePackageRepair(project, issue, previous) {
   const staged = previous?.packages ?? [];
@@ -72,13 +73,13 @@ export function graphicRepairTopic(plan, insert) {
   return { type: 'syntax', key: plan.fix.expected, fix: { ...plan.fix, insert } };
 }
 
-export function diagnosticSubject(issue, project) {
+export function diagnosticSubject(issue, project, opening) {
   if (!project) return null;
   if (issue.severity === 'error') {
     if (issue.index) return issue.index;
     const spelling = spellingRepair(issue, project);
     if (spelling) return { type: 'spelling', key: spelling.expected, fix: spelling };
-    const syntax = syntaxRepair(issue, project);
+    const syntax = syntaxRepair(issue, project, opening);
     if (syntax) return { type: 'syntax', key: syntax.expected || syntax.insert.trim(), fix: syntax };
     const biber = /^Biber: Biber could not find (.+\.bib)\. Add that file to the project\.$/i.exec(issue.message);
     const bibtex = /^BibTeX failed: I couldn.t open database file (.+\.bib)\.?$/i.exec(issue.message);
@@ -95,8 +96,9 @@ export function diagnosticSubject(issue, project) {
 
 // Offer a diff only for a single authored token in a known context. In
 // particular, never trade the document terminator for another environment.
-function syntaxRepair(issue, project) {
+function syntaxRepair(issue, project, opening) {
   const { hint, path, line } = issue;
+  if (hint === 'brace') return closeHeading(project, opening === undefined ? runawayOpening(issue, project.files) : opening);
   if (!['text-underscore', 'text-ampersand', 'environment-mismatch'].includes(hint)) return null;
   if (!/\.tex$/iu.test(path) || !Object.hasOwn(project.files, path)) return null;
   const source = project.files[path];
@@ -138,6 +140,29 @@ function syntaxRepair(issue, project) {
   } else if (!/^(?:LaTeX Error:\s*)?Misplaced alignment tab character &\.?$/iu.test(issue.message) ||
       mathBlocks(code, { includeUnclosed: true }).some(block => from >= block.from && from < block.to)) return null;
   return { path, line, from, to: from + 1, kind: 'replace', expected: symbol, insert: '\\' + symbol };
+}
+
+// The end of a paragraph is not necessarily the end of a macro argument.
+// Only preview a closing brace for an isolated, single-line heading with
+// literal text. A new scan must confirm that the patch restores structure.
+function closeHeading(project, opening) {
+  if (!opening || !/\.tex$/iu.test(opening.path)) return null;
+  const { path, line, command } = opening;
+  const source = project.files[path];
+  const row = sourceSpanForLines(source, line, line);
+  const prefix = source.slice(row.from, opening.to);
+  const heading = /^\s*\\(part|chapter|(?:sub){0,2}section|(?:sub)?paragraph)\*?\s*(?:\[[^\[\]{}\\%]*\]\s*)?\{$/u.exec(prefix);
+  if (!heading || (command && ![heading[1], '@xdblarg', '@sect', '@ssect', '@chapter', '@schapter'].includes(command))) return null;
+  const tail = source.slice(opening.to, row.to);
+  const title = stripComment(tail).trimEnd();
+  if (!title.trim() || !plainText(title) || tail[title.length] === '%') return null;
+  const scope = sourceScope(literalSource(source.slice(0, row.from)), row.from);
+  if (!scope || scope.braces || scope.conditional || scope.explicitGroups ||
+      scope.environments.length !== 1 || scope.environments[0] !== 'document') return null;
+  const from = opening.to + title.length;
+  const check = scanLiveSourceSyntax(source.slice(0, from) + '}' + source.slice(from));
+  return check.status === 'complete' && !check.issues.length ?
+    { path, line, from, to: from, kind: 'insert', expected: '', insert: '}' } : null;
 }
 
 function uniqueSpelling(name, choices) {

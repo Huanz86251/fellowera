@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useSta
 import { mcpGuideLabel, mcpGuidePath, privacyPolicyLabel, privacyPolicyPath, publicInfoLabels } from '../app/privacy-policy.js';
 import { WorkspaceAccount } from '../app/WorkspaceAccount.jsx';
 import { watchWorkspaceAccountChanges } from '../app/workspaceAccount.js';
+import { accountReadRetryMessage } from '../shared/account-retry.js';
 import { webLocale } from '../app/web-locales.js';
 import { isLatexFileEntry, takeLatexFile } from '../shared/latex-tool-file.js';
 import { BrandWait } from '../shared/BrandWait.jsx';
@@ -13,7 +14,7 @@ import { clearInvitationCreationDraft, clearProjectInvitation, matchesProjectInv
   readProjectInvitationFragment } from './accountInvitations.js';
 import { allowsLocalDraft, localDraftAccountGeneration, offlineLocalDraftAccount, privateRoomDraft, readLocalDraftAccount,
   rememberLocalDraftAccount, verifyLocalDraftRoom, watchLocalDraftAccount } from './accountLocalDrafts.js';
-import { readProjectShare, setProjectShareAddress } from './accountProjectSharing.js';
+import { readProjectShare, readSharedProject, setProjectShareAddress } from './accountProjectSharing.js';
 import { roomOverlapMessages } from './accountRoomCopy.js';
 import { accountRoomBinding, accountRoomMatchesSession, accountRoomPausedDraft, accountRoomReloadDraft,
   clearAccountRoomReloadFor, isCurrentAccountRoomPause, isCurrentRoomReload, rememberAccountRoomReload, rememberRoomLanguageChange } from './accountRoomDraft.js';
@@ -89,27 +90,43 @@ async function checkLocalDraftAccount(signal, options) {
 
 function AccountCatalog({ manageTarget, close, openCopy, beginJoin, requireSavedDraft, onSignedOut, draft, persistent, shareDraft, invitation, onJoined, checkProjects, joinedProject,
   directAccess, standalone, onGranted, onAdopted, onInvitationOpened, resumeDraft }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [view, setView] = useState(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [retrying, setRetrying] = useState(false);
+  const sharedId = standalone && !directAccess?.guestCommenter && directAccess?.id;
   useEffect(() => {
     const request = new AbortController();
-    loadAccountProjects(request.signal).then(({ default: Component, JoinProjectInvitationDialog, SharedProjectAccessDialog }) => {
-      if (!request.signal.aborted) setView(() => directAccess ? SharedProjectAccessDialog : invitation ? JoinProjectInvitationDialog : Component);
-    }, () => { if (!request.signal.aborted) setFailed(true); });
+    const { signal } = request;
+    // Start the safe metadata read alongside the account UI download. Token
+    // redemption and guest comments still require their own entry flows.
+    const generation = sharedId && localDraftAccountGeneration();
+    const lookup = sharedId && readSharedProject(sharedId, signal, undefined, undefined, () => setRetrying(true))
+      .then(project => ({ project, generation }), error => ({ error, generation }));
+    Promise.all([loadAccountProjects(signal), lookup]).then(([module, initialLookup]) => {
+      if (signal.aborted) return;
+      const View = directAccess ? module.SharedProjectAccessDialog : invitation ? module.JoinProjectInvitationDialog : module.default;
+      setView({ View, initialLookup });
+    }, () => {
+      if (!signal.aborted) {
+        request.abort();
+        setRetrying(false);
+        setFailed(true);
+      }
+    });
     return () => request.abort();
-  }, [attempt, Boolean(directAccess), invitation]);
+  }, [attempt, Boolean(directAccess), invitation, sharedId]);
   if (view) {
-    const View = view;
-    if (directAccess) return <View access={directAccess} standalone={standalone} onGranted={onGranted} onAdopted={onAdopted}
+    const { View, initialLookup } = view;
+    if (directAccess) return <View access={directAccess} standalone={standalone} initialLookup={initialLookup} onGranted={onGranted} onAdopted={onAdopted}
       openCopy={openCopy} beginJoin={beginJoin} requireSavedDraft={requireSavedDraft} dismiss={close} />;
     if (invitation) return <View invitation={invitation} onJoined={onJoined} checkProjects={checkProjects} dismiss={close} />;
     return <View manageTarget={manageTarget} close={close} openCopy={openCopy} beginJoin={beginJoin} requireSavedDraft={requireSavedDraft} onSignedOut={onSignedOut}
       draft={draft} persistent={persistent} shareDraft={shareDraft} joinedProject={joinedProject} onInvitationOpened={onInvitationOpened}
       resumeDraft={resumeDraft} />;
   }
-  if (standalone && !failed) return <BrandWait label={t('正在核对项目访问权限…', 'Checking project access…')}>
+  if (standalone && !failed) return <BrandWait label={retrying ? accountReadRetryMessage(webLocale(locale).id) : t('正在核对项目访问权限…', 'Checking project access…')}>
     <Button onClick={close}>{t('取消', 'Cancel')}</Button>
   </BrandWait>;
   return <Dialog title={directAccess ? t('共享项目', 'Shared project') : invitation ? t('项目邀请', 'Project invitation') : t('在线项目', 'Online projects')} dismiss={close}>
@@ -316,15 +333,15 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
     requireSavedAccountDraft();
     if (resuming && (resuming !== session || accountRoom)) throw new Error('The current local draft changed.');
     const revision = ++request.current;
-    return async (selected, room, signal, releaseJoinCancellation) => {
+    return async (selected, room, signal, releaseJoinCancellation, initialAccount) => {
       if (revision !== request.current || signal.aborted || selected.doc.isDestroyed) return false;
       const sharedGuestRoom = room.project.sharedAccess === true;
-      // A cold start can involve two signed reads and the room handshake.
+      // Restored drafts must recheck their account after synchronization.
       const verify = AbortSignal.any([signal, AbortSignal.timeout(30_000)]);
-      const account = sharedGuestRoom ? null : await readLocalDraftAccount(verify, { retryUnavailable: true });
+      const account = sharedGuestRoom ? null : resuming ? await readLocalDraftAccount(verify, { retryUnavailable: true }) : initialAccount;
       if (expectedCheckpointOwner && account?.checkpointOwner !== expectedCheckpointOwner) return false;
       const accountDraftOwner = await verifyLocalDraftRoom(room.connection.checkpoint, account, verify);
-      if (revision !== request.current || verify.aborted || selected.doc.isDestroyed) return false;
+      if (revision !== request.current || verify.aborted || selected.doc.isDestroyed || room.connection.getStatus() !== 'synced') return false;
       if (!sharedGuestRoom) {
         if (!account || !hasCurrentDraftAccount(account)) return false;
         // A verified room join supersedes any background check for this draft.

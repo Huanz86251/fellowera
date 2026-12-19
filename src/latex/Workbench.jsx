@@ -83,7 +83,7 @@ import { captureReviewComparison, retainReviewRecords } from './reviewRecordHist
 import { reviewExchange } from './reviewExchange.js';
 import { buildReviewProposal, reviewDiscussionChanges, reviewProposalPlan } from './reviewProposal.js';
 import { useRecoveryJournal } from './useRecoveryJournal.js';
-import { useCloudEntryPreview } from './useCloudEntryPreview.js';
+import { useCloudEntryPainted, useCloudEntryPreview } from './useCloudEntryPreview.js';
 import { useDirectEdits } from './directEdits.js';
 import { DirectEditList, DirectEditPopup, directEditMarks } from './DirectEditReview.jsx';
 import { RoomNotice, useRoomActivity } from './RoomActivity.jsx';
@@ -522,14 +522,15 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
   };
   const [fileVisibilityOwner, checkFileVisibility] = useMcpFileVisibilityOwner(cloudReviewAvailable ? accountRoom : null);
   const currentSourceReview = cloudReviewAvailable && sourceReviewComments?.connection === accountRoom.connection ? sourceReviewComments : null;
-  const reviewQueue = useReviewQueue(cloudReviewAvailable ? accountRoom : null);
+  const cloudEntryPainted = useCloudEntryPainted(cloudReviewAvailable ? accountRoom : null);
+  const reviewQueue = useReviewQueue(cloudReviewAvailable ? accountRoom : null, cloudEntryPainted);
   const activity = useRoomActivity(cloudReviewAvailable ? accountRoom : null, reviewQueue);
   const capability = reviewQueue.capability;
   const resumeThreads = Boolean(capability?.hasReviewThreads);
   const reviewMounted = openedCloudReview || resumeThreads;
   const edits = useDirectEdits({
     projectId: accountRoom?.project.id, connection: roomConnection, checkpointOwner: capability?.checkpointOwner,
-    enabled: Boolean(capability?.directEdits && ['owner', 'editor'].includes(accountRoom?.project.role)),
+    enabled: Boolean(cloudEntryPainted && capability?.directEdits && ['owner', 'editor'].includes(accountRoom?.project.role)),
     revision: accountRoom?.saver?.getState().revision,
   });
   const [editPopup, setEditPopup] = useState(null);
@@ -787,7 +788,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       current.savedDigest === failedCompilation.savedDigest && !compilationRoom.connection.checkpoint.getHistoryIssue?.();
   }, [failedCompilation, compilationRoom]);
   const commentableCompilation = useSyncExternalStore(subscribeCompilationProof, hasCompilationProof, () => false);
-  const projectCompilation = useProjectCompilationSuccess(compilationRoom, reportableCompilation);
+  const projectCompilation = useProjectCompilationSuccess(cloudEntryPainted ? compilationRoom : null, reportableCompilation);
   const projectCompilationBehindSource = projectCompilation.receipt && (narrow ? tab === 'source' : centerLayout === 'source');
   const [proposalCompile, setProposalCompile] = useState(null);
   const proposalBuildResults = useRef(new WeakMap());
@@ -802,7 +803,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
     (retained.restoring || failedBuild && !sameTypesetting(example?.project, project) ? null : example);
   const previousPdf = failedBuild ? (compiledPdf ?? restoredPdf) : retained.matches === false ? restoredPdf : null;
   useCloudEntryPreview({ room: accountRoom, doc, runVerified: compile.runVerified,
-    enabled: !openingProject && !accountCatalogOpen && !modal && !inline && !reviewDock && !roomOverlap &&
+    enabled: cloudEntryPainted && !openingProject && !accountCatalogOpen && !modal && !inline && !reviewDock && !roomOverlap &&
       !view.autoCompile && !restoredPdf && !retained.restoring && !result &&
       !compile.current && !compile.task && !compile.backgroundTask && !compile.runtimeDownload });
   const activeBuild = useRef(result);

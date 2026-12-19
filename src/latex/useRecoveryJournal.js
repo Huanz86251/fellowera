@@ -22,8 +22,12 @@ async function saveRecoveryPoint(session, planEvidence, reason, detail, project 
   if (!session.doc.isDestroyed) return session.saveRecovery(entry);
 }
 
-export function saveRoomDraft(session) {
-  return saveRecoveryPoint(session, undefined, 'before-room-sync');
+export function saveRoomDraft(session, originals) {
+  if (!originals) return saveRecoveryPoint(session, undefined, 'before-room-sync');
+  const project = snapshot(session.doc);
+  for (const [path, source] of originals) project.files[path] = source;
+  return saveRecoveryPoint(session, undefined, 'before-room-sync', undefined, project,
+    { reviews: exportReviews(session.doc) });
 }
 
 export function captureRoomDraft(session, base, planEvidence) {

@@ -1,11 +1,11 @@
 export default {
   'json-formatter': {
-    updated: '2026-12-17',
+    updated: '2026-12-19',
     title: 'JSON Formatter and Minifier – Keep Large Integers | FellowEra',
     description: 'Pretty-print JSON with spaces or tabs, or minify it for a single line. Preview the result and copy or download it with long numbers intact.',
     sections: [
       {
-        heading: 'How to use the JSON formatter',
+        heading: 'Pretty-print a one-line API response without rounding its IDs',
         paragraphs: ['A compact API response can hide where one object ends and the next begins. Indent it while you check the fields, then switch back to a compact version for a request body.'],
         steps: [
           'Paste one complete JSON value into the box to format it immediately, or choose a JSON file.',
@@ -16,11 +16,27 @@ export default {
         ],
       },
       {
-        heading: 'Example with a long reference number',
+        heading: 'What changes when you indent a 16-digit reference?',
         paragraphs: [
           'Try the compact line below with two-space indentation. The formatter puts each field on its own line. The reference still ends in 993, the measurement keeps its exponent and the two spaces between North and Pier stay inside the name.',
         ],
         example: '{"ref":9007199254740993,"name":"North  Pier","depth":1.20e-3}',
+        comparison: {
+          caption: 'Checks after formatting and minifying the same response',
+          columns: ['Field', 'What to look for'],
+          rows: [
+            ['ref', '9007199254740993. A parser that rounds to the nearest binary64 value can change the final digit to 2.'],
+            ['name', 'North and Pier still have two spaces between them. Only the surrounding JSON spacing changes.'],
+            ['depth', 'The original spelling 1.20e-3 survives, including the zero and the exponent.'],
+          ],
+        },
+      },
+      {
+        heading: 'Check the duplicate-key warning before copying',
+        paragraphs: [
+          'Paste the object below. Two status fields disagree. The reader flags the repeated key and the formatted object keeps the final value, sent. Check the source system before discarding held. If these are successive events, store them as two array entries to keep their order.',
+        ],
+        example: '{"status":"held","status":"sent"}',
       },
       {
         heading: 'Choosing a layout for review',
@@ -43,15 +59,15 @@ export default {
     related: ['json-validator', 'json-viewer', 'json-diff'],
   },
   'json-viewer': {
-    updated: '2026-12-17',
+    updated: '2026-12-19',
     title: 'JSON Viewer Online – Explore, Search and Export Data | FellowEra',
     description: 'Explore a JSON tree, search keys and values, copy exact field paths and filter nested arrays. Export selected records to CSV, Excel or JSONL.',
     sections: [
       {
-        heading: 'How to find a nested value in the JSON viewer',
-        paragraphs: ['An order and each of its parcels might all have a field called status. The path tells you which object owns a particular value.'],
+        heading: 'Which parcel is on hold? Trace a nested JSON field',
+        paragraphs: ['An order can be open while one parcel has shipped and another is on hold. Search the tree locally in your browser. Each matching value has its own path, even when all three keys are named status.'],
         steps: [
-          'Choose a JSON file or use Paste JSON followed by Open pasted content.',
+          'Choose a JSON file or paste the parcel example below into the JSON box.',
           'Search for a key such as status and select a match.',
           'Read the field type and the full path in Selected content.',
           'Choose Copy selected path to keep a reference to that location.',
@@ -72,6 +88,13 @@ export default {
         ],
       },
       {
+        heading: 'Copy a path when a key contains a slash',
+        paragraphs: [
+          'Try this separate object. Select 0.2, then choose Copy selected path. Paste /tax~1rate/~0net into Jump to a field. The first escape, ~1, stands for the slash inside the key. The second, ~0, stands for the literal tilde. Splitting the name at every slash would lead to a different branch.',
+        ],
+        example: '{"tax/rate":{"~net":0.2}}',
+      },
+      {
         heading: 'Working with large files',
         paragraphs: ['The standard JSON reader accepts files up to 48 MiB. If a larger file consists of one array, you may be offered a conversion to JSONL. Each element then becomes a record you can inspect separately.'],
       },
@@ -86,12 +109,12 @@ export default {
     related: ['jsonl-viewer', 'json-formatter', 'json-validator', 'json-diff'],
   },
   'json-validator': {
-    updated: '2026-12-16',
+    updated: '2026-12-19',
     title: 'JSON Validator – Check Syntax and JSON Schema Online | FellowEra',
     description: 'Check JSON syntax, review a suggested repair and validate data against your JSON Schema. Follow error paths to missing fields or incorrect types.',
     sections: [
       {
-        heading: 'How to use the JSON validator',
+        heading: 'Why a booking can pass JSON syntax checks and fail validation',
         paragraphs: ['A document can be valid JSON and still fail an API request. Check whether the text can be read first, then check whether its values meet the rules the API expects.'],
         steps: [
           'Choose the data file or paste the JSON you want to test.',
@@ -107,6 +130,16 @@ export default {
           'Paste {"seats":"4"} as the data, then use the schema below. The quotes turn 4 into a string, so the check reports a type issue at $.seats. Try {"seats":4} to pass the check. A value of 0 would fail the minimum rule.',
         ],
         example: '{\n  "type": "object",\n  "required": ["seats"],\n  "properties": {\n    "seats": {"type": "integer", "minimum": 1}\n  }\n}',
+        comparison: {
+          caption: 'Four booking requests checked against the same schema',
+          columns: ['JSON input', 'Result and next step'],
+          rows: [
+            ['{"seats":"4"}', 'Type error. Send the number 4 without quotes.'],
+            ['{"seats":0}', 'Below the minimum. Confirm how many seats the customer needs.'],
+            ['{}', 'Missing property. Add seats to the booking object.'],
+            ['{"seats":4}', 'Passes. The value is an integer greater than zero.'],
+          ],
+        },
       },
       {
         heading: 'Read the location before editing',
@@ -115,8 +148,8 @@ export default {
         ],
       },
       {
-        heading: 'Schema limits',
-        paragraphs: ['Use references within the supplied schema. The validator cannot fetch an external definition or resolve Draft 2020-12 $dynamicRef. The issue list shows up to 1,000 entries, so check the total and run validation again after fixing repeated errors.'],
+        heading: 'Choose the schema version used by your API',
+        paragraphs: ['FellowEra reads JSON Schema Draft 4, Draft 7, 2019-09 and 2020-12. Keep the $schema declaration from the API documentation. Without one, the validator uses 2020-12. Use references within the supplied schema. The validator cannot fetch an external definition or resolve Draft 2020-12 $dynamicRef. The issue list shows up to 1,000 entries, so check the total and run validation again after fixing repeated errors.'],
       },
     ],
     faq: [
@@ -129,7 +162,7 @@ export default {
     related: ['json-schema-generator', 'json-formatter', 'json-viewer', 'json-diff'],
   },
   'json-diff': {
-    updated: '2026-12-16',
+    updated: '2026-12-19',
     title: 'JSON Diff Online – Compare Files and Array Records | FellowEra',
     description: 'Compare two JSON files by structure. Match array records by id, key or name and see which values changed, moved, appeared or disappeared.',
     sections: [
@@ -155,6 +188,7 @@ export default {
         heading: 'Compare records or positions',
         paragraphs: [
           'The automatic setting looks for a usable field in the order id, key, name. Each record needs a value for the same field, unique within its own array. For a ranked list, choose Array position under Align by to compare first place with first place regardless of identity.',
+          'Without a unique field, unchanged values help line up the two lists. Comparing [1,2,3] with [0,1,2,3] shows one addition at index 0. If two items trade places, Reordered shows an example with its old and new paths. Select the old path to inspect the original item.',
         ],
       },
       {
@@ -164,7 +198,7 @@ export default {
     ],
     faq: [
       ['Will changing indentation or key order create differences?', 'You can compare a compact file with a formatted copy. The comparison ignores whitespace around JSON punctuation and the order of fields in objects. A space inside a string is data, so adding a trailing space to a name still counts as a change.'],
-      ['What happens if two records share an ID?', 'A repeated id rules out that field for matching the array. The comparison can still use a unique key or name. If none works, records pair by position. One insertion at the start can then make many later rows appear to have changed.'],
+      ['What happens if two records share an ID?', 'A repeated id rules out that field for matching the array. The comparison can still use a unique key or name. Otherwise it matches equal values, then compares remaining items between matches. If several copies are identical, the data alone cannot tell you which copy moved.'],
       ['Does 1.0 compare equal to 1?', 'Yes. Both spellings represent the same numeric value. A quoted "1" is a string and differs from either number. That distinction also matters for record matching, so check that both exports use the same type for their identifiers before comparing records.'],
       ['Why does the result say the values match despite a duplicate key?', 'If an object repeats a key with conflicting values, the comparison uses the last value. Review the warning for each affected document. It identifies the first conflict so you can check whether an earlier value was accidentally overwritten in the source.'],
       ['Can I jump to a newly added field?', 'An addition has no corresponding location in the original document. Read its path and new value in the comparison table. To inspect its neighbours, open the newer file in the JSON viewer and use Jump to a field with that path.'],

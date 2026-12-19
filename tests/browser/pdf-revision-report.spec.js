@@ -124,7 +124,50 @@ const reportCases = [
     filename: 'Relatório-de-comparação-de-PDFs.pdf', title: 'Relatório de comparação de PDFs',
     outline: ['Visão geral da comparação', 'Índice de resultados'], labels: ['Escopo do relatório', 'Páginas comparadas'],
   },
+  {
+    locale: 'ar', language: 'Arabic', tools: 'البحث عن أدوات PDF', finder: 'العثور على أداة PDF',
+    compare: 'مقارنة إصدارات PDF', revised: 'الإصدار المعدّل', run: 'مقارنة الإصدارين',
+    export: 'تصدير التقرير', download: 'تنزيل تقرير PDF',
+    filename: 'تقرير-مقارنة-PDF.pdf', title: 'تقرير مقارنة ملفات PDF',
+    outline: ['نظرة عامة على المقارنة', 'فهرس الاختلافات'], labels: ['نطاق التقرير', 'الصفحات التي قورنت'],
+    details: 'تفاصيل الاختلافات',
+  },
+  {
+    locale: 'ja', language: 'Japanese', tools: 'PDF ツールを探す', finder: 'PDF ツールを探す',
+    compare: 'PDF の版を比較', revised: '変更後の版', run: 'バージョンを比較',
+    export: 'レポートを出力', download: 'PDF レポートをダウンロード',
+    filename: 'PDF-バージョン比較レポート.pdf', title: 'PDF 比較レポート',
+    outline: ['比較の概要', '相違点の一覧'], labels: ['レポートの範囲', '比較したページ'],
+    details: '相違点の詳細',
+  },
 ];
+
+// Font runs can split a word or insert direction markers without changing the text.
+const compactText = text => text.normalize('NFKC').replace(/[\s\u200e\u200f\u2066-\u2069]/gu, '');
+
+async function checkRenderedReport(doc, summaryPage, summary, copy, evidence) {
+  const detailPage = await doc.getPage(2);
+  const detail = compactText((await detailPage.getTextContent()).items.map(item => item.str).join(''));
+  for (const phrase of [copy.details, '22 November', '3 December']) expect(detail).toContain(compactText(phrase));
+  for (const text of [summary, detail]) {
+    expect(text).not.toMatch(/\[U\+[0-9A-F]+\]|\uFFFD/iu);
+  }
+  const viewport = summaryPage.getViewport({ scale: 1 });
+  const surface = doc.canvasFactory.create(Math.ceil(viewport.width), Math.ceil(viewport.height));
+  try {
+    await summaryPage.render({ canvas: surface.canvas, viewport }).promise;
+    // Check the title band alone, excluding the green rule, the source names and page images.
+    const { data } = surface.context.getImageData(0, 54, surface.canvas.width, 30);
+    let ink = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i + 1] < 150 && data[i + 3] > 128) ink++;
+    expect(ink).toBeGreaterThan(150);
+    if (process.env.STRATA_SAVE_EVIDENCE) {
+      await writeFile(evidence.outputPath('comparison-' + copy.locale + '.png'), surface.canvas.toBuffer('image/png'));
+    }
+  } finally {
+    doc.canvasFactory.destroy(surface);
+  }
+}
 
 for (const copy of reportCases) {
   test(`carries the ${copy.language} comparison language into the downloaded report and keeps the original filenames`, async ({ page }, evidence) => {
@@ -154,8 +197,16 @@ for (const copy of reportCases) {
       const doc = await reading.promise;
       const outline = await doc.getOutline();
       expect(outline.slice(0, 2).map(row => row.title)).toEqual(copy.outline);
-      const summary = (await (await doc.getPage(1)).getTextContent()).items.map(item => item.str).join(' ');
-      for (const phrase of ['Harbour draft.pdf', 'Harbour final.pdf', ...copy.labels]) expect(summary).toContain(phrase);
+      const summaryPage = await doc.getPage(1);
+      const summary = (await summaryPage.getTextContent()).items.map(item => item.str).join(' ');
+      const expected = ['Harbour draft.pdf', 'Harbour final.pdf', ...copy.labels];
+      if (copy.locale === 'ar') expected.push('1-5', '1-6');
+      if (copy.details) {
+        for (const phrase of expected) expect(compactText(summary)).toContain(compactText(phrase));
+        await checkRenderedReport(doc, summaryPage, compactText(summary), copy, evidence);
+      } else {
+        for (const phrase of expected) expect(summary).toContain(phrase);
+      }
     } finally {
       await reading.destroy();
     }

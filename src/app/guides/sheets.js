@@ -5,13 +5,13 @@ const deliveryCsv = `Ref,Address,Status,Delivery,Quantity
 
 export default {
   'csv-to-excel': {
-    updated: '2026-12-17',
+    updated: '2026-12-19',
     sample: deliverySample,
     title: 'CSV to Excel Converter – Keep Leading Zeros in XLSX | FellowEra',
-    description: 'Convert CSV or TSV to an Excel workbook in your browser. Keep leading zeros in codes, review number and date columns and download an XLSX file.',
+    description: 'Convert CSV or TSV to XLSX in your browser. Try a sample with leading zeros, quoted commas and dates, then check which cells Excel can add.',
     sections: [
       {
-        heading: 'How to convert CSV to Excel and keep your codes intact',
+        heading: 'Convert CSV to Excel without turning 0017 into 17',
         paragraphs: ['A delivery reference can look like a quantity. Decide which columns you want to calculate with before you save the workbook.'],
         steps: [
           'Choose a CSV or TSV file and check that Export table shows Excel · XLSX.',
@@ -28,6 +28,16 @@ export default {
           'Choose Download export and open the XLSX file. A2 should contain 0017 and A3 should contain 17, both stored as text. Column D holds dates. In Excel, enter =SUM(E2:E3) in E4. A total of 15 confirms that both quantities are numbers.',
         ],
         example: deliveryCsv,
+        comparison: {
+          caption: 'Checks to run on the sample XLSX in English Excel',
+          columns: ['Formula in an empty cell', 'Expected result'],
+          rows: [
+            ['=LEN(A2)', '4. All four characters of 0017 survived.'],
+            ['=ISTEXT(A3)', 'TRUE. The shorter code 17 is also text.'],
+            ['=LEN(B2)', '17. The comma in Flat 2, Mill Lane belongs to the address.'],
+            ['=COUNT(E2:E3)', '2. Excel sees both quantities as numbers.'],
+          ],
+        },
       },
       {
         heading: 'Choose how to recognise numbers',

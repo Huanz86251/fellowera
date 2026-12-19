@@ -158,7 +158,11 @@ export function inspectRoomText(doc, room, original, update, remote, approval) {
         if (chosen) text.insert(from, chosen);
       }
     });
-    return { update: Y.encodeStateAsUpdate(preview, Y.encodeStateVector(doc)) };
+    // Count accepted decisions, including multiple replacements on one line.
+    // A diff of the final text alone cannot distinguish them from ordinary edits.
+    const kept = approval?.choices.filter(choice => choice === 'local').length;
+    return { update: Y.encodeStateAsUpdate(preview, Y.encodeStateVector(doc)),
+      resolved: changes.length ? { local: kept, room: changes.length - kept } : null };
   } finally {
     preview.destroy();
   }

@@ -11,7 +11,7 @@ import { webLocales } from '../../src/app/web-locales.js';
 import { compileDiagnosticQuestion, compileDiagnosticTranslator, describeCompileDiagnostic } from '../../src/latex/diagnosticPresentation.js';
 import { diagnostics, missingCompilePackage } from '../../src/latex/diagnostics.js';
 import { diagnosticGuidance, diagnosticSubject, missingGraphicRepair } from '../../src/latex/diagnosticRepairs.js';
-import { compileEnvironmentStart, compileRunawayBrace, compileRunawayStart, textUnderscoreError } from '../../src/latex/diagnosticSourceDetails.js';
+import { compileEnvironmentStart, compileRunawayBrace, compileRunawayStart, runawayOpening, textUnderscoreError } from '../../src/latex/diagnosticSourceDetails.js';
 import copy from '../../src/latex/compile-diagnostic-copy.json' with { type: 'json' };
 
 function english(chinese, label, values) {
@@ -621,4 +621,45 @@ test('promotes one matching opening brace even if TeX reports a different macro 
   assert.equal(compileRunawayBrace(issue, files, { ...report, issues: [brace, { ...brace, from: 8 }] }), null);
   assert.equal(compileRunawayBrace(issue, { 'main.tex': 'Other source' }, report), null);
   assert.equal(compileRunawayBrace(issue, files, null), null);
+});
+
+test('locates and repairs a simple runaway heading even without an active live checker', () => {
+  const path = 'paper.tex';
+  const source = ['\\begin{document}', '\\section{Results   % keep this }', 'Counts rose.', '\\end{document}'].join('\r\n');
+  const project = { main: path, files: { [path]: source, 'refs.bib': '' } };
+  const from = source.indexOf('   %');
+  for (const message of ['File ended while scanning use of \\@xdblarg.', 'Runaway argument?', 'Paragraph ended before \\@sect was complete.']) {
+    const issue = { severity: 'error', hint: 'brace', message };
+    for (const live of [undefined, { path, text: source, status: 'limited', issues: [] }, { path: 'other.tex', text: '', issues: [] }]) {
+      const opening = runawayOpening(issue, project.files, live);
+      assert.equal(opening.path, path);
+      assert.equal(opening.line, 2);
+      assert.equal(opening.column, 9);
+      assert.equal(source.slice(opening.from, opening.to), '{');
+    }
+    const { fix } = diagnosticSubject(issue, project);
+    assert.deepEqual(fix, { path, line: 2, from, to: from, kind: 'insert', expected: '', insert: '}' });
+    assert.equal(source.slice(0, fix.from) + fix.insert + source.slice(fix.to), source.replace('Results', 'Results}'));
+    const multiple = { ...project.files, 'other.tex': '\\chapter{Discussion' };
+    assert.equal(runawayOpening(issue, multiple), null);
+    assert.equal(runawayOpening({ ...issue, path }, multiple).path, path);
+    assert.equal(diagnosticSubject({ ...issue, line: 1 }, project), null);
+  }
+});
+
+test('does not offer a closing brace for ambiguous, literal, nested or unrelated syntax', () => {
+  const path = 'paper.tex';
+  const issue = { severity: 'error', hint: 'brace', message: 'File ended while scanning use of \\@xdblarg.' };
+  const project = body => ({ main: path, files: { [path]: '\\begin{document}\n' + body + '\n\\end{document}' } });
+  for (const body of [
+    '\\section{', '\\section{Results%', '\\section{Results {and', '\\section{Results \\emph{and}',
+    '\\section{Results $x$', '\\custom{Results', '\\textbf{Results', '% \\section{Results',
+    '\\begin{verbatim}\n\\section{Results\n\\end{verbatim}',
+    '\\begin{center}\n\\section{Results\n\\end{center}',
+    '\\begingroup\n\\section{Results\n\\endgroup', '\\iftrue\n\\section{Results\n\\fi',
+    '\\section{Results\n\\begin{quote}', '\\section{Results}',
+  ]) assert.equal(diagnosticSubject(issue, project(body)), null, body);
+  const heading = project('\\section{Results');
+  assert.equal(diagnosticSubject({ ...issue, message: 'File ended while scanning use of \\textbf.' }, heading), null);
+  assert.equal(diagnosticSubject(issue, heading, null), null);
 });

@@ -9,11 +9,11 @@ export function signatureReviewHasContent(review) {
   return false;
 }
 
-export function signatureReportEvidence({ verification, review, inventoryCount, allowCopy, includeContent, language, recordedDate }) {
+export function signatureReportEvidence({ verification, review, inventoryCount, allowCopy, includeContent, recordedDate }) {
   const include = allowCopy && includeContent;
   const { results, anchors, checkedAt } = verification;
   return {
-    checkedAt, inventoryCount, language, allowCopy, includeContent: include,
+    checkedAt, inventoryCount, allowCopy, includeContent: include,
     anchors: anchors.map(({ subject, issuer, fingerprint }) => ({ subject, issuer, fingerprint })),
     signatures: results.map((result) => {
       const { signature, integrity, issue, certificate, trust, trustAnchor, hash, hasTimestamp, signedEnd, laterRevisions, extraBytes } = result;
@@ -42,14 +42,14 @@ export function signatureReportEvidence({ verification, review, inventoryCount, 
   };
 }
 
-export async function exportSignatureReport(file, evidence, signal) {
+export async function exportSignatureReport(file, content, signal) {
   signal.throwIfAborted();
   const worker = createWorkerClient(new Worker(new URL('./signature-report.worker.js', import.meta.url), { type: 'module' }),
     'The verification report worker stopped. You can try downloading the report again.');
   const close = () => worker.close();
   signal.addEventListener('abort', close, { once: true });
   try {
-    const bytes = await worker.call('report', { file, evidence, base: document.baseURI });
+    const bytes = await worker.call('report', { file, content, base: document.baseURI });
     signal.throwIfAborted();
     return new Blob([bytes], { type: 'application/pdf' });
   } finally {

@@ -45,6 +45,9 @@ test('shapes contextual glyphs and preserves their source text in selectable hea
   assert.equal(layout('لا').glyphs.length, 1);
   assert.equal(layout('क्ष').glyphs.length, 1);
   assert.equal(layout('لا').glyphs[0].original, 'لا');
+  const marked = layout('قّ').glyphs;
+  assert.equal(marked.find(item => item.xAdvance)?.original, 'ق');
+  assert.ok(marked.every(item => item.original));
   assert.equal(layout('क्ष').glyphs[0].original, 'क्ष');
   assert.ok(layout(sample).glyphs.every(({ glyph, x, y }) => glyph.id > 0 && Number.isFinite(x + y)));
   const pdf = await PDFDocument.create();

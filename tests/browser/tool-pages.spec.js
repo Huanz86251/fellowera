@@ -4127,6 +4127,10 @@ test('shows JSON Diff key order and array position examples and compares them on
     await paste.fill('{\n  "items": [2, 1],\n  "label": "a b"\n}');
     await compare.click();
     const rows = diff.locator('tbody tr');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.locator('.diff-reordered')).toBeVisible();
+    await expect(rows.getByRole('rowheader').locator('bdi[dir="ltr"]')).toHaveText(['$.items[0]', '$.items[1]']);
+    await diff.getByRole('combobox').selectOption('position');
     await expect(rows.getByRole('rowheader').locator('bdi[dir="ltr"]')).toHaveText(['$.items[0]', '$.items[1]']);
     await expect(rows.nth(0).getByRole('cell')).toHaveText(['1', '2']);
     await expect(rows.nth(1).getByRole('cell')).toHaveText(['2', '1']);

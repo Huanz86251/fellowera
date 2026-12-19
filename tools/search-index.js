@@ -28,8 +28,9 @@ const workflowUpdated = {
   'csv-to-excel': '2026-12-17',
 };
 
-export function toolUpdated(id, guide) {
-  const shared = workflowUpdated[id || 'home'] ?? initialCopy;
+export function toolUpdated(id, guide, language) {
+  // The PDF editor walkthrough is separate from the long-form guide collection.
+  const shared = id === 'pdf-editor' && language === 'en' ? '2026-12-19' : workflowUpdated[id || 'home'] ?? initialCopy;
   return guide?.updated > shared ? guide.updated : shared;
 }
 

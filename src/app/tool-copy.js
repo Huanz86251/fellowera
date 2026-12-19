@@ -525,6 +525,27 @@ export function formResetSearchTerms(copy) {
   return copy.messages['reset PDF form fields to default values|restore PDF form field defaults']?.split('|') ?? [];
 }
 
+// Some public tools open a specific mode of a broader reader action.
+const readerAction = { 'attachment-add': 'attachments', 'privacy-metadata': 'privacy' };
+
+export function pdfActionSearchTerms(copy, locale) {
+  const terms = {
+    'verify-signatures': signatureVerificationSearchTerms(copy, locale),
+    'form-reset': formResetSearchTerms(copy),
+    'organize-pages': organizePageSearchTerms(copy),
+    'embedded-images': [...embeddedImageSearchTerms(copy, locale)],
+    'photo-pdf': [copy.tools['jpg-to-pdf'][0], ...(copy.searchTerms?.['jpg-to-pdf'] ?? [])],
+  };
+  for (const [id, { action, input }] of Object.entries(toolPages)) {
+    if (!action || (input !== 'pdf' && input !== 'form-responses')) continue;
+    const key = readerAction[action] ?? action;
+    const names = terms[key] ??= [];
+    names.push(copy.tools[id][0]);
+    if (action !== 'organize-pages') names.push(...(copy.searchTerms?.[id] ?? []));
+  }
+  return terms;
+}
+
 // The workbench has its own local and release URLs. Match its translated
 // navigation labels and editor queries without stealing template or ZIP tasks.
 function asksForLatexEditor(query, copy) {

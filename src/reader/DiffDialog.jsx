@@ -185,7 +185,7 @@ export function DiffDialog({ client, selected, rows, lines = false, fileName, cl
         </>}
         <label className="field">{t('对齐方式', 'Align by')}
           <select value={alignment} onChange={(event) => setAlignment(event.target.value)}>
-            <option value="auto">{t('自动识别唯一字段', 'Unique record key (automatic)')}</option>
+            <option value="auto">{whole ? t('自动识别唯一字段', 'Unique record key (automatic)') : t('自动', 'Automatic')}</option>
             <option value="position">{whole ? t('行号', 'Line') : t('数组位置', 'Array position')}</option>
           </select>
         </label>

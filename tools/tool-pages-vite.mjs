@@ -331,9 +331,9 @@ function buildSitemaps(site, apexRelease) {
     if (apexRelease && !isIndexableTool(id, locale.id)) continue;
     const guide = guideFor(id, locale.id);
     const priority = locale.id === defaultWebLocale && (!id || guide);
-    add(canonicalToolHref(id, locale.id), priority ? 'priority' : locale.id, toolUpdated(id, guide));
+    add(canonicalToolHref(id, locale.id), priority ? 'priority' : locale.id, toolUpdated(id, guide, locale.id));
   }
-  const editorDate = locale => toolUpdated('latex-editor', guideFor('latex-editor', locale));
+  const editorDate = locale => toolUpdated('latex-editor', guideFor('latex-editor', locale), locale);
   add(latexPath, 'priority', editorDate(defaultWebLocale));
   for (const path of publicInfoPaths) {
     add(path, path === mcpGuidePath ? 'priority' : 'en', publicInfoUpdated[path]);

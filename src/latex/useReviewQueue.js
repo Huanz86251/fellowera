@@ -4,7 +4,7 @@ import { readAccountAiReviewInbox } from './accountAiTasks.js';
 const absent = () => null;
 const unsubscribe = () => () => {};
 
-export function useReviewQueue(room) {
+export function useReviewQueue(room, readEnabled = true) {
   const connection = room?.connection;
   const checkpoint = connection?.checkpoint;
   const status = useSyncExternalStore(connection?.subscribe ?? unsubscribe, connection?.getStatus ?? absent);
@@ -15,7 +15,7 @@ export function useReviewQueue(room) {
   const [queue, setQueue] = useState(null);
 
   useEffect(() => {
-    if (!owner || !epoch) return undefined;
+    if (!readEnabled || !owner || !epoch) return undefined;
     const controller = new AbortController();
     const { signal } = controller;
     let timer;
@@ -59,7 +59,7 @@ export function useReviewQueue(room) {
       clearTimeout(timer);
       dispose?.();
     };
-  }, [room, projectId, owner, epoch, checkpoint]);
+  }, [room, projectId, owner, epoch, checkpoint, readEnabled]);
 
   if (!owner || !epoch) return { count: 0 };
   if (queue?.room === room && queue.owner === owner && queue.epoch === epoch) return { ...queue, capability };
