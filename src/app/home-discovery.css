@@ -181,20 +181,13 @@
 .public-home .home-hero-actions .sample-options > summary .sample-icon { display: none; }
 .public-home .home-hero-actions .sample-chevron { color: var(--discovery-accent); }
 
-.home-conversion-shortcuts,
 .home-hero-links {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 24px;
 }
-.home-conversion-shortcuts {
-  gap: 0 clamp(10px, 1.5vw, 21px);
-  margin-block-start: 8px;
-  font-weight: 650;
-}
-.home-conversion-shortcuts > span { display: flex; flex-wrap: wrap; gap: inherit; }
-.home-conversion-shortcuts a, .home-privacy-link {
+.home-privacy-link {
   display: inline-flex;
   align-items: center;
   max-inline-size: 100%;
@@ -204,17 +197,65 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+.home-privacy-link:hover { color: #225c51; }
+
+.home-hero { row-gap: 16px; }
+.home-conversion-shortcuts {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  padding: 1px;
+  border-radius: 10px;
+  background: #cecfc1;
+}
+.home-conversion-shortcuts a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 6px;
+  min-block-size: 46px;
+  font-size: clamp(13px, 1.15vw, 16px);
+  font-weight: 650;
+  color: var(--discovery-ink);
+  background: #fffdf8;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.home-conversion-shortcuts a:first-child { border-start-start-radius: 9px; }
+.home-conversion-shortcuts a:last-child { border-end-end-radius: 9px; }
+.home-conversion-shortcuts svg { color: var(--discovery-accent); flex: none; }
+.home-conversion-shortcuts [data-format="Word"] { color: #265c9d; }
+.home-conversion-shortcuts [data-format="PowerPoint"],
+.home-conversion-shortcuts [data-format="PDF"] { color: #a03e2c; }
+.home-conversion-shortcuts bdi span { color: #40695f; font-size: 1.12em; }
 .home-conversion-shortcuts .home-convert-link {
   gap: 6px;
-  padding: 5px 10px;
-  border-radius: 8px;
-  background: #e5eee3;
-  font: 690 clamp(16px, 1.3vw, 20px)/1.23 var(--discovery-serif);
-  text-decoration: none;
+  background: #e1eee2;
+  color: var(--discovery-accent);
+  font: 690 clamp(15px, 1.35vw, 19px)/1.23 var(--discovery-serif);
 }
-.home-conversion-shortcuts a:hover, .home-privacy-link:hover { color: #225c51; }
+.home-conversion-shortcuts a:is(:hover,:focus-visible) {
+  z-index: 1;
+  background: #edf5ea;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .home-conversion-shortcuts .home-convert-link:hover { background: #d4e4d3; }
-.home-convert-link > svg { flex: none; }
+@media (min-width: 761px) {
+  .home-conversion-shortcuts a:nth-child(4) { border-start-end-radius: 9px; }
+  .home-conversion-shortcuts a:nth-child(5) { border-end-start-radius: 9px; }
+}
+@media (max-width: 760px) {
+  .home-conversion-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-conversion-shortcuts a:nth-child(2) { border-start-end-radius: 9px; }
+  .home-conversion-shortcuts a:nth-child(7) { border-end-start-radius: 9px; }
+}
+@media (max-width: 420px) {
+  .home-conversion-shortcuts a { gap: 4px; padding-inline: 3px; }
+  .home-conversion-shortcuts [data-format] { display: none; }
+}
 
 .home-previews {
   position: relative;
@@ -294,7 +335,7 @@
 .public-home :is(.home-hero,.home-task-actions) :focus-visible { outline: 2px solid #2f7565; outline-offset: 3px; }
 
 @media (max-width: 950px) {
-  .home-hero { gap: 19px; min-block-size: 430px; }
+  .home-hero { column-gap: 19px; min-block-size: 430px; }
   .home-hero h1 { font-size: clamp(36px, 5.8vw, 61px); }
   .home-previews { min-block-size: 305px; }
   .home-hero-actions { margin-block-start: 20px; }
@@ -338,6 +379,7 @@
 }
 
 .home-hero h1 { font-size: clamp(34px, 4.6vw, 62px); }
+.home-hero h1:is(:lang(ja),:lang(ko),:lang(zh)) { max-inline-size: 100%; line-height: 1.18; letter-spacing: normal; text-wrap: balance; }
 .home-hero h1:lang(ta) {
   font-size: clamp(30px, 3.3vw, 52px);
   max-inline-size: 100%;
@@ -350,7 +392,7 @@
   padding: 5px 11px; min-block-size: 44px; font-size: clamp(15px, 1.38vw, 20px);
 }
 
-.home-hero:has(.home-local-work) { row-gap: 16px; padding-block-end: 18px; }
+.home-hero:has(.home-local-work) { padding-block-end: 18px; }
 .home-hero h1:lang(en) {
   max-inline-size: 100%;
   font-size: clamp(31px, 3.75vw, 54px);

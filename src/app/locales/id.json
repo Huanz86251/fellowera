@@ -489,16 +489,16 @@
       "Pilih “Pratinjau daftar isi” untuk memeriksa halaman baru, lalu pilih “Unduh PDF” untuk menyimpan salinan. Buka salinan dan klik entri daftar isi untuk menuju halaman terkait."
     ],
     "office-to-pdf": [
-      "Office ke PDF",
+      "Ubah dokumen Office menjadi PDF",
       "Ubah berkas Word, Excel, atau PowerPoint menjadi PDF di perangkat Anda tanpa mengunggahnya.",
-      "Pilih berkas DOCX, XLSX, atau PPTX. Peramban mengunduh konverter LibreOffice saat pertama kali digunakan.",
-      "Unduh PDF dan periksa fon, pemisah halaman, dan lebar tabel."
+      "Pilih satu atau beberapa file DOCX, XLSX, PPTX, ODT, ODS, ODP, atau RTF. Konversi pertama mengunduh sekitar 97 MB.",
+      "Pilih PDF atau PDF/A-2b lalu konversi. Unduh setiap file atau satu ZIP. Anda juga dapat menggabungkan PDF biasa."
     ],
     "pdf-to-pdfa": [
-      "PDF ke PDF/A-2b",
-      "Buat salinan arsip PDF/A-2b dengan setiap halaman disimpan sebagai gambar.",
-      "Pilih satu PDF. Gunakan 150 dpi untuk ukuran lebih kecil atau 300 dpi untuk detail lebih halus.",
-      "Simpan berkas asli. Salinan tidak mempertahankan pencarian teks, formulir interaktif, atau tanda tangan digital."
+      "Ubah PDF menjadi PDF/A-2b",
+      "Buat salinan PDF/A-2b. Halaman yang kompatibel tetap memuat teks dan grafis vektor.",
+      "Halaman lain diubah menjadi gambar. Aktifkan OCR untuk mencari teks di dalamnya.",
+      "Simpan berkas asli untuk mempertahankan markah, tautan, formulir, lampiran, dan tanda tangan digital."
     ],
     "yaml-json": [
       "Konverter YAML ↔ JSON",
@@ -11559,6 +11559,42 @@
     "Conversion took too long. Try a smaller file.": "Konversi memakan waktu terlalu lama. Coba file yang lebih kecil.",
     "Loading converter…": "Memuat konverter…",
     "Conversion complete.": "Konversi selesai.",
-    "Some linked content may be missing. External files are never fetched.": "Sebagian konten tertaut mungkin tidak muncul. File eksternal tidak pernah diunduh."
+    "Some linked content may be missing. External files are never fetched.": "Sebagian konten tertaut mungkin tidak muncul. File eksternal tidak pernah diunduh.",
+    "Choose a supported file.": "Pilih file yang didukung.",
+    "Save the {from} file as {to}, then choose the new copy.": "Simpan file {from} sebagai {to}, lalu pilih salinan baru.",
+    "Could not combine the PDFs. Download them separately.": "PDF tidak dapat digabungkan. Unduh satu per satu.",
+    "Slide range": "Rentang slide",
+    "Fit each sheet to one page": "Sesuaikan setiap lembar agar muat di satu halaman",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "Lembar tersembunyi dan data di luar area cetak mungkin disertakan. Periksa PDF sebelum membagikannya.",
+    "Include speaker notes": "Sertakan catatan pembicara",
+    "Download and convert": "Unduh dan konversi",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "Gunakan Wi-Fi jika kuota terbatas. File besar memerlukan lebih banyak memori.",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "Pada konversi pertama, browser mengunduh LibreOffice dan font (sekitar 97 MB). File Anda tetap berada di perangkat ini.",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "Simpan berkas asli untuk mempertahankan markah, tautan, formulir, lampiran, dan tanda tangan digital.",
+    "Keep text and vectors on compatible pages": "Pertahankan teks dan vektor di halaman yang kompatibel",
+    "Use JPEG for photos (lossy)": "Gunakan JPEG untuk foto (kualitas berkurang)",
+    "Add searchable text to image pages with OCR": "Tambahkan teks yang dapat dicari ke halaman gambar dengan OCR",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "Halaman dengan teks asli {vector} · Gambar {image} · OCR {ocr}",
+    "Use unique text keys. Quote boolean and null keys.": "Gunakan kunci teks yang unik. Apit kunci boolean dan null dengan tanda kutip.",
+    "Merge a mapping or a list of mappings.": "Gabungkan satu pemetaan atau daftar pemetaan.",
+    "Check the YAML version or tag.": "Periksa versi atau tag YAML.",
+    "Numeric keys became strings.": "Kunci numerik diubah menjadi string.",
+    "Merged fields were expanded.": "Kolom yang digabungkan telah diperluas.",
+    "YAML documents became an array.": "Dokumen YAML dikelompokkan dalam satu larik.",
+    "Custom tags became object keys.": "Tag kustom diubah menjadi kunci objek.",
+    "YAML 1.1 rules applied.": "Aturan YAML 1.1 diterapkan.",
+    "Give feedback": "Beri masukan",
+    "How was your experience?": "Bagaimana pengalaman Anda?",
+    "Rating": "Penilaian",
+    "{rating} out of 5": "{rating} dari 5",
+    "Comment (optional)": "Komentar (opsional)",
+    "Please leave out names, contact details and private information.": "Jangan sertakan nama, detail kontak, atau informasi pribadi.",
+    "Send feedback": "Kirim masukan",
+    "Sending feedback…": "Mengirim masukan…",
+    "Thank you for your feedback!": "Terima kasih atas masukan Anda!",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "Pilih nilai dan batasi komentar hingga 500 karakter.",
+    "We couldn’t send your feedback. Please try again.": "Masukan Anda gagal dikirim. Silakan coba lagi.",
+    "Handout · 2 slides per page, no notes": "Selebaran · 2 slide per halaman, tanpa catatan",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "Pengiriman masukan dibatasi sementara. Setiap jaringan hanya dapat mengirim satu penilaian dalam 24 jam."
   }
 }

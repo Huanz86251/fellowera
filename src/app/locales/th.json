@@ -491,14 +491,14 @@
     "office-to-pdf": [
       "แปลง Office เป็น PDF",
       "แปลงไฟล์ Word, Excel หรือ PowerPoint เป็น PDF บนอุปกรณ์ของคุณโดยไม่ต้องอัปโหลด",
-      "เลือกไฟล์ DOCX, XLSX หรือ PPTX เมื่อใช้ครั้งแรก เบราว์เซอร์จะดาวน์โหลดตัวแปลง LibreOffice",
-      "ดาวน์โหลด PDF แล้วตรวจสอบแบบอักษร ตัวแบ่งหน้า และความกว้างของตาราง"
+      "เลือกไฟล์ DOCX, XLSX, PPTX, ODT, ODS, ODP หรือ RTF อย่างน้อยหนึ่งไฟล์ การแปลงครั้งแรกจะดาวน์โหลดข้อมูลประมาณ 97 MB",
+      "เลือก PDF หรือ PDF/A-2b แล้วเริ่มแปลง ดาวน์โหลดแยกไฟล์หรือเป็น ZIP ก็ได้ และสามารถรวมไฟล์ PDF ทั่วไปได้ด้วย"
     ],
     "pdf-to-pdfa": [
       "แปลง PDF เป็น PDF/A-2b",
-      "สร้างสำเนา PDF/A-2b สำหรับจัดเก็บระยะยาวโดยบันทึกแต่ละหน้าเป็นรูปภาพ",
-      "เลือก PDF หนึ่งไฟล์ ใช้ 150 dpi เพื่อให้ไฟล์เล็กลง หรือ 300 dpi เพื่อเก็บรายละเอียดให้มากขึ้น",
-      "เก็บต้นฉบับไว้ สำเนาจะค้นหาข้อความไม่ได้ และจะไม่มีแบบฟอร์มแบบโต้ตอบหรือลายเซ็นดิจิทัล"
+      "สร้างสำเนา PDF/A-2b หน้าที่รองรับจะเก็บข้อความและกราฟิกเวกเตอร์ไว้",
+      "หน้าอื่นจะกลายเป็นรูปภาพ เปิด OCR เพื่อค้นหาข้อความในรูปภาพเหล่านั้น",
+      "เก็บไฟล์ต้นฉบับไว้เพื่อใช้บุ๊กมาร์ก ลิงก์ แบบฟอร์ม ไฟล์แนบ และลายเซ็นดิจิทัล"
     ],
     "yaml-json": [
       "ตัวแปลง YAML ↔ JSON",
@@ -11547,6 +11547,42 @@
     "Conversion took too long. Try a smaller file.": "การแปลงใช้เวลานานเกินไป ลองใช้ไฟล์ที่เล็กลง",
     "Loading converter…": "กำลังโหลดเครื่องมือแปลง…",
     "Conversion complete.": "แปลงเสร็จแล้ว",
-    "Some linked content may be missing. External files are never fetched.": "เนื้อหาที่เชื่อมโยงบางส่วนอาจหายไป ระบบจะไม่ดึงไฟล์จากภายนอก"
+    "Some linked content may be missing. External files are never fetched.": "เนื้อหาที่เชื่อมโยงบางส่วนอาจหายไป ระบบจะไม่ดึงไฟล์จากภายนอก",
+    "Choose a supported file.": "เลือกไฟล์ที่รองรับ",
+    "Save the {from} file as {to}, then choose the new copy.": "บันทึกไฟล์ {from} เป็น {to} แล้วเลือกสำเนาใหม่",
+    "Could not combine the PDFs. Download them separately.": "รวม PDF ไม่สำเร็จ โปรดดาวน์โหลดแยกกัน",
+    "Slide range": "ช่วงสไลด์",
+    "Fit each sheet to one page": "ปรับแต่ละชีตให้พอดีในหนึ่งหน้า",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "อาจรวมชีตที่ซ่อนไว้และข้อมูลนอกพื้นที่พิมพ์ โปรดตรวจสอบ PDF ก่อนแชร์",
+    "Include speaker notes": "รวมบันทึกย่อของผู้บรรยาย",
+    "Download and convert": "ดาวน์โหลดและแปลง",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "ใช้ Wi-Fi หากปริมาณข้อมูลมีจำกัด ไฟล์ขนาดใหญ่ต้องใช้หน่วยความจำมากขึ้น",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "เมื่อแปลงครั้งแรก เบราว์เซอร์จะดาวน์โหลด LibreOffice และแบบอักษร (ประมาณ 97 MB) ไฟล์ของคุณจะยังอยู่ในอุปกรณ์นี้",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "เก็บไฟล์ต้นฉบับไว้เพื่อใช้บุ๊กมาร์ก ลิงก์ แบบฟอร์ม ไฟล์แนบ และลายเซ็นดิจิทัล",
+    "Keep text and vectors on compatible pages": "เก็บข้อความและเวกเตอร์ในหน้าที่รองรับ",
+    "Use JPEG for photos (lossy)": "ใช้ JPEG สำหรับภาพถ่าย (คุณภาพลดลง)",
+    "Add searchable text to image pages with OCR": "ใช้ OCR เพิ่มข้อความที่ค้นหาได้ลงในหน้าที่เป็นรูปภาพ",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "หน้าที่เก็บข้อความต้นฉบับ {vector} · รูปภาพ {image} · OCR {ocr}",
+    "Use unique text keys. Quote boolean and null keys.": "ใช้คีย์ข้อความที่ไม่ซ้ำกัน ใส่เครื่องหมายคำพูดรอบคีย์บูลีนและ null",
+    "Merge a mapping or a list of mappings.": "รวมแมปหรือรายการแมป",
+    "Check the YAML version or tag.": "ตรวจสอบเวอร์ชันหรือแท็ก YAML",
+    "Numeric keys became strings.": "แปลงคีย์ตัวเลขเป็นสตริงแล้ว",
+    "Merged fields were expanded.": "ขยายฟิลด์ที่ผสานแล้ว",
+    "YAML documents became an array.": "รวมเอกสาร YAML เป็นอาร์เรย์แล้ว",
+    "Custom tags became object keys.": "แปลงแท็กที่กำหนดเองเป็นคีย์ของออบเจ็กต์แล้ว",
+    "YAML 1.1 rules applied.": "ใช้กฎของ YAML 1.1 แล้ว",
+    "Give feedback": "แสดงความคิดเห็น",
+    "How was your experience?": "คุณรู้สึกอย่างไรกับการใช้งานครั้งนี้",
+    "Rating": "คะแนน",
+    "{rating} out of 5": "{rating} จาก 5 คะแนน",
+    "Comment (optional)": "ความคิดเห็น (ไม่บังคับ)",
+    "Please leave out names, contact details and private information.": "โปรดอย่าระบุชื่อ ข้อมูลติดต่อ หรือข้อมูลส่วนตัว",
+    "Send feedback": "ส่งความคิดเห็น",
+    "Sending feedback…": "กำลังส่งความคิดเห็น…",
+    "Thank you for your feedback!": "ขอบคุณสำหรับความคิดเห็น!",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "โปรดเลือกคะแนนและจำกัดความคิดเห็นไว้ไม่เกิน 500 อักขระ",
+    "We couldn’t send your feedback. Please try again.": "ส่งความคิดเห็นไม่สำเร็จ โปรดลองอีกครั้ง",
+    "Handout · 2 slides per page, no notes": "เอกสารแจก · 2 สไลด์ต่อหน้า ไม่มีบันทึกย่อ",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "ระบบจำกัดการส่งความคิดเห็นชั่วคราว แต่ละเครือข่ายส่งคะแนนได้ 1 ครั้งใน 24 ชั่วโมง"
   }
 }

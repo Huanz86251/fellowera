@@ -1,5 +1,6 @@
 import { guardLocalConversions } from './converter-requests.js';
 import { expect, test } from '@playwright/test';
+import { BlobReader, ZipReader } from '@zip.js/zip.js';
 import { readFile } from 'node:fs/promises';
 import { Document, ExternalHyperlink, Packer, Paragraph, TextRun } from 'docx';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -32,8 +33,8 @@ function budget() {
   return { name: 'private-garden.xlsx', mimeType: officeMime + 'spreadsheetml.sheet', buffer: write(book, { type: 'buffer', bookType: 'xlsx' }) };
 }
 
-async function briefing() {
-  const slides = ['Field briefing', 'Next visit'].map(name => ({
+async function briefing(headings = ['Field briefing', 'Next visit']) {
+  const slides = headings.map(name => ({
     name, images: [], links: [],
     objects: `<p:sp><p:nvSpPr><p:cNvPr id="2" name="Heading"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
       <p:spPr><a:xfrm><a:off x="520000" y="420000"/><a:ext cx="6800000" cy="1200000"/></a:xfrm>
@@ -70,6 +71,10 @@ async function downloadPdf(page, pane, name, archivePath) {
   const [download] = await Promise.all([page.waitForEvent('download'), save.click()]);
   expect(download.suggestedFilename()).toBe(name);
   if (archivePath) await download.saveAs(archivePath);
+  return pdfText(download, archivePath);
+}
+
+async function pdfText(download, archivePath) {
   const task = getDocument({ data: new Uint8Array(await readFile(await download.path())) });
   try {
     const pdf = await task.promise;
@@ -116,6 +121,15 @@ test('a workbook dropped on a phone prints its total locally', async ({ page, ba
   await expect(pane).toContainText(file.name);
   expect(downloads).toEqual([]);
   await button(pane, 'Convert to PDF').click();
+  const prompt = pane.getByRole('dialog');
+  await expect(prompt).toContainText('97 MB');
+  await expect(prompt).toContainText('Wi-Fi');
+  expect(downloads).toEqual([]);
+  await button(prompt, 'Cancel').click();
+  await expect(button(pane, 'Convert to PDF')).toBeEnabled();
+  expect(downloads).toEqual([]);
+  await button(pane, 'Convert to PDF').click();
+  await button(prompt, 'Download and convert').click();
   const pages = await downloadPdf(page, pane, 'private-garden.pdf');
   expect(pages).toHaveLength(1);
   expect(pages[0]).toContain('Garden budget');
@@ -160,7 +174,11 @@ test('exports a searchable multilingual Office archive and clears it when switch
 test('rejects invalid files before downloading the engine and allows cancellation', async ({ page, baseURL }) => {
   const { pane, downloads, unexpected } = await openOffice(page, baseURL);
   await choose(page, pane, { name: 'old.doc', mimeType: 'application/msword', buffer: Buffer.from('unsupported') });
-  await expect(pane.getByRole('alert')).toContainText('Choose one DOCX, XLSX or PPTX file.');
+  await expect(pane.getByRole('alert')).toContainText('Save the DOC file as DOCX');
+  for (const ext of ['xls', 'ppt']) {
+    await choose(page, pane, { name: 'old.' + ext, mimeType: 'application/octet-stream', buffer: Buffer.from('legacy') });
+    await expect(pane.getByRole('alert')).toContainText('Save the ' + ext.toUpperCase() + ' file as ' + ext.toUpperCase() + 'X');
+  }
   await choose(page, pane, { ...budget(), name: 'wrong.docx' });
   await button(pane, 'Convert to PDF').click();
   await expect(pane.getByRole('alert')).toContainText('could not be converted');
@@ -204,6 +222,7 @@ test('keeps one readable download meter while Office assets are pending and rese
       return { labels, observer };
     });
     await button(pane, 'Convert to PDF').click();
+    await button(pane.getByRole('dialog'), 'Download and convert').click();
     const meter = pane.getByRole('progressbar');
     const name = pane.locator('.download-file');
     await expect.poll(() => held.size).toBeGreaterThan(1);
@@ -225,4 +244,77 @@ test('keeps one readable download meter while Office assets are pending and rese
     await expect(button(pane, 'Convert to PDF')).toBeEnabled();
     expect(unexpected).toEqual([]);
   } finally { release.resolve(); }
+});
+
+test('converts a reordered batch, disambiguates duplicate stems and merges in order', async ({ page, baseURL }) => {
+  test.setTimeout(230_000);
+  const { pane, downloads, unexpected } = await openOffice(page, baseURL);
+  await choose(page, pane, [await report(), { ...budget(), name: 'private-field-study.xlsx' }, await briefing()]);
+  await button(pane, 'Move up private-field-study.xlsx').click();
+  await expect(pane.getByRole('listitem').first()).toContainText('private-field-study.xlsx');
+  const range = pane.getByRole('textbox', { name: 'Slide range' });
+  await range.fill('zero');
+  await expect(button(pane, 'Convert to PDF')).toBeDisabled();
+  await range.fill('٢');
+  expect(downloads).toEqual([]);
+  await button(pane, 'Convert to PDF').click();
+  const zip = button(pane, 'Download ZIP');
+  await expect(zip.or(pane.getByRole('alert').first())).toBeVisible({ timeout: 200_000 });
+  await expect(pane.getByRole('alert')).toHaveCount(0);
+  await expect(button(pane, 'Download PDF')).toHaveCount(3);
+  const [download] = await Promise.all([page.waitForEvent('download'), zip.click()]);
+  const reader = new ZipReader(new BlobReader(new Blob([await readFile(await download.path())])));
+  try {
+    expect((await reader.getEntries()).map(entry => entry.filename)).toEqual([
+      'private-field-study.pdf', 'private-field-study (2).pdf', 'private-briefing.pdf',
+    ]);
+  } finally { await reader.close(); }
+  await button(pane, 'Combine PDFs').click();
+  const [combined] = await Promise.all([page.waitForEvent('download'), button(pane, 'Download combined PDF').click()]);
+  const text = await pdfText(combined);
+  expect(text).toEqual(['Garden budget', 'Orchard survey', 'Survey week 12', 'Next visit'].map(label => expect.stringContaining(label)));
+  await button(pane, 'PDF/A-2b').click();
+  await expect(button(pane, 'Download combined PDF')).toHaveCount(0);
+  await expect(button(pane, 'Download ZIP')).toHaveCount(0);
+  expect(unexpected).toEqual([]);
+});
+
+test('fits a wide spreadsheet on one page only by opt-in and explains the privacy trade-off', async ({ page, baseURL }) => {
+  test.setTimeout(145_000);
+  const { pane, unexpected } = await openOffice(page, baseURL);
+  const book = utils.book_new();
+  const sheet = utils.aoa_to_sheet([Array.from({ length: 20 }, (_, col) => 'Column ' + col)]);
+  sheet['!cols'] = Array(20).fill({ wch: 18 });
+  utils.book_append_sheet(book, sheet, 'Garden');
+  await choose(page, pane, { ...budget(), buffer: write(book, { type: 'buffer', bookType: 'xlsx' }) });
+  const fit = pane.getByRole('checkbox', { name: 'Fit each sheet to one page' });
+  await expect(fit).not.toBeChecked();
+  await fit.check();
+  await expect(pane).toContainText('Hidden sheets and data outside print areas may be included.');
+  await button(pane, 'Convert to PDF').click();
+  const pages = await downloadPdf(page, pane, 'private-garden.pdf');
+  expect(pages).toHaveLength(1);
+  expect(pages[0]).toContain('Column 19');
+  expect(unexpected).toEqual([]);
+});
+
+test('prints two slides per sheet without losing the odd final slide or enabling notes', async ({ page, baseURL }) => {
+  test.setTimeout(145_000);
+  const { pane, unexpected } = await openOffice(page, baseURL);
+  await choose(page, pane, await briefing(['Field briefing', 'Next visit', 'Last slide']));
+  const notes = pane.getByRole('checkbox', { name: 'Include speaker notes' });
+  const handout = pane.getByRole('checkbox', { name: /Handout/ });
+  await expect(handout).not.toBeChecked();
+  await notes.check();
+  await handout.check();
+  await expect(notes).not.toBeChecked();
+  await button(pane, 'Convert to PDF').click();
+  const pages = await downloadPdf(page, pane, 'private-briefing-handout.pdf');
+  expect(pages).toHaveLength(2);
+  expect(pages[0]).toMatch(/Field briefing.*Next visit/);
+  expect(pages[1]).toContain('Last slide');
+  await button(pane, 'PDF/A-2b').click();
+  await expect(handout).toHaveCount(0);
+  await expect(notes).not.toBeChecked();
+  expect(unexpected).toEqual([]);
 });

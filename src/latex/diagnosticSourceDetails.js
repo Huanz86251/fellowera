@@ -1,5 +1,5 @@
 import { mathBlocks } from './mathEditing.js';
-import { scanLiveSourceSyntax } from './liveSourceSyntax.js';
+import { maxLiveSourceSyntaxUnits, scanLiveSourceSyntax } from './liveSourceSyntax.js';
 import { literalSource, sourceCommands, sourceLineRange, sourceSpanForLines, stripComment, texGroup } from './sourceSyntax.js';
 
 export const unclosedInlineMath = 'unclosed-inline-math';
@@ -45,13 +45,20 @@ export function compileEnvironmentStart({ severity, message, path, line }, files
   return has(opening, 'begin', opened) && has(closing, 'end', closed) ? { path, line: start } : null;
 }
 
-function runawaySource({ severity, message, path }, files) {
+function runawayCommand({ severity, message }) {
   if (severity !== 'error') return null;
   const command = /^(?:File ended while scanning use of|Paragraph ended before) \\([A-Za-z@]+)(?:\s*\.?|\s+was complete\.?)$/u.exec(message)?.[1];
-  if (!command && message !== 'Runaway argument?') return null;
+  return command ?? (message === 'Runaway argument?' ? '' : null);
+}
+
+function runawaySource(issue, files) {
+  const command = runawayCommand(issue);
+  if (command === null) return null;
+  const { path } = issue;
+  if (path != null) return /\.(?:tex|sty|cls)$/iu.test(path) && Object.hasOwn(files, path) &&
+    typeof files[path] === 'string' ? { file: path, command } : null;
   const sources = Object.keys(files).filter(name => /\.(?:tex|sty|cls)$/iu.test(name) && typeof files[name] === 'string');
-  const file = path ?? (sources.length === 1 && sources[0]);
-  return sources.includes(file) ? { file, command } : null;
+  return sources.length === 1 ? { file: sources[0], command } : null;
 }
 
 // TeX may name an internal macro (e.g. mathaccentV for a bar) that never
@@ -65,21 +72,50 @@ export function compileRunawayBrace(issue, files, report) {
   return brace;
 }
 
+const headingCommand = /^(?:part|chapter|(?:sub){0,2}section|(?:sub)?paragraph|@xdblarg|@sect|@ssect|@chapter|@schapter)$/u;
+
+export function runawayHeading(source, { command, line, to }) {
+  const row = sourceSpanForLines(source, line, line);
+  const prefix = row && source.slice(row.from, to);
+  const heading = /^\s*\\(part|chapter|(?:sub){0,2}section|(?:sub)?paragraph)\*?\s*(?:\[[^\[\]{}\\%]*\]\s*)?\{$/u.exec(prefix);
+  return heading && (!command || command === heading[1] || (command.startsWith('@') && headingCommand.test(command))) ? row : null;
+}
+
 // A compiler error may come from a closed source tab or arrive before the
 // live checker. Use the same bounded syntax reader on the compiled snapshot.
-export function runawayOpening(issue, files, live) {
-  const origin = runawaySource(issue, files);
-  if (!origin) return null;
-  const { file: path, command } = origin;
+function openingInFile(issue, files, live, path, command) {
   const text = files[path];
-  const reported = live?.path === path && live.text === text && (live.status !== 'limited' || live.issues.length);
-  const report = reported ? live : { path, ...scanLiveSourceSyntax(text) };
-  const brace = compileRunawayBrace(issue, files, report);
+  const reported = live?.path === path && live.text === text && live.status === 'complete';
+  const localArguments = !command || headingCommand.test(command);
+  const report = reported ? live : { path, ...scanLiveSourceSyntax(text, { localArguments }) };
+  const brace = compileRunawayBrace({ ...issue, path }, files, report);
   if (!brace) return null;
   const line = sourceLineRange(text, brace.from, brace.to).fromLine;
   if (issue.line != null && line > issue.line) return null;
   const row = sourceSpanForLines(text, line, line);
   return { ...brace, path, command, line, column: brace.from - row.from + 1 };
+}
+
+export function runawayOpening(issue, files, live) {
+  const origin = runawaySource(issue, files);
+  if (origin) return openingInFile(issue, files, live, origin.file, origin.command);
+
+  // A truncated log may have lost the file stack. Never use the active tab
+  // to break a tie between plausible headings in different chapters.
+  const command = runawayCommand(issue);
+  if (issue.path != null || command === null || (command && !headingCommand.test(command))) return null;
+  let found;
+  let remaining = 4 * maxLiveSourceSyntaxUnits;
+  for (const [path, text] of Object.entries(files)) {
+    if (!/\.tex$/iu.test(path) || typeof text !== 'string') continue;
+    remaining -= text.length;
+    if (text.length > maxLiveSourceSyntaxUnits || remaining < 0) return null;
+    const candidate = openingInFile(issue, files, live, path, command);
+    if (!candidate || !runawayHeading(text, candidate)) continue;
+    if (found) return null;
+    found = candidate;
+  }
+  return found ?? null;
 }
 
 export function compileRunawayStart(issue, files) {

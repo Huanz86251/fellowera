@@ -6,23 +6,27 @@ import json from '../src/app/guides/json.js';
 import organize from '../src/app/guides/pdf-organize.js';
 import convert from '../src/app/guides/pdf-convert.js';
 import more from '../src/app/guides/more-tools.js';
+import office from '../src/app/guides/office.js';
+import formats from '../src/app/guides/office-formats.js';
+import archive from '../src/app/guides/archive.js';
+import yaml from '../src/app/guides/yaml.js';
 import screenshots from '../src/app/guides/screens.js';
 import localized from '../src/app/guides/localized.js';
 import { canonicalToolHref, webLocale } from '../src/app/web-locales.js';
 
-const english = { ...latex, ...pdf, ...sheets, ...json, ...organize, ...convert, ...more };
+const english = { ...latex, ...pdf, ...sheets, ...json, ...organize, ...convert, ...more, ...office, ...formats, ...archive, ...yaml };
 
 export function guideFor(id, language) {
   return language === 'en' ? english[id] : localized[language]?.[id];
 }
 
 // Build only. The browser reuses this page's article without downloading any of the other guides.
-export function ReadingGuide({ id, copy, language = 'en' }) {
+export function ReadingGuide({ id, tool = id, copy, language = 'en' }) {
   const { sections, faq, related, sample, labels, image = screenshots[id] } = guideFor(id, language);
   const editor = id === 'latex-editor';
   const base = editor ? '../' : './';
   return <article className="reading-guide" id={editor ? 'latex-quick-guide' : 'tool-guide'}
-    data-guide={id} data-language={language} lang={webLocale(language).tag}>
+    data-guide={tool} data-language={language} lang={webLocale(language).tag}>
     {sections.map(({ heading, paragraphs, steps, example, comparison }, index) =>
       <section key={heading} id={example && sample ? 'example' : undefined}>
         <h2>{heading}</h2>

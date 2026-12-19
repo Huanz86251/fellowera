@@ -473,7 +473,7 @@ function inlineMark(runtime, object, scratch, choice, clusters) {
   return true;
 }
 
-function clearPageText(runtime, page, choices, keepOrder, readTags, readSourceClips) {
+function clearPageText(runtime, page, choices, keepOrder, readTags, readSourceClips, colorOnly) {
   const edits = choices.map((choice) => {
     const regions = choice.lines.map(describeLine);
     return {
@@ -641,6 +641,17 @@ function clearPageText(runtime, page, choices, keepOrder, readTags, readSourceCl
       }
     }
   }
+  // For whole text objects, a fill change can retain the actual embedded glyphs,
+  // including the original kerning and script shaping. A word in a larger object
+  // must use the normal split/insert path so its neighbours keep their colour.
+  if (colorOnly && !clusters.size && !withNativeTextPage(runtime, page, (text) =>
+    expected.some(({ index }) => selected.has(runtime._FPDFText_GetTextObject(text, index))))) {
+    for (const object of selected) {
+      if (!runtime._FPDFPageObj_SetFillColor(object, ...colorOnly, 255)) throw new Error(unsupportedText);
+    }
+    if (!runtime._FPDFPage_GenerateContent(page)) throw new Error('The original page graphics could not be restored.');
+    return { expected, anchors: [edits[0].anchors], tagged: [...objectTags.values()].some(Boolean), recolored: before.position };
+  }
   if (clusters.size) {
     for (const object of objects) {
       const marks = runtime._FPDFPageObj_CountMarks(object);
@@ -686,15 +697,16 @@ function checkedSurvivors(runtime, page, expected, restoringRtl = false) {
   throw new Error('The surrounding text would change. Narrow the selection and try again.');
 }
 
-export function removeNativeText(runtime, bytes, choice, keepOrder, readTags, readSourceClips) {
+export function removeNativeText(runtime, bytes, choice, keepOrder, readTags, readSourceClips, colorOnly) {
   const { index } = choice;
   let edit;
   const cleared = inNativeDocument(runtime, bytes, index, (document, page) => {
-    edit = clearPageText(runtime, page, [choice], keepOrder, readTags && (() => readTags(index)), readSourceClips && (() => readSourceClips(index)));
+    edit = clearPageText(runtime, page, [choice], keepOrder, readTags && (() => readTags(index)), readSourceClips && (() => readSourceClips(index)), colorOnly);
     return saveNativePdf(runtime, document);
   });
   const restoringRtl = keepOrder && choice.lines.some(line => line.rtl);
-  const survivors = inNativeDocument(runtime, cleared, index, (_, page) => checkedSurvivors(runtime, page, edit.expected, restoringRtl));
+  const survivors = inNativeDocument(runtime, cleared, index, (_, page) => checkedSurvivors(runtime, page, edit.recolored ?? edit.expected, restoringRtl));
+  if (edit.recolored) return { bytes: cleared, anchors: edit.anchors[0], survivors: edit.expected, tagged: edit.tagged, recolored: true };
   return { bytes: cleared, anchors: edit.anchors[0], survivors, order: edit.order, tagged: edit.tagged };
 }
 

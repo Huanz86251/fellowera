@@ -3,8 +3,8 @@ import { resolvedIndexReminder } from './indexing.js';
 import { projectIndexProblems } from './indexDiagnostics.js';
 import { mapProjectPath } from './synctex.js';
 import { compilerSourcePath, glyphtexInputPath, resolveProjectPath } from './projectPaths.js';
-import { compileCommandMatchesSource, mismatchedEnvironment, precedingInlineMathCause, savedCompileDiagnosticApplies, textUnderscoreError } from './diagnosticSourceDetails.js';
-import { sourceLineRange } from './sourceSyntax.js';
+import { compileCommandMatchesSource, mismatchedEnvironment, precedingInlineMathCause, runawayHeading, runawayOpening, savedCompileDiagnosticApplies, textUnderscoreError } from './diagnosticSourceDetails.js';
+import { sourceLineRange, stripComment } from './sourceSyntax.js';
 import { compileEngineIssueHint } from './compileEngineAdvice.js';
 
 const fileError = /^(.+?):(\d+):\s*(.+)$/;
@@ -79,16 +79,19 @@ export function compileWarningTopic(message) {
 }
 
 function readLogFiles(entry, files, logFilePath) {
+  let closed;
   let row = entry.trimStart();
   for (let token = fileLogToken.exec(row); token; token = fileLogToken.exec(row)) {
     const [, quoted, name, closes] = token;
     if (quoted || name) files.push(logFilePath(quoted || name));
+    closed = closes ? files.at(-closes.length) : undefined;
     if (closes) files.length = Math.max(0, files.length - closes.length);
     row = row.slice(token[0].length).trimStart();
   }
   // A path broken by TeX's print width still starts a new input. Until it
   // closes, its warnings must not borrow the enclosing manuscript's name.
   if (/^\((?:"|(?:[a-z]:)?[\\/]|\.{1,2}[\\/])/i.test(row)) files.push(undefined);
+  return row ? undefined : closed;
 }
 
 function boxSample(message, row = '') {
@@ -195,15 +198,19 @@ function writtenPdfRecord(entries, index) {
   return pdfOutputRecord.test(record);
 }
 
-function runawayInputReports(entries, pathFor, success) {
+function runawayInputReports(entries, pathFor, logFilePath, success) {
   const reports = [];
+  const files = [];
+  let scanned = 0;
   for (let index = 0; index < entries.length; index++) {
     const entry = entries[index].trimEnd();
     const located = fileError.exec(entry);
     const message = located?.[3] ?? /^!\s+(.*)$/.exec(entry)?.[1];
     if (!message || !runawayInputError.test(message)) continue;
-    const compilerContext = entries.slice(Math.max(0, index - 4), index)
-      .findLast((row) => /^Runaway (?:argument|definition|text)\?\s*$/i.test(row))?.trim();
+    const start = Math.max(0, index - 4);
+    let context = index - 1;
+    while (context >= start && !/^Runaway (?:argument|definition|text)\?\s*$/i.test(entries[context])) context--;
+    const compilerContext = context >= start ? entries[context].trim() : undefined;
     const sourceFrame = located && nativeErrorContext(entries, index)
       .some((row) => nativeInputLine.exec(row)?.[1] === located[2]);
     const inputFrame = /^<(?:inserted text|to be read again)>(?:[ \t]|$)/u.test(entries[index + 1]?.trimStart() ?? '');
@@ -211,7 +218,17 @@ function runawayInputReports(entries, pathFor, success) {
       entries.slice(index + 1, index + 12).some((row) => /^!\s*Emergency stop\./u.test(row)));
     // Plain TeX output can contain an error-shaped heading even in a failed run.
     if (!sourceFrame && !recoveryFrame) continue;
-    reports.push({ message, path: pathFor(located?.[1]), line: located && Number(located[2]), compilerContext });
+    // At EOF TeX closes the failing input *before* it prints the runaway
+    // argument. The file:line header can therefore point at the parent's
+    // \input command. Paragraph errors still belong to the current frame.
+    let input, excerpt;
+    if (compilerContext === 'Runaway argument?') {
+      let closed;
+      while (scanned < context) closed = readLogFiles(entries[scanned++], files, logFilePath);
+      input = terminalInputError.test(message) ? closed : files.at(-1);
+      if (context + 1 < index) excerpt = entries[context + 1].trim();
+    }
+    reports.push({ message, path: pathFor(located?.[1]), line: located && Number(located[2]), compilerContext, input, excerpt });
   }
   return reports;
 }
@@ -662,11 +679,25 @@ export function diagnostics(result, project, { directSourceErrors = false, packa
   if (directSourceErrors) return [...fatalErrors, ...parsed].slice(0, compileIssueLimit);
   if (!indexFailure) {
     // The engine can omit these messages when its callback has already reported a source error.
-    for (const { message, path, line, compilerContext } of runawayInputReports(entries, plainErrorPath, result.success)) {
+    for (const { message, path, line, compilerContext, input, excerpt } of runawayInputReports(entries, plainErrorPath, logFilePath, result.success)) {
       const previous = [...fatalErrors, ...parsed].find((issue) => issue.severity === 'error' && issue.message === message &&
         (!path || issue.path === path) && (!line || issue.line === line));
       const issue = previous ?? add('error', message, path, line);
       if (issue && compilerContext) issue.compilerContext = compilerContext;
+      if (!issue || !input || !excerpt?.startsWith('{') || !/\.tex$/iu.test(input)) continue;
+      const opening = runawayOpening({ ...issue, path: input, line: undefined }, project.files);
+      const source = project.files[input];
+      const row = opening && runawayHeading(source, opening);
+      if (!row) continue;
+      const title = stripComment(source.slice(opening.to, row.to)).trimEnd().replace(/[ \t]+/gu, ' ');
+      // TeX truncates long arguments with a literal \ETC. A shorter
+      // unrelated title must not match the beginning of a different word.
+      const token = excerpt.slice(1).replace(/\\ETC\.$/u, '');
+      if (title && (token === title || token.startsWith(title + ' ') ||
+          (token.length >= 12 && excerpt.endsWith('\\ETC.') && title.startsWith(token)))) {
+        issue.path = input;
+        issue.line = opening.line;
+      }
     }
   }
   if (!result.success && !hasError()) {

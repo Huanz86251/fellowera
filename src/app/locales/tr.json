@@ -491,14 +491,14 @@
     "office-to-pdf": [
       "Office dosyasını PDF’ye dönüştür",
       "Word, Excel veya PowerPoint dosyalarını yüklemeden cihazınızda PDF’ye dönüştürün.",
-      "Bir DOCX, XLSX veya PPTX dosyası seçin. Tarayıcı ilk kullanımda LibreOffice dönüştürücüsünü indirir.",
-      "PDF’yi indirin ve yazı tiplerini, sayfa sonlarını ve tablo genişliklerini kontrol edin."
+      "Bir veya daha fazla DOCX, XLSX, PPTX, ODT, ODS, ODP veya RTF dosyası seçin. İlk dönüştürmede yaklaşık 97 MB indirilir.",
+      "PDF veya PDF/A-2b seçip dönüştürün. Dosyaları ayrı ayrı veya ZIP olarak indirin. Standart PDF’leri de birleştirebilirsiniz."
     ],
     "pdf-to-pdfa": [
       "PDF’yi PDF/A-2b’ye dönüştür",
-      "Her sayfanın resim olarak kaydedildiği bir PDF/A-2b arşiv kopyası oluşturun.",
-      "Bir PDF seçin. Daha küçük bir dosya için 150 dpi, daha fazla ayrıntı için 300 dpi kullanın.",
-      "Asıl dosyayı saklayın. Kopyada metin arama özelliği, etkileşimli formlar ve dijital imzalar korunmaz."
+      "Bir PDF/A-2b kopyası oluşturun. Uyumlu sayfalarda metin ve vektör grafikleri korunur.",
+      "Diğer sayfalar görüntüye dönüşür. Bu sayfalarda metin aramak için OCR’yi açın.",
+      "Yer imleri, bağlantılar, formlar, ekler ve dijital imzalar için asıl dosyayı saklayın."
     ],
     "yaml-json": [
       "YAML ↔ JSON dönüştürücü",
@@ -11559,6 +11559,42 @@
     "Conversion took too long. Try a smaller file.": "Dönüştürme çok uzun sürdü. Daha küçük bir dosya deneyin.",
     "Loading converter…": "Dönüştürücü yükleniyor…",
     "Conversion complete.": "Dönüştürme tamamlandı.",
-    "Some linked content may be missing. External files are never fetched.": "Bağlantılı bazı içerikler eksik olabilir. Harici dosyalar hiçbir zaman indirilmez."
+    "Some linked content may be missing. External files are never fetched.": "Bağlantılı bazı içerikler eksik olabilir. Harici dosyalar hiçbir zaman indirilmez.",
+    "Choose a supported file.": "Desteklenen bir dosya seçin.",
+    "Save the {from} file as {to}, then choose the new copy.": "{from} dosyasını {to} olarak kaydedin ve yeni kopyayı seçin.",
+    "Could not combine the PDFs. Download them separately.": "PDF’ler birleştirilemedi. Ayrı ayrı indirin.",
+    "Slide range": "Slayt aralığı",
+    "Fit each sheet to one page": "Her çalışma sayfasını tek sayfaya sığdır",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "Gizli sayfalar ve yazdırma alanları dışındaki veriler de dahil edilebilir. Paylaşmadan önce PDF’yi kontrol edin.",
+    "Include speaker notes": "Konuşmacı notlarını dahil et",
+    "Download and convert": "İndir ve dönüştür",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "İnternet kotanız sınırlıysa Wi-Fi kullanın. Büyük dosyalar daha fazla bellek gerektirir.",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "İlk dönüştürmede LibreOffice ve yazı tipleri indirilir (yaklaşık 97 MB). Dosyanız bu cihazda kalır.",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "Yer imleri, bağlantılar, formlar, ekler ve dijital imzalar için asıl dosyayı saklayın.",
+    "Keep text and vectors on compatible pages": "Uyumlu sayfalardaki metin ve vektörleri koru",
+    "Use JPEG for photos (lossy)": "Fotoğraflar için JPEG kullan (kayıplı)",
+    "Add searchable text to image pages with OCR": "Görüntü sayfalarına OCR ile aranabilir metin ekle",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "Özgün metinli sayfalar {vector} · Görüntüler {image} · OCR {ocr}",
+    "Use unique text keys. Quote boolean and null keys.": "Benzersiz metin anahtarları kullanın. Mantıksal anahtarları ve null anahtarını tırnak içine alın.",
+    "Merge a mapping or a list of mappings.": "Bir eşleme veya eşleme listesi birleştirin.",
+    "Check the YAML version or tag.": "YAML sürümünü veya etiketini kontrol edin.",
+    "Numeric keys became strings.": "Sayısal anahtarlar metne dönüştürüldü.",
+    "Merged fields were expanded.": "Birleştirilen alanlar genişletildi.",
+    "YAML documents became an array.": "YAML belgeleri bir dizide toplandı.",
+    "Custom tags became object keys.": "Özel etiketler nesne anahtarlarına dönüştürüldü.",
+    "YAML 1.1 rules applied.": "YAML 1.1 kuralları uygulandı.",
+    "Give feedback": "Geri bildirim ver",
+    "How was your experience?": "Deneyiminiz nasıldı?",
+    "Rating": "Puan",
+    "{rating} out of 5": "5 üzerinden {rating}",
+    "Comment (optional)": "Yorum (isteğe bağlı)",
+    "Please leave out names, contact details and private information.": "Lütfen ad, iletişim bilgileri veya özel bilgiler paylaşmayın.",
+    "Send feedback": "Geri bildirim gönder",
+    "Sending feedback…": "Geri bildirim gönderiliyor…",
+    "Thank you for your feedback!": "Geri bildiriminiz için teşekkürler!",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "Bir puan seçin ve yorumunuzu 500 karakterle sınırlayın.",
+    "We couldn’t send your feedback. Please try again.": "Geri bildiriminiz gönderilemedi. Lütfen tekrar deneyin.",
+    "Handout · 2 slides per page, no notes": "Dinleyici notları · Sayfa başına 2 slayt, konuşmacı notları olmadan",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "Geri bildirim gönderimi geçici olarak kısıtlandı. Her ağdan 24 saat içinde yalnızca bir puanlama gönderilebilir."
   }
 }

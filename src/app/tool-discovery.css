@@ -484,7 +484,24 @@
 .shared-tool-header .discovery-wide-nav > :is(button,a), .shared-tool-header .discovery-tool-menu > summary {
   color: var(--discovery-ink); font: 620 clamp(13px,1.15vw,17px)/1.25 var(--discovery-serif);
 }
-.shared-tool-header .discovery-tool-menu > summary { white-space: nowrap; }
+.shared-tool-header .discovery-tool-menu > summary,
+.shared-tool-header .discovery-wide-nav > :is(button,a) {
+  flex: none;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+@container workspace-header (min-width: 1181px) {
+  .reader-shell:not(.public-discovery) .shared-tool-header .discovery-tool-tabs {
+    justify-self: stretch;
+    container: reader-nav / inline-size;
+  }
+  .reader-shell:not(.public-discovery) .discovery-wide-nav > :is(button,a),
+  .reader-shell:not(.public-discovery) .discovery-tool-menu > summary { padding-inline: clamp(4px, 1cqi, 12px); }
+}
+@container reader-nav (max-width: 725px) {
+  .reader-shell .discovery-tool-tabs .discovery-wide-nav { display: none; }
+  .reader-shell .discovery-tool-tabs .discovery-compact-nav { display: block; }
+}
 .shared-tool-header .discovery-compact-nav { display: none; }
 .shared-tool-header .discovery-tool-options > :is(a,button) {
   display: flex; align-items: center; justify-content: flex-start; width: 100%; min-height: 44px;

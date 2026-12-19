@@ -74,7 +74,10 @@ async function verifyBody(stream, length, expectedSha) {
 
 async function stagedRuntimeDistribution(stage) {
   try {
-    const files = await Promise.all(runtimeDistributionFiles.map(async (name) => [name, sha256(await readFile(join(stage, name)))]));
+    const config = JSON.parse(await readFile(join(stage, 'wrangler.json'), 'utf8'));
+    const distribution = config.d1_databases?.some(({ binding }) => binding === 'FEEDBACK_DB')
+      ? [...runtimeDistributionFiles, 'feedback.mjs'] : runtimeDistributionFiles;
+    const files = await Promise.all(distribution.map(async (name) => [name, sha256(await readFile(join(stage, name)))]));
     return sha256(JSON.stringify(files));
   } catch {
     return null;

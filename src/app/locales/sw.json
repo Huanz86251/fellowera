@@ -491,14 +491,14 @@
     "office-to-pdf": [
       "Office hadi PDF",
       "Badilisha faili za Word, Excel au PowerPoint kuwa PDF kwenye kifaa chako bila kuzipakia.",
-      "Chagua faili ya DOCX, XLSX au PPTX. Kivinjari hupakua kigeuzi cha LibreOffice mara ya kwanza.",
-      "Pakua PDF na ukague fonti, migawanyo ya kurasa na upana wa majedwali."
+      "Chagua faili moja au zaidi za DOCX, XLSX, PPTX, ODT, ODS, ODP au RTF. Ubadilishaji wa kwanza hupakua takribani MB 97.",
+      "Chagua PDF au PDF/A-2b na ubadilishe. Pakua kila faili kivyake au kama ZIP. Unaweza pia kuunganisha PDF za kawaida."
     ],
     "pdf-to-pdfa": [
       "PDF hadi PDF/A-2b",
-      "Unda nakala ya kuhifadhi ya PDF/A-2b yenye picha ya kila ukurasa.",
-      "Chagua PDF moja. Tumia 150 dpi kwa faili ndogo au 300 dpi kwa maelezo zaidi.",
-      "Hifadhi faili asili. Nakala haitakuwa na utafutaji wa maandishi, fomu shirikishi wala sahihi za kidijitali."
+      "Unda nakala ya PDF/A-2b. Kurasa zinazooana zitahifadhi maandishi na michoro ya vekta.",
+      "Kurasa nyingine zitakuwa picha. Washa OCR ili kutafuta maandishi kwenye picha hizo.",
+      "Hifadhi faili asili kwa ajili ya vialamisho, viungo, fomu, viambatisho na sahihi za kidijitali."
     ],
     "yaml-json": [
       "Kigeuzi cha YAML na JSON",
@@ -11531,6 +11531,42 @@
     "Conversion took too long. Try a smaller file.": "Ugeuzaji umechukua muda mrefu mno. Jaribu faili dogo zaidi.",
     "Loading converter…": "Inapakia zana ya kugeuza faili…",
     "Conversion complete.": "Ugeuzaji umekamilika.",
-    "Some linked content may be missing. External files are never fetched.": "Huenda baadhi ya maudhui yaliyounganishwa yasipatikane. Faili za nje hazipakuliwi kamwe."
+    "Some linked content may be missing. External files are never fetched.": "Huenda baadhi ya maudhui yaliyounganishwa yasipatikane. Faili za nje hazipakuliwi kamwe.",
+    "Choose a supported file.": "Chagua faili linalotumika.",
+    "Save the {from} file as {to}, then choose the new copy.": "Hifadhi faili la {from} kama {to}, kisha uchague nakala mpya.",
+    "Could not combine the PDFs. Download them separately.": "Imeshindikana kuunganisha PDF. Zipakue moja moja.",
+    "Slide range": "Masafa ya slaidi",
+    "Fit each sheet to one page": "Tosheleza kila laha kwenye ukurasa mmoja",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "Laha zilizofichwa na data nje ya maeneo ya uchapishaji zinaweza kujumuishwa. Kagua PDF kabla ya kuishiriki.",
+    "Include speaker notes": "Jumuisha madokezo ya mzungumzaji",
+    "Download and convert": "Pakua na ubadilishe",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "Tumia Wi-Fi ikiwa kifurushi cha data kina kikomo. Faili kubwa zinahitaji kumbukumbu zaidi.",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "Katika ugeuzaji wa kwanza, kivinjari kitapakua LibreOffice na fonti (takribani 97 MB). Faili lako litabaki kwenye kifaa hiki.",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "Hifadhi faili asili kwa ajili ya vialamisho, viungo, fomu, viambatisho na sahihi za kidijitali.",
+    "Keep text and vectors on compatible pages": "Hifadhi maandishi na vekta kwenye kurasa zinazooana",
+    "Use JPEG for photos (lossy)": "Tumia JPEG kwa picha (ubora hupungua)",
+    "Add searchable text to image pages with OCR": "Ongeza maandishi yanayoweza kutafutwa kwenye kurasa za picha kwa OCR",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "Kurasa zenye maandishi asili {vector} · Picha {image} · OCR {ocr}",
+    "Use unique text keys. Quote boolean and null keys.": "Tumia funguo za maandishi zisizojirudia. Weka funguo za kimantiki na null ndani ya alama za kunukuu.",
+    "Merge a mapping or a list of mappings.": "Unganisha ramani au orodha ya ramani.",
+    "Check the YAML version or tag.": "Kagua toleo la YAML au lebo.",
+    "Numeric keys became strings.": "Funguo za nambari zimebadilishwa kuwa maandishi.",
+    "Merged fields were expanded.": "Sehemu zilizounganishwa zimepanuliwa.",
+    "YAML documents became an array.": "Hati za YAML zimewekwa katika safu moja.",
+    "Custom tags became object keys.": "Lebo maalum zimebadilishwa kuwa funguo za objekti.",
+    "YAML 1.1 rules applied.": "Kanuni za YAML 1.1 zimetumika.",
+    "Give feedback": "Toa maoni",
+    "How was your experience?": "Uzoefu wako ulikuwaje?",
+    "Rating": "Ukadiriaji",
+    "{rating} out of 5": "{rating} kati ya 5",
+    "Comment (optional)": "Maoni (si lazima)",
+    "Please leave out names, contact details and private information.": "Usiandike majina, maelezo ya mawasiliano au taarifa za faragha.",
+    "Send feedback": "Tuma maoni",
+    "Sending feedback…": "Maoni yanatumwa…",
+    "Thank you for your feedback!": "Asante kwa maoni yako!",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "Chagua ukadiriaji. Maoni yasizidi herufi 500.",
+    "We couldn’t send your feedback. Please try again.": "Hatukuweza kutuma maoni yako. Tafadhali jaribu tena.",
+    "Handout · 2 slides per page, no notes": "Nakala ya kugawa · slaidi 2 kwa ukurasa, bila madokezo",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "Utumaji wa maoni umepunguzwa kwa muda. Kila mtandao unaweza kutuma ukadiriaji mmoja tu ndani ya saa 24."
   }
 }

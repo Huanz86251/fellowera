@@ -3,6 +3,7 @@ import { affineBounds, displayedPageFrame } from '../affine.js';
 import { isStandardPdfFont, selectPdfTextFont, standardPdfFont } from '../pdf-text-layout.js';
 import { assertTextPlacementSpace } from './paragraph-reflow.js';
 import { replacementPreviewArea } from './replacement.js';
+import { replacementSourceFont } from './replacement-source-font.js';
 
 const cjkFace = 'NotoSansCJKsc-Regular';
 
@@ -24,8 +25,22 @@ function fontName(name) {
   return face.replace(/^(NotoSansCJKsc-Regular)-\d+$/u, cjkFace);
 }
 
-export async function formatSourceText(pdf, { old: line, formatStyle }, anchor, signal, base) {
-  const previous = fontName(anchor.family);
+export function sourceTextColor(style) {
+  if (style?.color === undefined) return;
+  if (typeof style.color !== 'string' || !/^#[\da-f]{6}$/iu.test(style.color)) throw new Error(formattingIssues.measured);
+  return [1, 3, 5].map(start => Number.parseInt(style.color.slice(start, start + 2), 16));
+}
+
+function colorHex(color) {
+  return '#' + color.map(channel => Math.round(channel * 255).toString(16).padStart(2, '0')).join('');
+}
+
+async function requestedFace(pdf, line, formatStyle, anchor, previous, signal, base, originalPage) {
+  if (!formatStyle.family && !formatStyle.weight && !formatStyle.shape && formatStyle.color) {
+    const text = (anchor.spaceBefore ? ' ' : '') + line + (anchor.spaceAfter ? ' ' : '');
+    const retained = replacementSourceFont(originalPage, pdf, anchor.family, text);
+    if (retained) return retained;
+  }
   if (!formatStyle.family && !isStandardPdfFont(previous) && previous !== cjkFace) throw new Error(formattingIssues.family);
   const standard = standardPdfFont(previous, formatStyle);
   const keepCjk = previous === cjkFace && !formatStyle.family && standard === StandardFonts.Helvetica;
@@ -34,12 +49,27 @@ export async function formatSourceText(pdf, { old: line, formatStyle }, anchor, 
     throw new Error(formattingIssues.glyphs);
   }
 
+  return font;
+}
+
+export async function formatSourceText(pdf, { old: line, formatStyle }, anchor, signal, base, { originalPage, recolored, channels }) {
+  const previous = fontName(anchor.family);
+  const font = recolored ? undefined : await requestedFace(pdf, line, formatStyle, anchor, previous, signal, base, originalPage);
   const size = formatStyle.size || anchor.size;
-  if (font.name === previous && Math.abs(size - anchor.size) < .005) throw new Error(formattingIssues.unchanged);
+  const color = channels ? channels.map(channel => channel / 255) : anchor.color;
+  const before = { font: previous, size: anchor.size };
+  const after = { font: font ? fontName(font.name) : previous, size };
+  if (channels) {
+    before.color = colorHex(anchor.color);
+    after.color = colorHex(color);
+  }
+  if (after.font === previous && Math.abs(size - anchor.size) < .005 && before.color === after.color) {
+    throw new Error(channels ? 'Unchanged' : formattingIssues.unchanged);
+  }
   return {
-    lines: [line],
-    placements: [{ ...anchor, font, size, line }],
-    formatting: { before: { font: previous, size: anchor.size }, after: { font: font.name, size }, requested: formatStyle },
+    lines: [line], recolored,
+    placements: [{ ...anchor, font, size, color, line }],
+    formatting: { before, after, requested: formatStyle },
   };
 }
 
@@ -54,7 +84,8 @@ export function verifyFormattedSourceText(runtime, bytes, pdf, choice, plan, gly
   const boxes = glyphs.map(({ x, y, style, bounds }) => {
     const offset = (y - anchor.y) * across - (x - anchor.x) * up;
     if (!bounds?.every(Number.isFinite) || Math.abs(offset) > .08 ||
-        fontName(style.family) !== after.font || Math.abs(style.size - after.size) > .01) {
+        fontName(style.family) !== after.font || Math.abs(style.size - after.size) > .01 ||
+        (after.color && colorHex(style.color) !== after.color)) {
       throw new Error(formattingIssues.measured);
     }
     return affineBounds(frame.transform, bounds);
@@ -72,7 +103,8 @@ export function verifyFormattedSourceText(runtime, bytes, pdf, choice, plan, gly
   const retained = new Set(choice.retainedReviewMarks);
   const allowsMark = retained.size ? ({ dict, ref }) => dict instanceof PDFDict && ref instanceof PDFRef &&
     ref.generationNumber === 0 && retained.has(ref.objectNumber) && dict.lookup(PDFName.of('Subtype')) === PDFName.of('Highlight') : undefined;
-  assertTextPlacementSpace(runtime, bytes, pdf, index, frame, [box], formattingIssues, allowsMark);
+  // In-place color edits leave the verified original glyphs inside this box.
+  if (!plan.recolored) assertTextPlacementSpace(runtime, bytes, pdf, index, frame, [box], formattingIssues, allowsMark);
 
   const screen = { x: left, y: frame.height - top, width: right - left, height: top - bottom };
   return replacementPreviewArea([...choice.lines, { screen }], 1, true);

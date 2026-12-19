@@ -491,14 +491,14 @@
     "office-to-pdf": [
       "Office naar PDF",
       "Zet Word-, Excel- of PowerPoint-bestanden op je apparaat om naar PDF zonder ze te uploaden.",
-      "Kies een DOCX-, XLSX- of PPTX-bestand. De browser downloadt bij het eerste gebruik de LibreOffice-converter.",
-      "Download de PDF en controleer de lettertypen, pagina-einden en tabelbreedtes."
+      "Kies een of meer DOCX-, XLSX-, PPTX-, ODT-, ODS-, ODP- of RTF-bestanden. Bij de eerste omzetting wordt ongeveer 97 MB gedownload.",
+      "Kies PDF of PDF/A-2b en start de omzetting. Download de bestanden apart of als ZIP. Je kunt gewone pdf’s ook samenvoegen."
     ],
     "pdf-to-pdfa": [
       "PDF naar PDF/A-2b",
-      "Maak een archiefkopie in PDF/A-2b waarin elke pagina als afbeelding wordt opgeslagen.",
-      "Kies één PDF. Gebruik 150 dpi voor een kleiner bestand of 300 dpi voor fijnere details.",
-      "Bewaar het origineel. De kopie verliest de tekstzoekfunctie, interactieve formulieren en digitale handtekeningen."
+      "Maak een PDF/A-2b-kopie. Compatibele pagina’s behouden hun tekst en vectorafbeeldingen.",
+      "Andere pagina’s worden afbeeldingen. Schakel OCR in om de tekst daarin te doorzoeken.",
+      "Bewaar het origineel voor bladwijzers, links, formulieren, bijlagen en digitale handtekeningen."
     ],
     "yaml-json": [
       "YAML- en JSON-converter",
@@ -11560,6 +11560,42 @@
     "Conversion took too long. Try a smaller file.": "Het omzetten duurde te lang. Probeer een kleiner bestand.",
     "Loading converter…": "Converter laden…",
     "Conversion complete.": "Conversie voltooid.",
-    "Some linked content may be missing. External files are never fetched.": "Sommige gekoppelde inhoud kan ontbreken. Externe bestanden worden nooit opgehaald."
+    "Some linked content may be missing. External files are never fetched.": "Sommige gekoppelde inhoud kan ontbreken. Externe bestanden worden nooit opgehaald.",
+    "Choose a supported file.": "Kies een ondersteund bestand.",
+    "Save the {from} file as {to}, then choose the new copy.": "Sla het {from}-bestand op als {to} en kies de nieuwe kopie.",
+    "Could not combine the PDFs. Download them separately.": "De pdf’s konden niet worden samengevoegd. Download ze afzonderlijk.",
+    "Slide range": "Diabereik",
+    "Fit each sheet to one page": "Elk werkblad op één pagina laten passen",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "Verborgen werkbladen en gegevens buiten de afdrukgebieden kunnen worden opgenomen. Controleer de pdf voordat je die deelt.",
+    "Include speaker notes": "Sprekersnotities opnemen",
+    "Download and convert": "Downloaden en omzetten",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "Gebruik wifi bij een beperkte databundel. Grote bestanden hebben meer geheugen nodig.",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "Bij de eerste conversie worden LibreOffice en lettertypen gedownload (ongeveer 97 MB). Je bestand blijft op dit apparaat.",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "Bewaar het origineel voor bladwijzers, links, formulieren, bijlagen en digitale handtekeningen.",
+    "Keep text and vectors on compatible pages": "Tekst en vectoren op compatibele pagina’s behouden",
+    "Use JPEG for photos (lossy)": "JPEG gebruiken voor foto’s (met kwaliteitsverlies)",
+    "Add searchable text to image pages with OCR": "Met OCR doorzoekbare tekst toevoegen aan afbeeldingspagina’s",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "Pagina’s met oorspronkelijke tekst {vector} · Afbeeldingen {image} · OCR {ocr}",
+    "Use unique text keys. Quote boolean and null keys.": "Gebruik unieke tekstsleutels. Zet booleaanse sleutels en null tussen aanhalingstekens.",
+    "Merge a mapping or a list of mappings.": "Voeg een mapping of een lijst met mappings samen.",
+    "Check the YAML version or tag.": "Controleer de YAML-versie of de tag.",
+    "Numeric keys became strings.": "Numerieke sleutels zijn omgezet in tekst.",
+    "Merged fields were expanded.": "Samengevoegde velden zijn uitgevouwen.",
+    "YAML documents became an array.": "De YAML-documenten zijn samengevoegd in een array.",
+    "Custom tags became object keys.": "Aangepaste tags zijn omgezet in objectsleutels.",
+    "YAML 1.1 rules applied.": "De regels van YAML 1.1 zijn toegepast.",
+    "Give feedback": "Feedback geven",
+    "How was your experience?": "Hoe was je ervaring?",
+    "Rating": "Beoordeling",
+    "{rating} out of 5": "{rating} van 5",
+    "Comment (optional)": "Opmerking (optioneel)",
+    "Please leave out names, contact details and private information.": "Vermeld geen namen, contactgegevens of privégegevens.",
+    "Send feedback": "Feedback versturen",
+    "Sending feedback…": "Feedback wordt verstuurd…",
+    "Thank you for your feedback!": "Bedankt voor je feedback!",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "Kies een beoordeling en beperk je opmerking tot 500 tekens.",
+    "We couldn’t send your feedback. Please try again.": "Je feedback kon niet worden verstuurd. Probeer het opnieuw.",
+    "Handout · 2 slides per page, no notes": "Hand-out · 2 dia’s per pagina, zonder notities",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "Feedback geven is tijdelijk beperkt. Per netwerk kun je één beoordeling per 24 uur versturen."
   }
 }

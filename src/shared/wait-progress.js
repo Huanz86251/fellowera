@@ -22,15 +22,19 @@ export function sampleWait(previous, value, max, now) {
   return { ...previous, fraction, moved: now, rate, interval: Math.max(interval, previous.interval * .7) };
 }
 
-export function remainingWait(sample, now, estimatedMs) {
+export function remainingWait(sample, now, estimatedMs, phase) {
   if (sample.fraction === 1) return 0;
+  // A manifest or a few header bytes can precede the actual stream by seconds.
+  if (phase === 'download' && (now - sample.started < 2000 || sample.fraction < .01)) return null;
   if (!sample.rate) {
     const remaining = estimatedMs - Math.max(0, now - sample.started);
     return Number.isFinite(remaining) && remaining > 0 ? Math.max(1000, remaining) : null;
   }
   const idle = Math.max(0, now - sample.moved);
   if (idle > Math.max(minimumStallMs, sample.interval * 2.5)) return null;
-  return Math.max(1000, (1 - sample.fraction) / sample.rate - idle);
+  const estimate = (1 - sample.fraction) / sample.rate - idle;
+  // Hide unreliable long projections rather than displaying a fabricated upper bound.
+  return estimate > 2 * 60 * 60 * 1000 ? null : Math.max(1000, estimate);
 }
 
 export function formatWaitDuration(milliseconds, locale, approximate = false) {

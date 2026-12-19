@@ -12,6 +12,7 @@ const sourceMessages = {
 };
 
 const translations = {
+  'Unchanged': '未改变',
   'Choose a font family for this PDF text.': '请为这段 PDF 文字选择字体。',
   'This font style cannot draw the selected PDF text. Try upright, regular sans serif.': '该字体样式无法显示所选文字。请尝试使用常规、正体的无衬线字体。',
   'The selected text already has this font and point size.': '所选文字已经使用此字体和字号。',

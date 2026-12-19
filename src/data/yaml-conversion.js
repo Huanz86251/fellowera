@@ -1,5 +1,5 @@
 import { LosslessNumber, isLosslessNumber } from 'lossless-json';
-import { Document, Lexer, LineCounter, Scalar, isAlias, isMap, isScalar, isSeq, parseDocument, visit } from 'yaml';
+import { Composer, Document, Lexer, LineCounter, Parser, Scalar, isAlias, isMap, isScalar, isSeq, visit } from 'yaml';
 import { StructuredIssue } from './diagnostics.js';
 import { boundedText, byteLength, jsonSyntaxLocation, parseDocumentJson, walk } from './json.js';
 
@@ -7,6 +7,7 @@ const inputBytes = 2 * 1024 * 1024;
 const outputBytes = 8 * 1024 * 1024;
 const maxDepth = 100;
 const maxValues = 100_000;
+const yamlNamespace = 'tag:yaml.org,2002:';
 const unpaired = /[\uD800-\uDFFF]/u;
 
 function tooLarge() {
@@ -15,14 +16,28 @@ function tooLarge() {
 
 // YAML's native number value is already rounded. Keep the scalar's original
 // digits, adapting only syntax that JSON does not accept.
-function numberFromSource(source) {
-  if (/^0[ox]/u.test(source)) return new LosslessNumber(BigInt(source).toString());
+function numberFromSource(node) {
+  const source = node.source.replaceAll('_', '');
+  const sign = source.startsWith('-') ? '-' : '';
+  const magnitude = source.replace(/^[-+]/u, '');
+  if (['OCT', 'HEX', 'BIN'].includes(node.format)) {
+    const digits = node.format === 'OCT' && !magnitude.startsWith('0o') ? '0o' + magnitude : magnitude;
+    return new LosslessNumber(sign + BigInt(digits).toString());
+  }
+  if (node.format === 'TIME') {
+    // YAML 1.1 base-60 numbers can have a decimal fraction in the last field.
+    const [whole, fraction] = magnitude.split('.');
+    const fields = whole.split(':');
+    if (fields.length > maxDepth) tooLarge();
+    const result = fields.reduce((total, field) => total * 60n + BigInt(field), 0n);
+    return new LosslessNumber(sign + result + (fraction ? '.' + fraction : ''));
+  }
   const decimal = source.replace(/^\+/u, '').replace(/^(-?)0+(?=\d)/u, '$1')
     .replace(/^\./u, '0.').replace(/^-\./u, '-0.').replace(/\.(?=[eE]|$)/u, '.0');
   return new LosslessNumber(decimal);
 }
 
-function readYaml(text) {
+function readYaml(text, notices) {
   // Bound dense collections before the parser allocates a node for each item.
   // A long quoted string or block of text still counts as a single scalar.
   if (text.length >= maxValues) {
@@ -31,27 +46,62 @@ function readYaml(text) {
     let tokens = 0;
     for (const part of new Lexer().lex(text)) {
       if (part === ':') fields++;
-      if (part === '-' || part === ',') entries++;
+      if (part === '-' || part === ',' || part === '---') entries++;
       if (++tokens > maxValues * 12 || fields > maxValues || entries > maxValues) tooLarge();
     }
   }
   const lineCounter = new LineCounter();
-  // Check duplicate keys once per mapping below, in linear time. Never revive
-  // third-party types or call toJS() on arbitrary tags or complex mapping keys.
-  const doc = parseDocument(text, { lineCounter, prettyErrors: false, uniqueKeys: false,
-    schema: 'core', resolveKnownTags: false, version: '1.2' });
+  // Respect explicit YAML 1.1 directives, but only instantiate JSON-compatible
+  // types. Read mappings ourselves so aliases, merges and tags stay inert.
+  const parser = new Parser(lineCounter.addNewLine);
+  const composer = new Composer({
+    uniqueKeys: false, resolveKnownTags: false, version: '1.2',
+    customTags: tags => tags.filter(({ tag }) => /:(?:map|seq|str|null|bool|float|int)$/u.test(tag)),
+  });
   function fail(issue, offset) {
     const loc = lineCounter.linePos(offset ?? 0);
     throw new StructuredIssue(issue, 'Review the source at this position.', {
       line: loc.line, column: loc.col, offset: offset ?? 0,
     });
   }
-  const problem = doc.errors[0] ?? doc.warnings[0];
-  if (problem || !doc.contents || doc.directives.yaml.version !== '1.2') {
-    fail(problem?.code === 'MULTIPLE_DOCS' || problem?.code === 'TAG_RESOLVE_FAILED' ||
-      doc.directives.yaml.version !== '1.2' ? 'yaml-unsupported' : 'yaml-syntax', problem?.pos[0]);
-  }
   const anchors = new Map();
+  let mergeBudget = maxValues;
+
+  function readMap(node, depth) {
+    const result = Object.create(null);
+    let merge;
+    for (const pair of node.items) {
+      let key = read(pair.key, depth + 1);
+      if (key === '<<' && pair.key.type === Scalar.PLAIN && !pair.key.tag) {
+        if (merge) fail('yaml-key', pair.key.range[0]);
+        // Read now for source-order anchor lookup. Apply defaults last so
+        // explicit keys always win, even if they precede the merge.
+        merge = { value: read(pair.value, depth + 1), offset: pair.value?.range[0] ?? pair.key.range[0] };
+        continue;
+      }
+      if (isLosslessNumber(key)) {
+        notices.add('keys');
+        key = key.toString();
+      }
+      if (typeof key !== 'string' || Object.hasOwn(result, key)) fail('yaml-key', pair.key?.range[0]);
+      result[key] = read(pair.value, depth + 1);
+    }
+    if (merge) {
+      notices.add('merge');
+      for (const source of Array.isArray(merge.value) ? merge.value : [merge.value]) {
+        if (!source || Object.getPrototypeOf(source) !== null) fail('yaml-merge', merge.offset);
+        // Bound work before materialising repeated merges. Even an empty
+        // source or a key overridden by every destination costs a visit.
+        if (--mergeBudget < 0) tooLarge();
+        for (const key in source) {
+          if (--mergeBudget < 0) tooLarge();
+          if (!Object.hasOwn(result, key)) result[key] = source[key];
+        }
+      }
+    }
+    return result;
+  }
+
   function read(node, depth) {
     if (depth > maxDepth) tooLarge();
     if (!node) return null;
@@ -65,26 +115,47 @@ function readYaml(text) {
     const binding = node.anchor ? {} : null;
     if (binding) anchors.set(node.anchor, binding);
     let value;
-    if (isMap(node)) {
-      value = Object.create(null);
-      for (const pair of node.items) {
-        const key = read(pair.key, depth + 1);
-        if (typeof key !== 'string' || Object.hasOwn(value, key)) fail('yaml-key', pair.key?.range[0]);
-        if (key === '<<' && pair.key.type === Scalar.PLAIN && !pair.key.tag) fail('yaml-unsupported', pair.key.range[0]);
-        value[key] = read(pair.value, depth + 1);
-      }
-    } else if (isSeq(node)) value = node.items.map((item) => read(item, depth + 1));
+    if (isMap(node)) value = readMap(node, depth);
+    else if (isSeq(node)) value = node.items.map((item) => read(item, depth + 1));
     else if (isScalar(node)) {
       value = node.value;
       if (typeof value === 'number') {
-        try { value = numberFromSource(node.source); }
-        catch { fail('yaml-number', node.range[0]); }
+        try { value = numberFromSource(node); }
+        catch (error) {
+          if (error instanceof StructuredIssue) throw error;
+          fail('yaml-number', node.range[0]);
+        }
       }
     } else fail('yaml-unsupported', node.range?.[0]);
+    if (node.tag && node.tag !== '!' && !node.tag.startsWith(yamlNamespace)) {
+      notices.add('tags');
+      value = { [node.tag]: value };
+    }
     if (binding) Object.assign(binding, { complete: true, value });
     return value;
   }
-  return read(doc.contents, 0);
+  // Stream the documents so a large Kubernetes manifest does not hold
+  // every syntax tree in memory. An anchor never crosses a document boundary.
+  const values = [];
+  for (const doc of composer.compose(parser.parse(text))) {
+    anchors.clear();
+    const problem = doc.errors[0] ?? doc.warnings.find(({ code, pos }) => {
+      if (code !== 'TAG_RESOLVE_FAILED') return true;
+      // A custom tag can be represented as a key. A malformed standard
+      // tag (e.g. !!int hello) must still produce a source diagnostic.
+      const tag = doc.directives.tagName(text.slice(...pos), () => {});
+      return !tag || tag.startsWith(yamlNamespace);
+    });
+    if (problem) fail(problem.code === 'TAG_RESOLVE_FAILED' || problem.code === 'BAD_DIRECTIVE'
+      ? 'yaml-unsupported' : 'yaml-syntax', problem.pos[0]);
+    if (doc.directives.yaml.version === '1.1') notices.add('legacy');
+    if (values.length >= maxValues) tooLarge();
+    values.push(read(doc.contents, 0));
+  }
+  if (!values.length) fail('yaml-syntax', 0);
+  if (values.length === 1) return values[0];
+  notices.add('documents');
+  return values;
 }
 
 function readJson(text) {
@@ -139,7 +210,7 @@ export function yamlFromValue(value) {
   return output;
 }
 
-export function convertYamlJson(text, from) {
+export function convertYamlJson(text, from, notices = new Set()) {
   if (text.length > inputBytes || byteLength(text) > inputBytes) tooLarge();
   text = text.replace(/^\uFEFF/u, '');
   try {
@@ -148,7 +219,7 @@ export function convertYamlJson(text, from) {
     if (/[\0-\x08\x0b\x0c\x0e-\x1f\x7f-\x84\x86-\x9f\ufffe\uffff]/u.test(text)) {
       throw new StructuredIssue('yaml-syntax', 'Escape non-printable characters inside YAML strings.');
     }
-    const value = readYaml(text);
+    const value = readYaml(text, notices);
     checkExpansion(value);
     const output = boundedText(value, outputBytes, 2);
     if (output === null || byteLength(output) >= outputBytes) tooLarge();

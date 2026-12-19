@@ -491,14 +491,14 @@
     "office-to-pdf": [
       "Office 파일을 PDF로 변환",
       "Word, Excel 또는 PowerPoint 파일을 업로드하지 않고 기기에서 PDF로 변환합니다.",
-      "DOCX, XLSX 또는 PPTX 파일을 선택하세요. 처음 사용할 때 브라우저에서 LibreOffice 변환기를 다운로드합니다.",
-      "PDF를 다운로드한 뒤 글꼴, 페이지 나누기, 표 너비를 확인하세요."
+      "DOCX, XLSX, PPTX, ODT, ODS, ODP 또는 RTF 파일을 하나 이상 선택하세요. 처음 변환할 때 약 97MB를 다운로드합니다.",
+      "PDF 또는 PDF/A-2b를 선택하여 변환하세요. 파일을 개별적으로 또는 ZIP으로 다운로드하세요. 일반 PDF는 합칠 수도 있습니다."
     ],
     "pdf-to-pdfa": [
       "PDF를 PDF/A-2b로 변환",
-      "각 페이지를 이미지로 저장한 보관용 PDF/A-2b 사본을 만듭니다.",
-      "PDF 하나를 선택하세요. 파일 크기를 줄이려면 150 dpi, 세부 묘사를 살리려면 300 dpi를 선택하세요.",
-      "원본을 보관하세요. 사본에는 텍스트 검색, 대화형 양식 및 디지털 서명이 유지되지 않습니다."
+      "PDF/A-2b 사본을 만듭니다. 호환되는 페이지는 텍스트와 벡터 그래픽을 유지합니다.",
+      "나머지 페이지는 이미지로 변환됩니다. OCR을 켜면 이미지 안의 텍스트를 검색할 수 있습니다.",
+      "책갈피, 링크, 양식, 첨부 파일, 디지털 서명을 사용하려면 원본을 보관하세요."
     ],
     "yaml-json": [
       "YAML ↔ JSON 변환기",
@@ -11569,6 +11569,42 @@
     "Conversion took too long. Try a smaller file.": "변환 시간이 너무 오래 걸렸습니다. 더 작은 파일로 시도하세요.",
     "Loading converter…": "변환기 불러오는 중…",
     "Conversion complete.": "변환이 완료되었습니다.",
-    "Some linked content may be missing. External files are never fetched.": "연결된 일부 콘텐츠가 누락될 수 있습니다. 외부 파일은 가져오지 않습니다."
+    "Some linked content may be missing. External files are never fetched.": "연결된 일부 콘텐츠가 누락될 수 있습니다. 외부 파일은 가져오지 않습니다.",
+    "Choose a supported file.": "지원되는 파일을 선택하세요.",
+    "Save the {from} file as {to}, then choose the new copy.": "{from} 파일을 {to} 형식으로 저장한 다음 새 사본을 선택하세요.",
+    "Could not combine the PDFs. Download them separately.": "PDF를 합치지 못했습니다. 개별적으로 다운로드하세요.",
+    "Slide range": "슬라이드 범위",
+    "Fit each sheet to one page": "각 시트를 한 페이지에 맞추기",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "숨겨진 시트와 인쇄 영역 밖의 데이터가 포함될 수 있습니다. 공유하기 전에 PDF를 확인하세요.",
+    "Include speaker notes": "발표자 노트 포함",
+    "Download and convert": "다운로드 후 변환",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "데이터가 제한된 경우 Wi-Fi를 사용하세요. 대용량 파일은 더 많은 메모리가 필요합니다.",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "처음 변환할 때 LibreOffice와 글꼴을 다운로드합니다(약 97 MB). 파일은 이 기기에서만 처리됩니다.",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "책갈피, 링크, 양식, 첨부 파일, 디지털 서명을 사용하려면 원본을 보관하세요.",
+    "Keep text and vectors on compatible pages": "호환되는 페이지의 텍스트와 벡터 유지",
+    "Use JPEG for photos (lossy)": "사진에 JPEG 사용(손실 압축)",
+    "Add searchable text to image pages with OCR": "OCR로 이미지 페이지에 검색 가능한 텍스트 추가",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "원본 텍스트 유지 {vector}페이지 · 이미지 {image}페이지 · OCR {ocr}페이지",
+    "Use unique text keys. Quote boolean and null keys.": "중복되지 않는 텍스트 키를 사용하세요. 불리언 값과 null 키는 따옴표로 묶으세요.",
+    "Merge a mapping or a list of mappings.": "매핑 또는 매핑 목록을 병합하세요.",
+    "Check the YAML version or tag.": "YAML 버전이나 태그를 확인하세요.",
+    "Numeric keys became strings.": "숫자 키를 문자열로 변환했습니다.",
+    "Merged fields were expanded.": "병합된 필드를 펼쳤습니다.",
+    "YAML documents became an array.": "YAML 문서를 하나의 배열로 묶었습니다.",
+    "Custom tags became object keys.": "사용자 지정 태그를 객체 키로 변환했습니다.",
+    "YAML 1.1 rules applied.": "YAML 1.1 규칙을 적용했습니다.",
+    "Give feedback": "의견 보내기",
+    "How was your experience?": "사용해 보니 어떠셨나요?",
+    "Rating": "평점",
+    "{rating} out of 5": "5점 만점에 {rating}점",
+    "Comment (optional)": "의견(선택 사항)",
+    "Please leave out names, contact details and private information.": "이름, 연락처 등 개인 정보는 입력하지 마세요.",
+    "Send feedback": "의견 전송",
+    "Sending feedback…": "의견을 보내는 중…",
+    "Thank you for your feedback!": "의견을 보내 주셔서 감사합니다!",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "평점을 선택하고 의견은 500자 이내로 입력해 주세요.",
+    "We couldn’t send your feedback. Please try again.": "의견을 보내지 못했습니다. 다시 시도해 주세요.",
+    "Handout · 2 slides per page, no notes": "유인물 · 페이지당 슬라이드 2개, 노트 제외",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "의견 전송이 일시적으로 제한됩니다. 네트워크당 24시간에 한 번만 평가할 수 있습니다."
   }
 }

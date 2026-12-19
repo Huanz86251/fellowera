@@ -1,4 +1,5 @@
 import { PDFDocument, PDFHexString, PDFName, PDFString } from 'pdf-lib';
+import { vectorAppender } from './vector.js';
 import { srgbProfile } from './srgb.js';
 
 // Keep the per-page canvas below 64 MiB, including on WebKit. The final save
@@ -74,9 +75,17 @@ async function compressCanvas(canvas, signal) {
   return new Uint8Array(await new Response(compressed).arrayBuffer());
 }
 
-export async function archiveWriter() {
-  // Never copy source objects or an Info dictionary into the archive. Each
-  // page has only a visible RGB image and one short placement instruction.
+// JPEG is deliberately opt-in. Never silently substitute lossy pixels for
+// the original lossless path or label a browser's fallback PNG as a JPEG.
+async function jpegCanvas(canvas, signal) {
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .91));
+  signal.throwIfAborted();
+  if (blob?.type !== 'image/jpeg') throw archiveError('unsupported');
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+export async function archiveWriter(source) {
+  // Start with a fresh catalog. No document-level metadata or actions are imported.
   const pdf = await PDFDocument.create({ updateMetadata: false });
   const context = pdf.context;
   const stream = (bytes, dict) => context.register(context.stream(bytes, dict));
@@ -89,26 +98,32 @@ export async function archiveWriter() {
   context.trailerInfo.ID = context.obj([id, id]);
   let stored = 0;
   return {
-    async append(canvas, { width, height }, signal) {
+    appendVector: source && vectorAppender(pdf, source),
+    async append(canvas, { width, height }, signal, { jpeg = false, layer } = {}) {
       signal.throwIfAborted();
-      const data = await compressCanvas(canvas, signal);
+      const data = jpeg ? await jpegCanvas(canvas, signal) : await compressCanvas(canvas, signal);
       signal.throwIfAborted();
-      stored += data.length;
+      stored += data.length + (layer?.pdf.length ?? 0);
       if (stored > maxBytes || pdf.getPageCount() >= maxArchivePages) throw archiveError('large');
       const page = pdf.addPage([width, height]);
       const image = stream(data, {
         Type: 'XObject', Subtype: 'Image', ColorSpace: 'DeviceRGB', Width: canvas.width, Height: canvas.height,
-        BitsPerComponent: 8, Filter: 'FlateDecode',
-        DecodeParms: { Predictor: 12, Colors: 3, Columns: canvas.width, BitsPerComponent: 8 },
+        BitsPerComponent: 8, Filter: jpeg ? 'DCTDecode' : 'FlateDecode',
+        ...(jpeg ? {} : { DecodeParms: { Predictor: 12, Colors: 3, Columns: canvas.width, BitsPerComponent: 8 } }),
       });
       page.node.set(PDFName.of('Resources'), context.obj({ XObject: { Im: image } }));
       page.node.set(PDFName.of('Contents'), stream(`q\n${width} 0 0 ${height} 0 0 cm\n/Im Do\nQ\n`));
+      if (layer) {
+        const { appendTextLayer } = await import('../searchable-layer.js');
+        await appendTextLayer(pdf, pdf.getPageCount(), layer.pdf, [[0, 0], [width, 0], [0, height]], layer.text);
+      }
     },
     async finish(signal) {
       signal.throwIfAborted();
       if (!pdf.getPageCount()) throw archiveError('unsupported');
       const bytes = await pdf.save({ useObjectStreams: false, addDefaultPage: false, updateFieldAppearances: false });
       signal.throwIfAborted();
+      if (bytes.length > maxBytes) throw archiveError('large');
       return new Blob([bytes], { type: 'application/pdf' });
     },
   };

@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { ArrowDown, FileCode2, FileText, X } from 'lucide-react';
+import { Archive, ArrowDown, Braces, FileCode2, FileSpreadsheet, FileText, Presentation, Sheet, X } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
 import { IconButton } from '../shared/ui.jsx';
 import { privacyPolicyLabel, privacyPolicyPath, publicInfoLabels } from './privacy-policy.js';
 import { useLocationHash } from './LanguagePicker.jsx';
 import { isDirectoryAnchor, toolGroupHeadingId } from './tool-pages.js';
-import { hasWebLanguageChoice, publicLatexPath, rememberWebLanguageChoice, toolHref } from './web-locales.js';
+import { officeHref, officePages } from './office-pages.js';
+import { hasWebLanguageChoice, publicLatexPath, rememberWebLanguageChoice, toolHref, webLocale } from './web-locales.js';
 
 function HomeLanguageSuggestion({ locale }) {
   const [visible, setVisible] = useState(() => !hasWebLanguageChoice());
@@ -25,10 +26,39 @@ function HomeLanguageSuggestion({ locale }) {
   </div>;
 }
 
-const conversionShortcuts = [['pdf-to-word', 'PDF → Word'], ['csv-to-excel', 'CSV → Excel']];
+const conversionShortcuts = [
+  ['word-to-pdf', 'Word', 'PDF', FileText],
+  ['excel-to-pdf', 'Excel', 'PDF', Sheet],
+  ['powerpoint-to-pdf', 'PowerPoint', 'PDF', Presentation],
+  ['pdf-to-pdfa', 'PDF', 'PDF/A', Archive],
+  ['pdf-to-word', 'PDF', 'Word', FileText],
+  ['csv-to-excel', 'CSV', 'Excel', FileSpreadsheet],
+  ['yaml-json', 'YAML', 'JSON', Braces],
+];
+
+function ConversionShortcuts({ copy }) {
+  const { t, locale } = useLanguage();
+  const language = webLocale(locale).id;
+  const label = t('转换文件', 'Convert files');
+  return <nav className="home-conversion-shortcuts" aria-label={label}>
+    {conversionShortcuts.map(([id, from, to, Icon]) => {
+      // Each translated Office title names the source application in the same position.
+      const edition = Object.hasOwn(officePages, id);
+      const title = edition ? copy.tools['office-to-pdf'][0].replace('Office', from) : copy.tools[id][0];
+      const href = edition ? officeHref(id, language) : toolHref(id, language);
+      return <a key={id} href={href} aria-label={title} title={title}>
+        <Icon aria-hidden="true" size={18} data-format={from} />
+        <bdi dir="ltr">{from} <span>{id === 'yaml-json' ? '↔' : '→'}</span> {to}</bdi>
+      </a>;
+    })}
+    <a className="home-convert-link" href={'#' + toolGroupHeadingId('converters')}>
+      <span>{label}</span><ArrowDown size={17} aria-hidden="true" />
+    </a>
+  </nav>;
+}
 
 export function HomeHero({ copy, actions, search, languageSuggestion }) {
-  const { t, locale } = useLanguage();
+  const { locale } = useLanguage();
   return <section className="home-hero">
     <div className="home-hero-copy">
       <h1>{copy.directory.heading}</h1>
@@ -38,13 +68,6 @@ export function HomeHero({ copy, actions, search, languageSuggestion }) {
         {languageSuggestion && <HomeLanguageSuggestion locale={languageSuggestion} />}
       </div>
       {actions && <div className="home-hero-actions">{actions}</div>}
-      <div className="home-conversion-shortcuts">
-        <a className="home-convert-link" href={'#' + toolGroupHeadingId('converters')}>
-          <span>{t('转换文件', 'Convert files')}</span><ArrowDown size={17} aria-hidden="true" />
-        </a>
-        <span>{conversionShortcuts.map(([id, formats]) => <a key={id} href={toolHref(id, locale)}
-          aria-label={copy.tools[id][0]} title={copy.tools[id][0]}><bdi dir="ltr">{formats}</bdi></a>)}</span>
-      </div>
       <div className="home-hero-links">
         <a className="home-privacy-link" href={'./' + privacyPolicyPath} hrefLang="en">{privacyPolicyLabel(locale)}</a>
         {publicInfoLabels(locale).map(({ path, label }) =>
@@ -61,6 +84,7 @@ export function HomeHero({ copy, actions, search, languageSuggestion }) {
         <img src="./home/pdf-sample.webp" alt={copy.tools['pdf-viewer'][0]} width={860} height={492} loading="lazy" />
       </div>
     </div>
+    <ConversionShortcuts copy={copy} />
     {locale === 'en' && <section className="home-local-work">
       <h2>What stays on your device?</h2>
       <p>Your browser can search a PDF or convert a spreadsheet without sending a copy to a server.

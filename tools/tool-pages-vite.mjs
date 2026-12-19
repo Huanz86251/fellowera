@@ -11,6 +11,7 @@ import pdfStart from '../src/app/guides/pdf-start.js';
 import diagramStart from '../src/app/guides/diagram-start.js';
 import { StaticToolEntry, ToolWalkthrough } from '../src/app/ToolDiscovery.jsx';
 import { baseToolCopy, siteBrand, siteName, toolPageMetadata, validateToolCopy } from '../src/app/tool-copy.js';
+import { officeCopy, officePages } from '../src/app/office-pages.js';
 import { toolPages } from '../src/app/tool-pages.js';
 import { workspaceAccountMessages } from '../src/app/workspace-account-copy.js';
 import { canonicalToolHref, defaultWebLocale, latexPackageReportFilename, latexPackageReportLocales, publicLatexPath, toolHref, webLocale, webLocaleRequestCodes, webLocales, webPreferenceKey } from '../src/app/web-locales.js';
@@ -24,6 +25,11 @@ const entries = [null, ...Object.keys(toolPages)].flatMap((id) => webLocales.map
   id, locale, fileName: canonicalToolHref(id, locale.id).slice(2) || 'index.html',
 })));
 const homepage = entries.find(({ fileName }) => fileName === 'index.html');
+// Only the English editorial pages are separate URLs. All language links
+// and uploads still use the same local Office converter.
+for (const edition of Object.keys(officePages)) {
+  entries.push({ id: 'office-to-pdf', locale: homepage.locale, edition, fileName: canonicalToolHref(edition, 'en').slice(2) });
+}
 const englishEntry = { ...homepage, fileName: 'en.html' };
 const additionalPages = [...entries.filter((entry) => entry !== homepage), englishEntry];
 const latexPath = 'latex/';
@@ -227,8 +233,8 @@ function localizedLatexHtml(html, locale, copy, site, accountEnabled) {
     .replace('</head>', () => tags.join('\n    ') + '\n</head>');
 }
 
-function metadata(id, locale, copy, { site, website, accountPreview, name, apexRelease }, searchLocales) {
-  const { title, description } = (apexRelease && guideFor(id, locale.id)) || toolPageMetadata(id, copy);
+function metadata(id, locale, copy, { site, website, accountPreview, name, apexRelease }, searchLocales, route = id) {
+  const { title, description } = (apexRelease && guideFor(route, locale.id)) || toolPageMetadata(id, copy);
   const tags = [
     '<meta name="description" content="' + escapeMarkup(description) + '">',
     '<meta property="og:site_name" content="' + escapeMarkup(name) + '">',
@@ -238,14 +244,14 @@ function metadata(id, locale, copy, { site, website, accountPreview, name, apexR
   ];
   if (accountPreview) tags.push('<meta name="robots" content="noindex">');
   if (site) {
-    const href = (language) => new URL(canonicalToolHref(id, language), site).href;
+    const href = (language) => new URL(canonicalToolHref(route, language), site).href;
     tags.push('<link rel="canonical" href="' + escapeMarkup(href(locale.id)) + '">');
     if (apexRelease) tags.push(...socialTags(site, href(locale.id), locale, title, description));
     if (!id && locale.id === defaultWebLocale && website) tags.push(website);
     if (apexRelease && id) {
       const [application, summary] = copy.tools[id];
       tags.push(jsonLd(webApplicationData({
-        name: application, description: summary, url: new URL(canonicalToolHref(id, locale.id), site).href,
+        name: application, description: summary, url: new URL(canonicalToolHref(route, locale.id), site).href,
         language: locale.tag, directory: new URL(canonicalToolHref(null, locale.id), site).href,
         category: toolPages[id].group === 'pdf' ? 'BusinessApplication' : 'UtilitiesApplication',
       })));
@@ -256,21 +262,25 @@ function metadata(id, locale, copy, { site, website, accountPreview, name, apexR
   return tags.join('\n    ');
 }
 
-function toolHtml(template, { id, locale }, copy, options) {
+function toolHtml(template, { id, locale, edition }, commonCopy, options) {
+  const copy = officeCopy(commonCopy, edition, locale.id);
+  const route = edition ?? id;
   const { accountPreview, publicAccount, latexWorkbench } = options;
   const staticAccountPath = publicAccount ? './latex/?' + new URLSearchParams({ view: 'account', lang: locale.id }) : undefined;
   const walkthrough = { 'pdf-editor': pdfStart, 'diagram-editor': diagramStart }[id];
   const article = walkthrough
     ? createElement(ToolWalkthrough, { id, locale, content: walkthrough[locale.id] })
-    : options.apexRelease && guideFor(id, locale.id) && createElement(ReadingGuide, { id, copy, language: locale.id });
+    : options.apexRelease && guideFor(route, locale.id) && createElement(ReadingGuide, { id: route, tool: id, copy, language: locale.id });
   const body = renderToStaticMarkup(createElement(StaticToolEntry, { id, locale, copy, accountEnabled: accountPreview || publicAccount,
     latexWorkbench, staticAccountPath, article }));
-  const searchLocales = options.apexRelease ? webLocales.filter(lang => isIndexableTool(id, lang.id)) : webLocales;
+  const candidates = edition ? [locale] : webLocales;
+  const searchLocales = options.apexRelease ? candidates.filter(lang => isIndexableTool(route, lang.id)) : candidates;
   const policy = searchLocales.length < webLocales.length
     ? ' data-index-languages="' + searchLocales.map(lang => lang.id).join(' ') + '"' : '';
-  const tool = id ? ' data-tool="' + id + '"' + policy : '';
+  const variant = edition ? ' data-office-edition="' + edition + '"' : '';
+  const tool = id ? ' data-tool="' + id + '"' + variant + policy : '';
   return template.replace('<html lang="zh-CN">', '<html lang="' + locale.tag + '" dir="' + locale.dir + '">')
-    .replace('<!-- strata:metadata -->', () => metadata(id, locale, copy, options, searchLocales))
+    .replace('<!-- strata:metadata -->', () => metadata(id, locale, copy, options, searchLocales, route))
     .replace('<div id="root"></div>', () => '<div id="root" data-language="' + locale.id + '"' + tool + '>' + body + '</div>');
 }
 
@@ -327,11 +337,12 @@ function buildSitemaps(site, apexRelease) {
     all.push(row);
     groups.get(language).push(row);
   }
-  for (const { id, locale } of entries) {
-    if (apexRelease && !isIndexableTool(id, locale.id)) continue;
-    const guide = guideFor(id, locale.id);
+  for (const { id, locale, edition } of entries) {
+    const route = edition ?? id;
+    if (apexRelease && !isIndexableTool(route, locale.id)) continue;
+    const guide = guideFor(route, locale.id);
     const priority = locale.id === defaultWebLocale && (!id || guide);
-    add(canonicalToolHref(id, locale.id), priority ? 'priority' : locale.id, toolUpdated(id, guide, locale.id));
+    add(canonicalToolHref(route, locale.id), priority ? 'priority' : locale.id, toolUpdated(id, guide, locale.id));
   }
   const editorDate = locale => toolUpdated('latex-editor', guideFor('latex-editor', locale), locale);
   add(latexPath, 'priority', editorDate(defaultWebLocale));

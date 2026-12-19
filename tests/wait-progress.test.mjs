@@ -64,3 +64,13 @@ test('streams file bytes with the actual declared total and releases an interrup
   assert.equal(canceled, true);
   assert.equal(stream.locked, false);
 });
+
+test('download ETA waits for two seconds and a meaningful sample, with no multi-day projections', () => {
+  const start = sampleWait(null, 0, 10000000, 0);
+  const eta = (done, now) => remainingWait(sampleWait(start, done, start.max, now), now, undefined, 'download');
+  assert.equal(eta(500000, 1999), null);
+  assert.equal(eta(1000, 3000), null);
+  assert.equal(eta(1000000, 2000), 18000);
+  assert.equal(eta(100000, 100000), null);
+  assert.equal(eta(start.max, 1000), 0);
+});

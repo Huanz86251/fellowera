@@ -491,14 +491,14 @@
     "office-to-pdf": [
       "Office patungong PDF",
       "Gawing PDF ang Word, Excel o PowerPoint file sa iyong device nang hindi ito ina-upload.",
-      "Pumili ng DOCX, XLSX o PPTX file. Ida-download ng browser ang LibreOffice converter sa unang gamit.",
-      "I-download ang PDF at suriin ang mga font, paghahati ng mga pahina at lapad ng mga talahanayan."
+      "Pumili ng isa o higit pang DOCX, XLSX, PPTX, ODT, ODS, ODP o RTF na file. Magda-download ng mga 97 MB sa unang pag-convert.",
+      "Piliin ang PDF o PDF/A-2b at i-convert. I-download nang paisa-isa o bilang ZIP. Maaari mo ring pagsamahin ang mga karaniwang PDF."
     ],
     "pdf-to-pdfa": [
       "PDF patungong PDF/A-2b",
-      "Gumawa ng kopyang PDF/A-2b para sa archive na may larawan ng bawat pahina.",
-      "Pumili ng isang PDF. Gamitin ang 150 dpi para sa mas maliit na file o 300 dpi para sa mas malinaw na detalye.",
-      "Itago ang orihinal. Mawawala sa kopya ang paghahanap ng teksto, mga interactive na form at digital na lagda."
+      "Gumawa ng kopyang PDF/A-2b. Nananatili ang teksto at mga vector graphic sa mga tugmang pahina.",
+      "Nagiging larawan ang ibang pahina. I-on ang OCR para mahanap ang teksto sa mga ito.",
+      "Itago ang orihinal para sa mga bookmark, link, form, attachment at digital na lagda."
     ],
     "yaml-json": [
       "Pang-convert ng YAML at JSON",
@@ -11549,6 +11549,42 @@
     "Conversion took too long. Try a smaller file.": "Masyadong matagal ang pag-convert. Sumubok ng mas maliit na file.",
     "Loading converter…": "Nilo-load ang converter…",
     "Conversion complete.": "Tapos na ang pag-convert.",
-    "Some linked content may be missing. External files are never fetched.": "Maaaring may nawawalang naka-link na nilalaman. Hindi kailanman kinukuha ang mga file mula sa labas."
+    "Some linked content may be missing. External files are never fetched.": "Maaaring may nawawalang naka-link na nilalaman. Hindi kailanman kinukuha ang mga file mula sa labas.",
+    "Choose a supported file.": "Pumili ng suportadong file.",
+    "Save the {from} file as {to}, then choose the new copy.": "I-save ang {from} file bilang {to}, saka piliin ang bagong kopya.",
+    "Could not combine the PDFs. Download them separately.": "Hindi mapagsama ang mga PDF. I-download ang mga ito nang paisa-isa.",
+    "Slide range": "Saklaw ng mga slide",
+    "Fit each sheet to one page": "Pagkasyahin ang bawat sheet sa isang pahina",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "Maaaring maisama ang mga nakatagong sheet at data sa labas ng sakop ng pag-print. Suriin ang PDF bago ibahagi.",
+    "Include speaker notes": "Isama ang mga tala ng tagapagsalita",
+    "Download and convert": "I-download at i-convert",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "Gumamit ng Wi-Fi kung limitado ang data. Kailangan ng mas maraming memory ang malalaking file.",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "Sa unang pag-convert, ida-download ng browser ang LibreOffice at mga font (mga 97 MB). Mananatili ang file mo sa device na ito.",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "Itago ang orihinal para sa mga bookmark, link, form, attachment at digital na lagda.",
+    "Keep text and vectors on compatible pages": "Panatilihin ang teksto at mga vector sa mga tugmang pahina",
+    "Use JPEG for photos (lossy)": "Gumamit ng JPEG para sa mga litrato (may bawas sa kalidad)",
+    "Add searchable text to image pages with OCR": "Magdagdag ng tekstong mahahanap sa mga pahinang larawan gamit ang OCR",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "Mga pahinang may orihinal na teksto {vector} · Larawan {image} · OCR {ocr}",
+    "Use unique text keys. Quote boolean and null keys.": "Gumamit ng natatanging text key. Lagyan ng panipi ang mga boolean at null na key.",
+    "Merge a mapping or a list of mappings.": "Pagsamahin ang isang mapping o listahan ng mga mapping.",
+    "Check the YAML version or tag.": "Suriin ang bersyon o tag ng YAML.",
+    "Numeric keys became strings.": "Naging mga string ang mga numerong key.",
+    "Merged fields were expanded.": "Pinalawak ang mga pinagsamang field.",
+    "YAML documents became an array.": "Ginawang isang array ang mga dokumentong YAML.",
+    "Custom tags became object keys.": "Naging mga key ng object ang mga custom na tag.",
+    "YAML 1.1 rules applied.": "Inilapat ang mga panuntunan ng YAML 1.1.",
+    "Give feedback": "Magbigay ng puna",
+    "How was your experience?": "Kumusta ang karanasan mo?",
+    "Rating": "Marka",
+    "{rating} out of 5": "{rating} sa 5",
+    "Comment (optional)": "Komento (opsyonal)",
+    "Please leave out names, contact details and private information.": "Huwag magsama ng mga pangalan, detalye sa pakikipag-ugnayan o pribadong impormasyon.",
+    "Send feedback": "Ipadala ang puna",
+    "Sending feedback…": "Ipinapadala ang puna…",
+    "Thank you for your feedback!": "Salamat sa puna mo!",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "Pumili ng marka at limitahan ang komento sa 500 character.",
+    "We couldn’t send your feedback. Please try again.": "Hindi maipadala ang puna mo. Subukan ulit.",
+    "Handout · 2 slides per page, no notes": "Handout · 2 slide bawat pahina, walang tala",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "Pansamantalang limitado ang pagpapadala ng puna. Isang marka lang ang puwedeng ipadala mula sa bawat network sa loob ng 24 na oras."
   }
 }

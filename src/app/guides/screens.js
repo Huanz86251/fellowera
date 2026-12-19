@@ -1,4 +1,28 @@
 export default {
+  'office-to-pdf': {
+    width: 800, height: 794,
+    alt: 'Three converted Office documents with a preview, individual PDF downloads and options to download a ZIP or combine PDFs.',
+  },
+  'word-to-pdf': {
+    width: 800, height: 313,
+    alt: 'Field report.docx ready to convert with PDF/A-2b selected.',
+  },
+  'excel-to-pdf': {
+    width: 800, height: 410,
+    alt: 'Garden budget.xlsx with each sheet set to one page and a notice about hidden sheets.',
+  },
+  'powerpoint-to-pdf': {
+    width: 800, height: 451,
+    alt: 'Team briefing.pptx with slides 1–2 selected and speaker notes enabled.',
+  },
+  'pdf-to-pdfa': {
+    width: 1200, height: 611,
+    alt: 'Two pages of Field notes keep their original text. JPEG, OCR and resolution settings appear above the PDF/A-2b download.',
+  },
+  'yaml-json': {
+    width: 1088, height: 454,
+    alt: 'An OpenAPI responses map with HTTP codes 200 and 404 beside the JSON preview. The notice explains that numeric keys became strings.',
+  },
   'csv-to-excel': {
     width: 516, height: 560,
     alt: 'XLSX export suggests Date for Delivery and Number for Quantity. All other columns stay as text.',

@@ -491,14 +491,14 @@
     "office-to-pdf": [
       "Office இலிருந்து PDF",
       "Word, Excel அல்லது PowerPoint கோப்புகளைப் பதிவேற்றாமல் உங்கள் சாதனத்திலேயே PDF ஆக மாற்றவும்.",
-      "DOCX, XLSX அல்லது PPTX கோப்பைத் தேர்ந்தெடுக்கவும். முதல் பயன்பாட்டில் உலாவி LibreOffice மாற்றியைப் பதிவிறக்கும்.",
-      "PDF ஐப் பதிவிறக்கி எழுத்துருக்கள், பக்கப் பிரிப்புகள் மற்றும் அட்டவணை அகலங்களைச் சரிபார்க்கவும்."
+      "ஒன்று அல்லது அதற்கு மேற்பட்ட DOCX, XLSX, PPTX, ODT, ODS, ODP அல்லது RTF கோப்புகளைத் தேர்ந்தெடுக்கவும். முதல் முறை மாற்றும்போது சுமார் 97 MB பதிவிறக்கப்படும்.",
+      "PDF அல்லது PDF/A-2b ஐத் தேர்ந்தெடுத்து மாற்றவும். கோப்புகளைத் தனித்தனியாகவோ ZIP ஆகவோ பதிவிறக்கலாம். சாதாரண PDF கோப்புகளை இணைக்கவும் முடியும்."
     ],
     "pdf-to-pdfa": [
       "PDF இலிருந்து PDF/A-2b",
-      "ஒவ்வொரு பக்கத்தையும் படமாகச் சேமிக்கும் PDF/A-2b காப்பக நகலை உருவாக்கவும்.",
-      "ஒரு PDF ஐத் தேர்ந்தெடுக்கவும். சிறிய கோப்புக்கு 150 dpi அல்லது நுணுக்கமான விவரங்களுக்கு 300 dpi பயன்படுத்தவும்.",
-      "அசல் கோப்பை வைத்திருக்கவும். நகலில் உரைத் தேடல், ஊடாடும் படிவங்கள் மற்றும் டிஜிட்டல் கையொப்பங்கள் இருக்காது."
+      "PDF/A-2b நகலை உருவாக்கவும். இணக்கமான பக்கங்களில் உரையும் வெக்டர் படங்களும் அப்படியே இருக்கும்.",
+      "மற்ற பக்கங்கள் படங்களாக மாறும். அவற்றில் உரையைத் தேட OCR ஐ இயக்கவும்.",
+      "புக்மார்க்குகள், இணைப்புகள், படிவங்கள், இணைப்புக் கோப்புகள் மற்றும் டிஜிட்டல் கையொப்பங்களுக்கு அசல் கோப்பை வைத்திருக்கவும்."
     ],
     "yaml-json": [
       "YAML ↔ JSON மாற்றி",
@@ -11534,6 +11534,42 @@
     "Conversion took too long. Try a smaller file.": "மாற்ற அதிக நேரம் எடுத்தது. சிறிய கோப்பை முயற்சிக்கவும்.",
     "Loading converter…": "மாற்றி ஏற்றப்படுகிறது…",
     "Conversion complete.": "மாற்றம் முடிந்தது.",
-    "Some linked content may be missing. External files are never fetched.": "இணைக்கப்பட்ட சில உள்ளடக்கங்கள் விடுபடலாம். வெளிப்புறக் கோப்புகள் ஒருபோதும் பதிவிறக்கப்படாது."
+    "Some linked content may be missing. External files are never fetched.": "இணைக்கப்பட்ட சில உள்ளடக்கங்கள் விடுபடலாம். வெளிப்புறக் கோப்புகள் ஒருபோதும் பதிவிறக்கப்படாது.",
+    "Choose a supported file.": "ஆதரிக்கப்படும் கோப்பைத் தேர்ந்தெடுக்கவும்.",
+    "Save the {from} file as {to}, then choose the new copy.": "{from} கோப்பை {to} ஆகச் சேமித்து, புதிய நகலைத் தேர்ந்தெடுக்கவும்.",
+    "Could not combine the PDFs. Download them separately.": "PDF கோப்புகளை இணைக்க முடியவில்லை. தனித்தனியாகப் பதிவிறக்கவும்.",
+    "Slide range": "ஸ்லைடு வரம்பு",
+    "Fit each sheet to one page": "ஒவ்வொரு தாளையும் ஒரு பக்கத்தில் பொருத்து",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "மறைக்கப்பட்ட தாள்களும் அச்சுப் பகுதிக்கு வெளியே உள்ள தரவுகளும் சேர்க்கப்படலாம். பகிர்வதற்கு முன் PDF ஐச் சரிபார்க்கவும்.",
+    "Include speaker notes": "பேச்சாளரின் குறிப்புகளைச் சேர்",
+    "Download and convert": "பதிவிறக்கி மாற்று",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "தரவு குறைவாக இருந்தால் Wi-Fi ஐப் பயன்படுத்தவும். பெரிய கோப்புகளுக்கு அதிக நினைவகம் தேவை.",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "முதல்முறை மாற்றும்போது LibreOffice மற்றும் எழுத்துருக்கள் பதிவிறக்கப்படும் (சுமார் 97 MB). உங்கள் கோப்பு இந்தச் சாதனத்திலேயே இருக்கும்.",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "புக்மார்க்குகள், இணைப்புகள், படிவங்கள், இணைப்புக் கோப்புகள் மற்றும் டிஜிட்டல் கையொப்பங்களுக்கு அசல் கோப்பை வைத்திருக்கவும்.",
+    "Keep text and vectors on compatible pages": "இணக்கமான பக்கங்களில் உரையையும் வெக்டர் படங்களையும் வைத்திரு",
+    "Use JPEG for photos (lossy)": "புகைப்படங்களுக்கு JPEG பயன்படுத்து (தரம் குறையும்)",
+    "Add searchable text to image pages with OCR": "படப் பக்கங்களில் OCR மூலம் தேடக்கூடிய உரையைச் சேர்",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "அசல் உரை உள்ள பக்கங்கள் {vector} · படங்கள் {image} · OCR {ocr}",
+    "Use unique text keys. Quote boolean and null keys.": "தனித்துவமான உரை விசைகளைப் பயன்படுத்தவும். பூலியன் மற்றும் null விசைகளை மேற்கோள் குறிகளுக்குள் வைக்கவும்.",
+    "Merge a mapping or a list of mappings.": "ஒரு மேப்பிங் அல்லது மேப்பிங் பட்டியலை இணைக்கவும்.",
+    "Check the YAML version or tag.": "YAML பதிப்பு அல்லது குறிச்சொல்லைச் சரிபார்க்கவும்.",
+    "Numeric keys became strings.": "எண் விசைகள் சரங்களாக மாற்றப்பட்டன.",
+    "Merged fields were expanded.": "இணைக்கப்பட்ட புலங்கள் விரிவாக்கப்பட்டன.",
+    "YAML documents became an array.": "YAML ஆவணங்கள் ஓர் அணியாக மாற்றப்பட்டன.",
+    "Custom tags became object keys.": "தனிப்பயன் குறிச்சொற்கள் பொருள் விசைகளாக மாற்றப்பட்டன.",
+    "YAML 1.1 rules applied.": "YAML 1.1 விதிகள் பயன்படுத்தப்பட்டன.",
+    "Give feedback": "கருத்து தெரிவிக்கவும்",
+    "How was your experience?": "உங்கள் அனுபவம் எப்படி இருந்தது?",
+    "Rating": "மதிப்பீடு",
+    "{rating} out of 5": "5 இல் {rating}",
+    "Comment (optional)": "கருத்து (விருப்பத்தேர்வு)",
+    "Please leave out names, contact details and private information.": "பெயர்கள், தொடர்பு விவரங்கள் அல்லது தனிப்பட்ட தகவல்களைச் சேர்க்க வேண்டாம்.",
+    "Send feedback": "கருத்தை அனுப்பவும்",
+    "Sending feedback…": "கருத்து அனுப்பப்படுகிறது…",
+    "Thank you for your feedback!": "உங்கள் கருத்துக்கு நன்றி!",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "மதிப்பீட்டைத் தேர்ந்தெடுக்கவும். கருத்து 500 எழுத்துகளுக்கு மிகாமல் இருக்க வேண்டும்.",
+    "We couldn’t send your feedback. Please try again.": "கருத்தை அனுப்ப முடியவில்லை. மீண்டும் முயலவும்.",
+    "Handout · 2 slides per page, no notes": "கையேடு · ஒரு பக்கத்தில் 2 ஸ்லைடுகள், குறிப்புகள் இல்லாமல்",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "கருத்து அனுப்புவது தற்காலிகமாகக் கட்டுப்படுத்தப்பட்டுள்ளது. ஒவ்வொரு நெட்வொர்க்கிலிருந்தும் 24 மணி நேரத்தில் ஒரு மதிப்பீட்டை மட்டுமே அனுப்ப முடியும்."
   }
 }

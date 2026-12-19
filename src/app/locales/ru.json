@@ -491,14 +491,14 @@
     "office-to-pdf": [
       "Из Office в PDF",
       "Преобразуйте файлы Word, Excel или PowerPoint в PDF на своём устройстве без отправки на сервер.",
-      "Выберите файл DOCX, XLSX или PPTX. При первом запуске браузер загрузит конвертер LibreOffice.",
-      "Скачайте PDF и проверьте шрифты, разрывы страниц и ширину таблиц."
+      "Выберите один или несколько файлов DOCX, XLSX, PPTX, ODT, ODS, ODP или RTF. При первом преобразовании загрузится около 97 МБ.",
+      "Выберите PDF или PDF/A-2b и запустите преобразование. Скачайте файлы по отдельности или в ZIP-архиве. Обычные PDF можно также объединить."
     ],
     "pdf-to-pdfa": [
       "Из PDF в PDF/A-2b",
-      "Создайте архивную копию PDF/A-2b, где каждая страница сохранена как изображение.",
-      "Выберите один PDF. При 150 dpi файл будет меньше, при 300 dpi сохранится больше деталей.",
-      "Сохраните оригинал. В копии не будет поиска по тексту, интерактивных форм и цифровых подписей."
+      "Создайте копию PDF/A-2b. На совместимых страницах сохранятся текст и векторная графика.",
+      "Остальные страницы станут изображениями. Включите OCR для поиска по тексту на них.",
+      "Сохраните оригинал, чтобы не потерять закладки, ссылки, формы, вложения и цифровые подписи."
     ],
     "yaml-json": [
       "Конвертер YAML ↔ JSON",
@@ -11553,6 +11553,42 @@
     "Conversion took too long. Try a smaller file.": "Преобразование заняло слишком много времени. Попробуйте файл меньшего размера.",
     "Loading converter…": "Загрузка конвертера…",
     "Conversion complete.": "Преобразование завершено.",
-    "Some linked content may be missing. External files are never fetched.": "Некоторые связанные материалы могут отсутствовать. Внешние файлы никогда не загружаются."
+    "Some linked content may be missing. External files are never fetched.": "Некоторые связанные материалы могут отсутствовать. Внешние файлы никогда не загружаются.",
+    "Choose a supported file.": "Выберите файл поддерживаемого формата.",
+    "Save the {from} file as {to}, then choose the new copy.": "Сохраните файл {from} в формате {to}, затем выберите новую копию.",
+    "Could not combine the PDFs. Download them separately.": "Не удалось объединить PDF. Скачайте их по отдельности.",
+    "Slide range": "Диапазон слайдов",
+    "Fit each sheet to one page": "Уместить каждый лист на одной странице",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "В PDF могут попасть скрытые листы и данные за пределами областей печати. Проверьте файл перед отправкой.",
+    "Include speaker notes": "Включить заметки докладчика",
+    "Download and convert": "Скачать и преобразовать",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "При ограниченном трафике используйте Wi-Fi. Для больших файлов нужно больше памяти.",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "При первом преобразовании браузер загрузит LibreOffice и шрифты (около 97 МБ). Ваш файл останется на этом устройстве.",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "Сохраните оригинал, чтобы не потерять закладки, ссылки, формы, вложения и цифровые подписи.",
+    "Keep text and vectors on compatible pages": "Сохранять текст и векторную графику на совместимых страницах",
+    "Use JPEG for photos (lossy)": "Использовать JPEG для фото (с потерями)",
+    "Add searchable text to image pages with OCR": "Добавить на страницы с изображениями текст для поиска с помощью OCR",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "Страниц с исходным текстом {vector} · Изображений {image} · OCR {ocr}",
+    "Use unique text keys. Quote boolean and null keys.": "Используйте уникальные текстовые ключи. Заключайте логические ключи и null в кавычки.",
+    "Merge a mapping or a list of mappings.": "Объедините одно отображение или список отображений.",
+    "Check the YAML version or tag.": "Проверьте версию YAML или тег.",
+    "Numeric keys became strings.": "Числовые ключи преобразованы в строки.",
+    "Merged fields were expanded.": "Объединённые поля раскрыты.",
+    "YAML documents became an array.": "Документы YAML собраны в массив.",
+    "Custom tags became object keys.": "Пользовательские теги преобразованы в ключи объектов.",
+    "YAML 1.1 rules applied.": "Применены правила YAML 1.1.",
+    "Give feedback": "Оставить отзыв",
+    "How was your experience?": "Как вам наш сервис?",
+    "Rating": "Оценка",
+    "{rating} out of 5": "{rating} из 5",
+    "Comment (optional)": "Комментарий (необязательно)",
+    "Please leave out names, contact details and private information.": "Не указывайте имена, контактные данные и личную информацию.",
+    "Send feedback": "Отправить отзыв",
+    "Sending feedback…": "Отправляем отзыв…",
+    "Thank you for your feedback!": "Спасибо за ваш отзыв!",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "Поставьте оценку. Длина комментария не должна превышать 500 символов.",
+    "We couldn’t send your feedback. Please try again.": "Не удалось отправить отзыв. Попробуйте ещё раз.",
+    "Handout · 2 slides per page, no notes": "Раздаточные материалы · 2 слайда на странице без заметок",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "Отправка отзывов временно ограничена. Из одной сети можно отправить только одну оценку за 24 часа."
   }
 }

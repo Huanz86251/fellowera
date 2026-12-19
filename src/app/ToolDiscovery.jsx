@@ -1,3 +1,4 @@
+import { officeHref, officePages } from './office-pages.js';
 import { createPortal } from 'react-dom';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowRightLeft, ArrowUpFromLine, BookOpen, Braces, ChevronDown, ChevronRight, ClipboardPaste, FileSpreadsheet, FileStack, FileText, Images, Layers3, Link2, ListOrdered, LockKeyhole, Search, Workflow } from 'lucide-react';
@@ -20,9 +21,9 @@ const tools = Object.entries(toolPages);
 // Put single-purpose conversions first. The remaining tools offer a choice of
 // exports, so keep the source links and workflow explanations for those.
 const converterPairs = [
-  'pdf-to-word', 'csv-to-excel', 'excel-to-csv', 'pdf-to-excel',
-  'office-to-pdf', 'pdf-to-pdfa', 'yaml-json',
-  'pdf-to-png', 'pdf-to-jpg', 'jpg-to-pdf', 'pdf-to-text',
+  'office-to-pdf', 'pdf-to-word', 'pdf-to-excel', 'pdf-to-pdfa',
+  'csv-to-excel', 'excel-to-csv', 'yaml-json', 'pdf-to-text',
+  'pdf-to-png', 'pdf-to-jpg', 'jpg-to-pdf', 'image-converter',
 ];
 const groupIcons = {
   pdf: FileText, structured: Braces, worksheet: FileSpreadsheet, converters: ArrowRightLeft, latex: BookOpen,
@@ -116,9 +117,14 @@ export function HomeToolSearch({ locale, copy }) {
   const [input, setInput] = useState('');
   const inputId = useId();
   const workbenchName = t('打开 LaTeX 工作台', 'Open LaTeX workbench');
-  const { active, results, unsupported, fragment, unit } = searchPublicToolPages(input, copy, workbenchName);
+  const { active, results, unsupported, fragment, unit, conversion } = searchPublicToolPages(input, copy, workbenchName);
   const searchLabel = t('搜索工具', 'Search tools');
-  const href = (id) => searchResultHref(id, locale.id) + (id === 'compress-pdf' && fragment ? fragment : '');
+  const href = (id) => {
+    if (id === 'office-to-pdf') return officeHref(conversion?.edition, locale.id);
+    const hash = id === 'yaml-json' && conversion?.direction ? '#' + conversion.direction :
+      id === 'compress-pdf' && fragment ? fragment : '';
+    return searchResultHref(id, locale.id) + hash;
+  };
   const sizeHint = unit === 'B' ? t('请输入正整数字节数。', 'Enter a positive whole number of bytes.') :
     t('请输入正数，最多三位小数。', 'Enter a positive size with up to three decimal places.');
   return <form className="home-tool-search" role="search" onSubmit={(event) => {
@@ -160,7 +166,9 @@ export function HomeToolSearch({ locale, copy }) {
         onChange={(event) => setInput(event.target.value)} />
     </div>
     {active && (results.length ? <ul id={inputId + '-results'} className="home-tool-results" aria-label={searchLabel}>
-      {results.map(({ id, name }) => <DirectoryLink key={id} id={id} href={href(id)} title={name} />)}
+      {results.map(({ id, name }) => <DirectoryLink key={id} id={'result-' + id} href={href(id)}
+        title={id === 'office-to-pdf' && locale.id === 'en' ? officePages[conversion?.edition]?.[0] ?? name : name}
+        note={['office-to-pdf', 'pdf-to-pdfa', 'yaml-json'].includes(id) ? copy.tools[id][1] : undefined} />)}
     </ul> : <p className="home-tool-results" role="status">
       {unsupported === 'invalid-size' ? sizeHint : unsupported === 'multiple-pdfs'
         ? <>{t('一份 PDF', 'One PDF')} <a href={href('search-pdf')}>{copy.tools['search-pdf'][0]}</a></>

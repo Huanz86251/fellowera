@@ -489,19 +489,19 @@
       "Use “Pré-visualizar sumário” para conferir as novas páginas e “Baixar PDF” para salvar uma cópia. Abra a cópia e clique em uma entrada do sumário para ir à página correspondente."
     ],
     "office-to-pdf": [
-      "Office para PDF",
+      "Converter documentos do Office em PDF",
       "Converta arquivos do Word, Excel ou PowerPoint em PDF no seu dispositivo sem enviá-los.",
-      "Escolha um arquivo DOCX, XLSX ou PPTX. No primeiro uso, o navegador baixa o conversor do LibreOffice.",
-      "Baixe o PDF e confira as fontes, as quebras de página e a largura das tabelas."
+      "Escolha um ou mais arquivos DOCX, XLSX, PPTX, ODT, ODS, ODP ou RTF. A primeira conversão baixa cerca de 97 MB.",
+      "Selecione PDF ou PDF/A-2b e faça a conversão. Baixe cada arquivo ou um ZIP. Você também pode combinar os PDFs comuns."
     ],
     "pdf-to-pdfa": [
-      "PDF para PDF/A-2b",
-      "Crie uma cópia para arquivamento em PDF/A-2b com cada página salva como imagem.",
-      "Escolha um PDF. Use 150 dpi para reduzir o tamanho ou 300 dpi para preservar mais detalhes.",
-      "Guarde o original. A cópia perde a busca de texto, os formulários interativos e as assinaturas digitais."
+      "Converter PDF em PDF/A-2b",
+      "Crie uma cópia PDF/A-2b. As páginas compatíveis preservam o texto e os gráficos vetoriais.",
+      "As outras páginas viram imagens. Ative o OCR para pesquisar o texto dessas imagens.",
+      "Guarde o original para manter os marcadores, links, formulários, anexos e assinaturas digitais."
     ],
     "yaml-json": [
-      "Conversor de YAML e JSON",
+      "Converter entre YAML e JSON",
       "Converta YAML em JSON ou JSON em YAML no navegador.",
       "Escolha um arquivo ou cole o texto e confirme o sentido da conversão.",
       "Confira o resultado e copie ou baixe o conteúdo. O JSON não preserva os comentários do YAML."
@@ -11646,6 +11646,42 @@
     "Conversion took too long. Try a smaller file.": "A conversão demorou demais. Tente um arquivo menor.",
     "Loading converter…": "Carregando o conversor…",
     "Conversion complete.": "Conversão concluída.",
-    "Some linked content may be missing. External files are never fetched.": "Alguns conteúdos vinculados podem estar ausentes. Arquivos externos nunca são baixados."
+    "Some linked content may be missing. External files are never fetched.": "Alguns conteúdos vinculados podem estar ausentes. Arquivos externos nunca são baixados.",
+    "Choose a supported file.": "Escolha um arquivo compatível.",
+    "Save the {from} file as {to}, then choose the new copy.": "Salve o arquivo {from} como {to} e escolha a nova cópia.",
+    "Could not combine the PDFs. Download them separately.": "Não foi possível combinar os PDFs. Baixe cada um separadamente.",
+    "Slide range": "Intervalo de slides",
+    "Fit each sheet to one page": "Ajustar cada planilha a uma página",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "O PDF pode incluir planilhas ocultas e dados fora das áreas de impressão. Confira antes de compartilhar.",
+    "Include speaker notes": "Incluir anotações do apresentador",
+    "Download and convert": "Baixar e converter",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "Use Wi-Fi se o seu plano de dados for limitado. Arquivos grandes exigem mais memória.",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "Na primeira conversão, o navegador baixa o LibreOffice e as fontes (cerca de 97 MB). Seu arquivo permanece neste dispositivo.",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "Guarde o original para manter os marcadores, links, formulários, anexos e assinaturas digitais.",
+    "Keep text and vectors on compatible pages": "Manter texto e vetores nas páginas compatíveis",
+    "Use JPEG for photos (lossy)": "Usar JPEG para fotos (com perdas)",
+    "Add searchable text to image pages with OCR": "Adicionar texto pesquisável às páginas de imagem com OCR",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "Páginas com texto original {vector} · Imagens {image} · OCR {ocr}",
+    "Use unique text keys. Quote boolean and null keys.": "Use chaves de texto únicas. Coloque as chaves booleanas e null entre aspas.",
+    "Merge a mapping or a list of mappings.": "Mescle um mapa ou uma lista de mapas.",
+    "Check the YAML version or tag.": "Confira a versão ou a tag YAML.",
+    "Numeric keys became strings.": "As chaves numéricas foram convertidas em texto.",
+    "Merged fields were expanded.": "Os campos mesclados foram expandidos.",
+    "YAML documents became an array.": "Os documentos YAML foram agrupados em um array.",
+    "Custom tags became object keys.": "As tags personalizadas viraram chaves de objeto.",
+    "YAML 1.1 rules applied.": "As regras do YAML 1.1 foram aplicadas.",
+    "Give feedback": "Dar minha opinião",
+    "How was your experience?": "Como foi sua experiência?",
+    "Rating": "Avaliação",
+    "{rating} out of 5": "{rating} de 5",
+    "Comment (optional)": "Comentário (opcional)",
+    "Please leave out names, contact details and private information.": "Não inclua nomes, dados de contato ou informações privadas.",
+    "Send feedback": "Enviar avaliação",
+    "Sending feedback…": "Enviando sua avaliação…",
+    "Thank you for your feedback!": "Agradecemos sua avaliação!",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "Escolha uma nota e limite o comentário a 500 caracteres.",
+    "We couldn’t send your feedback. Please try again.": "Não foi possível enviar sua avaliação. Tente novamente.",
+    "Handout · 2 slides per page, no notes": "Folheto · 2 slides por página, sem anotações",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "O envio de avaliações está temporariamente limitado. Cada rede pode enviar uma avaliação a cada 24 horas."
   }
 }

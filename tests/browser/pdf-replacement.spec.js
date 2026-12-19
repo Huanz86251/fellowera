@@ -3,6 +3,7 @@ import { unexpectedPdfRequests } from './pdf-reader-tool.js';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PDFDocument, PDFName, PDFString, StandardFonts } from 'pdf-lib';
+import { contentText, pageContentStreams } from '../../src/pdf/content-stream.js';
 import { firstSourceLine, originalParagraphPdf, originalTextPdf, paragraphDraft, rotatedParagraphDraft, rotatedSource,
   secondSourceLine } from '../pdf-replacement-fixture.mjs';
 import { clippedReplacementPdf, clippedReplacementText, clippedRunRect, clippedSourceText } from '../pdf-replacement-source-clip-fixture.mjs';
@@ -80,6 +81,8 @@ test('previews and exports manual formatting on one chosen line, then undoes it'
     await panel.locator('.replace-results button').first().click();
   };
   await locate();
+  await button(panel, 'Red').click();
+  await expect(panel.getByLabel('Text color')).toHaveValue('#ff0000');
   await button(panel, 'Bold').click();
   await button(panel, 'Italic').click();
   await panel.getByLabel('Font family').selectOption('sans');
@@ -95,14 +98,17 @@ test('previews and exports manual formatting on one chosen line, then undoes it'
   await expect(button(dialog, 'Confirm formatting')).toHaveCount(0);
   await button(dialog, 'Back to editing').click();
   await expect(button(panel, 'Bold')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(panel, 'Red')).toHaveAttribute('aria-pressed', 'true');
   await size.fill('٢١');
   await action.click();
   await expect(dialog).toContainText('Times-Roman · 18 pt');
   await expect(dialog).toContainText('Helvetica-BoldOblique · 21 pt');
+  await expect(dialog).toContainText('#FF0000');
   await button(dialog, 'Confirm formatting').click();
   await expect(button(page, 'Undo PDF edit')).toBeEnabled();
   const edited = await savedPdf(page);
   const copy = await PDFDocument.load(edited);
+  expect(contentText(pageContentStreams(copy.getPage(0)))).toContain('1 0 0 rg');
   expect(copy.getPage(0).getCropBox()).toEqual(sheet.getCropBox());
   const fonts = copy.getPage(0).node.Resources().lookup(PDFName.of('Font'));
   expect(fonts.entries().some(([, ref]) => copy.context.lookup(ref).get(PDFName.of('BaseFont')).toString() === '/Helvetica-BoldOblique')).toBe(true);
@@ -124,6 +130,27 @@ test('previews and exports manual formatting on one chosen line, then undoes it'
   expect(restored.getPage(0).getCropBox()).toEqual(sheet.getCropBox());
 });
 
+test('changes the color alone and reads the saved fill back from the downloaded PDF', async ({ page }) => {
+  test.setTimeout(75_000);
+  const panel = tool(page);
+  const dialog = page.getByRole('dialog', { name: 'Preview text formatting' });
+  const previewColor = async (bytes, color) => {
+    await open(page, bytes);
+    await chooseTool(page, 'Replace original text');
+    await find(page, 'Service continuity notice', 1);
+    await panel.getByLabel('Text color').fill(color);
+    await button(panel, 'Preview text formatting').click();
+    await expect(dialog).toContainText(color.toUpperCase(), { timeout: 15_000 });
+  };
+  await previewColor(await originalTextPdf(), '#246abc');
+  await expect(dialog).toContainText('#000000');
+  await button(dialog, 'Confirm formatting').click();
+  await expect(button(page, 'Undo PDF edit')).toBeEnabled();
+  await previewColor(await savedPdf(page), '#ab6219');
+  await expect(dialog).toContainText('#246ABC');
+  await expect(dialog.getByText('Helvetica-Bold · 23 pt')).toHaveCount(2);
+});
+
 test('keeps a pending style separate from wording edits and supports reset on narrow screens', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, await originalTextPdf());
@@ -133,12 +160,18 @@ test('keeps a pending style separate from wording edits and supports reset on na
   await find(page, 'Service continuity notice', 1);
   await button(panel, 'Format selected text').click();
   await expect(input(page)).toHaveValue('Service continuity notice');
+  await panel.getByLabel('Text color').fill('#246abc');
+  await expect(panel).toContainText('#246ABC');
   await button(panel, 'Italic').click();
   await panel.getByLabel('Font size (pt)').fill('19.5');
   await find(page, 'A17', 1);
   await expect(panel).toContainText('Italic · 19.5 pt');
   await button(panel, 'Resume text edit').click();
   await expect(panel.getByLabel('Font size (pt)')).toHaveValue('19.5');
+  await expect(panel.getByLabel('Text color')).toHaveValue('#246abc');
+  await button(panel, 'Original').click();
+  await expect(panel).not.toContainText('#246ABC');
+  await expect(button(panel, 'Italic')).toHaveAttribute('aria-pressed', 'true');
   expect(await panel.locator('.source-text-format').evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   await button(panel, 'Reset').click();
   await expect(input(page)).toBeEditable();

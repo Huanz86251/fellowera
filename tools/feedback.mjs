@@ -1,0 +1,161 @@
+const origin = 'https://fellowera.com';
+const bodyLimit = 4096;
+const encoder = new TextEncoder();
+
+// The deployed Worker is standalone. Tests keep these public IDs in sync with
+// the site, so a caller cannot submit a URL or document name as a tool label.
+const locales = new Set(`zh en zh-hant fr es-es es-ar pt-pt pt-br vi fil-ph ms-my ar de it ja ko hi id ru th tr nl pl
+  uk bn fa ur he sw ta`.split(/\s+/u));
+const tools = new Set(`home latex pdf latex-editor
+  add-image-to-pdf add-page-numbers-to-pdf add-pdf-bookmarks add-pdf-table-of-contents add-text-to-pdf
+  add-watermark-to-pdf attach-files-to-pdf batch-compress-pdf batch-replace-pdf-text compare-pdf compress-pdf
+  copy-pages-within-one-pdf create-pdf-booklet crop-pdf csv-to-excel csv-viewer delete-pdf-pages diagram-editor
+  edit-pdf-text excel-to-csv excel-to-pdf excel-viewer extract-images-from-pdf extract-pdf-attachments extract-pdf-pages
+  fill-pdf fill-pdf-from-spreadsheet flatten-pdf-annotations flatten-pdf-form-fields image-converter insert-pdf-pages
+  jpg-to-pdf json-diff json-formatter json-schema-generator json-validator json-viewer jsonl-viewer latex-citations
+  latex-pdf-appendix latex-templates latex-word-import latex-zip-to-pdf magnet-link-parser merge-pdf ocr-pdf
+  office-to-pdf organize-pdf pdf-bates-numbering pdf-document-title pdf-editor pdf-form-responses-to-excel
+  pdf-opening-view pdf-page-labels pdf-to-excel pdf-to-jpg pdf-to-pdfa pdf-to-png pdf-to-text pdf-to-word pdf-viewer
+  powerpoint-to-pdf protect-pdf redact-pdf remove-blank-pdf-pages remove-duplicate-pdf-pages remove-pdf-metadata
+  replace-image-in-pdf replace-pdf-pages resize-pdf-pages rotate-pdf search-pdf sign-pdf split-pdf split-pdf-spreads
+  straighten-pdf word-to-pdf yaml-json`.split(/\s+/u));
+
+function reply(status, retry) {
+  const headers = { 'Cache-Control': 'no-store' };
+  if (status === 405) headers.Allow = 'POST';
+  if (retry) headers['Retry-After'] = String(retry);
+  return new Response(null, { status, headers });
+}
+
+async function readSubmission(body) {
+  const reader = body.getReader();
+  const bytes = new Uint8Array(bodyLimit);
+  let count = 0;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      count += value.byteLength;
+      if (count > bodyLimit) {
+        await reader.cancel();
+        return;
+      }
+      bytes.set(value, count - value.byteLength);
+    }
+    const data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, count)));
+    if (!data || typeof data !== 'object' || Array.isArray(data) ||
+        Object.keys(data).some(key => !['rating', 'message', 'locale', 'tool'].includes(key))) return;
+    const { rating, message = '', locale, tool } = data;
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5 || !locales.has(locale) || !tools.has(tool) ||
+        typeof message !== 'string' || [...message].length > 500 ||
+        /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\ud800-\udfff]/u.test(message)) return;
+    return { rating, message: message.trim(), locale, tool };
+  } catch {
+    return;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+const hex = bytes => Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
+
+async function tagsFor(db, address) {
+  // Use the primary database clock at UTC rollover. Retain yesterday's key
+  // until even a rating sent at 23:59:59 has left the rolling 24-hour window.
+  const [, keys] = await db.batch([
+    db.prepare('INSERT OR IGNORE INTO feedback_keys VALUES (unixepoch() / 86400, ?)')
+      .bind(hex(crypto.getRandomValues(new Uint8Array(32)))),
+    db.prepare(`SELECT utc_day, secret FROM feedback_keys
+      WHERE utc_day BETWEEN unixepoch() / 86400 - 1 AND unixepoch() / 86400 ORDER BY utc_day DESC`),
+  ]);
+  const tags = await Promise.all(keys.results.map(async ({ secret }) => {
+    const key = await crypto.subtle.importKey('raw', encoder.encode(secret),
+      { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    return hex(await crypto.subtle.sign('HMAC', key, encoder.encode(address)));
+  }));
+  return { day: keys.results[0].utc_day, current: tags[0], previous: tags[1] ?? tags[0] };
+}
+
+// The 100th / 500th most recent reservations bound rolling global windows.
+// On a busy day a request only needs the expiry index and the two daily tags.
+const waitSeconds = `max(
+  coalesce((SELECT max(expires_at) FROM feedback_limits WHERE tag IN (?1, ?2)), 0),
+  coalesce((SELECT expires_at FROM feedback_limits WHERE expires_at > unixepoch() + 82800
+    ORDER BY expires_at DESC LIMIT 1 OFFSET 99) - 82800, 0),
+  coalesce((SELECT expires_at FROM feedback_limits ORDER BY expires_at DESC LIMIT 1 OFFSET 499), 0)
+) - unixepoch()`;
+
+const removeExpiredTags = 'DELETE FROM feedback_limits WHERE expires_at <= unixepoch()';
+
+async function save(db, address, { rating, message, locale, tool }) {
+  const { current, previous, day } = await tagsFor(db, address);
+  const reservation = crypto.randomUUID();
+  // D1 runs the batch in one transaction. Only this request's reservation
+  // may insert a rating. A failed insert rolls the reservation back too.
+  const [, , saved, blocked] = await db.batch([
+    db.prepare(removeExpiredTags),
+    db.prepare(`INSERT INTO feedback_limits (tag, expires_at, reservation)
+      SELECT ?1, unixepoch() + 86400, ?3 WHERE unixepoch() / 86400 = ?4 AND (${waitSeconds}) <= 0`)
+      .bind(current, previous, reservation, day),
+    db.prepare(`INSERT INTO feedback (rating, message, locale, tool)
+      SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM feedback_limits WHERE tag = ? AND reservation = ?)
+      RETURNING 1 AS saved`).bind(rating, message, locale, tool, current, reservation),
+    db.prepare(`SELECT ${waitSeconds} AS seconds
+      WHERE NOT EXISTS (SELECT 1 FROM feedback_limits WHERE tag = ?1 AND reservation = ?3)`)
+      .bind(current, previous, reservation),
+  ]);
+  if (saved.results[0]?.saved === 1) return reply(201);
+  const retry = blocked.results[0]?.seconds;
+  // If midnight fell between the two transactions, don't commit an old tag.
+  return retry > 0 ? reply(429, retry) : reply(503, 1);
+}
+
+export async function cleanupFeedback(env) {
+  const db = env.FEEDBACK_DB;
+  await db.batch([
+    db.prepare(removeExpiredTags),
+    db.prepare('DELETE FROM feedback_keys WHERE utc_day < unixepoch() / 86400 - 1'),
+    db.prepare('DELETE FROM feedback WHERE created_at <= unixepoch() - 7776000'),
+  ]);
+}
+
+export async function handleFeedback(request, env) {
+  if (request.method !== 'POST') return reply(405);
+  const { headers } = request;
+  const length = headers.get('Content-Length');
+  if (request.url !== origin + '/api/feedback' || headers.get('Origin') !== origin ||
+      (headers.has('Sec-Fetch-Site') && headers.get('Sec-Fetch-Site') !== 'same-origin') ||
+      !/^application\/json(?:\s*;\s*charset=utf-8)?$/iu.test(headers.get('Content-Type') ?? '') ||
+      headers.has('Content-Encoding') || !request.body ||
+      (length !== null && (!/^\d+$/u.test(length) || Number(length) > bodyLimit))) return reply(400);
+
+  // Cloudflare supplies this field. Never accept a forwarded chain, cookie,
+  // device ID or arbitrary IP supplied inside a request body.
+  const address = headers.get('CF-Connecting-IP');
+  if (!address || !/^[a-f0-9:.]{2,45}$/iu.test(address)) return reply(503, 60);
+  try {
+    const key = hex(await crypto.subtle.digest('SHA-256',
+      encoder.encode(Math.floor(Date.now() / 86400000) + ':' + address)));
+    if (!(await env.FEEDBACK_RATE_LIMIT.limit({ key })).success ||
+        !(await env.FEEDBACK_BURST_LIMIT.limit({ key: 'feedback' })).success) return reply(429, 60);
+    const submission = await readSubmission(request.body);
+    if (!submission) return reply(400);
+    return await save(env.FEEDBACK_DB, address, submission);
+  } catch {
+    // Do not include user input, D1 diagnostics or stack traces in responses or logs.
+    return reply(503, 60);
+  }
+}
+
+// Only the production build with an explicit isolated database uses this wrapper.
+export function withFeedback(site) {
+  return {
+    fetch(request, env, ctx) {
+      if (new URL(request.url).pathname === '/api/feedback') return handleFeedback(request, env);
+      return site.fetch(request, env, ctx);
+    },
+    async scheduled(_event, env) {
+      await cleanupFeedback(env);
+    },
+  };
+}

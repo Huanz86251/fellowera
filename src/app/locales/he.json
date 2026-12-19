@@ -491,14 +491,14 @@
     "office-to-pdf": [
       "המרת Office ל־PDF",
       "המירו קובצי Word, Excel או PowerPoint ל־PDF במכשיר שלכם ללא העלאה.",
-      "בחרו קובץ DOCX, XLSX או PPTX. בשימוש הראשון הדפדפן יוריד את ממיר LibreOffice.",
-      "הורידו את ה־PDF ובדקו את הגופנים, מעברי העמודים ורוחב הטבלאות."
+      "בוחרים קובץ אחד או יותר מסוג DOCX, XLSX, PPTX, ODT, ODS, ODP או RTF. בהמרה הראשונה יורדים כ־97 מ״ב.",
+      "בוחרים PDF או PDF/A-2b וממירים. אפשר להוריד כל קובץ בנפרד או בארכיון ZIP. אפשר גם לאחד קובצי PDF רגילים."
     ],
     "pdf-to-pdfa": [
       "המרת PDF ל־PDF/A-2b",
-      "צרו עותק לארכיון בתבנית PDF/A-2b שבו כל עמוד נשמר כתמונה.",
-      "בחרו קובץ PDF אחד. השתמשו ב־150 dpi לקובץ קטן יותר או ב־300 dpi לשמירת פרטים עדינים.",
-      "שמרו על המקור. בעותק לא יישמרו אפשרות החיפוש בטקסט, טפסים אינטראקטיביים וחתימות דיגיטליות."
+      "יצירת עותק PDF/A-2b. בעמודים תואמים יישמרו הטקסט והגרפיקה הווקטורית.",
+      "יתר העמודים יהפכו לתמונות. כדי לחפש בהן טקסט יש להפעיל OCR.",
+      "כדאי לשמור את המקור כדי לגשת לסימניות, לקישורים, לטפסים, לקבצים מצורפים ולחתימות דיגיטליות."
     ],
     "yaml-json": [
       "המרה בין YAML ל־JSON",
@@ -11537,6 +11537,42 @@
     "Conversion took too long. Try a smaller file.": "ההמרה נמשכה זמן רב מדי. כדאי לנסות קובץ קטן יותר.",
     "Loading converter…": "טוען את הממיר…",
     "Conversion complete.": "ההמרה הושלמה.",
-    "Some linked content may be missing. External files are never fetched.": "ייתכן שחלק מהתוכן המקושר יחסר. קבצים חיצוניים לעולם אינם נטענים."
+    "Some linked content may be missing. External files are never fetched.": "ייתכן שחלק מהתוכן המקושר יחסר. קבצים חיצוניים לעולם אינם נטענים.",
+    "Choose a supported file.": "יש לבחור קובץ נתמך.",
+    "Save the {from} file as {to}, then choose the new copy.": "יש לשמור את קובץ ה־{from} בתור {to} ולבחור את העותק החדש.",
+    "Could not combine the PDFs. Download them separately.": "לא ניתן היה לאחד את קובצי ה־PDF. יש להוריד אותם בנפרד.",
+    "Slide range": "טווח שקופיות",
+    "Fit each sheet to one page": "התאמת כל גיליון לעמוד אחד",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "ייתכן שייכללו גיליונות מוסתרים ונתונים מחוץ לאזורי ההדפסה. יש לבדוק את ה־PDF לפני השיתוף.",
+    "Include speaker notes": "כולל הערות דובר",
+    "Download and convert": "הורדה והמרה",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "כדאי להשתמש ב־Wi-Fi אם חבילת הגלישה מוגבלת. קבצים גדולים דורשים יותר זיכרון.",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "בהמרה הראשונה הדפדפן מוריד את LibreOffice ואת הגופנים (כ־97 MB). הקובץ נשאר במכשיר הזה.",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "כדאי לשמור את המקור כדי לגשת לסימניות, לקישורים, לטפסים, לקבצים מצורפים ולחתימות דיגיטליות.",
+    "Keep text and vectors on compatible pages": "שמירת טקסט וגרפיקה וקטורית בעמודים תואמים",
+    "Use JPEG for photos (lossy)": "שימוש ב־JPEG לתצלומים (עם אובדן איכות)",
+    "Add searchable text to image pages with OCR": "הוספת טקסט שניתן לחיפוש לעמודי תמונה בעזרת OCR",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "עמודים עם טקסט מקורי {vector} · תמונות {image} · OCR {ocr}",
+    "Use unique text keys. Quote boolean and null keys.": "יש להשתמש במפתחות טקסט ייחודיים. יש לתחום מפתחות בוליאניים ומפתחות null במירכאות.",
+    "Merge a mapping or a list of mappings.": "יש למזג מיפוי או רשימה של מיפויים.",
+    "Check the YAML version or tag.": "יש לבדוק את גרסת YAML או את התג.",
+    "Numeric keys became strings.": "מפתחות מספריים הומרו למחרוזות.",
+    "Merged fields were expanded.": "השדות שמוזגו הורחבו.",
+    "YAML documents became an array.": "מסמכי YAML אוגדו במערך.",
+    "Custom tags became object keys.": "תגים מותאמים אישית הומרו למפתחות של אובייקטים.",
+    "YAML 1.1 rules applied.": "הוחלו כללי YAML 1.1.",
+    "Give feedback": "מתן משוב",
+    "How was your experience?": "איך הייתה חוויית השימוש?",
+    "Rating": "דירוג",
+    "{rating} out of 5": "{rating} מתוך 5",
+    "Comment (optional)": "הערה (לא חובה)",
+    "Please leave out names, contact details and private information.": "נא לא לכלול שמות, פרטי קשר או מידע פרטי.",
+    "Send feedback": "שליחת משוב",
+    "Sending feedback…": "המשוב נשלח כעת…",
+    "Thank you for your feedback!": "תודה על המשוב!",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "יש לבחור דירוג ולהגביל את ההערה ל־500 תווים.",
+    "We couldn’t send your feedback. Please try again.": "שליחת המשוב נכשלה. נא לנסות שוב.",
+    "Handout · 2 slides per page, no notes": "דף לחלוקה · 2 שקופיות בעמוד, ללא הערות",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "שליחת המשוב מוגבלת זמנית. אפשר לשלוח דירוג אחד בלבד מכל רשת בתוך 24 שעות."
   }
 }

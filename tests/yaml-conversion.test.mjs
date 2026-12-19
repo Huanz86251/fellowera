@@ -37,11 +37,15 @@ test('YAML output keeps tricky keys and values as text without invoking special 
   }
 });
 
-test('syntax and conflicting or non-string keys are reported at a useful source position', () => {
+test('syntax and conflicting or unsupported keys are reported at a useful source position', () => {
   for (const [convert, source, issue, line] of [
     [json, 'x: a\nx: a', 'yaml-key', 2],
     [json, 'x: ok\n- true', 'yaml-syntax', 2],
-    [json, 'x: ok\n1: number', 'yaml-key', 2],
+    [json, '200: ok\n"200": duplicate', 'yaml-key', 2],
+    [json, 'x: ok\n---\na: first\na: duplicate', 'yaml-key', 4],
+    [json, '<<: {first: a}\n<<: {second: b}', 'yaml-key', 2],
+    [json, 'x: ok\n<<: [a]', 'yaml-merge', 2],
+    [json, 'x: &x ok\n---\ncopy: *x', 'yaml-alias', 3],
     [json, 'true: boolean', 'yaml-key', 1],
     [json, '? [1, 2]\n: value', 'yaml-key', 1],
     [yaml, '{"foo": 1,\n "foo": 2}', 'yaml-key', 2],
@@ -52,9 +56,61 @@ test('syntax and conflicting or non-string keys are reported at a useful source 
   }
 });
 
+test('OpenAPI response codes and large numeric keys become exact strings with one notice', () => {
+  const notes = new Set();
+  const result = convertYamlJson('responses:\n  200: {description: OK}\n  404: missing\n9007199254740993123: "0042"', 'yaml', notes);
+  assert.deepEqual(JSON.parse(result), { responses: { 200: { description: 'OK' }, 404: 'missing' }, '9007199254740993123': '0042' });
+  assert.deepEqual([...notes], ['keys']);
+});
+
+test('Compose merges respect source priority, explicit overrides, literal << and inert property names', () => {
+  const input = 'x-base: &base {restart: always, mode: first, __proto__: original}\n' +
+    'x-common: &common {restart: never, mode: second, port: 1111}\n' +
+    'services:\n  api:\n    port: 8080\n    <<: [*base, *common]\n    image: alpine\n    restart: no\n' +
+    '  worker: {<<: *common, name: "batch"}\nmessage: {"<<": literal}\n';
+  const notes = new Set();
+  const result = JSON.parse(convertYamlJson(input, 'yaml', notes));
+  assert.deepEqual(result.services.api, { port: 8080, image: 'alpine', restart: 'no', mode: 'first', ['__proto__']: 'original' });
+  assert.deepEqual(result.services.worker, { ...result['x-common'], name: 'batch' });
+  assert.deepEqual(result.message, { '<<': 'literal' });
+  assert.deepEqual([...notes], ['merge']);
+});
+
+test('Kubernetes documents keep their order and independent anchor scopes', () => {
+  const input = 'kind: Service\nname: &id web\nref: *id\n...\n---\nkind: Deployment\nname: &id app\nref: *id\n';
+  const notes = new Set();
+  assert.deepEqual(JSON.parse(convertYamlJson(input, 'yaml', notes)), [
+    { kind: 'Service', name: 'web', ref: 'web' }, { kind: 'Deployment', name: 'app', ref: 'app' },
+  ]);
+  assert.deepEqual([...notes], ['documents']);
+  assert.deepEqual(JSON.parse(json('---\n---\nfalse\n---\n42')), [null, false, 42]);
+  assert.equal(JSON.parse(json('---\n42\n...')), 42);
+});
+
+test('custom tags remain data across scalar, sequence, mapping and nested CloudFormation references', () => {
+  const input = 'name: !Ref Env\npath: !Join ["/", [!Ref Bucket, "files"]]\n' +
+    'config: !Settings {code: !Name 0001, live: true}\n';
+  const notes = new Set();
+  const result = convertYamlJson(input, 'yaml', notes);
+  assert.deepEqual(JSON.parse(result), {
+    name: { '!Ref': 'Env' }, path: { '!Join': ['/', [{ '!Ref': 'Bucket' }, 'files']] },
+    config: { '!Settings': { code: { '!Name': '0001' }, live: true } },
+  });
+  assert.deepEqual([...notes], ['tags']);
+  assert.deepEqual(readYaml(yaml(result)), JSON.parse(result));
+  assert.deepEqual(JSON.parse(json('%TAG !ns! tag:example.org,2026:\n---\n!ns!item hello')), { 'tag:example.org,2026:item': 'hello' });
+});
+
+test('YAML 1.1 directives opt in to legacy numbers and booleans without changing ordinary Actions workflows', () => {
+  const notes = new Set();
+  const result = convertYamlJson('%YAML 1.1\n---\n[yes, off, 0123, -0b11, +0xFA, 1_000, 1:03, -1:20.123456789012345678, 2024-01-01]', 'yaml', notes);
+  assert.equal(result.replace(/\s/gu, ''), '[true,false,83,-3,250,1000,63,-80.123456789012345678,"2024-01-01"]');
+  assert.deepEqual([...notes], ['legacy']);
+  assert.deepEqual(JSON.parse(json('on: {push: {branches: [main]}}\nflag: off')), { on: { push: { branches: ['main'] } }, flag: 'off' });
+});
+
 test('unsupported data cannot be silently reinterpreted', () => {
-  for (const source of ['a: !custom x', '!!timestamp 2020-01-01', 'x: 1\n---\nx: 2',
-    '%YAML 1.1\n---\nfeature: off', 'base: &a {x: 1}\nx: {<<: *a}']) {
+  for (const source of ['!!timestamp 2020-01-01', '!!int hello', '%YAML 1.3\n---\na: 1']) {
     assert.throws(() => json(source), { issue: 'yaml-unsupported' });
   }
   for (const source of ['-.Inf', '.NaN', '+.inf']) assert.throws(() => json(source), { issue: 'yaml-number' });
@@ -63,6 +119,9 @@ test('unsupported data cannot be silently reinterpreted', () => {
 });
 
 test('size, expansion and depth limits stop conversion rather than truncate content', () => {
+  const repeated = 'defaults: &d {' + Array.from({ length: 200 }, (_, i) => 'f' + i + ': value').join(', ') +
+    '}\nservice: {<<: [' + '*d, '.repeat(600) + ']}';
+  assert.throws(() => json(repeated), { issue: 'export-size' });
   const aliases = ['v0: &v0 [0, 1]'];
   for (let i = 1; i < 22; i++) aliases.push('v' + i + ': &v' + i + ' [*v' + (i - 1) + ', *v' + (i - 1) + ']');
   assert.throws(() => json(aliases.join('\n')), { issue: 'export-size' });

@@ -32,6 +32,7 @@ function FormatSummary({ style }) {
     style.weight && (style.weight === 'bold' ? t('粗体', 'Bold') : t('常规', 'Regular')),
     style.shape && (style.shape === 'italic' ? t('斜体', 'Italic') : t('正体', 'Upright')),
     style.size && style.size + ' pt',
+    style.color?.toUpperCase(),
   ];
   return <bdi>{features.filter(Boolean).join(' · ')}</bdi>;
 }
@@ -78,6 +79,20 @@ function SourceTextFormat({ style, update, originalSize, size, invalid }) {
       </label>
     </div>
     {invalid && <p role="alert" className="error-text">{t('字号', 'Font size')} · <bdi>6–48 pt</bdi></p>}
+    <div className="source-format-color">
+      <label className="source-color-picker">
+        <span>{t('文字颜色', 'Text color')}</span>
+        <input type="color" value={style?.color ?? '#000000'} onChange={(event) => set('color', event.target.value)} />
+      </label>
+      {[[t('黑色', 'Black'), '#000000'], [t('红色', 'Red'), '#ff0000'], [t('蓝色', 'Blue'), '#1556c0']].map(([name, color]) =>
+        <button type="button" key={color} aria-label={name} title={name} aria-pressed={style?.color === color}
+          onClick={() => set('color', style?.color === color ? '' : color)}>
+          <span className="source-color-sample" style={{ backgroundColor: color }} />
+        </button>)}
+      <button type="button" className="source-color-original" aria-pressed={!style?.color}
+        onClick={() => set('color', '')}>{t('原设置', 'Original')}</button>
+      {style?.color && <bdi dir="ltr">{style.color.toUpperCase()}</bdi>}
+    </div>
   </section>;
 }
 

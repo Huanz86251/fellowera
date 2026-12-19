@@ -17,11 +17,12 @@ function problemText(issue, t) {
   switch (issue) {
     case 'json-syntax': return t('请检查此处的 JSON 语法。', 'Check the JSON syntax at this position.');
     case 'yaml-syntax': return t('请检查 YAML 语法与缩进。', 'Check the YAML syntax and indentation.');
-    case 'yaml-key': return t('请使用不重复的文本键。数字键请用引号括起。', 'Use unique text keys. Quote numeric keys.');
+    case 'yaml-key': return t('请使用不重复的文本键。布尔值和 null 用作键时请加引号。',
+      'Use unique text keys. Quote boolean and null keys.');
     case 'yaml-alias': return t('别名必须指向之前已定义的完整值。', 'An alias must refer to a completed value above it.');
     case 'yaml-number': return t('JSON 不支持无穷大或 NaN。', 'JSON cannot represent infinity or NaN.');
-    case 'yaml-unsupported': return t('请使用单个 YAML 1.2 文档，不含自定义标签或合并键。',
-      'Use one YAML 1.2 document without custom tags or merge keys.');
+    case 'yaml-merge': return t('只能合并映射或映射列表。', 'Merge a mapping or a list of mappings.');
+    case 'yaml-unsupported': return t('请检查 YAML 版本或标签。', 'Check the YAML version or tag.');
     case 'export-size': return t('请缩小输入或减少嵌套。输入上限为 2 MiB。', 'Reduce the input size or nesting. Input limit 2 MiB.');
     case 'export-unpaired-surrogate':
     case 'json-intake-encoding': return t('请使用有效的 UTF-8 文本。', 'Use valid UTF-8 text.');
@@ -31,12 +32,29 @@ function problemText(issue, t) {
   }
 }
 
+function conversionNote(note, t) {
+  switch (note) {
+    case 'keys': return t('数字键已转为字符串。', 'Numeric keys became strings.');
+    case 'merge': return t('已展开合并字段。', 'Merged fields were expanded.');
+    case 'documents': return t('多个 YAML 文档已转为数组。', 'YAML documents became an array.');
+    case 'tags': return t('自定义标签已转为对象的键。', 'Custom tags became object keys.');
+    case 'legacy': return t('已应用 YAML 1.1 规则。', 'YAML 1.1 rules applied.');
+  }
+}
+
+function linkedDirection() {
+  if (typeof window === 'undefined') return;
+  if (window.location.hash === '#json-to-yaml') return 'json';
+  if (window.location.hash === '#yaml-to-json') return 'yaml';
+}
+
 export default function YamlConverter() {
   const { t, locale, formatNumber } = useLanguage();
-  const [from, setFrom] = useState('yaml');
+  const [from, setFrom] = useState(() => linkedDirection() ?? 'yaml');
   const [source, setSource] = useState('');
   const [filename, setFilename] = useState('');
   const [output, setOutput] = useState('');
+  const [notes, setNotes] = useState([]);
   const [failure, setFailure] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -58,6 +76,7 @@ export default function YamlConverter() {
     stop();
     setFailure(null);
     setOutput('');
+    setNotes([]);
     setNotice('');
   }
   function replace(text, type, file = '') {
@@ -66,6 +85,17 @@ export default function YamlConverter() {
     setFilename(file);
     setFrom(type);
   }
+  useEffect(() => {
+    function followDirection() {
+      const direction = linkedDirection();
+      if (!direction || direction === from) return;
+      reset();
+      setFrom(direction);
+    }
+    window.addEventListener('hashchange', followDirection);
+    return () => window.removeEventListener('hashchange', followDirection);
+  }, [from]);
+
   async function open(files) {
     const file = files[0];
     if (!file) return;
@@ -96,8 +126,10 @@ export default function YamlConverter() {
       const finish = (result) => {
         if (task.current !== controller) return;
         stop();
-        if (result.output) setOutput(result.output);
-        else setFailure(result);
+        if (result.output) {
+          setOutput(result.output);
+          setNotes(result.notices);
+        } else setFailure(result);
       };
       const timer = setTimeout(() => finish({ issue: 'export-size' }), 30_000);
       const controller = new AbortController();
@@ -184,7 +216,12 @@ export default function YamlConverter() {
             {t('将结果作为输入', 'Use result as input')}
           </Button>}
         </div>
-        <span role="status">{notice || (output && sizeLabel(new Blob([output]).size, locale))}</span>
+        <div role="status">
+          {notice || (output && sizeLabel(new Blob([output]).size, locale))}
+          {notes.length > 0 && <ul className="yaml-notes">
+            {notes.map(note => <li key={note}>{conversionNote(note, t)}</li>)}
+          </ul>}
+        </div>
       </div>
     </div>
   </form>;

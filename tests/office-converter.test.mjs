@@ -57,11 +57,14 @@ test('the static release isolates only Office pages and restricts worker connect
   const stage = join(root, 'stage');
   await mkdir(join(dist, 'latex'), { recursive: true });
   await writeFile(join(dist, 'latex/index.html'), '<meta name="strata-collaboration" content="local-only">editor');
-  for (const file of ['index.html', 'office-to-pdf-en.html', 'robots.txt']) await writeFile(join(dist, file), file);
+  const focusedPages = ['word-to-pdf-en.html', 'excel-to-pdf-en.html', 'powerpoint-to-pdf-en.html'];
+  for (const file of ['index.html', 'office-to-pdf-en.html', ...focusedPages, 'robots.txt']) await writeFile(join(dist, file), file);
   await prepareCloudflareRelease(dist, stage, 'public-tex-runtime');
   const headers = await readFile(join(stage, 'assets/_headers'), 'utf8');
-  assert.equal(headers.match(/Cross-Origin-Opener-Policy/g)?.length, 1);
-  assert.ok(headers.includes('/office-to-pdf*.html\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n'));
+  assert.equal(headers.match(/Cross-Origin-Opener-Policy/g)?.length, 4);
+  for (const route of ['office-to-pdf*.html', ...focusedPages]) {
+    assert.ok(headers.includes('/' + route + '\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n'), route);
+  }
   assert.ok(headers.includes(officeRoot + '*\n  Cross-Origin-Embedder-Policy: require-corp'));
   assert.ok(headers.includes("worker-src 'self'; connect-src blob:\n"));
   assert.doesNotMatch(headers, /'unsafe-eval'/);

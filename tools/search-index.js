@@ -10,7 +10,7 @@ const workspaces = new Set(['pdf-editor', 'diagram-editor', 'excel-viewer', 'jso
 // an English-only copy edit never refreshes every translation.
 const initialCopy = '2026-12-16';
 const workflowUpdated = {
-  home: '2026-12-17',
+  home: '2026-12-19',
   'pdf-editor': '2026-12-17',
   'diagram-editor': '2026-12-17',
   'excel-viewer': '2026-12-17',
@@ -69,11 +69,14 @@ export function isWorkspaceEntry(id) {
   return !id || workspaces.has(id);
 }
 
-// These converters remain available in the directory while their guides are in progress.
-const awaitingGuides = new Set(['office-to-pdf', 'pdf-to-pdfa', 'yaml-json']);
+// Keep the current public search cohort stable. A full tutorial is useful
+// inside the product even while its URL is excluded from external search.
+const internalConverters = new Set([
+  'office-to-pdf', 'word-to-pdf', 'excel-to-pdf', 'powerpoint-to-pdf', 'pdf-to-pdfa', 'yaml-json',
+]);
 
 export function isIndexableTool(id, language) {
-  if (awaitingGuides.has(id)) return false;
+  if (internalConverters.has(id)) return false;
   return isWorkspaceEntry(id) || language === defaultWebLocale ||
     Boolean(localized[language]?.[id] || additionalLocales[id]?.includes(language));
 }

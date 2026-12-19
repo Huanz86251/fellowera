@@ -491,14 +491,14 @@
     "office-to-pdf": [
       "Office से PDF",
       "Word, Excel या PowerPoint फ़ाइल को अपलोड किए बिना अपने डिवाइस पर PDF में बदलें।",
-      "DOCX, XLSX या PPTX फ़ाइल चुनें। पहली बार ब्राउज़र LibreOffice कन्वर्टर डाउनलोड करेगा।",
-      "PDF डाउनलोड करें और फ़ॉन्ट, पेज ब्रेक और तालिकाओं की चौड़ाई जाँचें।"
+      "एक या अधिक DOCX, XLSX, PPTX, ODT, ODS, ODP या RTF फ़ाइलें चुनें। पहली बार बदलने पर लगभग 97 MB डाउनलोड होगा।",
+      "PDF या PDF/A-2b चुनें और फ़ाइलें बदलें। हर फ़ाइल अलग या एक ZIP में डाउनलोड करें। आप सामान्य PDF को जोड़ भी सकते हैं।"
     ],
     "pdf-to-pdfa": [
       "PDF से PDF/A-2b",
-      "संग्रह के लिए PDF/A-2b कॉपी बनाएँ जिसमें हर पेज एक इमेज के रूप में सहेजा जाता है।",
-      "एक PDF चुनें। छोटी फ़ाइल के लिए 150 dpi और अधिक बारीकी के लिए 300 dpi चुनें।",
-      "मूल फ़ाइल रखें। कॉपी में टेक्स्ट खोजने की सुविधा, इंटरैक्टिव फ़ॉर्म और डिजिटल हस्ताक्षर नहीं रहेंगे।"
+      "PDF/A-2b कॉपी बनाएँ। संगत पेजों का टेक्स्ट और वेक्टर ग्राफ़िक्स बने रहते हैं।",
+      "बाकी पेज इमेज में बदल जाते हैं। इनमें टेक्स्ट खोजने के लिए OCR चालू करें।",
+      "बुकमार्क, लिंक, फ़ॉर्म, अटैचमेंट और डिजिटल हस्ताक्षर के लिए मूल फ़ाइल रखें।"
     ],
     "yaml-json": [
       "YAML ↔ JSON कन्वर्टर",
@@ -11547,6 +11547,42 @@
     "Conversion took too long. Try a smaller file.": "कन्वर्ट करने में बहुत ज़्यादा समय लगा। छोटी फ़ाइल आज़माएँ।",
     "Loading converter…": "कन्वर्टर लोड हो रहा है…",
     "Conversion complete.": "कन्वर्ज़न पूरा हुआ।",
-    "Some linked content may be missing. External files are never fetched.": "लिंक किया गया कुछ कॉन्टेंट गायब हो सकता है। बाहरी फ़ाइलें कभी डाउनलोड नहीं की जातीं।"
+    "Some linked content may be missing. External files are never fetched.": "लिंक किया गया कुछ कॉन्टेंट गायब हो सकता है। बाहरी फ़ाइलें कभी डाउनलोड नहीं की जातीं।",
+    "Choose a supported file.": "कोई समर्थित फ़ाइल चुनें।",
+    "Save the {from} file as {to}, then choose the new copy.": "{from} फ़ाइल को {to} के रूप में सहेजें, फिर नई कॉपी चुनें।",
+    "Could not combine the PDFs. Download them separately.": "PDF को जोड़ा नहीं जा सका। इन्हें अलग-अलग डाउनलोड करें।",
+    "Slide range": "स्लाइड की सीमा",
+    "Fit each sheet to one page": "हर शीट को एक पेज पर फ़िट करें",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "छिपी हुई शीट और प्रिंट क्षेत्र के बाहर का डेटा भी शामिल हो सकता है। शेयर करने से पहले PDF जाँच लें।",
+    "Include speaker notes": "वक्ता के नोट शामिल करें",
+    "Download and convert": "डाउनलोड करके बदलें",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "अगर डेटा सीमित है, तो Wi-Fi इस्तेमाल करें। बड़ी फ़ाइलों के लिए ज़्यादा मेमोरी चाहिए।",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "पहली बार कन्वर्ट करते समय ब्राउज़र LibreOffice और फ़ॉन्ट (लगभग 97 MB) डाउनलोड करता है। आपकी फ़ाइल इसी डिवाइस पर रहती है।",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "बुकमार्क, लिंक, फ़ॉर्म, अटैचमेंट और डिजिटल हस्ताक्षर के लिए मूल फ़ाइल रखें।",
+    "Keep text and vectors on compatible pages": "संगत पेजों पर टेक्स्ट और वेक्टर बनाए रखें",
+    "Use JPEG for photos (lossy)": "फ़ोटो के लिए JPEG इस्तेमाल करें (गुणवत्ता घटती है)",
+    "Add searchable text to image pages with OCR": "OCR से इमेज वाले पेजों में खोजने योग्य टेक्स्ट जोड़ें",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "मूल टेक्स्ट वाले पेज {vector} · इमेज {image} · OCR {ocr}",
+    "Use unique text keys. Quote boolean and null keys.": "अलग-अलग टेक्स्ट कुंजियाँ इस्तेमाल करें। बूलियन और null कुंजियों को उद्धरण चिह्नों में रखें।",
+    "Merge a mapping or a list of mappings.": "एक मैपिंग या मैपिंग की सूची मर्ज करें।",
+    "Check the YAML version or tag.": "YAML का वर्शन या टैग जाँचें।",
+    "Numeric keys became strings.": "संख्यात्मक कुंजियों को स्ट्रिंग में बदला गया।",
+    "Merged fields were expanded.": "मर्ज किए गए फ़ील्ड का विस्तार किया गया।",
+    "YAML documents became an array.": "YAML दस्तावेज़ों को एक ऐरे में रखा गया।",
+    "Custom tags became object keys.": "कस्टम टैग को ऑब्जेक्ट की कुंजियों में बदला गया।",
+    "YAML 1.1 rules applied.": "YAML 1.1 के नियम लागू किए गए।",
+    "Give feedback": "राय दें",
+    "How was your experience?": "आपका अनुभव कैसा रहा?",
+    "Rating": "रेटिंग",
+    "{rating} out of 5": "5 में से {rating}",
+    "Comment (optional)": "टिप्पणी (वैकल्पिक)",
+    "Please leave out names, contact details and private information.": "कृपया नाम, संपर्क विवरण या निजी जानकारी शामिल न करें।",
+    "Send feedback": "राय भेजें",
+    "Sending feedback…": "राय भेजी जा रही है…",
+    "Thank you for your feedback!": "आपकी राय के लिए धन्यवाद!",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "रेटिंग चुनें और टिप्पणी 500 अक्षरों तक सीमित रखें।",
+    "We couldn’t send your feedback. Please try again.": "आपकी राय नहीं भेजी जा सकी। कृपया फिर से कोशिश करें।",
+    "Handout · 2 slides per page, no notes": "हैंडआउट · हर पेज पर 2 स्लाइड, बिना नोट के",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "फ़िलहाल राय भेजने की सीमा तय है। हर नेटवर्क से 24 घंटे में सिर्फ़ एक रेटिंग भेजी जा सकती है।"
   }
 }

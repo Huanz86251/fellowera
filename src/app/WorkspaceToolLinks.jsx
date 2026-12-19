@@ -4,9 +4,9 @@ import { useLanguage } from '../shared/locale.jsx';
 import { converterAnchor, directoryHeadingId, toolGroupHeadingId } from './tool-pages.js';
 import { latexWorkbenchHref, toolHref } from './web-locales.js';
 
-const jsonTools = ['json-viewer', 'jsonl-viewer', 'json-formatter', 'json-validator', 'json-schema-generator', 'json-diff'];
-const featuredPdfTools = ['pdf-editor', 'fill-pdf', 'merge-pdf', 'split-pdf', 'compress-pdf', 'ocr-pdf', 'pdf-to-word', 'pdf-to-excel', 'pdf-to-png', 'pdf-to-jpg'];
-const featuredWorksheetTools = ['excel-viewer', 'csv-viewer', 'csv-to-excel', 'excel-to-csv'];
+const jsonTools = ['json-viewer', 'jsonl-viewer', 'json-formatter', 'json-validator', 'json-schema-generator', 'json-diff', 'yaml-json'];
+const featuredPdfTools = ['pdf-editor', 'fill-pdf', 'merge-pdf', 'split-pdf', 'compress-pdf', 'ocr-pdf', 'pdf-to-word', 'pdf-to-excel', 'pdf-to-png', 'pdf-to-jpg', 'office-to-pdf', 'pdf-to-pdfa'];
+const featuredWorksheetTools = ['excel-viewer', 'csv-viewer', 'csv-to-excel', 'excel-to-csv', 'office-to-pdf'];
 
 function ToolMenu({ className, panelClass, name, children }) {
   return <details className={className} onBlur={(event) => {

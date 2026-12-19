@@ -491,14 +491,14 @@
     "office-to-pdf": [
       "Da Office a PDF",
       "Converti file di Word, Excel o PowerPoint in PDF sul tuo dispositivo senza caricarli online.",
-      "Scegli un file DOCX, XLSX o PPTX. Al primo utilizzo il browser scarica il convertitore di LibreOffice.",
-      "Scarica il PDF e controlla i caratteri, le interruzioni di pagina e la larghezza delle tabelle."
+      "Scegli uno o più file DOCX, XLSX, PPTX, ODT, ODS, ODP o RTF. La prima conversione scarica circa 97 MB.",
+      "Seleziona PDF o PDF/A-2b e avvia la conversione. Scarica i file singolarmente o in uno ZIP. Puoi anche unire i PDF standard."
     ],
     "pdf-to-pdfa": [
       "Da PDF a PDF/A-2b",
-      "Crea una copia di archiviazione PDF/A-2b salvando ogni pagina come immagine.",
-      "Scegli un PDF. Usa 150 dpi per una copia più leggera o 300 dpi per conservare più dettagli.",
-      "Conserva l’originale. La copia perde la ricerca nel testo, i moduli interattivi e le firme digitali."
+      "Crea una copia PDF/A-2b. Le pagine compatibili mantengono il testo e la grafica vettoriale.",
+      "Le altre pagine diventano immagini. Attiva l’OCR per cercare il testo al loro interno.",
+      "Conserva l’originale per i segnalibri, i link, i moduli, gli allegati e le firme digitali."
     ],
     "yaml-json": [
       "Convertitore YAML ↔ JSON",
@@ -11553,6 +11553,42 @@
     "Conversion took too long. Try a smaller file.": "La conversione ha richiesto troppo tempo. Prova con un file più piccolo.",
     "Loading converter…": "Caricamento del convertitore…",
     "Conversion complete.": "Conversione completata.",
-    "Some linked content may be missing. External files are never fetched.": "Alcuni contenuti collegati potrebbero mancare. I file esterni non vengono mai scaricati."
+    "Some linked content may be missing. External files are never fetched.": "Alcuni contenuti collegati potrebbero mancare. I file esterni non vengono mai scaricati.",
+    "Choose a supported file.": "Scegli un file supportato.",
+    "Save the {from} file as {to}, then choose the new copy.": "Salva il file {from} come {to}, poi scegli la nuova copia.",
+    "Could not combine the PDFs. Download them separately.": "Impossibile unire i PDF. Scaricali separatamente.",
+    "Slide range": "Intervallo di diapositive",
+    "Fit each sheet to one page": "Adatta ogni foglio a una pagina",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "Il PDF potrebbe includere fogli nascosti e dati fuori dalle aree di stampa. Controllalo prima di condividerlo.",
+    "Include speaker notes": "Includi note del relatore",
+    "Download and convert": "Scarica e converti",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "Usa il Wi-Fi se hai pochi dati a disposizione. I file grandi richiedono più memoria.",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "Alla prima conversione verranno scaricati LibreOffice e i caratteri (circa 97 MB). Il file resta su questo dispositivo.",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "Conserva l’originale per i segnalibri, i link, i moduli, gli allegati e le firme digitali.",
+    "Keep text and vectors on compatible pages": "Mantieni testo e vettori nelle pagine compatibili",
+    "Use JPEG for photos (lossy)": "Usa JPEG per le foto (con perdita di qualità)",
+    "Add searchable text to image pages with OCR": "Aggiungi testo ricercabile alle pagine immagine con l’OCR",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "Pagine con testo originale {vector} · Immagini {image} · OCR {ocr}",
+    "Use unique text keys. Quote boolean and null keys.": "Usa chiavi di testo univoche. Racchiudi tra virgolette le chiavi booleane e null.",
+    "Merge a mapping or a list of mappings.": "Unisci una mappa o un elenco di mappe.",
+    "Check the YAML version or tag.": "Controlla la versione o il tag YAML.",
+    "Numeric keys became strings.": "Le chiavi numeriche sono state convertite in stringhe.",
+    "Merged fields were expanded.": "I campi uniti sono stati espansi.",
+    "YAML documents became an array.": "I documenti YAML sono stati raggruppati in un array.",
+    "Custom tags became object keys.": "I tag personalizzati sono diventati chiavi di oggetto.",
+    "YAML 1.1 rules applied.": "Sono state applicate le regole di YAML 1.1.",
+    "Give feedback": "Lascia un parere",
+    "How was your experience?": "Com’è stata la tua esperienza?",
+    "Rating": "Valutazione",
+    "{rating} out of 5": "{rating} su 5",
+    "Comment (optional)": "Commento (facoltativo)",
+    "Please leave out names, contact details and private information.": "Non includere nomi, recapiti o informazioni private.",
+    "Send feedback": "Invia il tuo parere",
+    "Sending feedback…": "Invio del tuo parere…",
+    "Thank you for your feedback!": "Grazie per il tuo parere!",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "Scegli una valutazione e limita il commento a 500 caratteri.",
+    "We couldn’t send your feedback. Please try again.": "Non è stato possibile inviare il tuo parere. Riprova.",
+    "Handout · 2 slides per page, no notes": "Stampato · 2 diapositive per pagina, senza note",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "L’invio di pareri è temporaneamente limitato. Ogni rete può inviare una sola valutazione ogni 24 ore."
   }
 }

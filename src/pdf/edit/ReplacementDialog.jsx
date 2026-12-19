@@ -44,8 +44,12 @@ export function ReplacementDialog({ choice, source, encrypted, pages, loadSource
     {formatting && <section className="pdf-format-proof" aria-label={t('文字与字体', 'Text and typeface')}>
       <p dir="auto">{choice.old}</p>
       <dl className="replacement-text-preview">
-        <div><dt>{t('原字体', 'Original typeface')}</dt><dd><bdi>{formatting.before.font}</bdi> · <bdi>{formatNumber(formatting.before.size)} pt</bdi></dd></div>
-        <div><dt>{t('预览字体', 'Preview typeface')}</dt><dd><bdi>{formatting.after.font}</bdi> · <bdi>{formatNumber(formatting.after.size)} pt</bdi></dd></div>
+        {[[t('原字体', 'Original typeface'), formatting.before], [t('预览字体', 'Preview typeface'), formatting.after]].map(([label, style]) =>
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd><bdi>{style.font}</bdi> · <bdi>{formatNumber(style.size)} pt</bdi></dd>
+            {style.color && <dd>{t('文字颜色', 'Text color')} <span className="source-color-sample" style={{ backgroundColor: style.color }} /> <bdi dir="ltr">{style.color.toUpperCase()}</bdi></dd>}
+          </div>)}
       </dl>
     </section>}
     {!candidate && !error && <Loader>{t('正在本机生成并核对页面…', 'Preparing and checking the page on this device…')}</Loader>}

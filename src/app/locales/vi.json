@@ -491,14 +491,14 @@
     "office-to-pdf": [
       "Chuyển Office sang PDF",
       "Chuyển tệp Word, Excel hoặc PowerPoint sang PDF ngay trên thiết bị mà không cần tải tệp lên.",
-      "Chọn tệp DOCX, XLSX hoặc PPTX. Lần đầu sử dụng, trình duyệt sẽ tải bộ chuyển đổi LibreOffice.",
-      "Tải PDF xuống và kiểm tra phông chữ, dấu ngắt trang và chiều rộng bảng."
+      "Chọn một hoặc nhiều tệp DOCX, XLSX, PPTX, ODT, ODS, ODP hoặc RTF. Lần chuyển đổi đầu tiên sẽ tải xuống khoảng 97 MB.",
+      "Chọn PDF hoặc PDF/A-2b rồi chuyển đổi. Tải từng tệp hoặc một tệp ZIP. Bạn cũng có thể ghép các tệp PDF thông thường."
     ],
     "pdf-to-pdfa": [
       "Chuyển PDF sang PDF/A-2b",
-      "Tạo bản lưu trữ PDF/A-2b với từng trang được lưu dưới dạng ảnh.",
-      "Chọn một tệp PDF. Dùng 150 dpi để giảm dung lượng hoặc 300 dpi để giữ nhiều chi tiết hơn.",
-      "Giữ lại bản gốc. Bản sao không hỗ trợ tìm kiếm văn bản, biểu mẫu tương tác hay chữ ký số."
+      "Tạo bản sao PDF/A-2b. Các trang tương thích giữ nguyên văn bản và đồ họa vector.",
+      "Các trang còn lại được chuyển thành ảnh. Bật OCR để tìm kiếm văn bản trong ảnh.",
+      "Hãy giữ bản gốc để dùng dấu trang, liên kết, biểu mẫu, tệp đính kèm và chữ ký số."
     ],
     "yaml-json": [
       "Chuyển đổi YAML ↔ JSON",
@@ -11541,6 +11541,42 @@
     "Conversion took too long. Try a smaller file.": "Quá trình chuyển đổi mất quá nhiều thời gian. Hãy thử một tệp nhỏ hơn.",
     "Loading converter…": "Đang tải công cụ chuyển đổi…",
     "Conversion complete.": "Đã chuyển đổi xong.",
-    "Some linked content may be missing. External files are never fetched.": "Một số nội dung được liên kết có thể bị thiếu. Công cụ không bao giờ tải tệp bên ngoài."
+    "Some linked content may be missing. External files are never fetched.": "Một số nội dung được liên kết có thể bị thiếu. Công cụ không bao giờ tải tệp bên ngoài.",
+    "Choose a supported file.": "Chọn tệp được hỗ trợ.",
+    "Save the {from} file as {to}, then choose the new copy.": "Lưu tệp {from} dưới dạng {to}, rồi chọn bản sao mới.",
+    "Could not combine the PDFs. Download them separately.": "Không thể ghép các tệp PDF. Hãy tải xuống từng tệp.",
+    "Slide range": "Phạm vi trang chiếu",
+    "Fit each sheet to one page": "Thu mỗi trang tính vừa một trang",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "Có thể bao gồm các trang tính ẩn và dữ liệu ngoài vùng in. Hãy kiểm tra PDF trước khi chia sẻ.",
+    "Include speaker notes": "Bao gồm ghi chú của diễn giả",
+    "Download and convert": "Tải xuống và chuyển đổi",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "Dùng Wi-Fi nếu dung lượng dữ liệu có hạn. Tệp lớn cần nhiều bộ nhớ hơn.",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "Trong lần chuyển đổi đầu tiên, trình duyệt sẽ tải LibreOffice và phông chữ (khoảng 97 MB). Tệp của bạn vẫn ở trên thiết bị này.",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "Hãy giữ bản gốc để dùng dấu trang, liên kết, biểu mẫu, tệp đính kèm và chữ ký số.",
+    "Keep text and vectors on compatible pages": "Giữ văn bản và đồ họa vector trên trang tương thích",
+    "Use JPEG for photos (lossy)": "Dùng JPEG cho ảnh chụp (nén mất dữ liệu)",
+    "Add searchable text to image pages with OCR": "Dùng OCR để thêm văn bản có thể tìm kiếm vào trang ảnh",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "Trang giữ văn bản gốc {vector} · Ảnh {image} · OCR {ocr}",
+    "Use unique text keys. Quote boolean and null keys.": "Dùng khóa văn bản không trùng nhau. Đặt khóa boolean và null trong dấu ngoặc kép.",
+    "Merge a mapping or a list of mappings.": "Hợp nhất một ánh xạ hoặc danh sách ánh xạ.",
+    "Check the YAML version or tag.": "Kiểm tra phiên bản hoặc thẻ YAML.",
+    "Numeric keys became strings.": "Đã chuyển khóa số thành chuỗi.",
+    "Merged fields were expanded.": "Đã mở rộng các trường hợp nhất.",
+    "YAML documents became an array.": "Đã gộp các tài liệu YAML thành một mảng.",
+    "Custom tags became object keys.": "Đã chuyển thẻ tùy chỉnh thành khóa đối tượng.",
+    "YAML 1.1 rules applied.": "Đã áp dụng quy tắc YAML 1.1.",
+    "Give feedback": "Góp ý",
+    "How was your experience?": "Bạn thấy trải nghiệm vừa rồi thế nào?",
+    "Rating": "Đánh giá",
+    "{rating} out of 5": "{rating} trên 5",
+    "Comment (optional)": "Nhận xét (không bắt buộc)",
+    "Please leave out names, contact details and private information.": "Vui lòng không ghi tên, thông tin liên hệ hoặc thông tin riêng tư.",
+    "Send feedback": "Gửi góp ý",
+    "Sending feedback…": "Đang gửi góp ý…",
+    "Thank you for your feedback!": "Cảm ơn bạn đã góp ý!",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "Hãy chọn mức đánh giá và giới hạn nhận xét trong 500 ký tự.",
+    "We couldn’t send your feedback. Please try again.": "Không gửi được góp ý. Vui lòng thử lại.",
+    "Handout · 2 slides per page, no notes": "Bản phát tay · 2 trang chiếu mỗi trang, không có ghi chú",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "Việc gửi góp ý tạm thời bị giới hạn. Mỗi mạng chỉ có thể gửi một đánh giá trong vòng 24 giờ."
   }
 }

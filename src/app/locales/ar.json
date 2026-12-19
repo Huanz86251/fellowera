@@ -491,14 +491,14 @@
     "office-to-pdf": [
       "تحويل ملفات Office إلى PDF",
       "حوّل ملفات Word أو Excel أو PowerPoint إلى PDF على جهازك دون رفعها.",
-      "اختر ملف DOCX أو XLSX أو PPTX. ينزّل المتصفح أداة التحويل من LibreOffice عند أول استخدام.",
-      "نزّل ملف PDF وتحقق من الخطوط وفواصل الصفحات وعرض الجداول."
+      "اختر ملفًا واحدًا أو أكثر بتنسيق DOCX أو XLSX أو PPTX أو ODT أو ODS أو ODP أو RTF. يتطلب التحويل لأول مرة تنزيل نحو 97 ميغابايت.",
+      "اختر PDF أو PDF/A-2b وابدأ التحويل. نزّل كل ملف على حدة أو في ملف ZIP واحد. يمكنك أيضًا دمج ملفات PDF العادية."
     ],
     "pdf-to-pdfa": [
       "تحويل PDF إلى PDF/A-2b",
-      "أنشئ نسخة أرشيفية بصيغة PDF/A-2b تحفظ كل صفحة كصورة.",
-      "اختر ملف PDF واحدًا. استخدم 150 نقطة في البوصة لحجم أصغر أو 300 لتفاصيل أدق.",
-      "احتفظ بالأصل. تفقد النسخة إمكانية البحث في النص والنماذج التفاعلية والتوقيعات الرقمية."
+      "أنشئ نسخة PDF/A-2b. تحتفظ الصفحات المتوافقة بالنص والرسومات المتجهة.",
+      "تتحول الصفحات الأخرى إلى صور. فعّل OCR للبحث في نصوصها.",
+      "احتفظ بالملف الأصلي للوصول إلى الإشارات المرجعية والروابط والنماذج والمرفقات والتوقيعات الرقمية."
     ],
     "yaml-json": [
       "التحويل بين YAML وJSON",
@@ -11552,6 +11552,42 @@
     "Conversion took too long. Try a smaller file.": "استغرق التحويل وقتًا طويلًا جدًا. جرّب ملفًا أصغر.",
     "Loading converter…": "جارٍ تحميل أداة التحويل…",
     "Conversion complete.": "اكتمل التحويل.",
-    "Some linked content may be missing. External files are never fetched.": "قد لا تظهر بعض المحتويات المرتبطة. لا تُجلب الملفات الخارجية مطلقًا."
+    "Some linked content may be missing. External files are never fetched.": "قد لا تظهر بعض المحتويات المرتبطة. لا تُجلب الملفات الخارجية مطلقًا.",
+    "Choose a supported file.": "اختر ملفًا مدعومًا.",
+    "Save the {from} file as {to}, then choose the new copy.": "احفظ ملف {from} بتنسيق {to}، ثم اختر النسخة الجديدة.",
+    "Could not combine the PDFs. Download them separately.": "تعذّر دمج ملفات PDF. نزّل كل ملف على حدة.",
+    "Slide range": "نطاق الشرائح",
+    "Fit each sheet to one page": "احتواء كل ورقة في صفحة واحدة",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "قد تظهر الأوراق المخفية والبيانات خارج مناطق الطباعة. راجع ملف PDF قبل مشاركته.",
+    "Include speaker notes": "تضمين ملاحظات المتحدث",
+    "Download and convert": "التنزيل والتحويل",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "استخدم شبكة Wi-Fi إذا كانت باقة البيانات محدودة. تحتاج الملفات الكبيرة إلى ذاكرة أكبر.",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "عند التحويل لأول مرة، ينزّل المتصفح LibreOffice والخطوط (حوالي 97 ميغابايت). يبقى ملفك على هذا الجهاز.",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "احتفظ بالملف الأصلي للوصول إلى الإشارات المرجعية والروابط والنماذج والمرفقات والتوقيعات الرقمية.",
+    "Keep text and vectors on compatible pages": "الاحتفاظ بالنص والرسومات المتجهة في الصفحات المتوافقة",
+    "Use JPEG for photos (lossy)": "استخدام JPEG للصور الفوتوغرافية (مع فقدان بعض الجودة)",
+    "Add searchable text to image pages with OCR": "إضافة نص قابل للبحث إلى صفحات الصور باستخدام OCR",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "صفحات بالنص الأصلي {vector} · صور {image} · OCR {ocr}",
+    "Use unique text keys. Quote boolean and null keys.": "استخدم مفاتيح نصية فريدة. ضع المفاتيح المنطقية ومفتاح null بين علامتَي اقتباس.",
+    "Merge a mapping or a list of mappings.": "ادمج خريطة أو قائمة خرائط.",
+    "Check the YAML version or tag.": "تحقق من إصدار YAML أو الوسم.",
+    "Numeric keys became strings.": "حُوّلت المفاتيح الرقمية إلى سلاسل نصية.",
+    "Merged fields were expanded.": "وُسّعت الحقول المدمجة.",
+    "YAML documents became an array.": "جُمعت مستندات YAML في مصفوفة.",
+    "Custom tags became object keys.": "حُوّلت الوسوم المخصصة إلى مفاتيح للكائنات.",
+    "YAML 1.1 rules applied.": "طُبّقت قواعد YAML 1.1.",
+    "Give feedback": "إبداء الرأي",
+    "How was your experience?": "كيف كانت تجربتك؟",
+    "Rating": "التقييم",
+    "{rating} out of 5": "{rating} من 5",
+    "Comment (optional)": "تعليق (اختياري)",
+    "Please leave out names, contact details and private information.": "يرجى عدم ذكر الأسماء أو بيانات الاتصال أو المعلومات الخاصة.",
+    "Send feedback": "إرسال رأيك",
+    "Sending feedback…": "جارٍ إرسال رأيك…",
+    "Thank you for your feedback!": "شكرًا لمشاركتنا رأيك!",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "اختر تقييمًا. يجب ألّا يتجاوز التعليق 500 حرف.",
+    "We couldn’t send your feedback. Please try again.": "تعذّر إرسال رأيك. يُرجى المحاولة مرة أخرى.",
+    "Handout · 2 slides per page, no notes": "نشرة · شريحتان في كل صفحة، دون ملاحظات",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "إرسال الآراء محدود مؤقتًا. يمكن إرسال تقييم واحد فقط من كل شبكة خلال 24 ساعة."
   }
 }

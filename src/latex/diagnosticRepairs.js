@@ -1,6 +1,7 @@
 import { plainText, preamblePackagePatch, sourcePoint, sourceScope } from './authoring.js';
 import { bibliographyLinkPlan } from './bibtexLink.js';
-import { compileCommandMatchesSource, compileEnvironmentStart, mismatchedEnvironment, runawayOpening, textUnderscoreError } from './diagnosticSourceDetails.js';
+import { compileCommandMatchesSource, compileEnvironmentStart, mismatchedEnvironment, runawayHeading, runawayOpening, textUnderscoreError } from './diagnosticSourceDetails.js';
+import { documentFiles } from './structure.js';
 import { scanLiveSourceSyntax } from './liveSourceSyntax.js';
 import { compileWarningTopic, missingCompilePackage } from './diagnostics.js';
 import { graphicAlternatives } from './figures.js';
@@ -147,20 +148,20 @@ function syntaxRepair(issue, project, opening) {
 // literal text. A new scan must confirm that the patch restores structure.
 function closeHeading(project, opening) {
   if (!opening || !/\.tex$/iu.test(opening.path)) return null;
-  const { path, line, command } = opening;
+  const { path, line } = opening;
   const source = project.files[path];
-  const row = sourceSpanForLines(source, line, line);
-  const prefix = source.slice(row.from, opening.to);
-  const heading = /^\s*\\(part|chapter|(?:sub){0,2}section|(?:sub)?paragraph)\*?\s*(?:\[[^\[\]{}\\%]*\]\s*)?\{$/u.exec(prefix);
-  if (!heading || (command && ![heading[1], '@xdblarg', '@sect', '@ssect', '@chapter', '@schapter'].includes(command))) return null;
+  const row = runawayHeading(source, opening);
+  if (!row) return null;
   const tail = source.slice(opening.to, row.to);
   const title = stripComment(tail).trimEnd();
   if (!title.trim() || !plainText(title) || tail[title.length] === '%') return null;
   const scope = sourceScope(literalSource(source.slice(0, row.from)), row.from);
-  if (!scope || scope.braces || scope.conditional || scope.explicitGroups ||
-      scope.environments.length !== 1 || scope.environments[0] !== 'document') return null;
+  if (!scope || scope.braces || scope.conditional || scope.explicitGroups) return null;
+  if (path === project.main) {
+    if (scope.environments.length !== 1 || scope.environments[0] !== 'document') return null;
+  } else if (scope.environments.length || !documentFiles(project).includes(path)) return null;
   const from = opening.to + title.length;
-  const check = scanLiveSourceSyntax(source.slice(0, from) + '}' + source.slice(from));
+  const check = scanLiveSourceSyntax(source.slice(0, from) + '}' + source.slice(from), { localArguments: true });
   return check.status === 'complete' && !check.issues.length ?
     { path, line, from, to: from, kind: 'insert', expected: '', insert: '}' } : null;
 }

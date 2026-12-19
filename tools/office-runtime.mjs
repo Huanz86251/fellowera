@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { officePages } from '../src/app/office-pages.js';
 import { officeScript, officeWorker } from './office-bindings.mjs';
 import { readFile, open, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -20,14 +21,15 @@ const runtimeHeaders = {
   'Content-Security-Policy': "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src blob:",
   'Cache-Control': 'public, max-age=31536000, immutable, no-transform',
 };
-const rules = [['/office-to-pdf*.html', isolation], [officeRoot + '*', runtimeHeaders]];
+const officeRoutes = Object.keys(officePages).map(slug => '/' + slug + '-en.html');
+const rules = [['/office-to-pdf*.html', isolation], ...officeRoutes.map(path => [path, isolation]), [officeRoot + '*', runtimeHeaders]];
 export const officeHeaders = rules.map(([route, headers]) =>
   route + '\n' + Object.entries(headers).map(([k, v]) => '  ' + k + ': ' + v + '\n').join('')).join('');
 
 function headers(server) {
   server.middlewares.use((req, res, next) => {
     const path = req.url.split('?')[0];
-    const policy = /^\/office-to-pdf(?:-[a-z-]+)?\.html$/.test(path) ? isolation :
+    const policy = /^\/office-to-pdf(?:-[a-z-]+)?\.html$/.test(path) || officeRoutes.includes(path) ? isolation :
       path.startsWith(officeRoot) ? runtimeHeaders : {};
     for (const [name, value] of Object.entries(policy)) res.setHeader(name, value);
     next();

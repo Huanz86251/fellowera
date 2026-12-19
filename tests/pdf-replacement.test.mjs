@@ -8,6 +8,7 @@ import { contentText, pageContentStreams } from '../src/pdf/content-stream.js';
 import { embedPdfSubset } from '../src/pdf/font.js';
 import { pdfTextAdvance } from '../src/pdf/layer-text.js';
 import { buildBatchReplacement } from '../src/pdf/edit/batch-replacement-file.js';
+import { inNativeDocument, nativeGlyphs, nativeTextStyle } from '../src/pdf/edit/native-text-edit.js';
 import { buildReplacement, replacementFonts } from '../src/pdf/edit/replacement-file.js';
 import { cjkPdf } from './pdf-fixture.mjs';
 import { firstSourceLine, originalParagraphPdf, originalTextPdf, secondSourceLine } from './pdf-replacement-fixture.mjs';
@@ -315,6 +316,42 @@ test('writes the requested font and size to one repeated amount without moving n
   }), /already has this font and point size/);
 });
 
+test('changes the fill of a whole object or just one word, preserving the rest of the line', async () => {
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([500, 400]);
+  page.drawText('Status label', { x: 40, y: 300, size: 18 });
+  page.drawText('Status label', { x: 40, y: 230, size: 18 });
+  const bytes = await pdf.save();
+  function change(old, formatStyle, data = bytes) {
+    const choice = { ...firstWords(data, old), old, formatStyle, verifyQuote: true, keepStyle: true };
+    choice.lines[0].screen = { x: 40, y: 82, width: 120, height: 22 };
+    return buildReplacement(runtime, data, { choice, replacement: old });
+  }
+  const read = (data) => inNativeDocument(runtime, data, 0, (_, sheet) => {
+    const colors = [];
+    const { position } = nativeGlyphs(runtime, sheet, (point, text, scratch) => {
+      colors.push(nativeTextStyle(runtime, text, point.index, scratch).color.map(n => Math.round(n * 255)));
+    });
+    return { colors, origins: position.map(g => g.key) };
+  });
+  const whole = await change('Status label', { color: '#F02219' });
+  assert.equal(whole.formatting.before.color, '#000000');
+  assert.equal(whole.formatting.after.color, '#f02219');
+  const { origins, colors } = read(whole.bytes);
+  assert.deepEqual(origins, read(bytes).origins);
+  assert.deepEqual(colors, [...Array(11).fill([240, 34, 25]), ...Array(11).fill([0, 0, 0])]);
+  const partial = await change('Status', { color: '#1556c0' }, whole.bytes);
+  assert.equal(partial.formatting.before.color, '#f02219');
+  assert.equal(partial.formatting.after.color, '#1556c0');
+  assert.deepEqual(read(partial.bytes).colors,
+    [...Array(6).fill([21, 86, 192]), ...Array(5).fill([240, 34, 25]), ...Array(11).fill([0, 0, 0])]);
+  const combined = await change('label', { color: '#ff0000', weight: 'bold', size: 20 });
+  assert.deepEqual(combined.formatting.after, { font: 'Helvetica-Bold', size: 20, color: '#ff0000' });
+  assert.deepEqual(read(combined.bytes).colors.slice(6, 11), Array(5).fill([255, 0, 0]));
+  await assert.rejects(change('Status', { color: '#000000' }), /Unchanged/);
+  await assert.rejects(change('Status', { color: '#00000000' }), /could not verify/);
+});
+
 test('only opts into fixed advances for valid uniform Chinese UCS-2 operands', async () => {
   const { context } = await PDFDocument.create();
   function measure(raw, widths = {}, encoding = 'UniGB-UCS2-H', allowUniformUcs2 = true) {
@@ -532,6 +569,12 @@ test('keeps Chinese wording in a supported face and rejects a requested unsuppor
   const choice = { ...firstWords(bytes, old), old, verifyQuote: true, keepStyle: true, formatStyle: { size: 19 } };
   choice.lines[0].screen = { x: 52, y: 133, width: 64, height: 19 };
   const base = 'https://strata.test/';
+  const colored = await buildReplacement(runtime, bytes, {
+    choice: { ...choice, formatStyle: { color: '#1556c0' } }, replacement: old, base,
+  });
+  assert.equal(colored.formatting.after.color, '#1556c0');
+  assert.equal(colored.formatting.after.font, colored.formatting.before.font);
+  assert.equal((await extracted(colored.bytes)).replace(/\s+/gu, ''), old);
   const proof = await buildReplacement(runtime, bytes, { choice, replacement: old, base });
   assert.deepEqual(proof.formatting.after, { font: 'NotoSansCJKsc-Regular', size: 19 });
   assert.equal((await extracted(proof.bytes)).replace(/\s+/gu, ''), old);

@@ -663,3 +663,58 @@ test('does not offer a closing brace for ambiguous, literal, nested or unrelated
   assert.equal(diagnosticSubject({ ...issue, message: 'File ended while scanning use of \\textbf.' }, heading), null);
   assert.equal(diagnosticSubject(issue, heading, null), null);
 });
+
+test('uses the only literal broken heading when TeX lost its file stack, even beside an input', () => {
+  const main = 'main.tex';
+  const title = '\\section{Third   trial   % keep this }';
+  for (const message of ['File ended while scanning use of \\@xdblarg.', 'Runaway argument?', 'Paragraph ended before \\@sect was complete.']) {
+    const issue = { severity: 'error', hint: 'brace', message };
+    for (const body of [[title, '\\input{notes}'], ['\\include{notes}', title]]) {
+      const source = ['\\begin{document}', ...body, '\\end{document}'].join('\n');
+      const files = { [main]: source, 'notes.tex': '% \\section{Ignored\nRecords.' };
+      const opening = runawayOpening(issue, files);
+      assert.equal(opening.path, main);
+      assert.equal(opening.line, body.indexOf(title) + 2);
+      assert.equal(opening.column, 9);
+      const { fix } = diagnosticSubject(issue, { main, files });
+      assert.equal(source.slice(0, fix.from) + fix.insert + source.slice(fix.to), source.replace('trial', 'trial}'));
+      assert.equal(runawayOpening({ ...issue, path: 'unknown.tex' }, files), null);
+      assert.equal(runawayOpening({ ...issue, path: 'notes.tex' }, files), null);
+      assert.equal(runawayOpening({ ...issue, severity: 'warning' }, files), null);
+      assert.equal(runawayOpening(issue, { ...files, 'second.tex': title }), null);
+    }
+  }
+});
+
+test('attributes a TeX end-of-input heading error to the closed chapter only when its excerpt agrees', () => {
+  const main = 'main.tex', path = 'chapters/results.tex';
+  const files = {
+    [main]: '\\documentclass{article}\n\\begin{document}\n\\input{chapters/results}\n\\end{document}',
+    [path]: '% Chapter\n\\section{Discussion\nNotes.',
+    'unused/results.tex': '\\section{Discussion',
+  };
+  const project = { main, files };
+  const log = [
+    '(./main.tex', '(./main.aux) (./chapters/results.tex)', 'Runaway argument?', '{Discussion Notes.',
+    './main.tex:3: File ended while scanning use of \\@xdblarg.', '<inserted text>', '                \\par',
+    'l.3 \\input{chapters/results}',
+  ].join('\n');
+  const [issue] = diagnostics({ success: false, log }, project);
+  assert.equal(issue.path, path);
+  assert.equal(issue.line, 2);
+  assert.equal(issue.compilerContext, 'Runaway argument?');
+  assert.equal(diagnosticSubject(issue, project).fix.from, files[path].indexOf('\nNotes'));
+  const longTitle = 'A very long title involving the reliability of measurements repeated by a team on several occasions';
+  const truncated = log.replace('{Discussion Notes.', '{' + longTitle.slice(0, 66) + '\\ETC.');
+  const long = { main, files: { ...files, [path]: files[path].replace('Discussion', longTitle) } };
+  const [cropped] = diagnostics({ success: false, log: truncated }, long);
+  assert.equal(cropped.path, path);
+  assert.equal(diagnosticSubject(cropped, long).fix.from, long.files[path].indexOf('\nNotes'));
+  for (const altered of [log.replace('Discussion', 'Discussions'), log.replace('Discussion', 'Other'),
+    log.replace('(./chapters/results.tex)', '')]) {
+    const [unconfirmed] = diagnostics({ success: false, log: altered }, project);
+    assert.equal(unconfirmed.path, main);
+    assert.equal(diagnosticSubject(unconfirmed, project), null);
+  }
+  assert.equal(diagnosticSubject({ ...issue, path: 'unused/results.tex' }, project), null);
+});

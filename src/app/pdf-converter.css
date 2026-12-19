@@ -35,3 +35,47 @@
   .pdf-converter-input > bdi { margin-inline-start: 0; }
   .pdf-converter-settings .segmented button { padding-inline: 7px; }
 }
+
+.office-converter .pdf-converter-input > strong { margin-inline-end: auto; }
+.office-converter .pdf-converter-input > bdi { line-height: 1.6; }
+.office-files {
+  margin: 0;
+  padding: 0;
+  max-block-size: max(240px, 42vh);
+  overflow: auto;
+  list-style: none;
+  overscroll-behavior: contain;
+}
+.office-files > li { padding: 12px 4px; border-bottom: 1px solid #dbe5df; }
+.office-files > li[aria-current] { background: #edf8f1; }
+.office-entry, .office-option, .office-range, .office-order {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.office-entry, .office-range { flex-wrap: wrap; }
+.office-entry > svg { flex-shrink: 0; color: var(--accent); }
+.office-entry > div:first-of-type { flex: 1 1 124px; min-inline-size: 0; }
+.office-entry small { color: var(--muted); white-space: nowrap; }
+.office-order { gap: 3px; margin-inline-start: auto; }
+.office-order .icon-button { min-inline-size: 38px; min-block-size: 38px; }
+.office-range { margin-top: 8px; }
+.office-range input { width: 12em; max-width: 100%; padding: 8px 10px; font-size: 16px; }
+.office-range input[aria-invalid=true] { border-color: #9c2c22; }
+.office-option { margin-top: 14px; min-block-size: 32px; cursor: pointer; }
+.office-option input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
+.office-warning { padding: 8px 12px; background: #fff6e3; border-inline-start: 3px solid #ad7425; }
+.office-current { flex: 1 1 min(100%, 360px); min-inline-size: 0; }
+.office-current > div:first-child:not(:only-child) { margin-bottom: 8px; font-weight: 600; }
+.office-result { width: 100%; }
+.office-result.compact { margin-block: 8px 2px; gap: 8px; }
+.office-result.compact > span { font-size: 13px; }
+.pdf-converter-actions > .office-result { margin-top: 0; }
+.office-confirm .pdf-converter-actions { justify-content: flex-end; }
+@media (max-width: 520px) {
+  .office-converter .pdf-converter-input { gap: 8px; padding-block-end: 12px; }
+  .office-converter .pdf-converter-input > strong { flex-basis: 100%; }
+  .office-entry, .office-option, .office-range, .office-result { gap: 6px; }
+  .office-order .icon-button { min-inline-size: 42px; min-block-size: 42px; }
+}

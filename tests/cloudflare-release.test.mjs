@@ -622,8 +622,10 @@ test('stages both FellowEra LaTeX entries and version markers on the existing ap
   const history = join(tmp, 'history');
   await prepareCloudflareRelease(former, history, publicBucket);
   const options = { customDomain: 'fellowera.com', sourceRevision, latexPilotBuild: pilot, previousStage: history, shareImmutableInputs: true };
+  const feedbackDatabase = '00000000-0000-4000-a000-000000000001';
   const stage = join(tmp, 'stage');
   const manifest = JSON.parse(execFileSync(process.execPath, [stager, dist, stage, publicBucket, '--custom-domain', options.customDomain,
+    '--feedback-database', feedbackDatabase,
     '--source-revision', sourceRevision, '--latex-pilot-build', pilot, '--previous-stage', history, '--share-immutable-inputs'],
   { encoding: 'utf8' }));
   const read = (file) => readFile(join(stage, 'assets', file), 'utf8');
@@ -642,7 +644,10 @@ test('stages both FellowEra LaTeX entries and version markers on the existing ap
   assert.deepEqual(config.r2_buckets, [{ binding: 'TEX_RUNTIME', bucket_name: publicBucket }]);
   const publicRuntime = '/' + path;
   const pilotRuntime = publicRuntime.replace('/latex/', '/latex-pilot/');
-  assert.deepEqual(config.assets.run_worker_first, [publicRuntime, pilotRuntime, '/', '/*.html', '/latex/', '/_activity/start', '/media/paper.mp4']);
+  assert.deepEqual(config.assets.run_worker_first, [publicRuntime, pilotRuntime, '/', '/*.html', '/latex/', '/_activity/start', '/media/paper.mp4', '/api/feedback']);
+  assert.deepEqual(config.d1_databases, [{ binding: 'FEEDBACK_DB', database_name: 'fellowera-feedback', database_id: feedbackDatabase }]);
+  assert.deepEqual(config.triggers.crons, ['11 * * * *']);
+  assert.deepEqual(config.ratelimits.slice(1).map(rule => rule.name), ['FEEDBACK_RATE_LIMIT', 'FEEDBACK_BURST_LIMIT']);
   assert.deepEqual(config.analytics_engine_datasets, [{ binding: 'SITE_EVENTS', dataset: 'fellowera_public' }]);
   assert.match(await read('_headers'), /^\/assets\/\*\n  Cache-Control: public, max-age=31536000, immutable$/mu);
   assert.deepEqual(manifest.objects.map(({ path, bytes }) => ({ path, bytes })), [{ path, bytes: size }]);
@@ -685,6 +690,8 @@ test('stages both FellowEra LaTeX entries and version markers on the existing ap
       return { size, range, body: payload.slice(range.offset, range.offset + range.length) };
     },
   };
+  assert.equal(typeof worker.scheduled, 'function');
+  assert.equal((await worker.fetch(new Request(apex + '/api/feedback'), env)).status, 405);
   const publicHead = await worker.fetch(new Request(apex + publicRuntime, { method: 'HEAD' }), env);
   assert.equal(publicHead.status, 200);
   const etag = publicHead.headers.get('etag');

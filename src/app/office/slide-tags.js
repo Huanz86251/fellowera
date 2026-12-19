@@ -19,9 +19,8 @@ function splitFigure(form) {
   if (depth === 1) return { marker, bytes: rewrittenContent(text, [[0, marker.length, '']]) };
 }
 
-export async function balanceSlideTags(bytes, signal) {
-  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
-  if (!doc.catalog.has(key('StructTreeRoot'))) return bytes;
+function repairSlideTags(doc, signal) {
+  if (!doc.catalog.has(key('StructTreeRoot'))) return false;
   const edits = [];
   const used = new Set();
   for (const page of doc.getPages()) {
@@ -39,7 +38,7 @@ export async function balanceSlideTags(bytes, signal) {
         const form = doc.context.lookup(formRef);
         if (!(formRef instanceof PDFRef) || !(form instanceof PDFRawStream) ||
             form.dict.get(key('Subtype')) !== key('Form')) continue;
-        if (used.has(formRef)) return bytes;
+        if (used.has(formRef)) return false;
         const figure = splitFigure(form);
         if (!figure) continue;
         used.add(formRef);
@@ -47,12 +46,12 @@ export async function balanceSlideTags(bytes, signal) {
         edits.push([formRef, form, figure.bytes]);
         depth++;
       } else if (op.value === 'BMC' || op.value === 'BDC') depth++;
-      else if (op.value === 'EMC' && --depth < 0) return bytes;
+      else if (op.value === 'EMC' && --depth < 0) return false;
     }
-    if (depth !== 0) return bytes;
+    if (depth !== 0) return false;
     if (changes.length) edits.push([ref, content, rewrittenContent(text, changes)]);
   }
-  if (!edits.length) return bytes;
+  if (!edits.length) return false;
   for (const [ref, original, data] of edits) {
     const replacement = doc.context.flateStream(data);
     for (const [name, value] of original.dict.entries()) {
@@ -60,5 +59,21 @@ export async function balanceSlideTags(bytes, signal) {
     }
     doc.context.assign(ref, replacement);
   }
+  return true;
+}
+
+// Write the catalog language in the same pass as the optional Impress
+// repair. Keep LibreOffice's archival metadata, output intents and fonts.
+export async function finalizeOfficePdf(bytes, signal, { language, repairSlides }) {
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  signal?.throwIfAborted();
+  const changed = repairSlides && repairSlideTags(doc, signal);
+  const previous = doc.catalog.lookup(key('Lang'))?.decodeText?.();
+  if (language && language !== previous) doc.setLanguage(language);
+  else if (!changed) return bytes;
   return doc.save({ useObjectStreams: false, updateFieldAppearances: false, addDefaultPage: false });
+}
+
+export function balanceSlideTags(bytes, signal) {
+  return finalizeOfficePdf(bytes, signal, { repairSlides: true });
 }

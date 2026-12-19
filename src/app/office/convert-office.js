@@ -1,38 +1,11 @@
-import { BlobReader, ZipReader } from '@zip.js/zip.js';
+import { inspectOffice, officeLanguage } from './office-input.js';
 import { archives, officeRoot, parts } from './runtime.js';
-import { balanceSlideTags } from './slide-tags.js';
+import { finalizeOfficePdf } from './slide-tags.js';
 import { createTransfer } from '../../shared/download-progress.js';
 import { loadOfficeFonts, officeFontFiles } from './office-fonts.js';
 
-const documentParts = { docx: 'word/document.xml', xlsx: 'xl/workbook.xml', pptx: 'ppt/presentation.xml' };
-const MiB = 1024 * 1024;
+export { officeFormat } from './office-input.js';
 const failure = (code) => Object.assign(new Error('Office conversion failed'), { code });
-
-// Check the package before asking a user to download the runtime. The worker
-// only receives the format and bytes. It never needs the original filename.
-export async function officeFormat(file, signal) {
-  const ext = file.name.split('.').pop().toLowerCase();
-  if (!Object.hasOwn(documentParts, ext)) throw failure('format');
-  if (file.size > 96 * MiB) throw failure('large');
-  const signature = new Uint8Array(await file.slice(0, 4).arrayBuffer());
-  if (signature.join() === '208,207,17,224') throw failure('protected');
-  const zip = new ZipReader(new BlobReader(file), { useWebWorkers: false });
-  try {
-    const names = new Set();
-    let bytes = 0;
-    for await (const entry of zip.getEntriesGenerator({ signal })) {
-      if (entry.directory) continue;
-      if (entry.encrypted) throw failure('protected');
-      bytes += entry.uncompressedSize;
-      if (!Number.isSafeInteger(bytes) || bytes > 384 * MiB || names.size >= 15000) throw failure('large');
-      const name = entry.filename.toLowerCase();
-      if (names.has(name) || name.endsWith('/vbaproject.bin')) throw failure('unsupported');
-      names.add(name);
-    }
-    if (!names.has('[content_types].xml') || !names.has(documentParts[ext])) throw failure('unsupported');
-    return ext;
-  } finally { await zip.close(); }
-}
 
 async function runtimeBlob(archive, signal, transfer) {
   const blobs = [];
@@ -70,10 +43,24 @@ function send(worker, message, transfer, signal) {
   });
 }
 
-export async function convertOffice({ file, signal, progress, archival = false }) {
+export async function convertOffice({ file, signal, progress, archival = false, confirmDownload,
+    singlePageSheets = false, includeNotes = false, pageRange = '', locale = 'en' }) {
   if (!globalThis.crossOriginIsolated || typeof SharedArrayBuffer === 'undefined' ||
       typeof DecompressionStream === 'undefined') throw failure('isolation');
-  const inputExt = await officeFormat(file, signal);
+  const { ext: inputExt, language, slides } = await inspectOffice(file, signal);
+  const presentation = inputExt === 'pptx' || inputExt === 'odp';
+  const workbook = inputExt === 'xlsx' || inputExt === 'ods';
+  if (presentation && pageRange) {
+    pageRange = pageRange.trim().replace(/\s*([,-])\s*/g, '$1');
+    for (const part of pageRange.split(',')) {
+      if (!/^[1-9]\d{0,5}(?:-[1-9]\d{0,5})?$/.test(part)) throw failure('range');
+      const [first, last = first] = part.split('-').map(Number);
+      if (first > last || last > slides) throw failure('range');
+    }
+  }
+  signal.throwIfAborted();
+  await confirmDownload?.();
+  signal.throwIfAborted();
   const stop = new AbortController();
   const timeout = AbortSignal.timeout(240000);
   const active = AbortSignal.any([signal, stop.signal, timeout]);
@@ -107,7 +94,10 @@ export async function convertOffice({ file, signal, progress, archival = false }
       type: 'convert', id: 2, inputData, inputExt, outputFormat: 'pdf',
       filterOptions: JSON.stringify({
         ...(archival && { SelectPdfVersion: { type: 'long', value: '2' } }),
-        ...(inputExt === 'pptx' && { UseTaggedPDF: { type: 'boolean', value: 'false' } }),
+        ...(presentation && { UseTaggedPDF: { type: 'boolean', value: 'false' } }),
+        ...(workbook && singlePageSheets && { SinglePageSheets: { type: 'boolean', value: 'true' } }),
+        ...(presentation && includeNotes && { ExportNotesPages: { type: 'boolean', value: 'true' } }),
+        ...(presentation && pageRange && { PageRange: { type: 'string', value: pageRange } }),
       }),
     }, [inputData.buffer], active);
     if (!(result instanceof Uint8Array) || new TextDecoder().decode(result.subarray(0, 5)) !== '%PDF-') {
@@ -115,7 +105,9 @@ export async function convertOffice({ file, signal, progress, archival = false }
     }
     worker.terminate();
     worker = null;
-    const bytes = inputExt === 'pptx' && archival ? await balanceSlideTags(result, active) : result;
+    const bytes = await finalizeOfficePdf(result, active, {
+      language: language ?? officeLanguage(locale) ?? 'en', repairSlides: presentation && archival,
+    });
     active.throwIfAborted();
     return new Blob([bytes], { type: 'application/pdf' });
   } catch (error) {

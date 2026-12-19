@@ -491,14 +491,14 @@
     "office-to-pdf": [
       "Office ファイルを PDF に変換",
       "Word、Excel、PowerPoint ファイルをアップロードせずに、端末上で PDF に変換します。",
-      "DOCX、XLSX、PPTX のいずれかを選びます。初回はブラウザーが LibreOffice の変換ツールをダウンロードします。",
-      "PDF をダウンロードし、フォント、改ページ、表の幅を確認します。"
+      "DOCX、XLSX、PPTX、ODT、ODS、ODP、RTF ファイルを 1 つ以上選択します。初回の変換時に約 97 MB をダウンロードします。",
+      "PDF または PDF/A-2b を選択して変換します。個別または ZIP 形式でダウンロードできます。通常の PDF は結合もできます。"
     ],
     "pdf-to-pdfa": [
       "PDF を PDF/A-2b に変換",
-      "各ページを画像として保存し、長期保存用の PDF/A-2b を作成します。",
-      "PDF を 1 件選びます。容量を抑える場合は 150 dpi、細部まで残す場合は 300 dpi を選びます。",
-      "元のファイルは保管してください。コピーでは文字検索、フォーム入力、デジタル署名は利用できません。"
+      "PDF/A-2b のコピーを作成します。対応するページは元のテキストとベクター画像を保持します。",
+      "その他のページは画像になります。OCR を有効にすると、画像内の文字を検索できます。",
+      "しおり、リンク、フォーム、添付ファイル、電子署名を使うために、元のファイルを保管してください。"
     ],
     "yaml-json": [
       "YAML と JSON の相互変換",
@@ -11648,6 +11648,42 @@
     "Conversion took too long. Try a smaller file.": "変換がタイムアウトしました。より小さいファイルをお試しください。",
     "Loading converter…": "変換ツールを読み込み中…",
     "Conversion complete.": "変換が完了しました。",
-    "Some linked content may be missing. External files are never fetched.": "リンク先のコンテンツが一部表示されないことがあります。外部ファイルは一切取得しません。"
+    "Some linked content may be missing. External files are never fetched.": "リンク先のコンテンツが一部表示されないことがあります。外部ファイルは一切取得しません。",
+    "Choose a supported file.": "対応するファイルを選択してください。",
+    "Save the {from} file as {to}, then choose the new copy.": "{from} ファイルを {to} 形式で別名保存し、新しいファイルを選択してください。",
+    "Could not combine the PDFs. Download them separately.": "PDF を結合できませんでした。個別にダウンロードしてください。",
+    "Slide range": "スライドの範囲",
+    "Fit each sheet to one page": "各シートを 1 ページに収める",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "非表示のシートや印刷範囲外のデータも含まれる場合があります。共有前に PDF を確認してください。",
+    "Include speaker notes": "発表者ノートを含める",
+    "Download and convert": "ダウンロードして変換",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "通信量に制限がある場合は Wi-Fi をご利用ください。大きなファイルにはより多くのメモリが必要です。",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "初回の変換時に LibreOffice とフォント（約 97 MB）をダウンロードします。ファイルはこの端末内で処理されます。",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "しおり、リンク、フォーム、添付ファイル、電子署名を使うために、元のファイルを保管してください。",
+    "Keep text and vectors on compatible pages": "対応ページでテキストとベクター画像を保持する",
+    "Use JPEG for photos (lossy)": "写真に JPEG を使用する（非可逆圧縮）",
+    "Add searchable text to image pages with OCR": "OCR で画像ページに検索可能なテキストを追加する",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "元のテキストを保持 {vector} ページ · 画像 {image} ページ · OCR {ocr} ページ",
+    "Use unique text keys. Quote boolean and null keys.": "重複しない文字列のキーを使用してください。真偽値や null をキーにする場合は引用符で囲んでください。",
+    "Merge a mapping or a list of mappings.": "マッピングまたはマッピングのリストを指定してください。",
+    "Check the YAML version or tag.": "YAML のバージョンまたはタグを確認してください。",
+    "Numeric keys became strings.": "数値のキーを文字列に変換しました。",
+    "Merged fields were expanded.": "マージしたフィールドを展開しました。",
+    "YAML documents became an array.": "複数の YAML ドキュメントを配列にまとめました。",
+    "Custom tags became object keys.": "カスタムタグをオブジェクトのキーに変換しました。",
+    "YAML 1.1 rules applied.": "YAML 1.1 の規則を適用しました。",
+    "Give feedback": "フィードバック",
+    "How was your experience?": "使い心地はいかがでしたか？",
+    "Rating": "評価",
+    "{rating} out of 5": "5 段階中 {rating}",
+    "Comment (optional)": "コメント（任意）",
+    "Please leave out names, contact details and private information.": "氏名、連絡先、個人情報は記入しないでください。",
+    "Send feedback": "フィードバックを送信",
+    "Sending feedback…": "フィードバックを送信中…",
+    "Thank you for your feedback!": "ご意見ありがとうございます！",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "評価を選択し、コメントは 500 文字以内で入力してください。",
+    "We couldn’t send your feedback. Please try again.": "フィードバックを送信できませんでした。もう一度お試しください。",
+    "Handout · 2 slides per page, no notes": "配付資料 · 1 ページに 2 枚のスライド、ノートなし",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "フィードバックの送信を一時的に制限しています。同じネットワークから評価を送信できるのは 24 時間に 1 回です。"
   }
 }

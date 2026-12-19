@@ -98,3 +98,14 @@ test('all site locales have layout guidance, a split action and a repair example
     }
   }
 });
+
+test('reopening and resizing plain text columns preserves repeated spaces and paragraph breaks', () => {
+  const blocks = [text('Left with   spaces'), text('Second paragraph   with three spaces.\n\nCount  42.')];
+  const raw = columnLayoutSource({ ...layout(blocks[1]), blocks });
+  const reopen = value => generatedColumnLayout({ 'main.tex': value }, { path: 'main.tex', line: 1 });
+  const opened = reopen(raw);
+  assert.equal(columnLayoutSource(opened), raw);
+  const resized = reopen(columnLayoutSource({ ...opened, widths: 'left' }));
+  assert.equal(resized.widths, 'left');
+  for (const result of [opened, resized]) assert.deepEqual(result.blocks.map(b => b.value), blocks.map(b => b.value));
+});

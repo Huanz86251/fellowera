@@ -1,0 +1,14 @@
+.archive-options { margin-top: 14px; font-size: 14px; }
+.archive-options > label {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  min-block-size: 36px;
+  padding-block: 3px;
+  cursor: pointer;
+}
+.archive-options input { width: 17px; height: 17px; margin: 0; flex: none; accent-color: var(--accent); }
+.archive-options > div { display: flex; gap: 8px 14px; flex-wrap: wrap; margin-block: 8px 14px; }
+.archive-options .field { flex: 1 1 195px; min-inline-size: 0; }
+.archive-options select { inline-size: 100%; min-block-size: 38px; }
+@media (pointer: coarse) { .archive-options > label { min-block-size: 44px; } }

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { officeHref, officePages } from '../../src/app/office-pages.js';
 import { toolGroupHeadingId, toolPages } from '../../src/app/tool-pages.js';
 import { latexWorkbenchHref, toolHref } from '../../src/app/web-locales.js';
 
@@ -59,7 +60,12 @@ for (const javaScriptEnabled of [false, true]) {
         'excel-viewer', 'csv-viewer', 'diagram-editor'].map(id => toolHref(id, 'en')), workbench].sort());
       await expect(hero.getByRole('link', { name: 'Convert files', exact: true }))
         .toHaveAttribute('href', '#tool-group-converters');
-      for (const id of ['pdf-to-word', 'csv-to-excel']) {
+      for (const id of Object.keys(officePages)) {
+        const shortcut = hero.locator('a[href="' + officeHref(id, 'en') + '"]');
+        await expect(shortcut).toBeVisible();
+        await expect(shortcut).toHaveAccessibleName(officePages[id][0]);
+      }
+      for (const id of ['pdf-to-word', 'csv-to-excel', 'pdf-to-pdfa', 'yaml-json']) {
         const shortcut = hero.locator('a[href="' + toolHref(id, 'en') + '"]');
         await expect(shortcut).toBeVisible();
         await expect(shortcut).toHaveAccessibleName(toolPages[id].title[1]);
@@ -116,3 +122,24 @@ for (const javaScriptEnabled of [false, true]) {
     });
   });
 }
+
+test('keeps the conversion shortcuts readable and in the selected language on small screens', async ({ page }) => {
+  for (const [id, width] of [['ar', 320], ['ja', 768]]) {
+    await page.setViewportSize({ width, height: 830 });
+    await page.goto(toolHref(null, id));
+    await expect(page.locator('button.home-open')).toBeVisible();
+    const shortcuts = page.locator('.home-conversion-shortcuts');
+    await expect(shortcuts.getByRole('link')).toHaveCount(8);
+    await expect(shortcuts.locator('a[href="' + toolHref('office-to-pdf', id) + '"]')).toHaveCount(3);
+    for (const tool of ['pdf-to-word', 'csv-to-excel', 'pdf-to-pdfa', 'yaml-json']) {
+      await expect(shortcuts.locator('a[href="' + toolHref(tool, id) + '"]')).toBeVisible();
+    }
+    const labels = shortcuts.locator('bdi[dir="ltr"]');
+    await expect(labels).toHaveText(['Word → PDF', 'Excel → PDF', 'PowerPoint → PDF', 'PDF → PDF/A', 'PDF → Word', 'CSV → Excel', 'YAML ↔ JSON']);
+    await expect(shortcuts.locator('a').first()).toHaveAccessibleName(id === 'ar' ? /Word إلى PDF/u : /Word ファイルを PDF に変換/u);
+    expect(await shortcuts.evaluate(root => [root, ...root.children].every(el => el.scrollWidth <= el.clientWidth + 1))).toBe(true);
+    await shortcuts.locator('a').first().click();
+    await expect(page.locator('.office-converter')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', id);
+  }
+});

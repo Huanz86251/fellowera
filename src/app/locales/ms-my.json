@@ -491,14 +491,14 @@
     "office-to-pdf": [
       "Office ke PDF",
       "Tukar fail Word, Excel atau PowerPoint kepada PDF pada peranti anda tanpa memuat naik fail.",
-      "Pilih fail DOCX, XLSX atau PPTX. Pelayar memuat turun penukar LibreOffice pada penggunaan pertama.",
-      "Muat turun PDF dan semak fon, pemisah halaman dan lebar jadual."
+      "Pilih satu atau lebih fail DOCX, XLSX, PPTX, ODT, ODS, ODP atau RTF. Penukaran pertama memuat turun kira-kira 97 MB.",
+      "Pilih PDF atau PDF/A-2b dan tukar. Muat turun setiap fail atau satu ZIP. Anda juga boleh menggabungkan PDF biasa."
     ],
     "pdf-to-pdfa": [
       "PDF ke PDF/A-2b",
-      "Cipta salinan arkib PDF/A-2b dengan setiap halaman disimpan sebagai imej.",
-      "Pilih satu PDF. Gunakan 150 dpi untuk fail yang lebih kecil atau 300 dpi untuk butiran yang lebih halus.",
-      "Simpan dokumen asal. Salinan tidak mengekalkan carian teks, borang interaktif atau tandatangan digital."
+      "Cipta salinan PDF/A-2b. Halaman yang serasi mengekalkan teks dan grafik vektor.",
+      "Halaman lain ditukar menjadi imej. Aktifkan OCR untuk mencari teks dalam imej.",
+      "Simpan dokumen asal untuk penanda halaman, pautan, borang, lampiran dan tandatangan digital."
     ],
     "yaml-json": [
       "Penukar YAML ↔ JSON",
@@ -11554,6 +11554,42 @@
     "Conversion took too long. Try a smaller file.": "Penukaran mengambil masa terlalu lama. Cuba fail yang lebih kecil.",
     "Loading converter…": "Memuatkan penukar…",
     "Conversion complete.": "Penukaran selesai.",
-    "Some linked content may be missing. External files are never fetched.": "Sesetengah kandungan yang dipautkan mungkin tiada. Fail luaran tidak pernah dimuat turun."
+    "Some linked content may be missing. External files are never fetched.": "Sesetengah kandungan yang dipautkan mungkin tiada. Fail luaran tidak pernah dimuat turun.",
+    "Choose a supported file.": "Pilih fail yang disokong.",
+    "Save the {from} file as {to}, then choose the new copy.": "Simpan fail {from} sebagai {to}, kemudian pilih salinan baharu.",
+    "Could not combine the PDFs. Download them separately.": "PDF tidak dapat digabungkan. Muat turun secara berasingan.",
+    "Slide range": "Julat slaid",
+    "Fit each sheet to one page": "Muatkan setiap helaian pada satu halaman",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "Helaian tersembunyi dan data di luar kawasan cetakan mungkin disertakan. Semak PDF sebelum berkongsi.",
+    "Include speaker notes": "Sertakan nota pembentang",
+    "Download and convert": "Muat turun dan tukar",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "Gunakan Wi-Fi jika data terhad. Fail besar memerlukan lebih banyak memori.",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "Semasa penukaran pertama, pelayar memuat turun LibreOffice dan fon (kira-kira 97 MB). Fail anda kekal pada peranti ini.",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "Simpan dokumen asal untuk penanda halaman, pautan, borang, lampiran dan tandatangan digital.",
+    "Keep text and vectors on compatible pages": "Kekalkan teks dan vektor pada halaman yang serasi",
+    "Use JPEG for photos (lossy)": "Gunakan JPEG untuk foto (kualiti berkurang)",
+    "Add searchable text to image pages with OCR": "Tambahkan teks yang boleh dicari pada halaman imej dengan OCR",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "Halaman dengan teks asal {vector} · Imej {image} · OCR {ocr}",
+    "Use unique text keys. Quote boolean and null keys.": "Gunakan kunci teks yang unik. Apit kunci boolean dan null dengan tanda petik.",
+    "Merge a mapping or a list of mappings.": "Gabungkan satu pemetaan atau senarai pemetaan.",
+    "Check the YAML version or tag.": "Semak versi atau teg YAML.",
+    "Numeric keys became strings.": "Kunci angka ditukar kepada rentetan.",
+    "Merged fields were expanded.": "Medan yang digabungkan telah dikembangkan.",
+    "YAML documents became an array.": "Dokumen YAML dijadikan satu tatasusunan.",
+    "Custom tags became object keys.": "Teg tersuai dijadikan kunci objek.",
+    "YAML 1.1 rules applied.": "Peraturan YAML 1.1 digunakan.",
+    "Give feedback": "Beri maklum balas",
+    "How was your experience?": "Bagaimana pengalaman anda?",
+    "Rating": "Penilaian",
+    "{rating} out of 5": "{rating} daripada 5",
+    "Comment (optional)": "Ulasan (pilihan)",
+    "Please leave out names, contact details and private information.": "Jangan sertakan nama, butiran hubungan atau maklumat peribadi.",
+    "Send feedback": "Hantar maklum balas",
+    "Sending feedback…": "Menghantar maklum balas…",
+    "Thank you for your feedback!": "Terima kasih atas maklum balas anda!",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "Pilih penilaian dan hadkan ulasan kepada 500 aksara.",
+    "We couldn’t send your feedback. Please try again.": "Maklum balas anda tidak dapat dihantar. Sila cuba lagi.",
+    "Handout · 2 slides per page, no notes": "Edaran · 2 slaid setiap halaman, tanpa nota",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "Penghantaran maklum balas dihadkan buat sementara waktu. Setiap rangkaian boleh menghantar satu penilaian dalam tempoh 24 jam."
   }
 }

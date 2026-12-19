@@ -114,13 +114,60 @@ test('clears stale output on edit, links to duplicate keys and handles JSON drop
 
 test('shows translated controls on narrow screens with RTL and LTR text', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 720 });
-  for (const [language, label] of [['ja', 'JSON に変換'], ['ar', 'تحويل إلى JSON']]) {
+  for (const [language, label, note] of [
+    ['ja', 'JSON に変換', '数値のキーを文字列に変換しました。'],
+    ['ar', 'تحويل إلى JSON', 'حُوّلت المفاتيح الرقمية إلى سلاسل نصية.'],
+  ]) {
     await page.goto('/yaml-json-' + language + '.html');
     const form = page.locator('.yaml-converter');
-    await input(form).fill('station: {ja: 東京, ar: القاهرة}');
+    await input(form).fill('200: {ja: 東京, ar: القاهرة}');
     await button(form, label).click();
     await expect(output(form)).toHaveValue(/"ar": "القاهرة"/u);
+    await expect(form.locator('.yaml-notes li')).toHaveText(note);
     expect(await form.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBeTruthy();
     await expect(input(form)).toHaveAttribute('dir', 'ltr');
   }
+});
+
+test('explains transformations once, keeps notices after copy and resets them when input changes', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/yaml-json-en.html#yaml-to-json');
+  const form = page.locator('.yaml-converter');
+  const notes = form.locator('.yaml-notes li');
+  await input(form).fill('base: &defaults {mode: live}\nservice: {<<: *defaults, name: !Ref Service}\n---\nresponses: {200: OK, 404: missing}');
+  await button(form, 'Convert to JSON').click();
+  await expect(notes).toHaveCount(4);
+  for (const message of ['Numeric keys became strings.', 'Merged fields were expanded.',
+    'YAML documents became an array.', 'Custom tags became object keys.']) {
+    await expect(form.getByText(message, { exact: true })).toBeVisible();
+  }
+  const converted = JSON.parse(await output(form).inputValue());
+  expect(converted[0].service).toEqual({ mode: 'live', name: { '!Ref': 'Service' } });
+  expect(converted[1].responses).toEqual({ 200: 'OK', 404: 'missing' });
+  await button(form, 'Copy').click();
+  await expect(form.getByRole('status').last()).toContainText('Copied');
+  await expect(notes).toHaveCount(4);
+  await input(form).fill('%YAML 1.1\n---\nflag: off');
+  await expect(notes).toHaveCount(0);
+  await button(form, 'Convert to JSON').click();
+  await expect(notes).toHaveText(['YAML 1.1 rules applied.']);
+  await expect(output(form)).toHaveValue(/"flag": false/u);
+  await button(form, 'Use result as input').click();
+  await expect(notes).toHaveCount(0);
+});
+
+test('search links select the requested direction and a same-page direction change keeps input', async ({ page }) => {
+  await page.goto('/yaml-json-en.html#json-to-yaml');
+  const form = page.locator('.yaml-converter');
+  await expect(button(form, 'JSON → YAML')).toHaveAttribute('aria-pressed', 'true');
+  const payload = '{"active":true}';
+  await input(form).fill(payload);
+  await button(form, 'Convert to YAML').click();
+  await expect(output(form)).toHaveValue(/active: true/u);
+  await page.evaluate(() => { location.hash = 'yaml-to-json'; });
+  await expect(button(form, 'YAML → JSON')).toHaveAttribute('aria-pressed', 'true');
+  await expect(input(form)).toHaveValue(payload);
+  await expect(output(form)).toHaveValue('');
+  await button(form, 'Convert to JSON').click();
+  await expect(output(form)).toHaveValue(/"active": true/u);
 });

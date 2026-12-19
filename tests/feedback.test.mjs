@@ -1,0 +1,228 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+import { officePages } from '../src/app/office-pages.js';
+import { toolPages } from '../src/app/tool-pages.js';
+import { webLocales } from '../src/app/web-locales.js';
+import { cleanupFeedback, handleFeedback, withFeedback } from '../tools/feedback.mjs';
+
+const schema = readFileSync(new URL('../tools/feedback.sql', import.meta.url), 'utf8');
+const origin = 'https://fellowera.com';
+const example = { rating: 4, locale: 'en', tool: 'home' };
+const client = '192.0.2.5';
+
+function fixture(t) {
+  const sql = new DatabaseSync(':memory:');
+  t.after(() => sql.close());
+  let now = Date.parse('2026-12-19T23:59:30Z') / 1000;
+  sql.function('unixepoch', () => BigInt(now));
+  sql.exec(schema);
+  sql.exec(schema);
+  const edgeKeys = [];
+  const submitted = [];
+  // Run the real SQL inside serial, atomic batches as D1 does.
+  const env = {
+    FEEDBACK_DB: {
+      prepare(text) {
+        const statement = sql.prepare(text);
+        return {
+          bind(...args) { submitted.push(...args); return { run: () => statement.all(...args) }; },
+          run: () => statement.all(),
+        };
+      },
+      async batch(statements) {
+        sql.exec('BEGIN');
+        try {
+          const result = statements.map(statement => ({ results: statement.run(), success: true }));
+          sql.exec('COMMIT');
+          return result;
+        } catch (error) {
+          sql.exec('ROLLBACK');
+          throw error;
+        }
+      },
+    },
+    FEEDBACK_RATE_LIMIT: { async limit({ key }) { edgeKeys.push(key); return { success: true }; } },
+    FEEDBACK_BURST_LIMIT: { async limit({ key }) { assert.equal(key, 'feedback'); return { success: true }; } },
+  };
+  const post = (data = example, address = client, { url, body, headers = {} } = {}) => handleFeedback(
+    new Request(url ?? origin + '/api/feedback', {
+      method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', 'CF-Connecting-IP': address, ...headers },
+      duplex: 'half', body: body ?? JSON.stringify(data),
+    }), env,
+  );
+  const count = (table = 'feedback') => sql.prepare('SELECT count(*) AS n FROM ' + table).get().n;
+  return { sql, env, edgeKeys, submitted, post, count, advance(seconds) { now += seconds; } };
+}
+
+test('feedback stores the four submitted fields and coarse UTC time, with no client information or public read', async t => {
+  const { sql, env, post, edgeKeys, submitted } = fixture(t);
+  const feedback = { ...example, message: 'Useful! ありがとうございます 😊', tool: 'compress-pdf', locale: 'ja' };
+  const result = await post(feedback, client, { headers: {
+    'Content-Type': 'application/json; charset=utf-8', 'Sec-Fetch-Site': 'same-origin',
+    'User-Agent': 'ExampleAgent', Referer: origin + '/not-a-public-page', 'X-Forwarded-For': '192.0.2.3',
+  } });
+  assert.equal(result.status, 201);
+  assert.equal(result.headers.get('Cache-Control'), 'no-store');
+  assert.equal(result.headers.has('Access-Control-Allow-Origin'), false);
+  assert.equal(await result.text(), '');
+  assert.deepEqual({ ...sql.prepare('SELECT * FROM feedback').get() },
+    { id: 1, created_at: Date.parse('2026-12-19T23:00:00Z') / 1000, ...feedback });
+  assert.match(edgeKeys[0], /^[0-9a-f]{64}$/u);
+  assert.doesNotMatch(JSON.stringify(submitted), /192\.0\.2|ExampleAgent|not-a-public-page/u);
+  assert.deepEqual(Object.keys(sql.prepare('SELECT * FROM feedback_limits').get()), ['tag', 'expires_at', 'reservation']);
+  assert.equal((await post(example, '2001:db8::1')).status, 201);
+  assert.equal(sql.prepare('SELECT message FROM feedback WHERE id = 2').get().message, '');
+  for (const method of ['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE']) {
+    const response = await handleFeedback(new Request(origin + '/api/feedback', { method }), env);
+    assert.equal(response.status, 405);
+    assert.equal(response.headers.get('Allow'), 'POST');
+    assert.equal(await response.text(), '');
+  }
+});
+
+test('all public tool labels and all interface locales work, with a 500 Unicode code point message', async t => {
+  const { post, count } = fixture(t);
+  const items = ['home', 'pdf', 'latex', 'latex-editor', ...Object.keys(toolPages), ...Object.keys(officePages)];
+  const message = '😁'.repeat(500);
+  for (const [index, tool] of items.entries()) {
+    const locale = webLocales[index % webLocales.length].id;
+    const record = { rating: index % 5 + 1, tool, locale, message };
+    assert.equal((await post(record, '198.51.100.' + (index + 1))).status, 201, tool + ' ' + locale);
+  }
+  assert.equal(count(), items.length);
+});
+
+test('invalid request metadata and malformed or excess data never reach D1', async t => {
+  const { post, submitted } = fixture(t);
+  for (const headers of [{ Origin: 'null' }, { Origin: origin + '.invalid' }, { Origin: '' },
+    { 'Content-Type': 'text/plain' }, { 'Content-Type': 'application/json; charset=latin1' },
+    { 'Content-Encoding': 'gzip' }, { 'Sec-Fetch-Site': 'cross-site' }, { 'Content-Length': '8192' }]) {
+    assert.equal((await post(example, client, { headers })).status, 400);
+  }
+  for (const url of [origin + '/api/feedback?file=a', 'https://example.org/api/feedback']) {
+    assert.equal((await post(example, client, { url })).status, 400);
+  }
+  for (const extra of [{ rating: 0 }, { rating: 6 }, { rating: '3' }, { rating: 1.5 }, { message: null },
+    { message: '😁'.repeat(501) }, { message: 'unpaired \ud800' }, { message: 'null\0byte' }, { locale: 'unsupported' },
+    { tool: 'file.pdf' }, { tool: 'unlisted-user-label' }, { stack: 'diagnostic' }, { href: origin }]) {
+    assert.equal((await post({ ...example, ...extra })).status, 400);
+  }
+  for (const body of ['{', 'null', '[]', '', new Uint8Array([0xff, 0xfe])]) {
+    assert.equal((await post(example, client, { body })).status, 400);
+  }
+  let canceled = false;
+  const body = new ReadableStream({
+    pull(controller) { controller.enqueue(new Uint8Array(1500)); },
+    cancel() { canceled = true; },
+  });
+  assert.equal((await post(example, client, { body, headers: { 'Content-Length': '1' } })).status, 400);
+  assert.equal(canceled, true);
+  assert.equal(submitted.length, 0);
+});
+
+test('both edge limits precede D1 and failures never expose details', async t => {
+  const { env, post, submitted } = fixture(t);
+  for (const binding of ['FEEDBACK_RATE_LIMIT', 'FEEDBACK_BURST_LIMIT']) {
+    const active = env[binding];
+    env[binding] = { limit: () => ({ success: false }) };
+    const limited = await post();
+    assert.equal(limited.status, 429);
+    assert.equal(limited.headers.get('Retry-After'), '60');
+    env[binding] = { limit() { throw new Error('private'); } };
+    assert.equal((await post()).status, 503);
+    env[binding] = active;
+  }
+  assert.equal((await post(example, '', { headers: { 'X-Forwarded-For': client } })).status, 503);
+  assert.equal(submitted.length, 0);
+  env.FEEDBACK_DB.batch = () => { throw new Error('private'); };
+  const unavailable = await post();
+  assert.equal(unavailable.status, 503);
+  assert.equal(await unavailable.text(), '');
+});
+
+test('concurrent submissions receive one admission per rolling day, even over UTC midnight', async t => {
+  const { sql, post, advance, count } = fixture(t);
+  const responses = await Promise.all(Array.from({ length: 8 }, () => post()));
+  assert.equal(responses.filter(r => r.status === 201).length, 1);
+  assert.equal(responses.filter(r => r.status === 429).length, 7);
+  const first = sql.prepare('SELECT tag FROM feedback_limits').get().tag;
+  advance(60);
+  const blocked = await post({ ...example, tool: 'pdf', locale: 'ar' }, client, { headers: { 'X-Forwarded-For': '192.0.2.99' } });
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.headers.get('Retry-After'), '86340');
+  advance(86340);
+  assert.equal((await post()).status, 201);
+  assert.notEqual(sql.prepare('SELECT tag FROM feedback_limits').get().tag, first);
+  assert.equal(count('feedback_limits'), 1);
+  assert.equal(count(), 2);
+});
+
+test('the 100th hourly and 500th daily slots cannot be double booked', async t => {
+  const { post, count, advance } = fixture(t);
+  const send = i => post(example, '2001:db8::' + (i + 1).toString(16));
+  for (let hour = 0; hour < 5; hour++) {
+    if (hour) advance(3600);
+    const rows = await Promise.all(Array.from({ length: 101 }, (_, i) => send(hour * 110 + i)));
+    assert.equal(rows.filter(row => row.status === 201).length, 100);
+    assert.equal(rows.filter(row => row.status === 429).length, 1);
+    assert.equal(rows.find(row => row.status === 429).headers.get('Retry-After'), hour === 4 ? '72000' : '3600');
+  }
+  advance(3600);
+  const full = await send(1000);
+  assert.equal(full.status, 429);
+  assert.equal(full.headers.get('Retry-After'), '68400');
+  assert.equal(count(), 500);
+  assert.equal(count('feedback_limits'), 500);
+  advance(68400);
+  assert.equal((await send(1000)).status, 201);
+});
+
+test('failed inserts release the quota and scheduled cleanup expires tags, old salts and feedback independently', async t => {
+  const { sql, env, post, count, advance } = fixture(t);
+  sql.exec("CREATE TRIGGER rejection BEFORE INSERT ON feedback BEGIN SELECT RAISE(ABORT, 'unavailable'); END");
+  assert.equal((await post()).status, 503);
+  assert.equal(count('feedback_limits'), 0);
+  sql.exec('DROP TRIGGER rejection');
+  assert.equal((await post()).status, 201);
+  advance(86400);
+  await cleanupFeedback(env);
+  assert.equal(count('feedback_limits'), 0);
+  assert.equal(count(), 1);
+  advance(86400);
+  await cleanupFeedback(env);
+  assert.equal(count('feedback_keys'), 0);
+  assert.equal((await post()).status, 201);
+  advance(88 * 86400);
+  await cleanupFeedback(env);
+  assert.equal(count(), 1);
+  advance(2 * 86400);
+  await cleanupFeedback(env);
+  assert.equal(count(), 0);
+});
+
+test('the wrapper handles only the exact API path and runs scheduled maintenance', async t => {
+  const { env, count, advance } = fixture(t);
+  const context = {};
+  const site = withFeedback({
+    fetch(request, bindings, ctx) {
+      assert.equal(bindings, env);
+      assert.equal(ctx, context);
+      return new Response(new URL(request.url).pathname);
+    },
+  });
+  for (const path of ['/', '/latex/', '/api/feedback-extra', '/api/feedback/']) {
+    assert.equal(await (await site.fetch(new Request(origin + path), env, context)).text(), path);
+  }
+  const saved = await site.fetch(new Request(origin + '/api/feedback', {
+    method: 'POST', headers: { Origin: origin, 'CF-Connecting-IP': client, 'Content-Type': 'application/json' },
+    body: JSON.stringify(example),
+  }), env, context);
+  assert.equal(saved.status, 201);
+  advance(91 * 86400);
+  await site.scheduled({}, env);
+  assert.equal(count('feedback_limits'), 0);
+  assert.equal(count('feedback_keys'), 0);
+  assert.equal(count(), 0);
+});

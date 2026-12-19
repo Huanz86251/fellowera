@@ -491,14 +491,14 @@
     "office-to-pdf": [
       "Office سے PDF",
       "Word، Excel یا PowerPoint فائل کو اپ لوڈ کیے بغیر اپنے آلے پر PDF میں تبدیل کریں۔",
-      "ایک DOCX، XLSX یا PPTX فائل منتخب کریں۔ پہلے استعمال پر براؤزر LibreOffice کنورٹر ڈاؤن لوڈ کرے گا۔",
-      "PDF ڈاؤن لوڈ کریں اور فونٹ، صفحات کی تقسیم اور جدولوں کی چوڑائی دیکھیں۔"
+      "ایک یا زائد DOCX، XLSX، PPTX، ODT، ODS، ODP یا RTF فائلیں منتخب کریں۔ پہلی بار تبدیلی پر تقریباً 97 MB ڈاؤن لوڈ ہوگا۔",
+      "PDF یا PDF/A-2b منتخب کرکے تبدیل کریں۔ فائلیں الگ الگ یا ایک ZIP میں ڈاؤن لوڈ کریں۔ عام PDF فائلیں یکجا بھی کی جا سکتی ہیں۔"
     ],
     "pdf-to-pdfa": [
       "PDF سے PDF/A-2b",
-      "محفوظ رکھنے کے لیے PDF/A-2b نقل بنائیں جس میں ہر صفحہ تصویر کی صورت میں ہو۔",
-      "ایک PDF منتخب کریں۔ کم حجم کے لیے 150 dpi یا زیادہ تفصیل کے لیے 300 dpi استعمال کریں۔",
-      "اصل فائل رکھیں۔ نقل میں متن کی تلاش، انٹرایکٹو فارم اور ڈیجیٹل دستخط باقی نہیں رہیں گے۔"
+      "PDF/A-2b کی نقل بنائیں۔ موافق صفحات پر متن اور ویکٹر گرافکس برقرار رہتے ہیں۔",
+      "باقی صفحات تصاویر بن جاتے ہیں۔ ان میں متن تلاش کرنے کے لیے OCR آن کریں۔",
+      "بک مارکس، لنکس، فارمز، منسلکات اور ڈیجیٹل دستخطوں کے لیے اصل فائل رکھیں۔"
     ],
     "yaml-json": [
       "YAML اور JSON کنورٹر",
@@ -11545,6 +11545,42 @@
     "Conversion took too long. Try a smaller file.": "تبدیلی میں بہت زیادہ وقت لگا۔ کوئی چھوٹی فائل آزمائیں۔",
     "Loading converter…": "کنورٹر لوڈ ہو رہا ہے…",
     "Conversion complete.": "تبدیلی مکمل ہو گئی۔",
-    "Some linked content may be missing. External files are never fetched.": "لنکس کے ذریعے منسلک کچھ مواد غائب ہو سکتا ہے۔ بیرونی فائلیں کبھی ڈاؤن لوڈ نہیں کی جاتیں۔"
+    "Some linked content may be missing. External files are never fetched.": "لنکس کے ذریعے منسلک کچھ مواد غائب ہو سکتا ہے۔ بیرونی فائلیں کبھی ڈاؤن لوڈ نہیں کی جاتیں۔",
+    "Choose a supported file.": "تعاون یافتہ فائل منتخب کریں۔",
+    "Save the {from} file as {to}, then choose the new copy.": "{from} فائل کو {to} کے طور پر محفوظ کریں، پھر نئی کاپی منتخب کریں۔",
+    "Could not combine the PDFs. Download them separately.": "PDF فائلیں یکجا نہیں ہو سکیں۔ انہیں الگ الگ ڈاؤن لوڈ کریں۔",
+    "Slide range": "سلائیڈز کی حد",
+    "Fit each sheet to one page": "ہر شیٹ کو ایک صفحے پر فٹ کریں",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "پوشیدہ شیٹس اور پرنٹ ایریا سے باہر کا ڈیٹا بھی شامل ہو سکتا ہے۔ شیئر کرنے سے پہلے PDF دیکھ لیں۔",
+    "Include speaker notes": "مقرر کے نوٹس شامل کریں",
+    "Download and convert": "ڈاؤن لوڈ کرکے تبدیل کریں",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "ڈیٹا محدود ہو تو Wi-Fi استعمال کریں۔ بڑی فائلوں کے لیے زیادہ میموری درکار ہوتی ہے۔",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "پہلی بار تبدیلی کے دوران براؤزر LibreOffice اور فونٹس (تقریباً 97 ایم بی) ڈاؤن لوڈ کرتا ہے۔ آپ کی فائل اسی ڈیوائس پر رہتی ہے۔",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "بک مارکس، لنکس، فارمز، منسلکات اور ڈیجیٹل دستخطوں کے لیے اصل فائل رکھیں۔",
+    "Keep text and vectors on compatible pages": "موافق صفحات پر متن اور ویکٹر برقرار رکھیں",
+    "Use JPEG for photos (lossy)": "تصاویر کے لیے JPEG استعمال کریں (معیار کم ہوگا)",
+    "Add searchable text to image pages with OCR": "OCR کے ذریعے تصویری صفحات میں قابل تلاش متن شامل کریں",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "اصل متن والے صفحات {vector} · تصاویر {image} · OCR {ocr}",
+    "Use unique text keys. Quote boolean and null keys.": "منفرد متنی کلیدیں استعمال کریں۔ بولین اور null کلیدوں کو واوین میں لکھیں۔",
+    "Merge a mapping or a list of mappings.": "ایک میپنگ یا میپنگز کی فہرست ضم کریں۔",
+    "Check the YAML version or tag.": "YAML کا ورژن یا ٹیگ چیک کریں۔",
+    "Numeric keys became strings.": "عددی کلیدیں اسٹرنگز میں تبدیل ہو گئیں۔",
+    "Merged fields were expanded.": "ضم شدہ فیلڈز کو پھیلا دیا گیا۔",
+    "YAML documents became an array.": "YAML دستاویزات کو ایک ایرے میں رکھا گیا۔",
+    "Custom tags became object keys.": "حسب ضرورت ٹیگز کو آبجیکٹ کی کلیدوں میں تبدیل کیا گیا۔",
+    "YAML 1.1 rules applied.": "YAML 1.1 کے قواعد لاگو کیے گئے۔",
+    "Give feedback": "رائے دیں",
+    "How was your experience?": "آپ کا تجربہ کیسا رہا؟",
+    "Rating": "درجہ بندی",
+    "{rating} out of 5": "5 میں سے {rating}",
+    "Comment (optional)": "تبصرہ (اختیاری)",
+    "Please leave out names, contact details and private information.": "براہ کرم نام، رابطے کی تفصیلات یا نجی معلومات شامل نہ کریں۔",
+    "Send feedback": "رائے بھیجیں",
+    "Sending feedback…": "رائے بھیجی جا رہی ہے…",
+    "Thank you for your feedback!": "آپ کی رائے کا شکریہ!",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "درجہ بندی منتخب کریں اور تبصرہ 500 حروف تک محدود رکھیں۔",
+    "We couldn’t send your feedback. Please try again.": "آپ کی رائے نہیں بھیجی جا سکی۔ براہ کرم دوبارہ کوشش کریں۔",
+    "Handout · 2 slides per page, no notes": "ہینڈ آؤٹ · فی صفحہ 2 سلائیڈز، نوٹس کے بغیر",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "رائے بھیجنے پر عارضی حد مقرر ہے۔ ہر نیٹ ورک سے 24 گھنٹوں میں صرف ایک درجہ بندی بھیجی جا سکتی ہے۔"
   }
 }

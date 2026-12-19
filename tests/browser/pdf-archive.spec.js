@@ -33,7 +33,7 @@ async function save(page, panel, path) {
 test('archives the visible page boxes and removes live forms, links, bookmarks and attachments locally', async ({ page, baseURL }, evidence) => {
   test.setTimeout(60000);
   const { panel, unexpected } = await open(page, baseURL);
-  await expect(panel).toContainText('Each page becomes an image');
+  await expect(panel).toContainText('Keep the original for bookmarks, links, forms, attachments and digital signatures.');
   await expect(button(panel, '200 dpi')).toHaveAttribute('aria-pressed', 'true');
   const chooser = page.waitForEvent('filechooser');
   await button(panel, 'Choose a PDF').click();
@@ -65,6 +65,63 @@ test('archives the visible page boxes and removes live forms, links, bookmarks a
   await expect(panel.getByRole('link', { name: 'Preview PDF' })).toHaveCount(0);
   await expect(button(panel, 'Download PDF/A-2b')).toHaveCount(0);
   await expect(button(panel, 'Create PDF/A-2b')).toBeVisible();
+  expect(unexpected).toEqual([]);
+});
+
+async function textAt(path, pageNumber) {
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const job = getDocument({ data: new Uint8Array(await readFile(path)), useSystemFonts: false });
+  try {
+    const pdf = await job.promise;
+    const page = await pdf.getPage(pageNumber);
+    return (await page.getTextContent()).items.map(item => item.str).join(' ');
+  } finally { await job.destroy(); }
+}
+
+test('keeps embedded text on compatible pages and lets the reader choose a flattened copy', async ({ page, baseURL }, evidence) => {
+  test.setTimeout(60000);
+  const { panel, picker, unexpected } = await open(page, baseURL);
+  const keep = panel.getByRole('checkbox', { name: /Keep text and vectors/ });
+  await expect(keep).toBeChecked();
+  await expect(panel.getByRole('checkbox', { name: /Use JPEG/ })).not.toBeChecked();
+  await expect(panel.getByRole('checkbox', { name: /Add searchable/ })).not.toBeChecked();
+  const sample = 'public/latex/sample.pdf';
+  await picker.setInputFiles(file('private-record.pdf', await readFile(sample)));
+  await button(panel, 'Create PDF/A-2b').click();
+  const path = evidence.outputPath('original-text.pdf');
+  const pdf = await save(page, panel, path);
+  const resources = pdf.getPage(0).node.Resources();
+  expect(resources.has(key('Font'))).toBe(true);
+  expect(resources.has(key('XObject'))).toBe(false);
+  expect(await textAt(path, 1)).toBe(await textAt(sample, 1));
+  await expect(panel).toContainText('Pages with original text 1 · Images 0 · OCR 0');
+  await keep.uncheck();
+  await expect(button(panel, 'Download PDF/A-2b')).toHaveCount(0);
+  await button(panel, 'Create PDF/A-2b').click();
+  const flat = await save(page, panel, evidence.outputPath('image-only.pdf'));
+  expect(flat.getPage(0).node.Resources().has(key('Font'))).toBe(false);
+  await expect(panel).toContainText('Pages with original text 0 · Images 1 · OCR 0');
+  expect(unexpected).toEqual([]);
+});
+
+test('adds local OCR and JPEG only on flattened pages of a mixed archive', async ({ page, baseURL }, evidence) => {
+  test.setTimeout(90000);
+  const { panel, picker, unexpected } = await open(page, baseURL);
+  const sample = 'public/latex/sample.pdf';
+  const source = await PDFDocument.load(await readFile(sample));
+  // Standard Helvetica has no embedded font, so page two must be flattened.
+  source.addPage([420, 340]).drawText('Receipt 386.45', { x: 60, y: 200, size: 25 });
+  await picker.setInputFiles(file('private-record.pdf', await source.save()));
+  await panel.getByRole('checkbox', { name: /Use JPEG/ }).check();
+  await panel.getByRole('checkbox', { name: /Add searchable/ }).check();
+  await button(panel, 'Create PDF/A-2b').click();
+  const path = evidence.outputPath('mixed.pdf');
+  const pdf = await save(page, panel, path);
+  expect(await textAt(path, 1)).toBe(await textAt(sample, 1));
+  const image = pdf.getPage(1).node.Resources().lookup(key('XObject')).lookup(key('Im'));
+  expect(String(image.dict.get(key('Filter')))).toBe('/DCTDecode');
+  expect(await textAt(path, 2)).toMatch(/Receipt\s+386\.45/u);
+  await expect(panel).toContainText('Pages with original text 1 · Images 1 · OCR 1');
   expect(unexpected).toEqual([]);
 });
 

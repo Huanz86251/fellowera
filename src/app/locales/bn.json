@@ -491,14 +491,14 @@
     "office-to-pdf": [
       "Office থেকে PDF",
       "Word, Excel বা PowerPoint ফাইল আপলোড না করেই নিজের ডিভাইসে PDF তৈরি করুন।",
-      "একটি DOCX, XLSX বা PPTX ফাইল বেছে নিন। প্রথমবার ব্রাউজার LibreOffice কনভার্টার ডাউনলোড করবে।",
-      "PDF ডাউনলোড করে ফন্ট, পৃষ্ঠা বিভাজন ও টেবিলের প্রস্থ পরীক্ষা করুন।"
+      "এক বা একাধিক DOCX, XLSX, PPTX, ODT, ODS, ODP বা RTF ফাইল বেছে নিন। প্রথমবার রূপান্তরের সময় প্রায় 97 MB ডাউনলোড হবে।",
+      "PDF বা PDF/A-2b বেছে নিয়ে রূপান্তর করুন। ফাইলগুলো আলাদাভাবে বা একটি ZIP হিসেবে ডাউনলোড করুন। সাধারণ PDF একসঙ্গেও জুড়তে পারেন।"
     ],
     "pdf-to-pdfa": [
       "PDF থেকে PDF/A-2b",
-      "সংরক্ষণের জন্য PDF/A-2b কপি তৈরি করুন যেখানে প্রতিটি পৃষ্ঠা ছবি হিসেবে থাকবে।",
-      "একটি PDF বেছে নিন। ছোট ফাইলের জন্য 150 dpi বা আরও সূক্ষ্ম বিবরণের জন্য 300 dpi ব্যবহার করুন।",
-      "আসল ফাইলটি রাখুন। কপিতে লেখা খোঁজার সুবিধা, ইন্টার‌্যাক্টিভ ফর্ম ও ডিজিটাল স্বাক্ষর থাকবে না।"
+      "PDF/A-2b কপি তৈরি করুন। সামঞ্জস্যপূর্ণ পৃষ্ঠায় লেখা ও ভেক্টর গ্রাফিক্স অক্ষুণ্ণ থাকে।",
+      "অন্য পৃষ্ঠাগুলো ছবিতে পরিণত হয়। সেগুলোর লেখা খুঁজতে OCR চালু করুন।",
+      "বুকমার্ক, লিঙ্ক, ফর্ম, সংযুক্তি ও ডিজিটাল স্বাক্ষরের জন্য মূল ফাইলটি রাখুন।"
     ],
     "yaml-json": [
       "YAML ↔ JSON কনভার্টার",
@@ -11563,6 +11563,42 @@
     "Conversion took too long. Try a smaller file.": "রূপান্তরে খুব বেশি সময় লেগেছে। ছোট কোনো ফাইল ব্যবহার করে দেখুন।",
     "Loading converter…": "রূপান্তরকারী লোড হচ্ছে…",
     "Conversion complete.": "রূপান্তর সম্পন্ন হয়েছে।",
-    "Some linked content may be missing. External files are never fetched.": "লিংক করা কিছু বিষয়বস্তু অনুপস্থিত থাকতে পারে। বাইরের ফাইল কখনো ডাউনলোড করা হয় না।"
+    "Some linked content may be missing. External files are never fetched.": "লিংক করা কিছু বিষয়বস্তু অনুপস্থিত থাকতে পারে। বাইরের ফাইল কখনো ডাউনলোড করা হয় না।",
+    "Choose a supported file.": "সমর্থিত ফাইল বেছে নিন।",
+    "Save the {from} file as {to}, then choose the new copy.": "{from} ফাইলটি {to} হিসেবে সেভ করে নতুন কপিটি বেছে নিন।",
+    "Could not combine the PDFs. Download them separately.": "PDF একসঙ্গে জোড়া যায়নি। আলাদাভাবে ডাউনলোড করুন।",
+    "Slide range": "স্লাইডের পরিসর",
+    "Fit each sheet to one page": "প্রতিটি শিট এক পৃষ্ঠায় আঁটান",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "লুকানো শিট ও প্রিন্ট এলাকার বাইরের ডেটাও অন্তর্ভুক্ত হতে পারে। শেয়ার করার আগে PDF যাচাই করুন।",
+    "Include speaker notes": "বক্তার নোট অন্তর্ভুক্ত করুন",
+    "Download and convert": "ডাউনলোড ও রূপান্তর করুন",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "ডেটা সীমিত হলে Wi-Fi ব্যবহার করুন। বড় ফাইলের জন্য বেশি মেমরি লাগে।",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "প্রথমবার রূপান্তরের সময় ব্রাউজার LibreOffice ও ফন্ট ডাউনলোড করে (প্রায় 97 MB)। আপনার ফাইল এই ডিভাইসেই থাকে।",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "বুকমার্ক, লিঙ্ক, ফর্ম, সংযুক্তি ও ডিজিটাল স্বাক্ষরের জন্য মূল ফাইলটি রাখুন।",
+    "Keep text and vectors on compatible pages": "সামঞ্জস্যপূর্ণ পৃষ্ঠায় লেখা ও ভেক্টর রাখুন",
+    "Use JPEG for photos (lossy)": "ছবির জন্য JPEG ব্যবহার করুন (মান কমবে)",
+    "Add searchable text to image pages with OCR": "ছবির পৃষ্ঠায় OCR দিয়ে অনুসন্ধানযোগ্য লেখা যোগ করুন",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "মূল লেখা থাকা পৃষ্ঠা {vector} · ছবি {image} · OCR {ocr}",
+    "Use unique text keys. Quote boolean and null keys.": "আলাদা টেক্সট কী ব্যবহার করুন। বুলিয়ান ও null কী উদ্ধৃতি চিহ্নের মধ্যে রাখুন।",
+    "Merge a mapping or a list of mappings.": "একটি ম্যাপিং বা ম্যাপিংয়ের তালিকা একত্র করুন।",
+    "Check the YAML version or tag.": "YAML সংস্করণ বা ট্যাগ পরীক্ষা করুন।",
+    "Numeric keys became strings.": "সংখ্যাসূচক কী স্ট্রিংয়ে রূপান্তর করা হয়েছে।",
+    "Merged fields were expanded.": "একত্র করা ফিল্ডগুলো প্রসারিত করা হয়েছে।",
+    "YAML documents became an array.": "YAML নথিগুলো একটি অ্যারেতে রাখা হয়েছে।",
+    "Custom tags became object keys.": "কাস্টম ট্যাগগুলো অবজেক্টের কী-তে রূপান্তর করা হয়েছে।",
+    "YAML 1.1 rules applied.": "YAML 1.1-এর নিয়ম প্রয়োগ করা হয়েছে।",
+    "Give feedback": "মতামত দিন",
+    "How was your experience?": "আপনার অভিজ্ঞতা কেমন ছিল?",
+    "Rating": "রেটিং",
+    "{rating} out of 5": "৫-এর মধ্যে {rating}",
+    "Comment (optional)": "মন্তব্য (ঐচ্ছিক)",
+    "Please leave out names, contact details and private information.": "নাম, যোগাযোগের তথ্য বা ব্যক্তিগত তথ্য দেবেন না।",
+    "Send feedback": "মতামত পাঠান",
+    "Sending feedback…": "মতামত পাঠানো হচ্ছে…",
+    "Thank you for your feedback!": "আপনার মতামতের জন্য ধন্যবাদ!",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "একটি রেটিং বেছে নিন এবং মন্তব্য ৫০০ অক্ষরের মধ্যে রাখুন।",
+    "We couldn’t send your feedback. Please try again.": "আপনার মতামত পাঠানো যায়নি। আবার চেষ্টা করুন।",
+    "Handout · 2 slides per page, no notes": "হ্যান্ডআউট · প্রতি পৃষ্ঠায় ২টি স্লাইড, নোট ছাড়া",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "মতামত পাঠানোর ক্ষেত্রে সাময়িক সীমা রয়েছে। প্রতি নেটওয়ার্ক থেকে ২৪ ঘণ্টায় একটি করে রেটিং পাঠানো যায়।"
   }
 }

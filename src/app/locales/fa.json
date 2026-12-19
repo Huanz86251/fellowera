@@ -491,14 +491,14 @@
     "office-to-pdf": [
       "تبدیل Office به PDF",
       "فایل‌های Word، Excel یا PowerPoint را بدون بارگذاری روی دستگاه خود به PDF تبدیل کنید.",
-      "یک فایل DOCX، XLSX یا PPTX انتخاب کنید. مرورگر در اولین استفاده مبدل LibreOffice را دانلود می‌کند.",
-      "PDF را دانلود کنید و قلم‌ها، محل شکست صفحه‌ها و عرض جدول‌ها را بررسی کنید."
+      "یک یا چند فایل DOCX، XLSX، PPTX، ODT، ODS، ODP یا RTF انتخاب کنید. در اولین تبدیل حدود 97 مگابایت دانلود می‌شود.",
+      "PDF یا PDF/A-2b را انتخاب و تبدیل کنید. فایل‌ها را جداگانه یا در یک فایل ZIP دانلود کنید. امکان ادغام PDFهای معمولی نیز وجود دارد."
     ],
     "pdf-to-pdfa": [
       "تبدیل PDF به PDF/A-2b",
-      "یک نسخهٔ بایگانی PDF/A-2b بسازید که هر صفحه را به‌صورت تصویر ذخیره می‌کند.",
-      "یک PDF انتخاب کنید. برای حجم کمتر وضوح ۱۵۰ و برای جزئیات بیشتر ۳۰۰ نقطه در اینچ را انتخاب کنید.",
-      "اصل فایل را نگه دارید. نسخهٔ جدید قابلیت جستجوی متن، فرم‌های تعاملی و امضاهای دیجیتال را از دست می‌دهد."
+      "یک نسخهٔ PDF/A-2b بسازید. صفحه‌های سازگار متن و گرافیک برداری را حفظ می‌کنند.",
+      "صفحه‌های دیگر به تصویر تبدیل می‌شوند. برای جست‌وجوی متن آن‌ها OCR را روشن کنید.",
+      "برای دسترسی به نشانک‌ها، پیوندها، فرم‌ها، پیوست‌ها و امضاهای دیجیتال فایل اصلی را نگه دارید."
     ],
     "yaml-json": [
       "مبدل YAML و JSON",
@@ -11555,6 +11555,42 @@
     "Conversion took too long. Try a smaller file.": "تبدیل بیش از حد طول کشید. فایل کوچک‌تری را امتحان کنید.",
     "Loading converter…": "در حال بارگذاری مبدل…",
     "Conversion complete.": "تبدیل انجام شد.",
-    "Some linked content may be missing. External files are never fetched.": "ممکن است برخی از محتوای پیوندشده در دسترس نباشد. فایل‌های خارجی هرگز دریافت نمی‌شوند."
+    "Some linked content may be missing. External files are never fetched.": "ممکن است برخی از محتوای پیوندشده در دسترس نباشد. فایل‌های خارجی هرگز دریافت نمی‌شوند.",
+    "Choose a supported file.": "یک فایل پشتیبانی‌شده انتخاب کنید.",
+    "Save the {from} file as {to}, then choose the new copy.": "فایل {from} را با فرمت {to} ذخیره کنید و سپس نسخهٔ جدید را انتخاب کنید.",
+    "Could not combine the PDFs. Download them separately.": "ادغام فایل‌های PDF ممکن نبود. آن‌ها را جداگانه دانلود کنید.",
+    "Slide range": "محدودهٔ اسلایدها",
+    "Fit each sheet to one page": "جا دادن هر برگه در یک صفحه",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "ممکن است برگه‌های پنهان و داده‌های خارج از محدودهٔ چاپ نیز درج شوند. پیش از اشتراک‌گذاری، PDF را بررسی کنید.",
+    "Include speaker notes": "افزودن یادداشت‌های ارائه‌دهنده",
+    "Download and convert": "دانلود و تبدیل",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "اگر حجم اینترنت محدود است از وای‌فای استفاده کنید. فایل‌های بزرگ حافظهٔ بیشتری نیاز دارند.",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "در اولین تبدیل، مرورگر LibreOffice و قلم‌ها را بارگیری می‌کند (حدود 97 مگابایت). فایل شما روی همین دستگاه می‌ماند.",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "برای دسترسی به نشانک‌ها، پیوندها، فرم‌ها، پیوست‌ها و امضاهای دیجیتال فایل اصلی را نگه دارید.",
+    "Keep text and vectors on compatible pages": "حفظ متن و گرافیک برداری در صفحه‌های سازگار",
+    "Use JPEG for photos (lossy)": "استفاده از JPEG برای عکس‌ها (با افت کیفیت)",
+    "Add searchable text to image pages with OCR": "افزودن متن قابل جست‌وجو به صفحه‌های تصویری با OCR",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "صفحه‌های دارای متن اصلی {vector} · تصاویر {image} · OCR {ocr}",
+    "Use unique text keys. Quote boolean and null keys.": "از کلیدهای متنی یکتا استفاده کنید. کلیدهای بولی و null را در گیومه قرار دهید.",
+    "Merge a mapping or a list of mappings.": "یک نگاشت یا فهرستی از نگاشت‌ها را ادغام کنید.",
+    "Check the YAML version or tag.": "نسخه یا برچسب YAML را بررسی کنید.",
+    "Numeric keys became strings.": "کلیدهای عددی به رشته تبدیل شدند.",
+    "Merged fields were expanded.": "فیلدهای ادغام‌شده گسترش یافتند.",
+    "YAML documents became an array.": "سندهای YAML در یک آرایه قرار گرفتند.",
+    "Custom tags became object keys.": "برچسب‌های سفارشی به کلیدهای شیء تبدیل شدند.",
+    "YAML 1.1 rules applied.": "قواعد YAML 1.1 اعمال شد.",
+    "Give feedback": "ثبت بازخورد",
+    "How was your experience?": "تجربه‌تان چطور بود؟",
+    "Rating": "امتیاز",
+    "{rating} out of 5": "{rating} از ۵",
+    "Comment (optional)": "نظر (اختیاری)",
+    "Please leave out names, contact details and private information.": "لطفاً نام، اطلاعات تماس یا اطلاعات خصوصی را وارد نکنید.",
+    "Send feedback": "ارسال بازخورد",
+    "Sending feedback…": "در حال ارسال بازخورد…",
+    "Thank you for your feedback!": "از بازخوردتان سپاسگزاریم!",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "لطفاً امتیاز را انتخاب کنید. طول نظر نباید بیشتر از ۵۰۰ نویسه باشد.",
+    "We couldn’t send your feedback. Please try again.": "ارسال بازخورد انجام نشد. لطفاً دوباره تلاش کنید.",
+    "Handout · 2 slides per page, no notes": "جزوه · ۲ اسلاید در هر صفحه، بدون یادداشت",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "ارسال بازخورد موقتاً محدود شده است. از هر شبکه می‌توان در هر ۲۴ ساعت فقط یک امتیاز ثبت کرد."
   }
 }

@@ -491,14 +491,14 @@
     "office-to-pdf": [
       "Office para PDF",
       "Converta ficheiros do Word, Excel ou PowerPoint em PDF no seu dispositivo sem os enviar.",
-      "Escolha um ficheiro DOCX, XLSX ou PPTX. Na primeira utilização, o navegador transfere o conversor do LibreOffice.",
-      "Transfira o PDF e verifique os tipos de letra, as quebras de página e a largura das tabelas."
+      "Escolha um ou mais ficheiros DOCX, XLSX, PPTX, ODT, ODS, ODP ou RTF. A primeira conversão transfere cerca de 97 MB.",
+      "Selecione PDF ou PDF/A-2b e faça a conversão. Transfira os ficheiros em separado ou num ZIP. Também pode juntar os PDF normais."
     ],
     "pdf-to-pdfa": [
       "PDF para PDF/A-2b",
-      "Crie uma cópia de arquivo em PDF/A-2b com cada página guardada como imagem.",
-      "Escolha um PDF. Use 150 ppp para reduzir o tamanho ou 300 ppp para conservar mais pormenores.",
-      "Guarde o original. A cópia perde a pesquisa de texto, os formulários interativos e as assinaturas digitais."
+      "Crie uma cópia PDF/A-2b. As páginas compatíveis mantêm o texto e os gráficos vetoriais.",
+      "As outras páginas passam a imagens. Ative o OCR para pesquisar o texto dessas imagens.",
+      "Guarde o original para manter os marcadores, ligações, formulários, anexos e assinaturas digitais."
     ],
     "yaml-json": [
       "Conversor de YAML e JSON",
@@ -11581,6 +11581,42 @@
     "Conversion took too long. Try a smaller file.": "A conversão demorou demasiado tempo. Experimente um ficheiro mais pequeno.",
     "Loading converter…": "A carregar o conversor…",
     "Conversion complete.": "Conversão concluída.",
-    "Some linked content may be missing. External files are never fetched.": "Alguns conteúdos ligados poderão não aparecer. Nunca são transferidos ficheiros externos."
+    "Some linked content may be missing. External files are never fetched.": "Alguns conteúdos ligados poderão não aparecer. Nunca são transferidos ficheiros externos.",
+    "Choose a supported file.": "Escolha um ficheiro suportado.",
+    "Save the {from} file as {to}, then choose the new copy.": "Guarde o ficheiro {from} como {to} e escolha a nova cópia.",
+    "Could not combine the PDFs. Download them separately.": "Não foi possível juntar os PDF. Transfira-os em separado.",
+    "Slide range": "Intervalo de diapositivos",
+    "Fit each sheet to one page": "Ajustar cada folha a uma página",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "Podem ser incluídas folhas ocultas e dados fora das áreas de impressão. Verifique o PDF antes de o partilhar.",
+    "Include speaker notes": "Incluir notas do orador",
+    "Download and convert": "Transferir e converter",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "Use Wi-Fi se tiver poucos dados móveis. Os ficheiros grandes exigem mais memória.",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "Na primeira conversão, são transferidos o LibreOffice e os tipos de letra (cerca de 97 MB). O seu ficheiro permanece neste dispositivo.",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "Guarde o original para manter os marcadores, ligações, formulários, anexos e assinaturas digitais.",
+    "Keep text and vectors on compatible pages": "Manter texto e vetores nas páginas compatíveis",
+    "Use JPEG for photos (lossy)": "Usar JPEG para fotografias (com perdas)",
+    "Add searchable text to image pages with OCR": "Adicionar texto pesquisável às páginas de imagem com OCR",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "Páginas com texto original {vector} · Imagens {image} · OCR {ocr}",
+    "Use unique text keys. Quote boolean and null keys.": "Use chaves de texto únicas. Coloque entre aspas as chaves booleanas e null.",
+    "Merge a mapping or a list of mappings.": "Intercale um mapa ou uma lista de mapas.",
+    "Check the YAML version or tag.": "Verifique a versão ou a etiqueta YAML.",
+    "Numeric keys became strings.": "As chaves numéricas foram convertidas em texto.",
+    "Merged fields were expanded.": "Os campos intercalados foram expandidos.",
+    "YAML documents became an array.": "Os documentos YAML foram agrupados numa matriz.",
+    "Custom tags became object keys.": "As etiquetas personalizadas passaram a ser chaves de objeto.",
+    "YAML 1.1 rules applied.": "Foram aplicadas as regras do YAML 1.1.",
+    "Give feedback": "Dar opinião",
+    "How was your experience?": "Como foi a sua experiência?",
+    "Rating": "Classificação",
+    "{rating} out of 5": "{rating} em 5",
+    "Comment (optional)": "Comentário (opcional)",
+    "Please leave out names, contact details and private information.": "Não inclua nomes, contactos ou informações privadas.",
+    "Send feedback": "Enviar opinião",
+    "Sending feedback…": "A enviar a sua opinião…",
+    "Thank you for your feedback!": "Agradecemos a sua opinião!",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "Escolha uma classificação e limite o comentário a 500 caracteres.",
+    "We couldn’t send your feedback. Please try again.": "Não foi possível enviar a sua opinião. Volte a tentar.",
+    "Handout · 2 slides per page, no notes": "Folheto · 2 diapositivos por página, sem notas",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "O envio de opiniões está temporariamente limitado. Cada rede pode enviar uma avaliação a cada 24 horas."
   }
 }

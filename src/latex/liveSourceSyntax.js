@@ -166,7 +166,7 @@ function skipConditional(source, from, name) {
 }
 
 /** Checks file-local LaTeX structure and returns half-open source UTF-16 ranges. */
-export function scanLiveSourceSyntax(source, { onCommand, onOpen } = {}) {
+export function scanLiveSourceSyntax(source, { onCommand, onOpen, localArguments = false } = {}) {
   if (typeof source !== 'string') return { status: 'limited', issues: [] };
   if (source.length > maxLiveSourceSyntaxUnits) return { status: 'too-large', issues: [] };
   const issues = [];
@@ -251,6 +251,16 @@ export function scanLiveSourceSyntax(source, { onCommand, onOpen } = {}) {
       if (at < 0) return finish();
       argument = false;
     } else if (externalInputs.has(name) || name === 'bgroup' || name === 'egroup') {
+      // TeX reads a heading's complete argument before expanding a literal
+      // input inside it. Ordinary live checks still stop at file boundaries.
+      if (localArguments && (name === 'input' || name === 'include')) {
+        const group = texGroup(source.slice(at, at + 256), 0);
+        if (group?.text.trim() && !/[\\{}%#$\r\n]/u.test(group.text)) {
+          at += group.to;
+          argument = false;
+          continue;
+        }
+      }
       boundary();
     } else if (name === 'endinput' && !opaqueGroup && !endInput) {
       // TeX still reads the rest of the physical line containing the command.

@@ -728,3 +728,27 @@ test('a runaway argument leads with a clickable brace location and keeps the ori
   await page.keyboard.insertText('{x}');
   await expect(jump).toHaveCount(0);
 });
+
+for (const child of [true, false]) {
+  test('repairs a runaway heading in ' + (child ? 'an included chapter' : 'the parent before an input') + ' and compiles the result', async ({ page, baseURL }) => {
+    const heading = '\\section{Discussion';
+    const path = child ? alpha : 'main.tex';
+    const main = ['\\documentclass{article}', '\\begin{document}', ...(child ? [] : [heading]),
+      '\\input{chapters/alpha}', '\\end{document}'].join('\n');
+    await open(page, baseURL, { 'main.tex': main, [alpha]: child ? '% Chapter\n' + heading + '\nRecords.' : 'Records.',
+      'unused/alpha.tex': '\\section{Unfinished' });
+    await button(page, 'Compile').click();
+    const row = page.locator('.latex-issue.error').first();
+    const jump = button(row, 'Line ' + (child ? 2 : 3) + ', column 9. This opening brace is missing a matching closing brace.');
+    await expect(jump).toBeVisible({ timeout: 65000 });
+    await jump.click();
+    await expect(workbenchSource(page)).toHaveAttribute('aria-label', path);
+    await expect.poll(() => selection(page)).toBe('{');
+    await button(row, 'Preview changes }').click();
+    const dialog = page.getByRole('dialog', { name: 'Preview changes', exact: true });
+    await expect(dialog.locator('ins')).toHaveText('}');
+    await button(dialog, 'Apply repair').click();
+    await expect(workbenchSource(page)).toContainText(heading + '}');
+    await expect(page.locator('.latex-preview .latex-paper[data-rendered=true] .textLayer')).toContainText('Discussion', { timeout: 65000 });
+  });
+}

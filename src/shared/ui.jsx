@@ -60,7 +60,7 @@ function WaitMeter({ value, max, label, inline, estimatedMs, phase, startedAt })
   const elapsed = clock - (startedAt ?? started);
   const hasEstimate = Number.isFinite(estimatedMs) && estimatedMs > 0;
   const sample = reading.phase === phase ? reading.sample : sampleWait(null, value, max, clock);
-  const remaining = remainingWait(sample, clock, hasEstimate ? estimatedMs : undefined);
+  const remaining = remainingWait(sample, clock, hasEstimate ? estimatedMs : undefined, phase);
   const eta = remaining > 0
     ? t('预计还需 {time}', 'About {time} remaining', { time: formatWaitDuration(remaining, locale, true) })
     : null;

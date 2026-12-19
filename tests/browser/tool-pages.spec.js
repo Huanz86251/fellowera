@@ -2074,7 +2074,7 @@ test('reaches localized Converters and explains the existing tool workflows', as
       await expect(group.locator('.tool-converter > a')).toHaveCount(toolIds.length + 1);
       const firstConversions = await group.locator('.tool-converter > a').evaluateAll(links =>
         links.slice(0, 4).map(link => link.getAttribute('href')));
-      expect(firstConversions).toEqual(['pdf-to-word', 'csv-to-excel', 'excel-to-csv', 'pdf-to-excel']
+      expect(firstConversions).toEqual(['office-to-pdf', 'pdf-to-word', 'pdf-to-excel', 'pdf-to-pdfa']
         .map(id => toolUrl(id, locale)));
       const drawingTitle = copy.tools['diagram-editor'][0];
       const drawingHref = toolUrl('diagram-editor', locale);

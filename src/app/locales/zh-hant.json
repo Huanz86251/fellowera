@@ -491,14 +491,14 @@
     "office-to-pdf": [
       "Office 轉 PDF",
       "在裝置上將 Word、Excel 或 PowerPoint 檔案轉成 PDF，無需上傳。",
-      "選擇 DOCX、XLSX 或 PPTX 檔案。首次使用時瀏覽器會下載 LibreOffice 轉換元件。",
-      "下載 PDF 後，請核對字型、分頁和表格寬度。"
+      "選擇一或多個 DOCX、XLSX、PPTX、ODT、ODS、ODP 或 RTF 檔案。首次轉換需下載約 97 MB。",
+      "選擇 PDF 或 PDF/A-2b 並轉換。可個別下載或打包成 ZIP。一般 PDF 也可以合併。"
     ],
     "pdf-to-pdfa": [
       "PDF 轉 PDF/A-2b",
-      "將每一頁儲存為影像，建立 PDF/A-2b 封存副本。",
-      "選擇一份 PDF。150 dpi 能節省空間，300 dpi 可保留更多細節。",
-      "請保留原檔。副本無法搜尋文字，也不會保留互動式表單或數位簽章。"
+      "產生 PDF/A-2b 副本。相容的頁面會保留原文與向量圖形。",
+      "其他頁面將轉為影像。啟用 OCR 即可搜尋影像中的文字。",
+      "請保留原始檔，副本不保留書籤、連結、表單、附件與數位簽章。"
     ],
     "yaml-json": [
       "YAML 與 JSON 互轉",
@@ -11562,6 +11562,42 @@
     "Conversion took too long. Try a smaller file.": "轉換逾時。請改用較小的檔案。",
     "Loading converter…": "正在載入轉換工具…",
     "Conversion complete.": "轉換完成。",
-    "Some linked content may be missing. External files are never fetched.": "部分連結的內容可能會遺失。系統不會擷取外部檔案。"
+    "Some linked content may be missing. External files are never fetched.": "部分連結的內容可能會遺失。系統不會擷取外部檔案。",
+    "Choose a supported file.": "請選擇支援的檔案。",
+    "Save the {from} file as {to}, then choose the new copy.": "請先將 {from} 檔案另存為 {to} 格式，再選擇新副本。",
+    "Could not combine the PDFs. Download them separately.": "無法合併 PDF，請分別下載。",
+    "Slide range": "投影片範圍",
+    "Fit each sheet to one page": "將每張工作表縮放到一頁",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "可能包含隱藏的工作表和列印範圍以外的資料。分享前請檢查 PDF。",
+    "Include speaker notes": "包含講者備忘稿",
+    "Download and convert": "下載並轉換",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "行動數據有限時，請使用 Wi-Fi。大型檔案需要更多記憶體。",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "首次轉換會下載 LibreOffice 和字型（約 97 MB）。檔案會留在此裝置上。",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "請保留原始檔，副本不保留書籤、連結、表單、附件與數位簽章。",
+    "Keep text and vectors on compatible pages": "在相容頁面保留文字與向量圖形",
+    "Use JPEG for photos (lossy)": "用 JPEG 壓縮相片（有損）",
+    "Add searchable text to image pages with OCR": "用 OCR 在影像頁新增可搜尋的文字",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "保留文字 {vector} 頁 · 影像 {image} 頁 · OCR 辨識 {ocr} 頁",
+    "Use unique text keys. Quote boolean and null keys.": "請使用不重複的文字鍵。布林值和 null 用作鍵時請加引號。",
+    "Merge a mapping or a list of mappings.": "只能合併對應或對應清單。",
+    "Check the YAML version or tag.": "請檢查 YAML 版本或標籤。",
+    "Numeric keys became strings.": "數字鍵已轉為字串。",
+    "Merged fields were expanded.": "已展開合併欄位。",
+    "YAML documents became an array.": "多個 YAML 文件已轉為陣列。",
+    "Custom tags became object keys.": "自訂標籤已轉為物件的鍵。",
+    "YAML 1.1 rules applied.": "已套用 YAML 1.1 規則。",
+    "Give feedback": "提供意見",
+    "How was your experience?": "這次使用體驗如何？",
+    "Rating": "評分",
+    "{rating} out of 5": "{rating} 分（滿分 5 分）",
+    "Comment (optional)": "意見（選填）",
+    "Please leave out names, contact details and private information.": "請勿填寫姓名、聯絡方式或其他私人資訊。",
+    "Send feedback": "送出意見",
+    "Sending feedback…": "正在送出意見…",
+    "Thank you for your feedback!": "感謝您的意見！",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "請選擇評分，並將意見控制在 500 個字元以內。",
+    "We couldn’t send your feedback. Please try again.": "無法送出意見，請再試一次。",
+    "Handout · 2 slides per page, no notes": "講義 · 每頁 2 張投影片，不含備忘稿",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "暫時無法送出意見。每個網路每 24 小時只能提交一次評分。"
   }
 }

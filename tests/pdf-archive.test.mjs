@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { vectorSource } from '../src/pdf/archive/vector.js';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { PDFDocument, PDFName } from 'pdf-lib';
@@ -101,4 +103,53 @@ test('rejects empty archives, unexpected transparency and cancellation without p
   await assert.rejects(writer.append(canvas, page, aborted), { name: 'AbortError' });
   await writer.append(canvas, page, signal);
   await assert.rejects(writer.finish(aborted), { name: 'AbortError' });
+});
+
+test('keeps embedded font programs and text only for plain pages with matching boxes', async () => {
+  const bytes = await readFile(new URL('../public/latex/sample.pdf', import.meta.url));
+  const source = await vectorSource(new Blob([bytes]), 1, signal);
+  const page = source.getPage(0);
+  const size = page.getSize();
+  const writer = await archiveWriter(source);
+  assert.equal(writer.appendVector(0, { ...size, width: size.width + 10 }), false);
+  assert.equal(writer.appendVector(0, size), true);
+  const blob = await writer.finish(signal);
+  assert(blob.size < bytes.length * 1.5);
+  const pdf = await PDFDocument.load(await blob.arrayBuffer(), { updateMetadata: false });
+  assert.equal(pdf.getPageCount(), 1);
+  assert.equal(pdf.catalog.has(key('Outlines')), false);
+  const fonts = pdf.getPage(0).node.Resources().lookup(key('Font'));
+  assert(fonts.keys().length > 0);
+  for (const name of fonts.keys()) {
+    const font = fonts.lookup(name);
+    const descriptor = font.lookup(key('FontDescriptor'));
+    const file = font.get(key('Subtype')) === key('Type1') ? 'FontFile' : 'FontFile2';
+    assert(descriptor.lookup(key(file)).getContents().length > 0);
+    assert(font.lookup(key('ToUnicode')).getContents().length > 0);
+  }
+});
+
+test('falls back for annotations, external font dependencies, optional layers and parser disagreement', async () => {
+  const bytes = await readFile(new URL('../public/latex/sample.pdf', import.meta.url));
+  const source = await vectorSource(new Blob([bytes]), 1, signal);
+  const page = source.getPage(0);
+  const writer = await archiveWriter(source);
+  for (const name of ['Annots', 'Group', 'UserUnit', 'AA']) {
+    page.node.set(key(name), source.context.obj([]));
+    assert.equal(writer.appendVector(0, page.getSize()), false);
+    page.node.delete(key(name));
+  }
+  const fonts = page.node.Resources().lookup(key('Font'));
+  for (const name of fonts.keys()) {
+    const descriptor = fonts.lookup(name).lookup(key('FontDescriptor'));
+    descriptor.delete(key('FontFile'));
+    descriptor.delete(key('FontFile2'));
+  }
+  assert.equal(writer.appendVector(0, page.getSize()), false);
+  await assert.rejects(writer.finish(signal), { code: 'unsupported' });
+  source.catalog.set(key('OCProperties'), source.context.obj({}));
+  assert.equal(await vectorSource(new Blob([await source.save()]), 1, signal), undefined);
+  assert.equal(await vectorSource(new Blob([bytes]), 2, signal), undefined);
+  assert.equal(await vectorSource({ size: 40 * 1024 * 1024 }, 1, signal), undefined);
+  await assert.rejects(vectorSource(new Blob([bytes]), 1, AbortSignal.abort()), { name: 'AbortError' });
 });

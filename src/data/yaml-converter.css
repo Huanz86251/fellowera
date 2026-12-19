@@ -18,6 +18,7 @@
 .yaml-panel textarea[aria-invalid=true] { border-color: var(--danger); }
 .yaml-panel textarea[readonly] { background-color: var(--panel); }
 .yaml-panel [role=status] { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.yaml-notes { margin: 4px 0 0; padding-inline-start: 1.25em; line-height: 1.55; }
 .yaml-panel [role=status]:empty { display: none; }
 .yaml-panel [role=alert] { line-height: 1.6; }
 .yaml-panel [role=alert] button { padding: 0; border: 0; background: none; text-decoration: underline; color: inherit; cursor: pointer; }

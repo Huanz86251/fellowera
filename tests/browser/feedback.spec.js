@@ -1,0 +1,120 @@
+import { expect, test } from '@playwright/test';
+
+test.use({ serviceWorkers: 'block' });
+test.setTimeout(60_000);
+
+const button = (scope, name) => scope.getByRole('button', { name, exact: true });
+const dialog = page => page.getByRole('dialog', { name: 'How was your experience?' });
+
+// The hosted build enables the prompt on its own hostname only. Serve every
+// asset from the test server and intercept feedback before it leaves the page.
+async function open(page, baseURL, path, statuses) {
+  const local = new URL(baseURL);
+  const html = await (await page.request.get(baseURL)).text();
+  const site = html.includes('/@vite/client') ? local.origin : 'https://fellowera.com';
+  const requests = [];
+  await page.route(/^https?:/, async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === '/api/feedback') {
+      requests.push({ method: request.method(), headers: await request.allHeaders(), body: request.postDataJSON() });
+      return route.fulfill({ status: statuses.shift() || 503, json: {} });
+    }
+    if (request.method() !== 'GET' || url.origin !== site || url.pathname.startsWith('/api/')) return route.fulfill({ status: 401 });
+    if (site === local.origin) return route.continue();
+    const response = await route.fetch({ url: new URL(url.pathname + url.search, local).href, maxRedirects: 0 });
+    return route.fulfill({ response });
+  });
+  await page.context().addCookies([{ name: 'feedback-test', value: 'omit', url: site }]);
+  await page.goto(site + path, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.feedback-trigger')).toBeVisible({ timeout: 25_000 });
+  return requests;
+}
+
+test('keeps feedback optional, keyboard accessible and separate from the active document', async ({ page, baseURL }) => {
+  const requests = await open(page, baseURL, '/?lang=en', [201]);
+  const trigger = button(page, 'Give feedback');
+  const card = dialog(page);
+  await expect(card).toHaveCount(0);
+  await trigger.press('Enter');
+  await expect(card.getByRole('radio')).toHaveCount(5);
+  await expect(card.getByRole('radio').first()).toBeFocused();
+  await expect(button(card, 'Send feedback')).toBeDisabled();
+  await page.keyboard.press('Enter');
+  await expect(card.getByRole('radio').first()).toBeChecked();
+  await page.keyboard.press('ArrowRight');
+  await expect(card.getByRole('radio', { name: '2 out of 5' })).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(card).toHaveCount(0);
+  await button(page, 'Shortcuts').click();
+  await expect(trigger).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeVisible();
+  await expect(card).toHaveCount(0);
+  expect(requests).toEqual([]);
+  await trigger.click();
+  await button(card, 'Send feedback').click();
+  await expect(page.getByRole('dialog', { name: 'Thank you for your feedback!' })).toBeVisible();
+  expect(requests).toHaveLength(1);
+  expect(requests[0].method).toBe('POST');
+  expect(requests[0].body).toEqual({ rating: 2, message: '', locale: 'en', tool: 'home' });
+  expect(requests[0].headers.origin).toBe(new URL(page.url()).origin);
+  expect(requests[0].headers.cookie).toBeUndefined();
+  expect(requests[0].headers.referer).toBeUndefined();
+  await button(page, 'Done').click();
+  await expect(trigger).toBeFocused();
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'local-only.json', mimeType: 'application/json', buffer: Buffer.from('{"note":"local"}'),
+  });
+  await expect(page.locator('.reader-shell[data-document]')).toBeVisible({ timeout: 15_000 });
+  await expect(trigger).toBeHidden();
+  expect(requests).toHaveLength(1);
+});
+
+test('counts Unicode characters and retains the comment for an explicit retry', async ({ page, baseURL }) => {
+  const requests = await open(page, baseURL, '/pdf-to-pdfa-en.html', [503, 400, 201]);
+  await button(page, 'Give feedback').click();
+  const card = dialog(page);
+  await card.getByRole('radio', { name: '1 out of 5' }).check();
+  const field = card.getByRole('textbox', { name: 'Comment (optional)' });
+  const send = button(card, 'Send feedback');
+  const message = '🌿'.repeat(500);
+  await field.fill(message + '!');
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await expect(send).toBeDisabled();
+  await field.fill(message);
+  await send.click();
+  await expect(card.getByRole('alert')).toContainText('Please try again');
+  await expect(field).toHaveValue(message);
+  expect(requests).toHaveLength(1);
+  expect(requests[0].body).toEqual({ rating: 1, message, locale: 'en', tool: 'pdf-to-pdfa' });
+  await send.click();
+  await expect(card.getByRole('alert')).toContainText('500 characters');
+  await field.fill('Check the small print.');
+  await send.click();
+  await expect(button(page, 'Done')).toBeVisible();
+  expect(requests).toHaveLength(3);
+});
+
+test.describe('phone layout', () => {
+  test.use({ viewport: { width: 320, height: 600 }, hasTouch: true, isMobile: true });
+  test('keeps the RTL tool controls clear and explains the daily limit', async ({ page, baseURL }) => {
+    const requests = await open(page, baseURL, '/pdf-to-pdfa-ar.html', [429]);
+    const trigger = button(page, 'إبداء الرأي');
+    const scroll = await page.locator('.discovery-scroll').boundingBox();
+    expect((await trigger.boundingBox()).y).toBeGreaterThanOrEqual(scroll.y + scroll.height - 1);
+    await trigger.tap();
+    const card = page.getByRole('dialog', { name: 'كيف كانت تجربتك؟' });
+    await expect(card).toHaveCSS('direction', 'rtl');
+    expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const stars = card.getByRole('radio');
+    expect((await stars.first().boundingBox()).x).toBeGreaterThan((await stars.last().boundingBox()).x);
+    await stars.last().tap();
+    const send = button(card, 'إرسال رأيك');
+    await send.tap();
+    await expect(card.getByRole('alert')).toContainText('24 ساعة');
+    await expect(send).toBeDisabled();
+    expect(requests.map(({ body }) => body)).toEqual([{ rating: 5, message: '', locale: 'ar', tool: 'pdf-to-pdfa' }]);
+  });
+});

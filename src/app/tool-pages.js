@@ -28,6 +28,7 @@ const guideAnchors = new Map([
 ]);
 
 export function isPublicPageAnchor(toolId, anchor) {
+  if (toolId === 'yaml-json') return anchor === 'json-to-yaml' || anchor === 'yaml-to-json';
   return toolId ? Boolean(anchor) && guideAnchors.get(toolId) === anchor : isDirectoryAnchor(anchor);
 }
 
@@ -125,18 +126,18 @@ export const toolPages = {
     title: ['Office 转 PDF', 'Office to PDF'],
     description: ['在设备上将 Word、Excel 或 PowerPoint 文件转为 PDF，无需上传。', 'Convert Word, Excel or PowerPoint files to PDF on your device without uploading them.'],
     steps: [
-      ['选择 DOCX、XLSX 或 PPTX 文件。首次使用时需下载 LibreOffice 转换组件。', 'Choose a DOCX, XLSX or PPTX file. The browser downloads the LibreOffice converter on first use.'],
-      ['下载 PDF 后核对字体、分页和表格宽度。', 'Download the PDF and check fonts, page breaks and table widths.'],
+      ['选择一份或多份 DOCX、XLSX、PPTX、ODT、ODS、ODP 或 RTF 文件。首次转换需下载约 97 MB。', 'Choose one or more DOCX, XLSX, PPTX, ODT, ODS, ODP or RTF files. The first conversion downloads about 97 MB.'],
+      ['选择 PDF 或 PDF/A-2b 并转换。可单独下载或打包成 ZIP。普通 PDF 还可合并下载。', 'Select PDF or PDF/A-2b and convert. Download each file or a ZIP. You can also combine standard PDFs.'],
     ],
     related: ['pdf-to-word', 'pdf-to-excel', 'excel-viewer', 'pdf-to-pdfa'],
   },
   'pdf-to-pdfa': {
     group: 'pdf', alsoIn: 'converters', input: 'archive', exactSearch: true,
     title: ['PDF 转 PDF/A-2b', 'PDF to PDF/A-2b'],
-    description: ['将每页保存为图像，生成供归档的 PDF/A-2b 副本。', 'Make a PDF/A-2b archive copy with each page saved as an image.'],
+    description: ['生成 PDF/A-2b 副本。兼容的页面会保留原文和矢量图形。', 'Create a PDF/A-2b copy. Compatible pages keep their text and vector graphics.'],
     steps: [
-      ['选择一份 PDF。150 dpi 适合节省空间，300 dpi 能保留更多细节。', 'Choose one PDF. Use 150 dpi for a smaller copy or 300 dpi for finer detail.'],
-      ['请保留原件。副本中的文字无法搜索，也不会保留交互式表单或数字签名。', 'Keep the original. The copy loses text search, interactive forms and digital signatures.'],
+      ['其他页面将转换为图像。启用 OCR 即可搜索图像中的文字。', 'Other pages become images. Turn on OCR to make their text searchable.'],
+      ['请保留原件，副本不保留书签、链接、表单、附件和数字签名。', 'Keep the original for bookmarks, links, forms, attachments and digital signatures.'],
     ],
     related: ['pdf-viewer', 'compare-pdf', 'ocr-pdf'],
   },

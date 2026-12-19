@@ -18,6 +18,8 @@ import { WorkbookFailure } from '../spreadsheet/WorkbookFeedback.jsx';
 import { DuplicateKeysNotice, RecoveryDialog } from './RecoveryDialog.jsx';
 import { createDocumentRefresh, refreshKey } from './document-refresh.js';
 import { MagnetParser } from './MagnetParser.jsx';
+import { Feedback } from './Feedback.jsx';
+import { officeCopy, officeRoute } from './office-pages.js';
 import { imageConversionAccept } from './image-conversion.js';
 import { WorkspaceGuide, WorkspaceHeader } from './WorkspaceHeader.jsx';
 import { HomeHero } from './HomeDiscovery.jsx';
@@ -165,8 +167,12 @@ const articleMeta = typeof document !== 'undefined' && document.querySelector('#
 
 // A language change can stay on the same document while a file is open.
 // A tool may have fewer search alternates than it has selectable languages.
+function routeForLocale(toolId, locale) {
+  return toolId === 'office-to-pdf' ? officeRoute(document.getElementById('root').dataset.officeEdition, locale) : toolId;
+}
+
 function updateToolLanguage(canonical, toolId, locale) {
-  const href = language => new URL(toolHref(toolId, language), canonical.href).href;
+  const href = language => new URL(toolHref(routeForLocale(toolId, language), language), canonical.href).href;
   const target = href(locale.id);
   if (canonical.href === target) return;
   canonical.href = target;
@@ -198,7 +204,8 @@ function updateToolLanguage(canonical, toolId, locale) {
 }
 
 export function App({ toolId, initialLocale, initialCopy, languageSuggestion }) {
-  const [{ locale, copy }, setLocale] = useState({ locale: initialLocale, copy: initialCopy });
+  const [{ locale, copy: commonCopy }, setLocale] = useState({ locale: initialLocale, copy: initialCopy });
+  const copy = useMemo(() => officeCopy(commonCopy, document.getElementById('root').dataset.officeEdition, locale.id), [commonCopy, locale]);
   const switchNumber = useRef(0);
   useLayoutEffect(() => {
     const { document } = window;
@@ -229,7 +236,7 @@ export function App({ toolId, initialLocale, initialCopy, languageSuggestion }) 
       const nextCopy = await loadWebCopy(next);
       if (attempt !== switchNumber.current) return;
       const here = new URL(window.location.href);
-      const url = new URL(toolHref(toolId, next.id), here);
+      const url = new URL(toolHref(routeForLocale(toolId, next.id), next.id), here);
       here.searchParams.delete('lang');
       url.search = here.search;
       url.hash = here.hash;
@@ -1577,6 +1584,9 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
         <span className={drawing || workspaceFallback ? undefined : 'session-status'}>{info && (workspaceFallback ? copy.site.fallbackNotice :
           drawing ? t('绘图内容在本机处理', 'Drawing stays on this device') : t('文件在本机处理', 'Files are processed on your device'))}</span>
         <button onClick={() => setDialog({ type: 'shortcuts', groups: pdfShortcuts.current?.() })}><Keyboard size={15} />{t('快捷键', 'Shortcuts')}</button>
+        {(import.meta.env.DEV || window.location.hostname === 'fellowera.com') &&
+          <Feedback locale={locale.id} tool={routeForLocale(toolId, locale.id) || 'home'}
+            hidden={Boolean(!discovery || reading || writing || drop || dialog || photoIntake || combineIntake || failedOpen)} />}
       </footer>
     </main>
     {failedLanguage && <div className="language-load-error">

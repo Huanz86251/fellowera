@@ -1,49 +1,75 @@
 # Local document and data converters
 
-Open **All tools → Converters** and choose a tool. No account is required. The browser reads the file and prepares the download locally. The account-enabled site can check whether you are signed in when it opens. The converters never send the file or its name to that service.
+Open **All tools → Converters** or search the site for a task such as “Word to PDF”, “PDF/A” or “JSON to YAML”. You can also find PDF/A in the PDF group and YAML in the JSON group. The tools work across all 30 interface languages. Search understands common extensions and conversion directions, even when you type a format name in another language. “PDF to Word” opens a different tool from “Word to PDF”.
+
+No account is required. The browser reads the files, runs the converters and prepares the downloads locally. The account-enabled site can check whether you are signed in when it opens. The converters never send the file or its name to that service.
 
 ## Choose a PDF output
 
 | Starting point | Steps | What to check |
 | --- | --- | --- |
-| Word, Excel or PowerPoint | In **Office to PDF**, choose a DOCX, XLSX or PPTX file. Select **PDF** and click **Convert to PDF**. | Preview the page breaks, fonts and print areas. A spreadsheet can span several sheets of paper. |
-| An Office document for an archive | Choose **PDF/A-2b** in the same tool and click **Create PDF/A-2b**. | Start from the editable document when possible. LibreOffice can preserve searchable text. Check glyphs and search in the intended viewer. |
-| An existing PDF for an archive | In **PDF to PDF/A-2b**, choose a PDF, select the resolution and click **Create PDF/A-2b**. | This copy consists of page images. Keep the original for searchable text, accessibility, links, attachments, forms and digital signatures. |
+| Word, Excel, PowerPoint, OpenDocument or RTF | In **Office to PDF**, choose one or more files. Select **PDF** and choose **Convert to PDF**. | Preview page breaks, fonts, print areas, slide order and any speaker notes. |
+| An editable document for an archive | Choose **PDF/A-2b** in the same tool and select **Create PDF/A-2b**. | Starting from the original lets LibreOffice preserve searchable text where possible. Search for a distinctive phrase and check accented names. |
+| An existing PDF for an archive | In **PDF to PDF/A-2b**, choose a PDF, review the text and image options, then select **Create PDF/A-2b**. | Check the counts of pages with original text, image pages and pages with OCR. Search for a phrase on a scan as well as on a typed page. |
 
-The PDF input route renders the visible pages with PDF.js, preserving their orientation and physical size. The default is 200 dpi. Try 150 dpi for a smaller file or 300 dpi for fine print. The converter stores the resulting pixels losslessly with an embedded sRGB profile. A visible signature is only a picture. A receiving institution may require another PDF/A level or searchable text. Check its requirements and validate important outputs locally with [veraPDF](https://verapdf.org/).
+PDF/A-2b focuses on visual reproduction. Check the receiving institution’s required profile, text search and accessibility rules. Keep your source files and validate each final copy locally with [veraPDF](https://verapdf.org/).
 
-### Office compatibility
+## Convert Office files individually or in a batch
 
-The browser downloads about 100 MB of LibreOffice and fonts on the first conversion. Opening the page or selecting a file does not start this download. The same set of fonts is requested for every document. LibreOffice runs in a dedicated worker, which terminates on completion or cancellation. Pictures and other content that exist only at external URLs can be missing. Embed them in the document before converting. Use a current desktop browser for complex documents.
+Use **Choose an Office file** to select files together or **Add files** to include material from another folder. The arrows change the order. Choose one output format for the batch.
 
-Text extraction depends on the PDF reader. In a multilingual DOCX test, MuPDF extracted the Hindi line correctly while PDF.js split several character clusters. Check copying and searching in the reader your recipients use. PDF/A-2b focuses on visual reproduction.
+- **DOCX, ODT and RTF**. Check the last line of each page and the location of footnotes. Embed linked pictures in the source before conversion. The converter cannot fetch content from external URLs or shared drives.
+- **XLSX and ODS**. Leave the original print settings in place for paper copies. **Fit each sheet to one page** can include **hidden sheets and data outside print areas**. Remove private content from a working copy first. Check the last column, text size and totals before sharing.
+- **PPTX and ODP**. Leave **Slide range** empty for the full deck or enter a range for each presentation, such as `1, 3-5`. **Include speaker notes** adds notes pages. Leave it off for audience copies. For a standard PDF, select **Handout · 2 slides per page, no notes** to fit two slides vertically on each A4 page. The print layout keeps slide text and graphics, omits interactive links and switches off notes. Selecting notes switches off the handout layout. PDF/A-2b always uses full-page slides. Presentation and spreadsheet options apply to every file of the matching type in the batch.
 
-Protected files, VBA projects and legacy DOC, XLS and PPT formats are unsupported. Office input is limited to 96 MiB and 384 MiB after unpacking. A four-minute timeout bounds the conversion. For PDF input, the visible area at the chosen resolution must fit within 16 million pixels and 8,192 pixels per side. The archive writer limits output to 128 MiB. Try a lower resolution if a page is too large.
+The converter runs one file at a time. Use **Preview PDF** to check each result. A failed document leaves earlier results available. Remove or replace the problem file and retry. After the batch succeeds, use **Download ZIP** for separate files. For ordinary PDFs you can also choose **Combine PDFs**, preview the assembled document and select **Download combined PDF**. Combining would discard archive metadata, so PDF/A-2b copies remain separate. Download results before closing the tab.
 
-### Reading the progress display
+### Compatibility and progress
 
-During an Office download, the counter combines the compressed LibreOffice parts with the fallback fonts. The filename shows one active component at a time and refreshes about every two seconds. The bar can move between filename changes. If the connection pauses, the estimate disappears and a waiting message appears after eight seconds without new data.
+The first conversion downloads about **97 MB** of LibreOffice and fonts. Opening the page or choosing a file does not start this transfer. On mobile, touch or data-saving devices you may be asked to confirm **Download and convert**. The browser may reuse cached components. Every conversion requests the same set of fallback fonts, regardless of the document’s writing systems.
 
-The remaining time estimates the current transfer using observed throughput. Starting LibreOffice and converting the document are separate steps. Their duration depends on your device and file, so those steps show elapsed time. Cancel stops the current operation. No download history is written to the account.
+The progress bar counts compressed LibreOffice parts and fonts. One active component name appears at a time, refreshing about every two seconds. After eight seconds without new data, a waiting message appears. The remaining time estimates the current transfer using observed throughput. Starting LibreOffice and converting the document show elapsed time. **Cancel** stops the current operation and the dedicated worker closes. No download history is written to the account.
+
+The PDF language tag uses the document’s declared language when available, with style or slide information and the interface locale as fallbacks. Font substitution may change line breaks. Text extraction can also depend on the PDF reader. In a multilingual DOCX test, MuPDF extracted a Hindi line correctly while PDF.js split several character clusters. Check copying and searching in the intended viewer.
+
+Save legacy DOC, XLS or PPT files as DOCX, XLSX or PPTX in an office application first. Renaming the extension leaves the old format intact. Protected documents, VBA projects and some embedded or active content are unsupported. The input limit is 96 MiB per file. Packaged formats allow up to 384 MiB unpacked and 15,000 file entries. After the initial file checks and any download confirmation, each conversion has a four-minute timeout. Use a current desktop browser for complex documents.
+
+## Make a PDF/A-2b copy of an existing PDF
+
+1. Leave **Keep text and vectors on compatible pages** enabled to retain selectable text and line work where possible. The converter checks PDFs up to 32 MiB for simple pages with supported embedded fonts. Larger files and incompatible pages use page images. Rotation, photographs, annotations or complex fonts can trigger this fallback.
+2. Start with **200 dpi**. Try **150 dpi** for smaller files or **300 dpi** for fine print. PDF.js renders image pages at the chosen resolution and retains their physical size and orientation. Lossless compression is the default. **Use JPEG for photos (lossy)** compresses the entire rendered page, including captions. Compare the smallest type at high zoom.
+3. For scans, enable **Add searchable text to image pages with OCR** and select the language printed on the page. The browser downloads recognition software and language data as needed. OCR reads the visible rendering locally. Its input may be scaled down to 6 million pixels and 4,096 pixels per side. The OCR count is a subset of the image count. Blank pages may yield no text.
+4. Preview and download the copy. Check names and numbers against the original, especially similar characters such as O and 0. Keep the original for bookmarks, links, forms, attachments, accessibility structure and digital signatures. A visible signature in the copy cannot verify the original signature.
+
+Choose one unprotected PDF with extraction permitted, up to 180 MiB and 2,048 pages. Each page at the selected resolution must fit within 16 million pixels and 8,192 pixels per side. The archive writer embeds an sRGB profile and limits output to 128 MiB. Try a lower resolution if the copy is too large.
 
 ## YAML and JSON
 
-Choose **YAML ↔ JSON Converter**, open a file or paste the source, and choose the direction. Convert, review and copy or download the result. In the JSON reader you can also export the whole JSON document, a selection or an individual JSONL record as YAML.
+Open **YAML ↔ JSON Converter** and paste text or choose one UTF-8 file up to 2 MiB. A .yaml, .yml or .json extension sets the direction. Review the result and the notices before copying or downloading it. **Use result as input** switches direction for a return trip. The JSON reader can also export a whole document, a selection or an individual JSONL record as YAML.
 
-The standalone converter accepts one YAML 1.2 document or one JSON value up to 2 MiB. Use unique string keys. Quote keys such as `"true"` or `"42"` to keep them as strings. Numeric tokens preserve large integers and long decimals. Comments and formatting do not survive a round trip. The converter expands ordinary aliases, rejects cycles, custom tags, merge keys and non-finite numbers, and limits nesting and expanded values. It reports an error if the output would exceed 8 MiB.
+| YAML input | JSON result |
+| --- | --- |
+| OpenAPI status codes such as `200:` | Numeric keys become strings. A second key such as `"200":` would collide, so conversion stops. Click the reported line and column to edit it. |
+| Compose defaults such as `<<: [*base, *extra]` | Aliases expand. Explicit fields win, then earlier mappings take priority. Quote `"<<"` for a literal key. |
+| Several documents separated by `---` | One array in source order. Each document has its own anchors. A single document keeps its original shape. |
+| A custom tag such as `!Ref Bucket` | An inert object such as `{"!Ref":"Bucket"}`. No resource is fetched and no tag is executed. |
+| An explicit `%YAML 1.1` directive | Legacy boolean and number rules apply. With the default YAML 1.2 rules, `on` and `off` are text. Ordinary dates stay strings. |
+
+Quote boolean and null keys, and quote identifiers such as `"0042"` to preserve leading zeros. The converter preserves large integers and long decimals, though a downstream reader may round them. Keep the original YAML for comments, anchors, tags, document boundaries and formatting. Duplicate keys, cyclic references, unsupported standard tags and non-finite numbers stop conversion. Expanded values, nesting and output size are bounded. The output limit is 8 MiB.
 
 ## Run and verify locally
 
 Follow [the build guide](../README.md#run-the-project). Vite development and preview servers supply the required response headers. To serve a static build yourself, keep the site at the origin root on HTTPS or localhost. Apply the rules exported by [office-runtime.mjs](../tools/office-runtime.mjs) as HTTP response headers. The Cloudflare staging tool already includes them.
 
-- Only the Office HTML entry points need opener isolation and the embedder policy. Check that `crossOriginIsolated` is true on `/office-to-pdf-en.html`.
-- Serve the versioned Office scripts from the same origin, with the worker policy in that file. Pass the gzip parts through unchanged as binary data. The browser decompresses them. Do not set a gzip content encoding on those stored bytes.
+- Check that `crossOriginIsolated` is true on every Office entry point. This includes `/office-to-pdf-en.html`, its localized variants and the English `/word-to-pdf-en.html`, `/excel-to-pdf-en.html` and `/powerpoint-to-pdf-en.html` guides. They share the same converter.
+- Serve versioned Office scripts from the same origin with the worker policy in that file. Pass gzip parts through unchanged as binary data. The browser decompresses them. Do not set a gzip content encoding on those stored bytes.
 - Keep the pinned converter package, runtime sizes and binding changes together. Change the versioned asset path if any cached bytes change. See [third-party notices](../THIRD_PARTY.md).
+- Check in-site search separately from public indexing. Every Office, PDF/A and YAML converter page, including the three English format guides, has a self-canonical URL and a `noindex, follow` directive on the production site. These pages stay out of the sitemaps. Their links, in-site search results and full guides remain available to visitors. Links ending in `#yaml-to-json` or `#json-to-yaml` select the corresponding direction.
 
 Run the focused checks after changing conversion code.
 
 ```sh
-node --test tests/office-converter.test.mjs tests/office-fonts.test.mjs tests/pdf-archive.test.mjs tests/yaml-conversion.test.mjs
+node --test tests/office-converter.test.mjs tests/office-input.test.mjs tests/office-fonts.test.mjs tests/pdf-archive.test.mjs tests/yaml-conversion.test.mjs tests/public-tool-origin.test.mjs
 npx playwright test tests/browser/office-converter.spec.js tests/browser/pdf-archive.spec.js tests/browser/yaml-converter.spec.js
 ```
 

@@ -17,7 +17,7 @@ import { replacePositionedGlyphs, sourceClipResolver } from './replacement-sourc
 import { reviewReplacementTags } from './tagged-text.js';
 import { extendTextLine, openLineWidth, verifyExpandedLine } from './line-reflow.js';
 import { reflowParagraph } from './paragraph-reflow.js';
-import { formatSourceText, formattingIssues, verifyFormattedSourceText } from './format-source-text.js';
+import { formatSourceText, formattingIssues, sourceTextColor, verifyFormattedSourceText } from './format-source-text.js';
 import { paragraphCharacterLimit, paragraphLineLimit, replacementCharacterLimit, replacementLineLimit } from './replacement.js';
 
 // Standard-font pair kerning is included by pdf-lib's string measurement,
@@ -160,6 +160,8 @@ export async function prepareTextRewriteSource(bytes, pdf, signal) {
 
 export async function buildReplacement(runtime, bytes, { choice, replacement, base }, signal = new AbortController().signal) {
   const formatting = Boolean(choice.formatStyle);
+  const channels = sourceTextColor(choice.formatStyle);
+  const colorOnly = channels && Object.keys(choice.formatStyle).length === 1 ? channels : undefined;
   let text = formatting ? choice.old : normalizePdfText(replacement).trim();
   const paragraph = choice.paragraph;
   if (formatting && (paragraph || !text || /[\r\n]/u.test(text) || choice.lines.length !== 1)) throw new Error(formattingIssues.lines);
@@ -181,7 +183,7 @@ export async function buildReplacement(runtime, bytes, { choice, replacement, ba
   return withReplacementOrder(async (keepOrder) => {
     if (formatting && !keepOrder) throw new Error(formattingIssues.order);
     const cleared = removeNativeText(runtime, input.bytes, choice, keepOrder && Boolean(text), keepOrder ? tags?.forPage : undefined,
-      text && ((index) => sourceClipResolver(source.pdf.getPage(index))));
+      text && ((index) => sourceClipResolver(source.pdf.getPage(index))), colorOnly);
     signal.throwIfAborted();
     const erased = await loadRewritablePdf(cleared.bytes);
     if (erased.status !== 'ready' || !input.verify(erased.pdf)) throw new Error('This edit would alter the page geometry or annotations.');
@@ -228,15 +230,16 @@ export async function buildReplacement(runtime, bytes, { choice, replacement, ba
     const shared = paragraph && text ? await fontFor(anchors[0].family) : null;
     const plan = !text ? { lines: [], placements: [] } : paragraph ?
       reflowParagraph(runtime, cleared.bytes, pdf, choice.index, anchors, text, shared, paragraph) : formatting ?
-        await formatSourceText(pdf, choice, anchors[0], signal, base) : await fitSelectedLines(text, anchors, fontFor);
+        await formatSourceText(pdf, choice, anchor, signal, base, { originalPage, recolored: cleared.recolored, channels }) :
+        await fitSelectedLines(text, anchors, fontFor);
     const placements = paragraph ? plan.placements.map((line) => ({ ...line, order: anchors[0].order })) : plan.placements;
-    if (anchor.rtl && placements.length) {
+    if (!cleared.recolored && anchor.rtl && placements.length) {
       const borrow = choice.extra ? Math.max(0, placements[0].advance - (anchor.width - choice.extra)) : 0;
       placements[0].x = choice.lines[0].quad.upperRight.x - placements[0].advance + borrow;
     }
     const direct = portion && !plan.reduced && placements.length === 1 &&
       replacePositionedGlyphs(originalPage, portion.glyphs, placements[0].font, text);
-    const readingOrder = direct || placeReplacementText(page, cleared.order, placements, originalPage);
+    const readingOrder = cleared.recolored || direct || placeReplacementText(page, cleared.order, placements, originalPage);
     if (formatting && !readingOrder) throw new Error(formattingIssues.order);
     // Materialize a measured but unused fallback before dropping unreferenced resources.
     if (placements.some((placement) => placement.retainsSourceFont)) await pdf.flush();

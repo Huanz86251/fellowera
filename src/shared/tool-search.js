@@ -17,18 +17,27 @@ export function findToolNameInPhrase(input, names) {
   }).sort((first, second) => second.length - first.length)[0];
 }
 
-export function scoreToolNames(query, names, synonyms) {
+// Reuse the normalised names for fixed catalogues. Queries are never cached.
+export function toolNameScorer(names, synonyms) {
   const titles = names.map(normalize);
   const aliases = synonyms.split('|').map(normalize);
   const terms = [...titles, ...aliases];
-  if (titles.includes(query.text)) return 0;
-  if (aliases.includes(query.text)) return 1;
-  if (terms.some((term) => compact(term).startsWith(query.compact))) return 2;
-  if (query.tokens.length && query.tokens.every((part) => terms.some((term) => term.includes(part)))) return 3;
-  if (terms.some((term) => compact(term).includes(query.compact))) return 4;
-  if (/\p{Script=Han}/u.test(query.text)) {
-    const embedded = terms.map(compact).filter((term) => term.length > 1 &&
-      /\p{Script=Han}/u.test(term) && query.compact.includes(term));
-    if (embedded.length) return 5 + 1 / Math.max(...embedded.map((term) => term.length));
-  }
+  const compressed = terms.map(compact);
+  return (query, matchedAlias = false, exactOnly = false) => {
+    if (titles.includes(query.text)) return 0;
+    if (matchedAlias || aliases.includes(query.text)) return 1;
+    if (exactOnly) return;
+    if (compressed.some(term => term.startsWith(query.compact))) return 2;
+    if (query.tokens.length && query.tokens.every(part => terms.some(term => term.includes(part)))) return 3;
+    if (compressed.some(term => term.includes(query.compact))) return 4;
+    if (/\p{Script=Han}/u.test(query.text)) {
+      const embedded = compressed.filter(term => term.length > 1 &&
+        /\p{Script=Han}/u.test(term) && query.compact.includes(term));
+      if (embedded.length) return 5 + 1 / Math.max(...embedded.map(term => term.length));
+    }
+  };
+}
+
+export function scoreToolNames(query, names, synonyms) {
+  return toolNameScorer(names, synonyms)(query);
 }

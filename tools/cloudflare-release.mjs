@@ -355,7 +355,7 @@ async function siteVerificationInputs(directory) {
 }
 
 export async function prepareCloudflareRelease(input, output, bucket, priorManifests = [], {
-  previousStage, previousStages = [], customDomain, shareImmutableInputs = false, latexPilotBuild, sourceRevision, releaseInputs,
+  previousStage, previousStages = [], customDomain, shareImmutableInputs = false, latexPilotBuild, sourceRevision, releaseInputs, feedbackDatabase,
 } = {}) {
   if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket ?? '')) throw new Error('Supply an R2 bucket name for the public TeX runtime.');
   if (sourceRevision !== undefined && (typeof sourceRevision !== 'string' || !/^[a-f0-9]{40}$/u.test(sourceRevision))) {
@@ -383,6 +383,10 @@ export async function prepareCloudflareRelease(input, output, bucket, priorManif
   }
   const pilot = latexPilotBuild !== undefined;
   const apexPilot = pilot && customDomain === fellowEraApex;
+  if (feedbackDatabase !== undefined && (!apexPilot ||
+      !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(feedbackDatabase))) {
+    throw new Error('Use a dedicated D1 database ID on the FellowEra apex Worker.');
+  }
   if (apexPilot) {
     if (sourceRevision === undefined) throw new Error('Supply the full source commit for the combined FellowEra release.');
     fellowEraApexDiscovery(latexEntry, await readFile(join(source, 'sitemap.xml'), 'utf8'), await readFile(join(source, 'robots.txt'), 'utf8'));
@@ -475,6 +479,7 @@ export async function prepareCloudflareRelease(input, output, bucket, priorManif
     .map(({ path, size }) => ['/' + path, size]));
   if (apexPilot) runtimePaths.push('/', '/*.html', '/latex/', '/_activity/start');
   if (apexPilot) runtimePaths.push(...Object.keys(videos).sort());
+  if (feedbackDatabase) runtimePaths.push('/api/feedback');
   if (runtimePaths.length > maxWorkerFirstPaths) throw new Error('The runtime manifest exceeds 100 Cloudflare Worker-first paths.');
 
   const absoluteOutput = resolve(output);
@@ -527,9 +532,14 @@ export async function prepareCloudflareRelease(input, output, bucket, priorManif
     await writeFile(join(target, 'static-assets.json'), JSON.stringify({ paths }, null, 2) + '\n');
     const workerOptions = apexPilot && Object.keys(videos).length ? ', ' + JSON.stringify({ latexPilot: true, videos }) :
       pilot ? ', { latexPilot: true }' : '';
+    if (feedbackDatabase) {
+      await copyReleaseAsset(fileURLToPath(new URL('./feedback.mjs', import.meta.url)), join(target, 'feedback.mjs'));
+    }
     await writeFile(join(target, 'index.mjs'), "import { cloudflareWorker } from './worker.mjs';\n" +
       "import manifest from './runtime-objects.json' with { type: 'json' };\n" +
-      `export default cloudflareWorker(manifest.objects${workerOptions}${apexPilot ? ', ' + JSON.stringify(publicEntries) : ''});\n`);
+      (feedbackDatabase ? "import { withFeedback } from './feedback.mjs';\n" : '') +
+      `const site = cloudflareWorker(manifest.objects${workerOptions}${apexPilot ? ', ' + JSON.stringify(publicEntries) : ''});\n` +
+      (feedbackDatabase ? 'export default withFeedback(site);\n' : 'export default site;\n'));
     await writeFile(join(target, 'wrangler.json'), JSON.stringify({
       name: apexPilot ? fellowEraApexWorker : 'strata-tools',
       main: './index.mjs',
@@ -549,10 +559,17 @@ export async function prepareCloudflareRelease(input, output, bucket, priorManif
       ...(releaseTestPrefix && { vars: { RELEASE_TEST_IPV4_PREFIX: releaseTestPrefix } }),
       ...(apexPilot && { analytics_engine_datasets: [{ binding: 'SITE_EVENTS', dataset: 'fellowera_public' }] }),
       r2_buckets: [{ binding: 'TEX_RUNTIME', bucket_name: bucket }],
+      ...(feedbackDatabase && {
+        d1_databases: [{ binding: 'FEEDBACK_DB', database_name: 'fellowera-feedback', database_id: feedbackDatabase }],
+        triggers: { crons: ['11 * * * *'] },
+      }),
       ratelimits: [{
         name: 'TEX_RATE_LIMIT', namespace_id: '996041',
         simple: { limit: runtimeRequestLimit, period: runtimeRateWindow },
-      }],
+      }, ...(feedbackDatabase ? [
+        { name: 'FEEDBACK_RATE_LIMIT', namespace_id: '996042', simple: { limit: 5, period: 60 } },
+        { name: 'FEEDBACK_BURST_LIMIT', namespace_id: '996043', simple: { limit: 60, period: 60 } },
+      ] : [])],
     }, null, 2) + '\n');
     return manifest;
   } catch (error) {
@@ -574,16 +591,18 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       'share-immutable-inputs': { type: 'boolean' },
       'latex-pilot-build': { type: 'string' },
       'source-revision': { type: 'string' },
+      'feedback-database': { type: 'string' },
     },
   });
   const [input, output, bucket, ...priorManifests] = positionals;
   const previousStages = values['previous-stage'] ?? [];
   const [customDomain, duplicateDomain] = values['custom-domain'] ?? [];
   if (!input || !output || !bucket || previousStages.includes('') || duplicateDomain !== undefined) {
-    throw new Error('Usage: node tools/cloudflare-release.mjs <dist> <staging-directory> <public-bucket> [prior-manifest ...] [--previous-stage <directory> ...] [--custom-domain <hostname>] [--share-immutable-inputs] [--latex-pilot-build <account-preview-dist>] [--source-revision <commit>]');
+    throw new Error('Usage: node tools/cloudflare-release.mjs <dist> <staging-directory> <public-bucket> [prior-manifest ...] [--previous-stage <directory> ...] [--custom-domain <hostname>] [--share-immutable-inputs] [--latex-pilot-build <account-preview-dist>] [--source-revision <commit>] [--feedback-database <D1 ID>]');
   }
   const manifest = await prepareCloudflareRelease(input, output, bucket, priorManifests, {
     previousStages, customDomain, shareImmutableInputs: values['share-immutable-inputs'], latexPilotBuild: values['latex-pilot-build'],
+    feedbackDatabase: values['feedback-database'],
     sourceRevision: values['source-revision'], releaseInputs: process.env.FELLOWERA_RELEASE_INPUTS,
   });
   console.log(JSON.stringify(manifest, null, 2));

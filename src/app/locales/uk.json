@@ -491,17 +491,17 @@
     "office-to-pdf": [
       "З Office у PDF",
       "Перетворіть файли Word, Excel або PowerPoint на PDF на своєму пристрої без надсилання на сервер.",
-      "Виберіть файл DOCX, XLSX або PPTX. Під час першого запуску браузер завантажить конвертер LibreOffice.",
-      "Завантажте PDF і перевірте шрифти, розриви сторінок та ширину таблиць."
+      "Виберіть один чи кілька файлів DOCX, XLSX, PPTX, ODT, ODS, ODP або RTF. Під час першого перетворення завантажиться приблизно 97 МБ.",
+      "Виберіть PDF або PDF/A-2b і почніть перетворення. Завантажте файли окремо чи в ZIP-архіві. Звичайні PDF також можна об’єднати."
     ],
     "pdf-to-pdfa": [
       "З PDF у PDF/A-2b",
-      "Створіть архівну копію PDF/A-2b, у якій кожну сторінку збережено як зображення.",
-      "Виберіть один PDF. Використовуйте 150 dpi для меншого розміру або 300 dpi для збереження дрібних деталей.",
-      "Збережіть оригінал. У копії не буде пошуку в тексті, інтерактивних форм і цифрових підписів."
+      "Створіть копію PDF/A-2b. Сумісні сторінки збережуть текст і векторну графіку.",
+      "Інші сторінки стануть зображеннями. Увімкніть OCR, щоб шукати текст на них.",
+      "Збережіть оригінал, щоб мати доступ до закладок, посилань, форм, вкладень і цифрових підписів."
     ],
     "yaml-json": [
-      "Конвертер YAML ↔ JSON",
+      "Перетворення між YAML і JSON",
       "Перетворіть YAML на JSON або JSON на YAML у браузері.",
       "Виберіть файл або вставте текст і перевірте напрямок перетворення.",
       "Перевірте результат і скопіюйте або завантажте його. JSON не зберігає коментарі YAML."
@@ -11551,6 +11551,42 @@
     "Conversion took too long. Try a smaller file.": "Перетворення тривало надто довго. Спробуйте менший файл.",
     "Loading converter…": "Завантаження конвертера…",
     "Conversion complete.": "Перетворення завершено.",
-    "Some linked content may be missing. External files are never fetched.": "Частина пов’язаного вмісту може бути відсутня. Зовнішні файли ніколи не завантажуються."
+    "Some linked content may be missing. External files are never fetched.": "Частина пов’язаного вмісту може бути відсутня. Зовнішні файли ніколи не завантажуються.",
+    "Choose a supported file.": "Виберіть файл підтримуваного формату.",
+    "Save the {from} file as {to}, then choose the new copy.": "Збережіть файл {from} у форматі {to} й виберіть нову копію.",
+    "Could not combine the PDFs. Download them separately.": "Не вдалося об’єднати PDF. Завантажте їх окремо.",
+    "Slide range": "Діапазон слайдів",
+    "Fit each sheet to one page": "Умістити кожен аркуш на одній сторінці",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "До PDF можуть потрапити приховані аркуші та дані поза областями друку. Перевірте файл, перш ніж ділитися ним.",
+    "Include speaker notes": "Додати нотатки доповідача",
+    "Download and convert": "Завантажити й перетворити",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "Якщо трафік обмежений, скористайтеся Wi-Fi. Великі файли потребують більше пам’яті.",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "Під час першого перетворення браузер завантажить LibreOffice і шрифти (близько 97 МБ). Ваш файл залишиться на цьому пристрої.",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "Збережіть оригінал, щоб мати доступ до закладок, посилань, форм, вкладень і цифрових підписів.",
+    "Keep text and vectors on compatible pages": "Зберегти текст і векторну графіку на сумісних сторінках",
+    "Use JPEG for photos (lossy)": "Використовувати JPEG для фото (зі втратами)",
+    "Add searchable text to image pages with OCR": "Додати текст для пошуку на сторінки із зображеннями за допомогою OCR",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "Сторінки з оригінальним текстом {vector} · Зображення {image} · OCR {ocr}",
+    "Use unique text keys. Quote boolean and null keys.": "Використовуйте унікальні текстові ключі. Беріть логічні ключі та null у лапки.",
+    "Merge a mapping or a list of mappings.": "Об’єднайте відображення або список відображень.",
+    "Check the YAML version or tag.": "Перевірте версію YAML або тег.",
+    "Numeric keys became strings.": "Числові ключі перетворено на рядки.",
+    "Merged fields were expanded.": "Об’єднані поля розгорнуто.",
+    "YAML documents became an array.": "Документи YAML зібрано в масив.",
+    "Custom tags became object keys.": "Користувацькі теги перетворено на ключі об’єктів.",
+    "YAML 1.1 rules applied.": "Застосовано правила YAML 1.1.",
+    "Give feedback": "Залишити відгук",
+    "How was your experience?": "Як вам наш сервіс?",
+    "Rating": "Оцінка",
+    "{rating} out of 5": "{rating} із 5",
+    "Comment (optional)": "Коментар (необов’язково)",
+    "Please leave out names, contact details and private information.": "Не зазначайте імен, контактних даних і приватної інформації.",
+    "Send feedback": "Надіслати відгук",
+    "Sending feedback…": "Надсилаємо відгук…",
+    "Thank you for your feedback!": "Дякуємо за ваш відгук!",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "Виберіть оцінку. Коментар має містити не більше ніж 500 символів.",
+    "We couldn’t send your feedback. Please try again.": "Не вдалося надіслати відгук. Спробуйте ще раз.",
+    "Handout · 2 slides per page, no notes": "Роздаткові матеріали · 2 слайди на сторінці без нотаток",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "Надсилання відгуків тимчасово обмежено. З однієї мережі можна надіслати лише одну оцінку за 24 години."
   }
 }

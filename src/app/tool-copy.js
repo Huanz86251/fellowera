@@ -1,7 +1,8 @@
+import { converterIntent } from './converter-intent.js';
 import { siteBrand, publicSiteName as siteName } from '../shared/site-name.js';
 import { compressionTarget } from '../pdf/compression-target.js';
 import { normalizeDigits } from '../shared/locale-number.js';
-import { prepareToolQuery, scoreToolNames } from '../shared/tool-search.js';
+import { prepareToolQuery, toolNameScorer } from '../shared/tool-search.js';
 import { worksheetConversion } from './worksheet-intent.js';
 import { directoryCopy, embeddedImageQueries, toolGroups, toolPages } from './tool-pages.js';
 
@@ -575,28 +576,6 @@ const fileEntries = new Map([
   ['yaml', 'yaml-json'], ['yml', 'yaml-json'],
 ]);
 
-// Preserve the direction before search normalisation strips arrows and the
-// slash in PDF/A. A spreadsheet range or a PDF form belongs to its own tool.
-function localConverter(input, query) {
-  if (!/ya?ml|pdf/u.test(query.compact)) return;
-  const directed = input.replace(/←|<-/gu, ' from ').replace(/→|->/gu, ' to ');
-  const text = (directed === input ? query.text : prepareToolQuery(directed, toolSearchStopWords).text)
-    .normalize('NFC').replace(/^(?:convertir|converter|convert|turn|make|create|export|save|تحويل|แปลง) */u, '')
-    .replace(/^(?:an? |the |my |把|将|將)/u, '')
-    .replace(/(?: online| converter|に変換|へ変換| 변환| umwandeln)$/u, '')
-    .replace(/\b(?:document|presentation|workbook|file)\b|ファイル|文書/gu, '')
-    .replace(/\bpower point\b/u, 'powerpoint').replace(/ワード/gu, 'word')
-    .trim().replace(/pdf ?a(?: ?2b)?(?=$| from )/gu, 'pdfa');
-  if (text === 'pdfa' || text === 'archive pdf') return 'pdf-to-pdfa';
-  const pair = text.match(/^(word|docx|excel|xlsx|pptx|powerpoint|office|pdf|pdfa|json|ya?ml) *(to|from|as|into|in|vers|en|para|a|naar|zu|als|sang|ke|إلى|الى|به|转为|轉為|转|轉|から|を|을|를|เป็น) *(pdf|pdfa|word|docx|excel|xlsx|pptx|powerpoint|office|json|ya?ml)(?:로|으로)?$/u);
-  if (!pair) return;
-  const [, first, direction, second] = pair;
-  const [source, target] = direction === 'from' ? [second, first] : [first, second];
-  if (['pdf', 'pdfa'].includes(target) && ['office', 'word', 'docx', 'excel', 'xlsx', 'powerpoint', 'pptx'].includes(source)) return 'office-to-pdf';
-  if (source === 'pdf' && target === 'pdfa') return 'pdf-to-pdfa';
-  if (source === 'json' && /^ya?ml$/u.test(target) || target === 'json' && /^ya?ml$/u.test(source)) return 'yaml-json';
-}
-
 // JSON Lines conversion starts in the reader for the source format. Retain
 // the direction before punctuation is removed by normal search tokenisation.
 function jsonLinesConversion(input, query) {
@@ -615,14 +594,44 @@ function jsonLinesConversion(input, query) {
   if (target === 'jsonl' && source !== 'jsonl') return fileEntries.get(source);
 }
 
+// The public copy changes when the language changes. Index its static
+// labels once so that typing a letter never rescans every translated alias.
+const searchIndexes = new WeakMap();
+
+function publicSearchIndex(copy) {
+  if (searchIndexes.has(copy)) return searchIndexes.get(copy);
+  const aliases = new Map();
+  const sizeNames = [];
+  const pages = Object.entries(toolPages).map(([id, page]) => {
+    const [name] = copy.tools[id];
+    const names = [name, ...page.title, ...(page.previousTitles ?? [])];
+    const terms = [...(copy.searchTerms?.[id] ?? [])];
+    if (id === 'organize-pdf') terms.push(...organizePageSearchTerms(copy));
+    if (id === 'search-pdf' && copy.messages?.['Find PDF text']) terms.push(copy.messages['Find PDF text']);
+    if (id === 'extract-images-from-pdf') terms.push(...embeddedImageSearchTerms(copy));
+    if (id === 'fill-pdf') terms.push(...formResetSearchTerms(copy));
+    for (const term of new Set(terms)) {
+      const query = prepareToolQuery(term, toolSearchStopWords);
+      if (!aliases.has(query.text)) aliases.set(query.text, new Set());
+      aliases.get(query.text).add(id);
+      if (id === 'compress-pdf') sizeNames.push({ text: query.text.normalize('NFC'), compact: query.compact });
+    }
+    return { id, name, scoreName: toolNameScorer(names, id.replaceAll('-', ' ')), exactOnly: page.exactSearch };
+  });
+  const index = { aliases, pages, sizeNames };
+  searchIndexes.set(copy, index);
+  return index;
+}
+
 export function searchPublicToolPages(input, copy, workbenchName = copy.messages?.['Open LaTeX workbench'] ?? 'Open LaTeX workbench') {
   const query = prepareToolQuery(input, toolSearchStopWords);
   if (!query.compact) return { active: false, results: [] };
   const limit = /pdf|пдф/u.test(query.compact) && pdfSizeRequest(input);
   if (limit?.invalid) return { active: true, results: [], unsupported: 'invalid-size', unit: limit.unit };
   const fileEntry = fileEntries.get(query.text);
-  const workbook = query.text === 'xls' || query.text === 'ods' ? 'legacy-workbook' : undefined;
-  const requested = limit ? 'compress-pdf' : workbook ?? localConverter(input, query) ?? jsonLinesConversion(input, query) ??
+  const conversion = converterIntent(input);
+  const workbook = query.text === 'xls' ? 'legacy-workbook' : undefined;
+  const requested = limit ? 'compress-pdf' : workbook ?? conversion?.id ?? jsonLinesConversion(input, query) ??
     worksheetConversion(input, query) ?? appendixIntent(query) ??
     pdfExportIntent(query) ?? mergeIntent(query) ?? pageImageIntent(query) ?? revisionIntent(query) ??
     pdfTextIntent(query) ?? pdfSearchIntent(query) ?? pdfPageIntent(query);
@@ -630,37 +639,28 @@ export function searchPublicToolPages(input, copy, workbenchName = copy.messages
     return { active: true, results: [], unsupported: requested };
   }
   const single = compressionAlias(query.text);
-  const exactMatch = (term) => prepareToolQuery(term, toolSearchStopWords).text === query.text;
-  // An exact local alias outranks a guess from words like "replace" or
-  // "reduce", regardless of where the tool appears in the directory.
-  const matches = new Set();
+  const { aliases, pages, sizeNames } = publicSearchIndex(copy);
+  // Exact local aliases take precedence over an inferred task.
+  const matches = new Set(aliases.get(query.text));
   if (fileEntry) matches.add(fileEntry);
-  for (const id of Object.keys(toolPages)) {
-    const terms = id === 'organize-pdf' ? organizePageSearchTerms(copy) : copy.searchTerms?.[id];
-    const found = terms?.some(exactMatch) ||
-      (id === 'compress-pdf' && single !== query.text &&
-        terms?.some(term => prepareToolQuery(term, toolSearchStopWords).text.normalize('NFC') === single)) ||
-      (id === 'compress-pdf' && /[圧縮]/u.test(query.compact) &&
-        terms?.some(term => prepareToolQuery(term, toolSearchStopWords).compact === query.compact)) ||
-      (id === 'search-pdf' && copy.messages?.['Find PDF text'] && exactMatch(copy.messages['Find PDF text'])) ||
-      (id === 'extract-images-from-pdf' && embeddedImageSearchTerms(copy).some(exactMatch)) ||
-      (id === 'fill-pdf' && formResetSearchTerms(copy).some(exactMatch));
-    if (found) matches.add(id);
-  }
+  if (single !== query.text && sizeNames.some(term => term.text === single) ||
+      /[圧縮]/u.test(query.compact) && sizeNames.some(term => term.compact === query.compact)) matches.add('compress-pdf');
   if (!matches.size && requested) matches.add(requested);
-  const results = Object.entries(toolPages).flatMap(([id, page]) => {
+  // A file extension may be useful both for opening and converting. Keep
+  // the existing viewer/import action first when no target was requested.
+  if (fileEntry && conversion) matches.add(conversion.id);
+  const results = pages.flatMap(({ id, name, scoreName, exactOnly }) => {
     if (id === 'batch-compress-pdf' && matches.has('compress-pdf')) return [];
-    const [name] = copy.tools[id];
-    const slug = id.replaceAll('-', ' ');
-    const names = [name, ...page.title, ...(page.previousTitles ?? [])];
-    const matchesToolTerm = matches.has(id);
-    if (page.exactSearch && !matchesToolTerm && ![...names, slug].some(exactMatch)) return [];
-    const score = scoreToolNames(query, names, matchesToolTerm ? slug + '|' + query.text : slug);
+    const score = scoreName(query, matches.has(id), exactOnly);
     return score === undefined ? [] : [{ id, name, score }];
-  }).sort((first, second) => first.score - second.score).slice(0, 8);
+  }).sort((first, second) => Number(second.id === fileEntry) - Number(first.id === fileEntry) ||
+    first.score - second.score).slice(0, 8);
   if (query.text === 'tex' || asksForLatexEditor(query, copy)) {
     results.unshift({ id: 'latex-workbench', name: workbenchName, score: 0 });
     results.splice(8);
+  }
+  if (conversion && results.some(result => result.id === conversion.id)) {
+    return { active: true, results, conversion };
   }
   return limit?.fragment ? { active: true, results, fragment: limit.fragment } : { active: true, results };
 }

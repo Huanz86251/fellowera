@@ -489,19 +489,19 @@
       "Revisá las páginas nuevas con «Previsualizar índice» y guardá una copia con «Descargar PDF». Al abrir la copia, hacé clic en una entrada del índice para ir a la página correspondiente."
     ],
     "office-to-pdf": [
-      "Office a PDF",
+      "Convertí archivos de Office a PDF",
       "Convertí archivos de Word, Excel o PowerPoint a PDF en tu dispositivo sin subirlos.",
-      "Elegí un archivo DOCX, XLSX o PPTX. El navegador descarga el conversor de LibreOffice la primera vez.",
-      "Descargá el PDF y revisá las fuentes, los saltos de página y el ancho de las tablas."
+      "Elegí uno o varios archivos DOCX, XLSX, PPTX, ODT, ODS, ODP o RTF. La primera conversión descarga unos 97 MB.",
+      "Seleccioná PDF o PDF/A-2b y convertí los archivos. Descargalos por separado o en un ZIP. También podés combinar los PDF estándar."
     ],
     "pdf-to-pdfa": [
-      "PDF a PDF/A-2b",
-      "Creá una copia de archivo en PDF/A-2b con cada página guardada como imagen.",
-      "Elegí un PDF. Usá 150 ppp para reducir el tamaño o 300 ppp para conservar más detalles.",
-      "Guardá el original. La copia pierde la búsqueda de texto, los formularios interactivos y las firmas digitales."
+      "Guardá un PDF como PDF/A-2b",
+      "Creá una copia PDF/A-2b. Las páginas compatibles conservan el texto y los gráficos vectoriales.",
+      "Las demás páginas se convierten en imágenes. Activá el OCR para buscar texto en ellas.",
+      "Guardá el original para conservar los marcadores, enlaces, formularios, archivos adjuntos y firmas digitales."
     ],
     "yaml-json": [
-      "Conversor de YAML y JSON",
+      "Convertí entre YAML y JSON",
       "Convertí YAML a JSON o JSON a YAML en tu navegador.",
       "Elegí un archivo o pegá texto y comprobá el sentido de la conversión.",
       "Revisá el resultado y copialo o descargalo. JSON no conserva los comentarios de YAML."
@@ -11607,6 +11607,42 @@
     "Conversion took too long. Try a smaller file.": "La conversión tardó demasiado. Probá con un archivo más chico.",
     "Loading converter…": "Cargando el conversor…",
     "Conversion complete.": "Conversión completada.",
-    "Some linked content may be missing. External files are never fetched.": "Es posible que falten algunos contenidos vinculados. Nunca se descargan archivos externos."
+    "Some linked content may be missing. External files are never fetched.": "Es posible que falten algunos contenidos vinculados. Nunca se descargan archivos externos.",
+    "Choose a supported file.": "Elegí un archivo compatible.",
+    "Save the {from} file as {to}, then choose the new copy.": "Guardá el archivo {from} como {to} y elegí la nueva copia.",
+    "Could not combine the PDFs. Download them separately.": "No se pudieron combinar los PDF. Descargalos por separado.",
+    "Slide range": "Intervalo de diapositivas",
+    "Fit each sheet to one page": "Ajustar cada hoja a una página",
+    "Hidden sheets and data outside print areas may be included. Check the PDF before sharing.": "Es posible que se incluyan hojas ocultas y datos fuera de las áreas de impresión. Revisá el PDF antes de compartirlo.",
+    "Include speaker notes": "Incluir notas del orador",
+    "Download and convert": "Descargar y convertir",
+    "Use Wi-Fi if data is limited. Large files need more memory.": "Usá wifi si tenés pocos datos. Los archivos grandes necesitan más memoria.",
+    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "En la primera conversión se descargan LibreOffice y las fuentes (unos 97 MB). Tu archivo queda en este dispositivo.",
+    "Keep the original for bookmarks, links, forms, attachments and digital signatures.": "Guardá el original para conservar los marcadores, enlaces, formularios, archivos adjuntos y firmas digitales.",
+    "Keep text and vectors on compatible pages": "Conservar texto y vectores en páginas compatibles",
+    "Use JPEG for photos (lossy)": "Usar JPEG para fotos (con pérdida)",
+    "Add searchable text to image pages with OCR": "Agregar texto que se pueda buscar en las imágenes mediante OCR",
+    "Pages with original text {vector} · Images {image} · OCR {ocr}": "Páginas con texto original {vector} · Imágenes {image} · OCR {ocr}",
+    "Use unique text keys. Quote boolean and null keys.": "Usá claves de texto únicas. Poné entre comillas las claves booleanas y null.",
+    "Merge a mapping or a list of mappings.": "Combiná un mapa o una lista de mapas.",
+    "Check the YAML version or tag.": "Revisá la versión o la etiqueta YAML.",
+    "Numeric keys became strings.": "Las claves numéricas se convirtieron en cadenas.",
+    "Merged fields were expanded.": "Se expandieron los campos combinados.",
+    "YAML documents became an array.": "Los documentos YAML se agruparon en un arreglo.",
+    "Custom tags became object keys.": "Las etiquetas personalizadas se convirtieron en claves de objeto.",
+    "YAML 1.1 rules applied.": "Se aplicaron las reglas de YAML 1.1.",
+    "Give feedback": "Dejar mi opinión",
+    "How was your experience?": "¿Cómo fue tu experiencia?",
+    "Rating": "Calificación",
+    "{rating} out of 5": "{rating} de 5",
+    "Comment (optional)": "Comentario (opcional)",
+    "Please leave out names, contact details and private information.": "Evitá incluir nombres, datos de contacto o información privada.",
+    "Send feedback": "Enviar opinión",
+    "Sending feedback…": "Enviando tu opinión…",
+    "Thank you for your feedback!": "¡Gracias por tu opinión!",
+    "Choose a rating and keep your comment to 500 characters or fewer.": "Elegí una calificación y limitá el comentario a 500 caracteres.",
+    "We couldn’t send your feedback. Please try again.": "No pudimos enviar tu opinión. Volvé a intentarlo.",
+    "Handout · 2 slides per page, no notes": "Material para entregar · 2 diapositivas por página, sin notas",
+    "Feedback is temporarily limited. Each network can send one rating in 24 hours.": "El envío de opiniones está limitado por el momento. Solo se puede enviar una calificación por red cada 24 horas."
   }
 }
