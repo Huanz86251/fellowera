@@ -417,6 +417,7 @@ function engineAssets() {
         'EmbedPDF fallback fonts': '@embedpdf/default-fallback-fonts/NOTICE.md',
         'PDF-lib': 'pdf-lib/LICENSE.md',
         Pica: 'pica/LICENSE', Glur: 'glur/LICENSE', Multimath: 'multimath/LICENSE',
+        'JPEGli WebAssembly wrapper': '@winrisef/jpegli-wasm/LICENSE',
         KaTeX: 'katex/LICENSE',
         'PDF-lib Standard Fonts': '@pdf-lib/standard-fonts/LICENSE.md',
         'QPDF WebAssembly wrapper': '@neslinesli93/qpdf-wasm/LICENSE',
@@ -466,6 +467,10 @@ function engineAssets() {
         jsdiff: 'diff/LICENSE',
       };
       const notices = await Promise.all(Object.entries(licenses).map(async ([name, file]) => name + '\n\n' + await readFile(sourceFor(file), 'utf-8')));
+      for (const file of ['THIRD_PARTY_NOTICES.md', 'licenses/JPEGLI-LICENSE', 'licenses/JPEGLI-PATENTS',
+        'licenses/HIGHWAY-LICENSE', 'licenses/EMSCRIPTEN-LICENSE', 'licenses/LIBJPEG-TURBO-LICENSE.md', 'licenses/README.ijg']) {
+        notices.push('JPEGli · ' + file + '\n\n' + await readFile(sourceFor('@winrisef/jpegli-wasm/' + file), 'utf-8'));
+      }
       notices.push(await readFile(path.join(root, 'public/latex/THIRD-PARTY-BIBLIOGRAPHY.txt'), 'utf-8'));
       const nanoid = createRequire(sourceFor('docx/package.json')).resolve('nanoid');
       notices.push('NanoID for docx\n\n' + await readFile(path.join(path.dirname(nanoid), 'LICENSE'), 'utf-8'));
@@ -535,7 +540,7 @@ export default defineConfig({
       '@embedpdf/engine-runtime-wasm32',
       '@neslinesli93/qpdf-wasm',
     ],
-    exclude: ['harfbuzzjs', 'pdfjs-dist', 'pdfjs-dist/legacy/build/pdf.mjs', 'libpg-query', '@embedpdf/engine', '@embedpdf/engine-core', '@embedpdf/engine-services'],
+    exclude: ['@winrisef/jpegli-wasm', 'harfbuzzjs', 'pdfjs-dist', 'pdfjs-dist/legacy/build/pdf.mjs', 'libpg-query', '@embedpdf/engine', '@embedpdf/engine-core', '@embedpdf/engine-services'],
   },
   worker: {
     format: 'es',

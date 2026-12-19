@@ -4,6 +4,7 @@ import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { PDFDocument, PDFHexString } from 'pdf-lib';
 import { optimizePdf } from '../src/pdf/compression.js';
 import { measureDetailLoss, sampleDetails } from '../src/pdf/compression-detail.js';
+import { jpegError } from '../src/pdf/compression-jpeg.js';
 
 async function fixture(draw, signed = false) {
   const pdf = await PDFDocument.create();
@@ -27,6 +28,27 @@ async function fixture(draw, signed = false) {
 function candidate(width, height, length = 50, fields = {}) {
   return { bytes: new Uint8Array(length), width, height, filter: 'jpeg', resized: true, lossy: true, ...fields };
 }
+
+test('compares color and both edge directions without counting seams between JPEG sample tiles', () => {
+  const original = new Uint8ClampedArray(256 * 256 * 4);
+  const decoded = original.slice();
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) decoded[(y * 256 + x) * 4 + 2] = 10;
+  assert.deepEqual(jpegError(original, decoded), { color: 102400, edges: 0 });
+  decoded[(10 * 256 + 10) * 4 + 2] = 8;
+  assert.deepEqual(jpegError(original, decoded), { color: 102364, edges: 16 });
+});
+
+test('tries gentler ink contrast before reducing a faint form below its requested resolution', async () => {
+  const input = await fixture((pdf, add) => add(pdf.addPage(), 2000, 1200));
+  const tries = [];
+  const result = await optimizePdf(input, { quality: 78, edge: 1800, targetBytes: 6000 }, undefined,
+    (_, { edge, quality, skipInkBoost }) => {
+      tries.push([edge, quality]);
+      return candidate(edge, 1080, skipInkBoost ? 4500 : 9000, { sharpened: true, inkBoost: !skipInkBoost });
+    });
+  assert.deepEqual(tries, [[1800, 78], [1800, 78]]);
+  assert.ok(result.bytes.length <= 6000);
+});
 
 test('uses the sharper kernel only on bright pages with fine marks', () => {
   const canvas = createCanvas(1200, 1800);
@@ -196,9 +218,11 @@ test('measures actual grayscale resize and same-size JPEG fading without changin
     Uint8Array.from({ length: 512 * 320 }, (_, i) => i % 512 % 11 === 7 ? 80 : 245)));
   const downsampled = await optimizePdf(scan, { quality: 78, edge: 400 });
   assert.deepEqual(downsampled.detailRisk, { page: 1, before: 512, after: 400, quality: null });
+  // Vary the paper slightly, like scanner noise. Perfectly flat artwork
+  // can now take the smaller lossless palette path instead of JPEG.
   const diagonal = await fixture((pdf, add) => add(pdf.addPage(), 256, 220, false,
     Uint8Array.from({ length: 256 * 220 * 3 }, (_, i) =>
-      (Math.floor(i / 3) % 256 + Math.floor(i / 3 / 256 * .97)) % 10 === 7 ? 195 : 245)));
+      (Math.floor(i / 3) % 256 + Math.floor(i / 3 / 256 * .97)) % 10 === 7 ? 195 : 245 + Math.floor(i / 3) % 2)));
   const low = { quality: 65, edge: 0, recodeScans: true };
   const encoded = await optimizePdf(diagonal, low);
   assert.deepEqual(encoded.detailRisk, { page: 1, before: 256, after: 256, quality: 65 });

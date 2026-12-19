@@ -157,6 +157,49 @@ test('preserves fine vertical rules better than native scaling in the downloaded
   expect(requests).toEqual([]);
 });
 
+test('checks the JPEGli candidate against a native fallback under the same upload cap', async ({ page, baseURL }) => {
+  test.slow();
+  const requests = unexpectedPdfRequests(page, baseURL);
+  const scan = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1700;
+    canvas.height = 2200;
+    const c = canvas.getContext('2d', { alpha: false });
+    c.fillStyle = '#f8f8f8';
+    c.fillRect(0, 0, 1700, 2200);
+    c.fillStyle = '#222';
+    for (let x = 40; x < 1650; x += 19) c.fillRect(x, 50, 1, 390);
+    c.font = '15px sans-serif';
+    for (let y = 518; y < 2150; y += 25) {
+      c.fillText('I0-1l | Calibration 0.012 ± 0.005 mm   08/09   Lot B8-03. '.repeat(5), 72, y);
+    }
+    return canvas.toDataURL('image/jpeg', .98);
+  });
+  const input = await packet('Calibration', scan);
+  const codec = /\/jpegli(?:-[\w-]+)?\.wasm(?:\?.*)?$/u;
+  let loaded = false, blocked = false;
+  page.on('response', response => { if (codec.test(response.url()) && response.ok()) loaded = true; });
+  async function run() {
+    await page.goto(toolHref('compress-pdf', 'en'));
+    const dialog = await choose(page, 'Choose PDF', upload('calibration.pdf', input));
+    await preset(dialog, 'Smaller').check();
+    await dialog.getByLabel('Maximum file size (optional)').fill('320');
+    await button(dialog, 'Prepare preview').click();
+    await checkSecondPage(dialog);
+    const pdf = await save(page, button(dialog, 'Download compressed PDF'));
+    expect(pdf.length).toBeLessThanOrEqual(320_000);
+    return inspectCopy(pdf);
+  }
+  const enhanced = await run();
+  expect(loaded).toBe(true);
+  await page.route(codec, route => { blocked = true; return route.abort(); });
+  const native = await run();
+  expect(blocked).toBe(true);
+  expect(enhanced.height).toBeGreaterThanOrEqual(native.height);
+  if (enhanced.height === native.height) expect(enhanced.bytes.length).toBeLessThanOrEqual(native.bytes.length);
+  expect(requests).toEqual([]);
+});
+
 for (const target of [false, true]) {
   test('checks page two and recovers a readable scan after ' + (target ? 'a tight size limit' : 'manual 600px reduction'), async ({ page, baseURL }) => {
     test.slow();

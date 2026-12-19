@@ -1,5 +1,7 @@
 import { inflateBounded, readRaster } from './stream-predictors.js';
 import { measureDetailLoss, sampleDetails } from './compression-detail.js';
+import { compactRaster } from './compression-palette.js';
+import { compareJpeg } from './compression-jpeg.js';
 
 export { inflateBounded, readRaster };
 
@@ -156,12 +158,17 @@ export function unwrapAsciiJpeg({ ascii, bytes, channels, height, width }) {
   return jpeg && jpeg.at(-2) === 255 && jpeg.at(-1) === 217 && jpegGeometry(jpeg, channels, width, height) ? jpeg : null;
 }
 
+function encodedSize(result) {
+  // PDF hex strings use two characters per byte, plus the Indexed dictionary.
+  return result.bytes.length + (result.palette ? 2 * result.palette.length + 24 : 0);
+}
+
 export function reducesImageSize(result, size) {
-  return result.bytes.length + 72 < size * (result.lossy ? .97 : 1);
+  return encodedSize(result) + 72 < size * (result.lossy ? .97 : 1);
 }
 
 let resizer;
-async function resizeDetails(source, canvas, signal) {
+async function resizeDetails(source, canvas, faint, signal) {
   try {
     // The PDF worker already runs off the UI thread. Keep one tile in
     // flight and use the local JS implementation where WASM is unavailable.
@@ -169,8 +176,10 @@ async function resizeDetails(source, canvas, signal) {
       pica({ features: ['js', 'wasm'], concurrency: 1, tile: 768 }));
     const engine = await resizer;
     if (signal?.aborted) return false;
-    // Magic Kernel Sharp includes sharpening. Avoid an extra unsharp pass.
-    await engine.resize(source, canvas, { filter: 'mks2013' });
+    // Keep ordinary pages on the built-in kernel. Only pale printing gets
+    // extra local contrast, without changing the paper's overall brightness.
+    const options = faint ? { unsharpAmount: 125, unsharpRadius: .7, unsharpThreshold: 2 } : {};
+    await engine.resize(source, canvas, { filter: 'mks2013', ...options });
     return true;
   } catch {
     // Offline chunk misses and restricted canvas implementations still
@@ -193,6 +202,7 @@ export async function recodeImage(image, settings, signal) {
   let bitmap;
   let source;
   let canvas;
+  let exact;
   try {
     if (filter === 'jpeg') {
       const jpeg = wrapped ? await inflateBounded(bytes, Math.min(64 * 1024 * 1024, bytes.length + width * height * channels), false) : bytes;
@@ -205,8 +215,14 @@ export async function recodeImage(image, settings, signal) {
       if (bitmap.width !== (large ? w : width) || bitmap.height !== (large ? h : height)) return null;
     } else {
       const decoded = await readRaster(bytes, width, height, channels, predictor, filter === 'flate');
+      if (!resized && !image.masked && !image.interpolated) {
+        const compact = await compactRaster(decoded, width, height, channels);
+        if (compact) exact = { ...compact, filter: 'raw-flate', width, height, resized, lossy: false };
+      }
       if (!photographic && !resized) {
-        return { bytes: await deflate(filteredRaster(decoded, width, height, channels)), width, height, filter: 'flate', resized, lossy: false };
+        const packed = await deflate(filteredRaster(decoded, width, height, channels));
+        if (exact && encodedSize(exact) < packed.length) return exact;
+        return { bytes: packed, width, height, filter: 'flate', resized, lossy: false };
       }
       source = rasterCanvas(decoded, width, height, channels);
     }
@@ -231,7 +247,7 @@ export async function recodeImage(image, settings, signal) {
           bitmap = null;
         } catch { /* Retain the decoded bitmap for native scaling. */ }
       }
-      if (profile?.scan && !bitmap) filtered = await resizeDetails(source, canvas, signal);
+      if (profile?.scan && !bitmap) filtered = await resizeDetails(source, canvas, profile.faint && !settings.skipInkBoost, signal);
       signal?.throwIfAborted();
     }
     if (!filtered) {
@@ -239,8 +255,12 @@ export async function recodeImage(image, settings, signal) {
       context.drawImage(bitmap ?? source, 0, 0, w, h);
     }
     let output, packed;
+    // Diagrams can still benefit from a palette after resizing. Compare
+    // actual sizes including the palette before picking another lossy step.
+    const checkFlat = resized && filter !== 'jpeg' && !image.interpolated && profile?.scan && w * h <= 2_600_000;
+    const pixels = !photographic || checkFlat ? unpackCanvas(context, w, h, channels) : null;
+    const compact = checkFlat ? await compactRaster(pixels, w, h, channels) : null;
     if (!photographic) {
-      const pixels = unpackCanvas(context, w, h, channels);
       packed = await deflate(filteredRaster(pixels, w, h, channels));
     } else {
       const quality = settings.quality / 100;
@@ -249,10 +269,27 @@ export async function recodeImage(image, settings, signal) {
         : await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
       signal?.throwIfAborted();
       if (output?.type !== 'image/jpeg') return null;
-      packed = new Uint8Array(await output.arrayBuffer());
+      if (exact && encodedSize(exact) <= output.size) return exact;
+      if (!large && !settings.nativeScale) {
+        const candidate = await compareJpeg(canvas, output, settings.quality, profile, bitmap ?? source, signal);
+        if (candidate !== output) {
+          const encoded = new Uint8Array(await candidate.arrayBuffer());
+          if (jpegGeometry(encoded, 3, w, h, true)) {
+            output = candidate;
+            packed = encoded;
+          }
+        }
+        signal?.throwIfAborted();
+      }
+      packed ??= new Uint8Array(await output.arrayBuffer());
     }
     const result = { bytes: packed, width: w, height: h, filter: photographic ? 'jpeg' : 'flate', resized, lossy: photographic || resized };
+    if (compact && encodedSize(compact) <= packed.length) {
+      Object.assign(result, compact, { filter: 'raw-flate' });
+      output = null;
+    }
     if (filtered) result.sharpened = true;
+    if (filtered && profile.faint && !settings.skipInkBoost) result.inkBoost = true;
     // Large JPEGs were decoded directly to thumbnails. Never allocate a
     // full-resolution bitmap just for the optional detail estimate.
     if (!large && result.lossy && reducesImageSize(result, bytes.length)) {

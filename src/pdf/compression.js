@@ -1,4 +1,4 @@
-import { PDFArray, PDFDict, PDFName, PDFNull, PDFNumber, PDFRawStream } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNull, PDFNumber, PDFRawStream } from 'pdf-lib';
 import { fitsCanvas, recodeImage, reducesImageSize, unwrapAsciiJpeg } from './compression-images.js';
 import { imageDetailRisk } from './compression-detail.js';
 import { walkPdfObjects } from './pdf-object-graph.js';
@@ -117,7 +117,7 @@ function classifyImage(object, options) {
   const parameters = value(dict, 'DecodeParms');
   const settings = parameters instanceof PDFArray ? parameters.asArray().map((item) => dict.context.lookup(item)) : [parameters];
   const empty = (item) => item === undefined || item === PDFNull || item instanceof PDFDict && !item.keys().length;
-  const image = { bytes: object.getContents(), width, height, channels, masked };
+  const image = { bytes: object.getContents(), width, height, channels, masked, interpolated: exists(dict, 'Interpolate') };
   if (large && filters.at(-1) !== name('DCTDecode')) return null;
   if (!filters.length && settings.every(empty)) return { ...image, filter: 'raw', predictor: 1 };
   if (filters.at(-1) === name('DCTDecode') && settings.every(empty)) {
@@ -215,12 +215,14 @@ export async function optimizePdf(bytes, { targetBytes, ...settings }, progress 
       return refineFit(trials[index - 1], trial, result, targetBytes, attempt, run);
     }
     if (!best?.bytes || result.bytes.byteLength < best.bytes.byteLength) best = result;
-    // Sharper edges cost bytes. On a near miss, try a modest JPEG change
-    // once before sacrificing resolution across the whole document.
-    if (result.stats.sharpened && !triedSameResolution && trial.quality >= 48 &&
-        result.bytes.byteLength <= targetBytes * 1.15) {
+    // Try to keep the current resolution once. Extra contrast on pale
+    // printing can cost more than a small change in JPEG quality.
+    const boosted = result.stats.inkBoost && result.bytes.byteLength <= targetBytes * 2;
+    const near = trial.quality >= 48 && result.bytes.byteLength <= targetBytes * 1.15;
+    if (result.stats.sharpened && !triedSameResolution && index < trials.length - 1 && (boosted || near)) {
       triedSameResolution = true;
-      const alternative = await run({ ...trial, quality: trial.quality - 6 }, attempt + 1, trials.length + 1);
+      const retry = boosted ? { ...trial, skipInkBoost: true } : { ...trial, quality: trial.quality - 6 };
+      const alternative = await run(retry, attempt + 1, trials.length + 1);
       if (alternative.status === 'smaller' && alternative.bytes.byteLength < best.bytes.byteLength) {
         best = alternative;
         if (best.bytes.byteLength <= targetBytes) return best;
@@ -318,6 +320,11 @@ async function compressPdfOnce(bytes, settings, progress, recode) {
       dict.set(name('Width'), PDFNumber.of(result.width));
       dict.set(name('Height'), PDFNumber.of(result.height));
       dict.delete(name('DecodeParms'));
+      if (result.palette) {
+        const colors = PDFHexString.of(Array.from(result.palette, byte => byte.toString(16).padStart(2, '0')).join(''));
+        dict.set(name('ColorSpace'), context.obj([name('Indexed'), name('DeviceRGB'), result.palette.length / 3 - 1, colors]));
+        dict.set(name('BitsPerComponent'), PDFNumber.of(result.bits));
+      }
       if (result.filter === 'flate') dict.set(name('DecodeParms'), context.obj({
         Predictor: 15, Colors: image.channels, BitsPerComponent: 8, Columns: result.width,
       }));
@@ -325,6 +332,7 @@ async function compressPdfOnce(bytes, settings, progress, recode) {
       changed.set(ref, imageDetailRisk(image, result, settings));
       stats.compressed++;
       if (result.sharpened) stats.sharpened = (stats.sharpened ?? 0) + 1;
+      if (result.inkBoost) stats.inkBoost = true;
       if (result.resized) stats.resampled++;
     }
   }

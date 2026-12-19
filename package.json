@@ -81,6 +81,7 @@
     "@tesseract.js-data/vie": "1.0.0",
     "@viz-js/viz": "3.31.0",
     "@y/websocket-server": "0.1.1",
+    "@winrisef/jpegli-wasm": "0.1.1",
     "@zip.js/zip.js": "2.25.0",
     "asn1js": "4.0.0",
     "bidi-js": "1.0.3",
