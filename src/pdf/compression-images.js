@@ -1,4 +1,5 @@
 import { inflateBounded, readRaster } from './stream-predictors.js';
+import { measureDetailLoss, sampleDetails } from './compression-detail.js';
 
 export { inflateBounded, readRaster };
 
@@ -155,6 +156,30 @@ export function unwrapAsciiJpeg({ ascii, bytes, channels, height, width }) {
   return jpeg && jpeg.at(-2) === 255 && jpeg.at(-1) === 217 && jpegGeometry(jpeg, channels, width, height) ? jpeg : null;
 }
 
+export function reducesImageSize(result, size) {
+  return result.bytes.length + 72 < size * (result.lossy ? .97 : 1);
+}
+
+let resizer;
+async function resizeDetails(source, canvas, signal) {
+  try {
+    // The PDF worker already runs off the UI thread. Keep one tile in
+    // flight and use the local JS implementation where WASM is unavailable.
+    resizer ??= import('pica/pica_main').then(({ default: pica }) =>
+      pica({ features: ['js', 'wasm'], concurrency: 1, tile: 768 }));
+    const engine = await resizer;
+    if (signal?.aborted) return false;
+    // Magic Kernel Sharp includes sharpening. Avoid an extra unsharp pass.
+    await engine.resize(source, canvas, { filter: 'mks2013' });
+    return true;
+  } catch {
+    // Offline chunk misses and restricted canvas implementations still
+    // have the browser's high-quality scaler. Redraw the entire output.
+    resizer = undefined;
+    return false;
+  }
+}
+
 export async function recodeImage(image, settings, signal) {
   signal?.throwIfAborted();
   const { width, height, channels, bytes, filter, predictor, wrapped } = image;
@@ -188,19 +213,55 @@ export async function recodeImage(image, settings, signal) {
     signal?.throwIfAborted();
     canvas = compressionCanvas(w, h);
     const context = canvas.getContext('2d', { alpha: false });
-    context.imageSmoothingQuality = 'high';
-    context.drawImage(bitmap ?? source, 0, 0, w, h);
+    // A full-size JPEG canvas temporarily costs another four bytes per
+    // pixel. Keep the existing low-memory path for oversized pages.
+    const pixelBudget = globalThis.navigator?.deviceMemory <= 4 ? 5_000_000 : 10_000_000;
+    let profile, filtered = false;
+    // The fallback for browsers with no worker canvas must not do the
+    // more expensive filter on the UI thread.
+    if (typeof WorkerGlobalScope !== 'undefined' && resized && !settings.nativeScale &&
+        !large && width * height <= pixelBudget && Math.min(w, h) >= 32) {
+      profile = sampleDetails(bitmap ?? source, compressionCanvas);
+      if (profile?.scan && bitmap) {
+        // Avoid the ImageBitmap orientation workaround in canvas workers.
+        try {
+          source = compressionCanvas(width, height);
+          source.getContext('2d', { alpha: false, willReadFrequently: true }).drawImage(bitmap, 0, 0);
+          bitmap.close();
+          bitmap = null;
+        } catch { /* Retain the decoded bitmap for native scaling. */ }
+      }
+      if (profile?.scan && !bitmap) filtered = await resizeDetails(source, canvas, signal);
+      signal?.throwIfAborted();
+    }
+    if (!filtered) {
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(bitmap ?? source, 0, 0, w, h);
+    }
+    let output, packed;
     if (!photographic) {
       const pixels = unpackCanvas(context, w, h, channels);
-      return { bytes: await deflate(filteredRaster(pixels, w, h, channels)), width: w, height: h, filter: 'flate', resized, lossy: resized };
+      packed = await deflate(filteredRaster(pixels, w, h, channels));
+    } else {
+      const quality = settings.quality / 100;
+      output = typeof canvas.convertToBlob === 'function'
+        ? await canvas.convertToBlob({ type: 'image/jpeg', quality })
+        : await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+      signal?.throwIfAborted();
+      if (output?.type !== 'image/jpeg') return null;
+      packed = new Uint8Array(await output.arrayBuffer());
     }
-    const quality = settings.quality / 100;
-    const output = typeof canvas.convertToBlob === 'function'
-      ? await canvas.convertToBlob({ type: 'image/jpeg', quality })
-      : await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
-    signal?.throwIfAborted();
-    if (output?.type !== 'image/jpeg') return null;
-    return { bytes: new Uint8Array(await output.arrayBuffer()), width: w, height: h, filter: 'jpeg', resized, lossy: true };
+    const result = { bytes: packed, width: w, height: h, filter: photographic ? 'jpeg' : 'flate', resized, lossy: photographic || resized };
+    if (filtered) result.sharpened = true;
+    // Large JPEGs were decoded directly to thumbnails. Never allocate a
+    // full-resolution bitmap just for the optional detail estimate.
+    if (!large && result.lossy && reducesImageSize(result, bytes.length)) {
+      signal?.throwIfAborted();
+      const loss = await measureDetailLoss(bitmap ?? source, canvas, output, compressionCanvas, profile);
+      signal?.throwIfAborted();
+      if (loss) result.detailLoss = loss;
+    }
+    return result;
   } finally {
     bitmap?.close();
     if (source) source.width = source.height = 0;

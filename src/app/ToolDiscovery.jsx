@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowRightLeft, ArrowUpFromLine, BookOpen, Braces, ChevronDown, ChevronRight, ClipboardPaste, FileSpreadsheet, FileStack, FileText, Images, Layers3, Link2, ListOrdered, LockKeyhole, Search, Workflow } from 'lucide-react';
 import { fillMessage, LanguageProvider, useLanguage } from '../shared/locale.jsx';
+import { CompressionPhoneTip } from '../pdf/CompressionAdvice.jsx';
 import { batchCompressionLimits, compressionLimitFromLocation } from '../pdf/compression-target.js';
 import { ocrLanguageNames, ocrLanguages } from '../pdf/ocr-languages.js';
 import { worksheetPdfLimits } from '../spreadsheet/format.js';
@@ -643,6 +644,7 @@ export function ToolLanding({ id, locale, copy, actions, controls, latexWorkbenc
           {copy.site.privacy}
           {id === 'compress-pdf' && <CompressionLimitHint />}
           {id === 'batch-compress-pdf' && <BatchCompressionLimits />}
+          {(id === 'compress-pdf' || id === 'batch-compress-pdf') && <CompressionPhoneTip />}
         </p>
       </div>
       {id === 'pdf-to-word' ? <WordExportExample /> : example ? <JsonlRepairExample controls={controls} page={page} /> :

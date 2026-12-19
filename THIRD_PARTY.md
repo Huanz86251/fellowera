@@ -10,6 +10,7 @@ The [root license](LICENSE) covers original FellowEra code. Bundled components, 
 | PDF editing and signature fonts | [PDF editor fonts](public/engines/pdf-edit/) and [signature fonts](public/engines/pdf-signature/). Keep web fonts with their notices and observe the permitted uses of converted fonts. |
 | Template fonts | [Subset fonts and licenses](public/engines/latex/fonts/chinese-template-subset-v1/) |
 | PDF test documents | [veraPDF examples and attribution](tests/fixtures/pdf-preflight/README.md) and [document property fixtures](tests/fixtures/pdf-document-properties/README.md) |
+| PDF image resampling | [Pica](https://github.com/nodeca/pica), Multimath and Glur (MIT). The browser build includes their license notices. |
 | Packages fetched by npm | [Lockfile](package-lock.json) and the license and notice files distributed with each dependency |
 | Build-time assets | [Runtime preparation](tools/latex-runtime.mjs) and [packaging logic](tools/latex-runtime-vite.mjs), including spelling dictionaries and their notices |
 

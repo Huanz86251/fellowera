@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowDownToLine, FileStack, Minimize2 } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowDownToLine, FileStack, Minimize2, Undo2 } from 'lucide-react';
 import { saveCopy } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, DiagnosticDetails, Dialog, Loader, sizeLabel, useFocusRequest } from '../shared/ui.jsx';
 import { BatchCompressionEntry } from './BatchCompressionEntry.jsx';
-import { balancedCompression, CompressionSettings, compressionComparisonLabels, compressionEdge, compressionProgressMessage, compressionSaving } from './CompressionSettings.jsx';
+import { CompressionDetailRisk, CompressionPhoneTip } from './CompressionAdvice.jsx';
+import { balancedCompression, clearerCompression, CompressionSettings, compressionComparisonLabels, compressionEdge, compressionProgressMessage, compressionSaving } from './CompressionSettings.jsx';
 import { DeliveryComparison } from './DeliveryComparison.jsx';
 import { compressPdf } from './compression-client.js';
 
@@ -24,6 +25,9 @@ export function CompressionDialog({ filename, page, pages, source, reader, loadF
   }, [initialLimit]);
   const [progress, setProgress] = useState(null);
   const [result, setResult] = useState(null);
+  const [previous, setPrevious] = useState(null);
+  const [warning, focusWarning] = useFocusRequest();
+  const summary = useRef(null);
   const [error, setError] = useState('');
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -43,12 +47,26 @@ export function CompressionDialog({ filename, page, pages, source, reader, loadF
     return () => { controller.abort(); task.current?.abort(); };
   }, []);
 
+  // The loaded comparison makes the dialog taller. On small screens bring
+  // the warning and preview into view together, unless the user moved on.
+  useLayoutEffect(() => {
+    const note = warning.current;
+    if (ready && note && note === document.activeElement) {
+      const dialog = note.closest('dialog');
+      if (dialog.scrollHeight > dialog.clientHeight) {
+        const start = dialog.clientHeight < 570 ? note : summary.current;
+        start.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
+    }
+  }, [ready, warning]);
+
   function change(next) {
     setSettings(next);
     clearPreparation();
   }
 
   function clearPreparation() {
+    setPrevious(null);
     setResult(null);
     setReady(false);
     setError('');
@@ -90,23 +108,44 @@ export function CompressionDialog({ filename, page, pages, source, reader, loadF
     controller.abort();
   }
 
-  function prepare() {
-    const edge = compressionEdge(settings);
+  function prepare(next = settings, limit = targetBytes) {
+    const edge = compressionEdge(next);
     if (Number.isNaN(edge) || invalidTarget) return;
     if (encrypted || source.password) { setResult({ status: 'encrypted' }); return; }
     return withSource(async (file, signal) => {
       setResult(null);
       setReady(false);
-      const outcome = await compressPdf(file, { ...settings, edge, targetBytes }, signal, (value) => {
+      const outcome = await compressPdf(file, { ...next, edge, targetBytes: limit ?? undefined }, signal, (value) => {
         if (!signal.aborted) setProgress(value);
       });
-      setResult({ ...outcome, original: file, targetBytes });
+      setResult({ ...outcome, original: file, targetBytes: limit });
+      if (outcome.detailRisk) focusWarning();
     }, focusPrepare);
+  }
+
+  function tryClearerCopy() {
+    const next = clearerCompression(settings, result.detailRisk);
+    setPrevious({ settings, targetInput, result });
+    setSettings(next);
+    setTargetInput('');
+    // A null limit explicitly opts out of the automatic lower-quality trials.
+    void prepare(next, null);
+  }
+
+  function undoRetry() {
+    setSettings(previous.settings);
+    setTargetInput(previous.targetInput);
+    setError('');
+    setReady(false);
+    setResult(previous.result);
+    setPrevious(null);
+    focusWarning();
   }
 
   function openBatch() {
     return withSource((file) => {
       setResult(null);
+      setPrevious(null);
       setBatchFile(new File([file], filename, { type: 'application/pdf', lastModified: file.lastModified }));
     });
   }
@@ -142,6 +181,7 @@ export function CompressionDialog({ filename, page, pages, source, reader, loadF
   if (batchFile) return <BatchCompressionEntry initialFile={batchFile} initialSettings={settings} sessionSignal={source.signal} close={close} />;
   return <Dialog className="compress-dialog" wide dir={direction} title={t('压缩 PDF', 'Compress PDF')} dismiss={close}
     description={t('在浏览器里生成较小的副本。下载前可以对照同一页。', 'Make a smaller copy on this device and compare the same page before saving.')}>
+    {!result && <CompressionPhoneTip bytes={original.current?.size ?? source.file?.size} />}
     <form onSubmit={(event) => { event.preventDefault(); void prepare(); }}>
       <CompressionSettings settings={settings} change={change} busy={busy} />
       <div className="compress-target">
@@ -169,6 +209,9 @@ export function CompressionDialog({ filename, page, pages, source, reader, loadF
           }) + ' · ' : '') + compressionProgressMessage(progress, language)}</Loader>}
       </div>}
     </form>
+    {previous && !progress && <Button className="compression-undo" icon={Undo2} onClick={undoRetry} disabled={saving}>
+      {t('撤销', 'Undo')} <bdi aria-hidden="true" dir="ltr">{sizeLabel(previous.result.compressed.size, locale)}</bdi>
+    </Button>}
     {error && <div className="error-text" role="alert">
       <p>{t('无法生成或保存压缩副本。', 'Could not prepare or save the compressed copy.')}</p>
       <DiagnosticDetails label={t('技术详情', 'Technical details')} message={error} />
@@ -184,7 +227,7 @@ export function CompressionDialog({ filename, page, pages, source, reader, loadF
         'No smaller copy was made. The original is {actual}, above the limit of {limit}.', targetSize) :
       t('当前设置未缩小文件。可以尝试更小的档位，或继续使用原件。', 'These settings did not reduce file size. Try a smaller preset or keep the original.')}</p>}
     {result?.compressed && <>
-      <div className="compress-result" aria-live="polite">
+      <div ref={summary} className="compress-result" aria-live="polite">
         <div><small>{t('原件', 'Original')}</small><strong><bdi dir="ltr">{displaySize(result.original.size)}</bdi></strong></div>
         <div><small>{t('压缩副本', 'Compressed copy')}</small><strong><bdi dir="ltr">{displaySize(result.compressed.size)}</bdi></strong></div>
         <div><small>{t('节省体积', 'Size saved')}</small><strong>
@@ -197,13 +240,18 @@ export function CompressionDialog({ filename, page, pages, source, reader, loadF
         {' · ' + t('{count} 张降低分辨率', '{count} downsampled', { count: formatNumber(stats.resampled) })}
         {stats.masked > 0 && ' · ' + t('保留蒙版图像：{count}', 'Masked images kept: {count}', { count: formatNumber(stats.masked) })}
         {stats.unsupported > 0 && ' · ' + t('保留不支持的图像：{count}', 'Unsupported images kept: {count}', { count: formatNumber(stats.unsupported) })}</p>
-      <DeliveryComparison original={result.original} copy={result.compressed} reader={reader} signal={source.signal} pages={pages}
-        initialPage={result.firstPage ?? page} ready={setReady} labels={compressionComparisonLabels} />
-    </>}
-    {result?.compressed && targetSize && <p role="status" className="compression-note" data-over-limit={result.compressed.size > result.targetBytes || undefined}>{result.compressed.size <= result.targetBytes ?
+      {targetSize && <p role="status" className="compression-note" data-over-limit={result.compressed.size > result.targetBytes || undefined}>{result.compressed.size <= result.targetBytes ?
         t('副本为 {actual}，符合 {limit} 的大小上限。', 'The copy is {actual}, within the limit of {limit}.', targetSize) :
         t('试得的最小副本为 {actual}，超出 {limit} 的大小上限。',
           'The smallest copy found is {actual}, above the limit of {limit}.', targetSize)}</p>}
+      <CompressionDetailRisk risk={result.detailRisk} focusRef={warning}>
+        {!previous && <Button onClick={tryClearerCopy} disabled={busy}>{result.targetBytes ?
+          t('取消大小上限，尝试更高清晰度', 'Try higher quality without the size limit') :
+          t('尝试更高清晰度', 'Try higher quality')}</Button>}
+      </CompressionDetailRisk>
+      <DeliveryComparison original={result.original} copy={result.compressed} reader={reader} signal={source.signal} pages={pages}
+        initialPage={result.firstPage ?? page} ready={setReady} labels={compressionComparisonLabels} />
+    </>}
     <div className="dialog-actions">
       <Button onClick={close}>{t('关闭', 'Close')}</Button>
       <Button icon={FileStack} disabled={busy} onClick={openBatch}>{t('添加更多 PDF', 'Add more PDFs')}</Button>

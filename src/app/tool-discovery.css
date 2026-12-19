@@ -112,6 +112,8 @@
 .tool-compression-limit { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; margin-top: 4px; font-size: 14px; color: var(--ink); }
 .tool-compression-limit strong { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--accent); }
 .tool-intro p.tool-local-note { margin-top: 13px; font-size: 12px; }
+.tool-local-note .compression-phone-tip { display: flex; align-items: start; gap: 6px; margin-top: 7px; max-width: 52ch; }
+.tool-local-note .compression-phone-tip svg { flex: none; margin-top: 2px; }
 .tool-intro-icon {
   flex: none;
   width: clamp(100px, 16vw, 164px);

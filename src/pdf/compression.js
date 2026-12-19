@@ -1,5 +1,6 @@
 import { PDFArray, PDFDict, PDFName, PDFNull, PDFNumber, PDFRawStream } from 'pdf-lib';
-import { fitsCanvas, recodeImage, unwrapAsciiJpeg } from './compression-images.js';
+import { fitsCanvas, recodeImage, reducesImageSize, unwrapAsciiJpeg } from './compression-images.js';
+import { imageDetailRisk } from './compression-detail.js';
 import { walkPdfObjects } from './pdf-object-graph.js';
 import { readPdfXmp } from './pdf-xmp.js';
 import { declaredProfile } from './xmp-packet.js';
@@ -147,12 +148,16 @@ function rawMaskSamples(object, remaining) {
   if (image?.filter === 'raw' && !image.masked && bytes.length === image.width * image.height) return bytes;
 }
 
-function firstAffectedPage(pdf, changed) {
-  if (!changed.size) return undefined;
+function affectedPages(pdf, changed) {
+  let firstPage, strongest, visible;
+  if (!changed.size) return { firstPage };
+  for (const risk of changed.values()) {
+    if (risk && (!strongest || risk.score > strongest.score)) strongest = risk;
+  }
   const { context } = pdf;
-  for (const [index, page] of pdf.getPages().entries()) {
+  const seen = new Set();
+  pages: for (const [index, page] of pdf.getPages().entries()) {
     const pending = [page.node.Resources()];
-    const seen = new Set();
     while (pending.length) {
       const resources = pending.pop();
       if (!(resources instanceof PDFDict) || seen.has(resources)) continue;
@@ -160,13 +165,22 @@ function firstAffectedPage(pdf, changed) {
       const xobjects = value(resources, 'XObject');
       if (!(xobjects instanceof PDFDict)) continue;
       for (const ref of xobjects.values()) {
-        if (changed.has(ref)) return index + 1;
+        if (changed.has(ref)) {
+          firstPage ??= index + 1;
+          if (!strongest) return { firstPage };
+          const risk = changed.get(ref);
+          if (risk && (!visible || risk.score > visible.score)) visible = { ...risk, page: index + 1 };
+          if (visible?.score === strongest.score) break pages;
+        }
         const object = context.lookup(ref);
         if (object instanceof PDFRawStream) pending.push(value(object.dict, 'Resources'));
       }
     }
   }
-  return undefined;
+  // Prefer an inspectable page when a more aggressively reduced image
+  // is not reachable through page resources.
+  if (visible) return { firstPage: visible.page, detailRisk: { ...visible.detail, page: visible.page } };
+  return { firstPage, ...(strongest && { detailRisk: { ...strongest.detail, page: undefined } }) };
 }
 
 export async function optimizePdf(bytes, { targetBytes, ...settings }, progress = () => {}, recode = recodeImage) {
@@ -184,12 +198,13 @@ export async function optimizePdf(bytes, { targetBytes, ...settings }, progress 
     }
   }
 
-  let best;
+  let best, triedSameResolution = false;
   const run = (trial, attempt, attempts) => compressPdfOnce(bytes, trial,
     (step) => progress({ ...step, attempt, attempts }), recode);
   // Measure each complete copy from the original bytes. Successive rewrites would compound image loss.
   for (const [index, trial] of trials.entries()) {
-    const result = await run(trial, index + 1, trials.length);
+    const attempt = index + 1 + Number(triedSameResolution);
+    const result = await run(trial, attempt, trials.length + Number(triedSameResolution));
     if (result.status === 'same') {
       best ??= result;
       continue;
@@ -197,9 +212,25 @@ export async function optimizePdf(bytes, { targetBytes, ...settings }, progress 
     if (result.status !== 'smaller') return result;
     if (result.bytes.byteLength <= targetBytes) {
       if (index === 0 || result.bytes.byteLength === targetBytes) return result;
-      return refineFit(trials[index - 1], trial, result, targetBytes, index + 1, run);
+      return refineFit(trials[index - 1], trial, result, targetBytes, attempt, run);
     }
     if (!best?.bytes || result.bytes.byteLength < best.bytes.byteLength) best = result;
+    // Sharper edges cost bytes. On a near miss, try a modest JPEG change
+    // once before sacrificing resolution across the whole document.
+    if (result.stats.sharpened && !triedSameResolution && trial.quality >= 48 &&
+        result.bytes.byteLength <= targetBytes * 1.15) {
+      triedSameResolution = true;
+      const alternative = await run({ ...trial, quality: trial.quality - 6 }, attempt + 1, trials.length + 1);
+      if (alternative.status === 'smaller' && alternative.bytes.byteLength < best.bytes.byteLength) {
+        best = alternative;
+        if (best.bytes.byteLength <= targetBytes) return best;
+      }
+    }
+    // At the lowest setting, native scaling may be the only way to fit.
+    if (result.stats.sharpened && index === trials.length - 1) {
+      const native = await run({ ...trial, nativeScale: true }, attempt + 1, attempt + 1);
+      if (native.status === 'smaller' && native.bytes.byteLength < best.bytes.byteLength) best = native;
+    }
   }
   return best;
 }
@@ -234,7 +265,7 @@ async function compressPdfOnce(bytes, settings, progress, recode) {
   const images = objects.filter(([, object]) => object instanceof PDFRawStream && value(object.dict, 'Subtype') === name('Image'));
   const stats = { compressed: 0, resampled: 0, unsupported: 0 };
   const keptMask = () => { stats.masked = (stats.masked ?? 0) + 1; };
-  const changed = new Set();
+  const changed = new Map();
   if (images.length) {
     const { protectedObjects, protectedMasks } = protectedImages(pdf, objects);
     let remainingMaskBytes = rawMaskPassByteLimit;
@@ -276,7 +307,7 @@ async function compressPdfOnce(bytes, settings, progress, recode) {
       if (settings.quality && (!image.masked || image.filter !== 'jpeg')) {
         try {
           const next = await recode(input, image.masked ? { ...settings, edge: 0, recodeScans: false } : settings);
-          if (next && next.bytes.length + 72 < (result?.bytes.length ?? image.bytes.length) * (next.lossy ? .97 : 1)) result = next;
+          if (next && reducesImageSize(next, result?.bytes.length ?? image.bytes.length)) result = next;
         } catch {
           if (!result) stats.unsupported++;
         }
@@ -291,8 +322,9 @@ async function compressPdfOnce(bytes, settings, progress, recode) {
         Predictor: 15, Colors: image.channels, BitsPerComponent: 8, Columns: result.width,
       }));
       context.assign(ref, PDFRawStream.of(dict, result.bytes));
-      changed.add(ref);
+      changed.set(ref, imageDetailRisk(image, result, settings));
       stats.compressed++;
+      if (result.sharpened) stats.sharpened = (stats.sharpened ?? 0) + 1;
       if (result.resized) stats.resampled++;
     }
   }
@@ -301,6 +333,6 @@ async function compressPdfOnce(bytes, settings, progress, recode) {
   const archive = declaredProfile(readPdfXmp(pdf.catalog), 'archive');
   const output = await saveRewritablePdf(pdf, { useObjectStreams: archive?.part !== '1' });
   return output.byteLength < bytes.byteLength ? { status: 'smaller', bytes: output, stats, pages,
-    firstPage: firstAffectedPage(pdf, changed) } :
+    ...affectedPages(pdf, changed) } :
     { status: 'same', stats };
 }

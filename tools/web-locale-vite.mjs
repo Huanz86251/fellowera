@@ -13,7 +13,7 @@ async function entryKeys(watch) {
   const app = new URL('../src/app/', import.meta.url);
   const sources = (await readdir(app)).filter(name => name.endsWith('.jsx'));
   sources.push('../shared/ui.jsx', '../shared/samples.js', '../shared/SiteRecoveryNotice.jsx',
-    '../reader/JsonFormatter.jsx', '../reader/ReaderViewChoices.jsx', '../pdf/tool-catalog.js');
+    '../reader/JsonFormatter.jsx', '../reader/ReaderViewChoices.jsx', '../pdf/tool-catalog.js', '../pdf/CompressionAdvice.jsx');
   for (const name of sources) {
     const file = new URL(name, app);
     watch(file);

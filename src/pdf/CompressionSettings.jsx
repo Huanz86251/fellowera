@@ -15,6 +15,16 @@ const presets = [
 
 export const balancedCompression = presets[1];
 
+export function clearerCompression(settings, risk) {
+  const high = presets[0];
+  // Do not lower a custom quality or shrink an image further on retry.
+  // If High already reduced this scan, keep its native dimensions instead.
+  const edge = compressionEdge(settings);
+  const retryEdge = Math.max(high.edge, edge);
+  return { ...high, quality: Math.max(high.quality, settings.quality, Math.min(96, (risk.quality ?? 0) + 4)),
+    edge: !edge || (risk.after < risk.before && risk.after >= retryEdge) ? 0 : retryEdge };
+}
+
 export function compressionEdge({ edge }) {
   const text = edge === 0 ? '' : normalizeDigits(String(edge ?? '')).trim();
   if (!text) return 0;

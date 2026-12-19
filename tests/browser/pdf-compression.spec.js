@@ -15,6 +15,20 @@ const images = (doc) => doc.context.enumerateIndirectObjects().map(([, object]) 
   .filter((object) => object instanceof PDFRawStream && object.dict.lookup(key('Subtype')) === key('Image'));
 const upload = (name, bytes) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(bytes) });
 
+// Capture the parser while the document is open. The built app can load
+// PDF.js from a preloaded blob, whereas Vite uses a module worker URL.
+function previewParser(page) {
+  return page.workers().find(worker => worker.url().startsWith('blob:') ||
+    /\/pdf\.worker(?:-[^/?]+)?\.js(?:\?.*)?$/u.test(worker.url()));
+}
+
+async function expectPreviewReleased(page, parser) {
+  // engine.js allows this one parser to idle for 15 s. Compression and
+  // any other workers must exit promptly, then even the parser must go.
+  await expect.poll(() => page.workers().filter(worker => worker !== parser).map(worker => worker.url())).toEqual([]);
+  await expect.poll(() => page.workers().map(worker => worker.url()), { timeout: 20_000 }).toEqual([]);
+}
+
 async function openBatch(page) {
   await page.goto('./?lang=en');
   await action(page, 'Compress multiple PDFs').click();
@@ -374,7 +388,8 @@ test('compares and compresses a shared scan while preserving document navigation
     if (['http:', 'https:'].includes(uri.protocol) && (uri.origin !== site || request.method() !== 'GET')) network.push(uri.href);
   });
   await open(page, bytes);
-  await action(page, 'Compress PDF').click();
+  const parser = previewParser(page);
+  await (await readerPdfTool(page, 'Compress PDF')).click();
   const dialog = page.getByRole('dialog', { name: 'Compress PDF' });
   await expect(dialog.getByRole('radio', { name: 'Balanced' })).toBeChecked();
   await action(dialog, 'Prepare preview').click();
@@ -410,7 +425,7 @@ test('compares and compresses a shared scan while preserving document navigation
   } finally { await reader.destroy(); }
   await action(dialog, 'Close').click();
   await action(page, 'Close file').click();
-  await expect.poll(() => page.workers().length).toBe(0);
+  await expectPreviewReleased(page, parser);
   expect(network).toEqual([]);
   if (process.env.STRATA_SAVE_EVIDENCE) {
     await writeFile(evidence.outputPath('compressed.pdf'), copy.bytes);
@@ -581,6 +596,7 @@ test('compresses the current edited copy and preserves images with a transparenc
 });
 
 test('keeps encrypted, signed and already-packed originals and releases comparison jobs', async ({ page }) => {
+  test.setTimeout(52_000);
   await page.setViewportSize({ width: 390, height: 844 });
   const source = await PDFDocument.load(await editablePdf(), { updateMetadata: false });
   const bytes = await source.save({ updateFieldAppearances: false });
@@ -604,6 +620,7 @@ test('keeps encrypted, signed and already-packed originals and releases comparis
   await action(page, 'Unlock').click();
   await expect(await readerPdfTool(page, 'Print PDF')).toHaveAttribute('aria-disabled', 'false');
   await page.keyboard.press('Escape');
+  const parser = previewParser(page);
   await (await readerPdfTool(page, 'Compress PDF')).click();
   await action(dialog, 'Prepare preview').click();
   await expect(dialog.getByText(/This file is encrypted/)).toBeVisible();
@@ -611,7 +628,7 @@ test('keeps encrypted, signed and already-packed originals and releases comparis
   expect(page.workers().some((worker) => worker.url().includes('compression.worker'))).toBe(false);
   await action(dialog, 'Close').click();
   await action(page, 'Close file').click();
-  await expect.poll(() => page.workers().length).toBe(0);
+  await expectPreviewReleased(page, parser);
 });
 
 test('shows the batch limits before selection and keeps one output per PDF', async ({ page }) => {
@@ -686,9 +703,10 @@ test('compresses a batch locally and shows exactly which originals are included 
   await action(dialog, 'Compare Scan report.pdf').click();
   await expect(dialog.getByRole('img', { name: 'Compressed page 3' })).toBeVisible();
   await expect.poll(() => dialog.evaluate((panel) => panel.scrollWidth <= panel.clientWidth)).toBe(true);
+  const parser = previewParser(page);
   await action(dialog, 'Close comparison').click();
   await expect(action(dialog, 'Compare Scan report.pdf')).toBeFocused();
-  await expect.poll(() => page.workers().length).toBe(0);
+  await expectPreviewReleased(page, parser);
   await page.setViewportSize({ width: 320, height: 568 });
   const confirmation = dialog.getByRole('status').filter({ hasText: 'Downloaded to this device.' });
   const result = await zipContents(page, dialog);

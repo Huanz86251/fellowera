@@ -416,6 +416,7 @@ function engineAssets() {
         'EmbedPDF Core Fonts': '@embedpdf/core-fonts/LICENSE',
         'EmbedPDF fallback fonts': '@embedpdf/default-fallback-fonts/NOTICE.md',
         'PDF-lib': 'pdf-lib/LICENSE.md',
+        Pica: 'pica/LICENSE', Glur: 'glur/LICENSE', Multimath: 'multimath/LICENSE',
         KaTeX: 'katex/LICENSE',
         'PDF-lib Standard Fonts': '@pdf-lib/standard-fonts/LICENSE.md',
         'QPDF WebAssembly wrapper': '@neslinesli93/qpdf-wasm/LICENSE',

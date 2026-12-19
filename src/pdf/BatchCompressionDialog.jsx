@@ -6,6 +6,7 @@ import { Button, DiagnosticDetails, Dialog, IconButton, Loader, WaitProgress, si
 import { siteBrand } from '../shared/site-name.js';
 import { batchCompressionLimits } from './compression-target.js';
 import { batchCompressionTitle } from './tool-catalog.js';
+import { CompressionDetailRisk, CompressionPhoneTip, CompressionRiskTotal } from './CompressionAdvice.jsx';
 import { balancedCompression, CompressionSettings, compressionComparisonLabels, compressionEdge, compressionProgressMessage, compressionSaving } from './CompressionSettings.jsx';
 import { DeliveryComparison } from './DeliveryComparison.jsx';
 import { compressPdf } from './compression-client.js';
@@ -55,6 +56,7 @@ function FileRow({ row, active, previewing, outdated, busy, compare, retry, down
       <strong dir="auto" title={name}>{name}</strong>
       <span className="batch-file-sizes" dir="ltr">{sizeLabel(file.size, locale)}{compressed && <> <span aria-hidden="true">→</span>
         <span className="sr-only">{t('压缩后', 'Compressed to')}</span> {sizeLabel(compressed.size, locale)}</>}</span>
+      {compressed && <CompressionDetailRisk risk={outcome.detailRisk} compact />}
       {outdated && <small className="muted">{t('使用上次设置', 'Previous settings')}</small>}
       {error && <div className="batch-file-error">
         <small>{outcome ? t('重试失败。上次结果仍可下载。', 'Retry failed. The previous result is still available.') :
@@ -282,6 +284,7 @@ export function BatchCompressionDialog({ initialFile, initialFiles, initialSetti
         <Button icon={Plus} variant={rows.length ? '' : 'primary'} disabled={busy || rows.length >= maxFiles || inputBytes >= maxBatchBytes}
           onClick={() => input.current.click()}>{rows.length ? t('添加 PDF', 'Add PDFs') : t('选择多份 PDF', 'Choose PDFs')}</Button>
       </div>
+      <CompressionPhoneTip batch bytes={inputBytes} />
       {activity === 'intake' && <Loader>{t('正在检查文件…', 'Checking files…')}</Loader>}
       {rows.length > 0 && <>
         <form ref={settingsForm} onSubmit={(event) => { event.preventDefault(); void run(targets); }}>
@@ -306,6 +309,7 @@ export function BatchCompressionDialog({ initialFile, initialFiles, initialSetti
           <h3 dir="auto" title={preview.file.name}>{preview.file.name}</h3>
           <IconButton icon={X} label={t('关闭对照', 'Close comparison')} onClick={closePreview} />
         </div>
+        <CompressionDetailRisk risk={preview.outcome.detailRisk} />
         <DeliveryComparison key={preview.id} original={preview.file} copy={preview.outcome.compressed} signal={lifetime.current}
           pages={preview.outcome.pages} initialPage={preview.outcome.firstPage ?? 1} focusRef={previewFocus}
           ready={optionalPreview} labels={compressionComparisonLabels} />
@@ -322,6 +326,7 @@ export function BatchCompressionDialog({ initialFile, initialFiles, initialSetti
       {activity === 'archive' && <Loader value={progress?.index} max={progress?.total} progressLabel={t('已处理文件数', 'Files processed')}>
           {t('正在准备 ZIP…', 'Preparing ZIP…')}</Loader>}
       {stopped && !busy && <p role="status">{t('已停止。已完成的结果仍可下载。', 'Stopped. Finished results are still available.')}</p>}
+      {!busy && <CompressionRiskTotal files={copies.filter(({ outcome }) => outcome.detailRisk)} />}
       {originalsAvailable && <label className="check-label batch-originals">
         <input type="checkbox" checked={includeOriginals} disabled={busy} onChange={(event) => setIncludeOriginals(event.target.checked)} />
         {t('在 ZIP 中包含保留的原件', 'Include kept originals in the ZIP')}
