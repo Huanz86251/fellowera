@@ -3,7 +3,7 @@ import { ScanEye } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Loader, useFocusRequest } from '../shared/ui.jsx';
 
-export function EvidenceChangeForm({ text, signal, label, action, limit, prepare, allowSame = false }) {
+export function EvidenceChangeForm({ text, signal, label, action, limit, prepare, allowSame = false, onKeyDown, hint }) {
   const { t } = useLanguage();
   const [replacement, setReplacement] = useState(text);
   const [busy, setBusy] = useState(false);
@@ -27,7 +27,8 @@ export function EvidenceChangeForm({ text, signal, label, action, limit, prepare
 
   return <form className="evidence-change-form" onSubmit={propose}>
     <label>{label}<textarea rows="2" maxLength={limit} value={replacement} disabled={busy}
-      onChange={(event) => setReplacement(event.target.value)} /></label>
+      onKeyDown={onKeyDown} onChange={(event) => setReplacement(event.target.value)} /></label>
+    {hint && <small>{hint}</small>}
     <Button ref={trigger} type="submit" icon={ScanEye}
       disabled={busy || !replacement.trim() || (!allowSame && replacement.trim() === text)}>{action}</Button>
     {busy && <Loader>{t('正在准备…', 'Preparing…')}</Loader>}

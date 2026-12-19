@@ -440,7 +440,7 @@ export function pasteNativeTableRange(table, rows, [row, column], values, newId)
 
 function cellValue(cell, leading = false) {
   const value = cell.value.replace(/\r\n?/g, '\n');
-  const encoded = cell.mode === 'latex' ? value : literalReplacement({ kind: cell.kind }, value);
+  const encoded = cell.mode === 'latex' ? value : literalReplacement({ kind: cell.kind, tableCell: true }, value);
   // A bracket or star at the start of a row can become a preceding row-break option.
   return leading && /^[\[*]/.test(encoded.trimStart()) ? '{' + encoded + '}' : encoded;
 }

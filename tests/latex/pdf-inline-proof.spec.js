@@ -164,3 +164,44 @@ for (const locale of ['en', 'zh']) {
     await expect(paper(page).locator('.latex-pdf-highlight')).toHaveCount(0);
   });
 }
+
+test('edits literal runs beside printed math, references and footnotes without consuming their source', async ({ page, baseURL }) => {
+  test.slow(); // Compile the starter, the manuscript and the edited manuscript.
+  await openWithExample(page, new URL('latex/?lang=en', baseURL).href);
+  await expect(textItems(page).filter({ hasText: quickStartTitle })).toBeVisible({ timeout: 85_000 });
+  const article = [
+    '\\documentclass{article}', '\\begin{document}', '\\section{Results and limits}\\label{obs}',
+    'Counts rose in early May with a mean of $\\bar{x}=42.5$ birds.',
+    'The survey continued for six nights after heavy rain.', '',
+    'See Section~\\ref{obs} for details.\\footnote{Late arrivals are counted separately.} Adults returned on days 1--10.',
+    '\\end{document}',
+  ].join('\n');
+  await source(page).click();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.insertText(article);
+  await page.getByRole('button', { name: 'Compile', exact: true }).click();
+  const printed = word => textItems(page).filter({ hasText: word }).first();
+  await expect(printed('survey')).toBeVisible({ timeout: 85_000 });
+  const field = paper(page).locator('.latex-inline-edit textarea');
+  for (const [word, expected] of [
+    ['early', 'Counts rose in early May with a mean of'],
+    ['survey', 'The survey continued for six nights after heavy rain.'],
+    ['details', 'for details.'],
+    ['returned', 'Adults returned on days 1'],
+  ]) {
+    await clickWord(page, printed(word), word);
+    await expect(field).toHaveValue(expected);
+    expect(await field.evaluate(node => node.selectionStart)).toEqual(expected.indexOf(word) + 2);
+    if (word !== 'returned') await field.press('Escape');
+  }
+  await field.fill('Adults arrived on days 1');
+  await field.evaluate(node => node.setSelectionRange(7, 14));
+  await field.press('Control+b');
+  await field.press('Control+Enter');
+  await expect(printed('arrived')).toBeVisible({ timeout: 85_000 });
+  await expect(source(page)).toContainText('Section~\\ref{obs} for details.\\footnote{Late arrivals are counted separately.} Adults {\\bfseries arrived} on days 1--10.');
+  await clickWord(page, printed('arrived'), 'arrived');
+  await expect(field).toHaveValue('arrived');
+  await expect(paper(page).getByRole('button', { name: 'Bold', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(source(page)).toContainText('$\\bar{x}=42.5$');
+});

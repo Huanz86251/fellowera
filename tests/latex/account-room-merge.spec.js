@@ -569,3 +569,54 @@ test('explains unavailable cloud history to the owner without requesting histori
     expect(errors).toEqual([]);
   });
 });
+
+test('chooses concurrent replacements before upload, rechecks stale choices and preserves cancellation after reload', async ({ browser, context }, info) => {
+  test.setTimeout(180_000);
+  await withMergeRoom(browser, context, info, async ({ a, b, errors, outgoing }) => {
+    async function replace(page, previous, replacement) {
+      const line = editor(page).locator('.cm-line').filter({ hasText: previous + '.' });
+      await line.click();
+      await editor(page).press('End');
+      await editor(page).press('ArrowLeft');
+      for (let i = 0; i < previous.length; i++) await editor(page).press('Shift+ArrowLeft');
+      await page.keyboard.insertText(replacement);
+      await saved(page);
+      await expect(editor(page)).toContainText('Discussion starts ' + replacement + '.');
+    }
+    const dialog = b.getByRole('dialog', { name: 'Room changes to review', exact: true });
+    const rejoin = button(dialog, 'Rejoin live room');
+    await button(b, 'Leave live room').click();
+    await button(b, 'Rejoin live room').waitFor();
+    await replace(b, 'here', 'hot');
+    await replace(a, 'here', 'nights');
+    outgoing.b.length = 0;
+    await button(b, 'Rejoin live room').click();
+    await expect(dialog.locator('mark')).toHaveText(['hot', 'nights']);
+    await expect(rejoin).toBeDisabled();
+    await dialog.getByRole('radio', { name: /Local/u }).click();
+    await button(dialog, 'Keep editing locally').click();
+    await expect(editor(a)).toContainText('starts nights.');
+    await expect(editor(b)).toContainText('starts hot.');
+    expect(outgoing.b.every(type => type === 0)).toBeTruthy();
+    await rejoinAfterReload(b);
+    await expect(dialog.locator('mark')).toHaveText(['hot', 'nights']);
+    await dialog.getByRole('radio', { name: /Local/u }).click();
+    await replace(a, 'nights', 'today');
+    await rejoin.click();
+    await expect(dialog.locator('mark')).toHaveText(['hot', 'today']);
+    await expect(rejoin).toBeDisabled();
+    expect(outgoing.b.every(type => type === 0)).toBeTruthy();
+    await dialog.getByRole('radio', { name: /Local/u }).click();
+    await rejoin.click();
+    await expect(a.locator('.latex-source .cm-content')).toContainText('starts hot.');
+    await expect(b.locator('.latex-account-room-status')).toHaveAttribute('data-connection', 'synced');
+    await expect.poll(() => outgoing.b.filter(type => type === 1)).toHaveLength(1);
+    const summary = b.getByRole('dialog', { name: 'Merge summary', exact: true });
+    await expect(summary).toContainText('Your draft before the merge is in Local versions.');
+    await expect(summary).toContainText('Discussion starts hot.');
+    await button(summary, 'Got it').click();
+    await editor(b).press('Control+End');
+    await expect(editor(b)).toContainText('starts hot.');
+    expect(errors).toEqual([]);
+  });
+});

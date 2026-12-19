@@ -6073,7 +6073,7 @@
     "Symbols and patterns": "符號與範本",
     "Search symbols and patterns": "搜尋符號與範本",
     "Number the equation": "為公式編號",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "按 Enter 會換行，空一行會開始新段落。純文字會自動轉換成 LaTeX。",
+    "Enter for a paragraph, Shift+Enter for a line break": "Enter 分段，Shift+Enter 換行",
     "Trial-compiling the formula…": "正在試編譯公式…",
     "Apply and recompile": "套用並重新編譯",
     "Apply this change if the extra ": "若要在成品的索引中保留多出的 ",

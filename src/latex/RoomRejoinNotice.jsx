@@ -4,10 +4,15 @@ import { useLanguage } from '../shared/locale.jsx';
 import { Button } from '../shared/ui.jsx';
 import { pausedRoomMessages, roomDraftResumeUnavailable, roomHistoryChanged } from './accountRoomCopy.js';
 import { accountRoomMatchesSession } from './accountRoomDraft.js';
+import { localProjectModified } from './library.js';
+import { useDraftState } from './DraftSaveNotice.jsx';
 import './room-rejoin-notice.css';
 
 export function RoomRejoinNotice({ draft, checkpointOwner, awaitingNetwork, failure, resume, openProjects, stayLocal }) {
   const { t, locale } = useLanguage();
+  // Keep the last confirmed timestamp visible during the next local save.
+  const modifiedAt = useDraftState(draft.draft, () => localProjectModified(draft.id)?.getTime());
+  const modified = modifiedAt && new Date(modifiedAt);
   const [dismissed, setDismissed] = useState(false);
   const [scope, setScope] = useState(null);
   useEffect(() => {
@@ -37,10 +42,15 @@ export function RoomRejoinNotice({ draft, checkpointOwner, awaitingNetwork, fail
   return <div className="latex-room-rejoin">
     <div>
       <CloudOff size={17} aria-hidden="true" />
-      <span role={failure ? 'alert' : 'status'}>
-        {failure && !separate && !accessLost && <strong>{retryMessage} </strong>}
-        {status}
-      </span>
+      <div>
+        <span role={failure ? 'alert' : 'status'}>
+          {failure && !separate && !accessLost && <strong>{retryMessage} </strong>}
+          {status}
+        </span>
+        {modified && <div className="muted">{t('修改时间', 'Modified')} · <bdi>
+          <time dateTime={modified.toISOString()}>{new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(modified)}</time>
+        </bdi></div>}
+      </div>
     </div>
     <div>
       {!awaitingNetwork && (separate ? <Button variant="primary" onClick={openProjects}>{t('在线项目', 'Online projects')}</Button>

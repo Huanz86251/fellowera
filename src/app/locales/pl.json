@@ -5602,7 +5602,7 @@
     "Symbols and patterns": "Symbole i wzory",
     "Search symbols and patterns": "Szukaj symboli i wzorów",
     "Number the equation": "Numeruj równanie",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "Enter wstawia nowy wiersz. Pusty wiersz rozpoczyna nowy akapit. Zwykły tekst jest konwertowany na LaTeX.",
+    "Enter for a paragraph, Shift+Enter for a line break": "Enter rozpoczyna akapit, Shift+Enter przechodzi do nowego wiersza",
     "Trial-compiling the formula…": "Kompilacja próbna formuły…",
     "Apply and recompile": "Zastosuj i skompiluj ponownie",
     "Apply this change if the extra ": "Zastosuj tę zmianę, jeśli dodatkowy znak ",

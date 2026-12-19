@@ -6152,7 +6152,7 @@
     "Symbols and patterns": "Symbole und Vorlagen",
     "Search symbols and patterns": "Symbole und Vorlagen suchen",
     "Number the equation": "Gleichung nummerieren",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "Die Eingabetaste fügt einen Zeilenumbruch ein. Eine Leerzeile beginnt einen neuen Absatz. Einfacher Text wird in LaTeX umgewandelt.",
+    "Enter for a paragraph, Shift+Enter for a line break": "Enter für einen Absatz, Umschalt+Enter für einen Zeilenumbruch",
     "Trial-compiling the formula…": "Formel wird testweise kompiliert…",
     "Apply and recompile": "Übernehmen und erneut kompilieren",
     "Apply this change if the extra ": "Übernehmen Sie diese Änderung, wenn das zusätzliche ",

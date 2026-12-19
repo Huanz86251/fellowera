@@ -5643,7 +5643,7 @@
     "Symbols and patterns": "Símbolos e modelos",
     "Search symbols and patterns": "Pesquisar símbolos e modelos",
     "Number the equation": "Numerar a equação",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "Enter insere uma quebra de linha. Uma linha vazia inicia um novo parágrafo. O texto simples é convertido em LaTeX.",
+    "Enter for a paragraph, Shift+Enter for a line break": "Enter para um novo parágrafo, Shift+Enter para mudar de linha",
     "Trial-compiling the formula…": "A testar a compilação da fórmula…",
     "Apply and recompile": "Aplicar e recompilar",
     "Apply this change if the extra ": "Aplique esta alteração se a entrada adicional ",

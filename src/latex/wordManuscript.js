@@ -209,7 +209,7 @@ function wordInlines(inlines, state, depth, inHeading = false) {
       return t === 'LineBreak' && !inHeading ? '\\newline{}' : ' ';
     }
     if (Object.hasOwn(textMarks, t)) return mark(textMarks[t], wordInlines(c, state, depth + 1, inHeading));
-    if (t === 'Code') return mark('texttt', clipboardText(c[1], state));
+    if (t === 'Code') return mark('texttt', clipboardText(c[1], state, true));
     if (t === 'Math') return math(c, state);
     if (t === 'Link') return wordLink(c, state, depth + 1, inHeading);
     if (t === 'Image') {
@@ -363,7 +363,7 @@ function wordBlocks(blocks, state, depth = 0) {
       return figure(images, words(c[1][1]), state.labels.get(node), state);
     }
     if (t === 'CodeBlock') {
-      const source = c[1].split('\n').map((line) => clipboardText(line, state)).join('\\newline{}');
+      const source = clipboardText(c[1], state, true);
       return [{ kind: 'quote', blocks: [{ kind: 'paragraph', source: mark('texttt', source) }] }];
     }
     state.omitted.add('formatting');

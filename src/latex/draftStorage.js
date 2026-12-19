@@ -1,5 +1,5 @@
 import * as Y from 'yjs';
-import { captureRoomDeparture, restoreRoomDeparture, roomDeparture } from './roomDeparture.js';
+import { captureRoomDeparture, restoreRoomDeparture, roomDepartureRecord } from './roomDeparture.js';
 import { PREFERRED_TRIM_SIZE } from 'y-indexeddb';
 
 const updatesStore = 'updates';
@@ -196,7 +196,7 @@ export function createDraftStorage(name, doc, { existingOnly = false } = {}) {
             // Preserve the first baseline across reloads and edits in other tabs.
             const custom = tx.objectStore(customStore);
             const first = custom.get(localRoomEdits);
-            const baseline = roomDeparture(doc);
+            const baseline = roomDepartureRecord(doc);
             first.onsuccess = () => {
               if (!first.result) custom.put(baseline ?? true, localRoomEdits);
             };

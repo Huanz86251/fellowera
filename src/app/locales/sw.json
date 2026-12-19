@@ -5555,7 +5555,7 @@
     "Symbols and patterns": "Alama na violezo",
     "Search symbols and patterns": "Tafuta alama na violezo",
     "Number the equation": "Weka nambari kwenye mlinganyo",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "Enter huanzisha mstari mpya. Mstari mtupu huanzisha aya mpya. Maandishi ya kawaida hubadilishwa kuwa LaTeX.",
+    "Enter for a paragraph, Shift+Enter for a line break": "Enter kwa aya mpya, Shift+Enter kwa mstari mpya",
     "Trial-compiling the formula…": "Inakusanya fomula kwa majaribio…",
     "Apply and recompile": "Tumia kisha ukusanye tena",
     "Apply this change if the extra ": "Tumia badiliko hili ikiwa alama ya ziada ",

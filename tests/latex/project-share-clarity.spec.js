@@ -340,6 +340,7 @@ for (const [locale, missingAccess, instruction] of [
       await submit.click();
       await expect(heading).toBeVisible();
     }
+    if (locale === 'en') await expect(editor).toContainText(title); // In-place link keeps the already open draft.
     await authorizeLink();
     const sanitized = new URL(page.url());
     expect([sanitized.searchParams.get('view'), sanitized.searchParams.get('project'), sanitized.hash]).toEqual(['shared', shared.id, '']);
@@ -353,7 +354,7 @@ for (const [locale, missingAccess, instruction] of [
     await expect(paste).toBeFocused();
     expect(posts).toHaveLength(2);
     if (locale === 'en') {
-      await expect(editor).toContainText(title);
+      await expect(editor).toHaveCount(0);
       await paste.fill('Not a share code');
       await submit.click();
       await expect(dialog.getByRole('alert')).toHaveText(t('Enter a valid FellowEra share link or access code.'));
@@ -374,7 +375,7 @@ for (const [locale, missingAccess, instruction] of [
     expect(posts).toHaveLength(locale === 'en' ? 5 : 4);
     expect(new URL(page.url()).hash).toBe('');
     expect(await page.evaluate(secret => !JSON.stringify([history.state, Object.entries(localStorage), Object.entries(sessionStorage)]).includes(secret), token)).toBe(true);
-    if (locale === 'en') await expect(editor).toContainText(title);
+    if (locale === 'en') await expect(editor).toHaveCount(0);
   });
 }
 

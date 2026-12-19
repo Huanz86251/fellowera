@@ -40,7 +40,7 @@ export async function waitForAccountReadRetry(hint, signal, minimum = 150) {
 
 // Keep attempts scoped to safe reads, including the response body. Callers interpret
 // the final HTTP response and keep their existing session, permission and rate handling.
-export async function accountApiRead(request, path, { signal, headers, credentials, onRetry } = {}) {
+export async function accountApiRead(request, path, { signal, headers, credentials, onRetry, retryStatuses = unavailable } = {}) {
   async function read(timeout, retry) {
     signal?.throwIfAborted();
     const deadline = AbortSignal.timeout(timeout);
@@ -50,7 +50,7 @@ export async function accountApiRead(request, path, { signal, headers, credentia
       response = await accountApiRequest(request, path, {
         method: 'GET', headers, signal: attempt, ...(credentials !== undefined && { credentials }),
       });
-      if (retry && unavailable.has(response.status)) {
+      if (retry && retryStatuses.has(response.status)) {
         const delay = accountReadRetryDelay(response.headers.get('Retry-After'));
         if (delay !== undefined) {
           void response.body?.cancel().catch(() => {});

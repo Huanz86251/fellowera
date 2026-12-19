@@ -1,9 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Check, FileImage, LayoutGrid, ListPlus, Plus, Search, SquareFunction, Table2, X } from 'lucide-react';
+import { Check, Copy, FileImage, LayoutGrid, ListPlus, Plus, Search, SquareFunction, Table2, X } from 'lucide-react';
 import { Button, IconButton } from '../shared/ui.jsx';
+import { copyText } from '../shared/io.js';
 import { isCompositionKey } from '../shared/keyboard.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { defaultInlineStyle, toggleInlineStyle } from './authoring.js';
+import { paragraphKey, proseKeys } from './proseInput.js';
 import { PdfTextControls } from './PdfTextControls.jsx';
 import { FormulaFeedback } from './FormulaFeedback.jsx';
 
@@ -11,6 +13,7 @@ export function InlinePdfEditor({ edit, geometry, apply, dismiss, openTable, pas
   const { t } = useLanguage();
   const { target, anchor, caret } = edit;
   const formula = target.kind === 'formula';
+  const paragraph = target.kind === 'paragraph';
   const [value, setValue] = useState(target.text);
   const [format, setFormat] = useState(null);
   const [inserting, setInserting] = useState(false);
@@ -112,6 +115,18 @@ export function InlinePdfEditor({ edit, geometry, apply, dismiss, openTable, pas
     else dismiss(restoreFocus);
   }
 
+  async function copyDraft() {
+    const active = () => field.current?.value === value;
+    try {
+      await copyText(value, { allowFallback: active, exactText: true });
+      setError(current => current === error ? { ...current, copied: true } : current);
+    } catch {
+      if (!active()) return;
+      field.current.select();
+      setError(current => current === error ? { ...current, copied: false } : current);
+    }
+  }
+
   function showEquationTools(startWithPatterns = false) {
     openFormula({ value, start: field.current.selectionStart, end: field.current.selectionEnd, startWithPatterns });
   }
@@ -145,6 +160,8 @@ export function InlinePdfEditor({ edit, geometry, apply, dismiss, openTable, pas
     <textarea ref={field} value={value} aria-label={formula ? t('公式 LaTeX 源码', 'Formula LaTeX source') : t('替换文字', 'Replacement text')}
       dir="auto" autoCapitalize="off" spellCheck={false} rows={rows}
       maxLength={formula ? 18000 : 2500} style={formula ? undefined : textStyle}
+      onKeyDown={paragraph ? event => { if (!composing.current) paragraphKey(event); } : undefined}
+      aria-description={paragraph ? proseKeys(t) : undefined}
       onChange={event => changeText(event.target.value)}
       onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }} />
     <div className="latex-inline-edit-actions">
@@ -159,11 +176,12 @@ export function InlinePdfEditor({ edit, geometry, apply, dismiss, openTable, pas
         disabled={hasStructureDraft} onClick={edit.table ? openTable : edit.layout ? openLayout : openSection}>
         {edit.table ? t('编辑整表', 'Whole table') : edit.layout ? t('布局', 'Layout') : t('插入章节', 'Insert section')}</Button>
         : <span title={target.path + ':' + target.line}>{formula ? t('公式源码', 'Formula source') : target.kind === 'heading' ? t('标题文字', 'Heading text')
-          : t('Enter 换行', 'Enter for a line break')}</span>}
+          : paragraph ? null : t('Enter 换行', 'Enter for a line break')}</span>}
       <IconButton type="button" icon={X} label={t('取消编辑', 'Cancel edit')} {...actionShortcuts.cancel} onClick={() => dismiss()} />
       <IconButton type="submit" icon={Check} label={t('写回并重新编译', 'Apply and recompile')}
         {...actionShortcuts.apply} disabled={!dirty} />
     </div>
+    {paragraph && !error && !inserting && <small>{proseKeys(t)}</small>}
     {inserting && <div className="latex-inline-edit-actions">
       <IconButton icon={FileImage} label={t('插入图片', 'Insert image')} onClick={() => edit.insertBlock('figure')} />
       <IconButton icon={Table2} label={t('插入 2 × 2 表格', 'Insert 2 × 2 table')} onClick={() => edit.insertBlock('table')} />
@@ -174,6 +192,10 @@ export function InlinePdfEditor({ edit, geometry, apply, dismiss, openTable, pas
       : t('请先保存或取消此内容块的文字修改。', 'Save or cancel the block text edit first.')}</small>}
     {sectionInSource && !error && <small>{t('请在源码中选择章节插入位置。', 'Choose the section location in the source editor.')}</small>}
     {caret === null && value === target.text && <small>{t('点一下输入框中的文字来放置光标。', 'Click in the text field to place the caret.')}</small>}
+    {error?.changed && <div className="latex-inline-edit-actions">
+      <Button type="button" icon={Copy} disabled={!value} onClick={copyDraft}>{t('复制', 'Copy')}</Button>
+      {error.copied !== undefined && <span role="status">{error.copied ? t('已复制', 'Copied') : t('复制失败。', 'Copy failed.')}</span>}
+    </div>}
     {error && <FormulaFeedback issue={error} onConvert={(draft) => {
       setValue(draft);
       setError(null);

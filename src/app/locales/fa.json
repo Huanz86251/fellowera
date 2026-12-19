@@ -5583,7 +5583,7 @@
     "Symbols and patterns": "نمادها و الگوها",
     "Search symbols and patterns": "جست‌وجوی نمادها و الگوها",
     "Number the equation": "شماره‌گذاری معادله",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "با Enter خط شکسته می‌شود. خط خالی بند جدیدی آغاز می‌کند. متن ساده به LaTeX تبدیل می‌شود.",
+    "Enter for a paragraph, Shift+Enter for a line break": "Enter برای بند جدید، Shift+Enter برای سطر جدید",
     "Trial-compiling the formula…": "در حال کامپایل آزمایشی فرمول…",
     "Apply and recompile": "اعمال و کامپایل دوباره",
     "Apply this change if the extra ": "اگر قرار است مدخل اضافی ",

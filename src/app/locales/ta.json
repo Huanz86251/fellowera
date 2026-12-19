@@ -5557,7 +5557,7 @@
     "Symbols and patterns": "குறிகளும் வடிவங்களும்",
     "Search symbols and patterns": "குறிகளையும் வடிவங்களையும் தேடு",
     "Number the equation": "சமன்பாட்டுக்கு எண் கொடு",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "Enter விசையால் புதிய வரி தொடங்கும். வெற்று வரி புதிய பத்தியைத் தொடங்கும். எளிய உரை LaTeX ஆக மாற்றப்படும்.",
+    "Enter for a paragraph, Shift+Enter for a line break": "புதிய பத்திக்கு Enter, புதிய வரிக்கு Shift+Enter",
     "Trial-compiling the formula…": "சூத்திரம் சோதனைக்காகத் தொகுக்கப்படுகிறது…",
     "Apply and recompile": "பயன்படுத்தி மீண்டும் தொகு",
     "Apply this change if the extra ": "கூடுதல் குறி ",

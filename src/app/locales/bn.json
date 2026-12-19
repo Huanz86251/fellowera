@@ -5587,7 +5587,7 @@
     "Symbols and patterns": "চিহ্ন ও ছক",
     "Search symbols and patterns": "চিহ্ন ও ছক খুঁজুন",
     "Number the equation": "সমীকরণে নম্বর দিন",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "Enter চাপলে নতুন লাইন হয়। এক লাইন ফাঁকা রাখলে নতুন অনুচ্ছেদ শুরু হয়। সাধারণ লেখা LaTeX-এ রূপান্তরিত হয়।",
+    "Enter for a paragraph, Shift+Enter for a line break": "নতুন অনুচ্ছেদের জন্য Enter, নতুন লাইনের জন্য Shift+Enter",
     "Trial-compiling the formula…": "সূত্র পরীক্ষামূলকভাবে কম্পাইল হচ্ছে…",
     "Apply and recompile": "প্রয়োগ করে আবার কম্পাইল করুন",
     "Apply this change if the extra ": "অতিরিক্ত চিহ্ন ",

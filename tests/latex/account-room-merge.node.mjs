@@ -5,7 +5,7 @@ import * as sync from 'y-protocols/sync';
 import * as Y from 'yjs';
 import { createRoomMergeReview, roomBeforeMerge, roomMergeSummary } from '../../src/latex/accountRoomMerge.js';
 import { projectMaps, putProject, snapshot } from '../../src/latex/project.js';
-import { captureRoomDeparture, restoreRoomDeparture } from '../../src/latex/roomDeparture.js';
+import { captureRoomDeparture, restoreRoomDeparture, roomDepartureRecord, roomDepartureSnapshot } from '../../src/latex/roomDeparture.js';
 import { captureRoomDraft } from '../../src/latex/useRecoveryJournal.js';
 
 const path = 'main.tex';
@@ -323,4 +323,130 @@ test('a detached edit uses one baseline until confirmed and ordinary inserts sti
   assert.equal(review.needsRoomState(), false);
   restoreRoomDeparture(local, null);
   assert.equal(captureRoomDeparture(local).get(path), draft.length);
+});
+
+function replaceWord(text, word, replacement) {
+  const start = text.toString().indexOf(word);
+  assert.ok(start >= 0);
+  text.delete(start, word.length);
+  text.insert(start, replacement);
+}
+
+function previewExchange(review, local, room) {
+  const blocked = intercept(review, local, room);
+  if (!review.retryFull()) return blocked;
+  assert.equal(blocked, false);
+  review.frame(frame(encoder => sync.writeSyncStep2(encoder, room, Uint8Array.of(0))));
+  return review.intercept();
+}
+
+test('reviewing two replacements never broadcasts the raw splice, including after a cold restart', async t => {
+  const { roomSourceConflicts } = await import('../../src/latex/roomSourceConflict.js');
+  const { approveRoomText } = await import('../../src/latex/roomTextConflict.js');
+  for (const cold of [false, true]) {
+    const { local, room, draft, peer } = copies(t);
+    const review = createRoomMergeReview(local);
+    if (!cold) review.leave();
+    replaceWord(draft, 'Shared', 'hot');
+    replaceWord(peer, 'Shared', 'nights');
+    replaceWord(draft, 'sentence', '窓');
+    replaceWord(peer, 'sentence', '結果');
+    draft.insert(draft.length, 'Local appendix');
+    peer.insert(0, 'Room title\n');
+    const before = draft.toString();
+    const notices = roomSourceConflicts(local);
+    assert.equal(previewExchange(review, local, room), true);
+    const initial = notices.getSnapshot();
+    assert.deepEqual(initial.changes.map(({ local, room }) => [local.text, room.text]), [['hot', 'nights'], ['窓', '結果']]);
+    assert.equal(initial.changes[0].local.line, 2);
+    assert.equal(initial.changes[0].room.line, 3);
+    assert.equal(approveRoomText(local, initial, ['local']), false);
+    notices.dismiss();
+    assert.equal(previewExchange(review, local, room), true);
+    assert.equal(approveRoomText(local, notices.getSnapshot(), ['local', 'room']), true);
+    replaceWord(peer, 'nights', 'days');
+    assert.equal(previewExchange(review, local, room), true);
+    assert.equal(notices.getSnapshot().changes[0].room.text, 'days');
+    assert.equal(draft.toString(), before);
+    assert.equal(approveRoomText(local, notices.getSnapshot(), ['local', 'room']), true);
+    assert.equal(previewExchange(review, local, room), false);
+    const states = [];
+    room.on('afterTransaction', () => states.push(peer.toString()));
+    Y.applyUpdate(local, review.resolution());
+    Y.applyUpdate(room, Y.encodeStateAsUpdate(local, Y.encodeStateVector(room)));
+    const expected = 'Room title\nA\r\nhot 結果.\r\nB\r\nC\r\nLocal appendix';
+    assert.deepEqual(states, [expected]);
+    assert.equal(draft.toString(), expected);
+    assert.ok(Y.equalSnapshots(Y.snapshot(local), Y.snapshot(room)));
+  }
+});
+
+test('identical offline replacements coalesce and adjacent independent words remain intact', t => {
+  const { local, room, draft, peer } = copies(t);
+  const review = createRoomMergeReview(local);
+  review.leave();
+  for (const text of [draft, peer]) replaceWord(text, 'Shared', 'Common');
+  replaceWord(draft, 'sentence', 'example');
+  peer.insert(peer.length, 'Notes');
+  assert.equal(previewExchange(review, local, room), false);
+  Y.applyUpdate(local, review.resolution());
+  Y.applyUpdate(room, Y.encodeStateAsUpdate(local, Y.encodeStateVector(room)));
+  assert.equal(draft.toString(), 'A\r\nCommon example.\r\nB\r\nC\r\nNotes');
+  assert.equal(peer.toString(), draft.toString());
+});
+
+test('a deliberate deletion can be kept instead of a conflicting replacement', async t => {
+  const { roomSourceConflicts } = await import('../../src/latex/roomSourceConflict.js');
+  const { approveRoomText } = await import('../../src/latex/roomTextConflict.js');
+  const { local, room, draft, peer } = copies(t);
+  const review = createRoomMergeReview(local);
+  review.leave();
+  replaceWord(draft, 'Shared ', 'Revised ');
+  peer.delete(3, 7);
+  assert.equal(previewExchange(review, local, room), true);
+  const notice = roomSourceConflicts(local).getSnapshot();
+  assert.equal(notice.changes[0].room.text, '');
+  assert.equal(approveRoomText(local, notice, ['room']), true);
+  assert.equal(previewExchange(review, local, room), false);
+  Y.applyUpdate(local, review.resolution());
+  Y.applyUpdate(room, Y.encodeStateAsUpdate(local, Y.encodeStateVector(room)));
+  assert.equal(draft.toString(), baseline.replace('Shared ', ''));
+  assert.equal(peer.toString(), draft.toString());
+});
+
+test('adjacent unseparated inserts inside prose require review, while separate lines and spaced inserts do not', t => {
+  for (const [first, second, blocked] of [['warm', 'hot', true], ['暖かい', '寒い', true], ['hot ', 'warm ', false], ['hot\n', 'warm\n', false]]) {
+    const { local, room, draft, peer } = copies(t);
+    const review = createRoomMergeReview(local);
+    review.leave();
+    draft.insert(10, first);
+    peer.insert(10, second);
+    assert.equal(previewExchange(review, local, room), blocked, first);
+  }
+});
+
+test('a reload keeps the deletion clock for a delete vs. replace conflict, in either direction', async t => {
+  const { roomSourceConflicts } = await import('../../src/latex/roomSourceConflict.js');
+  for (const deleteLocally of [false, true]) {
+    const { local, room, draft, peer } = copies(t);
+    captureRoomDeparture(local);
+    const marker = structuredClone(roomDepartureRecord(local));
+    assert.ok(marker.clock instanceof Uint8Array);
+    const original = Y.snapshot(local);
+    (deleteLocally ? draft : peer).delete(3, 7);
+    replaceWord(deleteLocally ? peer : draft, 'Shared ', 'Revised ');
+    const cold = new Y.Doc();
+    t.after(() => cold.destroy());
+    Y.applyUpdate(cold, Y.encodeStateAsUpdate(local));
+    restoreRoomDeparture(cold, marker);
+    assert.ok(Y.equalSnapshots(roomDepartureSnapshot(cold), original));
+    const review = createRoomMergeReview(cold);
+    assert.equal(previewExchange(review, cold, room), true);
+    const { changes } = roomSourceConflicts(cold).getSnapshot();
+    assert.equal(changes.length, 1);
+    assert.equal(changes[0].local.text, deleteLocally ? '' : 'Revised ');
+    assert.equal(changes[0].room.text, deleteLocally ? 'Revised ' : '');
+    restoreRoomDeparture(cold, null);
+    assert.equal(roomDepartureSnapshot(cold), undefined);
+  }
 });

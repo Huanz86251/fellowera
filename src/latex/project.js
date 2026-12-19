@@ -372,9 +372,13 @@ export function putProject(doc, data) {
   });
 }
 
+export function sameTypesettingOptions(a, b) {
+  return Boolean(a && b && a.main === b.main && a.engine === b.engine && a.publicFont === b.publicFont &&
+    (a.regenerateBibliography === true) === (b.regenerateBibliography === true));
+}
+
 export function sameTypesetting(a, b) {
-  if (!a || !b || a.main !== b.main || a.engine !== b.engine || a.publicFont !== b.publicFont ||
-    (a.regenerateBibliography === true) !== (b.regenerateBibliography === true)) return false;
+  if (!sameTypesettingOptions(a, b)) return false;
   const paths = Object.keys(a.files);
   return paths.length === Object.keys(b.files).length && paths.every((path) =>
     a.files[path] === b.files[path] || samePrivateAssetReference(a.files[path], b.files[path]));

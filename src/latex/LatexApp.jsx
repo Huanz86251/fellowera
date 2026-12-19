@@ -86,7 +86,7 @@ async function checkLocalDraftAccount(signal, options) {
 }
 
 function AccountCatalog({ manageTarget, close, openCopy, beginJoin, requireSavedDraft, onSignedOut, draft, persistent, shareDraft, invitation, onJoined, checkProjects, joinedProject,
-  directAccess, onGranted, onAdopted, onInvitationOpened, resumeDraft }) {
+  directAccess, standalone, onGranted, onAdopted, onInvitationOpened, resumeDraft }) {
   const { t } = useLanguage();
   const [view, setView] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -100,13 +100,16 @@ function AccountCatalog({ manageTarget, close, openCopy, beginJoin, requireSaved
   }, [attempt, Boolean(directAccess), invitation]);
   if (view) {
     const View = view;
-    if (directAccess) return <View access={directAccess} onGranted={onGranted} onAdopted={onAdopted}
+    if (directAccess) return <View access={directAccess} standalone={standalone} onGranted={onGranted} onAdopted={onAdopted}
       openCopy={openCopy} beginJoin={beginJoin} requireSavedDraft={requireSavedDraft} dismiss={close} />;
     if (invitation) return <View invitation={invitation} onJoined={onJoined} checkProjects={checkProjects} dismiss={close} />;
     return <View manageTarget={manageTarget} close={close} openCopy={openCopy} beginJoin={beginJoin} requireSavedDraft={requireSavedDraft} onSignedOut={onSignedOut}
       draft={draft} persistent={persistent} shareDraft={shareDraft} joinedProject={joinedProject} onInvitationOpened={onInvitationOpened}
       resumeDraft={resumeDraft} />;
   }
+  if (standalone && !failed) return <BrandWait label={t('正在核对项目访问权限…', 'Checking project access…')}>
+    <Button onClick={close}>{t('取消', 'Cancel')}</Button>
+  </BrandWait>;
   return <Dialog title={directAccess ? t('共享项目', 'Shared project') : invitation ? t('项目邀请', 'Project invitation') : t('在线项目', 'Online projects')} dismiss={close}>
     {failed ? <>
       <p role="alert">{t('未能加载在线项目。', 'Online projects could not load.')}</p>
@@ -237,17 +240,18 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
     setRoomRestoreFailure(current => current?.id === id ? null : current);
   }
 
-  function rejoinFromLocalDraft() {
+  function rejoinFromLocalDraft({ discardApproval } = {}) {
     const id = visibleSession?.id;
     if (!id || !canOpenDraft(id) || accountRoom || pausedReload || catalog || openingProject || projectImport ||
         reloadDraft.current || roomReload.current) return;
     try { requireSavedAccountDraft(); }
     catch { showDraftRecovery(visibleSession.draft?.snapshot()); return; }
     // An explicit rejoin uses the reload preflight, but only a verified live room can arm the next reload.
-    reloadDraft.current = { id, revision: request.current, manual: true };
+    reloadDraft.current = { id, revision: request.current, manual: true, discardApproval };
     setAccountRoomResumeId(id);
     setRoomRestoreFailure(null);
     setRoomRestoreRetries(current => current + 1);
+    return true;
   }
 
   function retryOrdinaryRoomResume() {
@@ -312,7 +316,8 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
     return async (selected, room, signal, releaseJoinCancellation) => {
       if (revision !== request.current || signal.aborted || selected.doc.isDestroyed) return false;
       const sharedGuestRoom = room.project.sharedAccess === true;
-      const verify = AbortSignal.any([signal, AbortSignal.timeout(10_000)]);
+      // A cold start can involve two signed reads and the room handshake.
+      const verify = AbortSignal.any([signal, AbortSignal.timeout(30_000)]);
       const account = sharedGuestRoom ? null : await readLocalDraftAccount(verify, { retryUnavailable: true });
       if (expectedCheckpointOwner && account?.checkpointOwner !== expectedCheckpointOwner) return false;
       const accountDraftOwner = await verifyLocalDraftRoom(room.connection.checkpoint, account, verify);
@@ -658,10 +663,20 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
     const eligible = loadAccountProjects && !invitation && !projectInvitation && !directAccess?.token;
     const marker = eligible ? accountRoomPausedDraft() : null;
     const sameSharedAddress = Boolean(marker && !directAccess?.guestCommenter && view === 'shared' && directAccess?.id === marker.projectId);
-    const restoredPause = marker && (sameSharedAddress || !directAccess && (!view || view === 'account')) ? marker : null;
-    const last = restoredPause?.id ?? lastProject();
     const draftIntent = accountRoomReloadDraft();
-    const resumeId = eligible && !directAccess && !restoredPause && !view && !sampleRequested ? draftIntent : null;
+    // A link addresses a cloud project. Never mount the last local editor behind it.
+    // A reload in the same tab can reuse its own verified binding, preserving
+    // offline edits and idle pauses without creating a second draft on each F5.
+    const sharedReload = eligible && draftIntent && directAccess?.id && !directAccess.guestCommenter &&
+      (await readProjectAccountRoom(draftIntent).catch(() => null))?.projectId === directAccess.id;
+    if (signal.aborted) return;
+    if (projectInvitation || (directAccess && !sameSharedAddress && !sharedReload)) {
+      setRestoring(false);
+      return;
+    }
+    const restoredPause = marker && (sameSharedAddress || !directAccess && (!view || view === 'account')) ? marker : null;
+    const last = sharedReload ? draftIntent : restoredPause?.id ?? lastProject();
+    const resumeId = sharedReload || (eligible && !directAccess && !restoredPause && !view && !sampleRequested) ? draftIntent : null;
     const chooseExistingDraft = sampleRequested && !last && Boolean(resumeId || projects().length);
     let opened = false;
     let accountUnavailable = false;
@@ -738,7 +753,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
       rememberAccountRoomReload(resumeId);
       setAccountRoomResumeId(resumeId);
     }
-    if (sameSharedAddress) setDirectAccess(null);
+    if (opened && (sameSharedAddress || sharedReload)) setDirectAccess(null);
     setRestoring(false);
     if (!projectInvitation && !restoredPause) {
       if (view === 'account' && accountProjectsEnabled || !view && !opened && pilotEntry && !accountUnavailable) setCatalog('account');
@@ -795,10 +810,11 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
     rememberDraftAccount(account, session?.id);
   });
 
+  const isolatedEntry = !session && Boolean(directAccess || projectInvitation);
   useEffect(() => {
     if (!accountProjectsEnabled || restoring) return;
     function refresh() {
-      if (!navigator.onLine || draftAccountRead.current || !projects().some(privateRoomDraft)) return;
+      if (isolatedEntry || !navigator.onLine || draftAccountRead.current || !projects().some(privateRoomDraft)) return;
       const controller = new AbortController();
       draftAccountRead.current = controller;
       if (session && !draftAccountRef.current && privateRoomDraft(activeDraft)) setCheckingDraft(controller);
@@ -823,7 +839,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
       draftAccountRead.current?.abort();
       draftAccountRead.current = null;
     };
-  }, [restoring, session, lastDraftAccess]);
+  }, [restoring, session, lastDraftAccess, isolatedEntry]);
 
   const openingGuestDraft = Boolean(session && signedOutDraft === session.id && !visibleSession && !lockedUnsavedDraft &&
     privateRoomDraft(activeDraft) && !restoring && !catalog && !openingProject && !projectImport && !accountRoom);
@@ -838,10 +854,11 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
 
   useEffect(() => {
     if (restoring || !reloadDraft.current) return;
-    const { id, revision, retry, manual } = reloadDraft.current;
+    const { id, revision, retry, manual, discardApproval } = reloadDraft.current;
     reloadDraft.current = null;
     if (id !== visibleSession?.id || !session.persistent || !session.draft ||
         accountRoom || catalog || openingProject || projectImport) {
+      discardApproval?.();
       clearOrdinaryRoomResume(id);
       return;
     }
@@ -865,6 +882,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
     function finish() {
       clearTimeout(waitTimer);
       if (roomReload.current !== controller) return;
+      discardApproval?.();
       stopWaiting();
       stopWatching();
       roomReload.current = null;
@@ -1052,6 +1070,14 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
       rememberBinding(proof);
     }
     function checkRecovery() {
+      if (connection.getIssue() === 'room-source-conflict') {
+        // An automatic reconnect stopped on a conflict. The transport is now
+        // closed, so the user's reviewed retry must start from the local draft.
+        binding.abort();
+        clearAccountRoomReloadFor(session.id);
+        setAccountRoom(current => current === accountRoom ? null : current);
+        return;
+      }
       if (hasRecoveryIssue()) clearAccountRoomReloadFor(session.id);
       else if (connection.getIssue() === 'access-lost') binding.abort();
       else rememberBinding();
@@ -1345,6 +1371,16 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
   const importActivity = openingProject && <BrandWait {...openingProject}
     label={openingProject.phase === 'open' ? t('正在打开本机项目…', 'Opening local project…')
       : t('正在读取项目压缩包…', 'Reading project ZIP…')} />;
+  const sharedEntry = loadAccountProjects && catalog === 'direct-share' &&
+    <AccountCatalog key={directAccess.opening ?? 0} standalone={!session} directAccess={directAccess}
+      onGranted={(id, guestCheckpoint) => {
+        setProjectShareAddress(id, Boolean(guestCheckpoint));
+        setDirectAccess(current => ({ id, guestCommenter: Boolean(guestCheckpoint), guestCheckpoint, opening: (current?.opening ?? 0) + 1 }));
+      }}
+      onAdopted={() => finishDirectShare(true)} close={() => finishDirectShare(false)}
+      beginJoin={beginAccountJoin} requireSavedDraft={requireSavedAccountDraft}
+      openCopy={(data, cloudCopyRevision, onFailure, signal) => open(undefined, data, undefined, onFailure, signal,
+        { preserveAccountDraft: true, cloudCopyRevision, sharedLinkCopy: true })} />;
   return <RetainedCompilerContext.Provider value={retainedCompiler}>
     {visibleSession ? <>
       {pausedReload?.id === visibleSession.id && !accountRoom &&
@@ -1357,7 +1393,8 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
             resume={retryOrdinaryRoomResume} />)}
       <Workbench key={visibleSession.id} session={visibleSession} initialRoom={openRoom} report={report} notice={notice}
       reportRoomRecoveryFailure={reportRoomRecoveryFailure} openingProject={Boolean(openingProject)} importActivity={!catalog && importActivity}
-      roomRejoinNotice={(disconnectedDraft || awaitingNetwork) && <RoomRejoinNotice draft={visibleSession}
+      onRejoinRoom={rejoinFromLocalDraft}
+      roomRejoinNotice={!directAccess && !projectInvitation && (disconnectedDraft || awaitingNetwork) && <RoomRejoinNotice draft={visibleSession}
         checkpointOwner={currentDraftAccount?.checkpointOwner} awaitingNetwork={awaitingNetwork}
         resume={rejoinFromLocalDraft} openProjects={() => setCatalog('room-account')}
         failure={roomRestoreFailure?.id === visibleSession.id && roomRestoreFailure.disconnected ? roomRestoreFailure : null}
@@ -1374,7 +1411,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
       onJoinRoom={joinInvitation}
       returned={returnPackage?.project === visibleSession.id ? returnPackage.archive : null} readReturn={() => setReturnPackage(null)}
       onNewProject={showTemplates} onLanguage={onLanguage} theme={theme} />
-      </> : <>
+      </> : sharedEntry ? <main className="latex-landing">{sharedEntry}</main> : <>
       {welcomeAccount && catalog !== 'templates' && <header className="latex-account-entry">{welcomeAccount}</header>}
       <main className="latex-landing" onDragOver={allowProjectDrop} onDrop={dropProject}>
       {restoring ? <BrandWait label={t('正在打开本机项目…', 'Opening local project…')}>
@@ -1446,15 +1483,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
       onJoined={(receipt, checkpointOwner) => finishProjectInvitation({ ...receipt, checkpointOwner })}
       checkProjects={() => finishProjectInvitation(null, { openProjects: true })}
       close={() => finishProjectInvitation(null)} />}
-    {loadAccountProjects && catalog === 'direct-share' && <AccountCatalog key={directAccess.opening ?? 0} directAccess={directAccess}
-      onGranted={(id, guestCheckpoint) => {
-        setProjectShareAddress(id, Boolean(guestCheckpoint));
-        setDirectAccess(current => ({ id, guestCommenter: Boolean(guestCheckpoint), guestCheckpoint, opening: (current?.opening ?? 0) + 1 }));
-      }}
-      onAdopted={() => finishDirectShare(true)} close={() => finishDirectShare(false)}
-      beginJoin={beginAccountJoin} requireSavedDraft={requireSavedAccountDraft}
-      openCopy={(data, cloudCopyRevision, onFailure, signal) => open(undefined, data, undefined, onFailure, signal,
-        { preserveAccountDraft: true, cloudCopyRevision, sharedLinkCopy: true })} />}
+    {visibleSession && sharedEntry}
     {loadAccountProjects && accountCatalogOpen && <AccountCatalog manageTarget={openedCatalog?.target} joinedProject={joinedProject} close={reason => {
       setJoinedProject(null);
       const conflict = reason === 'room-source-conflict';

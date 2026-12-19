@@ -1555,7 +1555,7 @@ test('checks the actual PDF text for literal CJK and leaves duplicate matches un
 test('reopens two rows of content blocks without altering custom LaTeX inside them', () => {
   const path = 'sections/results.tex';
   const blocks = [
-    { mode: 'text', value: '盐度  环境 & 误差\n位置 A\n\nAnother paragraph.' },
+    { mode: 'text', value: '盐度 环境 & 误差\n位置 A\n\nAnother paragraph.' },
     { mode: 'source', value: '\\textbf{Flow}\\par\n\\[\n\\frac{1}{2}\n\\]' },
     { mode: 'text', value: '' },
     { mode: 'source', value: '  % Keep this internal comment.\n\\emph{Review}\n' },
@@ -1685,7 +1685,7 @@ test('checks literal project references and exact repair ranges while skipping v
 
 test('plain prose and pasted formulas keep their boundaries in a source insertion', () => {
   assert.equal(paragraphSource('\n  Two spaces  here\nNext line\n\nAnother 100%.\n'),
-    '\\ {}\\ {}Two spaces\\ {}\\ {}here\\newline{}Next line\n\nAnother 100\\%.');
+    '\\ {}Two spaces here\\newline{}Next line\n\nAnother 100\\%.');
   assert.equal(formulaBody('\\[\n\\frac{x}{y}\n\\]'), '\\frac{x}{y}');
   assert.equal(formulaBody('\\begin{equation*}\n\\sqrt{x}\n\\end{equation*}'), '\\sqrt{x}');
   assert.deepEqual(formulaSource('$$\\text{gain} = x$$', true, 'eq:gain'), {
@@ -4088,12 +4088,12 @@ test('visual edits preserve index entries at the end of a mapped paragraph', () 
   assert.equal(visualTarget({ [path]: mixed }, position, 'Stable calibration phrase.'), null);
 });
 
-test('explicit preview whitespace round-trips and multiline cells keep their source separators', () => {
+test('preview prose normalizes repeated spaces while multiline cells keep their source separators', () => {
   const path = 'main.tex';
   const at = (line) => [{ path, line, score: 0, vertical: 0, horizontal: 0 }];
   const patch = literalReplacement({ kind: 'paragraph' }, '  Initial\tvalue\nNext line.');
-  assert.equal(patch, String.raw`\ {}\ {}Initial\ {}\ {}value\newline{}Next line.`);
-  assert.equal(visualTarget({ [path]: patch }, at(1), 'Next line.').text, '  Initial  value\nNext line.');
+  assert.equal(patch, String.raw`\ {}Initial value\newline{}Next line.`);
+  assert.equal(visualTarget({ [path]: patch }, at(1), 'Next line.').text, ' Initial value\nNext line.');
   const cell = literalReplacement({ kind: 'cell' }, '10 & 11\n12%');
   const source = '\\begin{tabular}{ll}\nLabel & ' + cell + ' \\\\\n\\end{tabular}';
   assert.equal(visualTarget({ [path]: source }, at(2), '12%').text, '10 & 11\n12%');

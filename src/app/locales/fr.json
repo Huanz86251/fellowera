@@ -6183,7 +6183,7 @@
     "Symbols and patterns": "Symboles et modèles",
     "Search symbols and patterns": "Rechercher des symboles et des modèles",
     "Number the equation": "Numéroter l’équation",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "La touche Entrée insère un saut de ligne. Une ligne vide commence un nouveau paragraphe. Le texte brut est converti en LaTeX.",
+    "Enter for a paragraph, Shift+Enter for a line break": "Entrée pour un nouveau paragraphe, Maj+Entrée pour un saut de ligne",
     "Trial-compiling the formula…": "Compilation d’essai de la formule…",
     "Apply and recompile": "Appliquer et recompiler",
     "Apply this change if the extra ": "Appliquez cette modification si le caractère ",

@@ -3,7 +3,18 @@ import { X } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, IconButton, Loader } from '../shared/ui.jsx';
 import { layoutBlockPositions } from './ColumnsDialog.jsx';
+import { columnLayoutCopy } from './columnLayoutCopy.js';
 import { LayoutTrialComparison } from './LayoutTrialComparison.jsx';
+
+const flowExample = [
+  '\\documentclass{article}',
+  '\\usepackage{multicol}',
+  '\\begin{document}',
+  '\\begin{multicols}{2}',
+  '% ...',
+  '\\end{multicols}',
+  '\\end{document}',
+].join('\n');
 
 function issueLocation(t, issue) {
   const { page, anchor } = issue.box;
@@ -17,7 +28,7 @@ function describeIssue(t, { type, box, points, firstPage }) {
   ];
   if (type === 'height') return [
     t('内容超出正文区', 'Content extends beyond the text area'),
-    t('超出 ' + points + ' pt。可缩短这一块或将部分内容移到版块外。', points + ' pt beyond the text area. Shorten the block or move some content outside it.'),
+    points + ' pt',
   ];
   return [
     t('两排内容分布在不同页', 'Rows are on separate pages'),
@@ -26,7 +37,7 @@ function describeIssue(t, { type, box, points, firstPage }) {
 }
 
 export function LayoutChecksDialog({ issues, inspect, open, dismiss }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const first = useRef(null);
 
   return <Dialog title={t('排版检查', 'Layout checks')} dismiss={dismiss} initialFocus={first} className="latex-layout-checks-dialog">
@@ -36,7 +47,11 @@ export function LayoutChecksDialog({ issues, inspect, open, dismiss }) {
         const [title, detail] = describeIssue(t, issue);
         return <li key={index} data-overflow={type !== 'split'}>
           <strong>{title}</strong>
-          <p>{detail}</p>
+          <p>{type === 'height' ? detail + ' · ' + columnLayoutCopy(locale).height : detail}</p>
+          {type === 'height' && <details>
+            <summary>LaTeX · multicol</summary>
+            <pre dir="ltr"><code>{flowExample}</code></pre>
+          </details>}
           <p className="latex-layout-check-location">{issueLocation(t, issue)} · <code>{anchor.path}:{anchor.line}</code></p>
           <div className="latex-layout-check-actions">
             <Button ref={index === 0 ? first : undefined} onClick={() => inspect(issue)}>{t('在 PDF 上查看', 'Show on PDF')}</Button>

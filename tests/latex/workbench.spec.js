@@ -3099,6 +3099,7 @@ test('keeps the original review anchor detached until its verified file version 
 });
 
 test('two isolated browsers exchange source and comments through the user-hosted relay', async ({ browser, page, baseURL }) => {
+  test.setTimeout(330_000); // Initial PDF, inline edit, and conflict refresh each compile the project.
   await open(page, baseURL);
   await page.getByRole('button', { name: 'Share', exact: true }).click();
   await page.getByLabel('Relay address').fill('ws://127.0.0.1:' + (process.env.STRATA_LATEX_TEST_RELAY_PORT || '4192'));
@@ -3138,8 +3139,38 @@ test('two isolated browsers exchange source and comments through the user-hosted
     await expect(peer.getByRole('button', { name: 'Reopen comment', exact: true })).toBeVisible();
     await Promise.all([page.keyboard.press('Escape'), peer.keyboard.press('Escape')]);
     await compile(page);
+    // A stale PDF can still identify an unchanged paragraph, including when a
+    // second insertion shifts the target while its editor is open.
+    await source(peer).press('Control+Home');
+    await peer.keyboard.insertText('% Before the selected passage\n');
+    await expect(status(page)).toHaveText('Source changed');
     await (await editPdfTextAction(page)).click();
+    await exactSpan(page, 'Change this sentence to describe your project.').click();
+    await page.getByLabel('Replacement text').fill('This paragraph was edited in the preview.');
+    await source(peer).press('Control+Home');
+    await peer.keyboard.insertText('% Second peer edit\n');
+    await expect(source(page)).toContainText('Second peer edit');
+    await page.getByRole('button', { name: 'Apply and recompile' }).click();
+    await waitForCompile(page);
+    await expect(source(peer)).toContainText('This paragraph was edited in the preview.');
+    await expect(source(peer)).toContainText('Second peer edit');
+    const changedLine = source(peer).locator('.cm-line').filter({ hasText: 'This paragraph was edited' });
+    await changedLine.click();
+    await peer.keyboard.press('End');
+    await peer.keyboard.insertText(' Added by the reviewer.');
+    await expect(status(page)).toHaveText('Source changed');
+    await exactSpan(page, 'This paragraph was edited in the preview.').click();
+    const refresh = page.locator('[data-refresh-text]');
+    await expect(refresh).toBeVisible();
+    await expect(page.getByLabel('Replacement text')).toHaveCount(0);
+    await refresh.getByRole('button', { name: 'Compile' }).click();
+    await waitForCompile(page);
+    await expect(refresh).toHaveCount(0);
+    await expect(source(page)).toContainText('Added by the reviewer.');
+    // The old text layer stays visible while PDF.js paints the replacement.
+    await expect(spans(page).filter({ hasText: 'Added by' }).first()).toBeVisible();
     await exactSpan(page, '185 lux').click();
+    await expect(page.getByLabel('Replacement text')).toHaveValue('185 lux');
     await page.getByLabel('Replacement text').fill('999 lux');
     await peer.getByRole('button', { name: 'results.tex', exact: true }).click();
     await source(peer).press('Control+Home');
@@ -3148,6 +3179,8 @@ test('two isolated browsers exchange source and comments through the user-hosted
     await page.getByRole('button', { name: 'Apply and recompile' }).click();
     await expect(page.getByText('The source changed. Recompile before applying this edit.', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Replacement text')).toHaveValue('999 lux');
+    await page.locator('.latex-inline-edit').getByRole('button', { name: 'Copy', exact: true }).click();
+    await expect(page.locator('.latex-inline-edit')).toContainText('Copied');
     await page.getByRole('button', { name: 'Cancel edit' }).click();
     await page.getByRole('button', { name: 'results.tex', exact: true }).click();
     await expect(source(page)).toContainText('185 lux');
@@ -5366,6 +5399,28 @@ async function selectTextInPdf(page, firstWord, lastWord) {
   }, [firstWord, lastWord]);
 }
 
+test('checks the current passage for formatting and indexing while source navigation awaits a new PDF', async ({ page, baseURL }) => {
+  await open(page, baseURL);
+  const phrase = 'Change this sentence to describe your project.';
+  await expect(spans(page).filter({ hasText: phrase }).first()).toBeVisible();
+  await source(page).press('Control+Home');
+  await page.keyboard.insertText('% Separate note above the manuscript\n');
+  await expect(status(page)).toHaveText('Source changed');
+  await expect(page.getByRole('button', { name: 'Select PDF text to locate source', exact: true }).first()).toBeDisabled();
+  await selectTextInPdf(page, 'Change this', 'your project.');
+  await (await pdfToolbarAction(page, 'Format selected text')).click();
+  const format = page.getByRole('dialog', { name: 'Format selected text' });
+  await expect(format).toBeVisible();
+  await format.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await selectTextInPdf(page, 'Change this', 'your project.');
+  await (await pdfToolbarAction(page, 'Index selected PDF text')).click();
+  const dialog = page.getByRole('dialog', { name: 'Add index entry', exact: true });
+  await expect(dialog.getByRole('textbox', { name: 'Printed term' })).toHaveValue(phrase);
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(source(page)).toContainText('Separate note above the manuscript');
+  await expect(status(page)).toHaveText('Source changed');
+});
+
 test('formats a selected phrase across PDF lines, writes back its font and size, and restores inherited styles', async ({ page, baseURL }, evidence) => {
   await open(page, baseURL);
   const phrase = 'calibration we record a stable reference from three independent instruments and compare against the recorded checkpoint';
@@ -5401,7 +5456,8 @@ test('formats a selected phrase across PDF lines, writes back its font and size,
   expect(await restored.get('range.tex').text()).toBe(model);
 });
 
-test('edits Chinese text in place and renders explicit spaces and a line break', async ({ page, baseURL }, evidence) => {
+test('edits Chinese text in place, normalizes spaces and preserves an explicit line break', async ({ page, baseURL }, evidence) => {
+  test.setTimeout(330_000); // Initial typeset, two PDF edits and two undo operations with XeLaTeX.
   await open(page, baseURL);
   await createFromGallery(page, 'Chinese article');
   await compile(page);
@@ -5411,12 +5467,13 @@ test('edits Chinese text in place and renders explicit spaces and a line break',
   await expect(field).toBeFocused();
   await field.fill('中文  实验');
   await field.press('End');
-  await field.press('Enter');
+  await field.press('Shift+Enter');
   await page.keyboard.insertText('第二行。');
   await expect(field).toHaveValue('中文  实验\n第二行。');
   await field.press('Control+Enter');
   await expect(field).toHaveCount(0);
-  await expect(source(page)).toContainText(String.raw`中文\ {}\ {}实验\newline{}第二行。`);
+  await expect(source(page)).toContainText(String.raw`中文 实验\newline{}第二行。`);
+  await waitForCompile(page);
   const layer = activePaper(page).locator('.textLayer');
   await expect(layer).toContainText('第二行。', { timeout: 30_000 });
   if (process.env.STRATA_SAVE_EVIDENCE) {
@@ -5424,25 +5481,27 @@ test('edits Chinese text in place and renders explicit spaces and a line break',
     await (await import('node:fs/promises')).writeFile(evidence.outputPath('direct-chinese.pdf'), pdf);
   }
   await clickPrintedOffset(page, exactSpan(page, '第二行。'), 1);
-  const initial = '中文  实验\n第二行。';
+  const initial = '中文 实验\n第二行。';
   await expect(field).toHaveValue(initial);
   expect(await field.evaluate((node) => node.selectionStart)).toBe(initial.indexOf('第') + 1);
   await page.keyboard.insertText('  ');
-  await expect(field).toHaveValue('中文  实验\n第  二行。');
+  await expect(field).toHaveValue('中文 实验\n第  二行。');
   await field.press('Control+Enter');
-  const updated = String.raw`中文\ {}\ {}实验\newline{}第\ {}\ {}二行。`;
+  const updated = String.raw`中文 实验\newline{}第 二行。`;
   await expect(source(page)).toContainText(updated);
-  await expect(layer).toContainText('二行。', { timeout: 30_000 });
   await waitForCompile(page);
+  await expect(layer).toContainText('二行。', { timeout: 30_000 });
   if (process.env.STRATA_SAVE_EVIDENCE) {
     const proof = await binaryDownload(page, () => page.getByRole('button', { name: 'Download PDF', exact: true }).click());
     await saveIndexEvidence(evidence, 'chinese-clicked-line.pdf', proof, 'application/pdf');
     await saveIndexEvidence(evidence, 'chinese-clicked-line.zip', await exportZip(page, 'source'), 'application/zip');
   }
   await page.getByRole('button', { name: 'Undo PDF edit', exact: true }).click();
+  await waitForCompile(page);
   await expect(layer).toContainText('第二行。', { timeout: 30_000 });
   await source(page).press('Control+z');
   await expect(source(page)).toContainText('在这里开始写作。');
+  await waitForCompile(page);
   await expect(layer).toContainText('在这里开始写作。', { timeout: 30_000 });
 });
 
@@ -5534,7 +5593,7 @@ test('locates and edits same-name Chinese chapters and their repeated equations 
 
   await (await editPdfTextAction(page)).click();
   const repeated = '重复的校准记录。';
-  const patched = '校准\\ {}\\ {}修订\\newline{}第二行。';
+  const patched = '校准 修订\\newline{}第二行。';
   await part(innerPage, repeated).click();
   const text = innerPage.getByRole('textbox', { name: 'Replacement text' });
   await expect(text).toBeFocused();
@@ -6300,7 +6359,7 @@ test('writes a paragraph and a numbered equation from the PDF pane and undoes on
   await expect(activePaper(page).locator('.textLayer')).toContainText('(1)');
   const archive = await inspectZip(await exportZip(page, 'source'));
   const tex = await archive.get('main.tex').text();
-  expect(tex).toContain('Note\\ {}\\ {}with spaces\\newline{}Second line\n\nA separate paragraph with 100\\%.');
+  expect(tex).toContain('Note with spaces\\newline{}Second line\n\nA separate paragraph with 100\\%.');
   expect(tex).toContain('\\begin{equation}\n\\label{eq:division}\n\\frac{12}{3}=4\n\\end{equation}');
   if (process.env.STRATA_SAVE_EVIDENCE) {
     const pdf = await binaryDownload(page, () => page.getByRole('button', { name: 'Download PDF', exact: true }).click());
@@ -10710,6 +10769,36 @@ async function fillLayoutBlock(dialog, position, value, format = 'Text') {
   await dialog.getByRole('textbox', { name: format === 'Text' ? 'Block text' : 'Block LaTeX source', exact: true }).fill(value);
 }
 
+test('checks floats in every visible block and splits plain text into the next row before compiling', async ({ page, baseURL }) => {
+  await open(page, baseURL);
+  await createFromGallery(page, 'Blank document');
+  await openWorkbenchMenu(page, 'insert');
+  await page.getByRole('button', { name: 'Insert two columns', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Insert content layout' });
+  await expect(dialog).toContainText('Two columns, one or two rows.');
+  const submit = dialog.getByRole('button', { name: 'Insert and compile' });
+  await fillLayoutBlock(dialog, 'Right column', '\\begin{figure}\n\\end{figure}', 'LaTeX');
+  const warning = dialog.getByRole('alert');
+  await expect(warning).toContainText('Right column · figure');
+  await expect(warning).toContainText('\\includegraphics');
+  await expect(submit).toBeDisabled();
+  await fillLayoutBlock(dialog, 'Left column', 'Top\nBottom');
+  await expect(submit).toBeDisabled();
+  await warning.getByRole('button', { name: 'Right column' }).click();
+  await dialog.getByRole('textbox', { name: 'Block LaTeX source' }).fill('\\begin{tabular}{l}Data\\end{tabular}');
+  await expect(warning).toBeHidden();
+  await dialog.getByRole('button', { name: 'Left column', exact: true }).click();
+  const block = dialog.getByRole('textbox', { name: 'Block text' });
+  await block.press('Control+Home');
+  await block.press('End');
+  await dialog.getByRole('button', { name: 'Split at cursor into next row' }).click();
+  await expect(block).toHaveValue('\nBottom');
+  await expect(dialog.getByRole('combobox', { name: 'Rows' })).toHaveValue('2');
+  await submit.click();
+  await waitForCompile(page);
+  for (const line of ['Top', 'Bottom', 'Data']) await expect(exactSpan(page, line)).toBeAttached();
+});
+
 test('places two separate multiline blocks side by side in the compiled PDF', async ({ page, baseURL }, evidence) => {
   await open(page, baseURL);
   await createFromGallery(page, 'Blank document');
@@ -10921,6 +11010,10 @@ test('repairs a measured column overflow with a custom ratio and undoes it from 
   await expect(checks).toBeHidden();
   await expect(source(page)).toContainText('0.6461\\linewidth');
 
+  // The toolbar helper opens More actions to read the button state. Dismiss
+  // that popover before clicking the text immediately underneath it.
+  const more = page.locator('.latex-preview-more[open] > summary');
+  if (await more.isVisible()) await more.click();
   const neighbor = exactSpan(page, 'Healthy right');
   await expect(neighbor).toBeAttached();
   await neighbor.click();
@@ -11107,8 +11200,10 @@ test('separates a block exceeding the text area from two rows on separate PDF pa
   const splitNote = 'Rows are on separate pages';
   await openLayoutFixture(page, { chapter, height: 180,
     blocks: [{ mode: 'text', value: tall }, { mode: 'text', value: 'Healthy right' }] });
+  await expect(checks).toHaveAccessibleDescription('Content extends beyond the text area');
   await checks.click();
   await expect(detail).toContainText('Content extends beyond the text area');
+  await expect(detail).toContainText('A block cannot span pages.');
   await expect(detail).toContainText(/Page 2 · Left column · sections\/layout\.tex:\d+/);
   await expect(detail).not.toContainText(splitNote);
   await detail.getByRole('button', { name: 'Show on PDF', exact: true }).click();
@@ -11121,6 +11216,11 @@ test('separates a block exceeding the text area from two rows on separate PDF pa
   expect(Math.abs(overhang.y - textArea.y - textArea.height)).toBeLessThan(1);
   await review.getByRole('button', { name: 'Edit block', exact: true }).click();
   await expect(edit.getByRole('textbox', { name: 'Block text' })).toHaveValue(tall);
+  await fillLayoutBlock(edit, 'Right column', '\\begin{table*}X\\end{table*}', 'LaTeX');
+  await expect(edit.getByRole('alert')).toContainText('Right column · table*');
+  await expect(edit.getByRole('button', { name: 'Apply layout and compile' })).toBeDisabled();
+  await edit.getByRole('textbox', { name: 'Block LaTeX source' }).fill('Healthy right');
+  await edit.getByRole('button', { name: 'Left column', exact: true }).click();
   await edit.getByRole('textbox', { name: 'Block text' }).fill('Measured row 1\nMeasured row 2');
   await edit.getByRole('button', { name: 'Apply layout and compile' }).click();
   await waitForCompile(page);
@@ -15335,7 +15435,7 @@ test('loads LuaLaTeX on demand and edits and reopens a native indexed project of
   await field.fill('Reviewed  calibration\nSecond line.');
   await field.press('Control+Enter');
   await expect(source(page)).toHaveAttribute('aria-label', chapter);
-  await expect(source(page)).toContainText('Reviewed\\ {}\\ {}calibration\\newline{}Second line.\\index{Calibration}');
+  await expect(source(page)).toContainText('Reviewed calibration\\newline{}Second line.\\index{Calibration}');
   await expect(layer()).toContainText('Second line.');
   await source(page).press('Control+z');
   await expect(layer()).toContainText('Stable calibration phrase.');
@@ -15405,7 +15505,7 @@ test('builds a Unicode LuaLaTeX manuscript with Biber and recovers a nested Lua 
   await field.fill('中文  标定\n第二行。');
   await field.press('Control+Enter');
   await expect(source(page)).toHaveAttribute('aria-label', 'parts/notes.tex');
-  await expect(source(page)).toContainText('中文\\ {}\\ {}标定\\newline{}第二行。');
+  await expect(source(page)).toContainText('中文 标定\\newline{}第二行。');
   await waitForCompile(page);
   await expect.poll(async () => (await layer().textContent()).normalize('NFKC')).toContain('第二行。');
   await saveIndexEvidence(evidence, 'unicode-lua-edited.pdf',
@@ -15594,6 +15694,7 @@ test('keeps a previous alternate PDF and refreshes its source locations after a 
     const before = await binaryDownload(page, () => dialog.getByRole('button', { name: 'Download trial PDF', exact: true }).click());
     await source(peer).fill('\\peertrialerror\n');
     await expect(dialog.getByRole('status').filter({ hasText: 'Project files changed' })).toBeVisible();
+    await expect(dialog.getByRole('status').filter({ hasText: 'Trial compile complete' })).toHaveCount(0);
     await expect(dialog.getByRole('button', { name: 'Select trial PDF text to locate source', exact: true })).toBeDisabled();
     await compileTrial.click();
     await expect(dialog.getByRole('status').filter({ hasText: 'Trial compile failed' })).toContainText(alternateAppendix, { timeout: 85_000 });
@@ -15604,6 +15705,7 @@ test('keeps a previous alternate PDF and refreshes its source locations after a 
     expect(await readFile(await retained.path())).toEqual(before);
     await source(peer).fill(alternateText.replace(alternateSentence, 'The revised measurement is stable.'));
     await expect(dialog.getByRole('status').filter({ hasText: 'Project files changed' })).toBeVisible();
+    await expect(dialog.getByRole('status').filter({ hasText: 'Trial compile failed' })).toHaveCount(0);
     await compileTrial.click();
     await waitForTrial(dialog, alternateAppendix);
     await dialog.getByRole('button', { name: 'Trial PDF next page', exact: true }).click();

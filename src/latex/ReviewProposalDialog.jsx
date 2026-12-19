@@ -199,6 +199,7 @@ function Confirmation({ plan, busy, error, labels, focus, back, apply, edit, rev
   const { t, formatNumber } = useLanguage();
   const trial = useReviewTrial(plan, trialCompile, currentBuild, trialProof);
   const proof = trial.review?.trial;
+  const failedTrial = Boolean(trial.error || proof && !proof.result);
   const restarted = useRef(false);
   useEffect(() => {
     if (!recompile || compileTask || restarted.current || !trial.typesetting) return;
@@ -251,8 +252,8 @@ function Confirmation({ plan, busy, error, labels, focus, back, apply, edit, rev
     <div className="dialog-actions latex-proposal-confirm-actions">
       <Button onClick={back} disabled={busy}>{t('返回选择', 'Back to choices')}</Button>
       <Button onClick={() => apply(trial.review)} disabled={busy || trial.pending || requireTrial && !proof?.result ||
-        recompile && trial.typesetting && !proof} variant={proof && !proof.result ? undefined : 'primary'}>
-        {busy ? t('正在应用…', 'Applying…') : !requireTrial && proof && !proof.result
+        recompile && trial.typesetting && !proof} variant={failedTrial ? undefined : 'primary'}>
+        {busy ? t('正在应用…', 'Applying…') : !requireTrial && failedTrial
           ? t('以未编译的草稿应用', 'Apply as uncompiled draft') : t('确认应用', 'Confirm apply')}</Button>
     </div>
   </div>;

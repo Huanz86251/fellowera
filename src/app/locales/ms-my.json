@@ -5580,7 +5580,7 @@
     "Symbols and patterns": "Simbol dan templat",
     "Search symbols and patterns": "Cari simbol dan templat",
     "Number the equation": "Beri nombor pada persamaan",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "Enter mengekalkan pemisah baris. Baris kosong memulakan perenggan baharu. Teks biasa ditukar kepada LaTeX.",
+    "Enter for a paragraph, Shift+Enter for a line break": "Enter untuk perenggan baharu, Shift+Enter untuk baris baharu",
     "Trial-compiling the formula…": "Menguji kompilasi formula…",
     "Apply and recompile": "Guna dan kompil semula",
     "Apply this change if the extra ": "Guna perubahan ini jika entri tambahan ",

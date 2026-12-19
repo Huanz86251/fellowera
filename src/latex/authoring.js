@@ -1,6 +1,7 @@
 import { wordApostrophes } from '../shared/case-offset.js';
 import { bookFormat } from '../spreadsheet/format.js';
 import { bibliographyKeys } from './bibtexEntries.js';
+import { mathCatalogue } from './mathPalette.js';
 import { tableRowLimit, longtableRowLimit, tableColumnLimit } from './tableLimits.js';
 import { escapeText, texEscape, texTextEscapes, literalSource, sourceCommands, sourceLines, splitsSurrogatePair, stripComment, texGroup } from './sourceSyntax.js';
 
@@ -20,23 +21,53 @@ const explicitSpace = '\\ {}';
 const explicitBreak = '\\newline{}';
 decodeTokens.set(explicitSpace, ' ');
 decodeTokens.set(explicitBreak, '\n');
-const encodedToken = /\\(?:text(?:backslash|asciitilde|asciicircum|bar|less|greater)\{\}|newline\{\}| \{\}|[{}#$%&_])/g;
+decodeTokens.set('\\leavevmode' + explicitBreak, '\n');
+decodeTokens.set('``', '“');
+decodeTokens.set("''", '”');
+const encodedToken = /\\(?:text(?:backslash|asciitilde|asciicircum|bar|less|greater)\{\}|(?:leavevmode\\)?newline\{\}| \{\}|[{}#$%&_])/g;
+// The paired quotes occupy two source positions but just one printed glyph.
+// Keep them out of the repeated formattingGroup pattern (overlapping tokens).
+const printedToken = new RegExp(encodedToken.source + "|``|''", 'g');
 const imageFormats = /\.(?:png|jpe?g|pdf)$/i;
 const tableEnvironments = /\\(begin|end)\{(tabular\*?|tabularx|longtable|array)\}/g;
 export const isImageAsset = (name) => imageFormats.test(name);
 export const isTableAsset = (name) => ['xlsx', 'csv', 'tsv'].includes(bookFormat(name));
 
+// A clipboard run can end inside a quotation (e.g. before a bold word).
+// Keep the direction across runs, without changing a measurement like 5".
+export function proseQuotes(text, context = {}) {
+  const result = text.replace(/"/g, (_, at) => {
+    const before = text[at - 1] ?? context.previous ?? '';
+    if (!context.open && /[0-9]/.test(before)) return '"';
+    const opening = !context.open && (!before || /[\s\p{Ps}\p{Pi}:;=—–，。！？：；]/u.test(before)
+      || /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(before) && /[^\s\p{P}]/u.test(text[at + 1] ?? ''));
+    context.open = opening;
+    return opening ? '“' : '”';
+  });
+  if (text) context.previous = text.at(-1);
+  return result;
+}
+
+export function texQuotes(text) {
+  return text.replaceAll('“', '``').replaceAll('”', "''");
+}
+
 function encodeLiteral(target, text) {
   const lines = text.replace(/\r\n?/g, '\n').replaceAll('\t', '  ').split('\n');
-  if (target.kind === 'heading' && lines.length > 1) throw new Error('Apply line breaks in this heading from the source editor.');
   const escaped = lines.map((line) => escapeText(line).replace(/^ +| {2,}| +$/g, (spaces) => explicitSpace.repeat(spaces.length)));
-  return target.kind === 'cell' && escaped.length > 1
-    ? '\\shortstack[l]{' + escaped.join('\\\\') + '}' : escaped.join(explicitBreak);
+  if (target.kind === 'cell' && escaped.length > 1) return '\\shortstack[l]{' + escaped.join('\\\\') + '}';
+  // Shift+Enter at the beginning must start horizontal mode before \newline.
+  const prefix = escaped.length > 1 && !escaped[0] ? '\\leavevmode' : '';
+  return prefix + escaped.join(explicitBreak);
+}
+
+function encodeRun(target, text) {
+  const raw = encodeLiteral(target, text);
+  return target.style ? formatPrintedTarget({ ...target, raw }, target.style) : raw;
 }
 
 export function literalReplacement(target, text) {
-  const raw = encodeLiteral(target, text);
-  return target.style ? formatPrintedTarget({ ...target, raw }, target.style) : raw;
+  return formattedReplacement(target, text, target.style);
 }
 
 export function toggleInlineStyle(style = defaultInlineStyle, key) {
@@ -60,8 +91,35 @@ export function formatPrintedTarget(target, style) {
 export function formattedReplacement(target, text, style, start = 0, end = text.length) {
   if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start || end > text.length ||
       splitsSurrogatePair(text, start) || splitsSurrogatePair(text, end)) throw new RangeError('Invalid text selection.');
+  if ((target.kind === 'paragraph' && !target.tableCell) || target.kind === 'heading') {
+    // Normalise before splitting styles so a selection crossing two spaces
+    // or a quote still applies to the intended characters.
+    const normal = value => value.replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ');
+    const whole = start === end || start === 0 && end === text.length;
+    if (!whole) {
+      start = normal(text.slice(0, start)).length;
+      end = normal(text.slice(0, end)).length;
+    }
+    text = proseQuotes(normal(text));
+    if (target.kind === 'heading' && text.includes('\n')) throw new Error('Apply line breaks in this heading from the source editor.');
+    if (whole) { start = 0; end = text.length; }
+    // Keep font declarations local to each paragraph. A single newline
+    // remains an explicit line break, including in older saved drafts.
+    let cursor = 0;
+    return text.split(/(\n(?: ?\n)+)/).map((part, index) => {
+      const a = Math.max(start - cursor, 0), b = Math.min(end - cursor, part.length);
+      cursor += part.length;
+      if (index % 2) return '\n\n';
+      if (!part) return '';
+      return texQuotes(a < b ? formatRun(target, part, style, a, b) : encodeRun(target, part));
+    }).join('');
+  }
+  return formatRun(target, text, style, start, end);
+}
+
+function formatRun(target, text, style, start, end) {
   const styled = { ...target, style };
-  if (start === end || (start === 0 && end === text.length)) return literalReplacement(styled, text);
+  if (start === end || (start === 0 && end === text.length)) return encodeRun(styled, text);
   if (target.kind === 'cell' && /[\r\n]/.test(text)) {
     // A table cell must retain one shortstack, even when the style spans rows.
     const lines = text.split(/\r\n?|\n/);
@@ -70,7 +128,7 @@ export function formattedReplacement(target, text, style, start = 0, end = text.
       const a = Math.max(start - offset, 0), b = Math.min(end - offset, line.length);
       offset += line.length;
       offset += text.startsWith('\r\n', offset) ? 2 : 1;
-      return a < b ? formattedReplacement(target, line, style, a, b) : literalReplacement(target, line);
+      return a < b ? formatRun(target, line, style, a, b) : encodeRun(target, line);
     });
     return '\\shortstack[l]{' + rows.join('\\\\') + '}';
   }
@@ -82,14 +140,18 @@ export function formattedReplacement(target, text, style, start = 0, end = text.
     const left = separator(from) ? ' ' : '';
     const right = to - from > left.length && separator(to - 1) ? ' ' : '';
     const body = text.slice(from + left.length, to - right.length);
-    return left + (body ? literalReplacement(run, body) : '') + right;
+    return left + (body ? encodeRun(run, body) : '') + right;
   };
   return part(0, start, target) + part(start, end, styled) + part(end, text.length, target);
 }
 
-export function plainText(source) {
+function decodedText(source, tokens) {
   if (!source || /[\\{}$%^&#_~]/.test(source.replace(encodedToken, ''))) return null;
-  return source.replace(encodedToken, (token) => decodeTokens.get(token));
+  return source.replace(tokens, (token) => decodeTokens.get(token));
+}
+
+export function plainText(source) {
+  return decodedText(source, printedToken);
 }
 
 function redefinesHfill([path, text]) {
@@ -354,8 +416,8 @@ export function nearbySource(items) {
 
 export function cellText(raw) {
   const stack = /^\\shortstack\[l\]\{(.*)\}$/.exec(raw);
-  if (!stack) return plainText(raw);
-  const lines = stack[1].split(/\\\\/).map((line) => line ? plainText(line) : '');
+  if (!stack) return decodedText(raw, encodedToken);
+  const lines = stack[1].split(/\\\\/).map((line) => line ? decodedText(line, encodedToken) : '');
   return lines.includes(null) ? null : lines.join('\n');
 }
 
@@ -366,39 +428,115 @@ const visibleReferences = new Map([
   ['pageref', /^\d+/u], ['eqref', /^\(\d+(?:\.\d+)*\)/u],
 ]);
 
-function protectedProseParts(row) {
-  if (row.code.length > 12_000) return null;
+const proseMarks = new Map([
+  ['--', '–'], ['---', '—'], ['\x60\x60', '“'], ["''", '”'], ['~', ''], ['\\ ', ''],
+  ['\\,', ''], ['\\;', ''], ['\\:', ''], ['\\!', ''], ['\\quad', ''], ['\\qquad', ''],
+  ['\\LaTeX', /^(?:LaTeX|LATEX)/u], ['\\TeX', /^(?:TeX|TEX)/u], ['\\ldots', '...'], ['\\dots', '...'],
+  ['\\textendash', '–'], ['\\textemdash', '—'], ['\\nobreakspace', ''],
+]);
+
+// Match the glyphs inside inline math, never a wildcard spanning unrelated prose.
+// PDF fonts can put a bar before its base or encode a combining accent after it.
+const mathGlyphs = new Map([
+  ...mathCatalogue.filter(({ source }) => /^\\[A-Za-z]+$/u.test(source)).map(({ source, sample }) => [source.slice(1), sample]),
+  ['leq', '≤'], ['geq', '≥'], ['neq', '≠'], ['sqrt', '√'], ['sum', '∑'], ['int', '∫'],
+]);
+
+function mathKey(source) {
+  if (!source.trim() || source.length > 384 || /[$&%#]/u.test(source)) return null;
+  let depth = 0;
+  for (const ch of source) {
+    if (ch === '{') depth++;
+    if (ch === '}' && --depth < 0) return null;
+  }
+  if (depth) return null;
+  const visible = source.replace(/\\([a-zA-Z]+|.)/gu, (token, name) => {
+    if (/^(?:bar|overline|frac|dfrac|tfrac|mathrm|mathit|mathbf|text|left|right|[,;:! ])$/u.test(name)) return '';
+    return mathGlyphs.get(name) ?? token;
+  });
+  return visible.includes('\\') ? null : literalFlowKey(visible.replace(/[{}_^]/gu, '')).replaceAll('−', '-');
+}
+
+function printedMath(text, start, math) {
+  let key = '', end = start;
+  while (end < text.length && key.length < math.length) {
+    const ch = text[end++];
+    if (!/[\u0304\u0305]/u.test(ch)) key += ch === '−' ? '-' : ch === '·' ? '⋅' : ch;
+  }
+  if (key !== math) return null;
+  while (/[\u0304\u0305]/u.test(text[end])) end++;
+  return text.slice(start, end);
+}
+
+function protectedProseParts(row, line, inheritedStyle) {
+  if (!row.code.trim() || row.code.length > 12_000) return null;
   const parts = [];
-  let from = 0, end = 0;
+  let from = 0;
   function addText(to) {
     const raw = row.code.slice(from, to), value = raw.trim();
     if (!value) return true;
     const text = plainText(value);
     if (text === null) return false;
     const start = row.start + from + raw.indexOf(value);
-    parts.push({ key: literalFlowKey(text), literal: { from: start, to: start + value.length, text } });
+    parts.push({ key: literalFlowKey(text), literal: { line, from: start, to: start + value.length, text } });
     return true;
   }
-  for (const command of sourceCommands(row.code)) {
-    if (command.from < end) continue;
-    flowEscapes.lastIndex = command.from;
-    if (flowEscapes.exec(row.code)) { end = flowEscapes.lastIndex; continue; }
-    const pattern = visibleReferences.get(command.name);
-    const wrapper = textWrappers.has(command.name), label = command.name === 'label';
-    if (!pattern && !wrapper && !label || parts.length >= 24) return null;
-    const group = texGroup(row.code, command.to);
-    if (!group || !addText(command.from)) return null;
-    if (wrapper) {
-      const text = plainText(group.text);
-      if (!text?.trim()) return null;
-      parts.push({ key: literalFlowKey(text) });
+  const tokens = /\\([a-zA-Z@]+|.)|\$|~|\{(?=\\)|---?|\x60\x60|''/gu;
+  for (let token; (token = tokens.exec(row.code));) {
+    if (parts.length >= 96) return null;
+    const [raw, name] = token;
+    flowEscapes.lastIndex = token.index;
+    // Keep escaped user characters within the editable range.
+    if (name && flowEscapes.exec(row.code)) { tokens.lastIndex = flowEscapes.lastIndex; continue; }
+    if (!addText(token.index)) return null;
+    if (raw === '{') {
+      // A previous PDF edit may have formatted only part of this sentence.
+      // Reuse the same font parser as ordinary styling to keep it editable.
+      const group = texGroup(row.code, token.index);
+      if (!group) return null;
+      const runs = styleRuns(row.code.slice(token.index, group.to), row.start + token.index, inheritedStyle);
+      if (!runs?.length || runs.length + parts.length > 96) return null;
+      for (const { raw, from, style, inheritedStyle, groupFrom, groupTo } of runs) {
+        const text = plainText(raw);
+        if (!text) return null;
+        parts.push({ key: literalFlowKey(text), literal: {
+          line, raw, text, style, inheritedStyle, from: groupFrom ?? from, to: groupTo ?? from + raw.length,
+        } });
+      }
+      tokens.lastIndex = group.to;
+    } else if (raw === '$' || name === '(') {
+      const close = raw === '$' ? '$' : '\\)';
+      const end = row.code.indexOf(close, tokens.lastIndex);
+      if (end < 0) return null;
+      const math = mathKey(row.code.slice(tokens.lastIndex, end));
+      if (!math) return null;
+      parts.push({ math });
+      tokens.lastIndex = end + close.length;
+    } else if (proseMarks.has(raw)) {
+      const key = proseMarks.get(raw);
+      if (key) parts.push(key instanceof RegExp ? { pattern: key } : { key });
+      if (name && row.code.startsWith('{}', tokens.lastIndex)) tokens.lastIndex += 2;
     } else {
-      if (!/^[\p{L}\p{N}:._/-]+(?:\s*,\s*[\p{L}\p{N}:._/-]+)*$/u.test(group.text.trim())) return null;
-      if (pattern) parts.push({ pattern });
+      const pattern = visibleReferences.get(name);
+      const wrapper = textWrappers.has(name);
+      if (!pattern && !wrapper && !['label', 'footnote', 'thanks'].includes(name)) return null;
+      const group = texGroup(row.code, tokens.lastIndex);
+      if (!group) return null;
+      if (wrapper) {
+        const text = plainText(group.text);
+        if (!text?.trim()) return null;
+        parts.push({ key: literalFlowKey(text) });
+      } else if (name === 'footnote' || name === 'thanks') {
+        parts.push({ pattern: /^(?:\d+|[*†‡§¶∗])/u });
+      } else {
+        if (!/^[\p{L}\p{N}:._/-]+(?:\s*,\s*[\p{L}\p{N}:._/-]+)*$/u.test(group.text.trim())) return null;
+        if (pattern) parts.push({ pattern });
+      }
+      tokens.lastIndex = group.to;
     }
-    from = end = group.to;
+    from = tokens.lastIndex;
   }
-  return from && addText(row.code.length) && parts.some(({ literal }) => literal) ? parts : null;
+  return addText(row.code.length) && parts.length ? parts : null;
 }
 
 function printedProse(flow, visible) {
@@ -416,18 +554,48 @@ function printedProse(flow, visible) {
     keys.push(key);
     boundaries.add(start);
   }
-  return { text: keys.join(''), boundaries, point };
+  // A caret just after a separator belongs to the next word. Remember
+  // that side before dropping PDF inter-item spacing from the proof.
+  const right = flow.offset === 0 || /\s/u.test(visible[flow.offset - 1]);
+  const left = flow.offset === visible.length || /\s/u.test(visible[flow.offset]);
+  return { text: keys.join(''), boundaries, point, right, left };
 }
 
-function printedProseLiteral(parts, { text, boundaries, point }) {
+// Only discard a discretionary hyphen between PDF items if the next
+// source letter continues the same word. An authored hyphen matches first.
+function matchProseWord(text, start, key, boundaries, point) {
+  if (text.startsWith(key, start)) return { end: start + key.length, printOffset: point - start };
+  if (text[start] !== key[0] || !text.slice(start, start + key.length).includes('-')) return null;
+  let at = start, printOffset = point - start;
+  for (let i = 0; i < key.length; ++i) {
+    if (i && text[at] === '-' && key[i] !== '-' && boundaries.has(at + 1) &&
+        /\p{L}/u.test(key[i - 1]) && /\p{L}/u.test(key[i])) {
+      if (at < point) printOffset--;
+      at++;
+    }
+    if (text[at++] !== key[i]) return null;
+  }
+  return { end: at, printOffset };
+}
+
+function printedProseLiteral(parts, { text, boundaries, point, right, left }) {
   let located, count = 0;
   for (const from of boundaries) {
     let at = from, target;
-    for (const { key, literal, pattern } of parts) {
-      const part = pattern ? pattern.exec(text.slice(at, at + 96))?.[0] : text.startsWith(key, at) ? key : undefined;
-      if (part === undefined) { at = -1; break; }
-      if (literal && point > at && point < at + part.length) target = { ...literal, printOffset: point - at };
-      at += part.length;
+    for (const { key, literal, pattern, math } of parts) {
+      if (key !== undefined) {
+        const hit = matchProseWord(text, at, key, boundaries, point);
+        if (!hit) { at = -1; break; }
+        if (literal && (point > at || point === at && right) &&
+            (point < hit.end || point === hit.end && left)) {
+          target = { ...literal, printOffset: hit.printOffset };
+        }
+        at = hit.end;
+      } else {
+        const part = math ? printedMath(text, at, math) : pattern.exec(text.slice(at, at + 96))?.[0];
+        if (!part) { at = -1; break; }
+        at += part.length;
+      }
     }
     if (at <= from || !boundaries.has(at)) continue;
     if (++count > 1) return null;
@@ -436,11 +604,11 @@ function printedProseLiteral(parts, { text, boundaries, point }) {
   return located;
 }
 
-function proseCaret(text, offset) {
+function proseCaret(text, offset, right) {
   let at = 0;
   for (const word of text.matchAll(/\S+/gu)) {
     const key = literalFlowKey(word[0]);
-    if (offset <= at + key.length) {
+    if (offset < at + key.length || offset === at + key.length && (!right || word.index + word[0].length === text.length)) {
       const raw = equivalentCaret(word[0], key, offset - at, key);
       return raw === null ? null : word.index + raw;
     }
@@ -463,6 +631,32 @@ function completeVisualWord(source, target, printed, offset) {
     caret: caret === null ? null : before.length + caret };
 }
 
+// A PDF text item can straddle multiple source lines. Verify the complete
+// paragraph, but give the editor just one literal on its original source line.
+// Submissions must not consume a newline, a comment, or any protected token.
+function paragraphProofs(rows, line, range) {
+  if (range) {
+    const parts = protectedProseParts({ code: range.raw, start: range.from }, line, range.inheritedStyle);
+    if (!parts) return [];
+    return range.numbered ? [parts, [{ pattern: /^\d+(?:\.\d+)*\.?/u }, ...parts]] : [parts];
+  }
+  const center = protectedProseParts(rows[line - 1], line);
+  if (!center) return [];
+  const paragraph = [...center];
+  let length = rows[line - 1].code.length;
+  for (const step of [-1, 1]) {
+    for (let i = line + step; Math.abs(i - line) <= 12; i += step) {
+      const row = rows[i - 1];
+      if (!row || (length += row.code.length) > 12_000) break;
+      const parts = protectedProseParts(row, i);
+      if (!parts || paragraph.length + parts.length > 128) break;
+      if (step === -1) paragraph.unshift(...parts);
+      else paragraph.push(...parts);
+    }
+  }
+  return paragraph.length > center.length ? [paragraph, center] : [center];
+}
+
 export function visualTarget(files, candidates, visibleText, { printedFlow, offset } = {}) {
   const visible = printedLineKey(visibleText);
   if (!visible) return null;
@@ -477,12 +671,15 @@ export function visualTarget(files, candidates, visibleText, { printedFlow, offs
     const rows = parsed.get(position.path);
     const line = mappedTextLine(rows, position.line);
     if (!line || !safeTextContext(rows, line)) continue;
-    const row = rows[line - 1];
-    if (printedFlow && row.code.includes('\\')) {
-      const parts = protectedProseParts(row);
-      if (parts) protectedRows.set(position.path + ':' + line, { position, line, row, parts });
+    const ranges = visualRanges(source, line, rows);
+    if (printedFlow && !ranges.some(({ kind }) => kind === 'cell')) {
+      const headings = ranges.filter(({ kind }) => kind === 'heading');
+      for (const range of headings.length ? headings : [null]) {
+        const mapped = range?.line ?? line;
+        protectedRows.set(position.path + ':' + mapped, { position, rows, line: mapped, range });
+      }
     }
-    for (const range of visualRanges(source, line, rows)) {
+    for (const range of ranges) {
       const { raw, from: start, kind, headingType, inheritedStyle } = range;
       const value = raw.trim();
       const displayed = kind === 'cell' ? cellText(value) : plainText(value);
@@ -501,21 +698,39 @@ export function visualTarget(files, candidates, visibleText, { printedFlow, offs
   }
   if (matches.size + wraps.size > 1) return null;
   const exact = matches.values().next().value ?? wraps.values().next().value;
-  if (exact) return exact;
+  if (exact) {
+    // A single PDF item cannot establish which identical standalone
+    // paragraph it came from, even if SyncTeX supplied only one location.
+    if (printedFlow && exact.kind === 'paragraph') {
+      const rows = parsed.get(exact.path);
+      const row = rows[exact.line - 1];
+      const value = row.code.trim();
+      if (rows.some(other => other !== row && other.code.trim() === value)) return null;
+    }
+    return exact;
+  }
   const plain = visualStyleTarget(files, candidates, candidates, visibleText, { renderedApostrophe: true });
   if (plain) return printedFlow ? completeVisualWord(files[plain.path], plain, visibleText, offset) : plain;
   const proof = protectedRows.size && printedProse(printedFlow(), visibleText);
   if (!proof) return null;
   let verified;
-  for (const { position, line, row, parts } of protectedRows.values()) {
-    const found = printedProseLiteral(parts, proof);
-    if (!found) continue;
-    const context = sourceScope(literalSource(files[position.path]), row.start);
-    if (!context || context.braces || context.conditional || context.explicitGroups ||
-        context.environments.some((name) => !textEnvironments.has(name) || /^(?:tabular|longtable|table)/u.test(name))) continue;
-    if (verified) return null;
-    const { printOffset, ...target } = found;
-    verified = { ...position, ...target, line, kind: 'paragraph', caret: proseCaret(target.text, printOffset) };
+  for (const { position, rows, line, range } of protectedRows.values()) {
+    for (const parts of paragraphProofs(rows, line, range)) {
+      const found = printedProseLiteral(parts, proof);
+      if (!found) continue;
+      const { printOffset, ...target } = found;
+      const source = files[position.path];
+      const row = rows[target.line - 1];
+      const context = sourceScope(literalSource(source), row.start);
+      if (!context || context.braces || context.conditional || context.explicitGroups ||
+          context.environments.some((name) => !textEnvironments.has(name) || /^(?:tabular|longtable|table)/u.test(name))) continue;
+      if (verified && (verified.path !== position.path || verified.from !== target.from || verified.to !== target.to)) return null;
+      const caret = proseCaret(target.text, printOffset, proof.right);
+      if (caret === null) return null;
+      verified = { ...position, kind: range?.kind ?? 'paragraph', caret,
+        ...(range && { headingType: range.headingType, style: range.inheritedStyle, inheritedStyle: range.inheritedStyle,
+          raw: source.slice(target.from, target.to) }), ...target };
+    }
   }
   return verified ?? null;
 }
@@ -547,7 +762,7 @@ export function pdfFontFamilies(text, source, files = {}) {
 
 const fontCommands = String.raw`\\(?:rmfamily|sffamily|ttfamily|bfseries|mdseries|itshape|upshape|fontsize\{[.\d]+pt\}\{[.\d]+pt\}\\selectfont)`;
 const formattingGroup = new RegExp(String.raw`\{((?:` + fontCommands + String.raw`)+) ((?:` + encodedToken.source + String.raw`|[^\\{}$%^&#_~])*)\}`, 'g');
-const literalTokens = new RegExp(encodedToken.source + '|[\\s\\S]', 'gu');
+const literalTokens = new RegExp(printedToken.source + '|[\\s\\S]', 'gu');
 const sectionNumber = /^\s*\d+(?:\.\d+)*\.?\s+/u;
 const namedSize = /\\(?:tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)\b/;
 const titleFont = new RegExp('^(?:' + fontCommands + '|' + namedSize.source + ')(?![A-Za-z@])');
@@ -913,7 +1128,7 @@ export function tableColumns(columns, fit, grid, alignment, proportions) {
 
 function tableCells(row, fit) {
   const kind = fit ? 'paragraph' : 'cell';
-  return row.map((text) => literalReplacement({ kind }, text));
+  return row.map((text) => literalReplacement({ kind, tableCell: true }, text));
 }
 
 export function preparedTableRow(cells) {

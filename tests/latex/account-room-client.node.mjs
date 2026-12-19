@@ -3645,3 +3645,46 @@ test('a legacy checkpoint peer synchronizes and manually saves an explicitly joi
   assert.deepEqual(saver.getState(), { status: 'saved', revision: 2 });
   assert.deepEqual(captured, snapshot(fresh));
 });
+
+test('two room clients send only a reviewed replacement, never the intermediate splice', { timeout: 20_000 }, async t => {
+  const { roomSourceConflicts } = await import('../../src/latex/roomSourceConflict.js');
+  const { approveRoomText } = await import('../../src/latex/roomTextConflict.js');
+  const service = await fixture(t, { checkpoint: historyCheckpoint });
+  const room = service.document();
+  const live = service.connect(room);
+  await live.ready;
+  await checkpointReady(live, t.signal);
+  const detached = service.document();
+  const connection = service.connect(detached, undefined, { namedAccount: true });
+  await connection.ready;
+  await checkpointReady(connection, t.signal);
+  connection.close();
+  const draft = projectMaps(detached).files.get('article.tex');
+  const peer = projectMaps(room).files.get('article.tex');
+  const start = draft.toString().indexOf('account');
+  for (const [text, word] of [[draft, 'local'], [peer, 'remote']]) {
+    text.doc.transact(() => {
+      text.delete(start, 7);
+      text.insert(start, word);
+    });
+  }
+  const observed = [];
+  room.on('update', () => observed.push(peer.toString()));
+  const captured = recoveryRecorder(detached);
+  const settings = { ...resumeProof, namedAccount: true, recovery: captured.recovery };
+  const first = service.connect(detached, undefined, settings);
+  await assert.rejects(first.ready, { code: 'room-source-conflict' });
+  assert.deepEqual(observed, []);
+  const notice = roomSourceConflicts(detached).getSnapshot();
+  assert.equal(notice.changes[0].local.text, 'local');
+  assert.equal(notice.changes[0].room.text, 'remote');
+  assert.equal(approveRoomText(detached, notice, ['local']), true);
+  const received = new Promise(resolve => room.once('update', resolve));
+  await service.connect(detached, undefined, settings).ready;
+  await received;
+  assert.deepEqual(observed, [saved.files['article.tex'].replace('account', 'local')]);
+  assert.equal(peer.toString(), draft.toString());
+  assert.equal(captured.saved.length, 1);
+  assert.equal((await captured.saved[0]).before.files['article.tex'], draft.toString());
+  assert.deepEqual(captured.errors, []);
+});

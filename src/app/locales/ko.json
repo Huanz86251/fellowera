@@ -5595,7 +5595,7 @@
     "Symbols and patterns": "기호 및 수식 틀",
     "Search symbols and patterns": "기호와 수식 틀 검색",
     "Number the equation": "수식에 번호 매기기",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "Enter 키로 줄바꿈하고 빈 줄에서 새 문단을 시작합니다. 일반 텍스트는 LaTeX로 변환됩니다.",
+    "Enter for a paragraph, Shift+Enter for a line break": "Enter로 문단 나누기, Shift+Enter로 줄 바꾸기",
     "Trial-compiling the formula…": "수식을 시험 컴파일하는 중…",
     "Apply and recompile": "적용 후 다시 컴파일",
     "Apply this change if the extra ": "색인에 추가 기호 ",

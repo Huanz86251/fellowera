@@ -6203,7 +6203,7 @@
     "Symbols and patterns": "記号とテンプレート",
     "Search symbols and patterns": "記号とテンプレートを検索",
     "Number the equation": "数式に番号を付ける",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "Enter キーで改行し、空行で新しい段落を始めます。プレーンテキストは LaTeX に変換されます。",
+    "Enter for a paragraph, Shift+Enter for a line break": "Enter で段落を分け、Shift+Enter で改行します",
     "Trial-compiling the formula…": "数式を試しにコンパイル中…",
     "Apply and recompile": "適用して再コンパイル",
     "Apply this change if the extra ": "追加の記号",

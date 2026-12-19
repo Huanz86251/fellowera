@@ -135,6 +135,57 @@ async function withRoom(context, info, check) {
   }
 }
 
+test('direct member links retry safe lookups and never load or send an unrelated offline draft', async ({ context }, info) => {
+  await withRoom(context, info, async ({ page: first, state, id }) => {
+    await first.close();
+    const local = await context.newPage();
+    await local.goto(entry);
+    await button(local, 'Keep editing locally').click();
+    await source(local).press('Control+End');
+    await local.keyboard.insertText('% ' + localEdit + '\n');
+    await saved(local);
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      window.exposedDraft = false;
+      new MutationObserver(() => {
+        if (document.querySelector('.latex-room-rejoin') || document.body?.textContent.includes('Keep this local edit until I rejoin.')) {
+          window.exposedDraft = true;
+        }
+      }).observe(document, { childList: true, subtree: true });
+    });
+    let unavailable = 2;
+    let reads = 0;
+    await page.route('**/api/latex/projects/' + projectId, route => {
+      reads++;
+      if (unavailable-- > 0) return route.fulfill({ status: 503, json: { error: 'unavailable' } });
+      return route.fallback();
+    });
+    await page.goto(entry + '&view=shared&project=' + projectId);
+    await expect(page.getByRole('alert')).toHaveText('The account service is temporarily unavailable. Try again.');
+    expect(reads).toBe(2);
+    expect(state.connections).toBe(1);
+    await expect(source(page)).toHaveCount(0);
+    await button(page, 'Retry').click();
+    await expect(room(page)).toHaveAttribute('data-connection', 'synced');
+    await expect(source(page)).toContainText(original);
+    const fresh = await draft(page);
+    expect(fresh).not.toBe(id);
+    await expect.poll(() => marker(page)).toBe(fresh);
+    expect(await page.evaluate(() => window.exposedDraft)).toBe(false);
+    unavailable = 1;
+    await page.reload();
+    await expect(room(page)).toHaveAttribute('data-connection', 'synced');
+    await expect(source(page)).not.toContainText(localEdit);
+    expect(await page.evaluate(() => window.exposedDraft)).toBe(false);
+    expect(await draft(page)).toBe(fresh);
+    expect(reads).toBe(5);
+    expect(state.connections).toBe(3);
+    expect(state.writes).toEqual([]);
+    await expect(source(local)).toContainText(localEdit);
+    expect(await draft(local)).toBe(id);
+  });
+});
+
 test('offers a fresh tab explicit rejoin, keeps local edits through refusal and restores the verified room', async ({ context }, info) => {
   await withRoom(context, info, async ({ page: first, state, id }) => {
     await first.close();
@@ -143,6 +194,8 @@ test('offers a fresh tab explicit rejoin, keeps local edits through refusal and 
     const initialReads = state.reads;
     await page.goto(entry);
     await expect(rejoin).toBeVisible({ timeout: 10_000 });
+    const timestamp = await page.evaluate(key => localStorage.getItem('strata.latex.modified.v1/' + key), id);
+    await expect(page.locator('.latex-room-rejoin time')).toHaveAttribute('datetime', new Date(Number(timestamp)).toISOString());
     await expect(button(page, 'Share project')).toHaveCount(0);
     await expect(source(page)).toContainText('Saved before closing');
     expect(await draft(page)).toBe(id);

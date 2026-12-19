@@ -5565,7 +5565,7 @@
     "Symbols and patterns": "Ký hiệu và mẫu",
     "Search symbols and patterns": "Tìm ký hiệu và mẫu",
     "Number the equation": "Đánh số phương trình",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "Phím Enter xuống dòng. Một dòng trống bắt đầu đoạn mới. Văn bản thuần được chuyển thành LaTeX.",
+    "Enter for a paragraph, Shift+Enter for a line break": "Enter để bắt đầu đoạn mới, Shift+Enter để xuống dòng",
     "Trial-compiling the formula…": "Đang biên dịch thử công thức…",
     "Apply and recompile": "Áp dụng và biên dịch lại",
     "Apply this change if the extra ": "Áp dụng thay đổi này nếu cần hiển thị ký tự thừa ",

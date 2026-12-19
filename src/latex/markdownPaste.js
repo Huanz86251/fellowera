@@ -215,7 +215,7 @@ function blocks(node, state, depth = 0) {
       state.formatted = true;
       const code = child.getChildren('CodeText').map((text) => raw(text, state)).join('\n');
       clipboardWords(code, state);
-      result.push({ kind: 'native', source: '\\begin{quote}\\ttfamily\n' + literalReplacement({ kind: 'paragraph' }, code) + '\n\\end{quote}' });
+      result.push({ kind: 'native', source: '\\begin{quote}\\ttfamily\n' + literalReplacement({ kind: 'code' }, code) + '\n\\end{quote}' });
     } else if (!['QuoteMark', 'ListMark', 'LinkReference'].includes(child.name)) {
       // Keep unsupported blocks as visible literal text.
       result.push({ kind: 'paragraph', source: literalReplacement({ kind: 'paragraph' }, raw(child, state)) });

@@ -4,6 +4,7 @@ import { watchWorkspaceAccountChanges } from '../app/workspaceAccount.js';
 import { exportIndexArchive } from './archive.js';
 import { downloadBlob } from '../shared/io.js';
 import { isPrivateAssetReference } from './privateAssetReference.js';
+import { approveRoomText, takeRoomApproval } from './roomTextConflict.js';
 import { roomSourceConflicts } from './roomSourceConflict.js';
 import { Button, Dialog } from '../shared/ui.jsx';
 import './room-merge-review.css';
@@ -211,13 +212,55 @@ function ConflictingFiles({ files, dismiss }) {
   </Dialog>;
 }
 
-export function RoomMergeReview({ room, doc, ...props }) {
+function ConflictingText({ doc, review, dismiss, rejoin }) {
+  const { t, formatNumber } = useLanguage();
+  const [choices, setChoices] = useState([]);
+  const labels = { local: t('本机', 'Local'), room: t('房间', 'Room') };
+  function apply() {
+    if (!approveRoomText(doc, review, choices)) return;
+    const discardApproval = () => takeRoomApproval(doc);
+    if (rejoin({ discardApproval })) dismiss();
+    else discardApproval();
+  }
+  return <Dialog wide title={t('有房间更新待核对', 'Room changes to review')} dismiss={dismiss} className="latex-merge-dialog">
+    <p>{t('已暂停重连。以下文件的两个版本无法自动合并。本机稿和房间稿都保留了原文。',
+      'Rejoining stopped because these file versions could not be merged. Both drafts are unchanged.')}</p>
+    <ol className="latex-merge-rows">
+      {review.changes.map((change, index) => <li className="merge-choice" key={index}>
+        <fieldset>
+          <legend><bdi>{change.path}</bdi> · {t('如何处理这处冲突', 'Resolve this conflict')}</legend>
+          {Object.entries(labels).map(([side, label]) => {
+            const { line, before, text, after } = change[side];
+            return <label key={side}>
+              <input type="radio" name={'room-change-' + index} checked={choices[index] === side} onChange={() =>
+                setChoices(previous => Object.assign([...previous], { [index]: side }))} />
+              <span><strong>{label}</strong> {t('第 {line} 行', 'Line {line}', { line: formatNumber(line) })}
+                <code dir="auto">{before}<mark>{text || t('已删除', 'Deleted')}</mark>{after}</code>
+              </span>
+            </label>;
+          })}
+        </fieldset>
+      </li>)}
+    </ol>
+    <p className="muted">{t('这份本机稿尚未连接云端。回到协作后，其他成员就能看到你的本机修改。',
+      'This draft is disconnected. Rejoining will share your local changes with collaborators.')}</p>
+    <div className="dialog-actions">
+      <Button onClick={dismiss}>{t('只在本机写', 'Keep editing locally')}</Button>
+      <Button variant="primary" onClick={apply} disabled={!review.changes.every((_, index) => choices[index])}>
+        {t('回到协作', 'Rejoin live room')}
+      </Button>
+    </div>
+  </Dialog>;
+}
+
+export function RoomMergeReview({ room, doc, rejoin, ...props }) {
   const merge = room?.connection.merge;
   const notices = roomSourceConflicts(doc);
   const files = useSyncExternalStore(notices.subscribe, notices.getSnapshot);
   useEffect(() => {
     if (files) return watchWorkspaceAccountChanges(notices.dismiss);
   }, [files, notices]);
+  if (files?.changes && !props.disabled) return <ConflictingText doc={doc} review={files} dismiss={notices.dismiss} rejoin={rejoin} />;
   if (files && !props.disabled) return <ConflictingFiles files={files} dismiss={notices.dismiss} />;
   return merge ? <Review merge={merge} {...props} /> : null;
 }

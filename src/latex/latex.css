@@ -2208,6 +2208,7 @@ dialog.latex-report-dialog { width: min(552px, calc(100% - 28px)); }
 .latex-column-map span { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .latex-column-editor { display: grid; gap: 6px; min-width: 0; }
 .latex-column-editor-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; }
+.latex-column-editor-heading .button { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
 .latex-column-editor textarea { width: 100%; min-width: 0; }
 .latex-column-dialog .dialog-heading .icon-button { width: 44px; min-height: 44px; }
 .latex-column-dialog .button, .latex-column-dialog .segmented button { min-height: 44px; }
@@ -2914,6 +2915,7 @@ dialog.latex-report-dialog { width: min(552px, calc(100% - 28px)); }
 }
 .latex-layout-check-strip .latex-layout-check-button:hover { background: var(--hover); }
 .latex-layout-check-strip .latex-layout-check-button[data-overflow=true] { color: var(--latex-warning-ink); }
+.latex-layout-check-strip #latex-layout-height { color: var(--latex-warning-ink); font-size: 12px; overflow-wrap: anywhere; }
 .latex-layout-checks-dialog .dialog-body { display: grid; grid-template-rows: auto minmax(0, 1fr); max-height: calc(90dvh - 2px); }
 .latex-layout-checks-dialog .dialog-heading .icon-button { width: 44px; min-height: 44px; }
 .latex-layout-checks-list {
@@ -2936,6 +2938,8 @@ dialog.latex-report-dialog { width: min(552px, calc(100% - 28px)); }
 }
 .latex-layout-checks-list li[data-overflow=true] { border-inline-start-color: var(--latex-warning-border); }
 .latex-layout-checks-list p { margin: 0; color: var(--muted); }
+.latex-layout-checks-list summary { color: var(--accent); cursor: pointer; }
+.latex-layout-checks-list pre { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .latex-layout-checks-list .latex-layout-check-location { color: var(--muted); font-size: 12px; }
 .latex-layout-check-actions, .latex-layout-review-actions { display: flex; flex-wrap: wrap; gap: 5px; }
 .latex-layout-check-actions .button { min-height: 44px; }

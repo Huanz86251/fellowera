@@ -477,7 +477,7 @@ export function AiTaskProposal({ liveDoc, task, taskStatus, proposalDecidedAt, t
   const [confirmation, setConfirmation] = useState(null);
   const writing = useRef(null);
   const sharing = useRef(null);
-  const completedTrial = useRef(null);
+  const [reportedTrial, setReportedTrial] = useState(null);
   const reopeningRequest = useRef(null);
   const draftStorage = useRef(undefined);
   const targetedConfirmation = useRef(null);
@@ -615,10 +615,12 @@ export function AiTaskProposal({ liveDoc, task, taskStatus, proposalDecidedAt, t
   const blocked = Boolean(read.error) || refreshNeeded || roomChanged || error?.code === 'proposal-base-unavailable' && acceptedChangeIds.length > 0 ||
     selectedConflict || selectedLiveConflict;
   const selectionChanged = canChoose && !pending && autoUnchecked.length > 0;
-  const needsConfirmation = confirmOtherAuthor || decliningAll || selectionChanged;
+  const trial = reportedTrial?.proposal === result?.proposal && reportedTrial?.selectedIds === acceptedChangeIds ? reportedTrial : null;
+  const decisionBlocked = blocked || trial?.pending;
+  const needsConfirmation = confirmOtherAuthor || decliningAll || selectionChanged || trial?.failed;
   const canConfirmDecision = needsConfirmation && canSend && confirmation?.acceptedChangeIds === acceptedChangeIds &&
     confirmation.proposal === result?.proposal && confirmation.revision === result?.currentRevision &&
-    confirmation.roomEpoch === roomEpoch && !pending && !blocked;
+    confirmation.roomEpoch === roomEpoch && confirmation.trial === trial && !pending && !decisionBlocked;
   const decision = result?.decision;
   const receiptThreadIds = new Set();
   if (decision?.snapshotId && !historical && !result.reversal && !pending && !compilationPending &&
@@ -761,13 +763,13 @@ export function AiTaskProposal({ liveDoc, task, taskStatus, proposalDecidedAt, t
   }
 
   async function saveDecision({ confirmed = false, decline = false } = {}) {
-    if (!canSend || read.busy || writing.current || delegateAccessDenied || (!pending && blocked)) return;
+    if (!canSend || read.busy || writing.current || delegateAccessDenied || (!pending && decisionBlocked)) return;
     if (!pending && decliningAll !== decline) return;
     if (!pending && liveDoc && (liveDoc.isDestroyed || result.proposal.changes.some(change =>
       acceptedChangeIds.includes(change.id) && liveProposalConflict(liveDoc, change, result.liveAnchors?.[change.id])))) return;
     if (needsConfirmation && !pending) {
       if (!confirmed) {
-        setConfirmation({ acceptedChangeIds, proposal: result.proposal, revision: result.currentRevision, roomEpoch });
+        setConfirmation({ acceptedChangeIds, proposal: result.proposal, revision: result.currentRevision, roomEpoch, trial });
         focusConfirmation();
         return;
       }
@@ -780,7 +782,6 @@ export function AiTaskProposal({ liveDoc, task, taskStatus, proposalDecidedAt, t
     } };
     const controller = new AbortController();
     const { signal } = controller;
-    const trial = completedTrial.current;
     writing.current = controller;
     updateDraft({ acceptedChangeIds, autoUnchecked, pending: operation });
     setWrite({ busy: true });
@@ -796,10 +797,8 @@ export function AiTaskProposal({ liveDoc, task, taskStatus, proposalDecidedAt, t
       setWrite(null);
       focusReceipt();
       refreshTask();
-      completedTrial.current = null;
       if (!pending && decision.acceptedChangeIds.length) {
-        const matchingTrial = trial?.proposal === result.proposal && trial.selectedIds === acceptedChangeIds &&
-          trial.proposal.baseRevision + 1 === decision.revision;
+        const matchingTrial = trial?.build && trial.proposal.baseRevision + 1 === decision.revision;
         trialCompiler?.previewAccepted?.(decision, matchingTrial ? trial : undefined);
       }
     } catch (error) {
@@ -941,10 +940,10 @@ export function AiTaskProposal({ liveDoc, task, taskStatus, proposalDecidedAt, t
       openChangePdf={canOpenChange && openProposalPdf ? (change, baseRevision) => !writing.current && openProposalPdf(change, baseRevision) : null}
       savedProposalSource={sameProposalBase && !canOpenChange && !historical && savedProposalSource?.revision === currentRevision ? savedProposalSource : null}
       choices={canChoose ? { accepted: acceptedChangeIds, conflicts, liveConflicts, disabled: choicesDisabled, toggle, targetId } : null}>
-      {canTrial && <TrialView key={JSON.stringify([roomEpoch, currentRevision, savedTrial?.digest, result.proposal.round,
+      {canTrial && <TrialView key={JSON.stringify([roomEpoch, currentRevision, Boolean(savedTrial), savedTrial?.digest, trialCompiler.externalPackages, result.proposal.round,
         result.proposal.submittedAt, acceptedChangeIds, result.proposal.changes])}
         proposal={result.proposal} selectedIds={acceptedChangeIds} compiler={trialCompiler} savedTrial={savedTrial}
-        retainBuild={(trial) => { completedTrial.current = trial; }} />}
+        reportTrial={setReportedTrial} />}
       {trialNeedsVerification && <section className="latex-review-proof"
         aria-label={t('试编译所选修改', 'Trial compile selected changes')}>
         <Button disabled>{t('试编译所选修改', 'Compile selected changes')}</Button>
@@ -981,6 +980,7 @@ export function AiTaskProposal({ liveDoc, task, taskStatus, proposalDecidedAt, t
         : t('未选中任何修改。若要重试冲突项，请先将当前稿保存到云端，再刷新提案并重新勾选。',
           'No changes are selected. To retry a conflicting change, save the draft to the cloud, refresh the proposal and select it again.')}</p>
         : error && <p role="alert">{decisionProblem(error, t, rejoined)}</p>}
+      {trial?.failed && <p className="error-text" role="alert">{t('试编译失败', 'Trial compile failed')}</p>}
       {canConfirmDecision && confirmOtherAuthor && <p role="status">
         {t('这项任务由 {author} 发起。决定将记录为由你作出。', '{author} started this task. The decision will be attributed to you.', {
           author: task.actor.displayName || t('另一位成员', 'Another member'),
@@ -996,16 +996,16 @@ export function AiTaskProposal({ liveDoc, task, taskStatus, proposalDecidedAt, t
           : refreshNeeded ? <Button variant="primary" onClick={refresh}>{t('刷新提案', 'Refresh proposal')}</Button>
             : canConfirmDecision ? <>
               <Button key="cancelDecision" ref={confirmationFocus} onClick={() => { setConfirmation(null); focusDecision(); }}>{t('取消', 'Cancel')}</Button>
-              <Button key="confirmDecision" variant={decliningAll ? 'danger' : 'primary'} disabled={read.busy}
+              <Button key="confirmDecision" variant={decliningAll || trial?.failed ? 'danger' : 'primary'} disabled={read.busy}
                 aria-describedby={selectionChanged ? noticeId : undefined} onClick={() => void saveDecision({ confirmed: true, decline: decliningAll })}>
-                {t('确认决定', 'Confirm decision')}
+                {trial?.failed ? t('以未编译的草稿应用', 'Apply as uncompiled draft') : t('确认决定', 'Confirm decision')}
               </Button>
             </>
             : <>
               {decliningAll && <Button ref={decisionFocus} disabled={read.busy || blocked} onClick={() => void saveDecision({ decline: true })}>
                 {t('拒绝所有修改', 'Decline all changes')}
               </Button>}
-              <Button ref={decliningAll ? undefined : decisionFocus} variant="primary" disabled={read.busy || blocked || decliningAll}
+              <Button ref={decliningAll ? undefined : decisionFocus} variant={trial?.failed ? undefined : 'primary'} disabled={read.busy || decisionBlocked || decliningAll}
                 onClick={() => void saveDecision()}>{decisionLabel}</Button>
             </>}
       </div>}

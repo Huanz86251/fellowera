@@ -102,7 +102,7 @@ export function NativeTableDialog({ table, initialIntake, original, project, bin
 
   function setMode(raw) {
     if (!selected) return;
-    if (raw) updateCell(row, selected.column, { mode: 'latex', value: literalReplacement({ kind: selected.kind }, selected.value) });
+    if (raw) updateCell(row, selected.column, { mode: 'latex', value: literalReplacement({ kind: selected.kind, tableCell: true }, selected.value) });
     else updateCell(row, selected.column, { mode: 'text', value: cellText(selected.value) ?? selected.value });
     focusCell();
   }

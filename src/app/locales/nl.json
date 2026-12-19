@@ -5638,7 +5638,7 @@
     "Symbols and patterns": "Symbolen en sjablonen",
     "Search symbols and patterns": "Symbolen en sjablonen zoeken",
     "Number the equation": "Vergelijking nummeren",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "Enter voegt een regeleinde in. Een lege regel begint een nieuwe alinea. Platte tekst wordt omgezet naar LaTeX.",
+    "Enter for a paragraph, Shift+Enter for a line break": "Enter voor een nieuwe alinea, Shift+Enter voor een nieuwe regel",
     "Trial-compiling the formula…": "Formule als test compileren…",
     "Apply and recompile": "Toepassen en opnieuw compileren",
     "Apply this change if the extra ": "Pas deze wijziging toe als het extra teken ",

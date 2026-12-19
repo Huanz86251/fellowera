@@ -21,23 +21,28 @@ export function useReviewTrial(plan, compile, currentBuild, prepared, { prepare,
   const active = useRef(null);
   const typesetting = Boolean(prepare) || !sameTypesetting(plan.current, plan.draft);
   const cancel = () => {
-    active.current?.abort();
+    const job = active.current;
+    if (!job) return;
     active.current = null;
+    job.controller.abort();
+    // A cancelled retry does not invalidate an earlier failure for this selection.
+    setReview(job.review);
+    setError(job.error);
     setPending('');
   };
   useLayoutEffect(() => () => {
-    active.current?.abort();
+    active.current?.controller.abort();
     active.current = null;
   }, []);
 
   async function run() {
     if (active.current || !typesetting) return;
-    const job = new AbortController();
+    const job = { controller: new AbortController(), review, error };
     active.current = job;
     setPending('candidate');
     setReview(null);
     setError('');
-    const { signal } = job;
+    const { signal } = job.controller;
     try {
       const verified = prepare ? await prepare(signal) : plan;
       signal.throwIfAborted();

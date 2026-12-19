@@ -1,4 +1,4 @@
-import { literalReplacement, plainText, sourcePoint, withPreamblePackages } from './authoring.js';
+import { plainText, sourcePoint, withPreamblePackages } from './authoring.js';
 import { clipboardFragment } from './clipboard.js';
 import { sourceProseTarget } from './compose.js';
 import { applySourcePatches } from './project.js';
@@ -46,19 +46,20 @@ function omit(node, state) {
   return true;
 }
 
-function inlines(nodes, state, depth, inHeading = false) {
+function inlines(nodes, state, depth, inHeading = false, code = false) {
   checkDepth(depth);
   const output = [];
   for (const node of nodes) {
     if (node.nodeType === Node.TEXT_NODE) {
-      output.push(clipboardText(node.data, state));
+      output.push(clipboardText(node.data, state, code));
     } else if (node.nodeType === Node.ELEMENT_NODE && !omit(node, state)) {
       if (node.localName === 'br') {
         state.formatted = true;
         state.text.push(' ');
         output.push(inHeading ? ' ' : '\\newline{}');
       } else {
-        output.push(styledInline(node, inlines(node.childNodes, state, depth + 1, inHeading), state, inHeading));
+        const verbatim = code || node.localName === 'code' || node.localName === 'tt';
+        output.push(styledInline(node, inlines(node.childNodes, state, depth + 1, inHeading, verbatim), state, inHeading));
       }
     }
   }
@@ -140,9 +141,9 @@ function readBlocks(container, state, depth = 0) {
       index = list.end - 1;
     } else if (heading || name === 'p' || name === 'pre') {
       flush();
-      const body = inlines(node.childNodes, state, depth + 1, Boolean(heading));
-      const source = name === 'pre' ? literalReplacement({ kind: 'paragraph' }, node.textContent.trim()) :
-        clipParagraph(styledInline(node, body, state, Boolean(heading)));
+      const body = inlines(node.childNodes, state, depth + 1, Boolean(heading), name === 'pre');
+      if (name === 'pre') state.formatted = true;
+      const source = name === 'pre' ? body : clipParagraph(styledInline(node, body, state, Boolean(heading)));
       if (!source || /^~+$/.test(source)) continue;
       if (heading) {
         state.formatted = true;

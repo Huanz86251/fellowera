@@ -5560,7 +5560,7 @@
     "Symbols and patterns": "Simboli e schemi",
     "Search symbols and patterns": "Cerca simboli e schemi",
     "Number the equation": "Numera l’equazione",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "Invio inserisce un’interruzione di riga. Una riga vuota avvia un nuovo paragrafo. Il testo semplice viene convertito in LaTeX.",
+    "Enter for a paragraph, Shift+Enter for a line break": "Invio per un nuovo paragrafo, Maiusc+Invio per andare a capo",
     "Trial-compiling the formula…": "Compilazione di prova della formula…",
     "Apply and recompile": "Applica e ricompila",
     "Apply this change if the extra ": "Applica questa modifica se il carattere ",

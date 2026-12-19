@@ -5580,7 +5580,7 @@
     "Symbols and patterns": "Mga simbolo at pattern",
     "Search symbols and patterns": "Maghanap ng simbolo at pattern",
     "Number the equation": "Lagyan ng numero ang equation",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "Pindutin ang Enter para sa bagong linya. Magsisimula ang bagong talata sa isang bakanteng linya. Kino-convert sa LaTeX ang plain text.",
+    "Enter for a paragraph, Shift+Enter for a line break": "Enter para sa bagong talata, Shift+Enter para sa bagong linya",
     "Trial-compiling the formula…": "Sinusubukang i-compile ang formula…",
     "Apply and recompile": "Ilapat at i-compile muli",
     "Apply this change if the extra ": "Ilapat ang pagbabagong ito kung dapat lumabas ang dagdag na ",

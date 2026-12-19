@@ -228,7 +228,7 @@ export function LastPdfStamp({ completedAt }) {
   </>;
 }
 
-export function Preview({ desktopToolbar, paneVisible, result, readingProject, busy, stage, fresh, previousPdf, restoredMatches, onViewDiagnostics, mapping, onMode, onPick, onDrop, onFormat, onSelectionAction, onIndex, onEvidence, onPaste, downloadLabel, onDownload, onCompile, onCompilerSettings, highlight, followLocator, previewPosition, definitionDestination, sectionTarget, onSectionPrint, indexTarget, onIndexPrint, focusRequest, inline, onInlineApply, onInlineDismiss, onInlineTable, onInlinePaste, onInlineLayout, onInlineFormula, onInlineSection, onLayoutChecks, inspection, fitPlan, onLayoutAction, onLayoutPage, history, sourceRecovery, onOpenSource, onDismissSource, pdfPeek, onDismissPeek, onExpandPeek, onSelectPeek, evidenceBoundary, publicationAction, publicationFind, onPublicationFind, pageEvidence, navigation, setNavigation, animatingRails = false }) {
+export function Preview({ desktopToolbar, paneVisible, result, readingProject, busy, stage, fresh, checkPrintedText, refreshText, dismissRefresh, previousPdf, restoredMatches, onViewDiagnostics, mapping, onMode, onPick, onDrop, onFormat, onSelectionAction, onIndex, onEvidence, onPaste, downloadLabel, onDownload, onCompile, onCompilerSettings, highlight, followLocator, previewPosition, definitionDestination, sectionTarget, onSectionPrint, indexTarget, onIndexPrint, focusRequest, inline, onInlineApply, onInlineDismiss, onInlineTable, onInlinePaste, onInlineLayout, onInlineFormula, onInlineSection, onLayoutChecks, inspection, fitPlan, onLayoutAction, onLayoutPage, history, sourceRecovery, onOpenSource, onDismissSource, pdfPeek, onDismissPeek, onExpandPeek, onSelectPeek, evidenceBoundary, publicationAction, publicationFind, onPublicationFind, pageEvidence, navigation, setNavigation, animatingRails = false }) {
   const { t, locale, direction } = useLanguage();
   const [, pendingChanges, sharedUndo, partialLabel] = previewStatusCopy[webLocale(locale).id] ?? previewStatusCopy.en;
   const restored = result?.restored;
@@ -353,9 +353,11 @@ export function Preview({ desktopToolbar, paneVisible, result, readingProject, b
   const reviewStale = reviewSearch && reviewSearch.build !== result;
   const [drag, setDrag] = useState(false);
   const canMap = fresh && Boolean(liveData);
+  const textActions = Boolean(liveData && (fresh || checkPrintedText) && result?.map?.pages.size);
   const marker = canMap && sourceRecovery?.source ? sourceRecovery.marker : highlight;
   const visibleHighlight = liveData && (canMap || marker?.pdf === data.blob) ? marker : null;
   const layoutIssues = canMap ? result.layoutIssues : null;
+  const tallBlock = layoutIssues?.some(({ type }) => type === 'height');
   const activeIssue = canMap ? inspection?.issue : null;
   const indexVisit = canMap && !activeIssue ? visibleHighlight?.indexVisit : null;
   const firstIndexRegion = indexVisit ? visibleHighlight.ink?.[0] : null;
@@ -849,7 +851,7 @@ export function Preview({ desktopToolbar, paneVisible, result, readingProject, b
   }, [stageRef]);
 
   function selectedText(forEvidence = false) {
-    if (!canMap) return null;
+    if (forEvidence ? !canMap : !textActions) return null;
     const selected = window.getSelection();
     if (!selected?.rangeCount || selected.isCollapsed) return null;
     const range = selected.getRangeAt(0);
@@ -943,7 +945,7 @@ export function Preview({ desktopToolbar, paneVisible, result, readingProject, b
       const current = selectedText(action === 'evidence');
       if (current) return current;
       const saved = moreSelection.current;
-      if (!canMap || !saved || saved.picked.result !== result ||
+      if ((action === 'evidence' ? !canMap : !textActions) || !saved || saved.picked.result !== result ||
           saved.layout !== layout || saved.page !== page || saved.inline !== inline) return null;
       return action !== 'evidence' || saved.picked.evidence ? saved.picked : null;
     }
@@ -1023,14 +1025,17 @@ export function Preview({ desktopToolbar, paneVisible, result, readingProject, b
     data-previous-pdf={previousDownload || (result && !result.sample && (!fresh || previousPdf)) ? true : undefined}
     disabled={result?.partial || (!result && !shownDownload)} aria-disabled={Boolean(result && !downloadReady) || undefined}
     onClick={() => { if (downloadReady) onDownload(shownDownload); }} />;
-  const textActions = canMap && Boolean(result?.map?.pages.size);
   const visibleEditLabel = desktopToolbar ? t('编辑 PDF 文字', 'Edit PDF text') : editLabel;
   const bookmarksAction = extraAction(ListTree, t('PDF 书签', 'PDF bookmarks'), {
     ref: bookmarkButton, disabled: !data,
     onClick: () => { closeMore(); setNavigation('outline'); },
   });
+  const textDisabledReason = !textActions && result && !busy
+    ? (!fresh ? t('请重编译当前稿件。', 'Recompile the current draft first.')
+      : !result.map?.pages.size ? t('此编译结果没有源码定位信息。', 'This build has no source mapping.') : undefined)
+    : undefined;
   const indexAction = extraAction(BookMarked, t('为所选 PDF 文字添加索引', 'Index selected PDF text'), {
-    disabled: !textActions,
+    disabled: !textActions, title: textDisabledReason,
     onPointerDown: (event) => holdSelection(event, 'index'),
     onClick: (event) => {
       const picked = takeSelection(event, 'index');
@@ -1055,7 +1060,7 @@ export function Preview({ desktopToolbar, paneVisible, result, readingProject, b
     : <AskEvidenceButton buttonRef={evidenceButton} pressed={citationPick} disabled={!canMap || Boolean(inline)}
       shortcut={evidenceKeys} tooltip={evidenceTooltip}
       onPointerDown={(event) => holdSelection(event, 'evidence')} onClick={pickEvidence} />;
-  const editTip = edit && canMap;
+  const editTip = edit && textActions;
   const showHistory = edit || history.undo || history.redo;
   // Editing the source should not add a row above the PDF or move the page.
   const sharedHint = showHistory && !editTip && !hideUndoHint;
@@ -1076,10 +1081,10 @@ export function Preview({ desktopToolbar, paneVisible, result, readingProject, b
     {historyButton('redo', Redo2, t('重做 PDF 编辑', 'Redo PDF edit'))}
   </>;
   const editingActions = <>
-    <Button icon={MousePointer2} aria-label={visibleEditLabel} tooltip={{ label: visibleEditLabel }} aria-pressed={edit}
+    <Button icon={MousePointer2} aria-label={visibleEditLabel} title={textDisabledReason} tooltip={{ label: textDisabledReason || visibleEditLabel }} aria-pressed={edit}
       disabled={!textActions} onClick={() => { closeMore(); onMode('edit'); }}><span>{visibleEditLabel}</span></Button>
     <Button icon={Type} className="latex-format-button" aria-label={formatLabel}
-      tooltip={{ label: formatLabel }} aria-pressed={mapping === 'format'} disabled={!textActions}
+      title={textDisabledReason} tooltip={{ label: textDisabledReason || formatLabel }} aria-pressed={mapping === 'format'} disabled={!textActions}
       onPointerDown={(event) => holdSelection(event, 'format')} onClick={(event) => {
         const picked = takeSelection(event, 'format');
         closeMore();
@@ -1177,7 +1182,7 @@ export function Preview({ desktopToolbar, paneVisible, result, readingProject, b
         {extraEvidence}
       </div>}
     </div>
-    {mapping === 'format' && canMap && <div className="latex-format-tip" role="status">
+    {mapping === 'format' && textActions && <div className="latex-format-tip" role="status">
       {t('在 PDF 上选中文字，再点「格式」。', 'Select text in the PDF, then choose Format.')}
     </div>}
 
@@ -1194,12 +1199,22 @@ export function Preview({ desktopToolbar, paneVisible, result, readingProject, b
         edit={() => onLayoutAction('edit', focusStage)} tryFit={() => onLayoutAction('fit', focusLayoutFit, focusStage)}
         follow={onLayoutPage} close={closeLayoutReview} />
         : <Button ref={layoutChecksButton} icon={Info} className="latex-layout-check-button" disabled={busy}
+          aria-describedby={tallBlock ? 'latex-layout-height' : undefined}
           data-overflow={layoutIssues.some(({ type }) => type !== 'split')} onClick={openLayoutChecks}>{checkLabel}</Button>}
+      {!activeIssue && tallBlock && <span id="latex-layout-height" role="status">
+        {t('内容超出正文区', 'Content extends beyond the text area')}
+      </span>}
     </div>}
     {showHistoryBar && <div className="latex-pdf-edit-bar">
       <span>{editTip ? t('点文字或公式即可编辑', 'Click text or a formula to edit') : sharedUndo}</span>
       {historyActions}
       {!editTip && <IconButton icon={X} label={t('知道了', 'Got it')} aria-description={sharedUndo} onClick={dismissUndoHint} />}
+    </div>}
+    {refreshText && <div className="latex-preview-stale" data-refresh-text="">
+      <span role="status">{t('源码已有更新，请重新编译后选择文字。', 'The source changed. Recompile before selecting text.')}</span>
+      {onCompile && <button type="button" className="latex-link-button" disabled={busy}
+        onClick={() => { focusStage(); onCompile(); }}>{t('编译', 'Compile')}</button>}
+      <IconButton icon={X} label={t('关闭', 'Close')} onClick={dismissRefresh} />
     </div>}
     {result?.partial && <div className="latex-preview-stale" data-partial-pdf="">
       <span role="status">{partialLabel} · {new Intl.NumberFormat(webLocale(locale).tag).format(result.errorCount)}</span>
@@ -1215,7 +1230,7 @@ export function Preview({ desktopToolbar, paneVisible, result, readingProject, b
     <div className="latex-stage-frame">
     {sourceRecovery && <SourceRecoveryNotice recovery={sourceRecovery} onOpen={onOpenSource}
       onDismiss={onDismissSource} restoreFocus={focusStage} />}
-    <div ref={stageRef} className={'latex-stage' + (drag ? ' is-dragging' : '') + ((edit || locate) && canMap ? ' is-editing' : '') +
+    <div ref={stageRef} className={'latex-stage' + (drag ? ' is-dragging' : '') + ((edit && textActions || locate && canMap) ? ' is-editing' : '') +
       (citationPick ? ' is-picking-citation' : '')}
       data-stale-pdf={previousPdf ? true : undefined}
       aria-label={t('排版后的文档', 'Typeset document')} tabIndex={0} onScroll={onScroll}
@@ -1271,7 +1286,7 @@ export function Preview({ desktopToolbar, paneVisible, result, readingProject, b
         if (event.dataTransfer.files.length) deliver(Array.from(event.dataTransfer.files));
       }}>
       {data ? <div className="latex-paper-stack" style={{ minInlineSize: layout.widest, blockSize: layout.total }}>
-        {renderedPages.map((item) => <PreviewPageSlot key={item.number} data={data} build={result} number={item.number} geometry={item} active={item.number === page} fresh={canMap}
+        {renderedPages.map((item) => <PreviewPageSlot key={item.number} data={data} build={result} number={item.number} geometry={item} active={item.number === page} fresh={canMap} textActions={textActions}
             retainZoomRaster={liveData === data || liveFit} retainWheelText={liveData === data && viewZoom.wheel === true}
             paintScale={paintAtDisplayScale ? item.scale : previewScale(paintZoom, item.basis, paintMetrics)}
             quickEdit={paneVisible && allowPdfShortcuts && textActions && !mapping && !busy && !drag &&

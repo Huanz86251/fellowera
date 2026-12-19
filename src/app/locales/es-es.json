@@ -6027,7 +6027,7 @@
     "Symbols and patterns": "Símbolos y patrones",
     "Search symbols and patterns": "Buscar símbolos y patrones",
     "Number the equation": "Numerar la ecuación",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "Pulsa Intro para insertar un salto de línea. Una línea en blanco inicia un párrafo nuevo. El texto sin formato se convierte a LaTeX.",
+    "Enter for a paragraph, Shift+Enter for a line break": "Intro para un párrafo nuevo, Mayús+Intro para un salto de línea",
     "Trial-compiling the formula…": "Compilando la fórmula de prueba…",
     "Apply and recompile": "Aplicar y volver a compilar",
     "Apply this change if the extra ": "Aplica este cambio si el elemento adicional ",

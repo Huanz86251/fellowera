@@ -5584,7 +5584,7 @@
     "Symbols and patterns": "Символы и шаблоны",
     "Search symbols and patterns": "Поиск символов и шаблонов",
     "Number the equation": "Пронумеровать уравнение",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "Enter вставляет перенос строки. Пустая строка начинает новый абзац. Обычный текст преобразуется в LaTeX.",
+    "Enter for a paragraph, Shift+Enter for a line break": "Enter для нового абзаца, Shift+Enter для переноса строки",
     "Trial-compiling the formula…": "Выполняем пробную компиляцию формулы…",
     "Apply and recompile": "Применить и скомпилировать заново",
     "Apply this change if the extra ": "Примените это изменение, если дополнительный элемент ",

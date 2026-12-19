@@ -8645,7 +8645,7 @@ test('trial compiles only selected cloud changes while keeping the saved source 
   const quote = 'The mean loss is 17 units.';
   const source = ['\\documentclass{article}', '\\begin{document}', quote, '\\end{document}', ''].join('\n');
   const { room, review, openReview, checkpoints, publishProposalSource, publishSavedVersion } = await cloudReviewDraftFixture(page, undefined, 1, {
-    source, quote, unchangedCheckpoint: true,
+    source, quote, unchangedCheckpoint: true, trialHeartbeat: true,
   });
   const member = { id: 'm'.repeat(43), role: 'editor', displayName: 'Study author' };
   const submittedAt = '2026-11-26T08:14:00.000Z';
@@ -8706,13 +8706,42 @@ test('trial compiles only selected cloud changes while keeping the saved source 
   await expect(compileTrial).toHaveCount(0);
   await first.check();
   await expect(trial.getByText('Trial compile failed')).toHaveCount(0);
+  const applyChanges = button(dialog, 'Apply selected changes');
   await compileTrial.click();
   await expect(trial.getByText('Trial compile failed', { exact: true })).toBeVisible({ timeout: 80_000 });
   await expect(trial.getByText('Undefined control sequence.', { exact: true })).toBeVisible();
   await expect(page.locator('.cm-content')).toContainText(quote);
   await expect(preview).toContainText('Compiled');
+  await applyChanges.click();
+  const override = button(dialog, 'Apply as uncompiled draft');
+  await expect(override).toHaveClass(/\bdanger\b/u);
+  await expect(cancelDecline).toBeFocused();
+  expect(writes).toEqual([]);
+  await cancelDecline.click();
+  await expect(applyChanges).toBeFocused();
+  // Hold one compile so the pending state and cancellation do not depend on TeX speed.
+  await page.evaluate(() => {
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, ...args) {
+      if (message?.type === 'compile') {
+        Worker.prototype.postMessage = post;
+        window.heldReviewRetry = true;
+        return;
+      }
+      return post.call(this, message, ...args);
+    };
+  });
+  await button(trial, 'Retry trial compile').click();
+  await expect.poll(() => page.evaluate(() => window.heldReviewRetry)).toBe(true);
+  await expect(applyChanges).toBeDisabled();
+  await button(trial, 'Cancel trial compile').click();
+  await expect(trial.getByText('Trial compile failed', { exact: true })).toBeVisible();
+  await applyChanges.click();
+  await expect(override).toBeVisible();
   await first.uncheck();
   await second.check();
+  await expect(override).toHaveCount(0);
+  await expect(applyChanges).toBeEnabled();
   await expect(trial.getByText('Trial compile failed')).toHaveCount(0);
   await page.locator('.latex-shell').evaluate((shell) => { shell.scrollTop = 0; window.scrollTo(0, 0); });
   await compileTrial.scrollIntoViewIfNeeded();
@@ -9234,7 +9263,7 @@ for (const disclosure of ['outcome only', 'diagnostics', 'another editor']) {
   });
 }
 
-for (const scenario of ['exact trial', 'unrelated live edit', 'unrelated invalid live edit', 'a newer edit during compile']) {
+for (const scenario of ['exact trial', 'a separately compiled baseline', 'unrelated live edit', 'unrelated invalid live edit', 'a newer edit during compile']) {
   test(`refreshes the preview after accepting a proposal with ${scenario}`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1568, height: 778 });
     await page.addInitScript(() => {
@@ -9257,7 +9286,7 @@ for (const scenario of ['exact trial', 'unrelated live edit', 'unrelated invalid
     const line = 'Retain the independent weather note.';
     const paper = ['\\documentclass{article}', '\\begin{document}', before, '\\end{document}', ''].join('\n');
     const { project, state, room, review, openReview, publishProposalSource, publishSavedVersion, checkpoints } =
-      await cloudReviewDraftFixture(page, undefined, 1, { source: paper, quote: before, unchangedCheckpoint: true });
+      await cloudReviewDraftFixture(page, undefined, 1, { source: paper, quote: before, unchangedCheckpoint: true, trialHeartbeat: true });
     const member = { id: 'm'.repeat(43), role: 'editor', displayName: 'Study author' };
     const submittedAt = '2026-11-26T08:14:00.000Z';
     const decidedAt = '2026-11-26T08:30:00.000Z';
@@ -9301,12 +9330,16 @@ for (const scenario of ['exact trial', 'unrelated live edit', 'unrelated invalid
     await saveCloudVersion(room);
     await expectSavedReceipt(room, 1);
     const savesBefore = checkpoints.length;
-    await button(page, 'Compile').click();
+    const separateBaseline = scenario === 'a separately compiled baseline';
     const preview = page.locator('.latex-preview-footer [role=status]');
     const text = page.locator('.latex-preview .latex-paper[data-active=true] .textLayer');
-    await expect(text).toContainText(before, { timeout: 80_000 });
-    const original = await currentPdf('before-acceptance.pdf');
-    expect(await page.evaluate(() => window.proposalBuilds)).toBeGreaterThan(0);
+    let original;
+    if (!separateBaseline) {
+      await button(page, 'Compile').click();
+      await expect(text).toContainText(before, { timeout: 80_000 });
+      original = await currentPdf('before-acceptance.pdf');
+      expect(await page.evaluate(() => window.proposalBuilds)).toBeGreaterThan(0);
+    }
 
     await openReview();
     await button(review, 'AI tasks').click();
@@ -9320,9 +9353,9 @@ for (const scenario of ['exact trial', 'unrelated live edit', 'unrelated invalid
     const buildsBefore = await page.evaluate(() => window.proposalBuilds);
     await button(dialog, 'Apply selected changes').click();
     await expect(dialog.getByText('Accepted changes were saved as cloud version 2.', { exact: true })).toBeVisible();
-    await expect(text).toContainText(before);
+    if (!separateBaseline) await expect(text).toContainText(before);
     expect(await page.evaluate(() => window.proposalBuilds)).toBe(buildsBefore);
-    const dirty = scenario !== 'exact trial';
+    const dirty = scenario !== 'exact trial' && !separateBaseline;
     const broken = scenario === 'unrelated invalid live edit';
     const editedDuringCompile = scenario === 'a newer edit during compile';
     if (dirty) {
@@ -9331,8 +9364,10 @@ for (const scenario of ['exact trial', 'unrelated live edit', 'unrelated invalid
     }
     const { digest } = publishProposalSource(change);
     await expect(page.locator('.cm-content')).toContainText(after);
-    await expect(preview).toHaveText('Source changed');
-    await expect(text).toContainText(before);
+    if (!separateBaseline) {
+      await expect(preview).toHaveText('Source changed');
+      await expect(text).toContainText(before);
+    }
     expect(await page.evaluate(() => window.proposalBuilds)).toBe(buildsBefore);
     if (editedDuringCompile) await page.evaluate(() => { window.holdNextProposalBuild = true; });
     publishSavedVersion(2, digest);

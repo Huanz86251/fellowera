@@ -7,7 +7,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { webCopyWithMessages } from '../../src/app/tool-copy.js';
 import { webLocales } from '../../src/app/web-locales.js';
-import { openProjectShare } from '../../src/latex/accountProjectSharing.js';
+import { openProjectShare, readSharedProject } from '../../src/latex/accountProjectSharing.js';
 import { accountRetryCopy } from '../../src/shared/account-retry.js';
 
 const token = 'fe_share_' + 'x'.repeat(43);
@@ -68,6 +68,29 @@ test('retains the retry deadline for a share password denial and leaves explicit
   assert.equal(requests.at(-1).password, 'correct password');
 });
 
+test('direct project GET retries a temporary response but not stale, denied or rate-limited access', async () => {
+  for (const status of [408, 500, 502, 503, 504, 401, 403, 404, 410, 429]) {
+    const attempts = [];
+    let retries = 0;
+    const read = readSharedProject('paper', new AbortController().signal, async (url, options) => {
+      assert.equal(url, '/api/latex/projects/paper');
+      assert.equal(options.method, 'GET');
+      attempts.push(options.signal);
+      return attempts.length === 1 ? Response.json({ error: 'unavailable' }, { status }) : Response.json({ id: 'paper' });
+    }, undefined, () => { retries++; });
+    if (status === 408 || status >= 500) {
+      assert.deepEqual(await read, { id: 'paper' });
+      assert.equal(attempts.length, 2);
+      assert.notEqual(attempts[0], attempts[1]);
+      assert.equal(retries, 1);
+    } else {
+      await assert.rejects(read, { status });
+      assert.equal(attempts.length, 1);
+      assert.equal(retries, 0);
+    }
+  }
+});
+
 test('renders the share password retry in the device time zone and preserves other alerts', async (t) => {
   const timezone = process.env.TZ;
   process.env.TZ = 'Asia/Shanghai';
@@ -110,6 +133,10 @@ test('renders the share password retry in the device time zone and preserves oth
     const render = error => renderToStaticMarkup(createElement(LanguageProvider, {
       language: id, locale: tag, direction, messages,
     }, createElement(SharedProjectAccessError, { error })));
+    const interrupted = render({ code: 'timeout' });
+    assert.equal(interrupted, render({ code: 'share-unavailable', status: 503 }), id);
+    assert.notEqual(interrupted, render({ code: 'share-unavailable', status: 410 }), id);
+    if (id !== 'en') assert.doesNotMatch(interrupted, /The account service is temporarily unavailable/u, id);
     const error = { code: 'share-rate', status: 429, retryAt };
     now = firstResponseAt;
     const onArrival = render(error);

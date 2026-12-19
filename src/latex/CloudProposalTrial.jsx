@@ -1,20 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { useLanguage } from '../shared/locale.jsx';
 import { ReviewTrial, useReviewTrial } from './ReviewTrial.jsx';
 import { cloudProposalTrialPlan } from './reviewProposal.js';
 import { reviewTrialLocations } from './reviewTrialLocations.js';
 
-export function CloudProposalTrial({ proposal, selectedIds, compiler, savedTrial, retainBuild }) {
+export function CloudProposalTrial({ proposal, selectedIds, compiler, savedTrial, reportTrial }) {
   const { t, formatNumber } = useLanguage();
   const [request, setRequest] = useState(null);
   const revision = proposal.baseRevision;
-  const compile = async (candidate, signal) => {
-    retainBuild(null);
-    if (savedTrial) return savedTrial.compile(candidate, revision, signal);
-    const build = await compiler.compile(candidate, revision, signal);
-    if (!signal.aborted && build?.result) retainBuild({ build, externalPackages: compiler.externalPackages, proposal, selectedIds });
-    return build;
-  };
+  const compile = (candidate, signal) => (savedTrial ?? compiler).compile(candidate, revision, signal);
   const trial = useReviewTrial(null, compile, compiler.currentBuild, undefined, {
     isCurrent: () => (savedTrial ?? compiler).isCurrent(revision),
     verify: savedTrial ? (signal) => savedTrial.verify(revision, signal) : undefined,
@@ -27,7 +21,18 @@ export function CloudProposalTrial({ proposal, selectedIds, compiler, savedTrial
       return plan;
     },
   });
-  const { review } = trial;
+  const { review, pending, error } = trial;
+  const isolated = Boolean(savedTrial);
+  const { externalPackages } = compiler;
+  useLayoutEffect(() => {
+    // Both drafts use the same compiler. Publish only the candidate, after
+    // comparison and the final revision/access checks have completed.
+    reportTrial(pending || review || error ? {
+      proposal, selectedIds, pending: Boolean(pending), failed: Boolean(error || review && !review.trial.result),
+      build: !isolated && review?.trial.result ? review.trial : null, externalPackages,
+    } : null);
+    return () => reportTrial(null);
+  }, [reportTrial, proposal, selectedIds, pending, error, review, isolated, externalPackages]);
   const locations = useMemo(() => review?.trial.result ? reviewTrialLocations(review.plan, review.baseline, review.trial.result) : [], [review]);
   const selected = locations.find(({ row }) => row.id === request?.id) ?? locations[0];
   return <ReviewTrial trial={trial} plan={review?.plan} savedVersion={savedTrial ? { revision: formatNumber(revision) } : undefined}

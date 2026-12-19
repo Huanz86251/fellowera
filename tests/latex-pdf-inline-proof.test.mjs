@@ -163,3 +163,100 @@ test('a clipped Latin word stays whole and ambiguous duplicate literals stay rea
   assert.equal(pick({ [path]: source + ' ' + source }, candidate, [visible], 0, 7), null);
   assert.equal(visualTarget({ [path]: source }, [candidate], visible).text, visible);
 });
+
+function clickProse(body, items, word, line = 3, index = 0) {
+  const path = 'paper.tex';
+  const source = '\\documentclass{article}\n\\begin{document}\n' + body + '\n\\end{document}';
+  const offset = items[index].indexOf(word);
+  assert.ok(offset !== -1, 'fixture must contain ' + word);
+  const target = pick({ [path]: source }, location(path, line), items, index, offset + 1);
+  return { source, target };
+}
+
+test('edits ordinary words on both sides of protected TeX while preserving commands and punctuation verbatim', () => {
+  for (const [sourceAtom, printedAtom] of [
+    ['$\\bar{x}=42.5$', 'x̄ = 42.5'], ['\\(x_i^2\\leq 4\\)', 'xi2 ≤ 4'], ['$\\alpha+\\beta$', 'α + β'],
+    ['Table~\\ref{tab:counts}', 'Table 1'], ['Table \\ref{tab:counts}', 'Table 1'],
+    ['\\eqref{eq:mean}', '(1.2)'], ['\\cite{swifts,mill}', '[1, 2]'],
+    ['pages 1--10', 'pages 1–10'], ['---', '—'], ["\x60\x60warm evening''", '“warm evening”'],
+    ['12\\%', '12%'], ['e.g.\\ swifts', 'e.g. swifts'], ['\\emph{much}', 'much'],
+    ['\\footnote{From the \\emph{mill}.}', '1'], ['\\LaTeX{}', 'LaTeX'], ['\\TeX{}', 'TeX'],
+    ['\\ldots{}', '…'], ['bird\\,counts', 'bird counts'],
+  ]) {
+    const body = 'Before ' + sourceAtom + ' after rain. % notes';
+    const items = ['Before ' + printedAtom + ' after rain.'];
+    for (const word of ['Before', 'after']) {
+      const { source, target } = clickProse(body, items, word);
+      assert.ok(target, body + ' ' + word);
+      assert.equal(target.caret ?? inlineTextCaret(target.text, items[0], items[0].indexOf(word) + 1), target.text.indexOf(word) + 1);
+      assert.equal(patch(source, target, literalReplacement(target, target.text.replace(word, 'Updated'))),
+        source.replace(word, 'Updated'), body);
+    }
+  }
+});
+
+test('recovers a single source line when PDF items join lines and split formulas', () => {
+  const body = 'Counts peaked in May with $\\bar{x}=42.5$ birds.\n  Rain continued for six nights. % notes';
+  const items = ['Counts peaked in May with ¯', 'x', '= 42', '.', '5 birds. Rain continued', 'for six nights.'];
+  for (const line of [3, 4, 5]) {
+    const { source, target } = clickProse(body, items, 'continued', line, 4);
+    assert.equal(target.line, 4);
+    assert.equal(target.caret, 'Rain c'.length);
+    assert.equal(target.text, 'Rain continued for six nights.');
+    assert.equal(patch(source, target, literalReplacement(target, 'Clear skies.')), source.replace(target.text, 'Clear skies.'));
+    assert.equal(clickProse(body, items, 'peaked', line).target.text, 'Counts peaked in May with');
+    assert.equal(clickProse(body, items, '42', line, 2).target, null);
+  }
+  const wrapped = 'The light faded\nas night fell at the old mill.';
+  const joined = ['The light faded as night fell', 'at the old mill.'];
+  assert.equal(clickProse(wrapped, joined, 'night').target.text, 'as night fell at the old mill.');
+  for (const separator of ['\n\n', '\n\\par\n', '\n\\section{Elsewhere}\n']) {
+    assert.equal(clickProse(wrapped.replace('\n', separator), joined, 'night').target, null);
+  }
+  assert.equal(clickProse('雨燕飞回。\n数量为~\\ref{sec:number}。', ['雨燕飞回。数量为 2。'], '数量').target.text, '数量为');
+});
+
+test('does not guess protected content or choose between duplicate source or printed passages', () => {
+  for (const malformed of ['$x=2$', '$x=1', '$$x=1$$', '$\\custom{x}=1$', '\\formula{x=1}', '\\(x=1', '\\ref{sec:num}']) {
+    assert.equal(clickProse('Check ' + malformed + ' here.', ['Check x = 1 here.'], 'Check').target, null, malformed);
+  }
+  const body = 'Counts were $45$ here.';
+  assert.equal(clickProse(body, ['Counts were 45 here.'], '45').target, null);
+  assert.equal(clickProse(body, ['Counts were 45 here.', 'Counts were 45 here.'], 'Counts').target, null);
+  assert.equal(clickProse('Counts rose.\n\nCounts rose.', ['Counts rose.'], 'rose').target, null);
+});
+
+test('keeps heading numbering, title styling, equations and citation arguments outside the edited phrase', () => {
+  const body = '\\section[Short]{Finding $n=2$ birds in May}\\label{sec:counts}';
+  const { source, target } = clickProse(body, ['2.3 Finding n = 2 birds in May'], 'birds');
+  assert.equal(target.kind, 'heading');
+  assert.equal(target.headingType, 'section');
+  assert.equal(target.style.weight, 'bold');
+  assert.equal(target.text, 'birds in May');
+  assert.equal(patch(source, target, literalReplacement(target, 'nests')), source.replace('birds in May', 'nests'));
+  const title = '\\title{A study of $x$ in May}\n\\maketitle';
+  assert.equal(clickProse(title, ['A study of x in May'], 'study', 4).target.line, 3);
+});
+
+test('keeps authored hyphens and ignores a TeX line-break hyphen only at a PDF item boundary', () => {
+  const items = ['The groundwa-', 'ter flow was steady at 4.'];
+  for (const word of ['groundwater', 'groundwa-ter']) {
+    const body = 'The ' + word + ' flow was steady at $4$.';
+    const result = clickProse(body, items, 'ter', 3, 1);
+    assert.equal(result.target.caret, body.indexOf('ter') + 1);
+    assert.equal(result.target.text, 'The ' + word + ' flow was steady at');
+  }
+  assert.equal(clickProse('The groundwater flow was steady at $4$.', [items.join('')], 'flow').target, null);
+});
+
+test('supports another edit after formatting a word next to a formula or TeX logo', () => {
+  const body = 'Write {\\bfseries another} report in \\LaTeX{} on $\\Delta t$.';
+  const items = ['Write ', 'another', ' report in LATEX on Δt.'];
+  const { source, target } = clickProse(body, items, 'another', 3, 1);
+  assert.equal(target.style.weight, 'bold');
+  assert.equal(patch(source, target, literalReplacement(target, 'this')), source.replace('another', 'this'));
+  const { target: after } = clickProse(body, items, 'report', 3, 2);
+  assert.equal(after.text, 'report in');
+  assert.equal(after.caret, 1);
+  assert.equal(pick({ 'paper.tex': source }, location('paper.tex', 3), items, 2, 1).caret, 0);
+});

@@ -116,6 +116,7 @@ import { maxRoomUpdateBytes, roomFileSizeIssue } from './accountRoomLimits.js';
 import { isSavedWorksheetEvidencePath, maxSavedWorksheetEvidenceBytes } from './savedWorksheetEvidence.js';
 import { AccountMcpFileVisibility, useMcpFileVisibilityOwner } from './AccountMcpFileVisibility.jsx';
 import { mcpFileVisibilityKind } from './accountMcpFileVisibility.js';
+import { currentPrintedText } from './printedTextRevision.js';
 import { findReferences, generatedTable, generatedTableAt, formattedReplacement, formatPrintedTarget, printedInsertionLocation, inlineTextCaret, isTableAsset, literalReplacement, literalTextRange, longtableRowLimit, mappedTextLine, plainText, renderedStructureAt, sourceLines, sourcePoint, visualStyleTarget, visualTarget } from './authoring.js';
 import { clipboardTable, tableClipboard, tableClipboardRange } from './clipboardTable.js';
 import { readClipboard } from './clipboard.js';
@@ -134,7 +135,7 @@ import { formattedReferenceIssue } from './referenceFormatBuild.js';
 import { ReferenceFormatReview } from './ReferenceFormatReview.jsx';
 import { bibliographyEntryLocation, linkedBibliographies, reviewBibliographyLink } from './bibtexLink.js';
 import { createBibliographyReader } from './bibliographyClient.js';
-import { addFiles, anchorComment, anchorSourceRange, applySourceEdit, applySourcePatches, bibliographyFile, compiledPdfFile, createProjectFolder, engineNames, exportReviews, fileByteLimit, fileCommentAnchors, fileSize, newId, projectDocuments, projectFilePath, projectMaps, projectPath, reanchorFileComments, resolveSourceRange, reviewThreadLimit, sameTypesetting, snapshot, sourceUndoManager, textByteLimit, textFile, texFile, undoSourceBatch, usesSiglum, validateFiles, visualOrigin, withSourceUndo } from './project.js';
+import { addFiles, anchorComment, anchorSourceRange, applySourceEdit, applySourcePatches, bibliographyFile, compiledPdfFile, createProjectFolder, engineNames, exportReviews, fileByteLimit, fileCommentAnchors, fileSize, newId, projectDocuments, projectFilePath, projectMaps, projectPath, reanchorFileComments, resolveSourceRange, reviewThreadLimit, sameTypesetting, sameTypesettingOptions, snapshot, sourceUndoManager, textByteLimit, textFile, texFile, undoSourceBatch, usesSiglum, validateFiles, visualOrigin, withSourceUndo } from './project.js';
 import { applyProjectTreePlan, planProjectTreeOperation } from './projectTreeOperations.js';
 import { fileTreeCopy } from './fileTreeCopy.js';
 import { planNewProjectFile } from './newProjectFile.js';
@@ -415,7 +416,7 @@ function dismissToolMenusOnEscape(event) {
 }
 
 export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoom, onSignedOut, onProjects, onNewProject, onImport, onChooseProjectFile, onImportFolder, openCopy, onJoinRoom, returned, readReturn,
-  report, reportRoomRecoveryFailure, notice, guestDraftNotice, roomRejoinNotice, onLanguage, openingProject, importActivity, accountCatalogOpen, accountRecoveryReadOnly, accountRoomResume,
+  report, reportRoomRecoveryFailure, notice, guestDraftNotice, onRejoinRoom, roomRejoinNotice, onLanguage, openingProject, importActivity, accountCatalogOpen, accountRecoveryReadOnly, accountRoomResume,
   onOpenRoomAccountProjects, onOpenCloudCopy, shareDraft,
   editorTourPreference, editorTourBlocked, openEditorGuide, theme }) {
   const { language, locale, direction, t, formatNumber } = useLanguage();
@@ -611,6 +612,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
   const [previewMode, setPreviewMode] = useState(null);
   const [inline, setInline] = useState(null);
   const [storedHighlight, setStoredHighlight] = useState(null);
+  const [refreshText, setRefreshText] = useState(null);
   const [sourceRecovery, setSourceRecovery] = useState(null);
   const [section, setSection] = useState(null);
   const [sectionPrint, setSectionPrint] = useState(null);
@@ -821,6 +823,11 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
   const currentManuscriptNotes = publicationNotes.filter((note) => note.manuscript?.main === project.main);
   const manuscriptEvidenceLabel = t('稿件证据 · ', 'Manuscript evidence · ') + currentManuscriptNotes.length;
   const fresh = sameTypesetting(result?.project, project);
+  const checkPrintedText = !openingProject && result && !result.partial && result !== restoredPdf &&
+    sameTypesettingOptions(result.project, project);
+  useEffect(() => {
+    if (refreshText && (refreshText !== result || fresh)) setRefreshText(null);
+  }, [refreshText, result, fresh]);
   const currentBuild = compile.current && !compile.task && compile.publishedBuild &&
     sameTypesetting(compile.publishedBuild.project, project);
   const elapsed = currentBuild && fresh && !compile.stopped && !compile.failed && compile.publishedBuild.result === result
@@ -833,7 +840,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
   const worksheetEvidence = useWorksheetPageEvidence({ session, doc, files, room: accountRoom, build: result,
     fresh, notes: currentManuscriptNotes, loadEvidence: loadLatexEvidence });
   useEffect(() => {
-    if (previewMode === 'evidence' && (!fresh || inline)) setPreviewMode(null);
+    if ((previewMode === 'evidence' && (!fresh || inline)) || (previewMode === 'source' && !fresh)) setPreviewMode(null);
   }, [fresh, inline, previewMode]);
   const currentRecovery = sourceRecovery && sourceRecovery.build === result && (sourceRecovery.opened || fresh) ? sourceRecovery : null;
   const layoutInspection = fresh && inspection?.compiled === result ? inspection : null;
@@ -872,7 +879,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
     ? openedFile.path : projectFilePath(doc, openedFile.value) ??
       (Object.hasOwn(project.files, openedFile.path) ? openedFile.path : project.main);
   const file = files.get(active);
-  const activeSyntax = liveSyntaxReport?.path === active && liveSyntaxReport.text === file ? liveSyntaxReport : null;
+  const activeSyntax = liveSyntaxReport && liveSyntaxReport.path === active && liveSyntaxReport.text === file ? liveSyntaxReport : null;
   useLayoutEffect(() => {
     if (openedFile.path !== active || openedFile.value !== file) setOpenedFile({ path: active, value: file });
   }, [active, file, openedFile]);
@@ -2060,18 +2067,35 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
     revealVerifiedPdf(pdfPeek.location);
   }
 
+  function printedTextAnchor(compiled, target) {
+    const raw = compiled.files[target.path].slice(target.from, target.to);
+    return anchorSourceRange(files, { ...target, raw });
+  }
+
+  function requestTextRefresh() {
+    setRefreshText(result);
+    return false;
+  }
+
   function pickPdf(candidates, { provePrinted, printedFlow, locateLine, offset, ...click }, restoreFocus) {
     setHighlight(null);
     setSourceRecovery(null);
-    const compiled = result.project;
+    if (activeBuild.current !== result) return;
+    setRefreshText(null);
+    const before = result.project;
+    const current = snapshot(doc);
+    const changed = !sameTypesetting(before, current);
     if (!click.anchor) {
+      if (changed) return requestTextRefresh();
+      const compiled = before;
       const location = pickedPdfSource(compiled, candidates, click);
       if (location) selected(location);
       else if (previewMode === 'source') offerRelatedSource([], click.point, restoreFocus);
       return;
     }
     if (inline || modal) return;
-    const figure = !click.quick && renderedStructureAt(compiled.files, candidates.filter(({ kind }) => kind === 'figure'), (_files, point) => generatedFigure(compiled, point));
+    const compiled = changed ? current : before;
+    const figure = !changed && !click.quick && renderedStructureAt(compiled.files, candidates.filter(({ kind }) => kind === 'figure'), (_files, point) => generatedFigure(compiled, point));
     if (figure) {
       setModal({ type: 'figure', existing: figure, compiled, location: figure, restoreFocus });
       showPdfTab();
@@ -2079,8 +2103,10 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       return;
     }
     const printed = { candidates, text: click.text, point: click.point, provePrinted };
-    const target = visualTarget(compiled.files, candidates, click.text, { printedFlow, offset }) || (!click.quick && formulaTarget(compiled.files, candidates));
-    if (click.quick && !target) return;
+    const original = visualTarget(before.files, candidates, click.text, { printedFlow, offset }) || (!click.quick && formulaTarget(before.files, candidates));
+    if (click.quick && !original) return;
+    const target = changed ? currentPrintedText(before, current, original) : original;
+    if (changed && !target) return requestTextRefresh();
     if (target) {
       let table = (target.kind === 'cell' && generatedTable(compiled.files, target)) || nativeTable(compiled.files, target);
       if (table?.name === 'longtable' && target.kind === 'cell') {
@@ -2101,9 +2127,9 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       const location = printedInsertionLocation(compiled, target);
       const insertBlock = location && (action => {
         setInline(null);
-        editPrintedSelection({ result, target, location }, action, undefined, restoreFocus);
+        editPrintedSelection({ result, target, location, compiled }, action, undefined, restoreFocus);
       });
-      setInline({ ...click, target, compiled, table, layout, section, caret, restoreFocus, insertBlock });
+      setInline({ ...click, target, compiled, printedText: printedTextAnchor(compiled, target), table, layout, section, caret, restoreFocus, insertBlock });
       showPdfTab();
       revealPreviewSource(target);
     } else {
@@ -2144,22 +2170,25 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
   function openPrintedFormat(target, compiled) {
     setPreviewMode(null);
     const formula = sourceFormulaTarget(compiled, target);
-    setModal({ type: 'source-format', target, compiled, formula: formula?.anchor ? { ...formula, display: false } : null });
+    setModal({ type: 'source-format', target, compiled, printedText: printedTextAnchor(compiled, target), formula: formula?.anchor ? { ...formula, display: false } : null });
   }
 
   function formatPdf({ first, last, text, result: displayed }) {
     const target = visualStyleTarget(displayed.project.files, first, last, text, { renderedApostrophe: true });
-    if (target) openPrintedFormat(target, displayed.project);
+    if (target) return editPrintedSelection({ result: displayed, target }, 'format');
     else report(t('请选中同一处可以唯一定位的正文或单元格文字。', 'Select plain text that maps to one source location, such as part of a paragraph or one cell.'));
   }
 
-  function editPrintedSelection({ result: displayed, target, location }, action, value, restoreFocus) {
+  function editPrintedSelection({ result: displayed, target, location, compiled: original = displayed.project }, action, value, restoreFocus) {
     if (modal || inline) return false;
-    const compiled = displayed.project;
-    if (result !== displayed || !sameTypesetting(compiled, snapshot(doc))) {
-      report(t('源码已变化，请先重新编译。', 'The source changed. Recompile before applying this edit.'));
-      return false;
+    const compiled = snapshot(doc);
+    if (activeBuild.current !== displayed) return requestTextRefresh();
+    if (!sameTypesetting(original, compiled)) {
+      target = currentPrintedText(original, compiled, target);
+      if (!target) return requestTextRefresh();
+      if (location) location = printedInsertionLocation(compiled, target);
     }
+    setRefreshText(null);
     setPreviewMode(null);
     if (action === 'format') {
       openPrintedFormat(target, compiled);
@@ -2224,7 +2253,12 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       return;
     }
     const { first, last, text, result: displayed } = selection;
-    openIndexEntry(displayed.project, indexPreviewTarget(displayed.project, first, last, text), restoreFocus, true);
+    const current = snapshot(doc);
+    const original = indexPreviewTarget(displayed.project, first, last, text);
+    const target = currentPrintedText(displayed.project, current, original);
+    if (activeBuild.current !== displayed || (original && !target)) return requestTextRefresh();
+    setRefreshText(null);
+    openIndexEntry(current, target, restoreFocus, true);
   }
 
   useEffect(() => () => {
@@ -2677,8 +2711,19 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
     setFocus({ ...target, keepPreview: true });
   }
 
-  function applyCheckedSourceEdit({ target, compiled }, insert, origin = 'preview', verified) {
+  function applyCheckedSourceEdit({ target, compiled, printedText }, insert, origin = 'preview', verified) {
     const current = snapshot(doc);
+    // A peer may have edited the source while the text editor was open.
+    if (printedText && !sameTypesetting(compiled, current)) {
+      target = currentPrintedText(compiled, current, target);
+      const anchor = resolveSourceRange(doc, files, printedText);
+      if (!target || anchor?.from !== target.from || anchor.to !== target.to) {
+        requestTextRefresh();
+        throw Object.assign(new Error(t('源码已变化，请先重新编译。', 'The source changed. Recompile before applying this edit.')),
+          { code: 'printed-text-changed' });
+      }
+      compiled = current;
+    }
     if (!sameTypesetting(compiled, current)) throw new Error(origin === 'manuscript'
       ? t('源码已变化，请重新查看检查结果。', 'The source changed. Review the refreshed check before editing.')
       : origin === 'reference' ? t('源码已变化，请重新选择引用位置。', 'The source changed. Reopen the reference picker at the current position.')
@@ -2775,13 +2820,16 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       } else {
         const { target, table } = inline;
         const cell = table?.native && table.rows[table.selection[0]].cells.find(({ from, to }) => from === target.from && to === target.to);
-        const run = cell ? { ...target, kind: cell.kind } : target;
+        const run = cell ? { ...target, kind: cell.kind, tableCell: true } : target;
         applyCheckedSourceEdit(inline, format
           ? formattedReplacement(run, value, format.style, format.start, format.end)
           : literalReplacement(run, value));
       }
       return null;
-    } catch (failure) { return formulaEditIssue(failure, t, value); }
+    } catch (failure) {
+      if (failure.code === 'printed-text-changed') return { message: failure.message, changed: true };
+      return formulaEditIssue(failure, t, value);
+    }
   }
 
   function applyVisualFormat(style) {
@@ -3372,7 +3420,13 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
   }
 
   function reviewPrintedPaste(content, location, compiled, restoreFocus, clipboard) {
-    const plan = location && sameTypesetting(compiled, snapshot(doc)) && formattedPastePlan(compiled, location, content);
+    const current = snapshot(doc);
+    if (location && !sameTypesetting(compiled, current)) {
+      location = currentPrintedText(compiled, current, location);
+      if (!location) return requestTextRefresh();
+      compiled = current;
+    }
+    const plan = location && formattedPastePlan(compiled, location, content);
     if (!plan) {
       report(t('请在最新 PDF 中选中一处可定位的正文，或在源码中粘贴。', 'Select text that maps to one location in the current PDF, or paste in the source editor.'));
       return;
@@ -3397,7 +3451,17 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       const rows = clipboardTable(data, false, { rowLimit: longtableRowLimit, breakText: '\n' });
       if (!rows) return;
       event.preventDefault();
-      setModal({ type: 'asset', clipboard: rows, location: selection?.first[0] || sourceLocation() });
+      let location = selection?.first[0];
+      if (selection) {
+        const current = snapshot(doc);
+        const compiled = selection.result.project;
+        if (!sameTypesetting(compiled, current)) {
+          const original = visualStyleTarget(compiled.files, selection.first, selection.last, selection.text, { renderedApostrophe: true });
+          location = currentPrintedText(compiled, current, original);
+          if (!location) return requestTextRefresh();
+        }
+      }
+      setModal({ type: 'asset', clipboard: rows, location: location || sourceLocation() });
     } catch (failure) {
       event.preventDefault();
       report(failure.message, true);
@@ -3410,14 +3474,19 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       pasteInlineTable(event);
       return;
     }
-    const { compiled, target, restoreFocus } = inline;
+    const { restoreFocus } = inline;
     try {
       const clipboard = readClipboard(event.clipboardData);
       const content = formattedClipboard(clipboard);
       if (!content) return;
+      const compiled = snapshot(doc);
+      // For a caret paste there is no selected text to match. Use the entire
+      // inline target and its live room anchor, then calculate the subrange.
+      const target = currentPrintedText(inline.compiled, compiled, inline.target);
+      if (!target || resolveSourceRange(doc, files, inline.printedText)?.from !== target.from) return;
       const raw = compiled.files[target.path].slice(target.from, target.to);
       const range = literalTextRange(raw, target.text, start, end);
-      const selection = range && { path: target.path, from: target.from + range.from, to: target.from + range.to };
+      const selection = range && { path: target.path, kind: target.kind, from: target.from + range.from, to: target.from + range.to };
       if (!selection) return;
       event.preventDefault();
       reviewPrintedPaste(content, selection, compiled, restoreFocus, clipboard);
@@ -4351,7 +4420,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       equations: { run: (query) => openEquationTemplates(focusToolLauncher, query && searchMathChoices(query).length ? query : ''), reason: noProject },
       references: { run: () => { revealPane('source'); openReferences(); }, reason: noSource },
       table: { run: openTableIntake, reason: noProject },
-      'edit-pdf': { run: () => showPreviewMode('edit'), reason: noMapping },
+      'edit-pdf': { run: () => showPreviewMode('edit'), reason: checkPrintedText && result.map?.pages?.size ? false : noMapping },
       'download-pdf': { run: () => download('pdf'), reason: noPdf, displayLabel: pdfDownloadLabel,
         description: result && !fresh && t('当前源码有尚未编译的更改。', 'The current draft has uncompiled changes.') },
       'download-source': { run: () => download('source'), reason: noProject ||
@@ -4844,7 +4913,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       onLeaveAccountRoom();
       projectList.current?.focus({ preventScroll: true });
     }} />}
-    <RoomMergeReview doc={doc} room={accountRoom} selectSource={selectCheckedSource}
+    <RoomMergeReview doc={doc} room={accountRoom} rejoin={onRejoinRoom} selectSource={selectCheckedSource}
       compare={id => setModal({ type: 'versions', recovery: true, compare: id })}
       disabled={Boolean(openingProject || accountCatalogOpen || modal)} />
     {accountRoom && roomOverlap && <RoomOverlapNotice overlap={roomOverlap}
@@ -5231,6 +5300,8 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
           groupRef={projectCompilationResult}
           stage={stageTask ? stage : undefined} progress={stageTask ? compileProgress : undefined} />}
         <Preview desktopToolbar={desktopPreview} paneVisible={previewShown} result={result ?? compile.partial} readingProject={session.persistent ? id : null} busy={Boolean(compile.task && !compile.task.diagnostics)} stage={stage} fresh={fresh} mapping={previewMode} evidenceBoundary={evidenceBoundary}
+          checkPrintedText={checkPrintedText} refreshText={Boolean(refreshText && refreshText === result && !fresh && !inline)}
+          dismissRefresh={() => setRefreshText(null)}
           animatingRails={railMotion}
           previousPdf={previousPdf} restoredMatches={retained.matches} onViewDiagnostics={compile.issues.length ? showFailedDiagnostics : undefined}
           onCompile={project.main && !openingProject ? startCompile : undefined}

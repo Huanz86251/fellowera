@@ -5562,7 +5562,7 @@
     "Symbols and patterns": "סמלים ותבניות",
     "Search symbols and patterns": "חיפוש סמלים ותבניות",
     "Number the equation": "מספור המשוואה",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "מקש Enter מוסיף מעבר שורה. שורה ריקה מתחילה פסקה חדשה. טקסט פשוט מומר ל־LaTeX.",
+    "Enter for a paragraph, Shift+Enter for a line break": "Enter לפסקה חדשה, Shift+Enter למעבר שורה",
     "Trial-compiling the formula…": "מבצעים הידור ניסיוני של הנוסחה…",
     "Apply and recompile": "החלה והידור מחדש",
     "Apply this change if the extra ": "החילו את השינוי אם הסימן הנוסף ",

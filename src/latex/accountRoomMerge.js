@@ -3,6 +3,7 @@ import * as decoding from 'lib0/decoding';
 import * as sync from 'y-protocols/sync';
 import * as Y from 'yjs';
 import { coldDeletedSources, inspectRoomSources, needsColdRoomState, renameCheck, roomSourceConflicts } from './roomSourceConflict.js';
+import { inspectRoomText, takeRoomApproval } from './roomTextConflict.js';
 import { roomDeparture } from './roomDeparture.js';
 import { inspectRoomAssets, needsColdAssetState } from './roomAssetConflict.js';
 import { changedVersionFiles, versionFileDiff, versionLines } from './versionRecovery.js';
@@ -16,18 +17,23 @@ function sources(doc) {
     .map(([path, text]) => [path, text.toString()]));
 }
 
-// Step 1 identifies the room's clock before the local upload. Step 2 adds the
-// missing structs and carries the complete server delete set. Never infer a
-// collaborator's edits from the latest saved version or the presence roster.
-export function roomBeforeMerge(doc, vector, update, departure) {
-  if (!vector || !update || doc.store.pendingStructs || doc.store.pendingDs) return null;
+function roomSnapshot(vector, update) {
   const { structs, ds } = Y.decodeUpdate(update);
   const clocks = new Map(vector);
   for (const item of structs) {
     const { client, clock } = item.id;
     clocks.set(client, Math.max(clocks.get(client) ?? 0, clock + item.length));
   }
-  const expected = Y.createSnapshot(ds, clocks);
+  return Y.createSnapshot(ds, clocks);
+}
+
+// Step 1 identifies the room's clock before the local upload. Step 2 adds the
+// missing structs and carries the complete server delete set. Never infer a
+// collaborator's edits from the latest saved version or the presence roster.
+export function roomBeforeMerge(doc, vector, update, departure) {
+  if (!vector || !update || doc.store.pendingStructs || doc.store.pendingDs) return null;
+  const expected = roomSnapshot(vector, update);
+  const clocks = expected.sv;
   if (Y.equalSnapshots(expected, Y.snapshot(doc))) return sources(doc);
   // An offline deletion can already have been garbage collected in the live
   // document. Prefer the untouched departure copy where one is available.
@@ -126,37 +132,57 @@ export function createRoomMergeReview(doc) {
     },
     begin() {
       roomSourceConflicts(doc).dismiss();
-      pending = { local: sources(doc), before: Y.snapshot(doc), baseline: roomDeparture(doc) };
+      pending = { approval: takeRoomApproval(doc), local: sources(doc), before: Y.snapshot(doc), baseline: roomDeparture(doc) };
     },
     needsRoomState() {
-      if (!pending?.vector || departures.has(doc)) return false;
+      if (!pending?.vector) return false;
+      if (pending.retryFull) return true;
+      if (departures.has(doc)) return false;
       return pending.full ??= needsColdRoomState(doc, pending.vector, pending.before.sv, pending.baseline) ||
         needsColdAssetState(doc, pending.vector);
     },
+    retryFull() { return pending?.retryFull; },
+    resolution() { return pending?.resolution; },
     intercept() {
       if (!pending?.update || !pending.vector) return false;
       const departure = departures.get(doc);
       const original = departure && new Y.Doc();
       const room = new Y.Doc();
       try {
+        pending.retryFull = false;
         if (departure) {
           Y.applyUpdate(original, departure);
-          Y.applyUpdate(room, departure);
+          if (!pending.full) Y.applyUpdate(room, departure);
         }
         let conflicts;
-        if (!departure && !this.needsRoomState()) {
+        const coldDelta = !departure && !this.needsRoomState();
+        if (coldDelta) {
           conflicts = coldDeletedSources(doc, room, pending.vector, pending.update, pending.baseline);
         } else {
           Y.applyUpdate(room, pending.update);
-          if (room.store.pendingStructs || room.store.pendingDs) return false;
+          if (room.store.pendingStructs || room.store.pendingDs) {
+            if (pending.full) throw new Error('Incomplete room state.');
+            pending.retryFull = pending.full = true;
+            return false;
+          }
           const erasedByRename = renameCheck(doc, room);
           conflicts = inspectRoomSources(doc, room, original, pending.baseline, erasedByRename);
           conflicts.push(...inspectRoomAssets(doc, room, original, pending.baseline, erasedByRename));
           if (!conflicts.length && pending.full) pending.remote = sources(room);
         }
-        if (!conflicts.length) return false;
-        roomSourceConflicts(doc).publish(conflicts);
-        return true;
+        if (conflicts.length) {
+          roomSourceConflicts(doc).publish(conflicts);
+          return true;
+        }
+        const remote = coldDelta ? roomSnapshot(pending.vector, pending.update) : Y.snapshot(room);
+        const result = inspectRoomText(doc, coldDelta ? null : room, original, pending.update, remote, pending.approval);
+        if (result?.review) {
+          roomSourceConflicts(doc).publish(result.review);
+          return true;
+        }
+        if (result?.requestFull) pending.retryFull = pending.full = true;
+        pending.resolution = result?.update;
+        return false;
       } finally {
         original?.destroy();
         room.destroy();
@@ -172,7 +198,7 @@ export function createRoomMergeReview(doc) {
         if (type === sync.messageYjsSyncStep1) pending.vector ??= Y.decodeStateVector(decoding.readVarUint8Array(decoder));
         if (type === sync.messageYjsSyncStep2) {
           // Include typing while the room's reply was in flight, before applying it.
-          if (pending.editing && !pending.update) pending.local = sources(doc);
+          if (pending.editing) pending.local = sources(doc);
           pending.update = decoding.readVarUint8Array(decoder);
         }
       } catch { /* The provider handles malformed frames. */ }

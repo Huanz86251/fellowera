@@ -166,7 +166,7 @@ function skipConditional(source, from, name) {
 }
 
 /** Checks file-local LaTeX structure and returns half-open source UTF-16 ranges. */
-export function scanLiveSourceSyntax(source) {
+export function scanLiveSourceSyntax(source, { onCommand, onOpen } = {}) {
   if (typeof source !== 'string') return { status: 'limited', issues: [] };
   if (source.length > maxLiveSourceSyntaxUnits) return { status: 'too-large', issues: [] };
   const issues = [];
@@ -228,6 +228,7 @@ export function scanLiveSourceSyntax(source) {
     const name = command.name;
     at = command.to;
     argument = /^[A-Za-z@]/u.test(name);
+    if (!opaqueGroup) onCommand?.(name);
 
     if (name === 'verb') {
       const verb = inlineVerb(source, at);
@@ -275,6 +276,7 @@ export function scanLiveSourceSyntax(source) {
           at = end;
         } else {
           if (environments.length === maxDepth) { limited = true; return finish(); }
+          onOpen?.(token);
           environments.push(token);
         }
       } else {

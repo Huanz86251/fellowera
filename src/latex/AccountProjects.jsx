@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { webLocale } from '../app/web-locales.js';
 import { accountGoogleHref, watchWorkspaceAccountChanges } from '../app/workspaceAccount.js';
-import { accountRetryCopy, formatAccountRetryTime } from '../shared/account-retry.js';
+import { WorkspaceAccount } from '../app/WorkspaceAccount.jsx';
+import { accountReadRetryMessage, accountRetryCopy, formatAccountRetryTime } from '../shared/account-retry.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, useFocusRequest } from '../shared/ui.jsx';
 import { BrandWait } from '../shared/BrandWait.jsx';
@@ -17,6 +18,9 @@ import { isCheckpointOwner } from './accountCheckpoint.js';
 import { acceptRecipientInvitation, openInvitationCreationDraft } from './accountInvitations.js';
 import { accountProjects, pinAccountCatalogProject, readAccountProjectPage, readAccountProjectRow } from './accountProjectCatalog.js';
 import { deleteCloudProject, openCloudProjectDeletion } from './accountProjectDeletion.js';
+import { pausedRoomMessages } from './accountRoomCopy.js';
+import { accountQuotaMessage } from './accountStorageQuota.js';
+import { readLocalDraftAccount } from './accountLocalDrafts.js';
 import { canEditAccountRoom, connectAccountRoom, readAccountRoomAccess, readAccountRoomRefusal } from './accountRoom.js';
 import { accountRoomMatchesSession, createAccountRoomIdleDraft, readAccountRoomDraftTarget } from './accountRoomDraft.js';
 import { canReviewNamedCommenterProject, openProjectShare, pastedProjectShareToken, readGuestCommenterProject, readGuestCommenterSession,
@@ -240,7 +244,7 @@ export async function restoreAccountRoomDraft(draft, beginJoin, signal, { readSi
 
 export function SharedProjectAccessError({ error }) {
   const { t, locale } = useLanguage();
-  if (error.code === 'share-rate') {
+  if (error.code === 'share-rate' || error.status === 429) {
     const time = formatAccountRetryTime(error.retryAt, locale);
     if (time) {
       const [before, after] = accountRetryCopy(webLocale(locale).id);
@@ -249,6 +253,11 @@ export function SharedProjectAccessError({ error }) {
     return <p role="alert">{t('尝试次数过多。请稍后重试。', 'Too many attempts. Try again later.')}</p>;
   }
   const message = {
+    'room-busy': pausedRoomMessages(locale).serviceBusy,
+    'room-full': pausedRoomMessages(locale).busy,
+    'project-recovery-read-only': accountQuotaMessage('project-recovery-read-only', t),
+    'review-session-changed': t('账户会话已变化。请重新打开在线项目。', 'The account session changed. Open online projects again.'),
+    'local-draft-locked': t('请先保存本机草稿，然后再打开共享项目。', 'Save your local draft before opening the shared project.'),
     'share-entry-invalid': t('请输入有效的 FellowEra 项目链接或访问码。', 'Enter a valid FellowEra share link or access code.'),
     'share-password-invalid': t('密码有误，请重试。', 'Check the password and try again.'),
     'private-attachment-copy-unavailable': t('无法用当前访问权限下载此项目的私有附件。', 'This access link cannot download the project’s private attachments.'),
@@ -256,13 +265,19 @@ export function SharedProjectAccessError({ error }) {
     'revision-changed': t('项目已有更新。请重新打开共享链接。', 'The project has changed. Open the share link again.'),
     'share-capacity': t('此链接的访客名额已满。请稍后重试或向所有者索取邀请。', 'This link is at guest capacity. Try again later or ask the owner for an invitation.'),
   }[error.code];
-  return <p role="alert">{message ?? t('无法打开此共享项目。可向项目所有者索取新链接。', 'Could not open this shared project. Ask the project owner for a new link.')}</p>;
+  const fallback = error.status === 410 && error.code === 'share-unavailable'
+    ? t('无法打开此共享项目。可向项目所有者索取新链接。', 'Could not open this shared project. Ask the project owner for a new link.')
+    : t('账号服务暂时不可用，请重试。', 'The account service is temporarily unavailable. Try again.');
+  return <p role="alert">{message ?? fallback}</p>;
 }
 
-export function SharedProjectAccessDialog({ access, dismiss, onGranted, onAdopted, openCopy, beginJoin, requireSavedDraft }) {
-  const { t } = useLanguage();
+export function SharedProjectAccessDialog({ access, standalone, dismiss, onGranted, onAdopted, openCopy, beginJoin, requireSavedDraft }) {
+  const { t, locale } = useLanguage();
   const [project, setProject] = useState(null);
-  const [guestCheckpoint, setGuestCheckpoint] = useState(null);
+  const [reviewCheckpoint, setReviewCheckpoint] = useState(null);
+  const [attempt, retry] = useReducer(count => count + 1, 0);
+  const [retrying, setRetrying] = useState(false);
+  const [joining, setJoining] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [busy, setBusy] = useState(Boolean(access.id));
   const [error, setError] = useState(null);
@@ -274,39 +289,70 @@ export function SharedProjectAccessDialog({ access, dismiss, onGranted, onAdopte
   const [passwordField, focusPassword] = useFocusRequest();
   const action = useRef(null);
 
+  async function join(target, signal) {
+    setJoining(true);
+    try {
+      if (await joinRoom(target, beginJoin, signal)) onAdopted();
+      else if (!signal.aborted) throw issue('room-unavailable');
+    } finally { if (!signal.aborted) setJoining(false); }
+  }
+  const joinMember = useEffectEvent(join);
+
   useEffect(() => {
     if (!access.id) return;
     const request = new AbortController();
+    const { signal } = request;
+    const onRetry = () => { if (!signal.aborted) setRetrying(true); };
     setBusy(true);
+    setError(null);
+    setNeedsLink(false);
+    setProject(null);
+    setReviewCheckpoint(null);
     void (async () => {
       try {
         if (access.guestCommenter) {
-          const checkpointOwner = await readGuestCommenterSession(access.id, { signal: request.signal, checkpointOwner: access.guestCheckpoint });
-          const target = await readGuestCommenterProject(access.id, { signal: request.signal, checkpointOwner });
-          if (!request.signal.aborted) {
+          const checkpointOwner = await readGuestCommenterSession(access.id, { signal, onRetry, checkpointOwner: access.guestCheckpoint });
+          const target = await readGuestCommenterProject(access.id, { signal, onRetry, checkpointOwner });
+          if (!signal.aborted) {
             setProject(target);
-            setGuestCheckpoint(checkpointOwner);
+            setReviewCheckpoint(checkpointOwner);
           }
           return;
         }
-        const target = await readSharedProject(access.id, request.signal);
-        if (request.signal.aborted) return;
-        if (!validAccountProject(target) || target.id !== access.id || target.role === 'commenter') throw issue('share-unavailable');
-        setProject(target);
+        const target = await readSharedProject(access.id, signal, undefined, undefined, onRetry);
+        signal.throwIfAborted();
+        if (!validAccountProject(target) || target.id !== access.id) throw issue('share-unavailable');
+        if (canReviewNamedCommenterProject(target)) {
+          const account = await readLocalDraftAccount(AbortSignal.any([signal, AbortSignal.timeout(30_000)]), { retryUnavailable: true });
+          signal.throwIfAborted();
+          if (!account) throw issue('review-session-changed');
+          setReviewCheckpoint(account.checkpointOwner);
+        }
+        // Only a named member following a direct URL can skip the extra click.
+        // joinRoom without a draft starts with an empty, independent replica.
+        if (standalone && (target.sharedAccess === false || target.sharedAccess === undefined) && target.format === 'yjs-v1' && canEditAccountRoom(target.role)) {
+          setRetrying(false);
+          await joinMember(target, signal);
+        } else setProject(target);
       } catch (failure) {
-        if (request.signal.aborted) return;
-        if (failure.status === 401 && failure.code === 'sign-in-required' || failure.status === 404 && failure.code === 'not-found' ||
-            access.guestCommenter && ([401, 403, 404, 410].includes(failure.status) ||
-              ['not-authorized', 'review-session-changed'].includes(failure.code))) {
+        if (signal.aborted) return;
+        if ([401, 403, 404].includes(failure.status) || access.guestCommenter && (failure.status === 410 ||
+            ['not-authorized', 'review-session-changed'].includes(failure.code))) {
           setNeedsLink(true);
           focusEntry();
         } else setError(failure);
       } finally {
-        if (!request.signal.aborted) setBusy(false);
+        if (!signal.aborted) { setRetrying(false); setBusy(false); }
       }
     })();
     return () => request.abort();
-  }, [access.id, access.guestCommenter, access.guestCheckpoint, focusEntry]);
+  }, [access.id, access.guestCommenter, access.guestCheckpoint, attempt, standalone, focusEntry]);
+
+  useEffect(() => {
+    if (needsLink && access.id && !access.guestCommenter) return watchWorkspaceAccountChanges(() => {
+      if (!action.current) retry();
+    });
+  }, [needsLink, access.id, access.guestCommenter]);
 
   useEffect(() => () => action.current?.abort(), []);
 
@@ -347,12 +393,13 @@ export function SharedProjectAccessDialog({ access, dismiss, onGranted, onAdopte
 
   const canJoin = canEditAccountRoom(project?.role);
   const viewer = project?.role === 'viewer';
+  const canOpen = project?.format === 'yjs-v1' && (canJoin || viewer || reviewCheckpoint);
 
   function open() {
-    if (guestCheckpoint) { setReviewOpen(true); return; }
+    if (reviewCheckpoint) { setReviewOpen(true); return; }
     void run(async (signal) => {
       if (canJoin) {
-        if (await joinRoom(project, beginJoin, signal)) onAdopted();
+        await join(project, signal);
       } else if (viewer) {
         requireSavedDraft();
         const data = await localCopy(project, signal);
@@ -361,28 +408,41 @@ export function SharedProjectAccessDialog({ access, dismiss, onGranted, onAdopte
     });
   }
 
-  if (reviewOpen) return <AccountReviewDialog active viewer project={project} checkpointOwner={guestCheckpoint}
+  if (reviewOpen) return <AccountReviewDialog active viewer project={project} checkpointOwner={reviewCheckpoint}
     dismiss={dismiss} onAccessLost={() => {
       setReviewOpen(false);
-      setGuestCheckpoint(null);
+      setReviewCheckpoint(null);
       setProject(null);
       setNeedsLink(true);
       focusEntry();
     }} />;
 
+  const loading = retrying ? accountReadRetryMessage(webLocale(locale).id)
+    : joining ? t('正在打开在线项目…', 'Opening online projects…') : t('正在核对项目访问权限…', 'Checking project access…');
+  if (standalone && access.id && busy && !project && !needsLink) return <BrandWait label={loading}>
+    <Button onClick={dismiss}>{t('取消', 'Cancel')}</Button>
+  </BrandWait>;
   return <Dialog title={t('共享项目', 'Shared project')} dismiss={dismiss} className="latex-project-invitations"
     initialFocus={access.id || access.token ? undefined : entryField}>
-    {busy && <BrandWait label={t('正在核对项目访问权限…', 'Checking project access…')} />}
+    {busy && <BrandWait label={loading} />}
+    {needsLink && !access.guestCommenter && <WorkspaceAccount preserveTab />}
     {needsLink && <p>{t('请使用原分享链接或访问码重新打开此项目。', 'Use the original share link or access code to reopen this project.')}</p>}
     {error && <SharedProjectAccessError error={error} />}
+    {!busy && access.id && !project && !needsLink && error &&
+      <Button variant="primary" onClick={retry}>{t('重试', 'Retry')}</Button>}
     {project ? <>
       <h3><bdi>{project.title ?? project.id}</bdi></h3>
-      {viewer && <ConfirmedViewerVersion version={project.format === 'yjs-v1' ? project : null} />}
-      {canJoin && <p>{t('你可以在线编辑此项目。', 'You can edit this project online.')}</p>}
-      {guestCheckpoint && <p>{t('你的批注将发送给项目团队。你只能看到本次会话中自己留下的批注。',
+      {viewer && canOpen && <ConfirmedViewerVersion version={project} />}
+      {!canOpen && <>
+        <p>{project.format === 'opaque' ? t('此保存版本无法在编辑器中打开。', 'This saved version cannot be opened in the editor.')
+          : t('当前没有可打开的已确认云端版本。', 'No confirmed cloud version is available.')}</p>
+        <Button disabled={busy} onClick={retry}>{t('重试', 'Retry')}</Button>
+      </>}
+      {canJoin && project.format === 'yjs-v1' && <p>{t('你可以在线编辑此项目。', 'You can edit this project online.')}</p>}
+      {reviewCheckpoint && access.guestCommenter && <p>{t('你的批注将发送给项目团队。你只能看到本次会话中自己留下的批注。',
         'Your comments go to the project team. You can only see comments you leave in this session.')}</p>}
-      {project.format === 'yjs-v1' && (canJoin || viewer || guestCheckpoint) && <div className="dialog-actions"><Button variant="primary" disabled={busy} onClick={open}>
-        {guestCheckpoint ? t('打开并批注', 'Open for comments')
+      {canOpen && <div className="dialog-actions"><Button variant="primary" disabled={busy} onClick={open}>
+        {reviewCheckpoint ? t('打开并批注', 'Open for comments')
           : canJoin ? t('在线打开', 'Open online') : t('在本机打开副本', 'Open a local copy')}
       </Button></div>}
     </> : (!access.id || needsLink) && <form className="workspace-account-form" onSubmit={enter}>

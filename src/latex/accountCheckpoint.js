@@ -59,7 +59,7 @@ function readPresence({ roomEpoch, selfId, count, members }) {
 
 export function createRoomCheckpointTransport({ discoveryMs = 750, resumeDiscoveryMs = 3_000, firstResumeDiscoveryMs = resumeDiscoveryMs,
   expectedCheckpointOwner, expectedHistoryId, initialNamedCheckpointOwner, minimumRevision = 0,
-  onFrameLimit, onCursor, onReviewChange, onWorkingDraft, onSocketOpen, onDownloadProgress, onStateRequest, onIdlePause, merge, onSourceConflict } = {}) {
+  onFrameLimit, onCursor, onReviewChange, onWorkingDraft, onSocketOpen, onDownloadProgress, onStateRequest, onIdlePause, merge, onSourceConflict, applyResolution } = {}) {
   if (expectedCheckpointOwner !== undefined && !isCheckpointOwner(expectedCheckpointOwner)) {
     throw new TypeError('A valid expected checkpoint owner is required.');
   }
@@ -231,7 +231,20 @@ export function createRoomCheckpointTransport({ discoveryMs = 750, resumeDiscove
             // The room's reply includes all earlier updates relative to our request.
             if (bytes[0] !== 0 || bytes[1] !== 1) return;
             merge.frame(event.data);
-            if (merge.intercept()) { onSourceConflict(); return; }
+            try {
+              if (merge.intercept()) { onSourceConflict(); return; }
+              if (merge.retryFull?.()) {
+                this.send(Uint8Array.of(0, 0, 1, 0));
+                return;
+              }
+              // Apply the reviewed exchange as one provider transaction while
+              // the upload is still held. No peer sees the intermediate splice.
+              const resolved = merge.resolution?.();
+              if (resolved) applyResolution(resolved);
+            } catch {
+              this.close(4409, 'project-update-unavailable');
+              return;
+            }
             const release = this.#pendingVector;
             this.#pendingVector = undefined;
             release();

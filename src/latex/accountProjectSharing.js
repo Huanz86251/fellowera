@@ -9,6 +9,7 @@ const tokenPattern = /^fe_share_[A-Za-z0-9_-]{43}$/u;
 const projectPattern = /^[A-Za-z0-9_-]{1,128}$/u;
 const shareEntryPath = /^\/(?:latex|latex-pilot)\/(?:index\.html)?$/u;
 
+const temporaryShareReadStatuses = new Set([408, 500, 502, 503, 504]);
 const roles = new Set(['owner', 'editor', 'viewer', 'commenter']);
 const formats = new Set([null, 'opaque', 'yjs-v1']);
 
@@ -116,7 +117,7 @@ export function setProjectShareAddress(id, guestCommenter = false) {
 async function sharingRequest(path, { body, method = body ? 'POST' : 'GET', signal, checkpointOwner, operation, request = fetch, onRetry } = {}) {
   const headers = { ...(body && { 'Content-Type': 'application/json' }), ...(checkpointOwner && { 'X-Strata-Checkpoint-Owner': checkpointOwner }),
     ...(operation && { 'Idempotency-Key': operation }) };
-  const read = method === 'GET' && onRetry ? await accountApiRead(request, path, { signal, headers, onRetry }) : undefined;
+  const read = method === 'GET' && onRetry ? await accountApiRead(request, path, { signal, headers, onRetry, retryStatuses: temporaryShareReadStatuses }) : undefined;
   const response = read?.response ?? await accountApiRequest(request, path, {
     method, signal: signal ?? AbortSignal.timeout(12_000), headers,
     ...(body && { body: JSON.stringify(body) }),
@@ -134,14 +135,14 @@ async function sharingRequest(path, { body, method = body ? 'POST' : 'GET', sign
   return result;
 }
 
-export function readSharedProject(id, signal, request, checkpointOwner) {
+export function readSharedProject(id, signal, request, checkpointOwner, onRetry) {
   if (!projectPattern.test(id ?? '')) return Promise.reject(new Error('Invalid shared project.'));
-  return sharingRequest(projects + id, { signal, request, checkpointOwner });
+  return sharingRequest(projects + id, { signal, request, checkpointOwner, onRetry });
 }
 
-export async function readGuestCommenterSession(id, { signal, request, checkpointOwner } = {}) {
+export async function readGuestCommenterSession(id, { signal, request, checkpointOwner, onRetry } = {}) {
   const result = await sharingRequest('/api/latex/auth/session?include=checkpoint-owner&project=' +
-    encodeURIComponent(id) + '&guest=commenter', { signal, request, checkpointOwner });
+    encodeURIComponent(id) + '&guest=commenter', { signal, request, checkpointOwner, onRetry });
   if (result.signedIn !== true || result.guestCommenterEnabled !== true || !isCheckpointOwner(result.checkpointOwner) ||
       (checkpointOwner !== undefined && result.checkpointOwner !== checkpointOwner)) {
     throw Object.assign(new Error('Guest session changed.'), { code: 'review-session-changed' });
@@ -149,9 +150,9 @@ export async function readGuestCommenterSession(id, { signal, request, checkpoin
   return result.checkpointOwner;
 }
 
-export async function readGuestCommenterProject(id, { signal, request, checkpointOwner } = {}) {
+export async function readGuestCommenterProject(id, { signal, request, checkpointOwner, onRetry } = {}) {
   if (!projectPattern.test(id ?? '') || !isCheckpointOwner(checkpointOwner)) throw new TypeError('A guest project and session are required.');
-  const project = await sharingRequest(projects + id + '?guest=commenter', { signal, request, checkpointOwner });
+  const project = await sharingRequest(projects + id + '?guest=commenter', { signal, request, checkpointOwner, onRetry });
   if (!guestCommenterProject(project) || project.id !== id) {
     throw Object.assign(new Error('Guest project unavailable.'), { code: 'not-authorized' });
   }
@@ -213,5 +214,6 @@ export function updateProjectMemberRole(id, removalId, role, options) {
 }
 
 export function openProjectShare(token, password, signal) {
-  return sharingRequest('/api/latex/project-access/redeem', { body: { token, password }, signal });
+  return sharingRequest('/api/latex/project-access/redeem', { body: { token, password },
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000) });
 }

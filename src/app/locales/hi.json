@@ -5571,7 +5571,7 @@
     "Symbols and patterns": "चिह्न और पैटर्न",
     "Search symbols and patterns": "चिह्न और पैटर्न खोजें",
     "Number the equation": "समीकरण को नंबर दें",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "Enter दबाने से नई लाइन शुरू होती है। खाली लाइन से नया पैराग्राफ़ शुरू होता है। सादा टेक्स्ट LaTeX में बदल जाता है।",
+    "Enter for a paragraph, Shift+Enter for a line break": "नए अनुच्छेद के लिए Enter, नई पंक्ति के लिए Shift+Enter",
     "Trial-compiling the formula…": "फ़ॉर्मूले का परीक्षण कंपाइल चल रहा है…",
     "Apply and recompile": "लागू करें और फिर से कंपाइल करें",
     "Apply this change if the extra ": "सुधार लागू करें अगर आप अतिरिक्त चिह्न ",

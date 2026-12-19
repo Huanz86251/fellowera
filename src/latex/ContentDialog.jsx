@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, FileSpreadsheet, Grid2X2, Redo2, Search, SquareFunction, Type, Undo2 } from 'lucide-react';
 import { Button, Dialog, Loader, Segmented, useFocusRequest } from '../shared/ui.jsx';
 import { isCompositionKey } from '../shared/keyboard.js';
+import { paragraphKey, proseKeys } from './proseInput.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { BrandWait } from '../shared/BrandWait.jsx';
 import { webLocale } from '../app/web-locales.js';
@@ -587,7 +588,7 @@ export function ContentDialog({ kind, location, project: opened, dismiss, insert
                   event.preventDefault();
                   openLibrary();
                 } else mathInput.keydown(event);
-              } : undefined} />
+              } : paragraphKey} />
           </label>}
           {issue && <FormulaFeedback issue={issue} notice={errorNotice} parameterButton={parameterButton}
             editParameters={issue.trial && resumableParameters ? () => setLibrary('parameters') : undefined}
@@ -629,8 +630,7 @@ export function ContentDialog({ kind, location, project: opened, dismiss, insert
               {t('为公式编号', 'Number the equation')}</label>}
             {!matrixOpen && !existing && mode === 'display' && numbered && <label>{t('引用标签（可选）', 'Reference key (optional)')}<input ref={reference} value={key} maxLength={80}
               placeholder="eq:example" onChange={(event) => setKey(event.target.value)} /></label>}
-          </> : <p className="latex-help">{t('Enter 保留换行。空一行会开始新段落。输入的普通文字会自动转换成 LaTeX。',
-            'Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.')}</p>}
+          </> : <p className="latex-help">{proseKeys(t)}</p>}
         </div>
         {typeof matrixView === 'number' && <MatrixDraftEditor value={value} matrices={matrices} initialIndex={matrixView} cursor={matrixCursor.current}
           intake={matrixIntake} apply={applyMatrix} dismiss={closeMatrixEditor} />}

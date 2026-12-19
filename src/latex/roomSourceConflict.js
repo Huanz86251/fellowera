@@ -89,7 +89,7 @@ export function inspectRoomSources(doc, room, before, baseline, erasedByRename =
 
 // A vector alone does not say which file changed. Look at just the updates
 // absent from the other replica, while the text is still live on this one.
-function editedTexts(doc, vector) {
+export function editedTexts(doc, vector) {
   const changes = new Set();
   for (const [client, items] of doc.store.clients) {
     const clock = vector.get(client) ?? 0;

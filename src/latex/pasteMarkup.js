@@ -1,4 +1,4 @@
-import { escapeText } from './authoring.js';
+import { escapeText, literalReplacement, proseQuotes, texQuotes } from './authoring.js';
 import { paragraphSource } from './compose.js';
 
 export const maximumClipboardMarkup = 600_000;
@@ -59,9 +59,16 @@ export function clipboardWords(text, state) {
   state.text.push(text);
 }
 
-export function clipboardText(text, state) {
-  clipboardWords(text, state);
-  return escapeText(text.replace(/[ \t\r\n\f]+/g, ' ')).replaceAll('\u00a0', '~');
+export function clipboardText(text, state, code = false) {
+  if (code) {
+    clipboardWords(text, state);
+    return literalReplacement({ kind: 'code' }, text);
+  }
+  const context = state.quote ??= {};
+  context.previous = state.text.at(-1)?.at(-1);
+  const prose = proseQuotes(text.replace(/[ \t\r\n\f]+/g, ' '), context);
+  clipboardWords(prose, state);
+  return escapeText(texQuotes(prose)).replaceAll('\u00a0', '~');
 }
 
 export function clipboardLink(href, label, state, inHeading) {
@@ -84,8 +91,9 @@ export function plainClipboard(text) {
   if (!text.trim()) return null;
   if (text.length > maximumClipboardMarkup) throw new Error('Paste a smaller excerpt.');
   const source = boundedSource(paragraphSource(text));
+  const prose = proseQuotes(text);
   return { source, block: source.includes('\n\n'), omitted: [], format: 'plain',
-    lead: previewPhrase(text.trim().split(/\r?\n/)[0]), text: clipSpace(text) };
+    lead: previewPhrase(prose.trim().split(/\r?\n/)[0]), text: clipSpace(prose) };
 }
 
 export function renderManuscriptBlocks(blocks, { levels = headings, base } = {}) {

@@ -5571,7 +5571,7 @@
     "Symbols and patterns": "สัญลักษณ์และแม่แบบ",
     "Search symbols and patterns": "ค้นหาสัญลักษณ์และแม่แบบ",
     "Number the equation": "ใส่หมายเลขสมการ",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "กด Enter เพื่อขึ้นบรรทัดใหม่ เว้นบรรทัดว่างเพื่อเริ่มย่อหน้าใหม่ ระบบจะแปลงข้อความธรรมดาเป็น LaTeX",
+    "Enter for a paragraph, Shift+Enter for a line break": "Enter เพื่อขึ้นย่อหน้าใหม่ และ Shift+Enter เพื่อขึ้นบรรทัดใหม่",
     "Trial-compiling the formula…": "กำลังทดลองคอมไพล์สูตร…",
     "Apply and recompile": "ใช้การเปลี่ยนแปลงและคอมไพล์ใหม่",
     "Apply this change if the extra ": "ใช้การแก้ไขนี้หากต้องการให้สัญลักษณ์เพิ่มเติม ",

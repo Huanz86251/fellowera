@@ -5584,7 +5584,7 @@
     "Symbols and patterns": "Simbol dan templat",
     "Search symbols and patterns": "Cari simbol dan templat",
     "Number the equation": "Beri nomor pada persamaan",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "Tekan Enter untuk membuat baris baru. Baris kosong memulai paragraf baru. Teks biasa dikonversi menjadi LaTeX.",
+    "Enter for a paragraph, Shift+Enter for a line break": "Enter untuk paragraf baru, Shift+Enter untuk baris baru",
     "Trial-compiling the formula…": "Menguji kompilasi rumus…",
     "Apply and recompile": "Terapkan dan kompilasi ulang",
     "Apply this change if the extra ": "Terapkan perubahan ini agar tambahan ",

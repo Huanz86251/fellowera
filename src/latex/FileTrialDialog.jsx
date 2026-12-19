@@ -88,7 +88,8 @@ export function FileTrialDialog({ project, targets, initial, autoStart, readProj
 
   const issues = report && <IssuePanel key={report.project.main} issues={report.issues} log={report.log} bibliographyLog={report.bibliographyLog}
     project={report.project} select={(location) => navigate(report, () => select(location))} />;
-  const reportStatus = report?.runtimeDownload ? t('运行时暂不可用', 'Runtime temporarily unavailable')
+  const stale = report && !sameTypesetting(report.project, draft);
+  const reportStatus = stale ? staleNotice : report?.runtimeDownload ? t('运行时暂不可用', 'Runtime temporarily unavailable')
     : report?.result ? t('试编译完成', 'Trial compile complete') : t('试编译失败', 'Trial compile failed');
   const downloadLabel = current ? t('下载试编译 PDF', 'Download trial PDF') : t('下载上次试编译 PDF', 'Download previous trial PDF');
   return <Dialog wide className="latex-file-trial" title={t('试编译文档', 'Trial compile a document')} initialFocus={field}
@@ -129,7 +130,6 @@ export function FileTrialDialog({ project, targets, initial, autoStart, readProj
     {!pending && busy && <p role="status">{t('正在等待当前编译结束…', 'Waiting for the current compile…')}</p>}
     {notice && <p role="status">{notice}</p>}
     {report && <p className="latex-file-trial-status" ref={outcome} tabIndex={-1} role="status">{reportStatus} · <bdi>{target}</bdi></p>}
-    {report && !sameTypesetting(report.project, draft) && <p role="status">{staleNotice}</p>}
     {report?.result ? <details><summary>{t('查看试编译日志', 'View trial log')}</summary>{issues}</details> : issues}
     {result && <section className="latex-file-trial-output" aria-label={t('试编译结果', 'Trial output')}>
       <div className="latex-file-trial-actions">

@@ -5575,7 +5575,7 @@
     "Symbols and patterns": "Символи й шаблони",
     "Search symbols and patterns": "Пошук символів і шаблонів",
     "Number the equation": "Нумерувати рівняння",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "Клавіша Enter додає розрив рядка. Порожній рядок починає новий абзац. Звичайний текст перетворюється на LaTeX.",
+    "Enter for a paragraph, Shift+Enter for a line break": "Enter для нового абзацу, Shift+Enter для переносу рядка",
     "Trial-compiling the formula…": "Пробно компілюємо формулу…",
     "Apply and recompile": "Застосувати й скомпілювати повторно",
     "Apply this change if the extra ": "Застосуйте цю зміну, якщо додатковий символ ",

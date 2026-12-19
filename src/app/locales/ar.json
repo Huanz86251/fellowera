@@ -5577,7 +5577,7 @@
     "Symbols and patterns": "الرموز والقوالب",
     "Search symbols and patterns": "البحث عن الرموز والقوالب",
     "Number the equation": "ترقيم المعادلة",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "يفصل مفتاح Enter بين السطور. يبدأ السطر الفارغ فقرة جديدة. يُحوَّل النص العادي إلى LaTeX.",
+    "Enter for a paragraph, Shift+Enter for a line break": "Enter لفقرة جديدة، وShift+Enter لسطر جديد",
     "Trial-compiling the formula…": "جارٍ تجميع الصيغة تجريبيًا…",
     "Apply and recompile": "التطبيق وإعادة التجميع",
     "Apply this change if the extra ": "طبّق هذا التغيير إذا كان الرمز الإضافي ",

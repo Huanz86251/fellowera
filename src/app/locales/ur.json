@@ -5576,7 +5576,7 @@
     "Symbols and patterns": "علامات اور سانچے",
     "Search symbols and patterns": "علامات اور سانچے تلاش کریں",
     "Number the equation": "مساوات کو نمبر دیں",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "Enter سے نئی سطر بنتی ہے۔ خالی سطر سے نیا پیراگراف شروع ہوتا ہے۔ سادہ متن LaTeX میں تبدیل ہو جاتا ہے۔",
+    "Enter for a paragraph, Shift+Enter for a line break": "نئے پیراگراف کے لیے Enter، نئی سطر کے لیے Shift+Enter",
     "Trial-compiling the formula…": "فارمولے کی آزمائشی کمپائلیشن ہو رہی ہے…",
     "Apply and recompile": "لاگو کریں اور دوبارہ کمپائل کریں",
     "Apply this change if the extra ": "اگر یہ اضافی جز ",

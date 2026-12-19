@@ -1,5 +1,7 @@
-import { plainText, safeTextContext, sourceLines } from './authoring.js';
+import { literalReplacement, plainText, safeTextContext, sourceLines } from './authoring.js';
 import { paragraphSource } from './compose.js';
+import { scanLiveSourceSyntax } from './liveSourceSyntax.js';
+import { literalSource, splitsSurrogatePair } from './sourceSyntax.js';
 
 const layoutStart = '% Strata content layout';
 const layoutEnd = '% End Strata content layout';
@@ -27,12 +29,65 @@ export function columnGeometry(widths, spacing, leftShare) {
   return [left / 100, (total - left) / 100];
 }
 
-export function columnBody({ mode, value }) {
+const floatEnvironment = /^(?:(?:sideways)?(?:figure|table)|algorithm|listing)\*?$/;
+const outsideCommands = new Set(['marginpar', 'documentclass', 'usepackage', 'includeonly']);
+
+// Ask the syntax reader about actual commands. Examples in verbatim blocks,
+// comments, macro definitions and unknown conditional branches stay editable.
+export function columnBlockProblem({ mode, value }, project) {
+  if (mode === 'text') return null;
+  const marker = value.split(/\r\n?|\n/).find((line) => markers.has(line));
+  if (marker) return marker;
+  if (!value.includes('\\')) return null;
+  let problem = null;
+  let preamble;
+  scanLiveSourceSyntax(value, {
+    onCommand(name) {
+      if (outsideCommands.has(name)) problem ??= '\\' + name;
+    },
+    onOpen({ name, next }) {
+      if (problem) return;
+      if (name === 'document') { problem = name; return; }
+      if (!floatEnvironment.test(name)) return;
+      // Beamer defines non-floating figure/table environments. The float
+      // package's exact [H] form is also an in-place box, unlike [h] or [ht].
+      preamble ??= literalSource((project?.files?.[project.main] ?? '').split(/\\begin\s*\{document\}/, 1)[0]);
+      if (/^(?:figure|table)$/.test(name) && /\\documentclass\s*(?:\[[^\]]*\]\s*)?\{beamer\}/.test(preamble)) return;
+      if (/^\s*\[H\]/.test(value.slice(next).replace(/%[^\r\n]*/g, '')) && (!project ||
+        /\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\]\s*)?\{(?:[^{}]*,)?\s*(?:float|floatrow|algorithm|algorithm2e)\s*[,}]/.test(preamble))) return;
+      problem = name;
+    },
+  });
+  return problem;
+}
+
+// Split only literal text into an unused block on the same side. Never
+// overwrite a hidden second row or cut a command or UTF-16 surrogate pair.
+export function splitColumnText(blocks, index, offset) {
+  const block = blocks[index];
+  if (![0, 1].includes(index) || block?.mode !== 'text' || blocks[index + 2]?.value ||
+    !Number.isInteger(offset) || splitsSurrogatePair(block.value, offset)) return null;
+  const before = block.value.slice(0, offset), after = block.value.slice(offset);
+  if (offset < 1 || !before.trim() || !after.trim()) return null;
+  const result = blocks.slice();
+  while (result.length < 4) result.push({ mode: 'text', value: '' });
+  result[index] = { mode: 'text', value: before };
+  result[index + 2] = { mode: 'text', value: after };
+  return result;
+}
+
+// Reopening or resizing a layout must not rewrite explicit spacing that an
+// earlier version saved. Only use this encoder while the text is unchanged.
+function legacyColumnBody(text) {
+  return text.split('\n\n').map(part => literalReplacement({ kind: 'text' }, part)).join('\n\n');
+}
+
+export function columnBody({ mode, value, legacyValue }, project) {
   const text = value.replace(/\r\n?/g, '\n');
+  if (mode === 'text' && value === legacyValue) return legacyColumnBody(text);
   if (mode === 'text') return text.trim() ? paragraphSource(text) : '\\null';
-  if (text.split('\n').some((line) => markers.has(line))) {
-    throw new Error('Keep the layout boundary comments outside the block content.');
-  }
+  const problem = columnBlockProblem({ mode, value: text }, project);
+  if (problem) throw new Error('Move ' + problem + ' outside the column layout.');
   return text;
 }
 
@@ -41,10 +96,10 @@ export function columnPlainText(raw) {
   const parts = raw.split('\n\n').map(plainText);
   if (parts.includes(null)) return null;
   const value = parts.join('\n\n');
-  return columnBody({ mode: 'text', value }) === raw ? value : null;
+  return columnBody({ mode: 'text', value }) === raw || legacyColumnBody(value) === raw ? value : null;
 }
 
-export function columnLayoutSource({ blocks, widths, spacing, leftShare }) {
+export function columnLayoutSource({ blocks, widths, spacing, leftShare, project }) {
   const validWidths = widths === 'custom' ? validColumnShare(leftShare) : proportions.includes(widths);
   if (![2, 4].includes(blocks.length) || !validWidths || !Object.hasOwn(spacings, spacing)) {
     throw new Error('Choose a supported row count, column width and spacing.');
@@ -56,7 +111,7 @@ export function columnLayoutSource({ blocks, widths, spacing, leftShare }) {
       '\\begin{minipage}[t]{' + (sizes[column] / 100).toFixed(widths !== 'custom' ? 2 : 4) + '\\linewidth}',
       '\\vspace{0pt}',
       '\\raggedright',
-      columnBody(block),
+      columnBody(block, project),
       blockEnd,
       closePair[column],
     ]);
@@ -87,7 +142,9 @@ function readRow(rows, start, legacy) {
     const bodyLines = rows.slice(bodyFrom, boundary).map(({ raw }) => raw);
     const body = bodyLines.join('\n');
     const text = columnPlainText(body);
-    blocks.push({ first, last, mode: text === null ? 'source' : 'text', value: text ?? body });
+    const preserve = text !== null && columnBody({ mode: 'text', value: text }) !== body;
+    blocks.push({ first, last, mode: text === null ? 'source' : 'text', value: text ?? body,
+      ...(preserve && { legacyValue: text }) });
     widths.push(Number(match[1].padEnd(4, '0')));
     precision.push(match[1].length);
     next = last + 1;
@@ -137,7 +194,7 @@ export function generatedColumnLayout(files, { path, line }) {
     last: layout.last + 1,
     from: rows[layout.first].start,
     to: rows[layout.last].start + rows[layout.last].raw.length,
-    blocks: layout.blocks.map(({ mode, value }) => ({ mode, value })),
+    blocks: layout.blocks.map(({ first, last, ...block }) => block),
     selected: Math.max(0, layout.blocks.findIndex(({ first, last }) => line - 1 >= first && line - 1 <= last)),
     widths: layout.widths,
     leftShare: layout.leftShare,
@@ -149,7 +206,7 @@ export function columnFitPlan(project, issues, issue) {
   if (issue.type !== 'width') return null;
   const { key, path } = issue.box.anchor;
   const target = generatedColumnLayout(project.files, issue.box.anchor);
-  if (!target) return null;
+  if (!target || target.blocks.some((block) => columnBlockProblem(block, project))) return null;
   const sizes = columnGeometry(target.widths, target.spacing, target.leftShare);
   const total = sizes[0] + sizes[1];
   const minimum = [10, 10];
@@ -167,7 +224,7 @@ export function columnFitPlan(project, issues, issue) {
   const previous = sizes[0] * 1000 / total;
   const leftShare = Math.max(minimum[0], Math.min(1000 - minimum[1], Math.round(previous))) / 10;
   if (!validColumnShare(leftShare)) return null;
-  const insert = columnLayoutSource({ ...target, widths: 'custom', leftShare });
+  const insert = columnLayoutSource({ ...target, widths: 'custom', leftShare, project });
   const current = project.files[path];
   if (current.slice(target.from, target.to) === insert) return null;
   return { target, insert, leftShare, originalShare: Math.round(previous) / 10, key, box: issue.box,

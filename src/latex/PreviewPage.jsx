@@ -151,7 +151,7 @@ function nearbyBibliographyLink(page, { clientX, clientY }) {
   return nearby?.matches('button[data-bibliography-link]') ? nearby : null;
 }
 
-export function PreviewPage({ data, build = data.result, number, geometry, active, fresh, quickEdit, edit, locate, highlight, layoutMarks, sourceMarks, sourceSlices, textHit, selectingFormat, selectingCitation, inline, onInlineApply, onInlineDismiss, onInlineTable, onInlinePaste, onInlineLayout, onInlineFormula, onInlineSection, onMeasure, onFollow, onPick, onDrop, onHighlight, onViewport, onSourceMark, onShownDownload, onPaintError, retainZoomRaster, retainWheelText, paintScale = geometry.scale }) {
+export function PreviewPage({ data, build = data.result, number, geometry, active, fresh, textActions = fresh, quickEdit, edit, locate, highlight, layoutMarks, sourceMarks, sourceSlices, textHit, selectingFormat, selectingCitation, inline, onInlineApply, onInlineDismiss, onInlineTable, onInlinePaste, onInlineLayout, onInlineFormula, onInlineSection, onMeasure, onFollow, onPick, onDrop, onHighlight, onViewport, onSourceMark, onShownDownload, onPaintError, retainZoomRaster, retainWheelText, paintScale = geometry.scale }) {
   const { t, locale } = useLanguage();
   const sheet = useRef(null);
   const raster = useRef(null);
@@ -327,8 +327,8 @@ export function PreviewPage({ data, build = data.result, number, geometry, activ
     } catch { /* The compiled document can refer to a destination it did not emit. */ }
   }
 
-  function sourceAt(event) {
-    if (!fresh || !rendered || !sheet.current) return null;
+  function sourceAt(event, editing = false) {
+    if (!(editing ? textActions : fresh) || !rendered || !sheet.current) return null;
     const { x, y } = pdfSpot(paint.view, event, sheet.current.getBoundingClientRect());
     return { point: { page: number, x, y }, candidates: sourceCandidates(build.map, number, x, y) };
   }
@@ -360,7 +360,7 @@ export function PreviewPage({ data, build = data.result, number, geometry, activ
 
   function pick(event, editing, quick = false) {
     if (editing && !window.getSelection()?.isCollapsed) return;
-    const location = sourceAt(event);
+    const location = sourceAt(event, editing);
     if (!location) return;
     const { candidates, point } = location;
     const span = event.target.closest?.('.textLayer span:not(.markedContent)');
@@ -447,7 +447,7 @@ export function PreviewPage({ data, build = data.result, number, geometry, activ
     {rendered && textHit && textMarks?.for === textHit && textMarks.paint === paint && textMarks.rects.map((style, index) =>
       <div key={index} className={'latex-find-highlight' + (textHit.review ? ' latex-pdf-review-mark' : '')}
         aria-hidden="true" style={style} />)}
-    {rendered && !((edit || locate || selectingFormat) && fresh) && links?.data === data && links.items.map((link, index) => {
+    {rendered && !((edit || selectingFormat) && textActions || locate && fresh) && links?.data === data && links.items.map((link, index) => {
       const style = viewportBox(paint.view, link.rect);
       if (!style) return null;
       const bibliography = typeof link.dest === 'string' && link.dest.startsWith('cite.');

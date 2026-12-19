@@ -5624,7 +5624,7 @@
     "Symbols and patterns": "Simgeler ve şablonlar",
     "Search symbols and patterns": "Simge ve şablon ara",
     "Number the equation": "Denklemi numaralandır",
-    "Enter keeps a line break. An empty line starts a new paragraph. Plain text is converted to LaTeX.": "Enter satır sonu ekler. Boş satır yeni paragraf başlatır. Düz metin LaTeX’e dönüştürülür.",
+    "Enter for a paragraph, Shift+Enter for a line break": "Yeni paragraf için Enter, alt satıra geçmek için Shift+Enter",
     "Trial-compiling the formula…": "Formülün deneme derlemesi yapılıyor…",
     "Apply and recompile": "Uygula ve yeniden derle",
     "Apply this change if the extra ": "Fazladan eklenen ",

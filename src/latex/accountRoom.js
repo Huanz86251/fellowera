@@ -172,6 +172,20 @@ export function connectAccountRoom(doc, projectId, onStatus, {
   const checkpoint = createRoomCheckpointTransport({
     merge,
     onCursor: message => cursors?.receive(message),
+    applyResolution(update) {
+      // A local choice can change Yjs history without changing the visible
+      // draft. Capture it before the reviewed exchange in either case.
+      if (recovery?.saveDraft && interruption?.pending) {
+        try {
+          const saved = recovery.saveDraft();
+          if (saved) {
+            reportRecovery(saved);
+            finishCapture();
+          }
+        } catch (error) { recovery.failed?.(error); }
+      }
+      Y.applyUpdate(doc, update, provider);
+    },
     onSourceConflict: () => stop(roomFailure('room-source-conflict')),
     expectedCheckpointOwner, expectedHistoryId, initialNamedCheckpointOwner, minimumRevision, resumeDiscoveryMs: timeoutMs,
     onIdlePause: idlePause && receiveIdleNotice,

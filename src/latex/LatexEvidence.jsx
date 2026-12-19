@@ -3,6 +3,7 @@ import { BookMarked, FileCode2 } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, useFocusRequest } from '../shared/ui.jsx';
 import { EvidenceChangeForm } from '../evidence/EvidenceChangeForm.jsx';
+import { paragraphKey, proseKeys } from './proseInput.js';
 import { chartEvidenceRecord } from '../evidence/line-chart.js';
 import { PdfEvidenceExcerpt, readPdfEvidence } from '../pdf/PdfEvidenceExcerpt.jsx';
 import { citationWitnesses, readCitationLinks } from '../pdf/citation-links.js';
@@ -310,6 +311,7 @@ export function LatexEvidence({ result, signal, assetBase, openSource, previewCh
       {result.source && (target.kind === 'table' ? <Button ref={editButton} onClick={() => setError(editTable(target, restoreEdit) || '')}>
         {t('核对并修改表格', 'Review table change')}</Button> :
         <EvidenceChangeForm text={target.kind === 'formula' ? target.raw : result.proof.text} signal={signal} limit={2500}
+        onKeyDown={target.kind === 'paragraph' ? paragraphKey : undefined} hint={target.kind === 'paragraph' ? proseKeys(t) : undefined}
         label={target.kind === 'formula' ? t('拟修改的 TeX 公式', 'Proposed TeX formula') : t('拟修改的出稿文字', 'Proposed printed text')}
         action={t('预览源码修改', 'Preview source change')} prepare={(replacement, restore) => previewChange(target, replacement, restore)} />)}
       {error && <p role="alert" className="error-text">{error}</p>}
