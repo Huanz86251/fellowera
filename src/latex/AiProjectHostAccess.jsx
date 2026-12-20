@@ -181,7 +181,7 @@ export function AiProjectHostAccess({ projectId, owner, tasks, openRequest, thre
   const busy = ['saving', 'copying', 'copying-prompt'].includes(status);
   const promptLabel = t('复制项目提示', 'Copy project prompt');
   const waiting = opened && status === 'loading';
-  const grantProblem = t('未能确认 AI 宿主授权。请核对任务状态。', 'Could not confirm AI host access. Check the task status.');
+  const grantProblem = t('未能确认 AI 助手授权。请核对任务状态。', 'Could not confirm AI assistant access. Check the task status.');
   return <details open={opened} ref={disclosure} className="latex-cloud-host-access" onToggle={(event) => {
     if (event.target !== event.currentTarget) return;
     const next = event.currentTarget.open;
@@ -198,7 +198,7 @@ export function AiProjectHostAccess({ projectId, owner, tasks, openRequest, thre
       <Button onClick={() => { setStatus('loading'); setAttempt((count) => count + 1); }}>{t('重试', 'Retry')}</Button>
     </>}
     {opened && settings && !waiting && status !== 'failed' && <div className="latex-cloud-host-controls" ref={controls}>
-      <p>{t('项目所有者可选任务并在同一个 AI 宿主连接里使用。连接八小时后到期。', 'The project owner chooses which tasks this AI connection can access. Access expires after eight hours.')}</p>
+      <p>{t('项目所有者可选任务并在同一个 AI 助手连接里使用。连接八小时后到期。', 'The project owner chooses which tasks this AI connection can access. Access expires after eight hours.')}</p>
       <fieldset disabled={busy}>
         <legend>{t('选择要共享的 AI 任务', 'Choose AI tasks to share')}</legend>
         <ul className="latex-cloud-task-threads">
@@ -218,8 +218,8 @@ export function AiProjectHostAccess({ projectId, owner, tasks, openRequest, thre
         {access && <Button variant="primary" data-project-host-expiring disabled={busy || !hasChange || addingPaused} onClick={() => void save('update')}>
           {t('更新已共享任务', 'Update shared tasks')}</Button>}
         <Button ref={issueButton} variant={access ? undefined : 'primary'} disabled={busy || !selected.length || hasPaused} onClick={() => void save('issue')}>
-          {access ? t('替换 AI 宿主授权', 'Replace AI host access') : t('创建 AI 宿主授权', 'Create AI host access')}</Button>
-        {access && <Button data-project-host-expiring disabled={busy} onClick={() => void save('revoke')}>{t('撤销 AI 宿主授权', 'Revoke AI host access')}</Button>}
+          {access ? t('替换 AI 助手授权', 'Replace AI assistant access') : t('授权 AI 助手访问', 'Grant AI assistant access')}</Button>
+        {access && <Button data-project-host-expiring disabled={busy} onClick={() => void save('revoke')}>{t('撤销 AI 助手授权', 'Revoke AI assistant access')}</Button>}
       </div>
       {access && <div className="latex-cloud-host-credential">
         <AiHostGrantLabel kind="project" grantId={access.grantId} />
@@ -227,8 +227,8 @@ export function AiProjectHostAccess({ projectId, owner, tasks, openRequest, thre
           date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(access.expiresAt)),
         })}</time>
       </div>}
-      {expired && <p role="status">{t('此 AI 宿主授权已到期。', 'This AI host access expired.')}</p>}
-      <label className="field">{t('AI 宿主客户端', 'AI host client')}
+      {expired && <p role="status">{t('此 AI 助手授权已到期。', 'AI assistant access has expired.')}</p>}
+      <label className="field">{t('AI 助手', 'AI assistant')}
         <select value={host} disabled={busy} onChange={(event) => {
           setHost(event.target.value);
           setStatus((current) => current === 'setup-copied' || current === 'setup-copy-failed' ? 'idle' : current);
@@ -236,7 +236,7 @@ export function AiProjectHostAccess({ projectId, owner, tasks, openRequest, thre
           {Object.entries(settings.profiles).map(([id, profile]) => <option key={id} value={id}>{profile.label}</option>)}
         </select>
       </label>
-      <p>{t('在宿主中添加此连接配置并设置 {variable}。用 list_review_tasks 查看已共享任务。', 'Add this connection in your host and set {variable}. Use list_review_tasks to see shared tasks.',
+      <p>{t('在 AI 助手中添加此连接配置并设置 {variable}。用 list_review_tasks 查看已共享任务。', 'Add this connection in your AI assistant and set {variable}. Use list_review_tasks to see shared tasks.',
         { variable: settings.environmentVariable })}</p>
       <p className="muted"><code dir="ltr">{settings.profiles[host].path}</code></p>
       <pre className="latex-cloud-host-config" dir="ltr"><code>{settings.profiles[host].config}</code></pre>

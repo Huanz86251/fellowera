@@ -3,6 +3,8 @@ import { expect, test } from '@playwright/test';
 import { BlobReader, ZipReader } from '@zip.js/zip.js';
 import { readFile } from 'node:fs/promises';
 import { Document, ExternalHyperlink, Packer, Paragraph, TextRun } from 'docx';
+import { PDFDocument, PDFName } from 'pdf-lib';
+import { readNativePageBookmarks } from '../../src/pdf/page-extract-outline.js';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { utils, write } from 'xlsx';
 import { packPresentation } from '../../src/diagram/presentation-package.js';
@@ -46,12 +48,12 @@ async function briefing(headings = ['Field briefing', 'Next visit']) {
   return { name: 'private-briefing.pptx', mimeType: officeMime + 'presentationml.presentation', buffer: Buffer.from(await deck.arrayBuffer()) };
 }
 
-async function openOffice(page, baseURL) {
+async function openOffice(page, baseURL, path = '/office-to-pdf-en.html') {
   const downloads = [];
   const monitor = await guardLocalConversions(page, baseURL, /private-|Orchard|Garden/, url => {
     if (runtime(url)) downloads.push(url.pathname);
   });
-  await page.goto('/office-to-pdf-en.html');
+  await page.goto(path);
   const pane = page.locator('.pdf-converter');
   await expect(button(pane, 'Choose an Office file')).toBeVisible();
   await expect(pane.getByRole('alert')).toHaveCount(0);
@@ -262,6 +264,9 @@ test('converts a reordered batch, disambiguates duplicate stems and merges in or
   await expect(zip.or(pane.getByRole('alert').first())).toBeVisible({ timeout: 200_000 });
   await expect(pane.getByRole('alert')).toHaveCount(0);
   await expect(button(pane, 'Download PDF')).toHaveCount(3);
+  const parts = downloads.filter(path => path.endsWith('.bin'));
+  expect(parts.length).toBeGreaterThan(0);
+  expect(new Set(parts).size).toBe(parts.length);
   const [download] = await Promise.all([page.waitForEvent('download'), zip.click()]);
   const reader = new ZipReader(new BlobReader(new Blob([await readFile(await download.path())])));
   try {
@@ -270,12 +275,49 @@ test('converts a reordered batch, disambiguates duplicate stems and merges in or
     ]);
   } finally { await reader.close(); }
   await button(pane, 'Combine PDFs').click();
+  await expect(button(pane, 'Download combined PDF').or(pane.getByRole('alert').first())).toBeVisible({ timeout: 60_000 });
+  await expect(pane.getByRole('alert')).toHaveCount(0);
   const [combined] = await Promise.all([page.waitForEvent('download'), button(pane, 'Download combined PDF').click()]);
   const text = await pdfText(combined);
+  const packet = await PDFDocument.load(await readFile(await combined.path()));
+  expect(packet.catalog.has(PDFName.of('StructTreeRoot'))).toBe(true);
+  expect(readNativePageBookmarks(packet).map(({ title, pageNumber }) => [title, pageNumber])).toEqual([
+    ['Garden', 1], ['Next visit', 4],
+  ]);
   expect(text).toEqual(['Garden budget', 'Orchard survey', 'Survey week 12', 'Next visit'].map(label => expect.stringContaining(label)));
   await button(pane, 'PDF/A-2b').click();
   await expect(button(pane, 'Download combined PDF')).toHaveCount(0);
   await expect(button(pane, 'Download ZIP')).toHaveCount(0);
+  expect(unexpected).toEqual([]);
+});
+
+test('rejects an oversize addition before starting Office and keeps the existing selection', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 380, height: 730 });
+  const { pane, downloads, unexpected } = await openOffice(page, baseURL);
+  await choose(page, pane, budget());
+  const [picker] = await Promise.all([page.waitForEvent('filechooser'), button(pane, 'Add files').click()]);
+  await picker.setFiles(Array.from({ length: 20 }, (_, index) => ({
+    name: 'note-' + index + '.rtf', mimeType: 'application/rtf', buffer: Buffer.from('Example'),
+  })));
+  await expect(pane.getByRole('alert')).toContainText('Choose up to 20 files totaling no more than 200 MB');
+  await expect(pane.getByRole('listitem')).toHaveCount(1);
+  await expect(pane).toContainText('private-garden.xlsx');
+  expect(downloads).toEqual([]);
+  expect(unexpected).toEqual([]);
+});
+
+test('starts the dedicated Excel page in whole-sheet mode and supports print areas', async ({ page, baseURL }) => {
+  const { pane, downloads, unexpected } = await openOffice(page, baseURL, '/excel-to-pdf-en.html');
+  await choose(page, pane, budget());
+  const fit = pane.getByRole('checkbox', { name: 'Fit each sheet to one page' });
+  await expect(fit).toBeChecked();
+  await expect(pane).toContainText('Hidden sheets and data outside print areas may be included.');
+  await fit.uncheck();
+  await expect(pane).not.toContainText('Hidden sheets and data outside print areas may be included.');
+  const [picker] = await Promise.all([page.waitForEvent('filechooser'), button(pane, 'Add files').click()]);
+  await picker.setFiles({ ...budget(), name: 'second.xlsx' });
+  await expect(fit).not.toBeChecked();
+  expect(downloads).toEqual([]);
   expect(unexpected).toEqual([]);
 });
 

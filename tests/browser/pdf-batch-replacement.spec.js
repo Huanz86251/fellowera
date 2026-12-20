@@ -187,8 +187,8 @@ test('keeps a failed batch editable and recovers by shortening it on a narrow sc
   try {
     await open(page);
     await button(page, 'Edit PDF').tap();
-    if (!await button(page, 'Replace original text').isVisible()) await button(page, 'Editing tools').tap();
-    await button(page, 'Replace original text').tap();
+    if (!await button(page, 'Edit text').isVisible()) await button(page, 'Editing tools').tap();
+    await button(page, 'Edit text').tap();
     await button(page, title).tap();
     const dialog = dialogFor(page);
     await find(dialog, { range: '1', replacement: 'New long shipment identifier for the inventory report' });

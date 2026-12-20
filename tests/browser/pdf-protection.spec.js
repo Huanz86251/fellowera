@@ -210,8 +210,8 @@ test('requires the permissions password to change or remove existing protection'
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+p');
   await expect(page.locator('iframe.native-print-frame')).toHaveCount(0);
-  await openProtection(page);
-  await button(panel, 'Remove protection').click();
+  await button(page, 'Remove PDF password').click();
+  await expect(button(panel, 'Remove protection')).toHaveAttribute('aria-pressed', 'true');
   await panel.getByLabel('Current permissions password', { exact: true }).fill('Incorrect synthetic password');
   await button(panel, 'Prepare unlocked copy').click();
   await expect(panel.getByRole('alert')).toContainText('The password cannot open this file');

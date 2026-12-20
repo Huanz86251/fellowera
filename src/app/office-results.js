@@ -1,3 +1,4 @@
+import { withinOfficeBatch } from './office/batch.js';
 import { portableFilePart, uniquePdfName, writePdfBatchZip } from '../pdf/compression-archive.js';
 
 export function officeNames(rows, archival, handout) {
@@ -10,27 +11,23 @@ export function officeNames(rows, archival, handout) {
   });
 }
 
+function convertedFiles(rows, signal) {
+  signal.throwIfAborted();
+  const files = rows.map(row => row.blob);
+  if (!files.length || !withinOfficeBatch(files)) throw new RangeError('Converted PDFs exceed the batch limits.');
+  return files;
+}
+
 export async function packOfficeResults(rows, signal, onEntry) {
+  convertedFiles(rows, signal);
   return writePdfBatchZip(rows, signal, onEntry);
 }
 
-// Only combine ordinary, freshly converted PDFs. Copying pages would discard
-// archive metadata, and could expose a partial result if a conversion failed.
+// PDF/A exports stay separate. Only standard PDF results enter this worker.
 export async function combineOfficeResults(rows, signal, onEntry) {
-  const { PDFDocument } = await import('pdf-lib');
-  const pdf = await PDFDocument.create();
-  let completed = 0;
-  for (const { blob } of rows) {
-    signal.throwIfAborted();
-    const part = await PDFDocument.load(await blob.arrayBuffer());
-    signal.throwIfAborted();
-    const pages = await pdf.copyPages(part, part.getPageIndices());
-    for (const page of pages) pdf.addPage(page);
-    onEntry(++completed);
-  }
-  signal.throwIfAborted();
-  const bytes = await pdf.save();
-  signal.throwIfAborted();
+  const files = convertedFiles(rows, signal);
+  const { joinOfficePdfs } = await import('../pdf/tagged-pages-client.js');
+  const { bytes } = await joinOfficePdfs(files, signal, onEntry);
   return new Blob([bytes], { type: 'application/pdf' });
 }
 

@@ -22,7 +22,12 @@ const runtimeHeaders = {
   'Cache-Control': 'public, max-age=31536000, immutable, no-transform',
 };
 const officeRoutes = Object.keys(officePages).map(slug => '/' + slug + '-en.html');
-const rules = [['/office-to-pdf*.html', isolation], ...officeRoutes.map(path => [path, isolation]), [officeRoot + '*', runtimeHeaders]];
+// The PDF metadata worker must inherit the Office page's isolation policy.
+// Keep this independent of the LibreOffice-specific network restrictions.
+const pdfWorkerPrefix = '/assets/tagged-pages.worker-';
+const pdfWorkerHeaders = { 'Cross-Origin-Embedder-Policy': 'require-corp' };
+const rules = [['/office-to-pdf*.html', isolation], ...officeRoutes.map(path => [path, isolation]),
+  [officeRoot + '*', runtimeHeaders], [pdfWorkerPrefix + '*', pdfWorkerHeaders]];
 export const officeHeaders = rules.map(([route, headers]) =>
   route + '\n' + Object.entries(headers).map(([k, v]) => '  ' + k + ': ' + v + '\n').join('')).join('');
 
@@ -30,7 +35,8 @@ function headers(server) {
   server.middlewares.use((req, res, next) => {
     const path = req.url.split('?')[0];
     const policy = /^\/office-to-pdf(?:-[a-z-]+)?\.html$/.test(path) || officeRoutes.includes(path) ? isolation :
-      path.startsWith(officeRoot) ? runtimeHeaders : {};
+      path.startsWith(officeRoot) ? runtimeHeaders :
+      path === '/src/pdf/tagged-pages.worker.js' || path.startsWith(pdfWorkerPrefix) ? pdfWorkerHeaders : {};
     for (const [name, value] of Object.entries(policy)) res.setHeader(name, value);
     next();
   });

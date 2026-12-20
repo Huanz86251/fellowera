@@ -190,15 +190,15 @@ export function AiTaskHostAccess({ task, threads, projectId, owner, disabled, re
   }
 
   const busy = status === 'saving' || Boolean(copyingKind);
-  const message = expired && !busy ? t('此 AI 宿主授权已到期。', 'This AI host access expired.') :
-    status === 'copied' ? t('已复制 AI 宿主授权。', 'AI host access copied.') :
+  const message = expired && !busy ? t('此 AI 助手授权已到期。', 'AI assistant access has expired.') :
+    status === 'copied' ? t('已复制 AI 助手授权。', 'AI assistant access copied.') :
       status === 'token-copied' ? t('已复制任务令牌。', 'Task token copied.') :
-        status === 'revoked' ? t('已撤销 AI 宿主授权。', 'AI host access revoked.') : '';
+        status === 'revoked' ? t('已撤销 AI 助手授权。', 'AI assistant access revoked.') : '';
   const promptLabel = t('复制任务提示', 'Copy task prompt');
   const clipboardProblem = t('无法写入剪贴板。请重试复制。', 'Clipboard access is unavailable. Try copying again.');
   return <details className="latex-cloud-host-access" ref={disclosure} onToggle={toggleConnection}>
     <summary className={paused ? 'button' : 'button primary'} ref={connectionSummary}>
-      {paused ? <>{t('AI 访问权限', 'AI access')} · {t('仅人类', 'People only')}</> : t('连接 AI 宿主', 'Connect an AI host')}
+      {paused ? <>{t('AI 访问权限', 'AI access')} · {t('仅人类', 'People only')}</> : t('连接 AI 助手', 'Connect an AI assistant')}
       <ChevronDown size={15} aria-hidden="true" />
     </summary>
     <div className="latex-cloud-host-controls" ref={controls}
@@ -207,9 +207,9 @@ export function AiTaskHostAccess({ task, threads, projectId, owner, disabled, re
       {paused && <PausedTaskAccess hasGrant={mayRevoke} />}
       <div className="latex-inline-actions">
         {!paused && <Button ref={issueButton} disabled={disabled || busy} onClick={() => void update('issue')}>
-          {mayRevoke ? t('替换 AI 宿主授权', 'Replace AI host access') : t('创建 AI 宿主授权', 'Create AI host access')}
+          {mayRevoke ? t('替换 AI 助手授权', 'Replace AI assistant access') : t('授权 AI 助手访问', 'Grant AI assistant access')}
         </Button>}
-        {mayRevoke && <Button data-task-host-expiring disabled={disabled || busy} onClick={() => void update('revoke')}>{t('撤销 AI 宿主授权', 'Revoke AI host access')}</Button>}
+        {mayRevoke && <Button data-task-host-expiring disabled={disabled || busy} onClick={() => void update('revoke')}>{t('撤销 AI 助手授权', 'Revoke AI assistant access')}</Button>}
       </div>
       {!paused && mayRevoke && <div className="latex-cloud-host-credential">
         {hostAccessGrantId && <AiHostGrantLabel kind="task" grantId={hostAccessGrantId} />}
@@ -217,15 +217,15 @@ export function AiTaskHostAccess({ task, threads, projectId, owner, disabled, re
         <time dateTime={hostAccessExpiresAt}>{t('此授权到期于 {date}', 'Access expires on {date}', {
           date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(hostAccessExpiresAt)),
         })}</time>
-        {credential && <Button data-task-host-expiring disabled={disabled || busy} onClick={() => void copy('grant')}>{t('复制 AI 宿主授权', 'Copy AI host access')}</Button>}
+        {credential && <Button data-task-host-expiring disabled={disabled || busy} onClick={() => void copy('grant')}>{t('复制 AI 助手授权', 'Copy AI assistant access')}</Button>}
       </div>}
       {!paused && <div className="latex-cloud-host-setup">
-        <p>{t('任务令牌仅授权远程访问当前已保存的云端任务。模型登录由宿主处理。',
-          'The task token grants remote access to this saved cloud task. Your host handles model sign-in.')}</p>
+        <p>{t('任务令牌仅授权远程访问当前已保存的云端任务。请通过 AI 助手登录模型。',
+          'The task token grants remote access to this saved cloud task. Sign in to the model through your AI assistant.')}</p>
         {guideOpened && setup === undefined && <p role="status">{t('正在准备连接配置…', 'Preparing connection setup…')}</p>}
         {setup === null && <p role="alert">{t('未能准备连接配置。', 'Could not prepare connection setup.')}</p>}
         {profile && <>
-          <label className="field">{t('AI 宿主客户端', 'AI host client')}
+          <label className="field">{t('AI 助手', 'AI assistant')}
             <select value={host} disabled={Boolean(copyingKind)} onChange={(event) => { setHost(event.target.value); setSetupStatus(null); }}>
               {Object.entries(setup.profiles).map(([id, entry]) => <option key={id} value={id}>{entry.label}</option>)}
             </select>
@@ -255,7 +255,7 @@ export function AiTaskHostAccess({ task, threads, projectId, owner, disabled, re
         {setupStatus === 'copy-failed' && <p role="alert">{clipboardProblem}</p>}
       </div>}
       {message && <p role="status">{message}</p>}
-      {status === 'unconfirmed' && <p role="alert">{t('未能确认 AI 宿主授权。请核对任务状态。', 'Could not confirm AI host access. Check the task status.')}</p>}
+      {status === 'unconfirmed' && <p role="alert">{t('未能确认 AI 助手授权。请核对任务状态。', 'Could not confirm AI assistant access. Check the task status.')}</p>}
       {status === 'copy-failed' && !expired && <p role="alert">{clipboardProblem}</p>}
     </div>
   </details>;

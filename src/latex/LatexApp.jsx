@@ -1432,7 +1432,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
       accountRoomResume={accountRoomResumeId === visibleSession.id}
       accountRecoveryReadOnly={pausedResume?.issue === 'project-recovery-read-only' || notice?.source === 'room-recovery-read-only'}
       onOpenRoomAccountProjects={target => showAccountProjects('room-account', target)} onOpenCloudCopy={openCloudCopy}
-      onImport={importProject} onChooseProjectFile={chooseProjectFile} onImportFolder={importFolder} openCopy={(data) => open(undefined, data)} onProjects={() => setCatalog('projects')}
+      onImport={importProject} onChooseProjectFile={chooseProjectFile} onImportOverleaf={showOverleafImport} onImportFolder={importFolder} openCopy={(data) => open(undefined, data)} onProjects={() => setCatalog('projects')}
       onJoinRoom={joinInvitation}
       returned={returnPackage?.project === visibleSession.id ? returnPackage.archive : null} readReturn={() => setReturnPackage(null)}
       onNewProject={showTemplates} onLanguage={onLanguage} theme={theme} />

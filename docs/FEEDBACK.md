@@ -2,7 +2,10 @@
 
 Visitors can send a rating from 1 to 5 stars and an optional comment. The site accepts feedback at `POST https://fellowera.com/api/feedback`. Only a user action submits the form. The Worker has no public feedback API for reading submissions. Submitted ratings count toward the overall average. Comments stay private. No sign-in is required.
 
-The invitation waits for 20 seconds in a visible, focused tab and defers to active inputs and dialogs. Selecting a star sends that rating immediately. A successful response briefly shows a thank-you. Clicking elsewhere or pressing Escape dismisses the invitation without voting. Failed submissions never retry automatically. The invitation appears at most once per tab, with a local 30-day pause after Escape and 90 days after a successful submission.
+The invitation needs both a successful task and at least 20 seconds in a visible, focused tab. A user-initiated compile, conversion, save or browser download handoff qualifies. Browsers do not confirm the final disk write for ordinary downloads. The invitation defers to active inputs and dialogs. Selecting a star starts a five-second correction window. Choose another star to restart the window, or use Undo to cancel. Only then does the browser send the chosen rating automatically. A successful response briefly shows a thank-you. Failed submissions never retry automatically.
+
+The browser remembers only a completion flag and timer for this tab. Showing the prompt pauses new invitations for 30 days across tabs regardless of how the prompt closes. A successful submission extends this to 90 days. On narrow screens the manual feedback button follows the page content.
+
 
 Give feedback remains available in the bottom bar and in LaTeX Help. In the manual form, select a rating, optionally write a comment, then press Send feedback. After a quick rating, use this same control in the same tab within 24 hours to add one private comment without voting again.
 

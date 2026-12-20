@@ -1,0 +1,73 @@
+// Offer a supported next step, without redirecting an unsupported search.
+const heic = {
+  en: 'HEIC and HEIF files are not supported. Save the photo as JPEG or PNG first.',
+  zh: '暂不支持 HEIC 和 HEIF。请先将照片另存为 JPEG 或 PNG。',
+  'zh-hant': '暫不支援 HEIC 和 HEIF。請先將照片另存為 JPEG 或 PNG。',
+  fr: 'Les formats HEIC et HEIF ne sont pas pris en charge. Enregistrez d’abord la photo en JPEG ou PNG.',
+  'es-es': 'No se admiten archivos HEIC ni HEIF. Guarda primero la foto como JPEG o PNG.',
+  'es-ar': 'No se admiten archivos HEIC ni HEIF. Guardá primero la foto como JPEG o PNG.',
+  'pt-pt': 'Os formatos HEIC e HEIF não são suportados. Guarde primeiro a fotografia como JPEG ou PNG.',
+  'pt-br': 'Os formatos HEIC e HEIF não são aceitos. Salve a foto como JPEG ou PNG primeiro.',
+  vi: 'Chưa hỗ trợ HEIC và HEIF. Hãy lưu ảnh dưới dạng JPEG hoặc PNG trước.',
+  'fil-ph': 'Hindi suportado ang HEIC at HEIF. I-save muna ang larawan bilang JPEG o PNG.',
+  'ms-my': 'HEIC dan HEIF tidak disokong. Simpan foto sebagai JPEG atau PNG dahulu.',
+  ar: 'لا ندعم ملفات HEIC أو HEIF. احفظ الصورة أولاً بصيغة JPEG أو PNG.',
+  de: 'HEIC und HEIF werden nicht unterstützt. Speichere das Foto zuerst als JPEG oder PNG.',
+  it: 'HEIC e HEIF non sono supportati. Salva prima la foto come JPEG o PNG.',
+  ja: 'HEIC と HEIF には対応していません。先に写真を JPEG または PNG で保存してください。',
+  ko: 'HEIC 및 HEIF는 지원하지 않습니다. 먼저 사진을 JPEG 또는 PNG로 저장하세요.',
+  hi: 'HEIC और HEIF फ़ाइलें समर्थित नहीं हैं। पहले फ़ोटो को JPEG या PNG में सेव करें।',
+  id: 'HEIC dan HEIF tidak didukung. Simpan foto sebagai JPEG atau PNG terlebih dahulu.',
+  ru: 'Форматы HEIC и HEIF не поддерживаются. Сначала сохраните фото в формате JPEG или PNG.',
+  th: 'ไม่รองรับ HEIC และ HEIF โปรดบันทึกรูปเป็น JPEG หรือ PNG ก่อน',
+  tr: 'HEIC ve HEIF desteklenmiyor. Önce fotoğrafı JPEG veya PNG olarak kaydedin.',
+  nl: 'HEIC en HEIF worden niet ondersteund. Sla de foto eerst op als JPEG of PNG.',
+  pl: 'Formaty HEIC i HEIF nie są obsługiwane. Najpierw zapisz zdjęcie jako JPEG lub PNG.',
+  uk: 'Формати HEIC і HEIF не підтримуються. Спочатку збережіть фото у форматі JPEG або PNG.',
+  bn: 'HEIC ও HEIF সমর্থিত নয়। আগে ছবিটি JPEG বা PNG হিসেবে সংরক্ষণ করুন।',
+  fa: 'از HEIC و HEIF پشتیبانی نمی‌شود. ابتدا عکس را با فرمت JPEG یا PNG ذخیره کنید.',
+  ur: 'HEIC اور HEIF کی سہولت دستیاب نہیں ہے۔ پہلے تصویر کو JPEG یا PNG میں محفوظ کریں۔',
+  he: 'אין תמיכה בקובצי HEIC ו־HEIF. יש לשמור קודם את התמונה כ־JPEG או PNG.',
+  sw: 'HEIC na HEIF hazitumiki. Hifadhi picha kama JPEG au PNG kwanza.',
+  ta: 'HEIC மற்றும் HEIF கோப்புகளுக்கு ஆதரவு இல்லை. முதலில் படத்தை JPEG அல்லது PNG ஆகச் சேமிக்கவும்.',
+};
+
+const translation = {
+  en: 'PDF translation is unavailable. You can extract the text to translate elsewhere.',
+  zh: '暂不支持 PDF 翻译。你可以提取文字，再用其他工具翻译。',
+  'zh-hant': '暫不支援 PDF 翻譯。你可以擷取文字，再用其他工具翻譯。',
+  fr: 'La traduction de PDF n’est pas disponible. Vous pouvez extraire le texte et le traduire ailleurs.',
+  'es-es': 'La traducción de PDF no está disponible. Puedes extraer el texto y traducirlo con otra herramienta.',
+  'es-ar': 'La traducción de PDF no está disponible. Podés extraer el texto y traducirlo con otra herramienta.',
+  'pt-pt': 'A tradução de PDF não está disponível. Pode extrair o texto e traduzi-lo noutra ferramenta.',
+  'pt-br': 'A tradução de PDF não está disponível. Você pode extrair o texto e traduzi-lo em outra ferramenta.',
+  vi: 'Chưa hỗ trợ dịch PDF. Bạn có thể trích xuất văn bản để dịch bằng công cụ khác.',
+  'fil-ph': 'Hindi available ang pagsasalin ng PDF. Puwede mong kunin ang teksto at isalin ito sa ibang app.',
+  'ms-my': 'Terjemahan PDF tidak tersedia. Anda boleh mengekstrak teks untuk diterjemahkan di tempat lain.',
+  ar: 'ترجمة ملفات PDF غير متاحة. يمكنك استخراج النص لترجمته بأداة أخرى.',
+  de: 'PDFs lassen sich hier nicht übersetzen. Du kannst den Text für die Übersetzung in einem anderen Programm extrahieren.',
+  it: 'La traduzione dei PDF non è disponibile. Puoi estrarre il testo per tradurlo altrove.',
+  ja: 'PDF の翻訳には対応していません。テキストを抽出して別のツールで翻訳できます。',
+  ko: 'PDF 번역은 지원하지 않습니다. 텍스트를 추출한 후 다른 도구에서 번역할 수 있습니다.',
+  hi: 'PDF अनुवाद उपलब्ध नहीं है। आप टेक्स्ट निकालकर किसी दूसरे टूल में उसका अनुवाद कर सकते हैं।',
+  id: 'Terjemahan PDF belum tersedia. Anda dapat mengekstrak teks untuk diterjemahkan dengan alat lain.',
+  ru: 'Перевод PDF недоступен. Вы можете извлечь текст и перевести его в другом приложении.',
+  th: 'ยังไม่รองรับการแปล PDF คุณสามารถแยกข้อความเพื่อนำไปแปลด้วยเครื่องมืออื่นได้',
+  tr: 'PDF çevirisi kullanılamıyor. Metni çıkarıp başka bir araçla çevirebilirsiniz.',
+  nl: 'Je kunt hier geen PDF vertalen. Haal de tekst uit de PDF om die ergens anders te vertalen.',
+  pl: 'Tłumaczenie PDF jest niedostępne. Możesz wyodrębnić tekst i przetłumaczyć go w innym narzędziu.',
+  uk: 'Переклад PDF недоступний. Ви можете видобути текст і перекласти його в іншій програмі.',
+  bn: 'PDF অনুবাদের সুবিধা নেই। লেখা বের করে অন্য টুলে অনুবাদ করতে পারেন।',
+  fa: 'ترجمهٔ PDF در دسترس نیست. می‌توانید متن را استخراج و در ابزار دیگری ترجمه کنید.',
+  ur: 'PDF کا ترجمہ دستیاب نہیں ہے۔ آپ متن نکال کر کسی اور ٹول میں اس کا ترجمہ کر سکتے ہیں۔',
+  he: 'אין אפשרות לתרגם PDF כאן. אפשר לחלץ את הטקסט ולתרגם אותו בכלי אחר.',
+  sw: 'Tafsiri ya PDF haipatikani. Unaweza kutoa maandishi ili kuyatafsiri kwa zana nyingine.',
+  ta: 'PDF மொழிபெயர்ப்பு கிடைக்கவில்லை. உரையைப் பிரித்தெடுத்து வேறொரு கருவியில் மொழிபெயர்க்கலாம்.',
+};
+
+export function searchHelp(unsupported, locale, input) {
+  if (unsupported === 'heic') {
+    return { message: heic[locale] ?? heic.en, tool: /pdf|пдф/iu.test(input) ? 'jpg-to-pdf' : 'image-converter' };
+  }
+  if (unsupported === 'translate-pdf') return { message: translation[locale] ?? translation.en, tool: 'pdf-to-text' };
+}

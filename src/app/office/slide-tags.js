@@ -1,4 +1,5 @@
 import { PDFDocument, PDFName, PDFRawStream, PDFRef } from 'pdf-lib';
+import { outlineObjects } from '../../pdf/page-extract-outline.js';
 import { contentOperations, contentText, rewrittenContent } from '../../pdf/content-stream.js';
 
 const key = PDFName.of;
@@ -62,15 +63,31 @@ function repairSlideTags(doc, signal) {
   return true;
 }
 
+// Impress can export the right slide titles but leave their destinations
+// empty when printing a slide range. Only fill an unambiguous flat outline.
+function repairSlideBookmarks(doc) {
+  const headings = [...outlineObjects(doc)];
+  const pages = doc.getPages();
+  if (headings.length !== pages.length || headings.some(entry => entry.depth !== 0)) return false;
+  let changed = false;
+  for (const [index, { node }] of headings.entries()) {
+    if (node.has(key('A')) || node.has(key('Dest'))) continue;
+    node.set(key('Dest'), doc.context.obj([pages[index].ref, key('Fit')]));
+    changed = true;
+  }
+  return changed;
+}
+
 // Write the catalog language in the same pass as the optional Impress
 // repair. Keep LibreOffice's archival metadata, output intents and fonts.
-export async function finalizeOfficePdf(bytes, signal, { language, repairSlides }) {
+export async function finalizeOfficePdf(bytes, signal, { language, repairSlides, slideBookmarks }) {
   const doc = await PDFDocument.load(bytes, { updateMetadata: false });
   signal?.throwIfAborted();
   const changed = repairSlides && repairSlideTags(doc, signal);
+  const destinations = slideBookmarks && repairSlideBookmarks(doc);
   const previous = doc.catalog.lookup(key('Lang'))?.decodeText?.();
   if (language && language !== previous) doc.setLanguage(language);
-  else if (!changed) return bytes;
+  else if (!changed && !destinations) return bytes;
   return doc.save({ useObjectStreams: false, updateFieldAppearances: false, addDefaultPage: false });
 }
 

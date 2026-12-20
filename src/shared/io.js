@@ -1,3 +1,4 @@
+import { recordToolSuccess } from './tool-success.js';
 const downloadHandoffMs = 60_000;
 // Leave room for browser-added suffixes under common 255-byte filename limits.
 const maxSuggestedFilenameBytes = 240;
@@ -85,6 +86,7 @@ export function downloadBlob(blob, name) {
   try {
     document.body.append(anchor);
     anchor.click();
+    recordToolSuccess();
   } finally {
     anchor.remove();
     // The browser can open the URL after the click or after the workspace closes.
@@ -97,6 +99,7 @@ export async function writeBlobToFile(file, blob, signal, onProgress) {
   const output = await file.createWritable();
   if (!onProgress) {
     await blob.stream().pipeTo(output, { signal });
+    recordToolSuccess();
     return;
   }
   const writer = output.getWriter();
@@ -116,6 +119,7 @@ export async function writeBlobToFile(file, blob, signal, onProgress) {
     await writer.abort(error).catch(() => {});
     throw error;
   } finally { writer.releaseLock(); }
+  recordToolSuccess();
 }
 
 export async function saveCopy(name, size, getBlob, signal, writeSelectedFile = writeBlobToFile) {

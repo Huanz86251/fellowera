@@ -101,6 +101,27 @@ test('keeps embedded text on compatible pages and lets the reader choose a flatt
   const flat = await save(page, panel, evidence.outputPath('image-only.pdf'));
   expect(flat.getPage(0).node.Resources().has(key('Font'))).toBe(false);
   await expect(panel).toContainText('Pages with original text 0 · Images 1 · OCR 0');
+  await expect(panel).toContainText('Pages without searchable text · 1');
+  await button(panel, 'Set up OCR for these pages').click();
+  await expect(panel.getByRole('checkbox', { name: /Add searchable/ })).toBeChecked();
+  await expect(panel.getByRole('combobox', { name: 'Recognition language' })).toBeFocused();
+  await expect(button(panel, 'Create PDF/A-2b')).toBeVisible();
+  expect(unexpected).toEqual([]);
+});
+
+test('preserves printable browser text and web links with opaque graphics and embedded identity fonts', async ({ page, baseURL }, evidence) => {
+  test.setTimeout(60000);
+  await page.setContent('<h1>Annual survey</h1><p>Results from Québec</p><a href="https://example.org/">See data</a>');
+  const source = await page.pdf();
+  const { panel, picker, unexpected } = await open(page, baseURL);
+  await picker.setInputFiles(file('private-record.pdf', source));
+  await button(panel, 'Create PDF/A-2b').click();
+  const path = evidence.outputPath('printed.pdf');
+  const pdf = await save(page, panel, path);
+  await expect(panel).toContainText('Pages with original text 1 · Images 0 · OCR 0');
+  expect(await textAt(path, 1)).toContain('Québec');
+  const annotation = pdf.getPage(0).node.Annots().lookup(0);
+  expect(annotation.lookup(key('A')).get(key('URI')).decodeText()).toBe('https://example.org/');
   expect(unexpected).toEqual([]);
 });
 
@@ -113,7 +134,9 @@ test('adds local OCR and JPEG only on flattened pages of a mixed archive', async
   source.addPage([420, 340]).drawText('Receipt 386.45', { x: 60, y: 200, size: 25 });
   await picker.setInputFiles(file('private-record.pdf', await source.save()));
   await panel.getByRole('checkbox', { name: /Use JPEG/ }).check();
-  await panel.getByRole('checkbox', { name: /Add searchable/ }).check();
+  await button(panel, 'Create PDF/A-2b').click();
+  await expect(panel).toContainText('Pages without searchable text · 2', { timeout: 30000 });
+  await button(panel, 'Set up OCR for these pages').click();
   await button(panel, 'Create PDF/A-2b').click();
   const path = evidence.outputPath('mixed.pdf');
   const pdf = await save(page, panel, path);
@@ -122,6 +145,7 @@ test('adds local OCR and JPEG only on flattened pages of a mixed archive', async
   expect(String(image.dict.get(key('Filter')))).toBe('/DCTDecode');
   expect(await textAt(path, 2)).toMatch(/Receipt\s+386\.45/u);
   await expect(panel).toContainText('Pages with original text 1 · Images 1 · OCR 1');
+  await expect(panel).not.toContainText('Pages without searchable text');
   expect(unexpected).toEqual([]);
 });
 

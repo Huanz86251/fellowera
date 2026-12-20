@@ -113,7 +113,7 @@ test('reuses PDF processors across three replacement and two watermark previews'
     started.push(url.protocol === 'blob:' ? 'pdf.worker.preloaded' : url.pathname.split('/').at(-1));
   });
   await open(page, await originalTextPdf());
-  await button(page, 'Replace original text').click();
+  await button(page, 'Edit text').click();
   const panel = page.getByRole('region', { name: 'Replace text on the page' });
   await panel.getByLabel('Find original text').fill('North intake');
   await button(panel, 'Find').click();

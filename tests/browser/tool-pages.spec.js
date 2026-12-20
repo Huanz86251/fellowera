@@ -199,6 +199,10 @@ async function expectGuideArticle(page, id, language = 'en') {
 }
 
 function converterDirectoryLinkTitle(id, localeId) {
+  if (id === 'diagram-editor') {
+    const tr = textFor(localeId);
+    return tr('Diagram Studio', '绘图工作台') + ' · ' + tr('Export', '导出') + ' SVG / PNG / PDF / PPTX';
+  }
   const title = copies.get(localeId).tools[id][0];
   const { exportFormats } = toolPages[id];
   return exportFormats
@@ -1015,9 +1019,10 @@ test.describe('public tool discovery without JavaScript', () => {
         await expect(shortcuts.getByRole('link', { name: copy.tools[id][0], exact: true }))
           .toHaveAttribute('href', toolUrl(id, locale.id));
       }
-      await expect(page.locator('.home-task-actions a[href="' + toolUrl('diagram-editor', locale.id) + '"]'))
+      await expect(page.locator('.home-task-actions a[href="' + toolUrl('diagram-editor', locale.id) + '?tool=diagram&view=projects"]'))
         .toHaveAccessibleName(textFor(locale.id)('Draw a diagram', '绘制示意图'));
-      const toolLists = directory.locator('.tool-group > ul:not(.converter-source-links)');
+      await directory.locator('.home-more-pdf > summary').press('Enter');
+      const toolLists = directory.locator('.tool-group ul:not(.converter-source-links)');
       const expectedLinks = Object.entries(copy.tools).flatMap(([id, [title]]) => {
         const { group, alsoIn } = toolPages[id];
         return (alsoIn ? [group, alsoIn] : [group]).map((section) => [
@@ -1029,14 +1034,16 @@ test.describe('public tool discovery without JavaScript', () => {
       expect(linkTexts.map((text) => text.trim()).sort(), locale.id + ' directory link text').toEqual(
         expectedLinks.map(([title]) => title).sort());
       const paths = await Promise.all(expectedLinks.map(([title, , section]) =>
-        directory.locator('section[aria-labelledby="' + toolGroupHeadingId(section) + '"] > ul:not(.converter-source-links)')
+        directory.locator('section[aria-labelledby="' + toolGroupHeadingId(section) + '"] ul:not(.converter-source-links)')
           .getByRole('link', { name: title, exact: true }).evaluateAll((anchors) =>
             anchors.map((anchor) => anchor.getAttribute('href')))));
       expect(paths, locale.id + ' named directory link paths').toEqual(expectedLinks.map(([, route]) => [route]));
       const jumps = await directory.locator('.converter-source-links a').evaluateAll((links) =>
         links.map((link) => [link.textContent, link.getAttribute('href')]));
-      expect(jumps, locale.id + ' source jumps').toEqual(['structured', 'worksheet'].map((source) =>
-        [copy.groups[source], '#tool-converters-' + source]));
+      expect(jumps, locale.id + ' source jumps').toEqual([
+        ['JSON / JSONL → CSV, XLSX', '#tool-converters-structured'],
+        ['Excel / CSV → JSON, PDF', '#tool-converters-worksheet'],
+      ]);
       await languageMenu(page).locator('summary').click();
       const languageLinks = await languageMenu(page).locator('a').evaluateAll((anchors) =>
         anchors.map((anchor) => [anchor.getAttribute('lang'), anchor.getAttribute('href')]));
@@ -2076,7 +2083,7 @@ test('reaches localized Converters and explains the existing tool workflows', as
         links.slice(0, 4).map(link => link.getAttribute('href')));
       expect(firstConversions).toEqual(['office-to-pdf', 'pdf-to-word', 'pdf-to-excel', 'pdf-to-pdfa']
         .map(id => toolUrl(id, locale)));
-      const drawingTitle = copy.tools['diagram-editor'][0];
+      const drawingTitle = converterDirectoryLinkTitle('diagram-editor', locale);
       const drawingHref = toolUrl('diagram-editor', locale);
       const drawing = group.getByRole('link', { name: drawingTitle, exact: true });
       await expect(drawing).toHaveAttribute('href', drawingHref);
@@ -2111,7 +2118,7 @@ test('reaches localized Converters and explains the existing tool workflows', as
       const guide = await group.locator('#tool-conversion-' + destination).textContent();
       const link = group.getByRole('link', { name: converterDirectoryLinkTitle(destination, locale), exact: true });
       if (touch) {
-        await group.getByRole('link', { name: copy.groups.structured, exact: true }).press('Enter');
+        await group.getByRole('link', { name: 'JSON / JSONL → CSV, XLSX', exact: true }).press('Enter');
         const anchor = '#tool-converters-structured';
         await expect(page).toHaveURL(new URL(toolUrl(null, locale) + anchor, baseURL).href);
         const first = group.locator(anchor);
@@ -6024,7 +6031,7 @@ test('keeps a certified original out of the page organizer', async ({ page }) =>
 test('opens the Diagram Studio project gallery from its canonical entry and downloads an imported drawing', async ({ page, baseURL }, proof) => {
   await page.goto(toolUrl(null));
   const route = toolUrl('diagram-editor');
-  const entry = page.locator('.tool-directory').getByRole('link', { name: copies.get('en').tools['diagram-editor'][0], exact: true });
+  const entry = page.locator('.tool-directory').getByRole('link', { name: converterDirectoryLinkTitle('diagram-editor', 'en'), exact: true });
   await expect(entry).toHaveAttribute('href', route);
   await entry.click();
   await expect(page).toHaveURL(new URL(route, baseURL).href);

@@ -72,7 +72,7 @@ test('previews and exports manual formatting on one chosen line, then undoes it'
   sheet.drawLine({ start: { x: 260, y: 306 }, end: { x: 260, y: 364 }, thickness: .6 });
   const source = await pdf.save();
   await open(page, source);
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   const panel = tool(page);
   const locate = async () => {
     await panel.getByLabel('Find original text').fill('14.2%');
@@ -116,7 +116,7 @@ test('previews and exports manual formatting on one chosen line, then undoes it'
   await expect(button(page, 'Redo PDF edit')).toBeEnabled();
   expect(await savedPdf(page)).toEqual(Buffer.from(source));
   await open(page, edited);
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   await locate();
   await button(panel, 'Regular').click();
   await button(panel, 'Upright').click();
@@ -136,7 +136,7 @@ test('changes the color alone and reads the saved fill back from the downloaded 
   const dialog = page.getByRole('dialog', { name: 'Preview text formatting' });
   const previewColor = async (bytes, color) => {
     await open(page, bytes);
-    await chooseTool(page, 'Replace original text');
+    await chooseTool(page, 'Edit text');
     await find(page, 'Service continuity notice', 1);
     await panel.getByLabel('Text color').fill(color);
     await button(panel, 'Preview text formatting').click();
@@ -154,7 +154,7 @@ test('changes the color alone and reads the saved fill back from the downloaded 
 test('keeps a pending style separate from wording edits and supports reset on narrow screens', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, await originalTextPdf());
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   const panel = tool(page);
   await button(panel, 'Whole paragraph').click();
   await find(page, 'Service continuity notice', 1);
@@ -210,7 +210,7 @@ test('uses the entire reference in Find, text marks and single replacement and p
   await expect(mark).toHaveValue(target);
   await mark.press('Enter');
   await expect(page.locator('.review-composer .replace-results button')).toHaveCount(1);
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   const field = tool(page).getByLabel('Find original text');
   await field.fill(target);
   await expect(field).toHaveValue(target);
@@ -243,7 +243,7 @@ test('distinguishes accented trading names before replacing one source match', a
   await broad.click();
   await expect(broad).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   const field = tool(page).getByLabel('Find original text');
   const results = tool(page).locator('.replace-results button');
   await field.fill('Cafe\u0301');
@@ -265,7 +265,7 @@ test('distinguishes accented trading names before replacing one source match', a
   await expect(button(page, 'Redo PDF edit')).toBeEnabled();
   expect(await savedPdf(page)).toEqual(Buffer.from(source));
   await open(page, updated);
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   await find(page, 'Pier', 2);
   await expect(input(page)).toHaveValue('Pier');
   await find(page, 'Café', 1);
@@ -282,7 +282,7 @@ test('blocks a replacement that would leave a detached accent on the new word', 
   sheet.drawText('´', { x: x + font.widthOfTextAtSize('Caf', size), y, font, size });
   const source = await pdf.save();
   await open(page, source);
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   await find(page, 'Cafe', 1);
   const dialog = await editText(page, 'Pier');
   await expect(dialog).toContainText('The surrounding text would change.', { timeout: 15000 });
@@ -298,7 +298,7 @@ test('edits two source lines by dragging and keeps nearby graphics, a link and a
   const bytes = await originalTextPdf();
   const outside = unexpectedPdfRequests(page, test.info().project.use.baseURL);
   await open(page, bytes);
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   await expect(tool(page).getByText('Click a line, drag across lines in one paragraph, or find the text you want to change.')).toBeVisible();
   const sheet = page.locator('.edit-sheet.mode-replace-text');
   await expect(sheet.getByRole('img')).toBeVisible();
@@ -344,7 +344,7 @@ test('keeps original text inside its clipping rectangle after download', async (
   await page.setViewportSize({ width: 1920, height: 960 });
   const source = Buffer.from(await clippedReplacementPdf());
   await open(page, source);
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   await find(page, clippedSourceText, 1);
   const dialog = await editText(page, clippedReplacementText);
   const confirm = button(dialog, 'Confirm replacement');
@@ -398,7 +398,7 @@ test('reviews the visible replacement before downloading and exports only the ch
   const downloads = [];
   page.on('download', (file) => downloads.push(file));
   await open(page, source);
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   await find(page, 'North intake', 1);
   await input(page).fill('West gate');
   await input(page).press('Control+s');
@@ -431,7 +431,7 @@ test('checks note and text drafts separately before exporting PDF pages as JPEG'
   test.setTimeout(75_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, await originalTextPdf());
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   await find(page, 'A17', 1);
   await input(page).fill('B24');
   await chooseTool(page, 'Review');
@@ -470,7 +470,7 @@ test('reviews pending original text across pages before sharing, printing or com
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, await originalTextPdf());
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   await find(page, 'A17', 2);
   await input(page).fill('B25');
   const pending = pendingEdits(page);
@@ -532,7 +532,7 @@ test('retains more than twenty original text drafts while paging through the dow
   values.forEach((_, index) => sheet.drawText('North gate', { x: 44, y: 606 - index * 23, size: 13 }));
   const source = await pdf.save();
   await open(page, source);
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   await tool(page).getByLabel('Find original text').fill('North gate');
   await button(tool(page), 'Find').click();
   const matches = button(tool(page), 'Page 1 · North gate');
@@ -580,7 +580,7 @@ test('retains more than twenty original text drafts while paging through the dow
 
 test('resumes independent replacements after earlier text shrinks on the same page and across pages', async ({ page }) => {
   await open(page, await originalTextPdf());
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   await find(page, 'A17', 2);
   await input(page).fill('B25');
   await find(page, 'A17', 1);
@@ -612,7 +612,7 @@ test('resumes independent replacements after earlier text shrinks on the same pa
 
 test('keeps overlapping replacement wording for copying without binding it to changed text', async ({ page }) => {
   await open(page, await originalTextPdf());
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   await find(page, 'North intake', 1);
   await input(page).fill('Wine desk');
   await find(page, 'North', 1);
@@ -643,7 +643,7 @@ async function startFormAndTextDraft(page) {
   await chooseTool(page, 'Forms');
   await page.locator('.edit-inspector').getByRole('textbox', { name: 'Filed by', exact: true }).fill('Desk B');
   await expect(page.getByText('Form entries pending', { exact: true })).toBeVisible();
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   await find(page, 'North intake', 1);
   await input(page).fill('West gate');
 }
@@ -663,7 +663,7 @@ async function draftReplyAndReplacement(page, duplicate = false) {
   })));
   const source = Buffer.from(await pdf.save());
   await open(page, source);
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   await find(page, 'A17', 1);
   await input(page).fill('B62');
   await chooseTool(page, 'Review');
@@ -714,7 +714,7 @@ test('never moves an unsent reply to another comment with the same wording', asy
   const { thread } = await draftReplyAndReplacement(page, true);
   await button(thread, 'Delete thread').click();
   await expect(thread).toHaveCount(0);
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   await find(page, 'A17', 1);
   const dialog = await editText(page, 'B62');
   await button(dialog, 'Confirm replacement').click({ timeout: 16_000 });
@@ -727,7 +727,7 @@ test('never moves an unsent reply to another comment with the same wording', asy
 
 test('keeps the replacement action stationary and both drafts available across pages', async ({ page }) => {
   await open(page, await originalTextPdf());
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   await find(page, 'A17', 1);
   await input(page).fill('B24');
   await find(page, 'A17', 2);
@@ -872,7 +872,7 @@ test('keeps a pending form entry through preview, text edit, undo and redo', asy
   const pendingForm = page.getByText('Form entries pending', { exact: true });
   await expect(pendingForm).toBeVisible();
 
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   await find(page, 'North intake', 1);
   let dialog = await editText(page, 'West gate');
   await expect(button(dialog, 'Confirm replacement')).toBeEnabled({ timeout: 16_000 });
@@ -890,7 +890,7 @@ test('keeps a pending form entry through preview, text edit, undo and redo', asy
   await expect(field).toHaveValue('Desk B');
   await expect(pendingForm).toBeVisible();
 
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   const originalSearch = tool(page).getByLabel('Find original text');
   const originalMatch = button(tool(page), 'Page 1 · North intake');
   await expect(originalSearch).toHaveValue('North intake');
@@ -928,7 +928,7 @@ test('finds a multiline match on a cropped and rotated page and returns from an 
   const bytes = await originalTextPdf();
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, bytes);
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   await find(page, rotatedSource, 2);
   const long = 'Extended wording '.repeat(31).trim();
   const failed = await editText(page, long);
@@ -954,7 +954,7 @@ test('finds a multiline match on a cropped and rotated page and returns from an 
 
 test('undoes and redoes a content rewrite alongside ordinary editable annotations', async ({ page }) => {
   await open(page, await originalTextPdf());
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   await find(page, 'North intake', 1);
   const dialog = await editText(page, 'West gate');
   await expect(dialog.getByRole('img', { name: 'Edited page 1', exact: true })).toBeVisible({ timeout: 14_000 });
@@ -967,10 +967,10 @@ test('undoes and redoes a content rewrite alongside ordinary editable annotation
   await button(page, 'Undo PDF edit').click();
   await expect(canvasText).toHaveCount(0);
   await button(page, 'Undo PDF edit').click();
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   await page.keyboard.press('Escape');
   await expect(tool(page)).toHaveCount(0);
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   await find(page, 'North intake', 1);
   await expect(input(page)).toHaveValue('North intake');
   await button(page, 'Redo PDF edit').click();
@@ -1057,7 +1057,7 @@ test('guards a thin rule below the rotated paragraph and applies a narrower righ
   try {
     const source = await originalParagraphPdf();
     await open(page, source);
-    await chooseTool(page, 'Replace original text');
+    await chooseTool(page, 'Edit text');
     await button(tool(page), 'Whole paragraph').tap();
     await find(page, 'Rotated intake stays open', 2);
     await expect(paragraphInput(page)).toHaveValue('Rotated intake stays open through Friday. Lock the north gate at 19:00.');
@@ -1102,7 +1102,7 @@ test('edits a tagged Chromium print, preflights missing glyphs and retains the o
     '<h2>Office Department</h2><p>' + old + '</p><p>Actual 15.0% rate</p></body></html>');
   const printed = await page.pdf({ tagged: true, format: 'Letter' });
   await open(page, printed);
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   await find(page, old, 1);
   await input(page).fill(old + '\u{10fffe}');
   await expect(tool(page).getByText(/The PDF font cannot draw/u)).toBeVisible({ timeout: 1000 });

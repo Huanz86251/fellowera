@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowDownToLine, ArrowUp, CheckCircle, ExternalLink, FileUp, FileText, Files, Plus, X } from 'lucide-react';
 import { Button, Dialog, IconButton, Segmented, sizeLabel, useBlobUrl, WaitProgress } from '../shared/ui.jsx';
 import { downloadBlob, withCleanFilename } from '../shared/io.js';
+import { recordToolSuccess } from '../shared/tool-success.js';
+import { officeBatchLimits, withinOfficeBatch } from './office/batch.js';
 import { normalizeDigits } from '../shared/locale-number.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Status, issueText } from './PdfConverterShared.jsx';
@@ -24,7 +26,7 @@ function Result({ blob, name, archival, combined = false, compact = false }) {
   const preview = useBlobUrl(blob);
   return <div className={'pdf-converter-actions office-result' + (compact ? ' compact' : '')}>
     <span role="status"><CheckCircle aria-hidden="true" size={18} />
-      {compact ? <bdi>{name}</bdi> : t('转换完成。', 'Conversion complete.')} {sizeLabel(blob.size, locale)}</span>
+      {compact ? <bdi>{name}</bdi> : t('转换完成。', 'Conversion complete.')} <bdi dir="ltr">{sizeLabel(blob.size, locale)}</bdi></span>
     {preview && <a className="button" href={preview} target="_blank" rel="noopener noreferrer">
       <ExternalLink size={16} aria-hidden="true" />{t('预览 PDF', 'Preview PDF')}</a>}
     <Button variant={compact ? '' : 'primary'} icon={ArrowDownToLine} onClick={() => downloadBlob(blob, name)}>
@@ -35,7 +37,7 @@ function Result({ blob, name, archival, combined = false, compact = false }) {
 }
 
 export default function OfficeConverter() {
-  const { t, locale, formatNumber } = useLanguage();
+  const { t, locale, direction, formatNumber } = useLanguage();
   const picker = useRef();
   const append = useRef(false);
   const operation = useRef();
@@ -43,7 +45,8 @@ export default function OfficeConverter() {
   const nextId = useRef(0);
   const [rows, setRows] = useState([]);
   const [archival, setArchival] = useState(false);
-  const [fit, setFit] = useState(false);
+  const defaultFit = document.getElementById('root')?.dataset.officeEdition === 'excel-to-pdf';
+  const [fit, setFit] = useState(defaultFit);
   const [slides, setSlides] = useState('plain');
   const [issue, setIssue] = useState('');
   const [combined, setCombined] = useState(null);
@@ -51,6 +54,9 @@ export default function OfficeConverter() {
   const [confirmation, setConfirmation] = useState(null);
   const batch = rows.length > 1;
   const finished = rows.length > 0 && rows.every(row => row.blob);
+  const sizeLimit = sizeLabel(officeBatchLimits.bytes, locale);
+  const batchSize = direction === 'rtl' ? '\u2066' + sizeLimit + '\u2069' : sizeLimit;
+  const canPackage = finished && withinOfficeBatch(rows.map(row => row.blob));
   const unsupported = !globalThis.crossOriginIsolated || typeof SharedArrayBuffer === 'undefined' ||
     typeof DecompressionStream === 'undefined';
   const firstDownload = t('首次转换会下载约 97 MB 的 LibreOffice 和字体。文件留在此设备上。',
@@ -73,12 +79,18 @@ export default function OfficeConverter() {
     setCombined(null);
     setIssue('');
     setRows(next);
-    if (!next.some(row => spreadsheet(row.ext))) setFit(false);
+    if (!next.some(row => spreadsheet(row.ext))) setFit(defaultFit);
     if (!next.some(row => presentation(row.ext))) setSlides('plain');
   }
 
   function choose(files, add) {
     if (!files.length || operation.current) return;
+    const existing = add ? rows.map(row => row.file) : [];
+    if (existing.length + files.length > officeBatchLimits.files || !withinOfficeBatch([...existing, ...files])) {
+      setIssue(t('每批最多选择 {count} 个文件，总大小不能超过 {size}。', 'Choose up to {count} files totaling no more than {size} per batch.',
+        { count: formatNumber(officeBatchLimits.files), size: batchSize }));
+      return;
+    }
     const errors = new Set();
     const chosen = [];
     for (const file of Array.from(files, withCleanFilename)) {
@@ -90,8 +102,8 @@ export default function OfficeConverter() {
       } else chosen.push({ id: ++nextId.current, file, ext, range: '' });
     }
     if (chosen.length) {
-      // A replacement file should not inherit permission to show hidden material.
-      if (!add) { setFit(false); setSlides('plain'); }
+      // A replacement starts with the defaults for this converter.
+      if (!add) { setFit(defaultFit); setSlides('plain'); }
       updateRows(add ? [...rows, ...chosen] : chosen);
     }
     setIssue([...errors].join(' '));
@@ -157,11 +169,13 @@ export default function OfficeConverter() {
       ]);
       const handout = !archival && slides === 'handout';
       const names = officeNames(rows, archival, handout);
+      const resources = batch ? {} : undefined;
+      let completed = 0;
       // Keep only one LibreOffice worker in memory. A failed item does not
       // discard earlier PDFs or prevent the next valid document from running.
       for (const [index, row] of rows.entries()) {
         signal.throwIfAborted();
-        if (row.blob) continue;
+        if (row.blob) { completed++; continue; }
         const progress = state => update({ ...state, index });
         const commit = patch => {
           if (!signal.aborted) setRows(current => current.map(item => item.id === row.id ? { ...item, ...patch } : item));
@@ -169,7 +183,7 @@ export default function OfficeConverter() {
         progress({ phase: 'load' });
         commit({ error: '' });
         try {
-          const converted = await convertOffice({ file: row.file, archival, signal, progress, locale,
+          const converted = await convertOffice({ file: row.file, archival, signal, progress, locale, batch: resources,
             confirmDownload: () => askBeforeDownload(signal),
             singlePageSheets: spreadsheet(row.ext) && fit,
             includeNotes: presentation(row.ext) && slides === 'notes', pageRange: slideRange(row.range),
@@ -177,12 +191,14 @@ export default function OfficeConverter() {
           const blob = handout && presentation(row.ext) ? await presentationHandout(converted, signal) : converted;
           accepted.current = true;
           commit({ blob, name: names[index] });
+          completed++;
         } catch (error) {
           if (signal.aborted) break;
           commit({ error: issueText(error.code, true, t) });
           if (error.code === 'load' || error.code === 'isolation') break;
         }
       }
+      if (!signal.aborted && completed === rows.length) recordToolSuccess();
     } catch {
       if (!signal.aborted) setIssue(action === 'zip' ?
         t('无法生成 ZIP，请分别下载文件。', 'Could not create the ZIP. Download each file separately.') :
@@ -217,7 +233,7 @@ export default function OfficeConverter() {
       {rows.map(({ id, file, ext, range, error, blob, name }, index) => <li key={id} aria-current={progress?.index === index ? 'step' : undefined}>
         <div className="office-entry">
           <FileText aria-hidden="true" size={20} />
-          <div><strong><bdi>{file.name}</bdi></strong> <small>{sizeLabel(file.size, locale)}</small></div>
+          <div><strong><bdi>{file.name}</bdi></strong> <small dir="ltr">{sizeLabel(file.size, locale)}</small></div>
           <div className="office-order">
             {batch && <>
               <IconButton icon={ArrowUp} label={t('上移 {name}', 'Move up {name}', { name: file.name })}
@@ -289,7 +305,11 @@ export default function OfficeConverter() {
       </> : !finished ?
         <Button variant="primary" disabled={invalid} onClick={() => run('convert')}>
           {archival ? t('生成 PDF/A-2b', 'Create PDF/A-2b') : t('转换为 PDF', 'Convert to PDF')}
-        </Button> : batch ? <>
+        </Button> : batch && !canPackage ?
+        <p className="pdf-converter-issue" role="alert">
+          {t('生成的 PDF 总大小超过 {size}。请分别下载或分成更小的批次。',
+            'The PDFs total more than {size}. Download them separately or use smaller batches.', { size: batchSize })}
+        </p> : batch ? <>
         <Button variant="primary" icon={ArrowDownToLine} onClick={() => run('zip')}>{t('下载 ZIP', 'Download ZIP')}</Button>
         {!archival && !combined && <Button icon={Files} onClick={() => run('combine')}>{t('合并 PDF', 'Combine PDFs')}</Button>}
       </> : <Result blob={rows[0].blob} name={rows[0].name} archival={archival} />}

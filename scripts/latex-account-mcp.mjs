@@ -402,8 +402,8 @@ function requestToolError(payload, error, fallback, fallbackMessage, accessDenie
 
 function hostExpiryToolResult(project) {
   const info = { error: 'host-credential-expired', message: project
-    ? 'This FellowEra connection expired. Ask the project owner to renew it, then update the credential in your AI host.'
-    : 'FellowEra task access expired. Ask the project owner or task creator for a new credential, then update it in your AI host.' };
+    ? 'This FellowEra connection expired. Ask the project owner to renew it, then update the credential in your AI assistant.'
+    : 'FellowEra task access expired. Ask the project owner or task creator for a new credential, then update it in your AI assistant.' };
   return { ...taskResult(info), isError: true };
 }
 

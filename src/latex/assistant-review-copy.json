@@ -1,0 +1,182 @@
+{
+  "en": {
+    "review": "AI review with Claude or ChatGPT (MCP)",
+    "guide": "MCP setup guide",
+    "cloud": "Start with a saved cloud project. Local drafts stay on this device.",
+    "connect": "Add this server in Claude or ChatGPT, sign in to FellowEra and choose which projects and permissions to allow."
+  },
+  "zh": {
+    "review": "用 Claude 或 ChatGPT 进行 AI 审阅 (MCP)",
+    "guide": "MCP 设置指南",
+    "cloud": "请使用已保存的云端项目。本机草稿会留在此设备上。",
+    "connect": "在 Claude 或 ChatGPT 中添加此服务器，登录 FellowEra，然后选择要授权的项目和权限。"
+  },
+  "zh-hant": {
+    "review": "使用 Claude 或 ChatGPT 進行 AI 審閱 (MCP)",
+    "guide": "MCP 設定指南",
+    "cloud": "請使用已儲存的雲端專案。本機草稿會留在此裝置。",
+    "connect": "在 Claude 或 ChatGPT 中新增此伺服器，登入 FellowEra，然後選擇要授權的專案與權限。"
+  },
+  "ar": {
+    "review": "مراجعة بالذكاء الاصطناعي مع Claude أو ChatGPT (MCP)",
+    "guide": "دليل إعداد MCP",
+    "cloud": "استخدم مشروعًا محفوظًا في السحابة. تبقى المسودات المحلية على هذا الجهاز.",
+    "connect": "أضف هذا الخادم في Claude أو ChatGPT، ثم سجّل الدخول إلى FellowEra واختر المشاريع والأذونات التي تريد منحها."
+  },
+  "bn": {
+    "review": "Claude বা ChatGPT দিয়ে AI পর্যালোচনা (MCP)",
+    "guide": "MCP সেটআপ নির্দেশিকা",
+    "cloud": "ক্লাউডে সংরক্ষিত প্রজেক্ট ব্যবহার করুন। স্থানীয় খসড়া এই ডিভাইসেই থাকবে।",
+    "connect": "Claude বা ChatGPT-তে এই সার্ভার যোগ করুন, FellowEra-তে সাইন ইন করুন এবং প্রজেক্ট ও অনুমতি বেছে নিন।"
+  },
+  "de": {
+    "review": "KI-Prüfung mit Claude oder ChatGPT (MCP)",
+    "guide": "Anleitung zur MCP-Einrichtung",
+    "cloud": "Verwenden Sie ein in der Cloud gespeichertes Projekt. Lokale Entwürfe bleiben auf diesem Gerät.",
+    "connect": "Fügen Sie diesen Server in Claude oder ChatGPT hinzu, melden Sie sich bei FellowEra an und wählen Sie Projekte und Berechtigungen aus."
+  },
+  "es-ar": {
+    "review": "Revisión con IA en Claude o ChatGPT (MCP)",
+    "guide": "Guía de configuración de MCP",
+    "cloud": "Usá un proyecto guardado en la nube. Los borradores locales quedan en este dispositivo.",
+    "connect": "Agregá este servidor en Claude o ChatGPT, iniciá sesión en FellowEra y elegí los proyectos y permisos que quieras autorizar."
+  },
+  "es-es": {
+    "review": "Revisión con IA en Claude o ChatGPT (MCP)",
+    "guide": "Guía de configuración de MCP",
+    "cloud": "Usa un proyecto guardado en la nube. Los borradores locales se quedan en este dispositivo.",
+    "connect": "Añade este servidor en Claude o ChatGPT, inicia sesión en FellowEra y elige los proyectos y permisos que quieras autorizar."
+  },
+  "fa": {
+    "review": "بازبینی با هوش مصنوعی در Claude یا ChatGPT (MCP)",
+    "guide": "راهنمای راه‌اندازی MCP",
+    "cloud": "از پروژه‌ای استفاده کنید که در فضای ابری ذخیره شده است. پیش‌نویس‌های محلی روی این دستگاه می‌مانند.",
+    "connect": "این سرور را در Claude یا ChatGPT اضافه کنید، به FellowEra وارد شوید و پروژه‌ها و مجوزهای دسترسی را انتخاب کنید."
+  },
+  "fil-ph": {
+    "review": "Pagsusuri ng AI gamit ang Claude o ChatGPT (MCP)",
+    "guide": "Gabay sa pag-set up ng MCP",
+    "cloud": "Gumamit ng proyektong naka-save sa cloud. Mananatili sa device na ito ang mga lokal na draft.",
+    "connect": "Idagdag ang server na ito sa Claude o ChatGPT, mag-sign in sa FellowEra at piliin ang mga proyekto at pahintulot na ibibigay."
+  },
+  "fr": {
+    "review": "Relecture par IA avec Claude ou ChatGPT (MCP)",
+    "guide": "Guide de configuration MCP",
+    "cloud": "Utilisez un projet enregistré dans le cloud. Les brouillons locaux restent sur cet appareil.",
+    "connect": "Ajoutez ce serveur dans Claude ou ChatGPT, connectez-vous à FellowEra et choisissez les projets et les autorisations à accorder."
+  },
+  "he": {
+    "review": "סקירה בעזרת AI עם Claude או ChatGPT (MCP)",
+    "guide": "מדריך להגדרת MCP",
+    "cloud": "יש להשתמש בפרויקט שנשמר בענן. טיוטות מקומיות נשארות במכשיר הזה.",
+    "connect": "יש להוסיף את השרת הזה ב־Claude או ב־ChatGPT, להיכנס ל־FellowEra ולבחור את הפרויקטים וההרשאות שברצונך לאשר."
+  },
+  "hi": {
+    "review": "Claude या ChatGPT से AI समीक्षा (MCP)",
+    "guide": "MCP सेटअप गाइड",
+    "cloud": "क्लाउड में सेव किया गया प्रोजेक्ट इस्तेमाल करें। स्थानीय ड्राफ़्ट इसी डिवाइस पर रहते हैं।",
+    "connect": "Claude या ChatGPT में यह सर्वर जोड़ें, FellowEra में साइन इन करें और प्रोजेक्ट व अनुमतियाँ चुनें।"
+  },
+  "id": {
+    "review": "Tinjauan AI dengan Claude atau ChatGPT (MCP)",
+    "guide": "Panduan penyiapan MCP",
+    "cloud": "Gunakan proyek yang disimpan di cloud. Draf lokal tetap ada di perangkat ini.",
+    "connect": "Tambahkan server ini di Claude atau ChatGPT, masuk ke FellowEra, lalu pilih proyek dan izin yang ingin diberikan."
+  },
+  "it": {
+    "review": "Revisione IA con Claude o ChatGPT (MCP)",
+    "guide": "Guida alla configurazione di MCP",
+    "cloud": "Usa un progetto salvato nel cloud. Le bozze locali restano su questo dispositivo.",
+    "connect": "Aggiungi questo server in Claude o ChatGPT, accedi a FellowEra e scegli i progetti e le autorizzazioni da concedere."
+  },
+  "ja": {
+    "review": "Claude または ChatGPT で AI レビュー (MCP)",
+    "guide": "MCP 設定ガイド",
+    "cloud": "クラウドに保存したプロジェクトを使います。ローカルの下書きはこの端末に残ります。",
+    "connect": "Claude または ChatGPT にこのサーバーを追加し、FellowEra にログインして、アクセスを許可するプロジェクトと権限を選びます。"
+  },
+  "ko": {
+    "review": "Claude 또는 ChatGPT로 AI 검토 (MCP)",
+    "guide": "MCP 설정 가이드",
+    "cloud": "클라우드에 저장한 프로젝트를 사용하세요. 로컬 초안은 이 기기에 남습니다.",
+    "connect": "Claude 또는 ChatGPT에 이 서버를 추가하고 FellowEra에 로그인한 후 접근을 허용할 프로젝트와 권한을 선택하세요."
+  },
+  "ms-my": {
+    "review": "Semakan AI dengan Claude atau ChatGPT (MCP)",
+    "guide": "Panduan persediaan MCP",
+    "cloud": "Gunakan projek yang disimpan di awan. Draf setempat kekal pada peranti ini.",
+    "connect": "Tambahkan pelayan ini dalam Claude atau ChatGPT, log masuk ke FellowEra dan pilih projek serta kebenaran akses."
+  },
+  "nl": {
+    "review": "AI-beoordeling met Claude of ChatGPT (MCP)",
+    "guide": "MCP instellen",
+    "cloud": "Begin met een project dat in de cloud is opgeslagen. Lokale concepten blijven op dit apparaat.",
+    "connect": "Voeg deze server toe in Claude of ChatGPT, meld je aan bij FellowEra en kies de projecten en machtigingen die je wilt toestaan."
+  },
+  "pl": {
+    "review": "Recenzja AI w Claude lub ChatGPT (MCP)",
+    "guide": "Instrukcja konfiguracji MCP",
+    "cloud": "Użyj projektu zapisanego w chmurze. Lokalne szkice pozostają na tym urządzeniu.",
+    "connect": "Dodaj ten serwer w Claude lub ChatGPT, zaloguj się do FellowEra i wybierz projekty oraz uprawnienia, które chcesz przyznać."
+  },
+  "pt-br": {
+    "review": "Revisão por IA com Claude ou ChatGPT (MCP)",
+    "guide": "Guia de configuração do MCP",
+    "cloud": "Use um projeto salvo na nuvem. Os rascunhos locais ficam neste dispositivo.",
+    "connect": "Adicione este servidor no Claude ou no ChatGPT, entre no FellowEra e escolha os projetos e as permissões que deseja autorizar."
+  },
+  "pt-pt": {
+    "review": "Revisão por IA com Claude ou ChatGPT (MCP)",
+    "guide": "Guia de configuração do MCP",
+    "cloud": "Utilize um projeto guardado na nuvem. Os rascunhos locais ficam neste dispositivo.",
+    "connect": "Adicione este servidor no Claude ou no ChatGPT, inicie sessão no FellowEra e escolha os projetos e as permissões a autorizar."
+  },
+  "ru": {
+    "review": "Проверка с ИИ в Claude или ChatGPT (MCP)",
+    "guide": "Руководство по настройке MCP",
+    "cloud": "Используйте проект, сохранённый в облаке. Локальные черновики остаются на этом устройстве.",
+    "connect": "Добавьте этот сервер в Claude или ChatGPT, войдите в FellowEra и выберите проекты и права доступа."
+  },
+  "sw": {
+    "review": "Ukaguzi wa AI kwa Claude au ChatGPT (MCP)",
+    "guide": "Mwongozo wa kusanidi MCP",
+    "cloud": "Tumia mradi uliohifadhiwa kwenye wingu. Rasimu za ndani hubaki kwenye kifaa hiki.",
+    "connect": "Ongeza seva hii katika Claude au ChatGPT, ingia kwenye FellowEra kisha uchague miradi na ruhusa unazotaka kutoa."
+  },
+  "ta": {
+    "review": "Claude அல்லது ChatGPT மூலம் AI மதிப்பாய்வு (MCP)",
+    "guide": "MCP அமைப்பு வழிகாட்டி",
+    "cloud": "மேகத்தில் சேமித்த திட்டத்தைப் பயன்படுத்தவும். உள்ளூர் வரைவுகள் இந்தச் சாதனத்திலேயே இருக்கும்.",
+    "connect": "Claude அல்லது ChatGPT இல் இந்தச் சேவையகத்தைச் சேர்த்து, FellowEra இல் உள்நுழைந்து, திட்டங்களையும் அனுமதிகளையும் தேர்ந்தெடுக்கவும்."
+  },
+  "th": {
+    "review": "ตรวจทานด้วย AI ใน Claude หรือ ChatGPT (MCP)",
+    "guide": "คู่มือตั้งค่า MCP",
+    "cloud": "ใช้โปรเจกต์ที่บันทึกไว้บนคลาวด์ ฉบับร่างในเครื่องจะอยู่บนอุปกรณ์นี้",
+    "connect": "เพิ่มเซิร์ฟเวอร์นี้ใน Claude หรือ ChatGPT ลงชื่อเข้าใช้ FellowEra แล้วเลือกโปรเจกต์และสิทธิ์ที่ต้องการอนุญาต"
+  },
+  "tr": {
+    "review": "Claude veya ChatGPT ile yapay zekâ incelemesi (MCP)",
+    "guide": "MCP kurulum kılavuzu",
+    "cloud": "Bulutta kayıtlı bir proje kullanın. Yerel taslaklar bu cihazda kalır.",
+    "connect": "Bu sunucuyu Claude veya ChatGPT’ye ekleyin, FellowEra’da oturum açın ve erişim verilecek projelerle izinleri seçin."
+  },
+  "uk": {
+    "review": "Перевірка за допомогою ШІ в Claude або ChatGPT (MCP)",
+    "guide": "Посібник із налаштування MCP",
+    "cloud": "Використовуйте проєкт, збережений у хмарі. Локальні чернетки залишаються на цьому пристрої.",
+    "connect": "Додайте цей сервер у Claude або ChatGPT, увійдіть у FellowEra та виберіть проєкти й дозволи на доступ."
+  },
+  "ur": {
+    "review": "Claude یا ChatGPT سے AI جائزہ (MCP)",
+    "guide": "MCP سیٹ اپ کی رہنما",
+    "cloud": "کلاؤڈ میں محفوظ پروجیکٹ استعمال کریں۔ مقامی مسودے اسی آلے پر رہتے ہیں۔",
+    "connect": "Claude یا ChatGPT میں یہ سرور شامل کریں، FellowEra میں سائن ان کریں اور پروجیکٹس اور رسائی کی اجازتیں منتخب کریں۔"
+  },
+  "vi": {
+    "review": "Đánh giá bằng AI qua Claude hoặc ChatGPT (MCP)",
+    "guide": "Hướng dẫn thiết lập MCP",
+    "cloud": "Hãy dùng dự án đã lưu trên đám mây. Bản nháp cục bộ vẫn ở trên thiết bị này.",
+    "connect": "Thêm máy chủ này vào Claude hoặc ChatGPT, đăng nhập vào FellowEra rồi chọn dự án và quyền truy cập muốn cấp."
+  }
+}

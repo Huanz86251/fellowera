@@ -18,7 +18,7 @@ const simplifiedChineseLabels = {
   'Back to reading': '返回阅读',
   'Find PDF tools': '查找 PDF 工具',
   'Find a PDF tool': '查找 PDF 工具',
-  'Replace original text': '修改原文',
+  'Edit text': '编辑文字',
   'Opens editor': '进入编辑器',
   'Find': '查找',
   'Page {page}': '第 {page} 页',
@@ -110,7 +110,7 @@ for (const [locale, width, queries] of [
     await expect(find).toBeVisible({ timeout: 25_000 });
   }
 
-  const action = t('Replace original text');
+  const action = t('Edit text');
   await findAction(page, action + ' ' + t('Opens editor'));
   await findAction(editor, action);
   await find.fill(original);

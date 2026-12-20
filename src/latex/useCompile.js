@@ -1,3 +1,4 @@
+import { recordToolSuccess } from '../shared/tool-success.js';
 import { createContext, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { columnLayoutAnchors } from './columnLayout.js';
 import { figureAnchors } from './figures.js';
@@ -480,7 +481,10 @@ export function useCompile(project, externalPackages, auto, readDiagnosticSource
     current.current = job;
     job.completion = runBuild(job, trialSignal);
     const build = await job.completion;
-    if (build && publishedBuild.current === build) job.onSavedCompile?.(build);
+    if (build && publishedBuild.current === build) {
+      job.onSavedCompile?.(build);
+      if (job.requested && !job.trial && build.result?.pdf) recordToolSuccess();
+    }
     return build;
   }, [automaticIsCurrent, captureWorksheetVersion, externalPackages, runBuild, stop]);
 

@@ -2,7 +2,7 @@ export default {
   'pdf-to-pdfa': {
     title: 'Convert PDF to PDF/A-2b with Optional OCR | FellowEra',
     description: 'Make a PDF/A-2b copy in your browser. Keep text on compatible pages, add OCR to scans and check the downloaded file with veraPDF before submission.',
-    updated: '2026-12-19',
+    updated: '2026-12-20',
     sections: [
       {
         heading: 'Choose the best source for your archive copy',
@@ -26,7 +26,8 @@ export default {
         heading: 'Read the page counts',
         paragraphs: [
           'Our result read “Pages with original text 2 · Images 1 · OCR 1”. The OCR count tells you how many of the image pages received a searchable text layer. If the register is blank or the writing is faint, that count may be zero.',
-          'Even a page with selectable text can become an image. A photograph, a link annotation or an unsupported font can trigger this fallback. If you see more images than expected, check a phrase on each affected page.',
+          'For a LaTeX paper, copy a few accented words into a text editor. Our sample used T1 font encoding and kept both accents in “café, naïve”. We also tried a paper with hyperref. The section number still jumped to its heading, and the web link kept its original address.',
+          'A photograph, a custom link appearance or an unsupported font can turn a whole page into an image. Look for “Pages without searchable text” under the result. Choose “Set up OCR for these pages”, check the language and convert again. Check a phrase on each affected page.',
         ],
       },
       {
@@ -40,7 +41,7 @@ export default {
     ],
     faq: [
       ['Does a passing result guarantee accessibility?', 'No. Reading order, heading structure and image descriptions need separate checks. If the recipient requires PDF/UA, follow their accessibility requirements.'],
-      ['Will a digital signature still verify?', 'Keep the signed original for verification. The copy also omits interactive forms, bookmarks, links and attachments.'],
+      ['Will a digital signature still verify?', 'Keep the signed original for verification. The copy omits interactive forms, bookmarks and attachments. Compatible text pages can retain simple web and internal links. Check the destinations after conversion. Image pages have no active links.'],
       ['Is my PDF uploaded for recognition?', 'No. Your browser downloads recognition software and language data as needed. Conversion and OCR run on your device.'],
     ],
     related: ['office-to-pdf', 'ocr-pdf', 'search-pdf', 'compare-pdf'],

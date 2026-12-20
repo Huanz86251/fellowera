@@ -32,6 +32,10 @@ export function runPageTagJob(action, payload, signal) {
   return withPageTagWorker(signal, (worker) => transfer(worker, action, payload));
 }
 
+export function joinOfficePdfs(files, signal, onEntry) {
+  return withPageTagWorker(signal, (worker) => worker.call('join-converted', { files }, onEntry));
+}
+
 export function readPageSplitBookmarks(source, signal) {
   return withPageTagWorker(signal, (worker) => worker.call('split-bookmarks', { source }));
 }

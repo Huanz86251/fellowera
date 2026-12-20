@@ -2,7 +2,7 @@ export default {
   'office-to-pdf': {
     title: 'Convert Office Files to PDF or PDF/A in Your Browser | FellowEra',
     description: 'Convert Word, Excel, PowerPoint, OpenDocument and RTF files locally. Save separate PDFs in a ZIP, combine them in order or create PDF/A-2b copies.',
-    updated: '2026-12-19',
+    updated: '2026-12-20',
     sections: [
       {
         heading: 'Put a report, a budget and slides in reading order',
@@ -41,6 +41,7 @@ export default {
     ],
     faq: [
       ['Which files can I open?', 'Use DOCX, XLSX, PPTX, ODT, ODS, ODP or RTF. For older DOC, XLS or PPT files, open the original in your office application and save a copy in the corresponding modern format. Changing the filename alone will not convert it.'],
+      ['How many files can I convert together?', 'Choose up to 20 files totaling at most 200 MB. ZIP and combined downloads also have a 200 MB total limit on the converted files. If the PDFs exceed it, download them separately or split the batch.'],
       ['What if one document fails?', 'Download any completed results from their rows. Check whether the original opens correctly. For a protected file, use an unprotected copy you have permission to convert.'],
       ['Can I close the tab and collect the PDFs later?', 'Download the results before closing the tab. Conversion takes place in the browser and there is no server queue to retrieve them from later.'],
       ['Will the fonts match?', 'The converter includes fallback fonts for several writing systems. A substitute font can change line breaks. Check the last line on each page and the position of captions before sharing.'],

@@ -49,13 +49,13 @@ export default {
   'excel-to-pdf': {
     title: 'Excel to PDF – Print Areas or One Page per Sheet | FellowEra',
     description: 'Convert XLSX or ODS to PDF locally. Keep the print layout or fit each sheet on one page. Check hidden sheets, totals and columns before sharing.',
-    updated: '2026-12-19',
+    updated: '2026-12-20',
     sections: [
       {
         heading: 'Choose a layout for paper or for a screen',
         paragraphs: [
           'A stock list for a clipboard needs legible rows on standard paper. A floor plan drawn across a worksheet might work better as one wide page you can zoom into. Start with the saved print layout for paper. Use the whole sheet option for a continuous view on screen.',
-          'Check a copy of the workbook before you start. “Fit each sheet to one page” includes hidden sheets and can show cells outside your print areas. Remove confidential data from the copy and check any formulas that depend on it.',
+          'Check a copy of the workbook before you start. This Excel converter starts with “Fit each sheet to one page” on. It includes hidden sheets and can show cells outside your print areas. Remove confidential data from the copy and check any formulas that depend on it.',
         ],
       },
       {
@@ -66,14 +66,14 @@ export default {
         steps: [
           'In Excel, select A1:H84. Under Page Layout, choose Print Area and then Set Print Area. Set the paper size you plan to use.',
           'Set the width to one page and leave the height automatic. Use Print Titles to repeat the header row on later pages. Save your XLSX.',
-          'Click “Choose an Office file” and open the workbook. Leave “Fit each sheet to one page” off. Choose “Convert to PDF”.',
+          'Click “Choose an Office file” and open the workbook. Turn off “Fit each sheet to one page”. Choose “Convert to PDF”.',
           'Open “Preview PDF”. Check the heading on page two, find the address in the last row and compare its quantity with H84. Choose “Download PDF” when the pages are ready.',
         ],
       },
       {
         heading: 'See a wide worksheet on one page',
         paragraphs: [
-          'For a map or a project timeline, try a copy that contains only the sheets you want to distribute. Enable “Fit each sheet to one page” and convert again. In a test with a 20-column workbook, two worksheets that took five printed pages became two PDF pages.',
+          'For a map or a project timeline, try a copy that contains only the sheets you want to distribute. Make sure “Fit each sheet to one page” is on and convert again. In a test with a 20-column workbook, two worksheets that took five printed pages became two PDF pages.',
           'The pages can have different dimensions. A complete timeline can look clear when enlarged on screen and tiny when a printer scales the page to A4. For a paper copy, go back to the print layout and divide the timeline at month boundaries.',
         ],
       },

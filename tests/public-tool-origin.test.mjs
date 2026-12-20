@@ -85,7 +85,7 @@ test('bare file formats open the matching input tool across all public languages
     ['json-viewer', 'JSON'], ['jsonl-viewer', '.jsonl', 'ndjson', 'ldjson', 'JSONLines'],
     ['csv-viewer', 'TSV', 'CSV'], ['image-converter', 'JPEG', 'JPG', 'WebP', 'png'],
     ['diagram-editor', 'SVG', 'DXF', 'graphml', 'Mermaid', '.mmd', '.graphmlz', '.drawio', '.vsdx'], ['latex-workbench', '.tex'],
-    ['latex-word-import', 'docx'], ['csv-to-excel', 'csv to xlsx'], ['excel-to-csv', 'xlsx to csv'],
+    ['office-to-pdf', 'docx'], ['csv-to-excel', 'csv to xlsx'], ['excel-to-csv', 'xlsx to csv'],
     ['pdf-to-png', 'PDF to PNG'], ['pdf-to-jpg', 'PDF to JPG'],
   ];
   for (const locale of webLocales) {
@@ -109,7 +109,7 @@ test('local converters are discoverable in every language without changing exist
     const first = query => searchPublicToolPages(query, copy).results[0]?.id;
     for (const [tool, ...queries] of tasks) {
       for (const q of [copy.tools[tool][0], ...queries]) assert.equal(first(q), tool, locale.id + ' ' + q);
-      assert.equal(isIndexableTool(tool, locale.id), false);
+      assert.equal(isIndexableTool(tool, locale.id), locale.id === 'en');
     }
     for (const q of ['PDF to Word', 'PDF to Excel', 'PDF to PPTX', 'XLS to PDF', 'XLSX to PDF/A-1a', 'Excel to PDF form', 'export a selected Excel range to PDF']) {
       assert.notEqual(first(q), 'office-to-pdf', locale.id + ' ' + q);
@@ -680,9 +680,9 @@ test('localizes the LaTeX reference picker and citation link confirmation', asyn
 test('localizes the shared LaTeX task evidence, sharing status and connection attribution labels', async () => {
   const keys = [
     'Task evidence at submission',
-    'The task’s latest reads for the proposal’s base version were saved at submission. Any host authorized for this task may have made those reads.',
+    'The task’s latest reads for the proposal’s base version were saved at submission. Any AI assistant authorized for this task may have made those reads.',
     'Task evidence for this proposal',
-    'These task receipts match the proposal’s base version and were recorded by submission. Any host authorized for this task may have made those reads.',
+    'These task receipts match the proposal’s base version and were recorded by submission. Any AI assistant authorized for this task may have made those reads.',
     'This preview reconstructs the recorded text from the verified version in this browser.',
     'This text comes from the proposal’s saved base version.',
     'The submitting client reported {name} ({version}).',
@@ -2940,11 +2940,15 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
   const converterGuides = [...formatPaths, ...['office-to-pdf', 'pdf-to-pdfa', 'yaml-json'].map(slug => apex + slug + '-en.html')];
   for (const url of converterGuides) {
     const html = files.get(url.slice(apex.length));
-    assert.ok(html.includes('<meta name="robots" content="noindex, follow">'), url);
-    assert.ok(html.includes('data-index-languages=""'), url);
-    assert.doesNotMatch(html, /<link rel="alternate" hreflang=/u);
-    assert.equal(isIndexableTool(url.slice(apex.length, -8), 'en'), false);
-    assert.ok(!files.get('sitemap.xml').includes('<loc>' + url + '</loc>'), url);
+    assert.doesNotMatch(html, /noindex/iu);
+    assert.ok(html.includes('data-index-languages="en"'), url);
+    assert.ok(html.includes('<link rel="canonical" href="' + url + '">'), url);
+    const peers = [...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/gu)];
+    assert.deepEqual(peers.map(([, language, href]) => [language, href]), [['en', url], ['x-default', url]], url);
+    assert.equal(isIndexableTool(url.slice(apex.length, -8), 'en'), true);
+    for (const map of ['sitemap.xml', 'sitemap-priority.xml']) {
+      assert.ok(files.get(map).includes('<loc>' + url + '</loc>'), url);
+    }
   }
   for (const url of formatPaths) {
     const html = files.get(url.slice(apex.length));
@@ -2952,7 +2956,7 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
     assert.ok(html.includes('<link rel="canonical" href="' + url + '">'), url);
     assert.ok(html.includes('data-tool="office-to-pdf"'), url);
   }
-  assert.equal(publicPaths.length, 306);
+  assert.equal(publicPaths.length, 309);
   for (const language of ['de', 'ja', 'nl', 'pt-br', 'vi']) {
     for (const tool of ['compress-pdf', 'pdf-to-word', 'csv-to-excel', 'search-pdf']) {
       const url = new URL(canonicalToolHref(tool, language), apex).href;
@@ -2962,10 +2966,11 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
   }
   for (const tool of ['pdf-editor', 'json-diff']) {
     const url = new URL(canonicalToolHref(tool, 'en'), apex).href;
-    assert.ok(files.get('sitemap.xml').includes('<loc>' + url + '</loc><lastmod>2026-12-19</lastmod>'), url);
+    const updated = tool === 'pdf-editor' ? '2026-12-20' : '2026-12-19';
+    assert.ok(files.get('sitemap.xml').includes('<loc>' + url + '</loc><lastmod>' + updated + '</lastmod>'), url);
   }
-  assert.equal(names(files).length, 356);
-  assert.deepEqual(names(files), [...publicPaths,
+  assert.equal(names(files).length, 362);
+  assert.deepEqual(names(files), [...publicPaths, ...formatPaths,
     editorUrl('en'), apex + 'privacy/', apex + 'support/', apex + 'terms/', apex + 'latex-mcp/', ...learningPaths.map(path => apex + path), ...webLocales.filter(({ id }) => id !== 'en').map(({ id }) => editorUrl(id)),
     ...latexPackageReportLocales.map(({ id }) => apex + latexPackageReportFilename(id))]);
   assert.equal(account.files.get('sitemap.xml'), files.get('sitemap.xml'));
@@ -3025,7 +3030,7 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
   assert.equal(cohorts.length, webLocales.length + 1);
   const urls = file => [...files.get(file).matchAll(/<loc>([^<]+)<\/loc>/gu)].map(([, url]) => url);
   assert.deepEqual(cohorts.flatMap(urls).sort(), names(files).sort());
-  assert.equal([...files.get('sitemap.xml').matchAll(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/gu)].length, 356);
+  assert.equal([...files.get('sitemap.xml').matchAll(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/gu)].length, 362);
   for (const [key, html] of [...account.files, ['latex/index.html', account.workbenchHtml]]) {
     if (!key.endsWith('.html')) continue;
     for (const [tag] of html.matchAll(/<a\b[^>]*href="[^"]*(?:\?|&amp;)(?:view|lesson)=[^"]*"[^>]*>/gu)) {
@@ -3034,7 +3039,7 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
     assert.doesNotMatch(html, /<span role="status"[^>]*>[^<]+<\/span>/u, key);
   }
   const focus = urls('sitemap-priority.xml');
-  assert.equal(focus.length, 42);
+  assert.equal(focus.length, 48);
   assert.ok(focus.includes(apex + 'latex-mcp/'));
   assert.ok(files.get('index.html').includes('href="./learn/latex/"'));
   assert.ok(files.get('index.html').includes('https://github.com/Huanz86251/fellowera'));
@@ -3054,9 +3059,10 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
     }
   }
   for (const url of focus) {
-    const revised = url === apex || url === apex + 'latex/' ||
+    const newWorkflow = [apex, apex + 'latex/', apex + 'latex-word-import-en.html', ...converterGuides.filter(path => !path.endsWith('yaml-json-en.html'))].includes(url);
+    const revised = url === apex + 'yaml-json-en.html' ||
       /\/(?:latex-citations|json-viewer|json-formatter|json-validator|json-diff|compress-pdf|merge-pdf|pdf-to-word|csv-to-excel)-en\.html$/u.test(url);
-    const updated = revised ? '2026-12-19' : url.startsWith(apex + 'learn/latex/') ||
+    const updated = newWorkflow ? '2026-12-20' : revised ? '2026-12-19' : url.startsWith(apex + 'learn/latex/') ||
       /\/(?:latex-[\w-]+|excel-viewer|jsonl-viewer)-en\.html$/u.test(url)
       ? '2026-12-17' : '2026-12-16';
     assert.ok(files.get('sitemap-priority.xml').includes('<loc>' + url + '</loc><lastmod>' + updated + '</lastmod>'), url);
@@ -3090,7 +3096,7 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
     assert.match(html, /<details>/u);
   }
   const titles = new Set(), descriptions = new Set();
-  for (const url of [...focus, ...converterGuides].filter(url => url !== apex && url !== apex + 'latex-mcp/' && !url.startsWith(apex + 'learn/latex/'))) {
+  for (const url of focus.filter(url => url !== apex && url !== apex + 'latex-mcp/' && !url.startsWith(apex + 'learn/latex/'))) {
     const page = url === apex + 'latex/' ? workbenchHtml : files.get(url.slice(apex.length));
     const article = page.match(/<article class="reading-guide"[^>]*>([\s\S]*?)<\/article>/u)?.[1];
     assert.ok(article && article.match(/<h2>/gu).length >= 5 && article.includes('<summary>'), url);

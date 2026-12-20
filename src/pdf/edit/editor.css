@@ -75,25 +75,27 @@
   display: grid; flex: 1; min-height: 0; min-width: 0; grid-template-columns: var(--edit-rail-width) minmax(0,1fr) 260px;
   grid-template-rows: auto minmax(0,1fr); position: relative;
 }
+@media (min-width: 981px) {
+  .edit-workarea > .edit-tools-bar { position: static; }
+  .edit-tool-buttons.tools-open {
+    inset-block-start: 8px; inset-inline-start: calc(var(--edit-rail-width) + 5px);
+    width: min(785px, calc(100% - var(--edit-rail-width) - 16px));
+    max-height: calc(100% - 16px); grid-template-columns: repeat(3,minmax(0,1fr));
+  }
+}
 @container pdf-editor (min-width: 1260px) {
   .edit-workarea, .edit-workarea.has-redaction { --edit-rail-width: clamp(216px, 16vw, 240px); }
   .edit-desktop-tools { display: flex; align-items: center; flex: 0 1 auto; flex-wrap: wrap; min-width: 0; gap: 4px; }
   .edit-desktop-tools > .button { flex: none; min-width: 34px; min-height: 34px; justify-content: start; gap: 5px; padding-inline: 6px; }
   .edit-desktop-tools > .button > svg { flex: none; }
   .edit-header-actions { flex-shrink: 0; }
-  .edit-workarea > .edit-tools-bar { position: static; }
   .edit-tools-bar :is([data-wide-shortcut],.edit-tool-group:not(:has(.button:not([data-wide-shortcut])))) { display: none; }
-  .edit-tool-buttons.tools-open {
-    inset-block-start: 8px; inset-inline-start: calc(var(--edit-rail-width) + 5px);
-    width: min(785px, calc(100% - var(--edit-rail-width) - 16px));
-    max-height: calc(100% - 16px); grid-template-columns: repeat(3,minmax(0,1fr));
-  }
   .pdf-edit-zoom { gap: 4px; }
   .pdf-edit-magnification { display: flex; flex: 1 1 auto; gap: 3px; }
   .pdf-edit-magnification select { flex: 1; min-width: 0; }
   .pdf-edit-zoom .pdf-edit-zoom-step { display: inline-flex; flex: none; min-width: 28px; min-height: 32px; padding-inline: 4px; }
 }
-@container pdf-editor (min-width: 1260px) and (max-width: 1599px) {
+@container pdf-editor ((min-width: 930px) and (max-width: 1099px)) or ((min-width: 1260px) and (max-width: 1599px)) {
   .edit-header :is(.pdf-back-to-reader,.pdf-delivery-action) > span { display: none; }
   .edit-header :is(.pdf-back-to-reader,.pdf-delivery-action) { min-width: 34px; justify-content: center; padding-inline: 5px; }
 }
@@ -578,6 +580,17 @@
 }
 
 .edit-inspector[hidden] { display: none; }
+.edit-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 12px 0; }
+.edit-panel-heading h3 { margin: 0; font-size: 16px; color: #244a3b; overflow-wrap: anywhere; }
+.edit-panel-toggle { min-inline-size: 0; justify-content: start; text-align: start; white-space: normal; overflow-wrap: anywhere; }
+.edit-panel-toggle[aria-expanded=true] { color: #235e47; background: #dfefe4; border-color: #a1c6b0; }
+@media (max-width: 980px) {
+  .edit-panel-toggle, .edit-header .pdf-password-action { min-inline-size: 34px; padding-inline: 6px; justify-content: center; }
+  .edit-panel-toggle span, .edit-header .pdf-password-action span { display: none; }
+}
+@media (min-width: 721px) and (max-width: 980px) {
+  .pdf-editor .edit-workarea.no-edit-panel:not(:has(.edit-suggestions)) { grid-template-columns: minmax(0, 1fr); }
+}
 .edit-suggestions .button { justify-content: flex-start; text-align: start; white-space: normal; overflow-wrap: anywhere; }
 .edit-quick-mark {
   position: absolute; z-index: 5; display: flex; flex-wrap: wrap; width: max-content; max-width: 100%; gap: 2px; padding: 4px; border-radius: 10px;
@@ -599,7 +612,7 @@
   .pdf-editor .edit-workarea.no-edit-panel:not(:has(.edit-suggestions)) { grid-template-columns: var(--edit-rail-width) minmax(0,1fr); }
 }
 @media (max-width: 720px) {
-  .edit-suggestions { display: none; }
+  .edit-suggestions, .edit-tools-bar .edit-panel-toggle { display: none; }
   .edit-workarea.no-edit-panel { grid-template-rows: auto minmax(0,1fr); }
   .edit-workarea[data-edit-panel=pages] { grid-template-rows: auto minmax(0,1fr) minmax(100px,29dvh); }
 }

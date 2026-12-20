@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, ArrowRightLeft, ArrowUpRight, BadgeCheck, Bookmark, BookOpen, CalendarPlus, ChevronDown, Copy, CopyCheck, Crop, Droplets, Eraser, FileCheck2, FileJson, FileKey2, FilePlus2, FileSpreadsheet, FileText, GitCompareArrows, Highlighter, Image, ImagePlus, Layers, Link2, ListOrdered, LockKeyhole, MessageSquare, Minimize2, Minus,
-  MessagesSquare, MousePointer2, PanelLeft, Paperclip, Pencil, PenLine, Printer, Redo2, Replace, RotateCcw, RotateCw, Rows3, Save, ScanLine, ScanSearch, Scissors, Search, Share2, Shield, ShieldCheck, Signature, Square, SquarePen, Table2, Tag, Trash2, Undo2 } from 'lucide-react';
+  MessagesSquare, MousePointer2, PanelLeft, PanelRight, Paperclip, Pencil, PenLine, Printer, Redo2, Replace, RotateCcw, RotateCw, Rows3, Save, ScanLine, ScanSearch, Scissors, Search, Share2, Shield, ShieldCheck, Signature, Square, SquarePen, Table2, Tag, Trash2, Undo2 } from 'lucide-react';
 import { annotationKey, pageTransform, pdfRectOf } from '@embedpdf/engine';
 import { pageBoxOf } from '@embedpdf/engine-core/public';
 import { createWorkerClient } from '../../data/client.js';
@@ -43,7 +43,7 @@ import { RevisionDialog } from '../RevisionDialog.jsx';
 import { PdfToolButton, PdfToolFinder, usePdfToolFinder } from '../PdfToolFinder.jsx';
 import { editorToolPermissions, encryptedPdfToolRequirements, encryptedPdfToolRestriction, pageCropTitle,
   pageImageExportTitle, pageSizeTitle, pdfLinkEditTitle, pdfToolRestriction, pdfToolsThatRewrite, signedEditMessage,
-  pdfReviewTools, signedEditRestriction, watermarkTitle } from '../tool-catalog.js';
+  mergePdfTitle, pdfPasswordTitle, pdfReviewTools, removePasswordTitle, signedEditRestriction, watermarkTitle } from '../tool-catalog.js';
 import { getCertificateTargets, verifySignedSave } from '../signed-edits.js';
 import { readPageInsertionRelations, readPageSplitBookmarks, runPageTagJob } from '../tagged-pages-client.js';
 import { pdfCopyByteLimit } from '../pdf-copy-worker.js';
@@ -191,7 +191,7 @@ function cropRotationForPage(page, rotation) {
 const toolShortcuts = { v: 'select', t: 'text', h: 'highlight-text', p: 'ink', r: 'shape' };
 
 export default function Editor({ editor, layout, signal, compatiblePreview, inputFile, source, info: sourceInfo, initialPage, initialContinuous = true, initialTool, initialAction, initialReplacement, initialRedactionDraft, entryPaint, toolSearch, updateToolSearch,
-  exactActionTerms, findSignal, shortcutsRef, pdfStatus, indicators, onPhotos, verifyOriginal, signedEdit, onDirty, onReadCopy, report, exit, tableWorkbookCodec, tableWorkspace, onReplacementApplied, completeInitialProposal,
+  exactActionTerms, findSignal, shortcutsRef, pdfStatus, indicators, onPhotos, onCombine, verifyOriginal, signedEdit, onDirty, onReadCopy, report, exit, tableWorkbookCodec, tableWorkspace, onReplacementApplied, completeInitialProposal,
   onSaveEvidenceLayout, onPrepareEvidenceRevision, onRecoveryView, onRecoveryPending, onRecoveryCopy, canRecoverEdits, recoveredDrafts }) {
   const { t, locale, formatNumber } = useLanguage();
   const allowedTools = editorToolPermissions(sourceInfo, signedEdit);
@@ -705,7 +705,19 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
       note.subtype === 'free-text' && annotationDraftKey(doc, note) === key)));
   const annotationDetached = hasAnnotationDraft && detachedAnnotationDrafts.length === annotationDrafts.size;
   const detachedAnnotationMessage = t('当前 PDF 版本中已找不到原标注。', 'The original annotation is unavailable in this PDF version.');
-  const showSuggestions = !menu && !hasReplacementDraft && !detachedAnnotationDrafts.length && (allowedTools.review || allowedTools.pages);
+  const [wideLayout, setWideLayout] = useState(() => matchMedia('(min-width: 1440px)').matches);
+  const [showPanel, setShowPanel] = useState();
+  const [panelToggle, focusPanelToggle] = useFocusRequest();
+  const panelId = useId();
+  useEffect(() => {
+    const query = matchMedia('(min-width: 1440px)');
+    const sync = () => setWideLayout(query.matches);
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, []);
+  const panelLabel = allowedTools.review ? t('批注与标记', 'Comments and markup') : t('页面', 'Pages');
+  const canShowPanel = !menu && !hasReplacementDraft && !detachedAnnotationDrafts.length && (allowedTools.review || allowedTools.pages);
+  const showSuggestions = canShowPanel && (showPanel ?? wideLayout);
   const hasInspector = Boolean(menu || hasReplacementDraft || detachedAnnotationDrafts.length);
   const pendingDraft = drafting || hasReviewDraft || hasDraftValues || hasRedactionDraft || hasReviewNoteDraft || hasReplacementDraft;
   const otherDraft = pendingDraft || hasUnplacedText;
@@ -3398,6 +3410,19 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
       reviewRedaction();
       return;
     }
+    if (type === 'merge-pdf') {
+      if (!onCombine || !allowedTools['merge-pdf']) return;
+      const combine = () => run(async () => {
+        if (hasDraftValues) await commitValues();
+        // Read the live document after committing fields. React may still hold the previous history cursor.
+        const changed = hasDraftValues || history.cursor !== base;
+        const file = changed ? new File([await workingBlob()], pdfCopyName(info.name, true, source.repairOriginal),
+          { type: 'application/pdf' }) : source.file;
+        signal.throwIfAborted();
+        onCombine(file, toolFinder.open ? toolFinder.close : focusToolsToggle);
+      }, t('正在准备 PDF…', 'Preparing the PDF…'));
+      return confirmAnnotationDrafts(type, () => confirmTextDrafts(type, combine));
+    }
     const restoreFocus = type === 'print' ? rememberPrintFocus() : undefined;
     const show = () => setDialog((previous) => ({ type, attempt: (previous?.attempt ?? 0) + 1, initialFormat, fromFormPanel, restoreFocus }));
     const prepare = () => {
@@ -3777,7 +3802,8 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
       ['image', ImagePlus, t('插入图片', 'Insert image'), () => setDialog({ type: 'photo' })],
       ['page-images', Image, t('编辑原图', 'Edit page images'), () => chooseMode('page-images')],
       ['table', Table2, t('加表格', 'Add table'), () => openTableDialog()],
-      ['replace', Replace, t('改原文', 'Replace original text'), openTextReplacement],
+      ['replace', Replace, t('编辑文字', 'Edit text'), openTextReplacement],
+      ['watermark', Droplets, t(...watermarkTitle), () => deliver('watermark')],
       ['links', Link2, t(...pdfLinkEditTitle), () => { chooseLinkMode(); focusLinkHint(); }],
     ]],
     ['markup', t('批注与标记', 'Comments and markup'), [
@@ -3796,7 +3822,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
     ['organize', t('整理页面', 'Organize pages'), [
       ['pages', Layers, t('整理页面', 'Organize pages'), () => chooseMode('select', 'pages')],
       ['running-labels', Rows3, t('页码', 'Page numbers'), () => deliver('running-labels')],
-      ['watermark', Droplets, t(...watermarkTitle), () => deliver('watermark')],
+      ...(onCombine ? [['merge-pdf', Layers, t(...mergePdfTitle), () => deliver('merge-pdf')]] : []),
       ['page-crop', Crop, t(...pageCropTitle), () => deliver('page-crop')],
       ['page-size', Crop, t(...pageSizeTitle), () => deliver('page-size')],
       ['extract-pages', ArrowDownToLine, t('提取指定页', 'Extract page range'), () => openExtraction()],
@@ -3810,6 +3836,8 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
       ['image-export', Image, t(...pageImageExportTitle), (format) => deliver('image-export', format === 'jpg' ? 'jpg' : undefined)],
     ]],
     ['privacy', t('保护与检查', 'Protection and checks'), [
+      ['protection', LockKeyhole, t(...pdfPasswordTitle), () => deliver('protection')],
+      ...(info.encrypted ? [['remove-protection', LockKeyhole, t(...removePasswordTitle), () => deliver('remove-protection')]] : []),
       ['redaction', Shield, t('PDF 脱敏', 'Redact'), () => chooseMode('select', 'redaction')],
       ['privacy', ShieldCheck, t('检查 PDF 隐私', 'Check PDF privacy'), () => deliver('privacy')],
       ['compare', GitCompareArrows, t('比较 PDF 版本', 'Compare PDF versions'), () => deliver('compare')],
@@ -3870,7 +3898,6 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
       label: hasRedactionDraft ? ['打印原工作副本', 'Print source PDF'] : undefined },
     { id: 'share', icon: Share2, run: headerActions.share, allowed: true,
       label: hasRedactionDraft ? ['分享原工作副本', 'Share source PDF'] : undefined },
-    { id: 'protection', icon: LockKeyhole, run: headerActions.protection, allowed: true },
     { id: 'compress', icon: Minimize2, run: headerActions.compress, allowed: true,
       label: hasRedactionDraft ? ['压缩原工作副本', 'Compress source PDF'] : undefined },
     { id: 'download', icon: ArrowDownToLine, run: headerActions.download, allowed: true,
@@ -3936,6 +3963,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
   const draftReviewLabels = {
     print: printLabel, share: shareLabel, compress: compressLabel, 'image-export': t(...pageImageExportTitle),
     'review-copy': t('制作审阅副本', 'Create review copy'),
+    'merge-pdf': t(...mergePdfTitle), protection: t(...pdfPasswordTitle), 'remove-protection': t(...removePasswordTitle),
   };
   const reviewTextBeforeLeaving = hasReplacementDraft && (hasReviewDraft || hasAnnotationDraft || hasUnplacedText);
   const deliveryLabel = dialog && draftReviewLabels[dialog.destination];
@@ -3973,8 +4001,9 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
           aria-describedby={printRestriction ? restrictionId : screenOnlyCount ? formPrintNoteId : undefined} disabled={Boolean(busy) || drafting || !info.printAllowed} onClick={headerActions.print}><span>{t('打印', 'Print')}</span></Button>
         <Button icon={Share2} className="pdf-delivery-action" aria-label={shareLabel} title={shareLabel}
           disabled={Boolean(busy) || drafting} onClick={headerActions.share}><span>{t('分享', 'Share')}</span></Button>
-        {!signedEdit && <><IconButton icon={LockKeyhole} className="pdf-delivery-secondary" label={t('PDF 密码保护', 'PDF password protection')} disabled={Boolean(busy) || drafting}
-          onClick={headerActions.protection} />
+        {!signedEdit && <><Button icon={LockKeyhole} className="pdf-delivery-secondary pdf-password-action" aria-label={t(...pdfPasswordTitle)}
+          title={info.encrypted ? [t(...pdfPasswordTitle), t(...removePasswordTitle)].join(' · ') : t(...pdfPasswordTitle)}
+          disabled={Boolean(busy) || drafting} onClick={headerActions.protection}><span>{t('密码', 'Password')}</span></Button>
           <Button icon={Minimize2} className="pdf-delivery-action pdf-delivery-secondary" aria-label={compressLabel} title={compressLabel}
             disabled={Boolean(busy) || drafting} onClick={headerActions.compress}><span>{t('压缩', 'Compress')}</span></Button></>}
         <Button ref={downloadTrigger} icon={ArrowDownToLine} className="pdf-save-copy" variant="primary"
@@ -4030,6 +4059,10 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
             {items.map((item) => toolButton(item))}
           </div>)}
         </div>
+        {canShowPanel && <Button ref={panelToggle} className="edit-panel-toggle" icon={allowedTools.review ? MessagesSquare : PanelRight}
+          aria-label={panelLabel} title={panelLabel} aria-expanded={showSuggestions} aria-controls={showSuggestions ? panelId : undefined}
+          onClick={() => { setShowPanel(!showSuggestions); setToolsOpen(false); setMobilePages(false); }}>
+          <span>{allowedTools.review ? t('批注', 'Comments') : panelLabel}</span></Button>}
         <CanvasControls zoom={zoom} fit={fit} onZoom={changeZoom} pan={pan} setPan={setPan} scale={canvasScale} />
       </nav>
       <PageRail id={pageListId} doc={doc} pages={pages} current={page} revision={revision} preview={preview}
@@ -4064,16 +4097,19 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
         suggestions={pageSuggestions} detectionSelection={detectionSelection} onSuggestion={openSuggestion} redactions={pageRedactions}
         fill={menu === 'forms' || hasDraftValues ? fill : null} filling={menu === 'forms'} pickFormDate={openFormDatePicker}
         onReviewPoint={positionReviewNote} />
-      {showSuggestions && <aside className="edit-inspector edit-suggestions">
+      {showSuggestions && <aside id={panelId} className="edit-inspector edit-suggestions" aria-label={panelLabel}>
+        <div className="edit-panel-heading">
+          <h3>{panelLabel}</h3>
+          <IconButton icon={PanelRight} label={t('收起{title}', 'Collapse {title}', { title: panelLabel })} onClick={() => { setShowPanel(false); focusPanelToggle(); }} />
+        </div>
         {allowedTools.review && <section className="pdf-tool-section">
-          <h3>{t('批注与标记', 'Comments and markup')}</h3>
           <p>{t('点击一个词，或在原文上拖动。', 'Click a word or drag across the text.')}</p>
           {Object.values(pdfReviewTools).map((kind) => <Button key={kind} disabled={Boolean(busy)}
             icon={markIcons[kind] ?? MessageSquare} onClick={() => openMark(kind)}>
             {canHighlightText && kind === 'highlight' ? t('标记原文', 'Mark text') : reviewLabel(kind, t)}</Button>)}
         </section>}
         {allowedTools.pages && <section className="pdf-tool-section">
-          <h3>{t('页面', 'Pages')}</h3>
+          {allowedTools.review && <h3>{t('页面', 'Pages')}</h3>}
           <Button disabled={Boolean(busy)} icon={Layers} onClick={() => openOrganizer()}>{t('页面总览', 'Page overview')}</Button>
         </section>}
       </aside>}
@@ -4494,7 +4530,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
     {dialog?.type === 'booklet' && <BookletEntry key={dialog.attempt} filename={info.name} source={{ ...source, signal }}
       page={page.index + 1} pages={pages.length}
       loadFile={(operationSignal) => history.cursor === base ? source.file : workingBlob(history.cursor, operationSignal)} close={closeDelivery} />}
-    {['print', 'share', 'compress', 'searchable', 'privacy', 'protection', 'fixed-form', 'review-copy', 'table-extract'].includes(dialog?.type) && <DeliveryDialog key={dialog.attempt} mode={dialog.type} filename={copyName}
+    {['print', 'share', 'compress', 'searchable', 'privacy', 'protection', 'remove-protection', 'fixed-form', 'review-copy', 'table-extract'].includes(dialog?.type) && <DeliveryDialog key={dialog.attempt} mode={dialog.type} filename={copyName}
       page={page.index + 1} pages={pages.length} source={{ ...source, signal }} encrypted={info.encrypted}
       loadFile={dialog.type === 'share' ? workingBlob : currentSourceFile} close={closeDelivery} restoreFocus={dialog.restoreFocus}
       report={report} tableWorkbookCodec={tableWorkbookCodec} tableWorkspace={tableWorkspace} checkPrivacy={() => deliver('privacy')}

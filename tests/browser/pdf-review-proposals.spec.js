@@ -246,7 +246,7 @@ test('exchanges an anchored suggestion in XFDF and refuses an outdated or clippe
   await lists(page).getByRole('button', { name: /Review amount 360/u }).click();
   await expect(button(thread(page), 'Preview and apply')).toBeEnabled();
 
-  await chooseTool(page, 'Replace original text');
+  await chooseTool(page, 'Edit text');
   const replace = page.getByRole('region', { name: 'Replace text on the page', exact: true });
   await replace.getByLabel('Find original text').fill(reviewQuote);
   await button(replace, 'Find').click();

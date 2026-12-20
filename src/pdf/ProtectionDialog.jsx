@@ -23,10 +23,10 @@ function protectionFileName(name, action) {
   return name.replace(/(?:\.(?:protected|unprotected))?\.pdf$/i, '') + (action === 'remove' ? '.unprotected.pdf' : '.protected.pdf');
 }
 
-export function ProtectionDialog({ filename, source, loadFile, close, report, encrypted }) {
+export function ProtectionDialog({ mode, filename, source, loadFile, close, report, encrypted }) {
   const { t, direction } = useLanguage();
   const [prepared, setPrepared] = useState(null);
-  const [action, setAction] = useState(encrypted ? 'change' : 'add');
+  const [action, setAction] = useState(!encrypted ? 'add' : mode === 'remove-protection' ? 'remove' : 'change');
   const [currentPassword, setCurrentPassword] = useState('');
   const [openPassword, setOpenPassword] = useState('');
   const [confirm, setConfirm] = useState('');

@@ -23,7 +23,7 @@ import { officeCopy, officeRoute } from './office-pages.js';
 import { imageConversionAccept } from './image-conversion.js';
 import { WorkspaceGuide, WorkspaceHeader } from './WorkspaceHeader.jsx';
 import { HomeHero } from './HomeDiscovery.jsx';
-import { HomeActions, HomePdfActions, HomeQuickActions, HomeToolSearch, ToolDirectory, ToolLanding, comparisonFileHint, toolFileLabel, toolPasteLabel } from './ToolDiscovery.jsx';
+import { HomeActions, HomePdfActions, HomeToolSearch, ToolDirectory, ToolLanding, comparisonFileHint, toolFileLabel, toolPasteLabel } from './ToolDiscovery.jsx';
 import { pdfActionSearchTerms, toolPageMetadata } from './tool-copy.js';
 import { toolPages } from './tool-pages.js';
 import { latexToolFiles, stageLatexFile } from '../shared/latex-tool-file.js';
@@ -1451,6 +1451,17 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
     wasDrawing.current = drawing;
   }, [drawing]);
   const discovery = !drawing && !info;
+  const [compactFeedback, setCompactFeedback] = useState(() => window.matchMedia('(max-width: 760px)').matches);
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 760px)');
+    const sync = () => setCompactFeedback(media.matches);
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
+  const feedback = (import.meta.env.DEV || window.location.hostname === 'fellowera.com') &&
+    <Feedback locale={locale.id} tool={routeForLocale(toolId, locale.id) || 'home'}
+      hidden={Boolean(!discovery || reading || writing || drop || dialog || photoIntake || combineIntake || failedOpen)} />;
   return <div className={'shell reader-shell' + (drawing ? ' diagram-active' :
     discovery ? ' public-discovery ' + (toolId ? 'public-tool' : 'public-home') : '')} data-structured={structured || undefined} data-document={Boolean(info && !drawing) || undefined}
     style={{ '--reading-font': font + 'px' }}>
@@ -1499,9 +1510,9 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
                 <span className="file-format">{info.format?.toUpperCase() ?? formatName(info.mode)}</span><i />
                 <span>{info.mode === 'pdf' ? t('{count} 页', (info.workingPageCount ?? info.total) === 1 ? '{count} page' : '{count} pages', { count }) : info.mode === 'workbook' ?
                   (info.total === 1 ? t('{count} 张工作表', '{count} worksheet', { count }) : t('{count} 张工作表', '{count} worksheets', { count })) :
-                  info.mode === 'lines' ? t('{count} 条记录', '{count} records', { count }) :
-                    t('{count} 个主要分支', '{count} branches', { count })}</span><i />
-                <span>{sizeLabel(info.size, locale.tag)}</span>
+                  info.mode === 'lines' ? t('{count} 条记录', info.total === 1 ? '{count} record' : '{count} records', { count }) :
+                    t('{count} 个主要分支', info.total === 1 ? '{count} branch' : '{count} branches', { count })}</span><i />
+                <span dir="ltr">{sizeLabel(info.size, locale.tag)}</span>
                 {currentDocument.sample && <span className="sample-tag">{t('样例', 'Example')}</span>}
                 {info.dirty && <span className="edited-tag">{t('有未保存的改动', 'Unsaved changes')}</span>}
               </div>
@@ -1544,6 +1555,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
               onRecoveryCopy={document.session.onRecoveryCopy} onRecoveryPending={document.session.onRecoveryPending}
               report={report} tableWorkbookCodec={tableWorkbookCodec}
               onPhotos={(restore) => openPhotos([], restore)}
+              onCombine={(file, restore) => setCombineIntake({ files: [file], restore })}
               exactActionTerms={pdfTerms}
               tableWorkspace={{ visible: showingBook, hasWorkbook: Boolean(linkedBook),
                 open: (blob, name, signal) => openLinkedBook(document.session, blob, name, signal), resume: () => showLinkedBook(true) }}
@@ -1579,14 +1591,14 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
             photos={() => openPhotos()} compress={() => setDialog({ type: 'batch-compression' })}
             numberPdfs={() => setDialog({ type: 'batch-numbering' })} collectForms={() => setDialog({ type: 'form-responses' })}
             batchFill={() => setDialog({ type: 'batch-fill' })} samples={openExample} />
-        </>}</div>}
+        </>}
+        {compactFeedback && feedback}
+      </div>}
       <footer className="statusbar">
         <span className={drawing || workspaceFallback ? undefined : 'session-status'}>{info && (workspaceFallback ? copy.site.fallbackNotice :
           drawing ? t('绘图内容在本机处理', 'Drawing stays on this device') : t('文件在本机处理', 'Files are processed on your device'))}</span>
         <button onClick={() => setDialog({ type: 'shortcuts', groups: pdfShortcuts.current?.() })}><Keyboard size={15} />{t('快捷键', 'Shortcuts')}</button>
-        {(import.meta.env.DEV || window.location.hostname === 'fellowera.com') &&
-          <Feedback locale={locale.id} tool={routeForLocale(toolId, locale.id) || 'home'}
-            hidden={Boolean(!discovery || reading || writing || drop || dialog || photoIntake || combineIntake || failedOpen)} />}
+        {!compactFeedback && feedback}
       </footer>
     </main>
     {failedLanguage && <div className="language-load-error">
@@ -1643,7 +1655,8 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
     }}
       open={(file) => openFile(file, false, 'pdf', null, () => setPhotoIntake(null))} />}
     {combineIntake && <PdfCombineEntry initialFiles={combineIntake.files} workbookCodec={tableWorkbookCodec} active={!dialog && !reading && !failedFileOpen}
-      close={() => setCombineIntake(null)} open={(file) => accept(file, false, 'pdf', null, () => setCombineIntake(null))} />}
+      close={() => { setCombineIntake(null); combineIntake.restore?.(); }}
+      open={(file) => accept(file, false, 'pdf', null, () => setCombineIntake(null))} />}
     {dialog?.type === 'batch-compression' && <BatchCompressionEntry initialFiles={dialog.files} close={() => setDialog(null)} />}
     {dialog?.type === 'image-converter' && <ImageConverterEntry key={dialog.key} initialFile={dialog.file}
       title={copy.tools['image-converter'][0]} close={() => setDialog(null)} />}
@@ -1769,7 +1782,6 @@ function HomeEntry({ locale, copy, picker, open, paste, combinePdfs, photos, com
   return <>
     <HomeHero copy={copy} languageSuggestion={languageSuggestion} search={<HomeToolSearch copy={copy} locale={locale} />}
       actions={<HomeActions picker={picker} open={open} paste={paste} examples={<Examples open={samples} />} />} />
-    <HomeQuickActions locale={locale} copy={copy} />
     <ToolDirectory locale={locale} copy={copy} pdfActions={<HomePdfActions combinePdfs={combinePdfs} photos={photos}
       compress={compress} numberPdfs={numberPdfs} collectForms={collectForms} batchFill={batchFill} />} />
   </>;

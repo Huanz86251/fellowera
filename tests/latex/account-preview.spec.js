@@ -165,7 +165,7 @@ async function expectRetiredSetupCopyToLeaveClipboard(page, host, copiedMessage)
   const summary = host.locator(':scope > summary');
   const copy = button(host, 'Copy connection setup');
   const code = host.locator('pre.latex-cloud-host-config > code');
-  const profile = host.getByRole('combobox', { name: 'AI host client', exact: true });
+  const profile = host.getByRole('combobox', { name: 'AI assistant', exact: true });
   const first = await profile.inputValue();
   const retired = await code.textContent();
   await copy.click();
@@ -4283,7 +4283,7 @@ test('keeps cloud comments people-only until a signed author allows AI', async (
   await expect(button(thread, 'Ask AI')).toHaveCount(0);
   await button(review, 'AI tasks').click();
   await expect(review.getByText('Remove people-only comments before starting an AI task.')).toBeVisible();
-  await review.getByRole('textbox', { name: 'Instructions for the AI host' }).fill('Try a saved task.');
+  await review.getByRole('textbox', { name: 'Instructions for the AI assistant' }).fill('Try a saved task.');
   await expect(button(review, 'Create AI task')).toBeDisabled();
 });
 
@@ -5374,7 +5374,7 @@ test('chooses a review mode, preserves the author’s choice and shows a reply w
     await form.getByRole('radio', { name }).check();
     await expect(form.getByRole('radio', { name })).toBeChecked();
   }
-  await form.getByRole('textbox', { name: 'Instructions for the AI host' }).fill('Discuss the interpretation.');
+  await form.getByRole('textbox', { name: 'Instructions for the AI assistant' }).fill('Discuss the interpretation.');
   await button(form, 'Create AI task').click();
   const row = review.locator('[data-review-task="1"]');
   await expect(row.getByText('Comments only', { exact: true })).toBeVisible();
@@ -5428,7 +5428,7 @@ test('links up to eight saved threads and verifies current AI task state after e
     state.readStatus = 200;
     await button(review, 'Refresh AI tasks').click();
     await expect(review.getByText('A different editor’s task.')).toBeVisible();
-    await expect(review.getByText('This preview saves tasks for later. AI host pickup and notifications are unavailable here.')).toBeVisible();
+    await expect(review.getByText('This preview saves tasks for later. AI assistant pickup and notifications are unavailable here.')).toBeVisible();
     await expect(button(review, 'Cancel task')).toHaveCount(0);
     await expect(button(review, 'Create AI task')).toBeDisabled();
     expect(reads).toEqual([0]);
@@ -5441,7 +5441,7 @@ test('links up to eight saved threads and verifies current AI task state after e
     await expect(button(review.getByRole('article').filter({ hasText: 'Saved review note 9.' }), 'Ask AI')).toBeDisabled();
     await expect(button(review.getByRole('article').filter({ hasText: 'Saved review note 8.' }), 'Ask AI')).toBeEnabled();
     await button(review, 'Prepare AI task (8)').click();
-    const instructions = review.getByRole('textbox', { name: 'Instructions for the AI host' });
+    const instructions = review.getByRole('textbox', { name: 'Instructions for the AI assistant' });
     await instructions.fill(' Explain the denominator. ');
     await button(review, 'Create AI task').click();
     const retry = button(review, 'Retry AI task request');
@@ -5503,8 +5503,8 @@ test('uses current AI task permissions for cancellation and keeps instruction dr
   const own = review.getByRole('article').filter({ hasText: 'Your instructions.' });
   await expect(own.getByText(noManuscriptProposal)).toBeVisible();
   await expect(button(other, 'Cancel task')).toHaveCount(0);
-  await expect(button(review, 'Create AI host access')).toHaveCount(0);
-  const instructions = review.getByRole('textbox', { name: 'Instructions for the AI host' });
+  await expect(button(review, 'Grant AI assistant access')).toHaveCount(0);
+  const instructions = review.getByRole('textbox', { name: 'Instructions for the AI assistant' });
   await instructions.fill('Inspect the first note.');
   await button(review, 'Create AI task').click();
   await expect(review.getByText('AI tasks have reached their storage limit.')).toBeVisible();
@@ -5522,17 +5522,17 @@ test('uses current AI task permissions for cancellation and keeps instruction dr
   await button(review, 'Refresh AI tasks').click();
   await expect(button(review, 'Create AI task')).toBeDisabled();
   await expect(instructions).toBeDisabled();
-  await expect(other.getByText('Claimed by an AI host', { exact: true })).toBeVisible();
+  await expect(other.getByText('Claimed by an AI assistant', { exact: true })).toBeVisible();
   await expect(other.locator('time').filter({ hasText: 'Claimed on' })).toHaveAttribute('datetime', date);
   await expect(button(review, 'Cancel task')).toHaveCount(0);
-  await expect(button(review, 'Create AI host access')).toHaveCount(0);
+  await expect(button(review, 'Grant AI assistant access')).toHaveCount(0);
   expect(reads.at(-1)).toBe(0);
   member = { ...editor, role: 'owner' };
   await button(review, 'Refresh AI tasks').click();
   const hostAccess = other.locator('details.latex-cloud-host-access');
   const summary = hostAccess.locator(':scope > summary');
-  const createAccess = button(other, 'Create AI host access');
-  await expect(summary).toHaveText('Connect an AI host');
+  const createAccess = button(other, 'Grant AI assistant access');
+  await expect(summary).toHaveText('Connect an AI assistant');
   await expect(hostAccess).not.toHaveAttribute('open', '');
   await expect(createAccess).toBeHidden();
   await summary.press('Enter');
@@ -5638,7 +5638,7 @@ test('opens MCP directly, rechecks its project scope, and drops a hidden credent
   expect(prompt).not.toMatch(/fe_project_|First selected task|The second grant|FELLOWERA_PROJECT_/u);
   expect(reads).toBe(readsBeforeCopy);
   expect(writes).toEqual([]);
-  const host = connection.getByRole('combobox', { name: 'AI host client' });
+  const host = connection.getByRole('combobox', { name: 'AI assistant' });
   const copySetup = button(connection, 'Copy connection setup');
   await host.selectOption('claude');
   await expect(connection.getByRole('status')).toHaveText('Project prompt copied.');
@@ -5662,7 +5662,7 @@ test('opens MCP directly, rechecks its project scope, and drops a hidden credent
   expect(writes).toEqual([]);
   await expectRetiredSetupCopyToLeaveClipboard(page, connection, 'Copied.');
   await connection.getByRole('checkbox', { name: /First selected task/u }).check();
-  await button(connection, 'Create AI host access').click();
+  await button(connection, 'Grant AI assistant access').click();
   await expect(connection.getByText('~/.codex/config.toml', { exact: true })).toBeVisible();
   expect(setup).toMatch(/FELLOWERA_PROJECT_[A-F0-9]{16}/u);
   await expect(button(connection, 'Copy project token')).toBeVisible();
@@ -5678,7 +5678,7 @@ test('opens MCP directly, rechecks its project scope, and drops a hidden credent
   const beforeVerify = { reads, writes: writes.length };
   nextGrantError = { status: 503, error: 'service-unavailable' };
   await copyToken.press('Enter');
-  await expect(connection.getByRole('alert')).toHaveText('Could not confirm AI host access. Check the task status.');
+  await expect(connection.getByRole('alert')).toHaveText('Could not confirm AI assistant access. Check the task status.');
   await expect(copyToken).toBeEnabled();
   await expect(draftTask).toBeChecked();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Before project verification');
@@ -5694,8 +5694,8 @@ test('opens MCP directly, rechecks its project scope, and drops a hidden credent
   await expect(connection.getByRole('status')).toHaveText('Saved.');
   await expect(connection.locator('pre')).toHaveText(setup);
   await expect(button(connection, 'Copy project token')).toHaveCount(0);
-  await button(connection, 'Revoke AI host access').click();
-  await expect(button(connection, 'Create AI host access')).toBeVisible();
+  await button(connection, 'Revoke AI assistant access').click();
+  await expect(button(connection, 'Grant AI assistant access')).toBeVisible();
   expect(writes).toEqual([
     { type: 'issue', grantId: null, scopeVersion: 0, taskIds: [1] },
     { type: 'update', grantId, scopeVersion: 1, taskIds: [1, 2] },
@@ -5705,7 +5705,7 @@ test('opens MCP directly, rechecks its project scope, and drops a hidden credent
     || JSON.stringify(sessionStorage).includes(value) || JSON.stringify(localStorage).includes(value), token)).toBe(false);
 
   await connection.getByRole('checkbox', { name: /First selected task/u }).check();
-  await button(connection, 'Create AI host access').click();
+  await button(connection, 'Grant AI assistant access').click();
   await expect(button(connection, 'Copy project token')).toBeVisible();
   const beforeReopen = reads;
   await disclosure.click();
@@ -5715,7 +5715,7 @@ test('opens MCP directly, rechecks its project scope, and drops a hidden credent
   await expect.poll(() => reads).toBeGreaterThan(beforeReopen);
   await expect(button(connection, 'Copy project token')).toHaveCount(0);
 
-  await button(connection, 'Replace AI host access').click();
+  await button(connection, 'Replace AI assistant access').click();
   await expect(button(connection, 'Copy project token')).toBeVisible();
   await connection.getByRole('checkbox', { name: /The second grant/u }).check();
   await button(connection, 'Update shared tasks').click();
@@ -5724,7 +5724,7 @@ test('opens MCP directly, rechecks its project scope, and drops a hidden credent
   access = { ...access, taskIds: [2], scopeVersion: access.scopeVersion + 1 };
   await page.evaluate(() => navigator.clipboard.writeText('keep current clipboard'));
   await button(connection, 'Copy project token').click();
-  await expect(connection.getByRole('alert')).toContainText('Could not confirm AI host access');
+  await expect(connection.getByRole('alert')).toContainText('Could not confirm AI assistant access');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('keep current clipboard');
 
   const first = connection.getByRole('checkbox', { name: /First selected task/u });
@@ -5737,14 +5737,14 @@ test('opens MCP directly, rechecks its project scope, and drops a hidden credent
     const held = { type, committed: Promise.withResolvers(), release: Promise.withResolvers() };
     pendingWrite = held;
     const before = { reads, writes: writes.length };
-    await button(connection, type === 'update' ? 'Update shared tasks' : 'Revoke AI host access').click();
+    await button(connection, type === 'update' ? 'Update shared tasks' : 'Revoke AI assistant access').click();
     await held.committed.promise;
     // A second owner session advances the scope while the first response is still in flight.
     access = type === 'update'
       ? { ...access, scopeVersion: access.scopeVersion + 1, taskIds: [1] }
       : { grantId: 'h'.repeat(43), scopeVersion: 1, taskIds: [2], expiresAt: new Date(Date.now() + 8 * 3600_000).toISOString() };
     held.release.resolve();
-    await expect(connection.getByRole('alert')).toContainText('Could not confirm AI host access');
+    await expect(connection.getByRole('alert')).toContainText('Could not confirm AI assistant access');
     await expect(connection.getByRole('checkbox')).toHaveCount(0);
     await expect(button(connection, 'Copy project token')).toHaveCount(0);
     expect(reads).toBe(before.reads + 1);
@@ -5756,13 +5756,13 @@ test('opens MCP directly, rechecks its project scope, and drops a hidden credent
     expect(writes).toHaveLength(before.writes + 1);
   }
 
-  await button(connection, 'Replace AI host access').click();
+  await button(connection, 'Replace AI assistant access').click();
   await expect(copyToken).toBeVisible();
   await page.evaluate(() => navigator.clipboard.writeText('Before the account changed'));
   const beforeDenial = { reads, writes: writes.length };
   nextGrantError = { status: 409, error: 'review-session-changed' };
   await copyToken.press('Enter');
-  await expect(connection.getByRole('alert')).toHaveText('Could not confirm AI host access. Check the task status.');
+  await expect(connection.getByRole('alert')).toHaveText('Could not confirm AI assistant access. Check the task status.');
   await expect(copyToken).toHaveCount(0);
   await expect(connection.getByRole('checkbox')).toHaveCount(0);
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Before the account changed');
@@ -5860,10 +5860,10 @@ test('renews an expired project MCP connection with the selected tasks', async (
 
   access = null;
   await page.clock.fastForward(40_100);
-  const create = button(connection, 'Create AI host access');
+  const create = button(connection, 'Grant AI assistant access');
   await expect(create).toBeFocused({ timeout: 4_000 });
-  await expect(connection.getByRole('status')).toHaveText('This AI host access expired.');
-  await expect(button(connection, 'Revoke AI host access')).toHaveCount(0);
+  await expect(connection.getByRole('status')).toHaveText('AI assistant access has expired.');
+  await expect(button(connection, 'Revoke AI assistant access')).toHaveCount(0);
   await expect(button(connection, 'Update shared tasks')).toHaveCount(0);
   await expect(original).toBeChecked();
   await expect(other).toBeChecked();
@@ -5875,7 +5875,7 @@ test('renews an expired project MCP connection with the selected tasks', async (
   await create.click();
   const copy = button(connection, 'Copy project token');
   await expect(copy).toBeVisible();
-  await expect(button(connection, 'Replace AI host access')).toBeEnabled();
+  await expect(button(connection, 'Replace AI assistant access')).toBeEnabled();
   expect(attempts).toEqual([{ type: 'issue', taskIds: [1, 2], grantId: null, scopeVersion: 0 }]);
   await copy.focus();
   await page.clock.setSystemTime(renewedDeadline + 1);
@@ -5916,20 +5916,20 @@ test('renews an expired task MCP connection after copying its token', async ({ p
   const row = review.getByRole('article').filter({ hasText: task.instructions });
   const host = row.locator('details.latex-cloud-host-access');
   await host.locator(':scope > summary').press('Enter');
-  const create = button(host, 'Create AI host access');
+  const create = button(host, 'Grant AI assistant access');
   const copy = button(host, 'Copy task token');
   await create.click();
   await copy.click();
   await expect(host.getByText('Task token copied.', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(tokens[0]);
   const shownDeadline = await host.locator('time').count() ? await host.locator('time').getAttribute('datetime') : null;
-  const revoke = button(host, 'Revoke AI host access');
+  const revoke = button(host, 'Revoke AI assistant access');
   await revoke.focus();
   await expect(revoke).toBeFocused();
 
   await page.clock.fastForward(40_100);
   await expect(create).toBeFocused({ timeout: 4_000 });
-  await expect(host.getByRole('status')).toHaveText('This AI host access expired.');
+  await expect(host.getByRole('status')).toHaveText('AI assistant access has expired.');
   await expect(revoke).toHaveCount(0);
   await expect(copy).toHaveCount(0);
   expect(shownDeadline).toBe(new Date(deadline).toISOString());
@@ -6028,15 +6028,15 @@ test('copies host connection setup and clears the in-memory task token after cop
   const host = row.locator('details.latex-cloud-host-access');
   const setup = host.locator('.latex-cloud-host-setup');
   const summary = host.locator(':scope > summary');
-  await expect(summary).toHaveText('Connect an AI host');
+  await expect(summary).toHaveText('Connect an AI assistant');
   await expect(setup).toBeHidden();
   await summary.press('Enter');
-  const selector = setup.getByRole('combobox', { name: 'AI host client', exact: true });
+  const selector = setup.getByRole('combobox', { name: 'AI assistant', exact: true });
   const code = setup.locator('pre.latex-cloud-host-config > code');
   const copySetup = button(setup, 'Copy connection setup');
   const copyPrompt = button(setup, 'Copy task prompt');
   const copyToken = button(host, 'Copy task token');
-  const copyLegacy = button(host, 'Copy AI host access');
+  const copyLegacy = button(host, 'Copy AI assistant access');
   await expect(selector).toHaveValue('codex');
   await expect(selector.locator('option')).toHaveText(['Codex CLI', 'Claude Code', 'Antigravity CLI', 'Gemini CLI']);
   await expect(copyToken).toHaveCount(0);
@@ -6147,13 +6147,13 @@ test('copies host connection setup and clears the in-memory task token after cop
     return grant;
   }
 
-  const first = await issue('Create AI host access');
+  const first = await issue('Grant AI assistant access');
   expect(await copyConfig()).toBe(antigravity);
   expect(await copyTaskPrompt()).toBe(prompt);
   expect(writes).toEqual([accessPath]);
   await expect(copyToken).toBeEnabled();
   await expect(copyLegacy).toBeEnabled();
-  await expectManualHostPrompt(page, host, 'Copy task prompt', prompt, ['Copy task token', 'Copy AI host access']);
+  await expectManualHostPrompt(page, host, 'Copy task prompt', prompt, ['Copy task token', 'Copy AI assistant access']);
   await page.evaluate(() => { window.taskHostCopyProbe.rejectWrite = true; });
   await copyToken.click();
   await expect(host.getByRole('alert')).toHaveText('Clipboard access is unavailable. Try copying again.');
@@ -6169,27 +6169,27 @@ test('copies host connection setup and clears the in-memory task token after cop
   await expect(copyLegacy).toHaveCount(0);
   await expectPrivate();
 
-  const second = await issue('Replace AI host access');
+  const second = await issue('Replace AI assistant access');
   await copyLegacy.click();
-  await expect(host.getByText('AI host access copied.', { exact: true })).toBeVisible();
+  await expect(host.getByText('AI assistant access copied.', { exact: true })).toBeVisible();
   expect(second.grantId).toBeTruthy();
   expect(await clipboard()).toBe(JSON.stringify({ endpoint: second.endpoint, token: second.token, expiresAt: second.expiresAt }));
-  await expect(button(host, 'Replace AI host access')).toBeFocused();
+  await expect(button(host, 'Replace AI assistant access')).toBeFocused();
   await expect(copyLegacy).toHaveCount(0);
   await expect(copyToken).toHaveCount(0);
   await expectPrivate();
 
-  await issue('Replace AI host access');
+  await issue('Replace AI assistant access');
   delete task.hostAccessExpiresAt;
   delete task.hostAccessGrantId;
   notifyAiTask(task.id);
-  await expect(button(host, 'Create AI host access')).toBeEnabled();
+  await expect(button(host, 'Grant AI assistant access')).toBeEnabled();
   await expect(copyToken).toHaveCount(0);
   await expect(copyLegacy).toHaveCount(0);
 
   foreignGrant = true;
-  await button(host, 'Create AI host access').click();
-  await expect(host.getByRole('alert')).toHaveText('Could not confirm AI host access. Check the task status.');
+  await button(host, 'Grant AI assistant access').click();
+  await expect(host.getByRole('alert')).toHaveText('Could not confirm AI assistant access. Check the task status.');
   await expect(copyToken).toHaveCount(0);
   await expect(copyLegacy).toHaveCount(0);
   expect(await copyConfig()).toBe(antigravity);
@@ -6257,7 +6257,7 @@ test('pauses task access when any linked comment becomes people only without blo
   await button(review, 'AI tasks').click();
   const host = review.locator('[data-review-task="1"] details.latex-cloud-host-access');
   await host.locator('summary').first().click();
-  await button(host, 'Create AI host access').click();
+  await button(host, 'Grant AI assistant access').click();
   await expect(button(host, 'Copy task token')).toBeVisible();
   const project = review.locator('details.latex-cloud-host-access').filter({ hasText: 'Project AI connection' });
   await project.locator('summary').first().click();
@@ -6273,24 +6273,24 @@ test('pauses task access when any linked comment becomes people only without blo
   await expect(host).toContainText('AI access to this task is paused');
   await expect(host).toContainText('An existing grant may work again');
   await expect(host.locator('time')).toHaveCount(0);
-  await expect(button(host, 'Replace AI host access')).toHaveCount(0);
+  await expect(button(host, 'Replace AI assistant access')).toHaveCount(0);
   await expect(button(host, 'Copy task token')).toHaveCount(0);
-  await expect(button(host, 'Revoke AI host access')).toBeEnabled();
-  await expect(button(project, 'Replace AI host access')).toBeDisabled();
+  await expect(button(host, 'Revoke AI assistant access')).toBeEnabled();
+  await expect(button(project, 'Replace AI assistant access')).toBeDisabled();
   await other.check();
   await expect(button(project, 'Update shared tasks')).toBeEnabled();
   await first.uncheck();
   await expect(first).toBeDisabled();
-  await expect(button(project, 'Replace AI host access')).toBeEnabled();
+  await expect(button(project, 'Replace AI assistant access')).toBeEnabled();
   setAccess(true);
   await expect(first).toBeEnabled();
   await expect(first).not.toBeChecked();
-  await expect(button(host, 'Replace AI host access')).toBeEnabled();
+  await expect(button(host, 'Replace AI assistant access')).toBeEnabled();
   await expect(button(host, 'Copy task token')).toHaveCount(0);
   expect(writes).toEqual(['issue']);
 });
 
-test('confirms AI host access before copying and withholds late or unconfirmed grants', async ({ page }) => {
+test('confirms AI assistant access before copying and withholds late or unconfirmed grants', async ({ page }) => {
   const { state, review, openReview, notifyAiTask } = await cloudReviewDraftFixture(page);
   const member = { id: 'm'.repeat(43), role: 'editor', displayName: 'Study editor' };
   const task = { id: 1, revision: 1, threadIds: [1], actor: member, createdAt: '2026-11-26T08:00:00.000Z',
@@ -6348,10 +6348,10 @@ test('confirms AI host access before copying and withholds late or unconfirmed g
   const host = review.getByRole('article').filter({ hasText: task.instructions }).locator('details.latex-cloud-host-access');
   await expect(host).toBeVisible();
   test.skip(new URL(service).protocol !== 'https:', 'Host confirmation needs an HTTPS account API origin.');
-  const copy = button(host, 'Copy AI host access');
+  const copy = button(host, 'Copy AI assistant access');
   const copyToken = button(host, 'Copy task token');
-  const revoke = button(host, 'Revoke AI host access');
-  const problem = host.getByText('Could not confirm AI host access. Check the task status.', { exact: true });
+  const revoke = button(host, 'Revoke AI assistant access');
+  const problem = host.getByText('Could not confirm AI assistant access. Check the task status.', { exact: true });
 
   async function toggleHost() {
     await host.locator(':scope > summary').press('Enter');
@@ -6362,7 +6362,7 @@ test('confirms AI host access before copying and withholds late or unconfirmed g
     for (const result of ['revoked', 'replaced', 'same-expiry', 'unmarked-read', 'failed']) {
       const issueReply = heldIssue = hold();
       const previousReadCount = reads.length;
-      await button(host, task.hostAccessExpiresAt ? 'Replace AI host access' : 'Create AI host access').click();
+      await button(host, task.hostAccessExpiresAt ? 'Replace AI assistant access' : 'Grant AI assistant access').click();
       await issueReply.started.promise;
       await expect(copy).toHaveCount(0);
       if (result !== 'failed') {
@@ -6401,7 +6401,7 @@ test('confirms AI host access before copying and withholds late or unconfirmed g
     }
 
     // Collapsing the individual task connection keeps the server grant but drops its uncopied token.
-    await button(host, 'Replace AI host access').click();
+    await button(host, 'Replace AI assistant access').click();
     await expect(copyToken).toBeEnabled();
     await toggleHost();
     await expect(host).not.toHaveAttribute('open', '');
@@ -6412,7 +6412,7 @@ test('confirms AI host access before copying and withholds late or unconfirmed g
 
     // A reply from an operation begun before the collapse cannot restore a copy action.
     const late = heldRead = hold();
-    await button(host, 'Replace AI host access').click();
+    await button(host, 'Replace AI assistant access').click();
     await late.started.promise;
     await toggleHost();
     await expect(host).not.toHaveAttribute('open', '');
@@ -6426,7 +6426,7 @@ test('confirms AI host access before copying and withholds late or unconfirmed g
     await expect(copyToken).toHaveCount(0);
 
     const confirmation = heldRead = hold();
-    await button(host, 'Replace AI host access').click();
+    await button(host, 'Replace AI assistant access').click();
     await confirmation.started.promise;
     await expect(copy).toHaveCount(0);
     await button(review, 'Cloud review').click();
@@ -6495,7 +6495,7 @@ for (const sample of [
     const comment = review.getByRole('article').filter({ hasText: sample.note });
     await button(comment, label('Ask AI')).press('Enter');
     const form = review.getByRole('form', { name: label('AI task form') });
-    const instructions = form.getByRole('textbox', { name: label('Instructions for the AI host') });
+    const instructions = form.getByRole('textbox', { name: label('Instructions for the AI assistant') });
     await expect(instructions).toBeFocused();
     await page.keyboard.insertText(sample.note);
     await expect(instructions).toHaveValue(sample.note);
@@ -6508,7 +6508,7 @@ for (const sample of [
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin });
     await expect(host.getByText(sample.scope, { exact: true })).toBeVisible();
     await expect(host.getByText(sample.start, { exact: true })).toBeVisible();
-    const select = host.getByRole('combobox', { name: label('AI host client') });
+    const select = host.getByRole('combobox', { name: label('AI assistant') });
     const pre = host.locator('pre');
     await expect(host.getByText('~/.codex/config.toml', { exact: false })).toBeVisible();
     const config = await pre.textContent();
@@ -6540,7 +6540,7 @@ for (const sample of [
       expect(await shell.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
       expect(await shell.innerText()).toContain('\u2066' + variable + '\u2069');
     }
-    await button(host, label('Create AI host access')).click();
+    await button(host, label('Grant AI assistant access')).click();
     await button(host, label('Copy task token')).press('Enter');
     await expect(host.getByRole('status')).toHaveText(sample.tokenCopied);
     await expect(button(host, label('Copy task token'))).toHaveCount(0);
@@ -6566,7 +6566,7 @@ test('opens Ask AI from a saved comment and preserves reply, instructions and th
   const prepare = (count) => button(review, 'Prepare AI task (' + count + ')');
   const choose = button(review, 'Choose cloud review threads');
   const form = review.getByRole('form', { name: 'AI task form' });
-  const input = review.getByRole('textbox', { name: 'Instructions for the AI host' });
+  const input = review.getByRole('textbox', { name: 'Instructions for the AI assistant' });
   const cloud = review.getByRole('region', { name: 'Cloud comments' });
   const earlier = cloud.getByRole('article').filter({ hasText: 'Earlier cloud comment.' });
   const later = cloud.getByRole('article').filter({ hasText: 'Saved review note 2.' });
@@ -6782,7 +6782,7 @@ test('uses an exact saved comment for Ask AI while the working draft changes', a
   await openReview();
   const ask = button(review.locator('[data-review-thread=\"1\"]'), 'Ask AI');
   const form = review.getByRole('form', { name: 'AI task form', exact: true });
-  const instructions = form.getByRole('textbox', { name: 'Instructions for the AI host' });
+  const instructions = form.getByRole('textbox', { name: 'Instructions for the AI assistant' });
   const create = button(form, 'Create AI task');
   await ask.press('Enter');
   await instructions.fill('Explain the saved calibration.');
@@ -6844,7 +6844,7 @@ for (const [scenario, memberRole, target] of [
       await memberRead.promise;
 
       const form = review.getByRole('form', { name: 'AI task form', exact: true });
-      const instructions = form.getByRole('textbox', { name: 'Instructions for the AI host', exact: true });
+      const instructions = form.getByRole('textbox', { name: 'Instructions for the AI assistant', exact: true });
       const threads = button(form, 'Choose cloud review threads');
       await expect(form).toBeFocused();
       await expect(instructions).toBeDisabled();
@@ -7056,9 +7056,9 @@ test('reads a saved AI proposal beside the manuscript and keeps canceled proposa
   await button(review.getByRole('article').filter({ hasText: 'Earlier cloud comment.' }), 'Ask AI').click();
   const taskRecord = review.getByRole('article').filter({ hasText: task.instructions });
   const reviewProposal = button(taskRecord, 'Review proposal');
-  await expect(taskRecord.getByText('Claimed by an AI host', { exact: true })).toBeVisible();
+  await expect(taskRecord.getByText('Claimed by an AI assistant', { exact: true })).toBeVisible();
   await expect(reviewProposal).toHaveCount(0);
-  const instructions = review.getByRole('textbox', { name: 'Instructions for the AI host' });
+  const instructions = review.getByRole('textbox', { name: 'Instructions for the AI assistant' });
   await instructions.fill('Keep these unsent task instructions.');
   Object.assign(task, { status: 'review', proposalSubmittedAt: submittedAt });
   delete task.claimedAt;
@@ -7699,7 +7699,7 @@ test('opens exact proposal change text only from a verified saved baseline and k
   const draftId = () => page.evaluate(() => localStorage.getItem('strata.latex.last.v1'));
   const joinedDraft = await draftId();
   expect(joinedDraft).toMatch(/^[a-f0-9]{48}$/u);
-  const instructions = review.getByRole('textbox', { name: 'Instructions for the AI host' });
+  const instructions = review.getByRole('textbox', { name: 'Instructions for the AI assistant' });
   const open = button(review, 'Review proposal');
   const dialog = page.getByRole('dialog', { name: 'Review proposal', exact: true });
   const openChange = button(dialog, 'Open change 1 in source');
@@ -7764,7 +7764,7 @@ test('opens exact proposal change text only from a verified saved baseline and k
   await expect(cards.first().locator('.latex-source-change-after ins')).toHaveText('($t = 3.12$, $p = 0.004$)');
   await expect(sources.locator('summary')).toHaveText('Prepared source excerpts (2)');
   await expect(references.locator('summary')).toHaveText('Prepared references (2)');
-  await expect(evidence.getByText('These task receipts match the proposal’s base version and were recorded by submission. Any host authorized for this task may have made those reads.',
+  await expect(evidence.getByText('These task receipts match the proposal’s base version and were recorded by submission. Any AI assistant authorized for this task may have made those reads.',
     { exact: true })).toBeVisible();
   const beforeEvidence = requests.length;
   for (const disclosure of [sources, references]) {
@@ -7817,13 +7817,13 @@ test('opens exact proposal change text only from a verified saved baseline and k
   await open.press('Enter');
   await expect(evidence.getByRole('heading', { name: 'Task evidence at submission', exact: true })).toBeVisible();
   await expect(dialog.getByRole('region', { name: 'Task evidence at submission', exact: true })).toBeVisible();
-  await expect(dialog.getByText('AI host reported client Study proposal client (1.0)', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('AI assistant reported client Study proposal client (1.0)', { exact: true })).toBeVisible();
   const submitter = dialog.getByText('Submitted using', { exact: false });
   await expect(submitter).toBeHidden();
   await dialog.getByText('Technical details', { exact: true }).click();
   await expect(submitter).toHaveText('Submitted using Task authorization TTTTTTTT');
   await expect(submitter.locator('bdi')).toHaveAttribute('title', taskGrant.grantId);
-  await expect(evidence.getByText('The task’s latest reads for the proposal’s base version were saved at submission. Any host authorized for this task may have made those reads.',
+  await expect(evidence.getByText('The task’s latest reads for the proposal’s base version were saved at submission. Any AI assistant authorized for this task may have made those reads.',
     { exact: true })).toBeVisible();
   await expect(sources.locator('summary')).toHaveText('Prepared source excerpts (2)');
   await expect(references.locator('summary')).toHaveText('Prepared references (2)');
@@ -8039,7 +8039,7 @@ test('applies selected proposal changes with an exact decision receipt and compi
   await expect(source).toContainText('% Unsaved author note');
   await openReview();
   await button(review.getByRole('article').filter({ hasText: 'Earlier cloud comment.' }), 'Ask AI').click();
-  const instructions = review.getByRole('textbox', { name: 'Instructions for the AI host' });
+  const instructions = review.getByRole('textbox', { name: 'Instructions for the AI assistant' });
   await instructions.fill('Keep the next task draft.');
   const open = button(review, 'Review proposal');
   await open.press('Enter');
@@ -8214,7 +8214,7 @@ test('reverts an accepted proposal as a new cloud version and retries the same u
   await page.keyboard.insertText(draftText);
   await openReview();
   await button(review.getByRole('article').filter({ hasText: 'Earlier cloud comment.' }), 'Ask AI').click();
-  const instructions = review.getByRole('textbox', { name: 'Instructions for the AI host' });
+  const instructions = review.getByRole('textbox', { name: 'Instructions for the AI assistant' });
   await instructions.fill('Keep this separate review draft.');
   const opener = button(review, 'Review proposal');
   await opener.click();
@@ -9574,7 +9574,7 @@ test('compiles only the verified saved version of a confirmed proposal and retur
   await expect(compiledVersion).toBeVisible({ timeout: 80_000 });
   await expect(preview).toContainText('Compiled');
   await page.screenshot({ path: testInfo.outputPath('proposal-compile-receipt.png') });
-  await expect(sharing.getByText('An AI host authorized for this task can read the outcome and cloud version, with your project member identity and the time.')).toBeVisible();
+  await expect(sharing.getByText('An AI assistant authorized for this task can read the outcome and cloud version, with your project member identity and the time.')).toBeVisible();
   await expect(share).toBeEnabled();
   expect(compilationWrites).toEqual([]);
   await share.press('Enter');
@@ -9871,20 +9871,20 @@ test('refreshes only the expired AI task and waits for its server-confirmed stat
     await button(review, 'AI tasks').click();
     const card = review.getByRole('article').filter({ hasText: tasks[0].instructions });
     const stateText = card.locator('[data-task-status]');
-    await expect(stateText).toHaveText('Claimed by an AI host');
-    const instructions = review.getByRole('textbox', { name: 'Instructions for the AI host' });
+    await expect(stateText).toHaveText('Claimed by an AI assistant');
+    const instructions = review.getByRole('textbox', { name: 'Instructions for the AI assistant' });
     await instructions.fill('Preserve this unsent instruction.');
     expect(reads).toEqual(['after=0']);
 
     await page.clock.runFor(8_000);
     await expect.poll(() => reads.slice()).toEqual(['after=0', 'taskId=1']);
-    await expect(stateText).toHaveText('Claimed by an AI host');
+    await expect(stateText).toHaveText('Claimed by an AI assistant');
     expiryReply.resolve();
     await expect(stateText).toHaveText(noManuscriptProposal);
     await expect(instructions).toHaveValue('Preserve this unsent instruction.');
     for (const task of tasks.slice(1)) {
       await expect(review.getByRole('article').filter({ hasText: task.instructions }).locator('[data-task-status]'))
-        .toHaveText('Claimed by an AI host');
+        .toHaveText('Claimed by an AI assistant');
     }
     await button(review, 'Refresh AI tasks').click();
     await expect.poll(() => reads.slice()).toEqual(['after=0', 'taskId=1', 'after=0']);
@@ -9955,8 +9955,8 @@ test('retries temporary AI task expiry reads within a budget and stops on lost a
   await openReview();
   await button(review, 'AI tasks').click();
   const taskState = (task) => review.getByRole('article').filter({ hasText: task.instructions }).locator('[data-task-status]');
-  await expect(taskState(tasks[0])).toHaveText('Claimed by an AI host');
-  const draft = review.getByRole('textbox', { name: 'Instructions for the AI host' });
+  await expect(taskState(tasks[0])).toHaveText('Claimed by an AI assistant');
+  const draft = review.getByRole('textbox', { name: 'Instructions for the AI assistant' });
   await draft.fill('Preserve this unsent instruction.');
   const transient = review.getByText('Could not complete the AI task request.', { exact: true });
   const throttled = review.getByText('The AI task service is rate limited. Retry the same request later.', { exact: true });
@@ -9964,7 +9964,7 @@ test('retries temporary AI task expiry reads within a budget and stops on lost a
   await page.clock.runFor(2_000);
   await expect(transient).toBeVisible();
   expect(reads).toEqual([0, 1]);
-  await expect(taskState(tasks[0])).toHaveText('Claimed by an AI host');
+  await expect(taskState(tasks[0])).toHaveText('Claimed by an AI assistant');
   let retryStart;
   try {
     await page.clock.runFor(1_000);
@@ -9981,7 +9981,7 @@ test('retries temporary AI task expiry reads within a budget and stops on lost a
   await page.clock.runFor(1);
   await expect(taskState(tasks[0])).toHaveText(noManuscriptProposal);
   expect(await taskOneRequests()).toEqual([...pending, retryStart + 6_000]);
-  await expect(taskState(tasks[1])).toHaveText('Claimed by an AI host');
+  await expect(taskState(tasks[1])).toHaveText('Claimed by an AI assistant');
   await expect(draft).toHaveValue('Preserve this unsent instruction.');
   await expect(throttled).toHaveCount(0);
 
@@ -9994,7 +9994,7 @@ test('retries temporary AI task expiry reads within a budget and stops on lost a
   const retried = [0, 1, 1, 1, 2, 2, 2, 2];
   await page.clock.runFor(8_000);
   expect(reads).toEqual(retried);
-  await expect(taskState(tasks[1])).toHaveText('Claimed by an AI host');
+  await expect(taskState(tasks[1])).toHaveText('Claimed by an AI assistant');
   await expect(draft).toHaveValue('Preserve this unsent instruction.');
 
   await page.clock.runFor(1_000);
@@ -10117,7 +10117,7 @@ test('restores previously loaded AI task pages after a verified room reconnect',
 
   await openReview();
   await button(review.getByRole('article').filter({ hasText: 'Earlier cloud comment.' }), 'Ask AI').click();
-  const instructions = review.getByRole('textbox', { name: 'Instructions for the AI host' });
+  const instructions = review.getByRole('textbox', { name: 'Instructions for the AI assistant' });
   await instructions.fill('Keep this unsent request across network loss.');
   const first = review.getByRole('article').filter({ hasText: tasks[0].instructions });
   const last = review.getByRole('article').filter({ hasText: tasks.at(-1).instructions });
@@ -10217,14 +10217,14 @@ test('updates visible AI tasks from room notices and checks a collaborator’s d
   try {
     await openReview();
     await button(review.getByRole('article').filter({ hasText: 'Earlier cloud comment.' }), 'Ask AI').click();
-    const instructions = review.getByRole('textbox', { name: 'Instructions for the AI host' });
+    const instructions = review.getByRole('textbox', { name: 'Instructions for the AI assistant' });
     await instructions.fill('Keep the next task instructions.');
     const record = review.getByRole('article').filter({ hasText: task.instructions });
     await expect(record.getByText(noManuscriptProposal, { exact: true })).toBeVisible();
     notifyAiTask(19, 'another-room-epoch');
     Object.assign(task, { status: 'processing', claimedAt: startedAt });
     notifyAiTask(task.id);
-    await expect(record.getByText('Claimed by an AI host', { exact: true })).toBeVisible();
+    await expect(record.getByText('Claimed by an AI assistant', { exact: true })).toBeVisible();
     expect(reads).toEqual(['after=0', 'taskId=20']);
 
     holdTask = true;
@@ -10248,14 +10248,14 @@ test('updates visible AI tasks from room notices and checks a collaborator’s d
     Object.assign(tasks[21], { status: 'review', proposalSubmittedAt: submittedAt });
     notifyAiTask(21);
     notifyAiTask(22);
-    await expect(north.getByText('Claimed by an AI host', { exact: true })).toBeVisible();
+    await expect(north.getByText('Claimed by an AI assistant', { exact: true })).toBeVisible();
     await expect(south.getByText('Pending review', { exact: true })).toBeVisible();
     const beforeRefresh = reads.length;
     await button(review, 'Refresh AI tasks').press('Enter');
     await expect.poll(() => reads.slice(beforeRefresh).length).toBe(3);
     expect(reads[beforeRefresh]).toBe('after=0');
     expect(reads.slice(beforeRefresh + 1).sort()).toEqual(['taskId=21', 'taskId=22']);
-    await expect(north.getByText('Claimed by an AI host', { exact: true })).toBeVisible();
+    await expect(north.getByText('Claimed by an AI assistant', { exact: true })).toBeVisible();
     await expect(button(south, 'Review proposal')).toBeVisible();
     await expect(instructions).toHaveValue('Keep the next task instructions.');
     const beforeReconnect = reads.length;
@@ -10270,7 +10270,7 @@ test('updates visible AI tasks from room notices and checks a collaborator’s d
     } finally {
       heldRecheck.resolve();
     }
-    await expect(north.getByText('Claimed by an AI host', { exact: true })).toBeVisible();
+    await expect(north.getByText('Claimed by an AI assistant', { exact: true })).toBeVisible();
     await expect(button(south, 'Review proposal')).toBeVisible();
     expect(reads[beforeReconnect]).toBe('after=0');
     expect(reads.slice(beforeReconnect + 1).sort()).toEqual(['taskId=21', 'taskId=22']);
@@ -10484,7 +10484,7 @@ test('updates an open proposal from one task read for each peer compilation repo
   await expectSavedReceipt(room, 2);
   await openReview();
   await button(review.getByRole('article').filter({ hasText: 'Earlier cloud comment.' }), 'Ask AI').click();
-  const instructions = review.getByRole('textbox', { name: 'Instructions for the AI host' });
+  const instructions = review.getByRole('textbox', { name: 'Instructions for the AI assistant' });
   await instructions.fill('Keep the next task draft while viewing the report.');
   const open = button(review, 'Review proposal');
   await open.press('Enter');
@@ -10648,7 +10648,7 @@ test('opens reported source and bibliography lines only from the verified saved 
   const draftId = () => page.evaluate(() => localStorage.getItem('strata.latex.last.v1'));
   const joinedDraft = await draftId();
   expect(joinedDraft).toMatch(/^[a-f0-9]{48}$/u);
-  const instructions = review.getByRole('textbox', { name: 'Instructions for the AI host' });
+  const instructions = review.getByRole('textbox', { name: 'Instructions for the AI assistant' });
   const record = review.getByRole('article').filter({ hasText: task.instructions });
   const sources = record.locator('details.latex-cloud-source-reads');
   const references = record.locator('details.latex-cloud-citation-reads');
@@ -10884,10 +10884,10 @@ test.describe('AI proposal on a short touch viewport', () => {
     expect(reviewBox.y + reviewBox.height).toBeLessThanOrEqual((await citeControl.boundingBox()).y);
     await openReview();
     await button(review.getByRole('article').filter({ hasText: 'Earlier cloud comment.' }), 'Ask AI').click();
-    const instructions = review.getByRole('textbox', { name: 'Instructions for the AI host' });
+    const instructions = review.getByRole('textbox', { name: 'Instructions for the AI assistant' });
     await instructions.fill('Draft for the next task.');
     const record = review.getByRole('article').filter({ hasText: task.instructions });
-    await expect(record.getByText('Claimed by an AI host', { exact: true })).toBeVisible();
+    await expect(record.getByText('Claimed by an AI assistant', { exact: true })).toBeVisible();
     const details = record.locator('details.latex-cloud-source-reads');
     await expect(details).toHaveCount(0);
     expect(reads).toEqual(['after=0']);
@@ -11055,7 +11055,7 @@ test('recovers one frozen AI task request after reload and hides it from a diffe
     return route.fulfill({ json: { task: committed } });
   });
   const retry = button(review, 'Retry AI task request');
-  const input = review.getByRole('textbox', { name: 'Instructions for the AI host' });
+  const input = review.getByRole('textbox', { name: 'Instructions for the AI assistant' });
   const firstAsk = button(review.getByRole('article').filter({ hasText: 'Earlier cloud comment.' }), 'Ask AI');
   const secondAsk = button(review.getByRole('article').filter({ hasText: 'Saved review note 2.' }), 'Ask AI');
   const draft = '  Check the durable selection.  ';
@@ -11120,7 +11120,7 @@ test('opts in to a comment author and preserves the exact delegation after a los
   await ask.click();
   await expect(delegate).toHaveValue('');
   await delegate.selectOption('1');
-  await form.getByRole('textbox', { name: 'Instructions for the AI host' }).fill(action.instructions);
+  await form.getByRole('textbox', { name: 'Instructions for the AI assistant' }).fill(action.instructions);
   await button(form, 'Create AI task').click();
   await expect(retry).toBeEnabled();
   await join({ afterReload: true });
@@ -11159,7 +11159,7 @@ test('refreshes a comment author’s proposal decision after live access is remo
   await button(review, 'AI tasks').click();
   await button(review, 'Review proposal').click();
   const desk = page.getByRole('dialog', { name: 'Review proposal', exact: true });
-  await expect(desk.getByText('AI host reported client Synthetic MCP Client (1.0.0)', { exact: true })).toBeVisible();
+  await expect(desk.getByText('AI assistant reported client Synthetic MCP Client (1.0.0)', { exact: true })).toBeVisible();
   const choice = desk.getByRole('checkbox', { name: 'Select change 1' });
   await choice.check();
   const apply = button(desk, 'Apply selected changes');
@@ -11319,9 +11319,9 @@ test('previews current saved source and its readable linked references before gr
   await refresh.click();
   await expect(review.getByText('Read the checked calibration.')).toBeVisible();
   await expect(button(review, 'Cancel task')).toBeVisible();
-  await expect(review.getByText('AI host access', { exact: true })).toHaveCount(0);
+  await expect(review.getByText('AI assistant access', { exact: true })).toHaveCount(0);
   await expect(review.getByText('Project AI connection', { exact: true })).toHaveCount(0);
-  await expect(form.getByText(/AI host pickup and notifications are unavailable/u)).toHaveCount(0);
+  await expect(form.getByText(/AI assistant pickup and notifications are unavailable/u)).toHaveCount(0);
   await expect(references).toBeVisible();
   await expect(context.locator('mark')).toHaveText(quote);
   await page.locator('.cm-content').press('Control+Home');
@@ -11364,7 +11364,7 @@ test('shares an explicitly approved saved source range and retries its exact req
   const first = form.getByRole('textbox', { name: 'First line' });
   const last = form.getByRole('textbox', { name: 'Last line' });
   const preview = form.locator('.latex-cloud-source-range pre');
-  const instructions = form.getByRole('textbox', { name: 'Instructions for the AI host' });
+  const instructions = form.getByRole('textbox', { name: 'Instructions for the AI assistant' });
   const create = button(form, 'Create AI task');
   const retry = button(form, 'Retry AI task request');
   await openReview();
@@ -14516,7 +14516,7 @@ test('lets a viewer read cloud comments and proposal history without joining the
   await button(review, 'AI tasks').click();
   const taskRecord = review.getByRole('article').filter({ hasText: task.instructions });
   await expect(taskRecord.getByText('Pending review', { exact: true })).toBeVisible();
-  await expect(review.getByRole('button', { name: /^(Create AI task|Cancel task|Create AI host access|Revoke AI host access)$/u })).toHaveCount(0);
+  await expect(review.getByRole('button', { name: /^(Create AI task|Cancel task|Grant AI assistant access|Revoke AI assistant access)$/u })).toHaveCount(0);
   expect(reads).toContain(`${projectRoute}/ai-tasks`);
   expect(reads).not.toContain(proposalRoute);
   const openProposal = button(taskRecord, 'Review proposal');

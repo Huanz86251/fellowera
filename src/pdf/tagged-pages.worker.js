@@ -1,4 +1,4 @@
-import { openPageExtractionSource, preparePageExtraction, preparePdfAssembly, prepareProtectedPageExtraction, prepareSameDocumentPageCopies,
+import { joinConvertedPdfs, openPageExtractionSource, preparePageExtraction, preparePdfAssembly, prepareProtectedPageExtraction, prepareSameDocumentPageCopies,
   readSplitBookmarks, repairDeletedPageRelations, scanPageAssemblySource, scanPageInsertionRelations, transferPageTags } from './tagged-pages.js';
 import { replacePdfPages } from './page-replacement.js';
 import { prepareProtectedLayerSource } from './protected-extract-layers.js';
@@ -11,6 +11,9 @@ self.onmessage = async ({ data: { id, action, payload } }) => {
   try {
     let value;
     switch (action) {
+      case 'join-converted':
+        value = { bytes: await joinConvertedPdfs(payload.files, progress => self.postMessage({ id, progress })) };
+        break;
       case 'split-bookmarks':
         self.postMessage({ id, value: await readSplitBookmarks(payload.source) });
         return;

@@ -56,7 +56,7 @@ import { emptyPdfViewHistory, recordPdfView, stepPdfView } from './view-history.
 import { openingCanvasTarget, openingLayouts, openingMagnification, openingTargetFromDestination } from './opening-view.js';
 import { bookmarkTransferTitle, editorToolPermissions, headingBookmarksTitle, pdfContentsTitle,
   embeddedImageRestrictions, encryptedPdfToolRequirements, encryptedPdfToolRestriction, pdfToolActions, pdfToolRestriction, readerEditorTools,
-  signedEditMessage, signedEditRestriction } from './tool-catalog.js';
+  removePasswordTitle, signedEditMessage, signedEditRestriction } from './tool-catalog.js';
 import './pdf.css';
 
 const loadEditor = createFeatureLoader('Editor', ['default', 'openPdfEditor', 'signedEditPolicy', 'ReplacementDialog', 'prepareReplacementPreview'],
@@ -99,7 +99,7 @@ function recoveryZoom(zoom) {
 }
 
 export default function PdfReader({ session, info, findSignal, shortcutsRef, pdfStatus, report, onDirty, onReadCopy, tableWorkbookCodec,
-  tableWorkspace, exactActionTerms, onPhotos, recoveredView, onRecoveryView, onRecoveryPending, onRecoveryCopy, fileOpenNotice, startupNoticeRoot }) {
+  tableWorkspace, exactActionTerms, onPhotos, onCombine, recoveredView, onRecoveryView, onRecoveryPending, onRecoveryCopy, fileOpenNotice, startupNoticeRoot }) {
   const { t, locale, formatNumber, direction } = useLanguage();
   const pdf = session.pdf;
   const indicators = usePdfFileIndicators(session, info.encrypted);
@@ -972,6 +972,10 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
     booklet: action(BookOpen, () => setDelivery('booklet'), hasSignatureInventory && editorPermissions.booklet,
       hasSignatures ? signedRewrite : restrictionFor('booklet')),
     print: { ...action(Printer, requestPrint, info.printAllowed), label: printSourceLabel && [printSourceLabel, printSourceLabel] },
+    ...(info.encrypted && { 'remove-protection': action(LockKeyhole, () => setDelivery('remove-protection'), hasSignatureInventory && !hasSignatures, signedRewrite) }),
+    ...(onCombine && { 'merge-pdf': action(Layers, () => onCombine(session.file, toolFinder.close),
+      hasSignatureInventory && editorPermissions['merge-pdf'] && !pendingRedaction, pendingRedaction ?
+        ['隐去标记待应用', 'Redaction marks pending'] : hasSignatures ? signedRewrite : restrictionFor('merge-pdf')) }),
     protection: action(LockKeyhole, () => setDelivery('protection'), !hasSignatures, signedRewrite),
     privacy: action(ShieldCheck, () => setDelivery('privacy'), true),
     preflight: action(ScanSearch, () => setDelivery('preflight'), true),
@@ -1026,7 +1030,7 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
     return <><Editor {...opened} source={session} info={info} findSignal={findSignal} shortcutsRef={shortcutsRef} initialPage={current} initialContinuous={layout === 'OneColumn'} initialTool={tool} initialAction={initialAction}
       initialRedactionDraft={draft} entryPaint={entryPaint}
       toolSearch={toolSearch} updateToolSearch={setToolSearch} verifyOriginal={verifySignatures} signedEdit={signedEdit}
-      exactActionTerms={exactActionTerms} onPhotos={onPhotos}
+      exactActionTerms={exactActionTerms} onPhotos={onPhotos} onCombine={onCombine}
       pdfStatus={pdfStatus} indicators={indicators} onDirty={onDirty} onReadCopy={(file, dirty, page, { resumeView } = {}) =>
         onReadCopy(file, dirty, page, resumeView ? { page, layout, zoom: recoveryZoom(zoom) } : undefined)}
       report={report} tableWorkbookCodec={tableWorkbookCodec}
@@ -1200,6 +1204,9 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
         <Button icon={Pencil} className="pdf-reader-edit" variant={fillable ? '' : 'primary'}
           aria-label={editTitle} title={editRestriction ?? editTitle} aria-describedby={editRestriction && restrictionId} disabled={!editEnabled || editorStart?.loading}
           onClick={actions.edit.run}><span>{editTitle}</span></Button>
+        {info.encrypted && !hasSignatures && <Button icon={LockKeyhole} className="pdf-reader-unlock"
+          title={t(...removePasswordTitle)} aria-label={t(...removePasswordTitle)} disabled={Boolean(actions['remove-protection'].disabled)}
+          onClick={actions['remove-protection'].run}><span>{t(...removePasswordTitle)}</span></Button>}
         {hasSignatures && <IconButton icon={BadgeCheck} label={t('验证 PDF 签名', 'Verify PDF signatures')} onClick={actions['verify-signatures'].run} />}
         <IconButton className="pdf-reader-print" icon={Printer} label={printSourceLabel ?? t('打印 PDF', 'Print PDF')}
           title={printRestriction ?? printSourceLabel ?? t('打印 PDF', 'Print PDF')} aria-describedby={printRestriction && restrictionId}

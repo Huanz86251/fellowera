@@ -96,9 +96,10 @@ export async function archiveWriter(source) {
   pdf.catalog.set(PDFName.of('Metadata'), stream(metadata, { Type: 'Metadata', Subtype: 'XML' }));
   const id = PDFHexString.of(Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''));
   context.trailerInfo.ID = context.obj([id, id]);
+  const appendVector = source && vectorAppender(pdf, source);
   let stored = 0;
   return {
-    appendVector: source && vectorAppender(pdf, source),
+    appendVector,
     async append(canvas, { width, height }, signal, { jpeg = false, layer } = {}) {
       signal.throwIfAborted();
       const data = jpeg ? await jpegCanvas(canvas, signal) : await compressCanvas(canvas, signal);
@@ -121,6 +122,7 @@ export async function archiveWriter(source) {
     async finish(signal) {
       signal.throwIfAborted();
       if (!pdf.getPageCount()) throw archiveError('unsupported');
+      appendVector?.finish();
       const bytes = await pdf.save({ useObjectStreams: false, addDefaultPage: false, updateFieldAppearances: false });
       signal.throwIfAborted();
       if (bytes.length > maxBytes) throw archiveError('large');

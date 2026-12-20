@@ -15,6 +15,7 @@ const catalogue = [
   ['compile', latexShortcutLabel('compile'), '重新编译|生成PDF|更新排版|生成预览|recompile|render document|generate pdf|build latex', preview],
   ['open-project', ['打开或导入项目', 'Open or import a project'], '项目列表|导入zip|打开文件夹|上传项目|open zip|open folder|upload project|project list', project],
   ['open-project-file', ['打开 ZIP / .tex', 'Open ZIP / .tex'], '选择项目文件|选取ZIP|choose project file|select tex file|upload tex file', project],
+  ['overleaf', ['从 Overleaf 导入', 'Import from Overleaf'], 'Overleaf|Overleaf导入|Overleaf ZIP|import overleaf project|overleaf source zip|open overleaf', project],
   ['insert-asset', ['插入素材', 'Insert asset'], '插入附件|选择素材|素材文件|insert attachment|choose an asset', writing],
   ['go-to-line', latexShortcutLabel('go-to-line'), '定位行号|指定行|jump to line|seek line number', writing],
   ['source-find', latexShortcutLabel('source-find'), '查找替换当前文件|找本文件|find in current file|replace in source', writing],
@@ -27,7 +28,7 @@ const catalogue = [
   ['table', ['粘贴或导入表格', 'Paste or import a table'], '表格|插入表格|单元格|电子表格|表格粘贴|Excel|xlsx|csv|tsv|spreadsheet|table cells|insert table|paste grid', writing],
   ['edit-pdf', ['编辑 PDF 文字', 'Edit PDF text'], '在预览上写|改字|直接编辑PDF|修改PDF正文|change pdf wording|edit rendered text|type on pdf|edit preview', preview],
   ['download-pdf', ['下载 PDF', 'Download PDF'], '导出PDF|输出PDF|保存PDF|下载排版结果|下载上次成功编译的 PDF|export pdf|save pdf|download output|download last successful pdf', delivery],
-  ['download-source', ['下载源码 ZIP', 'Download source ZIP'], '备份|保存项目|导出项目|项目源码|下载工程|Overleaf导入|export project|project archive|project backup|overleaf zip|save source', delivery],
+  ['download-source', ['下载源码 ZIP', 'Download source ZIP'], '备份|保存项目|导出项目|项目源码|下载工程|export project|project archive|project backup|save source', delivery],
   ['new-project', ['新建项目', 'New project'], '新建稿件|论文模板|空白模板|创建文档|starter|templates|create document|' + templateSearchTerms.join('|'), project],
   ['versions', ['本机版本', 'Local versions'], '版本历史|历史版本|恢复稿件|本地快照|version history|restore revision|local history|snapshot', project],
   ['find-project', latexShortcutLabel('find-project'), '全局搜索|查找源码|查找替换|搜所有文件|find and replace|search source|search all files|project wide search', project],
@@ -48,6 +49,7 @@ const catalogue = [
     : [['离线审阅', 'Offline review'], '审阅 ZIP|收回审阅修改|review ZIP|return ZIP|review returned changes']), project],
   ['review', latexShortcutLabel('review'), '注释|评论|审阅|批注|discussion|annotations|comments', writing],
   ['add-comment', latexShortcutLabel('add-comment'), '选区批注|新建批注|new comment|comment on selection|annotate source', writing],
+  ['assistant-review', ['AI 助手', 'AI assistant'], 'Claude|ChatGPT|Chat GPT|MCP|MCP setup|AI|AI助手|AI审阅|AI协作|AI review|connect Claude|connect ChatGPT', project],
   ['mcp', ['MCP', 'MCP'], '连接AI|AI宿主|AI任务|项目AI连接|ai host|connect an ai host|ai tasks|project ai connection', project],
   ['submission', ['准备投稿 ZIP', 'Prepare submission ZIP'], '提交论文|打包投稿|投稿文件|manuscript submission|journal zip|submit paper', delivery],
   ['compiler-settings', ['编译设置', 'Compiler settings'], '编译器|引擎|xelatex|pdflatex|lualatex|compiler|engine|packages', project],
@@ -70,8 +72,9 @@ export function findLatexTools(commands, input, t) {
     const target = commands[id];
     if (!target) continue;
     const names = [...label];
-    const visibleName = target.displayLabel ?? t?.(...label);
-    if (visibleName && !names.includes(visibleName)) names.push(visibleName);
+    for (const name of [target.displayLabel, t?.(...label)]) {
+      if (name && !names.includes(name)) names.push(name);
+    }
     let score = trimmed ? (query.text ? scoreToolNames(query, names, aliases) : undefined) : 0;
     let targetQuery = phrase;
     if (id === 'equations') {

@@ -401,13 +401,13 @@ test('keeps the paper large and field drafts in reach while changing PDF tools',
   await expect(button(toolbar, 'Design form')).toBeVisible();
   await expect(button(page, 'Open file')).toBeVisible();
   await expect(button(page, 'Download PDF')).toBeVisible();
-  await expect(button(toolbar, 'Replace original text')).toBeHidden();
+  await expect(button(toolbar, 'Edit text')).toBeHidden();
   await page.screenshot({ path: run.outputPath('focus-desktop.png') });
 
   await applicant.fill(draft);
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  const other = button(toolbar.getByRole('group', { name: 'Edit content', exact: true }), 'Replace original text');
+  const other = button(toolbar.getByRole('group', { name: 'Edit content', exact: true }), 'Edit text');
   await other.focus();
   const expanded = await paper.boundingBox();
   expect(Math.abs(expanded.height - desktop.height)).toBeLessThan(2);
@@ -420,7 +420,7 @@ test('keeps the paper large and field drafts in reach while changing PDF tools',
   await page.keyboard.press('Control+/');
   const finder = page.getByRole('dialog', { name: 'Find a PDF tool', exact: true });
   await finder.getByRole('combobox', { name: 'Search PDF tools' }).fill('Replace original text');
-  await expect(finder.getByRole('option', { name: 'Replace original text' })).toBeVisible();
+  await expect(finder.getByRole('option', { name: 'Edit text' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(button(page, 'Find PDF tools')).toBeFocused();
   await page.setViewportSize({ width: 800, height: 820 });

@@ -529,7 +529,7 @@ test('provides account, invitation and direct sharing messages in all external w
     ...verificationRecovery,
     'Online projects', 'Open online', 'Continue online', 'Open a local copy', 'You can edit this project online.',
     'Continue with the draft open in this browser.', 'Only the owner can invite people.',
-    'Project link revoked.', 'Confirm removal', 'Copy project token', 'Copy project prompt', 'This AI host access expired.', 'Snapshot format',
+    'Project link revoked.', 'Confirm removal', 'Copy project token', 'Copy project prompt', 'AI assistant access has expired.', 'Snapshot format',
     'Online room members ({count})', 'You', 'Showing {shown} of {count}', 'Commenter', roomFull,
   ];
   for (const key of coreKeys) assert.ok(referenceKeys.includes(key), key);

@@ -10,15 +10,17 @@ const workspaces = new Set(['pdf-editor', 'diagram-editor', 'excel-viewer', 'jso
 // an English-only copy edit never refreshes every translation.
 const initialCopy = '2026-12-16';
 const workflowUpdated = {
-  home: '2026-12-19',
-  'pdf-editor': '2026-12-17',
+  home: '2026-12-20',
+  'pdf-to-pdfa': '2026-12-20',
+  'office-to-pdf': '2026-12-20',
+  'pdf-editor': '2026-12-20',
   'diagram-editor': '2026-12-17',
   'excel-viewer': '2026-12-17',
   'json-viewer': '2026-12-17',
   'json-formatter': '2026-12-17',
   'jsonl-viewer': '2026-12-17',
-  'latex-editor': '2026-12-17',
-  'latex-word-import': '2026-12-17',
+  'latex-editor': '2026-12-20',
+  'latex-word-import': '2026-12-20',
   'latex-zip-to-pdf': '2026-12-17',
   'latex-citations': '2026-12-17',
   'latex-pdf-appendix': '2026-12-17',
@@ -28,9 +30,8 @@ const workflowUpdated = {
   'csv-to-excel': '2026-12-17',
 };
 
-export function toolUpdated(id, guide, language) {
-  // The PDF editor walkthrough is separate from the long-form guide collection.
-  const shared = id === 'pdf-editor' && language === 'en' ? '2026-12-19' : workflowUpdated[id || 'home'] ?? initialCopy;
+export function toolUpdated(id, guide) {
+  const shared = workflowUpdated[id || 'home'] ?? initialCopy;
   return guide?.updated > shared ? guide.updated : shared;
 }
 
@@ -69,14 +70,14 @@ export function isWorkspaceEntry(id) {
   return !id || workspaces.has(id);
 }
 
-// Keep the current public search cohort stable. A full tutorial is useful
-// inside the product even while its URL is excluded from external search.
-const internalConverters = new Set([
+// These six guides cover distinct tasks in English. Keep other languages
+// available in navigation and site search until their own guides are reviewed.
+const englishConverters = new Set([
   'office-to-pdf', 'word-to-pdf', 'excel-to-pdf', 'powerpoint-to-pdf', 'pdf-to-pdfa', 'yaml-json',
 ]);
 
 export function isIndexableTool(id, language) {
-  if (internalConverters.has(id)) return false;
+  if (englishConverters.has(id)) return language === defaultWebLocale;
   return isWorkspaceEntry(id) || language === defaultWebLocale ||
     Boolean(localized[language]?.[id] || additionalLocales[id]?.includes(language));
 }

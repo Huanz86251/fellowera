@@ -1,4 +1,9 @@
-/* The manual feedback button stays in the toolbar, separate from the optional prompt. */
+/* On phones the manual button scrolls with the page, after the tool list. */
+.discovery-scroll > .feedback-box {
+  align-self: center;
+  margin-block: 12px calc(12px + env(safe-area-inset-bottom, 0px));
+}
+.discovery-scroll > .feedback-box .feedback-card { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 .reader-shell.public-discovery .statusbar:has(> .feedback-box) {
   display: flex;
   justify-content: flex-end;
@@ -166,4 +171,33 @@
 .feedback-invite .feedback-pick:enabled:is(:hover, :focus-visible) svg,
 .feedback-invite .feedback-pick:enabled:has(~ .feedback-pick:is(:hover, :focus-visible)) svg {
   color: #926208; fill: #efb63c;
+}
+
+.feedback-card .feedback-correction {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.feedback-card .feedback-correction button {
+  min-height: 44px;
+  padding-inline: 10px;
+  color: #155b48;
+  text-decoration: underline;
+  background: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .feedback-correction::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    background: #21705b;
+    transform-origin: left;
+    animation: feedback-window 5s linear forwards;
+  }
+  .feedback-box[dir=rtl] .feedback-correction::after { transform-origin: right; }
+  @keyframes feedback-window { to { transform: scaleX(0); } }
 }

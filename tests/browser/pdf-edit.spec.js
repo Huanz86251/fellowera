@@ -1112,7 +1112,7 @@ test('keeps primary PDF editing tools visible beside the page or above it in a c
   const stage = page.locator('.edit-stage');
   const toggle = chrome(toolbar, 'Editing tools');
   const select = chrome(toolbar, 'Select');
-  const primaryTools = ['Replace original text', 'Add text', 'Insert image', 'Forms', 'Pages'];
+  const primaryTools = ['Edit text', 'Add text', 'Insert image', 'Forms', 'Pages'];
   for (const tool of primaryTools) await expect(chrome(toolbar, tool)).toBeInViewport();
   const wideToolbar = await toolbar.boundingBox();
   const wideStage = await stage.boundingBox();
@@ -1549,7 +1549,7 @@ test('changes a form, removes both kinds of named watermark and replaces selecta
   await chrome(page, 'Remove named watermarks').click();
   await chrome(page, 'All pages').click();
   await expect(page.getByText('Removed 2 named watermarks.')).toBeVisible();
-  await chrome(page, 'Replace original text').click();
+  await chrome(page, 'Edit text').click();
   await page.getByLabel('Find original text').fill('Original project label');
   await inspector(page).getByRole('button', { name: 'Find', exact: true }).click();
   await chrome(page, 'Page 1 · Original project label').click();
@@ -2752,7 +2752,7 @@ test('previews an unembedded Chinese font and preserves Chinese replacement, ann
   await inspector(page).getByLabel('Notes').fill('第一行\n第二行');
   await form.filter({ has: page.getByLabel('Notes') }).getByRole('button', { name: 'Apply' }).click();
   await chrome(page, 'Editing tools').click();
-  await chrome(page, 'Replace original text').click();
+  await chrome(page, 'Edit text').click();
   await page.getByLabel('Find original text').fill('红叶');
   await inspector(page).getByRole('button', { name: 'Find', exact: true }).click();
   await chrome(page, 'Page 1 · 红叶').click();

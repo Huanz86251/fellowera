@@ -19,7 +19,7 @@ export function DeliveryDialog(props) {
   if (props.mode === 'searchable') return <SearchablePdfDialog {...props} />;
   if (props.mode === 'table-extract') return <TableExtractDialog {...props} />;
   if (props.mode === 'privacy' || props.mode === 'privacy-metadata') return <PrivacyDialog {...props} />;
-  if (props.mode === 'protection') return <ProtectionDialog {...props} />;
+  if (props.mode === 'protection' || props.mode === 'remove-protection') return <ProtectionDialog {...props} />;
   if (props.mode === 'fixed-form') return <FixedFormDialog {...props} />;
   if (props.mode === 'review-copy') return <ReviewCopyDialog {...props} />;
   if (props.mode === 'share') return <ShareDialog {...props} />;

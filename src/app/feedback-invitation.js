@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { hasToolSuccess, successEvent } from '../shared/tool-success.js';
 
 const delay = 20_000;
 const idle = 1_500;
@@ -28,7 +29,11 @@ export function silenceInvitation(days = 0, { close = true } = {}) {
   seen = true;
   remember('seen');
   if (days) {
-    try { localStorage.setItem(quietKey, String(Date.now() + days * 86400000)); } catch { /* Session-only. */ }
+    try {
+      const until = Date.now() + days * 86400000;
+      const existing = Number(localStorage.getItem(quietKey)) || 0;
+      if (existing < until) localStorage.setItem(quietKey, String(until));
+    } catch { /* Session-only. */ }
   }
   if (close) document.dispatchEvent(new Event(stopEvent));
 }
@@ -39,7 +44,7 @@ function busy() {
     document.querySelector('dialog[open], [aria-modal="true"], .startup-notice, .pdf-converter-status, .workspace progress, .workspace [aria-busy="true"]');
 }
 
-export function useFeedbackInvitation(enabled, hidden, box) {
+export function useFeedbackInvitation(enabled, hidden, box, undoable) {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     if (!enabled || hidden || quiet()) return;
@@ -61,13 +66,17 @@ export function useFeedbackInvitation(enabled, hidden, box) {
       if (quiet() || document.hidden || !document.hasFocus()) return;
       const now = performance.now();
       const wait = Math.max(remaining, nextIdle - now);
+      // Stop polling once the foreground timer has elapsed. A completed
+      // action wakes us even when it happens well after the initial visit.
+      if (!hasToolSuccess() && wait <= 0) return;
       if (wait > 0 || busy()) {
         started = now;
         timer = setTimeout(check, wait > 0 ? wait : 1500);
         return;
       }
-      seen = true;
-      remember('seen');
+      // Record on display so a navigation, an unmount or a lost focus
+      // gets the same cooldown as Escape, including in a fresh tab.
+      silenceInvitation(30, { close: false });
       setVisible(true);
     }
 
@@ -83,6 +92,7 @@ export function useFeedbackInvitation(enabled, hidden, box) {
     window.addEventListener('pagehide', pause, { signal });
     document.addEventListener('visibilitychange', check, { signal });
     document.addEventListener(stopEvent, pause, { signal });
+    document.addEventListener(successEvent, () => { activity(); check(); }, { signal });
     check();
     return () => { events.abort(); pause(); };
   }, [enabled, hidden, visible]);
@@ -93,17 +103,21 @@ export function useFeedbackInvitation(enabled, hidden, box) {
     if (hidden || !enabled) { close(); return; }
     const events = new AbortController();
     const { signal } = events;
-    const outside = event => { if (!box.current?.contains(event.target)) close(); };
+    const outside = event => { if (!undoable && !box.current?.contains(event.target)) close(); };
     document.addEventListener('pointerdown', outside, { signal, capture: true });
     document.addEventListener('focusin', outside, { signal });
     document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && !event.isComposing) silenceInvitation(30);
+      if (event.key === 'Escape' && !event.isComposing) silenceInvitation();
     }, { signal });
-    window.addEventListener('blur', close, { signal });
+    if (!undoable) window.addEventListener('blur', close, { signal });
+    window.addEventListener('pagehide', close, { signal });
+    window.addEventListener('storage', event => {
+      if (event.key === quietKey && Number(event.newValue) > Date.now()) close();
+    }, { signal });
     document.addEventListener('visibilitychange', close, { signal });
     document.addEventListener(stopEvent, close, { signal });
     return () => events.abort();
-  }, [box, enabled, hidden, visible]);
+  }, [box, enabled, hidden, visible, undoable]);
 
   return visible && !hidden;
 }

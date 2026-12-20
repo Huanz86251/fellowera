@@ -1,14 +1,15 @@
+import workbenchLabels from './home-workbench-copy.json' with { type: 'json' };
 import ratingLabels from './ratings-copy.json' with { type: 'json' };
 import { validRating } from '../../tools/rating-policy.mjs';
 import React, { useState } from 'react';
-import { Archive, ArrowDown, Braces, FileCode2, FileSpreadsheet, FileText, Presentation, Sheet, X } from 'lucide-react';
+import { Archive, ArrowDown, ArrowRight, BookOpen, Braces, FileCode2, FileSpreadsheet, FileText, Presentation, Sheet, Workflow, X } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
 import { IconButton } from '../shared/ui.jsx';
 import { privacyPolicyLabel, privacyPolicyPath, publicInfoLabels } from './privacy-policy.js';
 import { useLocationHash } from './LanguagePicker.jsx';
 import { isDirectoryAnchor, toolGroupHeadingId } from './tool-pages.js';
 import { officeHref, officePages } from './office-pages.js';
-import { hasWebLanguageChoice, publicLatexPath, rememberWebLanguageChoice, toolHref, webLocale } from './web-locales.js';
+import { hasWebLanguageChoice, latexWorkbenchHref, publicLatexPath, rememberWebLanguageChoice, toolHref, webLocale } from './web-locales.js';
 
 function HomeLanguageSuggestion({ locale }) {
   const [visible, setVisible] = useState(() => !hasWebLanguageChoice());
@@ -26,6 +27,25 @@ function HomeLanguageSuggestion({ locale }) {
       }
     }} />
   </div>;
+}
+
+function HomeWorkbenches({ language, latexWorkbench }) {
+  const { t } = useLanguage();
+  const labels = workbenchLabels[language];
+  const entries = [
+    ['pdf', toolHref('pdf-editor', language), t('PDF 编辑器', 'PDF Editor'), FileText],
+    ['latex', latexWorkbenchHref(language, undefined, latexWorkbench), t('打开 LaTeX 工作台', 'Open LaTeX workbench'), BookOpen],
+    ['json', toolHref('json-viewer', language), labels.json, Braces],
+    ['excel', toolHref('excel-viewer', language), labels.excel, FileSpreadsheet],
+    ['diagram', toolHref('diagram-editor', language) + '?tool=diagram&view=projects', t('绘制示意图', 'Draw a diagram'), Workflow],
+  ];
+  return <ul className="home-task-actions">
+    {entries.map(([id, href, label, Icon]) => <li key={id}>
+      <a href={href} data-workbench={id} rel={id === 'diagram' ? 'nofollow' : undefined}>
+        <Icon size={22} aria-hidden="true" /><span>{label}</span>
+      </a>
+    </li>)}
+  </ul>;
 }
 
 const conversionShortcuts = [
@@ -64,9 +84,10 @@ function ConversionShortcuts({ copy }) {
 const score = typeof document !== 'undefined' && document.querySelector('#root [data-app-rating]')?.dataset;
 const appRating = score && { count: Number(score.count), value: Number(score.value) };
 
-export function HomeHero({ copy, actions, search, languageSuggestion }) {
+export function HomeHero({ copy, actions, search, languageSuggestion, latexWorkbench }) {
   const { locale } = useLanguage();
-  const labels = ratingLabels[webLocale(locale).id];
+  const language = webLocale(locale).id;
+  const labels = ratingLabels[language];
   return <section className="home-hero">
     <div className="home-hero-copy">
       <h1>{copy.directory.heading}</h1>
@@ -81,23 +102,26 @@ export function HomeHero({ copy, actions, search, languageSuggestion }) {
         {languageSuggestion && <HomeLanguageSuggestion locale={languageSuggestion} />}
       </div>
       {actions && <div className="home-hero-actions">{actions}</div>}
-      <div className="home-hero-links">
-        <a className="home-privacy-link" href={'./' + privacyPolicyPath} hrefLang="en">{privacyPolicyLabel(locale)}</a>
-        {publicInfoLabels(locale).map(({ path, label }) =>
-          <a className="home-privacy-link" key={path} href={'./' + path} hrefLang="en">{label}</a>)}
-      </div>
     </div>
     <div className="home-previews">
-      <div className="home-preview home-preview-data">
-        <span className="home-preview-title"><FileCode2 size={20} /><bdi>inventory.jsonl</bdi></span>
+      <a className="home-preview home-preview-data" href={toolHref('jsonl-viewer', language)}>
+        <span className="home-preview-title"><FileCode2 size={20} aria-hidden="true" /><bdi>inventory.jsonl</bdi>
+          <ArrowRight size={18} aria-hidden="true" /></span>
         <img src="./home/inventory-sample.webp" alt={copy.tools['jsonl-viewer'][0]} width={1280} height={486} loading="lazy" />
-      </div>
-      <div className="home-preview home-preview-pdf">
-        <span className="home-preview-title"><FileText size={20} /><bdi>reading-field-notes.pdf</bdi></span>
+      </a>
+      <a className="home-preview home-preview-pdf" href={toolHref('pdf-viewer', language)}>
+        <span className="home-preview-title"><FileText size={20} aria-hidden="true" /><bdi>reading-field-notes.pdf</bdi>
+          <ArrowRight size={18} aria-hidden="true" /></span>
         <img src="./home/pdf-sample.webp" alt={copy.tools['pdf-viewer'][0]} width={860} height={492} loading="lazy" />
-      </div>
+      </a>
     </div>
+    <HomeWorkbenches language={language} latexWorkbench={latexWorkbench} />
     <ConversionShortcuts copy={copy} />
+    <div className="home-hero-links">
+      <a className="home-privacy-link" href={'./' + privacyPolicyPath} hrefLang="en">{privacyPolicyLabel(locale)}</a>
+      {publicInfoLabels(locale).map(({ path, label }) =>
+        <a className="home-privacy-link" key={path} href={'./' + path} hrefLang="en">{label}</a>)}
+    </div>
     {locale === 'en' && <section className="home-local-work">
       <h2>What stays on your device?</h2>
       <p>Your browser can search a PDF or convert a spreadsheet without sending a copy to a server.

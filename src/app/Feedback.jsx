@@ -50,6 +50,7 @@ export function Feedback({ locale, tool, hidden, invite = true, inviteOnly = fal
   const box = useRef(null);
   const trigger = useRef(null);
   const pending = useRef(false);
+  const undoTimer = useRef(null);
   const retryDelay = useRef(0);
   const [open, setOpen] = useState(false);
   const [rating, setRating] = useState(0);
@@ -57,7 +58,8 @@ export function Feedback({ locale, tool, hidden, invite = true, inviteOnly = fal
   const [quickRating, setQuickRating] = useState(0);
   const [message, setMessage] = useState('');
   const [status, setStatus] = useState(null);
-  const inviting = useFeedbackInvitation(invite, hidden || open, box);
+  const undoable = status === 'undoable';
+  const inviting = useFeedbackInvitation(invite, hidden || open, box, undoable);
   const count = lengthOf(message);
   const sending = status === 'sending';
   const saved = status === 201 && !quickRating;
@@ -96,6 +98,32 @@ export function Feedback({ locale, tool, hidden, invite = true, inviteOnly = fal
     const timer = setTimeout(() => silenceInvitation(), 2000);
     return () => clearTimeout(timer);
   }, [thanked, inviting]);
+
+  // A quick rating is entirely local during the correction window. There
+  // is no server row to delete or update when the user changes their mind.
+  function choose(value) {
+    if (undoTimer.current !== null || pending.current || status === 429) return;
+    setQuickRating(value);
+    setStatus('undoable');
+    undoTimer.current = setTimeout(() => {
+      undoTimer.current = null;
+      void send(value);
+    }, 5000);
+  }
+
+  function undo() {
+    if (undoTimer.current === null) return;
+    clearTimeout(undoTimer.current);
+    undoTimer.current = null;
+    setQuickRating(0);
+    setStatus(null);
+  }
+
+  useEffect(() => {
+    if (!inviting && undoable) undo();
+  }, [inviting, undoable]);
+
+  useEffect(() => () => clearTimeout(undoTimer.current), []);
 
   function start() {
     silenceInvitation();
@@ -157,7 +185,7 @@ export function Feedback({ locale, tool, hidden, invite = true, inviteOnly = fal
       }
     }}>
     {!inviteOnly && <button type="button" className="feedback-trigger" ref={trigger} aria-haspopup="dialog"
-      aria-controls={open ? id : undefined} aria-expanded={open} disabled={sending && !!quickRating} onClick={open ? dismiss : start}>
+      aria-controls={open ? id : undefined} aria-expanded={open} disabled={undoable || (sending && !!quickRating)} onClick={open ? dismiss : start}>
       {saved ? <CircleCheck aria-hidden="true" size={16} /> : <MessageSquareText aria-hidden="true" size={16} />}
       {t('提供反馈', 'Give feedback')}
     </button>}
@@ -165,12 +193,23 @@ export function Feedback({ locale, tool, hidden, invite = true, inviteOnly = fal
       {thanked ? <div role="status" id={id + '-invite'}>
         <CircleCheck aria-hidden="true" size={18} />{t('感谢您的反馈！', 'Thank you for your feedback!')}
       </div> : <>
-        <h2 id={id + '-invite'}>{copy.question}</h2>
+        {undoable ? <div className="feedback-correction" key={quickRating}>
+          <span id={id + '-invite'} aria-live="polite">{t('{rating} 分（满分 5 分）', '{rating} out of 5', { rating: formatNumber(quickRating) })}</span>
+          <button type="button" onClick={() => {
+            box.current?.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+            undo();
+          }}>{t('撤销', 'Undo')}</button>
+        </div> : <h2 id={id + '-invite'}>{copy.question}</h2>}
         <div className="feedback-stars" data-pending={sending || undefined}>
           {ratings.map(value => <button type="button" className="feedback-pick" key={value}
-            disabled={sending || status === 429} data-filled={sending && value <= quickRating || undefined}
+            disabled={sending || status === 429} data-filled={(undoable || sending) && value <= quickRating || undefined}
+            aria-pressed={undoable ? value === quickRating : undefined}
             aria-label={t('{rating} 分（满分 5 分）', '{rating} out of 5', { rating: formatNumber(value) })}
-            onClick={() => send(value)}>
+            onKeyDown={event => { if (event.repeat) event.preventDefault(); }}
+            onClick={() => {
+              if (undoable && value !== quickRating) undo();
+              choose(value);
+            }}>
             <Star aria-hidden="true" size={23} />
           </button>)}
         </div>

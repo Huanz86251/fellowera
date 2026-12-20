@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { webLocale, webLocales } from '../../src/app/web-locales.js';
 import paletteCopy from '../../src/latex/command-palette-copy.json' with { type: 'json' };
+import assistantCopy from '../../src/latex/assistant-review-copy.json' with { type: 'json' };
 import { outline } from '../../src/latex/authoring.js';
 import { findPaletteGroups, rememberPaletteItem } from '../../src/latex/commandPalette.js';
 import { readCommandRecents, saveCommandRecents } from '../../src/latex/library.js';
@@ -235,4 +236,26 @@ test('all 30 palette locales preserve the keys, interpolation and literal prefix
     assert.ok(find(':40', { copy: copyFor(tag) }).notice.includes('8'), id);
   }
   assert.equal(copyFor('unsupported')('Jump to line {line}', { line: 40 }), 'Jump to line 40');
+});
+
+test('finds assistant setup in a local draft and imports Overleaf archives instead of exporting a ZIP', () => {
+  for (const { id } of webLocales) {
+    const strings = assistantCopy[id];
+    assert.deepEqual(Object.keys(strings), Object.keys(assistantCopy.en), id);
+    assert.ok(Object.values(strings).every(value => value.trim()), id);
+    assert.match(strings.review, /Claude.+ChatGPT.*MCP/u);
+    const commands = {
+      'assistant-review': { displayLabel: strings.review }, overleaf: {}, word: {}, 'download-source': {},
+    };
+    for (const query of ['Claude', 'ChatGPT', 'MCP', 'AI assistant', strings.review]) {
+      assert.equal(items(find(query, { commands }))[0]?.id, 'assistant-review', id + ' · ' + query);
+    }
+    for (const query of ['Overleaf', 'overleaf zip', 'Overleaf导入', 'import overleaf project']) {
+      assert.equal(items(find(query, { commands }))[0]?.id, 'overleaf', id + ' · ' + query);
+    }
+    const t = (zh, en) => en === 'AI assistant' ? 'KI-Assistent' : en;
+    assert.equal(items(find('KI-Assistent', { commands, t }))[0]?.id, 'assistant-review');
+    assert.equal(items(find('download source zip', { commands }))[0]?.id, 'download-source');
+    assert.equal(items(find('docx', { commands }))[0]?.id, 'word');
+  }
 });

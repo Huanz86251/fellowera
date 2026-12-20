@@ -41,6 +41,47 @@ async function open(page, baseURL, path, statuses) {
   return requests;
 }
 
+// Simulate the privacy-preserving completion signal where the page itself
+// has no converter. The YAML test below exercises a real worker end to end.
+async function completeTask(page) {
+  await page.evaluate(() => {
+    sessionStorage.setItem('fellowera.feedback.completed', '1');
+    document.dispatchEvent(new Event('fellowera:tool-completed'));
+  });
+}
+
+test('waiting on a landing page or a failed conversion never asks for a rating', async ({ page, baseURL }) => {
+  await page.clock.install();
+  const requests = await open(page, baseURL, '/yaml-json-en.html', []);
+  await page.bringToFront();
+  const invite = page.locator('.feedback-invite');
+  const form = page.locator('.yaml-converter');
+  const input = form.locator('textarea').first();
+  await page.clock.runFor(30_000);
+  await expect(invite).toBeHidden();
+  await input.fill('list: [');
+  await form.locator('[type="submit"]').click();
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  await page.clock.runFor(10_000);
+  await expect(invite).toBeHidden();
+  await input.fill('list: [true]');
+  await form.locator('[type="submit"]').click();
+  await expect(form.locator('textarea').last()).toHaveValue(/true/);
+  await page.clock.runFor(3000);
+  await expect(invite).toBeVisible();
+  await input.click();
+  await expect(invite).toBeHidden();
+  const until = await page.evaluate(() => Number(localStorage.getItem('fellowera.feedback.quietUntil')) - Date.now());
+  expect(until).toBeGreaterThan(29 * 86400000);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload();
+  await expect(page.locator('.feedback-trigger')).toBeVisible();
+  await completeTask(page);
+  await page.clock.runFor(30_000);
+  await expect(invite).toBeHidden();
+  expect(requests).toEqual([]);
+});
+
 test('waits 20 seconds before offering a rating, leaves focus alone and remembers dismissal', async ({ page, baseURL }) => {
   await page.clock.install();
   const requests = await open(page, baseURL, '/?lang=en', []);
@@ -48,6 +89,7 @@ test('waits 20 seconds before offering a rating, leaves focus alone and remember
   const invite = page.locator('.feedback-box > .feedback-invite');
   const trigger = button(page, 'Give feedback');
   const shortcut = button(page, 'Shortcuts');
+  await completeTask(page);
   await shortcut.focus();
   await expect(trigger).toBeEnabled();
   await page.clock.runFor(18_000);
@@ -78,6 +120,7 @@ test('defers the invitation while typing or in a dialog and dismisses it on an o
   await page.bringToFront();
   const invite = page.locator('.feedback-box > .feedback-invite');
   const search = page.locator('.home-tool-search input').first();
+  await completeTask(page);
   await search.fill('PDF');
   await page.clock.runFor(22_000);
   await expect(search).toBeFocused();
@@ -102,6 +145,7 @@ async function offerRating(page, baseURL, statuses) {
   await page.clock.install();
   const requests = await open(page, baseURL, '/?lang=en', statuses);
   await page.bringToFront();
+  await completeTask(page);
   await page.clock.runFor(21_000);
   const invite = page.locator('.feedback-invite');
   await expect(invite).toBeVisible();
@@ -109,9 +153,30 @@ async function offerRating(page, baseURL, statuses) {
   return { invite, requests };
 }
 
+test('Undo cancels the queued rating and a correction replaces it before sending', async ({ page, baseURL }) => {
+  const { invite, requests } = await offerRating(page, baseURL, [201]);
+  const stars = invite.locator('.feedback-pick');
+  await stars.last().click();
+  await page.clock.runFor(3800);
+  await button(invite, 'Undo').click();
+  await page.clock.runFor(6000);
+  expect(requests).toEqual([]);
+  await stars.last().click();
+  await page.clock.runFor(3000);
+  await stars.first().click();
+  await page.clock.runFor(3000);
+  expect(requests).toEqual([]);
+  await page.clock.runFor(2100);
+  await expect(invite.getByRole('status')).toContainText(/thank/iu);
+  expect(requests.map(row => row.body.rating)).toEqual([1]);
+  const until = await page.evaluate(() => Number(localStorage.getItem('fellowera.feedback.quietUntil')) - Date.now());
+  expect(until).toBeGreaterThan(89 * 86400000);
+});
+
 test('a double click sends a single quick rating and later feedback adds only the comment', async ({ page, baseURL }) => {
   const { invite, requests } = await offerRating(page, baseURL, [201, 201]);
   await invite.locator('.feedback-pick').nth(2).dblclick();
+  await page.clock.runFor(5100);
   const thanks = invite.getByRole('status');
   await expect(thanks).toContainText(/thank/iu);
   await expect(dialog(page)).toHaveCount(0);
@@ -142,6 +207,7 @@ for (const [key, rating] of [['Space', 1], ['Enter', 5]]) {
     await star.focus();
     expect(requests).toEqual([]);
     await star.press(key);
+    await page.clock.runFor(5100);
     await expect(invite.getByRole('status')).toBeVisible();
     await page.clock.runFor(25_000);
     await expect(invite).toBeHidden();
@@ -155,6 +221,7 @@ for (const status of [503, 429]) {
   test('reports a quick rating error without retrying automatically · ' + status, async ({ page, baseURL }) => {
     const { invite, requests } = await offerRating(page, baseURL, [status]);
     await invite.locator('.feedback-pick').first().click();
+    await page.clock.runFor(5100);
     await expect(invite.getByRole('alert')).toBeVisible();
     await expect(invite.getByRole('status')).toHaveCount(0);
     await page.clock.fastForward(70_000);
@@ -270,6 +337,7 @@ test.describe('phone layout', () => {
     const trigger = button(page, 'إبداء الرأي');
     const scroll = await page.locator('.discovery-scroll').boundingBox();
     expect((await trigger.boundingBox()).y).toBeGreaterThanOrEqual(scroll.y + scroll.height - 1);
+    await expect(page.locator('.discovery-scroll > .feedback-box .feedback-trigger')).toHaveCount(1);
     await trigger.tap();
     const card = page.getByRole('dialog', { name: 'كيف تقيّم تطبيق FellowEra بشكل عام؟' });
     await expect(card).toHaveCSS('direction', 'rtl');

@@ -271,7 +271,7 @@ test('opens localized PDF attachment extraction for the initial and replacement 
     const workbook = '台账.csv';
     await file(dialog, gauge).click();
     const details = dialog.getByRole('region', { name: t('File details'), exact: true });
-    await expect(details.getByText(number.format(0.044) + ' KB', { exact: true })).toHaveAttribute('dir', 'ltr');
+    await expect(details.getByText(number.format(44) + ' B', { exact: true })).toHaveAttribute('dir', 'ltr');
     await button(dialog, t('Preview file')).click();
     await expect(dialog.getByRole('region', { name: t('Attachment preview') }).locator('pre')).toHaveText(attachmentText.gauge.trim());
     await page.screenshot({ path: evidence.outputPath('ar-extract-attachments-390.png'), animations: 'disabled' });

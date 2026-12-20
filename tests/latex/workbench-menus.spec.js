@@ -192,3 +192,33 @@ test('focuses source search and opens PDF detail from the keyboard tool finder',
   await expect(peek).toBeHidden();
   await expect(editor).toBeFocused();
 });
+
+for (const [language, width] of [['en', 1280], ['ar', 320]]) {
+  test(`opens Word and Overleaf imports and AI review from the workbench in ${language}`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await openWithExample(page, new URL(`latex/?lang=${language}`, baseURL).href);
+    for (const label of [/Overleaf/u, /Word/u]) {
+      const file = await openWorkbenchMenu(page, 'file');
+      const action = file.getByRole('button', { name: label });
+      const title = (await action.innerText()).trim();
+      await action.press('Enter');
+      const dialog = page.getByRole('dialog', { name: title, exact: true });
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(file.locator(':scope > summary')).toBeFocused();
+    }
+    const review = await openWorkbenchMenu(page, 'review');
+    const guide = review.getByRole('link');
+    await expect(guide).toHaveAttribute('href', '../latex-mcp/');
+    await expect(guide).toHaveAttribute('target', '_blank');
+    const label = /Claude.+ChatGPT.*MCP/u;
+    await review.getByRole('button', { name: label }).press('Enter');
+    const setup = page.getByRole('dialog', { name: label });
+    await expect(setup.getByRole('link')).toHaveAttribute('href', '../latex-mcp/');
+    if (await setup.locator('code').count()) await expect(setup.locator('code')).toHaveText(/^https:\/\/[^/]+\/mcp$/u);
+    await expect.poll(() => setup.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.keyboard.press('Escape');
+    await expect(review.locator(':scope > summary')).toBeFocused();
+  });
+}

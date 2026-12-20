@@ -1,3 +1,4 @@
+import { recordToolSuccess } from '../shared/tool-success.js';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeftRight, Braces, Copy, FileUp, Play } from 'lucide-react';
 import { copyText, downloadBlob, fitSuggestedFilename } from '../shared/io.js';
@@ -128,6 +129,7 @@ export default function YamlConverter() {
         stop();
         if (result.output) {
           setOutput(result.output);
+          recordToolSuccess();
           setNotes(result.notices);
         } else setFailure(result);
       };

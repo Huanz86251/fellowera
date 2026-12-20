@@ -5,7 +5,7 @@ import { aiReviewHostColor, authoredReviewClientParts, authoredReviewColor, revi
 import { validHostGrantOrigin } from './taskHostConnection.js';
 
 const reportedName = (t, client) =>
-  t('AI 宿主自报为 {name}（{version}）', 'AI host reported client {name} ({version})', client);
+  t('AI 助手自报为 {name}（{version}）', 'AI assistant reported client {name} ({version})', client);
 const positiveId = value => Number.isSafeInteger(value) && value > 0;
 
 export function AuthoredClientName(authorship) {

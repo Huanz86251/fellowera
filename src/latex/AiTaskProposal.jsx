@@ -191,10 +191,10 @@ function CompilationSharing({ receipt, Actor, focus, busy, checking, pending, ca
     {children}
     {(canShare || pending) && <p className="muted">
       {canShareDiagnostics || pending?.diagnostics
-        ? t('获此任务授权的 AI 宿主和项目成员可以读取你选择共享的诊断。',
-          'AI hosts authorized for this task and project members can read the diagnostics you share.')
-        : t('获此任务授权的 AI 宿主可读取编译结果、云端版本、你的项目成员身份和共享时间。',
-          'An AI host authorized for this task can read the outcome and cloud version, with your project member identity and the time.')}
+        ? t('获此任务授权的 AI 助手和项目成员可以读取你选择共享的诊断。',
+          'AI assistants authorized for this task and project members can read the diagnostics you share.')
+        : t('获此任务授权的 AI 助手可读取编译结果、云端版本、你的项目成员身份和共享时间。',
+          'An AI assistant authorized for this task can read the outcome and cloud version, with your project member identity and the time.')}
     </p>}
     {pending && !busy && <p className="muted">{pending.outcome === 'compiled'
       ? t('待确认的报告记录云端版本 {revision} 编译成功。', 'The pending report records a successful compilation of cloud version {revision}.', pendingVersion)

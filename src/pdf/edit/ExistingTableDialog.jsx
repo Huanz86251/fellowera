@@ -162,7 +162,7 @@ export function ExistingTableDialog({ source, loadFile, page, pages, workbookCod
                 update={update} onFocusCell={(row, col) => setCell([row, col])} />
             </fieldset>
             {grid.cells.some((row) => row.some(({ crossing }) => crossing)) && <p className="table-warning">
-              {t('跨列文字已标出。可重新框选或用「替换原文字」编辑。', 'Text spanning a column guide is marked. Select the area again or use Replace original text.')}</p>}
+              {t('跨列文字已标出。可重新框选或用「编辑文字」编辑。', 'Text spanning a column guide is marked. Select the area again or use Edit text.')}</p>}
           </>}
           {!region && !job.busy && scanned && <p className="muted">{t('没有找到有边框的表格。可在原页框选区域。', 'No bordered table was found. Select the table area on the original page.')}</p>}
           {!region && !job.busy && !scanned && opened && <Button icon={ScanSearch} onClick={() => void scan()}>{t('查找表格', 'Find tables')}</Button>}

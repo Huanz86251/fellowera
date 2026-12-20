@@ -35,7 +35,8 @@ const render = (copy) => {
   const mount = () => createRoot(root).render(<App toolId={root.dataset.tool} initialLocale={locale} initialCopy={copy}
     languageSuggestion={languageSuggestion} />);
   const active = document.activeElement;
-  const menuSelector = 'details.discovery-tool-menu, details.language-picker';
+  const menuSelector = 'details.discovery-tool-menu, details.language-picker, details.home-more-pdf';
+  const expandedPdfTools = root.querySelector('details.home-more-pdf[open]');
   const menu = active?.closest(menuSelector);
   const original = root.querySelector('.discovery-scroll');
   const focusedLink = original?.contains(active) && active.closest('a[href]');
@@ -46,13 +47,15 @@ const render = (copy) => {
   const originalRect = focusedLink && original.getBoundingClientRect();
   const visibleLink = focusedLink && linkRect.top < originalRect.bottom && linkRect.bottom > originalRect.top;
   const scrollTop = original?.scrollTop;
-  if (!focusedLink && !scrollTop && (!menu || !root.contains(menu))) return mount();
+  if (!expandedPdfTools && !focusedLink && !scrollTop && (!menu || !root.contains(menu))) return mount();
   // Keep a reader's position when the static instructions give way to live controls.
   const itemSelector = 'summary, a[href], button';
   const menuIndex = menu && [...root.querySelectorAll(menuSelector)].indexOf(menu);
   const itemIndex = menu && [...menu.querySelectorAll(itemSelector)].indexOf(active);
   const wasOpen = menu?.open;
   flushSync(mount);
+  // The reader may have expanded the PDF directory while the language loaded.
+  if (expandedPdfTools) root.querySelector('details.home-more-pdf')?.setAttribute('open', '');
   const scroll = root.querySelector('.discovery-scroll');
   if (scroll && scrollTop) scroll.scrollTop = scrollTop;
   if (document.activeElement !== document.body) return;
@@ -65,7 +68,7 @@ const render = (copy) => {
     }
   }
   if (!menu) return;
-  // The static and live headers share the same groups and link order.
+  // The static and live menus share the same groups and link order.
   const liveMenu = root.querySelectorAll(menuSelector)[menuIndex];
   if (liveMenu) {
     liveMenu.open = wasOpen;

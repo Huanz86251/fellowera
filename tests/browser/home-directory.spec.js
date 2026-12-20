@@ -8,6 +8,7 @@ const apex = process.env.STRATA_PUBLIC_RELEASE === '1' &&
 const workbench = latexWorkbenchHref('en', undefined, apex ? 'https://fellowera.com/latex/' : './latex/');
 
 async function expectCompleteDirectory(page, language) {
+  await page.locator('.home-more-pdf > summary').press('Enter');
   const links = page.locator('.tool-directory .tool-group').getByRole('link');
   const routes = await links.evaluateAll(anchors => anchors.map(link => link.getAttribute('href'))
     .filter(href => !href.startsWith('#')));
@@ -56,8 +57,8 @@ for (const javaScriptEnabled of [false, true]) {
       await expectCompleteDirectory(page, 'en');
       const quick = page.locator('.home-task-actions').getByRole('link');
       const routes = await quick.evaluateAll(links => links.map(link => link.getAttribute('href')));
-      expect(routes.sort()).toEqual([...['pdf-editor', 'json-viewer', 'jsonl-viewer', 'json-schema-generator',
-        'excel-viewer', 'csv-viewer', 'diagram-editor'].map(id => toolHref(id, 'en')), workbench].sort());
+      expect(routes).toEqual([toolHref('pdf-editor', 'en'), workbench, toolHref('json-viewer', 'en'),
+        toolHref('excel-viewer', 'en'), toolHref('diagram-editor', 'en') + '?tool=diagram&view=projects']);
       await expect(hero.getByRole('link', { name: 'Convert files', exact: true }))
         .toHaveAttribute('href', '#tool-group-converters');
       for (const id of Object.keys(officePages)) {

@@ -1,13 +1,15 @@
+import { searchHelp } from './search-help.js';
 import { officeHref, officePages } from './office-pages.js';
 import { createPortal } from 'react-dom';
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowRightLeft, ArrowUpFromLine, BookOpen, Braces, ChevronDown, ChevronRight, ClipboardPaste, FileSpreadsheet, FileStack, FileText, Images, Layers3, Link2, ListOrdered, LockKeyhole, Search, Workflow } from 'lucide-react';
+import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowRightLeft, ArrowUpFromLine, BookOpen, Braces, ChevronDown, ChevronRight, ClipboardPaste, FileSpreadsheet, FileStack, FileText, Images, Layers3, Link2, ListOrdered, LockKeyhole, Search } from 'lucide-react';
 import { fillMessage, LanguageProvider, useLanguage } from '../shared/locale.jsx';
 import { CompressionPhoneTip } from '../pdf/CompressionAdvice.jsx';
 import { batchCompressionLimits, compressionLimitFromLocation } from '../pdf/compression-target.js';
 import { ocrLanguageNames, ocrLanguages } from '../pdf/ocr-languages.js';
 import { worksheetPdfLimits } from '../spreadsheet/format.js';
 import { batchCompressionTitle, batchFillTitle, batchNumberingTitle, combinePdfTitle, formResponsesTitle, photoPdfTitle } from '../pdf/tool-catalog.js';
+import workbenchLabels from './home-workbench-copy.json' with { type: 'json' };
 import { HomeHero } from './HomeDiscovery.jsx';
 import { WorkspaceHeader } from './WorkspaceHeader.jsx';
 import { Button, sizeLabel } from '../shared/ui.jsx';
@@ -25,6 +27,11 @@ const converterPairs = [
   'csv-to-excel', 'excel-to-csv', 'yaml-json', 'pdf-to-text',
   'pdf-to-png', 'pdf-to-jpg', 'jpg-to-pdf', 'image-converter',
 ];
+const popularPdfTools = [
+  'pdf-editor', 'merge-pdf', 'split-pdf', 'compress-pdf', 'pdf-to-word',
+  'sign-pdf', 'fill-pdf', 'ocr-pdf', 'pdf-to-jpg', 'organize-pdf',
+];
+const sourceConversions = { structured: 'JSON / JSONL → CSV, XLSX', worksheet: 'Excel / CSV → JSON, PDF' };
 const groupIcons = {
   pdf: FileText, structured: Braces, worksheet: FileSpreadsheet, converters: ArrowRightLeft, latex: BookOpen,
   'file-security': LockKeyhole, links: Link2,
@@ -52,23 +59,6 @@ function DirectoryLink({ id, href, title, note, anchorId }) {
     <a id={anchorId} href={href} aria-describedby={noteId}><span>{title}</span><ArrowRight size={14} aria-hidden="true" /></a>
     {note && <p id={noteId} className="tool-conversion-note">{note}</p>}
   </li>;
-}
-
-const homeQuickTools = [
-  ['pdf-editor', FileText], ['json-viewer', Braces], ['jsonl-viewer', Braces],
-  ['excel-viewer', FileSpreadsheet], ['csv-viewer', FileSpreadsheet], ['json-schema-generator', Braces],
-];
-
-export function HomeQuickActions({ locale, copy, latexWorkbench }) {
-  const { t } = useLanguage();
-  const actions = homeQuickTools.map(([id, Icon]) => [toolHref(id, locale.id), id === 'pdf-editor' ?
-    t('PDF 编辑器', 'PDF Editor') : copy.tools[id][0], Icon]);
-  actions.push([toolHref('diagram-editor', locale.id), t('绘制示意图', 'Draw a diagram'), Workflow]);
-  actions.push([latexWorkbenchHref(locale.id, undefined, latexWorkbench), t('打开 LaTeX 工作台', 'Open LaTeX workbench'), BookOpen]);
-  return <ul className="home-task-actions">
-    {actions.map(([href, label, Icon]) => <li key={href}><a href={href}>
-      <Icon size={18} aria-hidden="true" />{label}</a></li>)}
-  </ul>;
 }
 
 export function HomeActions({ picker, open, paste, examples }) {
@@ -125,15 +115,46 @@ export function HomeToolSearch({ locale, copy }) {
       id === 'compress-pdf' && fragment ? fragment : '';
     return searchResultHref(id, locale.id) + hash;
   };
-  const sizeHint = unit === 'B' ? t('请输入正整数字节数。', 'Enter a positive whole number of bytes.') :
-    t('请输入正数，最多三位小数。', 'Enter a positive size with up to three decimal places.');
+  function resultNote(id) {
+    if (id === conversion?.id && conversion.legacy) {
+      return t('请先将 {from} 文件另存为 {to} 格式，再选择新副本。', 'Save the {from} file as {to}, then choose the new copy.',
+        { from: conversion.legacy, to: conversion.legacy + 'X' });
+    }
+    const match = id === conversion?.id ? conversion : conversion?.alternative;
+    if (id === match?.id && match.output) {
+      return exportStep({ ...toolPages[id], exportFormats: [match.output] }, locale, t);
+    }
+    if (id === match?.id && match.modern) return copy.tools[id][1];
+    if (id === 'latex-workbench' && /overleaf/iu.test(input)) return copy.tools['latex-zip-to-pdf'][2];
+    if (['office-to-pdf', 'pdf-to-pdfa', 'yaml-json', 'protect-pdf', 'latex-citations'].includes(id)) {
+      return copy.tools[id][1];
+    }
+  }
+  function noMatches() {
+    const help = searchHelp(unsupported, locale.id, input);
+    if (help) return <>{help.message} <a href={href(help.tool)}>{copy.tools[help.tool][0]}</a></>;
+    if (unsupported === 'invalid-size') return unit === 'B'
+      ? t('请输入正整数字节数。', 'Enter a positive whole number of bytes.')
+      : t('请输入正数，最多三位小数。', 'Enter a positive size with up to three decimal places.');
+    if (unsupported === 'multiple-pdfs') {
+      return <>{t('一份 PDF', 'One PDF')} <a href={href('search-pdf')}>{copy.tools['search-pdf'][0]}</a></>;
+    }
+    if (unsupported === 'legacy-workbook') {
+      const pdf = /pdf|пдф/iu.test(input);
+      const target = pdf ? officeHref('excel-to-pdf', locale.id) : href('excel-to-csv');
+      return <>{t('请先将文件另存为 XLSX 副本，然后重试。', 'Save the file as an XLSX copy in Excel and try again.')}
+        {pdf || /csv/iu.test(input) ? <a href={target}>{copy.tools[pdf ? 'office-to-pdf' : 'excel-to-csv'][0]}</a> : null}</>;
+    }
+    const empty = t('找不到匹配的工具', 'No matching tools');
+    return unsupported === 'unsupported-output' ? <>{empty} · <a href={href('csv-to-excel')}>XLSX</a></> : empty;
+  }
   return <form className="home-tool-search" role="search" onSubmit={(event) => {
     event.preventDefault();
     const [first, second] = results;
     if (!first) return;
     // Two equally good directions need a choice, never a default file picker.
-    if (first.score === second?.score &&
-        [first, second].every(({ id }) => id === 'csv-to-excel' || id === 'excel-to-csv')) {
+    if (conversion?.alternative || (first.score === second?.score &&
+        [first, second].every(({ id }) => id === 'csv-to-excel' || id === 'excel-to-csv'))) {
       event.currentTarget.querySelector('.home-tool-results a')?.focus();
       return;
     }
@@ -161,24 +182,34 @@ export function HomeToolSearch({ locale, copy }) {
     <label className="sr-only" htmlFor={inputId}>{searchLabel}</label>
     <div className="home-tool-search-input"><Search size={19} aria-hidden="true" />
       <input id={inputId} type="search" dir="auto" placeholder={searchLabel} value={input}
-        aria-controls={results.length ? inputId + '-results' : undefined}
-        aria-keyshortcuts={results.length ? 'ArrowDown ArrowUp' : undefined}
+        aria-controls={active ? inputId + '-results' : undefined}
+        aria-keyshortcuts={results.length || unsupported === 'heic' || unsupported === 'translate-pdf' ? 'ArrowDown ArrowUp' : undefined}
         onChange={(event) => setInput(event.target.value)} />
     </div>
     {active && (results.length ? <ul id={inputId + '-results'} className="home-tool-results" aria-label={searchLabel}>
       {results.map(({ id, name }) => <DirectoryLink key={id} id={'result-' + id} href={href(id)}
         title={id === 'office-to-pdf' && locale.id === 'en' ? officePages[conversion?.edition]?.[0] ?? name : name}
-        note={['office-to-pdf', 'pdf-to-pdfa', 'yaml-json'].includes(id) ? copy.tools[id][1] : undefined} />)}
-    </ul> : <p className="home-tool-results" role="status">
-      {unsupported === 'invalid-size' ? sizeHint : unsupported === 'multiple-pdfs'
-        ? <>{t('一份 PDF', 'One PDF')} <a href={href('search-pdf')}>{copy.tools['search-pdf'][0]}</a></>
-        : unsupported === 'legacy-workbook'
-          ? t('请先将文件另存为 XLSX 副本，然后重试。', 'Save the file as an XLSX copy in Excel and try again.')
-          : unsupported === 'unsupported-output'
-            ? <>{t('找不到匹配的工具', 'No matching tools')} · <a href={href('csv-to-excel')}>XLSX</a></>
-            : t('找不到匹配的工具', 'No matching tools')}
-    </p>)}
+        note={resultNote(id)} />)}
+    </ul> : <p id={inputId + '-results'} className="home-tool-results" role="status">{noMatches()}</p>)}
   </form>;
+}
+
+function PdfDirectory({ locale, copy, pdfActions }) {
+  // Guide availability varies by language and should never set the tool order.
+  const others = tools.filter(([id, page]) => page.group === 'pdf' && !popularPdfTools.includes(id));
+  const featured = others.filter(([id]) => copy.directory.featured?.[id]);
+  const remaining = others.filter(([id]) => !copy.directory.featured?.[id]);
+  const link = (id) => <DirectoryLink key={id} id={'home-' + id} href={toolHref(id, locale.id)}
+    title={copy.tools[id][0]} note={copy.directory.featured?.[id]} />;
+  return <>
+    <ul className="home-popular-pdf">{popularPdfTools.map(link)}</ul>
+    {pdfActions}
+    <details className="home-more-pdf">
+      <summary>{workbenchLabels[locale.id].more} <bdi>({new Intl.NumberFormat(locale.tag).format(others.length)})</bdi></summary>
+      {featured.length > 0 && <ul className="home-featured-tools">{featured.map(([id]) => link(id))}</ul>}
+      <ul>{remaining.map(([id]) => link(id))}</ul>
+    </details>
+  </>;
 }
 
 export function ToolDirectory({ locale, copy, pdfActions }) {
@@ -199,15 +230,20 @@ export function ToolDirectory({ locale, copy, pdfActions }) {
       <li key={group}><a href={'#' + toolGroupHeadingId(group)}>{copy.groups[group]}</a></li>)}</ul>
     <div className="tool-directory-groups">{toolGroups.map(([group]) => {
       const Icon = groupIcons[group];
+      const heading = toolGroupHeadingId(group);
+      const title = <h3 id={heading}><Icon size={18} aria-hidden="true" />{copy.groups[group]}</h3>;
+      if (group === 'pdf') return <section className="tool-group" key={group} aria-labelledby={heading}>
+        {title}
+        <PdfDirectory locale={locale} copy={copy} pdfActions={pdfActions} />
+      </section>;
       const converters = group === 'converters';
       const featured = Object.entries(copy.directory.featured ?? {}).filter(([id]) => toolPages[id].group === group);
       const remaining = tools.filter(([id, page]) => (!converters || !converterPairs.includes(id)) &&
         (page.alsoIn === group || (page.group === group && !copy.directory.featured?.[id])));
-      return <section className="tool-group" key={group} aria-labelledby={toolGroupHeadingId(group)}>
-        <h3 id={toolGroupHeadingId(group)}><Icon size={18} aria-hidden="true" />{copy.groups[group]}</h3>
-        {group === 'pdf' && pdfActions}
+      return <section className="tool-group" key={group} aria-labelledby={heading}>
+        {title}
         {converters && <ul className="converter-source-links">{Object.keys(converterStarts).map((source) =>
-          <li key={source}><a href={'#' + converterAnchor(source)}><span>{copy.groups[source]}</span><ArrowDown size={14} aria-hidden="true" /></a></li>,
+          <li key={source}><a href={'#' + converterAnchor(source)}><bdi dir="ltr">{sourceConversions[source]}</bdi><ArrowDown size={14} aria-hidden="true" /></a></li>,
         )}</ul>}
         {converters && <ul className="converter-pairs">
           {converterPairs.map((id) => <DirectoryLink key={id} id={id} href={toolHref(id, locale.id)}
@@ -228,8 +264,9 @@ export function ToolDirectory({ locale, copy, pdfActions }) {
                   formats: choices.format(['SVG', 'PNG', 'PDF', 'PowerPoint (PPTX)']),
                 }) + ' ' + copy.site.privacy : exportStep(page, locale, t) ?? description;
             const anchorId = converters && converterStarts[page.group] === id ? converterAnchor(page.group) : undefined;
-            const linkTitle = converters && page.exportFormats
-              ? <>{title} · {t('导出', 'Export')} <bdi dir="ltr">{page.exportFormats.join(' / ')}</bdi></>
+            const outputs = page.input === 'diagram' ? ['SVG', 'PNG', 'PDF', 'PPTX'] : page.exportFormats;
+            const linkTitle = converters && outputs
+              ? <>{page.input === 'diagram' ? t('绘图工作台', 'Diagram Studio') : title} · {t('导出', 'Export')} <bdi dir="ltr">{outputs.join(' / ')}</bdi></>
               : title;
             return <DirectoryLink key={id} id={id} href={toolHref(id, locale.id)} title={linkTitle} note={note} anchorId={anchorId} />;
           })}
@@ -718,8 +755,7 @@ export function StaticToolEntry({ id, locale, copy, accountEnabled, latexWorkben
             <ToolLanding id={id} locale={locale} copy={copy} latexWorkbench={latexWorkbench} article={article} />
             {(toolPages[id].group === 'latex' || toolPages[id].input === 'diagram') && notice}
           </> : <>
-            <HomeHero copy={copy} search={<PendingHome />} />
-            <HomeQuickActions locale={locale} copy={copy} latexWorkbench={latexWorkbench} />
+            <HomeHero copy={copy} search={<PendingHome />} latexWorkbench={latexWorkbench} />
             <ToolDirectory locale={locale} copy={copy} pdfActions={<div className="home-pdf-space" data-nosnippet=""
               aria-hidden="true" inert style={{ display: 'none' }}><HomePdfActions /></div>} />
             {notice}

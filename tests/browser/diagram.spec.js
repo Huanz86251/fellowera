@@ -1301,7 +1301,8 @@ test('reports a requested SVG when the browser denies a drawing download', async
     await page.locator('.discovery-directory-link').press('Enter');
     await page.locator('.tool-directory-index a[href="#tool-group-converters"]').press('Enter');
     const converters = page.locator('[aria-labelledby="tool-group-converters"]');
-    await converters.getByRole('link', { name: tr('Diagram Studio'), exact: true }).press('Enter');
+    await converters.getByRole('link', { name: tr('Diagram Studio') + ' · ' + tr('Export') + ' SVG / PNG / PDF / PPTX', exact: true }).press('Enter');
+    await page.locator('.tool-landing').getByRole('link', { name: tr('Diagram Studio'), exact: true }).press('Enter');
     await button(page, tr('Swimlane workflow') + ' · ' + tr('Use this example')).press('Enter');
     const hint = button(page, tr('Dismiss gesture hint'));
     if (await hint.isVisible()) await hint.click();

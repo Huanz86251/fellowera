@@ -906,7 +906,7 @@ test('opens the saved worksheet picker from the exact compiled review selection'
   const match = button(passage, 'Task 7 · Thread 1');
   await expect(match).toBeVisible();
   await expect(button(passage, 'Task 7 · Thread 2')).toHaveCount(0);
-  await expect(review.getByRole('textbox', { name: 'Instructions for the AI host' })).toHaveCount(0);
+  await expect(review.getByRole('textbox', { name: 'Instructions for the AI assistant' })).toHaveCount(0);
   await expect(passage.getByRole('heading', { name: 'Selected manuscript passage', exact: true })).toBeFocused();
   expect(browserPosts).toEqual([]);
   await page.keyboard.press('Escape');
@@ -944,7 +944,7 @@ test('shares a single reviewed workbook excerpt for one saved AI task thread', a
     await (await sourceToolbarAction(page, 'review', 'Review comments')).click();
     const review = page.getByRole('dialog', { name: 'Review comments' });
     await button(review, 'AI tasks').click();
-    const instructions = review.getByRole('textbox', { name: 'Instructions for the AI host' });
+    const instructions = review.getByRole('textbox', { name: 'Instructions for the AI assistant' });
     const draft = 'Keep these instructions while I check the workbook.';
     await instructions.fill(draft);
     const opener = button(review.locator('[data-review-task=\"7\"]'), 'Shared manuscript evidence');

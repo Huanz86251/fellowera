@@ -66,6 +66,7 @@ test('the static release isolates only Office pages and restricts worker connect
     assert.ok(headers.includes('/' + route + '\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n'), route);
   }
   assert.ok(headers.includes(officeRoot + '*\n  Cross-Origin-Embedder-Policy: require-corp'));
+  assert.ok(headers.includes('/assets/tagged-pages.worker-*\n  Cross-Origin-Embedder-Policy: require-corp'));
   assert.ok(headers.includes("worker-src 'self'; connect-src blob:\n"));
   assert.doesNotMatch(headers, /'unsafe-eval'/);
 });

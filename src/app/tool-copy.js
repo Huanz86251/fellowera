@@ -1,3 +1,4 @@
+import { searchTask } from './search-tasks.js';
 import { converterIntent } from './converter-intent.js';
 import { siteBrand, publicSiteName as siteName } from '../shared/site-name.js';
 import { compressionTarget } from '../pdf/compression-target.js';
@@ -535,6 +536,7 @@ export function pdfActionSearchTerms(copy, locale) {
     'form-reset': formResetSearchTerms(copy),
     'organize-pages': organizePageSearchTerms(copy),
     'embedded-images': [...embeddedImageSearchTerms(copy, locale)],
+    'merge-pdf': [copy.tools['merge-pdf'][0], ...(copy.searchTerms?.['merge-pdf'] ?? [])],
     'photo-pdf': [copy.tools['jpg-to-pdf'][0], ...(copy.searchTerms?.['jpg-to-pdf'] ?? [])],
   };
   for (const [id, { action, input }] of Object.entries(toolPages)) {
@@ -571,28 +573,10 @@ const fileEntries = new Map([
   ...['csv', 'tsv'].map(name => [name, 'csv-viewer']),
   ...['excel', 'xlsx', 'xlsm'].map(name => [name, 'excel-viewer']),
   ...['jpg', 'jpeg', 'png', 'webp'].map(name => [name, 'image-converter']),
-  ...['svg', 'dxf', 'graphml', 'mermaid', 'mmd', 'graphmlz', 'drawio', 'vsdx'].map(name => [name, 'diagram-editor']),
-  ['docx', 'latex-word-import'], ['pptx', 'office-to-pdf'], ['powerpoint', 'office-to-pdf'], ['office', 'office-to-pdf'],
+  ...['svg', 'dxf', 'graphml', 'mermaid', 'mmd', 'graphmlz', 'drawio', 'vsdx', 'mm', 'xmind'].map(name => [name, 'diagram-editor']),
+  ['docx', 'office-to-pdf'], ['pptx', 'office-to-pdf'], ['powerpoint', 'office-to-pdf'], ['office', 'office-to-pdf'],
   ['yaml', 'yaml-json'], ['yml', 'yaml-json'],
 ]);
-
-// JSON Lines conversion starts in the reader for the source format. Retain
-// the direction before punctuation is removed by normal search tokenisation.
-function jsonLinesConversion(input, query) {
-  if (!/jsonl|ndjson|ldjson/u.test(query.compact) || /↔|⇄|⇆|<->|\//u.test(input)) return;
-  const directed = input.replace(/←|<-/gu, ' from ').replace(/→|->/gu, ' to ');
-  const text = (input === directed ? query.text : prepareToolQuery(directed, toolSearchStopWords).text)
-    .normalize('NFC').replace(/json ?lines|ndjson|ldjson/gu, 'jsonl')
-    .replace(/^(?:convertir|converter|convert|exportar|export|save|turn|konvertieren|تحويل|แปลง) */u, '')
-    .replace(/^(?:an? |the |my |把|将|將)/u, '')
-    .replace(/ file\b/gu, '').replace(/(?: online| converter|に変換|へ変換| 변환)$/u, '');
-  const pair = text.match(/^(jsonl|json|csv|tsv|xlsx|excel) *(to|from|as|into|in|vers|en|para|a|naar|zu|als|sang|ke|إلى|الى|به|转为|轉為|转|轉|から|を|을|를|เป็น) *(jsonl|json|csv|tsv|xlsx|excel)(?:로|으로)?$/u);
-  if (!pair) return;
-  const [, first, direction, second] = pair;
-  const [source, target] = direction === 'from' ? [second, first] : [first, second];
-  if (source === 'jsonl' && ['csv', 'excel', 'xlsx', 'json'].includes(target)) return 'jsonl-viewer';
-  if (target === 'jsonl' && source !== 'jsonl') return fileEntries.get(source);
-}
 
 // The public copy changes when the language changes. Index its static
 // labels once so that typing a letter never rescans every translated alias.
@@ -630,8 +614,10 @@ export function searchPublicToolPages(input, copy, workbenchName = copy.messages
   if (limit?.invalid) return { active: true, results: [], unsupported: 'invalid-size', unit: limit.unit };
   const fileEntry = fileEntries.get(query.text);
   const conversion = converterIntent(input);
+  const task = searchTask(query);
+  if (task === 'heic' || task === 'translate-pdf') return { active: true, results: [], unsupported: task };
   const workbook = query.text === 'xls' ? 'legacy-workbook' : undefined;
-  const requested = limit ? 'compress-pdf' : workbook ?? conversion?.id ?? jsonLinesConversion(input, query) ??
+  const requested = limit ? 'compress-pdf' : workbook ?? task ?? conversion?.id ??
     worksheetConversion(input, query) ?? appendixIntent(query) ??
     pdfExportIntent(query) ?? mergeIntent(query) ?? pageImageIntent(query) ?? revisionIntent(query) ??
     pdfTextIntent(query) ?? pdfSearchIntent(query) ?? pdfPageIntent(query);
@@ -643,19 +629,29 @@ export function searchPublicToolPages(input, copy, workbenchName = copy.messages
   // Exact local aliases take precedence over an inferred task.
   const matches = new Set(aliases.get(query.text));
   if (fileEntry) matches.add(fileEntry);
+  if (query.text === 'docx') matches.add('latex-word-import');
+  if (task) matches.add(task);
+  if (conversion?.alternative) {
+    matches.add(conversion.id);
+    matches.add(conversion.alternative.id);
+  }
   if (single !== query.text && sizeNames.some(term => term.text === single) ||
       /[圧縮]/u.test(query.compact) && sizeNames.some(term => term.compact === query.compact)) matches.add('compress-pdf');
   if (!matches.size && requested) matches.add(requested);
-  // A file extension may be useful both for opening and converting. Keep
-  // the existing viewer/import action first when no target was requested.
+  // Keep both Word conversion and manuscript import for DOCX searches.
+  // The generic Word-to-PDF workflow comes first unless LaTeX was requested.
   if (fileEntry && conversion) matches.add(conversion.id);
+  const firstChoice = fileEntry ?? task ?? (conversion?.alternative ? conversion.id : undefined);
   const results = pages.flatMap(({ id, name, scoreName, exactOnly }) => {
-    if (id === 'batch-compress-pdf' && matches.has('compress-pdf')) return [];
+    // Avoid false substring matches such as "word" in "password" and
+    // "doc" in "document title" when the user asks for Office conversion.
     const score = scoreName(query, matches.has(id), exactOnly);
+    if ((conversion?.id === 'office-to-pdf' || conversion?.modern) && score > 1) return [];
+    if (id === 'batch-compress-pdf' && matches.has('compress-pdf')) return [];
     return score === undefined ? [] : [{ id, name, score }];
-  }).sort((first, second) => Number(second.id === fileEntry) - Number(first.id === fileEntry) ||
+  }).sort((first, second) => Number(second.id === firstChoice) - Number(first.id === firstChoice) ||
     first.score - second.score).slice(0, 8);
-  if (query.text === 'tex' || asksForLatexEditor(query, copy)) {
+  if (task === 'latex-workbench' || query.text === 'tex' || asksForLatexEditor(query, copy)) {
     results.unshift({ id: 'latex-workbench', name: workbenchName, score: 0 });
     results.splice(8);
   }

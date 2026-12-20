@@ -58,7 +58,7 @@ export async function createArchivePdf({ file, reader, dpi = 200, signal = new A
     if (info.total > maxArchivePages) throw archiveError('large');
     const source = preserve && owned ? await vectorSource(file, info.total, signal) : undefined;
     const writer = await archiveWriter(source);
-    const summary = { vector: 0, image: 0, recognized: 0 };
+    const summary = { vector: 0, image: 0, recognized: 0, imageOnly: [] };
 
     for (let done = 0; done < info.total; done++) {
       signal.throwIfAborted();
@@ -88,6 +88,7 @@ export async function createArchivePdf({ file, reader, dpi = 200, signal = new A
           }
         };
         if (await renderPage(page, writer, geometry, signal, jpeg, language ? recognize : undefined)) summary.recognized++;
+        else summary.imageOnly.push(done + 1);
         summary.image++;
       } finally { page.cleanup(); }
     }

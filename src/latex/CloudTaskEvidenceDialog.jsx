@@ -372,7 +372,7 @@ export function CloudTaskEvidenceDialog({ projectId, task, owner, checkpoint, sa
   const title = t('共享的稿件证据', 'Shared manuscript evidence');
   const taskLabel = t('任务 {number}', 'Task {number}', { number: formatNumber(task.id) });
   const heading = confirmedRows && records ? title + ' · ' + taskLabel : title;
-  const audience = t('项目成员和此任务授权的 AI 宿主可以查看已共享的证据。', 'Project members and this task’s authorized AI host can view shared evidence.');
+  const audience = t('项目成员和此任务授权的 AI 助手可以查看已共享的证据。', 'Project members and this task’s authorized AI assistant can view shared evidence.');
   const savedWorksheet = canManageSavedExcerpts && !savedReview && <CloudSavedWorksheetEvidence projectId={projectId} task={task} owner={owner}
     checkpoint={checkpoint} mayShare={mayShare} revision={revision} doc={doc} readSavedBinary={readSavedBinary}
     Actor={Actor} checkSession={checkSession} onHasShared={setHasSharedWorksheet} worksheetHandoff={worksheetHandoff}

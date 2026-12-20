@@ -200,9 +200,9 @@ test('explains both text replacement scopes while keeping the search order', asy
   const input = search(dialog);
   await input.fill('replace text');
   await expect(dialog.getByRole('option')).toHaveCount(2);
-  await expect(option(dialog, 'Replace original text')).toHaveAccessibleDescription('Preview a change to selected original text');
+  await expect(option(dialog, 'Edit text')).toHaveAccessibleDescription('Preview a change to selected original text');
   await expect(option(dialog, 'Find and replace across pages')).toHaveAccessibleDescription('Choose and preview matches across pages');
-  await expect(option(dialog, 'Replace original text')).toHaveAttribute('aria-selected', 'true');
+  await expect(option(dialog, 'Edit text')).toHaveAttribute('aria-selected', 'true');
   await input.press('ArrowDown');
   await expect(option(dialog, 'Find and replace across pages')).toHaveAttribute('aria-selected', 'true');
   await input.press('Enter');
@@ -245,7 +245,7 @@ test.describe('touch tool search', () => {
     await search(dialog).fill('استبدال');
     await expect(dialog).toHaveAttribute('dir', 'rtl');
     for (const [name, detail] of [
-      ['Replace original text', 'Preview a change to selected original text'],
+      ['Edit text', 'Preview a change to selected original text'],
       ['Find and replace across pages', 'Choose and preview matches across pages'],
     ]) {
       const row = option(dialog, messages[name]);

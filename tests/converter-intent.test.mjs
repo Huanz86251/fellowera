@@ -60,9 +60,12 @@ test('natural conversion searches select the right Office guide, archive tool an
   }
 });
 
-test('keeps the original input tool first and offers conversions without changing direction', () => {
+test('prioritises Word to PDF for DOCX, preserves workbook viewers and respects conversion direction', () => {
   const copy = baseToolCopy('en');
-  for (const [query, first] of [['.docx', 'latex-word-import'], ['.xlsx', 'excel-viewer'], ['Excel', 'excel-viewer']]) {
+  const docx = searchPublicToolPages('.docx', copy);
+  assert.deepEqual(docx.results.map(item => item.id), ['office-to-pdf', 'latex-word-import']);
+  assert.equal(docx.conversion.edition, 'word-to-pdf');
+  for (const [query, first] of [['.xlsx', 'excel-viewer'], ['Excel', 'excel-viewer']]) {
     const result = searchPublicToolPages(query, copy);
     assert.equal(result.results[0]?.id, first, query);
     assert.ok(result.results.slice(1).some(item => item.id === 'office-to-pdf'), query);

@@ -25,6 +25,7 @@ import { WorksheetEvidenceCapsule } from './WorksheetEvidenceCapsule.jsx';
 import { CloudPassageEvidenceCapsule, useCloudPassageEvidence } from './CloudPassageEvidence.jsx';
 import { holdCloudReviewSelection } from './reviewSelection.js';
 import { useWorksheetPageEvidence } from './useWorksheetPageEvidence.js';
+import { AssistantReview, assistantReviewCopy, McpGuideLink } from './AssistantReview.jsx';
 import { AssetDialog } from './AssetDialog.jsx';
 import { NativeTableDialog } from './NativeTableDialog.jsx';
 import { nativeTable, nativeTableAtPrinted, nativeTableCell } from './nativeTables.js';
@@ -197,7 +198,7 @@ function CloudHistoryEntry(props) {
   </Dialog>;
 }
 
-function ProjectSharing({ room, doc, title, draftSlot, copySlot, localDraftId, dismiss, openCloudCopy, openAccountProjects, importedReviewData }) {
+function ProjectSharing({ room, initialApps, doc, title, draftSlot, copySlot, localDraftId, dismiss, openCloudCopy, openAccountProjects, importedReviewData }) {
   const { t } = useLanguage();
   const [View, setView] = useState(null);
   const [attempt, setAttempt] = useState(0);
@@ -209,7 +210,7 @@ function ProjectSharing({ room, doc, title, draftSlot, copySlot, localDraftId, d
     }, () => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
   }, [attempt, room]);
-  return View ? <View room={room} doc={doc} title={title} draftSlot={draftSlot} copySlot={copySlot} localDraftId={localDraftId} dismiss={dismiss}
+  return View ? <View room={room} initialApps={initialApps} doc={doc} title={title} draftSlot={draftSlot} copySlot={copySlot} localDraftId={localDraftId} dismiss={dismiss}
     openCloudCopy={openCloudCopy} openAccountProjects={openAccountProjects} importedReviewData={importedReviewData} /> :
     <Dialog title={t('分享项目', 'Share project')} dismiss={dismiss}>
       {failed ? <>
@@ -414,7 +415,7 @@ function dismissToolMenusOnEscape(event) {
   menu.querySelector('summary')?.focus({ preventScroll: true });
 }
 
-export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoom, onSignedOut, onProjects, onNewProject, onImport, onChooseProjectFile, onImportFolder, openCopy, onJoinRoom, returned, readReturn,
+export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoom, onSignedOut, onProjects, onNewProject, onImport, onChooseProjectFile, onImportOverleaf, onImportFolder, openCopy, onJoinRoom, returned, readReturn,
   report, reportRoomRecoveryFailure, notice, guestDraftNotice, onRejoinRoom, roomRejoinNotice, onLanguage, openingProject, importActivity, accountCatalogOpen, accountRecoveryReadOnly, accountRoomResume,
   onOpenRoomAccountProjects, onOpenCloudCopy, shareDraft,
   editorTourPreference, editorTourBlocked, openEditorGuide, theme }) {
@@ -461,6 +462,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
   const layout = focusedDesk ? 'split' : sourceCollapsed ? 'pdf' : layoutView;
   const sideRailsHidden = !narrow && (focusedDesk || layoutView === 'source' || layoutView === 'pdf');
   const layoutCopy = useWorkbenchLayoutCopy();
+  const assistantCopy = assistantReviewCopy(locale);
   const [view, setView] = useViewPreferences();
   const editorZoom = sourceZoom(view);
   const requestedSourceZoom = useRef(editorZoom.percent);
@@ -1376,7 +1378,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
     const sourceVisible = narrow ? tab === 'source' : layout !== 'pdf';
     const range = sourceVisible ? editor.current?.selectionRange({ nonempty: true }) : null;
     revealReviewDock({ anchor: holdReviewSelection(range), returnTab: tab === 'review' ? reviewDock?.returnTab ?? 'source' : tab,
-      modeRequest: threadId ? { mode: 'cloud', threadId } : null,
+      modeRequest: threadId ? { mode: 'cloud', threadId } : mode === 'tasks' ? { mode: 'tasks' } : null,
       focusMcp: mode === 'mcp' ? {} : null, focusPending: mode === 'pending' ? {} : null });
     if (usesSinglePane()) setTab('review');
     if (mode !== 'thread') focusReviewHeading();
@@ -4417,6 +4419,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       get 'source-zoom-reset'() { return sourceZoomCommand(0); },
       'open-project': { run: onProjects },
       'open-project-file': { run: onChooseProjectFile },
+      overleaf: { run: onImportOverleaf },
       'insert-asset': { run: () => assetUpload.current?.click(), reason: noProject },
       'go-to-line': { run: () => editor.current?.goToLine(), reason: noSource || !sourceShown, focusesSource: true },
       'source-find': { run: () => editor.current?.search(), reason: noProject || !activeText || !sourceShown, focusesSource: true },
@@ -4455,6 +4458,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       share: { run: () => setModal({ type: 'share' }), reason: !room && noProject },
       review: { run: openReview, reason: !accountRoom && !comments.size && noProject },
       get 'add-comment'() { return sourceCommentCommand(); },
+      'assistant-review': { displayLabel: assistantCopy.review, run: () => setModal({ type: 'assistant-review' }) },
       mcp: cloudReviewAvailable ? { run: () => openReview('mcp') } : undefined,
       submission: { run: () => setModal({ type: 'submission' }), reason: noProject },
       'compiler-settings': { run: () => setModal({ type: 'settings' }) },
@@ -4707,6 +4711,11 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
               <ListPlus size={16} />{t('新建项目', 'New project')}</button>
             <button type="button" onClick={event => runWorkbenchMenuAction(event, onChooseProjectFile)}>
               <FolderOpen size={16} />{t('打开 ZIP / .tex', 'Open ZIP / .tex')}</button>
+            <button type="button" aria-haspopup="dialog" onClick={event => runWorkbenchMenuAction(event, onImportOverleaf)}>
+              <FileArchive size={16} />{t('从 Overleaf 导入', 'Import from Overleaf')}</button>
+            <button type="button" aria-haspopup="dialog" disabled={!projectAvailable} onClick={event => runWorkbenchMenuAction(event, () =>
+              openWordManuscript(undefined, false, active, focusExportMenu))}>
+              <FileText size={16} />{t('导入 Word 稿件', 'Import Word manuscript')}</button>
             {reviewFolder && <button type="button" aria-label={treeLabels.compareLocalFolder} aria-description={treeLabels.compareLocalFolderHelp}
               aria-haspopup="dialog" onClick={event => runWorkbenchMenuAction(event, reviewFolder)}>
               <FolderSync size={16} /><span className="latex-folder-compare">{treeLabels.compareLocalFolder}
@@ -4813,6 +4822,10 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
               revealPane('source');
               openStatusDialog('manuscript', launcher);
             })}>{manuscriptCheckLabel}</button>
+            <hr />
+            <button type="button" aria-haspopup="dialog" onClick={event => runWorkbenchMenuAction(event, () => setModal({ type: 'assistant-review' }))}>
+              <Plug size={16} aria-hidden="true" />{assistantCopy.review}</button>
+            <McpGuideLink onClick={closeMenu} />
             {reviewQueue.count > 0 && <button type="button" onClick={event => runWorkbenchMenuAction(event, () => openReview('pending'))}>
               {t('待我决定 · {count}', 'Awaiting my decision · {count}', { count: formatNumber(reviewQueue.count) })}</button>}
           </WorkbenchMenu>
@@ -5534,8 +5547,12 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
         dismiss={() => { closeModal(); focusFileActions(); }} />}
     {modal?.type === 'review' && <Review doc={doc} selection={selection} commentAnchor={modal.commentAnchor}
       author={name} select={selected} dismiss={closeModal} />}
+    {modal?.type === 'assistant-review' && <AssistantReview dismiss={closeModal}
+      createCopy={!accountRoom && canShareProject && !openingProject && project.main ? () => setModal({ type: 'project-sharing' }) : undefined}
+      manageApps={accountRoom && canShareProject && !openingProject ? () => setModal({ type: 'project-sharing', initialApps: true }) : undefined}
+      reviewTasks={cloudReviewAvailable ? () => { closeModal(); openReview('tasks'); } : undefined} />}
     {canShareProject && modal?.type === 'project-sharing' &&
-      <ProjectSharing key={accountRoom?.project.id ?? id} room={accountRoom} doc={doc} title={projectTitle} draftSlot={shareDraft}
+      <ProjectSharing key={accountRoom?.project.id ?? id} room={accountRoom} initialApps={modal.initialApps} doc={doc} title={projectTitle} draftSlot={shareDraft}
         copySlot={cloudShareCopy} localDraftId={session.persistent ? id : undefined}
         dismiss={closeModal} openCloudCopy={onOpenCloudCopy} openAccountProjects={onOpenRoomAccountProjects}
         importedReviewData={Boolean(publicationNotes.length || session.reviewEvidenceUnavailable || publicationDraft.pending())} />}

@@ -41,7 +41,7 @@ const supportedLocales = new Map(webLocales.filter(locale => Object.hasOwn(copy,
 const english = supportedLocales.get('en');
 const webTerms = {
   chooseLanguage: 'Apply', signIn: 'Sign in', google: 'Sign in with Google', project: 'Project', openProject: 'Open',
-  back: 'Back', connect: 'Connect an AI host', revoke: 'Revoke AI host access', more: 'More', openWorkbench: 'Open LaTeX workbench',
+  back: 'Back', connect: 'Connect an AI assistant', revoke: 'Revoke AI assistant access', more: 'More', openWorkbench: 'Open LaTeX workbench',
   owner: 'Owner', editor: 'Editor', viewer: 'Viewer',
 };
 const sharedCopy = new Map();

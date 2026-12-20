@@ -7,7 +7,19 @@ import { Status, issueText } from './PdfConverterShared.jsx';
 import { Button, IconButton, Segmented, sizeLabel, useBlobUrl } from '../shared/ui.jsx';
 import { downloadBlob, fitSuggestedFilename, withCleanFilename } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
+import { recordToolSuccess } from '../shared/tool-success.js';
 import './archive-converter.css';
+
+function pageRanges(pages, formatNumber) {
+  const ranges = [];
+  for (let start = 0; start < pages.length; start++) {
+    const first = pages[start];
+    while (pages[start + 1] === pages[start] + 1) start++;
+    const last = pages[start];
+    ranges.push(first === last ? formatNumber(first) : formatNumber(first) + '–' + formatNumber(last));
+  }
+  return ranges.join(', ');
+}
 
 export default function ArchiveConverter() {
   const { t, locale, formatNumber } = useLanguage();
@@ -16,6 +28,7 @@ export default function ArchiveConverter() {
   const [ocr, setOcr] = useState(false);
   const [language, setLanguage] = useState(() => defaultOcrLanguage(locale));
   const [summary, setSummary] = useState(null);
+  const options = useRef();
   const picker = useRef();
   const operation = useRef();
   const [file, setFile] = useState(null);
@@ -54,6 +67,12 @@ export default function ArchiveConverter() {
     else event.dataTransfer.dropEffect = 'copy';
   }
 
+  function enableOcr() {
+    reset();
+    setOcr(true);
+    requestAnimationFrame(() => options.current?.querySelector('select')?.focus());
+  }
+
   async function convert() {
     if (operation.current || !file) return;
     reset();
@@ -72,7 +91,10 @@ export default function ArchiveConverter() {
         progress: state => report({ phase: 'render', ...state }),
         onSummary: counts => { if (!signal.aborted) setSummary(counts); },
       });
-      if (!signal.aborted) setOutput(blob);
+      if (!signal.aborted) {
+        setOutput(blob);
+        recordToolSuccess();
+      }
     } catch (error) {
       if (!signal.aborted) setIssue(loaded ? error.code || 'unsupported' : 'load');
     } finally {
@@ -98,7 +120,7 @@ export default function ArchiveConverter() {
         <bdi dir="ltr">PDF</bdi>
       </>}
     </div>
-    <div className="archive-options">
+    <div className="archive-options" ref={options}>
       <label><input type="checkbox" checked={preserve} onChange={event => { reset(); setPreserve(event.target.checked); }} />
         {t('在兼容页面保留文字和矢量图形', 'Keep text and vectors on compatible pages')}</label>
       <label><input type="checkbox" checked={jpeg} onChange={event => { reset(); setJpeg(event.target.checked); }} />
@@ -112,7 +134,7 @@ export default function ArchiveConverter() {
       <Segmented label={t('分辨率', 'Resolution')} value={dpi} items={[150, 200, 300].map(id => ({ id, label: id + ' dpi' }))}
         onChange={value => { if (value !== dpi) { reset(); setDpi(value); } }} />
     </div>
-    <p className="pdf-converter-note">{t('请保留原件，副本不保留书签、链接、表单、附件和数字签名。',
+    <p className="pdf-converter-note">{t('请保留原件，以便访问书签、链接、表单、附件和数字签名。',
       'Keep the original for bookmarks, links, forms, attachments and digital signatures.')}</p>
     {issue && <p className="pdf-converter-issue" role="alert">{issue === 'ocr' ?
       t('OCR 未完成，请检查页面或重试。', 'OCR did not finish. Review the page or try again.') :
@@ -140,5 +162,11 @@ export default function ArchiveConverter() {
       'Pages with original text {vector} · Images {image} · OCR {ocr}', {
         vector: formatNumber(summary.vector), image: formatNumber(summary.image), ocr: formatNumber(summary.recognized),
       })}</p>}
+    {output && summary?.imageOnly.length > 0 && <div className="archive-image-only" aria-live="polite">
+      <strong>{t('无法搜索文字的页面', 'Pages without searchable text')} · <bdi dir="ltr">{pageRanges(summary.imageOnly, formatNumber)}</bdi></strong>
+      {ocr ? <span>{t('OCR 在这些页面上未识别出文字。请检查语言或尝试提高分辨率。',
+        'OCR found no text on these pages. Check the language or try a higher resolution.')}</span> :
+        <Button onClick={enableOcr}>{t('为这些页面设置 OCR', 'Set up OCR for these pages')}</Button>}
+    </div>}
   </section>;
 }

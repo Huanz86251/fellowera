@@ -580,12 +580,12 @@ test('keeps all selection actions reachable in Chinese at 320 CSS pixels', async
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
-test('uses the existing word when Replace original text opens and keeps a pending draft separate', async ({ page }) => {
+test('uses the existing word when Edit text opens and keeps a pending draft separate', async ({ page }) => {
   await open(page, await editablePdf());
   const sheet = paper(page);
   const start = await sheet.boundingBox();
   const word = () => page.mouse.click(start.x + start.width * 39 / 320, start.y + start.height * 32 / 440);
-  const replace = button(page, 'Replace original text');
+  const replace = button(page, 'Edit text');
   const input = page.getByRole('textbox', { name: 'Replacement text', exact: true });
   await word();
   await expect(page.locator('.edit-quick-mark')).toBeVisible();
@@ -681,7 +681,7 @@ test('marks the first word clicked on an adjacent page and saves the native text
 
 test('selects an original line on a neighboring page with one click and clears it on tool change', async ({ page }) => {
   await open(page, await timetable(3));
-  await button(page, 'Replace original text').click();
+  await button(page, 'Edit text').click();
   const { x, y } = await exposeNextPage(page);
   await page.mouse.click(x, y);
   await expect(page.getByRole('textbox', { name: 'Replacement text', exact: true })).toHaveValue('Ferry service 2');
@@ -712,7 +712,7 @@ test('keeps a small adjacent preview during decode and cancels a pending selecti
   await expect(preview).toBeInViewport();
   expect(await preview.evaluate((image) => image.naturalWidth * image.naturalHeight)).toBeLessThanOrEqual(384 * 512);
   await expect(page.locator('.edit-quick-mark')).toHaveCount(0);
-  await button(page, 'Replace original text').click();
+  await button(page, 'Edit text').click();
   await page.evaluate(() => window.releaseAdjacentPage());
   await expect(paper(page).locator('img')).toHaveAttribute('alt', 'Preview of page 2');
   await expect(page.getByLabel('Find original text')).toBeVisible();
@@ -846,7 +846,7 @@ test('moves between Chinese matches using both page buttons at 320 CSS pixels', 
 
 test('finds changed native text through the tool finder and drops outdated results on undo', async ({ page }) => {
   await open(page, await editablePdf());
-  await button(page, 'Replace original text').click();
+  await button(page, 'Edit text').click();
   await page.getByLabel('Find original text').fill('Original project label');
   await button(page.locator('.edit-inspector'), 'Find').click();
   await button(page, 'Page 1 · Original project label').click();
@@ -910,7 +910,7 @@ test('keeps isolated Chinese neighbours in place after shortening and editing th
     ['北林', '松', /<6eaa> <677e> -3000 <821f>/iu],
   ]) {
     await open(page, bytes);
-    await button(page, 'Replace original text').click();
+    await button(page, 'Edit text').click();
     await page.getByLabel('Find original text').fill(find);
     await button(page.locator('.edit-inspector'), 'Find').click();
     await button(page, 'Page 1 · ' + find).click();
@@ -930,7 +930,7 @@ test('keeps isolated Chinese neighbours in place after shortening and editing th
 
 test('exports a Chinese replacement between the original prefix and suffix', async ({ page }, proof) => {
   await open(page, await cjkPdf());
-  await button(page, 'Replace original text').click();
+  await button(page, 'Edit text').click();
   await page.getByLabel('Find original text').fill('红叶');
   await button(page.locator('.edit-inspector'), 'Find').click();
   await button(page, 'Page 1 · 红叶').click();
@@ -1371,7 +1371,7 @@ test('keeps desktop text in place and preserves three tabbed form drafts across 
   });
   const quick = await tools(page);
   await page.screenshot({ path: proof.outputPath('first-view.png') });
-  for (const label of ['Replace original text', 'Add text', 'Organize pages', 'Forms']) {
+  for (const label of ['Edit text', 'Add text', 'Organize pages', 'Forms']) {
     await button(page, label).click();
     await expect(paper(page)).toBeVisible();
     expect(await tools(page)).toEqual(quick);
@@ -1617,7 +1617,7 @@ test('keeps the page and tool strip reachable at phone widths in English and Chi
     await open(page, await editablePdf(), lang);
     const stage = page.locator('.edit-stage');
     expect((await stage.boundingBox()).height).toBeGreaterThan(487);
-    await button(page, lang === 'zh' ? '改原文' : 'Replace original text').click();
+    await button(page, lang === 'zh' ? '编辑文字' : 'Edit text').click();
     await expect(page.locator('.edit-inspector:visible')).toHaveCount(1);
     expect((await stage.boundingBox()).height).toBeGreaterThan(285);
     await page.screenshot({ path: proof.outputPath('phone-' + lang + '.png') });
@@ -1730,7 +1730,7 @@ test('starts the runtime with the editor code and lends the original reader to o
   expect(downloads).toHaveLength(1);
   const trace = () => page.evaluate(() => window.processorTrace);
   const findText = async () => {
-    await button(page, 'Replace original text').click();
+    await button(page, 'Edit text').click();
     await page.getByLabel('Find original text').fill('Original project label');
     await button(page.locator('.edit-inspector'), 'Find').click();
     await button(page, 'Page 1 · Original project label').click();

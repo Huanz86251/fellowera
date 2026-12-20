@@ -425,7 +425,19 @@ dialog.latex-editor-guide.wide { width: min(60rem, calc(100% - 20px)); overflow:
   max-inline-size: min(19rem, calc(100vw - 16px));
   max-block-size: min(26rem, 62vh);
 }
-.latex-workbench-menu .latex-menu-pop button { text-align: start; overflow-wrap: anywhere; }
+.latex-workbench-menu .latex-menu-pop :is(button, .latex-mcp-guide) { text-align: start; overflow-wrap: anywhere; }
+.latex-workbench-menu .latex-menu-pop svg { flex: none; }
+.latex-mcp-guide { display: inline-flex; gap: 8px; align-items: center; }
+.latex-mcp-guide svg { flex: none; }
+.latex-assistant-review .latex-mcp-guide { margin-block-start: 1em; }
+.latex-assistant-review .dialog-heading .icon-button { flex: none; }
+.latex-assistant-review .latex-inline-actions { flex-wrap: wrap; }
+.latex-assistant-review code { max-inline-size: 100%; overflow-wrap: anywhere; user-select: all; }
+.latex-assistant-review .button + p { margin-block-start: 1em; }
+@media (max-width: 640px), (pointer: coarse) {
+  .latex-assistant-review :is(.button, .icon-button), .latex-workbench-menu .latex-menu-pop :is(button, .latex-mcp-guide) { min-height: 44px; }
+  .latex-assistant-review .dialog-heading .icon-button { width: 44px; }
+}
 .latex-workbench-menu hr { margin: 3px; border: 0; border-block-start: 1px solid var(--border); }
 .latex-layout-options, .latex-layout-actions { display: grid; gap: 2px; }
 .latex-layout-entry .latex-menu-pop button { text-align: start; overflow-wrap: anywhere; }
@@ -837,7 +849,7 @@ body[data-latex-pane-dragging] { user-select: none; }
   max-height: 250px;
   overflow: auto;
 }
-.latex-menu-pop button {
+.latex-menu-pop :is(button, .latex-mcp-guide) {
   min-height: 32px;
   padding: 6px 8px;
   display: flex;
@@ -849,7 +861,7 @@ body[data-latex-pane-dragging] { user-select: none; }
   border-radius: 5px;
   white-space: normal;
 }
-.latex-menu-pop button:not(:disabled):hover { background: var(--hover); }
+.latex-menu-pop :is(button:not(:disabled), .latex-mcp-guide):hover { background: var(--hover); }
 .latex-language-menu > .latex-menu-pop { inset-inline: auto 0; }
 .latex-language-menu .latex-menu-pop button { min-height: 44px; text-align: start; }
 .latex-language-menu button[aria-current] { color: var(--accent); background: var(--panel); }

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { vectorSource } from '../src/pdf/archive/vector.js';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { PDFDocument, PDFName } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
 import { archiveGeometry, archiveWriter } from '../src/pdf/archive/archive-file.js';
 import { readRaster } from '../src/pdf/stream-predictors.js';
 
@@ -134,7 +134,10 @@ test('falls back for annotations, external font dependencies, optional layers an
   const source = await vectorSource(new Blob([bytes]), 1, signal);
   const page = source.getPage(0);
   const writer = await archiveWriter(source);
-  for (const name of ['Annots', 'Group', 'UserUnit', 'AA']) {
+  page.node.set(key('Annots'), source.context.obj([{ Subtype: 'Highlight' }]));
+  assert.equal(writer.appendVector(0, page.getSize()), false);
+  page.node.delete(key('Annots'));
+  for (const name of ['Group', 'UserUnit', 'AA']) {
     page.node.set(key(name), source.context.obj([]));
     assert.equal(writer.appendVector(0, page.getSize()), false);
     page.node.delete(key(name));
@@ -152,4 +155,69 @@ test('falls back for annotations, external font dependencies, optional layers an
   assert.equal(await vectorSource(new Blob([bytes]), 2, signal), undefined);
   assert.equal(await vectorSource({ size: 40 * 1024 * 1024 }, 1, signal), undefined);
   await assert.rejects(vectorSource(new Blob([bytes]), 1, AbortSignal.abort()), { name: 'AbortError' });
+});
+
+test('keeps T1 glyph runs and escaped LibreOffice tags but rejects malformed encodings and optional layers', async () => {
+  const bytes = await readFile(new URL('../public/latex/sample.pdf', import.meta.url));
+  const source = await vectorSource(new Blob([bytes]), 1, signal);
+  const { context } = source;
+  const page = source.getPage(0);
+  const fonts = page.node.Resources().lookup(key('Font'));
+  const name = fonts.keys()[0];
+  const font = fonts.lookup(name);
+  const tag = value => page.node.set(key('Contents'), context.register(context.flateStream(
+    '/' + value + '<</MCID 0>>BDC BT ' + name + ' 10 Tf (SAMPLE) Tj ET EMC')));
+  const writer = await archiveWriter(source);
+  tag('Preformatted#20Text');
+  for (const differences of [[255, 'A', 'B'], ['A'], [65], [65, 66, 'A'], [-1, 'A'], [65, {}]]) {
+    font.set(key('Encoding'), context.obj({ Type: 'Encoding', Differences: differences }));
+    assert.equal(writer.appendVector(0, page.getSize()), false);
+  }
+  const encoding = context.obj({ Type: 'Encoding', Differences: [65, 'A', 'B', 233, 'eacute'] });
+  font.set(key('Encoding'), context.register(encoding));
+  for (const value of ['OC', 'O#43', '#4F#43', 'Unterminated#2']) {
+    tag(value);
+    assert.equal(writer.appendVector(0, page.getSize()), false);
+  }
+  tag('Preformatted#20Text');
+  page.node.set(key('Annots'), context.obj([]));
+  assert.equal(writer.appendVector(0, page.getSize()), true);
+  const pdf = await PDFDocument.load(await (await writer.finish(signal)).arrayBuffer());
+  const copy = pdf.getPage(0).node.Resources().lookup(key('Font')).lookup(name);
+  assert.equal(String(copy.lookup(key('Encoding'))), String(encoding));
+});
+
+test('rebuilds printable web and hyperref links to the new pages without importing source actions', async () => {
+  const bytes = await readFile(new URL('../public/latex/sample.pdf', import.meta.url));
+  const source = await vectorSource(new Blob([bytes]), 1, signal);
+  const { context, catalog } = source;
+  const page = source.getPage(0), next = source.addPage([300, 360]);
+  const label = PDFString.of('section.2');
+  catalog.set(key('Names'), context.obj({ Dests: { Names: [label, { D: [next.ref, 'XYZ', 20, 260, null] }] } }));
+  catalog.set(key('OpenAction'), context.obj({ S: 'GoTo', D: label }));
+  const web = { S: 'URI', URI: PDFString.of('https://example.org/path?x=1') };
+  const local = { S: 'GoTo', D: label };
+  const link = { Type: 'Annot', Subtype: 'Link', Rect: [10, 20, 90, 30], C: [0, 1, 1], Border: [0, 0, 1] };
+  const writer = await archiveWriter(source);
+  for (const extra of [
+    { A: { S: 'Launch' } }, { A: { ...web, Next: local } }, { A: { S: 'URI', URI: PDFString.of('file:///tmp/x') } },
+    { A: local, AP: {} }, { A: local, F: 2 }, { A: local, AA: {} }, { A: local, Rect: [0, 0] },
+    { Dest: PDFString.of('missing') }, { Dest: [next.ref, 'XYZ', 42] },
+  ]) {
+    page.node.set(key('Annots'), context.obj([{ ...link, ...extra }]));
+    assert.equal(writer.appendVector(0, page.getSize()), false);
+  }
+  page.node.set(key('Annots'), context.obj([{ ...link, A: web }, { ...link, A: local }]));
+  assert.equal(writer.appendVector(0, page.getSize()), true);
+  await writer.append(sample(10, 12).canvas, next.getSize(), signal);
+  const pdf = await PDFDocument.load(await (await writer.finish(signal)).arrayBuffer());
+  const annotations = pdf.getPage(0).node.Annots();
+  assert.equal(annotations.size(), 2);
+  assert.equal(annotations.lookup(0).get(key('F')).asNumber(), 4);
+  assert.equal(annotations.lookup(0).lookup(key('A')).get(key('URI')).decodeText(), web.URI.decodeText());
+  const destination = annotations.lookup(1).lookup(key('Dest'));
+  assert.equal(destination.get(0), pdf.getPage(1).ref);
+  assert.equal(String(destination), '[ ' + pdf.getPage(1).ref + ' /XYZ 20 260 null ]');
+  assert.equal(pdf.catalog.has(key('OpenAction')), false);
+  assert.equal(pdf.catalog.has(key('Names')), false);
 });

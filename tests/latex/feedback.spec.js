@@ -96,6 +96,10 @@ test('quick rating leaves LaTeX unchanged and accepts a later comment through He
   const source = page.locator('.latex-source .cm-content');
   await expect(source).toBeVisible();
   const before = await source.textContent();
+  await page.evaluate(() => {
+    sessionStorage.setItem('fellowera.feedback.completed', '1');
+    document.dispatchEvent(new Event('fellowera:tool-completed'));
+  });
   await launcher.focus();
   const invitation = page.locator('.feedback-invite');
   await expect(invitation).toHaveCount(0);
@@ -106,7 +110,7 @@ test('quick rating leaves LaTeX unchanged and accepts a later comment through He
   await expect(invitation.locator('.feedback-close, .feedback-send, textarea, input')).toHaveCount(0);
   expect(submissions).toEqual([]);
   await invitation.locator('.feedback-pick').nth(3).click();
-  await expect(invitation.getByRole('status')).toBeVisible();
+  await expect(invitation.getByRole('status')).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   const vote = { locale: 'en', tool: 'latex-editor', rating: 4, message: '', shareRating: true, quick: true };
   expect(submissions.map(request => request.body)).toEqual([vote]);

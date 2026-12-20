@@ -366,10 +366,10 @@ function ProposalPreparedEvidence({ task, proposal, previewTaskRead, verifiedRea
   return <section className="latex-cloud-proposal-evidence" aria-labelledby={heading}>
     <h3 id={heading}>{label}</h3>
     <p className="latex-cloud-source-read-note">{recorded
-      ? t('提交提案时保存了任务中与提案基准版本对应的最新读取记录。任务授权范围内的任何宿主都可能进行了这些读取。',
-        'The task’s latest reads for the proposal’s base version were saved at submission. Any host authorized for this task may have made those reads.')
-      : t('这些任务回执对应提案的基准版本，在提案提交时或此前已记录。任务授权范围内的任何宿主都可能进行了这些读取。',
-        'These task receipts match the proposal’s base version and were recorded by submission. Any host authorized for this task may have made those reads.')}</p>
+      ? t('提交提案时保存了任务中与提案基准版本对应的最新读取记录。任务授权范围内的任何 AI 助手都可能进行了这些读取。',
+        'The task’s latest reads for the proposal’s base version were saved at submission. Any AI assistant authorized for this task may have made those reads.')
+      : t('这些任务回执对应提案的基准版本，在提案提交时或此前已记录。任务授权范围内的任何 AI 助手都可能进行了这些读取。',
+        'These task receipts match the proposal’s base version and were recorded by submission. Any AI assistant authorized for this task may have made those reads.')}</p>
     {sourceReads?.length > 0 && <TaskReadDetails reads={sourceReads} spans={evidence.sourceReadSpans} {...preview} />}
     {citationReads?.length > 0 && <TaskReadDetails reads={citationReads} spans={evidence.citationReadSpans} {...preview} citation />}
   </section>;
@@ -413,7 +413,7 @@ function TaskRecord({ task, Actor, threads, openThread, focus, mayCancel, cancel
         {canceled ? t('已取消', 'Canceled') : task.reversal ? t('修改已撤回', 'Changes reverted')
           : reviewed ? t('已审阅', 'Reviewed') : task.status === 'review' ? reviewLabel
           : replied ? t('AI 已回复 · {count}', 'AI replied · {count}', { count: formatNumber(task.replyCount) })
-          : claimed ? t('已由 AI 宿主领取', 'Claimed by an AI host') : t('尚无稿件提案', 'No manuscript proposal yet')}
+          : claimed ? t('已由 AI 助手领取', 'Claimed by an AI assistant') : t('尚无稿件提案', 'No manuscript proposal yet')}
       </span></header>
     {reference ? <div className="latex-cloud-review-citation">
       <strong dir="auto">{title}</strong>
@@ -1081,8 +1081,8 @@ export function CloudReviewTasks({
           }}>{t('移除编译错误关联', 'Remove compile-error link')}</Button>
         </> : <Button variant={noTasks && !selectedThreads.length ? 'primary' : ''} disabled={saving || checkingSavedTask} onClick={openThreads}>
           {t('选择云端批注线程', 'Choose cloud review threads')}</Button>}
-        {!taskPickupAvailable && <p className="muted">{t('此预览会保存任务，暂不支持 AI 宿主领取或通知。',
-          'This preview saves tasks for later. AI host pickup and notifications are unavailable here.')}</p>}
+        {!taskPickupAvailable && <p className="muted">{t('此预览会保存任务，暂不支持 AI 助手领取或通知。',
+          'This preview saves tasks for later. AI assistant pickup and notifications are unavailable here.')}</p>}
         {selectedThreads.length > 0 && <ul className="latex-cloud-task-threads latex-cloud-selected-threads" role="list">
           {selectedThreads.map((thread) => <SelectedTaskThread key={thread.id} thread={thread}
             revision={compileThread ? compileThreadReady ? compileThread.revision : null : verifiedReadRevision}
@@ -1091,7 +1091,7 @@ export function CloudReviewTasks({
         <p className="muted">{t('已选择 {count}/{max} 个线程', '{count}/{max} threads selected', {
           count: formatNumber(selectedThreads.length), max: formatNumber(maxAiTaskThreads),
         })}</p>
-        <label>{t('给 AI 宿主的指令', 'Instructions for the AI host')}
+        <label>{t('给 AI 助手的指令', 'Instructions for the AI assistant')}
           <textarea dir="auto" ref={instructionInput} rows={4} maxLength={maxAiTaskInstructions} value={instructions} disabled={!mayWrite || Boolean(pending) || checkingSavedTask}
             onChange={(event) => {
               const instructions = event.target.value;

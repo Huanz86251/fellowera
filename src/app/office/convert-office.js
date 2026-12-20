@@ -43,7 +43,16 @@ function send(worker, message, transfer, signal) {
   });
 }
 
-export async function convertOffice({ file, signal, progress, archival = false, confirmDownload,
+async function loadRuntime(signal, progress) {
+  const files = archives.flatMap(parts).map(({ file, packed }) => ({ name: file, bytes: packed }));
+  const transfer = createTransfer([...files, ...officeFontFiles], progress);
+  return Promise.all([
+    ...archives.map(archive => runtimeBlob(archive, signal, transfer)),
+    loadOfficeFonts({ signal, transfer }),
+  ]);
+}
+
+export async function convertOffice({ file, signal, progress, archival = false, confirmDownload, batch,
     singlePageSheets = false, includeNotes = false, pageRange = '', locale = 'en' }) {
   if (!globalThis.crossOriginIsolated || typeof SharedArrayBuffer === 'undefined' ||
       typeof DecompressionStream === 'undefined') throw failure('isolation');
@@ -73,12 +82,11 @@ export async function convertOffice({ file, signal, progress, archival = false, 
   let worker;
   let loading = true;
   try {
-    const files = archives.flatMap(parts).map(({ file, packed }) => ({ name: file, bytes: packed }));
-    const transfer = createTransfer([...files, ...officeFontFiles], progress);
-    const [wasm, data, fonts] = await Promise.all([
-      ...archives.map(archive => runtimeBlob(archive, active, transfer)),
-      loadOfficeFonts({ signal: active, transfer }),
-    ]);
+    // Share only the immutable runtime and fonts within this batch. Each
+    // document still runs in a fresh worker without access to prior files.
+    const assets = batch?.assets ?? await loadRuntime(active, progress);
+    if (batch) batch.assets = assets;
+    const [wasm, data, fonts] = assets;
     active.throwIfAborted();
     progress?.({ phase: 'start' });
     const root = new URL(officeRoot, location.origin).href;
@@ -86,7 +94,7 @@ export async function convertOffice({ file, signal, progress, archival = false, 
     await send(worker, {
       type: 'init', id: 1, fonts, sofficeJs: root + 'soffice.js', sofficeWorkerJs: root + 'soffice.worker.js',
       sofficeWasm: local(wasm), sofficeData: local(data),
-    }, fonts.map(font => font.data.buffer), active);
+    }, batch ? [] : fonts.map(font => font.data.buffer), active);
     loading = false;
     progress?.({ phase: 'convert' });
     const inputData = new Uint8Array(await file.arrayBuffer());
@@ -107,6 +115,7 @@ export async function convertOffice({ file, signal, progress, archival = false, 
     worker = null;
     const bytes = await finalizeOfficePdf(result, active, {
       language: language ?? officeLanguage(locale) ?? 'en', repairSlides: presentation && archival,
+      slideBookmarks: presentation && !includeNotes && !archival,
     });
     active.throwIfAborted();
     return new Blob([bytes], { type: 'application/pdf' });

@@ -266,6 +266,10 @@ mark{background:#b2e3bc;color:#152d1c;border-radius:2px;padding:0 1px}
   .pdf-reading-workbench:not(.pdf-reading-expanded) .pdf-details-close{display:inline-flex}
 }
 @media(max-width:900px){.pdf-details-toggle{display:none}}
+@container pdf-reader (max-width:660px){
+  .pdf-reader-unlock{min-width:36px;justify-content:center;padding-inline:6px}
+  .pdf-reader-unlock span{display:none}
+}
 @container pdf-reader (max-width:400px){.pdf-reader-print{display:none}}
 
 .pdf-find-options { display: flex; gap: 3px; align-items: center; }

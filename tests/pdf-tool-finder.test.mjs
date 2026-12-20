@@ -15,14 +15,14 @@ const first = (input) => findPdfTools(tools, input)[0]?.id;
 test('each public PDF title finds its reader action in the same language, including JPG and PNG', () => {
   const pages = Object.entries(toolPages).filter(([, page]) => page.action && ['pdf', 'form-responses'].includes(page.input));
   const aliases = { 'image-export-jpg': 'image-export', 'privacy-metadata': 'privacy', 'attachment-add': 'attachments' };
-  const actions = [...new Set([...readerEditorTools, ...tools.map(tool => tool.id), 'photo-pdf',
+  const actions = [...new Set([...readerEditorTools, ...tools.map(tool => tool.id), 'photo-pdf', 'merge-pdf',
     ...pages.map(([, { action }]) => aliases[action] ?? action)])].map(id => ({ id }));
   for (const { id, base } of webLocales) {
     const copy = id === base ? baseToolCopy(id) : validateToolCopy(id, JSON.parse(readFileSync(
       new URL('../src/app/locales/' + id + '.json', import.meta.url), 'utf8')));
     const t = (zh, en) => copy.messages[en] ?? (id === 'zh' ? zh : en);
     const terms = pdfActionSearchTerms(copy, id);
-    for (const [slug, { action }] of [...pages, ['jpg-to-pdf', { action: 'photo-pdf' }]]) {
+    for (const [slug, { action }] of [...pages, ['jpg-to-pdf', { action: 'photo-pdf' }], ['merge-pdf', { action: 'merge-pdf' }]]) {
       const title = copy.tools[slug][0];
       const [match] = findPdfTools(actions, title, undefined, t, terms);
       assert.equal(match?.id, aliases[action] ?? action, id + ' ' + slug + ' ' + title);
@@ -1556,6 +1556,22 @@ test('uses the same editor permission rules for direct launches and in-editor to
   assert.equal(permissions.signature, false);
   assert.equal(permissions['detect-fields'], true);
   assert.ok(readerEditorTools.every((id) => Object.hasOwn(permissions, id)));
+});
+
+test('merges authorized documents, separates password removal from changing permissions and keeps old labels searchable', () => {
+  const available = ['merge-pdf', 'organize-pages', 'remove-protection', 'protection', 'replace', 'text', 'signature', 'verify-signatures'].map((id) => ({ id }));
+  for (const [query, target] of [['merge PDF', 'merge-pdf'], ['Combine PDFs', 'merge-pdf'], ['remove password', 'remove-protection'],
+    ['unlock PDF', 'remove-protection'], ['PDF パスワード解除', 'remove-protection'], ['PDF entsperren', 'remove-protection'],
+    ['إزالة كلمة المرور', 'remove-protection'], ['signer PDF', 'signature'], ['Replace original text', 'replace'], ['add password', 'protection']]) {
+    assert.equal(findPdfTools(available, query)[0]?.id, target, query);
+  }
+  const plain = { encrypted: false, assembleAllowed: true, extractAllowed: true };
+  assert.equal(editorToolPermissions(plain)['merge-pdf'], true);
+  assert.equal(editorToolPermissions(plain)['remove-protection'], false);
+  assert.equal(editorToolPermissions(plain, { editableFields: [] })['merge-pdf'], false);
+  for (const change of [{ encrypted: true }, { assembleAllowed: false }, { extractAllowed: false }]) {
+    assert.equal(editorToolPermissions({ ...plain, ...change })['merge-pdf'], false);
+  }
 });
 
 test('distinguishes encryption-safe rewrite availability from actual permission bits', () => {

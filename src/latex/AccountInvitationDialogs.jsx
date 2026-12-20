@@ -166,8 +166,8 @@ export function ShareProjectDialog(props) {
   return <OwnerShareDialog {...props} />;
 }
 
-function OwnerShareDialog({ project, checkpointOwner, draftSlot, dismiss, viewerSave, subscribeAccessChange, subscribeApps }) {
-  const [showApps, setShowApps] = useState(false);
+function OwnerShareDialog({ project, initialApps = false, checkpointOwner, draftSlot, dismiss, viewerSave, subscribeAccessChange, subscribeApps }) {
+  const [showApps, setShowApps] = useState(initialApps);
   const appCopy = useProjectAppCopy();
   const { t, locale } = useLanguage();
   const [view, setView] = useState(null);
@@ -1082,7 +1082,7 @@ function ProjectAccessControls({ projectId, checkpointOwner, dates, viewerSave, 
   </section>;
 }
 
-export function RoomShareProjectDialog({ room: { connection, project, saver }, title, draftSlot, dismiss }) {
+export function RoomShareProjectDialog({ room: { connection, project, saver }, initialApps, title, draftSlot, dismiss }) {
   const capability = useSyncExternalStore(connection.checkpoint.subscribe, connection.checkpoint.getCapability);
   const status = useSyncExternalStore(connection.subscribe, connection.getStatus);
   const cloud = useSyncExternalStore(saver.subscribe, saver.getState);
@@ -1102,7 +1102,7 @@ export function RoomShareProjectDialog({ room: { connection, project, saver }, t
     saveFresh: status === 'synced' && cloud.canSaveFresh ? () => saveVersion(saver.saveFresh) : undefined,
   };
   return <ShareProjectDialog key={project.id + ':' + checkpointOwner} project={{ ...project, title }} checkpointOwner={checkpointOwner}
-    draftSlot={draftSlot} dismiss={dismiss} viewerSave={viewerSave}
+    draftSlot={draftSlot} dismiss={dismiss} viewerSave={viewerSave} initialApps={initialApps}
     subscribeApps={connection.checkpoint.subscribeProjectAppChange} subscribeAccessChange={connection.checkpoint.subscribeProjectAccessChange} />;
 }
 

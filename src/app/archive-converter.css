@@ -12,3 +12,18 @@
 .archive-options .field { flex: 1 1 195px; min-inline-size: 0; }
 .archive-options select { inline-size: 100%; min-block-size: 38px; }
 @media (pointer: coarse) { .archive-options > label { min-block-size: 44px; } }
+.archive-image-only {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-block-start: 12px;
+  padding: 12px;
+  background: #fff8e7;
+  border-inline-start: 3px solid #ae7426;
+  border-radius: 6px;
+  color: #654510;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.archive-image-only strong { min-inline-size: 0; }

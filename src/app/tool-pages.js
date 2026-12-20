@@ -137,7 +137,7 @@ export const toolPages = {
     description: ['生成 PDF/A-2b 副本。兼容的页面会保留原文和矢量图形。', 'Create a PDF/A-2b copy. Compatible pages keep their text and vector graphics.'],
     steps: [
       ['其他页面将转换为图像。启用 OCR 即可搜索图像中的文字。', 'Other pages become images. Turn on OCR to make their text searchable.'],
-      ['请保留原件，副本不保留书签、链接、表单、附件和数字签名。', 'Keep the original for bookmarks, links, forms, attachments and digital signatures.'],
+      ['请保留原件，以便访问书签、链接、表单、附件和数字签名。', 'Keep the original for bookmarks, links, forms, attachments and digital signatures.'],
     ],
     related: ['pdf-viewer', 'compare-pdf', 'ocr-pdf'],
   },
@@ -394,11 +394,11 @@ export const toolPages = {
   'pdf-editor': {
     group: 'pdf', input: 'pdf', action: 'edit', sample: 'pdf',
     title: ['免费在线 PDF 编辑器', 'Free Online PDF Editor'],
-    description: ['在浏览器中免费编辑 PDF。添加文字框、填写交互表单或调整页面顺序，无需账号即可下载修改后的副本。',
-      'Edit PDFs online for free. Add text boxes, fill interactive forms or reorder pages in your browser, then download a copy without an account.'],
+    description: ['在浏览器中修改 PDF 已有文字、添加文字框、填写表单或调整页面顺序。预览改动并免费下载副本，无需注册。',
+      'Edit existing PDF text, add text boxes, fill forms and rearrange pages in your browser. Preview changes and download a copy for free, without an account.'],
     steps: [
-      ['打开 PDF 后，在编辑器中移动、旋转或删除页面，或选择文字、图片和批注工具。', 'Open a PDF and choose a tool to move, rotate or remove pages, or add text, images and annotations.'],
-      ['检查编辑结果，按需撤销，再下载副本。修改已有字句时，可直接使用「修改 PDF 原文」。', 'Review your changes, undo any unwanted edits and download a copy. Use Edit Existing PDF Text to change wording already on a page.'],
+      ['打开 PDF 后，用「编辑文字」查找并修改已有字句，或用「加文字」放置新文字框。还可以插入图片、添加批注或调整页面顺序。', 'Open a PDF. Choose Edit text to find and change existing words, or Add text to place a new text box. You can also insert images, annotate or rearrange pages.'],
+      ['替换前先预览效果。如果文字是扫描图片的一部分，可改用文字框。检查编辑结果，按需撤销，再下载副本。', 'Preview changes before confirming a replacement. If the text is part of a scanned image, you can add a text box instead. Undo unwanted edits and download a copy.'],
       ['如需删除 PDF 元数据或内嵌附件，请打开未加密且未加数字签名的 PDF。在「查找 PDF 工具」中选择「检查 PDF 隐私」，选中要移除的类别，生成并下载清理后的副本。',
         'To remove PDF metadata or embedded attachments, open an unencrypted PDF without a digital signature. In Find PDF tools, choose Check PDF privacy. Select the categories to remove, prepare the reviewed copy and download it.'],
       ['如需裁去白边，请打开可编辑、未加密且不含数字签名或 XFA 表单的 PDF。在「查找 PDF 工具」中选择「裁切 PDF 页面」，选好页面，预览并下载裁切副本。裁切只改变可见范围，原内容仍保留在 PDF 中。如需永久移除内容，请参阅相关工具「PDF 脱敏 · 永久移除敏感内容」。',
@@ -410,7 +410,7 @@ export const toolPages = {
       ["在线编辑 PDF", "免费修改 PDF", "PDF 编辑无需登录", "把 PDF 里已有的网址变成可点击链接", "从 PDF 页面的网址创建链接"],
       ["PDF editor no sign up", "make existing URLs clickable in a PDF", "create links from URLs on a PDF page"],
     ],
-    related: ['edit-pdf-text', 'compare-pdf', 'add-text-to-pdf', 'add-image-to-pdf', 'replace-image-in-pdf', 'replace-pdf-pages', 'organize-pdf', 'insert-pdf-pages', 'copy-pages-within-one-pdf', 'add-page-numbers-to-pdf', 'crop-pdf', 'straighten-pdf', 'fill-pdf', 'sign-pdf', 'redact-pdf', 'add-watermark-to-pdf', 'attach-files-to-pdf', 'remove-pdf-metadata', 'flatten-pdf-annotations', 'add-pdf-bookmarks'],
+    related: ['edit-pdf-text', 'merge-pdf', 'protect-pdf', 'compare-pdf', 'add-text-to-pdf', 'add-image-to-pdf', 'replace-image-in-pdf', 'replace-pdf-pages', 'organize-pdf', 'insert-pdf-pages', 'copy-pages-within-one-pdf', 'add-page-numbers-to-pdf', 'crop-pdf', 'straighten-pdf', 'fill-pdf', 'sign-pdf', 'redact-pdf', 'add-watermark-to-pdf', 'attach-files-to-pdf', 'remove-pdf-metadata', 'flatten-pdf-annotations', 'add-pdf-bookmarks'],
   },
   'organize-pdf': {
     group: 'pdf', input: 'pdf', action: 'organize-pages',
