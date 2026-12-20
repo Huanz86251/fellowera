@@ -154,9 +154,15 @@
     ],
     "protect-pdf": [
       "Ulinzi wa PDF kwa nenosiri",
-      "Linda PDF kwa nenosiri la kawaida au ondoa ulinzi ukitumia nenosiri la sasa la ruhusa. Uchakataji hufanyika kwenye kifaa chako.",
+      "Weka nenosiri au dhibiti ruhusa za nakala ya PDF kwenye kifaa chako.",
       "Chagua PDF kutoka kwenye kifaa chako. Ukiombwa nenosiri, liweke ili kufungua faili.",
       "Ili mpokeaji afungue nakala bila nenosiri, zima “Hitaji nenosiri la kufungua PDF” na uweke angalau kizuizi kimoja cha kuchapisha, kuhariri au kunakili. Nakala itaendelea kuwa imesimbwa. Visoma PDF vinavyotumia ruhusa hutekeleza vizuizi hivyo.",
+      "Hifadhi nenosiri la ruhusa ili kubadilisha au kuondoa ulinzi baadaye."
+    ],
+    "unlock-pdf": [
+      "Ondoa nenosiri la PDF",
+      "Tumia nenosiri la sasa la ruhusa kuhifadhi nakala isiyo na vizuizi kwenye kifaa chako. Huwezi kurejesha nenosiri lililosahaulika.",
+      "Chagua PDF kutoka kwenye kifaa chako. Ukiombwa nenosiri, liweke ili kufungua faili.",
       "Ili kutengeneza nakala isiyosimbwa, chagua “Ondoa ulinzi”, jaza “Nenosiri la sasa la ruhusa” na uchague “Andaa nakala isiyo na ulinzi”. Baada ya ukaguzi, chagua “Pakua nakala ya PDF”."
     ],
     "magnet-link-parser": [
@@ -653,6 +659,9 @@
       "chagua ukurasa wa kufungulia PDF"
     ],
     "protect-pdf": [
+      "Ulinzi wa PDF kwa nenosiri"
+    ],
+    "unlock-pdf": [
       "ondoa nenosiri la PDF",
       "ondoa ulinzi wa PDF"
     ],
@@ -1734,6 +1743,7 @@
     "Choose at least one restriction or require an opening password.": "Chagua angalau kizuizi kimoja au hitaji nenosiri la kufungua.",
     "Protection action": "Chaguo la ulinzi",
     "Change protection": "Badilisha ulinzi",
+    "This PDF has no password. You can use it as it is.": "PDF hii haina nenosiri. Unaweza kuitumia moja kwa moja.",
     "Remove PDF password": "Ondoa nenosiri la PDF",
     "Remove protection": "Ondoa ulinzi",
     "Current permissions password": "Nenosiri la sasa la ruhusa",
@@ -1888,6 +1898,7 @@
     "Transfer or export bookmarks": "Hamisha au toa vialamisho",
     "Verify PDF signatures": "Thibitisha sahihi za PDF",
     "Watermark": "Alama ya maji",
+    "Remove watermarks and clean up": "Ondoa alama za maji na usafishe kurasa",
     "Watermark and cleanup": "Alama ya maji na usafishaji",
     "Open page controls": "Fungua vidhibiti vya kurasa",
     "Restore form defaults": "Rejesha thamani chaguomsingi za fomu",

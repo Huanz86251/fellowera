@@ -18,7 +18,7 @@ const tools = new Set(`home latex pdf latex-editor
   latex-pdf-appendix latex-templates latex-word-import latex-zip-to-pdf magnet-link-parser merge-pdf ocr-pdf
   office-to-pdf organize-pdf pdf-bates-numbering pdf-document-title pdf-editor pdf-form-responses-to-excel
   pdf-opening-view pdf-page-labels pdf-to-excel pdf-to-jpg pdf-to-pdfa pdf-to-png pdf-to-text pdf-to-word pdf-viewer
-  powerpoint-to-pdf protect-pdf redact-pdf remove-blank-pdf-pages remove-duplicate-pdf-pages remove-pdf-metadata
+  powerpoint-to-pdf protect-pdf unlock-pdf redact-pdf remove-blank-pdf-pages remove-duplicate-pdf-pages remove-pdf-metadata
   replace-image-in-pdf replace-pdf-pages resize-pdf-pages rotate-pdf search-pdf sign-pdf split-pdf split-pdf-spreads
   straighten-pdf word-to-pdf yaml-json`.split(/\s+/u));
 

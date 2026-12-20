@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { contentText, pageContentStreams } from '../src/pdf/content-stream.js';
 import { vectorSource } from '../src/pdf/archive/vector.js';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
@@ -220,4 +221,53 @@ test('rebuilds printable web and hyperref links to the new pages without importi
   assert.equal(String(destination), '[ ' + pdf.getPage(1).ref + ' /XYZ 20 260 null ]');
   assert.equal(pdf.catalog.has(key('OpenAction')), false);
   assert.equal(pdf.catalog.has(key('Names')), false);
+});
+
+test('preserves Office page furniture and multilingual replacement text with their drawing commands', async () => {
+  const bytes = await readFile(new URL('../public/latex/sample.pdf', import.meta.url));
+  const source = await vectorSource(new Blob([bytes]), 1, signal);
+  const page = source.getPage(0);
+  const writer = await archiveWriter(source);
+  const font = page.node.Resources().lookup(key('Font')).keys()[0];
+  const line = 'BT ' + font + ' 10 Tf 72 720 Td (SAMPLE) Tj ET';
+  const marks = [
+    '/Artifact BMC',
+    '/Artifact <</Type/Pagination\n/Subtype/Header\n>> BDC',
+    '/Artifact << /Subtype /Footer /Type /Pagination >> BDC',
+    '/Artifact << /Type /Pagination /Subtype /Watermark >> BDC',
+    '/Artifact << /Type /Page >> BDC',
+    '/Artifact << /BBox [-1.5 0 24 18] /Attached [/Top /Left] /Type /Layout >> BDC',
+    '/Artifact << /Type /Background >> BDC',
+    '/Span << /ActualText <FEFF0939093F> /MCID 0 >> BDC',
+  ];
+  const content = marks.map(tag => tag + '\n' + line + '\nEMC').join('\n');
+  page.node.set(key('Contents'), source.context.register(source.context.flateStream(content)));
+  assert.equal(writer.appendVector(0, page.getSize()), true);
+  const pdf = await PDFDocument.load(await (await writer.finish(signal)).arrayBuffer());
+  assert.equal(contentText(pageContentStreams(pdf.getPage(0))), content);
+});
+
+test('unsupported, malformed and referenced marked-content properties still require rendering', async () => {
+  const bytes = await readFile(new URL('../public/latex/sample.pdf', import.meta.url));
+  const source = await vectorSource(new Blob([bytes]), 1, signal);
+  const page = source.getPage(0);
+  const writer = await archiveWriter(source);
+  const content = contentText(pageContentStreams(page));
+  for (const tag of [
+    '/Artifact /SharedProperties BDC', '/Artifact << /Type 7 0 R >> BDC',
+    '/Artifact << /Type /Pagination /Subtype /Header /OC /Layer >> BDC',
+    '/Artifact << /Type /Page /Type /Pagination >> BDC',
+    '/Artifact << /Type /Layout /Subtype /Footer >> BDC',
+    '/Artifact << /Type /Pagination /Subtype /Other >> BDC',
+    '/Artifact << /Type /Page /BBox [1 2 3] >> BDC',
+    '/Artifact << /Type /Pagination /Attached [/Top /Left /Unknown] >> BDC',
+    '/Artifact << /Type /Pagination /Attached [ /Top >> BDC',
+    '/Artifact << /Type /Page >> BMC', '/Span << /Type /Pagination >> BDC',
+    '/Span << /MCID 3 /MCID 4 >> BDC', '/Span << /ActualText /NotAString >> BDC',
+    '/#4fC << /Type /Pagination >> BDC',
+  ]) {
+    page.node.set(key('Contents'), source.context.register(source.context.flateStream(tag + '\n' + content + '\nEMC')));
+    assert.equal(writer.appendVector(0, page.getSize()), false, tag);
+  }
+  await assert.rejects(writer.finish(signal), { code: 'unsupported' });
 });

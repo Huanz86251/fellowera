@@ -36,6 +36,7 @@ import { OverleafUploadDialog, OverleafWelcome, shouldShowOverleafIntro } from '
 import { overleafArchivePlan } from './overleafImport.js';
 import { publicLatexAccountHref, publicLatexAccountLabel } from './public-entry.js';
 import { EditorGuideDialog, editorGuideLabel } from './LatexHelp.jsx';
+import { AssistantReview, assistantReviewCopy } from './AssistantReview.jsx';
 import { Workbench } from './Workbench.jsx';
 import { WordProjectImport } from './WordManuscriptDialog.jsx';
 import { isWordManuscript } from './wordManuscriptFormat.js';
@@ -671,6 +672,10 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
       setRestoring(false);
       return;
     }
+    // Directory links open a single action. Never start a live session or upload a draft on arrival.
+    const featureView = ['review', 'overleaf', 'collaboration'].includes(requestedView) &&
+      query.getAll('view').length === 1 && !entry.hash && !query.has('project') && !query.has('account-status') &&
+      !query.has('invite-status') && !invitation && !projectInvitation && !directAccess;
     const sampleRequested = requestedView === 'sample' && query.getAll('view').length === 1 && !entry.hash &&
       !query.has('project') && !query.has('account-status') && !query.has('invite-status') &&
       !pilotEntry && !projectInvitation && !directAccess;
@@ -781,11 +786,14 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
     if (opened && (sameSharedAddress || sharedReload)) setDirectAccess(null);
     setRestoring(false);
     if (!projectInvitation && !restoredPause) {
-      if (view === 'account' && accountProjectsEnabled || !view && !opened && pilotEntry && !accountUnavailable) setCatalog('account');
+      if (featureView && view === 'review') setCatalog('assistant-review');
+      else if (featureView && view === 'overleaf') showOverleafImport();
+      else if (featureView && view === 'collaboration') setCatalog(accountProjectsEnabled ? 'room-account' : 'projects');
+      else if (view === 'account' && accountProjectsEnabled || !view && !opened && pilotEntry && !accountUnavailable) setCatalog('account');
       else if (view === 'projects' || chooseExistingDraft) setCatalog('projects');
       else if (!opened && !last || view === 'templates') showTemplates();
     }
-    if (view === 'templates' || view === 'projects') {
+    if (featureView || view === 'templates' || view === 'projects') {
       const url = new URL(window.location.href);
       if (url.searchParams.get('view') !== view) return;
       url.searchParams.delete('view');
@@ -1387,6 +1395,10 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
     </button>}
     {openSharedProject ? <Button onClick={openSharedProject}>{t('打开共享项目', 'Open shared project')}</Button>
       : <a href={publicAccountLink.href} rel="nofollow">{publicAccountLink.label}</a>}
+    {entryCopy && accountProjectsEnabled && <>
+      <button type="button" className="latex-link-button" aria-haspopup="dialog" onClick={() => setCatalog('assistant-review')}>{assistantReviewCopy(locale).review}</button>
+      <button type="button" className="latex-link-button" aria-haspopup="dialog" onClick={() => setCatalog('room-account')}>{t('实时协作', 'Live collaboration')}</button>
+    </>}
     {entryCopy && localeId === 'en' && <a href="../learn/latex/">Learn LaTeX</a>}
     {entryCopy && <a href={'../' + mcpGuidePath} lang="en" hrefLang="en">{mcpGuideLabel(localeId)}</a>}
     {entryCopy && <a href={'../' + privacyPolicyPath} hrefLang="en">{privacyPolicyLabel(localeId)}</a>}
@@ -1515,6 +1527,8 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
       checkProjects={() => finishProjectInvitation(null, { openProjects: true })}
       close={() => finishProjectInvitation(null)} />}
     {visibleSession && sharedEntry}
+    {catalog === 'assistant-review' && <AssistantReview dismiss={() => setCatalog(null)}
+      openProjects={accountProjectsEnabled ? () => setCatalog('room-account') : undefined} />}
     {loadAccountProjects && accountCatalogOpen && <AccountCatalog manageTarget={openedCatalog?.target} joinedProject={joinedProject} close={reason => {
       setJoinedProject(null);
       const conflict = reason === 'room-source-conflict';

@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { baseToolCopy, searchPublicToolPages, validateToolCopy } from '../src/app/tool-copy.js';
+import { searchHelp } from '../src/app/search-help.js';
+import { latexSearchView, searchTask } from '../src/app/search-tasks.js';
+import { prepareToolQuery } from '../src/shared/tool-search.js';
+import { webLocales } from '../src/app/web-locales.js';
+
+const english = baseToolCopy('en');
+const find = (input, copy = english) => searchPublicToolPages(input, copy);
+const first = (input, copy) => find(input, copy).results[0]?.id;
+const prepared = input => prepareToolQuery(input, new Set());
+
+// Check both a local landing page and the English home page. A language
+// change should localize the results without changing the intended action.
+const phrases = {
+  en: ['merge two PDFs into one', 'remove a page from PDF', 'watermark PDF online'],
+  zh: ['PDF合并', '删除PDF中的一页', '给PDF加水印'],
+  'zh-hant': ['PDF 合併', '刪除頁面', '加入浮水印'],
+  fr: ['fusionner des PDF', 'supprimer pages pdf', 'filigrane PDF'],
+  'es-es': ['unir PDF', 'eliminar páginas PDF', 'marca de agua'],
+  'es-ar': ['combinar PDF', 'borrar páginas PDF', 'marca de agua PDF'],
+  'pt-pt': ['juntar PDF', 'remover páginas PDF', 'marca d’água'],
+  'pt-br': ['mesclar PDF', 'excluir páginas PDF', 'inserir marca d’água'],
+  vi: ['ghép PDF', 'xóa trang PDF', 'chèn watermark PDF'],
+  'fil-ph': ['pagsamahin PDF', 'tanggalin ang mga pahina', 'watermark PDF'],
+  'ms-my': ['cantumkan PDF', 'padam halaman PDF', 'tanda air PDF'],
+  ar: ['دمج ملفات PDF', 'حذف صفحات PDF', 'علامة مائية PDF'],
+  de: ['PDF zusammenfügen', 'PDF Seiten löschen', 'PDF Wasserzeichen'],
+  it: ['unire PDF', 'eliminare pagine PDF', 'filigrana PDF'],
+  ja: ['PDFを結合', 'PDF ページ削除', 'PDF透かし'],
+  ko: ['PDF 합치기', 'PDF 페이지 삭제', 'PDF 워터마크'],
+  hi: ['PDF जोड़ें', 'PDF पेज हटाएं', 'PDF वॉटरमार्क'],
+  id: ['gabung pdf', 'hapus halaman pdf', 'watermark pdf'],
+  ru: ['объединить ПДФ', 'удалить страницы из PDF', 'водяной знак PDF'],
+  th: ['รวมไฟล์ PDF', 'ลบหน้า PDF', 'ลายน้ำ PDF'],
+  tr: ['PDF birleştir', 'PDF sayfa sil', 'PDF filigran'],
+  nl: ['PDF samenvoegen', 'PDF pagina’s verwijderen', 'watermerk PDF'],
+  pl: ['połącz PDF', 'usuń strony PDF', 'znak wodny PDF'],
+  uk: ['об’єднати PDF', 'видалити сторінки PDF', 'водяний знак PDF'],
+  bn: ['PDF একত্রিত করুন', 'PDF পৃষ্ঠা মুছুন', 'PDF ওয়াটারমার্ক'],
+  fa: ['ادغام PDF', 'حذف صفحه PDF', 'واترمارک PDF'],
+  ur: ['PDF ضم کریں', 'PDF صفحات حذف کریں', 'PDF واٹر مارک'],
+  he: ['מיזוג PDF', 'מחיקת עמודים PDF', 'סימן מים PDF'],
+  sw: ['unganisha PDF', 'futa kurasa PDF', 'alama ya maji PDF'],
+  ta: ['PDF ஒன்றிணை', 'PDF பக்கங்களை நீக்கு', 'PDF நீர்க்குறி'],
+};
+
+test('the same local tasks work in the workspace matcher and the public directory in every language', async () => {
+  for (const { id, base } of webLocales) {
+    const local = id === base ? baseToolCopy(id) : validateToolCopy(id,
+      JSON.parse(await readFile(new URL('../src/app/locales/' + id + '.json', import.meta.url), 'utf8')));
+    const targets = ['merge-pdf', 'delete-pdf-pages', 'add-watermark-to-pdf'];
+    for (const [index, query] of phrases[id].entries()) {
+      assert.equal(searchTask(prepared(query), query), targets[index], query);
+      for (const copy of [english, local]) assert.equal(first(query, copy), targets[index], query);
+    }
+    for (const [query, tool] of [['LaTeX → DOCX', 'latex-zip-to-pdf'], ['PDF to PPTX', 'pdf-to-png']]) {
+      const result = find(query, local);
+      assert.deepEqual(result.results, [], query);
+      const help = searchHelp(result.unsupported, id, query);
+      assert.equal(help.tool, tool);
+      assert.ok(local.tools[tool][0]);
+      if (id !== 'en') assert.notEqual(help.message, searchHelp(result.unsupported, 'en', query).message);
+    }
+  }
+});
+
+test('format pairs retain direction even for short, non-English or unspaced queries', () => {
+  for (const [expected, queries] of [
+    ['jpg-to-pdf', ['jpg en pdf', 'jpg a pdf', 'jpg в pdf', 'jpg ke pdf', 'PNG → PDF', 'PDF ← JPG', 'JPEG2PDF',
+      'pdf from photos', '圖片轉PDF', '多张图片合成 PDF', '画像からPDF', 'jpg pdf 変換', 'jpg pdf 변환', 'jpg को pdf में बदलें']],
+    ['pdf-to-jpg', ['pdf to image', 'PDFから画像', 'PDF to JPEG', 'JPG from PDF', 'PDF转图片', 'PDF导出图片']],
+    ['pdf-to-png', ['PNG ← PDF', 'PDFをPNGに変換', 'PDF轉PNG']],
+    ['image-converter', ['jpg to png', 'png en webp', 'webp a jpg']],
+    ['pdf-to-word', ['pdf a word', 'PDF ワード 変換', 'PDF转成可编辑word', 'word from pdf']],
+    ['pdf-to-excel', ['PDF 엑셀 변환', 'pdf в excel', 'pdf转excel']],
+    ['excel-to-csv', ['excel в csv', 'excel csv çevir', 'エクセル csv 変換']],
+    ['csv-to-excel', ['CSV в Excel', 'CSV 엑셀 변환', 'XLSX ← CSV']],
+    ['latex-word-import', ['word to latex', 'LaTeX from Word']],
+    ['latex-zip-to-pdf', ['LaTeX to PDF', 'latex转pdf']],
+    ['extract-images-from-pdf', ['export images from PDF', 'extract embedded images from PDF']],
+  ]) for (const query of queries) assert.equal(first(query), expected, query);
+  for (const query of ['PDF a Word', 'word', 'Word PDF']) {
+    assert.ok(find(query).results.every(({ id }) => !['protect-pdf', 'unlock-pdf'].includes(id)), query);
+  }
+  for (const query of ['LaTeX to Word', 'Word from LaTeX', 'LaTeX转Word', 'LaTeX → DOCX']) {
+    assert.equal(find(query).unsupported, 'latex-to-word', query);
+  }
+});
+
+test('distinguishes password removal from protection and preserves specialised PDF actions', () => {
+  for (const [expected, queries] of [
+    ['unlock-pdf', ['remove password from PDF', 'unlock PDF', '去掉PDF密码', 'PDF去密码', '取消 PDF 密码',
+      'PDF パスワード 解除', 'PDF Passwort entfernen', 'quitar contraseña pdf', 'enlever mot de passe pdf', 'hapus password']],
+    ['protect-pdf', ['encrypt PDF', 'lock PDF', 'password protect PDF', '给PDF设置密码', 'PDF加密', 'PDF mit Passwort schützen', 'PDF 암호 설정']],
+    ['compare-pdf', ['PDF对比', 'compare two PDFs', 'PDF差分', 'PDF vergleichen']],
+    ['rotate-pdf', ['rotate', 'rotate pages', 'pdf旋转保存', 'PDF 回転']],
+    ['add-image-to-pdf', ['insert image in PDF', 'PDF加图片']],
+    ['add-text-to-pdf', ['insert text in PDF', 'PDF添加文字']],
+    ['fill-pdf', ['fill and sign PDF', 'PDF填写表单']],
+    ['json-formatter', ['JSON pretty print', 'json美化', 'json压缩']],
+    ['diagram-editor', ['free flowchart maker', '在线画流程图', 'フローチャート作成']],
+    ['latex-templates', ['thesis template', '毕业论文模板', '論文模板', 'LaTeX thesis template']],
+  ]) for (const query of queries) assert.equal(first(query), expected, query);
+  assert.notEqual(first('remove watermark'), 'add-watermark-to-pdf');
+  assert.notEqual(first('remove blank PDF pages'), 'delete-pdf-pages');
+  assert.notEqual(first('verify PDF signature'), 'sign-pdf');
+});
+
+test('AI review and collaboration search results carry the corresponding workbench view', () => {
+  for (const [view, queries] of [
+    ['review', ['Claude', 'MCP', 'AI review', 'ChatGPT', 'LaTeX review', 'AI 审稿']],
+    ['collaboration', ['collaborate', 'share LaTeX project', 'LaTeX 协作']],
+    ['overleaf', ['Import Overleaf ZIP', 'Overleaf']],
+  ]) for (const query of queries) {
+    const result = find(query).results[0];
+    assert.equal(result.id, 'latex-workbench', query);
+    assert.equal(result.view, view, query);
+    assert.equal(latexSearchView(prepared(query)), view, query);
+  }
+});

@@ -8,6 +8,7 @@ import { Button, Dialog, DownloadCopyNotice, Empty, IconButton, Loader, Segmente
 import { createFeatureLoader } from '../shared/feature-module.js';
 import { copyText, downloadBlob, saveCopy } from '../shared/io.js';
 import { isCompositionKey } from '../shared/keyboard.js';
+import { toolHref } from '../app/web-locales.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { evidencePageInCurrentRevision, isEvidenceArchiveName } from '../evidence/evidence-archive.js';
 import { loadPdfEvidence, openAssistantPdfSource } from './evidence-source-client.js';
@@ -197,6 +198,7 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
   const attachmentLaunch = useRef(false);
   const previousSignal = useRef(findSignal);
   const entryTask = useRef(session.initialAction);
+  const [alreadyOpen, setAlreadyOpen] = useState(false);
   const [imageExport, setImageExport] = useState({ format: 'png' });
   const text = usePdfValue(current + ':' + version, () => pdf.text(current));
   const outline = usePdfValue('outline', () => pdf.outline());
@@ -998,6 +1000,10 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
   const entryChecking = signatures.pending || signedPolicy.pending || needsFormAvailability && forms.pending;
   const launchEntryTask = useEffectEvent((task) => {
     if (!task) { startEditing(); return; }
+    if (task === 'remove-protection' && !info.encrypted) {
+      setAlreadyOpen(true);
+      return;
+    }
     if (task === 'forms' && fillOnPage) return;
     if (task === 'compare' && session.comparisonFile) {
       // Consume a pair only on initial entry. Reopening Compare starts with a blank second slot.
@@ -1230,6 +1236,11 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
     {copyProgress && <div className="pdf-file-save-progress delayed-wait">
       <Loader value={copyProgress.written} max={copyProgress.total}>{t(...savingToFileLabel)}</Loader>
     </div>}
+    {alreadyOpen && <div className="pdf-image-limit-status">
+      <span role="status">{t('这份 PDF 没有设置密码，可以直接使用。', 'This PDF has no password. You can use it as it is.')}</span>
+      <a href={toolHref('protect-pdf', locale)}>{t('PDF 密码保护', 'PDF password protection')}</a>
+      <button type="button" onClick={() => setAlreadyOpen(false)}>{t('完成', 'Done')}</button>
+    </div>}
     {pendingRedaction && <p className="muted" role="status">{t('隐去标记待应用', 'Redaction marks pending')}</p>}
     {session.repairOriginal && <div className="pdf-repair-status">
       <FileCheck2 size={16} aria-hidden="true" />
@@ -1309,7 +1320,7 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
     {delivery === 'compare' && <RevisionDialog source={session} filename={info.name} loadFile={() => session.file}
       revisedFile={comparisonFile} close={() => { setComparisonFile(null); setDelivery(null); }} />}
     {signatureDialogs}
-    {toolFinder.open && <PdfToolFinder actions={toolActions} filename={info.name} search={toolSearch} update={setToolSearch}
+    {toolFinder.open && <PdfToolFinder encrypted={info.encrypted} actions={toolActions} filename={info.name} search={toolSearch} update={setToolSearch}
       close={toolFinder.close} exactActionTerms={exactActionTerms} />}
     {delivery === 'preflight' && <PreflightDialog filename={copyName} page={current} pages={info.total} source={session}
       encrypted={info.encrypted} accessAllowed={info.accessibilityAllowed} reader={pdf} loadFile={() => session.file} close={() => setDelivery(null)}

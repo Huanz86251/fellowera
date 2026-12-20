@@ -796,6 +796,7 @@ test('retains a reviewed ViTeX citation after recompile and preserves changed cl
   await chooseWorkbenchLayout(page, 'Source only');
   await expect(page.getByRole('region', { name: 'PDF preview' })).toBeHidden();
   await page.locator('.latex-export-menu > summary').click();
+  await page.locator('.latex-delivery-trigger').click();
   await control(page, 'Review ZIP with evidence…').click();
   const findSaved = control(delivery, 'Find saved wording in this PDF');
   const find = page.getByRole('dialog', { name: 'Find in PDF' });
@@ -928,12 +929,14 @@ test('shares selected evidence in a ViTeX review ZIP and reopens it in the edita
     await control(panel, 'Close evidence review').click();
   }
 
-  await page.getByText('Export', { exact: true }).click();
+  await page.locator('.latex-export-menu > summary').click();
+  await page.locator('.latex-delivery-trigger').click();
   const plain = await fetchDownload(page, control(page, 'Download review ZIP'));
   const ordinary = await openProjectArchive(new File([plain], 'plain.review.zip'));
   expect(ordinary.manuscriptEvidence).toBeUndefined();
   expect(ordinary.comments.map(({ body }) => body)).toContain('Preserve the original control paragraph.');
-  await page.getByText('Export', { exact: true }).click();
+  await page.locator('.latex-export-menu > summary').click();
+  await page.locator('.latex-delivery-trigger').click();
   await control(page, 'Review ZIP with evidence…').click();
   const delivery = page.getByRole('dialog', { name: 'Export manuscript versions' });
   await expect(delivery.getByRole('checkbox')).toHaveCount(2);
@@ -1019,7 +1022,7 @@ test('shares selected evidence in a ViTeX review ZIP and reopens it in the edita
     const authorized = await connectEvidenceReview(continued, relay, { carried: true });
     const { value: catalog } = await authorized.call('list_workspace_actions', { format: 'latex', query: 'editable review ZIP evidence' });
     const action = catalog.actions.find(({ id }) => id === 'latex.tool.evidence-review-zip');
-    expect(action).toMatchObject({ kind: 'workbench-tool', state: 'workbench-only', description: expect.stringContaining('In Export') });
+    expect(action).toMatchObject({ kind: 'workbench-tool', state: 'workbench-only', description: expect.stringContaining('File › Review and submission · ZIP › Review ZIP with evidence') });
     expect(action.tool).toBeUndefined();
     const feature = catalog.actions.find(({ id }) => id === 'latex.project');
     expect(feature.aliases).toContain('editable review ZIP evidence');
@@ -1692,6 +1695,7 @@ test('attributes a shared assistant edit and preserves a collaborator’s writin
     expect(delivered).toEqual(trial);
     await writeFile(testInfo.outputPath('shared-assistant-delivered.pdf'), delivered);
     await page.locator('.latex-export-menu summary').click();
+    await page.locator('.latex-delivery-trigger').click();
     await control(page, 'Review records').click();
     const records = page.getByRole('dialog', { name: 'Review records' });
     await expect(records.getByText(/Proposed by Local assistant · Codex · Approved by Lead author/)).toBeVisible();
@@ -2276,6 +2280,7 @@ test('opens the exact linked worksheet table source from two printed cells witho
   await expect(control(table, 'Refresh linked worksheet')).toBeEnabled();
   await page.keyboard.press('Escape');
   await page.locator('.latex-export-menu summary').click();
+  await page.locator('.latex-delivery-trigger').click();
   const exported = await fetchDownload(page, control(page, 'Download review ZIP'));
   const saved = await openProjectArchive(new File([exported], 'field.review.zip'));
   expect(saved.files[chapter]).toBe(before);

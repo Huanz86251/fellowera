@@ -367,18 +367,29 @@ export const toolPages = {
   },
   'protect-pdf': {
     group: 'pdf', alsoIn: 'file-security', input: 'pdf', action: 'protection',
-    title: ['PDF 密码保护', 'PDF Password Protection'],
-    description: ['在本机为 PDF 添加标准密码保护，或使用当前管理密码解除保护。',
-      'Protect a PDF with a standard password, or remove protection with the current permissions password. Work on your device.'],
+    title: ['给 PDF 加密码', 'Password Protect a PDF'],
+    description: ['在本机为 PDF 副本设置打开密码或限制打印、编辑和复制。', 'Set an opening password or restrict printing, editing and copying on a local PDF copy.'],
     steps: [
       ['选择本机 PDF。出现打开提示时，输入可以打开该文件的密码。', 'Choose a local PDF. If prompted, enter its password to open the file.'],
       ['要让收件人打开副本时无需输入密码，请取消勾选「打开 PDF 时要求密码」，并至少限制打印、修改或复制中的一项。副本仍会加密，支持 PDF 权限的阅读器会执行这些限制。',
         'To let recipients open the copy without a password, turn off “Require a password to open the PDF” and set at least one restriction on printing, editing or copying. The copy stays encrypted. Viewers that support PDF permissions apply those restrictions.'],
+      ['保存管理密码。以后更改权限或移除保护时会用到。', 'Keep the permissions password for future changes or removal.'],
+    ],
+    searchTerms: [['给 PDF 设置密码', 'PDF 加密'], ['encrypt PDF', 'lock PDF', 'add PDF password']],
+    related: ['unlock-pdf', 'pdf-viewer', 'pdf-editor'],
+  },
+  'unlock-pdf': {
+    group: 'pdf', alsoIn: 'file-security', input: 'pdf', action: 'remove-protection',
+    title: ['移除 PDF 密码', 'Remove a PDF Password (Unlock PDF)'],
+    description: ['输入当前管理密码，在本机生成没有密码和权限限制的 PDF 副本。无法找回遗忘的密码。',
+      'Use the current permissions password to save a local PDF copy without password or usage restrictions. Forgotten passwords cannot be recovered.'],
+    steps: [
+      ['选择本机 PDF。出现打开提示时，输入可以打开该文件的密码。', 'Choose a local PDF. If prompted, enter its password to open the file.'],
       ['要生成未加密的副本，请选择「移除保护」，填写「当前管理密码」，再选择「生成无保护副本」。验证通过后，选择「下载 PDF 副本」。',
         'To create an unencrypted copy, choose “Remove protection”, fill in “Current permissions password” and select “Prepare unlocked copy”. After verification, choose “Download PDF copy”.'],
     ],
-    searchTerms: [['移除 PDF 密码', 'PDF 解除密码'], ['remove PDF password', 'unlock PDF']],
-    related: ['pdf-viewer', 'pdf-editor'],
+    searchTerms: [['移除 PDF 密码', 'PDF 解除密码', 'pdf去密码'], ['remove PDF password', 'unlock PDF']],
+    related: ['protect-pdf', 'pdf-viewer', 'pdf-editor'],
   },
   'search-pdf': {
     group: 'pdf', input: 'pdf', action: 'find-text', sample: 'pdf',
@@ -410,7 +421,7 @@ export const toolPages = {
       ["在线编辑 PDF", "免费修改 PDF", "PDF 编辑无需登录", "把 PDF 里已有的网址变成可点击链接", "从 PDF 页面的网址创建链接"],
       ["PDF editor no sign up", "make existing URLs clickable in a PDF", "create links from URLs on a PDF page"],
     ],
-    related: ['edit-pdf-text', 'merge-pdf', 'protect-pdf', 'compare-pdf', 'add-text-to-pdf', 'add-image-to-pdf', 'replace-image-in-pdf', 'replace-pdf-pages', 'organize-pdf', 'insert-pdf-pages', 'copy-pages-within-one-pdf', 'add-page-numbers-to-pdf', 'crop-pdf', 'straighten-pdf', 'fill-pdf', 'sign-pdf', 'redact-pdf', 'add-watermark-to-pdf', 'attach-files-to-pdf', 'remove-pdf-metadata', 'flatten-pdf-annotations', 'add-pdf-bookmarks'],
+    related: ['edit-pdf-text', 'merge-pdf', 'protect-pdf', 'unlock-pdf', 'compare-pdf', 'add-text-to-pdf', 'add-image-to-pdf', 'replace-image-in-pdf', 'replace-pdf-pages', 'organize-pdf', 'insert-pdf-pages', 'copy-pages-within-one-pdf', 'add-page-numbers-to-pdf', 'crop-pdf', 'straighten-pdf', 'fill-pdf', 'sign-pdf', 'redact-pdf', 'add-watermark-to-pdf', 'attach-files-to-pdf', 'remove-pdf-metadata', 'flatten-pdf-annotations', 'add-pdf-bookmarks'],
   },
   'organize-pdf': {
     group: 'pdf', input: 'pdf', action: 'organize-pages',

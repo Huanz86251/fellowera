@@ -49,7 +49,7 @@ for (const [id, examples] of Object.entries(tasks)) {
     const find = query => searchPublicToolPages(query, copy);
     const [pair, sign, unlock, edit, map, translate] = examples;
     for (const [query, expected] of [
-      [sign, 'sign-pdf'], [unlock, 'protect-pdf'], [edit, 'pdf-editor'], [map, 'diagram-editor'],
+      [sign, 'sign-pdf'], [unlock, 'unlock-pdf'], [edit, 'pdf-editor'], [map, 'diagram-editor'],
       ['edit pdf text', 'edit-pdf-text'], ['Overleaf', 'latex-workbench'], ['import Overleaf ZIP', 'latex-workbench'],
       ['BibTeX', 'latex-citations'], ['.bib', 'latex-citations'], ['XMind', 'diagram-editor'], ['Visio', 'diagram-editor'],
       ['.mm', 'diagram-editor'], ['.vsdx', 'diagram-editor'], ['DOC to PDF', 'office-to-pdf'], ['DOCX', 'office-to-pdf'],
@@ -87,7 +87,7 @@ test('cross-language input keeps direction, unsupported constraints and speciali
     ['json-viewer', ['json csv', 'json2csv', 'csv from json', 'excel ← json', 'JSONをエクセルに変換']],
     ['csv-viewer', ['convert csv to json', 'CSV → JSON', 'TSV to JSON']],
     ['excel-viewer', ['json from excel', 'json <- xlsx', '엑셀을 JSON으로 변환']],
-    ['protect-pdf', ['decrypt PDF', 'pdf password remove', 'remove password', 'unlock pdf', 'パスワード解除']],
+    ['unlock-pdf', ['decrypt PDF', 'pdf password remove', 'remove password', 'unlock pdf', 'パスワード解除']],
     ['sign-pdf', ['pdf unterschreiben', 'PDF 署名', 'signature']],
     ['pdf-editor', ['pdf bearbeiten', 'pdf 編集']],
     ['latex-word-import', ['import DOCX into a LaTeX template', 'import DOCX', 'DOCX to LaTeX']],

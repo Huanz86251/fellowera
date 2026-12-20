@@ -1,5 +1,5 @@
-import React from 'react';
-import { ArrowUpFromLine, BookOpen, FileCode2, FileText, ShieldCheck, Workflow } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowUpFromLine, BookOpen, FileCode2, FileText, Search, ShieldCheck, Workflow } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
 import { siteRecoveryHref } from '../shared/site-recovery.js';
 import { Button, Dialog, IconButton } from '../shared/ui.jsx';
@@ -11,9 +11,42 @@ import { siteBrand } from './tool-copy.js';
 import { isPublicPageAnchor } from './tool-pages.js';
 import { latexWorkbenchHref, toolHref } from './web-locales.js';
 
-export function WorkspaceHeader({ discovery, onDocuments, onDraw, onDirectory, onGuide, onPrivacy, onLanguage, locale, toolId, copy,
+export function WorkspaceHeader({ discovery, renderSearch, onDocuments, onDraw, onDirectory, onGuide, onPrivacy, onLanguage, locale, toolId, copy,
   accountEnabled, accountDialog, latexWorkbench, staticEntry, staticAccountPath, preserveAccountTab }) {
   const { t } = useLanguage();
+  const [searching, setSearching] = useState(false);
+  const searchInput = useRef(null);
+  const searchLabel = t('搜索工具', 'Search tools');
+  function showSearch(event) {
+    const menu = event.currentTarget.closest?.('.discovery-compact-nav');
+    if (menu) {
+      menu.open = false;
+      menu.querySelector('summary').focus({ preventScroll: true });
+    }
+    if (toolId) setSearching(true);
+    else {
+      const field = document.querySelector('.home-search-row input[type=search]');
+      field?.focus();
+      field?.select();
+    }
+  }
+  useEffect(() => {
+    if (!discovery || !renderSearch) return;
+    function shortcut(event) {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.defaultPrevented ||
+          event.isComposing || event.key.toLowerCase() !== 'k' || document.querySelector('dialog[open]') ||
+          event.target.closest?.('input:not([type=search]), textarea, [contenteditable=true]')) return;
+      event.preventDefault();
+      showSearch(event);
+    }
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, [discovery, toolId, !!renderSearch]);
+  const searchButton = discovery && renderSearch && <button type="button" className="discover-search-trigger"
+    title={searchLabel} aria-label={searchLabel} aria-keyshortcuts="Control+k Meta+k"
+    aria-haspopup={toolId ? 'dialog' : undefined} onClick={showSearch}>
+    <Search size={17} aria-hidden="true" /><span>{searchLabel}</span>
+  </button>;
   const guide = t('使用指南', 'Workspace guide');
   return <header className="topbar shared-tool-header">
     <div className="topbar-inner">
@@ -23,7 +56,7 @@ export function WorkspaceHeader({ discovery, onDocuments, onDraw, onDirectory, o
         onDocuments();
       }}><span>{siteBrand}</span></a>
       <nav className="workspace-tabs discovery-tool-tabs" aria-label={t('工作区', 'Workspaces')}>
-        <DiscoveryToolLinks locale={locale} toolId={toolId} copy={copy} onDraw={onDraw} onDirectory={onDirectory} latexWorkbench={latexWorkbench}
+        <DiscoveryToolLinks searchButton={searchButton} locale={locale} toolId={toolId} copy={copy} onDraw={onDraw} onDirectory={onDirectory} latexWorkbench={latexWorkbench}
           directoryOnPage={discovery && !toolId} />
       </nav>
       <div className="workspace-utilities">
@@ -40,6 +73,10 @@ export function WorkspaceHeader({ discovery, onDocuments, onDraw, onDirectory, o
           staticAccountPath={staticAccountPath ?? latexWorkbenchHref(locale.id, 'account', latexWorkbench)} preserveTab={preserveAccountTab} />
       </div>
     </div>
+    {searching && discovery && renderSearch && <Dialog className="tool-search-dialog" title={searchLabel}
+      initialFocus={searchInput} dismiss={() => setSearching(false)}>
+      {renderSearch(searchInput)}
+    </Dialog>}
   </header>;
 }
 

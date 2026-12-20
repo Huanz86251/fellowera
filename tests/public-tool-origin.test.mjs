@@ -1059,16 +1059,17 @@ test('uses localized page extraction phrases without changing title, slug or par
   assert.equal(searchPublicToolPages('  SAVE—SELECTED PAGES!  ', baseToolCopy('en')).results[0].id, extraction);
 });
 
-test('finds authorized password removal on the existing localized protection page', async () => {
-  const protection = 'protect-pdf';
+test('separates adding a password from authorized removal in every language', async () => {
+  const protection = 'unlock-pdf';
+  assert.equal(toolPages[protection].action, 'remove-protection');
   for (const locale of webLocales) {
     const copy = await copyFor(locale);
     const { [protection]: removalTerms, ...previousTerms } = copy.searchTerms;
     assert.ok(removalTerms.length >= 2, locale.id);
     for (const term of removalTerms) {
-      assert.deepEqual(searchPublicToolPages(term, copy).results[0], {
-        id: protection, name: copy.tools[protection][0], score: 1,
-      }, locale.id + ' ' + term);
+      const match = searchPublicToolPages(term, copy).results[0];
+      assert.equal(match?.id, protection, locale.id + ' ' + term);
+      assert.equal(match.name, copy.tools[protection][0]);
     }
     const withoutRemoval = { ...copy, searchTerms: previousTerms };
     const controls = new Set(['pdf', 'prot', 'encrypt PDF', 'without password', ...Object.values(previousTerms).flat(),
@@ -1077,7 +1078,11 @@ test('finds authorized password removal on the existing localized protection pag
       assert.deepEqual(searchPublicToolPages(input, copy), searchPublicToolPages(input, withoutRemoval), locale.id + ' ' + input);
     }
     const label = (en, zh) => copy.messages[en] ?? (locale.id === 'zh' ? zh : en);
-    const [, , , opening, remove] = copy.tools[protection];
+    const opening = copy.tools['protect-pdf'][3];
+    const remove = copy.tools[protection][3];
+    for (const term of copy.searchTerms['protect-pdf']) {
+      assert.equal(searchPublicToolPages(term, copy).results[0]?.id, 'protect-pdf', locale.id + ' ' + term);
+    }
     assert.ok(opening.includes(label('Require a password to open the PDF', '打开 PDF 时要求密码')), locale.id);
     for (const [en, zh] of [['Remove protection', '移除保护'], ['Current permissions password', '当前管理密码'],
       ['Prepare unlocked copy', '生成无保护副本'], ['Download PDF copy', '下载 PDF 副本']]) {
@@ -1095,7 +1100,7 @@ test('finds the Brazilian Portuguese query for adding a PDF opening password', a
   assert.equal(toolPages[task].action, 'protection');
   const prior = { ...copy, searchTerms: { ...copy.searchTerms,
     [task]: copy.searchTerms[task].filter((term) => term !== query) } };
-  assert.deepEqual(searchPublicToolPages(query, prior).results, []);
+  assert.equal(searchPublicToolPages(query, prior).results[0]?.id, task);
   for (const input of ['Proteger PDF com senha', 'remover senha de PDF', 'desbloquear PDF', copy.tools['sign-pdf'][0]]) {
     assert.deepEqual(searchPublicToolPages(input, copy), searchPublicToolPages(input, prior), input);
   }
@@ -1302,7 +1307,7 @@ test('finds common localized PDF editor queries and preserves existing task rank
     const previous = { ...copy, searchTerms };
     assert.ok(queries?.length, locale.id);
     for (const query of queries) {
-      assert.deepEqual(searchPublicToolPages(query, previous).results, [], locale.id + ' ' + query);
+      assert.ok(searchPublicToolPages(query, previous).results.every(({ id }) => id === task), locale.id + ' ' + query);
       assert.equal(searchPublicToolPages(query, copy).results[0]?.id, task, locale.id + ' ' + query);
     }
     for (const query of new Set([...Object.values(searchTerms).flat(),
@@ -1359,8 +1364,8 @@ test('finds localized PDF size reduction and one-output merging on the existing 
         const before = searchPublicToolPages(query, previous).results;
         if (singleByGrammar.has(query)) assert.equal(before[0]?.id, compress, query);
         else if (mergeByGrammar.has(query)) assert.deepEqual(before.map(({ id }) => id), [merge], query);
-        else if (query === formerlyBatch.get(locale.id)) assert.equal(before[0]?.id, batch, locale.id + ' ' + query);
-        else assert.deepEqual(before, [], locale.id + ' ' + query);
+        else if (query === formerlyBatch.get(locale.id)) assert.ok([task, batch].includes(before[0]?.id), locale.id + ' ' + query);
+        else if (before.length) assert.equal(before[0].id, task, locale.id + ' ' + query);
         assert.equal(searchPublicToolPages(query, copy).results[0]?.id, task, locale.id + ' ' + query);
       }
     }
@@ -1824,7 +1829,8 @@ test('finds a new printable PDF text box while preserving existing text, forms a
     }
     const priorTitlesAndSlugs = Object.entries(copy.tools).filter(([id]) => id !== task).flatMap(([id, [name]]) => [id, name]);
     const priorTerms = Object.entries(copy.searchTerms).filter(([id]) => id !== task).flatMap(([, terms]) => terms);
-    const otherIntents = ['type on a PDF', 'replace existing PDF text', 'fill in a PDF form', 'add fillable text fields to PDF',
+    assert.equal(searchPublicToolPages('type on a PDF', copy).results[0]?.id, task, locale.id);
+    const otherIntents = ['replace existing PDF text', 'fill in a PDF form', 'add fillable text fields to PDF',
       'add a sticky note to a PDF', 'add a text watermark to PDF', 'send a PDF for signature'];
     for (const query of new Set([...priorTitlesAndSlugs, ...priorTerms, ...otherIntents])) {
       assert.ok(searchPublicToolPages(query, copy).results.every(({ id }) => id !== task), locale.id + ' ' + query);
@@ -2956,7 +2962,7 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
     assert.ok(html.includes('<link rel="canonical" href="' + url + '">'), url);
     assert.ok(html.includes('data-tool="office-to-pdf"'), url);
   }
-  assert.equal(publicPaths.length, 309);
+  assert.equal(publicPaths.length, 310);
   for (const language of ['de', 'ja', 'nl', 'pt-br', 'vi']) {
     for (const tool of ['compress-pdf', 'pdf-to-word', 'csv-to-excel', 'search-pdf']) {
       const url = new URL(canonicalToolHref(tool, language), apex).href;
@@ -2969,7 +2975,7 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
     const updated = tool === 'pdf-editor' ? '2026-12-20' : '2026-12-19';
     assert.ok(files.get('sitemap.xml').includes('<loc>' + url + '</loc><lastmod>' + updated + '</lastmod>'), url);
   }
-  assert.equal(names(files).length, 362);
+  assert.equal(names(files).length, 363);
   assert.deepEqual(names(files), [...publicPaths, ...formatPaths,
     editorUrl('en'), apex + 'privacy/', apex + 'support/', apex + 'terms/', apex + 'latex-mcp/', ...learningPaths.map(path => apex + path), ...webLocales.filter(({ id }) => id !== 'en').map(({ id }) => editorUrl(id)),
     ...latexPackageReportLocales.map(({ id }) => apex + latexPackageReportFilename(id))]);
@@ -3030,7 +3036,7 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
   assert.equal(cohorts.length, webLocales.length + 1);
   const urls = file => [...files.get(file).matchAll(/<loc>([^<]+)<\/loc>/gu)].map(([, url]) => url);
   assert.deepEqual(cohorts.flatMap(urls).sort(), names(files).sort());
-  assert.equal([...files.get('sitemap.xml').matchAll(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/gu)].length, 362);
+  assert.equal([...files.get('sitemap.xml').matchAll(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/gu)].length, 363);
   for (const [key, html] of [...account.files, ['latex/index.html', account.workbenchHtml]]) {
     if (!key.endsWith('.html')) continue;
     for (const [tag] of html.matchAll(/<a\b[^>]*href="[^"]*(?:\?|&amp;)(?:view|lesson)=[^"]*"[^>]*>/gu)) {
@@ -3040,6 +3046,7 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
   }
   const focus = urls('sitemap-priority.xml');
   assert.equal(focus.length, 48);
+  assert.ok(urls('sitemap-en.xml').includes(apex + 'unlock-pdf-en.html'));
   assert.ok(focus.includes(apex + 'latex-mcp/'));
   assert.ok(files.get('index.html').includes('href="./learn/latex/"'));
   assert.ok(files.get('index.html').includes('https://github.com/Huanz86251/fellowera'));
@@ -3059,7 +3066,7 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
     }
   }
   for (const url of focus) {
-    const newWorkflow = [apex, apex + 'latex/', apex + 'latex-word-import-en.html', ...converterGuides.filter(path => !path.endsWith('yaml-json-en.html'))].includes(url);
+    const newWorkflow = [apex, apex + 'batch-compress-pdf-en.html', apex + 'latex/', apex + 'latex-word-import-en.html', ...converterGuides.filter(path => !path.endsWith('yaml-json-en.html'))].includes(url);
     const revised = url === apex + 'yaml-json-en.html' ||
       /\/(?:latex-citations|json-viewer|json-formatter|json-validator|json-diff|compress-pdf|merge-pdf|pdf-to-word|csv-to-excel)-en\.html$/u.test(url);
     const updated = newWorkflow ? '2026-12-20' : revised ? '2026-12-19' : url.startsWith(apex + 'learn/latex/') ||

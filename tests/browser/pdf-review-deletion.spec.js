@@ -47,7 +47,7 @@ test('keeps a protected reply branch and reverses one writable sibling deletion'
   await expect(button(reply(thread, title.reply), 'Delete reply')).toBeDisabled();
   await expect(button(page, 'Undo PDF edit')).toBeDisabled();
 
-  await (await editorPdfTool(page, 'Watermark and cleanup')).click();
+  await (await editorPdfTool(page, 'Remove watermarks and clean up')).click();
   await button(page.locator('.edit-sheet'), title.root).press('Enter');
   await expect(button(page, 'Remove this mark')).toBeDisabled();
   await expect(page.getByText(explanation, { exact: true })).toBeVisible();

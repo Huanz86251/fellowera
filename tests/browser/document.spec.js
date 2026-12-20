@@ -1216,7 +1216,7 @@ test('keeps sorted JSONL download settings when a generated record crosses the l
   await format.selectOption('jsonl');
   await create.click();
   const error = converter.getByRole('alert');
-  await expect(error).toContainText('A converted JSONL record can contain up to 8.388608 MB, including its line ending.');
+  await expect(error).toContainText('A converted JSONL record can contain up to 8.3 MB, including its line ending.');
   await expect(error).toContainText('Record 3');
   await expect(scope).toHaveValue('results');
   await expect(format).toHaveValue('jsonl');

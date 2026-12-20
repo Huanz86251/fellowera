@@ -65,7 +65,75 @@ const translation = {
   ta: 'PDF மொழிபெயர்ப்பு கிடைக்கவில்லை. உரையைப் பிரித்தெடுத்து வேறொரு கருவியில் மொழிபெயர்க்கலாம்.',
 };
 
+const latexToWord = {
+  en: 'Direct LaTeX to Word conversion is unavailable. Compile a PDF, then try PDF to Word. Check equations and layout.',
+  zh: '暂不支持将 LaTeX 直接转成 Word。可先编译为 PDF，再使用 PDF 转 Word，最后检查公式和排版。',
+  'zh-hant': '暫不支援將 LaTeX 直接轉成 Word。可先編譯為 PDF，再使用 PDF 轉 Word，最後檢查公式和排版。',
+  fr: 'La conversion directe de LaTeX en Word est indisponible. Compilez un PDF, convertissez-le en Word, puis vérifiez les équations et la mise en page.',
+  'es-es': 'No hay conversión directa de LaTeX a Word. Compila un PDF, conviértelo a Word y revisa las ecuaciones y el diseño.',
+  'es-ar': 'No hay conversión directa de LaTeX a Word. Compilá un PDF, convertí el PDF a Word y revisá las ecuaciones y el diseño.',
+  'pt-pt': 'Não é possível converter diretamente de LaTeX para Word. Compile um PDF, converta-o para Word e confira as equações e a paginação.',
+  'pt-br': 'Não há conversão direta de LaTeX para Word. Compile um PDF, converta para Word e verifique as equações e o layout.',
+  vi: 'Chưa thể chuyển trực tiếp từ LaTeX sang Word. Hãy biên dịch thành PDF, chuyển PDF sang Word rồi kiểm tra công thức và bố cục.',
+  'fil-ph': 'Hindi pa puwedeng direktang gawing Word ang LaTeX. I-compile muna bilang PDF, i-convert sa Word at suriin ang mga equation at layout.',
+  'ms-my': 'Penukaran terus LaTeX kepada Word tidak tersedia. Kompilkan PDF, tukar PDF kepada Word dan semak persamaan serta susun atur.',
+  ar: 'التحويل المباشر من LaTeX إلى Word غير متاح. أنشئ ملف PDF ثم حوّله إلى Word وراجع المعادلات والتنسيق.',
+  de: 'Eine direkte Umwandlung von LaTeX in Word ist nicht verfügbar. Erstellen Sie ein PDF, wandeln Sie es in Word um und prüfen Sie Formeln und Layout.',
+  it: 'La conversione diretta da LaTeX a Word non è disponibile. Compila un PDF, convertilo in Word e controlla formule e impaginazione.',
+  ja: 'LaTeX から Word への直接変換には対応していません。PDF にコンパイルしてから Word に変換し、数式とレイアウトを確認してください。',
+  ko: 'LaTeX를 Word로 직접 변환할 수 없습니다. PDF로 컴파일한 후 Word로 변환하고 수식과 레이아웃을 확인하세요.',
+  hi: 'LaTeX से सीधे Word में बदलना उपलब्ध नहीं है। पहले PDF बनाएँ, फिर उसे Word में बदलकर समीकरण और लेआउट जाँचें।',
+  id: 'Konversi langsung LaTeX ke Word tidak tersedia. Kompilasi ke PDF, konversi PDF ke Word, lalu periksa persamaan dan tata letak.',
+  ru: 'Прямое преобразование LaTeX в Word недоступно. Скомпилируйте PDF, преобразуйте его в Word и проверьте формулы и вёрстку.',
+  th: 'ยังไม่รองรับการแปลง LaTeX เป็น Word โดยตรง ให้คอมไพล์เป็น PDF แล้วแปลงเป็น Word จากนั้นตรวจสมการและเค้าโครง',
+  tr: 'LaTeX doğrudan Word’e dönüştürülemiyor. Önce PDF olarak derleyin, ardından Word’e dönüştürüp denklemleri ve düzeni kontrol edin.',
+  nl: 'Rechtstreeks omzetten van LaTeX naar Word is niet beschikbaar. Compileer een PDF, zet deze om naar Word en controleer de formules en opmaak.',
+  pl: 'Bezpośrednia konwersja LaTeX do Worda nie jest dostępna. Skompiluj PDF, przekonwertuj go do Worda i sprawdź równania oraz układ.',
+  uk: 'Пряме перетворення LaTeX у Word недоступне. Скомпілюйте PDF, перетворіть його у Word і перевірте формули та верстку.',
+  bn: 'LaTeX থেকে সরাসরি Word রূপান্তর করা যায় না। আগে PDF তৈরি করুন, তারপর Word-এ রূপান্তর করে সমীকরণ ও বিন্যাস যাচাই করুন।',
+  fa: 'تبدیل مستقیم LaTeX به Word ممکن نیست. ابتدا PDF بسازید و آن را به Word تبدیل کنید. سپس فرمول‌ها و صفحه‌آرایی را بررسی کنید.',
+  ur: 'LaTeX سے براہ راست Word میں تبدیلی دستیاب نہیں ہے۔ پہلے PDF بنائیں، پھر اسے Word میں تبدیل کرکے مساوات اور ترتیب دیکھیں۔',
+  he: 'אין המרה ישירה מ־LaTeX ל־Word. אפשר להפיק PDF, להמיר אותו ל־Word ולבדוק את המשוואות והעימוד.',
+  sw: 'Huwezi kubadilisha LaTeX moja kwa moja kuwa Word. Tengeneza PDF, ibadilishe kuwa Word kisha ukague milinganyo na mpangilio.',
+  ta: 'LaTeX இலிருந்து நேரடியாக Word ஆக மாற்ற முடியாது. முதலில் PDF ஆகத் தொகுத்து, பிறகு Word ஆக மாற்றி சமன்பாடுகளையும் தளவமைப்பையும் சரிபார்க்கவும்.',
+};
+
+const pdfPageAlternative = {
+  en: 'This PDF conversion is unavailable. You can export each page as a PNG image instead.',
+  zh: '暂不支持将 PDF 转换为这种格式。可以将每页导出为一张 PNG 图片。',
+  'zh-hant': '暫不支援將 PDF 轉換為這種格式。可以將每頁匯出為一張 PNG 圖片。',
+  fr: 'Cette conversion PDF est indisponible. Vous pouvez exporter chaque page en image PNG.',
+  'es-es': 'Esta conversión de PDF no está disponible. Puedes exportar cada página como imagen PNG.',
+  'es-ar': 'Esta conversión de PDF no está disponible. Podés exportar cada página como imagen PNG.',
+  'pt-pt': 'Esta conversão de PDF não está disponível. Pode exportar cada página como imagem PNG.',
+  'pt-br': 'Esta conversão de PDF não está disponível. Você pode exportar cada página como imagem PNG.',
+  vi: 'Chưa hỗ trợ chuyển PDF sang định dạng này. Bạn có thể xuất từng trang thành ảnh PNG.',
+  'fil-ph': 'Hindi available ang conversion na ito ng PDF. Puwede mong i-export ang bawat pahina bilang larawang PNG.',
+  'ms-my': 'Penukaran PDF ini tidak tersedia. Anda boleh mengeksport setiap halaman sebagai imej PNG.',
+  ar: 'تحويل PDF إلى هذه الصيغة غير متاح. يمكنك تصدير كل صفحة كصورة PNG.',
+  de: 'Diese PDF-Umwandlung ist nicht verfügbar. Sie können jede Seite als PNG-Bild exportieren.',
+  it: 'Questa conversione PDF non è disponibile. Puoi esportare ogni pagina come immagine PNG.',
+  ja: 'PDF からこの形式への変換には対応していません。各ページを PNG 画像として書き出せます。',
+  ko: '이 PDF 변환은 지원하지 않습니다. 각 페이지를 PNG 이미지로 내보낼 수 있습니다.',
+  hi: 'PDF को इस फ़ॉर्मैट में नहीं बदल सकते। आप हर पेज को PNG इमेज के रूप में निर्यात कर सकते हैं।',
+  id: 'Konversi PDF ini tidak tersedia. Anda dapat mengekspor setiap halaman sebagai gambar PNG.',
+  ru: 'Это преобразование PDF недоступно. Можно экспортировать каждую страницу в виде изображения PNG.',
+  th: 'ยังไม่รองรับการแปลง PDF เป็นรูปแบบนี้ คุณสามารถส่งออกแต่ละหน้าเป็นภาพ PNG ได้',
+  tr: 'Bu PDF dönüşümü kullanılamıyor. Her sayfayı PNG görüntüsü olarak dışa aktarabilirsiniz.',
+  nl: 'Deze PDF-conversie is niet beschikbaar. Je kunt elke pagina als PNG-afbeelding exporteren.',
+  pl: 'Ta konwersja PDF jest niedostępna. Możesz wyeksportować każdą stronę jako obraz PNG.',
+  uk: 'Таке перетворення PDF недоступне. Можна експортувати кожну сторінку як зображення PNG.',
+  bn: 'এই PDF রূপান্তর উপলভ্য নয়। প্রতিটি পৃষ্ঠা PNG ছবি হিসেবে রপ্তানি করতে পারেন।',
+  fa: 'تبدیل PDF به این قالب ممکن نیست. می‌توانید هر صفحه را به‌صورت تصویر PNG ذخیره کنید.',
+  ur: 'PDF کو اس فارمیٹ میں تبدیل نہیں کر سکتے۔ آپ ہر صفحے کو PNG تصویر کے طور پر محفوظ کر سکتے ہیں۔',
+  he: 'המרת PDF לפורמט זה אינה זמינה. אפשר לייצא כל עמוד כתמונת PNG.',
+  sw: 'Ubadilishaji huu wa PDF haupatikani. Unaweza kuhifadhi kila ukurasa kama picha ya PNG.',
+  ta: 'இந்த PDF மாற்றம் கிடைக்கவில்லை. ஒவ்வொரு பக்கத்தையும் PNG படமாக ஏற்றுமதி செய்யலாம்.',
+};
+
 export function searchHelp(unsupported, locale, input) {
+  if (unsupported === 'pdf-page-alternative') return { message: pdfPageAlternative[locale] ?? pdfPageAlternative.en, tool: 'pdf-to-png' };
+  if (unsupported === 'latex-to-word') return { message: latexToWord[locale] ?? latexToWord.en, tool: 'latex-zip-to-pdf' };
   if (unsupported === 'heic') {
     return { message: heic[locale] ?? heic.en, tool: /pdf|пдф/iu.test(input) ? 'jpg-to-pdf' : 'image-converter' };
   }

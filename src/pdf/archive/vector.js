@@ -12,7 +12,60 @@ const operators = new Set(('q Q cm gs w J j M d m l c v y h re S s f f* B B* b b
 function markedTag(value) {
   if (!/^\/(?:[\w.-]|#[\da-fA-F]{2}){1,100}$/u.test(value)) return false;
   const tag = value.slice(1).replace(/#([\da-fA-F]{2})/gu, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
-  return tag !== 'OC' && /^[\w. -]+$/u.test(tag);
+  if (tag !== 'OC' && /^[\w. -]+$/u.test(tag)) return tag;
+}
+
+// Office exports mark repeating headers, footers and page numbers as
+// artifacts. These inline properties describe the page, not how it is drawn.
+// Keep the original bytes and reject references, nested objects and unknown
+// properties. PDF dictionary order has no significance.
+function inlineArtifact(operands) {
+  const seen = new Set();
+  let type;
+  const end = operands.length - 1;
+  for (let i = 2; i < end;) {
+    const name = operands[i++].value;
+    if (seen.has(name) || i >= end) return false;
+    seen.add(name);
+    const value = operands[i++].value;
+    if (name === '/Type') {
+      if (!['/Pagination', '/Layout', '/Page', '/Background'].includes(value)) return false;
+      type = value;
+    } else if (name === '/Subtype') {
+      if (!['/Header', '/Footer', '/Watermark'].includes(value)) return false;
+    } else if (name === '/BBox' || name === '/Attached') {
+      if (value !== '[') return false;
+      const items = [];
+      while (i < end && operands[i].value !== ']') {
+        if (items.length === 4) return false;
+        items.push(operands[i++].value);
+      }
+      if (i >= end || !items.length) return false;
+      i++; // Closing bracket.
+      if (name === '/BBox') {
+        if (items.length !== 4 || !items.every(n => /^[+-]?(?:\d+\.?\d*|\.\d+)$/u.test(n) && Number.isFinite(+n))) return false;
+      } else if (!items.every(edge => ['/Top', '/Bottom', '/Left', '/Right'].includes(edge)) ||
+        new Set(items).size !== items.length) return false;
+    } else return false;
+  }
+  return Boolean(type) && (!seen.has('/Subtype') || type === '/Pagination');
+}
+
+function markedContent(operator, operands) {
+  const tag = markedTag(operands[0]?.value);
+  if (!tag) return false;
+  if (operator === 'BMC') return operands.length === 1;
+  if (operands[1]?.value !== '<<' || operands.at(-1).value !== '>>') return false;
+  if (tag === 'Artifact' && !['/MCID', '/ActualText'].includes(operands[2]?.value)) return inlineArtifact(operands);
+  // A span can carry a structure ID and replacement text together.
+  if (operands.length !== 5 && operands.length !== 7) return false;
+  const seen = new Set();
+  for (let i = 2; i < operands.length - 1; i += 2) {
+    const name = operands[i].value, value = operands[i + 1].value;
+    if (seen.has(name) || !(name === '/MCID' && /^\d+$/u.test(value) || name === '/ActualText' && !value)) return false;
+    seen.add(name);
+  }
+  return true;
 }
 
 // Chromium and Office may explicitly select fully opaque, normal paint.
@@ -31,13 +84,8 @@ function knownContent(text, fonts, states) {
   for (const { value, operands } of contentOperations(text)) {
     if (!operators.has(value)) return;
     if (value === 'q' && ++depth > 28 || value === 'Q' && --depth < 0) return;
-    if (value === 'BDC' || value === 'BMC') {
-      if (++marks > 64 || !markedTag(operands[0]?.value)) return;
-      if (value === 'BDC' && !(operands.length === 5 && operands[1].value === '<<' && operands[4].value === '>>' &&
-        (operands[2].value === '/MCID' && /^\d+$/u.test(operands[3].value) ||
-         operands[2].value === '/ActualText' && !operands[3].value))) return;
-    }
-    if (value === 'EMC' && --marks < 0) return;
+    if ((value === 'BDC' || value === 'BMC') && (++marks > 64 || !markedContent(value, operands))) return;
+    if (value === 'EMC' && (operands.length || --marks < 0)) return;
     if (value === 'BT' || value === 'ET') {
       if (inText === (value === 'BT')) return;
       inText = value === 'BT';

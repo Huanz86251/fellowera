@@ -1,3 +1,4 @@
+import { pdfTaskLabel } from '../../src/app/navigation-tools.js';
 import { learningPaths } from '../../src/latex/lesson-slugs.js';
 import { expect, test } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -69,8 +70,8 @@ const htmlText = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
   .replaceAll('"', '&quot;').replaceAll("'", '&#x27;');
 const languageMenu = (page) => page.locator('.language-picker');
 const worksheetMenu = (page) => page.locator('.discovery-tool-menu').filter({ hasText: 'Excel / CSV' });
-const pdfMenuToolIds = ['pdf-editor', 'fill-pdf', 'merge-pdf', 'split-pdf', 'compress-pdf', 'ocr-pdf',
-  'pdf-to-word', 'pdf-to-excel', 'pdf-to-png', 'pdf-to-jpg'];
+const pdfMenuToolIds = ['pdf-editor', 'merge-pdf', 'split-pdf', 'compress-pdf', 'pdf-to-word',
+  'sign-pdf', 'fill-pdf', 'ocr-pdf', 'pdf-to-jpg', 'organize-pdf'];
 const pageDeliveryCalls = new Map([
   ['src/pdf/edit/PageExtractDialog.jsx', 2],
   ['src/pdf/edit/PageSplitBreaks.jsx', 0],
@@ -199,6 +200,7 @@ async function expectGuideArticle(page, id, language = 'en') {
 }
 
 function converterDirectoryLinkTitle(id, localeId) {
+  if (id === 'jpg-to-pdf') return textFor(localeId)('Photos to PDF', '照片整理成 PDF');
   if (id === 'diagram-editor') {
     const tr = textFor(localeId);
     return tr('Diagram Studio', '绘图工作台') + ' · ' + tr('Export', '导出') + ' SVG / PNG / PDF / PPTX';
@@ -1026,7 +1028,8 @@ test.describe('public tool discovery without JavaScript', () => {
       const expectedLinks = Object.entries(copy.tools).flatMap(([id, [title]]) => {
         const { group, alsoIn } = toolPages[id];
         return (alsoIn ? [group, alsoIn] : [group]).map((section) => [
-          section === 'converters' ? converterDirectoryLinkTitle(id, locale.id) : title,
+          section === 'converters' ? converterDirectoryLinkTitle(id, locale.id) :
+            section === 'pdf' ? pdfTaskLabel(id, copy, (zh, en) => textFor(locale.id)(en, zh)) : title,
           toolUrl(id, locale.id), section,
         ]);
       });
@@ -1531,17 +1534,17 @@ test('groups desktop tool entries by file type and puts PDF Editor first', async
   await expect(pdf).toHaveAttribute('open', '');
   await expect(pdf.getByRole('link').first()).toHaveText('PDF Editor');
   await expect(pdf.getByRole('link').first()).toHaveAttribute('href', './pdf-editor-en.html');
-  const fill = pdf.getByRole('link', { name: copies.get('en').tools['fill-pdf'][0], exact: true });
+  const fill = pdf.getByRole('link', { name: 'Fill form', exact: true });
   await expect(fill).toHaveAttribute('href', './fill-pdf-en.html');
   await expect(fill).toBeInViewport({ ratio: 1 });
-  for (const id of pdfMenuToolIds.slice(2)) {
+  for (const id of pdfMenuToolIds.slice(1)) {
     await expect(pdf.locator(`a[href="./${id}-en.html"]`)).toBeInViewport({ ratio: 1 });
   }
   await expect(pdf.getByRole('link', { name: 'PDF tools', exact: true })).toBeInViewport({ ratio: 1 });
   await page.keyboard.press('Tab');
   await expect(pdf.getByRole('link').first()).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(fill).toBeFocused();
+  await expect(pdf.getByRole('link', { name: 'Merge PDFs', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(pdf).not.toHaveAttribute('open');
   await expect(pdfSummary).toBeFocused();
@@ -1941,7 +1944,7 @@ test('reaches both worksheet converters from the compact header without scripts'
   } finally { await context.close(); }
 });
 
-test('reaches File Security and Link tools through the directory and shares one PDF password page', async ({ page }) => {
+test('reaches File Security and Link tools through the directory and separates PDF protection and removal', async ({ page }) => {
   await page.goto('./pdf-editor-en.html');
   const header = page.locator('.topbar');
   const allTools = header.getByRole('link', { name: 'All tools', exact: true });
@@ -1952,17 +1955,19 @@ test('reaches File Security and Link tools through the directory and shares one 
   await index.getByRole('link', { name: 'File Security', exact: true }).click();
   await expect(page).toHaveURL(/\/#tool-group-file-security$/);
   await expect(page.getByRole('heading', { name: 'File Security', exact: true })).toBeInViewport();
+  await page.locator('.home-more-pdf > summary').click();
   for (const group of ['pdf', 'file-security']) {
-    await expect(page.locator('section[aria-labelledby="' + toolGroupHeadingId(group) + '"]')
-      .getByRole('link', { name: 'PDF Password Protection', exact: true })).toHaveAttribute('href', './protect-pdf-en.html');
+    const section = page.locator('section[aria-labelledby="' + toolGroupHeadingId(group) + '"]');
+    await expect(section.getByRole('link', { name: 'Password Protect a PDF', exact: true })).toHaveAttribute('href', './protect-pdf-en.html');
+    await expect(section.getByRole('link', { name: 'Remove a PDF Password (Unlock PDF)', exact: true })).toHaveAttribute('href', './unlock-pdf-en.html');
   }
 
   await index.getByRole('link', { name: 'Link tools', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Link tools', exact: true })).toBeInViewport();
   await expect(page.getByRole('link', { name: 'Magnet Link Parser', exact: true })).toHaveAttribute('href', './magnet-link-parser-en.html');
   await page.getByRole('region', { name: 'File Security', exact: true })
-    .getByRole('link', { name: 'PDF Password Protection', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'PDF Password Protection', exact: true })).toBeVisible();
+    .getByRole('link', { name: 'Password Protect a PDF', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Password Protect a PDF', exact: true })).toBeVisible();
   await expect(button(page, 'Choose PDF')).toBeVisible();
 });
 
@@ -2285,7 +2290,7 @@ test('protects and unlocks a real PDF from the dedicated File Security page', as
   const filter = encryption.lookup(PDFName.of('CF'), PDFDict).lookup(PDFName.of('StdCF'), PDFDict);
   expect(filter.lookup(PDFName.of('CFM'), PDFName).decodeText()).toBe('AESV3');
 
-  await page.reload();
+  await page.goto(toolUrl('unlock-pdf'));
   await choose('Dispatch.protected.pdf', protectedBytes);
   const password = page.getByLabel('PDF password', { exact: true });
   await password.fill('Incorrect local fixture credential');
@@ -2293,7 +2298,6 @@ test('protects and unlocks a real PDF from the dedicated File Security page', as
   await expect(page.getByRole('alert')).toContainText('Incorrect password');
   await password.fill(opening);
   await button(page, 'Unlock').click();
-  await button(panel, 'Remove protection').click();
   const current = panel.getByLabel('Current permissions password', { exact: true });
   await current.fill(opening);
   await button(panel, 'Prepare unlocked copy').click();
@@ -2309,7 +2313,7 @@ test('protects and unlocks a real PDF from the dedicated File Security page', as
 
 test('finds Arabic PDF password removal and delivers protected and unencrypted copies at 320 pixels', async ({ page, baseURL }, info) => {
   test.setTimeout(65_000);
-  const id = 'protect-pdf';
+  const id = 'unlock-pdf';
   const lang = 'ar';
   const tr = textFor(lang);
   const original = await PDFDocument.load(await fillableWorkOrderPdf());
@@ -2341,6 +2345,9 @@ test('finds Arabic PDF password removal and delivers protected and unencrypted c
   await expectHorizontalFit(page, '.tool-landing, .tool-instructions');
 
   await choose('Field-review.pdf', originalBytes);
+  await expect(page.getByText(tr('This PDF has no password. You can use it as it is.'))).toBeVisible();
+  await page.goto(toolUrl('protect-pdf', lang));
+  await choose('Field-review.pdf', originalBytes);
   await expect(panel).toHaveCSS('direction', 'rtl');
   await panel.getByRole('checkbox', { name: tr('Require a password to open the PDF'), exact: true }).uncheck();
   await expect(panel.getByText(tr('The copy stays encrypted and opens without a password. Choose at least one permission restriction.'),
@@ -2359,9 +2366,9 @@ test('finds Arabic PDF password removal and delivers protected and unencrypted c
   const encrypt = protectedDocument.context.lookup(protectedDocument.context.trailerInfo.Encrypt, PDFDict);
   expect(encrypt.lookup(PDFName.of('P'), PDFNumber).asNumber() & 16).toBe(0);
 
-  await page.reload();
+  await page.goto(target);
   await choose('Field-review.protected.pdf', protectedBytes);
-  await button(panel, tr('Remove protection')).click();
+  await expect(button(panel, tr('Prepare unlocked copy'))).toBeVisible();
   await expect(page.getByLabel(tr('PDF password'), { exact: true })).toHaveCount(0);
   await expectHorizontalFit(page, '.pdf-protection-dialog, .protection-columns, .protection-actions');
   const prepareCopy = button(panel, tr('Prepare unlocked copy'));
@@ -5760,9 +5767,9 @@ test('honors the PDF form and split prerequisites on direct entry', async ({ pag
 test('opens the native combine picker directly and accepts a dropped PDF', async ({ page }) => {
   await page.goto(toolUrl('merge-pdf'));
   await button(page, 'Choose files to merge').click();
-  await expect(dialog(page, 'Combine PDFs')).toBeVisible();
+  await expect(dialog(page, 'Merge PDFs')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(dialog(page, 'Combine PDFs')).toHaveCount(0);
+  await expect(dialog(page, 'Merge PDFs')).toHaveCount(0);
   const bytes = [...await pdfSample()];
   const data = await page.evaluateHandle((buffer) => {
     const files = new DataTransfer();
@@ -5770,7 +5777,7 @@ test('opens the native combine picker directly and accepts a dropped PDF', async
     return files;
   }, bytes);
   await page.locator('body').dispatchEvent('drop', { dataTransfer: data });
-  await expect(dialog(page, 'Combine PDFs').getByText('dropped.pdf', { exact: true })).toBeVisible();
+  await expect(dialog(page, 'Merge PDFs').getByText('dropped.pdf', { exact: true })).toBeVisible();
 });
 
 test('downloads selectable text from every page on the localized PDF to TXT entry', async ({ page }, proof) => {

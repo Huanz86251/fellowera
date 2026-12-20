@@ -154,9 +154,15 @@
     ],
     "protect-pdf": [
       "Proteger PDF com senha",
-      "Proteja um PDF com uma senha à sua escolha ou remova a proteção usando a senha de permissões atual. O processamento acontece no seu dispositivo.",
+      "Defina uma senha ou limite as permissões em uma cópia local do PDF.",
       "Escolha um PDF no seu dispositivo. Se for solicitada, digite a senha para abrir o arquivo.",
       "Para que o destinatário abra a cópia sem senha, desative “Exigir senha para abrir o PDF” e defina pelo menos uma restrição de impressão, edição ou cópia. A cópia continua criptografada. Os leitores compatíveis com as permissões do PDF aplicam essas restrições.",
+      "Guarde a senha de permissões para alterar ou remover a proteção no futuro."
+    ],
+    "unlock-pdf": [
+      "Remover senha de PDF",
+      "Use a senha de permissões atual para salvar uma cópia local sem restrições. Não é possível recuperar senhas esquecidas.",
+      "Escolha um PDF no seu dispositivo. Se for solicitada, digite a senha para abrir o arquivo.",
       "Para criar uma cópia sem criptografia, escolha “Remover proteção”, preencha “Senha de permissões atual” e selecione “Gerar cópia sem proteção”. Depois da verificação, escolha “Baixar cópia do PDF”."
     ],
     "magnet-link-parser": [
@@ -738,10 +744,13 @@
       "zoom inicial do PDF"
     ],
     "protect-pdf": [
+      "Proteger PDF com senha",
+      "colocar senha no PDF"
+    ],
+    "unlock-pdf": [
       "remover senha de PDF",
       "tirar senha de PDF",
-      "desbloquear PDF",
-      "colocar senha no PDF"
+      "desbloquear PDF"
     ],
     "extract-pdf-pages": [
       "salvar páginas selecionadas",
@@ -2054,6 +2063,7 @@
     "Choose trusted certificates": "Escolher certificados confiáveis",
     "verify PDF digital signature online|compare signed version to current PDF": "validar a assinatura digital de um PDF|comparar a versão assinada com a versão atual do PDF",
     "Watermark": "Marca-d’água",
+    "Remove watermarks and clean up": "Remover marcas-d’água e limpar páginas",
     "Watermark and cleanup": "Marca-d’água e limpeza",
     "Open page controls": "Abrir controles de página",
     "Restore form defaults": "Restaurar valores padrão do formulário",
@@ -3245,6 +3255,7 @@
     "Checking the PDF…": "Verificando o PDF…",
     "Protection action": "Ação de proteção",
     "Change protection": "Alterar proteção",
+    "This PDF has no password. You can use it as it is.": "Este PDF não tem senha. Você pode usá-lo como está.",
     "Remove PDF password": "Remover senha de PDF",
     "Remove protection": "Remover proteção",
     "Current permissions password": "Senha de permissões atual",

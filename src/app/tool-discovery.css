@@ -561,3 +561,54 @@
   flex-basis: 100%; margin: 2px 0 0; font: 500 .82rem/1.4 var(--sans, system-ui);
 }
 @media (pointer: coarse) { .file-drop-hint { display: none; } }
+
+/* Use the same results in the header dialog and on the home page. */
+.tool-search-dialog { width: min(33rem, calc(100vi - 24px)); }
+.tool-search-dialog .home-tool-search { margin: 0; max-inline-size: none; }
+.tool-search-dialog .home-tool-results {
+  position: static; max-block-size: min(52dvh, 26rem); margin-block-start: 10px;
+  border: none; box-shadow: none; background: transparent;
+}
+.tool-search-dialog .home-tool-search:not(:focus-within) .home-tool-results:not(:active) { visibility: visible; }
+.search-no-match > [role=status], .search-suggestions > strong { display: block; padding: 8px; }
+.search-suggestions { margin-block-start: 7px; border-block-start: 1px solid #d5ded6; font-size: .92rem; }
+.search-suggestions a { display: flex; align-items: center; padding: 6px 8px; min-block-size: 42px; border-radius: 6px; overflow-wrap: anywhere; }
+.search-suggestions a:is(:hover, :focus-visible) { background: #e5f3e9; }
+
+/* Keep the same ten PDF shortcuts in view on a short laptop and on a phone.
+   The disclosure still scrolls for long translations and enlarged text. */
+.shared-tool-header :is(.discovery-pdf-options,.discovery-compact-shortcuts) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.shared-tool-header .discovery-wide-nav .discovery-pdf-options {
+  inline-size: min(25rem, calc(100dvw - 30px));
+}
+.shared-tool-header :is(.discovery-pdf-options,.discovery-compact-shortcuts) > :is(a,button) {
+  justify-content: flex-start;
+  min-block-size: 44px;
+  padding-inline: 8px;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.discovery-pdf-options .workspace-group-link {
+  grid-column: 1 / -1;
+  border-block-start-color: var(--discovery-rule);
+  color: var(--discovery-accent);
+}
+.discovery-compact-nav .discovery-pdf-options {
+  margin-block: 4px;
+  padding-block: 4px;
+  border-block: 1px solid var(--discovery-rule);
+}
+.shared-tool-header .discovery-compact-nav > .discovery-tool-options {
+  inline-size: min(22rem, calc(100dvw - 20px));
+  max-block-size: min(77dvh, 35rem);
+}
+.shared-tool-header .discovery-wide-nav .discover-search-trigger {
+  justify-content: center;
+  min-inline-size: 38px;
+  padding-inline: 6px;
+}
+.discovery-wide-nav .discover-search-trigger span { display: none; }

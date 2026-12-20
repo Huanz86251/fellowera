@@ -1,3 +1,4 @@
+import { latexSearchView, searchTask } from '../app/search-tasks.js';
 import { findToolNameInPhrase, prepareToolQuery, scoreToolNames } from '../shared/tool-search.js';
 import { currencySearchTerms, searchMathChoices } from './mathPalette.js';
 import { templateSearchTerms } from './templates.js';
@@ -44,6 +45,7 @@ const catalogue = [
   ['locate', ['点选 PDF 定位源码', 'Locate source from PDF'], '点PDF找代码|跳回源码|同步定位|查找源码行|SyncTeX|reverse search|find corresponding code', preview],
   ['log', ['查看编译日志', 'Open compilation log'], '报错|编译错误|编译出错|警告|找错误|error log|compile errors|diagnostics|warnings|failed', preview],
   ['check', ['文稿检查', 'Check manuscript'], '检查论文|文稿体检|检查引用|字数|word count|check citations|manuscript review', writing],
+  ['collaboration', ['实时协作', 'Live collaboration'], 'share latex project|collaborate|coauthor|invite|协作|邀请', project],
   ['share', ...(liveRoomsEnabled
     ? [['共享项目', 'Share project'], '协作|邀请|房间|发给同事|共享链接|collaboration|room|invite|share link']
     : [['离线审阅', 'Offline review'], '审阅 ZIP|收回审阅修改|review ZIP|return ZIP|review returned changes']), project],
@@ -67,6 +69,14 @@ export function findLatexTools(commands, input, t) {
     (math.length > 0 && /^\\[a-zA-Z]+$/.test(phrase));
   const currencyTerm = findToolNameInPhrase(phrase, currencySearchTerms);
   if (!query.text && trimmed && !directMath) return [];
+  const task = query.text && searchTask(query, phrase);
+  if (task === 'latex-to-word') return [];
+  const view = task === 'latex-workbench' && latexSearchView(query);
+  const command = view === 'collaboration' ? commands.collaboration ? 'collaboration' : liveRoomsEnabled ? 'share' : null
+    : view === 'overleaf' ? 'overleaf'
+      : view === 'review' && !/\b(?:zip|offline|records|returned|manuscript)\b/u.test(query.text) ? 'assistant-review'
+        : ({ 'latex-citations': 'references', 'latex-word-import': 'word', 'latex-templates': 'new-project',
+          'latex-zip-to-pdf': 'open-project-file' })[task];
   const matches = [];
   for (const [id, label, aliases, group] of catalogue) {
     const target = commands[id];
@@ -77,6 +87,7 @@ export function findLatexTools(commands, input, t) {
     }
     let score = trimmed ? (query.text ? scoreToolNames(query, names, aliases) : undefined) : 0;
     let targetQuery = phrase;
+    if (id === command) score = -1;
     if (id === 'equations') {
       if (directMath) score = 1;
       else if (currencyTerm) {

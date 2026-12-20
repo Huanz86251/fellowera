@@ -628,7 +628,7 @@ test('keeps encrypted, signed and already-packed originals and releases comparis
 
 test('shows the batch limits before selection and keeps one output per PDF', async ({ page }) => {
   await page.goto('./batch-compress-pdf-en.html');
-  const limits = 'Up to 20 files, 134.217728 MB each, 268.435456 MB total.';
+  const limits = 'Up to 20 files, 134.2 MB each, 268.4 MB total.';
   await expect(page.locator('.tool-local-note')).toContainText(limits);
   const [picker] = await Promise.all([page.waitForEvent('filechooser'), action(page, 'Choose PDFs').click()]);
   expect(picker.isMultiple()).toBe(true);

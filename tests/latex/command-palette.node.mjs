@@ -259,3 +259,30 @@ test('finds assistant setup in a local draft and imports Overleaf archives inste
     assert.equal(items(find('docx', { commands }))[0]?.id, 'word');
   }
 });
+
+test('directory tasks retain the current locale and never pass a search string to a tool', async () => {
+  const { directoryTools } = await import('../../src/latex/directoryTools.js');
+  const { baseToolCopy } = await import('../../src/app/tool-copy.js');
+  const { toolHref } = await import('../../src/app/web-locales.js');
+  const { default: delivery } = await import('../../src/latex/review-delivery-copy.json', { with: { type: 'json' } });
+  assert.deepEqual(Object.keys(delivery).sort(), webLocales.map(({ id }) => id).sort());
+  const commands = { collaboration: {}, word: {}, 'assistant-review': {}, overleaf: {} };
+  for (const { id } of webLocales) {
+    const copy = ['zh', 'en'].includes(id) ? baseToolCopy(id)
+      : (await import('../../src/app/locales/' + id + '.json', { with: { type: 'json' } })).default;
+    assert.deepEqual(Object.keys(delivery[id]), Object.keys(delivery.en));
+    assert.ok(Object.values(delivery[id]).every(value => value.trim()));
+    for (const [query, tool] of [['rotate', 'rotate-pdf'], ['remove pages', 'delete-pdf-pages'],
+      ['图片转pdf', 'jpg-to-pdf'], ['pdf合并', 'merge-pdf'], ['pdf加水印', 'add-watermark-to-pdf']]) {
+      const [first] = directoryTools(query, copy, id);
+      assert.equal(first?.id, tool, id + ' · ' + query);
+      assert.equal(first.href, '.' + toolHref(tool, id));
+    }
+    assert.ok(directoryTools('latex to word', copy, id)[0]?.description);
+    assert.equal(items(find('latex to word', { commands })).length, 0);
+  }
+  for (const [query, command] of [['collaborate', 'collaboration'], ['share latex project', 'collaboration'],
+    ['latex review', 'assistant-review'], ['Overleaf import', 'overleaf'], ['Word to LaTeX', 'word']]) {
+    assert.equal(items(find(query, { commands }))[0]?.id, command);
+  }
+});

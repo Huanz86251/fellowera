@@ -2,10 +2,10 @@ import workbenchLabels from './home-workbench-copy.json' with { type: 'json' };
 import ratingLabels from './ratings-copy.json' with { type: 'json' };
 import { validRating } from '../../tools/rating-policy.mjs';
 import React, { useState } from 'react';
-import { Archive, ArrowDown, ArrowRight, BookOpen, Braces, FileCode2, FileSpreadsheet, FileText, Presentation, Sheet, Workflow, X } from 'lucide-react';
+import { Archive, ArrowDown, ArrowRight, BookOpen, Braces, FileCode2, FileSpreadsheet, FileText, MessagesSquare, Presentation, Sheet, Users, Workflow, X } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
 import { IconButton } from '../shared/ui.jsx';
-import { privacyPolicyLabel, privacyPolicyPath, publicInfoLabels } from './privacy-policy.js';
+import { mcpGuideLabel, mcpGuidePath, privacyPolicyLabel, privacyPolicyPath, publicInfoLabels } from './privacy-policy.js';
 import { useLocationHash } from './LanguagePicker.jsx';
 import { isDirectoryAnchor, toolGroupHeadingId } from './tool-pages.js';
 import { officeHref, officePages } from './office-pages.js';
@@ -41,11 +41,26 @@ function HomeWorkbenches({ language, latexWorkbench }) {
   ];
   return <ul className="home-task-actions">
     {entries.map(([id, href, label, Icon]) => <li key={id}>
-      <a href={href} data-workbench={id} rel={id === 'diagram' ? 'nofollow' : undefined}>
-        <Icon size={22} aria-hidden="true" /><span>{label}</span>
+      <a href={href} data-workbench={id} aria-label={id === 'diagram' ? label : undefined}
+        aria-describedby={id === 'diagram' ? 'home-diagram-formats' : undefined} rel={id === 'diagram' ? 'nofollow' : undefined}>
+        <Icon size={22} aria-hidden="true" /><span>{label}
+          {id === 'diagram' && <small id="home-diagram-formats"><bdi dir="ltr">Visio · draw.io · XMind</bdi></small>}
+        </span>
       </a>
     </li>)}
   </ul>;
+}
+
+function LatexShortcuts({ language, latexWorkbench }) {
+  const { t } = useLanguage();
+  const href = view => latexWorkbenchHref(language, view, latexWorkbench);
+  return <nav className="home-latex-shortcuts" aria-label={t('LaTeX 工作台', 'LaTeX workbench')}>
+    <strong>LaTeX</strong>
+    <a rel="nofollow" href={href('review')}><MessagesSquare size={17} aria-hidden="true" />{workbenchLabels[language].review}</a>
+    <a rel="nofollow" href={href('collaboration')}><Users size={17} aria-hidden="true" />{t('实时协作', 'Live collaboration')}</a>
+    <a rel="nofollow" href={href('overleaf')}><Archive size={17} aria-hidden="true" />{t('从 Overleaf 导入', 'Import from Overleaf')}</a>
+    <a href={'./' + mcpGuidePath} hrefLang="en" lang="en"><BookOpen size={17} aria-hidden="true" />{mcpGuideLabel(language)}</a>
+  </nav>;
 }
 
 const conversionShortcuts = [
@@ -117,7 +132,9 @@ export function HomeHero({ copy, actions, search, languageSuggestion, latexWorkb
     </div>
     <HomeWorkbenches language={language} latexWorkbench={latexWorkbench} />
     <ConversionShortcuts copy={copy} />
+    <LatexShortcuts language={language} latexWorkbench={latexWorkbench} />
     <div className="home-hero-links">
+      {language !== 'en' && <span className="home-local-notice">{workbenchLabels[language].local}</span>}
       <a className="home-privacy-link" href={'./' + privacyPolicyPath} hrefLang="en">{privacyPolicyLabel(locale)}</a>
       {publicInfoLabels(locale).map(({ path, label }) =>
         <a className="home-privacy-link" key={path} href={'./' + path} hrefLang="en">{label}</a>)}

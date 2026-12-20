@@ -1,0 +1,212 @@
+{
+  "en": {
+    "menu": "Review and submission",
+    "send": "Request changes from a reviewer",
+    "archive": "Keep a copy of the sources and comments",
+    "records": "Check which changes were accepted",
+    "submit": "Package files for a publisher"
+  },
+  "zh": {
+    "menu": "审阅与投稿",
+    "send": "请审阅者修改稿件",
+    "archive": "保存含源码和批注的副本",
+    "records": "查看已采纳的修改",
+    "submit": "为出版方打包文件"
+  },
+  "zh-hant": {
+    "menu": "審閱與投稿",
+    "send": "請審閱者修改稿件",
+    "archive": "儲存含原始碼和註解的副本",
+    "records": "查看已採納的修改",
+    "submit": "為出版方打包檔案"
+  },
+  "ar": {
+    "menu": "المراجعة والنشر",
+    "send": "اطلب تعديلات من المراجع",
+    "archive": "احتفظ بنسخة من المصادر والتعليقات",
+    "records": "راجع التعديلات المقبولة",
+    "submit": "جهّز الملفات للناشر"
+  },
+  "bn": {
+    "menu": "পর্যালোচনা ও জমা",
+    "send": "পর্যালোচককে পরিবর্তন করতে বলুন",
+    "archive": "উৎস ও মন্তব্যের একটি কপি রাখুন",
+    "records": "গৃহীত পরিবর্তনগুলো দেখুন",
+    "submit": "প্রকাশকের জন্য ফাইল প্রস্তুত করুন"
+  },
+  "de": {
+    "menu": "Begutachtung und Einreichung",
+    "send": "Um Korrekturen bitten",
+    "archive": "Quellen und Kommentare sichern",
+    "records": "Angenommene Änderungen prüfen",
+    "submit": "Dateien für den Verlag bündeln"
+  },
+  "es-ar": {
+    "menu": "Revisión y envío",
+    "send": "Pedile cambios a un revisor",
+    "archive": "Guardá una copia del código y los comentarios",
+    "records": "Consultá los cambios aceptados",
+    "submit": "Prepará los archivos para la editorial"
+  },
+  "es-es": {
+    "menu": "Revisión y envío",
+    "send": "Pide cambios a un revisor",
+    "archive": "Guarda una copia del código y los comentarios",
+    "records": "Consulta los cambios aceptados",
+    "submit": "Prepara los archivos para la editorial"
+  },
+  "fa": {
+    "menu": "بازبینی و ارسال",
+    "send": "از بازبین درخواست اصلاح کنید",
+    "archive": "یک نسخه از فایل‌های منبع و نظرها نگه دارید",
+    "records": "تغییرات پذیرفته‌شده را ببینید",
+    "submit": "فایل‌ها را برای ناشر بسته‌بندی کنید"
+  },
+  "fil-ph": {
+    "menu": "Pagsusuri at pagsumite",
+    "send": "Humiling ng mga pagbabago sa tagasuri",
+    "archive": "Magtabi ng kopya ng mga source file at komento",
+    "records": "Tingnan ang mga tinanggap na pagbabago",
+    "submit": "Ihanda ang mga file para sa publisher"
+  },
+  "fr": {
+    "menu": "Relecture et soumission",
+    "send": "Demander des corrections à un relecteur",
+    "archive": "Conserver les sources et les commentaires",
+    "records": "Voir les modifications acceptées",
+    "submit": "Préparer les fichiers pour l’éditeur"
+  },
+  "he": {
+    "menu": "סקירה והגשה",
+    "send": "בקשת תיקונים מהסוקר",
+    "archive": "שמירת עותק של קובצי המקור והתגובות",
+    "records": "בדיקת השינויים שהתקבלו",
+    "submit": "אריזת הקבצים למוציא לאור"
+  },
+  "hi": {
+    "menu": "समीक्षा और सबमिशन",
+    "send": "समीक्षक से बदलाव करने को कहें",
+    "archive": "स्रोत और टिप्पणियों की प्रति रखें",
+    "records": "स्वीकृत बदलाव देखें",
+    "submit": "प्रकाशक के लिए फ़ाइलें तैयार करें"
+  },
+  "id": {
+    "menu": "Tinjauan dan pengajuan",
+    "send": "Minta perubahan dari peninjau",
+    "archive": "Simpan salinan sumber dan komentar",
+    "records": "Lihat perubahan yang diterima",
+    "submit": "Siapkan berkas untuk penerbit"
+  },
+  "it": {
+    "menu": "Revisione e invio",
+    "send": "Chiedi correzioni a un revisore",
+    "archive": "Conserva una copia dei sorgenti e dei commenti",
+    "records": "Controlla le modifiche accettate",
+    "submit": "Prepara i file per l’editore"
+  },
+  "ja": {
+    "menu": "査読と投稿",
+    "send": "査読者に修正を依頼",
+    "archive": "ソースとコメントのコピーを保存",
+    "records": "採用した変更を確認",
+    "submit": "出版社向けにファイルをまとめる"
+  },
+  "ko": {
+    "menu": "검토 및 제출",
+    "send": "검토자에게 수정 요청",
+    "archive": "소스와 댓글 사본 보관",
+    "records": "수락한 변경 사항 확인",
+    "submit": "출판사에 보낼 파일 묶기"
+  },
+  "ms-my": {
+    "menu": "Semakan dan penyerahan",
+    "send": "Minta pembetulan daripada penyemak",
+    "archive": "Simpan salinan sumber dan komen",
+    "records": "Lihat perubahan yang diterima",
+    "submit": "Sediakan fail untuk penerbit"
+  },
+  "nl": {
+    "menu": "Beoordeling en inzending",
+    "send": "Vraag een beoordelaar om correcties",
+    "archive": "Bewaar de bronbestanden en opmerkingen",
+    "records": "Bekijk de geaccepteerde wijzigingen",
+    "submit": "Bundel bestanden voor de uitgever"
+  },
+  "pl": {
+    "menu": "Recenzja i zgłoszenie",
+    "send": "Poproś recenzenta o poprawki",
+    "archive": "Zachowaj kopię źródeł i komentarzy",
+    "records": "Sprawdź przyjęte zmiany",
+    "submit": "Przygotuj pliki dla wydawcy"
+  },
+  "pt-br": {
+    "menu": "Revisão e envio",
+    "send": "Peça alterações a um revisor",
+    "archive": "Guarde uma cópia dos arquivos e comentários",
+    "records": "Veja as alterações aceitas",
+    "submit": "Prepare os arquivos para a editora"
+  },
+  "pt-pt": {
+    "menu": "Revisão e submissão",
+    "send": "Peça alterações a um revisor",
+    "archive": "Guarde uma cópia dos ficheiros e comentários",
+    "records": "Veja as alterações aceites",
+    "submit": "Prepare os ficheiros para a editora"
+  },
+  "ru": {
+    "menu": "Рецензирование и отправка",
+    "send": "Попросить рецензента внести правки",
+    "archive": "Сохранить копию исходников и комментариев",
+    "records": "Проверить принятые правки",
+    "submit": "Собрать файлы для издателя"
+  },
+  "sw": {
+    "menu": "Mapitio na uwasilishaji",
+    "send": "Omba mabadiliko kutoka kwa mkaguzi",
+    "archive": "Hifadhi nakala ya faili chanzo na maoni",
+    "records": "Kagua mabadiliko yaliyokubaliwa",
+    "submit": "Andaa faili kwa ajili ya mchapishaji"
+  },
+  "ta": {
+    "menu": "மதிப்பாய்வும் சமர்ப்பிப்பும்",
+    "send": "மதிப்பாய்வாளரிடம் மாற்றங்களைக் கோரவும்",
+    "archive": "மூலக் கோப்புகள் மற்றும் கருத்துகளின் நகலைச் சேமிக்கவும்",
+    "records": "ஏற்கப்பட்ட மாற்றங்களைப் பார்க்கவும்",
+    "submit": "பதிப்பாளருக்கான கோப்புகளைத் தொகுக்கவும்"
+  },
+  "th": {
+    "menu": "ตรวจทานและส่งต้นฉบับ",
+    "send": "ขอให้ผู้ตรวจทานแก้ไขต้นฉบับ",
+    "archive": "เก็บสำเนาไฟล์ต้นฉบับและความคิดเห็น",
+    "records": "ดูการเปลี่ยนแปลงที่ยอมรับแล้ว",
+    "submit": "รวมไฟล์สำหรับสำนักพิมพ์"
+  },
+  "tr": {
+    "menu": "İnceleme ve gönderim",
+    "send": "İnceleyenden düzeltme isteyin",
+    "archive": "Kaynakların ve yorumların bir kopyasını saklayın",
+    "records": "Kabul edilen değişikliklere bakın",
+    "submit": "Yayıncı için dosyaları paketleyin"
+  },
+  "uk": {
+    "menu": "Рецензування та подання",
+    "send": "Попросити рецензента внести зміни",
+    "archive": "Зберегти копію вихідних файлів і коментарів",
+    "records": "Перевірити прийняті зміни",
+    "submit": "Зібрати файли для видавця"
+  },
+  "ur": {
+    "menu": "جائزہ اور جمع کرانا",
+    "send": "جائزہ لینے والے سے تبدیلیوں کی درخواست کریں",
+    "archive": "ماخذ فائلوں اور تبصروں کی نقل رکھیں",
+    "records": "منظور شدہ تبدیلیاں دیکھیں",
+    "submit": "ناشر کے لیے فائلیں تیار کریں"
+  },
+  "vi": {
+    "menu": "Phản biện và gửi bài",
+    "send": "Đề nghị người phản biện chỉnh sửa",
+    "archive": "Lưu bản sao mã nguồn và nhận xét",
+    "records": "Xem các thay đổi đã chấp nhận",
+    "submit": "Đóng gói tệp gửi nhà xuất bản"
+  }
+}

@@ -154,9 +154,15 @@
     ],
     "protect-pdf": [
       "Bảo vệ PDF bằng mật khẩu",
-      "Bảo vệ PDF bằng mật khẩu tiêu chuẩn hoặc gỡ bảo vệ bằng mật khẩu quyền hiện tại. Tệp được xử lý trên thiết bị của bạn.",
+      "Đặt mật khẩu hoặc giới hạn quyền trên bản sao PDF cục bộ.",
       "Chọn một PDF trên thiết bị. Nếu có yêu cầu, nhập mật khẩu để mở tệp.",
       "Để người nhận mở bản sao mà không cần mật khẩu, hãy tắt “Yêu cầu mật khẩu khi mở PDF” và đặt ít nhất một giới hạn in, chỉnh sửa hoặc sao chép. Bản sao vẫn được mã hóa. Các trình đọc hỗ trợ quyền PDF sẽ áp dụng những giới hạn này.",
+      "Giữ mật khẩu quản lý quyền để sau này thay đổi hoặc gỡ bỏ bảo vệ."
+    ],
+    "unlock-pdf": [
+      "Gỡ mật khẩu PDF",
+      "Dùng mật khẩu phân quyền hiện tại để lưu bản sao không bị hạn chế trên thiết bị. Không thể khôi phục mật khẩu đã quên.",
+      "Chọn một PDF trên thiết bị. Nếu có yêu cầu, nhập mật khẩu để mở tệp.",
       "Để tạo bản sao không mã hóa, chọn “Gỡ bảo vệ”, điền “Mật khẩu quyền hiện tại” và chọn “Chuẩn bị bản sao không bảo vệ”. Sau khi xác minh, chọn “Tải xuống bản sao PDF”."
     ],
     "magnet-link-parser": [
@@ -664,6 +670,9 @@
       "đặt mức thu phóng khi mở PDF"
     ],
     "protect-pdf": [
+      "Bảo vệ PDF bằng mật khẩu"
+    ],
+    "unlock-pdf": [
       "gỡ mật khẩu PDF",
       "mở khóa PDF"
     ],
@@ -1744,6 +1753,7 @@
     "Choose at least one restriction or require an opening password.": "Chọn ít nhất một giới hạn hoặc yêu cầu mật khẩu để mở.",
     "Protection action": "Thao tác bảo vệ",
     "Change protection": "Thay đổi bảo vệ",
+    "This PDF has no password. You can use it as it is.": "PDF này không có mật khẩu. Bạn có thể dùng ngay.",
     "Remove PDF password": "Gỡ mật khẩu PDF",
     "Remove protection": "Gỡ bảo vệ",
     "Current permissions password": "Mật khẩu quyền hiện tại",
@@ -1898,6 +1908,7 @@
     "Transfer or export bookmarks": "Chuyển hoặc xuất dấu trang",
     "Verify PDF signatures": "Xác minh chữ ký PDF",
     "Watermark": "Hình mờ",
+    "Remove watermarks and clean up": "Xóa hình mờ và làm sạch trang",
     "Watermark and cleanup": "Hình mờ và làm sạch",
     "Open page controls": "Mở điều khiển trang",
     "Restore form defaults": "Khôi phục giá trị mặc định của biểu mẫu",

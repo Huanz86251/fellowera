@@ -173,6 +173,7 @@ for (const locale of locales) {
 
       async function submissionDialog() {
         await exportMenu.locator('summary').click();
+        await exportMenu.locator('.latex-delivery-trigger').click();
         await btn(exportMenu, labels.submission).or(btn(exportMenu, english.submission)).click();
         const dialog = page.locator('dialog.latex-submission-dialog');
         await expect(dialog).toBeVisible();

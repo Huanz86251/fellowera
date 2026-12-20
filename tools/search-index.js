@@ -11,6 +11,8 @@ const workspaces = new Set(['pdf-editor', 'diagram-editor', 'excel-viewer', 'jso
 const initialCopy = '2026-12-16';
 const workflowUpdated = {
   home: '2026-12-20',
+  'protect-pdf': '2026-12-20',
+  'unlock-pdf': '2026-12-20',
   'pdf-to-pdfa': '2026-12-20',
   'office-to-pdf': '2026-12-20',
   'pdf-editor': '2026-12-20',

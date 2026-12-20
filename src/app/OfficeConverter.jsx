@@ -2,14 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowDownToLine, ArrowUp, CheckCircle, ExternalLink, FileUp, FileText, Files, Plus, X } from 'lucide-react';
 import { Button, Dialog, IconButton, Segmented, sizeLabel, useBlobUrl, WaitProgress } from '../shared/ui.jsx';
 import { downloadBlob, withCleanFilename } from '../shared/io.js';
+import { useLocalFiles } from '../shared/use-local-files.js';
+import { legacyCopies, officeEditions } from './office/formats.js';
 import { recordToolSuccess } from '../shared/tool-success.js';
 import { officeBatchLimits, withinOfficeBatch } from './office/batch.js';
 import { normalizeDigits } from '../shared/locale-number.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Status, issueText } from './PdfConverterShared.jsx';
 
-const formats = ['docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'rtf'];
-const legacyCopies = { doc: 'DOCX', xls: 'XLSX', ppt: 'PPTX' };
+const formats = Object.keys(officeEditions);
 const presentation = ext => ext === 'pptx' || ext === 'odp';
 const spreadsheet = ext => ext === 'xlsx' || ext === 'ods';
 const slideRange = value => normalizeDigits(value).trim().replace(/[–—−]/g, '-').replace(/[،、]/g, ',').replace(/\s*([,-])\s*/g, '$1');
@@ -52,6 +53,7 @@ export default function OfficeConverter() {
   const [combined, setCombined] = useState(null);
   const [progress, setProgress] = useState(null);
   const [confirmation, setConfirmation] = useState(null);
+  const receiving = useLocalFiles('office', files => choose(files, false), () => setIssue(t('文件打开失败', 'Could not open file')));
   const batch = rows.length > 1;
   const finished = rows.length > 0 && rows.every(row => row.blob);
   const sizeLimit = sizeLabel(officeBatchLimits.bytes, locale);
@@ -214,6 +216,7 @@ export default function OfficeConverter() {
   const invalid = rows.some(row => !validSlides(slideRange(row.range)));
   const packaging = progress?.action === 'zip' ? t('正在准备 ZIP…', 'Preparing ZIP…') :
     t('正在合并所选页面…', 'Combining selected pages…');
+  if (receiving) return <p role="status">{t('正在打开文件', 'Opening document')}</p>;
   return <section className="pdf-converter office-converter" onDragEnter={drop} onDragOver={drop} onDrop={drop}>
     <input hidden type="file" ref={picker} multiple accept={formats.map(ext => '.' + ext).join(',')}
       onChange={event => { choose(event.target.files, append.current); event.target.value = ''; }} />
@@ -311,7 +314,7 @@ export default function OfficeConverter() {
             'The PDFs total more than {size}. Download them separately or use smaller batches.', { size: batchSize })}
         </p> : batch ? <>
         <Button variant="primary" icon={ArrowDownToLine} onClick={() => run('zip')}>{t('下载 ZIP', 'Download ZIP')}</Button>
-        {!archival && !combined && <Button icon={Files} onClick={() => run('combine')}>{t('合并 PDF', 'Combine PDFs')}</Button>}
+        {!archival && !combined && <Button icon={Files} onClick={() => run('combine')}>{t('合并 PDF', 'Merge PDFs')}</Button>}
       </> : <Result blob={rows[0].blob} name={rows[0].name} archival={archival} />}
     </div>}
     {combined && <Result blob={combined} name="combined.pdf" combined />}

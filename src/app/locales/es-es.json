@@ -154,9 +154,15 @@
     ],
     "protect-pdf": [
       "Proteger PDF con contraseña",
-      "Protege un PDF con una contraseña estándar o retira la protección con la contraseña de permisos actual. El procesamiento se realiza en tu dispositivo.",
+      "Establece una contraseña o restringe los permisos en una copia local del PDF.",
       "Elige un PDF local. Si se solicita contraseña, introdúcela para abrir el archivo.",
       "Para que el destinatario abra la copia sin introducir una contraseña, desactiva «Pedir contraseña para abrir el PDF» y establece al menos una restricción de impresión, edición o copia. El PDF sigue cifrado. Los lectores compatibles aplican esas restricciones.",
+      "Guarda la contraseña de permisos para cambiarlos o quitarlos más adelante."
+    ],
+    "unlock-pdf": [
+      "Quitar contraseña PDF",
+      "Usa la contraseña de permisos actual para guardar una copia local sin restricciones. No se pueden recuperar contraseñas olvidadas.",
+      "Elige un PDF local. Si se solicita contraseña, introdúcela para abrir el archivo.",
       "Para crear una copia sin cifrar, elige «Retirar protección», rellena «Contraseña de permisos actual» y selecciona «Preparar copia sin protección». Tras la verificación, elige «Descargar copia del PDF»."
     ],
     "magnet-link-parser": [
@@ -693,6 +699,9 @@
       "zoom al abrir un PDF"
     ],
     "protect-pdf": [
+      "Proteger PDF con contraseña"
+    ],
+    "unlock-pdf": [
       "quitar contraseña PDF",
       "eliminar contraseña PDF",
       "desbloquear PDF"
@@ -1847,6 +1856,7 @@
     "Choose at least one restriction or require an opening password.": "Elige al menos una restricción o exige una contraseña de apertura.",
     "Protection action": "Acción de protección",
     "Change protection": "Cambiar protección",
+    "This PDF has no password. You can use it as it is.": "Este PDF no tiene contraseña. Puedes usarlo tal cual.",
     "Remove PDF password": "Quitar contraseña PDF",
     "Remove protection": "Retirar protección",
     "Current permissions password": "Contraseña de permisos actual",
@@ -2021,6 +2031,7 @@
     "Choose trusted certificates": "Elegir certificados de confianza",
     "verify PDF digital signature online|compare signed version to current PDF": "validar la firma digital de un PDF|comparar la versión firmada con la versión actual del PDF",
     "Watermark": "Marca de agua",
+    "Remove watermarks and clean up": "Quitar marcas de agua y limpiar páginas",
     "Watermark and cleanup": "Marca de agua y limpieza",
     "Open page controls": "Abrir controles de página",
     "Restore form defaults": "Restaurar valores predeterminados del formulario",

@@ -455,17 +455,20 @@ async function exportBibliography(page, expectedName) {
 
 async function exportZip(page, kind) {
   await page.locator('.latex-export-menu summary').click();
+  if (kind === 'review') await page.locator('.latex-delivery-trigger').click();
   return binaryDownload(page, () => page.getByRole('button', { name: 'Download ' + kind + ' ZIP' }).click());
 }
 
 async function prepareSubmission(page) {
   await page.locator('.latex-export-menu summary').click();
+  await page.locator('.latex-delivery-trigger').click();
   await page.getByRole('button', { name: 'Prepare submission ZIP', exact: true }).click();
   return page.getByRole('dialog', { name: 'Prepare submission ZIP', exact: true });
 }
 
 async function openReviewRecords(page) {
   await page.locator('.latex-export-menu summary').click();
+  await page.locator('.latex-delivery-trigger').click();
   await page.getByRole('button', { name: 'Review records', exact: true }).click();
   return page.getByRole('dialog', { name: 'Review records', exact: true });
 }

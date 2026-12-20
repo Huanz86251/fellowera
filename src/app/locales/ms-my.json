@@ -154,9 +154,15 @@
     ],
     "protect-pdf": [
       "Perlindungan kata laluan PDF",
-      "Tetapkan kata laluan untuk melindungi PDF, atau alih keluar perlindungan dengan kata laluan keizinan semasa. Fail diproses pada peranti anda.",
+      "Tetapkan kata laluan atau hadkan kebenaran pada salinan PDF setempat.",
       "Pilih PDF daripada peranti anda. Jika diminta, masukkan kata laluan untuk membuka fail.",
       "Agar penerima boleh membuka salinan tanpa kata laluan, matikan “Minta kata laluan untuk membuka PDF” dan tetapkan sekurang-kurangnya satu sekatan mencetak, menyunting atau menyalin. Salinan kekal disulitkan. Pembaca yang menyokong keizinan PDF akan menerapkan sekatan ini.",
+      "Simpan kata laluan kebenaran untuk mengubah atau membuang perlindungan kemudian."
+    ],
+    "unlock-pdf": [
+      "Buang kata laluan PDF",
+      "Gunakan kata laluan kebenaran semasa untuk menyimpan salinan tanpa sekatan pada peranti. Kata laluan yang terlupa tidak dapat dipulihkan.",
+      "Pilih PDF daripada peranti anda. Jika diminta, masukkan kata laluan untuk membuka fail.",
       "Untuk mencipta salinan tanpa penyulitan, pilih “Alih keluar perlindungan”, isi “Kata laluan keizinan semasa” dan pilih “Sediakan salinan tanpa perlindungan”. Selepas pengesahan, pilih “Muat turun salinan PDF”."
     ],
     "magnet-link-parser": [
@@ -659,6 +665,9 @@
       "tetapkan halaman apabila PDF dibuka"
     ],
     "protect-pdf": [
+      "Perlindungan kata laluan PDF"
+    ],
+    "unlock-pdf": [
       "buang kata laluan PDF",
       "nyahkunci PDF"
     ],
@@ -1753,6 +1762,7 @@
     "Choose at least one restriction or require an opening password.": "Pilih sekurang-kurangnya satu sekatan atau minta kata laluan untuk membuka.",
     "Protection action": "Tindakan perlindungan",
     "Change protection": "Ubah perlindungan",
+    "This PDF has no password. You can use it as it is.": "PDF ini tiada kata laluan. Anda boleh terus menggunakannya.",
     "Remove PDF password": "Buang kata laluan PDF",
     "Remove protection": "Alih keluar perlindungan",
     "Current permissions password": "Kata laluan keizinan semasa",
@@ -1907,6 +1917,7 @@
     "Transfer or export bookmarks": "Pindahkan atau eksport penanda buku",
     "Verify PDF signatures": "Sahkan tandatangan PDF",
     "Watermark": "Tera air",
+    "Remove watermarks and clean up": "Buang tera air dan bersihkan halaman",
     "Watermark and cleanup": "Tera air dan pembersihan",
     "Open page controls": "Buka kawalan halaman",
     "Restore form defaults": "Pulihkan nilai lalai borang",

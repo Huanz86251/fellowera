@@ -154,9 +154,15 @@
     ],
     "protect-pdf": [
       "PDF のパスワード保護",
-      "標準のパスワードで PDF を保護するか、現在の権限パスワードで保護を解除します。処理は端末上で行われます。",
+      "端末上で PDF のコピーにパスワードや権限の制限を設定します。",
       "端末から PDF を選択します。パスワードを求められたら、ファイルを開くためのパスワードを入力します。",
       "受け取った人がコピーをパスワードなしで開けるようにするには、「PDF を開くときにパスワードを要求」をオフにし、印刷、編集、コピーのいずれかを制限します。コピーは暗号化されたままです。制限は PDF の権限設定に対応するビューアで適用されます。",
+      "今後、権限を変更したり保護を解除したりできるように、権限パスワードを保管してください。"
+    ],
+    "unlock-pdf": [
+      "PDF パスワードを削除",
+      "現在の権限パスワードで制限のないコピーを端末に保存します。忘れたパスワードの復元はできません。",
+      "端末から PDF を選択します。パスワードを求められたら、ファイルを開くためのパスワードを入力します。",
       "暗号化されていないコピーを作成するには、「保護を解除」を選び、「現在の権限パスワード」を入力して、「保護を解除したコピーを作成」を選びます。確認が済んだら「PDF のコピーをダウンロード」を選びます。"
     ],
     "magnet-link-parser": [
@@ -785,6 +791,9 @@
       "PDFを開いたときの倍率を設定"
     ],
     "protect-pdf": [
+      "PDF のパスワード保護"
+    ],
+    "unlock-pdf": [
       "PDF パスワードを削除",
       "PDF パスワード解除"
     ],
@@ -1947,6 +1956,7 @@
     "Choose at least one restriction or require an opening password.": "少なくとも 1 つの制限を選ぶか、開くためのパスワードを必須にしてください。",
     "Protection action": "保護の操作",
     "Change protection": "保護を変更",
+    "This PDF has no password. You can use it as it is.": "この PDF にパスワードは設定されていません。そのまま使用できます。",
     "Remove PDF password": "PDF パスワードを削除",
     "Remove protection": "保護を解除",
     "Current permissions password": "現在の権限パスワード",
@@ -2189,6 +2199,7 @@
     "Show more revisions": "さらに改訂を表示",
     "verify PDF digital signature online|compare signed version to current PDF": "PDFのデジタル署名を検証|署名後にPDFが変更されたか確認",
     "Watermark": "透かし",
+    "Remove watermarks and clean up": "透かしの削除とページの補正",
     "Watermark and cleanup": "透かしとクリーンアップ",
     "Open page controls": "ページ操作を開く",
     "Restore form defaults": "フォームを初期値に戻す",

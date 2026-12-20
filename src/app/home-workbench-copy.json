@@ -1,32 +1,242 @@
 {
-  "en": { "json": "JSON Viewer", "excel": "Excel Viewer", "more": "More PDF tools" },
-  "zh": { "json": "JSON 查看器", "excel": "Excel 查看器", "more": "更多 PDF 工具" },
-  "zh-hant": { "json": "JSON 檢視器", "excel": "Excel 檢視器", "more": "更多 PDF 工具" },
-  "fr": { "json": "Lecteur JSON", "excel": "Lecteur Excel", "more": "Autres outils PDF" },
-  "es-es": { "json": "Visor JSON", "excel": "Visor de Excel", "more": "Más herramientas PDF" },
-  "es-ar": { "json": "Visor JSON", "excel": "Visor de Excel", "more": "Más herramientas PDF" },
-  "pt-pt": { "json": "Leitor de JSON", "excel": "Leitor de Excel", "more": "Mais ferramentas PDF" },
-  "pt-br": { "json": "Leitor de JSON", "excel": "Leitor de Excel", "more": "Mais ferramentas de PDF" },
-  "vi": { "json": "Xem JSON", "excel": "Xem Excel", "more": "Công cụ PDF khác" },
-  "fil-ph": { "json": "Tingnan ang JSON", "excel": "Tingnan ang Excel", "more": "Iba pang tool sa PDF" },
-  "ms-my": { "json": "Pemapar JSON", "excel": "Pemapar Excel", "more": "Alat PDF lain" },
-  "ar": { "json": "عارض JSON", "excel": "عارض Excel", "more": "المزيد من أدوات PDF" },
-  "de": { "json": "JSON-Viewer", "excel": "Excel-Viewer", "more": "Weitere PDF-Werkzeuge" },
-  "it": { "json": "Visualizza JSON", "excel": "Visualizza Excel", "more": "Altri strumenti PDF" },
-  "ja": { "json": "JSON ビューア", "excel": "Excel ビューア", "more": "その他の PDF ツール" },
-  "ko": { "json": "JSON 뷰어", "excel": "Excel 뷰어", "more": "PDF 도구 더 보기" },
-  "hi": { "json": "JSON व्यूअर", "excel": "Excel व्यूअर", "more": "अन्य PDF टूल" },
-  "id": { "json": "Penampil JSON", "excel": "Penampil Excel", "more": "Alat PDF lainnya" },
-  "ru": { "json": "Просмотр JSON", "excel": "Просмотр Excel", "more": "Другие инструменты PDF" },
-  "th": { "json": "ดู JSON", "excel": "ดู Excel", "more": "เครื่องมือ PDF เพิ่มเติม" },
-  "tr": { "json": "JSON görüntüle", "excel": "Excel görüntüle", "more": "Diğer PDF araçları" },
-  "nl": { "json": "JSON-viewer", "excel": "Excel-viewer", "more": "Meer PDF-tools" },
-  "pl": { "json": "Podgląd JSON", "excel": "Podgląd Excel", "more": "Więcej narzędzi PDF" },
-  "uk": { "json": "Перегляд JSON", "excel": "Перегляд Excel", "more": "Інші інструменти PDF" },
-  "bn": { "json": "JSON ভিউয়ার", "excel": "Excel ভিউয়ার", "more": "আরও PDF টুল" },
-  "fa": { "json": "نمایش JSON", "excel": "نمایش Excel", "more": "سایر ابزارهای PDF" },
-  "ur": { "json": "JSON دیکھیں", "excel": "Excel دیکھیں", "more": "مزید PDF ٹولز" },
-  "he": { "json": "מציג JSON", "excel": "מציג Excel", "more": "כלי PDF נוספים" },
-  "sw": { "json": "Angalia JSON", "excel": "Angalia Excel", "more": "Zana zaidi za PDF" },
-  "ta": { "json": "JSON பார்வையாளர்", "excel": "Excel பார்வையாளர்", "more": "மேலும் PDF கருவிகள்" }
+  "en": {
+    "json": "JSON Viewer",
+    "excel": "Excel Viewer",
+    "more": "More PDF tools",
+    "review": "Review with Claude or ChatGPT",
+    "batch": "Batch tools",
+    "local": "Local files stay on your device. Online LaTeX projects sync with FellowEra."
+  },
+  "zh": {
+    "json": "JSON 查看器",
+    "excel": "Excel 查看器",
+    "more": "更多 PDF 工具",
+    "review": "用 Claude 或 ChatGPT 审稿",
+    "batch": "批量处理",
+    "local": "本地文件留在设备上。在线 LaTeX 项目会同步到 FellowEra。"
+  },
+  "zh-hant": {
+    "json": "JSON 檢視器",
+    "excel": "Excel 檢視器",
+    "more": "更多 PDF 工具",
+    "review": "使用 Claude 或 ChatGPT 審稿",
+    "batch": "批次處理",
+    "local": "本機檔案留在裝置上。線上 LaTeX 專案會同步到 FellowEra。"
+  },
+  "fr": {
+    "json": "Lecteur JSON",
+    "excel": "Lecteur Excel",
+    "more": "Autres outils PDF",
+    "review": "Relire avec Claude ou ChatGPT",
+    "batch": "Traitement par lot",
+    "local": "Les fichiers locaux restent sur cet appareil. Les projets LaTeX en ligne se synchronisent avec FellowEra."
+  },
+  "es-es": {
+    "json": "Visor JSON",
+    "excel": "Visor de Excel",
+    "more": "Más herramientas PDF",
+    "review": "Revisar con Claude o ChatGPT",
+    "batch": "Procesamiento por lotes",
+    "local": "Los archivos locales permanecen en tu dispositivo. Los proyectos de LaTeX en línea se sincronizan con FellowEra."
+  },
+  "es-ar": {
+    "json": "Visor JSON",
+    "excel": "Visor de Excel",
+    "more": "Más herramientas PDF",
+    "review": "Revisar con Claude o ChatGPT",
+    "batch": "Procesamiento por lotes",
+    "local": "Los archivos locales quedan en tu dispositivo. Los proyectos de LaTeX en línea se sincronizan con FellowEra."
+  },
+  "pt-pt": {
+    "json": "Leitor de JSON",
+    "excel": "Leitor de Excel",
+    "more": "Mais ferramentas PDF",
+    "review": "Rever com Claude ou ChatGPT",
+    "batch": "Processamento em lote",
+    "local": "Os ficheiros locais ficam no seu dispositivo. Os projetos LaTeX online são sincronizados com o FellowEra."
+  },
+  "pt-br": {
+    "json": "Leitor de JSON",
+    "excel": "Leitor de Excel",
+    "more": "Mais ferramentas de PDF",
+    "review": "Revisar com Claude ou ChatGPT",
+    "batch": "Processamento em lote",
+    "local": "Os arquivos locais ficam no seu dispositivo. Os projetos LaTeX online são sincronizados com o FellowEra."
+  },
+  "vi": {
+    "json": "Xem JSON",
+    "excel": "Xem Excel",
+    "more": "Công cụ PDF khác",
+    "review": "Rà soát với Claude hoặc ChatGPT",
+    "batch": "Xử lý hàng loạt",
+    "local": "Tệp cục bộ vẫn nằm trên thiết bị. Các dự án LaTeX trực tuyến được đồng bộ với FellowEra."
+  },
+  "fil-ph": {
+    "json": "Tingnan ang JSON",
+    "excel": "Tingnan ang Excel",
+    "more": "Iba pang tool sa PDF",
+    "review": "Suriin gamit ang Claude o ChatGPT",
+    "batch": "Sabayang pagproseso",
+    "local": "Nananatili sa device mo ang mga lokal na file. Nagsi-sync sa FellowEra ang mga online na proyekto sa LaTeX."
+  },
+  "ms-my": {
+    "json": "Pemapar JSON",
+    "excel": "Pemapar Excel",
+    "more": "Alat PDF lain",
+    "review": "Semak dengan Claude atau ChatGPT",
+    "batch": "Pemprosesan kelompok",
+    "local": "Fail setempat kekal pada peranti anda. Projek LaTeX dalam talian disegerakkan dengan FellowEra."
+  },
+  "ar": {
+    "json": "عارض JSON",
+    "excel": "عارض Excel",
+    "more": "المزيد من أدوات PDF",
+    "review": "المراجعة باستخدام Claude أو ChatGPT",
+    "batch": "معالجة دفعة من الملفات",
+    "local": "تبقى الملفات المحلية على جهازك. تتم مزامنة مشاريع LaTeX عبر الإنترنت مع FellowEra."
+  },
+  "de": {
+    "json": "JSON-Viewer",
+    "excel": "Excel-Viewer",
+    "more": "Weitere PDF-Werkzeuge",
+    "review": "Mit Claude oder ChatGPT prüfen",
+    "batch": "Stapelverarbeitung",
+    "local": "Lokale Dateien bleiben auf deinem Gerät. Online-LaTeX-Projekte werden mit FellowEra synchronisiert."
+  },
+  "it": {
+    "json": "Visualizza JSON",
+    "excel": "Visualizza Excel",
+    "more": "Altri strumenti PDF",
+    "review": "Rivedi con Claude o ChatGPT",
+    "batch": "Elaborazione in serie",
+    "local": "I file locali rimangono sul dispositivo. I progetti LaTeX online si sincronizzano con FellowEra."
+  },
+  "ja": {
+    "json": "JSON ビューア",
+    "excel": "Excel ビューア",
+    "more": "その他の PDF ツール",
+    "review": "Claude または ChatGPT で校閲",
+    "batch": "一括処理",
+    "local": "ローカルファイルは端末内に残ります。オンラインの LaTeX プロジェクトは FellowEra と同期されます。"
+  },
+  "ko": {
+    "json": "JSON 뷰어",
+    "excel": "Excel 뷰어",
+    "more": "PDF 도구 더 보기",
+    "review": "Claude 또는 ChatGPT로 검토",
+    "batch": "일괄 처리",
+    "local": "로컬 파일은 기기에 보관됩니다. 온라인 LaTeX 프로젝트는 FellowEra와 동기화됩니다."
+  },
+  "hi": {
+    "json": "JSON व्यूअर",
+    "excel": "Excel व्यूअर",
+    "more": "अन्य PDF टूल",
+    "review": "Claude या ChatGPT से समीक्षा करें",
+    "batch": "एक साथ कई फ़ाइलों पर काम करें",
+    "local": "स्थानीय फ़ाइलें आपके डिवाइस पर रहती हैं। ऑनलाइन LaTeX प्रोजेक्ट FellowEra के साथ सिंक होते हैं।"
+  },
+  "id": {
+    "json": "Penampil JSON",
+    "excel": "Penampil Excel",
+    "more": "Alat PDF lainnya",
+    "review": "Tinjau dengan Claude atau ChatGPT",
+    "batch": "Proses beberapa file",
+    "local": "File lokal tetap di perangkat Anda. Proyek LaTeX online disinkronkan dengan FellowEra."
+  },
+  "ru": {
+    "json": "Просмотр JSON",
+    "excel": "Просмотр Excel",
+    "more": "Другие инструменты PDF",
+    "review": "Рецензирование с Claude или ChatGPT",
+    "batch": "Пакетная обработка",
+    "local": "Локальные файлы остаются на устройстве. Онлайн-проекты LaTeX синхронизируются с FellowEra."
+  },
+  "th": {
+    "json": "ดู JSON",
+    "excel": "ดู Excel",
+    "more": "เครื่องมือ PDF เพิ่มเติม",
+    "review": "ตรวจทานด้วย Claude หรือ ChatGPT",
+    "batch": "ประมวลผลหลายไฟล์",
+    "local": "ไฟล์ในเครื่องจะอยู่ในอุปกรณ์ของคุณ ส่วนโปรเจกต์ LaTeX ออนไลน์จะซิงค์กับ FellowEra"
+  },
+  "tr": {
+    "json": "JSON görüntüle",
+    "excel": "Excel görüntüle",
+    "more": "Diğer PDF araçları",
+    "review": "Claude veya ChatGPT ile incele",
+    "batch": "Toplu işlemler",
+    "local": "Yerel dosyalar cihazınızda kalır. Çevrimiçi LaTeX projeleri FellowEra ile eşitlenir."
+  },
+  "nl": {
+    "json": "JSON-viewer",
+    "excel": "Excel-viewer",
+    "more": "Meer PDF-tools",
+    "review": "Nakijken met Claude of ChatGPT",
+    "batch": "Batchverwerking",
+    "local": "Lokale bestanden blijven op je apparaat. Online LaTeX-projecten worden gesynchroniseerd met FellowEra."
+  },
+  "pl": {
+    "json": "Podgląd JSON",
+    "excel": "Podgląd Excel",
+    "more": "Więcej narzędzi PDF",
+    "review": "Sprawdź z Claude lub ChatGPT",
+    "batch": "Przetwarzanie wsadowe",
+    "local": "Pliki lokalne pozostają na urządzeniu. Projekty LaTeX online są synchronizowane z FellowEra."
+  },
+  "uk": {
+    "json": "Перегляд JSON",
+    "excel": "Перегляд Excel",
+    "more": "Інші інструменти PDF",
+    "review": "Перевірити за допомогою Claude або ChatGPT",
+    "batch": "Пакетна обробка",
+    "local": "Локальні файли залишаються на пристрої. Онлайн-проєкти LaTeX синхронізуються з FellowEra."
+  },
+  "bn": {
+    "json": "JSON ভিউয়ার",
+    "excel": "Excel ভিউয়ার",
+    "more": "আরও PDF টুল",
+    "review": "Claude বা ChatGPT দিয়ে পর্যালোচনা করুন",
+    "batch": "একসঙ্গে একাধিক ফাইল প্রক্রিয়া করুন",
+    "local": "স্থানীয় ফাইল আপনার ডিভাইসেই থাকে। অনলাইন LaTeX প্রকল্পগুলো FellowEra-এর সঙ্গে সিঙ্ক হয়।"
+  },
+  "fa": {
+    "json": "نمایش JSON",
+    "excel": "نمایش Excel",
+    "more": "سایر ابزارهای PDF",
+    "review": "بازبینی با Claude یا ChatGPT",
+    "batch": "پردازش گروهی",
+    "local": "فایل‌های محلی روی دستگاه شما می‌مانند. پروژه‌های آنلاین LaTeX با FellowEra همگام می‌شوند."
+  },
+  "ur": {
+    "json": "JSON دیکھیں",
+    "excel": "Excel دیکھیں",
+    "more": "مزید PDF ٹولز",
+    "review": "Claude یا ChatGPT سے جائزہ لیں",
+    "batch": "ایک ساتھ کئی فائلوں پر کام کریں",
+    "local": "مقامی فائلیں آپ کے آلے پر ہی رہتی ہیں۔ آن لائن LaTeX منصوبے FellowEra کے ساتھ مطابقت پذیر ہوتے ہیں۔"
+  },
+  "he": {
+    "json": "מציג JSON",
+    "excel": "מציג Excel",
+    "more": "כלי PDF נוספים",
+    "review": "סקירה עם Claude או ChatGPT",
+    "batch": "עיבוד באצווה",
+    "local": "קבצים מקומיים נשארים במכשיר שלכם. פרויקטים מקוונים של LaTeX מסתנכרנים עם FellowEra."
+  },
+  "sw": {
+    "json": "Angalia JSON",
+    "excel": "Angalia Excel",
+    "more": "Zana zaidi za PDF",
+    "review": "Hakiki kwa Claude au ChatGPT",
+    "batch": "Chakata faili kwa pamoja",
+    "local": "Faili za ndani hubaki kwenye kifaa chako. Miradi ya LaTeX ya mtandaoni husawazishwa na FellowEra."
+  },
+  "ta": {
+    "json": "JSON பார்வையாளர்",
+    "excel": "Excel பார்வையாளர்",
+    "more": "மேலும் PDF கருவிகள்",
+    "review": "Claude அல்லது ChatGPT மூலம் மதிப்பாய்வு செய்யவும்",
+    "batch": "பல கோப்புகளை ஒன்றாகச் செயலாக்கு",
+    "local": "உள்ளூர் கோப்புகள் உங்கள் சாதனத்திலேயே இருக்கும். இணையவழி LaTeX திட்டங்கள் FellowEra உடன் ஒத்திசைக்கப்படும்."
+  }
 }

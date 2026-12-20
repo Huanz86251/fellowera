@@ -154,9 +154,15 @@
     ],
     "protect-pdf": [
       "Proteksi PDF dengan kata sandi",
-      "Lindungi PDF dengan kata sandi standar atau hapus proteksi dengan kata sandi izin saat ini. Pemrosesan dilakukan di perangkat Anda.",
+      "Atur kata sandi atau batasi izin pada salinan PDF lokal.",
       "Pilih PDF dari perangkat Anda. Jika diminta, masukkan kata sandi untuk membuka file.",
       "Agar penerima bisa membuka salinan tanpa kata sandi, nonaktifkan “Wajibkan kata sandi untuk membuka PDF” dan tetapkan minimal satu pembatasan untuk mencetak, mengedit, atau menyalin. Salinan tetap terenkripsi. Pembaca yang mendukung izin PDF akan menerapkan pembatasan itu.",
+      "Simpan kata sandi izin untuk mengubah atau menghapus perlindungan di kemudian hari."
+    ],
+    "unlock-pdf": [
+      "Hapus kata sandi PDF",
+      "Gunakan kata sandi izin saat ini untuk menyimpan salinan tanpa batasan di perangkat. Kata sandi yang terlupa tidak dapat dipulihkan.",
+      "Pilih PDF dari perangkat Anda. Jika diminta, masukkan kata sandi untuk membuka file.",
       "Untuk membuat salinan tanpa enkripsi, pilih “Hapus proteksi”, isi “Kata sandi izin saat ini”, lalu pilih “Siapkan salinan tanpa proteksi”. Setelah verifikasi, pilih “Unduh salinan PDF”."
     ],
     "magnet-link-parser": [
@@ -663,6 +669,9 @@
       "atur zoom saat PDF dibuka"
     ],
     "protect-pdf": [
+      "Proteksi PDF dengan kata sandi"
+    ],
+    "unlock-pdf": [
       "hapus kata sandi PDF",
       "buka kunci PDF"
     ],
@@ -1763,6 +1772,7 @@
     "Choose at least one restriction or require an opening password.": "Pilih setidaknya satu pembatasan atau wajibkan kata sandi untuk membuka.",
     "Protection action": "Tindakan proteksi",
     "Change protection": "Ubah proteksi",
+    "This PDF has no password. You can use it as it is.": "PDF ini tidak memiliki kata sandi. Anda dapat langsung menggunakannya.",
     "Remove PDF password": "Hapus kata sandi PDF",
     "Remove protection": "Hapus proteksi",
     "Current permissions password": "Kata sandi izin saat ini",
@@ -1917,6 +1927,7 @@
     "Transfer or export bookmarks": "Transfer atau ekspor markah",
     "Verify PDF signatures": "Verifikasi tanda tangan PDF",
     "Watermark": "Tanda air",
+    "Remove watermarks and clean up": "Hapus tanda air dan bersihkan halaman",
     "Watermark and cleanup": "Tanda air dan pembersihan",
     "Open page controls": "Buka kontrol halaman",
     "Restore form defaults": "Pulihkan nilai default formulir",

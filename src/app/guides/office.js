@@ -13,7 +13,7 @@ export default {
           'Click “Choose an Office file” and select the three originals together. For files in different folders, choose the report first and use “Add files” for the others.',
           'Use the arrows to move the budget between the report and the briefing. Leave the output set to PDF.',
           'Choose “Convert to PDF”. The converter handles one file at a time. Open “Preview PDF” beside each result and check where the pages break.',
-          'Choose “Download ZIP” to save the separate PDFs. For the committee, choose “Combine PDFs”, check the preview and click “Download combined PDF”.',
+          'Choose “Download ZIP” to save the separate PDFs. For the committee, choose “Merge PDFs”, check the preview and click “Download combined PDF”.',
         ],
       },
       {

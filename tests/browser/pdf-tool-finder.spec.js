@@ -561,3 +561,58 @@ test('retries the compiled editor and opens the original task on the current pag
   await expect(button(overview, 'Page 2')).toHaveAttribute('aria-pressed', 'true');
   expect(requests.some((request) => request.searchParams.has('strata-retry'))).toBe(true);
 });
+
+test('routes common requests from the reader and editor, with a visible compression command and distinct cleanup tools', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('./?lang=en');
+  await openPdf(page, 'Draft.pdf', await editablePdf());
+  for (const editor of [false, true]) {
+    if (editor) {
+      await button(page, 'Edit PDF').click();
+      await expect(page.locator('.pdf-compress-action > span')).toBeVisible();
+      await expect(page.locator('.pdf-compress-action > span')).toHaveText('Compress');
+    }
+    await button(page, 'Find PDF tools').click();
+    const dialog = finder(page);
+    const input = search(dialog);
+    for (const [query, target] of [
+      ['rotate', 'rotate-pages'], ['remove pages', 'delete-pages'], ['image to pdf', 'photo-pdf'],
+      ['pdf合并', 'merge-pdf'], ['pdf对比', 'compare'], ['pdf压缩', 'compress'], ['encrypt PDF', 'protection'],
+    ]) {
+      await input.fill(query);
+      await expect(dialog.getByRole('option').first()).toHaveAttribute('id', new RegExp('-' + target + '$'));
+    }
+    await input.fill('去密码');
+    const unavailable = dialog.getByRole('option').first();
+    await expect(unavailable).toContainText('This PDF has no password.');
+    await expect(unavailable).toHaveAttribute('aria-disabled', 'true');
+    await input.press('Enter');
+    await expect(input).toBeFocused();
+    await input.fill('unknown task name');
+    await button(dialog, 'Search all tools').click();
+    await expect(input).toHaveValue('');
+    await expect(dialog.getByRole('option').first()).toBeVisible();
+    await input.press('Escape');
+  }
+  const toolbar = page.locator('.edit-tools-bar');
+  await button(toolbar, 'Editing tools').click();
+  await expect(button(toolbar, 'Add or edit PDF watermarks')).toBeVisible();
+  await expect(button(toolbar, 'Remove watermarks and clean up')).toBeVisible();
+  await button(toolbar, 'Compress PDF').click();
+  await expect(page.getByRole('dialog', { name: 'Compress PDF', exact: true })).toBeVisible();
+});
+
+test('keeps the first PDF open when the Japanese workspace finishes loading', async ({ page }) => {
+  test.setTimeout(90_000);
+  const { messages } = JSON.parse(await readFile(new URL('../../src/app/locales/ja.json', import.meta.url), 'utf8'));
+  await page.goto('./pdf-editor-ja.html');
+  await page.getByLabel(messages['Choose PDF'], { exact: true }).setInputFiles({
+    name: 'First document.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await editablePdf()),
+  });
+  const toolbar = page.locator('.edit-tools-bar');
+  await expect(toolbar).toBeVisible({ timeout: 45_000 });
+  await button(toolbar, messages['Editing tools']).click();
+  await expect(button(toolbar, messages['Remove watermarks and clean up'])).toBeVisible();
+  await button(toolbar, messages['Compress PDF']).click();
+  await expect(page.getByRole('dialog', { name: messages['Compress PDF'], exact: true })).toBeVisible();
+});

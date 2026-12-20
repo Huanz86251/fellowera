@@ -635,3 +635,21 @@ test('chooses concurrent replacements before upload, rechecks stale choices and 
     expect(errors).toEqual([]);
   });
 });
+
+test('offers online projects from AI review without publishing a disconnected draft', async ({ browser, context }, info) => {
+  test.setTimeout(90_000);
+  await withMergeRoom(browser, context, info, async ({ a, b }) => {
+    await button(b, 'Leave live room').click();
+    await expect(button(b, 'Rejoin live room')).toBeVisible();
+    await edit(b, 'LOCAL-AI');
+    const review = b.locator('[data-workbench-menu="review"]');
+    await review.locator(':scope > summary').click();
+    await review.getByRole('button', { name: /Claude.+ChatGPT/u }).click();
+    const setup = b.getByRole('dialog', { name: /Claude.+ChatGPT/u });
+    await expect(button(setup, 'Create cloud copy')).toHaveCount(0);
+    await button(setup, 'Online projects').click();
+    await expect(b.getByRole('dialog', { name: 'Online projects', exact: true })).toBeVisible();
+    await expect(editor(a)).not.toContainText('LOCAL-AI');
+    await expect(editor(b)).toContainText('LOCAL-AI');
+  });
+});

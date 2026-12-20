@@ -154,9 +154,15 @@
     ],
     "protect-pdf": [
       "PDF 密碼保護",
-      "在裝置上為 PDF 加入標準密碼保護，或使用目前的權限密碼解除保護。",
+      "在本機為 PDF 副本設定開啟密碼或限制權限。",
       "選擇裝置上的 PDF。若出現開啟提示，請輸入可開啟該檔案的密碼。",
       "若要讓收件者無須輸入密碼即可開啟副本，請取消勾選「要求輸入密碼才能開啟 PDF」，並至少限制列印、編輯或複製其中一項。副本仍會加密，支援 PDF 權限的檢視器會套用這些限制。",
+      "請保留權限密碼，以便日後變更權限或移除保護。"
+    ],
+    "unlock-pdf": [
+      "移除 PDF 密碼",
+      "使用目前的權限密碼，在本機儲存無限制的 PDF 副本。無法找回遺忘的密碼。",
+      "選擇裝置上的 PDF。若出現開啟提示，請輸入可開啟該檔案的密碼。",
       "若要產生未加密的副本，請選擇「解除保護」，填寫「目前的權限密碼」，再選擇「產生未受保護的副本」。通過驗證後，選擇「下載 PDF 副本」。"
     ],
     "magnet-link-parser": [
@@ -689,6 +695,9 @@
       "PDF 開啟時縮放比例"
     ],
     "protect-pdf": [
+      "PDF 密碼保護"
+    ],
+    "unlock-pdf": [
       "移除 PDF 密碼",
       "解除 PDF 密碼"
     ],
@@ -1822,6 +1831,7 @@
     "Choose at least one restriction or require an opening password.": "請至少選擇一項限制，或設定必須輸入密碼才能開啟。",
     "Protection action": "保護操作",
     "Change protection": "變更保護",
+    "This PDF has no password. You can use it as it is.": "這份 PDF 沒有設定密碼，可以直接使用。",
     "Remove PDF password": "移除 PDF 密碼",
     "Remove protection": "解除保護",
     "Current permissions password": "目前的權限密碼",
@@ -1996,6 +2006,7 @@
     "Choose trusted certificates": "選取可信任的憑證",
     "verify PDF digital signature online|compare signed version to current PDF": "驗證 PDF 數位簽章|比較 PDF 已簽署版本與目前版本",
     "Watermark": "浮水印",
+    "Remove watermarks and clean up": "移除浮水印與清理頁面",
     "Watermark and cleanup": "浮水印與清理",
     "Open page controls": "開啟頁面控制項",
     "Restore form defaults": "還原表單預設值",

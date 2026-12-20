@@ -154,9 +154,15 @@
     ],
     "protect-pdf": [
       "PDF-Passwortschutz",
-      "Schützen Sie eine PDF-Datei mit einem Standardpasswort oder entfernen Sie den Schutz mit dem aktuellen Berechtigungspasswort. Die Verarbeitung erfolgt auf Ihrem Gerät.",
+      "Legen Sie ein Passwort oder Zugriffsrechte für eine lokale PDF-Kopie fest.",
       "Wählen Sie eine lokale PDF-Datei aus. Geben Sie bei Aufforderung das Passwort zum Öffnen ein.",
       "Damit Empfänger die Kopie ohne Passwort öffnen können, schalten Sie „Passwort zum Öffnen der PDF verlangen“ aus und legen Sie mindestens eine Einschränkung für das Drucken, Bearbeiten oder Kopieren fest. Die Kopie bleibt verschlüsselt. PDF-Programme, die Berechtigungen unterstützen, beachten diese Einschränkungen.",
+      "Bewahren Sie das Berechtigungspasswort auf, um den Schutz später zu ändern oder zu entfernen."
+    ],
+    "unlock-pdf": [
+      "PDF Passwort entfernen",
+      "Speichern Sie mit dem aktuellen Berechtigungspasswort eine lokale Kopie ohne Einschränkungen. Vergessene Passwörter lassen sich nicht wiederherstellen.",
+      "Wählen Sie eine lokale PDF-Datei aus. Geben Sie bei Aufforderung das Passwort zum Öffnen ein.",
       "Für eine unverschlüsselte Kopie wählen Sie „Schutz entfernen“, füllen „Aktuelles Berechtigungspasswort“ aus und wählen „Ungeschützte Kopie vorbereiten“. Nach der Prüfung wählen Sie „PDF-Kopie herunterladen“."
     ],
     "magnet-link-parser": [
@@ -728,6 +734,9 @@
       "PDF Anfangszoom einstellen"
     ],
     "protect-pdf": [
+      "PDF-Passwortschutz"
+    ],
+    "unlock-pdf": [
       "PDF Passwort entfernen",
       "PDF entsperren",
       "PDF Passwort entfernen"
@@ -1857,6 +1866,7 @@
     "Choose at least one restriction or require an opening password.": "Wählen Sie mindestens eine Einschränkung oder verlangen Sie ein Passwort zum Öffnen.",
     "Protection action": "Schutzaktion",
     "Change protection": "Schutz ändern",
+    "This PDF has no password. You can use it as it is.": "Dieses PDF hat kein Passwort. Sie können es direkt verwenden.",
     "Remove PDF password": "PDF Passwort entfernen",
     "Remove protection": "Schutz entfernen",
     "Current permissions password": "Aktuelles Berechtigungspasswort",
@@ -2106,6 +2116,7 @@
     "Show more revisions": "Weitere Revisionen anzeigen",
     "verify PDF digital signature online|compare signed version to current PDF": "digitale Signatur in einer PDF validieren|signierte PDF-Version mit aktueller Version vergleichen",
     "Watermark": "Wasserzeichen",
+    "Remove watermarks and clean up": "Wasserzeichen entfernen und Seiten bereinigen",
     "Watermark and cleanup": "Wasserzeichen und Bereinigung",
     "Open page controls": "Seitensteuerung öffnen",
     "Restore form defaults": "Formular auf Standardwerte zurücksetzen",

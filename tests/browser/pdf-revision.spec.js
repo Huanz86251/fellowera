@@ -501,7 +501,7 @@ test('keeps comparison pairs separate from the PDF viewer and the homepage combi
   await expect(comparison(page)).toHaveCount(0);
   await page.goto('./?lang=en');
   await page.getByLabel('Choose a local file', { exact: true }).setInputFiles([first, pdf('second.pdf', await revisionFixture(true))]);
-  await expect(page.getByRole('dialog', { name: 'Combine PDFs', exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Merge PDFs', exact: true })).toBeVisible();
   await expect(comparison(page)).toHaveCount(0);
 });
 

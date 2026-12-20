@@ -22,7 +22,7 @@ export function McpGuideLink({ onClick }) {
 }
 
 // OAuth starts in the assistant. Do not mint a manual task token or send a local draft.
-export function AssistantReview({ dismiss, manageApps, createCopy, reviewTasks }) {
+export function AssistantReview({ dismiss, manageApps, createCopy, reviewTasks, openProjects }) {
   const { t, locale } = useLanguage();
   const copy = assistantReviewCopy(locale);
   const [copied, setCopied] = useState(null);
@@ -40,6 +40,7 @@ export function AssistantReview({ dismiss, manageApps, createCopy, reviewTasks }
   }
   return <Dialog title={copy.review} dismiss={dismiss} className="latex-assistant-review" initialFocus={introduction}>
     <p ref={introduction} tabIndex={-1}>{copy.cloud}</p>
+    {openProjects && <Button variant="primary" onClick={openProjects} aria-haspopup="dialog">{t('在线项目', 'Online projects')}</Button>}
     {createCopy && <Button onClick={createCopy} aria-haspopup="dialog">{t('创建云端副本', 'Create cloud copy')}</Button>}
     {endpoint.startsWith('https://') && <>
       <p>{copy.connect}</p>

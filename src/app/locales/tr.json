@@ -154,9 +154,15 @@
     ],
     "protect-pdf": [
       "PDF parola koruması",
-      "PDF dosyasını standart bir parolayla koruyun veya mevcut izin parolasıyla korumayı kaldırın. İşlem cihazınızda yapılır.",
+      "Yerel PDF kopyası için parola veya izin kısıtlamaları belirleyin.",
       "Cihazınızdan bir PDF seçin. İstenirse dosyayı açmak için parolasını girin.",
       "Alıcıların kopyayı parola girmeden açabilmesi için “PDF'yi açarken parola iste” seçeneğini kapatın ve yazdırma, düzenleme veya kopyalama için en az bir kısıtlama seçin. Kopya şifreli kalır. PDF izinlerini destekleyen görüntüleyiciler bu kısıtlamaları uygular.",
+      "İzinleri daha sonra değiştirmek veya korumayı kaldırmak için izin parolasını saklayın."
+    ],
+    "unlock-pdf": [
+      "PDF parolasını kaldır",
+      "Geçerli izin parolasıyla cihazınıza kısıtlamasız bir kopya kaydedin. Unutulan parolalar kurtarılamaz.",
+      "Cihazınızdan bir PDF seçin. İstenirse dosyayı açmak için parolasını girin.",
       "Şifrelenmemiş bir kopya oluşturmak için “Korumayı kaldır” seçeneğini seçin, “Mevcut izin parolası” alanını doldurun ve “Korumasız kopya hazırla” düğmesine basın. Doğrulama bitince “PDF kopyasını indir” seçeneğini kullanın."
     ],
     "magnet-link-parser": [
@@ -666,6 +672,9 @@
       "PDF açılış yakınlaştırmasını ayarla"
     ],
     "protect-pdf": [
+      "PDF parola koruması"
+    ],
+    "unlock-pdf": [
       "PDF parolasını kaldır",
       "PDF kilidini aç"
     ],
@@ -1778,6 +1787,7 @@
     "Choose at least one restriction or require an opening password.": "En az bir kısıtlama seçin veya açılışta parola isteyin.",
     "Protection action": "Koruma işlemi",
     "Change protection": "Korumayı değiştir",
+    "This PDF has no password. You can use it as it is.": "Bu PDF için parola ayarlanmamış. Olduğu gibi kullanabilirsiniz.",
     "Remove PDF password": "PDF parolasını kaldır",
     "Remove protection": "Korumayı kaldır",
     "Current permissions password": "Mevcut izin parolası",
@@ -1932,6 +1942,7 @@
     "Transfer or export bookmarks": "Yer işaretlerini taşı veya dışa aktar",
     "Verify PDF signatures": "PDF imzalarını doğrula",
     "Watermark": "Filigran",
+    "Remove watermarks and clean up": "Filigranları kaldır ve sayfaları temizle",
     "Watermark and cleanup": "Filigran ve temizleme",
     "Open page controls": "Sayfa denetimlerini aç",
     "Restore form defaults": "Formun varsayılan değerlerini geri yükle",

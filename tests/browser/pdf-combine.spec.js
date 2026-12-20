@@ -59,7 +59,7 @@ test('combines a multi-file selection in reviewed order with native forms, tags,
     if (/^https?:/u.test(request.url()) && (new URL(request.url()).origin !== origin || request.method() !== 'GET')) outside.push(request.url());
   });
   await page.getByLabel('Choose a local file').setInputFiles([fixture('Checklist', checklist), fixture('Appendix', appendix)]);
-  const dialog = page.getByRole('dialog', { name: 'Combine PDFs', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Merge PDFs', exact: true });
   const order = dialog.getByRole('complementary', { name: 'File order' });
   await expect(sourceStatus(dialog, 'Checklist')).toContainText('3 of 3 selected');
   await expect(sourceStatus(dialog, 'Appendix')).toContainText('3 of 3 selected');
@@ -159,7 +159,7 @@ test('preserves independent default layer visibility with cropped pages, forms a
   await page.getByLabel('Choose a local file').setInputFiles([
     fixture('Drawing', drawing), fixture('Plain', emptyBytes), fixture('Appendix', appendix),
   ]);
-  const dialog = page.getByRole('dialog', { name: 'Combine PDFs', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Merge PDFs', exact: true });
   const note = 'Default layer visibility will be checked before creating the combined PDF.';
   await expect(sourceStatus(dialog, 'Drawing')).toHaveAccessibleDescription(note);
   await expect(sourceStatus(dialog, 'Plain')).toContainText('1 of 1 selected');
@@ -210,7 +210,7 @@ test('keeps each combined calculation on its source and accepts the corrected pa
   await page.getByLabel('Choose a local file').setInputFiles([
     fixture('Dispatch north', form), fixture('Dispatch south', form),
   ]);
-  const intake = page.getByRole('dialog', { name: 'Combine PDFs', exact: true });
+  const intake = page.getByRole('dialog', { name: 'Merge PDFs', exact: true });
   const south = sourceStatus(intake, 'Dispatch south');
   await expect(south).toContainText('2 of 2 selected');
   await south.click();
@@ -255,7 +255,7 @@ test('holds back a PDF with unverified layer rules and allows removing it and re
   await page.getByLabel('Choose a local file').setInputFiles([
     fixture('Complex', complex), fixture('Ordinary', regular), fixture('Another', regular),
   ]);
-  const dialog = page.getByRole('dialog', { name: 'Combine PDFs', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Merge PDFs', exact: true });
   await button(dialog, 'Review combined PDF').click();
   const problem = dialog.getByRole('alert');
   await expect(problem).toContainText('Complex.pdf');
@@ -288,8 +288,8 @@ test('retains the order and selected pages when late local assembly is stopped a
     };
   });
   await page.goto('./?lang=en');
-  await button(page, 'Combine PDFs').click();
-  const dialog = page.getByRole('dialog', { name: 'Combine PDFs', exact: true });
+  await button(page, 'Merge PDFs').click();
+  const dialog = page.getByRole('dialog', { name: 'Merge PDFs', exact: true });
   const [picker] = await Promise.all([page.waitForEvent('filechooser'), dialog.locator('.edit-file-button').click()]);
   await picker.setFiles([fixture('Checklist', checklist), fixture('Appendix', await plain.save())]);
   await expect(sourceStatus(dialog, 'Appendix')).toContainText('3 of 3 selected');
@@ -364,7 +364,7 @@ test('keeps a staged pasted-file merge and an unsaved worksheet when opening the
     for (const { name, bytes } of payload) transfer.items.add(new File([Uint8Array.from(bytes)], name, { type: 'application/pdf' }));
     element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }));
   }, [{ name: 'Checklist.pdf', bytes: [...checklist] }, { name: 'Appendix.pdf', bytes: [...await damaged.save()] }]);
-  const dialog = page.getByRole('dialog', { name: 'Combine PDFs', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Merge PDFs', exact: true });
   await button(dialog, 'Review combined PDF').click();
   const review = page.getByRole('dialog', { name: 'Review combined PDF' });
   await expect(review.getByText('6 pages from 2 files')).toBeVisible();
@@ -384,7 +384,7 @@ test('explains a single-source combine and previews the same selection after the
   const [first, second] = await Promise.all([combineFixture('First'), combineFixture('Second')]);
   await page.goto('./merge-pdf-en.html');
   await page.locator('input[type=file]').first().setInputFiles(fixture('First', first));
-  const dialog = page.getByRole('dialog', { name: 'Combine PDFs', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Merge PDFs', exact: true });
   const preview = button(dialog, 'Review combined PDF');
   await expect(preview).toBeDisabled();
   const reason = dialog.getByText('Add one more file to combine.', { exact: true });
@@ -402,7 +402,7 @@ test('explains a single-source combine and previews the same selection after the
 
 for (const locale of [
   {
-    id: 'en', digit: '2', start: 'Choose files to merge', intake: 'Combine PDFs', add: 'Add files',
+    id: 'en', digit: '2', start: 'Choose files to merge', intake: 'Merge PDFs', add: 'Add files',
     review: 'Review combined PDF', summary: '{pages} pages from {files} files', openPage: 'Opens on page {page}',
     fileName: 'File name', stem: 'Combined document', page: 'Created PDF page', secondPage: 'Created PDF page 2',
     zoom: 'Zoom created page', fit: 'Fit created page', back: 'Back to files', open: 'Open in workspace',

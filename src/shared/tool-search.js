@@ -18,17 +18,24 @@ export function findToolNameInPhrase(input, names) {
 }
 
 // Reuse the normalised names for fixed catalogues. Queries are never cached.
-export function toolNameScorer(names, synonyms) {
+export function toolNameScorer(names, synonyms, { wordPrefixes = false } = {}) {
   const titles = names.map(normalize);
   const aliases = synonyms.split('|').map(normalize);
   const terms = [...titles, ...aliases];
   const compressed = terms.map(compact);
+  // Public task titles can be searched as the visitor types. A prefix
+  // starts a word ("comp" → "compress"), not a suffix inside "password".
+  const words = wordPrefixes && terms.flatMap(term => term.match(/[a-z0-9]+/gu) ?? []);
+  const contains = part => words && /^[a-z0-9]+$/u.test(part)
+    ? words.some(word => word.startsWith(part))
+    : terms.some(term => term.includes(part));
   return (query, matchedAlias = false, exactOnly = false) => {
     if (titles.includes(query.text)) return 0;
     if (matchedAlias || aliases.includes(query.text)) return 1;
     if (exactOnly) return;
     if (compressed.some(term => term.startsWith(query.compact))) return 2;
-    if (query.tokens.length && query.tokens.every(part => terms.some(term => term.includes(part)))) return 3;
+    if (query.tokens.length && query.tokens.every(contains)) return 3;
+    if (words && /^[a-z0-9]+$/u.test(query.compact)) return;
     if (compressed.some(term => term.includes(query.compact))) return 4;
     if (/\p{Script=Han}/u.test(query.text)) {
       const embedded = compressed.filter(term => term.length > 1 &&

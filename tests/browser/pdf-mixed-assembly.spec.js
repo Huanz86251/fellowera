@@ -8,7 +8,7 @@ import { cameraPhoto, orientedCameraJpeg } from './photo-fixture.js';
 import { rasterTextPages } from './scan-fixture.js';
 
 const button = (root, name) => root.getByRole('button', { name, exact: true });
-const assembly = (page) => page.getByRole('dialog', { name: 'Combine PDFs', exact: true });
+const assembly = (page) => page.getByRole('dialog', { name: 'Merge PDFs', exact: true });
 const result = (page) => page.getByRole('dialog', { name: 'Review combined PDF', exact: true });
 const source = (dialog, name) => button(dialog, 'Review source ' + name);
 const item = (name, buffer, mimeType) => ({ name, mimeType, buffer: Buffer.from(buffer) });
@@ -43,7 +43,7 @@ function photoSize(pdf, index) {
 
 test('distinguishes same-named PDF placements from names that already have a source ordinal', async ({ page }) => {
   await page.goto('./en.html');
-  await button(page, 'Combine PDFs').click();
+  await button(page, 'Merge PDFs').click();
   const dialog = assembly(page);
   const picker = dialog.locator('.page-import-intake input[type=file]');
   async function addPdf(name, content) {
@@ -187,7 +187,7 @@ test('keeps a rotated photo and a reviewed placement through writer cancellation
 
 test('adds a long photo to an open PDF queue, retains the local splits, and inserts their reviewed bands in sequence', async ({ page }) => {
   await page.goto('./?lang=en');
-  await button(page, 'Combine PDFs').click();
+  await button(page, 'Merge PDFs').click();
   const dialog = assembly(page);
   await dialog.getByLabel('Add files').setInputFiles(item('Checklist.pdf', await combineFixture('Checklist'), 'application/pdf'));
   await expect(source(dialog, 'Checklist.pdf')).toContainText('3 of 3 selected');

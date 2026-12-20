@@ -25,6 +25,7 @@ import { WorksheetEvidenceCapsule } from './WorksheetEvidenceCapsule.jsx';
 import { CloudPassageEvidenceCapsule, useCloudPassageEvidence } from './CloudPassageEvidence.jsx';
 import { holdCloudReviewSelection } from './reviewSelection.js';
 import { useWorksheetPageEvidence } from './useWorksheetPageEvidence.js';
+import { ReviewDeliveryMenu, reviewDeliveryLabel } from './ReviewDeliveryMenu.jsx';
 import { AssistantReview, assistantReviewCopy, McpGuideLink } from './AssistantReview.jsx';
 import { AssetDialog } from './AssetDialog.jsx';
 import { NativeTableDialog } from './NativeTableDialog.jsx';
@@ -406,7 +407,7 @@ function dismissToolMenus(shell, target = null) {
 
 function dismissToolMenusOnEscape(event) {
   if (event.key !== 'Escape' || event.defaultPrevented || isCompositionKey(event) ||
-    event.target.closest?.('dialog[open]')) return;
+    event.target.closest?.('dialog[open], .latex-review-delivery[data-open]')) return;
   const menu = [...event.currentTarget.querySelectorAll('details.latex-menu[open]')].find((item) => item.getClientRects().length);
   if (!menu) return;
   event.preventDefault();
@@ -721,7 +722,6 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
   }, [cloudRestoreRoom, doc, historyProjectId, historyCheckpointOwner, session]);
   const hasWorkbook = sourceZipExcludesWorkbooks(project.files);
   const sourceZipLabel = t('下载源码 ZIP', 'Download source ZIP');
-  const reviewZipLabel = t('下载审阅 ZIP', 'Download review ZIP');
   const sourceZipHint = hasWorkbook ? t('不含 Excel 原文件', 'Excludes original Excel files') : undefined;
   const reviewZipHint = hasWorkbook ? t('含 Excel 原文件', 'Includes original Excel files') : undefined;
   const privateSourceUnavailable = (accountRecoveryReadOnly || roomIssue === 'project-recovery-read-only') &&
@@ -2477,8 +2477,8 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
         return [{
           id: 'latex.tool.evidence-review-zip', format: 'latex', kind: 'workbench-tool',
           label: 'Review ZIP with evidence', labelZh: '带证据的审阅 ZIP', aliases: ['editable review ZIP evidence', '随稿证据审阅 ZIP'],
-          description: t('从导出菜单打开带证据的审阅 ZIP，勾选证据，并随可编辑的 TeX 与评论下载。',
-            'In Export, open Review ZIP with evidence, choose the records, and download them with editable TeX and comments.'),
+          description: [layoutCopy.menus.file, reviewDeliveryLabel(locale), t('带证据的审阅 ZIP…', 'Review ZIP with evidence…'),
+            t('下载带证据的审阅 ZIP', 'Download review ZIP with evidence')].join(direction === 'rtl' ? ' ‹ ' : ' › '),
           state: reason ? 'unavailable' : 'workbench-only',
           ...(reason && { reason }),
         }];
@@ -4455,6 +4455,10 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
         revealPane('source');
         openStatusDialog('manuscript', compactSourceToolbar ? toolLauncher.current : manuscriptLauncher.current);
       }, reason: noProject },
+      collaboration: accountProjectsEnabled ? { run: () => {
+        if (canShareProject && !openingProject && project.main && !memberApps) setModal({ type: 'project-sharing' });
+        else onOpenRoomAccountProjects();
+      } } : undefined,
       share: { run: () => setModal({ type: 'share' }), reason: !room && noProject },
       review: { run: openReview, reason: !accountRoom && !comments.size && noProject },
       get 'add-comment'() { return sourceCommentCommand(); },
@@ -4736,26 +4740,9 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
             </button>}
             {historyOwner && <button type="button" aria-haspopup="dialog" onClick={openCloudVersionHistory}>
               <Clock3 size={16} aria-hidden="true" />{t('版本历史', 'Version history')}</button>}
-            {accountProjectsEnabled && <button aria-label={t('离线审阅', 'Offline review')} onClick={(event) => {
-              closeMenu(event); setModal({ type: 'share' });
-            }}><Users size={16} /><span className="latex-menu-caption">{t('离线审阅', 'Offline review')}
-              <small>{t('发出审阅 ZIP', 'Send a review ZIP')} · {t('收回审阅修改', 'Review returned changes')}</small>
-            </span></button>}
-            <button disabled={!project.main} onClick={(event) => { closeMenu(event); setModal({ type: 'submission' }); }}>
-              <FileArchive size={16} />{t('准备投稿 ZIP', 'Prepare submission ZIP')}</button>
-            <button disabled={!project.main} aria-label={reviewZipLabel} aria-description={reviewZipHint}
-              onClick={event => { closeMenu(event); download('review'); }}>
-              <MessageSquare size={16} />{reviewZipHint
-                ? <span className="latex-menu-caption">{reviewZipLabel}<small>{reviewZipHint}</small></span> : reviewZipLabel}
-            </button>
-            {currentManuscriptNotes.length > 0 && <button disabled={!fresh || Boolean(compile.task)}
-              onClick={(event) => { closeMenu(event); exportManuscript(result, focusExportMenu); }}>
-              <FileArchive size={16} />{t('带证据的审阅 ZIP…', 'Review ZIP with evidence…')}</button>}
-            <button disabled={!project.main} onClick={(event) => { closeMenu(event); setModal({ type: 'review-records' }); }}>
-              <ListChecks size={16} />{t('审阅记录', 'Review records')}</button>
-            <button disabled={!project.main} onClick={(event) => {
-              closeMenu(event); setModal({ type: 'review-package', mode: reviewRequest ? 'return' : 'send' });
-            }}><FileArchive size={16} />{reviewRequest ? t('下载还稿 ZIP', 'Download return ZIP') : t('发出审阅 ZIP', 'Send a review ZIP')}</button>
+            <ReviewDeliveryMenu available={Boolean(project.main)} reviewRequest={reviewRequest} archiveHint={reviewZipHint}
+              download={() => download('review')} open={setModal} evidenceReady={fresh && !compile.task}
+              evidence={currentManuscriptNotes.length ? () => exportManuscript(result, focusExportMenu) : null} />
           </WorkbenchMenu>
           <WorkbenchMenu category="edit" label={menuNames.edit} icon={Pencil} tooltip={actionTooltip}>
             <button type="button" disabled={!history.undo} onClick={event =>
@@ -5548,6 +5535,8 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
     {modal?.type === 'review' && <Review doc={doc} selection={selection} commentAnchor={modal.commentAnchor}
       author={name} select={selected} dismiss={closeModal} />}
     {modal?.type === 'assistant-review' && <AssistantReview dismiss={closeModal}
+      openProjects={accountProjectsEnabled && !openingProject && (!canShareProject || disconnectedProject)
+        ? () => { closeModal(); onOpenRoomAccountProjects(); } : undefined}
       createCopy={!accountRoom && canShareProject && !openingProject && project.main ? () => setModal({ type: 'project-sharing' }) : undefined}
       manageApps={accountRoom && canShareProject && !openingProject ? () => setModal({ type: 'project-sharing', initialApps: true }) : undefined}
       reviewTasks={cloudReviewAvailable ? () => { closeModal(); openReview('tasks'); } : undefined} />}

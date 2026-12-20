@@ -502,7 +502,8 @@ test('finds qualified whole-document PDF splits and preserves adjacent page task
         findPdfTools(actions, query, undefined, t, priorTerms), query);
     }
     if (id === 'th') {
-      assert.deepEqual(searchPublicToolPages('แยก PDF', copy).results.map(({ id }) => id), ['extract-pdf-pages', guide]);
+      assert.deepEqual(searchPublicToolPages('แยก PDF', copy).results.map(({ id }) => id), [guide, 'extract-pdf-pages']);
+      assert.equal(findPdfTools(actions, 'แยก PDF', undefined, t, exact)[0]?.id, action);
     }
   }
   assert.deepEqual([found, locales], [62, 30]);
@@ -1372,11 +1373,11 @@ test('finds the existing scan straightening action from localized guide terms', 
 test('finds permission-aware PDF operations using phrases from the public audit', () => {
   const blocked = ['需要所有者密码', 'Requires the owner password'];
   const actions = [
-    { id: 'protection', disabled: blocked }, { id: 'preflight' }, { id: 'fixed-form' }, { id: 'privacy' },
+    { id: 'remove-protection', disabled: blocked }, { id: 'protection' }, { id: 'preflight' }, { id: 'fixed-form' }, { id: 'privacy' },
     { id: 'document-properties' }, { id: 'export-text' }, { id: 'attachments' },
   ];
   const expected = [
-    ['帮我去掉密码', 'protection'], ['取消密码', 'protection'], ['验证 PDF/A', 'preflight'],
+    ['帮我去掉密码', 'remove-protection'], ['取消密码', 'remove-protection'], ['验证 PDF/A', 'preflight'],
     ['validate PDF/A', 'preflight'], ['扁平化 PDF 表单', 'fixed-form'],
     ['清除 PDF 隐私信息', 'privacy'], ['remove PDF metadata', 'privacy'], ['PDF 转 TXT', 'export-text'],
   ];
@@ -1648,4 +1649,45 @@ test('finds paths, stamps and initials in each supported PDF interface language'
       assert.equal(findPdfTools(actions, term, 'review', t)[0]?.id, en === 'Initials' ? 'signature' : 'shape', id + ' · ' + term);
     }
   }
+});
+
+test('uses public tasks in both PDF workspaces and keeps page actions, conversion direction and password modes distinct', () => {
+  const ids = [...new Set([...readerEditorTools, 'merge-pdf', 'photo-pdf', 'image-export', 'page-crop', 'straighten',
+    'protection', 'remove-protection', 'compress', 'compare', 'word-export', 'running-labels', 'searchable', 'table-extract'])];
+  const actions = ids.map(id => ({ id }));
+  const tasks = {
+    'rotate-pages': ['rotate', 'rotate PDF', 'pdf旋转'],
+    'delete-pages': ['remove pages', 'remove pages from pdf', 'pdf删页'],
+    'merge-pdf': ['pdf合并', 'merge pdf'],
+    'split-pages': ['pdf拆分', 'split PDF'],
+    compress: ['pdf压缩', 'PDF compressor'],
+    compare: ['pdf对比', 'compare PDF'],
+    watermark: ['pdf加水印', 'watermark PDF'],
+    marks: ['remove watermark', 'Watermark and cleanup'],
+    'photo-pdf': ['image to PDF', '图片转pdf', 'JPG en PDF', 'jpg a pdf', 'jpg pdf 変換', 'jpg pdf 변환', 'jpg в pdf', 'jpg ke pdf'],
+    'word-export': ['pdf a word', 'pdf to word'],
+    'remove-protection': ['去密码', 'pdf去密码', '取消pdf密码', 'remove password from PDF', 'enlever mot de passe pdf', 'hapus password'],
+    protection: ['encrypt PDF', 'lock PDF', 'pdf加密', '给pdf设置密码', 'mit Passwort schützen', 'proteger con contraseña'],
+  };
+  for (const [id, queries] of Object.entries(tasks)) {
+    for (const query of queries) {
+      const matches = findPdfTools(actions, query);
+      assert.equal(matches[0]?.id, id, query);
+      if (id === 'photo-pdf') assert.ok(!matches.some(action => ['image', 'image-export'].includes(action.id)), query);
+      if (id === 'remove-protection') assert.ok(!matches.some(action => action.id === 'protection'), query);
+      if (id === 'protection') assert.ok(!matches.some(action => action.id === 'remove-protection'), query);
+    }
+  }
+  for (const [query, format] of [['PDF to JPG', 'jpg'], ['PDF to PNG', undefined]]) {
+    const matches = findPdfTools(actions, query);
+    assert.equal(matches[0].id, 'image-export');
+    assert.equal(matches[0].initialFormat, format);
+    assert.ok(!matches.some(action => action.id === 'photo-pdf'));
+  }
+  const blocked = ['页面权限受限', 'Page editing is restricted'];
+  const restricted = actions.map(action => action.id === 'rotate-pages' ? { ...action, disabled: blocked } : action);
+  assert.equal(findPdfTools(restricted, 'rotate')[0]?.disabled, blocked);
+  assert.ok(findPdfTools(actions, 'rotate', 'privacy').every(action => action.group === 'privacy'));
+  assert.equal(editorToolPermissions({}).compress, true);
+  assert.equal(editorToolPermissions({}, { editableFields: [] }).compress, false);
 });

@@ -81,3 +81,63 @@ test('retains the expanded PDF directory and focused link when the locale finish
   await expect(link).toBeFocused();
   await expect(link).toBeVisible();
 });
+
+for (const javaScriptEnabled of [false, true]) {
+  test.describe(javaScriptEnabled ? 'interactive task links' : 'static task links', () => {
+    test.use({ javaScriptEnabled });
+    test('shares PDF tasks across menus and leads More with everyday operations', async ({ page }) => {
+      await page.goto('./');
+      if (javaScriptEnabled) await expect(page.locator('button.home-open')).toBeVisible();
+      const entries = async selector => page.locator(selector).evaluateAll(items => items.map(a => [a.textContent.trim(), a.getAttribute('href')]));
+      const labels = ['PDF Editor', 'Merge PDFs', 'Split PDF', 'Compress PDF', 'PDF to Word',
+        'Sign PDF', 'Fill form', 'PDF OCR', 'PDF → JPG', 'Organize pages'];
+      const expected = popular.map((id, i) => [labels[i], toolHref(id, 'en')]);
+      for (const selector of ['.discovery-wide-nav .discovery-pdf-options', '.discovery-compact-nav .discovery-pdf-options', '.home-popular-pdf']) {
+        expect(await entries(selector + ' a:not(.workspace-group-link)')).toEqual(expected);
+      }
+      await page.locator('.home-more-pdf summary').press('Enter');
+      const first = await entries('.home-more-pdf a');
+      expect(first[0][0]).toBe('Photos to PDF');
+      expect(first.slice(0, 11).map(([, route]) => route)).toEqual(['jpg-to-pdf', 'unlock-pdf', 'protect-pdf',
+        'add-watermark-to-pdf', 'add-page-numbers-to-pdf', 'delete-pdf-pages', 'rotate-pdf', 'redact-pdf',
+        'compare-pdf', 'pdf-to-excel', 'crop-pdf'].map(id => toolHref(id, 'en')));
+      await expect(page.locator('.converter-pairs a[href="' + toolHref('jpg-to-pdf', 'en') + '"]')).toHaveText('Photos to PDF');
+    });
+    test('links to review, collaboration, Overleaf and the MCP guide in English and Arabic', async ({ page }) => {
+      for (const language of ['en', 'ar']) {
+        await page.goto(toolHref(null, language));
+        if (javaScriptEnabled) await expect(page.locator('button.home-open')).toBeVisible();
+        const shortcuts = page.locator('.home-latex-shortcuts');
+        await expect(shortcuts).toContainText(/Claude.*ChatGPT/u);
+        const routes = await shortcuts.getByRole('link').evaluateAll(links => links.map(link => link.href));
+        const workbench = await page.locator('[data-workbench="latex"]').getAttribute('href');
+        expect(routes.slice(0, 3)).toEqual(['review', 'collaboration', 'overleaf'].map(view => {
+          const url = new URL(workbench, page.url());
+          url.searchParams.set('view', view);
+          return url.href;
+        }));
+        expect(new URL(routes[3]).pathname).toBe('/latex-mcp/');
+        await expect(page.locator('[data-workbench="diagram"]')).toContainText('Visio · draw.io · XMind');
+        if (language === 'ar') await expect(page.locator('.home-local-notice')).toContainText('الملفات المحلية');
+      }
+    });
+  });
+}
+
+test('offers split, compress, sign and export in a narrow touch menu without clipping', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
+  try {
+    const page = await context.newPage();
+    await page.goto('./ar.html');
+    await expect(page.locator('button.home-open')).toBeVisible();
+    const menu = page.locator('.discovery-compact-nav');
+    await menu.locator('summary').tap();
+    for (const id of ['split-pdf', 'compress-pdf', 'sign-pdf', 'pdf-to-word']) {
+      const link = menu.locator('a[href="' + toolHref(id, 'ar') + '"]');
+      await expect(link).toBeInViewport({ ratio: 1 });
+      await link.tap({ trial: true });
+    }
+    await menu.locator('a[href="' + toolHref('sign-pdf', 'ar') + '"]').tap();
+    await expect(page.locator('.tool-landing h1')).toBeVisible();
+  } finally { await context.close(); }
+});

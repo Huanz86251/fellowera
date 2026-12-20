@@ -154,9 +154,15 @@
     ],
     "protect-pdf": [
       "Protéger un PDF par mot de passe",
-      "Protégez un PDF par un mot de passe standard ou retirez la protection avec le mot de passe d’autorisations actuel. Le traitement se fait sur votre appareil.",
+      "Définissez un mot de passe ou limitez les autorisations sur une copie locale du PDF.",
       "Choisissez un PDF sur votre appareil. Si un mot de passe est demandé, saisissez-le pour ouvrir le fichier.",
       "Pour que le destinataire puisse ouvrir la copie sans mot de passe, désactivez « Exiger un mot de passe pour ouvrir le PDF » et définissez au moins une restriction d’impression, de modification ou de copie. La copie reste chiffrée. Les lecteurs compatibles appliquent ces restrictions.",
+      "Conservez le mot de passe d’autorisation pour modifier ou retirer la protection plus tard."
+    ],
+    "unlock-pdf": [
+      "Supprimer mot de passe PDF",
+      "Saisissez le mot de passe d’autorisation actuel pour enregistrer une copie locale sans restrictions. Les mots de passe oubliés ne peuvent pas être récupérés.",
+      "Choisissez un PDF sur votre appareil. Si un mot de passe est demandé, saisissez-le pour ouvrir le fichier.",
       "Pour créer une copie non chiffrée, choisissez « Retirer la protection », renseignez « Mot de passe d’autorisation actuel » et sélectionnez « Préparer une copie déverrouillée ». Après la vérification, choisissez « Télécharger la copie PDF »."
     ],
     "magnet-link-parser": [
@@ -731,6 +737,9 @@
       "zoom par défaut du PDF"
     ],
     "protect-pdf": [
+      "Protéger un PDF par mot de passe"
+    ],
+    "unlock-pdf": [
       "supprimer mot de passe PDF",
       "déverrouiller PDF"
     ],
@@ -2075,6 +2084,7 @@
     "Show more revisions": "Afficher plus de révisions",
     "verify PDF digital signature online|compare signed version to current PDF": "vérifier la signature numérique d’un PDF|comparer la version signée avec la version actuelle du PDF",
     "Watermark": "Filigrane",
+    "Remove watermarks and clean up": "Retirer les filigranes et nettoyer les pages",
     "Watermark and cleanup": "Filigrane et nettoyage",
     "Open page controls": "Ouvrir les commandes de page",
     "Restore form defaults": "Rétablir les valeurs par défaut du formulaire",
@@ -3146,6 +3156,7 @@
     "Checking the PDF…": "Vérification du PDF…",
     "Protection action": "Action de protection",
     "Change protection": "Modifier la protection",
+    "This PDF has no password. You can use it as it is.": "Ce PDF n’a pas de mot de passe. Vous pouvez l’utiliser tel quel.",
     "Remove PDF password": "Supprimer mot de passe PDF",
     "Remove protection": "Retirer la protection",
     "Current permissions password": "Mot de passe d’autorisation actuel",

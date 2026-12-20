@@ -185,7 +185,7 @@ test('erases table text and its editable source data and restores both with undo
   const prior = await PDFDocument.load(await save(page, evidence.outputPath('before-erase.pdf')));
   const [original] = managed(prior);
   const reading = readingTable(prior, original);
-  await (await editorPdfTool(page, 'Watermark and cleanup')).click();
+  await (await editorPdfTool(page, 'Remove watermarks and clean up')).click();
   await button(page, 'Draw an area to erase').click();
   await page.mouse.move(tableBox.x - 4, tableBox.y - 4);
   await page.mouse.down();

@@ -407,7 +407,7 @@ export function PageImportDialog({ doc, files, workbookCodec, WorksheetReview, i
     setCanceled(true);
   }
 
-  return <><Dialog title={combining ? t('合并 PDF', 'Combine PDFs') : replacing ? t('替换页面内容', 'Replace page content') : t('从 PDF 选页插入', 'Insert selected PDF pages')}
+  return <><Dialog title={combining ? t('合并 PDF', 'Merge PDFs') : replacing ? t('替换页面内容', 'Replace page content') : t('从 PDF 选页插入', 'Insert selected PDF pages')}
     wide active={visible && !photoTask} dir={combining ? undefined : direction}
     initialFocus={!combining && !files.length ? sourceInput : undefined}
     className={'pdf-page-import-dialog' + (combining ? ' pdf-combine-dialog' : replacing ? ' pdf-replacement-dialog' : ' pdf-insertion-dialog')}

@@ -2,7 +2,7 @@ export default {
   'batch-compress-pdf': {
     title: 'Batch Compress PDFs and Download a ZIP | FellowEra',
     description: 'Compress up to 20 PDFs in your browser without uploading them. Compare pages, inspect savings per file and choose which originals to keep in the ZIP.',
-    updated: '2026-12-16',
+    updated: '2026-12-20',
     image: {
       width: 830, height: 512,
       alt: 'Batch results for two inlet scans and field notes, with individual size savings, Compare pages controls and three PDFs ready to download in a ZIP.',
@@ -46,7 +46,7 @@ export default {
     faq: [
       [
         'How many PDFs can I add at once?',
-        'A batch accepts up to 20 PDFs, at most 134.217728 MB each and 268.435456 MB in total. For example, three 100 MB files fit individually but need two batches.',
+        'A batch accepts up to 20 PDFs, at most 134.2 MB each and 268.4 MB in total. For example, three 100 MB files fit individually but need two batches.',
       ],
       [
         'Can I set a 2 MB limit for every PDF?',

@@ -154,9 +154,15 @@
     ],
     "protect-pdf": [
       "Zabezpieczanie PDF hasłem",
-      "Zabezpiecz plik PDF standardowym hasłem lub usuń ochronę za pomocą obecnego hasła uprawnień. Przetwarzanie odbywa się na Twoim urządzeniu.",
+      "Ustaw hasło lub ogranicz uprawnienia w lokalnej kopii pliku PDF.",
       "Wybierz lokalny plik PDF. Gdy pojawi się monit, wpisz hasło do otwarcia pliku.",
       "Aby odbiorca mógł otworzyć kopię bez hasła, wyłącz „Wymagaj hasła do otwarcia PDF” i ustaw co najmniej jedno ograniczenie drukowania, edycji lub kopiowania. Kopia pozostaje zaszyfrowana. Czytniki PDF obsługujące uprawnienia stosują te ograniczenia.",
+      "Zachowaj hasło uprawnień, aby móc je później zmienić lub usunąć."
+    ],
+    "unlock-pdf": [
+      "Usuń hasło z PDF",
+      "Użyj aktualnego hasła uprawnień, aby zapisać lokalną kopię bez ograniczeń. Nie można odzyskać zapomnianego hasła.",
+      "Wybierz lokalny plik PDF. Gdy pojawi się monit, wpisz hasło do otwarcia pliku.",
       "Aby utworzyć niezaszyfrowaną kopię, wybierz „Usuń ochronę”, uzupełnij pole „Obecne hasło uprawnień” i wybierz „Przygotuj kopię bez ochrony”. Po weryfikacji wybierz „Pobierz kopię PDF”."
     ],
     "magnet-link-parser": [
@@ -696,6 +702,9 @@
       "ustaw powiększenie przy otwieraniu PDF"
     ],
     "protect-pdf": [
+      "Zabezpieczanie PDF hasłem"
+    ],
+    "unlock-pdf": [
       "usuń hasło z PDF",
       "odblokuj PDF"
     ],
@@ -1778,6 +1787,7 @@
     "Choose at least one restriction or require an opening password.": "Wybierz co najmniej jedno ograniczenie lub wymagaj hasła do otwarcia.",
     "Protection action": "Działanie dotyczące ochrony",
     "Change protection": "Zmień ochronę",
+    "This PDF has no password. You can use it as it is.": "Ten PDF nie ma hasła. Możesz od razu z niego korzystać.",
     "Remove PDF password": "Usuń hasło z PDF",
     "Remove protection": "Usuń ochronę",
     "Current permissions password": "Obecne hasło uprawnień",
@@ -1932,6 +1942,7 @@
     "Transfer or export bookmarks": "Przenieś lub eksportuj zakładki",
     "Verify PDF signatures": "Zweryfikuj podpisy PDF",
     "Watermark": "Znak wodny",
+    "Remove watermarks and clean up": "Usuń znaki wodne i wyczyść strony",
     "Watermark and cleanup": "Znak wodny i czyszczenie",
     "Open page controls": "Otwórz elementy sterowania stronami",
     "Restore form defaults": "Przywróć domyślne wartości formularza",

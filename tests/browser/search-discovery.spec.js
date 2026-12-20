@@ -12,7 +12,7 @@ test('search covers supported conversions and offers clear alternatives on a nar
     ['docx', 'word-to-pdf', 'Import a Word Manuscript'],
     ['JSON to CSV', 'json-viewer', 'Download another format and choose CSV'],
     ['Excel to JSON', 'excel-viewer', 'Export table and choose JSON'],
-    ['remove password', 'protect-pdf', 'current permissions password'],
+    ['remove password', 'unlock-pdf', 'current permissions password'],
     ['HEIC to PDF', 'jpg-to-pdf', 'not supported'],
     ['translate PDF', 'pdf-to-text', 'translation is unavailable'],
   ]) {

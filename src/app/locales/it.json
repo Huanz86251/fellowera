@@ -154,9 +154,15 @@
     ],
     "protect-pdf": [
       "Proteggere un PDF con password",
-      "Proteggi un PDF con una password standard o rimuovi la protezione con la password di autorizzazione attuale. L’elaborazione avviene sul tuo dispositivo.",
+      "Imposta una password o limita i permessi di una copia locale del PDF.",
       "Scegli un PDF locale. Se richiesto, inserisci la password per aprire il file.",
       "Per aprire la copia senza password, disattiva «Richiedi una password per aprire il PDF» e imposta almeno una restrizione di stampa, modifica o copia. La copia resta cifrata. I lettori compatibili con le autorizzazioni PDF applicano queste restrizioni.",
+      "Conserva la password delle autorizzazioni per modificare o rimuovere la protezione in futuro."
+    ],
+    "unlock-pdf": [
+      "Rimuovi password PDF",
+      "Usa la password delle autorizzazioni attuale per salvare una copia locale senza restrizioni. Non è possibile recuperare password dimenticate.",
+      "Scegli un PDF locale. Se richiesto, inserisci la password per aprire il file.",
       "Per creare una copia non cifrata, scegli «Rimuovi protezione», compila «Password di autorizzazione attuale» e seleziona «Prepara copia non protetta». Dopo la verifica, scegli «Scarica copia PDF». Puoi cambiare la protezione sui PDF senza firma digitale. Per conservare un PDF firmato digitalmente, aprilo nel «Visualizzatore PDF online» e usa «Scarica questo PDF»."
     ],
     "magnet-link-parser": [
@@ -667,6 +673,9 @@
       "impostare lo zoom iniziale del PDF"
     ],
     "protect-pdf": [
+      "Proteggere un PDF con password"
+    ],
+    "unlock-pdf": [
       "rimuovere password PDF",
       "sbloccare PDF"
     ],
@@ -1731,6 +1740,7 @@
     "Choose at least one restriction or require an opening password.": "Scegli almeno una restrizione o richiedi una password di apertura.",
     "Protection action": "Azione di protezione",
     "Change protection": "Modifica protezione",
+    "This PDF has no password. You can use it as it is.": "Questo PDF non ha una password. Puoi usarlo così com’è.",
     "Remove PDF password": "Rimuovi password PDF",
     "Remove protection": "Rimuovi protezione",
     "Current permissions password": "Password di autorizzazione attuale",
@@ -1885,6 +1895,7 @@
     "Transfer or export bookmarks": "Trasferisci o esporta segnalibri",
     "Verify PDF signatures": "Verifica le firme PDF",
     "Watermark": "Filigrana",
+    "Remove watermarks and clean up": "Rimuovi filigrane e pulisci le pagine",
     "Watermark and cleanup": "Filigrana e pulizia",
     "Open page controls": "Apri i controlli delle pagine",
     "Restore form defaults": "Ripristina i valori predefiniti del modulo",

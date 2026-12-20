@@ -1545,7 +1545,7 @@ test('changes a form, removes both kinds of named watermark and replaces selecta
   await inspector(page).getByLabel('Project name').fill('Updated form value');
   await chrome(page, 'Apply').click();
   await expect(chrome(page, 'Apply')).toBeDisabled();
-  await (await editorPdfTool(page, 'Watermark and cleanup')).click();
+  await (await editorPdfTool(page, 'Remove watermarks and clean up')).click();
   await chrome(page, 'Remove named watermarks').click();
   await chrome(page, 'All pages').click();
   await expect(page.getByText('Removed 2 named watermarks.')).toBeVisible();
@@ -1748,12 +1748,12 @@ test('downloads rotation-only revisions and keeps earlier PDF bytes after reopen
 
 test('erases selected text without altering nearby text and applies a real page crop', async ({ page }) => {
   await open(page, await editablePdf());
-  await (await editorPdfTool(page, 'Watermark and cleanup')).click();
+  await (await editorPdfTool(page, 'Remove watermarks and clean up')).click();
   await chrome(page, 'Draw an area to erase').click();
   await drag(page, .055, .12, .60, .23);
   await chrome(page, 'Erase and fill white').click();
   await expect(page.getByText('The selected region has been cleared.')).toBeVisible();
-  await (await editorPdfTool(page, 'Watermark and cleanup')).click();
+  await (await editorPdfTool(page, 'Remove watermarks and clean up')).click();
   await chrome(page, 'Draw a page crop').click();
   await drag(page, .048, .062, .93, .93);
   await chrome(page, 'Apply crop').click();
@@ -2718,7 +2718,7 @@ test('edits in a Chinese phone viewport and clears local state when the document
   await chrome(page, '第 2 页').click();
   await expect(canvas(page).getByAltText('第 2 页预览')).toBeVisible();
   await chrome(page, '编辑工具').click();
-  await expect(chrome(page, '水印与清理')).toBeVisible();
+  await expect(chrome(page, '移除水印与清理页面')).toBeVisible();
   await chrome(page, '加文字').click();
   await page.getByLabel('文字', { exact: true }).fill('Mobile review');
   await chrome(page, '放在页面中间').click();

@@ -88,7 +88,7 @@ export default {
     faq: [
       ['Can I convert ODS or an older XLS workbook?', 'ODS and XLSX open directly. Save an XLS file as XLSX in a spreadsheet application first.'],
       ['How can I share only one tab?', 'Prepare a separate workbook with that sheet and verify its totals. Hiding the other tabs is unsafe for whole sheet export.'],
-      ['Can I convert several budgets together?', 'Yes. Select the files together and check each preview. “Download ZIP” keeps the PDFs separate. For a single standard PDF, arrange the files in order and choose “Combine PDFs”.'],
+      ['Can I convert several budgets together?', 'Yes. Select the files together and check each preview. “Download ZIP” keeps the PDFs separate. For a single standard PDF, arrange the files in order and choose “Merge PDFs”.'],
       ['Where does conversion happen?', 'Your browser runs LibreOffice locally. The first conversion downloads about 97 MB of software and fonts.'],
     ],
     related: ['excel-viewer', 'excel-to-csv', 'split-pdf'],
@@ -136,7 +136,7 @@ export default {
     faq: [
       ['Will an older PPT file work?', 'Save a PPTX copy in a presentation editor first. Check the slide order and notes after saving.'],
       ['Can I put several slides on one printed page?', 'Choose standard PDF and select “Handout · 2 slides per page, no notes”. The first slide prints above the second on an A4 sheet. Four selected slides make two pages. If the number of slides is odd, the last slide sits at the top of the last page. Check the preview before printing. This layout omits speaker notes and interactive links.'],
-      ['Can I make a combined handout from several talks?', 'Select multiple decks and enter a range for each one. Check the order, convert to standard PDF, then choose “Combine PDFs”.'],
+      ['Can I make a combined handout from several talks?', 'Select multiple decks and enter a range for each one. Check the order, convert to standard PDF, then choose “Merge PDFs”.'],
       ['Is the presentation uploaded?', 'No. Conversion takes place in the browser on your device.'],
     ],
     related: ['merge-pdf', 'pdf-to-png', 'compress-pdf'],

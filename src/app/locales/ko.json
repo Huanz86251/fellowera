@@ -154,9 +154,15 @@
     ],
     "protect-pdf": [
       "PDF 비밀번호 보호",
-      "표준 비밀번호로 PDF를 보호하거나 현재 권한 비밀번호로 보호를 해제합니다. 처리는 기기에서 이루어집니다.",
+      "기기에서 PDF 사본에 암호를 설정하거나 사용 권한을 제한하세요.",
       "기기에서 PDF를 선택합니다. 비밀번호를 묻는 경우 파일을 열 수 있는 비밀번호를 입력합니다.",
       "받는 사람이 비밀번호 없이 사본을 열도록 하려면 ‘PDF를 열 때 비밀번호 요구’를 끄고 인쇄, 편집, 복사 중 하나 이상을 제한하세요. 사본은 암호화된 상태로 유지됩니다. PDF 권한을 지원하는 뷰어에 제한이 적용됩니다.",
+      "나중에 권한을 변경하거나 보호를 제거할 수 있도록 권한 비밀번호를 보관하세요."
+    ],
+    "unlock-pdf": [
+      "PDF 비밀번호 제거",
+      "현재 권한 암호로 제한 없는 사본을 기기에 저장하세요. 잊어버린 암호는 복구할 수 없습니다.",
+      "기기에서 PDF를 선택합니다. 비밀번호를 묻는 경우 파일을 열 수 있는 비밀번호를 입력합니다.",
       "암호화되지 않은 사본을 만들려면 ‘보호 해제’를 선택하고 ‘현재 권한 비밀번호’를 입력한 뒤 ‘보호 해제 사본 준비’를 선택하세요. 확인이 끝나면 ‘PDF 사본 다운로드’를 선택하세요."
     ],
     "magnet-link-parser": [
@@ -690,6 +696,9 @@
       "PDF 열 때 확대 비율 설정"
     ],
     "protect-pdf": [
+      "PDF 비밀번호 보호"
+    ],
+    "unlock-pdf": [
       "PDF 비밀번호 제거",
       "PDF 잠금 해제"
     ],
@@ -1769,6 +1778,7 @@
     "Choose at least one restriction or require an opening password.": "제한을 하나 이상 선택하거나 열기 비밀번호를 요구하세요.",
     "Protection action": "보호 작업",
     "Change protection": "보호 변경",
+    "This PDF has no password. You can use it as it is.": "이 PDF에는 암호가 없습니다. 그대로 사용하시면 됩니다.",
     "Remove PDF password": "PDF 비밀번호 제거",
     "Remove protection": "보호 해제",
     "Current permissions password": "현재 권한 비밀번호",
@@ -1923,6 +1933,7 @@
     "Transfer or export bookmarks": "북마크 전송 또는 내보내기",
     "Verify PDF signatures": "PDF 서명 검증",
     "Watermark": "워터마크",
+    "Remove watermarks and clean up": "워터마크 제거 및 페이지 정리",
     "Watermark and cleanup": "워터마크 및 정리",
     "Open page controls": "페이지 컨트롤 열기",
     "Restore form defaults": "양식 기본값 복원",

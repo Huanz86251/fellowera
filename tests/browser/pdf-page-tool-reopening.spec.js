@@ -138,7 +138,7 @@ test('reopens the Split guide for a multipage replacement and preserves its inpu
   await expect(split).toHaveCount(0);
 
   await choose(page, open, [upload('Combine A.pdf', initial), upload('Combine B.pdf', source)]);
-  const combine = dialog(page, 'Combine PDFs');
+  const combine = dialog(page, 'Merge PDFs');
   await expect(combine).toBeVisible({ timeout: 30_000 });
   await expect(split).toHaveCount(0);
   await page.keyboard.press('Escape');

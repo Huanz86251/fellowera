@@ -1,11 +1,11 @@
 import React from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
+import { pdfTaskLabel, popularPdfTools } from './navigation-tools.js';
 import { converterAnchor, directoryHeadingId, toolGroupHeadingId } from './tool-pages.js';
 import { latexWorkbenchHref, toolHref } from './web-locales.js';
 
 const jsonTools = ['json-viewer', 'jsonl-viewer', 'json-formatter', 'json-validator', 'json-schema-generator', 'json-diff', 'yaml-json'];
-const featuredPdfTools = ['pdf-editor', 'fill-pdf', 'merge-pdf', 'split-pdf', 'compress-pdf', 'ocr-pdf', 'pdf-to-word', 'pdf-to-excel', 'pdf-to-png', 'pdf-to-jpg', 'office-to-pdf', 'pdf-to-pdfa'];
 const featuredWorksheetTools = ['excel-viewer', 'csv-viewer', 'csv-to-excel', 'excel-to-csv', 'office-to-pdf'];
 
 function ToolMenu({ className, panelClass, name, children }) {
@@ -22,7 +22,7 @@ function ToolMenu({ className, panelClass, name, children }) {
   </details>;
 }
 
-export function DiscoveryToolLinks({ locale, toolId, copy, onDraw, onDirectory, latexWorkbench, directoryOnPage }) {
+export function DiscoveryToolLinks({ locale, toolId, copy, onDraw, onDirectory, latexWorkbench, directoryOnPage, searchButton }) {
   const { t } = useLanguage();
   const home = toolHref(null, locale.id);
   const directory = (directoryOnPage ? '' : home) + '#';
@@ -33,8 +33,12 @@ export function DiscoveryToolLinks({ locale, toolId, copy, onDraw, onDirectory, 
   };
   const links = (ids) => ids.map((id) => <a key={id} href={toolHref(id, locale.id)}
     aria-current={toolId === id ? 'page' : undefined}>
-    {id === 'pdf-editor' ? t('PDF 编辑器', 'PDF Editor') : copy.tools[id][0]}
+    <bdi>{pdfTaskLabel(id, copy, t)}</bdi>
   </a>);
+  const pdfLinks = <>
+    {links(popularPdfTools)}
+    <a className="workspace-group-link" href={directory + toolGroupHeadingId('pdf')} onClick={directoryClick}>{copy.groups.pdf}</a>
+  </>;
   const drawing = t('绘图工作台', 'Diagram Studio');
   const drawLink = onDraw ? <button type="button" onClick={(event) => {
     const menu = event.currentTarget.closest('.discovery-compact-nav');
@@ -53,8 +57,7 @@ export function DiscoveryToolLinks({ locale, toolId, copy, onDraw, onDirectory, 
   return <>
     <div className="discovery-wide-nav">
       <ToolMenu className="discovery-tool-menu" panelClass="discovery-tool-options discovery-pdf-options" name="PDF">
-        {links(featuredPdfTools)}
-        <a className="workspace-group-link" href={directory + toolGroupHeadingId('pdf')} onClick={directoryClick}>{copy.groups.pdf}</a>
+        {pdfLinks}
       </ToolMenu>
       <ToolMenu className="discovery-tool-menu" panelClass="discovery-tool-options" name="JSON / JSONL">
         {links(jsonTools)}
@@ -68,13 +71,18 @@ export function DiscoveryToolLinks({ locale, toolId, copy, onDraw, onDirectory, 
       {latexLink}
       {conversions}
       {allTools}
+      {searchButton}
     </div>
     <ToolMenu className="discovery-tool-menu discovery-compact-nav" panelClass="discovery-tool-options" name={t('工具', 'Tools')}>
-      <a href={directory + directoryHeadingId} onClick={directoryClick}>{copy.directory.label}</a>
-      {conversions}
-      {drawLink}
-      {latexLink}
-      {links(['pdf-viewer', 'pdf-editor', 'fill-pdf', 'merge-pdf', 'json-viewer', 'jsonl-viewer', 'json-formatter', 'excel-viewer', 'csv-viewer'])}
+      {searchButton}
+      <div className="discovery-compact-shortcuts">
+        <a href={directory + directoryHeadingId} onClick={directoryClick}>{copy.directory.label}</a>
+        {conversions}
+        {drawLink}
+        {latexLink}
+      </div>
+      <div className="discovery-pdf-options">{pdfLinks}</div>
+      {links(['pdf-viewer', 'json-viewer', 'jsonl-viewer', 'json-formatter', 'excel-viewer', 'csv-viewer'])}
     </ToolMenu>
   </>;
 }

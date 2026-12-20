@@ -1,6 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, Search, X } from 'lucide-react';
 import { Feedback } from '../app/Feedback.jsx';
+import { cachedWebCopy } from '../app/web-locale-loader.js';
+import { directoryTools } from './directoryTools.js';
 import { webLocale } from '../app/web-locales.js';
 import { Button, Dialog, IconButton, scrollItemIntoView, useFocusRequest } from '../shared/ui.jsx';
 import { fillMessage, useLanguage } from '../shared/locale.jsx';
@@ -78,6 +80,16 @@ export function LatexToolFinder({ commands, files = emptyProjectFiles, active, r
       else groups.push(section);
     }
   }
+  if (showResults && !['>', '@', '#', ':'].includes(prefix) && !notice && !/\.(?:tex|bib|sty|cls)(?::|$)/iu.test(query)) {
+    const items = directoryTools(query, cachedWebCopy(webLocale(locale)), language);
+    if (items.length) {
+      const section = { kind: 'directory', items };
+      const first = groups[0]?.items[0];
+      // Keep exact in-project commands and file names ahead of general site matches.
+      if (first?.score <= 1 || first?.displayLabel === query.trim()) groups.push(section);
+      else groups.unshift(section);
+    }
+  }
   let index = 0;
   const sections = groups.map(({ kind, items }) => ({ kind, options: items.map((item) => ({
     item, key: kind + ':' + item.id, id: listId + '-option-' + index++,
@@ -87,7 +99,7 @@ export function LatexToolFinder({ commands, files = emptyProjectFiles, active, r
   const selected = enabled.find(({ key }) => key === picked) ?? (matches[0]?.item.reason ? undefined : matches[0]);
   const selectedId = selected?.id;
   const selectedKey = selected?.key;
-  const groupNames = { help: help?.title, recent: copy('Recently used'), command: copy('Commands'), file: t('文件', 'Files'),
+  const groupNames = { directory: t('在新标签页中打开', 'Open in a new tab'), help: help?.title, recent: copy('Recently used'), command: copy('Commands'), file: t('文件', 'Files'),
     section: copy('Sections'), label: copy('Labels') };
   const prefixes = [[':40', t(...latexShortcutLabel('go-to-line'))], ['main.tex:40,5', groupNames.file], ['@', groupNames.section], ['#', groupNames.label], ['>', groupNames.command]];
   const searchStatus = searching ? projectSearchPhrase(locale, 'Searching locally…') :
@@ -107,6 +119,10 @@ export function LatexToolFinder({ commands, files = emptyProjectFiles, active, r
   function select(option) {
     const item = option?.item;
     if (!item || item.reason) return;
+    if (item.kind === 'directory') {
+      window.open(item.href, '_blank', 'noopener,noreferrer');
+      return;
+    }
     if (item.kind === 'help') help.activate(item, input.current);
     else run(item);
   }

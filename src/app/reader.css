@@ -812,7 +812,8 @@
 @media (min-width: 761px) {
   .reader-topline { display: flex; flex-wrap: wrap; flex-direction: row-reverse; justify-content: space-between; align-items: center; }
   .reader-topline .reader-bar { min-height: 43px; padding: 5px 7px; }
-  .reader-topline .reader-workflows { padding: 4px 8px; }
+  .reader-topline .reader-workflows { padding: 4px 8px; min-inline-size: 0; max-inline-size: 100%; }
+  .reader-workflow-controls > .button { min-inline-size: 0; overflow-wrap: anywhere; }
 }
 @media (max-width: 560px) {
   .reader-topline .reader-bar:not(:has(.reader-actions button)) { min-height: 36px; padding-block: 2px; }

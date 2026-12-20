@@ -1,4 +1,4 @@
-import { searchTask } from './search-tasks.js';
+import { conciseSearchText, latexSearchView, searchTask } from './search-tasks.js';
 import { converterIntent } from './converter-intent.js';
 import { siteBrand, publicSiteName as siteName } from '../shared/site-name.js';
 import { compressionTarget } from '../pdf/compression-target.js';
@@ -86,7 +86,8 @@ export const shellMessages = [
   'Another tab changed this project.', 'An editable download is available.',
   'Choose PDF', 'Choose PDFs', 'Choose files to merge', 'Choose JSON file', 'Choose JSONL/NDJSON file', 'Choose Excel file',
   'Choose CSV or TSV file', 'Paste JSON', 'Paste JSONL/NDJSON', 'Try an example', 'Draw a diagram',
-  'Combine PDFs', 'Photos to PDF', 'Compress multiple PDFs', 'Number multiple PDFs',
+  'PDF Editor', 'Merge PDFs', 'Split PDF', 'Compress PDF', 'PDF to Word', 'Sign PDF', 'Fill form', 'Organize pages',
+  'Live collaboration', 'Import from Overleaf', 'Photos to PDF', 'Compress multiple PDFs', 'Number multiple PDFs',
   'Collect form responses', 'Fill PDF from spreadsheet',
   'Opening document', 'Preparing records', 'Cancel opening', 'Drop to open', 'Close file', 'Close workbook',
   'File closed.', 'Download copy', 'Unsaved changes', 'Discard unsaved changes?', 'Keep editing', 'Discard changes',
@@ -100,7 +101,7 @@ export const shellMessages = [
   'Choose a nonempty range with up to {characters} characters per cell for PDF export.',
   'Paste a document', 'Content format', 'Pasted content', 'Auto-detect', 'Spreadsheet', 'Open pasted content',
   'Reading font size', 'Increase reading font size', 'Decrease reading font size', 'Undo edit', 'Redo edit',
-  'Open PDF', 'Enter password', 'Password', 'Unlock',
+  'Open PDF', 'Enter password', 'Password', 'Unlock', 'This PDF has no password. You can use it as it is.',
   'Cancel opening file', 'Pasted document format', 'Unlock PDF', 'PDF password', 'Incorrect password. Try again.',
   'File reading progress', 'Files are processed on your device', 'Downloaded copies stay where you save them.',
   'This browser can store the current PDF, JSON or JSONL and confirmed changes on this device to restore them when you refresh the same tab.',
@@ -600,7 +601,7 @@ function publicSearchIndex(copy) {
       aliases.get(query.text).add(id);
       if (id === 'compress-pdf') sizeNames.push({ text: query.text.normalize('NFC'), compact: query.compact });
     }
-    return { id, name, scoreName: toolNameScorer(names, id.replaceAll('-', ' ')), exactOnly: page.exactSearch };
+    return { id, name, scoreName: toolNameScorer(names, id.replaceAll('-', ' '), { wordPrefixes: true }), exactOnly: page.exactSearch };
   });
   const index = { aliases, pages, sizeNames };
   searchIndexes.set(copy, index);
@@ -614,8 +615,10 @@ export function searchPublicToolPages(input, copy, workbenchName = copy.messages
   if (limit?.invalid) return { active: true, results: [], unsupported: 'invalid-size', unit: limit.unit };
   const fileEntry = fileEntries.get(query.text);
   const conversion = converterIntent(input);
-  const task = searchTask(query);
-  if (task === 'heic' || task === 'translate-pdf') return { active: true, results: [], unsupported: task };
+  const task = searchTask(query, input);
+  if (['heic', 'translate-pdf', 'latex-to-word', 'pdf-page-alternative'].includes(task)) {
+    return { active: true, results: [], unsupported: task };
+  }
   const workbook = query.text === 'xls' ? 'legacy-workbook' : undefined;
   const requested = limit ? 'compress-pdf' : workbook ?? task ?? conversion?.id ??
     worksheetConversion(input, query) ?? appendixIntent(query) ??
@@ -627,7 +630,7 @@ export function searchPublicToolPages(input, copy, workbenchName = copy.messages
   const single = compressionAlias(query.text);
   const { aliases, pages, sizeNames } = publicSearchIndex(copy);
   // Exact local aliases take precedence over an inferred task.
-  const matches = new Set(aliases.get(query.text));
+  const matches = new Set(aliases.get(query.text) ?? aliases.get(conciseSearchText(query.text)));
   if (fileEntry) matches.add(fileEntry);
   if (query.text === 'docx') matches.add('latex-word-import');
   if (task) matches.add(task);
@@ -652,7 +655,8 @@ export function searchPublicToolPages(input, copy, workbenchName = copy.messages
   }).sort((first, second) => Number(second.id === firstChoice) - Number(first.id === firstChoice) ||
     first.score - second.score).slice(0, 8);
   if (task === 'latex-workbench' || query.text === 'tex' || asksForLatexEditor(query, copy)) {
-    results.unshift({ id: 'latex-workbench', name: workbenchName, score: 0 });
+    const view = latexSearchView(query);
+    results.unshift({ id: 'latex-workbench', name: workbenchName, score: 0, ...(view && { view }) });
     results.splice(8);
   }
   if (conversion && results.some(result => result.id === conversion.id)) {

@@ -274,7 +274,7 @@ test('converts a reordered batch, disambiguates duplicate stems and merges in or
       'private-field-study.pdf', 'private-field-study (2).pdf', 'private-briefing.pdf',
     ]);
   } finally { await reader.close(); }
-  await button(pane, 'Combine PDFs').click();
+  await button(pane, 'Merge PDFs').click();
   await expect(button(pane, 'Download combined PDF').or(pane.getByRole('alert').first())).toBeVisible({ timeout: 60_000 });
   await expect(pane.getByRole('alert')).toHaveCount(0);
   const [combined] = await Promise.all([page.waitForEvent('download'), button(pane, 'Download combined PDF').click()]);

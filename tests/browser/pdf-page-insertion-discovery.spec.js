@@ -217,7 +217,7 @@ for (const workflow of ['Insert', 'Combine']) {
     } else {
       await page.goto('./?lang=en');
       await page.getByLabel('Choose a local file').setInputFiles([hostFile, donorFile]);
-      const combiner = page.getByRole('dialog', { name: 'Combine PDFs', exact: true });
+      const combiner = page.getByRole('dialog', { name: 'Merge PDFs', exact: true });
       await button(combiner, 'Review combined PDF').click();
       const review = page.getByRole('dialog', { name: 'Review combined PDF', exact: true });
       const combined = await download(review, 'Download combined PDF', 'combined.pdf');

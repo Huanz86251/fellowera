@@ -154,9 +154,15 @@
     ],
     "protect-pdf": [
       "Protektahan ang PDF gamit ang password",
-      "Protektahan ang PDF gamit ang karaniwang password o alisin ang proteksiyon gamit ang kasalukuyang password sa mga pahintulot. Sa device mo ginagawa ang pagproseso.",
+      "Magtakda ng password o limitahan ang mga pahintulot sa lokal na kopya ng PDF.",
       "Pumili ng PDF sa device mo. Kung hihingin ang password, ilagay ito para buksan ang file.",
       "Para mabuksan ng tatanggap ang kopya nang walang password, i-off ang “Humingi ng password sa pagbukas ng PDF” at magtakda ng kahit isang paghihigpit sa pag-print, pag-edit o pagkopya. Naka-encrypt pa rin ang kopya. Ipinapatupad ang mga paghihigpit ng mga PDF reader na sumusuporta sa mga pahintulot.",
+      "Itabi ang password sa mga pahintulot para mabago o maalis ang mga ito sa susunod."
+    ],
+    "unlock-pdf": [
+      "Alisin ang password ng PDF",
+      "Gamitin ang kasalukuyang password sa mga pahintulot para mag-save ng kopyang walang limitasyon sa device. Hindi maibabalik ang nakalimutang password.",
+      "Pumili ng PDF sa device mo. Kung hihingin ang password, ilagay ito para buksan ang file.",
       "Para gumawa ng kopyang walang encryption, piliin ang “Alisin ang proteksiyon”, punan ang “Kasalukuyang password sa mga pahintulot” at piliin ang “Ihanda ang kopyang walang proteksiyon”. Pagkatapos suriin, piliin ang “I-download ang kopya ng PDF”."
     ],
     "magnet-link-parser": [
@@ -666,6 +672,9 @@
       "itakda ang zoom sa pagbukas ng PDF"
     ],
     "protect-pdf": [
+      "Protektahan ang PDF gamit ang password"
+    ],
+    "unlock-pdf": [
       "Alisin ang password ng PDF",
       "I-unlock ang PDF"
     ],
@@ -1754,6 +1763,7 @@
     "Choose at least one restriction or require an opening password.": "Pumili ng kahit isang paghihigpit o humingi ng password sa pagbukas.",
     "Protection action": "Aksyon sa proteksiyon",
     "Change protection": "Baguhin ang proteksiyon",
+    "This PDF has no password. You can use it as it is.": "Walang password ang PDF na ito. Magagamit mo na ito.",
     "Remove PDF password": "Alisin ang password ng PDF",
     "Remove protection": "Alisin ang proteksiyon",
     "Current permissions password": "Kasalukuyang password sa mga pahintulot",
@@ -1908,6 +1918,7 @@
     "Transfer or export bookmarks": "Ilipat o i-export ang mga bookmark",
     "Verify PDF signatures": "Beripikahin ang mga lagda sa PDF",
     "Watermark": "Watermark",
+    "Remove watermarks and clean up": "Mag-alis ng watermark at maglinis ng mga pahina",
     "Watermark and cleanup": "Watermark at paglilinis",
     "Open page controls": "Buksan ang mga kontrol ng pahina",
     "Restore form defaults": "Ibalik ang mga default na value ng form",

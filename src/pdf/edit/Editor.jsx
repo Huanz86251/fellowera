@@ -43,7 +43,7 @@ import { RevisionDialog } from '../RevisionDialog.jsx';
 import { PdfToolButton, PdfToolFinder, usePdfToolFinder } from '../PdfToolFinder.jsx';
 import { editorToolPermissions, encryptedPdfToolRequirements, encryptedPdfToolRestriction, pageCropTitle,
   pageImageExportTitle, pageSizeTitle, pdfLinkEditTitle, pdfToolRestriction, pdfToolsThatRewrite, signedEditMessage,
-  mergePdfTitle, pdfPasswordTitle, pdfReviewTools, removePasswordTitle, signedEditRestriction, watermarkTitle } from '../tool-catalog.js';
+  cleanupTitle, mergePdfTitle, pdfPasswordTitle, pdfReviewTools, removePasswordTitle, signedEditRestriction, watermarkTitle } from '../tool-catalog.js';
 import { getCertificateTargets, verifySignedSave } from '../signed-edits.js';
 import { readPageInsertionRelations, readPageSplitBookmarks, runPageTagJob } from '../tagged-pages-client.js';
 import { pdfCopyByteLimit } from '../pdf-copy-worker.js';
@@ -3795,6 +3795,8 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
     clearModal();
   }
 
+  const compressTitle = hasRedactionDraft ? ['压缩原工作副本', 'Compress source PDF'] : ['压缩 PDF', 'Compress PDF'];
+  const compressLabel = t(...compressTitle);
   const tools = [
     ['edit', t('编辑', 'Edit'), [
       ['select', MousePointer2, t('选择', 'Select'), () => chooseMode('select', 'object')],
@@ -3830,6 +3832,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
       ['bookmarks', Bookmark, t('书签', 'Bookmarks'), () => chooseMode('select', 'bookmarks')],
     ]],
     ['convert', t('转换文件', 'Convert files'), [
+      ['compress', Minimize2, compressLabel, () => deliver('compress')],
       ['searchable', ScanLine, t('让 PDF 可搜索', 'Make PDF searchable'), () => deliver('searchable')],
       ['table-extract', FileSpreadsheet, t('PDF 转 Excel', 'PDF to Excel'), () => deliver('table-extract')],
       ['word-export', FileText, t('PDF 转 Word', 'PDF to Word'), () => deliver('word-export')],
@@ -3842,7 +3845,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
       ['privacy', ShieldCheck, t('检查 PDF 隐私', 'Check PDF privacy'), () => deliver('privacy')],
       ['compare', GitCompareArrows, t('比较 PDF 版本', 'Compare PDF versions'), () => deliver('compare')],
       ['preflight', ScanSearch, t('PDF 交付检查', 'Check PDF delivery'), () => deliver('preflight')],
-      ['marks', Droplets, t('水印与清理', 'Watermark and cleanup'), () => chooseMode('select', 'marks')],
+      ['marks', Eraser, t(...cleanupTitle), () => chooseMode('select', 'marks')],
       ['straighten', ScanLine, t('校正扫描倾斜', 'Straighten scanned pages'), () => deliver('straighten')],
     ]],
   ];
@@ -3851,7 +3854,8 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
     compress: () => deliver('compress'), download,
   };
   const toolActions = toolFinder.open || initialAction && !initialActionOpened.current ? [
-    ...tools.flatMap(([, , items]) => items.map(([id, icon, , run]) => ({ id, icon, run, allowed: allowedTools[id] }))),
+    ...tools.flatMap(([, , items]) => items.map(([id, icon, , run]) => ({ id, icon, run, allowed: allowedTools[id],
+      label: id === 'compress' && hasRedactionDraft ? compressTitle : undefined }))),
     ...Object.entries(pdfReviewTools).map(([id, kind]) => ({ id, icon: markIcons[kind] ?? MessageSquare,
       run: () => openMark(kind), allowed: allowedTools[id] })),
     { id: 'find-text', icon: Search, allowed: canFind, run: (term) => {
@@ -3898,8 +3902,6 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
       label: hasRedactionDraft ? ['打印原工作副本', 'Print source PDF'] : undefined },
     { id: 'share', icon: Share2, run: headerActions.share, allowed: true,
       label: hasRedactionDraft ? ['分享原工作副本', 'Share source PDF'] : undefined },
-    { id: 'compress', icon: Minimize2, run: headerActions.compress, allowed: true,
-      label: hasRedactionDraft ? ['压缩原工作副本', 'Compress source PDF'] : undefined },
     { id: 'download', icon: ArrowDownToLine, run: headerActions.download, allowed: true,
       label: hasRedactionDraft ? ['检查隐去副本', 'Review redacted copy'] : undefined },
     ...(canSaveToFile ? [{ id: 'save-local-file', icon: Save, run: () => download('file'), allowed: true }] : []),
@@ -3959,7 +3961,6 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
   const undoNote = t('改动应用到当前副本后会从此处重新开始撤销记录。', 'This changes the working copy and starts a fresh undo history.');
   const printLabel = hasRedactionDraft ? t('打印原工作副本', 'Print source PDF') : t('打印 PDF', 'Print PDF');
   const shareLabel = hasRedactionDraft ? t('分享原工作副本', 'Share source PDF') : t('分享 PDF', 'Share PDF');
-  const compressLabel = hasRedactionDraft ? t('压缩原工作副本', 'Compress source PDF') : t('压缩 PDF', 'Compress PDF');
   const draftReviewLabels = {
     print: printLabel, share: shareLabel, compress: compressLabel, 'image-export': t(...pageImageExportTitle),
     'review-copy': t('制作审阅副本', 'Create review copy'),
@@ -4004,7 +4005,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
         {!signedEdit && <><Button icon={LockKeyhole} className="pdf-delivery-secondary pdf-password-action" aria-label={t(...pdfPasswordTitle)}
           title={info.encrypted ? [t(...pdfPasswordTitle), t(...removePasswordTitle)].join(' · ') : t(...pdfPasswordTitle)}
           disabled={Boolean(busy) || drafting} onClick={headerActions.protection}><span>{t('密码', 'Password')}</span></Button>
-          <Button icon={Minimize2} className="pdf-delivery-action pdf-delivery-secondary" aria-label={compressLabel} title={compressLabel}
+          <Button icon={Minimize2} className="pdf-delivery-secondary pdf-compress-action" aria-label={compressLabel} title={compressLabel}
             disabled={Boolean(busy) || drafting} onClick={headerActions.compress}><span>{t('压缩', 'Compress')}</span></Button></>}
         <Button ref={downloadTrigger} icon={ArrowDownToLine} className="pdf-save-copy" variant="primary"
           aria-disabled={Boolean(busy) || undefined} disabled={drafting} onClick={headerActions.download}>
@@ -4328,16 +4329,16 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
           {allowedTools.image && <ShapeStamps disabled={Boolean(busy)} place={placePhoto} upload={() => setDialog({ type: 'photo' })} />}
         </section>}
         {menu === 'marks' && <section className="pdf-tool-section">
-          <h3>{t('水印与页面清理', 'Watermark and page cleanup')}</h3>
+          <h3>{t(...cleanupTitle)}</h3>
           <div className="pdf-tool-stack">
-            {allowedTools.watermark && <Button icon={Droplets} onClick={() => deliver('watermark')}>
-              {t('添加或编辑多页水印', 'Add or edit watermarks on pages')}</Button>}
-            <Button icon={Droplets} onClick={() => { chooseMode('text'); setTextPreset({ ...initialText, value: t('草稿', 'DRAFT'), size: 40, color: '#526258', watermark: true }); }}>
-              {t('加文字水印', 'Add text watermark')}</Button>
             <Button icon={Eraser} onClick={() => setDialog({ type: 'marks-all' })}>{t('移除命名水印', 'Remove named watermarks')}</Button>
             <Button icon={Eraser} aria-pressed={mode === 'redact'} onClick={() => chooseMode('redact', 'marks')}>{t('框选并清除', 'Draw an area to erase')}</Button>
             <Button icon={Crop} aria-pressed={mode === 'crop'} onClick={() => chooseMode('crop', 'marks')}>{t('框选要保留的页面', 'Draw a page crop')}</Button>
             <Button icon={ScanLine} disabled={!preview.ready} onClick={photoFromPage}>{t('增强扫描页', 'Enhance scanned page')}</Button>
+            {allowedTools.watermark && <Button icon={Droplets} onClick={() => deliver('watermark')}>
+              {t('添加或编辑多页水印', 'Add or edit watermarks on pages')}</Button>}
+            <Button icon={Droplets} onClick={() => { chooseMode('text'); setTextPreset({ ...initialText, value: t('草稿', 'DRAFT'), size: 40, color: '#526258', watermark: true }); }}>
+              {t('加文字水印', 'Add text watermark')}</Button>
           </div>
           {(mode === 'redact' || mode === 'crop') && <p>{mode === 'redact' ? t('在页面上拖出要清除的区域。', 'Drag over the region to remove.') :
             t('在页面上拖出要保留的区域。', 'Drag over the part of the page to keep.')}</p>}
@@ -4404,7 +4405,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
       working={busy} placementError={tableError} />}
     {dialog?.type === 'existing-table' && <ExistingTableEntry source={{ ...source, signal }} page={dialog.index + 1} pages={pages.length}
       workbookCodec={tableWorkbookCodec} loadFile={() => currentSourceFile(signal)} writing={Boolean(busy)} close={clearModal} apply={applyExistingTable} />}
-    {toolFinder.open && <PdfToolFinder actions={toolActions} filename={info.name} search={toolSearch} update={updateToolSearch}
+    {toolFinder.open && <PdfToolFinder encrypted={info.encrypted} actions={toolActions} filename={info.name} search={toolSearch} update={updateToolSearch}
       close={toolFinder.close} exactActionTerms={exactActionTerms} />}
     {dialog?.type === 'compare' && <RevisionDialog source={{ ...source, signal }}
       filename={copyName}

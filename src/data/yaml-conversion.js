@@ -1,9 +1,9 @@
 import { LosslessNumber, isLosslessNumber } from 'lossless-json';
 import { Composer, Document, Lexer, LineCounter, Parser, Scalar, isAlias, isMap, isScalar, isSeq, visit } from 'yaml';
+import { yamlInputBytes as inputBytes } from './yaml-limits.js';
 import { StructuredIssue } from './diagnostics.js';
 import { boundedText, byteLength, jsonSyntaxLocation, parseDocumentJson, walk } from './json.js';
 
-const inputBytes = 2 * 1024 * 1024;
 const outputBytes = 8 * 1024 * 1024;
 const maxDepth = 100;
 const maxValues = 100_000;

@@ -76,6 +76,8 @@ test('finds page tools, fills a flat form and reaches 44 pixel signature control
     await expect(button(edit, 'Add or edit PDF watermarks')).toBeVisible();
     await expect(button(organize, 'Crop PDF pages')).toBeVisible();
     const protection = toolbar.getByRole('group', { name: 'Protection and checks' });
+    await expect(button(protection, 'Remove watermarks and clean up')).toBeVisible();
+    await expect(button(toolbar, 'Compress PDF')).toBeVisible();
     await expect(button(protection, 'Redact')).toBeVisible();
     await expect(button(protection, 'Compare PDF versions')).toBeVisible();
     await button(toolbar, 'Editing tools').tap();
@@ -136,7 +138,7 @@ test('leaves room to read on a laptop and merges a working PDF without losing it
   await expect(button(page, 'Undo PDF edit')).toBeEnabled();
   await button(toolbar, 'Editing tools').click();
   await button(toolbar, 'Merge PDFs').click();
-  const intake = page.getByRole('dialog', { name: 'Combine PDFs', exact: true });
+  const intake = page.getByRole('dialog', { name: 'Merge PDFs', exact: true });
   await expect(intake.getByText('Add one more file to combine.', { exact: true })).toBeVisible();
   await intake.locator('input[type=file]').setInputFiles({ name: 'Appendix.pdf', mimeType: 'application/pdf', buffer: await fixture() });
   await button(intake, 'Review combined PDF').click();

@@ -1,3 +1,5 @@
+import { useLocalFiles } from '../shared/use-local-files.js';
+import { yamlInputBytes as limit } from './yaml-limits.js';
 import { recordToolSuccess } from '../shared/tool-success.js';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeftRight, Braces, Copy, FileUp, Play } from 'lucide-react';
@@ -11,7 +13,6 @@ const sample = {
   yaml: '# Keep leading zeros\nstation: "0042"\nlocation: "Pier"\nactive: true\nlevels:\n  - 1.25\n  - 1.43\n',
   json: '{\n  "station": "0042",\n  "location": "Pier",\n  "active": true,\n  "levels": [1.25, 1.43]\n}\n',
 };
-const limit = 2 * 1024 * 1024;
 const textProps = { autoCapitalize: 'off', autoCorrect: 'off', spellCheck: false, dir: 'ltr', rows: 10, wrap: 'off' };
 
 function problemText(issue, t) {
@@ -66,6 +67,7 @@ export default function YamlConverter() {
   const target = to.toUpperCase();
   const name = fitSuggestedFilename(filename.replace(/\.[^.]+$/u, '') || 'converted', '.' + to);
   const location = failure?.details;
+  const receiving = useLocalFiles('yaml', open, () => setFailure({ issue: 'open' }));
   useEffect(() => () => task.current?.abort(), []);
 
   function stop() {
@@ -168,6 +170,7 @@ export default function YamlConverter() {
     setNotice(<DownloadCopyNotice name={name} />);
   }
 
+  if (receiving) return <p role="status">{t('正在打开文件', 'Opening document')}</p>;
   return <form className="yaml-converter" onSubmit={convert} onDragEnter={handleDrag} onDragOver={handleDrag} onDrop={handleDrag}>
     <div className="yaml-actions">
       <div className="yaml-directions" dir="ltr">

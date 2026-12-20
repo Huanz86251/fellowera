@@ -10,7 +10,7 @@ import { cameraPhoto } from './photo-fixture.js';
 
 const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const button = (root, name) => root.getByRole('button', { name, exact: true });
-const intake = (page) => page.getByRole('dialog', { name: 'Combine PDFs', exact: true });
+const intake = (page) => page.getByRole('dialog', { name: 'Merge PDFs', exact: true });
 const review = (page) => page.getByRole('dialog', { name: 'Review combined PDF', exact: true });
 const source = (dialog, name) => button(dialog, 'Review source ' + name);
 const input = (name, bytes, mimeType) => ({ name, mimeType, buffer: Buffer.from(bytes) });
@@ -185,7 +185,7 @@ test('pastes a large worksheet, seeks its last rows on mobile, and retries a can
       for (let index = 1; index <= 25_000; index++) yield [stringCell('Row ' + index), stringCell(String(index).padStart(7, '0'))];
     })();
     const { blob } = await makeExcel({ name: 'Register tail.xlsx', sheetName: 'Stock', width: 2, rows });
-    await button(page, 'Combine PDFs').tap();
+    await button(page, 'Merge PDFs').tap();
     const dialog = intake(page);
     await dialog.getByLabel('Add files').setInputFiles(input('Checklist.pdf', await combineFixture('Checklist'), 'application/pdf'));
     await dialog.evaluate((element, { base64, type }) => {

@@ -42,15 +42,18 @@ export function PdfToolButton({ show, disabled, trigger }) {
   </Button>;
 }
 
-export function PdfToolFinder({ actions, filename, search, update, close, exactActionTerms }) {
+export function PdfToolFinder({ actions, encrypted, filename, search, update, close, exactActionTerms }) {
   const { t, direction, formatNumber } = useLanguage();
   const listId = useId();
   const [input, focusInput] = useFocusRequest();
   const [picked, setPicked] = useState(null);
   const { query, group } = search;
-  const rows = findPdfTools(actions, query, group, t, exactActionTerms);
+  // An explicit request to remove a password should never open the add-password form.
+  const available = query.trim() && encrypted === false ? [...actions, { id: 'remove-protection', icon: LockKeyhole,
+    disabled: ['这份 PDF 没有设置密码，可以直接使用。', 'This PDF has no password. You can use it as it is.'] }] : actions;
+  const rows = findPdfTools(available, query, group, t, exactActionTerms);
   const count = formatNumber(rows.length);
-  const canSearchAll = Boolean(group && !rows.length && findPdfTools(actions, query, undefined, t, exactActionTerms).length);
+  const canSearchAll = Boolean(group && !rows.length && findPdfTools(available, query, undefined, t, exactActionTerms).length);
   const enabled = rows.filter((row) => !row.disabled);
   const active = enabled.find(({ id }) => id === picked) ?? (rows[0]?.disabled ? undefined : rows[0]);
   const activeId = active?.id ?? null;
@@ -129,10 +132,14 @@ export function PdfToolFinder({ actions, filename, search, update, close, exactA
         {t('查找 PDF 正文', 'Find text in PDF')} <kbd aria-hidden="true">{modifier} F</kbd>
       </Button>}
     </div>
-    {!rows.length && (canSearchAll ?
-      <Button className="tool-finder-search-all" onClick={() => { change({ group: '' }); focusInput(); }}>{t('搜索全部工具', 'Search all tools')}</Button> :
-      <p className="tool-finder-empty">{group ? t('试试减少关键词，或换个类别。', 'Try fewer words or choose another category.') :
-        t('试试更短的描述，比如“加文字”或“裁白边”。', 'Try a shorter task, such as “add text” or “crop pages”.')}</p>)}
+    {!rows.length && <>
+      {!canSearchAll && <p className="tool-finder-empty">{group ? t('试试减少关键词，或换个类别。', 'Try fewer words or choose another category.') :
+        t('试试更短的描述，比如“加文字”或“裁白边”。', 'Try a shorter task, such as “add text” or “crop pages”.')}</p>}
+      <Button className="tool-finder-search-all" onClick={() => {
+        change({ query: canSearchAll ? query : '', group: '' });
+        focusInput();
+      }}>{t('搜索全部工具', 'Search all tools')}</Button>
+    </>}
     <ul className="tool-finder-results" id={listId} role="listbox" aria-label={t('工具搜索结果', 'Matching PDF tools')} hidden={!rows.length}>
       {rows.map((item) => {
         const label = item.label ? t(...item.label) : pdfToolLabel(item.id, t);

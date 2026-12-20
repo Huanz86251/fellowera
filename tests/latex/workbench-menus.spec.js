@@ -223,3 +223,58 @@ for (const [language, width] of [['en', 1280], ['ar', 320]]) {
     await expect(review.locator(':scope > summary')).toBeFocused();
   });
 }
+
+test('separates the review exchange from a local archive and journal submission', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 360, height: 720 });
+  await openWithExample(page, new URL('latex/?lang=en', baseURL).href);
+  const menu = await openWorkbenchMenu(page, 'file');
+  const trigger = menu.getByRole('button', { name: /Review and submission/u });
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await trigger.press('Enter');
+  const archive = menu.getByRole('button', { name: 'Download review ZIP', exact: true });
+  await expect(archive).toHaveAccessibleDescription(/sources and comments/u);
+  await expect(archive.locator('small')).toBeVisible();
+  const send = menu.getByRole('button', { name: 'Send a review ZIP', exact: true });
+  await expect(send).toHaveAccessibleDescription(/reviewer/u);
+  await expect(menu.getByRole('button', { name: 'Prepare submission ZIP' })).toHaveAccessibleDescription(/publisher/u);
+  await send.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await trigger.press('Enter');
+  const [download] = await Promise.all([page.waitForEvent('download'), archive.click()]);
+  expect(download.suggestedFilename()).toMatch(/\.review\.zip$/u);
+  await openWorkbenchMenu(page, 'file');
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await trigger.click();
+  await send.click();
+  await expect(page.getByRole('dialog', { name: 'Send a review ZIP' })).toBeVisible();
+});
+
+test('directory searches keep the source open and distinguish reverse conversions', async ({ page, baseURL }) => {
+  await openWithExample(page, new URL('latex/?lang=en', baseURL).href);
+  await page.locator('.latex-tool-trigger').click();
+  const query = page.getByRole('combobox', { name: 'Search tools' });
+  const first = page.locator('dialog.latex-tool-finder').getByRole('option').first();
+  await query.fill('latex to word');
+  await expect(first).toHaveAccessibleDescription(/unavailable/u);
+  await query.fill('图片转pdf');
+  await expect(first).toHaveAccessibleName(/JPG to PDF/u);
+  await query.fill('remove pages');
+  await expect(first).toHaveAccessibleName(/Delete Pages/u);
+  await query.fill('rotate');
+  await expect(first).toHaveAccessibleName(/Rotate PDF/u);
+  await page.context().route('**/rotate-pdf-en.html', route => route.fulfill({ contentType: 'text/html', body: 'Rotate' }));
+  const [target] = await Promise.all([page.context().waitForEvent('page', { timeout: 12000 }), query.press('Enter')]);
+  await expect(target).toHaveURL(/\/rotate-pdf-en\.html$/u);
+  await target.close();
+  await expect(page.locator('.latex-workbench')).toBeVisible();
+});
+
+test('opens a requested import or AI setup without a template picker', async ({ page, baseURL }) => {
+  for (const [view, selector] of [['review', '.latex-assistant-review'], ['overleaf', '.latex-overleaf-upload']]) {
+    await page.goto(new URL('latex/?lang=en&view=' + view, baseURL).href);
+    await expect(page.locator('dialog' + selector)).toBeVisible();
+    await expect(page.locator('dialog.latex-template-dialog')).toHaveCount(0);
+    expect(new URL(page.url()).searchParams.has('view')).toBe(false);
+  }
+});

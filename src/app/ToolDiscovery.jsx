@@ -8,15 +8,16 @@ import { CompressionPhoneTip } from '../pdf/CompressionAdvice.jsx';
 import { batchCompressionLimits, compressionLimitFromLocation } from '../pdf/compression-target.js';
 import { ocrLanguageNames, ocrLanguages } from '../pdf/ocr-languages.js';
 import { worksheetPdfLimits } from '../spreadsheet/format.js';
-import { batchCompressionTitle, batchFillTitle, batchNumberingTitle, combinePdfTitle, formResponsesTitle, photoPdfTitle } from '../pdf/tool-catalog.js';
+import { batchCompressionTitle, batchFillTitle, batchNumberingTitle, mergePdfTitle, formResponsesTitle, photoPdfTitle } from '../pdf/tool-catalog.js';
 import workbenchLabels from './home-workbench-copy.json' with { type: 'json' };
+import { morePdfTools, pdfTaskLabel, popularPdfTools } from './navigation-tools.js';
 import { HomeHero } from './HomeDiscovery.jsx';
 import { WorkspaceHeader } from './WorkspaceHeader.jsx';
 import { Button, sizeLabel } from '../shared/ui.jsx';
 import { excelCsvExample, samples, weekendExportExample } from '../shared/samples.js';
-import { jsonlColumnExportStep, pdfTextExportStep, searchPublicToolPages } from './tool-copy.js';
+import { jsonlColumnExportStep, latexReviewGuide, pdfTextExportStep, searchPublicToolPages } from './tool-copy.js';
 import { converterAnchor, converterStarts, directoryHeadingId, excelRangePdfSectionId, isDirectoryAnchor, jsonlExampleSectionId, splitBookmarkSectionId, toolGroupHeadingId, toolGroups, toolPages } from './tool-pages.js';
-import { latexWorkbenchHref, searchResultHref, toolHref } from './web-locales.js';
+import { latexWorkbenchHref, searchResultHref, toolHref, webLocale } from './web-locales.js';
 import { latexToolFiles } from '../shared/latex-tool-file.js';
 
 const tools = Object.entries(toolPages);
@@ -26,10 +27,6 @@ const converterPairs = [
   'office-to-pdf', 'pdf-to-word', 'pdf-to-excel', 'pdf-to-pdfa',
   'csv-to-excel', 'excel-to-csv', 'yaml-json', 'pdf-to-text',
   'pdf-to-png', 'pdf-to-jpg', 'jpg-to-pdf', 'image-converter',
-];
-const popularPdfTools = [
-  'pdf-editor', 'merge-pdf', 'split-pdf', 'compress-pdf', 'pdf-to-word',
-  'sign-pdf', 'fill-pdf', 'ocr-pdf', 'pdf-to-jpg', 'organize-pdf',
 ];
 const sourceConversions = { structured: 'JSON / JSONL → CSV, XLSX', worksheet: 'Excel / CSV → JSON, PDF' };
 const groupIcons = {
@@ -79,10 +76,11 @@ export function HomeActions({ picker, open, paste, examples }) {
 }
 
 export function HomePdfActions({ combinePdfs, photos, compress, numberPdfs, collectForms, batchFill }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const Action = combinePdfs ? Button : ReservedAction;
   return <div className="home-pdf-actions">
-    <Action icon={Layers3} onClick={combinePdfs}>{t(...combinePdfTitle)}</Action>
+    <h4>{workbenchLabels[webLocale(locale).id].batch}</h4>
+    <Action icon={Layers3} onClick={combinePdfs}>{t(...mergePdfTitle)}</Action>
     <Action className="welcome-photo-action" icon={Images} onClick={photos}>{t(...photoPdfTitle)}</Action>
     <Action icon={FileStack} onClick={compress}>{t(...batchCompressionTitle)}</Action>
     <Action icon={ListOrdered} onClick={numberPdfs}>{t(...batchNumberingTitle)}</Action>
@@ -102,14 +100,33 @@ function PendingHome() {
   </div>;
 }
 
-export function HomeToolSearch({ locale, copy }) {
+function suggestedGroup(input) {
+  if (/latex|overleaf|bibtex|tex\b/iu.test(input)) return 'latex';
+  if (/json|yaml|ndjson/iu.test(input)) return 'structured';
+  if (/xlsx?|excel|csv|tsv|sheet/iu.test(input)) return 'worksheet';
+  return 'pdf';
+}
+
+export function HomeToolSearch({ locale, copy, inputRef }) {
   const { t } = useLanguage();
   const [input, setInput] = useState('');
   const inputId = useId();
+  useEffect(() => {
+    if (inputRef) return;
+    function fillFromWorkbench() {
+      if (!window.location.hash.startsWith('#search=')) return;
+      setInput(new URLSearchParams(window.location.hash.slice(1)).get('search').slice(0, 200));
+      document.getElementById(inputId)?.focus();
+    }
+    fillFromWorkbench();
+    window.addEventListener('hashchange', fillFromWorkbench);
+    return () => window.removeEventListener('hashchange', fillFromWorkbench);
+  }, [inputId, inputRef]);
   const workbenchName = t('打开 LaTeX 工作台', 'Open LaTeX workbench');
   const { active, results, unsupported, fragment, unit, conversion } = searchPublicToolPages(input, copy, workbenchName);
   const searchLabel = t('搜索工具', 'Search tools');
   const href = (id) => {
+    if (id === 'latex-workbench') return latexWorkbenchHref(locale.id, results.find(item => item.id === id)?.view);
     if (id === 'office-to-pdf') return officeHref(conversion?.edition, locale.id);
     const hash = id === 'yaml-json' && conversion?.direction ? '#' + conversion.direction :
       id === 'compress-pdf' && fragment ? fragment : '';
@@ -126,9 +143,20 @@ export function HomeToolSearch({ locale, copy }) {
     }
     if (id === match?.id && match.modern) return copy.tools[id][1];
     if (id === 'latex-workbench' && /overleaf/iu.test(input)) return copy.tools['latex-zip-to-pdf'][2];
-    if (['office-to-pdf', 'pdf-to-pdfa', 'yaml-json', 'protect-pdf', 'latex-citations'].includes(id)) {
+    if (['office-to-pdf', 'pdf-to-pdfa', 'yaml-json', 'protect-pdf', 'unlock-pdf', 'latex-citations'].includes(id)) {
       return copy.tools[id][1];
     }
+  }
+  function suggestions() {
+    const group = suggestedGroup(input);
+    const options = group === 'pdf' ? popularPdfTools.slice(0, 6) :
+      tools.filter(([, page]) => page.group === group).slice(0, 6).map(([id]) => id);
+    return <div className="search-suggestions">
+      {!unsupported && <><strong>{copy.groups[group]}</strong>
+        {options.map(id => <a key={id} href={href(id)}>{group === 'pdf' ? pdfTaskLabel(id, copy, t) : copy.tools[id][0]}</a>)}
+        <a href={toolHref(null, locale.id) + '#' + toolGroupHeadingId(group)}>{copy.groups[group]} →</a></>}
+      <a href={toolHref(null, locale.id) + '#' + directoryHeadingId}>{copy.directory.label} →</a>
+    </div>;
   }
   function noMatches() {
     const help = searchHelp(unsupported, locale.id, input);
@@ -172,7 +200,7 @@ export function HomeToolSearch({ locale, copy }) {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     // Keep native link focus, Enter, Tab and context menus. Return to the
     // search box at either end without changing what the visitor typed.
-    const items = [...event.currentTarget.querySelectorAll('input, .home-tool-results a')];
+    const items = [...event.currentTarget.querySelectorAll('input, .home-tool-results a, .search-suggestions a')];
     const current = items.indexOf(event.target);
     if (items.length < 2 || current < 0) return;
     event.preventDefault();
@@ -181,31 +209,38 @@ export function HomeToolSearch({ locale, copy }) {
   }}>
     <label className="sr-only" htmlFor={inputId}>{searchLabel}</label>
     <div className="home-tool-search-input"><Search size={19} aria-hidden="true" />
-      <input id={inputId} type="search" dir="auto" placeholder={searchLabel} value={input}
+      <input ref={inputRef} id={inputId} type="search" dir="auto" placeholder={searchLabel} value={input}
         aria-controls={active ? inputId + '-results' : undefined}
-        aria-keyshortcuts={results.length || unsupported === 'heic' || unsupported === 'translate-pdf' ? 'ArrowDown ArrowUp' : undefined}
+        aria-keyshortcuts={active ? 'ArrowDown ArrowUp' : undefined}
         onChange={(event) => setInput(event.target.value)} />
     </div>
     {active && (results.length ? <ul id={inputId + '-results'} className="home-tool-results" aria-label={searchLabel}>
       {results.map(({ id, name }) => <DirectoryLink key={id} id={'result-' + id} href={href(id)}
         title={id === 'office-to-pdf' && locale.id === 'en' ? officePages[conversion?.edition]?.[0] ?? name : name}
         note={resultNote(id)} />)}
-    </ul> : <p id={inputId + '-results'} className="home-tool-results" role="status">{noMatches()}</p>)}
+    </ul> : <div id={inputId + '-results'} className="home-tool-results search-no-match">
+      <div role="status">{noMatches()}</div>{suggestions()}
+    </div>)}
+    {!active && inputRef && suggestions()}
   </form>;
 }
 
 function PdfDirectory({ locale, copy, pdfActions }) {
+  const { t } = useLanguage();
   // Guide availability varies by language and should never set the tool order.
   const others = tools.filter(([id, page]) => page.group === 'pdf' && !popularPdfTools.includes(id));
-  const featured = others.filter(([id]) => copy.directory.featured?.[id]);
-  const remaining = others.filter(([id]) => !copy.directory.featured?.[id]);
+  const rest = others.filter(([id]) => !morePdfTools.includes(id));
+  const featured = rest.filter(([id]) => copy.directory.featured?.[id]);
+  const remaining = rest.filter(([id]) => !copy.directory.featured?.[id]);
   const link = (id) => <DirectoryLink key={id} id={'home-' + id} href={toolHref(id, locale.id)}
-    title={copy.tools[id][0]} note={copy.directory.featured?.[id]} />;
+    title={<bdi>{pdfTaskLabel(id, copy, t)}</bdi>}
+    note={id === 'jpg-to-pdf' ? <bdi dir="ltr">JPG · PNG · WebP · AVIF</bdi> : copy.directory.featured?.[id]} />;
   return <>
     <ul className="home-popular-pdf">{popularPdfTools.map(link)}</ul>
     {pdfActions}
     <details className="home-more-pdf">
       <summary>{workbenchLabels[locale.id].more} <bdi>({new Intl.NumberFormat(locale.tag).format(others.length)})</bdi></summary>
+      <ul className="home-more-first">{morePdfTools.map(link)}</ul>
       {featured.length > 0 && <ul className="home-featured-tools">{featured.map(([id]) => link(id))}</ul>}
       <ul>{remaining.map(([id]) => link(id))}</ul>
     </details>
@@ -242,12 +277,13 @@ export function ToolDirectory({ locale, copy, pdfActions }) {
         (page.alsoIn === group || (page.group === group && !copy.directory.featured?.[id])));
       return <section className="tool-group" key={group} aria-labelledby={heading}>
         {title}
+        {group === 'latex' && <p className="home-review-note">{t(...latexReviewGuide)}</p>}
         {converters && <ul className="converter-source-links">{Object.keys(converterStarts).map((source) =>
           <li key={source}><a href={'#' + converterAnchor(source)}><bdi dir="ltr">{sourceConversions[source]}</bdi><ArrowDown size={14} aria-hidden="true" /></a></li>,
         )}</ul>}
         {converters && <ul className="converter-pairs">
           {converterPairs.map((id) => <DirectoryLink key={id} id={id} href={toolHref(id, locale.id)}
-            title={copy.tools[id][0]} note={copy.tools[id][1]} />)}
+            title={id === 'jpg-to-pdf' ? t(...photoPdfTitle) : copy.tools[id][0]} note={copy.tools[id][1]} />)}
         </ul>}
         {featured.length > 0 && <ul className="home-featured-tools">
           {featured.map(([id, note]) => <DirectoryLink key={id} id={'home-' + id} href={toolHref(id, locale.id)}
@@ -259,7 +295,7 @@ export function ToolDirectory({ locale, copy, pdfActions }) {
             const note = !converters ? null : page.input === 'diagram' ?
               t('打开绘图文件（如 {examples}）或本机图稿，从「{action}」选择 {formats}。',
                 'Open a drawing file such as {examples} or a saved local drawing. Choose {formats} from {action}.', {
-                  examples: choices.format(['SVG (.svg)', 'Mermaid (.mmd, .mermaid)', 'GraphML (.graphml, .graphmlz)', 'DXF (.dxf, 2D)']),
+                  examples: choices.format(['Visio (.vsdx)', 'draw.io (.drawio)', 'XMind (.xmind)', 'SVG (.svg)', 'Mermaid (.mmd, .mermaid)', 'GraphML (.graphml, .graphmlz)', 'DXF (.dxf, 2D)']),
                   action: t('导出', 'Export'),
                   formats: choices.format(['SVG', 'PNG', 'PDF', 'PowerPoint (PPTX)']),
                 }) + ' ' + copy.site.privacy : exportStep(page, locale, t) ?? description;
@@ -709,6 +745,7 @@ export function ToolLanding({ id, locale, copy, actions, controls, latexWorkbenc
           {exportGuide && <li>{exportGuide}</li>}
           {example && <JsonlColumnExportStep example={example} />}
         </ol>
+        {id === 'protect-pdf' && <a href={toolHref('unlock-pdf', locale.id)}>{copy.tools['unlock-pdf'][0]} →</a>}
         {inlineGuide && guide}
         {id === 'search-pdf' && <PdfSearchGuide locale={locale} copy={copy} />}
         {example && <JsonlExportPreview example={example} />}

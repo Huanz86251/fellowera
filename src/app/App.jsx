@@ -1,6 +1,6 @@
 import { AssetActivity } from '../shared/AssetActivity.jsx';
 import { preloadPdfParser } from '../pdf/parser-preload.js';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, ChevronDown, FileSpreadsheet, FileStack, FileText, Keyboard, Minus, Plus, Redo2, Undo2, X } from 'lucide-react';
 import { createDocumentClient } from '../data/client.js';
 import { Button, DiagnosticDetails, Dialog, DownloadCopyNotice, FormatIcon, IconButton, Loader, StartupNotice, Toast, formatName, sizeLabel,
@@ -26,7 +26,11 @@ import { HomeHero } from './HomeDiscovery.jsx';
 import { HomeActions, HomePdfActions, HomeToolSearch, ToolDirectory, ToolLanding, comparisonFileHint, toolFileLabel, toolPasteLabel } from './ToolDiscovery.jsx';
 import { pdfActionSearchTerms, toolPageMetadata } from './tool-copy.js';
 import { toolPages } from './tool-pages.js';
-import { latexToolFiles, stageLatexFile } from '../shared/latex-tool-file.js';
+import { homeConverterAccept, homeFileRoute } from './home-file-route.js';
+import { officeBatchLimits } from './office/batch.js';
+import { searchHelp } from './search-help.js';
+import { stageLocalTransfer, takeLocalTransfer } from '../shared/local-file-transfer.js';
+import { latexToolFiles } from '../shared/latex-tool-file.js';
 import { rememberWebLanguageChoice, defaultWebLocale, latexWorkbenchHref, toolHref, webLocales } from './web-locales.js';
 import { cachedWebCopy, loadWebCopy } from './web-locale-loader.js';
 import { BatchCompressionEntry } from '../pdf/BatchCompressionEntry.jsx';
@@ -881,16 +885,18 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
     if (!leaving.current) report(t('绘图副本已保存到本地项目。', 'The drawing copy is saved in Local projects.'));
   }
 
-  const resumeDrawing = useCallback(() => {
+  // Loading a workspace translation changes t. Keep the page lifecycle stable
+  // so its cleanup cannot cancel the first document opened in that language.
+  const resumeDrawing = useEffectEvent(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('tool') === 'diagram') {
-      const name = params.get('lang') === 'en' ? 'Untitled drawing' : '未命名绘图';
+      const name = t('未命名绘图', 'Untitled drawing');
       const projectId = params.get('project');
       const gallery = projectId == null && (params.get('view') === 'projects' || window.history.state?.drawingGallery);
-      void openFile(new File([], name + '.strata-diagram'), false, gallery ? 'diagram-hub' : 'resume-diagram', { projectId });
+      void openFile(new File([], name), false, gallery ? 'diagram-hub' : 'resume-diagram', { projectId });
     }
-  }, [openFile]);
-  useEffect(resumeDrawing, [resumeDrawing]);
+  });
+  useEffect(() => { resumeDrawing(); }, []);
   useEffect(() => {
     if (refreshStarted.current) return;
     refreshStarted.current = true;
@@ -917,7 +923,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
     window.addEventListener('pagehide', onPageHide);
     window.addEventListener('pageshow', onPageShow);
     return () => { window.removeEventListener('pagehide', onPageHide); window.removeEventListener('pageshow', onPageShow); clear(); };
-  }, [clear, refresh, resumeDrawing]);
+  }, [clear, refresh]);
 
   useLayoutEffect(() => {
     if (!hasUnsavedChanges && !preparingRefresh) return;
@@ -1020,16 +1026,34 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
     const run = runNumber.current;
     const file = files[0];
     const entry = activeSession.current ? null : tool;
+    const route = !entry && !activeSession.current ? homeFileRoute(files, locale.id) : null;
+    if (route?.issue) {
+      switch (route.issue) {
+        case 'heic': return report(searchHelp('heic', locale.id, '').message, true);
+        case 'legacy': return report(t('请先将 {from} 文件另存为 {to} 格式，再选择新副本。',
+          'Save the {from} file as {to}, then choose the new copy.', route), true);
+        case 'batch': return report(t('每批最多选择 {count} 个文件，总大小不能超过 {size}。',
+          'Choose up to {count} files totaling no more than {size} per batch.',
+          { count: formatNumber(officeBatchLimits.files), size: sizeLabel(officeBatchLimits.bytes, locale.tag) }), true);
+        case 'large-yaml': return report(t('请缩小输入或减少嵌套。输入上限为 2 MiB。', 'Reduce the input size or nesting. Input limit 2 MiB.'), true);
+        default: return report(t('请一次打开一个文件。', 'Open one document at a time.'), true);
+      }
+    }
     if (entry?.group === 'latex') {
       const { accept } = latexToolFiles[entry.input];
       if (files.length !== 1 || !file.size || !accept.split(',').some(ext => file.name.toLowerCase().endsWith(ext))) {
         report(<>{toolFileLabel(entry, t)} <bdi dir="ltr">({accept.replaceAll(',', ', ')})</bdi></>, true);
         return;
       }
+    }
+    if (route || entry?.group === 'latex') {
+      if (files.some(item => !item.size)) return report(t('文件打开失败', 'Could not open file'), true);
       report(t('正在打开文件', 'Opening document'));
       try {
-        const href = await stageLatexFile(file, latexWorkbenchHref(locale.id));
-        if (request === intakeNumber.current && !leaving.current) location.assign(href);
+        const { kind, href: target } = route ?? { kind: 'file', href: latexWorkbenchHref(locale.id) };
+        const href = await stageLocalTransfer(kind, kind === 'file' ? file : files, target);
+        if (request === intakeNumber.current && run === runNumber.current && !leaving.current) location.assign(href);
+        else await takeLocalTransfer(kind, new URL(href, location.href).hash);
       } catch {
         if (request === intakeNumber.current) report(t('文件打开失败', 'Could not open file'), true);
       }
@@ -1086,7 +1110,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
     const initialPdfAction = ['find-text', 'edit', 'text', 'image', 'replace', 'batch-replace', 'page-images', 'embedded-images', 'word-export', 'forms',
       'fixed-form', 'batch-fill', 'attachments', 'attachment-add', 'watermark', 'organize-pages', 'rotate-pages', 'page-size', 'delete-pages', 'straighten', 'spread-split',
       'blank-pages', 'duplicate-pages', 'replace-pages', 'insert-pages', 'copy-pages', 'privacy-metadata', 'review-copy', 'bookmarks',
-      'contents-pages', 'booklet', 'page-crop', 'extract-pages', 'split-pages'].includes(tool?.action)
+      'contents-pages', 'booklet', 'page-crop', 'extract-pages', 'split-pages', 'protection', 'remove-protection'].includes(tool?.action)
       ? tool.action : undefined;
     accept(file, false, 'auto', { initialPdfAction, selectedFile: true, openTrigger });
   }
@@ -1156,7 +1180,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
       window.removeEventListener('drop', onDrop);
       window.removeEventListener('paste', onPaste);
     };
-  }, [dialog, openFile, report, language, t, tool, filelessTool]);
+  }, [dialog, openFile, report, language, t, tool, filelessTool, locale, formatNumber]);
 
   function canPasteWorksheet() {
     return !activeSession.current && (!tool || tool.input === 'csv');
@@ -1370,7 +1394,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
   }
 
   function startDiagram() {
-    accept(new File([], t('绘图工作台', 'Diagram Studio') + '.strata-diagram'), false, 'diagram-hub');
+    accept(new File([], t('绘图工作台', 'Diagram Studio')), false, 'diagram-hub');
   }
 
   const info = currentDocument?.info;
@@ -1465,7 +1489,9 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
   return <div className={'shell reader-shell' + (drawing ? ' diagram-active' :
     discovery ? ' public-discovery ' + (toolId ? 'public-tool' : 'public-home') : '')} data-structured={structured || undefined} data-document={Boolean(info && !drawing) || undefined}
     style={{ '--reading-font': font + 'px' }}>
-    <WorkspaceHeader discovery={discovery} accountDialog={DeferredAccount} onDocuments={() => {
+    <WorkspaceHeader discovery={discovery}
+      renderSearch={(inputRef) => <HomeToolSearch locale={locale} copy={copy} inputRef={inputRef} />}
+      accountDialog={DeferredAccount} onDocuments={() => {
       if (info || reading || failedOpen || toolId) clearRequest({ closeWorkspace: true });
     }}
       onDraw={() => { if (drawing) diagramProjects.current?.show(); else startDiagram(); }}
@@ -1478,7 +1504,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
     {(!landing || !filelessTool) && <input ref={fileInput} className="sr-only" type="file" multiple={!landing || landingType.multiple} tabIndex={-1}
       aria-hidden={landing ? true : undefined}
       aria-label={landingType ? toolFileLabel(landing, t) : t('选择本地文件', 'Choose a local file')}
-      accept={landingAccept ?? '.json,.jsonl,.ndjson,.ldjson,.jsonlines,.pdf,.txt,.xlsx,.xlsm,.csv,.tsv,.png,.jpg,.jpeg,.webp,.avif,.graphml,.graphmlz,.strata-diagram,.strata-template,.strata-library,application/pdf,application/json,application/x-ndjson,' + externalDrawingAccept + (drawing ? ',image/*,.xls,.mmd,.mermaid,' + markdownOutlineAccept : '')}
+      accept={landingAccept ?? '.json,.jsonl,.ndjson,.ldjson,.jsonlines,.pdf,.txt,.xlsx,.xlsm,.csv,.tsv,.png,.jpg,.jpeg,.webp,.avif,.graphml,.graphmlz,.strata-diagram,.strata-template,.strata-library,application/pdf,application/json,application/x-ndjson,' + externalDrawingAccept + (!info ? ',' + homeConverterAccept : '') + (drawing ? ',image/*,.xls,.mmd,.mermaid,' + markdownOutlineAccept : '')}
       onCancel={() => { filePickerTrigger.current = null; }}
       onChange={({ currentTarget }) => {
         const trigger = filePickerTrigger.current;
@@ -1645,7 +1671,9 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
       'diagrams.net · Mermaid · GraphML · DOT · D2 · DBML · SQL · Excel · FellowEra' : landing && tool.input === 'photos' ? 'JPG · PNG · WebP · AVIF' :
         landing && tool.group === 'latex' ? <bdi dir="ltr">{landingAccept.replaceAll(',', ' · ')}</bdi> :
         landing && tool.input === 'batch-numbering' ? 'PDF' :
-        landing && tool.input === 'form-responses' ? 'PDF · XFDF · JSON' : 'PDF · Excel · CSV · JSON · JSONL'}</span></div></div>}
+        landing && tool.input === 'form-responses' ? 'PDF · XFDF · JSON' :
+        !landing && !info ? <bdi dir="ltr">PDF · Word · PowerPoint · Excel · CSV · JSON · YAML · LaTeX · ZIP · BibTeX · JPG · PNG</bdi> :
+        'PDF · Excel · CSV · JSON · JSONL'}</span></div></div>}
     {dialog?.type === 'paste' && <PasteDialog onClose={() => setDialog(null)}
       onSubmit={(text, view) => { setDialog(null); void pasteText(text, view, dialog.trigger); }}
       onFiles={(files, view) => { setDialog(null); void pasteFiles(files, view); }} />}

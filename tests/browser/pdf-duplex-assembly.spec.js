@@ -8,7 +8,7 @@ import { cameraPhoto } from './photo-fixture.js';
 
 const name = PDFName.of;
 const button = (root, label) => root.getByRole('button', { name: label, exact: true });
-const queue = (page) => page.getByRole('dialog', { name: 'Combine PDFs', exact: true });
+const queue = (page) => page.getByRole('dialog', { name: 'Merge PDFs', exact: true });
 const result = (page) => page.getByRole('dialog', { name: 'Review combined PDF', exact: true });
 const source = (dialog, label) => button(dialog, 'Review source ' + label);
 const scan = (filename, bytes, mimeType = 'application/pdf') => ({ name: filename, mimeType, buffer: Buffer.from(bytes) });

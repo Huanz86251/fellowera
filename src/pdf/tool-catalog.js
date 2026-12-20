@@ -1,4 +1,5 @@
 import { searchTask } from '../app/search-tasks.js';
+import { toolPages } from '../app/tool-pages.js';
 import { prepareToolQuery, scoreToolNames } from '../shared/tool-search.js';
 
 export const pdfToolGroups = {
@@ -11,7 +12,6 @@ export const pdfToolGroups = {
 export const pdfToolRestriction = ['此 PDF 的权限限制了这个工具', 'Restricted by this PDF’s permissions'];
 export const encryptedPdfToolRestriction = ['此工具需要未加密的 PDF 副本', 'This tool requires an unencrypted PDF copy'];
 export const batchCompressionTitle = ['压缩多份 PDF', 'Compress multiple PDFs'];
-export const combinePdfTitle = ['合并 PDF', 'Combine PDFs'];
 export const mergePdfTitle = ['合并 PDF', 'Merge PDFs'];
 export const pdfPasswordTitle = ['PDF 密码保护', 'PDF password protection'];
 export const removePasswordTitle = ['移除 PDF 密码', 'Remove PDF password'];
@@ -43,6 +43,7 @@ export const bookletRestriction = ['小册子需要可打印、未加密且允�
   'Booklet PDFs require a printable, unencrypted source that allows copying and page assembly.'];
 export const blankPagesTitle = ['查找 PDF 空白页', 'Find blank PDF pages'];
 export const duplicatePagesTitle = ['查找 PDF 重复页', 'Find repeated PDF pages'];
+export const cleanupTitle = ['移除水印与清理页面', 'Remove watermarks and clean up'];
 export const watermarkTitle = ['添加或编辑 PDF 水印', 'Add or edit PDF watermarks'];
 export const existingTableTitle = ['编辑 PDF 原有表格', 'Edit an existing PDF table'];
 export const batchReplaceTitle = ['跨页查找与替换', 'Find and replace across pages'];
@@ -89,7 +90,7 @@ const catalog = {
   'insert-pages': ['organize', ['从 PDF 选页插入', 'Insert selected PDF pages'], ''],
   'add-blank-page': ['organize', ['加入空白页', 'Add blank page'],
     '添加空白页|插入空白页|新增空白页|加空白页|插入空白頁|新增空白頁|insert blank page|add a blank page|insert a blank page|add blank pages|insert blank pages|new blank page'],
-  'merge-pdf': ['organize', mergePdfTitle, 'merge pdf|merge files|join PDFs|combine pdf|append another PDF|合并文件|合併 PDF|拼接 PDF', combinePdfTitle, ['merge PDF|merge PDFs|combine PDFs|合并 PDF']],
+  'merge-pdf': ['organize', mergePdfTitle, 'merge pdf|merge files|join PDFs|combine pdf|append another PDF|合并文件|合併 PDF|拼接 PDF', ['合并 PDF', 'Combine PDFs'], ['merge PDF|merge PDFs|combine PDFs|合并 PDF']],
   'organize-pages': ['organize', ['整理页面', 'Organize pages'], 'rearrange pages|reorder pages|move pages|rotate pages|turn an upside down page|delete pages|copy selected pages|duplicate selected pages|insert pages from PDF|combine selected PDF pages|merge PDFs|调整页序|换页顺序|重新排序|旋转页面|旋转页|页是倒着的|页面倒着|删除页面|整理页码|移动页面|复制页面|从 PDF 选页插入|合并所选页面|合并 PDF'],
   'blank-pages': ['organize', blankPagesTitle, 'remove blank pages|delete blank pages|find empty pages|remove empty pages|duplex scan backs|scan for blank pages|删除空白页|移除空白页|查找空白页|双面扫描空白页|清理空白背面'],
   'duplicate-pages': ['organize', duplicatePagesTitle, 'duplicate pages|find duplicate pages|remove duplicate PDF pages|remove repeated pages|deduplicate PDF pages|matching copies|similar scans|查找重复页|移除重复页|重复页去重|查找相似扫描|识别重复扫描'],
@@ -196,9 +197,9 @@ const catalog = {
     ]],
   redaction: ['privacy', ['永久隐去内容', 'Redact content'], "remove sensitive text|black out|hide personal information|hide an address|cover someone's address|打码|脱敏|涂黑|隐去敏感信息|遮住姓名|遮住地址"],
   privacy: ['privacy', ['检查 PDF 隐私', 'Check PDF privacy'], 'metadata|hidden data|remove attachments|sanitize pdf|remove PDF metadata|隐私检查|删元数据|删除元数据|清除 PDF 隐私信息|清理隐藏信息|删除附件'],
-  'remove-protection': ['privacy', removePasswordTitle, 'unlock|remove password|unprotect|decrypt|移除密码|去掉密码|解除密码|去除密码|取消密码|解密|解锁', ['移除保护', 'Remove protection'], ['unlock pdf|remove password|解锁 PDF']],
-  protection: ['privacy', pdfPasswordTitle, 'encrypt|unlock pdf|remove password|add password|protect pdf|password protected pdf|deliver a password protected pdf|加密|解密|解除密码|去掉密码|去除密码|取消密码|设置密码'],
-  marks: ['privacy', ['水印与清理', 'Watermark and cleanup'], 'remove watermark|remove named watermark|page stamp|crop|scan cleanup|裁剪|去水印|移除命名水印|单页盖章|清理扫描'],
+  'remove-protection': ['privacy', removePasswordTitle, 'unlock|remove password|unprotect|decrypt|去密码|移除密码|去掉密码|解除密码|去除密码|取消密码|解密|解锁', ['移除保护', 'Remove protection'], ['unlock pdf|remove password|解锁 PDF']],
+  protection: ['privacy', pdfPasswordTitle, 'encrypt|lock pdf|add password|protect pdf|password protected pdf|deliver a password protected pdf|加密|加密码|设置密码'],
+  marks: ['privacy', cleanupTitle, 'remove watermark|remove named watermark|erase watermark|page stamp|crop|scan cleanup|裁剪|去水印|移除命名水印|单页盖章|清理扫描', ['水印与清理', 'Watermark and cleanup']],
   'recognize-page': ['organize', ['识别本页文字', 'Recognize text on this page'], 'page ocr|recognize page|识别这一页|识别当前页'],
   'copy-text': ['export', ['复制本页文字', 'Copy page text'], 'copy wording|clipboard text|复制本页|复制文字'],
   'export-text': ['export', ['导出全文', 'Export PDF text'], 'plain text|txt|pdf to txt|export words|导出文字|导出纯文本|保存全文|PDF 转 TXT'],
@@ -258,14 +259,15 @@ export function pdfToolActions(actions) {
 
 export function findPdfTools(actions, input, group, t, exactActionTerms = {}) {
   const query = prepareToolQuery(input, stopWords);
-  // Use the same cross-language task names as the public directory. On an
-  // encrypted file the dedicated action opens the permissions check directly.
-  const task = searchTask(query);
-  const intent = task === 'sign-pdf' ? 'signature' : task === 'pdf-editor' ? 'edit' :
-    task === 'protect-pdf' ? (actions.some(({ id }) => id === 'remove-protection') ? 'remove-protection' : 'protection') : null;
+  // Reuse public routes, including directional conversions. A few workflows
+  // use different command IDs or a shared export dialog in the workspace.
+  const task = searchTask(query, input);
+  const intent = task === 'jpg-to-pdf' ? 'photo-pdf' : task === 'pdf-to-jpg' ? 'image-export' :
+    task === 'merge-pdf' ? 'merge-pdf' : task === 'unlock-pdf' ? 'remove-protection' :
+    task === 'pdf-editor' && !actions.some(({ id }) => id === 'edit') ? 'replace' : toolPages[task]?.action;
   const matchesExact = (term) => prepareToolQuery(term, stopWords).text === query.text;
-  const exactJpeg = exactActionTerms['image-export-jpg']?.some(matchesExact);
-  const exactPhotoPdf = (matchesExact('JPG to PDF') || exactActionTerms['photo-pdf']?.some(matchesExact)) &&
+  const exactJpeg = task === 'pdf-to-jpg' || exactActionTerms['image-export-jpg']?.some(matchesExact);
+  const exactPhotoPdf = (intent === 'photo-pdf' || matchesExact('JPG to PDF') || exactActionTerms['photo-pdf']?.some(matchesExact)) &&
     actions.some((action) => action.id === 'photo-pdf' && !action.disabled);
   const wantsJpeg = !query.tokens.includes('png') && (exactJpeg || query.tokens.includes('jpg') || query.tokens.includes('jpeg'));
   const matches = [];
@@ -273,11 +275,14 @@ export function findPdfTools(actions, input, group, t, exactActionTerms = {}) {
     const [category, label, synonyms, actionAlias, exactAliases] = catalog[action.id];
     if (group && category !== group) continue;
     const exactOnly = exactOnlyTools.has(action.id);
-    if (exactOnly) {
+    if (exactOnly && action.id !== intent) {
       const terms = action.id === 'add-blank-page' ? [...label, t?.(...label), ...synonyms.split('|')] : exactActionTerms[action.id];
       if (!query.text || !terms?.some((term) => term && matchesExact(term))) continue;
     }
-    if (action.id === 'image-export' && exactPhotoPdf) continue;
+    if (exactPhotoPdf && ['image-export', 'image'].includes(action.id)) continue;
+    if (intent === 'image-export' && action.id === 'photo-pdf') continue;
+    if (intent === 'protection' && action.id === 'remove-protection' ||
+        intent === 'remove-protection' && action.id === 'protection') continue;
     if (!query.text) {
       const priority = commonTaskOrder.indexOf(action.id);
       if (!action.disabled || group) matches.push({ action, score: priority < 0 ? commonTaskOrder.length : priority });
@@ -326,7 +331,7 @@ export function editorToolPermissions(info, signedEdit) {
     'form-data': info.fillAllowed || info.extractAllowed, 'form-reset': info.fillAllowed,
     'form-responses': info.extractAllowed,
     'batch-fill': info.fillAllowed,
-    protection: true, 'remove-protection': info.encrypted,
+    compress: true, protection: true, 'remove-protection': info.encrypted,
     'merge-pdf': canExtractPages && !info.encrypted,
     pages: info.assembleAllowed, 'organize-pages': info.assembleAllowed,
     'delete-pages': info.assembleAllowed, 'copy-pages': info.assembleAllowed, 'rotate-pages': info.assembleAllowed,

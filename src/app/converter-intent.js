@@ -39,7 +39,7 @@ function reversed(between) {
 // arrow direction, and require exactly one pair without extra constraints.
 function dataExport(text, input) {
   if (/\b(?:without|except|compare|validate|diff|bom|formulae?|schema|unsupported)\b/u.test(text)) return;
-  const data = text.replace(/json ?lines|ndjson|ldjson/gu, 'jsonl').replace(/\bspreadsheet\b/gu, 'excel')
+  const data = text.replace(/json ?lines|ndjson|ldjson/gu, 'jsonl').replace(/\bspreadsheet\b|表格/gu, 'excel')
     .replace(/\b(jsonl?|csv|tsv|xlsx|excel)(?:2|to)(jsonl?|csv|xlsx|excel)\b/gu, '$1 to $2');
   const pair = [...data.matchAll(/(?<![a-z0-9])(?:jsonl?|csv|tsv|xlsx|xlsm|excel)(?![a-z0-9])/gu)];
   if (pair.length !== 2) return;
@@ -143,4 +143,49 @@ export function converterIntent(input) {
   }
   if (a === 'pdf' && b === 'pdfa') return { id: 'pdf-to-pdfa' };
   if (office[a] && (b === 'pdf' || b === 'pdfa')) return officeGuide([a], text);
+}
+
+// Resolve short format pairs before title scoring. A longer request with
+// extra constraints still belongs to its specialised matcher (e.g. extracting
+// embedded images, filling a form from Excel, or exporting selected cells).
+const searchPair = /(?<![a-z0-9])(?:pdf|powerpoint|pptx?|docx?|word|latex|tex|excel|xlsx|csv|tsv|jpg|jpeg|png|webp|avif|image)(?![a-z0-9])/gu;
+const imageName = /\b(?:images?|photos?|pictures?|fotos?|imagenes|bilder?|bild|immagini|immagine|imagens|imagem|imagen|gambar|anh|resim|zdjecia|afbeeldingen?|picha|larawan)\b|图片|圖片|照片|相片|图像|圖像|画像|写真|이미지|사진|изображени[ея]|картинк[аи]|фото|зображення|صور(?:ة)?|عکس|تصویر|תמונה|รูปภาพ|รูปถ่าย|फ़ोटो|फोटो|इमेज|ছবি|படம்/gu;
+const pairJoiner = /^(?:2|to|in|into|as|from|out of|vers|en|a|a partir de|para|em|naar|aus|als|zu|в|из|у|з|на|do|na|sang|thanh|ke|kepada|dari|ang|bilang|to editable|as editable|como|come|et|от|از|به|الى|إلى|من|מ|ל|سے|کو|से|को|থেকে|இலிருந்து|เป็น|kuwa|kama|kutoka|(?:文档|文件|文件档|文書|文件檔)?(?:转换(?:成|为)?|轉換(?:成|為)?|转(?:换|为|成)?|轉(?:換|為|成)?|导出|匯出|合成|生成|保存为|另存为)?(?:可编辑|可編輯)?|から|を|に|へ|에서|을|를|로|으로|dan|den|yi|i|u|yu|ı|yı)$/u;
+
+export function directionalSearch(input) {
+  if (!input || input.length > 320 || /↔|⇄|⇆|<->|\//u.test(input)) return;
+  const text = formatWords(input)
+    .replace(/\bmicrosoft (word|excel|powerpoint)\b/gu, '$1')
+    .replace(imageName, 'image')
+    .replace(/\b(jpe?g|png|webp|avif|image|pdf|latex|tex|word|excel|xlsx|csv)(?:2|to)(pdf|word|latex|docx?|powerpoint|pptx?|png|jpg|jpeg|image|excel|xlsx|csv)\b/gu, '$1 to $2')
+    .replace(/\b(?:online|free|gratis|gratuit|kostenlos|converter)\b/gu, '')
+    .replace(/(?:在线|線上|免费|免費|工具|转换器|轉換器)/gu, '')
+    .replace(/ +/gu, ' ').trim();
+  const pair = [...text.matchAll(searchPair)];
+  if (pair.length !== 2) return;
+  const [first, last] = pair;
+  const start = text.slice(0, first.index).trim();
+  const between = text.slice(first.index + first[0].length, last.index).trim();
+  const end = text.slice(last.index + last[0].length).trim();
+  if (start && !/^(?:convert|make|save|export|turn|convertir|convertire|converter|pasar|ubah|da|de|chuyen|gawing|tukar|badilisha|преобразовать|перетворити|تحويل|تبدیل|המרת|แปลง|把|将|將|多张|多張|多个|多個|複数の)(?: a| an| the| my)?$/u.test(start)) return;
+  if (end && !/^(?:umwandeln|konvertieren|erstellen|omzetten|cevir|donustur|(?:ye|e|ya|a) donustur|変換|に変換|へ変換|にする|化|변환|로 변환|으로 변환|में बदलें|में परिवर्तन|میں تبدیل کریں|ஆக மாற்று|转换|轉換|格式)$/u.test(end)) return;
+  if (between && !pairJoiner.test(between)) return;
+  const [a, b] = reversed(between) ? [last[0], first[0]] : [first[0], last[0]];
+  if (a === 'pdf') {
+    if (['powerpoint', 'ppt', 'pptx', 'webp', 'avif'].includes(b)) return 'pdf-page-alternative';
+    if (b === 'image' && start === 'export' && between === 'from') return 'extract-images-from-pdf';
+    if (['jpg', 'jpeg', 'image'].includes(b)) return 'pdf-to-jpg';
+    if (b === 'png') return 'pdf-to-png';
+    if (b === 'word' || b === 'docx') return 'pdf-to-word';
+    if (b === 'excel' || b === 'xlsx') return 'pdf-to-excel';
+  }
+  const images = ['jpg', 'jpeg', 'png', 'webp'];
+  if (a !== b && images.includes(a) && images.includes(b)) return 'image-converter';
+  if (b === 'pdf' && ['image', 'jpg', 'jpeg', 'png', 'webp', 'avif'].includes(a)) return 'jpg-to-pdf';
+  if (['latex', 'tex'].includes(a) && ['word', 'doc', 'docx'].includes(b)) return 'latex-to-word';
+  if (['word', 'docx'].includes(a) && ['latex', 'tex'].includes(b)) return 'latex-word-import';
+  if (a === 'csv' || a === 'tsv') {
+    if (b === 'excel' || b === 'xlsx') return 'csv-to-excel';
+  }
+  if (b === 'csv' && (a === 'excel' || a === 'xlsx')) return 'excel-to-csv';
 }

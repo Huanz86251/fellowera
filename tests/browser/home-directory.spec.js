@@ -13,7 +13,7 @@ async function expectCompleteDirectory(page, language) {
   const routes = await links.evaluateAll(anchors => anchors.map(link => link.getAttribute('href'))
     .filter(href => !href.startsWith('#')));
   const expected = Object.keys(toolPages).map(id => toolHref(id, language));
-  expect(expected).toHaveLength(75);
+  expect(expected).toHaveLength(76);
   for (const id of ['office-to-pdf', 'pdf-to-pdfa', 'yaml-json']) {
     expect(routes).toContain(toolHref(id, language));
   }

@@ -154,9 +154,15 @@
     ],
     "protect-pdf": [
       "Proteger PDF com palavra-passe",
-      "Proteja um PDF com uma palavra-passe à sua escolha ou retire a proteção com a palavra-passe de permissões atual. O processamento decorre no seu dispositivo.",
+      "Defina uma palavra-passe ou limite as permissões numa cópia local do PDF.",
       "Escolha um PDF no seu dispositivo. Se for pedida uma palavra-passe, introduza-a para abrir o ficheiro.",
       "Para que o destinatário abra a cópia sem palavra-passe, desative «Exigir palavra-passe para abrir o PDF» e defina pelo menos uma restrição de impressão, edição ou cópia. A cópia continua encriptada. Os leitores compatíveis com as permissões do PDF aplicam essas restrições.",
+      "Guarde a palavra-passe de permissões para alterar ou remover a proteção no futuro."
+    ],
+    "unlock-pdf": [
+      "Remover palavra-passe do PDF",
+      "Use a palavra-passe de permissões atual para guardar uma cópia local sem restrições. Não é possível recuperar palavras-passe esquecidas.",
+      "Escolha um PDF no seu dispositivo. Se for pedida uma palavra-passe, introduza-a para abrir o ficheiro.",
       "Para criar uma cópia sem encriptação, escolha «Retirar proteção», preencha «Palavra-passe de permissões atual» e selecione «Preparar cópia sem proteção». Após a verificação, escolha «Transferir cópia do PDF»."
     ],
     "magnet-link-parser": [
@@ -688,6 +694,9 @@
       "ampliação inicial do PDF"
     ],
     "protect-pdf": [
+      "Proteger PDF com palavra-passe"
+    ],
+    "unlock-pdf": [
       "remover palavra-passe do PDF",
       "desbloquear PDF"
     ],
@@ -1816,6 +1825,7 @@
     "Choose at least one restriction or require an opening password.": "Escolha pelo menos uma restrição ou exija uma palavra-passe de abertura.",
     "Protection action": "Ação de proteção",
     "Change protection": "Alterar proteção",
+    "This PDF has no password. You can use it as it is.": "Este PDF não tem palavra-passe. Pode usá-lo tal como está.",
     "Remove PDF password": "Remover palavra-passe do PDF",
     "Remove protection": "Retirar proteção",
     "Current permissions password": "Palavra-passe de permissões atual",
@@ -1970,6 +1980,7 @@
     "Transfer or export bookmarks": "Transferir ou exportar marcadores",
     "Verify PDF signatures": "Verificar assinaturas do PDF",
     "Watermark": "Marca de água",
+    "Remove watermarks and clean up": "Remover marcas de água e limpar páginas",
     "Watermark and cleanup": "Marca de água e limpeza",
     "Open page controls": "Abrir controlos de página",
     "Restore form defaults": "Repor os valores predefinidos do formulário",

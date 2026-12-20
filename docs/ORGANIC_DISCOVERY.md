@@ -45,7 +45,8 @@ This index lists the English entry points for the public document tools. The rou
 | [Add a Watermark to PDF](https://fellowera.com/add-watermark-to-pdf-en.html) |
 | [Bates numbering for multiple PDFs](https://fellowera.com/pdf-bates-numbering-en.html) |
 | [PDF navigation page labels](https://fellowera.com/pdf-page-labels-en.html) |
-| [PDF password protection](https://fellowera.com/protect-pdf-en.html) |
+| [Password protect a PDF](https://fellowera.com/protect-pdf-en.html) |
+| [Remove a PDF password](https://fellowera.com/unlock-pdf-en.html) |
 | [PDF text search](https://fellowera.com/search-pdf-en.html) |
 | [PDF editor](https://fellowera.com/pdf-editor-en.html) |
 | [Rotate PDF pages](https://fellowera.com/rotate-pdf-en.html) |

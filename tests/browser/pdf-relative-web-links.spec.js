@@ -51,7 +51,7 @@ test('keeps source web addresses in the combined download and withholds a copy w
   await page.getByLabel('Choose a local file').setInputFiles([
     file('Incoming', first), file('Delivery', second), file('Compound', compound),
   ]);
-  const dialog = page.getByRole('dialog', { name: 'Combine PDFs', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Merge PDFs', exact: true });
   const review = page.getByRole('dialog', { name: 'Review combined PDF', exact: true });
   await button(dialog, 'Review combined PDF').click();
   await expect(dialog.getByRole('alert')).toContainText('Compound.pdf');

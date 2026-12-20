@@ -154,9 +154,15 @@
     ],
     "protect-pdf": [
       "PDF beveiligen met wachtwoord",
-      "Beveilig een PDF met een standaardwachtwoord of verwijder de beveiliging met het huidige machtigingswachtwoord. Verwerking gebeurt op je apparaat.",
+      "Stel een wachtwoord of machtigingen in voor een lokale kopie van de PDF.",
       "Kies een PDF op je apparaat. Voer desgevraagd het wachtwoord in om het bestand te openen.",
       "Wil je dat ontvangers de kopie zonder wachtwoord openen, schakel dan ‘Wachtwoord vereisen om de PDF te openen’ uit en stel minstens één beperking in voor afdrukken, bewerken of kopiëren. De kopie blijft versleuteld. PDF-lezers die machtigingen ondersteunen, passen de beperkingen toe.",
+      "Bewaar het wachtwoord voor machtigingen om de beveiliging later te wijzigen of te verwijderen."
+    ],
+    "unlock-pdf": [
+      "PDF-wachtwoord verwijderen",
+      "Sla met het huidige machtigingswachtwoord een lokale kopie zonder beperkingen op. Vergeten wachtwoorden kunnen niet worden hersteld.",
+      "Kies een PDF op je apparaat. Voer desgevraagd het wachtwoord in om het bestand te openen.",
       "Kies voor een onversleutelde kopie ‘Beveiliging verwijderen’, vul ‘Huidig machtigingswachtwoord’ in en kies ‘Onbeveiligde kopie voorbereiden’. Kies na controle ‘PDF-kopie downloaden’."
     ],
     "magnet-link-parser": [
@@ -679,6 +685,9 @@
       "PDF op een bepaalde pagina laten openen"
     ],
     "protect-pdf": [
+      "PDF beveiligen met wachtwoord"
+    ],
+    "unlock-pdf": [
       "PDF-wachtwoord verwijderen",
       "PDF ontgrendelen"
     ],
@@ -1817,6 +1826,7 @@
     "Choose at least one restriction or require an opening password.": "Kies minstens één beperking of vereis een wachtwoord om te openen.",
     "Protection action": "Beveiligingsactie",
     "Change protection": "Beveiliging wijzigen",
+    "This PDF has no password. You can use it as it is.": "Deze PDF heeft geen wachtwoord. U kunt hem direct gebruiken.",
     "Remove PDF password": "PDF-wachtwoord verwijderen",
     "Remove protection": "Beveiliging verwijderen",
     "Current permissions password": "Huidig machtigingswachtwoord",
@@ -1971,6 +1981,7 @@
     "Transfer or export bookmarks": "Bladwijzers overzetten of exporteren",
     "Verify PDF signatures": "PDF-handtekeningen verifiëren",
     "Watermark": "Watermerk",
+    "Remove watermarks and clean up": "Watermerken verwijderen en pagina’s opschonen",
     "Watermark and cleanup": "Watermerk en opschoning",
     "Open page controls": "Paginabediening openen",
     "Restore form defaults": "Standaardwaarden van het formulier herstellen",
