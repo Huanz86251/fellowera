@@ -57,7 +57,7 @@ async function openOffice(page, baseURL, path = '/office-to-pdf-en.html') {
   const pane = page.locator('.pdf-converter');
   await expect(button(pane, 'Choose an Office file')).toBeVisible();
   await expect(pane.getByRole('alert')).toHaveCount(0);
-  return { pane, downloads, unexpected: monitor() };
+  return { pane, downloads, unexpected: await monitor() };
 }
 
 async function choose(page, pane, file) {

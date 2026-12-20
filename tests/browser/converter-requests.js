@@ -11,8 +11,7 @@ export async function guardLocalConversions(page, baseURL, sensitive, observe) {
     const url = new URL(request.url());
     if (request.method() === 'GET' && !request.postData() && !sensitive.test(url.href)) {
       if (url.href === session && request.resourceType() === 'fetch') {
-        session = null;
-        return route.fulfill({ status: 401, json: {}, headers: {
+        return route.fulfill({ status: 200, json: { signedIn: false }, headers: {
           'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Credentials': 'true',
         } });
       }
@@ -24,5 +23,11 @@ export async function guardLocalConversions(page, baseURL, sensitive, observe) {
     unexpected.push(request.method() + ' ' + url.href);
     return route.abort();
   });
-  return () => { session = null; return unexpected; };
+  return async () => {
+    // The header loads independently of the picker. Resolve its initial check
+    // before selecting any files, then reject even the session endpoint.
+    if (session) await page.locator('.workspace-account-trigger[data-guest="true"]').first().waitFor({ state: 'attached' });
+    session = null;
+    return unexpected;
+  };
 }

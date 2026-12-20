@@ -13,6 +13,10 @@ ROOT = 'https://fellowera.com/'
 AUXILIARY = {'/site-recovery.html', '/latex-pilot/'}
 
 
+def single_language(path):
+    return path in {'/privacy/', '/support/', '/terms/', '/latex-mcp/'} or path.startswith('/learn/latex/')
+
+
 class Page(HTMLParser):
     def __init__(self, html):
         super().__init__()
@@ -20,6 +24,7 @@ class Page(HTMLParser):
         self.excluded = False
         self.canonical = []
         self.alternate = []
+        self.index_languages = None
         self.links = []
         self.ids = Counter()
         self.skip = 0
@@ -34,6 +39,8 @@ class Page(HTMLParser):
         a = dict(attrs)
         if a.get('id'):
             self.ids[a['id']] += 1
+        if a.get('id') == 'root' and 'data-index-languages' in a:
+            self.index_languages = (a['data-index-languages'] or '').lower().split()
         if tag == 'html':
             self.lang = (a.get('lang') or '').lower()
         elif tag == 'meta' and (a.get('name') or '').lower() in ('robots', 'googlebot'):
@@ -107,14 +114,19 @@ def audit(stage):
     locale_codes = {locale(page.lang) for page in pages.values()}
     edges = {url: set() for url in pages}
     utilities = {}
+    unlisted = {}
+    downloads = set()
     hints = []
     external = 0
     for url, page in pages.items():
         by_tag = dict(page.alternate)
         if len(by_tag) != len(page.alternate):
             flag(url, 'duplicate hreflang', page.alternate)
-        if url != ROOT + 'privacy/':
+        if not single_language(urlsplit(url).path) or page.alternate:
             languages = catalog if url.startswith(catalog_root) else standard
+            if page.index_languages is not None:
+                # Only translations in the tool's search policy should be linked as alternates.
+                languages = {search_tag('zh-cn' if code == 'zh' else code) for code in page.index_languages}
             if set(by_tag) - {'x-default'} != languages:
                 flag(url, 'incomplete alternate family', sorted(languages ^ (set(by_tag) - {'x-default'})))
             if by_tag.get(search_tag(page.lang)) != url:
@@ -144,6 +156,28 @@ def audit(stage):
                 other = utilities[target]
                 if other and not other.excluded:
                     flag(url, 'utility missing noindex', href)
+            elif not other and parsed.scheme == 'https':
+                # A sitemap lists indexable HTML, not every local download or translation.
+                if re.fullmatch(r'/(?:[a-z0-9-]+/)*[a-zA-Z0-9._-]+\.(?:csv|png|zip|pdf|vtt|mp4|md)', parsed.path):
+                    path = stage / parsed.path[1:]
+                    if not path.is_file() or not path.stat().st_size:
+                        flag(url, 'missing local download', href)
+                    else:
+                        downloads.add(target)
+                    continue
+                if target not in unlisted:
+                    try:
+                        path = stage / route(target)
+                    except ValueError:
+                        flag(url, 'missing local link target', href)
+                        continue
+                    unlisted[target] = Page(path.read_text(encoding='utf-8')) if path.is_file() else None
+                    if unlisted[target]:
+                        if not unlisted[target].excluded:
+                            flag(url, 'indexable link target absent from sitemap', href)
+                        if unlisted[target].canonical != [target]:
+                            flag(url, 'unlisted canonical mismatch', href)
+                other = unlisted[target]
             if not other:
                 flag(url, 'missing local link target', href)
                 continue
@@ -176,6 +210,7 @@ def audit(stage):
     for url in sorted(set(pages) - reachable):
         flag(url, 'not reachable through homepage links', url)
     return dict(language_aliases=len(hints), alias_examples=hints[:5], pages=len(pages), reachable=len(reachable), auxiliary=len(utilities),
+                downloads=len(downloads), unlisted=sum(p is not None for p in unlisted.values()),
                 links=sum(len(page.links) for page in pages.values()), external=external,
                 alternates=sum(len(page.alternate) for page in pages.values()), errors=errors)
 

@@ -1,3 +1,4 @@
+import { guardLocalConversions } from './converter-requests.js';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
@@ -5,22 +6,13 @@ const button = (root, name) => root.getByRole('button', { name, exact: true });
 const input = root => root.locator('textarea:not([readonly])');
 const output = root => root.locator('textarea[readonly]');
 
-test('reads a local YAML file, copies and downloads exact JSON, and reverses without transmitting input', async ({ page, context }) => {
+test('reads a local YAML file, copies and downloads exact JSON, and reverses without transmitting input', async ({ page, context, baseURL }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const monitor = await guardLocalConversions(page, baseURL, /private-pier|unshared-log/iu);
   await page.goto('/yaml-json-en.html');
   const form = page.locator('.yaml-converter');
   await expect(form).toBeVisible();
-  const unexpected = [];
-  const origin = new URL(page.url()).origin;
-  await context.route('**/*', route => {
-    const request = route.request();
-    if (new URL(request.url()).origin !== origin || !['GET', 'HEAD'].includes(request.method()) ||
-        /private-pier|unshared-log/iu.test(request.url()) || request.postData()) {
-      unexpected.push(request.url());
-      return route.abort();
-    }
-    return route.continue();
-  });
+  const unexpected = await monitor();
   await form.locator('input[type=file]').setInputFiles({ name: 'unshared-log.yml', mimeType: 'application/yaml',
     buffer: Buffer.from('site: "private-pier"\nserial: 9007199254740993\nlevel: 0.1234567890123456789\n') });
   await expect(input(form)).toHaveValue(/private-pier/u);

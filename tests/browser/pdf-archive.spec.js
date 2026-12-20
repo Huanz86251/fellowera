@@ -14,7 +14,7 @@ async function open(page, baseURL) {
   await page.goto('./pdf-to-pdfa-en.html');
   const panel = page.locator('.pdf-converter');
   await expect(button(panel, 'Choose a PDF')).toBeVisible({ timeout: 15000 });
-  return { panel, picker: panel.locator('input[type=file]'), unexpected: monitor() };
+  return { panel, picker: panel.locator('input[type=file]'), unexpected: await monitor() };
 }
 
 async function save(page, panel, path) {

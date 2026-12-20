@@ -46,6 +46,38 @@ class SearchLinks(unittest.TestCase):
         self.assertEqual((report['reachable'], report['links'], report['external']), (3, 3, 1))
         self.assertEqual(report['alternates'], 6)
 
+    def test_download_links_are_verified_on_disk(self):
+        self.page('privacy/', 'en', '<a href="../example.pdf">Example</a>')
+        self.assertEqual(self.issues(), {'missing local download'})
+        (self.stage / 'example.pdf').write_bytes(b'')
+        self.assertEqual(self.issues(), {'missing local download'})
+        (self.stage / 'example.pdf').write_bytes(b'%PDF-1.7')
+        report = links.audit(self.stage)
+        self.assertEqual((report['downloads'], report['errors']), (1, []))
+
+    def test_nonindexed_pages_must_exist_and_keep_their_canonical_and_fragments(self):
+        self.page('privacy/', 'en', '<a href="../converter.html#preview">Preview</a>')
+        self.page('converter.html', 'en', '<div id="preview"></div>')
+        self.assertEqual(self.issues(), {'indexable link target absent from sitemap'})
+        noindex = '<meta name="robots" content="noindex, follow">'
+        self.page('converter.html', 'en', '', noindex + '<link rel="canonical" href="/">')
+        self.assertEqual(self.issues(), {'unlisted canonical mismatch', 'missing fragment'})
+        self.page('converter.html', 'en', '<div id="preview"></div>', noindex)
+        self.assertEqual(self.issues(), set())
+
+    def test_english_only_and_partially_translated_guides(self):
+        self.inventory.extend(['guide.html', 'support/'])
+        self.sitemap()
+        self.page('privacy/', 'en', '<a href="../guide.html">Guide</a>')
+        self.alternates = ''
+        self.page('support/', 'en', 'Contact')
+        self.alternates = ''.join(f'<link rel="alternate" hreflang="{code}" href="{ROOT}guide.html">'
+                                  for code in ('en', 'x-default'))
+        for languages, expected in [('en', set()), ('en fil-ph', {'incomplete alternate family'})]:
+            self.page('guide.html', 'en', f'<div id="root" data-index-languages="{languages}"></div>'
+                                          '<a href="./support/">Help</a>')
+            self.assertEqual(self.issues(), expected)
+
     def test_html_language_alias_is_informational(self):
         self.page('', 'en', '<a href="fil-ph.html" hrefLang="fil-PH">Filipino</a>')
         report = links.audit(self.stage)
