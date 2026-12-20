@@ -26,6 +26,7 @@ export function AssistantReview({ dismiss, manageApps, createCopy, reviewTasks }
   const { t, locale } = useLanguage();
   const copy = assistantReviewCopy(locale);
   const [copied, setCopied] = useState(null);
+  const introduction = useRef(null);
   const address = useRef(null);
   const endpoint = accountApiUrl('/mcp');
   async function copyEndpoint() {
@@ -37,8 +38,8 @@ export function AssistantReview({ dismiss, manageApps, createCopy, reviewTasks }
       if (active()) setCopied(false);
     }
   }
-  return <Dialog title={copy.review} dismiss={dismiss} className="latex-assistant-review">
-    <p>{copy.cloud}</p>
+  return <Dialog title={copy.review} dismiss={dismiss} className="latex-assistant-review" initialFocus={introduction}>
+    <p ref={introduction} tabIndex={-1}>{copy.cloud}</p>
     {createCopy && <Button onClick={createCopy} aria-haspopup="dialog">{t('创建云端副本', 'Create cloud copy')}</Button>}
     {endpoint.startsWith('https://') && <>
       <p>{copy.connect}</p>

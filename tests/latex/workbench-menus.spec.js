@@ -219,6 +219,7 @@ for (const [language, width] of [['en', 1280], ['ar', 320]]) {
     if (await setup.locator('code').count()) await expect(setup.locator('code')).toHaveText(/^https:\/\/[^/]+\/mcp$/u);
     await expect.poll(() => setup.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await page.keyboard.press('Escape');
+    await expect(setup).toBeHidden();
     await expect(review.locator(':scope > summary')).toBeFocused();
   });
 }

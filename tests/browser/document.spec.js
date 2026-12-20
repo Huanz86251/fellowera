@@ -791,7 +791,7 @@ test('reopens a cleared UTF-8 BOM JSONL copy and saves a new first record', asyn
   await page.getByRole('button', { name: 'Apply edit', exact: true }).click();
   expect(await download(page)).toBe('\uFEFF{"id":2}');
   expect(count).toContain('0 records');
-  await expect(page.locator('.file-meta')).toContainText(/1 record\b/);
+  await expect(page.locator('.file-meta').getByText('1 record', { exact: true })).toBeVisible();
 });
 
 test('reveals a deep branch on a later child window and offers clickable links', async ({ page }) => {
@@ -1114,7 +1114,7 @@ test('shows a small JSONL record in bytes without changing a filename containing
   const heading = page.locator('.document-name');
   await expect(heading.getByRole('heading')).toHaveText('128 MiB');
   await expect(heading).toContainText('55 B');
-  await expect(heading).toContainText(/1 record\b/);
+  await expect(heading.getByText('1 record', { exact: true })).toBeVisible();
 });
 
 test('stops a JSONL conversion without losing settings or delivering its late result', async ({ page }) => {

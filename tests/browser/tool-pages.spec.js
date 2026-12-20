@@ -2083,9 +2083,9 @@ test('reaches localized Converters and explains the existing tool workflows', as
         links.slice(0, 4).map(link => link.getAttribute('href')));
       expect(firstConversions).toEqual(['office-to-pdf', 'pdf-to-word', 'pdf-to-excel', 'pdf-to-pdfa']
         .map(id => toolUrl(id, locale)));
-      const drawingTitle = converterDirectoryLinkTitle('diagram-editor', locale);
+      const drawingTitle = copy.tools['diagram-editor'][0];
       const drawingHref = toolUrl('diagram-editor', locale);
-      const drawing = group.getByRole('link', { name: drawingTitle, exact: true });
+      const drawing = group.getByRole('link', { name: converterDirectoryLinkTitle('diagram-editor', locale), exact: true });
       await expect(drawing).toHaveAttribute('href', drawingHref);
       await expect(drawing).toHaveAttribute('aria-describedby', 'tool-conversion-diagram-editor');
       await expect(drawing).toHaveAccessibleDescription(/SVG \(\.svg\)/u);
