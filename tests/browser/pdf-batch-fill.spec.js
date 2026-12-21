@@ -1,3 +1,4 @@
+import { documentStorage } from './document-storage.js';
 import { expect, test } from '@playwright/test';
 import { BlobReader, TextWriter, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -291,8 +292,7 @@ test('rejects a signed template and recovers a stopped local CSV batch at 390 pi
   await button(dialog, 'Close dialog').click();
   await expect.poll(() => page.workers().length).toBe(0);
   expect(external).toEqual([]);
-  expect(await page.evaluate(async () => [localStorage.length, sessionStorage.length, (await indexedDB.databases()).length, (await caches.keys()).length]))
-    .toEqual([0, 0, 0, 0]);
+  expect(await documentStorage(page)).toEqual({ local: 0, session: 0, dbs: 0, caches: 0 });
 });
 
 test('uses a protected reader template and carries an editor draft into copies', async ({ page }, evidence) => {

@@ -1,3 +1,4 @@
+import { documentStorage } from './document-storage.js';
 import { expect, test } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { maxDiagramLabel, maxDiagramObjects } from '../../src/diagram/model.js';
@@ -1363,6 +1364,24 @@ test('renders, searches and exports a PDF from the static build', async ({ page 
   expect(await readFile(await download.path(), 'utf8')).toContain('Reading the source');
 });
 
+test('the document storage guard rejects unknown entries and invalid feedback values', async ({ page }) => {
+  await page.goto('./?lang=en');
+  await page.evaluate(() => {
+    sessionStorage.setItem('fellowera.feedback.completed', '1');
+    sessionStorage.setItem('fellowera.feedback.prompt', 'seen');
+    localStorage.setItem('fellowera.feedback.quietUntil', String(Date.now() + 30 * 86_400_000));
+  });
+  expect(await documentStorage(page)).toEqual({ local: 0, session: 0, dbs: 0, caches: 0 });
+  await page.evaluate(() => {
+    sessionStorage.setItem('fellowera.feedback.completed', 'sample.pdf');
+    sessionStorage.setItem('fellowera.feedback.prompt', '20001');
+    sessionStorage.setItem('fellowera.feedback.extra', '1');
+    localStorage.setItem('fellowera.feedback.quietUntil', 'sample.pdf');
+    localStorage.setItem('document', '1');
+  });
+  expect(await documentStorage(page)).toEqual({ local: 2, session: 3, dbs: 0, caches: 0 });
+});
+
 test('keeps a dropped document in memory and clears it when the session closes', async ({ page }) => {
   await open(page);
   const requests = [];
@@ -1376,14 +1395,13 @@ test('keeps a dropped document in memory and clears it when the session closes',
   await expect(page.getByText('Drop to open')).toBeVisible();
   await page.locator('body').dispatchEvent('drop', { dataTransfer: transfer });
   await transfer.dispose();
+  await expect(page.getByRole('heading', { name: 'memory', exact: true })).toBeVisible();
   await mode(page, 'Tree diagram');
   await expect(card(page, 's')).toContainText('local-sentinel');
   await page.getByRole('button', { name: 'Close file', exact: true }).click();
   await expect(page.locator('.home-hero').getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByText('local-sentinel')).toHaveCount(0);
-  const storage = await page.evaluate(async () => ({
-    local: localStorage.length, session: sessionStorage.length, dbs: (await indexedDB.databases()).length, caches: (await caches.keys()).length,
-  }));
+  const storage = await documentStorage(page);
   expect(storage).toEqual({ local: 0, session: 0, dbs: 0, caches: 0 });
   expect(requests.every(({ method, url }) => method === 'GET' && url.startsWith(new URL(page.url()).origin + '/'))).toBe(true);
 });

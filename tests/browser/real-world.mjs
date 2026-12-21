@@ -1,3 +1,4 @@
+import { documentStorage } from './document-storage.js';
 import { existsSync } from 'node:fs';
 import { mkdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -45,7 +46,7 @@ async function findPdf(term) {
 }
 try {
   await page.goto(base.toString());
-  await expect(page.getByRole('heading', { name: '在浏览器中处理文件', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '全部工具', exact: true })).toBeVisible();
   await capture('home');
   await example(/周末路线/);
   await expect(page.getByRole('heading', { name: '周末路线', exact: true })).toBeVisible();
@@ -150,9 +151,7 @@ try {
   await expect(page.locator('.syntax')).toHaveText('malformed line for validation');
   await page.getByRole('button', { name: 'Close file', exact: true }).click();
   await expect(page.locator('.home-hero').getByRole('heading', { level: 1 })).toBeVisible();
-  const storage = await page.evaluate(async () => ({
-    local: localStorage.length, session: sessionStorage.length, dbs: (await indexedDB.databases()).length, caches: (await caches.keys()).length,
-  }));
+  const storage = await documentStorage(page);
   expect(storage).toEqual({ local: 0, session: 0, dbs: 0, caches: 0 });
   expect(failures).toEqual([]);
   expect(unexpected).toEqual([]);

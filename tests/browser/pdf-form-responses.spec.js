@@ -1,3 +1,4 @@
+import { documentStorage } from './document-storage.js';
 import { expect, test } from '@playwright/test';
 import { BlobReader, TextWriter, ZipReader } from '@zip.js/zip.js';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -227,8 +228,7 @@ test('stops a response read at 390 pixels, keeps completed data and checks prote
   await button(panel, 'Close dialog').click();
   await expect.poll(() => page.workers().length).toBe(0);
   expect(external).toEqual([]);
-  expect(await page.evaluate(async () => [localStorage.length, sessionStorage.length, (await indexedDB.databases()).length, (await caches.keys()).length]))
-    .toEqual([0, 0, 0, 0]);
+  expect(await documentStorage(page)).toEqual({ local: 0, session: 0, dbs: 0, caches: 0 });
 });
 
 test('opens from the reader and sends the current edit draft to a linked workbook with return context', async ({ page }, evidence) => {

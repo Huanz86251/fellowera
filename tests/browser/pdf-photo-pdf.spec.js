@@ -1,3 +1,4 @@
+import { documentStorage } from './document-storage.js';
 import { readerPdfTool, unexpectedPdfRequests } from './pdf-reader-tool.js';
 import { expect, test } from '@playwright/test';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
@@ -465,7 +466,7 @@ test('accepts clipboard and dropped photos at 390px with oriented JPEG, transpar
   await screenshot(page, 'photo-pdf-mobile.png'); await button(dialog, 'Close').click();
   await expect.poll(() => page.workers().length).toBe(0);
   expect(requests).toEqual([]);
-  expect(await page.evaluate(async () => [localStorage.length, sessionStorage.length, (await indexedDB.databases()).length])).toEqual([0, 0, 0]);
+  expect(await documentStorage(page)).toEqual({ local: 0, session: 0, dbs: 0, caches: 0 });
 });
 
 test('retains reviewed photos and the previous PDF through a stopped or failed writer and releases all workers on close', async ({ page }) => {

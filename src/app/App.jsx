@@ -681,7 +681,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
             candidate.password = password;
             submit(password);
           } });
-        }, { onProgress, workerScript, sharedPreview: true });
+        }, { onProgress, workerScript, sharedPreview: true, releaseParserOnClose: true });
         info = { ...await candidate.pdf.info, openingView: await candidate.pdf.openingView() };
         if (copy) {
           info = { ...info, dirty: copy.dirty, modified: true, readingPage: copy.page };
@@ -1528,6 +1528,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
     wasDrawing.current = drawing;
   }, [drawing, locale.id, activeTool]);
   const discovery = !drawing && !info;
+  const [feedbackHost, setFeedbackHost] = useState(null);
   const [compactFeedback, setCompactFeedback] = useState(() => window.matchMedia('(max-width: 760px)').matches);
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
@@ -1537,7 +1538,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
     return () => media.removeEventListener('change', sync);
   }, []);
   const feedback = (import.meta.env.DEV || window.location.hostname === 'fellowera.com') &&
-    <Feedback locale={locale.id} tool={routeForLocale(toolId, locale.id) || 'home'}
+    <Feedback locale={locale.id} tool={routeForLocale(toolId, locale.id) || 'home'} compactHost={feedbackHost}
       hidden={Boolean(!discovery || reading || writing || drop || dialog || photoIntake || combineIntake || failedOpen)} />;
   return <div className={'shell reader-shell' + (drawing ? ' diagram-active' :
     discovery ? ' public-discovery ' + (toolId ? 'public-tool' : 'public-home') : '')} data-structured={structured || undefined} data-document={Boolean(info && !drawing) || undefined}
@@ -1660,7 +1661,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
         })}
         {linkedBook && <div className="reader-document-view" dir={locale.dir === 'rtl' ? 'ltr' : undefined}
           hidden={!showingBook}>{workbookView(linkedBook, findSignals.workbook)}</div>}
-      </> : <div className="discovery-scroll">{landing ?
+      </> : <div className="discovery-scroll" ref={compactFeedback ? setFeedbackHost : null}>{landing ?
         <ToolLanding id={toolId} locale={locale} copy={copy} actions={magnetLanding ? <MagnetParser /> :
           converter ? <ConverterEntry key={landing.input} input={landing.input} /> : undefined}
           controls={landingType && { picker: documentPicker, openPicker, openPaste, openExample,
@@ -1671,13 +1672,12 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
             numberPdfs={() => setDialog({ type: 'batch-numbering' })} collectForms={() => setDialog({ type: 'form-responses' })}
             batchFill={() => setDialog({ type: 'batch-fill' })} samples={openExample} />
         </>}
-        {compactFeedback && feedback}
       </div>}
       <footer className="statusbar">
         <span className={drawing || workspaceFallback ? undefined : 'session-status'}>{info && (workspaceFallback ? copy.site.fallbackNotice :
           drawing ? t('绘图内容在本机处理', 'Drawing stays on this device') : t('文件在本机处理', 'Files are processed on your device'))}</span>
         <button onClick={() => setDialog({ type: 'shortcuts', groups: pdfShortcuts.current?.() })}><Keyboard size={15} />{t('快捷键', 'Shortcuts')}</button>
-        {!compactFeedback && feedback}
+        {feedback}
       </footer>
     </main>
     {failedLanguage && <div className="language-load-error">

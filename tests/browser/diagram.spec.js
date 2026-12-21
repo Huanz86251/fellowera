@@ -1,3 +1,4 @@
+import { documentStorage } from './document-storage.js';
 import { regionalCalendarWorkbook } from '../worksheet-calendar-fixture.mjs';
 import { expect, test } from '@playwright/test';
 import { BlobReader, BlobWriter, TextWriter, ZipReader } from '@zip.js/zip.js';
@@ -53,8 +54,7 @@ const dimensionsOnCanvas = (page) => canvas(page).locator('g[data-figure-id][dat
 const anglesOnCanvas = (page) => canvas(page).locator('g[data-figure-id][data-angle]');
 
 async function open(page, lang = 'en') {
-  await page.goto('./?lang=' + lang);
-  await button(page, lang === 'en' ? 'Diagram Studio' : '绘图工作台').click();
+  await page.goto('./?lang=' + lang + '&tool=diagram');
   await button(page, lang === 'en' ? 'New drawing' : '新建绘图').click();
   await expect(canvas(page)).toBeVisible();
   const hint = button(page, lang === 'en' ? 'Dismiss gesture hint' : '关闭操作提示');
@@ -1515,8 +1515,7 @@ test('draws with touch and switches between two pen finishes in a compact Chines
   await expect(page.getByRole('heading', { name: '本地项目' })).toBeVisible();
   await page.locator('.diagram-project-open').first().click();
   await expect(objects(page, 'ink')).toHaveCount(2);
-  const storage = await page.evaluate(async () => [localStorage.length, sessionStorage.length, (await indexedDB.databases()).map(({ name }) => name)]);
-  expect(storage).toEqual([0, 0, ['strata-drawing-workspace']]);
+  expect(await documentStorage(page, 'strata-drawing-workspace')).toEqual({ local: 0, session: 0, dbs: 0, caches: 0 });
 });
 
 test('tidies the rounded review rectangle and a box drawn in four strokes, and converts polished ink on request', async ({ page }) => {

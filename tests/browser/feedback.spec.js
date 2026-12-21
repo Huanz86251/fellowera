@@ -175,6 +175,40 @@ test('Undo cancels the queued rating and a correction replaces it before sending
   expect(until).toBeGreaterThan(89 * 86400000);
 });
 
+test('changing layout keeps a quick rating reversible without submitting it', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 900, height: 480 });
+  const { invite, requests } = await offerRating(page, baseURL, []);
+  await invite.locator('.feedback-pick').nth(2).click();
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.clock.runFor(3000);
+  await button(invite, 'Undo').click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.discovery-scroll > .feedback-box')).toBeVisible();
+  await page.clock.runFor(6000);
+  expect(requests).toEqual([]);
+});
+
+test('a feedback draft survives moving the trigger between the page and the status bar', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  const requests = await open(page, baseURL, '/?lang=en', [201]);
+  await button(page, 'Give feedback').click();
+  const card = dialog(page);
+  await card.getByRole('radio').nth(1).check();
+  await card.getByRole('textbox').fill('Keep my draft.');
+  await page.setViewportSize({ width: 900, height: 480 });
+  await expect(card.getByRole('textbox')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.statusbar > .feedback-box')).toBeVisible();
+  await expect(button(page, 'Give feedback')).toBeFocused();
+  await button(page, 'Give feedback').click();
+  await expect(card.getByRole('textbox')).toHaveValue('Keep my draft.');
+  await expect(card.getByRole('radio').nth(1)).toBeChecked();
+  expect(requests).toEqual([]);
+  await button(card, 'Send feedback').click();
+  await expect(button(page, 'Done')).toBeVisible();
+  expect(requests.map(({ body }) => [body.rating, body.message])).toEqual([[2, 'Keep my draft.']]);
+});
+
 test('a double click sends a single quick rating and later feedback adds only the comment', async ({ page, baseURL }) => {
   const { invite, requests } = await offerRating(page, baseURL, [201, 201]);
   await invite.locator('.feedback-pick').nth(2).dblclick();

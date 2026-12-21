@@ -1,3 +1,4 @@
+import { documentStorage } from './document-storage.js';
 import { expect, test } from '@playwright/test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -525,10 +526,9 @@ test('reviews an overlapping form layout and cancels it on a narrow touch screen
     await chrome(dialog, '取消').tap();
     await expect(launch).toBeFocused();
     await chrome(page, '关闭文件').tap();
-    await expect(page.getByRole('heading', { name: '在浏览器中处理文件', exact: true })).toBeVisible();
-    await expect.poll(() => page.workers().length).toBe(0);
-    expect(await page.evaluate(async () => [localStorage.length, sessionStorage.length,
-      (await indexedDB.databases()).length, (await caches.keys()).length])).toEqual([0, 0, 0, 0]);
+    await expect(page.getByRole('heading', { name: '全部工具', exact: true })).toBeVisible();
+    await expect.poll(() => page.workers().map(worker => worker.url())).toEqual([]);
+    expect(await documentStorage(page)).toEqual({ local: 0, session: 0, dbs: 0, caches: 0 });
   } finally {
     await context.close();
   }
@@ -2762,11 +2762,10 @@ test('edits in a Chinese phone viewport and clears local state when the document
   await expect(canvas(page).getByRole('button', { name: 'Mobile review' })).toBeVisible();
   await chrome(page, '关闭文件').click();
   await chrome(page, '丢弃改动').click();
-  await expect(page.getByRole('heading', { name: '在浏览器中处理文件', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '全部工具', exact: true })).toBeVisible();
   await expect.poll(() => page.workers().length).toBe(0);
-  const state = await page.evaluate(async () => ({ storage: localStorage.length + sessionStorage.length,
-    databases: (await indexedDB.databases()).length, caches: (await caches.keys()).length }));
-  expect(state).toEqual({ storage: 0, databases: 0, caches: 0 });
+  const state = await documentStorage(page);
+  expect(state).toEqual({ local: 0, session: 0, dbs: 0, caches: 0 });
   expect(outside).toEqual([]);
   expect(errors).toEqual([]);
 });

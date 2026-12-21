@@ -113,12 +113,12 @@ function openWorkerPort(source, url) {
 // PDF.js isolates each document by docId when callers supply a PDFWorker.
 // Keep that parser alive for simultaneous original and working-copy previews.
 let sharedParser;
-function borrowParser(script) {
+function borrowParser(script, releaseOnClose) {
   if (!sharedParser || sharedParser.parser.destroyed) {
-    const local = script && openWorkerPort(script);
+    const local = script ? openWorkerPort(script) : null;
     try {
       const parser = PDFWorker.create(local ? { port: local.port } : {});
-      sharedParser = { parser, local, users: 0 };
+      sharedParser = { parser, local, users: 0, releaseWhenUnused: false };
     } catch (error) { local?.dispose(); throw error; }
   }
   const entry = sharedParser;
@@ -130,12 +130,18 @@ function borrowParser(script) {
     dispose() {
       if (closed) return;
       closed = true;
+      // Short-lived comparisons can reuse the parser between previews. A
+      // closed workspace leaves no warm parser behind, even if a preview
+      // finishes its asynchronous cleanup after the main document.
+      if (releaseOnClose) entry.releaseWhenUnused = true;
       if (--entry.users) return;
-      entry.idle = setTimeout(() => {
+      function release() {
         if (entry === sharedParser) sharedParser = null;
         entry.parser.destroy();
         entry.local?.dispose();
-      }, 15_000);
+      }
+      if (entry.releaseWhenUnused) release();
+      else entry.idle = setTimeout(release, 15_000);
     },
   };
 }
@@ -144,7 +150,8 @@ export function pdfPageReading(page, view, items, options, project = (item) => r
   return includeVisibleEdits(page, readingLayout(items, view.width, project, options));
 }
 
-export function startPdf(file, signal, password, { assetBase, sharedPreview = false, cachedWorker = false, workerScript, onProgress, workerRendering = false } = {}) {
+export function startPdf(file, signal, password, { assetBase, sharedPreview = false, releaseParserOnClose = false,
+  cachedWorker = false, workerScript, onProgress, workerRendering = false } = {}) {
   let task;
   let pdf;
   let closing;
@@ -177,7 +184,7 @@ export function startPdf(file, signal, password, { assetBase, sharedPreview = fa
     signal.throwIfAborted();
     if (closed) throw new DOMException('PDF closed', 'AbortError');
     if (sharedPreview && typeof window !== 'undefined' && typeof Worker !== 'undefined' && !workerRendering && !cachedWorker) {
-      localPort = borrowParser(script);
+      localPort = borrowParser(script, releaseParserOnClose);
       parser = localPort.parser;
     } else if (script) {
       const local = openWorkerPort(script);

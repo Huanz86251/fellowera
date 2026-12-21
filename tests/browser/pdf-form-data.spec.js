@@ -1,3 +1,4 @@
+import { documentStorage } from './document-storage.js';
 import { expect, test } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { PDFArray, PDFDocument, PDFName } from 'pdf-lib';
@@ -460,10 +461,9 @@ test('recovers from a rejected pasted file, reviews JSON on a narrow display and
   const output = await collect(page, button(page, 'Download PDF'), evidence.outputPath('form-unapplied.pdf'));
   expect((await PDFDocument.load(output)).getForm().getTextField('Account.reference').getText()).toBe('000014');
   await button(page, 'Close file').click();
-  await expect.poll(() => page.workers().length).toBe(0);
+  await expect.poll(() => page.workers().map(worker => worker.url())).toEqual([]);
   expect(external).toEqual([]);
-  expect(await page.evaluate(async () => [localStorage.length, sessionStorage.length, (await indexedDB.databases()).length, (await caches.keys()).length]))
-    .toEqual([0, 0, 0, 0]);
+  expect(await documentStorage(page)).toEqual({ local: 0, session: 0, dbs: 0, caches: 0 });
   expect(page.workers().filter(workerAsset)).toHaveLength(0);
 });
 

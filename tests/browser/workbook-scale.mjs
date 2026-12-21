@@ -1,3 +1,4 @@
+import { documentStorage } from './document-storage.js';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
@@ -96,9 +97,7 @@ try {
   await button('Close file').click();
   await page.locator('.home-hero').getByRole('heading', { level: 1 }).waitFor();
   summary.workersAfterClose = liveWorkers.size;
-  summary.storage = await page.evaluate(async () => ({
-    local: localStorage.length, session: sessionStorage.length, databases: (await indexedDB.databases()).length,
-  }));
+  summary.storage = await documentStorage(page);
   if (await stat(sample).catch(() => null)) {
     await page.getByLabel('Choose a local file').setInputFiles(sample);
     await cell('A1').waitFor();

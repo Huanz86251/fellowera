@@ -1,3 +1,4 @@
+import { documentStorage } from './document-storage.js';
 import { expect, test } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
@@ -187,22 +188,7 @@ test('stops preparation on a narrow display, retains a staged Unicode range and 
   await expect(page.getByRole('heading', { name: '全部工具', exact: true })).toBeVisible();
   await expect.poll(() => page.workers().length).toBe(0);
   expect(outbound).toEqual([]);
-  // Only the two document-independent feedback flags may survive closing.
-  const storage = await page.evaluate(async () => [
-    localStorage.length, Object.entries(sessionStorage), (await indexedDB.databases()).length, (await caches.keys()).length,
-  ]);
-  const [local, flags, databases, caches] = storage;
-  expect([local, databases, caches]).toEqual([0, 0, 0]);
-  for (const [key, value] of flags) {
-    if (key === 'fellowera.feedback.completed') expect(value).toBe('1');
-    else {
-      expect(key).toBe('fellowera.feedback.prompt');
-      if (value !== 'seen') {
-        expect(value).toMatch(/^\d{1,5}$/u);
-        expect(Number(value)).toBeLessThanOrEqual(20_000);
-      }
-    }
-  }
+  expect(await documentStorage(page)).toEqual({ local: 0, session: 0, dbs: 0, caches: 0 });
 });
 
 test('accepting the prefilled jump never redirects a literal # label to a different physical page', async ({ page }) => {

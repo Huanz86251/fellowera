@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CircleCheck, MessageSquareText, Star, X } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
 import ratingsCopy from './ratings-copy.json' with { type: 'json' };
@@ -45,7 +46,7 @@ function readReceipt() {
   return null;
 }
 
-export function Feedback({ locale, tool, hidden, invite = true, inviteOnly = false }) {
+export function Feedback({ locale, tool, hidden, invite = true, inviteOnly = false, compactHost }) {
   const { t, formatNumber, direction } = useLanguage();
   const id = useId();
   const box = useRef(null);
@@ -72,6 +73,18 @@ export function Feedback({ locale, tool, hidden, invite = true, inviteOnly = fal
   const [limitReason, setLimitReason] = useState(null);
   const undoable = status === 'undoable';
   const inviting = useFeedbackInvitation(invite, hidden || open, box, undoable || !!siteKey);
+  // Moving the card between containers remounts its DOM. Keep the active
+  // field, verification widget and undo animation intact across rotations.
+  const [host, setHost] = useState(compactHost);
+  const returnFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!hidden && (open || inviting)) return;
+    if (host !== compactHost) setHost(compactHost);
+    else if (returnFocus.current) {
+      returnFocus.current = false;
+      trigger.current?.focus({ preventScroll: true });
+    }
+  }, [compactHost, hidden, host, inviting, open]);
   const count = lengthOf(message);
   const sending = status === 'sending';
   const saved = status === 201 && !quickRating;
@@ -157,8 +170,8 @@ export function Feedback({ locale, tool, hidden, invite = true, inviteOnly = fal
   }
 
   function dismiss() {
+    returnFocus.current = true;
     setOpen(false);
-    trigger.current?.focus({ preventScroll: true });
   }
 
   async function send(value) {
@@ -208,7 +221,7 @@ export function Feedback({ locale, tool, hidden, invite = true, inviteOnly = fal
 
   const check = siteKey && <AccountHumanCheck siteKey={siteKey} action="feedback" onToken={onVerified} />;
   if (hidden || (inviteOnly && !open && !inviting)) return null;
-  return <section className="feedback-box" ref={box} dir={direction}
+  const panel = <section className="feedback-box" ref={box} dir={direction}
     onKeyDown={event => {
       if (open && event.key === 'Escape' && !event.nativeEvent.isComposing) {
         event.preventDefault();
@@ -285,4 +298,5 @@ export function Feedback({ locale, tool, hidden, invite = true, inviteOnly = fal
       </form>}
     </section>}
   </section>;
+  return host ? createPortal(panel, host) : panel;
 }
