@@ -122,3 +122,21 @@ test('uses an exact callback excerpt for XeLaTeX and declines repeated unowned b
   assert.equal(raw.slice(range.from, range.to), issue.compileExcerpt);
   assert.equal(compileLogRange([...block, '', ...block].join('\n'), issue, input), null);
 });
+
+test('a compact transcript keeps adjacent file errors out of wrapped LaTeX warnings', () => {
+  const reference = "LaTeX Warning: Reference `sec:missing' on page 1 undefined on input line 2.";
+  const warning = 'Package example Warning: An unusually long heading will not fit the running header.';
+  const wrapped = "Package natbib Warning: Citation `missing-key' on page 1 undefined on input line 2.";
+  for (const entry of [reference, warning, wrapped]) {
+    const rows = entry === wrapped ? [entry.slice(0, 79), entry.slice(79)] : [entry];
+    const log = [...rows, ...firstBlock].join('\r\n');
+    const issues = diagnostics({ success: false, log }, project);
+    const notice = issues.find(item => item.severity === 'warning');
+    assert.equal(notice.message, entry);
+    assert.equal(notice.line, entry === warning ? undefined : 2);
+    const error = issues.find(item => item.severity === 'error');
+    assert.equal(error.path, first);
+    assert.equal(error.line, 3);
+    assert.equal(compileLogRange(log, error, project).line, rows.length + 1);
+  }
+});

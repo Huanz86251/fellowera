@@ -11,6 +11,7 @@ import { closeSearchPanel, findNext, gotoLine, highlightSelectionMatches, openSe
 import { lintGutter, lintKeymap } from '@codemirror/lint';
 import { ySyncAnnotation, ySyncFacet, yUndoManagerKeymap } from 'y-codemirror.next';
 import { useLanguage } from '../shared/locale.jsx';
+import { isCompositionKey } from '../shared/keyboard.js';
 import { literalSource } from './authoring.js';
 import { linkedBibliographies } from './bibtexLink.js';
 import { readSourceFolds, saveSourceFolds } from './library.js';
@@ -39,6 +40,14 @@ import { createSourceWheelGesture } from './sourceZoomGestures.js';
 import './source-find.css';
 import './source-folding.css';
 import './source-section-panel.css';
+
+// Candidate keys can arrive before compositionstart or after compositionend.
+// Keep them out of every CodeMirror keymap, including history and formatting.
+// Leave the browser's default input and composition events untouched.
+function preserveInputMethod(event) {
+  if ((isCompositionKey(event) || event.getModifierState('AltGraph')) &&
+      event.target.closest('.cm-content')) event.stopPropagation();
+}
 
 // The workbench owns the Compile chord even when the source editor has focus.
 const sourceDefaultKeymap = defaultKeymap.filter((binding) => binding.run !== insertBlankLine);
@@ -444,7 +453,8 @@ export function SourceReviewEditor({ path, value, line }) {
     };
   }, [path, value, line]);
 
-  return <div className="latex-code latex-trial-source-code" style={{ '--latex-font-size': fontSize + 'px' }} ref={container} />;
+  return <div className="latex-code latex-trial-source-code" onKeyDownCapture={preserveInputMethod}
+    style={{ '--latex-font-size': fontSize + 'px' }} ref={container} />;
 }
 
 export const SourceEditor = forwardRef(function SourceEditor({
@@ -968,5 +978,5 @@ export const SourceEditor = forwardRef(function SourceEditor({
     });
   }, [path, text, diagnostics, diagnosticProject, awareness, undo, bibliography, uiLocale, direction, t, formatNumber]);
 
-  return <div className="latex-code" ref={container} />;
+  return <div className="latex-code" onKeyDownCapture={preserveInputMethod} ref={container} />;
 });

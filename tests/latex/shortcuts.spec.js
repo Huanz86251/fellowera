@@ -13,6 +13,36 @@ async function dispatchKey(target, values) {
   }, values);
 }
 
+test('leaves IME and AltGraph input to the browser without rewriting or undoing source text', async ({ page, baseURL }) => {
+  await openWithExample(page, new URL('latex/?lang=en', baseURL).href);
+  const editor = page.locator('.latex-source .cm-content');
+  const sentence = 'Selected manuscript text';
+  await editor.press('Control+a');
+  await page.keyboard.insertText(sentence);
+  await editor.press('Control+a');
+  for (const [key, code, keyCode] of [
+    ['b', 'KeyB', 66], ['i', 'KeyI', 73], ['/', 'Slash', 191], ['z', 'KeyZ', 90],
+  ]) {
+    for (const input of [{ isComposing: true }, { keyCode: 229 }, { modifierAltGraph: true }]) {
+      expect(await dispatchKey(editor, { key, code, keyCode, ctrlKey: true, ...input })).toBe(false);
+      await expect(editor).toHaveText(sentence);
+    }
+  }
+  expect(await dispatchKey(editor, { key: 'Enter', code: 'Enter', isComposing: true })).toBe(false);
+  await expect(editor.locator('.cm-line')).toHaveCount(1);
+  await editor.press('Control+b');
+  await expect(editor).toHaveText(String.raw`\textbf{Selected manuscript text}`);
+  const ime = await page.context().newCDPSession(page);
+  try {
+    await ime.send('Input.imeSetComposition', { text: 'へんしゅう', selectionStart: 5, selectionEnd: 5 });
+    await expect(editor).toContainText('へんしゅう');
+    await ime.send('Input.insertText', { text: '編集' });
+  } finally {
+    await ime.detach();
+  }
+  await expect(editor).toHaveText(String.raw`\textbf{編集}`);
+});
+
 test('jumps to a source line from Edit and the native shortcut in both interface languages', async ({ page, baseURL }, info) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openWithExample(page, new URL('latex/?lang=en', baseURL).href);

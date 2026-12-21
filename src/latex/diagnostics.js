@@ -53,6 +53,10 @@ export function compileTranscript(text) {
   return { log: text.slice(from), logTruncated: true };
 }
 
+// Some engine transcripts omit blank lines between warnings and errors.
+// Only count a file-style prefix here, not a citation key such as doi:10:abc.
+const startsFileReport = row => /\.[\w-]+$/u.test(fileError.exec(row)?.[1] ?? '');
+
 function inputLine(message) {
   const source = /\bon input line (\d+)\.?\s*$/.exec(message);
   const box = boxWarning.test(message) && /(?:detected at line|at lines?) (\d+)(?:--\d+)?\s*$/.exec(message);
@@ -129,6 +133,7 @@ function logWarnings(entries, logFilePath) {
         if (!row || warningHeader.test(row) || boxWarning.test(row)) break;
         const prefix = /^\(([^)]+)\)\s*/.exec(row);
         if (prefix && prefix[1] === owner) message += ' ' + row.slice(prefix[0].length);
+        else if (inputLine(message) || startsFileReport(row)) break;
         else if (!logStart.test(row) && (last.trimEnd().length >= 65 || /on input line \d+\.$/.test(row))) {
           // TeX can break a word at the engine's print width.
           const splitWord = atLogLineWidth(last) && !/\s$/.test(last) && !/^\s/.test(entries[end]);
@@ -179,7 +184,7 @@ function packageErrorDetails(entries, index, headline) {
   let continued = message;
   for (let next = index + parts.length; next <= index + 6; next++) {
     const row = entries[next];
-    if (!row?.trim() || !atLogLineWidth(entries[next - 1]) || logStart.test(row.trimStart()) ||
+    if (!row?.trim() || !atLogLineWidth(entries[next - 1]) || logStart.test(row.trimStart()) || startsFileReport(row.trimStart()) ||
         /^(?:l\.\d+|Type |For immediate help|\s*<)/.test(row)) break;
     continued += row;
   }
