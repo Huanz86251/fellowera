@@ -114,12 +114,15 @@ function assetHeaders(files, pilot, customDomain) {
   const routes = [...revalidatedRoutes, ...[...infoFiles].filter(([file]) => files.has(file)).map(([, route]) => route)];
   const challenge = files.has(challengeFile) ? '/' + challengeFile +
     '\n  Content-Type: text/plain; charset=utf-8\n  Cache-Control: no-store, no-transform\n  X-Robots-Tag: noindex\n' : '';
-  // Keep static HTML byte-identical for browser navigations. Without
-  // no-transform the edge can append a Web Analytics script even when CSP
-  // blocks it. Fingerprinted scripts and styles can still be compressed.
-  const revalidated = routes.map((path) =>
-    path + '\n  Cache-Control: public, max-age=0, must-revalidate' +
-    (customDomain === fellowEraApex && path === '/version.json' ? '' : ', no-transform') + '\n').join('');
+  // The apex disables Web Analytics auto-injection at the account level.
+  // Allow edge compression for its public pages. Keep other deployments
+  // and byte-sensitive files such as the service worker unchanged.
+  const revalidated = routes.map((path) => {
+    const compressible = customDomain === fellowEraApex &&
+      (path.endsWith('/') || path.endsWith('.html') || path === '/version.json');
+    return path + '\n  Cache-Control: public, max-age=0, must-revalidate' +
+      (compressible ? '' : ', no-transform') + '\n';
+  }).join('');
   const immutableCache = (route) => '/' + route + '\n  Cache-Control: public, max-age=31536000, immutable' +
     (customDomain === fellowEraApex && route === 'assets/*' ? '' : ', no-transform') + '\n';
   const immutable = fingerprintDirectories.flatMap((directory) => {

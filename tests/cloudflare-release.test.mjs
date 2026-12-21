@@ -604,6 +604,7 @@ test('stages both FellowEra LaTeX entries and version markers on the existing ap
   const dist = await compiledVersion(join(tmp, 'apex'), 'public', {
     '.well-known/openai-apps-challenge': 'public-challenge-sample',
     'media/paper.mp4': 'sample recording', 'media/paper.vtt': 'WEBVTT',
+    'privacy/index.html': 'Privacy', 'learn/latex/index.html': 'Learning centre',
     'learn/latex/equations/example.pdf': 'sample output', 'other/example.pdf': 'unrelated file',
     'index.html': '<link rel="canonical" href="' + apex + '/">',
     'latex/index.html': publicHtml, 'latex/sw.js': 'public only',
@@ -646,9 +647,12 @@ test('stages both FellowEra LaTeX entries and version markers on the existing ap
   const pilotRuntime = publicRuntime.replace('/latex/', '/latex-pilot/');
   const homes = webLocales.map(({ id }) => toolHref(null, id).slice(1));
   assert.deepEqual(config.assets.run_worker_first, [publicRuntime, pilotRuntime, ...homes, '/_activity/start', '/media/paper.mp4', '/api/feedback']);
-  for (const route of ['/', '/*.html', '/latex/']) {
-    assert.ok((await read('_headers')).includes(route + '\n  Cache-Control: public, max-age=0, must-revalidate, no-transform\n'));
+  const headers = await read('_headers');
+  for (const route of ['/', '/*.html', '/latex/', '/privacy/', '/learn/latex/', '/version.json']) {
+    assert.ok(headers.includes('\n' + route + '\n  Cache-Control: public, max-age=0, must-revalidate\n'), route);
   }
+  assert.match(headers, /^\/latex\/sw\.js\n  Cache-Control: public, max-age=0, must-revalidate, no-transform$/mu);
+  assert.match(headers, /^\/\.well-known\/openai-apps-challenge\n  Content-Type: text\/plain; charset=utf-8\n  Cache-Control: no-store, no-transform$/mu);
   assert.deepEqual(config.d1_databases, [{ binding: 'FEEDBACK_DB', database_name: 'fellowera-feedback', database_id: feedbackDatabase }]);
   assert.deepEqual(config.triggers.crons, ['11 * * * *']);
   assert.deepEqual(config.ratelimits.slice(1).map(rule => rule.name), ['FEEDBACK_RATE_LIMIT', 'FEEDBACK_BURST_LIMIT']);
@@ -668,7 +672,6 @@ test('stages both FellowEra LaTeX entries and version markers on the existing ap
   assert.equal(manifest.retainedStaticFiles, 1);
   assert.deepEqual(JSON.parse(await read('version.json')), { commit: sourceRevision, component: 'public' });
   assert.deepEqual(JSON.parse(await read('latex-pilot/version.json')), { commit: sourceRevision, component: 'latex-pilot' });
-  const headers = await read('_headers');
   assert.match(headers, /^  Strict-Transport-Security: max-age=31536000$/mu);
   assert.match(headers, /^\/latex-pilot\/\n  X-Robots-Tag: noindex\n  Cache-Control: private, no-store, no-transform\n  Referrer-Policy: no-referrer$/mu);
   assert.match(headers, /^\/latex-pilot\/version\.json\n  X-Robots-Tag: noindex\n  Cache-Control: private, no-store$/mu);
@@ -681,6 +684,8 @@ test('stages both FellowEra LaTeX entries and version markers on the existing ap
       const suffix = id === 'zh' ? '.html' : '-' + id + '.html';
       return '/document-evidence-review' + suffix + ' /pdf-viewer' + suffix + ' 301';
     }),
+    '/privacy/ /privacy/index.html 200', '/privacy /privacy/ 308', '/privacy/index.html /privacy/ 308',
+    '/learn/latex/ /learn/latex/index.html 200', '/learn/latex /learn/latex/ 308', '/learn/latex/index.html /learn/latex/ 308',
     '/latex-pilot/ /latex-pilot/index.html 200',
     '/latex-pilot /latex-pilot/ 308',
     '/latex-pilot/index.html /latex-pilot/ 308',

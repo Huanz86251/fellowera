@@ -6,20 +6,22 @@ import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 const site = 'https://fellowera.com';
 const agent = new Agent({ proxyEnv: process.env, maxSockets: 4 });
 const headers = { 'Accept-Encoding': 'br, gzip', 'User-Agent': 'FellowEra-Release-Check/1.0' };
-const pages = ['/compress-pdf-ja.html', '/', '/latex/', '/csv-to-excel-id.html', '/json-formatter-en.html'];
+const pages = ['/compress-pdf-ja.html', '/', '/latex/', '/csv-to-excel-id.html', '/json-formatter-en.html', '/privacy/', '/learn/latex/'];
+// A generic request may miss scripts added only to HTML navigations.
+const navigationHeaders = { ...headers, Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' };
 const assets = { js: new Set(), css: new Set() };
 const entries = new Set();
 const types = { html: /^text\/html\b/i, js: /^(?:application|text)\/javascript\b/i, css: /^text\/css\b/i };
 const rows = [];
 let intermediary = false;
 
-async function request(url, inspect) {
+async function request(url, inspect, requestHeaders = headers) {
   const row = { url, status: null };
   rows.push(row);
   try {
     // Keep the actual wire bytes and the first redirect, both hidden by a normal fetch.
     const response = await new Promise((resolve, reject) => {
-      get(url, { agent, headers, signal: AbortSignal.timeout(15000) }, resolve).once('error', reject);
+      get(url, { agent, headers: requestHeaders, signal: AbortSignal.timeout(15000) }, resolve).once('error', reject);
     });
     row.status = response.statusCode;
     const fields = response.headers;
@@ -67,7 +69,7 @@ function sample(path, kind) {
       assets[extension].add(url.pathname);
       if (kind === 'html' && extension === 'js' && text.includes('src="' + file + '"')) entries.add(url.pathname);
     }
-  });
+  }, kind === 'html' ? navigationHeaders : headers);
 }
 
 function redirect(url, target) {

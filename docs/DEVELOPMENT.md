@@ -77,6 +77,10 @@ Use the site verification files issued for the domain. Never put a provider API 
 
 Before publishing, check the staged public and pilot versions, verify the two files against their originals, and confirm the account API origin. Test the staging code locally with `node --test tests/cloudflare-release.test.mjs tests/cloudflare-readback.test.mjs tests/public-activity.test.mjs`.
 
+Keep automatic script injection off for `fellowera.com`. In [Cloudflare Web Analytics](https://dash.cloudflare.com/?to=/:account/web-analytics), choose **Manage site**, select **Disable** and save. This setting is independent of the Worker's anonymous event counters. Public pages on the apex allow transfer compression. The preview editor, service worker and pre-encoded compiler files retain their own delivery rules.
+
+After deployment, run `node tools/check-organic-entry.mjs`. Check the HTML samples for Brotli or gzip compression and the absence of the Cloudflare beacon. Compare the decoded pages with the staged files using an HTML navigation request.
+
 For account service email configuration and delivery limits, see [Deploy transactional email](DEPLOYMENT.md).
 
 ## Maintaining the English LaTeX lessons
