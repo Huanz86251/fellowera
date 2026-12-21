@@ -9,7 +9,7 @@ import projectCopy from './latex-account-mcp-project-copy.json' with { type: 'js
 import {
   latexMcpConnectionPath, latexMcpOfflineScope, latexMcpReadScope, latexMcpProposeScope, latexMcpProposeEvidenceScope, latexMcpReadCommentsScope,
   latexMcpHistoryScope, latexMcpProjectCreateScope, latexMcpProjectWriteScope, latexMcpReplyScope, latexMcpOAuthApprovalReference,
-  latexMcpCreateCommentScope, validMcpOAuthProjects,
+  latexMcpCreateCommentScope, maxMcpOAuthProjects, validMcpOAuthProjects,
 } from './latex-account-mcp-authorization.mjs';
 import { maxPersonalMcpProjects } from './latex-account-mcp-personal.mjs';
 import { latexMcpConnectionGroup } from './latex-account-mcp-grants.mjs';
@@ -134,6 +134,20 @@ const consentScript = `{
   clock.textContent = format.format(new Date(clock.dateTime));
   const pending = document.getElementById('decision-pending');
   const stalled = document.getElementById('decision-stalled');
+  const selectionError = document.getElementById('selection-error');
+  approval.addEventListener('change', () => { selectionError.hidden = true; });
+  function selectionReady() {
+    const scope = approval.elements.namedItem('project_scope');
+    if (scope?.value === 'all') return true;
+    const count = approval.querySelectorAll(scope ? '[name=project_id]:checked' : '[name=task_id]:checked').length;
+    const tooMany = count > (scope ? ${maxMcpOAuthProjects} : ${maxProjectHostTasks});
+    if (!tooMany && (count || (!scope && approval.querySelector('[name=source_file]:checked')))) return true;
+    selectionError.firstElementChild.hidden = tooMany;
+    selectionError.lastElementChild.hidden = !tooMany;
+    selectionError.hidden = false;
+    selectionError.focus();
+    return false;
+  }
   let timer;
   function showRecovery() {
     // Never replay an approval. Its single-use request may already have been consumed.
@@ -149,6 +163,11 @@ const consentScript = `{
       event.preventDefault();
       return;
     }
+    // Keep the user's choices in place. Denying never requires a selection.
+    if (event.submitter?.value === 'approve' && !selectionReady()) {
+      event.preventDefault();
+      return;
+    }
     approval.setAttribute('aria-busy', 'true');
     pending.hidden = false;
     timer = setTimeout(showRecovery, 15000);
@@ -157,6 +176,10 @@ const consentScript = `{
     if (event.persisted && approval.hasAttribute('aria-busy')) showRecovery();
   });
 }`;
+
+function selectionWarning(empty, limit) {
+  return '<p id="selection-error" role="alert" tabindex="-1" hidden><span>' + empty + '</span><span hidden>' + limit + '</span></p>';
+}
 
 function consentDeadline(text, opened) {
   return '<p class="consent-expiry">' + text('ends') + ' <time id="consent-deadline" dir="auto" datetime="' +
@@ -277,6 +300,7 @@ function html(send, response, status, locale, title, content, callbackOrigin, pa
     '.project-scope:has(.selected-projects input:checked:not([data-project-role=owner],[data-project-role=editor]))~.advanced-permissions .selected-project-permissions,' +
     '.project-scope:has(.selected-projects input:checked:not([data-project-role=owner]))~.advanced-permissions .history-permission{display:none}' +
     'form:has(.project-scope input[value=selected]:checked) .project-create-permission{display:none}' +
+    '#selection-error{color:#8c241c;background:#fff2ed;padding:.65rem;border-inline-start:3px solid currentColor}' +
     '#comments-preset{font-weight:600;border-radius:1.2rem;color:#125943;border:1px solid #9bcdbf;background:#e6f9f1;' +
     'max-inline-size:100%;padding:.45rem .9rem;overflow-wrap:anywhere}#comments-preset:focus-visible{outline:2px solid #176550;outline-offset:2px}' +
     '#comments-preset[data-selected]::before{content:"";display:inline-block;width:.6em;height:.3em;border:solid currentColor;border-width:0 0 2px 2px;transform:translateY(-.23em) rotate(-45deg);margin-inline-end:.55em}' +
@@ -495,6 +519,8 @@ export function createLatexMcpOAuth({
       '<form id="mcp-project-consent" method="post" action="' + authorizePath + '">' + requestField + hidden('confirmation', opened.confirmation) +
       hidden('locale', locale.id) + hidden('scope_mode', 'projects') +
       projectChoices(text, projects, { allProjects: true }) +
+      selectionWarning(text(projects.length ? 'projectSelectionError' : 'noOwnedProjects'),
+        text('projectLimit', { limit: maxMcpOAuthProjects })) +
       '<fieldset class="project-permissions" aria-describedby="mcp-project-access-description"><legend>' + text('tokenPermissions') + '</legend>' +
       '<button type="button" hidden id="comments-preset">' + text('commentsPreset') + '</button>' +
       commentsChoice(text, true) + reviewReplyChoice(text, true) + createCommentChoice(text, true, true) + evidenceChoice(text, true) +
@@ -548,6 +574,7 @@ export function createLatexMcpOAuth({
       projectPicker(locale, projects, project, authorizePath, requestField + hidden('scope_mode', 'selected')) +
       '<form method="post" action="' + authorizePath + '">' +
       requestField + hidden('confirmation', opened.confirmation) + hidden('locale', locale.id) +
+      selectionWarning(text('chooseReviewItems'), project ? text('selection', { limit: maxProjectHostTasks, project: projectTitle(project) }) : '') +
       (offeredTasks.length ? '<fieldset><legend>' + text('selection', { limit: maxProjectHostTasks, project: projectTitle(project) }) + '</legend>' +
         taskOptions + '</fieldset>' : '<p>' + text('emptyTasks') + '</p>') +
       (fileOptions ? '<fieldset><legend>' + text('fileChoices') + '</legend>' + fileOptions + '</fieldset>' : '') +

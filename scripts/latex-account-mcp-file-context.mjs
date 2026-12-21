@@ -123,6 +123,12 @@ export function manuscriptFileList(doc, selectedFiles, wholeProject, visibility,
   return { files, nextPath };
 }
 
+// The TeX parsers split on LF. Keep every UTF-16 position aligned with the
+// saved text, including CRLF pairs and imported files with lone CR breaks.
+function parserSource(source) {
+  return source.replace(/\r(?!\n)/gu, '\n');
+}
+
 export function manuscriptLabelLookup(doc, selectedFiles, wholeProject, visibility, { key, path }) {
   const { files: approved } = manuscriptOverview(doc, selectedFiles, wholeProject, visibility);
   if (path !== undefined && (!texFile(path) || !approved.includes(path))) fail('manuscript-file-unavailable');
@@ -136,8 +142,7 @@ export function manuscriptLabelLookup(doc, selectedFiles, wholeProject, visibili
     if (scanUnits + file.length > searchScanUnits) break;
     scanUnits += file.length;
     scanned++;
-    // The parser expects newline-delimited text. Keep the original UTF-16 positions.
-    const text = file.toString().replace(/\r(?!\n)/gu, '\n');
+    const text = parserSource(file.toString());
     if (text.includes(key)) inspected.set(candidate, text);
   }
   const files = Object.fromEntries(inspected);
@@ -196,7 +201,7 @@ function outlineLiteralSource(source) {
 
 export function manuscriptOutline(source, offset) {
   if (offset > source.length) fail('manuscript-range-unavailable');
-  const text = source.replace(/\r(?!\n)/gu, '\n');
+  const text = parserSource(source);
   const headings = [];
   for (const { from, line, title, type } of headingSpans(text, outlineLiteralSource(text))) {
     if (from < offset || !outlineLevels.has(type)) continue;
@@ -221,13 +226,21 @@ function sourcePageEnd(source, from, units) {
   return splitsSurrogatePair(source, to) || splitsLineBreak(source, to) ? to - 1 : to;
 }
 
+function bundleInputCode(source) {
+  const code = literalSource(parserSource(source), undefined, { keepFencePrefix: true });
+  // TeX also permits a whitespace-delimited filename after \input. Adapt
+  // only complete literal tokens for the shared braced dependency walker.
+  // Never use this projection for page offsets or the returned manuscript.
+  return code.replace(/(?<!\\)\\input[ \t]+([\p{L}\p{M}\p{N}._/-]+)(?=\s|$)/gu, '\\input{$1}');
+}
+
 export function manuscriptBundle(doc, cursor, mcpFileVisibility) {
   const { files, settings } = projectMaps(doc);
   const main = settings.get('main');
   const tex = Object.fromEntries(savedManuscriptFileEntries(doc, mcpFileVisibility).filter(({ path }) => /\.tex$/iu.test(path))
     .map(({ path }) => [path, files.get(path).toString()]));
   if (!Object.hasOwn(tex, main)) fail('manuscript-file-unavailable');
-  const paths = documentFiles({ main, files: tex });
+  const paths = documentFiles({ main, files: tex }, path => bundleInputCode(tex[path]));
   let index = cursor ? paths.indexOf(cursor.path) : 0;
   let from = cursor?.offset ?? 0;
   if (index < 0) fail('manuscript-file-unavailable');

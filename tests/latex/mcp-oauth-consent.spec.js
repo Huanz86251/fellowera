@@ -73,6 +73,24 @@ for (const decision of ['approve', 'deny']) {
       if (automatic) {
         // Exercise the watchdog without actually sending a decision.
         const form = page.locator('#mcp-project-consent');
+        await page.setViewportSize({ width: 360, height: 720 });
+        await form.locator('#comments-preset').click();
+        await form.locator('[name=project_scope][value=selected]').check();
+        await form.locator('button[value=approve]').click();
+        await expect(form.locator('#selection-error')).toBeFocused();
+        await expect(form.locator('#selection-error')).toContainText('No cloud projects');
+        await expect(form).not.toHaveAttribute('aria-busy', 'true');
+        await expect(form.locator('[name=allow_project_write]')).not.toBeChecked();
+        await expect(form.locator('[name=allow_comments]')).toBeChecked();
+        await expect(form.locator('button[value=deny]')).toBeEnabled();
+        await page.locator('#oauth-language').selectOption('ja');
+        await page.locator('form[method=get] button[type=submit]').click();
+        await expect(form.locator('[name=project_scope][value=selected]')).toBeChecked();
+        await expect(form.locator('[name=allow_project_write]')).not.toBeChecked();
+        await form.locator('button[value=approve]').click();
+        await expect(form.locator('#selection-error')).toContainText('選択できるクラウドプロジェクトがありません。');
+        await form.locator('[name=project_scope][value=all]').check();
+        await expect(form.locator('#selection-error')).toBeHidden();
         await form.dispatchEvent('submit');
         await expect(page.locator('#decision-pending')).toBeVisible();
         await page.clock.fastForward(15_100);

@@ -55,6 +55,7 @@
     "fileChoices": "Saved LaTeX source files",
     "approvedFiles": "Approved source files",
     "ownerSourceAccess": "Use a project owner account to share review tasks or saved source files.",
+    "chooseReviewItems": "Select at least one review task or saved file.",
     "reviewFileSelection": "Reopen the request and choose the review tasks or saved files you want to share."
   },
   "zh": {
@@ -113,6 +114,7 @@
     "fileChoices": "已保存的 LaTeX 源文件",
     "approvedFiles": "已授权的源文件",
     "ownerSourceAccess": "请使用项目所有者账号共享审阅任务或已保存的源文件。",
+    "chooseReviewItems": "请至少选择一项审阅任务或一个已保存的文件。",
     "reviewFileSelection": "请重新打开请求，选择要共享的审阅任务或已保存的源文件。"
   },
   "fr": {
@@ -171,6 +173,7 @@
     "fileChoices": "Fichiers sources LaTeX enregistrés",
     "approvedFiles": "Fichiers sources autorisés",
     "ownerSourceAccess": "Utilisez un compte propriétaire du projet pour partager des tâches de révision ou des fichiers sources enregistrés.",
+    "chooseReviewItems": "Sélectionnez au moins une tâche de relecture ou un fichier enregistré.",
     "reviewFileSelection": "Rouvrez la demande et choisissez les tâches de révision ou les fichiers enregistrés à partager."
   },
   "ar": {
@@ -229,6 +232,7 @@
     "fileChoices": "ملفات مصدر LaTeX المحفوظة",
     "approvedFiles": "ملفات المصدر المصرّح بها",
     "ownerSourceAccess": "استخدم حساب مالك المشروع لمشاركة مهام المراجعة أو ملفات المصدر المحفوظة.",
+    "chooseReviewItems": "اختر مهمة مراجعة واحدة أو ملفًا محفوظًا واحدًا على الأقل.",
     "reviewFileSelection": "أعد فتح الطلب واختر مهام المراجعة أو الملفات المحفوظة التي تريد مشاركتها."
   },
   "zh-hant": {
@@ -276,6 +280,7 @@
     "fileChoices": "已儲存的 LaTeX 原始檔",
     "approvedFiles": "已授權的原始檔",
     "ownerSourceAccess": "請使用專案擁有者帳號分享審閱工作或已儲存的原始檔。",
+    "chooseReviewItems": "請至少選擇一項審閱任務或一個已儲存的檔案。",
     "reviewFileSelection": "請重新開啟請求，選擇要分享的審閱工作或已儲存的原始檔。"
   },
   "es-es": {
@@ -323,6 +328,7 @@
     "fileChoices": "Archivos fuente de LaTeX guardados",
     "approvedFiles": "Archivos fuente autorizados",
     "ownerSourceAccess": "Usa una cuenta propietaria del proyecto para compartir tareas de revisión o archivos fuente guardados.",
+    "chooseReviewItems": "Selecciona al menos una tarea de revisión o un archivo guardado.",
     "reviewFileSelection": "Vuelve a abrir la solicitud y elige las tareas de revisión o los archivos guardados que quieras compartir."
   },
   "es-ar": {
@@ -370,6 +376,7 @@
     "fileChoices": "Archivos fuente de LaTeX guardados",
     "approvedFiles": "Archivos fuente autorizados",
     "ownerSourceAccess": "Usá una cuenta propietaria del proyecto para compartir tareas de revisión o archivos fuente guardados.",
+    "chooseReviewItems": "Seleccioná al menos una tarea de revisión o un archivo guardado.",
     "reviewFileSelection": "Volvé a abrir la solicitud y elegí las tareas de revisión o los archivos guardados que quieras compartir."
   },
   "pt-pt": {
@@ -417,6 +424,7 @@
     "fileChoices": "Ficheiros de origem LaTeX guardados",
     "approvedFiles": "Ficheiros de origem autorizados",
     "ownerSourceAccess": "Use uma conta proprietária do projeto para partilhar tarefas de revisão ou ficheiros de origem guardados.",
+    "chooseReviewItems": "Selecione pelo menos uma tarefa de revisão ou um ficheiro guardado.",
     "reviewFileSelection": "Volte a abrir o pedido e selecione as tarefas de revisão ou os ficheiros guardados que pretende partilhar."
   },
   "pt-br": {
@@ -464,6 +472,7 @@
     "fileChoices": "Arquivos-fonte LaTeX salvos",
     "approvedFiles": "Arquivos-fonte autorizados",
     "ownerSourceAccess": "Use uma conta proprietária do projeto para compartilhar tarefas de revisão ou arquivos-fonte salvos.",
+    "chooseReviewItems": "Selecione pelo menos uma tarefa de revisão ou um arquivo salvo.",
     "reviewFileSelection": "Reabra a solicitação e escolha as tarefas de revisão ou os arquivos salvos que deseja compartilhar."
   },
   "vi": {
@@ -511,6 +520,7 @@
     "fileChoices": "Tệp nguồn LaTeX đã lưu",
     "approvedFiles": "Tệp nguồn đã được cấp quyền",
     "ownerSourceAccess": "Dùng tài khoản của chủ dự án để chia sẻ nhiệm vụ phản biện hoặc tệp nguồn đã lưu.",
+    "chooseReviewItems": "Chọn ít nhất một tác vụ đánh giá hoặc một tệp đã lưu.",
     "reviewFileSelection": "Mở lại yêu cầu và chọn nhiệm vụ phản biện hoặc tệp đã lưu mà bạn muốn chia sẻ."
   },
   "fil-ph": {
@@ -558,6 +568,7 @@
     "fileChoices": "Mga naka-save na LaTeX source file",
     "approvedFiles": "Mga pinahintulutang source file",
     "ownerSourceAccess": "Gamitin ang account ng may-ari ng proyekto para magbahagi ng mga gawain sa pagsusuri o naka-save na source file.",
+    "chooseReviewItems": "Pumili ng kahit isang gawain sa pagsusuri o naka-save na file.",
     "reviewFileSelection": "Buksan muli ang kahilingan at piliin ang mga gawain sa pagsusuri o naka-save na file na gusto mong ibahagi."
   },
   "ms-my": {
@@ -605,6 +616,7 @@
     "fileChoices": "Fail sumber LaTeX yang disimpan",
     "approvedFiles": "Fail sumber yang diluluskan",
     "ownerSourceAccess": "Gunakan akaun pemilik projek untuk berkongsi tugas semakan atau fail sumber yang disimpan.",
+    "chooseReviewItems": "Pilih sekurang-kurangnya satu tugasan semakan atau fail yang disimpan.",
     "reviewFileSelection": "Buka semula permintaan dan pilih tugas semakan atau fail tersimpan yang ingin anda kongsi."
   },
   "de": {
@@ -652,6 +664,7 @@
     "fileChoices": "Gespeicherte LaTeX-Quelldateien",
     "approvedFiles": "Freigegebene Quelldateien",
     "ownerSourceAccess": "Verwenden Sie das Konto des Projekteigentümers, um Prüfaufgaben oder gespeicherte Quelldateien zu teilen.",
+    "chooseReviewItems": "Wähle mindestens eine Prüfaufgabe oder eine gespeicherte Datei aus.",
     "reviewFileSelection": "Öffnen Sie die Anfrage erneut und wählen Sie die Prüfaufgaben oder gespeicherten Dateien aus, die Sie teilen möchten."
   },
   "it": {
@@ -699,6 +712,7 @@
     "fileChoices": "File sorgente LaTeX salvati",
     "approvedFiles": "File sorgente autorizzati",
     "ownerSourceAccess": "Usa un account proprietario del progetto per condividere attività di revisione o file sorgente salvati.",
+    "chooseReviewItems": "Seleziona almeno un’attività di revisione o un file salvato.",
     "reviewFileSelection": "Riapri la richiesta e scegli le attività di revisione o i file salvati da condividere."
   },
   "ja": {
@@ -746,6 +760,7 @@
     "fileChoices": "保存済みの LaTeX ソースファイル",
     "approvedFiles": "承認済みのソースファイル",
     "ownerSourceAccess": "レビュータスクや保存済みのソースファイルを共有するには、プロジェクト所有者のアカウントを使用してください。",
+    "chooseReviewItems": "レビュータスクまたは保存済みファイルを少なくとも 1 つ選択してください。",
     "reviewFileSelection": "リクエストを開き直し、共有するレビュータスクまたは保存済みファイルを選択してください。"
   },
   "ko": {
@@ -793,6 +808,7 @@
     "fileChoices": "저장된 LaTeX 소스 파일",
     "approvedFiles": "승인된 소스 파일",
     "ownerSourceAccess": "검토 작업이나 저장된 소스 파일을 공유하려면 프로젝트 소유자 계정을 사용하세요.",
+    "chooseReviewItems": "검토 작업 또는 저장된 파일을 하나 이상 선택하세요.",
     "reviewFileSelection": "요청을 다시 열고 공유할 검토 작업이나 저장된 파일을 선택하세요."
   },
   "hi": {
@@ -840,6 +856,7 @@
     "fileChoices": "सहेजी गई LaTeX स्रोत फ़ाइलें",
     "approvedFiles": "स्वीकृत स्रोत फ़ाइलें",
     "ownerSourceAccess": "समीक्षा कार्य या सहेजी गई स्रोत फ़ाइलें साझा करने के लिए प्रोजेक्ट स्वामी के खाते का उपयोग करें।",
+    "chooseReviewItems": "कम से कम एक समीक्षा कार्य या सहेजी गई फ़ाइल चुनें।",
     "reviewFileSelection": "अनुरोध फिर से खोलें और वे समीक्षा कार्य या सहेजी गई फ़ाइलें चुनें, जिन्हें आप साझा करना चाहते हैं।"
   },
   "id": {
@@ -887,6 +904,7 @@
     "fileChoices": "Berkas sumber LaTeX tersimpan",
     "approvedFiles": "Berkas sumber yang disetujui",
     "ownerSourceAccess": "Gunakan akun pemilik proyek untuk membagikan tugas peninjauan atau berkas sumber tersimpan.",
+    "chooseReviewItems": "Pilih setidaknya satu tugas peninjauan atau file tersimpan.",
     "reviewFileSelection": "Buka kembali permintaan dan pilih tugas peninjauan atau berkas tersimpan yang ingin Anda bagikan."
   },
   "ru": {
@@ -934,6 +952,7 @@
     "fileChoices": "Сохранённые исходные файлы LaTeX",
     "approvedFiles": "Одобренные исходные файлы",
     "ownerSourceAccess": "Используйте аккаунт владельца проекта, чтобы поделиться задачами рецензирования или сохранёнными исходными файлами.",
+    "chooseReviewItems": "Выберите хотя бы одно задание на рецензирование или один сохранённый файл.",
     "reviewFileSelection": "Снова откройте запрос и выберите задачи рецензирования или сохранённые файлы, которыми хотите поделиться."
   },
   "th": {
@@ -981,6 +1000,7 @@
     "fileChoices": "ไฟล์ต้นฉบับ LaTeX ที่บันทึกไว้",
     "approvedFiles": "ไฟล์ต้นฉบับที่อนุญาต",
     "ownerSourceAccess": "ใช้บัญชีเจ้าของโครงการเพื่อแชร์งานตรวจทานหรือไฟล์ต้นฉบับที่บันทึกไว้",
+    "chooseReviewItems": "เลือกงานตรวจทานหรือไฟล์ที่บันทึกไว้อย่างน้อยหนึ่งรายการ",
     "reviewFileSelection": "เปิดคำขออีกครั้ง แล้วเลือกงานตรวจทานหรือไฟล์ที่บันทึกไว้ที่คุณต้องการแชร์"
   },
   "tr": {
@@ -1028,6 +1048,7 @@
     "fileChoices": "Kaydedilmiş LaTeX kaynak dosyaları",
     "approvedFiles": "Onaylanan kaynak dosyalar",
     "ownerSourceAccess": "İnceleme görevlerini veya kaydedilmiş kaynak dosyaları paylaşmak için proje sahibinin hesabını kullanın.",
+    "chooseReviewItems": "En az bir inceleme görevi veya kayıtlı dosya seçin.",
     "reviewFileSelection": "İsteği yeniden açın ve paylaşmak istediğiniz inceleme görevlerini veya kaydedilmiş dosyaları seçin."
   },
   "nl": {
@@ -1075,6 +1096,7 @@
     "fileChoices": "Opgeslagen LaTeX-bronbestanden",
     "approvedFiles": "Goedgekeurde bronbestanden",
     "ownerSourceAccess": "Gebruik het account van een projecteigenaar om beoordelingstaken of opgeslagen bronbestanden te delen.",
+    "chooseReviewItems": "Selecteer minstens één beoordelingstaak of opgeslagen bestand.",
     "reviewFileSelection": "Open het verzoek opnieuw en kies de beoordelingstaken of opgeslagen bestanden die je wilt delen."
   },
   "pl": {
@@ -1122,6 +1144,7 @@
     "fileChoices": "Zapisane pliki źródłowe LaTeX",
     "approvedFiles": "Zatwierdzone pliki źródłowe",
     "ownerSourceAccess": "Aby udostępniać zadania recenzji lub zapisane pliki źródłowe, użyj konta właściciela projektu.",
+    "chooseReviewItems": "Wybierz co najmniej jedno zadanie recenzji lub jeden zapisany plik.",
     "reviewFileSelection": "Otwórz ponownie prośbę i wybierz zadania recenzji lub zapisane pliki, które chcesz udostępnić."
   },
   "uk": {
@@ -1169,6 +1192,7 @@
     "fileChoices": "Збережені вихідні файли LaTeX",
     "approvedFiles": "Схвалені вихідні файли",
     "ownerSourceAccess": "Скористайтеся обліковим записом власника проєкту, щоб поділитися завданнями рецензування або збереженими вихідними файлами.",
+    "chooseReviewItems": "Виберіть принаймні одне завдання на рецензування або один збережений файл.",
     "reviewFileSelection": "Знову відкрийте запит і виберіть завдання рецензування або збережені файли, якими хочете поділитися."
   },
   "bn": {
@@ -1216,6 +1240,7 @@
     "fileChoices": "সংরক্ষিত LaTeX উৎস ফাইল",
     "approvedFiles": "অনুমোদিত উৎস ফাইল",
     "ownerSourceAccess": "পর্যালোচনার কাজ বা সংরক্ষিত উৎস ফাইল শেয়ার করতে প্রকল্পের মালিকের অ্যাকাউন্ট ব্যবহার করুন।",
+    "chooseReviewItems": "অন্তত একটি পর্যালোচনার কাজ বা সংরক্ষিত ফাইল বেছে নিন।",
     "reviewFileSelection": "অনুরোধটি আবার খুলে আপনি যে পর্যালোচনার কাজ বা সংরক্ষিত ফাইল শেয়ার করতে চান তা বেছে নিন।"
   },
   "fa": {
@@ -1263,6 +1288,7 @@
     "fileChoices": "فایل‌های منبع ذخیره‌شدهٔ LaTeX",
     "approvedFiles": "فایل‌های منبع تأییدشده",
     "ownerSourceAccess": "برای اشتراک‌گذاری کارهای بازبینی یا فایل‌های منبع ذخیره‌شده، از حساب مالک پروژه استفاده کنید.",
+    "chooseReviewItems": "حداقل یک وظیفهٔ بازبینی یا یک فایل ذخیره‌شده را انتخاب کنید.",
     "reviewFileSelection": "درخواست را دوباره باز کنید و کارهای بازبینی یا فایل‌های ذخیره‌شده‌ای را که می‌خواهید به اشتراک بگذارید، انتخاب کنید."
   },
   "ur": {
@@ -1310,6 +1336,7 @@
     "fileChoices": "محفوظ LaTeX سورس فائلیں",
     "approvedFiles": "منظور شدہ سورس فائلیں",
     "ownerSourceAccess": "جائزے کے کام یا محفوظ سورس فائلیں شیئر کرنے کے لیے پروجیکٹ کے مالک کا اکاؤنٹ استعمال کریں۔",
+    "chooseReviewItems": "جائزے کا کم از کم ایک کام یا ایک محفوظ فائل منتخب کریں۔",
     "reviewFileSelection": "درخواست دوبارہ کھولیں اور وہ جائزے کے کام یا محفوظ فائلیں منتخب کریں جنہیں آپ شیئر کرنا چاہتے ہیں۔"
   },
   "he": {
@@ -1357,6 +1384,7 @@
     "fileChoices": "קובצי מקור של LaTeX שנשמרו",
     "approvedFiles": "קובצי מקור שאושרו לשיתוף",
     "ownerSourceAccess": "כדי לשתף משימות סקירה או קובצי מקור שמורים, השתמשו בחשבון של בעלי הפרויקט.",
+    "chooseReviewItems": "יש לבחור לפחות משימת סקירה אחת או קובץ שמור אחד.",
     "reviewFileSelection": "פתחו מחדש את הבקשה ובחרו את משימות הסקירה או הקבצים השמורים שתרצו לשתף."
   },
   "sw": {
@@ -1404,6 +1432,7 @@
     "fileChoices": "Faili chanzo za LaTeX zilizohifadhiwa",
     "approvedFiles": "Faili chanzo zilizoidhinishwa",
     "ownerSourceAccess": "Tumia akaunti ya mmiliki wa mradi kushiriki kazi za uhakiki au faili chanzo zilizohifadhiwa.",
+    "chooseReviewItems": "Chagua angalau kazi moja ya ukaguzi au faili moja iliyohifadhiwa.",
     "reviewFileSelection": "Fungua ombi tena na uchague kazi za uhakiki au faili zilizohifadhiwa unazotaka kushiriki."
   },
   "ta": {
@@ -1451,6 +1480,7 @@
     "fileChoices": "சேமிக்கப்பட்ட LaTeX மூலக் கோப்புகள்",
     "approvedFiles": "அனுமதிக்கப்பட்ட மூலக் கோப்புகள்",
     "ownerSourceAccess": "மதிப்பாய்வுப் பணிகள் அல்லது சேமிக்கப்பட்ட மூலக் கோப்புகளைப் பகிர, திட்ட உரிமையாளரின் கணக்கைப் பயன்படுத்துங்கள்.",
+    "chooseReviewItems": "குறைந்தது ஒரு மதிப்பாய்வுப் பணியை அல்லது சேமித்த கோப்பைத் தேர்ந்தெடுக்கவும்.",
     "reviewFileSelection": "கோரிக்கையை மீண்டும் திறந்து, பகிர விரும்பும் மதிப்பாய்வுப் பணிகள் அல்லது சேமிக்கப்பட்ட கோப்புகளைத் தேர்ந்தெடுங்கள்."
   }
 }

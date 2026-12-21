@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as Y from 'yjs';
-import { manuscriptPage, manuscriptSearch } from '../../scripts/latex-account-mcp-file-context.mjs';
+import { manuscriptBundle, manuscriptPage, manuscriptSearch, savedManuscriptFileEntries } from '../../scripts/latex-account-mcp-file-context.mjs';
 import { projectMaps, putProject } from '../../src/latex/project.js';
 
 function project(t, files) {
@@ -26,6 +26,36 @@ function collect(doc, options) {
     cursor = page.next;
   } while (true);
 }
+
+test('follows nested literal inputs across mixed line endings without rewriting source or crossing visibility', t => {
+  const main = '% Header\r\\input{methods}\r\\input notes.tex\n\\input{omitted}\n';
+  const methods = '% Intro\r\n% Second line\r\\include{results}\n\\input{main}\r';
+  const results = '😀'.repeat(9_000);
+  const notes = [
+    '% \\input ignored', '\\\\input ignored', '\\input ignored\\macro', '\\verb|\\input ignored|',
+    '\\begin{verbatim}', '\\input ignored', '\\end{verbatim}', '\\input chapters/方法',
+  ].join('\r');
+  const files = { 'main.tex': main, 'methods.tex': methods, 'results.tex': results, 'notes.tex': notes,
+    'chapters/方法.tex': '測定', 'omitted.tex': 'Not shared', 'ignored.tex': 'Not included' };
+  const doc = project(t, files);
+  projectMaps(doc).settings.set('main', 'main.tex');
+  const sources = new Map(savedManuscriptFileEntries(doc).map(({ path, identity }) => [path, identity]));
+  sources.delete('omitted.tex');
+  const visibility = { epoch: 1, sources };
+  const first = manuscriptBundle(doc, undefined, visibility);
+  assert.equal(first.next?.path, 'results.tex');
+  const last = manuscriptBundle(doc, first.next, visibility);
+  assert.equal(last.next, null);
+  const read = new Map();
+  for (const { path, text, offset } of [...first.sections, ...last.sections]) {
+    const earlier = read.get(path) ?? '';
+    assert.equal(offset, earlier.length);
+    assert.ok(text.isWellFormed());
+    read.set(path, earlier + text);
+  }
+  const expected = ['main.tex', 'methods.tex', 'results.tex', 'notes.tex', 'chapters/方法.tex'];
+  assert.deepEqual([...read], expected.map(path => [path, files[path]]));
+});
 
 test('saved manuscript pages agree by line and offset at mixed breaks and EOF', () => {
   const prefix = 'first\r\n😀 line\r';
