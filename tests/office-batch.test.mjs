@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BlobReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js';
 import { PDFDocument, PDFName } from 'pdf-lib';
+import { slideRange, validSlides } from '../src/app/office/formats.js';
 import { withinOfficeBatch } from '../src/app/office/batch.js';
 import { combineOfficeResults, packOfficeResults } from '../src/app/office-results.js';
 import { readNativePageBookmarks, writePdfBookmarks } from '../src/pdf/page-extract-outline.js';
@@ -69,5 +70,16 @@ test('the ZIP keeps converted bytes intact and cancellation stops packaging', as
   } finally { await reader.close(); }
   for (const action of [packOfficeResults, combineOfficeResults]) {
     await assert.rejects(action(files, AbortSignal.abort()), { name: 'AbortError' });
+  }
+});
+
+test('the slide picker and file check agree on order and enforce the actual slide count', () => {
+  assert.equal(slideRange('١ ، ２ – ３'), '1,2-3');
+  for (const [input, allowed, inDeck] of [
+    ['', true, true], ['١،٢', true, true], ['2-1', false, false], ['1,2-3', true, false],
+    ['01', false, false], ['２—２', true, true], ['1,,2', false, false],
+  ]) {
+    assert.equal(validSlides(slideRange(input)), allowed);
+    assert.equal(validSlides(slideRange(input), 2), inDeck);
   }
 });

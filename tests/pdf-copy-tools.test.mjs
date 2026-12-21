@@ -47,6 +47,18 @@ test('decodes all TIFF pages in order with their own orientation and bounded def
   }
 });
 
+test('4-bit scans stay opaque across odd-width rows with either grayscale polarity', async () => {
+  for (const deflate of [false, true]) {
+    const buffer = array(twoPageTiff({ packed: true, deflate }));
+    for (const [index, page] of tiffPages(buffer, 2).entries()) {
+      const levels = [0, 136, 255, 255, 119, 0].map(level => index ? 255 - level : level);
+      const rgba = levels.flatMap(gray => [gray, gray, gray, 255]);
+      assert.deepEqual([...await tiffPixels(buffer, page)], rgba);
+      assert.deepEqual([...await tiffPixels(buffer, page)], rgba);
+    }
+  }
+});
+
 test('refuses partial, oversized, recursive and excess TIFF pages before decoding', () => {
   const bytes = twoPageTiff();
   assert.throws(() => tiffPages(array(bytes.subarray(0, bytes.length - 1)), 2));

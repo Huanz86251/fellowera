@@ -3,18 +3,15 @@ import { ArrowDown, ArrowDownToLine, ArrowUp, CheckCircle, ExternalLink, FileUp,
 import { Button, Dialog, IconButton, Segmented, sizeLabel, useBlobUrl, WaitProgress } from '../shared/ui.jsx';
 import { downloadBlob, withCleanFilename } from '../shared/io.js';
 import { useLocalFiles } from '../shared/use-local-files.js';
-import { legacyCopies, officeEditions } from './office/formats.js';
+import { legacyCopies, officeEditions, slideRange, validSlides } from './office/formats.js';
 import { recordToolSuccess } from '../shared/tool-success.js';
 import { officeBatchLimits, withinOfficeBatch } from './office/batch.js';
-import { normalizeDigits } from '../shared/locale-number.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Status, issueText } from './PdfConverterShared.jsx';
 
 const formats = Object.keys(officeEditions);
 const presentation = ext => ext === 'pptx' || ext === 'odp';
 const spreadsheet = ext => ext === 'xlsx' || ext === 'ods';
-const slideRange = value => normalizeDigits(value).trim().replace(/[–—−]/g, '-').replace(/[،、]/g, ',').replace(/\s*([,-])\s*/g, '$1');
-const validSlides = value => !value || value.split(',').every(part => /^[1-9]\d{0,5}(?:-[1-9]\d{0,5})?$/.test(part));
 
 function confirmOnDevice() {
   const network = navigator.connection;
@@ -188,7 +185,7 @@ export default function OfficeConverter() {
           const converted = await convertOffice({ file: row.file, archival, signal, progress, locale, batch: resources,
             confirmDownload: () => askBeforeDownload(signal),
             singlePageSheets: spreadsheet(row.ext) && fit,
-            includeNotes: presentation(row.ext) && slides === 'notes', pageRange: slideRange(row.range),
+            includeNotes: presentation(row.ext) && slides === 'notes', pageRange: row.range,
           });
           const blob = handout && presentation(row.ext) ? await presentationHandout(converted, signal) : converted;
           accepted.current = true;

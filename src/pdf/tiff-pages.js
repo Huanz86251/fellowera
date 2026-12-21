@@ -97,10 +97,18 @@ async function inflateStrips(buffer, { frame, height, rowBytes }) {
 }
 
 export async function tiffPixels(buffer, page) {
-  const { frame } = page;
-  const source = [8, 32946].includes(page.compression) ? await inflateStrips(buffer, page) : buffer;
+  // Inflating strips changes their offsets. Keep that temporary directory
+  // separate so a retry can still read the original compressed bytes.
+  const frame = { ...page.frame };
+  const source = [8, 32946].includes(page.compression) ? await inflateStrips(buffer, { ...page, frame }) : buffer;
   UTIF.decodeImage(source, frame, [frame]);
   if (!frame.data?.length) reject();
+  // UTIF2 only implements 4-bit grayscale expansion for WhiteIsZero. Convert
+  // BlackIsZero on the decoded pixel buffer, retaining row padding.
+  if (frame.t258?.[0] === 4 && frame.t262[0] === 1) {
+    for (let i = 0; i < frame.data.length; i++) frame.data[i] ^= 0xff;
+    frame.t262 = [0];
+  }
   try { return new Uint8ClampedArray(UTIF.toRGBA8(frame).buffer); }
   finally { delete frame.data; }
 }

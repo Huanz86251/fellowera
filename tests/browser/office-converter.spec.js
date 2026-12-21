@@ -360,3 +360,21 @@ test('prints two slides per sheet without losing the odd final slide or enabling
   await expect(notes).not.toBeChecked();
   expect(unexpected).toEqual([]);
 });
+
+test('catches reversed slide ranges before the batch starts and accepts local digits', async ({ page, baseURL }) => {
+  const { pane, downloads, unexpected } = await openOffice(page, baseURL);
+  await choose(page, pane, await briefing());
+  const range = pane.getByRole('textbox', { name: 'Slide range' });
+  const convert = button(pane, 'Convert to PDF');
+  for (const invalid of ['2-1', '１、３–２', '٣ − ١']) {
+    await range.fill(invalid);
+    await expect(range).toHaveAttribute('aria-invalid', 'true', { timeout: 2000 });
+    await expect(convert).toBeDisabled();
+  }
+  for (const valid of ['١ – ٢', '１、２', '1-1', '']) {
+    await range.fill(valid);
+    await expect(convert).toBeEnabled();
+  }
+  expect(downloads).toEqual([]);
+  expect(unexpected).toEqual([]);
+});

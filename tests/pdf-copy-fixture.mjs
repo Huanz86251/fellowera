@@ -1,12 +1,13 @@
 import { PDFDocument, rgb } from 'pdf-lib';
 import { deflateSync } from 'node:zlib';
 
-// Two 8-bit grayscale strips in separate image directories. No image encoder
+// Two grayscale strips in separate image directories. No image encoder
 // dependency in the fixture, so a decoder cannot round-trip its own mistakes.
-export function twoPageTiff({ deflate = false, cycle = false, oversized = false } = {}) {
-  const width = 64, height = 48;
+export function twoPageTiff({ deflate = false, packed = false, cycle = false, oversized = false } = {}) {
+  const width = packed ? 3 : 64, height = packed ? 2 : 48;
   const strips = [80, 210].map(tone => {
-    const data = Buffer.alloc(width * height, tone);
+    // Three 4-bit pixels per row. The low nibble of every second byte is padding.
+    const data = packed ? Buffer.from([0x08, 0xfe, 0xf7, 0x0b]) : Buffer.alloc(width * height, tone);
     return deflate ? deflateSync(data) : data;
   });
   const directorySize = 2 + 10 * 12 + 4;
@@ -17,7 +18,7 @@ export function twoPageTiff({ deflate = false, cycle = false, oversized = false 
   bytes.writeUInt32LE(8, 4);
   for (const [index, strip] of strips.entries()) {
     const entries = [
-      [256, oversized ? 65535 : width], [257, height], [258, 8], [259, deflate ? 8 : 1], [262, 1],
+      [256, oversized ? 65535 : width], [257, height], [258, packed ? 4 : 8], [259, deflate ? 8 : 1], [262, packed ? 1 - index : 1],
       [273, position], [274, index ? 6 : 1], [277, 1], [278, height], [279, strip.length],
     ];
     let offset = 8 + index * directorySize;

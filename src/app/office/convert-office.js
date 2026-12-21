@@ -1,3 +1,4 @@
+import { slideRange, validSlides } from './formats.js';
 import { inspectOffice, officeLanguage } from './office-input.js';
 import { archives, officeRoot, parts } from './runtime.js';
 import { finalizeOfficePdf } from './slide-tags.js';
@@ -60,12 +61,8 @@ export async function convertOffice({ file, signal, progress, archival = false, 
   const presentation = inputExt === 'pptx' || inputExt === 'odp';
   const workbook = inputExt === 'xlsx' || inputExt === 'ods';
   if (presentation && pageRange) {
-    pageRange = pageRange.trim().replace(/\s*([,-])\s*/g, '$1');
-    for (const part of pageRange.split(',')) {
-      if (!/^[1-9]\d{0,5}(?:-[1-9]\d{0,5})?$/.test(part)) throw failure('range');
-      const [first, last = first] = part.split('-').map(Number);
-      if (first > last || last > slides) throw failure('range');
-    }
+    pageRange = slideRange(pageRange);
+    if (!validSlides(pageRange, slides)) throw failure('range');
   }
   signal.throwIfAborted();
   await confirmDownload?.();
