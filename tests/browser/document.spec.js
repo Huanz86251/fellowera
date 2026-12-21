@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
+import { maxDiagramLabel, maxDiagramObjects } from '../../src/diagram/model.js';
 import { openDrawingFile } from '../../src/diagram/project-file.js';
 import { Workbook } from '../../src/spreadsheet/book.js';
 
@@ -136,7 +137,7 @@ test('copies the visible JSON tree into an independently editable drawing that r
 test('keeps the narrow JSON tree and its PNG when a visible label cannot fit an editable drawing', async ({ context, page }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('./?lang=en');
-  const source = { ['long label '.repeat(17)]: 'still here' };
+  const source = { ['x'.repeat(maxDiagramLabel - 'still here'.length)]: 'still here' };
   await file(page, 'wide-text.json', JSON.stringify(source));
   const launch = page.getByRole('button', { name: 'Continue editing in Diagram Studio', exact: true });
   await launch.click();
@@ -150,16 +151,24 @@ test('keeps the narrow JSON tree and its PNG when a visible label cannot fit an 
 });
 
 test('reports the native drawing capacity for a deeply expanded JSON tree', async ({ context, page }, testInfo) => {
+  // Keep each sibling list on one visible page. Each child contributes a
+  // node and a connector. Include the root to exceed the object budget.
+  const siblings = 20;
+  const depth = Math.ceil(maxDiagramObjects / (2 * siblings));
+  await page.setViewportSize({ width: 1440, height: 3320 });
   await page.goto('./?lang=en');
+  const leaves = Object.fromEntries(Array.from({ length: siblings - 1 }, (_, i) => ['leaf ' + i, i]));
   let source = 'tip';
-  for (let level = 29; level >= 0; level--) source = { ['level ' + level]: source, east: level, west: level, north: level };
+  for (let level = depth - 1; level >= 0; level--) source = { ['level ' + level]: source, ...leaves };
   await file(page, 'deep-tree.json', JSON.stringify(source));
-  for (let level = 0; level < 29; level++) {
+  await page.getByRole('button', { name: 'Arrange left to right', exact: true }).click();
+  await expect(card(page, 'leaf ' + (siblings - 2)).first()).toBeVisible();
+  for (let level = 0; level < depth - 1; level++) {
     const fold = card(page, 'level ' + level).locator('.node-fold');
     if (await fold.getAttribute('aria-expanded') === 'false') await fold.press('Enter');
   }
-  await expect(page.locator('.node-card')).toHaveCount(121);
-  await expect(page.locator('.tree-connections path')).toHaveCount(120);
+  await expect(page.locator('.node-card')).toHaveCount(depth * siblings + 1);
+  await expect(page.locator('.tree-connections path')).toHaveCount(depth * siblings);
   await page.getByRole('button', { name: 'Continue editing in Diagram Studio', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('The visible tree exceeds the drawing page capacity.');
   if (process.env.STRATA_SAVE_EVIDENCE) await page.screenshot({ path: testInfo.outputPath('object-limit.png') });

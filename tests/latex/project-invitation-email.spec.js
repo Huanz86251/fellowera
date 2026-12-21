@@ -366,7 +366,8 @@ test('a network quota pauses email for all recipients without blocking invite li
   await page.clock.install();
   const original = invitation('original-mail', 'pending@example.test', 'viewer');
   const ui = await inviteForm(page, { existing: [original], async afterSend(route) {
-    await route.fulfill({ status: 429, headers: { 'Retry-After': '10' }, json: { error: 'mail-ip-hour' } });
+    await route.fulfill({ status: 429, headers: { 'Retry-After': '10', 'Access-Control-Expose-Headers': 'Retry-After' },
+      json: { error: 'mail-ip-hour' } });
     return true;
   } });
   const row = ui.dialog.getByRole('listitem').filter({ hasText: original.email });

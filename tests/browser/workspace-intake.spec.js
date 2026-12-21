@@ -811,7 +811,7 @@ test('opens a LaTeX ZIP with examples as one manuscript and preserves its source
   await expect(editor).toHaveAttribute('aria-label', 'report.tex');
   await expect(editor).toContainText('North survey.');
   const exports = page.locator('.latex-top-actions');
-  await exports.getByLabel('Export', { exact: true }).click();
+  await exports.locator('.latex-export-menu > summary').click();
   const [download] = await Promise.all([
     page.waitForEvent('download'), button(exports, 'Download source ZIP').click(),
   ]);
@@ -874,6 +874,8 @@ test('copies an original magnet and embedded source on a phone without contactin
   await page.getByRole('link', { name: 'Magnet Link Parser', exact: true }).click();
   const editor = page.getByRole('textbox', { name: 'Magnet link' });
   await expect(editor).toBeVisible();
+  // Finish loading the account status and icon before monitoring offline parsing.
+  await page.waitForLoadState('networkidle');
   const network = [];
   page.on('request', (request) => {
     if (request.resourceType() !== 'font') network.push(request.url());

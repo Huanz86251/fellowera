@@ -139,16 +139,18 @@ ${body}
 
 test('previews and cancels an Overleaf ZIP before explicitly compiling and retaining it on this device', async ({ page, baseURL }, testInfo) => {
   const home = new URL('latex/?lang=en', baseURL);
+  const accountEnabled = process.env.STRATA_LATEX_ACCOUNT_PREVIEW === '1' || process.env.FELLOWERA_PUBLIC_ACCOUNT === '1';
+  const accountOrigin = new URL(process.env.STRATA_LATEX_ACCOUNT_API_ORIGIN || home.origin).origin;
   const unexpected = [];
   const runtimeRequests = [];
   await page.route('**/*', async route => {
     const request = route.request();
     const url = new URL(request.url());
-    // The isolated account preview checks signed-out status even for a local import.
+    // Both account builds check signed-out status even for a local import.
     // Answer only the known profile and onboarding checks. No project data may leave the site.
-    if (process.env.STRATA_LATEX_ACCOUNT_PREVIEW === '1' && request.method() === 'GET' &&
-        url.origin === 'https://account.example.test' && url.pathname === '/api/latex/auth/session' &&
-        ['?include=account-profile', '?include=latex-onboarding-v1'].includes(url.search) && !request.postData()) {
+    if (accountEnabled && request.method() === 'GET' &&
+        url.origin === accountOrigin && url.pathname === '/api/latex/auth/session' &&
+        ['?include=account-profile', '?include=latex-onboarding-v1'].includes(url.search) && request.postDataBuffer() === null) {
       return route.fulfill({ json: { signedIn: false },
         headers: { 'Access-Control-Allow-Origin': home.origin, 'Access-Control-Allow-Credentials': 'true' } });
     }

@@ -646,8 +646,8 @@ test('stages both FellowEra LaTeX entries and version markers on the existing ap
   const pilotRuntime = publicRuntime.replace('/latex/', '/latex-pilot/');
   const homes = webLocales.map(({ id }) => toolHref(null, id).slice(1));
   assert.deepEqual(config.assets.run_worker_first, [publicRuntime, pilotRuntime, ...homes, '/_activity/start', '/media/paper.mp4', '/api/feedback']);
-  for (const route of ['/*.html', '/latex/']) {
-    assert.ok((await read('_headers')).includes(route + '\n  Cache-Control: public, max-age=0, must-revalidate\n'));
+  for (const route of ['/', '/*.html', '/latex/']) {
+    assert.ok((await read('_headers')).includes(route + '\n  Cache-Control: public, max-age=0, must-revalidate, no-transform\n'));
   }
   assert.deepEqual(config.d1_databases, [{ binding: 'FEEDBACK_DB', database_name: 'fellowera-feedback', database_id: feedbackDatabase }]);
   assert.deepEqual(config.triggers.crons, ['11 * * * *']);

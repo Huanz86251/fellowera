@@ -91,6 +91,7 @@ for (const { locale, direction, projectRole, checking, joining, refused, copying
           'Content-Type': 'application/vnd.strata.yjs-update',
           'X-Strata-Project-Revision': String(project.revision),
           'X-Strata-Snapshot-Bytes': String(payload.length),
+          'Access-Control-Expose-Headers': 'X-Strata-Project-Revision, X-Strata-Snapshot-Bytes',
         } });
       }
       unexpected.push(request.method() + ' ' + pathname);

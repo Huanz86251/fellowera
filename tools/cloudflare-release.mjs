@@ -114,9 +114,12 @@ function assetHeaders(files, pilot, customDomain) {
   const routes = [...revalidatedRoutes, ...[...infoFiles].filter(([file]) => files.has(file)).map(([, route]) => route)];
   const challenge = files.has(challengeFile) ? '/' + challengeFile +
     '\n  Content-Type: text/plain; charset=utf-8\n  Cache-Control: no-store, no-transform\n  X-Robots-Tag: noindex\n' : '';
+  // Keep static HTML byte-identical for browser navigations. Without
+  // no-transform the edge can append a Web Analytics script even when CSP
+  // blocks it. Fingerprinted scripts and styles can still be compressed.
   const revalidated = routes.map((path) =>
     path + '\n  Cache-Control: public, max-age=0, must-revalidate' +
-    (customDomain === fellowEraApex && ['/version.json', '/*.html', '/latex/'].includes(path) ? '' : ', no-transform') + '\n').join('');
+    (customDomain === fellowEraApex && path === '/version.json' ? '' : ', no-transform') + '\n').join('');
   const immutableCache = (route) => '/' + route + '\n  Cache-Control: public, max-age=31536000, immutable' +
     (customDomain === fellowEraApex && route === 'assets/*' ? '' : ', no-transform') + '\n';
   const immutable = fingerprintDirectories.flatMap((directory) => {
@@ -472,8 +475,8 @@ export async function prepareCloudflareRelease(input, output, bucket, priorManif
   if (staticFiles > maxAssetCount) throw new Error('The static asset inventory exceeds the Cloudflare Workers Free plan limit.');
   const runtimePaths = [...entries.keys()].sort((a, b) => a.localeCompare(b)).map((path) => '/' + path);
   if (pilot) runtimePaths.push(...runtimePaths.map(latexPilotRuntimePath));
-  // Only localized home pages need server-rendered ratings. Static tools and
-  // editors can use the edge's native compression without running a Worker.
+  // Only localized home pages need server-rendered ratings. Serve the
+  // remaining tool and editor documents without running a Worker.
   // Send only the actual recordings through the Worker for byte-range playback.
   const videos = Object.fromEntries([...files.values()]
     .filter(({ path }) => path.startsWith('media/') && path.endsWith('.mp4'))

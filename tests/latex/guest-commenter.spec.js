@@ -87,7 +87,7 @@ test('opens the guest manuscript beside an account, recovers a stale selection a
       if (pathname === path) return respond({ ...guest, revision });
       expect(request.headers()['x-strata-expected-revision']).toBe(String(revision));
       return route.fulfill({ body: snapshot(revision), contentType: 'application/vnd.strata.yjs-update',
-        headers: { 'X-Strata-Project-Revision': String(revision) } });
+        headers: { 'X-Strata-Project-Revision': String(revision), 'Access-Control-Expose-Headers': 'X-Strata-Project-Revision' } });
     }
     if (pathname === path + '/guest-review') {
       if (revoked) return respond({ error: 'sign-in-required' }, 401);
@@ -255,7 +255,7 @@ async function openGuestReview(page, saved, readOrWrite) {
     expect(request.headers()['x-strata-checkpoint-owner']).toBe(checkpointOwner);
     if (pathname === path) return route.fulfill({ json: guest });
     if (pathname === path + '/snapshot') return route.fulfill({ body: saved, contentType: 'application/vnd.strata.yjs-update',
-      headers: { 'X-Strata-Project-Revision': '2' } });
+      headers: { 'X-Strata-Project-Revision': '2', 'Access-Control-Expose-Headers': 'X-Strata-Project-Revision' } });
     expect(pathname).toBe(path + '/guest-review');
     return readOrWrite(route, request, searchParams);
   });
