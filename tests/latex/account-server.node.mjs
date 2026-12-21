@@ -6597,6 +6597,71 @@ test('shared mail quota survives restarts across account codes and invitations w
   assert.deepEqual(codes.map(message => message.to), [email, other]);
 });
 
+test('a rejected resend keeps the original proof and expiry, but a delivered replacement retires it', async t => {
+  const attempts = [];
+  const backend = await fixture(t, {
+    accountTurnstile: mailTurnstile, snapshotPolicy: { mailLimits: { cooldownSeconds: 75 } },
+    async accountEmail(message) {
+      attempts.push(message);
+      if (attempts.length === 2) throw Object.assign(new Error('Synthetic rejection'), { retryable: true });
+    },
+  });
+  const { startEmail, verify } = passwordFixture(backend, attempts);
+  const email = 'resend@fixture.invalid';
+  const send = flow => startEmail(email, 'sign-in', flow);
+  const first = cookie(await send(), '__Host-fellowera-email-flow');
+  const status = async () => (await (await backend.request(auth + '/email', {
+    headers: { Origin: siteOrigin, Cookie: first },
+  })).json()).challenge;
+  const original = await status();
+  assert.equal(original.email, email);
+  backend.advance(75_000);
+  const failed = await send(first);
+  assert.equal(failed.status, 503);
+  assert.deepEqual(failed.headers.getSetCookie(), []);
+  assert.equal((await send(first)).status, 429);
+  await backend.restart();
+  assert.deepEqual(await status(), original);
+  assert.equal(backend.provision('SELECT count(*) AS total FROM latex_account_email_challenges')[0].total, 1);
+  backend.advance(75_000);
+  const next = cookie(await send(first), '__Host-fellowera-email-flow');
+  assert.equal((await verify({ flow: first, code: attempts[0].code })).status, 410);
+  assert.equal((await verify({ flow: next, code: attempts[2].code })).status, 200);
+});
+
+test('a late resend failure cannot revive a replaced proof or remove its successor', async t => {
+  const attempts = [];
+  const pending = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const backend = await fixture(t, {
+    accountTurnstile: mailTurnstile, snapshotPolicy: { mailLimits: { cooldownSeconds: 75 } },
+    async accountEmail(message) {
+      attempts.push(message);
+      if (attempts.length === 2) {
+        pending.resolve();
+        await release.promise;
+        throw Object.assign(new Error('Synthetic late rejection'), { retryable: true });
+      }
+    },
+  });
+  const { startEmail, verify } = passwordFixture(backend, attempts);
+  const send = flow => startEmail('late-resend@fixture.invalid', 'sign-in', flow);
+  const first = cookie(await send(), '__Host-fellowera-email-flow');
+  backend.advance(75_000);
+  const older = send(first);
+  await pending.promise;
+  backend.advance(75_000);
+  const newer = await send(first).finally(release.resolve);
+  const failed = await older;
+  assert.equal(failed.status, 503);
+  assert.deepEqual(failed.headers.getSetCookie(), []);
+  assert.equal(newer.status, 202);
+  assert.equal(backend.provision('SELECT count(*) AS total FROM latex_account_email_challenges')[0].total, 1);
+  assert.equal((await verify({ flow: first, code: attempts[0].code })).status, 410);
+  const flow = cookie(newer, '__Host-fellowera-email-flow');
+  assert.equal((await verify({ flow, code: attempts[2].code })).status, 200);
+});
+
 test('shared mail quota charges failed and unconfirmed code deliveries and keeps an uncertain code usable', async t => {
   const attempts = [];
   const backend = await fixture(t, {
@@ -6611,6 +6676,8 @@ test('shared mail quota charges failed and unconfirmed code deliveries and keeps
   const failure = await send();
   assert.equal(failure.status, 503);
   assert.equal(failure.headers.get('retry-after'), '75');
+  assert.deepEqual(failure.headers.getSetCookie(), []);
+  assert.equal(backend.provision('SELECT count(*) AS total FROM latex_account_email_challenges')[0].total, 0);
   assert.deepEqual(await failure.json(), { error: 'email-delivery-unavailable' });
   assert.equal((await send()).status, 429);
   backend.advance(75_000);

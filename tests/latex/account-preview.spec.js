@@ -420,6 +420,9 @@ test('submits local email verification digits intact on multilingual desktop', a
       return route.fulfill({ json: {} });
     }
     if (pathname.endsWith('/email/verify')) {
+      if (route.request().postDataJSON().code === '00129456') {
+        return route.fulfill({ status: 400, json: { error: 'email-code-invalid' } });
+      }
       verified.push(route.request().postDataJSON());
       return route.fulfill({ json: { signedIn: true } });
     }
@@ -455,8 +458,14 @@ test('submits local email verification digits intact on multilingual desktop', a
     expect(verified).toHaveLength(variants.findIndex(([name]) => name === locale));
 
     await code.fill(localCode.slice(0, 4) + digits[9] + localCode.slice(5));
+    await submit.click();
+    await expect(code).toHaveAttribute('aria-invalid', 'true', { timeout: 3000 });
+    await expect(code).toBeFocused();
+    await expect(dialog.getByRole('alert')).toContainText(t('Check the code and try again.'));
     await code.evaluate(input => input.setSelectionRange(4, 5));
     await page.keyboard.insertText(localCode[4]);
+    await expect(code).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
     await expect(code).toHaveValue(localCode);
     await code.press('Enter');
     await expect(dialog).toHaveCount(0);
@@ -812,7 +821,8 @@ test('explains account mail limits, counts down server timings and preserves a p
   await button(dialog, 'Resend code').click();
   await expect(warning).toHaveText('Email delivery is temporarily unavailable. Wait a moment and try again.');
   await expect(countdown(73)).toBeDisabled();
-  await expect(code).toHaveCount(0);
+  await expect(code).toHaveValue('12345678', { timeout: 3000 });
+  await expect(button(dialog, 'Verify')).toBeEnabled();
 });
 
 for (const [entry, purpose] of [

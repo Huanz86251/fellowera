@@ -217,10 +217,6 @@ export function AccountEmailForm({ purpose = 'sign-in', initialEmail = '', turns
       if (mailLimits.has(failure.code) || failure.code === 'email-code-rate') {
         rememberCooldown(address, failure.retryAt ?? accountRetryAt(emailCooldown), failure.code);
       } else {
-        if (failure.code === 'email-delivery-unavailable') {
-          setSentTo('');
-          setCode('');
-        }
         setError(failure);
         rememberCooldown(address, failure.retryAt);
       }
@@ -245,11 +241,16 @@ export function AccountEmailForm({ purpose = 'sign-in', initialEmail = '', turns
       onVerified?.();
     } catch (failure) {
       if (failure.code === 'account-closure-review' && onReview) onReview();
-      else setError(failure);
+      else {
+        setError(failure);
+        if (failure.code === 'email-code-invalid') focusCode();
+      }
     }
     finally { workspaceAuthentication.end(); }
   }
 
+  const codeErrorId = useId();
+  const invalidCode = error?.code === 'email-code-invalid';
   const passwordInput = <>
     <PasswordField key={sentTo ? 'verify' : 'choose'} label={t('新密码', 'New password')} value={password}
       disabled={busy} onChange={value => { setPassword(value); setAnnounceRules(false); }} onBlur={() => setAnnounceRules(true)}
@@ -275,7 +276,12 @@ export function AccountEmailForm({ purpose = 'sign-in', initialEmail = '', turns
       'Check the inbox for {email}. If the email hasn’t arrived, check the spam or junk folder.', { email: sentTo })}</p>}
     {sentTo ? <>
       <label>{t('验证码', 'Verification code')}
-        <input ref={codeField} aria-describedby={deliveryHelpId} value={code} onChange={(event) => setCode(event.target.value)} dir="ltr"
+        <input ref={codeField} aria-invalid={invalidCode || undefined} disabled={busy}
+          aria-describedby={invalidCode ? deliveryHelpId + ' ' + codeErrorId : deliveryHelpId}
+          value={code} onChange={(event) => {
+            setCode(event.target.value);
+            if (invalidCode) setError(null);
+          }} dir="ltr"
           inputMode="numeric" autoComplete="one-time-code" required />
       </label>
       <div className="workspace-account-actions">
@@ -312,7 +318,7 @@ export function AccountEmailForm({ purpose = 'sign-in', initialEmail = '', turns
       </Button></div>
       {limitNotice}
     </>}
-    {error && <p role="alert">{accountError(t, error, locale)}</p>}
+    {error && <p id={codeErrorId} role="alert">{accountError(t, error, locale)}</p>}
   </form>;
 }
 

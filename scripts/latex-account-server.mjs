@@ -2293,7 +2293,9 @@ export function createLatexAccountServer({
         const challengeError = await checkAccountChallenge(challengeToken, 'account-email', address);
         if (challengeError) return sendAccountChallengeError(response, challengeError);
         if (accountEmail.accepts && !accountEmail.accepts(email)) return send(response, 202, { expiresIn: accountEmailLifetimeSeconds });
-        const challenge = sessions.startEmail({ email, purpose, token, previous: emailToken,
+        // Keep the previous proof usable while SMTP is pending. Retire it only
+        // once a replacement might have reached the mailbox.
+        const challenge = sessions.startEmail({ email, purpose, token,
           clientAddress: mailQuota ? mailAddress(request) : address, mailQuota });
         if (challenge.error?.startsWith('mail-')) return mailLimitResponse(response, challenge);
         if (challenge.error === 'email-code-rate') return early(429, challenge.error, { 'Retry-After': String(challenge.retryAfterSeconds) });
@@ -2304,11 +2306,17 @@ export function createLatexAccountServer({
           await accountEmail({ to: email, code: challenge.code, locale, purpose,
             challengeId: createHash('sha256').update(challenge.token).digest('hex') });
         } catch (error) {
-          if (error.retryable !== false) return early(503, 'email-delivery-unavailable',
-            { ...cookies, 'Retry-After': String(challenge.mailCooldownSeconds ?? 60) });
+          if (error?.retryable !== false) {
+            // A rejected delivery still consumes its reservation. Do not install
+            // a cookie for a code the user cannot possibly retrieve.
+            sessions.discardEmailChallenge(challenge.token);
+            return early(503, 'email-delivery-unavailable',
+              { 'Retry-After': String(challenge.mailCooldownSeconds ?? 60) });
+          }
           // The server may have accepted DATA. Keep this code usable without resending.
           delivery.deliveryUnconfirmed = true;
         }
+        sessions.discardEmailChallenge(emailToken);
         return send(response, 202, delivery, cookies);
       }
 

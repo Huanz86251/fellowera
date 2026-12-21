@@ -654,6 +654,9 @@ export function openLatexAccountSessions(path, now = Date.now, {
             targetAccountId, time, rateTime: rateNow(), clientAddress, mailQuota });
         });
       },
+      discardEmailChallenge(emailToken) {
+        if (accountBrowserTokenDigest(emailToken)) transact(() => challenges.clear(emailToken));
+      },
       emailStatus(token, emailToken, clientAddress, mailQuota) {
         if (!accountBrowserTokenDigest(emailToken)) return null;
         const time = now();
