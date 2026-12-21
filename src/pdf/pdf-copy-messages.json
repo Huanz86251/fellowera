@@ -1,0 +1,182 @@
+{
+  "en": {
+    "reverse": "Reverse all pages",
+    "repair": "Rebuild the PDF index in a separate copy. Missing content may be lost. Check each page before sharing.",
+    "gray": "Make a 180 dpi grayscale print copy. Text becomes part of the image. Forms and links will no longer work.",
+    "error": "Could not create a reliable copy. Keep the original and try another file."
+  },
+  "zh": {
+    "reverse": "全部页面倒序",
+    "repair": "在副本中重建 PDF 索引。缺失的内容可能无法恢复，请逐页核对后再分享。",
+    "gray": "生成 180 dpi 的灰度打印副本。文字会转为图像，表单和链接将失效。",
+    "error": "无法生成可靠副本，请保留原件并尝试其他文件。"
+  },
+  "zh-hant": {
+    "reverse": "反轉所有頁面順序",
+    "repair": "在副本中重建 PDF 索引。遺失的內容可能無法復原，請逐頁核對後再分享。",
+    "gray": "建立 180 dpi 的灰階列印副本。文字會轉為影像，表單和連結將失效。",
+    "error": "無法建立可靠副本，請保留原始檔並嘗試其他檔案。"
+  },
+  "fr": {
+    "reverse": "Inverser toutes les pages",
+    "repair": "Reconstruisez l’index du PDF dans une copie. Des éléments peuvent manquer. Vérifiez chaque page avant de la partager.",
+    "gray": "Copie en niveaux de gris à 180 ppp pour l’impression. Le texte devient une image, les champs et liens sont inactifs.",
+    "error": "Impossible de créer une copie fiable. Gardez l’original et essayez un autre fichier."
+  },
+  "es-es": {
+    "reverse": "Invertir todas las páginas",
+    "repair": "Reconstruye el índice del PDF en una copia. Puede faltar contenido. Revisa cada página antes de compartirla.",
+    "gray": "Copia en escala de grises a 180 ppp para imprimir. El texto pasa a ser imagen y los formularios y enlaces dejan de funcionar.",
+    "error": "No se pudo crear una copia fiable. Guarda el original y prueba otro archivo."
+  },
+  "es-ar": {
+    "reverse": "Invertir todas las páginas",
+    "repair": "Reconstruí el índice del PDF en una copia. Puede faltar contenido. Revisá cada página antes de compartirla.",
+    "gray": "Copia en escala de grises a 180 ppp para imprimir. El texto pasa a ser imagen y los formularios y enlaces dejan de funcionar.",
+    "error": "No se pudo crear una copia confiable. Guardá el original y probá otro archivo."
+  },
+  "pt-pt": {
+    "reverse": "Inverter todas as páginas",
+    "repair": "Reconstrua o índice do PDF numa cópia. Pode faltar conteúdo. Verifique cada página antes de partilhar.",
+    "gray": "Cópia em tons de cinzento a 180 ppp para imprimir. O texto passa a imagem e os formulários e ligações deixam de funcionar.",
+    "error": "Não foi possível criar uma cópia fiável. Guarde o original e tente outro ficheiro."
+  },
+  "pt-br": {
+    "reverse": "Inverter todas as páginas",
+    "repair": "Reconstrua o índice do PDF em uma cópia. Pode faltar conteúdo. Confira cada página antes de compartilhar.",
+    "gray": "Cópia em tons de cinza a 180 dpi para impressão. O texto vira imagem e os formulários e links deixam de funcionar.",
+    "error": "Não foi possível criar uma cópia confiável. Guarde o original e tente outro arquivo."
+  },
+  "vi": {
+    "reverse": "Đảo thứ tự tất cả các trang",
+    "repair": "Tạo lại chỉ mục PDF trong bản sao. Có thể thiếu nội dung. Kiểm tra từng trang trước khi chia sẻ.",
+    "gray": "Bản in thang xám 180 dpi. Văn bản trở thành hình ảnh. Biểu mẫu và liên kết sẽ không hoạt động.",
+    "error": "Không thể tạo bản sao đáng tin cậy. Hãy giữ bản gốc và thử tệp khác."
+  },
+  "fil-ph": {
+    "reverse": "Baligtarin ang lahat ng pahina",
+    "repair": "Buuing muli ang index ng PDF sa isang kopya. Maaaring may kulang. Suriin ang bawat pahina bago ibahagi.",
+    "gray": "Kopyang grayscale na 180 dpi para sa pag-print. Magiging larawan ang teksto. Hindi na gagana ang mga form at link.",
+    "error": "Hindi makagawa ng maaasahang kopya. Itago ang orihinal at sumubok ng ibang file."
+  },
+  "ms-my": {
+    "reverse": "Songsangkan semua halaman",
+    "repair": "Bina semula indeks PDF dalam salinan. Kandungan mungkin hilang. Semak setiap halaman sebelum berkongsi.",
+    "gray": "Salinan cetak skala kelabu 180 dpi. Teks menjadi imej. Borang dan pautan tidak lagi berfungsi.",
+    "error": "Salinan yang boleh dipercayai tidak dapat dibuat. Simpan yang asal dan cuba fail lain."
+  },
+  "ar": {
+    "reverse": "عكس ترتيب كل الصفحات",
+    "repair": "أعد بناء فهرس PDF في نسخة منفصلة. قد ينقص بعض المحتوى. راجع كل صفحة قبل المشاركة.",
+    "gray": "نسخة طباعة بتدرج الرمادي بدقة 180 نقطة في البوصة. يتحول النص إلى صورة وتتوقف النماذج والروابط عن العمل.",
+    "error": "تعذّر إنشاء نسخة موثوقة. احتفظ بالأصل وجرّب ملفًا آخر."
+  },
+  "de": {
+    "reverse": "Seitenfolge umkehren",
+    "repair": "Den PDF-Index in einer Kopie neu aufbauen. Inhalte können fehlen. Vor dem Teilen jede Seite prüfen.",
+    "gray": "Graustufen-Druckkopie mit 180 dpi. Text wird zum Bild. Formulare und Links funktionieren nicht mehr.",
+    "error": "Keine verlässliche Kopie möglich. Bewahre das Original auf und versuche eine andere Datei."
+  },
+  "it": {
+    "reverse": "Inverti tutte le pagine",
+    "repair": "Ricostruisci l’indice del PDF in una copia. Potrebbero mancare contenuti. Controlla ogni pagina prima di condividerla.",
+    "gray": "Copia in scala di grigi a 180 dpi per la stampa. Il testo diventa immagine. Moduli e link non funzioneranno più.",
+    "error": "Impossibile creare una copia affidabile. Conserva l’originale e prova un altro file."
+  },
+  "ja": {
+    "reverse": "全ページを逆順にする",
+    "repair": "コピーで PDF の索引を再構築します。内容が欠ける場合があります。共有前に各ページを確認してください。",
+    "gray": "180 dpi のグレースケール印刷用コピーを作成します。文字は画像になり、フォームやリンクは使えなくなります。",
+    "error": "正確なコピーを作成できません。原本を保管し、別のファイルをお試しください。"
+  },
+  "ko": {
+    "reverse": "모든 페이지 순서 뒤집기",
+    "repair": "사본의 PDF 색인을 다시 만듭니다. 일부 내용이 누락될 수 있으니 공유 전 각 페이지를 확인하세요.",
+    "gray": "180dpi 회색조 인쇄용 사본을 만듭니다. 텍스트는 이미지로 변환되며 양식과 링크는 작동하지 않습니다.",
+    "error": "신뢰할 수 있는 사본을 만들지 못했습니다. 원본을 보관하고 다른 파일을 시도하세요."
+  },
+  "hi": {
+    "reverse": "सभी पृष्ठ उलटें",
+    "repair": "एक प्रति में PDF अनुक्रमणिका दोबारा बनाएँ। कुछ सामग्री छूट सकती है। साझा करने से पहले हर पृष्ठ जाँचें।",
+    "gray": "प्रिंट के लिए 180 dpi की ग्रेस्केल प्रति बनाएँ। पाठ चित्र बन जाता है। फ़ॉर्म और लिंक काम नहीं करेंगे।",
+    "error": "भरोसेमंद प्रति नहीं बन सकी। मूल फ़ाइल रखें और दूसरी फ़ाइल आज़माएँ।"
+  },
+  "id": {
+    "reverse": "Balik urutan semua halaman",
+    "repair": "Susun ulang indeks PDF dalam salinan. Sebagian isi mungkin hilang. Periksa tiap halaman sebelum berbagi.",
+    "gray": "Salinan cetak skala abu-abu 180 dpi. Teks menjadi gambar. Formulir dan tautan tidak akan berfungsi.",
+    "error": "Salinan yang andal tidak dapat dibuat. Simpan berkas asli dan coba berkas lain."
+  },
+  "ru": {
+    "reverse": "Обратить порядок страниц",
+    "repair": "Восстановите индекс PDF в копии. Часть данных может отсутствовать. Перед отправкой проверьте каждую страницу.",
+    "gray": "Копия для печати в оттенках серого, 180 dpi. Текст станет изображением. Формы и ссылки перестанут работать.",
+    "error": "Не удалось создать надёжную копию. Сохраните оригинал и попробуйте другой файл."
+  },
+  "th": {
+    "reverse": "กลับลำดับทุกหน้า",
+    "repair": "สร้างดัชนี PDF ใหม่ในสำเนา เนื้อหาอาจขาดหาย โปรดตรวจทุกหน้าก่อนแชร์",
+    "gray": "สำเนาสำหรับพิมพ์ระดับสีเทา 180 dpi ข้อความจะเป็นภาพ แบบฟอร์มและลิงก์จะใช้ไม่ได้",
+    "error": "สร้างสำเนาที่เชื่อถือไม่ได้ โปรดเก็บต้นฉบับและลองไฟล์อื่น"
+  },
+  "tr": {
+    "reverse": "Tüm sayfaları ters sırala",
+    "repair": "PDF dizinini bir kopyada yeniden oluşturun. İçerik eksik olabilir. Paylaşmadan önce her sayfayı kontrol edin.",
+    "gray": "180 dpi gri tonlamalı baskı kopyası. Metin görüntüye dönüşür. Formlar ve bağlantılar çalışmaz.",
+    "error": "Güvenilir bir kopya oluşturulamadı. Aslı saklayın ve başka bir dosya deneyin."
+  },
+  "nl": {
+    "reverse": "Alle pagina’s omkeren",
+    "repair": "Bouw de PDF-index opnieuw op in een kopie. Inhoud kan ontbreken. Controleer elke pagina voordat je deelt.",
+    "gray": "Afdrukkopie in grijstinten van 180 dpi. Tekst wordt een afbeelding. Formulieren en links werken niet meer.",
+    "error": "Geen betrouwbare kopie gemaakt. Bewaar het origineel en probeer een ander bestand."
+  },
+  "pl": {
+    "reverse": "Odwróć kolejność stron",
+    "repair": "Odbuduj indeks PDF w kopii. Może brakować części treści. Sprawdź każdą stronę przed udostępnieniem.",
+    "gray": "Kopia do druku w skali szarości, 180 dpi. Tekst stanie się obrazem. Formularze i linki przestaną działać.",
+    "error": "Nie udało się utworzyć wiarygodnej kopii. Zachowaj oryginał i spróbuj innego pliku."
+  },
+  "uk": {
+    "reverse": "Зворотний порядок сторінок",
+    "repair": "Відновіть індекс PDF у копії. Частина даних може бути відсутня. Перевірте кожну сторінку перед поширенням.",
+    "gray": "Копія для друку у відтінках сірого, 180 dpi. Текст стане зображенням. Форми та посилання не працюватимуть.",
+    "error": "Не вдалося створити надійну копію. Збережіть оригінал і спробуйте інший файл."
+  },
+  "bn": {
+    "reverse": "সব পৃষ্ঠার ক্রম উল্টান",
+    "repair": "একটি কপিতে PDF সূচি পুনর্নির্মাণ করুন। কিছু বিষয় হারিয়ে যেতে পারে। শেয়ার করার আগে প্রতিটি পৃষ্ঠা দেখুন।",
+    "gray": "ছাপার জন্য 180 dpi গ্রেস্কেল কপি। লেখা ছবিতে রূপান্তরিত হবে। ফর্ম ও লিংক কাজ করবে না।",
+    "error": "নির্ভরযোগ্য কপি তৈরি করা যায়নি। মূল ফাইলটি রেখে অন্য ফাইল চেষ্টা করুন।"
+  },
+  "fa": {
+    "reverse": "معکوس کردن ترتیب همهٔ صفحه‌ها",
+    "repair": "فهرست PDF را در یک نسخهٔ جداگانه بازسازی کنید. ممکن است بخشی از محتوا در دسترس نباشد. پیش از اشتراک هر صفحه را بررسی کنید.",
+    "gray": "نسخهٔ چاپی خاکستری با وضوح ۱۸۰ نقطه در اینچ. متن به تصویر تبدیل می‌شود. فرم‌ها و پیوندها دیگر کار نمی‌کنند.",
+    "error": "ساخت نسخهٔ مطمئن ممکن نشد. اصل را نگه دارید و فایل دیگری را امتحان کنید."
+  },
+  "ur": {
+    "reverse": "تمام صفحات کی ترتیب الٹیں",
+    "repair": "ایک نقل میں PDF کا اشاریہ دوبارہ بنائیں۔ کچھ مواد غائب ہو سکتا ہے۔ شیئر کرنے سے پہلے ہر صفحہ دیکھیں۔",
+    "gray": "پرنٹ کے لیے 180 dpi کی گرے اسکیل نقل۔ متن تصویر بن جائے گا۔ فارم اور لنکس کام نہیں کریں گے۔",
+    "error": "قابل اعتماد نقل نہیں بن سکی۔ اصل محفوظ رکھیں اور دوسری فائل آزمائیں۔"
+  },
+  "he": {
+    "reverse": "היפוך סדר כל העמודים",
+    "repair": "בנייה מחדש של אינדקס ה־PDF בעותק נפרד. ייתכן שיחסר תוכן. יש לבדוק כל עמוד לפני השיתוף.",
+    "gray": "עותק להדפסה בגוני אפור ב־180 dpi. הטקסט יהפוך לתמונה. טפסים וקישורים לא יפעלו.",
+    "error": "לא ניתן ליצור עותק אמין. יש לשמור את המקור ולנסות קובץ אחר."
+  },
+  "sw": {
+    "reverse": "Geuza mpangilio wa kurasa zote",
+    "repair": "Unda upya faharasa ya PDF kwenye nakala. Maudhui yanaweza kukosekana. Kagua kila ukurasa kabla ya kushiriki.",
+    "gray": "Nakala ya kuchapisha ya kijivu ya 180 dpi. Maandishi yatakuwa picha. Fomu na viungo havitafanya kazi.",
+    "error": "Haikuwezekana kuunda nakala ya kuaminika. Hifadhi ya asili na ujaribu faili nyingine."
+  },
+  "ta": {
+    "reverse": "எல்லாப் பக்கங்களையும் தலைகீழாக வரிசைப்படுத்து",
+    "repair": "நகலில் PDF குறியீட்டை மீண்டும் உருவாக்கவும். சில உள்ளடக்கம் விடுபடலாம். பகிரும் முன் ஒவ்வொரு பக்கத்தையும் சரிபார்க்கவும்.",
+    "gray": "180 dpi சாம்பல் நிற அச்சு நகல். உரை படமாக மாறும். படிவங்களும் இணைப்புகளும் செயல்படாது.",
+    "error": "நம்பகமான நகலை உருவாக்க முடியவில்லை. அசலை வைத்துக்கொண்டு வேறு கோப்பை முயலவும்."
+  }
+}

@@ -18,7 +18,7 @@ export function FigureDescriptionPanel({ figures, selected, choose, editable, ed
     <label>{t('本页插图', 'Figure on this page')}
       <select value={selected?.id ?? ''} onChange={(event) => choose(event.target.value)}>
         {figures.map((figure, index) => <option key={figure.id} value={figure.id}>
-          {t('插图 ' + number(index + 1), 'Figure ' + number(index + 1))} · {state(figure)}
+          {t('插图 {figure}', 'Figure {figure}', { figure: number(index + 1) })} · {state(figure)}
         </option>)}
       </select>
     </label>

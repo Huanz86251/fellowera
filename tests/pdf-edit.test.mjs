@@ -36,7 +36,7 @@ import { textAnchor, textSpan } from '../src/pdf/edit/review.js';
 import { formTextDraft, formTextPlan, reviewFormText } from '../src/pdf/edit/form-text.js';
 import { fieldKey, filledScreenOnlyFieldCount, formTabStops, formValueDraft, radioFieldOptions, radioWidgetChecked,
   screenOnlyFormFields } from '../src/pdf/edit/form-values.js';
-import { editablePdf, privacyPdf } from './pdf-fixture.mjs';
+import { editablePdf, privacyPdf, redactionPrivacyPdf } from './pdf-fixture.mjs';
 
 test('uses collapsed ink cells for text selection without claiming whitespace or ambiguous overlaps', () => {
   const glyph = (x) => ({
@@ -783,14 +783,15 @@ test('checks all selected privacy categories after rewriting and keeps native pa
   const name = PDFName.of;
   const source = await PDFDocument.load(bytes, { updateMetadata: false });
   const before = inspectPrivacy(source);
-  for (const [category, { count }] of Object.entries(before)) assert.ok(count > 0, category);
+  assert.equal(before.bookmarks.count, 0);
+  for (const [category, { count }] of Object.entries(before)) if (category !== 'bookmarks') assert.ok(count > 0, category);
   // OpenAction, AA, Next and the name tree share one script. GoToE is a second action.
   assert.equal(before.actions.count, 2);
   assert.deepEqual(new Set(before.actions.examples), new Set(['JavaScript', 'GoToE']));
   assert.deepEqual(pdfFileIndicators(source), { active: true, attachments: 2 });
   assert.equal(before.applicationData.count, 3);
   assert.equal(before.hiddenAnnotations.count, 3);
-  const cleaned = await cleanPdfPrivacy(bytes, Object.keys(before).filter((category) => category !== 'layers'));
+  const cleaned = await cleanPdfPrivacy(bytes, Object.keys(before).filter((category) => !['layers', 'forms', 'links'].includes(category)));
   const output = await PDFDocument.load(cleaned.bytes, { updateMetadata: false });
   const [first, second] = output.getPages();
   assert.equal(output.getPageCount(), 2);
@@ -805,7 +806,7 @@ test('checks all selected privacy categories after rewriting and keeps native pa
   assert.equal(link.lookup(name('A'), PDFDict).lookup(name('URI')).decodeText(), 'https://example.org/release');
   assert.ok(annotations.some((entry) => entry.get(name('RT')) === name('Group')));
   for (const [category, { count }] of Object.entries(cleaned.after)) {
-    assert.equal(count, category === 'layers' ? 2 : 0, category);
+    assert.equal(count, ({ layers: 2, forms: 1, links: 1 })[category] ?? 0, category);
   }
   assert.equal(output.context.trailerInfo.ID, undefined);
   const allData = output.context.enumerateIndirectObjects().map(([, value]) => value instanceof PDFRawStream
@@ -1068,4 +1069,61 @@ test('a tap on a printed syllable selects one visual line and stops before a nei
     assert.equal(selection.segments.length, 1);
     assert.equal(selection.segments[0].rect.width, 24);
   }
+});
+
+test('privacy inventory removes bookmarks, ordinary links and form data independently', async () => {
+  const bytes = await redactionPrivacyPdf({ body: false });
+  const expected = { bookmarks: 1, links: 1, forms: 2, notes: 1 };
+  for (const selected of Object.keys(expected)) {
+    const { before, after, bytes: cleaned } = await cleanPdfPrivacy(bytes, [selected]);
+    for (const [category, count] of Object.entries(expected)) {
+      assert.equal(before[category].count, count);
+      assert.equal(after[category].count, category === selected ? 0 : count);
+    }
+    const copy = await PDFDocument.load(cleaned, { updateMetadata: false });
+    assert.equal(copy.getForm().getFields().length, selected === 'forms' ? 0 : 2);
+    assert.equal(copy.catalog.has(PDFName.of('Outlines')), selected !== 'bookmarks');
+    const annotations = copy.getPage(0).node.Annots().asArray().map((ref) => copy.context.lookup(ref));
+    assert.equal(annotations.some((item) => item.get(PDFName.of('Subtype')) === PDFName.of('Link')), selected !== 'links');
+  }
+});
+
+test('redaction cleans nested annotation appearances, field defaults, labels and replies and checks the serialized result', async () => {
+  const pdf = await PDFDocument.load(await redactionPrivacyPdf({ body: false }), { updateMetadata: false });
+  const { context } = pdf;
+  const n = PDFName.of;
+  const register = (entry) => context.register(context.obj(entry));
+  const witness = pdf.getForm().getTextField('witness').acroField.dict;
+  witness.delete(n('V')); // The stale appearance alone must trigger removal.
+  const second = pdf.getForm().createTextField('group.other');
+  second.acroField.dict.set(n('DV'), PDFString.of('Quorvane Telbisk'));
+  second.addToPage(pdf.getPage(0), { x: 38, y: 115, width: 140, height: 24 });
+  const layer = register({ Type: 'OCG', Name: PDFString.of('Quorvane Telbisk') });
+  pdf.catalog.set(n('OCProperties'), context.obj({ OCGs: [layer], D: { Order: [layer] } }));
+  const tagged = register({ Type: 'StructElem', Alt: PDFString.of('Quorvane Telbisk'), ActualText: PDFString.of('Quorvane Telbisk') });
+  pdf.catalog.set(n('StructTreeRoot'), context.obj({ K: [tagged] }));
+  const form = context.register(context.flateStream('BT [(Quorvane) 14 <2054656c6269736b>] TJ ET', { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 60, 30] }));
+  const note = register({ Type: 'Annot', Subtype: 'Text', Rect: [65, 70, 78, 90], Contents: PDFString.of('Retain') });
+  for (const annotation of [note,
+    register({ Type: 'Annot', Subtype: 'Text', Rect: [65, 60, 78, 75], IRT: note, Contents: PDFString.of('Quorvane Telbisk') }),
+    register({ Type: 'Annot', Subtype: 'Stamp', Rect: [65, 30, 78, 45], AP: { N: { On: form } } }),
+  ]) pdf.getPage(0).node.addAnnot(annotation);
+  const input = await pdf.save({ updateFieldAppearances: false });
+  const options = { terms: ['Quorvane Telbisk'], changedPages: [], removeProperties: true };
+  const result = await finishRedaction(input, options);
+  assert.equal(result.status, 'ready');
+  const copy = await PDFDocument.load(result.bytes, { updateMetadata: false });
+  assert.deepEqual(copy.getForm().getFields().map((field) => field.getName()), ['reference']);
+  const inventory = inspectPrivacy(copy);
+  assert.deepEqual(inventory.notes.examples, ['Retain']);
+  assert.equal(inventory.tags.count, 0);
+  assert.equal(inventory.links.count, 0);
+  const allData = copy.context.enumerateIndirectObjects().map(([, value]) => value instanceof PDFRawStream
+    ? new TextDecoder().decode(decodePDFRawStream(value).decode()) : String(value)).join('\n');
+  assert.doesNotMatch(allData, /quorvane|telbisk|51756f7276616e65|00510075006f007200760061006e0065/iu);
+
+  pdf.catalog.set(n('CustomIndex'), context.obj([PDFString.of('Quorvane Telbisk')]));
+  const blocked = await finishRedaction(await pdf.save({ updateFieldAppearances: false }), options);
+  assert.equal(blocked.status, 'remaining');
+  assert.equal(blocked.bytes, undefined);
 });

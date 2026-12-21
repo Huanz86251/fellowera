@@ -35,16 +35,41 @@ function transact(db, name, mode, operation, options, signal) {
   });
 }
 
-export async function readDraftMetadata(name, key) {
+async function existingDraft(name) {
   if (!globalThis.indexedDB) return null;
-  const opened = await new Promise((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     const request = indexedDB.open(name);
     request.onupgradeneeded = () => request.transaction.abort();
     request.onerror = () => reject(request.error);
     request.onsuccess = () => resolve(request.result);
   });
+}
+
+export async function readDraftMetadata(name, key) {
+  const opened = await existingDraft(name);
+  if (!opened) return null;
   try { return await transact(opened, customStore, 'readonly', store => store.get(key)); }
   finally { opened.close(); }
+}
+
+// Count stored Yjs updates without materializing or modifying the document.
+// Browser metadata, shared assets and addressable cloud files are excluded.
+export async function estimateDraftBytes(name, signal) {
+  signal.throwIfAborted();
+  const opened = await existingDraft(name);
+  if (!opened) return;
+  try {
+    let size = 0;
+    await transact(opened, updatesStore, 'readonly', store => {
+      const cursor = store.openCursor();
+      cursor.onsuccess = () => {
+        if (!cursor.result) return;
+        size += cursor.result.value.byteLength;
+        cursor.result.continue();
+      };
+    }, undefined, signal);
+    if (Number.isSafeInteger(size)) return size;
+  } finally { opened.close(); }
 }
 
 function applyUpdates(doc, updates, origin) {

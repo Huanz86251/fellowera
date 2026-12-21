@@ -31,7 +31,7 @@ export function FormLayoutDialog({ page, widgets, selectedKey, encrypted, ready,
   const editable = useMemo(() => layout.entries.filter(({ widget }) => canArrangeFormWidget(widget)), [layout]);
   const labels = useMemo(() => formPlacementNames(editable.map(({ key, widget }) =>
     ({ key, field: widget.fieldInfo, label: widgetName(widget) })), (name, index, total) =>
-    t(`${name} · 第 ${index} 处，共 ${total} 处`, `${name} · Placement ${index} of ${total}`)), [editable, t]);
+    t('{name} · 第 {index} 处，共 {total} 处', '{name} · Placement {index} of {total}', { name, index, total })), [editable, t]);
   const [selected, setSelected] = useState(() => new Set(editable.some(({ key }) => key === selectedKey) ? [selectedKey] : []));
   const draft = history.at(-1);
   const plan = useMemo(() => formLayoutPlan(layout, draft), [layout, draft]);
@@ -52,7 +52,7 @@ export function FormLayoutDialog({ page, widgets, selectedKey, encrypted, ready,
     const next = new Set(selected);
     for (const key of keys) checked ? next.add(key) : next.delete(key);
     if (next.size > maxLayoutWidgets) {
-      setNotice(t(`每次最多选择 ${number(maxLayoutWidgets)} 个字段。`, `Select up to ${number(maxLayoutWidgets)} fields at a time.`));
+      setNotice(t('每次最多选择 {maxlayoutwidgets} 个字段。', 'Select up to {maxlayoutwidgets} fields at a time.', { maxlayoutwidgets: number(maxLayoutWidgets) }));
       return;
     }
     setSelected(next);
@@ -67,8 +67,9 @@ export function FormLayoutDialog({ page, widgets, selectedKey, encrypted, ready,
       return;
     }
     if (next.size > maxLayoutWidgets) {
-      setNotice(t(`每次最多应用 ${number(maxLayoutWidgets)} 处改动。请先应用当前布局。`,
-        `Apply up to ${number(maxLayoutWidgets)} changes at a time. Save the current arrangement first.`));
+      setNotice(t('每次最多应用 {maxlayoutwidgets} 处改动。请先应用当前布局。',
+        'Apply up to {maxlayoutwidgets} changes at a time. Save the current arrangement first.',
+        { maxlayoutwidgets: number(maxLayoutWidgets) }));
       return;
     }
     if (next === draft) {
@@ -88,7 +89,7 @@ export function FormLayoutDialog({ page, widgets, selectedKey, encrypted, ready,
 
   const action = (id, label, disabled) => <Button key={id} disabled={disabled} onClick={() => previewAction(id)}>{label}</Button>;
   return <Dialog wide className="form-layout-dialog" title={t('排列字段', 'Arrange fields')}
-    description={t(`在第 ${number(page.index + 1)} 页选择字段并预览改动。`, `Select fields on page ${number(page.index + 1)} and preview their arrangement.`)}
+    description={t('在第 {page} 页选择字段并预览改动。', 'Select fields on page {page} and preview their arrangement.', { page: number(page.index + 1) })}
     dismiss={() => { if (!busy) dismiss(); }}>
     <div className="form-layout-workspace">
       <section aria-label={t('本页字段', 'Fields on this page')} className="form-layout-list">
@@ -139,7 +140,7 @@ export function FormLayoutDialog({ page, widgets, selectedKey, encrypted, ready,
           : t('可点击页面中的字段，也可用左侧复选框选择。', 'Click a field on the page or use its checkbox in the list.')}</p>
       </section>
       <section aria-label={t('排列选中字段', 'Arrange selected fields')} className="form-layout-controls">
-        <h3 role="status">{t(`已选 ${number(chosen.length)} 个字段`, `${number(chosen.length)} selected`)}</h3>
+        <h3 role="status">{t('已选 {count} 个字段', '{count} selected', { count: chosen.length })}</h3>
         <fieldset>
           <legend>{t('对齐字段', 'Align fields')}</legend>
           <div className="form-layout-options">
@@ -187,12 +188,13 @@ export function FormLayoutDialog({ page, widgets, selectedKey, encrypted, ready,
     </div>
     <div className="form-layout-status">
       {plan.outside.size > 0 && <p role="status" className="error-text">
-        {t(`有 ${number(plan.outside.size)} 个字段超出页面边缘。请调整布局。`,
-          `${number(plan.outside.size)} field boxes extend past the page edge. Adjust the arrangement to apply it.`)}
+        {t('有 {count} 个字段超出页面边缘。请调整布局。',
+          '{count} field boxes extend past the page edge. Adjust the arrangement to apply it.',
+          { count: plan.outside.size })}
       </p>}
       {plan.overlaps.size > 0 && <label className="check-label">
         <input type="checkbox" checked={allowOverlap} disabled={busy} onChange={(event) => setAllowOverlap(event.target.checked)} />
-        {t(`保留预览中 ${number(plan.overlaps.size)} 个字段的重叠`, `Keep overlapping boxes for the ${number(plan.overlaps.size)} outlined fields`)}
+        {t('保留预览中 {count} 个字段的重叠', 'Keep overlapping boxes for the {count} outlined fields', { count: plan.overlaps.size })}
       </label>}
       {error && <p role="alert" className="error-text">{error}</p>}
     </div>
@@ -205,7 +207,7 @@ export function FormLayoutDialog({ page, widgets, selectedKey, encrypted, ready,
         <Button disabled={busy} onClick={dismiss}>{t('取消', 'Cancel')}</Button>
         <Button variant="primary" disabled={!canSave} onClick={() => apply(plan.changes)}>
           {busy ? t('正在应用…', 'Applying…') : affected
-            ? t(`应用 ${number(affected)} 处改动`, affected === 1 ? 'Apply 1 change' : `Apply ${number(affected)} changes`)
+            ? t('应用 {count} 处改动', 'Apply {count} changes', { count: affected }, 'Apply {count} change')
             : t('应用布局', 'Apply arrangement')}
         </Button>
       </div>

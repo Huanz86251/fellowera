@@ -35,9 +35,9 @@ function CalculationOrder({ plan, reorder, busy }) {
         <span><bdi>{label}</bdi>{field.actions?.calculate && !formCalculationRule(field) &&
           <small>{t('自定义计算', 'Custom calculation')}</small>}</span>
         {plan.order.length > 1 && <>
-          <IconButton icon={ArrowUp} label={t(`将 ${label} 提前`, `Move ${label} earlier`)}
+          <IconButton icon={ArrowUp} label={t('将 {label} 提前', 'Move {label} earlier', { label })}
             disabled={busy || !canMoveFormCalculation(plan, index, -1)} onClick={() => reorder(moveFormCalculation(plan, index, -1))} />
-          <IconButton icon={ArrowDown} label={t(`将 ${label} 延后`, `Move ${label} later`)}
+          <IconButton icon={ArrowDown} label={t('将 {label} 延后', 'Move {label} later', { label })}
             disabled={busy || !canMoveFormCalculation(plan, index, 1)} onClick={() => reorder(moveFormCalculation(plan, index, 1))} />
         </>}
       </li>;
@@ -105,7 +105,7 @@ export function FormCalculationDialog({ snapshot, selected, drafts, busy, error,
     {plan.issue !== 'custom' && draft.operation && <div className="calculation-workspace">
       <section className="calculation-inputs" aria-label={t('参与计算的字段', 'Fields to calculate from')}>
         <h3>{t('参与计算的字段', 'Fields to calculate from')} {draft.sources.length > 0 &&
-          <small>{t(`已选 ${draft.sources.length} 个`, `${draft.sources.length} selected`)}</small>}</h3>
+          <small>{t('已选 {count} 个', '{count} selected', { count: draft.sources.length })}</small>}</h3>
         <label className="searchbox"><Search size={16} aria-hidden="true" />
           <input value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t('搜索字段', 'Find input fields')}
             placeholder={t('搜索字段…', 'Find input fields…')} />

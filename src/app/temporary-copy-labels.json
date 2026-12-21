@@ -1,0 +1,182 @@
+{
+  "en": [
+    "Clear temporary copies",
+    "Delete transfer and recovery copies from all tabs? Save your work first. Saved projects stay on this device.",
+    "Temporary copies cleared.",
+    "Close other tabs and try again, or clear site data in browser settings."
+  ],
+  "zh": [
+    "清除临时副本",
+    "要删除所有标签页的文件传递和刷新恢复副本吗？请先保存工作。已保存的项目会保留。",
+    "已清除临时副本。",
+    "请关闭其他标签页后重试，或在浏览器设置中清除网站数据。"
+  ],
+  "zh-hant": [
+    "清除暫存副本",
+    "要刪除所有分頁的檔案傳遞與重新整理復原副本嗎？請先儲存工作。已儲存的專案會保留。",
+    "已清除暫存副本。",
+    "請關閉其他分頁後再試，或在瀏覽器設定中清除網站資料。"
+  ],
+  "es-es": [
+    "Borrar copias temporales",
+    "¿Borrar las copias de transferencia y recuperación de todas las pestañas? Guarda tus cambios primero. Los proyectos guardados se conservan.",
+    "Copias temporales borradas.",
+    "Cierra las demás pestañas y vuelve a intentarlo o borra los datos del sitio en el navegador."
+  ],
+  "es-ar": [
+    "Borrar copias temporales",
+    "¿Borrar las copias de transferencia y recuperación de todas las pestañas? Guardá tus cambios primero. Los proyectos guardados se conservan.",
+    "Copias temporales borradas.",
+    "Cerrá las demás pestañas y volvé a intentarlo o borrá los datos del sitio en el navegador."
+  ],
+  "pt-pt": [
+    "Eliminar cópias temporárias",
+    "Eliminar as cópias de transferência e recuperação de todos os separadores? Guarde as alterações primeiro. Os projetos guardados serão mantidos.",
+    "Cópias temporárias eliminadas.",
+    "Feche os outros separadores e tente novamente ou limpe os dados do site no navegador."
+  ],
+  "pt-br": [
+    "Apagar cópias temporárias",
+    "Apagar cópias de transferência e recuperação de todas as abas? Salve seu trabalho primeiro. Projetos salvos serão mantidos.",
+    "Cópias temporárias apagadas.",
+    "Feche as outras abas e tente de novo ou limpe os dados do site no navegador."
+  ],
+  "fr": [
+    "Effacer les copies temporaires",
+    "Supprimer les copies de transfert et de récupération de tous les onglets ? Enregistrez d’abord votre travail. Vos projets enregistrés seront conservés.",
+    "Copies temporaires effacées.",
+    "Fermez les autres onglets et réessayez ou effacez les données du site dans votre navigateur."
+  ],
+  "de": [
+    "Temporäre Kopien löschen",
+    "Übertragungs- und Wiederherstellungskopien aller Tabs löschen? Speichere zuerst deine Arbeit. Gespeicherte Projekte bleiben erhalten.",
+    "Temporäre Kopien gelöscht.",
+    "Schließe die anderen Tabs und versuche es erneut oder lösche die Websitedaten im Browser."
+  ],
+  "it": [
+    "Elimina copie temporanee",
+    "Eliminare le copie di trasferimento e ripristino di tutte le schede? Salva prima il lavoro. I progetti salvati verranno conservati.",
+    "Copie temporanee eliminate.",
+    "Chiudi le altre schede e riprova o cancella i dati del sito nel browser."
+  ],
+  "ja": [
+    "一時コピーを削除",
+    "すべてのタブの転送用・復元用コピーを削除しますか？先に作業内容を保存してください。保存済みのプロジェクトは残ります。",
+    "一時コピーを削除しました。",
+    "他のタブを閉じてやり直すか、ブラウザーの設定でサイトデータを消去してください。"
+  ],
+  "ko": [
+    "임시 사본 삭제",
+    "모든 탭의 전송 및 복구용 사본을 삭제할까요? 먼저 작업을 저장하세요. 저장된 프로젝트는 유지됩니다.",
+    "임시 사본을 삭제했습니다.",
+    "다른 탭을 닫고 다시 시도하거나 브라우저 설정에서 사이트 데이터를 지우세요."
+  ],
+  "ar": [
+    "حذف النسخ المؤقتة",
+    "هل تريد حذف نسخ النقل والاستعادة من جميع علامات التبويب؟ احفظ عملك أولًا. ستبقى المشاريع المحفوظة.",
+    "حُذفت النسخ المؤقتة.",
+    "أغلق علامات التبويب الأخرى وحاول مجددًا أو امسح بيانات الموقع من إعدادات المتصفح."
+  ],
+  "he": [
+    "מחיקת עותקים זמניים",
+    "למחוק עותקי העברה ושחזור מכל הכרטיסיות? כדאי לשמור את העבודה קודם. פרויקטים שמורים יישארו במכשיר.",
+    "העותקים הזמניים נמחקו.",
+    "יש לסגור כרטיסיות אחרות ולנסות שוב או למחוק את נתוני האתר בהגדרות הדפדפן."
+  ],
+  "fa": [
+    "حذف نسخه‌های موقت",
+    "نسخه‌های انتقال و بازیابی همه زبانه‌ها حذف شوند؟ ابتدا کارتان را ذخیره کنید. پروژه‌های ذخیره‌شده باقی می‌مانند.",
+    "نسخه‌های موقت حذف شدند.",
+    "زبانه‌های دیگر را ببندید و دوباره امتحان کنید یا داده‌های سایت را در مرورگر پاک کنید."
+  ],
+  "ur": [
+    "عارضی نقول حذف کریں",
+    "تمام ٹیبز کی منتقلی اور بحالی کی نقول حذف کریں؟ پہلے اپنا کام محفوظ کریں۔ محفوظ شدہ منصوبے برقرار رہیں گے۔",
+    "عارضی نقول حذف ہو گئیں۔",
+    "دوسرے ٹیب بند کر کے دوبارہ کوشش کریں یا براؤزر سے سائٹ کا ڈیٹا صاف کریں۔"
+  ],
+  "hi": [
+    "अस्थायी प्रतियाँ हटाएँ",
+    "सभी टैब की ट्रांसफ़र और रिकवरी प्रतियाँ हटाएँ? पहले काम सेव करें। सेव किए गए प्रोजेक्ट बने रहेंगे।",
+    "अस्थायी प्रतियाँ हट गई हैं।",
+    "अन्य टैब बंद करके फिर कोशिश करें या ब्राउज़र में साइट डेटा साफ़ करें।"
+  ],
+  "bn": [
+    "অস্থায়ী কপি মুছুন",
+    "সব ট্যাবের স্থানান্তর ও পুনরুদ্ধারের কপি মুছবেন? আগে কাজ সংরক্ষণ করুন। সংরক্ষিত প্রকল্প থাকবে।",
+    "অস্থায়ী কপি মোছা হয়েছে।",
+    "অন্য ট্যাব বন্ধ করে আবার চেষ্টা করুন বা ব্রাউজারের সেটিংস থেকে সাইটের ডেটা মুছুন।"
+  ],
+  "ta": [
+    "தற்காலிக நகல்களை நீக்கு",
+    "எல்லாத் தாவல்களிலும் உள்ள பரிமாற்ற மற்றும் மீட்பு நகல்களை நீக்கவா? முதலில் வேலையைச் சேமிக்கவும். சேமித்த திட்டங்கள் இருக்கும்.",
+    "தற்காலிக நகல்கள் நீக்கப்பட்டன.",
+    "மற்ற தாவல்களை மூடி மீண்டும் முயலவும் அல்லது உலாவியில் தளத் தரவை அழிக்கவும்."
+  ],
+  "id": [
+    "Hapus salinan sementara",
+    "Hapus salinan transfer dan pemulihan dari semua tab? Simpan pekerjaan terlebih dahulu. Proyek yang disimpan tetap ada.",
+    "Salinan sementara dihapus.",
+    "Tutup tab lain dan coba lagi atau hapus data situs di browser."
+  ],
+  "ms-my": [
+    "Padam salinan sementara",
+    "Padam salinan pemindahan dan pemulihan daripada semua tab? Simpan kerja dahulu. Projek yang disimpan akan kekal.",
+    "Salinan sementara dipadamkan.",
+    "Tutup tab lain dan cuba lagi atau padam data laman dalam pelayar."
+  ],
+  "vi": [
+    "Xóa bản sao tạm thời",
+    "Xóa các bản sao dùng để chuyển và khôi phục ở mọi thẻ? Hãy lưu công việc trước. Các dự án đã lưu sẽ được giữ lại.",
+    "Đã xóa bản sao tạm thời.",
+    "Đóng các thẻ khác rồi thử lại hoặc xóa dữ liệu trang trong trình duyệt."
+  ],
+  "fil-ph": [
+    "Burahin ang pansamantalang kopya",
+    "Burahin ang mga kopya para sa paglilipat at pagbawi sa lahat ng tab? I-save muna ang gawa mo. Mananatili ang mga naka-save na proyekto.",
+    "Nabura ang mga pansamantalang kopya.",
+    "Isara ang ibang tab at subukang muli o burahin ang data ng site sa browser."
+  ],
+  "th": [
+    "ลบสำเนาชั่วคราว",
+    "ลบสำเนาสำหรับโอนและกู้คืนจากทุกแท็บไหม โปรดบันทึกงานก่อน โปรเจกต์ที่บันทึกไว้จะยังอยู่",
+    "ลบสำเนาชั่วคราวแล้ว",
+    "ปิดแท็บอื่นแล้วลองอีกครั้ง หรือล้างข้อมูลเว็บไซต์ในการตั้งค่าเบราว์เซอร์"
+  ],
+  "ru": [
+    "Удалить временные копии",
+    "Удалить копии для передачи и восстановления на всех вкладках? Сначала сохраните работу. Сохранённые проекты останутся.",
+    "Временные копии удалены.",
+    "Закройте другие вкладки и повторите попытку или очистите данные сайта в браузере."
+  ],
+  "uk": [
+    "Видалити тимчасові копії",
+    "Видалити копії для передачі й відновлення в усіх вкладках? Спершу збережіть роботу. Збережені проєкти залишаться.",
+    "Тимчасові копії видалено.",
+    "Закрийте інші вкладки й повторіть спробу або очистьте дані сайту в браузері."
+  ],
+  "pl": [
+    "Usuń kopie tymczasowe",
+    "Usunąć kopie do przesyłania i odzyskiwania ze wszystkich kart? Najpierw zapisz pracę. Zapisane projekty pozostaną.",
+    "Usunięto kopie tymczasowe.",
+    "Zamknij pozostałe karty i spróbuj ponownie lub wyczyść dane witryny w przeglądarce."
+  ],
+  "nl": [
+    "Tijdelijke kopieën wissen",
+    "Overdrachts- en herstelkopieën uit alle tabbladen wissen? Sla eerst je werk op. Opgeslagen projecten blijven behouden.",
+    "Tijdelijke kopieën gewist.",
+    "Sluit de andere tabbladen en probeer het opnieuw of wis de sitegegevens in je browser."
+  ],
+  "tr": [
+    "Geçici kopyaları sil",
+    "Tüm sekmelerdeki aktarım ve kurtarma kopyaları silinsin mi? Önce çalışmanızı kaydedin. Kayıtlı projeler korunur.",
+    "Geçici kopyalar silindi.",
+    "Diğer sekmeleri kapatıp yeniden deneyin veya tarayıcıdan site verilerini temizleyin."
+  ],
+  "sw": [
+    "Futa nakala za muda",
+    "Futa nakala za kuhamisha na kurejesha katika vichupo vyote? Hifadhi kazi yako kwanza. Miradi iliyohifadhiwa itabaki.",
+    "Nakala za muda zimefutwa.",
+    "Funga vichupo vingine na ujaribu tena au ufute data ya tovuti kwenye kivinjari."
+  ]
+}

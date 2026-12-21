@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Crosshair, MessageSquareText, Minus, X } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -137,7 +138,7 @@ function SelectionReview({ request, signal, open, openCalculation, field, focusQ
       </div>}
     </form>
     {working && <Loader>{t('正在读取原始内容…', 'Reading original content…')}</Loader>}
-    {error && <p role="alert" className="error-text">{error}</p>}
+    {error && <p role="alert" className="error-text"><FailureMessage failure={error} /></p>}
     {record && <section className="evidence-selection-result" ref={readResult} tabIndex={-1}
       aria-label={request.workbook ? t('直接摘录', 'Direct excerpt') : t('核对结果', 'Review results')}>
       {request.workbook && <h3>{t('直接摘录', 'Direct excerpt')}</h3>}

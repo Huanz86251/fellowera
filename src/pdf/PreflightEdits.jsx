@@ -99,25 +99,20 @@ function verifiedMessage({ figure = 0, field = 0, widget = 0, order = 0, tableCe
   if (order) return t('已核对阅读顺序', 'Reading order verified');
   if (tableCells) return t('已核对表头关联', 'Table headers verified');
   const total = number(figure + field + widget);
-  if ([figure, field, widget].filter(Boolean).length > 1) return t('已核对 ' + total + ' 条说明', total + ' descriptions verified');
-  if (widget) return t('已核对 ' + total + ' 条控件说明',
-    total + (widget === 1 ? ' control description verified' : ' control descriptions verified'));
-  if (field) return t('已核对 ' + total + ' 条字段说明',
-    total + (field === 1 ? ' field description verified' : ' field descriptions verified'));
-  return t('已核对 ' + total + ' 条插图说明',
-    total + (figure === 1 ? ' figure description verified' : ' figure descriptions verified'));
+  if ([figure, field, widget].filter(Boolean).length > 1) return t('已核对 {total} 条说明', '{total} descriptions verified', { total });
+  if (widget) return t('已核对 {count} 条控件说明', '{count} control descriptions verified', { count: total }, '{count} control description verified', widget);
+  if (field) return t('已核对 {count} 条字段说明', '{count} field descriptions verified', { count: total }, '{count} field description verified', field);
+  return t('已核对 {count} 条插图说明', '{count} figure descriptions verified', { count: total }, '{count} figure description verified', figure);
 }
 
 export function PreflightEditActions({ edits, page }) {
   const { t } = useLanguage();
   if (!edits.total && !edits.error) return null;
   const { busy, result, total } = edits;
-  const pending = edits.tableHeaders ? t('已调整 ' + number(total) + ' 个表格单元格',
-    number(total) + (total === 1 ? ' table cell changed' : ' table cells changed')) :
-    edits.readingOrder ? t('已调整 ' + number(total) + ' 组阅读顺序',
-    number(total) + (total === 1 ? ' reading group changed' : ' reading groups changed')) : edits.counts.field || edits.counts.widget
-    ? t('已编辑 ' + number(total) + ' 条说明', number(total) + (total === 1 ? ' edited description' : ' edited descriptions'))
-    : t('已编辑 ' + number(total) + ' 幅插图', number(total) + (total === 1 ? ' edited figure' : ' edited figures'));
+  const pending = edits.tableHeaders ? t('已调整 {count} 个表格单元格', '{count} table cells changed', { count: total }, '{count} table cell changed') :
+    edits.readingOrder ? t('已调整 {count} 组阅读顺序', '{count} reading groups changed', { count: total }, '{count} reading group changed') : edits.counts.field || edits.counts.widget
+    ? t('已编辑 {count} 条说明', '{count} edited descriptions', { count: total }, '{count} edited description')
+    : t('已编辑 {count} 幅插图', '{count} edited figures', { count: total }, '{count} edited figure');
   return <footer className="figure-description-actions">
     <div aria-live="polite">
       {busy === 'prepare' ? <Loader>{t('正在生成并核对 PDF 副本…', 'Preparing and checking the PDF copy…')}</Loader> : result ?

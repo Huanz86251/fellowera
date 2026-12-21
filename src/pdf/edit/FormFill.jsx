@@ -120,8 +120,9 @@ function fieldHint(field, t, rule = formNumberRule(field)) {
   }
   if (!rule) return '';
   const decimalExample = rule.format?.separators[1] === ',' ? '0,12' : '0.12';
-  const format = rule.format?.percent ? t(`输入百分比（如 ${editFormNumber(rule, '0.12')}）或小数（如 ${decimalExample}）`,
-    `Enter a percentage like ${editFormNumber(rule, '0.12')} or a decimal like ${decimalExample}`) : t('数字', 'Number');
+  const format = rule.format?.percent ? t('输入百分比（如 {percent}）或小数（如 {decimal}）',
+    'Enter a percentage like {percent} or a decimal like {decimal}',
+    { percent: editFormNumber(rule, '0.12'), decimal: decimalExample }) : t('数字', 'Number');
   return [format, formNumberRange(rule, t)].filter(Boolean).join(' · ');
 }
 

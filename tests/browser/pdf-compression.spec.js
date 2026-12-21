@@ -600,7 +600,7 @@ test('keeps encrypted, signed and already-packed originals and releases comparis
   const dialog = page.getByRole('dialog', { name: 'Compress PDF' });
   await dialog.getByRole('radio', { name: 'Preserve images' }).check();
   await action(dialog, 'Prepare preview').click();
-  await expect(dialog.getByText(/These settings did not reduce file size/)).toBeVisible();
+  await expect(dialog.getByText(/Image settings cannot shrink text, vector graphics or fonts/)).toBeVisible();
   await expect(action(dialog, 'Download compressed PDF')).toBeDisabled();
   source.context.register(source.context.obj({ Type: 'Sig', ByteRange: [0, 100, 120, 90], Contents: PDFHexString.of('00') }));
   await open(page, await source.save({ updateFieldAppearances: false }));
@@ -682,7 +682,7 @@ test('compresses a batch locally and shows exactly which originals are included 
   await drop.dispose();
   await expect(dialog.getByRole('alert')).toContainText('non-PDF');
   await action(dialog, 'Compress 5 PDFs').click();
-  await expect(dialog.getByText('Already small', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('No size reduction', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Password protected', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Digitally signed', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Needs attention', { exact: true })).toBeVisible();
@@ -883,4 +883,22 @@ test('adds the current edited PDF to batch compression and keeps the open editor
   expect(annotation?.lookup(key('Subtype'))).toBe(key('FreeText'));
   await action(dialog, 'Close dialog').click();
   await expect(page.locator('.edit-sheet').getByRole('button', { name: 'Batch working copy' })).toBeVisible();
+});
+
+test('packs a vector-only drawing in the browser and downloads unchanged drawing commands', async ({ page }) => {
+  const pdf = await PDFDocument.create();
+  const drawing = Buffer.from(Array.from({ length: 4200 }, (_, i) => (i % 365) + ' 70 m 96 ' + (i % 255) + ' l S\n').join(''));
+  pdf.addPage().node.set(key('Contents'), pdf.context.register(pdf.context.stream(drawing)));
+  const input = await pdf.save();
+  await open(page, input);
+  await (await readerPdfTool(page, 'Compress PDF')).click();
+  const dialog = page.getByRole('dialog', { name: 'Compress PDF' });
+  await action(dialog, 'Prepare preview').click();
+  await expect(dialog.getByText('Losslessly packed streams · 1')).toBeVisible();
+  const { bytes } = await download(page, dialog);
+  expect(bytes.length).toBeLessThan(input.length / 2);
+  const output = await PDFDocument.load(bytes);
+  const content = output.getPage(0).node.Contents();
+  expect(content.dict.lookup(key('Filter'))).toBe(key('FlateDecode'));
+  expect(Buffer.from(decodePDFRawStream(content).decode())).toEqual(drawing);
 });

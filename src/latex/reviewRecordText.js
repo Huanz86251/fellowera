@@ -55,7 +55,7 @@ export function recordText(entry, t) {
   }
   if (entry.choices.length < entry.choiceCount) {
     const omitted = entry.choiceCount - entry.choices.length;
-    lines.push(t('另有 ' + omitted + ' 项选择已计入总数。', 'Additional choices counted: ' + omitted + '.'));
+    lines.push(t('另有 {count} 项选择已计入总数。', 'Additional choices counted: {count}.', { count: omitted }));
   }
   if (entry.repairs.length) {
     lines.push('', field(t('诊断修复（试稿位置）', 'Guided repairs (trial locations)'), entry.repairCount));
@@ -71,7 +71,7 @@ export function recordText(entry, t) {
     }
     if (entry.repairs.length < entry.repairCount) {
       const omitted = entry.repairCount - entry.repairs.length;
-      lines.push(t('另有 ' + omitted + ' 项修复已计入总数。', 'Additional repairs counted: ' + omitted + '.'));
+      lines.push(t('另有 {count} 项修复已计入总数。', 'Additional repairs counted: {count}.', { count: omitted }));
     }
   }
   return lines.join('\n') + '\n';

@@ -12,19 +12,18 @@ function textIssueMessage(issue, t) {
   if (issue.kind === 'default-limit') return t('重置默认值最多可设 10,000 个字符。', 'Use up to 10,000 characters for the reset default.');
   if (issue.kind === 'temporal-mode') return t('日期和时间字段使用单行输入。可在字段格式中改为纯文本。',
     'Date and time fields use single-line input. Switch to plain text in Field formats to change the input style.');
-  if (issue.kind === 'temporal-length') return t(issue.pattern + ' 需要更高的字符上限。', issue.pattern + ' needs a higher character limit.');
+  if (issue.kind === 'temporal-length') return t('{pattern} 需要更高的字符上限。', '{pattern} needs a higher character limit.', { pattern: issue.pattern });
   const subject = {
     saved: t('已保存的答案', 'The saved answer'),
     draft: t('未提交的答案', 'The unsubmitted answer'),
     default: t('重置默认值', 'The reset default'),
   }[issue.subject];
-  if (issue.pattern) return t(subject + '不符合 ' + issue.pattern + ' 格式。',
-    subject + ' does not match the ' + issue.pattern + ' format.');
+  if (issue.pattern) return t('{subject}不符合 {pattern} 格式。', '{subject} does not match the {pattern} format.', { subject, pattern: issue.pattern });
   return issue.kind === 'lines'
-    ? t(subject + '里有换行。请选择多行，或先修改这段文字。',
-      subject + ' contains a line break. Choose multiple lines or edit that text first.')
-    : t(subject + '有 ' + number(issue.length) + ' 个字符。请提高上限，或先缩短文字。',
-      subject + ' has ' + number(issue.length) + ' characters. Raise the limit or shorten that text first.');
+    ? t('{subject}里有换行。请选择多行，或先修改这段文字。', '{subject} contains a line break. Choose multiple lines or edit that text first.', { subject })
+    : t('{subject}有 {count} 个字符。请提高上限，或先缩短文字。',
+      '{subject} has {count} characters. Raise the limit or shorten that text first.',
+      { subject, count: issue.length });
 }
 
 export function FormTextOptions({ draft, change, busy, issue, modeRef, limitRef, layout }) {
@@ -93,8 +92,8 @@ export function FormTextDialog({ field, pending, pages, layout, busy, dismiss, a
     dismiss={() => { if (!busy) dismiss(); }}>
     <div className="form-text-heading">
       <strong>{fieldLabel(field)}</strong>
-      <span className="muted">{t(number(count) + ' 处填写位置', number(count) + (count === 1 ? ' placement' : ' linked placements'))}
-        {pageList && (' · ' + t('页 ' + pageList, (pages.length === 1 ? 'Page ' : 'Pages ') + pageList))}</span>
+      <span className="muted">{t('{count} 处填写位置', '{count} linked placements', { count }, '{count} placement')}
+        {pageList && (' · ' + t('页 {pages}', 'Pages {pages}', { pages: pageList }, 'Page {pages}', pages.length))}</span>
     </div>
     <div className="form-text-layout">
       <FormTextOptions draft={draft} change={change} busy={Boolean(busy || layout.pending)} issue={issue}
@@ -110,7 +109,7 @@ export function FormTextDialog({ field, pending, pages, layout, busy, dismiss, a
         </label>
         <small className="muted">{format?.maxLength
           ? number(sample.length) + ' / ' + number(formTextLimit(trial))
-          : t(number(sample.length) + ' 个字符', number(sample.length) + (sample.length === 1 ? ' character' : ' characters'))}</small></>}
+          : t('{count} 个字符', '{count} characters', { count: sample.length }, '{count} character')}</small></>}
         <dl className="form-text-current">
           <div><dt>{t('已保存的答案', 'Saved answer')}</dt><dd>{current || t('留空', 'Empty')}</dd></div>
           {pending !== undefined && <div><dt>{t('未提交的答案', 'Unsubmitted answer')}</dt>

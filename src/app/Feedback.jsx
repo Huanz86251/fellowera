@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { CircleCheck, MessageSquareText, Star, X } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
 import ratingsCopy from './ratings-copy.json' with { type: 'json' };
 import { silenceInvitation, useFeedbackInvitation } from './feedback-invitation.js';
+import AccountHumanCheck from './AccountHumanCheck.jsx';
 import './feedback.css';
 
 const ratings = [1, 2, 3, 4, 5];
@@ -50,6 +51,15 @@ export function Feedback({ locale, tool, hidden, invite = true, inviteOnly = fal
   const box = useRef(null);
   const trigger = useRef(null);
   const pending = useRef(false);
+  const verification = useRef(null);
+  const [siteKey, setSiteKey] = useState(null);
+  const onVerified = useCallback(token => {
+    if (!token || !verification.current) return;
+    const finish = verification.current;
+    verification.current = null;
+    setSiteKey(null);
+    void finish(token);
+  }, []);
   const undoTimer = useRef(null);
   const retryDelay = useRef(0);
   const [open, setOpen] = useState(false);
@@ -58,8 +68,10 @@ export function Feedback({ locale, tool, hidden, invite = true, inviteOnly = fal
   const [quickRating, setQuickRating] = useState(0);
   const [message, setMessage] = useState('');
   const [status, setStatus] = useState(null);
+  const copy = ratingsCopy[locale] ?? ratingsCopy.en;
+  const [limitReason, setLimitReason] = useState(null);
   const undoable = status === 'undoable';
-  const inviting = useFeedbackInvitation(invite, hidden || open, box, undoable);
+  const inviting = useFeedbackInvitation(invite, hidden || open, box, undoable || !!siteKey);
   const count = lengthOf(message);
   const sending = status === 'sending';
   const saved = status === 201 && !quickRating;
@@ -68,6 +80,7 @@ export function Feedback({ locale, tool, hidden, invite = true, inviteOnly = fal
   const ready = (receipt ? !!message.trim() : !!rating) && !invalid && !sending && status !== 429;
   const error = invalid || (status === 400 && !receipt) ?
     t('请选择评分，意见请控制在 500 个字符以内。', 'Choose a rating and keep your comment to 500 characters or fewer.') :
+    status === 429 && limitReason !== 'network' ? copy.busy :
     status === 429 ? t('暂时无法发送反馈。每个网络每 24 小时只能提交一次评分。', 'Feedback is temporarily limited. Each network can send one rating in 24 hours.') :
       status === 'failed' || status === 400 ? t('反馈发送失败，请重试。', 'We couldn’t send your feedback. Please try again.') : null;
 
@@ -125,6 +138,14 @@ export function Feedback({ locale, tool, hidden, invite = true, inviteOnly = fal
 
   useEffect(() => () => clearTimeout(undoTimer.current), []);
 
+  useEffect(() => {
+    if (!siteKey || (!hidden && (open || inviting))) return;
+    verification.current = null;
+    pending.current = false;
+    setSiteKey(null);
+    setStatus(null);
+  }, [hidden, inviting, open, siteKey]);
+
   function start() {
     silenceInvitation();
     setReceipt(readReceipt());
@@ -149,13 +170,23 @@ export function Feedback({ locale, tool, hidden, invite = true, inviteOnly = fal
       ? { rating: value, message: '', locale, tool, shareRating: true, quick: true }
       : receipt ? { receipt, message: message.trim() }
         : { rating, message: message.trim(), locale, tool, shareRating: true };
+    return submit(value, submission);
+  }
+
+  async function submit(value, submission, token) {
     try {
       const response = await fetch('/api/feedback', {
         method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(token && { 'X-Feedback-Verification': token }) },
         body: JSON.stringify(submission), keepalive: !!value,
         signal: AbortSignal.timeout(15000),
       });
+      const key = response.headers.get('X-Feedback-Site-Key');
+      if (response.status === 428 && !token && key && !submission.receipt) {
+        verification.current = proof => submit(value, submission, proof);
+        setSiteKey(key);
+        return;
+      }
       if (response.status === 201) {
         saveReceipt(value ? response.headers.get('X-Feedback-Receipt') : null);
         setMessage('');
@@ -163,6 +194,7 @@ export function Feedback({ locale, tool, hidden, invite = true, inviteOnly = fal
       }
       if (receipt && response.status === 400) saveReceipt(null);
       if (response.status === 429) {
+        setLimitReason(response.headers.get('X-Feedback-Limit') || 'network');
         const seconds = Number(response.headers.get('Retry-After'));
         retryDelay.current = (seconds > 0 && seconds <= 86400 ? seconds : 60) * 1000;
       }
@@ -170,12 +202,12 @@ export function Feedback({ locale, tool, hidden, invite = true, inviteOnly = fal
     } catch {
       setStatus('failed');
     } finally {
-      pending.current = false;
+      if (!verification.current) pending.current = false;
     }
   }
 
+  const check = siteKey && <AccountHumanCheck siteKey={siteKey} action="feedback" onToken={onVerified} />;
   if (hidden || (inviteOnly && !open && !inviting)) return null;
-  const copy = ratingsCopy[locale] ?? ratingsCopy.en;
   return <section className="feedback-box" ref={box} dir={direction}
     onKeyDown={event => {
       if (open && event.key === 'Escape' && !event.nativeEvent.isComposing) {
@@ -213,6 +245,7 @@ export function Feedback({ locale, tool, hidden, invite = true, inviteOnly = fal
             <Star aria-hidden="true" size={23} />
           </button>)}
         </div>
+        {check}
         {error && <p role="alert">{error}</p>}
       </>}
     </section>}
@@ -244,6 +277,7 @@ export function Feedback({ locale, tool, hidden, invite = true, inviteOnly = fal
           autoFocus={!!receipt} required={!!receipt}
           aria-invalid={invalid} aria-describedby={id + '-count'} value={message}
           onChange={event => { setMessage(event.target.value); if (status !== 429) setStatus(null); }} />
+        {check}
         {error && <p role="alert">{error}</p>}
         <button className="feedback-send" type="submit" disabled={!ready}>
           {sending ? t('正在发送反馈…', 'Sending feedback…') : t('发送反馈', 'Send feedback')}

@@ -42,6 +42,20 @@ export const accountClosureSchema = `
   ) STRICT;
 `;
 
+function accountMailboxes(db, accountId) {
+  return db.prepare(`SELECT email FROM latex_account_verified_emails WHERE account_id = ?1
+    UNION SELECT provider.email FROM latex_account_google_emails AS provider WHERE provider.account_id = ?1
+      AND NOT EXISTS (SELECT 1 FROM latex_account_verified_emails WHERE email = provider.email AND account_id <> ?1)`).all(accountId);
+}
+
+// The owner can retain a receipt, but a pending invitation must never keep a
+// mailbox open or admit a different account that later verifies this address.
+export function retireMailboxInvitations(db, addresses) {
+  const revoke = db.prepare(`UPDATE latex_project_invitations SET revoked = 1
+    WHERE email = ? AND revoked = 0 AND accepted_by IS NULL`);
+  for (const { email } of addresses) revoke.run(email);
+}
+
 // Provider callbacks are anonymous at start. Only pending flows need to remember
 // retired subjects and mailboxes. Consume these per-flow comparisons with the flow.
 function fingerprint(flow, ...parts) {
@@ -51,9 +65,7 @@ function fingerprint(flow, ...parts) {
 export function rememberClosingLoginFlows(db, accountId, at) {
   const identities = db.prepare(`SELECT issuer, subject FROM latex_account_identities WHERE account_id = ?1
     UNION SELECT issuer, subject FROM latex_account_google_links WHERE account_id = ?1`).all(accountId);
-  const addresses = db.prepare(`SELECT email FROM latex_account_verified_emails WHERE account_id = ?1
-    UNION SELECT provider.email FROM latex_account_google_emails AS provider WHERE provider.account_id = ?1
-      AND NOT EXISTS (SELECT 1 FROM latex_account_verified_emails WHERE email = provider.email AND account_id <> ?1)`).all(accountId);
+  const addresses = accountMailboxes(db, accountId);
   const remember = db.prepare('INSERT OR IGNORE INTO latex_account_login_retirements VALUES (?, ?)');
   for (const { token_hash: flow } of db.prepare('SELECT token_hash FROM latex_account_login_flows WHERE expires_at > ?').iterate(at)) {
     for (const { issuer, subject } of identities) remember.run(flow, fingerprint(flow, issuer, subject));
@@ -112,6 +124,7 @@ export function prepareAccountClosure(db, { secret, proofLifetime, challenges, p
       }
       prepareAccountClosureInventory(db, accountId, time);
       const row = insert.get(accountId, operationId, randomUUID(), time, time + withdrawalWindow);
+      retireMailboxInvitations(db, accountMailboxes(db, accountId));
       clearMailbox(accountId);
       clearSessionEmail.run(accountId);
       clearSessionPassword.run(accountId);

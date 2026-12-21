@@ -39,6 +39,22 @@ test('a nested 404 supports local search and keyboard navigation on a narrow pho
   expect(requests).toEqual([]);
 });
 
+test('missing pages choose the longest locale suffix and deep-link editor tools', async ({ page }) => {
+  const body = notFoundPage();
+  await page.route('**/nested/missing-*.html', route => route.fulfill({ status: 404, contentType: 'text/html; charset=utf-8', body }));
+  for (const [locale, term, dir] of [['de', 'Wasserzeichen entfernen', 'ltr'], ['es-ar', 'quitar marca de agua', 'ltr'],
+    ['ar', 'إزالة العلامة المائية', 'rtl'], ['zh', 'PDF 去水印', 'ltr']]) {
+    await page.goto('/nested/missing-' + locale + '.html');
+    await expect(page.locator('html')).toHaveAttribute('dir', dir);
+    await expect(page.locator('h1')).not.toHaveText('Page not found');
+    const search = page.getByRole('searchbox');
+    await search.fill(term);
+    await expect(page.locator('li:visible a')).toHaveAttribute('href', toolHref('pdf-editor', locale).slice(1) + '#tool=marks');
+    await search.press('Escape');
+    await expect(page.locator('li:visible')).toHaveCount(6);
+  }
+});
+
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
   test('a nested 404 lists every tool and still offers a way home', async ({ page }) => {

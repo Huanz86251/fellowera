@@ -7,7 +7,7 @@ const messages = {
   'attachments-unavailable': 'Could not read the project attachments. Check your connection and project access, then compile again.',
   'download-stalled': 'The compiler download stopped receiving data. Check the connection and retry Compile.',
   'preparation-timeout': 'The local compiler took more than five minutes to prepare. Check the connection and retry Compile.',
-  'execution-timeout': 'Local typesetting exceeded 90 seconds. Check the source and try compiling again.',
+  'execution-timeout': 'Local typesetting exceeded 90 seconds. Check for a recursive macro, an infinite loop or a very large file. Try commenting out recent changes and compile again.',
 };
 
 export function createCompileDeadline(controller, onProgress, schedule = {

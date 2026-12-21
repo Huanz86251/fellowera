@@ -129,14 +129,14 @@ export function FormAppearanceDialog({ widget, placements, pages, page, fonts, s
     dismiss={() => { if (!disabled) dismiss(); }}>
     <div className="form-appearance-heading">
       <strong>{fieldLabel(widget.fieldInfo)}</strong>
-      <span className="muted">{t('第 ' + number(page.index + 1) + ' 页', 'Page ' + number(page.index + 1))}</span>
+      <span className="muted">{t('第 {page} 页', 'Page {page}', { page: number(page.index + 1) })}</span>
     </div>
     <div className="form-appearance-workspace">
       <div className="form-appearance-controls">
         {placements.length > 1 && <label className="field">{t('应用范围', 'Apply to')}
           <select ref={first} value={scope} disabled={disabled} onChange={(event) => scopeChanged(event.target.value)}>
             <option value="one">{t('这一处', 'This placement')}</option>
-            <option value="linked">{t('全部 ' + number(placements.length) + ' 处联动位置', 'All ' + number(placements.length) + ' linked placements')}</option>
+            <option value="linked">{t('全部 {count} 处联动位置', 'All {count} linked placements', { count: placements.length })}</option>
           </select>
         </label>}
         <fieldset className="form-appearance-group">
@@ -222,7 +222,7 @@ export function FormAppearanceDialog({ widget, placements, pages, page, fonts, s
           password={source.password} signal={source.signal} initialPage={initialPage} pages={pages.length}
           ready={markComparisonReady} labels={comparisonLabels} focusRef={comparisonRef}
           initialSplit={0} initialFullPage={false} region={crop} pageNavigation={false}
-          pageChoices={changedPages.map((page) => ({ page, label: t('第 ' + number(page) + ' 页', 'Page ' + number(page)) }))} />}
+          pageChoices={changedPages.map((page) => ({ page, label: t('第 {page} 页', 'Page {page}', { page: number(page) }) }))} />}
         {review.pending && <Loader>{t('正在准备 PDF 外观预览…', 'Preparing the PDF appearance preview…')}</Loader>}
         {(review.error || error) && <p className="error-text" role="alert">{error || review.error}</p>}
       </div>

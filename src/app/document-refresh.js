@@ -1,18 +1,9 @@
-const tabKey = 'fellowera:document-refresh';
-const databasePrefix = tabKey + ':';
-const snapshotLifetime = 24 * 60 * 60 * 1000;
-const storeName = 'document';
+import { tabKey, databasePrefix, snapshotLifetime, storeName, readRequest, useDatabase, discardExpired } from '../shared/recovery-storage.js';
+
 const maxPdfDraftFallback = 16;
 
 export function refreshKey(crypto) {
   return Array.from(crypto.getRandomValues(new Uint32Array(4)), (part) => part.toString(16).padStart(8, '0')).join('');
-}
-
-function readRequest(request) {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
 }
 
 function completed(transaction) {
@@ -20,32 +11,6 @@ function completed(transaction) {
     transaction.oncomplete = resolve;
     transaction.onabort = () => reject(transaction.error ?? new Error('The recovery transaction was aborted.'));
   });
-}
-
-async function openRecovery(indexedDB, name) {
-  const request = indexedDB.open(name, 1);
-  request.onupgradeneeded = () => request.result.createObjectStore(storeName);
-  return readRequest(request);
-}
-
-async function useDatabase(indexedDB, name, run) {
-  const database = await openRecovery(indexedDB, name);
-  try { return await run(database); }
-  finally { database.close(); }
-}
-
-async function discardExpired(indexedDB, currentNames, now) {
-  if (typeof indexedDB.databases !== 'function') return;
-  for (const { name } of await indexedDB.databases()) {
-    if (!name?.startsWith(databasePrefix) || currentNames.has(name)) continue;
-    const createdAt = Number(name.slice(databasePrefix.length).split(':', 1)[0]);
-    if (!Number.isFinite(createdAt) || now - createdAt < snapshotLifetime) continue;
-    const record = await useDatabase(indexedDB, name, (database) =>
-      readRequest(database.transaction(storeName).objectStore(storeName).get('state')));
-    if (now - (record?.savedAt ?? createdAt) >= snapshotLifetime) {
-      await readRequest(indexedDB.deleteDatabase(name));
-    }
-  }
 }
 
 function recoveryTarget(candidate) {
@@ -123,6 +88,10 @@ export function createDocumentRefresh(browser, scope) {
     if (!entries.length) return Promise.resolve();
     for (const { id } of entries) saved.delete(id);
     return enqueue(() => Promise.all(entries.map(({ name }) => readRequest(browser.indexedDB.deleteDatabase(name)))));
+  }
+
+  function newTarget(id) {
+    return { id, name: databasePrefix + Date.now() + ':' + refreshKey(browser.crypto), version: refreshKey(browser.crypto) };
   }
 
   function clear() {
@@ -230,11 +199,7 @@ export function createDocumentRefresh(browser, scope) {
     },
 
     select(id, orderedIds) {
-      const active = targets.get(id) ?? {
-        name: databasePrefix + Date.now() + ':' + refreshKey(browser.crypto),
-        id,
-        version: refreshKey(browser.crypto),
-      };
+      const active = targets.get(id) ?? newTarget(id);
       const next = new Map();
       for (const openId of orderedIds) {
         const entry = openId === id ? active : targets.get(openId);
@@ -279,14 +244,15 @@ export function createDocumentRefresh(browser, scope) {
         const previous = saved.get(state.id);
         if (!version && previous?.version !== expectedVersion) return false;
         const savedAt = Date.now();
-        await useDatabase(browser.indexedDB, target.name, async (database) => {
+        await useDatabase(browser.indexedDB, target.name, async (database, created) => {
+          if (!currentTarget()) return;
           const transaction = database.transaction(storeName, 'readwrite');
           const done = completed(transaction);
           const store = transaction.objectStore(storeName);
           // Transactions that change the view should not rewrite the file data.
           try {
-            if (source !== previous?.source) store.put(source, 'source');
-            if (working !== previous?.working) {
+            if (created || source !== previous?.source) store.put(source, 'source');
+            if (created || working !== previous?.working) {
               if (working) store.put(working, 'working');
               else store.delete('working');
             }
@@ -301,6 +267,18 @@ export function createDocumentRefresh(browser, scope) {
         if (currentTarget()) saved.set(state.id, { source, working, version: expectedVersion, savedAt, drafts: savedPdfDrafts(state) });
         return currentTarget()?.version === expectedVersion;
       });
+    },
+
+    forgetSnapshots() {
+      // An autosave may still be preparing its checkpoint, or may already
+      // have an open transaction. Invalidate both its version and its store.
+      // Queue a final delete behind pending writes to the old stores. A new
+      // edit can then mark and save the open document under a fresh name.
+      const previous = [...targets.values()];
+      targets = new Map(previous.map(({ id }) => [id, newTarget(id)]));
+      saved.clear();
+      removeMarker();
+      return discardTargets(previous);
     },
 
     clear,

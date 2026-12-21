@@ -429,6 +429,7 @@ function engineAssets() {
         'Unicode Trie': 'unicode-trie/LICENSE',
         'base64-js': 'base64-js/LICENSE',
         pako: 'pako/LICENSE',
+        UTIF2: 'utif2/LICENSE',
         'zip.js': '@zip.js/zip.js/LICENSE',
         docx: 'docx/LICENSE',
         YAML: 'yaml/LICENSE',

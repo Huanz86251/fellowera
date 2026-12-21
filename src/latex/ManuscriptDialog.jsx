@@ -34,7 +34,7 @@ function ManuscriptOverview({ project, select, repair }) {
       </div>)}</dl>
     </details>}
     <p className="latex-manuscript-status" role="status"><ListChecks size={17} />{issues.length
-      ? t('找到 ' + issues.length + ' 处可检查的问题', issues.length + (issues.length === 1 ? ' issue to review' : ' issues to review'))
+      ? t('找到 {count} 处可检查的问题', '{count} issues to review', { count: issues.length }, '{count} issue to review')
       : t('未发现可识别的引用或文件问题', 'No recognized reference or file issues')}</p>
     {issues.length > 0 && <ul className="latex-manuscript-issues">
       {issues.slice(0, 100).map((issue, index) => <li key={index}>
@@ -43,7 +43,7 @@ function ManuscriptOverview({ project, select, repair }) {
         <div className="latex-manuscript-issue-actions">
           <Button icon={ArrowRight} onClick={() => select(issue)}>{issue.path}:{issue.line}</Button>
           {issue.replace && <Button icon={Check} onClick={() => setError(repair(issue, project) || '')}>
-            {t('改为 ' + issue.replace, 'Change to ' + issue.replace)}</Button>}
+            {t('改为 {replace}', 'Change to {replace}', { replace: issue.replace })}</Button>}
         </div>
       </li>)}
     </ul>}

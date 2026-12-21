@@ -195,7 +195,7 @@ test('locates a uniquely misspelled package at its declaration and preserves pac
   const project = { main: path, engine: 'pdflatex', files: { [path]: source } };
   const log = "./main.tex:3: LaTeX Error: File `amsmaht.sty' not found.\nl.3 \\begin{document}";
   const [issue] = diagnostics({ success: false, log }, project);
-  assert.equal(issue.line, 3);
+  assert.equal(issue.line, 2);
   const topic = diagnosticSubject(issue, project);
   const [fix] = diagnosticGuidance(project, topic).fixes;
   assert.equal(fix.line, 2);
@@ -717,4 +717,15 @@ test('attributes a TeX end-of-input heading error to the closed chapter only whe
     assert.equal(diagnosticSubject(unconfirmed, project), null);
   }
   assert.equal(diagnosticSubject({ ...issue, path: 'unused/results.tex' }, project), null);
+});
+
+test('maps missing classes and multiline package lists to the declaration without moving indirect failures', () => {
+  function locate(missing, declaration, line) {
+    const source = [declaration, '\\begin{document}', 'Example.', '\\end{document}'].join('\r\n');
+    const project = { main: 'main.tex', files: { 'main.tex': source }, engine: 'pdflatex' };
+    return diagnostics({ success: false, log: './main.tex:' + line + ": LaTeX Error: File '" + missing + "' not found." }, project)[0].line;
+  }
+  assert.equal(locate('custom.cls', '\\documentclass[twocolumn]{custom}', 2), 1);
+  assert.equal(locate('first.sty', '% \\usepackage{first}\n\\documentclass{article}\n\\RequirePackage[opt]{other,\nfirst}', 5), 3);
+  assert.equal(locate('custom.sty', '% \\usepackage{custom}\n\\documentclass{article}\n\\usepackage{other}', 4), 4);
 });

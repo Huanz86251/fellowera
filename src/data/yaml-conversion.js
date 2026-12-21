@@ -162,7 +162,7 @@ function readJson(text) {
   let parsed;
   try { parsed = parseDocumentJson(text); }
   catch (error) {
-    if (error.message.includes('nested too deeply')) tooLarge();
+    if (error.issue === 'json-depth') tooLarge();
     throw new StructuredIssue('json-syntax', 'Check the JSON syntax.', jsonSyntaxLocation(text, error));
   }
   if (parsed.duplicateKeys) throw new StructuredIssue('yaml-key', 'Use unique keys.', parsed.duplicateKeys);

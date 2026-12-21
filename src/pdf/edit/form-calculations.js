@@ -170,5 +170,5 @@ export function formCalculationIssue({ field, issue }, t) {
 
 export function formCalculationError(row, t) {
   const name = fieldLabel(row.field), reason = formCalculationIssue(row, t);
-  return t(`无法更新「${name}」。${reason}。`, `Could not update “${name}”. ${reason}.`);
+  return t('无法更新「{name}」。{reason}。', 'Could not update “{name}”. {reason}.', { name, reason });
 }

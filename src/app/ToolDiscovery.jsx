@@ -1,3 +1,5 @@
+import { useLocationHash } from './LanguagePicker.jsx';
+import { pdfEntryAction } from './pdf-directory.js';
 import { searchHelp } from './search-help.js';
 import { officeHref, officePages } from './office-pages.js';
 import { createPortal } from 'react-dom';
@@ -8,7 +10,7 @@ import { CompressionPhoneTip } from '../pdf/CompressionAdvice.jsx';
 import { batchCompressionLimits, compressionLimitFromLocation } from '../pdf/compression-target.js';
 import { ocrLanguageNames, ocrLanguages } from '../pdf/ocr-languages.js';
 import { worksheetPdfLimits } from '../spreadsheet/format.js';
-import { batchCompressionTitle, batchFillTitle, batchNumberingTitle, mergePdfTitle, formResponsesTitle, photoPdfTitle } from '../pdf/tool-catalog.js';
+import { pdfToolLabel, batchCompressionTitle, batchFillTitle, batchNumberingTitle, mergePdfTitle, formResponsesTitle, photoPdfTitle } from '../pdf/tool-catalog.js';
 import workbenchLabels from './home-workbench-copy.json' with { type: 'json' };
 import { morePdfTools, pdfTaskLabel, popularPdfTools } from './navigation-tools.js';
 import { HomeHero } from './HomeDiscovery.jsx';
@@ -107,7 +109,7 @@ function suggestedGroup(input) {
   return 'pdf';
 }
 
-export function HomeToolSearch({ locale, copy, inputRef }) {
+export function HomeToolSearch({ locale, copy, inputRef, close }) {
   const { t } = useLanguage();
   const [input, setInput] = useState('');
   const inputId = useId();
@@ -123,16 +125,17 @@ export function HomeToolSearch({ locale, copy, inputRef }) {
     return () => window.removeEventListener('hashchange', fillFromWorkbench);
   }, [inputId, inputRef]);
   const workbenchName = t('打开 LaTeX 工作台', 'Open LaTeX workbench');
-  const { active, results, unsupported, fragment, unit, conversion } = searchPublicToolPages(input, copy, workbenchName);
+  const { active, results, unsupported, fragment, unit, conversion, choose } = searchPublicToolPages(input, copy, workbenchName);
   const searchLabel = t('搜索工具', 'Search tools');
   const href = (id) => {
     if (id === 'latex-workbench') return latexWorkbenchHref(locale.id, results.find(item => item.id === id)?.view);
     if (id === 'office-to-pdf') return officeHref(conversion?.edition, locale.id);
     const hash = id === 'yaml-json' && conversion?.direction ? '#' + conversion.direction :
-      id === 'compress-pdf' && fragment ? fragment : '';
+      (id === 'compress-pdf' || id === 'pdf-editor') && fragment ? fragment : '';
     return searchResultHref(id, locale.id) + hash;
   };
   function resultNote(id) {
+    if (id === 'pdf-editor' && fragment) return copy.tools[id][0];
     if (id === conversion?.id && conversion.legacy) {
       return t('请先将 {from} 文件另存为 {to} 格式，再选择新副本。', 'Save the {from} file as {to}, then choose the new copy.',
         { from: conversion.legacy, to: conversion.legacy + 'X' });
@@ -176,17 +179,25 @@ export function HomeToolSearch({ locale, copy, inputRef }) {
     const empty = t('找不到匹配的工具', 'No matching tools');
     return unsupported === 'unsupported-output' ? <>{empty} · <a href={href('csv-to-excel')}>XLSX</a></> : empty;
   }
-  return <form className="home-tool-search" role="search" onSubmit={(event) => {
+  function alreadyOpen(href) {
+    // An identical fragment won't fire the normal hashchange listener.
+    return close && fragment && new URL(href, location.href).href === location.href;
+  }
+  return <form className="home-tool-search" role="search" onClick={event => {
+    const link = event.target.closest('a[href]');
+    if (link && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && alreadyOpen(link.href)) close();
+  }} onSubmit={(event) => {
     event.preventDefault();
     const [first, second] = results;
     if (!first) return;
     // Two equally good directions need a choice, never a default file picker.
-    if (conversion?.alternative || (first.score === second?.score &&
+    if (choose || conversion?.alternative || (first.score === second?.score &&
         [first, second].every(({ id }) => id === 'csv-to-excel' || id === 'excel-to-csv'))) {
       event.currentTarget.querySelector('.home-tool-results a')?.focus();
       return;
     }
-    window.location.assign(href(first.id));
+    if (alreadyOpen(href(first.id))) close();
+    else window.location.assign(href(first.id));
   }} onKeyDown={(event) => {
     // Candidate lists use these keys too. Some IMEs report only key code 229.
     if (event.nativeEvent.isComposing || event.keyCode === 229 || event.defaultPrevented ||
@@ -209,17 +220,22 @@ export function HomeToolSearch({ locale, copy, inputRef }) {
   }}>
     <label className="sr-only" htmlFor={inputId}>{searchLabel}</label>
     <div className="home-tool-search-input"><Search size={19} aria-hidden="true" />
-      <input ref={inputRef} id={inputId} type="search" dir="auto" placeholder={searchLabel} value={input}
+      <input ref={inputRef} id={inputId} type="search" aria-describedby={active ? inputId + (results.length ? '-count' : '-none') : undefined} dir="auto" placeholder={searchLabel} value={input}
         aria-controls={active ? inputId + '-results' : undefined}
         aria-keyshortcuts={active ? 'ArrowDown ArrowUp' : undefined}
         onChange={(event) => setInput(event.target.value)} />
+    </div>
+    <div id={inputId + '-count'} role={active && results.length ? 'status' : undefined} aria-live="polite" aria-atomic="true" className="sr-only">
+      {active && results.length > 0 && (locale.id === 'en' ?
+        (results.length === 1 ? '1 tool found' : results.length + ' tools found') :
+        t('找到 {count} 个工具', '{count} found', { count: results.length }))}
     </div>
     {active && (results.length ? <ul id={inputId + '-results'} className="home-tool-results" aria-label={searchLabel}>
       {results.map(({ id, name }) => <DirectoryLink key={id} id={'result-' + id} href={href(id)}
         title={id === 'office-to-pdf' && locale.id === 'en' ? officePages[conversion?.edition]?.[0] ?? name : name}
         note={resultNote(id)} />)}
     </ul> : <div id={inputId + '-results'} className="home-tool-results search-no-match">
-      <div role="status">{noMatches()}</div>{suggestions()}
+      <div id={inputId + '-none'} role="status">{noMatches()}</div>{suggestions()}
     </div>)}
     {!active && inputRef && suggestions()}
   </form>;
@@ -234,7 +250,7 @@ function PdfDirectory({ locale, copy, pdfActions }) {
   const remaining = rest.filter(([id]) => !copy.directory.featured?.[id]);
   const link = (id) => <DirectoryLink key={id} id={'home-' + id} href={toolHref(id, locale.id)}
     title={<bdi>{pdfTaskLabel(id, copy, t)}</bdi>}
-    note={id === 'jpg-to-pdf' ? <bdi dir="ltr">JPG · PNG · WebP · AVIF</bdi> : copy.directory.featured?.[id]} />;
+    note={id === 'jpg-to-pdf' ? <bdi dir="ltr">JPG · PNG · TIFF · WebP · AVIF</bdi> : copy.directory.featured?.[id]} />;
   return <>
     <ul className="home-popular-pdf">{popularPdfTools.map(link)}</ul>
     {pdfActions}
@@ -684,6 +700,8 @@ export function ToolLanding({ id, locale, copy, actions, controls, latexWorkbenc
   const page = toolPages[id];
   const Icon = groupIcons[page.group];
   const [title, description, ...steps] = copy.tools[id];
+  const hash = useLocationHash();
+  const action = id === 'pdf-editor' && pdfEntryAction(hash);
   const pdfTextExport = id === 'pdf-viewer' && t(...pdfTextExportStep, {
     tools: t('PDF 工具', 'PDF tools'),
     export: t('导出全文', 'Export PDF text'),
@@ -709,8 +727,10 @@ export function ToolLanding({ id, locale, copy, actions, controls, latexWorkbenc
     </div>
     <div className={converter ? 'tool-intro tool-converter-panel' : 'tool-intro'}>
       <div className="tool-intro-copy">
-        <h1>{title}</h1>
-        <p>{description}</p>
+        {action && <a href={toolHref(id, locale.id)}>{title}</a>}
+        <h1>{action ? pdfToolLabel(action, t) : title}</h1>
+        <p>{action === 'marks' ? t('自动识别明确标为水印的页面内容或图层。直接烧入扫描图的痕迹可用框选清除或扫描增强。',
+          'Find explicitly marked watermark content or layers. For a mark printed into a scan, use region removal or scan enhancement.') : description}</p>
         {page.group === 'latex' ? <div className="tool-page-actions">
           {controls && <Button ref={controls.picker} icon={ArrowUpFromLine} variant="primary" onClick={controls.openPicker}>
             <span>{toolFileLabel(page, t)} <bdi dir="ltr">({latexToolFiles[page.input].accept.replaceAll(',', ', ')})</bdi></span>

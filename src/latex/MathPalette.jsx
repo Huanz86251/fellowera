@@ -67,7 +67,7 @@ function MathSourceSample({ entry }) {
     unavailable: t('剪贴板不可用，可以选中源码手动复制。', 'Clipboard unavailable. You can select and copy the source.'),
   }[copyStatus];
 
-  return <section ref={sample} className="latex-math-source-sample" aria-label={t(name + '的 LaTeX 源码', name + ' LaTeX source')}>
+  return <section ref={sample} className="latex-math-source-sample" aria-label={t('{name}的 LaTeX 源码', '{name} LaTeX source', { name })}>
     <div className="latex-math-source-heading">
       <strong>{name}</strong>
       <Button icon={Copy} onClick={copySource}>{t('复制源码', 'Copy source')}</Button>
@@ -98,7 +98,7 @@ function MathParameterEditor({ entry, argument = '', initialValues, guideFocus, 
     expression: t('请输入一个完整的数学表达式。', 'Enter one complete math expression.'),
     superscript: t('请在 ^ 后补全上标，例如 x^{2}。', 'Enter a superscript after ^, as in x^{2}.'),
     subscript: t('请在 _ 后补全下标，例如 x_{2}。', 'Enter a subscript after _, as in x_{2}.'),
-    argument: t('请补全 ' + command + ' 的参数。', 'Complete the argument for ' + command + '.'),
+    argument: t('请补全 {command} 的参数。', 'Complete the argument for {command}.', { command }),
   };
 
   function useFormula() {
@@ -126,7 +126,7 @@ function MathParameterEditor({ entry, argument = '', initialValues, guideFocus, 
     }
   }
 
-  return <section className="latex-math-parameters" aria-label={t(name + '的参数', name + ' parameters')}
+  return <section className="latex-math-parameters" aria-label={t('{name}的参数', '{name} parameters', { name })}
     aria-describedby={manualReview ? reviewId : undefined} onKeyDown={keys}>
     <header>
       <Button icon={ArrowLeft} onClick={back}>
@@ -296,7 +296,7 @@ export default function MathPalette({ choose, back, parameterArgument, resume, c
         </select>
       </label>
     </div>
-    <p className="latex-help" role="status">{t('找到 ' + matches.length + ' 项', matches.length + (matches.length === 1 ? ' match' : ' matches'))}</p>
+    <p className="latex-help" role="status">{t('找到 {count} 项', '{count} matches', { count: matches.length }, '{count} match')}</p>
     <div className="latex-math-results" ref={results} onKeyDown={resultKeys}>
       {rows.map((row) => <div className="latex-math-result-row" data-single={row.length === 1 || undefined} key={row[0].id}>
         {row.map((entry) => {
@@ -314,7 +314,7 @@ export default function MathPalette({ choose, back, parameterArgument, resume, c
             </button>
             {!referenceOnly && <div className="latex-math-result-actions">
               <Button className="latex-math-source-toggle" icon={ChevronDown}
-                aria-label={expanded ? t('收起' + name + '源码', 'Hide ' + name + ' source') : t('查看' + name + '源码', 'Show ' + name + ' source')}
+                aria-label={expanded ? t('收起{name}源码', 'Hide {name} source', { name }) : t('查看{name}源码', 'Show {name} source', { name })}
                 aria-expanded={expanded} aria-controls={disclosurePrefix + '-' + entry.id} onClick={(event) => {
                   sourceButton.current = event.currentTarget;
                   setExpandedId(expanded ? null : entry.id);
@@ -322,7 +322,7 @@ export default function MathPalette({ choose, back, parameterArgument, resume, c
                 {fields.length ? t('源码', 'Source') : expanded ? t('收起源码', 'Hide source') : t('查看源码', 'Show source')}
               </Button>
               {fields.length > 0 && <Button className="latex-math-guide" ref={entry.id === guideOriginId ? guideOrigin : undefined}
-                aria-label={t('填写' + name + '参数', 'Fill ' + name + ' parameters')} onClick={() => openGuide(entry)}>
+                aria-label={t('填写{name}参数', 'Fill {name} parameters', { name })} onClick={() => openGuide(entry)}>
                 {t('填写公式参数', 'Fill parameters')}
               </Button>}
             </div>}
@@ -336,7 +336,7 @@ export default function MathPalette({ choose, back, parameterArgument, resume, c
     </div>
     {!matches.length && <p className="latex-help">{t('试试另一种名称、符号或 LaTeX 命令。', 'Try another name, symbol or LaTeX command.')}</p>}
     {visible < matches.length && <Button onClick={() => setVisible((count) => count + pageSize)}>
-      {t('再显示 ' + Math.min(pageSize, matches.length - visible) + ' 项', 'Show ' + Math.min(pageSize, matches.length - visible) + ' more')}
+      {t('再显示 {count} 项', 'Show {count} more', { count: Math.min(pageSize, matches.length - visible) })}
     </Button>}
   </section>;
 }

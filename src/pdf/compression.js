@@ -1,5 +1,6 @@
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNull, PDFNumber, PDFRawStream } from 'pdf-lib';
 import { fitsCanvas, recodeImage, reducesImageSize, unwrapAsciiJpeg } from './compression-images.js';
+import { packPdfStreams } from './compression-streams.js';
 import { imageDetailRisk } from './compression-detail.js';
 import { walkPdfObjects } from './pdf-object-graph.js';
 import { readPdfXmp } from './pdf-xmp.js';
@@ -205,6 +206,7 @@ export async function optimizePdf(bytes, { targetBytes, ...settings }, progress 
   for (const [index, trial] of trials.entries()) {
     const attempt = index + 1 + retries;
     const result = await run(trial, attempt, trials.length + retries);
+    if (result.imageFree) return result;
     if (result.status === 'same') {
       best ??= result;
       continue;
@@ -344,10 +346,12 @@ async function compressPdfOnce(bytes, settings, progress, recode) {
     }
   }
   progress({ phase: 'write' });
+  await packPdfStreams(pdf, stats);
+  const detail = images.length ? {} : { imageFree: true };
   // PDF/A-1 uses classic cross-references for both declared conformance levels.
   const archive = declaredProfile(readPdfXmp(pdf.catalog), 'archive');
   const output = await saveRewritablePdf(pdf, { useObjectStreams: archive?.part !== '1' });
-  return output.byteLength < bytes.byteLength ? { status: 'smaller', bytes: output, stats, pages,
+  return output.byteLength < bytes.byteLength ? { status: 'smaller', bytes: output, stats, pages, ...detail,
     ...affectedPages(pdf, changed) } :
-    { status: 'same', stats };
+    { status: 'same', stats, ...detail };
 }

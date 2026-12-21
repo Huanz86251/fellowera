@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, Clock3, Copy, Download, FileDiff, Plus, Trash2 } from 'lucide-react';
 import { webLocale } from '../app/web-locales.js';
@@ -219,7 +220,7 @@ export function Versions({ session, dismiss, openCopy, restore, latestBuild, rec
           {confirming && <div className="latex-delete-project latex-version-deletion">
             {deleting ? <p ref={deletionStatus} role="status" tabIndex={-1}>{t('正在删除本机版本 ', 'Deleting local version ') + label}</p>
               : <p>{t('删除本机版本 ', 'Delete this local version? ') + label}</p>}
-            {pending.error && <p role="alert" className="error-text">{pending.error}</p>}
+            {pending.error && <p role="alert" className="error-text"><FailureMessage failure={pending.error} /></p>}
             <Button ref={cancelDeletion} disabled={deleting} onClick={() => { setPending(null); returnToRow(entry, 'delete'); }}>
               {t('取消', 'Cancel')}</Button>
             <Button variant="danger" disabled={busy || deleting} onClick={() => deleteVersion(entry)}>{t('删除版本', 'Delete version')}</Button>
@@ -235,7 +236,7 @@ export function Versions({ session, dismiss, openCopy, restore, latestBuild, rec
       <div className="dialog-actions"><Button type="submit" icon={Plus} variant="primary" disabled={busy || deleting || !history || !name.trim()}>
         {t('保存当前版本', 'Save current version')}</Button></div>
     </form>}
-    {error && <p role="alert" className="error-text">{error}</p>}
+    {error && <p role="alert" className="error-text"><FailureMessage failure={error} /></p>}
     </>}
   </Dialog>;
 }

@@ -1,3 +1,4 @@
+import { FailureMessage } from '../../shared/FailureMessage.jsx';
 import { useId, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowDownAZ, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { Button, Dialog, IconButton, Pagination, number, useFocusRequest } from '../../shared/ui.jsx';
@@ -111,9 +112,10 @@ export function FormChoiceDialog({ field, current, pendingValue, busy, dismiss, 
     dismiss={() => { if (!busy) dismiss(); }}>
     <div className="form-choice-head">
       <div><strong>{fieldLabel(field)}</strong>
-        <p className="muted">{t(number(draft.rows.length) + ' 个选项 · ' + number(field.widgets.length) + ' 处显示',
-          number(draft.rows.length) + (draft.rows.length === 1 ? ' option' : ' options') + ' · ' +
-          number(field.widgets.length) + (field.widgets.length === 1 ? ' placement' : ' placements'))}</p></div>
+        <p className="muted">{[
+          t('{count} 个选项', '{count} options', { count: draft.rows.length }, '{count} option'),
+          t('{count} 处位置', '{count} placements', { count: field.widgets.length }, '{count} placement')
+        ].join(' · ')}</p></div>
       <div className="form-choice-actions">
         <Button icon={ArrowDownAZ} disabled={busy || draft.rows.length < 2} onClick={sort}>{t('按显示文字排序', 'Sort by display text')}</Button>
         <Button icon={Plus} disabled={busy} onClick={add}>{t('添加选项', 'Add option')}</Button>
@@ -129,7 +131,7 @@ export function FormChoiceDialog({ field, current, pendingValue, busy, dismiss, 
         const index = offset + local;
         const position = number(index + 1);
         return <fieldset className="form-choice-row" key={row.id} disabled={busy}
-          aria-label={t('第 ' + position + ' 个选项', 'Option ' + position)}>
+          aria-label={t('第 {option} 个选项', 'Option {option}', { option: position })}>
           <label className="field">{t('显示文字', 'Display text')}
             <input ref={focusId === row.id ? focusInput : undefined} value={row.label}
               onChange={(event) => editRow(row.id, { label: event.target.value })} /></label>
@@ -167,7 +169,7 @@ export function FormChoiceDialog({ field, current, pendingValue, busy, dismiss, 
     {pendingValue && <p className="muted">{t('此字段尚未保存的选择会随选项一同保存。',
       'The pending value for this field will be saved with its choices.')}</p>}
     {issue && <p role="status" className="error-text">{t(validation[issue] ?? issue, issue)}</p>}
-    {error && <p role="alert" className="error-text">{error}</p>}
+    {error && <p role="alert" className="error-text"><FailureMessage failure={error} /></p>}
     <div className="dialog-actions">
       <Button disabled={busy} onClick={dismiss}>{t('取消', 'Cancel')}</Button>
       <Button variant="primary" disabled={busy || !plan} onClick={() => { setError(''); apply(plan, setError); }}>

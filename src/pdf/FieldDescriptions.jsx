@@ -29,7 +29,7 @@ export function FieldDescriptionPanel({ fields, selected, placement, choose, cho
   const index = fields.indexOf(selected);
   const unnamed = controls ? t('未命名控件', 'Unnamed control') : t('未命名字段', 'Unnamed field');
   function name(field) {
-    if (controls) return (field.name || unnamed) + ' · ' + t('控件 ' + number(field.position), 'Control ' + number(field.position));
+    if (controls) return (field.name || unnamed) + ' · ' + t('控件 {control}', 'Control {control}', { control: number(field.position) });
     return field.name || unnamed + ' ' + number(field.index + 1);
   }
   function state(field) {
@@ -51,7 +51,7 @@ export function FieldDescriptionPanel({ fields, selected, placement, choose, cho
       <label>{controls ? t('选择控件', 'Control to describe') : t('选择字段', 'Field to describe')}
         <select value={selected.id} onChange={(event) => choose(event.target.value)}>
           {fields.map((field) => <option key={field.id} value={field.id}>
-            {name(field)} · {t('第 ' + number(field.placements[0].page) + ' 页', 'Page ' + number(field.placements[0].page))} · {state(field)}
+            {name(field)} · {t('第 {page} 页', 'Page {page}', { page: number(field.placements[0].page) })} · {state(field)}
           </option>)}
         </select>
       </label>
@@ -60,12 +60,11 @@ export function FieldDescriptionPanel({ fields, selected, placement, choose, cho
         <span className="muted" aria-live="polite">{number(index + 1)} / {number(fields.length)}</span>
         <Button disabled={index >= fields.length - 1} onClick={() => choose(fields[index + 1].id)}>{t('下一个控件', 'Next control')}</Button>
       </div>}
-      <p className="muted">{typeLabel(selected, t)}{!controls && ' · ' + t(number(selected.placements.length) + ' 处页面位置',
-        number(selected.placements.length) + (selected.placements.length === 1 ? ' placement' : ' placements'))}</p>
+      <p className="muted">{typeLabel(selected, t)}{!controls && ' · ' + t('{count} 处页面位置', '{count} placements', { count: selected.placements.length }, '{count} placement')}</p>
       {selected.placements.length > 1 && <label>{t('查看字段位置', 'Placement to preview')}
         <select value={placement} onChange={(event) => choosePlacement(Number(event.target.value))}>
           {selected.placements.map(({ page }, index) => <option value={index} key={index}>
-            {t('位置 ' + number(index + 1) + ' · 第 ' + number(page) + ' 页', 'Placement ' + number(index + 1) + ' · Page ' + number(page))}
+            {t('位置 {index} · 第 {page} 页', 'Placement {index} · Page {page}', { index: number(index + 1), page: number(page) })}
           </option>)}
         </select>
       </label>}

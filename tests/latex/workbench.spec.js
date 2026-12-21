@@ -20553,6 +20553,13 @@ Original manuscript text.
 
   const review = page.getByRole('dialog', { name: 'Open LaTeX project', exact: true });
   await expect(review.getByRole('alert')).toContainText('No .tex document was found');
+  await expect(review.getByRole('link', { name: /Extract the PDF/ })).toHaveAttribute('href', /pdf-viewer.*\.html$/u);
+  const imageZip = new ZipWriter(new BlobWriter('application/zip'), { useWebWorkers: false });
+  await imageZip.add('scan.png', new Uint8ArrayReader(Uint8Array.of(137, 80, 78, 71)));
+  const imageChooser = page.waitForEvent('filechooser');
+  await review.getByRole('button', { name: 'Choose another ZIP', exact: true }).click();
+  await (await imageChooser).setFiles(zipInput('Scans.zip', Buffer.from(await (await imageZip.close()).arrayBuffer())));
+  await expect(review.getByRole('link', { name: /Extract the images/ })).toHaveAttribute('href', /jpg-to-pdf.*\.html$/u);
   const reselect = page.waitForEvent('filechooser');
   await review.getByRole('button', { name: 'Choose another ZIP', exact: true }).click();
   await (await reselect).setFiles(zipInput('Conference source.zip', archive));

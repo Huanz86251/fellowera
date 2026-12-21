@@ -975,7 +975,7 @@ export function createLatexMcpOAuth({
       codeChallengeMethod: value(params, 'code_challenge_method'), state: value(params, 'state'),
     };
     const candidate = clientMetadata && !clients.has(input.clientId) && input.resource === resource && input.responseType === 'code' &&
-      input.codeChallengeMethod === 'S256' && requestIdPattern.test(input.codeChallenge) ? await clientMetadata.client(input.clientId) : null;
+      input.codeChallengeMethod === 'S256' && requestIdPattern.test(input.codeChallenge) ? await clientMetadata.client(input.clientId, { source: address }) : null;
     const started = authorization.start(input, candidate, { clientAddress: address, accountId: sessions.principal(token)?.accountId });
     return send(response, 303, null, { Location: resume(started.requestId, locale) });
   }
@@ -997,9 +997,10 @@ export function createLatexMcpOAuth({
     const invalidClient = oauthStage => { throw Object.assign(new Error('MCP client authentication failed.'), { code: 'mcp-invalid-client', oauthStage }); };
     let authenticated;
     if (clientMetadata && !clients.has(input.clientId)) {
+      const source = clientAddress(request);
       authenticated = authorization.metadataForToken(input, grantType);
       let profile;
-      try { profile = await clientMetadata.client(authenticated.clientId); }
+      try { profile = await clientMetadata.client(authenticated.clientId, { source }); }
       catch (error) {
         if (error.code === 'mcp-client-metadata-id-mismatch') authorization.withdrawMetadataRefresh(authenticated);
         throw error;
@@ -1020,7 +1021,7 @@ export function createLatexMcpOAuth({
         await verifyClientAssertion({
           assertion, clientId: profile.clientId, issuer: api, tokenEndpoint: metadata.token_endpoint,
           jwks: profile.jwks, jwksUri: profile.jwksUri, signingAlg: profile.signingAlg,
-          fetchJwks: clientMetadata.jwks, consumeJti: authorization.consumeAssertionId, now,
+          fetchJwks: (url, options) => clientMetadata.jwks(url, { ...options, source }), consumeJti: authorization.consumeAssertionId, now,
         });
       } else if (!input.clientId) invalidClient('client');
       input.clientId = authenticated.clientId;

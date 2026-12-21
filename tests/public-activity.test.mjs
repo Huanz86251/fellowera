@@ -9,6 +9,7 @@ const pages = [['/', 'home', 'en'], ['/json-viewer-fr.html', 'json-viewer', 'fr'
 const agent = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/142.0.0.0 Safari/537.36';
 const navigation = { 'User-Agent': agent, 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' };
 const start = {
+  'CF-Connecting-IP': '192.0.2.5',
   'User-Agent': agent, Origin: origin, 'Sec-Fetch-Site': 'same-origin', 'Sec-Fetch-Mode': 'same-origin',
   'Sec-Fetch-Dest': 'empty', 'X-FellowEra-Page': 'json-viewer:fr', 'X-FellowEra-Start': 'file_select',
 };
@@ -18,6 +19,7 @@ function fixture() {
   const worker = cloudflareWorker([], {}, pages);
   const events = [];
   const env = {
+    FEEDBACK_RATE_LIMIT: { limit: () => ({ success: true }) },
     SITE_EVENTS: { writeDataPoint: event => events.push(event) },
     ASSETS: { fetch: () => new Response('static content', { headers: {
       'Content-Type': 'text/html; charset=utf-8', 'Server-Timing': 'asset', 'Cache-Control': 'must-revalidate',
@@ -144,7 +146,7 @@ test('missing or failing analytics never interrupt asset delivery or enable clie
   }
 });
 
-function discovery({ guest = true, offline = false, marker = true, navigator = {}, path = '/', responseStatus = 200 } = {}) {
+function discovery({ dataset, guest = true, offline = false, marker = true, navigator = {}, path = '/', responseStatus = 200 } = {}) {
   const listeners = new Map();
   const calls = [];
   const serverTiming = [];
@@ -156,7 +158,7 @@ function discovery({ guest = true, offline = false, marker = true, navigator = {
     fetch: async (...args) => { calls.push(args); throw new Error('network unavailable'); },
   };
   watchPublicStarts({
-    ownerDocument: { defaultView: win, visibilityState: 'visible', querySelector: () => null },
+    dataset, ownerDocument: { referrer: 'https://www.google.com/search?q=private', defaultView: win, visibilityState: 'visible', querySelector: () => null },
     querySelector: selector => selector.includes('[data-guest="true"]') && guest,
     addEventListener: (name, listener) => listeners.set(name, listener), removeEventListener: name => listeners.delete(name),
   });
@@ -248,4 +250,52 @@ test('range, identity, gzip refusal, bodyless and non-catalog responses stay int
   const encoded = await get('/', offer);
   assert.equal(encoded.headers.get('Content-Encoding'), 'br');
   assert.equal(await encoded.text(), 'br bytes');
+});
+
+test('activity uses one bounded anonymous allowance per network independently of votes', async () => {
+  const { post, env, events } = fixture();
+  const keys = new Map();
+  env.FEEDBACK_RATE_LIMIT.limit = ({ key }) => {
+    assert.match(key, /^activity:[0-9a-f]{64}$/u);
+    keys.set(key, (keys.get(key) ?? 0) + 1);
+    return { success: keys.get(key) <= 5 };
+  };
+  for (let i = 1; i <= 7; i++) await post({ 'CF-Connecting-IP': '2001:db8::' + i });
+  assert.equal(events.length, 5);
+  await post({ 'CF-Connecting-IP': '2001:db8:1::2' });
+  assert.equal(events.length, 6);
+  assert.equal(keys.size, 2);
+});
+
+test('static tools send only a canonical label and a referral category, never a URL', async () => {
+  const dataset = { tool: 'json-viewer', language: 'fr' };
+  const { calls } = discovery({ dataset, marker: false, path: '/json-viewer-fr.html' });
+  assert.equal(calls.length, 1);
+  const [url, init] = calls[0];
+  assert.equal(url, endpoint);
+  assert.deepEqual(init.headers, {
+    'X-FellowEra-Page': 'json-viewer:fr', 'X-FellowEra-Start': 'view', 'X-FellowEra-Source': 'google',
+  });
+  assert.equal(init.credentials, 'omit');
+  assert.equal(init.referrerPolicy, 'no-referrer');
+  for (const path of ['/json-viewer-fr.html?private=1', '/json-viewer-fr.html#note', '/different.html']) {
+    assert.equal(discovery({ dataset, marker: false, path }).calls.length, 0);
+  }
+  const { events, post } = fixture();
+  await post({ ...init.headers, 'X-FellowEra-Source': 'private' });
+  await post({ ...init.headers, 'X-FellowEra-Page': 'home:en' });
+  assert.equal(events.length, 0);
+  await post(init.headers);
+  assert.equal(events.length, 1);
+  assert.deepEqual(events[0].blobs, ['view', 'fr', 'google']);
+});
+
+test('Office editions send one converter category and blocked cookies do not block startup', () => {
+  for (const officeEdition of ['word-to-pdf', 'excel-to-pdf', 'powerpoint-to-pdf']) {
+    const dataset = { tool: 'office-to-pdf', officeEdition, language: 'en' };
+    const { calls } = discovery({ dataset, marker: false, path: '/' + officeEdition + '-en.html' });
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0][1].headers['X-FellowEra-Page'], 'office-to-pdf:en');
+  }
+  assert.doesNotThrow(() => watchPublicStarts({ get ownerDocument() { throw new Error('Blocked'); } }));
 });

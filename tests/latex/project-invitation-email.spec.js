@@ -334,12 +334,16 @@ test('shows recipient limits, keeps the link usable and retries only with a fres
   await expect(alert).toContainText('This address has reached its hourly email limit.');
   await expect(button(pending, 'Copy invitation link')).toBeEnabled();
   const initial = await alert.textContent();
+  const timer = pending.getByRole('timer');
+  await expect(timer).toHaveAttribute('aria-live', 'off');
+  const initialTime = await timer.textContent();
   await ui.input.fill('another@example.test');
   await ui.check.click();
   await expect(ui.send).toBeEnabled();
   await expect(send).toBeDisabled();
   await page.clock.fastForward(3000);
-  await expect(alert).not.toHaveText(initial);
+  await expect(alert).toHaveText(initial);
+  await expect(timer).not.toHaveText(initialTime);
   await page.clock.fastForward(9500);
   await expect(alert).toHaveCount(0);
   await expect(send).toBeEnabled();

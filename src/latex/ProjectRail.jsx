@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronRight, Ellipsis, File, FileCode2, FileImage, FilePlus2, FolderClosed, FolderOpen, FolderPlus, ListTree, Search, Upload } from 'lucide-react';
 import { Button, Dialog, IconButton } from '../shared/ui.jsx';
@@ -5,6 +6,7 @@ import { useLanguage } from '../shared/locale.jsx';
 import { isImageAsset, outline } from './authoring.js';
 import { LocalDraftStatus } from './DraftSaveNotice.jsx';
 import { fileTreeCopy } from './fileTreeCopy.js';
+import { projectPathLabel } from './projectPaths.js';
 
 const entryType = 'application/x-fellowera-latex-tree';
 const parentPath = path => path.slice(0, Math.max(0, path.lastIndexOf('/')));
@@ -32,7 +34,8 @@ function fileTree(paths, explicitFolders) {
 
 // Prefer hiding the folder prefix, then shorten the stem. Keep the type
 // visible when a bibliography and a chapter have the same long name.
-export function ProjectFileName({ path }) {
+export function ProjectFileName({ path: rawPath }) {
+  const path = projectPathLabel(rawPath);
   const start = path.lastIndexOf('/') + 1;
   const name = path.slice(start);
   const suffix = /\.[a-z0-9]{1,8}$/iu.exec(name);
@@ -51,15 +54,15 @@ function TreeRow({ entry, name, label, depth, current, expanded, activeDrop, men
     <div className="latex-tree-row-bar" data-drop-target={activeDrop || undefined} data-cut={tools.isCut(entry) || undefined}
       onDragOver={event => tools.dragOver(event, destination)} onDrop={event => tools.drop(event, destination)}>
       <button className={'latex-tree-row' + (entry.kind === 'file' ? ' latex-file-row' : '')}
-        data-tree-select type="button" title={entry.path} aria-label={name} aria-current={current || undefined} aria-expanded={expanded}
+        data-tree-select type="button" title={projectPathLabel(entry.path)} aria-label={projectPathLabel(name)} aria-current={current || undefined} aria-expanded={expanded}
         draggable style={{ '--level': depth }} onClick={choose}
         onDragStart={event => tools.dragStart(event, entry)} onDragEnd={tools.dragEnd}>
-        {label}{entry.kind === 'file' ? <ProjectFileName path={name} /> : <span dir="auto">{name}</span>}{children}
+        {label}{entry.kind === 'file' ? <ProjectFileName path={name} /> : <span dir="auto">{projectPathLabel(name)}</span>}{children}
       </button>
-      <IconButton ref={handle} icon={Ellipsis} label={tools.moreLabel(entry.path)}
+      <IconButton ref={handle} icon={Ellipsis} label={tools.moreLabel(projectPathLabel(entry.path))}
         className="latex-tree-more" aria-expanded={more} onClick={() => tools.toggleMenu(entry.path)} />
     </div>
-    {more && <div className="latex-tree-menu" role="group" aria-label={tools.moreLabel(entry.path)}>
+    {more && <div className="latex-tree-menu" role="group" aria-label={tools.moreLabel(projectPathLabel(entry.path))}>
       {tools.actions(entry, () => handle.current?.focus({ preventScroll: true }))}
     </div>}
   </div>;
@@ -354,11 +357,11 @@ export function ProjectRail({ project, active, select, persistent, draft, mode, 
           setMove({ ...move, busy: false, error: failure.message });
         }
       }}>
-        <p><bdi>{moveEntry.path}</bdi></p>
+        <p><bdi>{projectPathLabel(moveEntry.path)}</bdi></p>
         <label>{copy.pickFolder}<select name="destination" disabled={move.busy} defaultValue={parentPath(moveEntry.path)}>
           {moveDestinations.map(path => <option key={path} value={path}>{path || t('项目', 'Project') + ' (/)'}</option>)}
         </select></label>
-        {move.error && <p role="alert" className="error-text">{move.error}</p>}
+        {move.error && <p role="alert" className="error-text"><FailureMessage failure={move.error} /></p>}
         <div className="dialog-actions">
           <Button type="button" disabled={move.busy} onClick={() => setMove(null)}>{t('取消', 'Cancel')}</Button>
           <Button type="submit" disabled={move.busy} variant="primary">{copy.moveToFolder}</Button>

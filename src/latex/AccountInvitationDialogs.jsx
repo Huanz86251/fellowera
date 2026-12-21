@@ -1,3 +1,4 @@
+import { projectAccessCopy } from '../app/projectAccessCopy.js';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Ban, Cloud, Ellipsis, Link2, LogIn, Mail, Plug, RefreshCw, UserPlus, Users } from 'lucide-react';
 import * as Y from 'yjs';
@@ -22,7 +23,7 @@ import { maxRoomUpdateBytes, roomFileSizeIssue } from './accountRoomLimits.js';
 import { CloudSaveActions } from './AccountRoomStatus.jsx';
 import { createProjectShare, projectRoleName, projectShareLink, readProjectSharing, removeProjectMember, revokeProjectShare, updateProjectMemberRole } from './accountProjectSharing.js';
 import { accountQuotaMessage } from './accountStorageQuota.js';
-import { mailLimitMessage } from '../app/mail-limit-copy.js';
+import { mailLimitMessage, mailRetryTimeThreshold } from '../app/mail-limit-copy.js';
 import { fileSize, newId, projectMaps, putProject, snapshot } from './project.js';
 import { captureWorksheetBindings, writeWorksheetBindings } from './worksheetBindings.js';
 import { ProjectAppAccess, useProjectAppCopy } from './ProjectAppAccess.jsx';
@@ -32,7 +33,7 @@ const emptyInvitations = [];
 const pendingInvitationRefreshMs = 15_000;
 const emptyInvitationDraft = { email: '', role: 'viewer', pending: null };
 const recipientLimits = new Set(['mail-cooldown', 'mail-email-hour']);
-const sharedLimits = new Set(['mail-ip-hour', 'mail-day', 'mail-month']);
+const sharedLimits = new Set(['mail-ip-hour', 'mail-inviter-day', 'mail-day', 'mail-month']);
 const isMailLimit = error => error.status === 429 && (recipientLimits.has(error.code) || sharedLimits.has(error.code));
 const recipientKey = email => email.trim().toLowerCase();
 
@@ -45,8 +46,11 @@ function InvitationMailWait({ wait }) {
     return () => clearInterval(timer);
   }, []);
   const seconds = Math.ceil((wait.retryAt - now) / 1000);
-  return seconds > 0 && <p className="latex-invitation-wait error-text" role="alert" aria-relevant="additions">
-    {mailLimitMessage(webLocale(locale).id, wait.code, seconds, wait.retryAt)}
+  const id = webLocale(locale).id;
+  const showTime = seconds >= mailRetryTimeThreshold;
+  return seconds > 0 && <p className="latex-invitation-wait error-text">
+    <span role="alert">{mailLimitMessage(id, wait.code, showTime ? seconds : undefined, wait.retryAt)}</span>
+    {!showTime && <> <span role="timer" aria-live="off">{mailLimitMessage(id, 'mail-countdown', seconds)}</span></>}
   </p>;
 }
 
@@ -60,7 +64,7 @@ function invitationAccessLost(error) {
     ([401, 403, 404].includes(error.status) || error.code === 'review-session-changed');
 }
 
-function invitationMessage(error, t) {
+function invitationMessage(error, t, locale) {
   switch (error.code) {
     case 'invite-email-mismatch':
       return t('请用收到这条邀请的邮箱登录。', 'Sign in with the email address that received this invitation.');
@@ -72,6 +76,8 @@ function invitationMessage(error, t) {
       return t('这个邮箱已有一条待用邀请。你可以复制或撤销该链接。', 'This email already has a pending invitation. Copy or revoke the existing link.');
     case 'invite-input':
       return t('请核对邮箱地址和项目角色。', 'Check the email address and project role.');
+    case 'invite-owner-capacity': return projectAccessCopy(locale).account;
+    case 'invite-service-capacity': return projectAccessCopy(locale).service;
     case 'invite-capacity':
       return t('项目邀请已达到限额。', 'The project has reached its invitation limit.');
     case 'login-start-limit':
@@ -410,7 +416,7 @@ function OwnerShareDialog({ project, initialApps = false, checkpointOwner, draft
       try {
         result = await createProjectInvitation(project.id, operation, { ...options, commenterInvitationsEnabled });
       } catch (error) {
-        const confirmedRejection = error.code === 'invite-capacity' ||
+        const confirmedRejection = ['invite-capacity', 'invite-owner-capacity', 'invite-service-capacity'].includes(error.code) ||
           error.status >= 400 && error.status < 500 && ![408, 429].includes(error.status);
         if (!options.signal.aborted && confirmedRejection && !invitationAccessLost(error)) {
           if (operation.body.role === 'commenter' && error.code === 'invite-input') {
@@ -554,7 +560,7 @@ function OwnerShareDialog({ project, initialApps = false, checkpointOwner, draft
       ? accountReadRetryMessage(webLocale(locale).id) : t('正在读取邀请…', 'Loading invitations…')}</Loader>}
     {refreshing && retrying && <p role="status">{accountReadRetryMessage(webLocale(locale).id)}</p>}
     {failure && <p className="error-text" role="alert">{isMailLimit(failure)
-      ? mailLimitMessage(webLocale(locale).id, failure.code) : invitationMessage(failure, t)}</p>}
+      ? mailLimitMessage(webLocale(locale).id, failure.code) : invitationMessage(failure, t, locale)}</p>}
     {failure && !view && <Button disabled={Boolean(busy)} onClick={refresh}>{t('刷新邀请', 'Refresh invitations')}</Button>}
     {view && <>
       <form className="latex-invitation-form" onSubmit={(event) => {
@@ -1156,10 +1162,12 @@ function unconfirmedCloudCopy(t) {
   return t('未能确认云端副本。可以重试原请求。', 'Could not confirm the cloud copy. You can retry the same request.');
 }
 
-function cloudCopyFailure(failure, t) {
+function cloudCopyFailure(failure, t, locale) {
   const quotaMessage = accountQuotaMessage(failure, t);
   if (quotaMessage) return quotaMessage;
   if (failure === 'read-account') return t('暂时无法核对登录状态。', 'Could not check your sign-in.');
+  if (failure === 'project-creation-service-limit') return projectAccessCopy(locale).service;
+  if (failure === 'project-creation-owner-limit') return projectAccessCopy(locale).account;
   if (failure === 'project-creation-limit') return t('云端项目已达到创建限额。', 'The cloud project limit has been reached.');
   if (['snapshot-too-large', 'review-payload-too-large', 'storage-limit'].includes(failure)) {
     return t('此项目超过云端存储限制。', 'This project exceeds the cloud storage limit.');
@@ -1185,7 +1193,7 @@ function cloudCopyFailure(failure, t) {
 
 export function LocalCloudShareDialog({ doc, title, draftSlot, copySlot, localDraftId, dismiss, openCloudCopy, openAccountProjects,
   importedReviewData = false }) {
-  const { t, formatNumber } = useLanguage();
+  const { t, locale, formatNumber } = useLanguage();
   const [account, setAccount] = useState(undefined);
   const [copied, setCopied] = useState(null);
   const [manageCopy, setManageCopy] = useState(false);
@@ -1353,9 +1361,9 @@ export function LocalCloudShareDialog({ doc, title, draftSlot, copySlot, localDr
       setManageCopy(true);
     } catch (error) {
       if (!current()) return;
-      if (error.code === 'project-creation-limit' && error.status !== 507) { setFailure('copy'); return; }
+      if (['project-creation-limit', 'project-creation-service-limit', 'project-creation-owner-limit'].includes(error.code) && error.status !== 507) { setFailure('copy'); return; }
       const initialRefusal = firstOrdinaryAttempt && error.status === 507 &&
-        ['project-creation-limit', 'account-quota-limit'].includes(error.code);
+        ['project-creation-limit', 'project-creation-owner-limit', 'project-creation-service-limit', 'account-quota-limit'].includes(error.code);
       if ((initialRefusal || error.reservationRefused) && copySlot.current === pending) {
         copySlot.current = null;
         storage?.clear(pending.operation.id);
@@ -1393,14 +1401,14 @@ export function LocalCloudShareDialog({ doc, title, draftSlot, copySlot, localDr
   else if (attemptedOrdinary) summary = busy ? '' : unconfirmedCloudCopy(t);
   else summary = t('创建云端副本后即可邀请他人查看或编辑。云端副本包含当前项目的文件和编译设置。',
     'Create a cloud copy to invite people to view or edit. The copy includes the current project files and typesetting settings.');
-  const failureNotice = failure && cloudCopyFailure(failure, t);
+  const failureNotice = failure && cloudCopyFailure(failure, t, locale);
   return <Dialog title={t('分享项目', 'Share project')} dismiss={close} className="latex-project-invitations">
     <p className="latex-invitation-project"><bdi>{title}</bdi></p>
     {summary && summary !== failureNotice && <p>{summary}</p>}
     {failureNotice && <p role={failure === 'copy-canceled' ? 'status' : 'alert'}>{failureNotice}</p>}
     <div className="dialog-actions">
       {failure === 'read-account' && <Button onClick={() => { setFailure(null); retry((count) => count + 1); }}>{t('重试', 'Retry')}</Button>}
-      {['project-creation-limit', 'account-quota-limit'].includes(failure) && openAccountProjects &&
+      {['project-creation-limit', 'project-creation-owner-limit', 'account-quota-limit'].includes(failure) && openAccountProjects &&
         <Button variant="ghost" onClick={() => { close(); openAccountProjects(); }}>{t('在线项目', 'Online projects')}</Button>}
       {checkpointOwner === null && <WorkspaceAccount preserveTab />}
       {copied && checkpointOwner && <>

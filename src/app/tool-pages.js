@@ -847,11 +847,11 @@ export const toolPages = {
   'jpg-to-pdf': {
     group: 'pdf', alsoIn: 'converters', input: 'photos', exactSearch: true,
     title: ['JPG 转 PDF', 'Convert JPG to PDF Online'],
-    description: ['在浏览器中将一张或多张 JPG、PNG、WebP 或 AVIF 图片合成一份 PDF。排列顺序、设置纸张大小，预览后下载，无需上传照片。',
-      'Turn JPG, PNG, WebP or AVIF images into one PDF in your browser. Set the order and paper size, then preview and download without uploading the photos.'],
+    description: ['在浏览器中将一张或多张 JPG、PNG、TIFF、WebP 或 AVIF 图片合成一份 PDF。排列顺序、设置纸张大小，预览后下载，无需上传照片。',
+      'Turn JPG, PNG, TIFF, WebP or AVIF images into one PDF in your browser. Set the order and paper size, then preview and download without uploading the photos.'],
     steps: [
-      ['点「添加照片」，选择一张或多张 JPG、JPEG、PNG、WebP 或 AVIF 图片。排列照片并设置「纸张大小」。',
-        'Select Add photos and choose one or more JPG, JPEG, PNG, WebP or AVIF files. Arrange the photos and set the paper size.'],
+      ['点「添加照片」，选择一张或多张 JPG、JPEG、PNG、TIFF、WebP 或 AVIF 图片。排列照片并设置「纸张大小」。',
+        'Select Add photos and choose one or more JPG, JPEG, PNG, TIFF, WebP or AVIF files. Arrange the photos and set the paper size.'],
       ['选择「生成 PDF」，在预览中核对页序，再选择「下载 PDF」。',
         'Choose Create PDF, check the page order in the preview, then choose Download PDF.'],
     ],

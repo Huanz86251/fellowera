@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, brotliDecompressSync } from 'node:zlib';
-import { webLocales } from '../src/app/web-locales.js';
+import { webLocales, toolHref } from '../src/app/web-locales.js';
 import { prepareCloudflareRelease, siteRecoveryFiles } from '../tools/cloudflare-release.mjs';
 import { cloudflareWorker, runtimeBrotliPath } from '../tools/cloudflare-worker.mjs';
 
@@ -644,7 +644,11 @@ test('stages both FellowEra LaTeX entries and version markers on the existing ap
   assert.deepEqual(config.r2_buckets, [{ binding: 'TEX_RUNTIME', bucket_name: publicBucket }]);
   const publicRuntime = '/' + path;
   const pilotRuntime = publicRuntime.replace('/latex/', '/latex-pilot/');
-  assert.deepEqual(config.assets.run_worker_first, [publicRuntime, pilotRuntime, '/', '/*.html', '/latex/', '/_activity/start', '/media/paper.mp4', '/api/feedback']);
+  const homes = webLocales.map(({ id }) => toolHref(null, id).slice(1));
+  assert.deepEqual(config.assets.run_worker_first, [publicRuntime, pilotRuntime, ...homes, '/_activity/start', '/media/paper.mp4', '/api/feedback']);
+  for (const route of ['/*.html', '/latex/']) {
+    assert.ok((await read('_headers')).includes(route + '\n  Cache-Control: public, max-age=0, must-revalidate\n'));
+  }
   assert.deepEqual(config.d1_databases, [{ binding: 'FEEDBACK_DB', database_name: 'fellowera-feedback', database_id: feedbackDatabase }]);
   assert.deepEqual(config.triggers.crons, ['11 * * * *']);
   assert.deepEqual(config.ratelimits.slice(1).map(rule => rule.name), ['FEEDBACK_RATE_LIMIT', 'FEEDBACK_BURST_LIMIT']);

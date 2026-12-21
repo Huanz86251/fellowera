@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ChartLine, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Presentation, Table2, Workflow } from 'lucide-react';
 import { Button, Dialog, IconButton, Loader, number, sizeLabel, useFocusRequest } from '../shared/ui.jsx';
@@ -92,7 +93,7 @@ export function WorksheetDialog({ asset, item, refresh, source, close, apply, bu
       flow ? t('从工作表生成流程图', 'Build flowchart from worksheet') : chart ? t('从工作表绘图', 'Plot worksheet data') :
       slides ? t('工作表转幻灯片', 'Worksheet to slides') : item ? t('选择显示区域', 'Choose a worksheet window') : t('导入工作表', 'Import worksheets')}
     dismiss={slides ? backFromSlides : close} description={asset ? `${asset.name} · ${sizeLabel(asset.blob.size, locale)}` : undefined}>
-    {mode !== 'table' && !page && (error ? <p className="error-text" role="alert">{error}</p> : <Loader>{t('正在读取工作表…', 'Reading the worksheet…')}</Loader>)}
+    {mode !== 'table' && !page && (error ? <p className="error-text" role="alert"><FailureMessage failure={error} /></p> : <Loader>{t('正在读取工作表…', 'Reading the worksheet…')}</Loader>)}
     {flow && page && <SheetWorkflow page={page} client={client.current} index={index} sheet={sheets[index]} available={available} refresh={refresh}
       onBack={() => { setMode('table'); focusBuild(); }} onInsert={build} />}
     {chart && page && <SheetPlot key={index} page={page} client={client.current} index={index} sheet={sheets[index]}
@@ -129,7 +130,7 @@ export function WorksheetDialog({ asset, item, refresh, source, close, apply, bu
               onClick={() => setPosition({ row, column: column + tableWindow.columns })} />
           </form>
           {page ? <>
-            <p className="diagram-sheet-size" role="status">{t(`${number(page.totalRows)} 行 × ${number(page.totalColumns)} 列`, `${number(page.totalRows)} rows × ${number(page.totalColumns)} columns`)}
+            <p className="diagram-sheet-size" role="status">{t('{rows} 行 × {columns} 列', '{rows} rows × {columns} columns', { rows: number(page.totalRows), columns: number(page.totalColumns) })}
               {large && t(' · 画布显示当前窗口，原表完整保留', ' · The canvas shows this window. The workbook is kept in full.')}</p>
             <div className="diagram-sheet-preview" tabIndex={0}>
               <table><thead><tr><th scope="col">#</th>{page.cells[0].map((_, c) => <th key={c} scope="col">{columnName(column + c)}</th>)}</tr></thead>
@@ -139,7 +140,7 @@ export function WorksheetDialog({ asset, item, refresh, source, close, apply, bu
           </> : !error && <Loader>{t('正在加载当前窗口…', 'Loading this window…')}</Loader>}
         </div>
       </div>}
-      {error && <p className="error-text" role="alert">{error}</p>}
+      {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
       {tooMany && <p className="error-text">{t('这张画布的剩余位置不足。可以选择较少的工作表或在新图里导入。', 'Choose fewer sheets for this canvas, or import the rest into a new drawing.')}</p>}
       <div className="dialog-actions">
         {item && asset && <Button icon={ArrowDownToLine} onClick={() => download(asset)}>{t('下载源文件', 'Download source file')}</Button>}
@@ -154,7 +155,7 @@ export function WorksheetDialog({ asset, item, refresh, source, close, apply, bu
           disabled={!page?.totalRows || !page.totalColumns || inserting}>{t('转成幻灯片', 'Turn into slides')}</Button>}
         <Button onClick={close}>{t('关闭', 'Close')}</Button>
         {!refresh && <Button icon={Table2} variant="primary" disabled={inserting || !page || (!item && (!marked.size || tooMany))} onClick={insert}>
-          {inserting ? t('正在放入…', 'Inserting…') : item ? t('应用到画布', 'Apply to canvas') : t(`放入画布 · ${marked.size} 张`, marked.size === 1 ? 'Insert 1 sheet' : `Insert ${marked.size} sheets`)}</Button>}
+          {inserting ? t('正在放入…', 'Inserting…') : item ? t('应用到画布', 'Apply to canvas') : t('放入画布 · {count} 张', 'Insert {count} sheets', { count: marked.size }, 'Insert {count} sheet')}</Button>}
       </div>
     </>}
   </Dialog>;

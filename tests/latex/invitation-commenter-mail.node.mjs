@@ -25,7 +25,8 @@ test('renders a named Commenter invitation in every supported mail locale', () =
     const role = inline[id] ?? workspaceAccountMessages(id).Commenter;
     assert.ok(role, id);
     assert.ok(subject.includes(context.projectTitle), id);
-    assert.ok(fromName.includes(context.inviterName), id);
+    assert.equal(fromName, undefined, id);
+    assert.ok(!subject.includes(context.inviterName), id);
     assert.ok(text.includes('\n' + role + '\n\n'), id);
     assert.ok(html.includes(`<dd><bdi>${role}</bdi></dd>`), id);
     const permission = /<\/dl><p>([^<]+)<\/p>/u.exec(html)?.[1];

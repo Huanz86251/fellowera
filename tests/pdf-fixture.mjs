@@ -662,3 +662,35 @@ export async function bookmarkedPdf({ count = 0, pageCount = 8 } = {}) {
   document.catalog.set(name('Outlines'), rootRef);
   return document.save();
 }
+
+// Synthetic duplicate across page text, UTF-16 strings, a URI slug, a note
+// and two representations of a form answer. The safe field must survive.
+export async function redactionPrivacyPdf({ body = true, author = false } = {}) {
+  const pdf = await PDFDocument.create();
+  const { context } = pdf;
+  const name = PDFName.of;
+  const secret = 'Quorvane Telbisk';
+  const page = pdf.addPage([565, 750]);
+  page.drawText('Public statement', { x: 45, y: 700, size: 15 });
+  if (body) {
+    page.drawText(secret, { x: 48, y: 645, size: 14 });
+    pdf.addPage([565, 750]).drawText(secret, { x: 51, y: 665, size: 12 });
+  }
+  if (author) pdf.setAuthor(secret);
+  const register = (entry) => context.register(context.obj(entry));
+  const outlines = register({ Type: 'Outlines', Count: 1 });
+  const heading = register({ Title: PDFHexString.fromText('Signed by ' + secret), Parent: outlines, Dest: [page.ref, name('Fit')] });
+  for (const key of ['First', 'Last']) context.lookup(outlines).set(name(key), heading);
+  pdf.catalog.set(name('Outlines'), outlines);
+  page.node.addAnnot(register({ Type: 'Annot', Subtype: 'Link', Rect: [30, 500, 193, 530],
+    A: { S: 'URI', URI: PDFString.of('https://example.org/profiles/quorvane-tel%62isk') } }));
+  page.node.addAnnot(register({ Type: 'Annot', Subtype: 'Text', Rect: [345, 300, 366, 323],
+    Contents: PDFHexString.fromText('Call ' + secret), T: PDFString.of('Reviewer') }));
+  const form = pdf.getForm();
+  for (const [fieldName, value, y] of [['witness', secret, 375], ['reference', 'Public record', 283]]) {
+    const field = form.createTextField(fieldName);
+    field.setText(value);
+    field.addToPage(page, { x: 36, y, width: 215, height: 26 });
+  }
+  return pdf.save();
+}

@@ -82,7 +82,7 @@ test('keeps the open document when the drawing tools fail to start', async ({ pa
   }
   const [drawing] = await Promise.all([context.waitForEvent('page'),
     notice.getByRole('link', { name: 'Open in a new tab', exact: true }).click()]);
-  await expect(drawing).toHaveURL(new URL('./?tool=diagram&view=projects', baseURL).href);
+  await expect(drawing).toHaveURL(new URL('./diagram-editor-en.html?tool=diagram&view=projects', baseURL).href);
   await expect(button(drawing, 'Open drawing file')).toBeVisible();
   await expect(original).toBeVisible();
   const [saved] = await Promise.all([page.waitForEvent('download'), button(page, 'Download copy').click()]);

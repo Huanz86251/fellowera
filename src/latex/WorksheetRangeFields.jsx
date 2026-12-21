@@ -141,8 +141,9 @@ export function WorksheetRangeFields({ state, sheetRef, rangeRef }) {
     load: t('工作簿工具尚未缓存或加载失败。联网后可以重试。', 'Workbook tools could not load. Reconnect and retry.'),
     format: t('请选择 .xlsx、.csv 或 .tsv 文件。', 'Choose an .xlsx, .csv or .tsv file.'),
     convert: t('请先在 Excel 中将此文件另存为 .xlsx。', 'Save this workbook as .xlsx in Excel first.'),
-    range: t('请输入工作表内的范围，例如 A1:D10。最多 ' + state.rowLimit + ' 行、' + state.columnLimit + ' 列。',
-      'Enter a range inside the worksheet, such as A1:D10. Choose up to ' + state.rowLimit + ' rows and ' + state.columnLimit + ' columns.'),
+    range: t('请输入工作表内的范围，例如 A1:D10。最多 {rows} 行、{columns} 列。',
+      'Enter a range inside the worksheet, such as A1:D10. Choose up to {rows} rows and {columns} columns.',
+      { rows: state.rowLimit, columns: state.columnLimit }),
   };
   const error = messages[state.issue] ?? (canRetry
     ? t('工作簿读取中断。可以重试或换一个文件。', 'The workbook could not be read. Retry or choose another file.')

@@ -62,7 +62,7 @@ export function FormulaDraftNavigation({ remaining, move }) {
   const keepFocus = (event) => event.preventDefault();
   return <div className="latex-math-slots latex-formula-blanks" role="group" aria-label={t('公式空位', 'Formula blanks')}>
     <Button icon={ChevronLeft} aria-label={previous} title={previous} onPointerDown={keepFocus} onClick={() => move(-1)} />
-    <small role="status">{t(remaining + ' 个空位', remaining === 1 ? '1 blank' : remaining + ' blanks')}</small>
+    <small role="status">{t('{count} 个空位', '{count} blanks', { count: remaining }, '{count} blank')}</small>
     <Button icon={ChevronRight} aria-label={next} title={next} onPointerDown={keepFocus} onClick={() => move(1)} />
   </div>;
 }

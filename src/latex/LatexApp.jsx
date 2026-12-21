@@ -1,3 +1,5 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
+import learnLabels from '../app/learn-labels.json' with { type: 'json' };
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { mcpGuideLabel, mcpGuidePath, privacyPolicyLabel, privacyPolicyPath, publicInfoLabels } from '../app/privacy-policy.js';
 import { WorkspaceAccount } from '../app/WorkspaceAccount.jsx';
@@ -21,13 +23,13 @@ import { accountRoomBinding, accountRoomMatchesSession, accountRoomPausedDraft, 
 import { useDraftState } from './DraftSaveNotice.jsx';
 import { RoomRejoinNotice } from './RoomRejoinNotice.jsx';
 import PausedCollaboration from './PausedCollaboration.jsx';
-import { formatProjectEncodingError, localFiles, openProjectArchive, openProjectFolder, projectFolderDrop } from './archive.js';
+import { formatProjectEncodingError, localFiles, openProjectFolder, projectFolderDrop } from './archive.js';
+import { importArchive } from './importArchive.js';
 import { checkRoomDestination, readInvite } from './collaboration.js';
 import { accountProjectsEnabled, assignLegacyAccountDraftOwner, createSession, forgetProject, lastProject, liveRoomsEnabled,
-  projects, projectTemplate, readProjectAccountRoom, rememberedRoom, rememberProject, watchProjectCatalog } from './library.js';
+  localProjectModified, projects, projectTemplate, readProjectAccountRoom, rememberedRoom, rememberProject, watchProjectCatalog } from './library.js';
 import { blueHourTitle } from './sample.js';
 import { projectMaps, sameTypesetting, snapshot } from './project.js';
-import { cacheArchivedPublicFonts } from './publicFont.js';
 import { importedMainChoice, importedProjectEngine } from './projectImport.js';
 import { accountQuotaMessage } from './accountStorageQuota.js';
 import { ProjectImportDialog } from './ProjectImportDialog.jsx';
@@ -190,17 +192,18 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
   const [wordLaunch, setWordLaunch] = useState(null);
   const [, update] = useState(0);
   const requestedDraftStorage = useRef(false);
+  const [retained, setRetained] = useState();
   function retainLocalDrafts() {
     if (requestedDraftStorage.current || typeof navigator.storage?.persist !== 'function') return;
     requestedDraftStorage.current = true;
-    navigator.storage.persist().catch(() => {});
+    navigator.storage.persist().then(setRetained).catch(() => {});
   }
   const importer = useRef(null);
   const zipOptionsPicker = useRef(null);
   const zipFileNameOptions = useRef(false);
   const overleafPicker = useRef(null);
   const folderPicker = useRef(null);
-  const folderRead = useRef(null);
+  const importRead = useRef(null);
   const shareDraft = useRef(null);
   const request = useRef(0);
   const reloadDraft = useRef(null);
@@ -541,7 +544,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
     } catch (error) {
       if (revision !== request.current || signal?.aborted) return false;
       if (onFailure) onFailure(error);
-      else if (session) report(error.message, true);
+      else if (session) report(<FailureMessage failure={error} />, true);
       else setFailure(error.message);
       return false;
     }
@@ -557,6 +560,35 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
   useLayoutEffect(() => {
     if (catalog === 'projects') return cancelLocalDraftOpen;
   }, [catalog, cancelLocalDraftOpen]);
+
+  const canDeleteCurrent = visibleSession?.persistent && !accountRoom && !openRoom && !pausedReload &&
+    !privateRoomDraft(activeDraft) && visibleSession.draft?.snapshot() === 'saved';
+  async function removeLocalDrafts(ids) {
+    if (projectListNotice) report(null);
+    const current = visibleSession?.id;
+    try {
+      if (ids.includes(current)) {
+        // Move to a working editor before deleting anything. A failed switch,
+        // pending edits or a lost account grant must preserve the draft.
+        if (!canDeleteCurrent || !canOpenDraft(current)) return;
+        requireSavedAccountDraft();
+        const next = visibleDrafts.filter(item => !ids.includes(item.id) && !privateRoomDraft(item))
+          .sort((a, b) => (localProjectModified(b.id)?.getTime() ?? 0) - (localProjectModified(a.id)?.getTime() ?? 0))[0];
+        const switched = next ? await open(next.id, undefined, null,
+          error => report(<FailureMessage failure={error} />, true, 'project-list-open'), AbortSignal.timeout(15_000),
+          { waitForLocalStorage: true }) : await open(undefined, projectTemplate('blank'));
+        if (!switched) return;
+      }
+      for (const id of ids) {
+        if (canOpenDraft(id)) {
+          await forgetProject(id);
+          if (id === current) clearOrdinaryRoomResume(id);
+        }
+      }
+    } catch (error) {
+      report(<FailureMessage failure={error} />, true, 'project-list-open');
+    } finally { update(count => count + 1); }
+  }
 
   function dismissProjectList() {
     cancelLocalDraftOpen();
@@ -608,7 +640,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
         signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
       });
       if (!response.ok) throw new Error('Lesson ZIP unavailable.');
-      const { files, main } = await openProjectArchive(new File([await response.blob()], slug + '.zip'));
+      const { files, main } = await importArchive(new File([await response.blob()], slug + '.zip'));
       if (main !== 'main.tex') throw new Error('Missing lesson source.');
       if (signal.aborted || revision !== request.current) return;
       const name = slug === 'figures-tables' ? 'Figures and Tables' : slug === 'ai-review' ? 'AI Review'
@@ -816,7 +848,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
       initialRestore.current?.abort();
       roomReload.current?.abort();
       ++request.current;
-      folderRead.current?.abort();
+      importRead.current?.abort();
     };
   }, []);
 
@@ -1152,6 +1184,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
   }, [session]);
   useEffect(() => {
     if (catalog !== 'projects' && catalog !== 'templates') return;
+    if (catalog === 'projects' && visibleDrafts.length) retainLocalDrafts();
     const refresh = () => update((count) => count + 1);
     const stopWatching = watchProjectCatalog(refresh);
     const draft = session?.draft;
@@ -1209,7 +1242,10 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
       let data;
       let choice;
       if (zip) {
-        const archive = await openProjectArchive(file, { includeChoice: true, restorePublicFonts: true, onPublicFontAssets: cacheArchivedPublicFonts,
+        const controller = new AbortController();
+        importRead.current = controller;
+        const archive = await importArchive(file, { includeChoice: true, restorePublicFonts: true,
+          signal: launchSignal ? AbortSignal.any([launchSignal, controller.signal]) : controller.signal,
           onProgress: (progress) => { if (latest()) setOpeningProject(progress); },
         });
         if (!latest()) return;
@@ -1236,7 +1272,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
       else setProjectImport({ revision, kind: 'project', plan: { ...data, choice } });
     } catch (error) {
       if (latest()) {
-        if (zip && (fromOverleaf || inspectZip || reviewFileNames || error.alternateFilenameEncoding || error.code === 'project-bibtex-encoding')) {
+        if (zip && (fromOverleaf || inspectZip || reviewFileNames || error.alternateFilenameEncoding || error.code === 'project-bibtex-encoding' || error.code === 'zip-no-source')) {
           setProjectImport({ revision, kind: 'zip', file, failure: error, fromOverleaf, reviewFileNames,
             alternateFilenameEncoding: error.alternateFilenameEncoding,
             failureText: projectArchiveMessages.has(error.message) ? t(projectArchiveMessages.get(error.message), error.message) : undefined });
@@ -1267,8 +1303,10 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
     const intake = { revision, kind: 'zip', file, encoding, bibtexEncoding, reviewFileNames, fromOverleaf };
     setProjectImport({ ...intake, progress: { phase: 'scan' } });
     try {
-      const plan = await openProjectArchive(file, { includeChoice: true, filenameEncoding: encoding || undefined, bibtexEncoding,
-        restorePublicFonts: true, onPublicFontAssets: cacheArchivedPublicFonts,
+      const controller = new AbortController();
+      importRead.current = controller;
+      const plan = await importArchive(file, { includeChoice: true, filenameEncoding: encoding || undefined, bibtexEncoding,
+        restorePublicFonts: true, signal: controller.signal,
         onProgress: (progress) => { if (latest()) setProjectImport({ ...intake, progress }); },
       });
       if (latest()) setProjectImport({ ...intake, plan: fromOverleaf ? overleafArchivePlan(plan) : plan });
@@ -1279,8 +1317,8 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
 
   function dismissImport() {
     ++importRequest.current;
-    folderRead.current?.abort();
-    folderRead.current = null;
+    importRead.current?.abort();
+    importRead.current = null;
     setProjectImport(null);
     setOpeningProject(null);
   }
@@ -1289,10 +1327,10 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
     cancelLocalDraftOpen();
     dismissImport();
     const controller = new AbortController();
-    folderRead.current = controller;
+    importRead.current = controller;
     const revision = importRequest.current;
     const projectRequest = request.current;
-    const latest = () => folderRead.current === controller && revision === importRequest.current && projectRequest === request.current;
+    const latest = () => importRead.current === controller && revision === importRequest.current && projectRequest === request.current;
     setProjectImport({ revision, kind: 'folder' });
     try {
       const plan = await openProjectFolder(input, controller.signal, { bibtexEncoding });
@@ -1399,7 +1437,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
       <button type="button" className="latex-link-button" aria-haspopup="dialog" onClick={() => setCatalog('assistant-review')}>{assistantReviewCopy(locale).review}</button>
       <button type="button" className="latex-link-button" aria-haspopup="dialog" onClick={() => setCatalog('room-account')}>{t('实时协作', 'Live collaboration')}</button>
     </>}
-    {entryCopy && localeId === 'en' && <a href="../learn/latex/">Learn LaTeX</a>}
+    {entryCopy && <a href="../learn/latex/" hrefLang="en">{learnLabels[localeId]}</a>}
     {entryCopy && <a href={'../' + mcpGuidePath} lang="en" hrefLang="en">{mcpGuideLabel(localeId)}</a>}
     {entryCopy && <a href={'../' + privacyPolicyPath} hrefLang="en">{privacyPolicyLabel(localeId)}</a>}
     {entryCopy && publicInfoLabels(localeId).map(({ path, label }) =>
@@ -1519,9 +1557,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
       openAccountProjects={accountProjectsEnabled ? () => setCatalog('account') : undefined}
       openSharedProject={openSharedProject}
       publicAccountLink={publicAccountLink}
-      remove={(id) => {
-        if (canOpenDraft(id)) void forgetProject(id).then(() => update((count) => count + 1)).catch((error) => report(error.message, true));
-      }} />}
+      canDeleteCurrent={canDeleteCurrent} retained={retained} remove={removeLocalDrafts} />}
     {loadAccountProjects && catalog === 'account-invitation' && <AccountCatalog key={projectInvitation.opening ?? 0} invitation={projectInvitation}
       onJoined={(receipt, checkpointOwner) => finishProjectInvitation({ ...receipt, checkpointOwner })}
       checkProjects={() => finishProjectInvitation(null, { openProjects: true })}

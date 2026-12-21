@@ -3422,3 +3422,55 @@ test('projects the same calendar times from both Excel epochs, legacy workbooks 
   assert.equal(worksheetDate({ type: 'n', raw: 45293 }, 31), Date.parse('2024-01-02T00:00:00Z'));
   assert.equal(worksheetDate({ type: 'n', raw: 0 }, 14, true), Date.parse('1904-01-01T00:00:00Z'));
 });
+
+test('uses local Excel code pages consistently for grid, worksheet previews and explicit UTF-8 copies', async () => {
+  const fixtures = [
+    ['ja', 'shift_jis', '山田太郎', 'jlKTY5G+mFk='],
+    ['ko-KR', 'euc-kr', '홍길동', 'yKux5rW/'],
+    ['zh-Hant', 'big5', '職員編號', 'wr6t+71zuLk='],
+    ['zh-TW', 'big5', '職員編號', 'wr6t+71zuLk='],
+    ['ru', 'windows-1251', 'Иванов', 'yOLg7e7i'],
+    ['th', 'windows-874', 'สมชาย', 'ysGq0sI='],
+    ['tr', 'windows-1254', 'İstanbul', '3XN0YW5idWw='],
+    ['zh-CN', 'gb18030', '仓库', 'sta/4g=='],
+    ['en', 'windows-1252', 'München', 'TfxuY2hlbg=='],
+    ['ar', 'windows-1256', 'السلام', 'x+HT4cfj'],
+    ['he', 'windows-1255', 'שלום', '+ezl7Q=='],
+    ['pl', 'windows-1250', 'Łódź', 'o/Nknw=='],
+    ['el', 'windows-1253', 'Αθήνα', 'weje7eE='],
+    ['uk', 'windows-1251', 'Київ', 'yui/4g=='],
+    ['lt', 'windows-1257', 'Vilnių', 'Vmlsbmn4'],
+    ['vi', 'windows-1258', 'Đà', '0OA='],
+  ];
+  for (const [locale, encoding, name, base64] of fixtures) {
+    for (const [suffix, separator] of [['csv', ','], ['tsv', '\t']]) {
+      const prefix = 'id' + separator + 'name\r\n0001' + separator;
+      const file = named(Buffer.concat([Buffer.from(prefix), Buffer.from(base64, 'base64')]), 'members.' + suffix);
+      const languages = [locale, 'en-US'];
+      const { book, info } = await Workbook.open(file, undefined, languages);
+      assert.equal(info.textEncoding, encoding, locale);
+      assert.equal(book.value({ row: 1, col: 1 }).text, name);
+      assert.ok(info.encodingExamples[encoding].includes(name));
+      assert.equal(await book.save(), file);
+      const { blob } = await book.utf8Copy({ encoding });
+      assert.equal(await blob.text(), prefix + name);
+      const preview = await openSheetPreview(file, languages);
+      const page = await preview.previewWindow(0, { row: 1, column: 0, rows: 1, columns: 2 });
+      assert.deepEqual(page.cells, [['0001', name]]);
+    }
+  }
+});
+
+test('legacy encoding previews include late non-ASCII fields and manual choices without overriding valid Unicode', async () => {
+  const prefix = 'id,name\n' + '1,North\n'.repeat(1000) + '2,';
+  const file = named(Buffer.concat([Buffer.from(prefix), Buffer.from('u7PFxMLAz7o=', 'base64')]), 'members.csv');
+  const { book, info } = await Workbook.open(file, undefined, ['en']);
+  assert.ok(info.encodingExamples['euc-jp'].includes('山田太郎'));
+  assert.equal(await (await book.utf8Copy({ encoding: 'euc-jp' })).blob.text(), prefix + '山田太郎');
+  for (const bom of ['', '\uFEFF']) {
+    const csv = named(Buffer.from(bom + prefix + '山田太郎'), 'names.csv');
+    const opened = await Workbook.open(csv, undefined, ['ja', 'zh-TW']);
+    assert.equal(opened.info.textEncoding, 'utf-8');
+    assert.equal(opened.book.value({ row: 1001, col: 1 }).text, '山田太郎');
+  }
+});

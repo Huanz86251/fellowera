@@ -59,7 +59,7 @@ export function MatrixPlacement({ issue, intake, choose, adjust }) {
     </p>
     {Boolean(fences.length) && <div className="latex-matrix-fence-list" id={id + '-delimiters'}>
       {fences.map((fence, index) => <code key={index}>{fence}</code>)}
-      {Boolean(issue.moreFences) && <span>{t('另有 ' + issue.moreFences + ' 组', '+' + issue.moreFences + ' more')}</span>}
+      {Boolean(issue.moreFences) && <span>{t('另有 {count} 组', '+{count} more', { count: issue.moreFences })}</span>}
     </div>}
     {issue.options?.map(({ kind, target }) => <div className="latex-matrix-placement-choice" key={kind}>
       <code id={id + kind} tabIndex={target.text.length > 160 ? 0 : undefined}>

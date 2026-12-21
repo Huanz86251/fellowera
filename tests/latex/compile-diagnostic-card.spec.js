@@ -260,6 +260,13 @@ test('opens the package catalog from a real missing style diagnostic', async ({ 
   const panel = page.getByRole('region', { name: 'Compile diagnostics', exact: true });
   const link = panel.getByRole('link', { name: 'Look up package' });
   await expect(link).toBeVisible({ timeout: 85_000 });
+  await expect(button(panel, 'main.tex:2').first()).toBeVisible();
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 375, height: 750 });
+  const actions = panel.locator('.latex-diagnostic-tools .latex-link-button:visible');
+  await expect(actions.first()).toBeVisible();
+  expect(await actions.evaluateAll(links => Math.min(...links.map(link => link.getBoundingClientRect().height)))).toBeGreaterThanOrEqual(44);
+  if (viewport) await page.setViewportSize(viewport);
   const [catalog] = await Promise.all([page.waitForEvent('popup'), link.click()]);
   await expect(catalog).toHaveURL(new URL('latex-package-compatibility.html#package=' + missing, baseURL).href);
   await expect(catalog.getByRole('searchbox')).toHaveValue(missing);
@@ -752,3 +759,26 @@ for (const child of [true, false]) {
     await expect(page.locator('.latex-preview .latex-paper[data-rendered=true] .textLayer')).toContainText('Discussion', { timeout: 65000 });
   });
 }
+
+test('populates contents and caption lists in one Compile, including entries from a chapter without labels', async ({ page, baseURL }) => {
+  await open(page, baseURL, {
+    'main.tex': String.raw`\documentclass{article}
+\begin{document}
+\tableofcontents
+\listoffigures
+\listoftables
+\clearpage
+\input{chapter}
+\end{document}`,
+    'chapter.tex': String.raw`\section{Alpha}
+\begin{figure}[h]\caption{First illustration}\end{figure}
+\section{Gamma}
+\begin{table}[h]\caption{Sample data}\end{table}`,
+  });
+  await button(page, 'Compile').click();
+  const firstPage = page.locator('.latex-preview .latex-paper[data-rendered=true] .textLayer').first();
+  await expect(firstPage).toContainText('Contents', { timeout: 90_000 });
+  for (const entry of ['Alpha', 'Gamma', 'First illustration', 'Sample data']) {
+    await expect(firstPage).toContainText(entry);
+  }
+});

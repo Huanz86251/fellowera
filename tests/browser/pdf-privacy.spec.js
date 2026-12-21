@@ -60,6 +60,12 @@ test('reviews hidden content before sharing, compares page images and exports th
 
   await button(dialog, 'Select all').click();
   await dialog.getByRole('checkbox', { name: /^Hidden layer content and layer controls/ }).uncheck();
+  await dialog.getByRole('checkbox', { name: /^Form fields/ }).uncheck();
+  await dialog.getByRole('checkbox', { name: /^External link addresses/ }).uncheck();
+  await dialog.getByText('Checked categories · 13').click();
+  await expect(dialog.locator('.privacy-coverage')).toContainText('Bookmarks · 0');
+  await expect(dialog.locator('.privacy-coverage')).toContainText('outside cropped edges');
+  await dialog.getByText('Checked categories · 13').click();
   await button(dialog, 'Prepare reviewed copy').click();
   await expect(dialog.getByText('Checked the rewritten copy. All selected counts are zero.')).toBeVisible();
   await expect(dialog.getByRole('img', { name: 'Reviewed copy · Page 1', exact: true })).toBeVisible();

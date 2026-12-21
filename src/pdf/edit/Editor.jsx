@@ -1,3 +1,4 @@
+import { FailureMessage } from '../../shared/FailureMessage.jsx';
 import { useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, ArrowRightLeft, ArrowUpRight, BadgeCheck, Bookmark, BookOpen, CalendarPlus, ChevronDown, Copy, CopyCheck, Crop, Droplets, Eraser, FileCheck2, FileJson, FileKey2, FilePlus2, FileSpreadsheet, FileText, GitCompareArrows, Highlighter, Image, ImagePlus, Layers, Link2, ListOrdered, LockKeyhole, MessageSquare, Minimize2, Minus,
   MessagesSquare, MousePointer2, PanelLeft, PanelRight, Paperclip, Pencil, PenLine, Printer, Redo2, Replace, RotateCcw, RotateCw, Rows3, Save, ScanLine, ScanSearch, Scissors, Search, Share2, Shield, ShieldCheck, Signature, Square, SquarePen, Table2, Tag, Trash2, Undo2 } from 'lucide-react';
@@ -922,7 +923,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
           t('无法安全更新此文本框。已输入的文字仍保留在草稿中。',
             'The text box could not be updated safely. Any typed text is kept in your draft.');
         if (onFailure) onFailure(message);
-        else report(message, true);
+        else report(message === error.message ? <FailureMessage failure={error} /> : message, true);
       }
     }
     finally {
@@ -1175,17 +1176,18 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
         if (formDateIssues[issue]) {
           const format = formDateLabel(formDateRule(field));
           const [zh, en] = issue === 'date' ? ['日期', 'date'] : issue === 'time' ? ['时间', 'time'] : ['日期和时间', 'date and time'];
-          throw new Error(t(`请在「${name}」中输入有效${zh}，格式为 ${format}。`, `Enter a valid ${en} for “${name}” in ${format} format.`));
+          throw new Error(t('请在「{name}」中输入有效{type}，格式为 {format}。', 'Enter a valid {type} for “{name}” in {format} format.', { name, format, type: t(zh, en) }));
         }
-        if (issue === 'number') throw new Error(t(`请在「${name}」中输入有效的数字。`, `Enter a valid number for “${name}”.`));
+        if (issue === 'number') throw new Error(t('请在「{name}」中输入有效的数字。', 'Enter a valid number for “{name}”.', { name }));
         if (issue === 'range') {
           const range = formNumberRange(formNumberRule(field), t);
-          throw new Error(t(`请调整「${name}」的值。${range}。`, `Adjust the value for “${name}”. ${range}.`));
+          throw new Error(t('请调整「{name}」的值。{range}。', 'Adjust the value for “{name}”. {range}.', { name, range }));
         }
         throw new Error(issue === 'lines'
-          ? t(`「${name}」的答案里有换行。请改成单行后再保存。`, `The answer for “${name}” contains a line break. Use one line before saving.`)
-          : t(`「${name}」的答案超过 ${number(formTextLimit(field))} 个字符。请缩短后再保存。`,
-            `The answer for “${name}” exceeds ${number(formTextLimit(field))} characters. Shorten it before saving.`));
+          ? t('「{name}」的答案里有换行。请改成单行后再保存。', 'The answer for “{name}” contains a line break. Use one line before saving.', { name })
+          : t('「{name}」的答案超过 {limit} 个字符。请缩短后再保存。',
+            'The answer for “{name}” exceeds {limit} characters. Shorten it before saving.',
+            { name, limit: number(formTextLimit(field)) }));
       }
       return field.kind === 'text' ? formValueDraft(field, value) : draft;
     });
@@ -1278,8 +1280,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
       }, signal, saveMode) : null;
       await finishFormChange(used, [], result, true, { resetDrafts: previous });
       closeFormReset();
-      report(t(`已重置 ${number(used.length)} 个字段，可以撤销。`,
-        `Reset ${number(used.length)} ${used.length === 1 ? 'field' : 'fields'}. Undo is available.`));
+      report(t('已重置 {count} 个字段，可以撤销。', 'Reset {count} fields. Undo is available.', { count: used.length }, 'Reset {count} field. Undo is available.'));
     }, undefined, onFailure);
   }
   function openReviewExchange(fromPanel = false) {
@@ -1301,7 +1302,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
     } : undefined;
     return write(() => task(verify), { keepFormDrafts: true, onFailure, done(result) {
       closeReviewExchange();
-      report(t('已添加 ' + number(result.count) + ' 条批注。', 'Added ' + number(result.count) + ' comments.'));
+      report(t('已添加 {count} 条批注。', 'Added {count} comments.', { count: result.count }));
     } });
   }
   function openAttachments(mode = 'list') {
@@ -1883,7 +1884,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
     if (!command) { void deleteNote(item, true); return true; }
     if (key === 'c') {
       markClipboard.current = copyMark(doc, item, signal).catch((error) => {
-        if (!signal.aborted) report(error.message, true);
+        if (!signal.aborted) report(<FailureMessage failure={error} />, true);
         return null;
       });
     } else if (key === 'x') {
@@ -2238,7 +2239,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
       try {
         const result = await scanForm({ doc, pages: numbers.map((number) => pages[number - 1]), currentForm: form.value, pdf: preview.pdf, language, signal: scanSignal,
           progress: (status) => setDetection({ phase: 'scanning', ...status }),
-          unnamed: (index) => t(`字段 ${index}`, `Field ${index}`) });
+          unnamed: (index) => t('字段 {field}', 'Field {field}', { field: index }) });
         scanSignal.throwIfAborted();
         setDetection({ phase: 'review', ...result });
         setDetectionSelection(null);
@@ -2267,7 +2268,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
       const drafts = selectedSuggestions.map(({ name, label, kind, widgets, required }) => {
         const { draft, slots } = formDraft({ ...emptyField, name, label, kind: kind === 'multiline' ? 'text' : kind, required: Boolean(required),
           textMode: kind === 'multiline' ? 'multiline' : 'single', options: kind === 'radio' ? widgets.map(({ choice }) => choice).join('\n') : '' });
-        if (names.has(draft.name)) throw new Error(t(`字段名称「${draft.name}」已被使用。`, `The field name “${draft.name}” is already in use.`));
+        if (names.has(draft.name)) throw new Error(t('字段名称「{name}」已被使用。', 'The field name “{name}” is already in use.', { name: draft.name }));
         if (kind === 'radio' && slots.length !== widgets.length) {
           throw new Error(t('请为每个单选按钮填写不同的选项名称。', 'Enter a distinct name for every radio choice.'));
         }
@@ -2277,7 +2278,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
       return editor.createFormFields(drafts);
     }, { onFailure: setFormError, done: () => {
       closeDetection();
-      report(t(`已添加 ${number(selectedSuggestions.length)} 个表单字段。`, `Added ${number(selectedSuggestions.length)} form fields.`));
+      report(t('已添加 {count} 个表单字段。', 'Added {count} form fields.', { count: selectedSuggestions.length }));
     } });
   }
   function updateField(field, patch) {
@@ -2771,8 +2772,9 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
       label: t('正在应用表格更正…', 'Applying table corrections…'), done: () => {
         clearModal();
         chooseMode('select', 'pages');
-        report(t('已更正 ' + number(count) + ' 个表格单元格，可一次撤销。',
-          'Corrected ' + number(count) + (count === 1 ? ' table cell.' : ' table cells.') + ' Undo the corrections together.'));
+        report(t('已更正 {count} 个表格单元格，可一次撤销。',
+          'Corrected {count} table cells. Undo the corrections together.',
+          { count }, 'Corrected {count} table cell. Undo the corrections together.'));
       },
     });
   }
@@ -3449,7 +3451,9 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
   function applyRunningLabels(file, priorSize, changed, previewPage, operationSignal, onFailure) {
     return applyPreparedCopy('running-labels', file, priorSize, operationSignal, {
       index: previewPage - 1, onFailure, keepReviewNote: true, label: t('正在应用页眉页脚…', 'Applying the headers and footers…'),
-      notice: t(`已更新 ${number(changed)} 页的页眉页脚。`, `Updated headers and footers on ${number(changed)} ${changed === 1 ? 'page' : 'pages'}.`),
+      notice: t('已更新 {count} 页的页眉页脚。',
+        'Updated headers and footers on {count} pages.',
+        { count: changed }, 'Updated headers and footers on {count} page.'),
     });
   }
   function applyPageLabels(file, priorSize, operationSignal, onFailure) {
@@ -3481,13 +3485,13 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
   function applyPageCrop(file, priorSize, changed, previewPage, operationSignal, onFailure, cropReview) {
     return applyPreparedCopy('page-crop', file, priorSize, operationSignal, {
       index: previewPage - 1, onFailure, cropReview, label: t('正在应用页面裁切…', 'Applying the page crops…'),
-      notice: t(`已裁切 ${number(changed)} 页。`, `Cropped ${number(changed)} ${changed === 1 ? 'page' : 'pages'}.`),
+      notice: t('已裁切 {count} 页。', 'Cropped {count} pages.', { count: changed }, 'Cropped {count} page.'),
     });
   }
   function applyWatermark(file, priorSize, changed, previewPage, operationSignal, onFailure) {
     return applyPreparedCopy('watermark', file, priorSize, operationSignal, {
       index: previewPage - 1, onFailure, label: t('正在应用水印…', 'Applying watermark changes…'),
-      notice: t(`已更新 ${number(changed)} 页的水印。`, `Updated watermarks on ${number(changed)} ${changed === 1 ? 'page' : 'pages'}.`),
+      notice: t('已更新 {count} 页的水印。', 'Updated watermarks on {count} pages.', { count: changed }, 'Updated watermarks on {count} page.'),
     });
   }
   function applyContents(output, priorSize, operationSignal, onFailure) {
@@ -3677,7 +3681,9 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
     });
     return prepareRedaction({ file: source.file, editor, marks, settings, signal: operationSignal, report: progress, prepareCopy });
   }
-  function reviewRedaction() { setDialog({ type: 'redaction-copy', marks: redactionMarks }); }
+  function reviewRedaction(extraTerms) {
+    setDialog({ type: 'redaction-copy', marks: redactionMarks, extraTerms: Array.isArray(extraTerms) ? extraTerms : [] });
+  }
   function openBatchReplace(fromPanel = false) {
     if (!allowedTools['batch-replace']) return;
     if (hasRedactionDraft) { reviewRedaction(); return; }
@@ -3758,7 +3764,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
         return result;
       } finally { signal.removeEventListener('abort', close); close(); }
     }, { done: (result) => { chooseMode('select'); report(command === 'crop' ? t('已裁剪页面。', 'Cropped the page.') :
-      t('已移除 ' + number(result.changed) + ' 处命名水印。', 'Removed ' + number(result.changed) + ' named watermarks.')); } });
+      t('已移除 {count} 处命名水印。', 'Removed {count} named watermarks.', { count: result.changed })); } });
   }
   function clearModal() { setDialog(null); setOverlay(null); }
   function addPageText() {
@@ -4203,7 +4209,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
           calculationTrigger={calculationTrigger}
           editNumberFormats={!info.encrypted && formSnapshot?.fields.some(canDesignFieldFormat) ? openFormNumberFormats : undefined}
           numberFormatTrigger={numberFormatTrigger} canPlaceDate={canPlaceDate} />)}
-        <RedactionPanel key={'redaction:' + doc.id + ':' + revision} active={menu === 'redaction'} doc={doc} pages={pages}
+        <RedactionPanel drafts={fill.drafts} loadFile={currentSourceFile} key={'redaction:' + doc.id + ':' + revision} active={menu === 'redaction'} doc={doc} pages={pages}
           marks={redactionMarks} focus={redactionFocus} busy={Boolean(busy || drafting)} drawing={mode === 'redaction-area'}
           draw={() => chooseMode(mode === 'redaction-area' ? 'select' : 'redaction-area', 'redaction')} show={showRedaction}
           update={setRedactionMarks} review={reviewRedaction} />
@@ -4236,7 +4242,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
             aria-invalid={Boolean(textIssue) || undefined} aria-describedby={textIssue ? textIssueId : undefined}
             onChange={(event) => setText({ ...text, value: event.target.value })} /></label>
           {placementFailure ? <div className="pdf-form-field" ref={placementNotice}>
-            <span id={textIssueId} role="alert" className="error-text">{placementFailure}</span>
+            <span id={textIssueId} role="alert" className="error-text"><FailureMessage failure={placementFailure} /></span>
             <Button onClick={() => { setPlacementError({ text, message: '' }); focusTextDraft(); }}>{t('关闭', 'Dismiss')}</Button>
           </div> : textIssue && <span id={textIssueId} role="status" className="error-text">{textIssue}</span>}
           {text.dateOptions && <Button disabled={Boolean(busy)} onClick={cancelDate}>{t('取消放置', 'Cancel placement')}</Button>}
@@ -4255,7 +4261,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
         </section>}
         {menu === 'table' && <section className="pdf-tool-section"><h3>{t('放置表格', 'Place the table')}</h3>
           <p>{t('点在页面上放置，或拖出区域来控制大小。', 'Click on the page or drag out an area to set the size.')}</p>
-          {tableError && <p className="error-text" role="alert">{tableError}</p>}
+          {tableError && <p className="error-text" role="alert"><FailureMessage failure={tableError} /></p>}
           <Button onClick={() => openTableDialog(asset?.spec)}>{t('返回单元格', 'Back to cells')}</Button>
           <Button onClick={() => chooseMode('select', 'pages')}>{t('取消放置', 'Cancel placement')}</Button>
         </section>}
@@ -4383,7 +4389,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
             </p>}
             <RevisionCopyAction busy={Boolean(busy)} download={() => downloadRevision('text')} />
           </>}
-          {notes.error && <p role="alert" className="error-text">{notes.error}</p>}
+          {notes.error && <p role="alert" className="error-text"><FailureMessage failure={notes.error} /></p>}
         </section>}
       </aside>
     </div>
@@ -4571,7 +4577,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
         <Button onClick={() => applyClear(dialog.box, '#000000')}>{t('清除并填黑', 'Erase and fill black')}</Button>
         <Button variant="primary" onClick={() => applyClear(dialog.box)}>{t('清除并填白', 'Erase and fill white')}</Button></div>
     </Dialog>}
-    {dialog?.type === 'redaction-copy' && <RedactionExport filename={info.name} marks={dialog.marks} pages={pages} source={{ ...source, signal }}
+    {dialog?.type === 'redaction-copy' && <RedactionExport extraTerms={dialog.extraTerms} filename={info.name} marks={dialog.marks} pages={pages} source={{ ...source, signal }}
       prepare={(settings, operationSignal, progress) => prepareRedactionExport(dialog.marks, settings, operationSignal, progress)} close={clearModal} report={report} />}
     {dialog?.type === 'leave-redaction' && <Dialog title={t('隐去标记待应用', 'Redaction marks pending')}
       description={t('此工作副本仍包含已标记为隐去的内容。', 'This working copy still contains the content marked for redaction.')}

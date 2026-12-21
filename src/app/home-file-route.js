@@ -34,3 +34,26 @@ export function homeFileRoute(files, locale) {
     return { kind: 'file', href: latexWorkbenchHref(locale) };
   }
 }
+
+// The general-purpose drop target accepts LaTeX archives, not arbitrary ZIPs.
+// Inspect the directory only. The workbench still performs full validation on
+// import, including its own file, expansion, encoding and path limits.
+export async function hasLatexSource(archive) {
+  // Keep the initial directory read bounded, with room for the 97 MiB
+  // project envelope plus bundled fonts and review notes.
+  if (archive.size > 256 * 1024 * 1024) throw new RangeError('ZIP too large');
+  const { BlobReader, ZipReader } = await import('@zip.js/zip.js');
+  const reader = new ZipReader(new BlobReader(archive));
+  try {
+    let entries = 0;
+    for await (const entry of reader.getEntriesGenerator()) {
+      // A project can have 384 files plus its directories and supporting files.
+      if (++entries > 1024) throw new RangeError('Too many ZIP entries');
+      if (!entry.directory && !/(?:^|\/)(?:__MACOSX\/|\._)/iu.test(entry.filename) &&
+          /\.tex$/iu.test(entry.filename)) return true;
+    }
+    return false;
+  } finally {
+    await reader.close();
+  }
+}

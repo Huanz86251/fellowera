@@ -6,7 +6,7 @@ import { normalizeDigits } from './locale-number.js';
 import { boundPanelWidth, createPanelResizeFrame, panelWidthForKey } from './panelResize.js';
 import { formatWaitDuration, remainingWait, sampleWait, waitFraction } from './wait-progress.js';
 
-export const number = (value) => new Intl.NumberFormat('en-US').format(value);
+export { documentNumber as number } from './translator.js';
 export { sizeLabel } from './file-size.js';
 
 export const formatName = (mode) => ({ json: 'JSON', lines: 'JSONL', pdf: 'PDF', workbook: 'Excel' })[mode];

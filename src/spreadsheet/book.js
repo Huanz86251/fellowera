@@ -8,6 +8,7 @@ import { address, cellText, columnName, containsCell, editedCell, isoDateCell, k
   pastedWorkbookCell, readRange, spot, stringCell, worksheetCellTextIssue, worksheetCellTextLimit, worksheetCellType, worksheetDecimal, worksheetWindowColumns } from './cells.js';
 import { emptyFormulaCache, emptyLiteralString, ExcelBook, lockedRegion, makeExcel, missingFormulaCache } from './ooxml.js';
 import { readCalendarText, worksheetCalendar } from './calendar.js';
+import { encodingSample } from './legacy-encoding.js';
 import { workbookFileFormat, workbookInputBytes as maxInput, worksheetCsvSampleBytes,
   worksheetCsvLayout, worksheetDelimitedEncoding, worksheetPdfLimits, worksheetSourceEncodings } from './format.js';
 import { worksheetIssue } from './diagnostics.js';
@@ -263,10 +264,10 @@ function* cleanRows(rows, { omitEmpty, distinct, keepHeader }, { serialize, head
 }
 
 function encodingExamples(bytes) {
-  const sample = bytes.subarray(0, 4096);
+  const sample = encodingSample(bytes);
   const examples = {};
   for (const encoding of Object.keys(worksheetSourceEncodings)) {
-    const text = new TextDecoder(encoding).decode(sample, { stream: sample.length < bytes.length });
+    const text = new TextDecoder(encoding).decode(sample, { stream: sample.byteOffset + sample.length < bytes.byteOffset + bytes.length });
     const line = text.split(/[\r\n]/u).find(row => /[^\x00-\x7f]/u.test(row));
     if (!line) continue;
     const letters = Array.from(line);
@@ -277,9 +278,9 @@ function encodingExamples(bytes) {
   return examples;
 }
 
-function decodeDelimited(buffer, format) {
+function decodeDelimited(buffer, format, languages) {
   const bytes = new Uint8Array(buffer);
-  const { encoding: primary, writeBom, fallback = [] } = worksheetDelimitedEncoding(bytes, format, bytes.byteLength);
+  const { encoding: primary, writeBom, fallback = [] } = worksheetDelimitedEncoding(bytes, format, bytes.byteLength, languages);
   for (const encoding of [primary, ...fallback]) {
     let text;
     try { text = new TextDecoder(encoding, { fatal: true }).decode(bytes); }
@@ -332,7 +333,7 @@ function readTextSheet(text, separator, progress) {
 }
 
 export class Workbook {
-  static async open(file, progress) {
+  static async open(file, progress, languages) {
     const format = await workbookFileFormat(file);
     if (file.size > maxInput) throw worksheetIssue('workbook-size', 'Choose a workbook or delimited file up to 96 MiB.');
     if (format === 'xls') throw worksheetIssue('workbook-legacy', 'Save this file as .xlsx in Excel first. FellowEra opens .xlsx, .csv and .tsv files.');
@@ -345,7 +346,7 @@ export class Workbook {
     else {
       const bytes = await readBlobBytes(file, progress && ((read, total) => progress({ phase: 'delimited-read', read, total })));
       progress?.({ phase: 'delimited-decode' });
-      const { text, encoding, writeBom, examples } = decodeDelimited(bytes, format);
+      const { text, encoding, writeBom, examples } = decodeDelimited(bytes, format, languages);
       const layout = format === 'tsv' ? { separator: '\t', contentOffset: 0 } : worksheetCsvLayout(bytes, encoding, file.size, text);
       const { contentOffset } = layout;
       separator = layout.separator;
@@ -903,7 +904,7 @@ export class Workbook {
     if (overCellBudget && !sparseDelimited) throw new Error('Choose a smaller range or filter to export up to 2.5 million cells.');
     const exportSizeMessage = 'The export exceeds 160 MiB. Choose fewer rows or columns.';
     // The UTF-8 BOM, delimiters and CRLF alone may exceed the export budget.
-    if (sparseDelimited && count * (width + 1) + 3 > maxExport) throw new Error(exportSizeMessage);
+    if (sparseDelimited && count * (width + 1) + 3 > maxExport) throw worksheetIssue('sheet-export-size', exportSizeMessage);
     const indices = sparseDelimited ? [] : viewRows ?? Array.from({ length: count }, (_, i) => area.top + i);
     const wantsLabels = header && (format === 'json' || format === 'jsonl');
     const selectedHeaderScope = wantsLabels || format === 'xlsx' && columnTypes ? scope : undefined;
@@ -987,7 +988,7 @@ export class Workbook {
       if (openInReader && format === 'json' && bytes > limits.jsonBytes) {
         throw worksheetIssue('sheet-json-open-size', 'This JSON copy exceeds the reader opening limit.', { limit: limits.jsonBytes });
       }
-      if (bytes > maxExport) throw new Error(exportSizeMessage);
+      if (bytes > maxExport) throw worksheetIssue('sheet-export-size', exportSizeMessage);
       parts.push(part);
       chunk = '';
     };
@@ -1043,7 +1044,7 @@ export class Workbook {
     const { encoding, writeBom } = this.textSheet;
     const bytesPerUnit = utf16Encoding(encoding) ? 2 : 1;
     // Delimiters and CRLF must fit before any row or buffer is assembled.
-    if (total * (width + 1) * bytesPerUnit > maxExport) throw new Error('The exported copy exceeds 160 MiB.');
+    if (total * (width + 1) * bytesPerUnit > maxExport) throw worksheetIssue('sheet-export-size', 'The exported copy exceeds 160 MiB.');
     const bom = new Blob([encodeDelimitedChunk('\uFEFF', encoding)]);
     const chunks = writeBom ? [bom] : [];
     let buffer = this.textSheet.preamble ?? '';
@@ -1051,7 +1052,7 @@ export class Workbook {
     const emit = () => {
       const part = new Blob([encodeDelimitedChunk(buffer, encoding)]);
       bytes += part.size;
-      if (bytes > maxExport) throw new Error('The exported copy exceeds 160 MiB.');
+      if (bytes > maxExport) throw worksheetIssue('sheet-export-size', 'The exported copy exceeds 160 MiB.');
       chunks.push(part);
       buffer = '';
     };
@@ -1070,7 +1071,7 @@ export class Workbook {
     if (writeBom) return copy;
     const prefix = new Uint8Array(await copy.slice(0, worksheetCsvSampleBytes).arrayBuffer());
     if (bomlessTsvEncoding(prefix, copy.size) === encoding) return copy;
-    if (copy.size + bom.size > maxExport) throw new Error('The exported copy exceeds 160 MiB.');
+    if (copy.size + bom.size > maxExport) throw worksheetIssue('sheet-export-size', 'The exported copy exceeds 160 MiB.');
     return new Blob([bom, copy], { type: copy.type });
   }
 }

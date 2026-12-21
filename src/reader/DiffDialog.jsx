@@ -3,7 +3,7 @@ import { FileJson, GitCompareArrows } from 'lucide-react';
 import { limits, pathLabel } from '../data/json.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, Empty, Loader, useFocusRequest } from '../shared/ui.jsx';
-import { DuplicateKeyDetails } from './ReaderFeedback.jsx';
+import { DuplicateKeyDetails, recordMessage } from './ReaderFeedback.jsx';
 import { StructuredDiagnostic } from './StructuredDiagnostic.jsx';
 import { branchCount, recordLabel, TypeMark } from './value.jsx';
 import './diff.css';
@@ -15,6 +15,7 @@ function comparisonError(issue, t, formatNumber, pasted) {
       { size: formatNumber(limits.jsonBytes / 1024 ** 2) });
     case 'diff-format': return t('选择 JSONL/NDJSON 文件', 'Choose JSONL/NDJSON file');
     case 'diff-encoding': return t('对照文件须使用有效的 UTF-8 编码。', 'The comparison file must use valid UTF-8 text.');
+    case 'json-depth': return recordMessage(issue, t);
     case 'diff-syntax': return pasted ?
       t('草稿不是有效的 JSON。请修正语法后重试。', 'The draft is not valid JSON. Correct its syntax and try again.') :
       t('对照文件不是有效的 JSON。请修正文件或选择另一份文件。', 'The comparison file is not valid JSON. Correct it or choose another file.');

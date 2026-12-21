@@ -1,6 +1,6 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { closeSync, lstatSync, openSync } from 'node:fs';
-import { isIP } from 'node:net';
+import { clientNetworkKey } from '../src/shared/client-network.js';
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -11,6 +11,7 @@ const settings = {
   cooldownSeconds: ['MAIL_COOLDOWN_SECONDS', 60],
   emailHourlyLimit: ['MAIL_EMAIL_HOURLY_LIMIT', 5],
   ipHourlyLimit: ['MAIL_IP_HOURLY_LIMIT', 20],
+  inviterDailyLimit: ['MAIL_INVITER_DAILY_LIMIT', 50],
   dailyLimit: ['MAIL_DAILY_LIMIT', 10_000],
   monthlyLimit: ['MAIL_MONTHLY_LIMIT', 50_000],
 };
@@ -54,12 +55,7 @@ function quotaPath(filename) {
 
 function sourceAddress(ip) {
   const address = typeof ip === 'string' ? ip.trim() : '';
-  if (!address) return 'unknown';
-  if (isIP(address) !== 6 || address.includes('%')) return address;
-  const canonical = new URL('http://[' + address + ']').hostname.slice(1, -1);
-  const mapped = /^::ffff:([a-f0-9]+):([a-f0-9]+)$/u.exec(canonical);
-  if (!mapped) return canonical;
-  return mapped.slice(1).flatMap(hex => [parseInt(hex, 16) >> 8, parseInt(hex, 16) & 255]).join('.');
+  return clientNetworkKey(address) ?? (address || 'unknown');
 }
 
 function enableWal(db) {
@@ -92,6 +88,11 @@ const schema = `
   CREATE INDEX IF NOT EXISTS latex_mail_email_time ON latex_mail_attempts(email_hash, reserved_ms);
   CREATE INDEX IF NOT EXISTS latex_mail_ip_time ON latex_mail_attempts(ip_hash, reserved_ms);
   CREATE INDEX IF NOT EXISTS latex_mail_expiry ON latex_mail_attempts(reserved_ms);
+  CREATE TABLE IF NOT EXISTS latex_mail_invites (
+    inviter_hash BLOB NOT NULL, reserved_ms INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS latex_mail_inviter_time ON latex_mail_invites(inviter_hash, reserved_ms);
+  CREATE INDEX IF NOT EXISTS latex_mail_invite_expiry ON latex_mail_invites(reserved_ms);
 `;
 
 export function createMailQuota({ filename, now = Date.now, limits = {} }) {
@@ -115,7 +116,12 @@ export function createMailQuota({ filename, now = Date.now, limits = {} }) {
     const prune = db.prepare(`DELETE FROM latex_mail_attempts WHERE rowid IN (
       SELECT rowid FROM latex_mail_attempts WHERE reserved_ms <= ? ORDER BY reserved_ms LIMIT 256)`);
 
-    function admit(email, ip, reserve) {
+    const inviterHit = db.prepare(`SELECT reserved_ms AS at FROM latex_mail_invites
+      WHERE inviter_hash = ? AND reserved_ms > ? ORDER BY reserved_ms DESC LIMIT 1 OFFSET ?`);
+    const invite = db.prepare('INSERT INTO latex_mail_invites VALUES (?, ?)');
+    const pruneInvites = db.prepare('DELETE FROM latex_mail_invites WHERE reserved_ms <= ?');
+
+    function admit(email, ip, reserve, inviterId) {
       if (typeof email !== 'string' || !email.trim()) throw new TypeError('A mail recipient is required.');
       db.exec(reserve ? 'BEGIN IMMEDIATE' : 'BEGIN');
       try {
@@ -132,6 +138,7 @@ export function createMailQuota({ filename, now = Date.now, limits = {} }) {
         const digest = (kind, value) => createHmac('sha256', secret).update(kind).update(value).digest();
         const recipient = digest('email:', email.trim().toLowerCase());
         const source = digest('ip:', sourceAddress(ip));
+        const inviter = inviterId && digest('inviter:', inviterId);
         let error, retryAt = 0;
         function defer(code, until) {
           if (until > retryAt) { error = code; retryAt = until; }
@@ -143,13 +150,16 @@ export function createMailQuota({ filename, now = Date.now, limits = {} }) {
         rolling('mail-cooldown', emailHit, recipient, cooldown, 1);
         rolling('mail-email-hour', emailHit, recipient, hour, policy.emailHourlyLimit);
         rolling('mail-ip-hour', ipHit, source, hour, policy.ipHourlyLimit);
+        if (inviter) rolling('mail-inviter-day', inviterHit, inviter, day, policy.inviterDailyLimit);
         if (dayUsed >= policy.dailyLimit) defer('mail-day', today + day);
         if (monthUsed >= policy.monthlyLimit) defer('mail-month', Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1));
         if (reserve) {
           prune.run(time - Math.max(hour, cooldown));
+          pruneInvites.run(time - day);
           if (!error) {
             // Commit before the caller sends. Failures and unknown delivery outcomes still consume quota.
             insert.run(recipient, source, time);
+            if (inviter) invite.run(inviter, time);
             advance.run(time, dayUsed + 1, monthUsed + 1);
           }
         }
@@ -162,7 +172,7 @@ export function createMailQuota({ filename, now = Date.now, limits = {} }) {
     }
     return {
       check: (email, ip) => admit(email, ip, false),
-      reserve: (email, ip) => admit(email, ip, true),
+      reserve: (email, ip, inviterId) => admit(email, ip, true, inviterId),
       close: () => db.close(),
     };
   } catch (error) {

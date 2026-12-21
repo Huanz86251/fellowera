@@ -1,3 +1,4 @@
+import { sharedCapacity } from './latex-account-capacity.mjs';
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 
 const lifetime = 7 * 24 * 60 * 60 * 1000;
@@ -134,6 +135,7 @@ export function prepareLatexInvitationLogin(db, { commenterInvitationsEnabled = 
 export function prepareLatexProjectInvitations(db, {
   transaction, access, projectFor, projectById, projectHeadCatalog, insertMember, now, commenterInvitationsEnabled = false,
 }) {
+  const invitationCapacity = sharedCapacity('Project invitations', serviceLimit);
   const key = db.prepare('SELECT secret FROM latex_project_invitation_key WHERE id = 1');
   const addKey = db.prepare('INSERT INTO latex_project_invitation_key VALUES (1, ?)');
   const pending = db.prepare(`SELECT invitation.*, delivery.sent_ms FROM latex_project_invitations AS invitation
@@ -149,6 +151,17 @@ export function prepareLatexProjectInvitations(db, {
   const recipientById = db.prepare(`SELECT invitation.* FROM latex_project_invitations AS invitation
     JOIN latex_project_invitation_emails AS delivery ON delivery.invitation_id = invitation.id
     WHERE invitation.id = ? AND invitation.email = ?`);
+  // The standalone cloud store can be opened before account tables exist.
+  // Match accountMailboxes, including the precedence of a verified address.
+  const hasClosure = db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'latex_account_closure_requests'");
+  function mailboxClosing(email) {
+    return hasClosure.get() && db.prepare(`SELECT 1 FROM latex_account_closure_requests
+      WHERE withdrawn_at IS NULL AND finalized_at IS NULL AND account_id IN (
+        SELECT account_id FROM latex_account_verified_emails WHERE email = ?1
+        UNION SELECT account_id FROM latex_account_google_emails WHERE email = ?1
+          AND NOT EXISTS (SELECT 1 FROM latex_account_verified_emails WHERE email = ?1)
+      ) LIMIT 1`).get(email);
+  }
   const previous = db.prepare(`SELECT * FROM latex_project_invitations
     WHERE project_id = ? AND issuer_id = ? AND operation_id = ?`);
   const byHash = db.prepare('SELECT * FROM latex_project_invitations WHERE token_hash = ?');
@@ -257,6 +270,7 @@ export function prepareLatexProjectInvitations(db, {
       if (!email || !roles.has(input.role) || (input.role === 'commenter' && !commenterInvitationsEnabled)) fail('invite-input');
       return transaction('BEGIN IMMEDIATE', () => {
         const { owner_id: issuer } = requireOwner(principal, projectId);
+        if (mailboxClosing(email)) fail('invite-unavailable');
         const existing = previous.get(projectId, issuer, operationId);
         if (existing) {
           if (email !== existing.email || input.role !== existing.role) fail('operation-conflict');
@@ -265,8 +279,10 @@ export function prepareLatexProjectInvitations(db, {
         const time = Math.trunc(now());
         const unused = pending.all(projectId, time);
         if (unused.some(row => row.email === email)) fail('invite-already-pending');
-        if (unused.length >= pendingLimit || projectUsage.get(projectId, time).total >= projectLimit ||
-            ownerUsage.get(issuer, time).total >= ownerLimit || serviceUsage.get(time).total >= serviceLimit) fail('invite-capacity');
+        if (unused.length >= pendingLimit || projectUsage.get(projectId, time).total >= projectLimit) fail('invite-capacity');
+        const issued = ownerUsage.get(issuer, time).total;
+        if (issued >= ownerLimit) fail('invite-owner-capacity');
+        if (!invitationCapacity(serviceUsage.get(time).total, 1, issued < pendingLimit)) fail('invite-service-capacity');
         let secret = key.get()?.secret;
         if (!secret) {
           secret = randomBytes(32);
@@ -291,6 +307,7 @@ export function prepareLatexProjectInvitations(db, {
         requireOwner(principal, projectId);
         const row = pendingEmailInvitation(projectId, invitationId, Math.trunc(now()));
         if (row.sent_ms !== null) return { sentAt: row.sent_ms };
+        if (mailboxClosing(row.email)) fail('invite-unavailable');
         return commenterEmailUnavailable(row, supportsCommenterInvitations) ? { disabled: true } : null;
       });
     },
@@ -303,6 +320,7 @@ export function prepareLatexProjectInvitations(db, {
         const time = Math.trunc(now());
         const row = pendingEmailInvitation(projectId, invitationId, time);
         if (row.sent_ms !== null) return { sentAt: row.sent_ms };
+        if (mailboxClosing(row.email)) fail('invite-unavailable');
         if (commenterEmailUnavailable(row, supportsCommenterInvitations) || (acceptsRecipient && !acceptsRecipient(row.email))) {
           return { disabled: true };
         }
@@ -341,6 +359,27 @@ export function prepareLatexProjectInvitations(db, {
     acceptProjectInvitation(input, verifySession, onConsumed) {
       if (!exactInput(input, ['token']) || !validToken(input.token)) fail('invite-input');
       return consumeInvitation(() => byHash.get(tokenHash(input.token)), verifySession, onConsumed);
+    },
+
+    declineRecipientInvitations(input, verifySession) {
+      // Operate only on the visible, addressed invitations the user reviewed.
+      // A new arrival between render and confirmation stays in the inbox.
+      const ids = input?.invitationIds;
+      if (!exactInput(input, ['action', 'invitationIds']) || input.action !== 'decline' || !Array.isArray(ids) ||
+          !ids.length || ids.length > recipientInboxLimit || new Set(ids).size !== ids.length ||
+          ids.some(id => typeof id !== 'string' || !invitationIdPattern.test(id))) fail('invite-input');
+      return transaction('BEGIN IMMEDIATE', () => {
+        const session = verifySession();
+        if (!session) fail('invite-sign-in-required');
+        if (!session.verifiedEmail) fail('invite-email-unverified');
+        const at = now();
+        for (const id of ids) {
+          const row = recipientById.get(id, session.verifiedEmail);
+          if (!row || row.accepted_by || row.expires_ms <= at) fail('invite-unavailable');
+          revoke.run(row.project_id, id);
+        }
+        return { status: 'declined' };
+      });
     },
 
     acceptRecipientInvitation(input, verifySession, onConsumed) {

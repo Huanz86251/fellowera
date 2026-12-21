@@ -80,7 +80,8 @@ export default function AccountHumanCheck({ siteKey, action, onToken, revision, 
       if (disposed) return;
       provider = turnstile;
       widget = turnstile.render(host.current, {
-        sitekey: siteKey, action, language, size: host.current.clientWidth < 300 ? 'compact' : 'flexible', appearance: 'always',
+        sitekey: siteKey, action, language, size: host.current.clientWidth < 300 ? 'compact' : 'flexible',
+        appearance: action === 'feedback' ? 'interaction-only' : 'always',
         retry: 'never',
         callback: (token) => {
           if (disposed) return;

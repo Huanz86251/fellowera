@@ -7,7 +7,10 @@ import { pageTrimMargins } from './page-crop-plan.js';
 import { usePdfRequest } from './usePdfValue.js';
 
 const sides = {
-  top: ['上边', 'top'], right: ['右边', 'right'], bottom: ['下边', 'bottom'], left: ['左边', 'left'],
+  top: ['移动裁切上边', 'Move top crop edge'],
+  right: ['移动裁切右边', 'Move right crop edge'],
+  bottom: ['移动裁切下边', 'Move bottom crop edge'],
+  left: ['移动裁切左边', 'Move left crop edge'],
 };
 
 function position(box, frame) {
@@ -40,13 +43,13 @@ export function PageCropPreview({ reader, row, box, safety, disabled, change, si
     const { side, start, margin, factor, axis, direction } = drag.current;
     change(side, margin + (event[axis] - start) * factor * direction);
   }
-  return <figure className="trim-preview" aria-label={t(`第 ${row.page} 页裁切预览`, `Crop preview for page ${row.page}`)}>
+  return <figure className="trim-preview" aria-label={t('第 {page} 页裁切预览', 'Crop preview for page {page}', { page: row.page })}>
     <div className="trim-paper" ref={paper} style={{ '--trim-aspect': frame.width / frame.height }}>
-      <img src={url} alt={t(`原件第 ${row.page} 页`, `Original page ${row.page}`)} draggable={false} />
+      <img src={url} alt={t('原件第 {page} 页', 'Original page {page}', { page: row.page })} draggable={false} />
       <div className="trim-mask" aria-hidden="true"><div style={position(box, frame)} /></div>
       <div className={'trim-rectangle' + (safety ? '' : ' crosses-annotation')} style={position(box, frame)}>
         {Object.keys(sides).map((side) => <button key={side} type="button" className={`trim-handle ${side}`} disabled={disabled}
-          aria-label={t(`移动裁切${sides[side][0]}`, `Move ${sides[side][1]} crop edge`)}
+          aria-label={t(...sides[side])}
           onPointerDown={(event) => {
             if (event.button !== 0 || disabled) return;
             const horizontal = side === 'left' || side === 'right';

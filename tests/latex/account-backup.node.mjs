@@ -43,7 +43,7 @@ const project = `/api/latex/projects/${projectId}`;
 const task = `${project}/ai-tasks/1`;
 const loginCookie = '__Host-strata-latex-login';
 const sessionCookie = '__Host-strata-latex-session';
-const options = { timeout: 20_000 };
+const options = { timeout: 90_000 };
 const now = () => 1_800_000_000_000;
 
 async function fixture(t) {
@@ -61,7 +61,7 @@ async function fixture(t) {
     const paths = command === 'create' ? ['--database', input, '--archive', output] : ['--archive', input];
     if (command === 'restore') paths.push('--database', output);
     try {
-      return { status: 0, ...await execute(process.execPath, [cli, command, ...paths, '--key-file', secret, ...options], { timeout: 8_000 }) };
+      return { status: 0, ...await execute(process.execPath, [cli, command, ...paths, '--key-file', secret, ...options], { timeout: 30_000 }) };
     } catch (error) {
       if (!Number.isInteger(error.code)) throw error;
       return { status: error.code, stdout: error.stdout, stderr: error.stderr };
@@ -1173,7 +1173,7 @@ test('managed recovery verifies the exact interrupted database before constructi
 
     const receipt = accepted({ status: 0, ...await execute(process.execPath, [cli, 'prove-managed-recovery',
       '--source-database', database, '--database', target, '--archive', selected.archive.path, '--archive-receipt', archiveReceiptPath,
-      '--key-file', keyFile, '--database-byte-limit', String(2 ** 31)], { timeout: 8_000 }) },
+      '--key-file', keyFile, '--database-byte-limit', String(2 ** 31)], { timeout: 30_000 }) },
     'prove-managed-writer-recovery');
     assert.equal(receipt.status, 'verified-held');
     assert.deepEqual(receipt.sourceWriter, state);

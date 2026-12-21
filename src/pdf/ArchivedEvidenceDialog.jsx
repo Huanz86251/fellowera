@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Download, LocateFixed, Search } from 'lucide-react';
 import { RecordedPdfSource } from '../evidence/RecordedPdfSource.jsx';
@@ -16,7 +17,7 @@ function ArchivedScanPreview({ note, preview, signal }) {
   return <details className="pdf-archive-scan" onToggle={(event) => setShown(event.currentTarget.open)}>
     <summary>{t('预览扫描原图', 'Preview original scan area')}</summary>
     {pending && <Loader>{t('正在读取扫描区域…', 'Reading the scan area…')}</Loader>}
-    {error && <p role="alert" className="error-text">{error}</p>}
+    {error && <p role="alert" className="error-text"><FailureMessage failure={error} /></p>}
     {url && <img src={url} alt={t('随稿扫描原图', 'Original scan crop')} />}
   </details>;
 }
@@ -50,7 +51,7 @@ export function ArchivedEvidenceDialog({ archive, open, findWording, initialNote
   return <Dialog wide title={t('稿件证据', 'Manuscript evidence')} className="pdf-manuscript-evidence"
     initialFocus={initialSummary} dismiss={() => { locationRequest.current?.abort(); dismiss(); }}>
     {archive.pending && <Loader>{t('正在核对稿件版本和证据…', 'Checking the manuscript version and evidence…')}</Loader>}
-    {archive.error && <p role="alert" className="error-text">{archive.error}</p>}
+    {archive.error && <p role="alert" className="error-text"><FailureMessage failure={archive.error} /></p>}
     {archive.value && <>
       {!archive.value.originalIsCurrent && <p className="evidence-issue" role="status">
         {t('这份 PDF 在记录证据后又有编辑。下方普通稿保留的是审阅时的版本。', 'This PDF has later edits. The manuscript download is the version used for this review.')}</p>}
@@ -64,9 +65,9 @@ export function ArchivedEvidenceDialog({ archive, open, findWording, initialNote
           const recorded = note.location.page;
           const current = note.historical ? undefined : evidencePageInCurrentRevision(archive.value, note.location);
           const page = note.historical ?
-            t('原审阅第 ' + recorded + ' 页', 'Earlier page ' + recorded) : current && current !== recorded ?
-            t(`审阅第 ${recorded} 页 · 当前第 ${current} 页`, `Reviewed page ${recorded} · Current page ${current}`) :
-            t('第 ' + recorded + ' 页', 'Page ' + recorded);
+            t('原审阅第 {page} 页', 'Earlier page {page}', { page: recorded }) : current && current !== recorded ?
+            t('审阅第 {previous} 页 · 当前第 {current} 页', 'Reviewed page {previous} · Current page {current}', { previous: recorded, current }) :
+            t('第 {page} 页', 'Page {page}', { page: recorded });
           const previous = note.historical ? note.origin?.location ?? note.location : note.location;
           const wording = savedEvidenceWording(previous);
           const problem = error?.id === note.id ? error.message : null;
@@ -78,8 +79,7 @@ export function ArchivedEvidenceDialog({ archive, open, findWording, initialNote
                 <strong>{note.historical ?
                   t('历史证据 · 原句待定位', 'Earlier evidence · passage needs a new location') :
                   t('保留原审阅记录', 'Earlier review retained')}</strong>
-                <p className="muted">{note.origin.name}{!note.historical && ' · ' + t('原审阅第 ' + note.origin.location.page + ' 页',
-                  'Originally reviewed on page ' + note.origin.location.page)}</p>
+                <p className="muted">{note.origin.name}{!note.historical && ' · ' + t('原审阅第 {page} 页', 'Originally reviewed on page {page}', { page: note.origin.location.page })}</p>
                 {note.historical && <blockquote>{note.origin.location.quote}</blockquote>}
               </div>}
               {!current && !note.historical && <p className="evidence-issue" role="status">{t('当前页需要重新定位。', 'Locate this page again in the current file.')}</p>}

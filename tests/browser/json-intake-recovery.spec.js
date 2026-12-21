@@ -280,3 +280,11 @@ test('converts a local oversized JSON array and downloads readable JSONL records
   expect(downloaded.length).toBe(expected.length);
   expect(downloaded.equals(expected)).toBe(true);
 });
+
+test('explains the JSON depth limit in German without offering syntax repair', async ({ page }) => {
+  await page.goto('./json-formatter-de.html');
+  await choose(page, 'JSON-Datei auswählen', 'Tief.json', '['.repeat(3000) + '1' + ']'.repeat(3000));
+  await expect(page.getByText(/Dieses JSON überschreitet die Grenze von .* Verschachtelungsebenen/u)).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText(/Invalid JSON|Korrektur vorschlagen/u)).toHaveCount(0);
+});

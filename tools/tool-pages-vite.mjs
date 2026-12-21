@@ -1,3 +1,4 @@
+import learnLabels from '../src/app/learn-labels.json' with { type: 'json' };
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createElement } from 'react';
@@ -197,7 +198,7 @@ function localizedLatexHtml(html, locale, copy, site, accountEnabled) {
   const recovery = locale.id === 'zh' ? '打开站点恢复' : copy.messages['Open site recovery'] ?? 'Open site recovery';
   const localLinks = [
     ...guideLinks,
-    ...(locale.id === 'en' ? [link('../learn/latex/', 'Learn LaTeX')] : []),
+    '<a href="../learn/latex/" hreflang="en">' + escapeMarkup(learnLabels[locale.id]) + '</a>',
     link('../' + toolHref(null, locale.id).slice(2), copy.directory.heading),
     link(publicLatexAccountHref(locale.id), publicLatexAccountLabel(locale.id, workspaceAccountMessages(locale.id)['Online projects']), 'nofollow'),
     '<a href="../' + mcpGuidePath + '" lang="en" hreflang="en">' + mcpGuideLabel(locale.id) + '</a>',

@@ -141,8 +141,8 @@ export function RunningLabelsDialog({ filename, page, pages, encrypted, source, 
             ...(scan.labeled.length ? [{ id: 'remove', label: t('移除已有设置', 'Remove FellowEra labels'), disabled: Boolean(busy) }] : []),
             ...(sequences.length ? [{ id: 'remove-sequence', label: t('移除批次编号', 'Remove batch numbers'), disabled: Boolean(busy) }] : [])]} />}
         {existing.size > 0 && <p className="muted">{removingSequence ?
-          t(`${number(existing.size)} 页有 FellowEra 批次编号。`, `${number(existing.size)} pages have FellowEra batch numbers.`) :
-          t(`${number(existing.size)} 页使用了 FellowEra 页眉页脚。`, `${number(existing.size)} pages have FellowEra headers or footers.`)}
+          t('{count} 页有 FellowEra 批次编号。', '{count} pages have FellowEra batch numbers.', { count: existing.size }) :
+          t('{count} 页使用了 FellowEra 页眉页脚。', '{count} pages have FellowEra headers or footers.', { count: existing.size })}
           {!removingSequence && scan.variants > 1 && (' ' + t('这份文件有多组设置。可在所选页面应用一组新设置。', 'This file contains multiple designs. Apply one design to the selected pages.'))}</p>}
         <fieldset disabled={Boolean(busy)} className="running-page-fields">
           <label className="field">{remove ? t('移除页眉页脚的页面', 'Pages to clear') : t('应用页码范围', 'Pages to label')}
@@ -209,7 +209,7 @@ export function RunningLabelsDialog({ filename, page, pages, encrypted, source, 
           <Button className="running-label-edit" icon={Pencil} disabled={Boolean(busy)} onClick={() => { change(focusScope); }}>
             {t('返回设置', 'Edit settings')}</Button>
           <p className="running-preview-info" role="status">{t('预览中的修改页数：{count}', 'Changed pages in preview: {count}', { count: formatNumber(output.changed.length) })}
-            {output.size && output.size < draft.size ? t(` · 实际字号 ${output.size} 点`, ` · Fitted to ${output.size} pt`) : ''}</p>
+            {output.size && output.size < draft.size ? t(' · 实际字号 {count} 点', ' · Fitted to {count} pt', { count: output.size }) : ''}</p>
           <DeliveryComparison original={original} copy={output.file} signal={request.current.signal} initialPage={output.page}
             pages={pages} ready={setReady} labels={labels} focusRef={previewRef} initialSplit={0} />
         </section> : examples && <section className="running-label-example" aria-label={t('首末页编号样式', 'First and last labels')}>

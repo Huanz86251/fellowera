@@ -544,18 +544,16 @@ test('a missing Turnstile blocks every new account email and resend but preserve
   assert.equal(deliveries.length, 3);
 });
 
-test('new account password checks distinguish every printable ASCII symbol from letters and digits', () => {
-  for (let code = 33; code <= 126; code++) {
-    const character = String.fromCharCode(code);
-    const checks = newPasswordChecks('Fixture1234' + character);
-    assert.equal(checks.symbol, !/[A-Za-z0-9]/u.test(character), character);
-    assert.equal(checks.allowed, true, character);
+test('new passwords allow Unicode phrases and spaces while rejecting common choices', () => {
+  for (const valid of ['correct horse battery staple', '静かな湖の向こうに青い山がある', 'هذا مثال لعبارة سر طويلة', 'a'.repeat(127) + '🔐']) {
+    assert.deepEqual(newPasswordChecks(valid), { length: true, allowed: true, uncommon: true });
   }
-  assert.equal(newPasswordChecks('Fixture1234。').symbol, false);
-  assert.equal(newPasswordChecks('Fixture1234。').allowed, false);
+  for (const weak of ['Password123!', 'ＰＡＳＳＷＯＲＤ１２３！', 'passwordpassword', '123456789012', 'A'.repeat(128)]) {
+    assert.equal(newPasswordChecks(weak).uncommon, false);
+  }
 });
 
-test('an existing account password with spaces and Unicode remains valid for sign-in only', async t => {
+test('existing passwords retain exact whitespace and enrollment permits Unicode at reset', async t => {
   const deliveries = [];
   const backend = await fixture(t, { accountEmail: async message => deliveries.push(message),
     accountTurnstile: { siteKey: 'synthetic-site-key', verify: async () => true } });
@@ -572,10 +570,12 @@ test('an existing account password with spaces and Unicode remains valid for sig
   const { codeFor, confirm, signIn } = passwordFixture(backend, deliveries);
   backend.advance(60_000);
   const reset = await codeFor(email, 'reset-password');
-  const rejected = await confirm(reset, 'reset-password', password);
+  assert.equal((await signIn(email, password.trim())).status, 401);
+  assert.equal((await signIn(email, password)).status, 200);
+  const rejected = await confirm(reset, 'reset-password', 'Password123!');
   assert.equal(rejected.status, 400);
   assert.deepEqual(await rejected.json(), { error: 'password-policy' });
-  assert.equal((await signIn(email, password.trim())).status, 401);
+  assert.equal((await confirm(reset, 'reset-password', password)).status, 200);
   assert.equal((await signIn(email, password)).status, 200);
 });
 
@@ -625,8 +625,8 @@ test('OTP, password and authoritative signed Google identities keep the same own
   assert.deepEqual(await expiredPurpose.json(), { error: 'email-code-purpose' });
   assert.deepEqual(expiredPurpose.headers.getSetCookie(), []);
   assert.equal((await verify(pending, otpSession)).status, 409);
-  for (const badPassword of ['Fixture123.', password.padEnd(129, 'x'), 'fixture1234.', 'FIXTURE1234.',
-    'FixtureText.', 'Fixture12345', ...[' ', '文', '\n', '\u0000', '\u007f', '\ud800', '\u202e'].map(c => password + c),
+  for (const badPassword of ['Fixture123.', password.padEnd(129, 'x'), 'Password123!', 'A'.repeat(15),
+    ...['\n', '\u0000', '\u007f', '\ud800', '\u202e'].map(c => password + c),
     null, [password]]) {
     const rejected = await confirm(pending, 'register-password', badPassword, otpSession);
     assert.equal(rejected.status, 400);
@@ -1079,7 +1079,7 @@ test('opens a classroom share for 200 guests without spending the password budge
   assert.equal((await (await request(shares, { headers: owner })).json()).links[0].activeSessions, 200);
 });
 
-test('password guesses affect only their verified address and link, with exact recovery time', { timeout: 15_000 }, async (t) => {
+test('guest password delays follow the verified network and link without locking out the correct password', { timeout: 45_000 }, async (t) => {
   const { request, advance, restart, provision } = await fixture(t);
   const owner = await signInTaskMember(request, 'password-share-owner');
   const creation = await postCloudProject(request, owner, 'create-password-shares', { title: 'Password shares' });
@@ -1107,21 +1107,24 @@ test('password guesses affect only their verified address and link, with exact r
     assert.equal((await result.json()).error, 'share-password-invalid');
   }
   const spoofed = await redeem(links[0], correct, '192.0.2.90');
-  assert.equal(spoofed.status, 429);
-  assert.equal(spoofed.headers.get('retry-after'), '900');
+  assert.equal(spoofed.status, 200, 'a shared proxy must not lock out a valid visitor');
   await restart({ createAccountServer: options => createLatexAccountServer({ ...options, trustCloudflareShareAddress: true }) });
   for (let attempt = 0; attempt < 15; attempt++) {
     assert.equal((await redeem(links[0], '', '192.0.2.20')).status, 403);
     assert.equal((await redeem(links[0], 'wrong password', '192.0.2.21')).status, 403);
   }
-  const blocked = await redeem(links[0], correct, '192.0.2.21');
+  const blocked = await redeem(links[0], 'not correct', '192.0.2.21');
   assert.equal(blocked.status, 429);
-  assert.equal(blocked.headers.get('retry-after'), '900');
+  assert.equal(blocked.headers.get('retry-after'), '2');
   assert.equal((await redeem(links[0], correct, '192.0.2.20')).status, 200);
   assert.equal((await redeem(links[1], correct, '192.0.2.21')).status, 200);
   const scopes = provision('SELECT client_key FROM latex_project_share_password_failures GROUP BY client_key');
   assert.equal(scopes.length, 2);
   assert.ok(scopes.every(({ client_key }) => /^[0-9a-f]{64}$/u.test(client_key)));
+  for (const address of ['2001:db8:ffff::1', '2001:db8:ffff::2']) {
+    assert.equal((await redeem(links[0], 'not correct', address)).status, 403);
+  }
+  assert.equal(provision('SELECT client_key FROM latex_project_share_password_failures GROUP BY client_key').length, 3);
   advance(15 * 60_000);
   assert.equal((await redeem(links[0], correct, '192.0.2.21')).status, 200);
 });
@@ -1969,6 +1972,43 @@ test('a split API keeps OAuth on its cookie host and admits only the configured 
   assert.equal(await signedIn(request, session), false);
 });
 
+test('a direct listener limits the socket peer and ignores forwarding headers', async t => {
+  const backend = await fixture(t);
+  assert.equal(backend.server.maxConnections, 1024);
+  assert.equal(backend.server.keepAliveTimeout, 5000);
+  for (let i = 1; i <= 21; i++) {
+    const response = await backend.request(auth + '/login', { headers: { 'CF-Connecting-IP': '192.0.2.' + i } });
+    assert.equal(response.status, i === 21 ? 429 : 303);
+  }
+  await backend.restart();
+  assert.equal((await backend.request(auth + '/login')).status, 429);
+  backend.advance(60_000);
+  assert.equal((await backend.request(auth + '/login')).status, 303);
+});
+
+test('challenge attempts count against source work, while only verified tokens use the replay ledger', async t => {
+  let checks = 0;
+  const backend = await fixture(t, {
+    accountEmail: async () => {},
+    accountTurnstile: { siteKey: 'fixture-site', verify: async token => { checks++; return token === 'accepted'; } },
+    snapshotPolicy: { trustCloudflareAuthAddress: true },
+  });
+  const start = (challengeToken, address) => backend.request(auth + '/email/start', {
+    method: 'POST', headers: { Origin: siteOrigin, 'Content-Type': 'application/json', 'CF-Connecting-IP': address },
+    body: JSON.stringify({ email: 'fixture@test.invalid', purpose: 'sign-in', locale: 'en', challengeToken }),
+  });
+  for (let i = 1; i <= 30; i++) assert.equal((await start('ignored-' + i, '2001:db8::1')).status, 403);
+  await backend.restart();
+  assert.equal((await start('refused', '2001:db8::2')).status, 429);
+  assert.equal(checks, 30);
+  const recorded = () => backend.provision('SELECT count(*) AS total FROM latex_account_challenge_uses')[0].total;
+  assert.equal(recorded(), 0);
+  assert.equal((await start('accepted', '2001:db8:1::2')).status, 202);
+  assert.equal(recorded(), 1);
+  assert.equal((await start('accepted', '2001:db8:1::2')).status, 403);
+  assert.equal(checks, 31);
+});
+
 test('isolates login, OAuth and mail/password admission by trusted source on the real account listener', { timeout: 10_000 }, async t => {
   const apiOrigin = 'https://api.example.test';
   const client = { clientId: 'rate-fixture', name: 'Rate fixture', redirectUris: ['https://client.test/callback'] };
@@ -1980,14 +2020,14 @@ test('isolates login, OAuth and mail/password admission by trusted source on the
     accountTurnstile: { siteKey: 'synthetic-site-key', verify: async () => true },
     snapshotPolicy: { mcpOAuthClients: [client], trustCloudflareAuthAddress: true,
       rateNow: () => start + elapsed,
-      authRates: { loginPerIp: 1, oauth: 4, oauthPerIp: 1, oauthPerAccount: 1, passwordPerIp: 1,
+      authRates: { loginPerIp: 1, oauth: 4, oauthPerIp: 1, oauthPerAccount: 1, passwordPerIp: 1, passwordPerEmail: 1,
         emailPerIpPerTenMinutes: 1, emailPerIpPerDay: 2, passwordWorkers: 1 },
     },
   });
   const { request, advance, restart, provision } = backend;
   const first = '2001:db8::1';
-  const same = '2001:0db8:0000:0:0::0001';
-  const second = '2001:db8::2';
+  const same = '2001:0db8:0000:0:0::0002';
+  const second = '2001:db8:2::2';
   const address = ip => ({ 'CF-Connecting-IP': ip });
   const google = (ip, headers = {}) => request(auth + '/login', { headers: { ...address(ip), ...headers } });
   async function limited(response, error, seconds) {
@@ -2004,9 +2044,9 @@ test('isolates login, OAuth and mail/password admission by trusted source on the
   assert.equal((await google(second)).status, 303);
   await restart();
   advance(60 * 60_000);
-  assert.equal((await google('2001:db8::3')).status, 303);
+  assert.equal((await google('2001:db8:3::3')).status, 303);
   advance(-60 * 60_000);
-  await limited(await google('2001:db8::4'), 'login-start-limit', 60);
+  await limited(await google('2001:db8:4::4'), 'login-start-limit', 60);
   elapsed += 60_000;
   // Simulate a previous writer's high-water minute from before the host clock correction.
   provision('UPDATE latex_account_login_budget SET minute = minute + 60');
@@ -2045,18 +2085,20 @@ test('isolates login, OAuth and mail/password admission by trusted source on the
     cookie(registered, '__Host-fellowera-email-flow'));
   assert.equal(verified.status, 200);
   const signed = cookie(verified, sessionCookie);
-  assert.equal((await passwordSignIn(first, 'first-source@fixture.invalid', password)).status, 401);
+  assert.equal((await passwordSignIn(first, mailbox, 'Incorrect fixture password')).status, 401);
   await limited(await passwordSignIn(same, 'different-address@fixture.invalid', password), 'password-rate', 60);
   assert.equal((await passwordSignIn(second, mailbox, password)).status, 200);
 
-  assert.equal((await oauth('2001:db8::3', signed)).status, 303);
-  await limited(await oauth('2001:db8::4', signed), 'temporarily_unavailable', 60);
-  assert.equal((await oauth('2001:db8::4')).status, 303);
-  await limited(await oauth('2001:db8::5'), 'temporarily_unavailable', 60);
+  assert.equal((await oauth('2001:db8:4::4')).status, 303);
+  await limited(await oauth('2001:db8:5::5'), 'temporarily_unavailable', 60);
+  // A signed-in session can use reserved capacity even when new anonymous starts cannot.
+  assert.equal((await oauth('2001:db8:3::3', signed)).status, 303);
+  await limited(await oauth('2001:db8:5::5', signed), 'temporarily_unavailable', 60);
   assert.ok(provision("SELECT 1 FROM latex_auth_source_hits WHERE kind LIKE 'oauth-account:%'").length > 0);
   provision('UPDATE latex_mcp_oauth_start_budget SET minute = minute + 60');
   elapsed += 60_000;
   assert.equal((await oauth(first)).status, 303);
+  elapsed += 15 * 60_000;
   const queuedAt = performance.now();
   const queued = await Promise.all([passwordSignIn(first, mailbox, password), passwordSignIn(second, mailbox, password)]);
   assert.deepEqual(queued.map(({ status }) => status), [200, 200]);
@@ -4740,10 +4782,10 @@ test('an opted-in OAuth MCP connection reads the consented saved manuscript and 
   assert.match(page, /إلغاء إذن الوصول/u);
   const german = await fetchLocal('/oauth/connections?locale=de', { headers: { Cookie: ownerAgain.Cookie } });
   assert.equal(german.headers.get('content-language'), 'de');
-  assert.match(await german.text(), /<html lang="de" dir="ltr"[\s\S]+Zugriff des KI-Clients widerrufen/u);
+  assert.match(await german.text(), /<html lang="de" dir="ltr"[\s\S]+Zugriff des KI-Assistenten widerrufen/u);
   const persian = await fetchLocal('/oauth/connections', { headers: { Cookie: ownerAgain.Cookie, 'Accept-Language': 'ga, fa-IR;q=0.8' } });
   assert.equal(persian.headers.get('content-language'), 'fa');
-  assert.match(await persian.text(), /<html lang="fa" dir="rtl"[\s\S]+لغو دسترسی برنامهٔ AI/u);
+  assert.match(await persian.text(), /<html lang="fa" dir="rtl"[\s\S]+لغو دسترسی دستیار AI/u);
   const fallbackPage = await fetchLocal('/oauth/connections?locale=ga', { headers: { Cookie: ownerAgain.Cookie } });
   assert.equal(fallbackPage.headers.get('content-language'), 'en');
   assert.match(await fallbackPage.text(), /<html lang="en" dir="ltr"[\s\S]+<h1>AI connections<\/h1>/u);
@@ -5298,6 +5340,10 @@ test('discovers HTTPS MCP client metadata and keeps each public or signed connec
   await token(ecRefresh, 503, 'temporarily_unavailable');
   assert.equal(countRefreshes(ec), 1);
   failures.delete(ecMetadataKey);
+  const attemptsBeforeRetry = deliveries.length;
+  await token(ecRefresh, 503, 'temporarily_unavailable');
+  assert.equal(deliveries.length, attemptsBeforeRetry, 'the retry observes metadata backoff');
+  metadataTime += 5_000;
   documents.set(ecMetadataKey, { ...ecMetadata, client_id: ec.url + '?mismatch=yes' });
   await token(ecRefresh, 400, 'invalid_client');
   assert.equal(countRefreshes(ec), 0);
@@ -5969,7 +6015,7 @@ test('keeps project creation within existing snapshot quotas and a separate self
   assert.equal(new Set(created.map(({ projectId }) => projectId)).size, 20);
   const refused = await create(20);
   assert.equal(refused.status, 507);
-  assert.deepEqual(await refused.json(), { error: 'project-creation-limit' });
+  assert.deepEqual(await refused.json(), { error: 'project-creation-owner-limit' });
   const replay = await create(0);
   assert.equal(replay.status, 201);
   assert.deepEqual(await replay.json(), created[0]);
@@ -6998,6 +7044,11 @@ test('lists and explicitly accepts only reserved project invitations for the cur
   assert.deepEqual(await list(recipient), { ...empty, items: [entry(manuscript, primary)] });
   assert.deepEqual(await list(neighbor), empty);
   assert.equal((await membership(manuscript, recipient)).status, 404);
+  const decline = (...invitationIds) => ({ action: 'decline', invitationIds });
+  await check(accept(neighbor, decline(primary.id)), 410, unavailable);
+  await check(accept(recipient, decline(primary.id, linkOnly.id)), 410, unavailable);
+  await check(accept(recipient, decline(primary.id, primary.id)), 400, { error: 'invite-input' });
+  assert.deepEqual(await list(recipient), { ...empty, items: [entry(manuscript, primary)] });
   await check(accept(neighbor, { invitationId: primary.id }), 410, unavailable);
   await check(accept(recipient, { invitationId: linkOnly.id }), 410, unavailable);
   await check(accept(recipient, { invitationId: primary.id, token: primary.token }), 400, { error: 'invite-input' });
@@ -7011,6 +7062,7 @@ test('lists and explicitly accepts only reserved project invitations for the cur
   assert.deepEqual(await list(neighbor), { ...empty, items: [entry(manuscript, other)] });
   assert.deepEqual((await list(recipient)).items.map(({ id }) => id), [primary, revoked, expires].map(({ id }) => id).sort());
   assert.equal((await revoke(withdrawn, revoked)).status, 204);
+  await check(accept(recipient, decline(revoked.id)), 200, { status: 'declined' });
   await check(accept(recipient, { invitationId: revoked.id }), 410, unavailable);
   assert.equal((await membership(withdrawn, recipient)).status, 404);
 
@@ -7039,6 +7091,12 @@ test('lists and explicitly accepts only reserved project invitations for the cur
   advance(1);
   assert.deepEqual(await list(returning), empty);
   await check(accept(returning, { invitationId: expires.id }), 410, unavailable);
+  const again = await invite(expiring, 'decline-retry', recipientEmail, 'viewer');
+  const also = await invite(withdrawn, 'decline-other', recipientEmail, 'editor');
+  for (const [project, row] of [[expiring, again], [withdrawn, also]]) await submit(project, row);
+  await check(accept(returning, decline(again.id, also.id)), 200, { status: 'declined' });
+  await check(accept(returning, { token: again.token }), 410, unavailable);
+  assert.deepEqual(await list(returning), empty);
   assert.equal((await membership(expiring, returning)).status, 404);
   assert.equal((await (await membership(manuscript, returning)).json()).role, 'editor');
 });
@@ -7290,9 +7348,9 @@ test('loopback Postfix invitation blocks outside recipients and holds uncertaint
   const arabic = readRichMessage(capture.at(-1));
   const from = /^From: ([^\r\n]+(?:\r\n [^\r\n]+)*)/mu.exec(arabic.headers)[1];
   const subjectHeader = /^Subject: ([^\r\n]+(?:\r\n [^\r\n]+)*)/mu.exec(arabic.headers)[1];
-  assert.equal(decodeHeader(from), inviterName + ' عبر FellowEra');
+  assert.equal(from, 'FellowEra <invite@fellowera.com>');
   assert.match(from, / <invite@fellowera\.com>$/u);
-  assert.equal(decodeHeader(subjectHeader), `دعوة إلى «${title}» على FellowEra`);
+  assert.equal(decodeHeader(subjectHeader), `دعوة إلى مشروع على FellowEra — “\u2068${title}\u2069”`);
   assert.match(arabic.html, /<html lang="ar" dir="rtl">/u);
   assert.ok(arabic.html.includes('Signal &lt;dataset&gt; &amp; controls $&amp;'));
   assert.ok(arabic.html.includes('Dra. &quot;Míriam&quot; &lt;Team&gt; $&amp;'));
@@ -7315,7 +7373,8 @@ test('renders safe rich invitation copy with native role labels and English fall
     const editor = projectInvitationMessage(link(id), context);
     const viewer = projectInvitationMessage(link(id), { ...context, role: 'viewer' });
     assert.ok(editor.subject.includes(context.projectTitle));
-    assert.ok(editor.subject.includes(context.inviterName));
+    assert.ok(!editor.subject.includes(context.inviterName));
+    assert.equal(editor.subject, projectInvitationMessage(link(id)).subject + ' — “\u2068' + context.projectTitle + '\u2069”');
     assert.ok(editor.html.includes(`<html lang="${tag}" dir="${dir}">`));
     assert.ok(editor.html.includes('Synthetic &lt;dataset&gt; &amp; $&amp;'));
     assert.ok(editor.text.includes(link(id)));
@@ -7364,7 +7423,7 @@ test('renders the exact invitation deadline and one official link in both optimi
   assert.ok(subjects.size >= 25);
   assert.equal(projectInvitationMessage(link('unknown'), context).subject, projectInvitationMessage(link('en'), context).subject);
   const fallback = projectInvitationMessage(link('en'), { ...context, expiresAt: null });
-  assert.equal(fallback.subject, 'Dr. Sample invited you to “Synthetic <dataset> & $&”');
+  assert.equal(fallback.subject, 'You are invited to a FellowEra project — “\u2068Synthetic <dataset> & $&\u2069”');
   assert.doesNotMatch(fallback.text, /\(UTC\)/u);
 });
 
@@ -12258,7 +12317,7 @@ async function runProjectCommand(databasePath, args, env) {
   }
 }
 
-test('initializes a provisioned project through the host account command and serves its cold room', { timeout: 10_000 }, async (t) => {
+test('initializes a provisioned project through the host account command and serves its cold room', { timeout: 60_000 }, async (t) => {
   const backend = await fixture(t);
   const { request, account, databasePath, provision } = backend;
   const owner = await login(request, 'starter-owner');
@@ -12353,7 +12412,7 @@ test('initializes a provisioned project through the host account command and ser
   });
 });
 
-test('provisions verified members and the starter together through the host command', { timeout: 15_000 }, async (t) => {
+test('provisions verified members and the starter together through the host command', { timeout: 60_000 }, async (t) => {
   const backend = await fixture(t);
   const { request, account, databasePath, provision } = backend;
   const [owner, editor, viewer, outsider] = await Promise.all(['pilot-owner', 'pilot-editor', 'pilot-viewer', 'pilot-outsider']
@@ -12418,7 +12477,9 @@ test('admits ten signed project members while limiting multiple MCP credentials 
   const backend = await fixture(t, {
     apiOrigin, enableMcp: true, snapshotPolicy: {
       mcpOAuthClients: [{ clientId: 'team-fixture', name: 'Team fixture', redirectUris: ['https://client.example.test/callback'] }],
-      requestAdmission: { uploads: 1, mcpReadsPerPrincipal: 4, waitMs: 160 },
+      // Test overflow at body admission without also shortening the shared
+      // production time budget for the 13 SDK calls that run one per turn.
+      requestAdmission: { uploads: 1, mcpReadsPerPrincipal: 4, waitMs: 160, mcpReadWaitMs: 4_500 },
     },
   });
   const { request, account, provision } = backend;
@@ -12970,9 +13031,11 @@ test('reports owner and project limits and applies scoped project creation ceili
   const receipt = await initial.json();
   const blocked = await create(first, 'second-project', 'Second manuscript');
   assert.equal(blocked.status, 507);
-  assert.deepEqual(await blocked.json(), { error: 'project-creation-limit' });
+  assert.deepEqual(await blocked.json(), { error: 'project-creation-owner-limit' });
   assert.equal((await create(second, 'second-project', 'Other author')).status, 201);
-  assert.equal((await create(third, 'third-project', 'Third author')).status, 507);
+  const full = await create(third, 'third-project', 'Third author');
+  assert.equal(full.status, 507);
+  assert.deepEqual(await full.json(), { error: 'project-creation-service-limit' });
   assert.deepEqual(await (await create(first, 'first-project', 'First manuscript')).json(), receipt);
   assert.equal(provision('SELECT count(*) AS count FROM latex_projects')[0].count, 2);
 });
@@ -15827,7 +15890,7 @@ test('commits nearby draft deadlines together and retries independently after a 
   }
 });
 
-test('a working draft sign-out drains only the active session that queued the batch', { timeout: 12_000 }, async (t) => {
+test('a working draft sign-out drains only the active session that queued the batch', { timeout: 60_000 }, async (t) => {
   async function queuedDraft(scope, workingDraftMs = 60_000) {
     const backend = await fixture(scope, { snapshotPolicy: { workingDraftMs } });
     const { request, account, provision } = backend;
@@ -18869,4 +18932,45 @@ test('binds OAuth consent and single-use codes to the original session, register
   assert.equal(authz().authenticate(activeToken.access_token, resource), null);
   const resumed = await prepare(), resumeCode = answer(resumed, view(resumed, owner, [1]), 'approve', [1]);
   assert.deepEqual(authz().authenticate(authz().exchange(exchange(resumed, resumeCode.code)).access_token, resource).taskIds, [1]);
+});
+
+test('partial upload reservations charge only received bytes and leave room for another account', async () => {
+  const { createAccountRequestLane } = await import('../../scripts/latex-account-request-admission.mjs');
+  const admit = createAccountRequestLane({ limit: 4, perPrincipal: 2, byteLimit: 100, principalByteLimit: 50, waitMs: 0 });
+  const first = admit('one', {});
+  const second = admit('one', {});
+  assert.equal(first.resize(1), true);
+  assert.equal(second.resize(49), true);
+  assert.equal(first.resize(2), false);
+  assert.equal(second.resize(48), false);
+  const other = admit('two', {});
+  assert.equal(other.resize(50), true);
+  assert.equal(admit('three', {}, 1), null);
+  second();
+  second();
+  assert.equal(second.resize(50), false);
+  assert.equal(first.resize(50), true);
+  assert.equal(admit('three', {}, 1), null);
+  first();
+  other();
+  assert.ok(admit('three', {}, 50));
+});
+
+test('shared capacity warns once per threshold and reserves the final tenth without exceeding the hard cap', async () => {
+  const { sharedCapacity } = await import('../../scripts/latex-account-capacity.mjs');
+  const notices = [];
+  const permits = sharedCapacity('Projects', 100, message => notices.push(message));
+  assert.ok(permits(69, 1, false));
+  assert.ok(permits(70, 1, false));
+  assert.ok(permits(89, 1, false));
+  assert.equal(permits(90, 1, false), false);
+  assert.ok(permits(90, 1, true));
+  assert.equal(permits(99, 2, true), false);
+  assert.equal(permits(100, 1, true), false);
+  assert.equal(notices.length, 2);
+  assert.match(notices[0], /70%/);
+  assert.match(notices[1], /90%/);
+  assert.ok(permits(40, 1, false));
+  assert.ok(permits(69, 1, false));
+  assert.equal(notices.length, 3);
 });

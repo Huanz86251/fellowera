@@ -75,3 +75,53 @@ for (const language of ['en', 'de', 'ar']) {
     await expect(page.getByRole('dialog')).toBeVisible();
   });
 }
+
+test('search announces results and enters the cleanup tool from the same PDF editor page', async ({page}) => {
+  const { PDFDocument } = await import('pdf-lib');
+  await page.setViewportSize({ width: 1450, height: 850 });
+  await page.goto('./pdf-editor-en.html');
+  await page.locator('.discovery-wide-nav .discover-search-trigger').click();
+  const popup = page.getByRole('dialog', { name: 'Search tools' });
+  const input = popup.getByRole('searchbox');
+  await input.fill('remove watermark');
+  await expect(popup.getByRole('status')).toHaveText('1 tool found');
+  await expect(input).toHaveAccessibleDescription('1 tool found');
+  await input.press('Enter');
+  await expect(page).toHaveURL(/pdf-editor-en\.html#tool=marks$/u);
+  await expect(popup).toHaveCount(0);
+  await expect(page.locator('.tool-landing h1')).toHaveText('Remove watermarks and clean up');
+  await expect(page.locator('.tool-intro')).toContainText('printed into a scan');
+  await page.locator('.discovery-wide-nav .discover-search-trigger').click();
+  await input.fill('remove watermark');
+  await popup.locator('.home-tool-results a').first().click();
+  await expect(popup).toHaveCount(0);
+  const pdf = await PDFDocument.create();
+  pdf.addPage([480, 600]);
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'review.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()),
+  });
+  await expect(page.locator('.pdf-tool-section h3', { hasText: 'Remove watermarks and clean up' })).toBeVisible({ timeout: 60000 });
+});
+
+test('the Layers search result waits for optional content before opening the panel', async ({ page }) => {
+  const { layeredPdf } = await import('../pdf-layers-fixture.mjs');
+  await page.goto('./pdf-editor-en.html#tool=view-layers');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'layers.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await layeredPdf()),
+  });
+  await expect(page.getByRole('checkbox', { name: 'Published details' })).toBeChecked({ timeout: 45000 });
+  await expect(page.getByRole('checkbox', { name: 'Internal prototype' })).not.toBeChecked();
+});
+
+test('opening Diagram Studio from a localized tool switches the address and page metadata', async ({ page }) => {
+  await page.setViewportSize({ width: 1700, height: 900 });
+  await page.goto('./json-formatter-de.html');
+  const original = await page.title();
+  const description = await page.locator('meta[name="description"]').getAttribute('content');
+  await page.getByRole('button', { name: 'Diagrammstudio' }).first().click();
+  await expect(page).toHaveURL(/\/diagram-editor-de\.html\?tool=diagram/u);
+  await expect(page).not.toHaveTitle(original);
+  await expect(page.locator('meta[name="description"]')).not.toHaveAttribute('content', description);
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', await page.title());
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/diagram-editor-de\.html$/u);
+});

@@ -1,4 +1,5 @@
 import { bomlessTsvEncoding, delimitedCellTextLimit, delimitedSampleBytes, sampledRecordWidths, sniffDelimiter } from '../shared/tabular.js';
+import { legacyWorksheetEncodings } from './legacy-encoding.js';
 import { worksheetIssue } from './diagnostics.js';
 
 export const bookFormat = (name) => /\.(xlsx|xlsm|xls|csv|tsv)$/i.exec(name)?.[1].toLowerCase();
@@ -7,7 +8,7 @@ export const workbookInputAccept = '.xlsx,.csv,.tsv';
 export const isWorkbookInput = (file) => ['xlsx', 'csv', 'tsv'].includes(bookFormat(file.name));
 export const worksheetPdfLimits = { rows: 1000, columns: 24, cells: 12000, characters: 160 };
 export const worksheetCsvSampleBytes = delimitedSampleBytes;
-export const worksheetSourceEncodings = { gb18030: 'GB18030', 'windows-1252': 'Windows-1252' };
+export { worksheetSourceEncodings } from './legacy-encoding.js';
 const csvSeparators = ['\t', ',', ';'];
 const csvSniffOptions = { skipLeadingEmptyRows: true };
 // A UTF-16 quote can occupy four bytes when doubled inside a quoted field.
@@ -54,7 +55,7 @@ export async function workbookFileFormat(file) {
   return 'tsv';
 }
 
-export function worksheetDelimitedEncoding(bytes, format, fileSize) {
+export function worksheetDelimitedEncoding(bytes, format, fileSize, languages) {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return { encoding: 'utf-16le', writeBom: true };
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return { encoding: 'utf-16be', writeBom: true };
   const utf8Bom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
@@ -62,9 +63,8 @@ export function worksheetDelimitedEncoding(bytes, format, fileSize) {
   if (inferred === 'unclear') throw worksheetIssue('workbook-tsv-encoding',
     'The TSV byte order is unclear. Save a UTF-8 copy or a UTF-16 copy with a byte-order mark, then reopen it.');
   if (inferred) return { encoding: inferred, writeBom: false };
-  // Never reinterpret a file with an explicit Unicode signature. For older
-  // unmarked exports, keep the previous Chinese fallback before Windows-1252.
-  return { encoding: 'utf-8', writeBom: true, fallback: utf8Bom ? [] : ['gb18030', 'windows-1252'] };
+  // Never reinterpret a file with an explicit Unicode signature.
+  return { encoding: 'utf-8', writeBom: true, fallback: utf8Bom ? [] : legacyWorksheetEncodings(bytes, fileSize, languages) };
 }
 
 function quotedCsvSeparator(sample, complete) {

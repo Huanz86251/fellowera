@@ -1,3 +1,4 @@
+import { PdfCopyEntry } from './PdfCopyEntry.jsx';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, FileStack, Minimize2, Undo2 } from 'lucide-react';
 import { saveCopy } from '../shared/io.js';
@@ -9,10 +10,12 @@ import { balancedCompression, clearerCompression, CompressionSettings, compressi
 import { DeliveryComparison } from './DeliveryComparison.jsx';
 import { compressPdf } from './compression-client.js';
 
+import compressionLabels from './compression-labels.json';
 import { compressionLimitFromLocation, compressionSizeUnits, compressionTarget } from './compression-target.js';
 
 export function CompressionDialog({ filename, page, pages, source, reader, loadFile, close, report, encrypted }) {
   const language = useLanguage();
+  const copy = compressionLabels[language.language] ?? compressionLabels.en;
   const { t, direction, formatNumber, locale } = language;
   const [settings, setSettings] = useState(balancedCompression);
   const [initialLimit] = useState(() => compressionLimitFromLocation(globalThis.location, locale));
@@ -32,6 +35,7 @@ export function CompressionDialog({ filename, page, pages, source, reader, loadF
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
   const [batchFile, setBatchFile] = useState(null);
+  const [gray, setGray] = useState(false);
   const original = useRef(null);
   const task = useRef(null);
   const lifetime = useRef(null);
@@ -178,6 +182,7 @@ export function CompressionDialog({ filename, page, pages, source, reader, loadF
     t('请输入正数，最多三位小数。', 'Enter a positive size with up to three decimal places.')) :
     targetBytes && settings.quality > 0 ? t('为达到上限，预览可能会尝试降低图像质量及分辨率。',
       'The preview may try lower image quality and resolution to meet the limit.') : null;
+  if (gray) return <PdfCopyEntry file={source.file} reader={reader} mode="gray" close={() => setGray(false)} />;
   if (batchFile) return <BatchCompressionEntry initialFile={batchFile} initialSettings={settings} sessionSignal={source.signal} close={close} />;
   return <Dialog className="compress-dialog" wide dir={direction} title={t('压缩 PDF', 'Compress PDF')} dismiss={close}
     description={t('在浏览器里生成较小的副本。下载前可以对照同一页。', 'Make a smaller copy on this device and compare the same page before saving.')}>
@@ -225,7 +230,9 @@ export function CompressionDialog({ filename, page, pages, source, reader, loadF
     {result?.status === 'same' && <p role="status" className="compression-note">{targetSize ?
       t('未生成更小的副本。原件为 {actual}，超出 {limit} 的大小上限。',
         'No smaller copy was made. The original is {actual}, above the limit of {limit}.', targetSize) :
-      t('当前设置未缩小文件。可以尝试更小的档位，或继续使用原件。', 'These settings did not reduce file size. Try a smaller preset or keep the original.')}</p>}
+      result.imageFree ? copy.unchanged :
+      t('当前设置未缩小文件。可以尝试更小的档位，或继续使用原件。', 'These settings did not reduce file size. Try a smaller preset or keep the original.')}
+      {result.imageFree && ' ' + copy.imageFree}</p>}
     {result?.compressed && <>
       <div ref={summary} className="compress-result" aria-live="polite">
         <div><small>{t('原件', 'Original')}</small><strong><bdi dir="ltr">{displaySize(result.original.size)}</bdi></strong></div>
@@ -234,16 +241,21 @@ export function CompressionDialog({ filename, page, pages, source, reader, loadF
           <bdi dir="ltr">{displaySize(result.original.size - result.compressed.size)}</bdi>
           {' · '}<bdi>{compressionSaving(result.original.size, result.compressed.size, locale)}</bdi></strong></div>
       </div>
-      <p className="muted compress-count">{stats.compressed === 1 ?
+      <p className="muted compress-count">
+        {stats.packedStreams > 0 && <span>{copy.streams} · {formatNumber(stats.packedStreams)} </span>}
+        {stats.sharedPrograms > 0 && <span>{copy.shared} · {formatNumber(stats.sharedPrograms)} </span>}
+        {!result.imageFree && <>{stats.compressed === 1 ?
         t('{count} 张图像已压缩', '{count} image compressed', { count: formatNumber(stats.compressed) }) :
         t('{count} 张图像已压缩', '{count} images compressed', { count: formatNumber(stats.compressed) })}
         {' · ' + t('{count} 张降低分辨率', '{count} downsampled', { count: formatNumber(stats.resampled) })}
         {stats.masked > 0 && ' · ' + t('保留蒙版图像：{count}', 'Masked images kept: {count}', { count: formatNumber(stats.masked) })}
-        {stats.unsupported > 0 && ' · ' + t('保留不支持的图像：{count}', 'Unsupported images kept: {count}', { count: formatNumber(stats.unsupported) })}</p>
+        {stats.unsupported > 0 && ' · ' + t('保留不支持的图像：{count}', 'Unsupported images kept: {count}', { count: formatNumber(stats.unsupported) })}</>}
+        {result.imageFree && !stats.packedStreams && !stats.sharedPrograms && copy.imageFree}</p>
       {targetSize && <p role="status" className="compression-note" data-over-limit={result.compressed.size > result.targetBytes || undefined}>{result.compressed.size <= result.targetBytes ?
         t('副本为 {actual}，符合 {limit} 的大小上限。', 'The copy is {actual}, within the limit of {limit}.', targetSize) :
         t('试得的最小副本为 {actual}，超出 {limit} 的大小上限。',
-          'The smallest copy found is {actual}, above the limit of {limit}.', targetSize)}</p>}
+          'The smallest copy found is {actual}, above the limit of {limit}.', targetSize)}
+        {result.imageFree && result.compressed.size > result.targetBytes && ' ' + copy.imageFree}</p>}
       <CompressionDetailRisk risk={result.detailRisk} focusRef={warning}>
         {!previous && <Button onClick={tryClearerCopy} disabled={busy}>{result.targetBytes ?
           t('取消大小上限，尝试更高清晰度', 'Try higher quality without the size limit') :
@@ -254,6 +266,7 @@ export function CompressionDialog({ filename, page, pages, source, reader, loadF
     </>}
     <div className="dialog-actions">
       <Button onClick={close}>{t('关闭', 'Close')}</Button>
+      {reader && !encrypted && !source.password && <Button disabled={busy} onClick={() => setGray(true)}>{t('灰度', 'Grayscale')} PDF</Button>}
       <Button icon={FileStack} disabled={busy} onClick={openBatch}>{t('添加更多 PDF', 'Add more PDFs')}</Button>
       {result?.compressed && !targetSize && <small className="muted"><bdi dir="ltr">{displaySize(result.compressed.size)}</bdi></small>}
       <Button icon={ArrowDownToLine} variant="primary" disabled={!ready || !result?.compressed || saving} onClick={download}>

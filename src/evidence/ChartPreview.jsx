@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, ChartNoAxesCombined, X } from 'lucide-react';
 import { dashPattern } from '../diagram/styles.js';
@@ -185,7 +186,7 @@ function Figure({ chart, pick, selected, svgRef }) {
     {inspect ? <><strong>{inspect.label}</strong>
       {inspect.series && (coincident.length === 1 || focused === pointId(inspect) || selected === pointId(inspect)) && <span>{inspect.series}</span>}
       {inspect.status === 'interpolated' && <span>{interpolationLabel}</span>}
-      {coincident.length > 1 && <span>{t(coincident.length + ' 条系列在此重合', coincident.length + ' overlapping series')}</span>}
+      {coincident.length > 1 && <span>{t('{count} 条系列在此重合', '{count} overlapping series', { count: coincident.length })}</span>}
       <output aria-live="off" aria-label={t('图点数值', 'Point value')}>{inspect.value.display}{axisUnit && axisUnit !== '%' ? ' ' + axisUnit : ''}</output></> :
       <span>{t('指向数据点查看数值，选中可核对出处。', 'Point to a value to inspect it. Select it to check the sources.')}</span>}
   </figcaption>
@@ -216,7 +217,7 @@ function InterpolatedPoint({ estimate, heading, openEndpoint }) {
       <span>{[name, from.label + '–' + to.label].filter(Boolean).join(' · ')}</span></p>
     <code>{exact}</code>
     <div className="evidence-actions">{[from, to].map(({ rowId, label, value }) => <Button key={rowId}
-      onClick={() => openEndpoint(rowId)}>{t('核对端点 ' + label, 'Check endpoint ' + label)} · {value.display}</Button>)}</div>
+      onClick={() => openEndpoint(rowId)}>{t('核对端点 {label}', 'Check endpoint {label}', { label })} · {value.display}</Button>)}</div>
   </section>;
 }
 
@@ -326,7 +327,7 @@ export function ChartPreview({ receipt, selected, pick, publish, assetBase, sign
           </select>
         </label>
       </div>
-      {error && <p role="alert" className="error-text">{error}</p>}
+      {error && <p role="alert" className="error-text"><FailureMessage failure={error} /></p>}
       <Button type="submit" variant="primary">{t('预览折线图', 'Preview line chart')}</Button>
     </form>}
     {chartError && <p role="status" className="error-text">{chartError}</p>}
@@ -355,7 +356,7 @@ export function ChartPreview({ receipt, selected, pick, publish, assetBase, sign
           {t('下载数据与出处', 'Download data and sources')}
         </Button>
       </div>
-      {exportError && <p role="alert" className="error-text">{exportError}</p>}
+      {exportError && <p role="alert" className="error-text"><FailureMessage failure={exportError} /></p>}
       {publish?.(chart)}
     </>}
   </section>;

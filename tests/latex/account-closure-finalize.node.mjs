@@ -231,7 +231,7 @@ test('retiring linked identities clears late mailbox proofs and reset attempts w
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });
 
-test('an active invitation delays closure and old commenter invitations cannot admit a new account', t => {
+test('closure retires pending invitations and old commenter invitations cannot admit a new account', t => {
   const f = fixture(t, { commenterInvitationsEnabled: true });
   const { sessions: s, store, db } = f;
   const owner = s.principal(f.login(peer));
@@ -246,25 +246,18 @@ test('an active invitation delays closure and old commenter invitations cannot a
     () => s.invitationPrincipal(current));
   const accepted = invite(email);
   assert.equal(accept(accepted, verified).status, 'joined');
+  const expiring = invite(email);
+  const providerInvite = invite(googleEmail);
   const id = f.request(verified);
   f.advance(minute);
-  const expiring = invite(email);
-  const before = f.rows('latex_project_invitations');
-  f.advance(week - minute);
-  const blocked = { statusCode: 409, code: 'account-closure-invitation' };
-  assert.throws(() => f.finish(id), blocked);
-  assert.deepEqual(f.rows('latex_project_invitations'), before);
-  assert.equal(f.receipt(id).finalized_at, null);
-  assert.deepEqual(f.rows('latex_project_members').map(row => row.role), ['commenter']);
-  f.advance(minute);
-  assert.equal(expiring.expiresAt, f.now());
-  const providerInvite = invite(googleEmail);
-  assert.throws(() => f.finish(id), blocked);
-  store.revokeProjectInvitation(owner, 'invited', providerInvite.id);
   const unrelated = invite('other@closure.example.test');
-  const preserved = f.rows('latex_project_invitations');
+  assert.deepEqual(store.listProjectInvitations(owner, 'invited').invitations.map(row => row.id), [unrelated.id]);
+  for (const address of [email, googleEmail]) assert.throws(() => invite(address), { code: 'invite-unavailable' });
+  // Emulate a still-pending invitation from a closure started by an older build.
+  db.prepare('UPDATE latex_project_invitations SET revoked = 0 WHERE id = ?').run(providerInvite.id);
+  f.advance(week - minute);
   assert.ok(f.finish(id));
-  assert.deepEqual(f.rows('latex_project_invitations'), preserved);
+  assert.equal(db.prepare('SELECT revoked FROM latex_project_invitations WHERE id = ?').get(providerInvite.id).revoked, 1);
   assert.deepEqual(store.listProjectInvitations(owner, 'invited').invitations.map(row => row.id), [unrelated.id]);
   const current = s.verifyEmail(f.challenge()).token;
   for (const invitation of [accepted, expiring, providerInvite]) {
@@ -342,4 +335,20 @@ test('a shared provider address keeps the verified mailbox owner’s code and pe
   assert.deepEqual(s.principal(callback(google)), owner);
   assert.deepEqual(s.principal(ownerSession), owner);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('a guest password check revalidates access when a link is revoked during background work', async t => {
+  const f = fixture(t);
+  const { sessions, store, db } = f;
+  const owner = sessions.principal(f.login(peer));
+  f.provision('paper', owner);
+  const input = { role: 'viewer', duration: '1h', password: 'guest passphrase' };
+  const create = () => store.createProjectShare(owner, 'paper', 'same-request', input);
+  const [one, two] = await Promise.all([create(), create()]);
+  assert.deepEqual(one, two, 'concurrent retries must return a single receipt');
+  const redeem = store.redeemProjectShare(null, { token: one.token, password: input.password }, '192.0.2.10');
+  db.exec('BEGIN IMMEDIATE');
+  db.exec('ROLLBACK');
+  store.revokeProjectShare(owner, 'paper', one.id);
+  await assert.rejects(redeem, { code: 'share-unavailable' });
 });

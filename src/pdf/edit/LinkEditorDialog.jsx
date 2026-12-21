@@ -111,7 +111,7 @@ function LinkDetails({ draft, pages, preview, render, revision, signal, busy, er
     className="pdf-link-dialog" dismiss={close} initialFocus={original ? undefined : destinationInput}>
     <div className="pdf-link-context"><Link2 size={17} aria-hidden="true" />
       <span>{linkPageTitle(draft.page, t)}</span>
-      {!original && draft.rects.length > 1 && <span>{t(draft.rects.length + ' 个文字区域', draft.rects.length + ' text areas')}</span>}</div>
+      {!original && draft.rects.length > 1 && <span>{t('{count} 个文字区域', '{count} text areas', { count: draft.rects.length })}</span>}</div>
     <label className="field"><span>{t('链接标签（可选）', 'Link label (optional)')}</span>
       <input value={label} maxLength={180} disabled={busy} onChange={(event) => setLabel(event.target.value)} /></label>
     <label className="field"><span>{t('点击后打开', 'Link destination')}</span>

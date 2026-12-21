@@ -113,7 +113,7 @@ export function SpellingReview({ project, activeFile, preferences, live, setLive
     resetReview();
     update((current) => addSpellingWord(current, word));
     setVocabularyInput('');
-    setStatus(t('已记住 ' + word, 'Remembered ' + word));
+    setStatus(t('已记住 {word}', 'Remembered {word}', { word }));
   }
 
   function applyCorrection(plan) {
@@ -121,8 +121,9 @@ export function SpellingReview({ project, activeFile, preferences, live, setLive
       apply(plan, request.project, compile);
       afterApply.current = request;
       resetReview();
-      setStatus(t('已改正 ' + plan.count + ' 处，可一次撤回。', 'Corrected ' + plan.count +
-        (plan.count === 1 ? ' occurrence.' : ' occurrences.') + ' Undo reverses this correction.'));
+      setStatus(t('已改正 {count} 处，可一次撤回。',
+        'Corrected {count} occurrences. Undo reverses this correction.',
+        { count: plan.count }, 'Corrected {count} occurrence. Undo reverses this correction.'));
     } catch (error) { setProblem(error.message); }
   }
 
@@ -157,9 +158,9 @@ export function SpellingReview({ project, activeFile, preferences, live, setLive
     {status && <p className="latex-spelling-feedback" role="status">{status}</p>}
     {problem && <p className="error-text" role="alert">{problem}</p>}
     {result && <p className="latex-spelling-feedback" role="status">{result.count
-      ? t(result.groups.length + ' 个词待核对，共 ' + result.count + ' 处', result.groups.length + ' to review · ' + result.count + ' occurrences')
+      ? t('{count} 个词待核对，共 {total} 处', '{count} to review · {total} occurrences', { count: result.groups.length, total: result.count })
       : t('未发现拼写问题', 'No spelling issues found')}
-      {' · '}{t('已查 ' + result.checked + ' 个词', result.checked + ' words checked')}
+      {' · '}{t('已查 {checked} 个词', '{checked} words checked', { checked: result.checked })}
       {result.capped && ' · ' + t('已达到检查上限，可缩小范围。', 'Check limit reached. Narrow the scope for more.')}</p>}
     {group && occurrence && <section className="latex-spelling-review" aria-label={t('校对建议', 'Spelling suggestions')}>
       <div className="latex-spelling-controls">
@@ -199,7 +200,7 @@ export function SpellingReview({ project, activeFile, preferences, live, setLive
         <div className="latex-spelling-actions">
           <Button icon={Check} variant="primary" disabled={!fix} onClick={() => applyCorrection(fix)}>{t('改正此处', 'Apply here')}</Button>
           {group.occurrences.length > 1 && <Button disabled={!all} onClick={() => applyCorrection(all)}>
-            {t('改正全部 ' + group.occurrences.length + ' 处', 'Apply all ' + group.occurrences.length)}
+            {t('改正全部 {value} 处', 'Apply all {value}', { value: group.occurrences.length })}
           </Button>}
         </div>
       </div>
@@ -212,7 +213,7 @@ export function SpellingReview({ project, activeFile, preferences, live, setLive
         <Button type="submit" icon={Plus} disabled={!vocabularyInput.trim()}>{t('记住', 'Remember')}</Button>
       </form>
       {profile.words.length > 0 && <ul>{profile.words.map((word) =>
-        <li key={word}><span>{word}</span><Button aria-label={t('移除 ' + word, 'Remove ' + word)} onClick={() => {
+        <li key={word}><span>{word}</span><Button aria-label={t('移除 {word}', 'Remove {word}', { word })} onClick={() => {
           resetReview();
           update((current) => ({ ...current, words: current.words.filter((item) => item !== word) }));
         }}>{t('移除', 'Remove')}</Button></li>)}</ul>}

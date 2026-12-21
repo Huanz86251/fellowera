@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Download, FileArchive, LocateFixed, Search } from 'lucide-react';
 import { savedEvidenceWording } from '../evidence/evidence-archive.js';
@@ -147,8 +148,8 @@ export function EvidencePdfDelivery({ source, target, notes, current, signal, di
         const wording = historical && findNote && savedEvidenceWording(origin?.location ?? selection);
         const quote = evidence?.author === 'assistant' && selection.quote?.replace(/\s+/gu, ' ').trim();
         const page = origin ?
-          t('保留原审阅记录 · 当前第 ' + selection.page + ' 页', 'Earlier review retained · current page ' + selection.page) :
-          t('稿件 PDF 第 ' + selection.page + ' 页', 'Manuscript PDF page ' + selection.page);
+          t('保留原审阅记录 · 当前第 {page} 页', 'Earlier review retained · current page {page}', { page: selection.page }) :
+          t('稿件 PDF 第 {page} 页', 'Manuscript PDF page {page}', { page: selection.page });
         return <div className="evidence-delivery-note" key={id}>
           <label className="evidence-check"><input type="checkbox" checked={checked.has(id)} aria-describedby={description}
             onChange={(event) => toggle(id, event.target.checked)} />{label}</label>
@@ -180,7 +181,7 @@ export function EvidencePdfDelivery({ source, target, notes, current, signal, di
       t('这份 PDF 在加入证据后又有编辑。普通稿对应当时的稿件，当前编辑可从阅读器下载。', 'This PDF was edited after the evidence was attached. The manuscript download is the reviewed version. Save the newer PDF from the reader.') :
       t('文件版本已改变。请在新版本中重新定位。', 'The file changed. Locate the passage in the current version.')}</p>}
     {requestedName && <p className="muted" role="status"><DownloadCopyNotice name={requestedName} /></p>}
-    {error && <p className="error-text" role="alert">{error}</p>}
+    {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
     {pending && <Loader>{pending === 'zip' ? t('正在验证并打包审阅 ZIP…', 'Preparing and reopening the review ZIP…') :
       pending === 'locate' ? t('正在定位原句…', 'Locating the passage…') :
         t('正在生成并读回证据稿…', 'Preparing and reopening the evidence PDF…')}</Loader>}

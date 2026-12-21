@@ -451,6 +451,8 @@ dialog::backdrop { background: #090b10be; backdrop-filter: blur(3px); }
 .dialog-heading .icon-button { width: 27px; min-height: 27px; }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 7px; margin-top: 13px; }
 .dialog-body .error-text { margin: 8px 0 0; }
+.failure-detail-toggle { padding: 2px; border: 0; background: none; color: inherit; text-decoration: underline; cursor: pointer; }
+.failure-detail-toggle + bdi { white-space: pre-wrap; overflow-wrap: anywhere; }
 .structured-diagnostic { color: var(--muted); font-size: .9em; }
 .structured-diagnostic > summary { cursor: pointer; }
 .structured-diagnostic > p { white-space: pre-wrap; overflow-wrap: anywhere; text-align: start; max-block-size: 10em; overflow: auto; margin-block: 4px; }

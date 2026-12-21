@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Archive, Download } from 'lucide-react';
 import { webLocale } from '../app/web-locales.js';
@@ -76,7 +77,7 @@ export function ReviewPackageDialog({ session, request, mode, name, filename, re
         <p className="latex-help">{t('保留送审 ZIP，可以在另一台电脑上对照还稿。', 'Keep the original ZIP to compare the return on another device.')}</p>
       </> : <label>{t('审阅者名称（选填）', 'Reviewer name (optional)')}
         <input value={reviewer} disabled={busy} maxLength={80} onChange={(event) => setReviewer(event.target.value)} /></label>}
-      {error && <p role="alert" className="error-text">{error}</p>}
+      {error && <p role="alert" className="error-text"><FailureMessage failure={error} /></p>}
       {progress && <Loader {...progress}>{progress.phase === 'font-assets'
         ? (compileControlsCopy[webLocale(locale).id] ?? compileControlsCopy.en).fontAssets
         : t('正在打包项目…', 'Preparing project ZIP…')}</Loader>}

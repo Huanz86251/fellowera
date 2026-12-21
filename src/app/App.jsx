@@ -1,3 +1,5 @@
+import { PdfCopyEntry } from '../pdf/PdfCopyEntry.jsx';
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { AssetActivity } from '../shared/AssetActivity.jsx';
 import { preloadPdfParser } from '../pdf/parser-preload.js';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -16,6 +18,8 @@ import { FormatterPaste } from '../reader/JsonFormatter.jsx';
 import { ReaderFailure } from '../reader/ReaderFeedback.jsx';
 import { WorkbookFailure } from '../spreadsheet/WorkbookFeedback.jsx';
 import { DuplicateKeysNotice, RecoveryDialog } from './RecoveryDialog.jsx';
+import { TemporaryCopies } from './TemporaryCopies.jsx';
+import { onTemporaryCopiesCleared } from '../shared/temporary-copies.js';
 import { createDocumentRefresh, refreshKey } from './document-refresh.js';
 import { MagnetParser } from './MagnetParser.jsx';
 import { Feedback } from './Feedback.jsx';
@@ -26,7 +30,8 @@ import { HomeHero } from './HomeDiscovery.jsx';
 import { HomeActions, HomePdfActions, HomeToolSearch, ToolDirectory, ToolLanding, comparisonFileHint, toolFileLabel, toolPasteLabel } from './ToolDiscovery.jsx';
 import { pdfActionSearchTerms, toolPageMetadata } from './tool-copy.js';
 import { toolPages } from './tool-pages.js';
-import { homeConverterAccept, homeFileRoute } from './home-file-route.js';
+import { pdfEntryAction } from './pdf-directory.js';
+import { hasLatexSource, homeConverterAccept, homeFileRoute } from './home-file-route.js';
 import { officeBatchLimits } from './office/batch.js';
 import { searchHelp } from './search-help.js';
 import { stageLocalTransfer, takeLocalTransfer } from '../shared/local-file-transfer.js';
@@ -40,11 +45,13 @@ import { FormResponsesEntry, formResponseFileAccept } from '../pdf/FormResponses
 import { PhotoPdfEntry } from '../pdf/PhotoPdfEntry.jsx';
 import { PdfCombineEntry } from '../pdf/PdfCombineEntry.jsx';
 import { invalidPdfKind, recoverPdfOpeningCopy } from '../pdf/reader-recovery.js';
+import { isPhotoPdfInput, photoPdfInputAccept } from '../pdf/tiff-input.js';
 import { isPhotoInput, photoInputAccept } from '../pdf/edit/photo-settings.js';
 import { address, columnName, maxText, readRange, stringCell } from '../spreadsheet/cells.js';
 import { delimitedPreviewRows } from '../spreadsheet/delimited-preview.js';
 import { bookFormat, isWorkbookInput, workbookFileFormat, workbookInputAccept, worksheetPdfLimits } from '../spreadsheet/format.js';
 import { drawingImageSource, drawingImageType, externalDrawingAccept, externalDrawingFormat } from '../diagram/external-drawing.js';
+import { mermaidAccept, mermaidFile } from '../diagram/mermaid-format.js';
 import { graphmlFile } from '../diagram/graphml-format.js';
 import { markdownOutlineAccept } from '../diagram/outline-format.js';
 
@@ -122,7 +129,7 @@ const pdfBatchIntake = { accept: pdfAccept, multiple: true };
 const toolFileTypes = {
   ...latexToolFiles,
   pdf: { accept: pdfAccept },
-  photos: { accept: photoInputAccept, multiple: true },
+  photos: { accept: photoPdfInputAccept, multiple: true },
   merge: { accept: [pdfAccept, photoInputAccept, workbookInputAccept].join(','), multiple: true },
   'batch-compress': pdfBatchIntake,
   'batch-numbering': pdfBatchIntake,
@@ -181,9 +188,10 @@ function updateToolLanguage(canonical, toolId, locale) {
   if (canonical.href === target) return;
   canonical.href = target;
   document.head.querySelector('meta[property="og:url"]')?.setAttribute('content', target);
+  // In-place workspace changes can originate from a noindex tool. Diagram
+  // Studio has a translated landing page in every locale.
   const scope = document.getElementById('root').dataset.indexLanguages;
-  if (!scope) return;
-  const languages = scope.split(' ');
+  const languages = scope !== undefined && toolId !== 'diagram-editor' ? scope.split(' ') : webLocales.map(lang => lang.id);
   for (const link of document.head.querySelectorAll('link[rel="alternate"][hreflang]')) link.remove();
   const robots = document.head.querySelector('meta[name="robots"]');
   if (!languages.includes(locale.id)) {
@@ -207,10 +215,7 @@ function updateToolLanguage(canonical, toolId, locale) {
   add('x-default', defaultWebLocale);
 }
 
-export function App({ toolId, initialLocale, initialCopy, languageSuggestion }) {
-  const [{ locale, copy: commonCopy }, setLocale] = useState({ locale: initialLocale, copy: initialCopy });
-  const copy = useMemo(() => officeCopy(commonCopy, document.getElementById('root').dataset.officeEdition, locale.id), [commonCopy, locale]);
-  const switchNumber = useRef(0);
+function usePageMetadata(toolId, copy, locale) {
   useLayoutEffect(() => {
     const { document } = window;
     const { title, description } = articleMeta && articleMeta.id === toolId && locale.id === articleMeta.language
@@ -225,7 +230,12 @@ export function App({ toolId, initialLocale, initialCopy, languageSuggestion }) 
     const canonical = document.head.querySelector('link[rel="canonical"]');
     if (canonical) updateToolLanguage(canonical, toolId, locale);
   }, [locale, copy, toolId]);
+}
 
+export function App({ toolId, initialLocale, initialCopy, languageSuggestion }) {
+  const [{ locale, copy: commonCopy }, setLocale] = useState({ locale: initialLocale, copy: initialCopy });
+  const copy = useMemo(() => officeCopy(commonCopy, document.getElementById('root').dataset.officeEdition, locale.id), [commonCopy, locale]);
+  const switchNumber = useRef(0);
   const loadWorkspace = useCallback((onError) => {
     if (cachedWebCopy(locale)) return;
     void loadWebCopy(locale).then(full => {
@@ -262,7 +272,7 @@ function drawingHref(localeId, projectId) {
   const params = new URLSearchParams({ tool: 'diagram' });
   if (projectId != null) params.set('project', projectId);
   else params.set('view', 'projects');
-  return toolHref(null, localeId) + '?' + params;
+  return toolHref('diagram-editor', localeId) + '?' + params;
 }
 
 function setDrawingProject(id) {
@@ -329,7 +339,18 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
   const [failedLanguage, setFailedLanguage] = useState(null);
   const [notice, setNotice] = useState(null);
   const [refreshNotice, setRefreshNotice] = useState(null);
-  const [dialog, setDialog] = useState(null);
+  const [dialog, setDialog] = useState(() => window.location.hash === '#temporary-copies' ? { type: 'privacy' } : null);
+  useEffect(() => {
+    function openCopies() {
+      if (window.location.hash !== '#temporary-copies') return;
+      try { window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search); }
+      catch { /* The dialog still works when history changes are restricted. */ }
+      setDialog(current => current ?? { type: 'privacy' });
+    }
+    openCopies();
+    window.addEventListener('hashchange', openCopies);
+    return () => window.removeEventListener('hashchange', openCopies);
+  }, []);
   const [photoIntake, setPhotoIntake] = useState(null);
   const [combineIntake, setCombineIntake] = useState(null);
   const needsWorkspace = Boolean(reading || document || dialog || photoIntake || combineIntake || failedOpen);
@@ -356,6 +377,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
   const diagramProjects = useRef(null);
   const copyingTree = useRef(false);
   const wasDrawing = useRef(false);
+  const previousToolHash = useRef('');
   const leaving = useRef(false);
   const activeSession = useRef(null);
   const activeDocument = useRef(null);
@@ -378,6 +400,9 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
   const intakeNumber = useRef(0);
   const refreshStarted = useRef(false);
   const [refresh] = useState(() => createDocumentRefresh(window, toolId ?? null));
+  useEffect(() => onTemporaryCopiesCleared(window, () => {
+    void refresh.forgetSnapshots().catch(() => {});
+  }), [refresh]);
   const showingBook = Boolean(linkedBook?.visible);
   const currentDocument = showingBook ? linkedBook : document;
   const hasUnsavedChanges = Boolean(document?.info.dirty || linkedBook?.info.dirty || hasEditorDrafts ||
@@ -605,7 +630,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
     onProgress();
     setNotice(null);
     const diagram = ['diagram-hub', 'resume-diagram'].includes(hint) || hint === 'auto' &&
-      (drawingImage || diagramExtension.test(file.name) || externalDrawingFormat(file.name) || graphmlFile(file.name));
+      (drawingImage || diagramExtension.test(file.name) || externalDrawingFormat(file.name) || graphmlFile(file.name) || mermaidFile(file.name));
     let structured = false;
     let detectedLines;
     try {
@@ -623,6 +648,9 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
         openingPdf = true;
         onProgress();
         candidate.initialAction ??= initialPdfAction;
+        if (toolId === 'pdf-editor' && candidate.initialAction === 'edit') {
+          candidate.initialAction = pdfEntryAction(window.location.hash) ?? 'edit';
+        }
         if (settings?.comparisonFile) candidate.comparisonFile = settings.comparisonFile;
         if (hint === 'auto' && (tool?.action === 'image-export' || tool?.action === 'image-export-jpg')) {
           candidate.initialAction ??= tool.action;
@@ -790,11 +818,11 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
       if (error.name !== 'AbortError') {
         if (selectedFile && candidate.pdf && candidate.file === file && error.name === 'InvalidPDFException') {
           const kind = await invalidPdfKind(file).catch(() => null);
-          if (isCurrent()) setFailedOpen({ name: file.name, invalidPdf: error, kind });
+          if (isCurrent()) setFailedOpen({ name: file.name, invalidPdf: error, kind, file });
           return;
         }
         const workbookFailure = !structured && !diagram && ['auto', 'workbook'].includes(hint) && workbook;
-        report(structured ? <ReaderFailure error={error} /> : workbookFailure ? <WorkbookFailure error={error} action="open" /> : error.message, true);
+        report(structured ? <ReaderFailure error={error} /> : workbookFailure ? <WorkbookFailure error={error} action="open" /> : <FailureMessage failure={error} />, true);
       }
     }
   }, [activateRecovery, cancelOpen, closeLinkedBook, closeRetainedDocuments, keepDocuments, onEditorDraftChange, prepareRecovery, report, startSession, tool]);
@@ -1051,12 +1079,25 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
       report(t('正在打开文件', 'Opening document'));
       try {
         const { kind, href: target } = route ?? { kind: 'file', href: latexWorkbenchHref(locale.id) };
+        if (route && kind === 'file' && /\.zip$/iu.test(file.name)) {
+          const latex = await hasLatexSource(file);
+          if (request !== intakeNumber.current || run !== runNumber.current || leaving.current) return;
+          if (!latex) return report(t('ZIP 中未找到 .tex 文档。', 'No .tex document was found in the ZIP.'), true);
+        }
         const href = await stageLocalTransfer(kind, kind === 'file' ? file : files, target);
         if (request === intakeNumber.current && run === runNumber.current && !leaving.current) location.assign(href);
         else await takeLocalTransfer(kind, new URL(href, location.href).hash);
-      } catch {
-        if (request === intakeNumber.current) report(t('文件打开失败', 'Could not open file'), true);
+      } catch (error) {
+        if (request !== intakeNumber.current || run !== runNumber.current || leaving.current) return;
+        if (error instanceof RangeError && /\.zip$/iu.test(file.name)) {
+          return report(t('展开后的项目过大。', 'The expanded project is too large.'), true);
+        }
+        report(t('文件打开失败', 'Could not open file'), true);
       }
+      return;
+    }
+    if (toolId === 'pdf-editor' && entry && pdfEntryAction(window.location.hash) === 'repair') {
+      setDialog({ type: 'repair-pdf', file });
       return;
     }
     if (entry?.action === 'compare' && files.length > 1) {
@@ -1103,7 +1144,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
         return;
       }
     }
-    if (files.every(isPhotoInput)) return openPhotos(files);
+    if (files.every(isPhotoPdfInput)) return openPhotos(files);
     if (files.length > 1) return combineFiles(files, request, run);
     setPhotoIntake(null);
     setCombineIntake(null);
@@ -1444,6 +1485,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
         'The file is not a complete, valid PDF. Choose another PDF.')}</>}
     retry={{ label: t('选择 PDF', 'Choose PDF'), run: openPicker }}
     dismiss={{ label: t('关闭提示', 'Dismiss file message'), run: () => setFailedOpen(null) }}>
+    {!failedOpen.kind && <Button onClick={() => setDialog({ type: 'repair-pdf', file: failedOpen.file })}>{t('修复 PDF', 'Repair PDF')}</Button>}
     <DiagnosticDetails label={t('技术详情', 'Technical details')} message={failedOpen.invalidPdf.message} />
   </StartupNotice>;
   function selectLanguage(next) {
@@ -1452,6 +1494,8 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
   }
   const cancelDiscard = dialog?.cancel ?? (() => setDialog(null));
   const drawing = info?.mode === 'diagram';
+  const activeTool = drawing ? 'diagram-editor' : toolId;
+  usePageMetadata(activeTool, copy, locale);
   const Diagram = drawing ? currentDocument.View : null;
   const structured = structuredMode(info?.mode);
   const workspaceFallback = info && info.mode !== 'pdf' && locale.id !== locale.base && !structured;
@@ -1461,19 +1505,28 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
     t('下载副本', 'Download copy') + (currentDocument?.session.initialAction === 'format-json' ?
     ' · ' + t('原始文件', 'Original') : '');
   const retainDownloadFocus = structured || info?.mode === 'workbook' && !info.preview && !info.readOnly;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (leaving.current || (!drawing && !wasDrawing.current)) return;
     const url = new URL(window.location.href);
     const state = { ...window.history.state };
-    if (drawing) url.searchParams.set('tool', 'diagram');
+    url.pathname = new URL(toolHref(routeForLocale(activeTool, locale.id), locale.id), url).pathname;
+    if (drawing) {
+      if (!wasDrawing.current) previousToolHash.current = url.hash;
+      url.hash = '';
+      url.searchParams.set('tool', 'diagram');
+    }
     else {
+      url.hash = previousToolHash.current;
       url.searchParams.delete('tool');
       url.searchParams.delete('project');
       delete state.drawingGallery;
     }
-    window.history.replaceState(state, '', url);
+    try { window.history.replaceState(state, '', url); }
+    catch (error) {
+      if (error.name !== 'SecurityError') throw error;
+    }
     wasDrawing.current = drawing;
-  }, [drawing]);
+  }, [drawing, locale.id, activeTool]);
   const discovery = !drawing && !info;
   const [compactFeedback, setCompactFeedback] = useState(() => window.matchMedia('(max-width: 760px)').matches);
   useEffect(() => {
@@ -1490,7 +1543,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
     discovery ? ' public-discovery ' + (toolId ? 'public-tool' : 'public-home') : '')} data-structured={structured || undefined} data-document={Boolean(info && !drawing) || undefined}
     style={{ '--reading-font': font + 'px' }}>
     <WorkspaceHeader discovery={discovery}
-      renderSearch={(inputRef) => <HomeToolSearch locale={locale} copy={copy} inputRef={inputRef} />}
+      renderSearch={(inputRef, close) => <HomeToolSearch locale={locale} copy={copy} inputRef={inputRef} close={close} />}
       accountDialog={DeferredAccount} onDocuments={() => {
       if (info || reading || failedOpen || toolId) clearRequest({ closeWorkspace: true });
     }}
@@ -1504,7 +1557,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
     {(!landing || !filelessTool) && <input ref={fileInput} className="sr-only" type="file" multiple={!landing || landingType.multiple} tabIndex={-1}
       aria-hidden={landing ? true : undefined}
       aria-label={landingType ? toolFileLabel(landing, t) : t('选择本地文件', 'Choose a local file')}
-      accept={landingAccept ?? '.json,.jsonl,.ndjson,.ldjson,.jsonlines,.pdf,.txt,.xlsx,.xlsm,.csv,.tsv,.png,.jpg,.jpeg,.webp,.avif,.graphml,.graphmlz,.strata-diagram,.strata-template,.strata-library,application/pdf,application/json,application/x-ndjson,' + externalDrawingAccept + (!info ? ',' + homeConverterAccept : '') + (drawing ? ',image/*,.xls,.mmd,.mermaid,' + markdownOutlineAccept : '')}
+      accept={landingAccept ?? '.json,.jsonl,.ndjson,.ldjson,.jsonlines,.pdf,.txt,.xlsx,.xlsm,.csv,.tsv,.png,.jpg,.jpeg,.webp,.avif,.tif,.tiff,.graphml,.graphmlz,.strata-diagram,.strata-template,.strata-library,application/pdf,application/json,application/x-ndjson,' + externalDrawingAccept + ',' + mermaidAccept + (!info ? ',' + homeConverterAccept : '') + (drawing ? ',image/*,.xls,' + markdownOutlineAccept : '')}
       onCancel={() => { filePickerTrigger.current = null; }}
       onChange={({ currentTarget }) => {
         const trigger = filePickerTrigger.current;
@@ -1668,7 +1721,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
       }} />
     </div>}
     {drop && !dialog && <div className="drop-overlay"><div><ArrowUpFromLine size={30} /><strong>{t('松开就能打开', 'Drop to open')}</strong><span>{drawing ?
-      'diagrams.net · Mermaid · GraphML · DOT · D2 · DBML · SQL · Excel · FellowEra' : landing && tool.input === 'photos' ? 'JPG · PNG · WebP · AVIF' :
+      'diagrams.net · Mermaid · GraphML · DOT · D2 · DBML · SQL · Excel · FellowEra' : landing && tool.input === 'photos' ? 'JPG · PNG · WebP · AVIF · TIFF' :
         landing && tool.group === 'latex' ? <bdi dir="ltr">{landingAccept.replaceAll(',', ' · ')}</bdi> :
         landing && tool.input === 'batch-numbering' ? 'PDF' :
         landing && tool.input === 'form-responses' ? 'PDF · XFDF · JSON' :
@@ -1709,6 +1762,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
       ].filter(Boolean).join(' ')}>
       <div className="dialog-actions"><Button onClick={cancelDiscard}>{t('继续编辑', 'Keep editing')}</Button><Button variant="danger" onClick={dialog.run}>{t('丢弃改动', 'Discard changes')}</Button></div>
     </Dialog>}
+    {dialog?.type === 'repair-pdf' && <PdfCopyEntry file={dialog.file} close={() => setDialog(null)} />}
     {dialog?.type === 'password' && <PasswordDialog dialog={dialog} onCancel={() => { cancelOpen(); setDialog(null); }} />}
     {dialog?.type === 'workbook-preview' && <DelimitedPreviewDialog request={dialog} close={() => setDialog(null)} />}
     {dialog?.type === 'recover' && <RecoveryDialog key={reading?.name ?? dialog.file.name} file={dialog.file} reason={dialog.reason}
@@ -1731,6 +1785,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
       <p>{t('绘图工作台的项目和素材会保存在此浏览器的本地存储中。',
         'Diagram Studio saves its projects and assets in this browser’s local storage.')}</p>
       <p>{t('你下载的副本会留在保存位置。', 'Downloaded copies stay where you save them.')}</p>
+      <TemporaryCopies locale={locale.id} refresh={refresh} />
       <div className="dialog-actions"><Button onClick={() => setDialog(null)}>{t('知道了', 'Done')}</Button></div>
     </Dialog>}
     {dialog?.type === 'shortcuts' && <ShortcutDialog pdf={info?.mode === 'pdf'} groups={dialog.groups} pasteLabel={pasteLabel}

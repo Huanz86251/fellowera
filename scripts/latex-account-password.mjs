@@ -1,5 +1,6 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import { accountPasswordShape } from '../src/shared/account-password-policy.js';
 import { defaultAccountAuthRates } from './latex-account-auth-rate.mjs';
 
 const derive = promisify(scrypt);
@@ -28,10 +29,8 @@ export const accountPasswordSchema = `
 `;
 
 export function validAccountPassword(value) {
-  if (typeof value !== 'string' || value.length < 12 || value.length > 256 || !value.isWellFormed() ||
-      Buffer.byteLength(value) > 512 || /[\p{Cc}\p{Bidi_Control}]/u.test(value)) return false;
-  const characters = [...value].length;
-  return characters >= 12 && characters <= 128;
+  const { length, allowed } = accountPasswordShape(value);
+  return length && allowed;
 }
 
 export async function hashAccountPassword(value) {
@@ -68,7 +67,7 @@ export function prepareAccountPasswords(db, { policy = defaultAccountAuthRates, 
     write(accountId, credential) { write.run(accountId, credential.scheme, credential.salt, credential.digest); },
     reserve(email, time, clientAddress) {
       prune.run(time - addressWindow);
-      const addressHash = createHash('sha256').update('fellowera/password-attempt/v1\0' + email).digest('base64url');
+      const addressHash = createHash('sha256').update('fellowera/password-attempt/v2\0' + JSON.stringify([email, clientAddress])).digest('base64url');
       const local = address.get(addressHash, time - addressWindow, policy.passwordPerEmail - 1);
       const total = service.get(time - minute, policy.password - 1);
       const network = sourceRate('password-ip', clientAddress, time, [[minute, policy.passwordPerIp]]);

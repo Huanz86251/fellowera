@@ -3,6 +3,7 @@ import { ArrowDownToLine, ArrowLeft, ArrowUpDown, Check, Copy, CopyCheck, Ellips
 import { Button, DiagnosticDetails, Dialog, IconButton, Loader, Pagination, number, scrollItemIntoView, useFocusRequest } from '../../shared/ui.jsx';
 import { useLanguage } from '../../shared/locale.jsx';
 import { normalizeDigits } from '../../shared/locale-number.js';
+import { pdfCopyMessages } from '../pdf-copy-messages.js';
 import { pageSelection, pastePageRange } from '../delivery.js';
 import { pageRangeText } from '../revision-findings.js';
 import { PageReviewEntry } from './PageReviewEntry.jsx';
@@ -58,7 +59,7 @@ function CopyPagePlacement({ pageCount, defaultSlot, selectedRange, busy, close,
 
 export function PageOrganizer({ doc, pages, page, revision, preview, busy, error, notice, close, inspect, undo, redo, act, targetName,
   initialImport = null, allowExtract = true, allowReadingTags = true, allowReplace, startReplace, task, pageReview, startReview, active = true }) {
-  const { t, direction, formatNumber } = useLanguage();
+  const { t, direction, formatNumber, locale } = useLanguage();
   const startRotation = task === 'rotate-pages';
   const startDeletion = task === 'delete-pages';
   const startInsertion = task === 'insert-pages';
@@ -370,6 +371,10 @@ export function PageOrganizer({ doc, pages, page, revision, preview, busy, error
       <div className="page-organizer-quick" role="group" aria-label={t('整理所选页面', 'Organize selected pages')}>
         {startDeletion ? deleteAction : startCopy ? copyAction : startBlank ? blankAction : <>
           {!startRotation && moveAction}
+          {pages.length > 1 && <Button icon={ArrowUpDown} disabled={!selectionReady} onClick={event =>
+            applyFromButton(event, 'move', { move: { refs: pages.slice(1).reverse().map(item => item.ref), position: 'start' } })}>
+            {pdfCopyMessages(locale).reverse}
+          </Button>}
           <Button icon={RotateCcw} className="page-organizer-rotate" aria-label={t('左转', 'Rotate left')} title={t('左转', 'Rotate left')}
             disabled={!canUseSelected} onClick={(event) => applyFromButton(event, 'rotate', { delta: -90 })}><span>{t('左转', 'Rotate left')}</span></Button>
           <Button icon={RotateCw} className="page-organizer-rotate" aria-label={t('右转', 'Rotate right')} title={t('右转', 'Rotate right')}

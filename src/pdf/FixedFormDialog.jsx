@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useMemo, useState } from 'react';
 import { ArrowDownToLine, FileCheck2 } from 'lucide-react';
 import { saveCopy } from '../shared/io.js';
@@ -188,7 +189,7 @@ export function FixedFormDialog({ filename, page, pages, source, reader, loadFil
           initialPage={output.page} ready={setPreviewReady} labels={comparisonLabels} focusRef={previewFocus} />
       </section>}
     </div>}
-    {error && <p className="error-text" role="alert">{error}</p>}
+    {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
     {building && <Loader>{t('正在生成并核对副本…', 'Creating and checking the copy…')}</Loader>}
     <div className="dialog-actions">
       <Button onClick={close}>{t('关闭', 'Close')}</Button>

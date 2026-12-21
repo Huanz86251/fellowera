@@ -42,6 +42,14 @@ export function WorkspaceHeader({ discovery, renderSearch, onDocuments, onDraw, 
     window.addEventListener('keydown', shortcut);
     return () => window.removeEventListener('keydown', shortcut);
   }, [discovery, toolId, !!renderSearch]);
+  // Some results open a different tool on this same page via a fragment.
+  // Navigation won't unmount the dialog in that case.
+  useEffect(() => {
+    if (!searching) return;
+    const close = () => setSearching(false);
+    window.addEventListener('hashchange', close);
+    return () => window.removeEventListener('hashchange', close);
+  }, [searching]);
   const searchButton = discovery && renderSearch && <button type="button" className="discover-search-trigger"
     title={searchLabel} aria-label={searchLabel} aria-keyshortcuts="Control+k Meta+k"
     aria-haspopup={toolId ? 'dialog' : undefined} onClick={showSearch}>
@@ -75,7 +83,7 @@ export function WorkspaceHeader({ discovery, renderSearch, onDocuments, onDraw, 
     </div>
     {searching && discovery && renderSearch && <Dialog className="tool-search-dialog" title={searchLabel}
       initialFocus={searchInput} dismiss={() => setSearching(false)}>
-      {renderSearch(searchInput)}
+      {renderSearch(searchInput, () => setSearching(false))}
     </Dialog>}
   </header>;
 }

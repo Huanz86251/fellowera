@@ -110,8 +110,8 @@ export function MatrixDraftEditor({ value, matrices, initialIndex, cursor, intak
           <select ref={matrices.length === 1 ? control : undefined} value={index}
             onChange={(event) => { setPosition({ ...position, [axis]: Number(event.target.value) }); setIssue(false); }}>
             {Array.from({ length: size }, (_, position) => <option key={position} value={position}>
-              {byRow ? t('第 ' + (position + 1) + ' 行（共 ' + size + ' 行）', 'Row ' + (position + 1) + ' of ' + size)
-                : t('第 ' + (position + 1) + ' 列（共 ' + size + ' 列）', 'Column ' + (position + 1) + ' of ' + size)}
+              {byRow ? t('第 {row} 行（共 {total} 行）', 'Row {row} of {total}', { row: position + 1, total: size })
+                : t('第 {column} 列（共 {total} 列）', 'Column {column} of {total}', { column: position + 1, total: size })}
             </option>)}
           </select>
         </label>

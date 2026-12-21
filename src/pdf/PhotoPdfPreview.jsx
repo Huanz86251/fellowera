@@ -13,8 +13,7 @@ export function PhotoPdfPreview({ result, signal, focusRef }) {
       const recognized = result.recognized[page - 1];
       return <details className="photo-pdf-ocr-review">
         <summary>{t('查看本页识别文字', 'Review recognized text on this page')}</summary>
-        <p className="muted">{t('在 ' + number(result.pages) + ' 页中识别到 ' + number(recognizedCount) + ' 页文字。',
-          'Text found on ' + number(recognizedCount) + ' of ' + number(result.pages) + ' pages.')}</p>
+        <p className="muted">{t('在 {total} 页中识别到 {count} 页文字。', 'Text found on {count} of {total} pages.', { count: recognizedCount, total: number(result.pages) })}</p>
         {recognized ? <pre tabIndex={0} aria-label={t('识别文字', 'Recognized text')}>{recognized.slice(0, recognitionPreviewLimit)}</pre> :
           <p>{t('这页没有识别到文字。', 'No text found on this page.')}</p>}
         {recognized?.length > recognitionPreviewLimit && <p>{t('此处仅显示开头。打开 PDF 可选择其余文字。',

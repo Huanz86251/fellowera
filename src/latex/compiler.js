@@ -9,6 +9,7 @@ import { bibliographyFile, validateFiles } from './project.js';
 import { supplyBusytexPaths } from './projectPaths.js';
 import { materializePublicFont } from './publicFont.js';
 import { biberRuntime, busytexDiagnosticMode, glyphtexAssets, glyphtexWasm, luaLatexBundles, runtimeRelease, runtimeTexLiveYear, runtimeWorker } from './runtime-config.js';
+import { migrateTexBundles } from './compilerStorage.js';
 import { loadRuntimeWasm } from './runtimeWasm.js';
 import { busyTexTransfer, observeRuntimeTransfer } from './runtimeTransfer.js';
 import { instrumentReferenceProject } from './compiledReferences.js';
@@ -258,6 +259,14 @@ class LocalSiglumCompiler extends SiglumCompiler {
   }
 }
 
+// BusyTeX can generate lists without requesting a rerun. Compare the actual
+// list files, including ones produced by an included file or a custom class.
+// A second pass can shift the start of a chapter and change its page number.
+const listFiles = ['.toc', '.lof', '.lot', '.out', '.nav', '.snm'];
+function listsChanged(previous, current) {
+  return listFiles.some(name => (current?.[name] ?? '') !== (previous?.[name] ?? ''));
+}
+
 export function createCompiler(progress, packages) {
   const root = new URL('./runtime/releases/' + runtimeRelease + '/', document.baseURI).href;
   const unicodeRoot = new URL('../' + glyphtexAssets, document.baseURI).href;
@@ -362,7 +371,11 @@ export function createCompiler(progress, packages) {
   }
 
   async function prepareBusytex(signal) {
-    if (!runtimeReady) progress('runtime-preparing', '');
+    if (!runtimeReady) {
+      progress('runtime-preparing', '');
+      await migrateTexBundles();
+      signal?.throwIfAborted();
+    }
     await runner.init();
     signal?.throwIfAborted();
     if (!runtimeReady) {
@@ -408,7 +421,9 @@ export function createCompiler(progress, packages) {
     const packageScanFiles = await textForPackagePrescan(project);
     signal.throwIfAborted();
     const options = { engine, mainFile: project.main, additionalFiles, packageScanSource: project.files[project.main],
-      packageScanFiles, probeBundles, excludedProbeFiles, useCache: false, rebuildAuxCache: compileAttempt?.freshAuxiliary ? new Map() : undefined };
+      // Scope the auxiliary files to this compile. Two unrelated drafts can
+      // share the same main filename and preamble.
+      packageScanFiles, probeBundles, excludedProbeFiles, useCache: false, rebuildAuxCache: new Map() };
     const suppliedControl = Object.hasOwn(additionalFiles, project.main.replace(/\.tex$/i, '.bcf'));
     const draftCache = !companion && !Object.keys(auxiliary).length && !suppliedControl &&
       !Object.hasOwn(additionalFiles, bibliography) ? compileAttempt?.biberDraft : null;
@@ -500,10 +515,13 @@ export function createCompiler(progress, packages) {
         output = await typeset(source, options);
       }
     }
-    // Included files can introduce references the main-file scan missed. Natbib reports its own aux-file changes.
-    for (let pass = 1; pass < 3 && output.success &&
-      !externalReferenceRequests(output.log, project.main).some(({ missing }) => missing) &&
-      /Rerun to get (?:cross-references right|citations correct)|There were undefined references/i.test(output.log || ''); ++pass) {
+    let previous;
+    for (let pass = 1; pass < 4 && output.success; ++pass) {
+      if (externalReferenceRequests(output.log, project.main).some(({ missing }) => missing)) break;
+      const current = options.rebuildAuxCache.values().next().value?.files;
+      const requested = /Rerun to get (?:cross-references right|citations correct|outlines right)|There were undefined references|has changed\.\s*(?:\(rerunfilecheck\)\s*)?Rerun/iu.test(output.log || '');
+      if (!listsChanged(previous, current) && !(requested && pass < 3)) break;
+      previous = current;
       signal?.throwIfAborted();
       output = await typeset(source, options);
     }

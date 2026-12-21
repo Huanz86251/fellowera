@@ -1204,6 +1204,42 @@ test('pinned BusyTeX routes use one verified engine entry in either order', asyn
   }
 });
 
+test('pinned BusyTeX keeps its legacy copy until a verified write succeeds', async t => {
+  const { address, entries, legacy, response, run } = await pinnedWasmFixture(t);
+  const published = address('latex');
+  const preview = address('latex-pilot');
+  legacy.set(published, response(program));
+  legacy.set(preview, response(program));
+  legacy.set('unrelated', response(program));
+  const write = t.mock.method(entries, 'set', () => { throw new Error('At quota'); });
+  assert.ok(await run(preview) instanceof WebAssembly.Module);
+  assert.equal(legacy.size, 3);
+  write.mock.restore();
+  assert.ok(await run(preview) instanceof WebAssembly.Module);
+  assert.deepEqual([...legacy.keys()], ['unrelated']);
+  assert.equal(entries.size, 1);
+});
+
+test('compiler cache migration only retires byte-identical TeX packages', async () => {
+  const { migrateTexBundles } = await import('../src/latex/compilerStorage.js');
+  const same = 'tl2026-r1-base.data';
+  const mismatch = 'tl2026-r1-other.data';
+  const unrelated = 'private.data';
+  function getFileHandle(data) {
+    return { kind: 'file', getFile: async () => new Blob([data]) };
+  }
+  const old = new Map([same, mismatch, unrelated].map(key => [key, getFileHandle('AB')]));
+  const shared = new Map([[same, getFileHandle('AB')], [mismatch, getFileHandle('BA')]]);
+  const storage = { getDirectory: async () => ({
+    getDirectoryHandle: async name => ({ getDirectoryHandle: async () =>
+      name === 'siglum-files' ? { entries: () => old.entries(), removeEntry: key => old.delete(key) } :
+        { getFileHandle: key => shared.get(key) } }),
+  }) };
+  await migrateTexBundles(storage);
+  assert.deepEqual([...old.keys()], [mismatch, unrelated]);
+  assert.deepEqual([...shared.keys()], [same, mismatch]);
+});
+
 test('pinned BusyTeX migrates a verified peer entry and rejects wrong full and partial cache bodies', async (t) => {
   const { address, different, entries, fetch, legacy, response, run } = await pinnedWasmFixture(t);
   const published = address('latex');
@@ -1213,7 +1249,7 @@ test('pinned BusyTeX migrates a verified peer entry and rejects wrong full and p
   assert.equal(fetch.mock.callCount(), 0);
   const [shared] = entries.keys();
   assert.ok(shared);
-  legacy.delete(published);
+  assert.equal(legacy.has(published), false);
   const partial = new Response(program.subarray(0, 8), { status: 206, headers: {
     'Content-Type': 'application/wasm', 'Content-Range': 'bytes 0-7/' + program.byteLength,
   } });

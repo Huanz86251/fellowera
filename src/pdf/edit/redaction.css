@@ -73,3 +73,5 @@
 @media (max-width: 720px) {
   .redaction-export .dialog-actions { position: sticky; bottom: 0; background: white; padding-block: 6px; }
 }
+.redaction-other { border-inline-start: 3px solid #2f7455; padding: 6px 9px; background: #edf6f1; overflow-wrap: anywhere; }
+.redaction-other ul { padding-inline-start: 1.2em; margin: 4px 0; }

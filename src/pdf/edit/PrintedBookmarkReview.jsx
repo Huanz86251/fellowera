@@ -36,7 +36,7 @@ export function PrintedBookmarkRouting({ routing, update, disabled, valid, missi
         'Physical page = printed number + offset. Roman and prefixed labels still use PDF page labels.') :
         t('优先使用原目录链接或唯一的 PDF 页标。页标重复时，可逐条选页。',
           'Existing links and unique PDF labels resolve automatically. Choose a page for repeated labels.')}
-      {missing > 0 && ' ' + t(number(missing) + ' 项待选页。', number(missing) + (missing === 1 ? ' entry needs a page.' : ' entries need a page.'))}
+      {missing > 0 && ' ' + t('{count} 项待选页。', '{count} entries need a page.', { count: missing }, '{count} entry needs a page.')}
     </p>
   </section>;
 }

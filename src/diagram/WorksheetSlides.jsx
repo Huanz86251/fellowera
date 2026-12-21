@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, Presentation } from 'lucide-react';
 import { columnName, maxCells, readRange } from '../spreadsheet/cells.js';
@@ -188,13 +189,13 @@ export function WorksheetSlides({ asset, page, sheet, printLayout, onBack }) {
   function showLayoutIssue({ field, issue, value }) {
     const rows = field.startsWith('row');
     const labels = {
-      headingCount: () => t(`请输入 1 到 ${number(value)} 之间的整数。`, `Enter a whole number from 1 to ${number(value)}.`),
-      breakAddress: () => rows ? t(`「${value}」不是有效的行号。请输入数字，例如 12。`, `“${value}” is not a row number. Enter a number such as 12.`) :
-        t(`「${value}」不是有效的列名。请输入字母，例如 F。`, `“${value}” is not a column name. Enter letters such as F.`),
-      breakRange: () => t(`「${value}」无法在当前选区另起一页。请选择首行或首列之后、仍在选区内的位置。`,
-        `“${value}” cannot start a new page in this selection. Choose a position after the start, inside the selected range.`),
-      breakHeading: () => t(`「${value}」位于重复的表头内。请选择表头之后的位置。`,
-        `“${value}” splits the repeated headings. Choose a position after the headings.`),
+      headingCount: () => t('请输入 1 到 {limit} 之间的整数。', 'Enter a whole number from 1 to {limit}.', { limit: number(value) }),
+      breakAddress: () => rows ? t('「{value}」不是有效的行号。请输入数字，例如 12。', '“{value}” is not a row number. Enter a number such as 12.', { value }) :
+        t('「{value}」不是有效的列名。请输入字母，例如 F。', '“{value}” is not a column name. Enter letters such as F.', { value }),
+      breakRange: () => t('「{value}」无法在当前选区另起一页。请选择首行或首列之后、仍在选区内的位置。',
+        '“{value}” cannot start a new page in this selection. Choose a position after the start, inside the selected range.',
+        { value }),
+      breakHeading: () => t('「{value}」位于重复的表头内。请选择表头之后的位置。', '“{value}” splits the repeated headings. Choose a position after the headings.', { value }),
       headingCapacity: () => rows ? t('重复的行太高，放不进幻灯片。请减少重复行数。', 'The repeated rows are too tall for the slide. Repeat fewer rows.') :
         t('重复的列太宽，放不进幻灯片。请减少重复列数。', 'The repeated columns are too wide for the slide. Repeat fewer columns.'),
     };
@@ -326,18 +327,18 @@ export function WorksheetSlides({ asset, page, sheet, printLayout, onBack }) {
   ];
   const headings = slide?.table.headingRows ?? 0;
   const notes = slide ? [
-    slide.repeatedRows && (headings > 1 ? t(`重复第 ${slide.repeatedRows} 行`, `Repeats rows ${slide.repeatedRows}`) :
-      t(`重复第 ${slide.repeatedRows} 行`, `Repeats row ${slide.repeatedRows}`)),
-    slide.repeatedColumns && (slide.table.headingColumns > 1 ? t(`重复 ${slide.repeatedColumns} 列`, `Repeats columns ${slide.repeatedColumns}`) :
-      t(`重复 ${slide.repeatedColumns} 列`, `Repeats column ${slide.repeatedColumns}`)),
-    slide.manualRow && t(`手动分页从第 ${slide.manualRow} 行开始`, `Manual break before row ${slide.manualRow}`),
-    slide.manualColumn && t(`手动分页从 ${slide.manualColumn} 列开始`, `Manual break before column ${slide.manualColumn}`),
+    slide.repeatedRows && (headings > 1 ? t('重复第 {rows} 行', 'Repeats rows {rows}', { rows: slide.repeatedRows }) :
+      t('重复第 {row} 行', 'Repeats row {row}', { row: slide.repeatedRows })),
+    slide.repeatedColumns && (slide.table.headingColumns > 1 ? t('重复 {columns} 列', 'Repeats columns {columns}', { columns: slide.repeatedColumns }) :
+      t('重复 {column} 列', 'Repeats column {column}', { column: slide.repeatedColumns })),
+    slide.manualRow && t('手动分页从第 {row} 行开始', 'Manual break before row {row}', { row: slide.manualRow }),
+    slide.manualColumn && t('手动分页从 {column} 列开始', 'Manual break before column {column}', { column: slide.manualColumn }),
   ].filter(Boolean) : [];
   const savedHeadings = printLayout && [
-    printLayout.titles.rows && t(`标题行 ${printLayout.titles.rows.first + 1}–${printLayout.titles.rows.last + 1}`,
-      `Title rows ${printLayout.titles.rows.first + 1}–${printLayout.titles.rows.last + 1}`),
-    printLayout.titles.columns && t(`标题列 ${columnName(printLayout.titles.columns.first)}–${columnName(printLayout.titles.columns.last)}`,
-      `Title columns ${columnName(printLayout.titles.columns.first)}–${columnName(printLayout.titles.columns.last)}`),
+    printLayout.titles.rows && t('标题行 {first}–{last}', 'Title rows {first}–{last}', { first: printLayout.titles.rows.first + 1, last: printLayout.titles.rows.last + 1 }),
+    printLayout.titles.columns && t('标题列 {first}–{last}',
+      'Title columns {first}–{last}',
+      { first: columnName(printLayout.titles.columns.first), last: columnName(printLayout.titles.columns.last) }),
   ].filter(Boolean).join(' · ');
 
   return <div className="diagram-worksheet-slides">
@@ -349,10 +350,10 @@ export function WorksheetSlides({ asset, page, sheet, printLayout, onBack }) {
       </label>
       <label className="diagram-slide-option"><input type="checkbox" checked={repeatRow} disabled={!!phase}
         onChange={(event) => revise(setRepeatRow, event.target.checked)} />{Number(layout.rowHeadings) > 1 ?
-          t(`每页重复所选前 ${layout.rowHeadings} 行`, `Repeat first ${layout.rowHeadings} selected rows`) : t('每页重复所选首行', 'Repeat first selected row')}</label>
+          t('每页重复所选前 {rows} 行', 'Repeat first {rows} selected rows', { rows: layout.rowHeadings }) : t('每页重复所选首行', 'Repeat first selected row')}</label>
       <label className="diagram-slide-option"><input type="checkbox" checked={repeatColumn} disabled={!!phase}
         onChange={(event) => revise(setRepeatColumn, event.target.checked)} />{Number(layout.columnHeadings) > 1 ?
-          t(`跨页重复所选前 ${layout.columnHeadings} 列`, `Repeat first ${layout.columnHeadings} selected columns`) : t('跨页重复所选首列', 'Repeat first selected column')}</label>
+          t('跨页重复所选前 {columns} 列', 'Repeat first {columns} selected columns', { columns: layout.columnHeadings }) : t('跨页重复所选首列', 'Repeat first selected column')}</label>
       <details ref={details} className="diagram-workflow-extra diagram-slide-settings">
         <summary>{t('分页设置', 'Page break settings')}</summary>
         <div className="diagram-workflow-mapping">
@@ -391,13 +392,15 @@ export function WorksheetSlides({ asset, page, sheet, printLayout, onBack }) {
     </form>
     {phase && <Loader>{phase === 'save' ? t('正在生成 PowerPoint…', 'Creating the PowerPoint file…') :
       t('正在读取并分页…', 'Reading and laying out the worksheet…')}</Loader>}
-    {error && <p className="error-text" role="alert">{error}</p>}
+    {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
     {slide && <>
       <div className="diagram-slide-review">
-        <p role="status">{plan.saved ? t(`${number(plan.count)} 张幻灯片 · ${number(plan.sections)} 个打印区域`,
-          `${number(plan.count)} slides · ${number(plan.sections)} saved print ${plan.sections === 1 ? 'area' : 'areas'}`) :
-          t(`${number(plan.count)} 张幻灯片 · ${number(plan.vertical)} 组行 × ${number(plan.horizontal)} 组列`,
-            `${number(plan.count)} slides · ${number(plan.vertical)} row groups × ${number(plan.horizontal)} column groups`)}</p>
+        <p role="status">{plan.saved ? t('{slides} 张幻灯片 · {count} 个打印区域',
+          '{slides} slides · {count} saved print areas',
+          { slides: number(plan.count), count: plan.sections }, '{slides} slides · {count} saved print area') :
+          t('{slides} 张幻灯片 · {rows} 组行 × {columns} 组列',
+            '{slides} slides · {rows} row groups × {columns} column groups',
+            { slides: number(plan.count), rows: number(plan.vertical), columns: number(plan.horizontal) })}</p>
         <Pagination offset={offset} total={plan.count} size={1} onChange={setOffset} countLabel={t('张', 'slides')} />
       </div>
       <div aria-live="polite">

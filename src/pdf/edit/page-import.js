@@ -22,7 +22,7 @@ function unverifiedSourcePageCount() {
 export async function copySelectedPagesWithRelations(editor, selected, slot, signal) {
   const repairCalculations = editor.document.security.allows('doc.forms.script');
   const prior = await cancellable(editor.document.download({ mode: 'rewrite' }), signal);
-  if (prior.byteLength > editBytes) throw new Error('The working PDF exceeds 128 MiB.');
+  if (prior.byteLength > editBytes) throw Object.assign(new Error('The working PDF exceeds 128 MiB.'), { code: 'pdf-working-size' });
   const source = new Blob([prior], { type: 'application/pdf' });
   const priorSize = source.size;
   const prepared = await editor.withDocument(prior, async (copy) => {
@@ -255,7 +255,7 @@ export async function insertSelectedPagesWithTags(editor, sources, slot, signal,
   const calculated = new Set(editor.document.security.allows('doc.forms.script') ? calculations : []);
   const prepared = await editor.withWorkingCopy(async (copy, priorSize, snapshot) => {
     const layerReceiver = layers.length ? snapshot : undefined;
-    if (layerReceiver && priorSize > editBytes) throw new Error('The working PDF exceeds 128 MiB.');
+    if (layerReceiver && priorSize > editBytes) throw Object.assign(new Error('The working PDF exceeds 128 MiB.'), { code: 'pdf-working-size' });
     const { pages } = await cancellable(copy.pages.list(), signal);
     const position = pageInsertPosition(pages, slot);
     if (!position) throw new Error('The insertion position has changed.');

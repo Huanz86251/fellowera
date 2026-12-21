@@ -12,9 +12,9 @@ function taskKey(text) {
     .replace(/(?:^| )(?:a|the|an|my|from|of|to|de|del|du|do|da|di|un|una|el|le|in|van|uit|aus|из|з|من|с|в|на)(?= |$)/gu, '')
     .replace(/(?:给|給|把|将|將)?pdf(?:s\b)?/u, '').replaceAll(' ', '').normalize('NFKD');
 }
-function register(id, phrases) {
+function register(id, phrases, index = tasks) {
   for (const phrase of phrases.split('|')) {
-    tasks.set(taskKey(prepareToolQuery(phrase, ignored).text), id);
+    index.set(taskKey(prepareToolQuery(phrase, ignored).text), id);
   }
 }
 
@@ -68,6 +68,7 @@ register('translate-pdf', [
 
 const diagram = new Set();
 for (const phrase of [
+  'mermaid|mermaid mind map|mermaid mindmap|mermaid gantt|gantt|gantt chart|mermaid timeline|timeline|甘特图|ガントチャート|diagrama de gantt',
   'diagram studio|mind map|mind maps|mind mapping|mind map editor|create mind map|create a mind map|draw mind map|mind map maker|free mind|xmind|visio|microsoft visio|draw.io|思维导图|思維導圖|心智圖|マインドマップ|마인드맵',
   'carte mentale|carte heuristique|mapa mental|sơ đồ tư duy|mapa ng isip|peta minda|خريطة ذهنية|الخريطة الذهنية|mappa mentale',
   'माइंड मैप|peta pikiran|интеллект карта|ментальная карта|แผนผังความคิด|แผนที่ความคิด|zihin haritası|mapa myśli|мапа думок|ментальна карта',
@@ -113,4 +114,78 @@ export function searchTask(query, input = query.text) {
   if (task && /^(?:json|latex)/u.test(task) && name.includes('pdf')) return;
   if (task) return task;
   return directionalSearch(input);
+}
+
+// A short noun often describes a complete PDF task. Keep these full-phrase
+// matches separate from prefix searches so reversed conversions stay distinct.
+const shortcuts = new Map();
+function shortcut(id, words) { register(id, words, shortcuts); }
+shortcut('pdf-form-responses-to-excel', 'form responses|export form responses|form responses to excel');
+shortcut('organize-pdf', 'reverse|reverse pages|reverse page order|reverse order|reverse all pages|倒序|反转页面|颠倒页序|反转页序|反轉頁面|seitenreihenfolge umkehren|inverser les pages|invertir páginas|ページを逆順にする');
+shortcut('compress-pdf', 'grayscale|greyscale|convert to grayscale|convert to greyscale|gray scale|grey scale|black and white|convert to black and white|灰度|转灰度|轉灰階|graustufen|niveaux de gris|escala de grises|グレースケール|تدرج الرمادي');
+shortcut('pdf-viewer', 'open pdf|read pdf|view pdf|打开PDF|查看PDF|開啟PDF|ouvrir pdf|abrir pdf|pdf öffnen|pdfを開く');
+shortcut('remove-pdf-metadata', 'metadata|remove metadata|strip metadata|delete metadata|clear metadata|元数据|移除元数据|删除元数据|元資料|metadaten|metadatos|métadonnées|metadados|メタデータ');
+shortcut('add-pdf-bookmarks', 'bookmark|bookmarks|add bookmarks|add bookmark|edit bookmarks|书签|添加书签|書籤|lesezeichen|signets|marcadores|しおり');
+shortcut('add-pdf-table-of-contents', 'table of contents|add table of contents|create table of contents|contents page|toc|目录页|目錄頁|inhaltsverzeichnis');
+shortcut('straighten-pdf', 'deskew|straighten|deskew pages|straighten pages|straighten scans|校正倾斜|纠偏|傾き補正');
+shortcut('create-pdf-booklet', 'booklet|make booklet|create booklet|booklet printing|print booklet|小册子|小冊子|broschüre|livret|folleto');
+shortcut('extract-pdf-attachments', 'attachments|attachment|extract attachments|embedded files|附件|提取附件|anhänge|pièces jointes|archivos adjuntos');
+shortcut('remove-blank-pdf-pages', 'blank pages|empty pages|find blank pages|remove blank pages|空白页|空白頁|空白ページ|leere seiten');
+shortcut('remove-duplicate-pdf-pages', 'find duplicate pages|repeated pages|remove duplicates|remove duplicate pages|重复页|重複頁|doppelte seiten');
+shortcut('insert-pdf-pages', 'insert pages|insert page|插入页面|插入頁面|seiten einfügen');
+shortcut('replace-pdf-pages', 'replace pages|replace page|替换页面|替換頁面|seiten ersetzen');
+shortcut('extract-images-from-pdf', 'extract images|extract embedded images|extract all images|提取图片|提取圖片|bilder extrahieren');
+shortcut('flatten-pdf-annotations', 'flatten annotations|flatten comments|flatten markups|扁平化批注');
+shortcut('resize-pdf-pages', 'resize|resize pages|resize page|resize to a4|a4|a4 size|page size|paper size|纸张尺寸|紙張尺寸');
+shortcut('split-pdf-spreads', 'split spreads|split scanned spreads|split double pages|拆开跨页|拆開跨頁');
+
+export function pdfShortcut({ text }) {
+  const phrase = conciseSearchText(text);
+  const id = shortcuts.get(taskKey(phrase));
+  if (id === 'pdf-viewer' && !phrase.includes('pdf')) return;
+  return id;
+}
+
+// Workspace-only commands never imply a new public page. Both search boxes
+// recognise these complete phrases, including in another language's UI.
+const workspaceTasks = new Map();
+function command(id, words) {
+  register(id, words, workspaceTasks);
+}
+command('repair', 'repairpdf|repair|fix broken pdf|fix corrupted pdf|repair damaged pdf|repair corrupted pdf|修复pdf|修復pdf|pdf修復|réparer pdf|reparar pdf|pdf reparieren|ripara pdf|pdf 복구|إصلاح pdf');
+command('marks', [
+  'remove watermark|remove watermarks|delete watermark|erase watermark|watermark removal|watermark remover|clear watermark',
+  '去水印|去除水印|移除水印|删除水印|去掉水印|清除水印|去浮水印|移除浮水印|刪除浮水印|移除浮水印與清理頁面',
+  'supprimer le filigrane|supprimer filigrane|enlever filigrane|retirer le filigrane|quitar marca de agua|eliminar marca de agua|quitar la marca de agua',
+  'remover marca d’água|tirar marca d’água|remover marca de água|xóa hình mờ|xóa watermark|alisin ang watermark|buang tera air|padam tanda air',
+  'إزالة العلامة المائية|إزالة علامة مائية|حذف العلامة المائية|wasserzeichen entfernen|wasserzeichen löschen|rimuovere filigrana|togliere filigrana',
+  '透かし削除|透かしを削除|透かしを消す|ウォーターマークを削除|ウォーターマーク削除|워터마크 제거|워터마크 삭제|वॉटरमार्क हटाएं|वॉटरमार्क हटाएँ',
+  'hapus watermark|hapus tanda air|удалить водяной знак|убрать водяной знак|ลบลายน้ำ|filigran kaldır|filigran sil|watermerk verwijderen',
+  'usuń znak wodny|видалити водяний знак|прибрати водяний знак|ওয়াটারমার্ক সরান|حذف واترمارک|واٹر مارک ہٹائیں|הסרת סימן מים|הסר סימן מים|ondoa alama ya maji|நீர்க்குறியை அகற்று',
+].join('|'));
+command('privacy', 'privacy|check privacy|privacy check|inspect hidden data|sanitize pdf|检查隐私|隐私检查|隱私檢查');
+command('preflight', 'preflight|delivery check|check delivery|accessibility check|check accessibility|交付检查|送达检查|无障碍检查');
+command('verify-signatures', 'verify signature|verify signatures|verify digital signature|validate signature|check signature|验证签名|驗證簽名|署名を検証|signatur prüfen|verificar firma');
+command('certificate-sign', 'certificate signature|certificate signing|certificate sign|sign with certificate|sign digitally|证书签名|憑證簽署');
+command('review-exchange', 'import comments|export comments|import annotations|export annotations|xfdf|导出批注|导入批注');
+command('review', 'annotations|add comment|comments|comment|annotate|annotation|添加批注|批注|註解');
+command('highlight-text', 'highlight|highlighter|highlight text|highlight words|mark text|高亮|高亮文字|標記文字|surligner|resaltar|markieren|ハイライト|تمييز النص');
+command('sticky-note', 'sticky notes|add note|add sticky note|post it|便笺|便利贴|便條|付箋');
+command('links', 'edit links|edit link|links|hyperlinks|add link|add hyperlink|edit hyperlinks|编辑链接|添加链接');
+command('detect-fields', 'detect fields|detect fillable fields|form field detection|检测表单|检测表单字段');
+command('design', 'create form|create fillable form|make fillable|create fillable pdf|制作表单');
+command('add-blank-page', 'add blank page|insert blank page|insert blank pages|插入空白页|添加空白页');
+command('heading-bookmarks', 'bookmarks from headings|generate bookmarks|create bookmarks from headings');
+command('bookmark-transfer', 'transfer bookmarks|export bookmarks|import bookmarks');
+command('underline', 'underline text');
+command('strikeout', 'strikethrough|cross out text');
+
+export function pdfWorkspaceIntent(query) {
+  return workspaceTasks.get(taskKey(conciseSearchText(query.text)));
+}
+
+// The static 404 is served at arbitrary paths. Publish a self-contained
+// complete-phrase matcher with no app or translation bundle dependency.
+export function pdfWorkspaceAliases() {
+  return { entries: [...workspaceTasks], key: taskKey };
 }

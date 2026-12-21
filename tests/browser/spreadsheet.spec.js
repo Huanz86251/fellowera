@@ -1253,12 +1253,14 @@ test('corrects ambiguous Windows-1252 text in the CSV converter before the first
   });
   const exporter = page.getByRole('dialog', { name: 'Export table' });
   const copy = page.getByRole('dialog', { name: 'Open UTF-8 copy' });
-  await expect(exporter).toContainText('GB18030');
+  await expect(exporter).toContainText('Windows-1252');
   await exporter.getByLabel('Export scope').selectOption('view');
   await button(exporter, 'Open UTF-8 copy').click();
   await button(copy, 'Cancel').click();
   await expect(exporter.getByLabel('Export scope')).toHaveValue('view');
   await button(exporter, 'Open UTF-8 copy').click();
+  await copy.getByLabel('Original file encoding').selectOption('gb18030');
+  await expect(copy.locator('.sheet-encoding-example')).not.toContainText('München');
   await copy.getByLabel('Original file encoding').selectOption('windows-1252');
   await expect(copy.locator('.sheet-encoding-example')).toContainText('München');
   await button(copy, 'Open UTF-8 copy').click();
@@ -1272,7 +1274,7 @@ test('corrects ambiguous Windows-1252 text in the CSV converter before the first
 });
 
 test('shows the encoding used for a legacy CSV and keeps its unedited download byte-exact', async ({ page }) => {
-  const message = 'Opened as GB18030. If the text looks wrong, save a UTF-8 copy of the original file and open it.';
+  const message = 'GB18030';
   const legacy = Buffer.concat([Buffer.from('Code,Station\r\n00017,'), Buffer.from([0xb2, 0xd6, 0xbf, 0xe2]), Buffer.from('\r\n')]);
   await open(page, 'Station legacy.csv', legacy, 'text/csv');
   const notice = page.getByRole('status').filter({ hasText: message });
@@ -1956,4 +1958,21 @@ test('explains the worksheet PDF cell limit in German and retries without changi
   } finally { await loading.destroy(); }
   const copy = await download(page, 'Kopie herunterladen');
   expect(copy.buffer).toEqual(original);
+});
+
+test('opens Japanese Excel CSV in Shift_JIS and previews alternate encodings before export', async ({ page }) => {
+  await page.goto('./csv-to-excel-ja.html');
+  await page.getByLabel('CSV または TSV を選択', { exact: true }).setInputFiles({
+    name: '社員一覧.csv', mimeType: 'text/csv', buffer: Buffer.from('joGWvCyVlI+QLIvginoKjlKTY5G+mFkskY2WsSwxNTAw', 'base64'),
+  });
+  const exporter = page.getByRole('dialog', { name: '表をエクスポート' });
+  await expect(exporter).toContainText('Shift_JIS');
+  await expect(cell(page, 'A2')).toHaveText('山田太郎');
+  await button(exporter, 'UTF-8 のコピーを開く').click();
+  const copy = page.getByRole('dialog', { name: 'UTF-8 のコピーを開く' });
+  const encoding = copy.getByLabel('元のファイルの文字コード');
+  await expect(encoding).toHaveValue('shift_jis');
+  await expect(copy.locator('.sheet-encoding-example')).toContainText('氏名,部署,金額');
+  await encoding.selectOption('windows-1252');
+  await expect(copy.locator('.sheet-encoding-example')).not.toContainText('氏名,部署,金額');
 });

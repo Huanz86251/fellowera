@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, ChartLine } from 'lucide-react';
 import { Button, Loader, Pagination, Segmented, useBlobUrl, useFocusRequest } from '../shared/ui.jsx';
@@ -54,11 +55,12 @@ function PlotReview({ result, headingRef, repeat, onAdjust, onInsert }) {
   const showSeries = unitPoints.some((point) => point.series);
   const sourceCell = unitPoints.some((point, index) => index && point.column !== unitPoints[0].column);
   const batch = 48;
-  const summary = t(
-    points + ' 个数据点 · ' + series + ' 个系列 · ' + intervals + ' 条误差线 · ' + gaps + (columns ? ' 个缺测空位' : ' 个缺测断口'),
-    points + (points === 1 ? ' point' : ' points') + ' · ' + series + ' series · ' + intervals +
-      (intervals === 1 ? ' error bar' : ' error bars') + ' · ' + gaps + (columns ? (gaps === 1 ? ' empty slot' : ' empty slots') : (gaps === 1 ? ' gap' : ' gaps')),
-  );
+  const summary = [
+    t('{count} 个数据点', '{count} points', { count: points }, '{count} point'),
+    t('{count} 个系列', '{count} series', { count: series }),
+    t('{count} 条误差线', '{count} error bars', { count: intervals }, '{count} error bar'),
+    (columns ? t('{count} 个缺测空位', '{count} empty slots', { count: gaps }, '{count} empty slot') : t('{count} 个缺测断口', '{count} gaps', { count: gaps }, '{count} gap'))
+  ].join(' · ');
   return <section className="diagram-workflow-preview diagram-plot-review">
     <h3 className="diagram-plot-heading" ref={headingRef} tabIndex={-1}>{t('检查图表', 'Review chart')}</h3>
     <p role="status">{summary}</p>
@@ -290,7 +292,7 @@ export function SheetPlot({ page, client, index, sheet, initial, available, onBa
       </>}
       {busy && <Loader>{t('正在读取数值…', 'Reading values…')}</Loader>}
       {!headers && !error && <Loader>{t('正在读取表头…', 'Reading column headings…')}</Loader>}
-      {error && <p className="error-text" role="alert">{error}</p>}
+      {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
       {result?.issues.length > 0 && <PlotIssues issues={result.issues} title={t('请选择可绘制的数据', 'Choose plottable data')} />}
     </>}
   </div>;

@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Archive, ArrowDown, ArrowDownToLine, ArrowUp, Eye, FileText, GripVertical, ListOrdered, Pencil, Plus, RotateCcw, X } from 'lucide-react';
 import { isPdf, saveCopy } from '../shared/io.js';
@@ -355,7 +356,7 @@ export function BatchNumberingDialog({ initial, initialFiles = [], sessionSignal
         {checking ? t('正在检查 PDF…', 'Checking PDFs…') : t('正在本机生成编号…', 'Numbering on this device…')}</Loader>
       {activity.name && <span dir="auto">{activity.name}</span>}
     </div>}
-    {error && <p className="error-text numbering-message" role="alert">{error}</p>}
+    {error && <p className="error-text numbering-message" role="alert"><FailureMessage failure={error} /></p>}
     {notice && <p className="muted numbering-message" role="status">{notice}</p>}
     {!prepared && rows.length > 0 && validation[plan.error] && <p className="error-text numbering-message" role="status">{validation[plan.error]}</p>}
     <div className="dialog-actions numbering-actions">

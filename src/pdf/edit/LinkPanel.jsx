@@ -1,3 +1,4 @@
+import { FailureMessage } from '../../shared/FailureMessage.jsx';
 import { useMemo, useState } from 'react';
 import { ArrowUpRight, Link2, MapPin, Pencil, Plus, ScanText, TextCursor, Trash2 } from 'lucide-react';
 import { copyText } from '../../shared/io.js';
@@ -16,8 +17,8 @@ const pageSize = 16;
 export function linkPageTitle(page, t) {
   const physical = page.index + 1;
   return page.label && page.label !== String(physical) ?
-    t('第 ' + physical + ' 页 · ' + page.label, 'Page ' + physical + ' · ' + page.label) :
-    t('第 ' + physical + ' 页', 'Page ' + physical);
+    t('第 {page} 页 · {label}', 'Page {page} · {label}', { page: physical, label: page.label }) :
+    t('第 {page} 页', 'Page {page}', { page: physical });
 }
 
 export function linkTitle(link, t) {
@@ -110,7 +111,7 @@ export function LinkPanel({ doc, pages, page, revision, notes, signal, mode, cho
         <p className="muted" role="status">{t('本页没有找到可添加链接的网址。', 'No eligible web addresses were found on this page.')}</p>)}
     </div>}
     {revisionAction}
-    {error && <p className="error-text" role="alert">{error}</p>}
+    {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
     {source && <div className="pdf-link-selection">
       <strong dir="auto">{linkTitle(source.annotation, t)}</strong>
       <span title={destinationTitle(source.annotation, source.destination, t)} dir="auto">
@@ -131,7 +132,7 @@ export function LinkPanel({ doc, pages, page, revision, notes, signal, mode, cho
           try {
             await copyText(external);
             report(t('已复制链接。', 'Link copied.'));
-          } catch (failure) { report(failure.message, true); }
+          } catch (failure) { report(<FailureMessage failure={failure} />, true); }
         }}>{t('复制链接', 'Copy link')}</Button>}
       </div>
     </div>}
@@ -142,7 +143,7 @@ export function LinkPanel({ doc, pages, page, revision, notes, signal, mode, cho
       <input type="search" aria-label={t('搜索链接', 'Search links')} placeholder={t('标签、地址或页码', 'Label, address or page')}
         value={query} onChange={(event) => { setQuery(event.target.value); setOffset(0); }} />
       {snapshot.pending && <Loader>{t('正在读取链接…', 'Reading links…')}</Loader>}
-      {snapshot.error && <><p role="alert" className="error-text">{snapshot.error}</p>
+      {snapshot.error && <><p role="alert" className="error-text"><FailureMessage failure={snapshot.error} /></p>
         {scope === 'all' && <Button onClick={() => retry(attempt + 1)}>{t('重试', 'Retry')}</Button>}</>}
       {!snapshot.pending && !snapshot.error && !matches.length && <p className="muted">
         {query ? t('没有找到匹配的链接。', 'No links match your search.') :

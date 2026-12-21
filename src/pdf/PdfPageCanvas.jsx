@@ -15,7 +15,7 @@ export const preventPdfCopy = (event) => event.preventDefault();
 
 export function pageLinkTitle(link, t) {
   if (link.label || link.href) return link.label || link.href;
-  return link.targetPage ? t(`跳到第 ${number(link.targetPage)} 页`, `Jump to page ${number(link.targetPage)}`) :
+  return link.targetPage ? t('跳到第 {page} 页', 'Jump to page {page}', { page: number(link.targetPage) }) :
     t('跳到文档中的位置', 'Jump to PDF destination');
 }
 
@@ -243,7 +243,7 @@ export function PdfPagePaper({ pdf, page, zoom, links, follow, destination, onDe
   const findRectangles = matched?.find === find && matched?.textDivs === result.textDivs ? matched?.rectangles : null;
   const marker = result.viewport && markPoint && result.viewport.convertToViewportPoint(...markPoint);
   return <>
-    {!result.viewport && !result.error && <div className="pane-loading"><Loader>{t(`正在绘制第 ${page} 页…`, `Rendering page ${page}…`)}</Loader></div>}
+    {!result.viewport && !result.error && <div className="pane-loading"><Loader>{t('正在绘制第 {page} 页…', 'Rendering page {page}…', { page })}</Loader></div>}
     {result.error && <Empty icon={FileText} title={t('无法显示本页', 'Page could not be rendered')}>{result.error}</Empty>}
     <div className="pdf-sheet-wrap" hidden={!result.viewport} onPointerDownCapture={startSelection}>
       <div className="pdf-sheet" ref={sheet} data-pdf-paper={page} aria-label={t('PDF 第 {page} 页', 'PDF page {page}', { page: formatNumber(page) })} />
@@ -267,7 +267,7 @@ export function PdfPagePaper({ pdf, page, zoom, links, follow, destination, onDe
         const tabIndex = area > 0 ? -1 : undefined;
         const title = pageLinkTitle(link, t);
         return link.href ? <a key={key} className="pdf-link-overlay" style={style} href={link.href} target="_blank" rel="noopener noreferrer" tabIndex={tabIndex}
-          aria-label={t('打开链接 ' + title, 'Open link ' + title)} title={link.href} /> :
+          aria-label={t('打开链接 {title}', 'Open link {title}', { title })} title={link.href} /> :
           <button key={key} type="button" className="pdf-link-overlay" style={style} tabIndex={tabIndex}
             aria-label={title} title={link.label || link.targetPage ? title : undefined} onClick={() => follow(link.dest)} />;
       }))}

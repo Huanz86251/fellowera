@@ -60,7 +60,7 @@ export function FormResetDialog({ rows, calculations, locations, page, pages, bu
     {!pending && !issue && <>
       {pages > 1 && !button && <Segmented label={t('重置范围', 'Reset scope')} value={scope} onChange={(value) => { setScope(value); setOffset(0); }} items={[
         { id: 'document', label: t('整个文档', 'Entire document'), disabled: busy },
-        { id: 'page', label: t(`当前第 ${page} 页`, `Current page (${page})`), disabled: busy },
+        { id: 'page', label: t('当前第 {page} 页', 'Current page ({page})', { page }), disabled: busy },
       ]} />}
       <div className="form-reset-filter">
         <label className="form-reset-search"><Search size={16} aria-hidden="true" />
@@ -76,9 +76,9 @@ export function FormResetDialog({ rows, calculations, locations, page, pages, bu
         {filtered.slice(first, first + pageSize).map(({ key, field, before, after, beforePlacements, afterPlacements, draft, issue: blocked }) => <li key={key}>
           <label className="form-reset-field">
             <input type="checkbox" checked={!blocked && !skipped.has(key)} disabled={busy || Boolean(blocked)}
-              aria-label={t(`恢复 ${fieldLabel(field)}`, `Restore ${fieldLabel(field)}`)} onChange={(event) => select([key], event.target.checked)} />
+              aria-label={t('恢复 {value}', 'Restore {value}', { value: fieldLabel(field) })} onChange={(event) => select([key], event.target.checked)} />
             <span><strong>{fieldLabel(field)}</strong> <small className="muted">{locations.get(key)?.length ?
-              t(`第 ${locations.get(key).join('、')} 页`, `${locations.get(key).length === 1 ? 'Page' : 'Pages'} ${locations.get(key).join(', ')}`) : t('无页面控件', 'No page widget')}</small></span>
+              t('第 {pages} 页', 'Pages {pages}', { pages: locations.get(key).join(', ') }, 'Page {pages}', locations.get(key).length) : t('无页面控件', 'No page widget')}</small></span>
           </label>
           {blocked ? <small className="muted form-reset-reason">{messages[blocked]}</small> : <dl className="form-reset-answer">
             <div><dt>{draft ? t('当前草稿', 'Current draft') : t('当前', 'Current')}</dt><dd><Answer field={field} answer={before} placements={beforePlacements} /></dd></div>
@@ -92,8 +92,7 @@ export function FormResetDialog({ rows, calculations, locations, page, pages, bu
       <FormCalculationReview rows={result.review} />
     </>}
     <footer className="form-reset-actions">
-      <small className="muted" aria-live="polite">{t(`已选 ${number(chosen.length)} 个字段`,
-        `${number(chosen.length)} ${chosen.length === 1 ? 'field' : 'fields'} selected`)}</small>
+      <small className="muted" aria-live="polite">{t('已选 {count} 个字段', '{count} fields selected', { count: chosen.length }, '{count} field selected')}</small>
       <Button disabled={busy} onClick={dismiss}>{t('取消', 'Cancel')}</Button>
       <Button icon={RotateCcw} variant="primary" disabled={busy || pending || Boolean(issue) || !chosen.length || result.review.some(({ issue }) => issue)}
         onClick={() => { setError(''); apply(chosen, setError); }}>{t('应用重置', 'Apply reset')}</Button>

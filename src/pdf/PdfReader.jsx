@@ -1,3 +1,5 @@
+import { PdfCopyEntry } from './PdfCopyEntry.jsx';
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { RecognitionLoader } from './RecognitionLoader.jsx';
 import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -707,19 +709,20 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
       }, controller.signal);
       if (!session.signal.aborted) {
         setVersion((value) => value + 1);
-        report(result.text ? t(`已识别第 ${current} 页的文字。`, `Recognized text on page ${current}.`) :
-          t(`第 ${current} 页未识别出文字。`, `No text was recognized on page ${current}.`));
+        report(result.text ? t('已识别第 {page} 页的文字。', 'Recognized text on page {page}.', { page: current }) :
+          t('第 {page} 页未识别出文字。', 'No text was recognized on page {page}.', { page: current }));
       }
     } catch (error) {
-      if (!session.signal.aborted && !controller.signal.aborted) report(t('识别失败。', 'Recognition failed. ') + error.message, true);
+      if (!session.signal.aborted && !controller.signal.aborted) report(
+        <FailureMessage failure={error} fallback={t('识别失败。', 'Recognition failed. ')} />, true);
     } finally {
       if (ocrController.current === controller) { ocrController.current = null; setRecognition(null); }
     }
   }
   async function copyPage() {
     if (!info.extractAllowed) return;
-    try { await copyText(text.value.text); report(t(`已复制第 ${current} 页的文字。`, `Copied page ${current} text.`)); }
-    catch (error) { report(error.message, true); }
+    try { await copyText(text.value.text); report(t('已复制第 {page} 页的文字。', 'Copied page {page} text.', { page: current })); }
+    catch (error) { report(<FailureMessage failure={error} />, true); }
   }
   async function exportText() {
     if (!info.extractAllowed || exportController.current) return;
@@ -735,7 +738,7 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
       downloadBlob(blob, name);
       report(<DownloadCopyNotice name={name} />);
     } catch (error) {
-      if (!session.signal.aborted && !controller.signal.aborted) report(error.message, true);
+      if (!session.signal.aborted && !controller.signal.aborted) report(<FailureMessage failure={error} />, true);
     } finally {
       if (exportController.current === controller) { exportController.current = null; setExporting(null); }
     }
@@ -755,7 +758,7 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
     try {
       downloadBlob(original, original.name);
       report(<DownloadCopyNotice name={original.name} />);
-    } catch (error) { report(error.message, true); }
+    } catch (error) { report(<FailureMessage failure={error} />, true); }
   }
 
   async function savePdfCopy() {
@@ -788,7 +791,7 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
         if (info.dirty && !pendingRedaction) setRequestedFile(session.file);
         report(<DownloadCopyNotice name={copyName} />);
       }
-    } catch (error) { if (!session.signal.aborted && error.name !== 'AbortError') report(error.message, true); }
+    } catch (error) { if (!session.signal.aborted && error.name !== 'AbortError') report(<FailureMessage failure={error} />, true); }
     finally {
       savePdfPending.current = false;
       if (!session.signal.aborted) {
@@ -965,6 +968,7 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
       info.extractAllowed ? ['本页没有可复制的文字', 'No selectable text on this page'] : permission),
     'export-text': action(ArrowDownToLine, exportText, info.extractAllowed && !exporting,
       exporting ? ['正在导出文字', 'Text export is in progress'] : permission),
+    repair: action(Minimize2, () => setDelivery('repair'), !info.encrypted && !hasSignatures, hasSignatures ? signedRewrite : permission),
     compress: action(Minimize2, () => setDelivery('compress'), !hasSignatures, signedRewrite),
     'batch-numbering': action(ListOrdered, () => setDelivery('batch-numbering'), hasSignatureInventory && editorPermissions['batch-numbering'],
       restrictionFor('batch-numbering', signedRewrite)),
@@ -996,8 +1000,9 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
       .map((id) => ({ id, run: () => startEditing(undefined, id), opensEditor: true,
       disabled: hasSignatureInventory && editorPermissions[id] ? null : restrictionFor(id) })),
   ]; }
-  const needsFormAvailability = ['forms', 'fixed-form', 'batch-fill'].includes(entryTask.current);
-  const entryChecking = signatures.pending || signedPolicy.pending || needsFormAvailability && forms.pending;
+  const needsFormAvailability = ['forms', 'fixed-form', 'batch-fill', 'form-reset', 'form-data'].includes(entryTask.current);
+  const entryChecking = signatures.pending || signedPolicy.pending || needsFormAvailability && forms.pending ||
+    entryTask.current === 'view-layers' && layers.pending;
   const launchEntryTask = useEffectEvent((task) => {
     if (!task) { startEditing(); return; }
     if (task === 'remove-protection' && !info.encrypted) {
@@ -1005,6 +1010,10 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
       return;
     }
     if (task === 'forms' && fillOnPage) return;
+    if ((task === 'form-data' && !forms.value?.present) || (task === 'form-reset' && !fillable)) {
+      report(t(...formUnavailable), true);
+      return;
+    }
     if (task === 'compare' && session.comparisonFile) {
       // Consume a pair only on initial entry. Reopening Compare starts with a blank second slot.
       setComparisonFile(session.comparisonFile);
@@ -1057,7 +1066,7 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
       <div className="pdf-bookmark-heading"><h3>{t('书签', 'Bookmarks')}</h3>
         <Button icon={Pencil} disabled={Boolean(actions.bookmarks.disabled) || editorStart?.loading} onClick={actions.bookmarks.run}>{t('编辑书签', 'Edit bookmarks')}</Button></div>
       {outline.pending && <Loader>{t('正在读取书签…', 'Reading bookmarks…')}</Loader>}
-      {outline.error && <p className="error-text" role="alert">{outline.error}</p>}
+      {outline.error && <p className="error-text" role="alert"><FailureMessage failure={outline.error} /></p>}
       {outlineTree && <BookmarkList tree={outlineTree} selected={destination?.bookmarkId}
         open={(item) => follow(item.dest, item.id)} canOpen={(item) => Boolean(item.dest)} />}
       {outlineTree?.nodes.size > 0 && !actions['contents-pages'].disabled && <Button icon={ListOrdered}
@@ -1103,11 +1112,10 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
       </form>
       <div className="search-subhead" onKeyDown={dismissFind}>
         {search?.running && <div className="scan-progress"><Loader value={search.progress?.scanned ?? 0} max={info.total}
-          progressLabel={t('PDF 搜索进度', 'PDF search progress')}>{search.progress ? t('已搜索 ' + number(search.progress.scanned) + ' 页',
-          number(search.progress.scanned) + ' pages searched') : t('正在搜索…', 'Searching…')}</Loader>
+          progressLabel={t('PDF 搜索进度', 'PDF search progress')}>{search.progress ? t('已搜索 {count} 页', '{count} pages searched', { count: search.progress.scanned }) : t('正在搜索…', 'Searching…')}</Loader>
           <IconButton icon={X} label={t('取消搜索', 'Cancel PDF search')} onClick={cancelSearch} />
         </div>}
-        {search?.error && <p role="alert" className="error-text">{search.error}</p>}
+        {search?.error && <p role="alert" className="error-text"><FailureMessage failure={search.error} /></p>}
         {search?.matches && <div><strong>{number(search.matches.length)} {t('页有匹配', search.matches.length === 1 ? 'matching page' : 'matching pages')}</strong><span className="result-controls">
           <IconButton icon={ChevronLeft} label={t('上一处匹配', 'Previous match')} aria-keyshortcuts={previousMatchKeys} disabled={!search.totalHits} onClick={() => moveHit(-1, true)} />
           <IconButton icon={ChevronRight} label={t('下一处匹配', 'Next match')} aria-keyshortcuts={nextMatchKeys} disabled={!search.totalHits} onClick={() => moveHit(1, true)} />
@@ -1382,7 +1390,8 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
     </Dialog>}
     {delivery === 'word-export' && <PdfWordDialog filename={copyName} page={current} pages={info.total} source={session}
       reader={pdf} close={() => setDelivery(null)} ocrLanguage={language} tableWorkbookCodec={tableWorkbookCodec} />}
-    {delivery && !['download-source', 'word-export', 'compare', 'preflight', 'document-properties', 'opening-view', 'straighten', 'spread-split', 'page-size', 'page-crop', 'booklet', 'batch-numbering', 'form-responses', 'batch-fill', 'image-export', 'embedded-images', 'attachments', 'page-jump'].includes(delivery) && !signatureModes.has(delivery) && <DeliveryDialog key={delivery === 'print' ? printRequest : delivery} mode={delivery} filename={copyName} page={current} pages={info.total} source={session} encrypted={info.encrypted} ocrLanguage={language}
+    {delivery === 'repair' && <PdfCopyEntry file={session.file} close={() => setDelivery(null)} />}
+    {delivery && !['repair', 'download-source', 'word-export', 'compare', 'preflight', 'document-properties', 'opening-view', 'straighten', 'spread-split', 'page-size', 'page-crop', 'booklet', 'batch-numbering', 'form-responses', 'batch-fill', 'image-export', 'embedded-images', 'attachments', 'page-jump'].includes(delivery) && !signatureModes.has(delivery) && <DeliveryDialog key={delivery === 'print' ? printRequest : delivery} mode={delivery} filename={copyName} page={current} pages={info.total} source={session} encrypted={info.encrypted} ocrLanguage={language}
       reader={pdf} loadFile={() => session.file} close={() => {
         setDelivery(null);
         if (delivery === 'privacy-metadata' || delivery === 'review-copy' && session.initialAction === 'review-copy') toolFinder.close();
@@ -1410,7 +1419,7 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
         {metadata.value?.author && <p className="muted">{metadata.value.author}</p>}
         <p className="pdf-text-status">{text.pending ? t('正在读取文字…', 'Reading text layer…') :
           text.value?.recognized ? t('已在本机识别', 'Recognized on this device') : text.value?.text ?
-            t(`已提取 ${number(text.value.text.length)} 个字符`, `${number(text.value.text.length)} characters extracted`) :
+            t('已提取 {count} 个字符', '{count} characters extracted', { count: text.value.text.length }) :
             t('没有可选择的文字', 'No selectable text')}</p>
         <div className="inspect-actions">
           <Button icon={Copy} disabled={Boolean(actions['copy-text'].disabled)} onClick={actions['copy-text'].run}>{t('复制本页文字', 'Copy page text')}</Button>
@@ -1418,8 +1427,7 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
         </div>
         {!info.extractAllowed && <p className="muted">{t('此 PDF 限制复制和内容提取。', 'This PDF restricts copying and content extraction.')}</p>}
         {exporting && <div className="scan-progress"><Loader value={exporting.scanned} max={exporting.total}>
-          {t(`已处理 ${number(exporting.scanned)} / ${number(exporting.total)} 页`,
-          `${number(exporting.scanned)} of ${number(exporting.total)} pages`)}</Loader>
+          {t('已处理 {count} / {total} 页', '{count} of {total} pages', { count: exporting.scanned, total: number(exporting.total) })}</Loader>
           <IconButton icon={X} label={t('取消导出文字', 'Cancel text export')} onClick={() => exportController.current?.abort()} /></div>}
       </div>
       {info.extractAllowed && (!text.pending && !text.value?.sourceText || recognition) && <div className="inspector-group ocr-actions">
@@ -1428,7 +1436,9 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
           value={recognition.status === 'recognizing text' ? recognition.progress : undefined}
           progressLabel={t('识别进度', 'Recognition progress')}>
           {recognition.status === 'preparing' ? t('正在准备识别…', 'Preparing recognition…') :
-            t(`正在识别第 ${recognition.page} 页`, `Page ${recognition.page} · ${recognition.status}`)}</RecognitionLoader>
+            t('正在识别第 {page} 页 · {status}',
+              'Page {page} · {status}',
+              { page: recognition.page, status: recognition.status === 'recognizing text' ? t('正在识别文字…', 'Recognizing text…') : t('正在准备识别…', 'Preparing recognition…') })}</RecognitionLoader>
           <IconButton icon={X} label={t('取消识别', 'Cancel recognition')} onClick={() => ocrController.current?.abort()} />
         </div> : <>
           <OcrLanguage value={language} change={setLanguage} />
@@ -1476,7 +1486,7 @@ function SignedLocationDialog({ pdf, target, allowCopy, back }) {
       (!target.subtype || entry.subtype === target.subtype));
     return { reviewRect: annotation?.rect?.length === 4 && annotation.rect.every(Number.isFinite) ? annotation.rect : null };
   });
-  return <Dialog wide title={t('当前 PDF · 第 ' + number(target.page) + ' 页', 'Current PDF · Page ' + number(target.page))}
+  return <Dialog wide title={t('当前 PDF · 第 {page} 页', 'Current PDF · Page {page}', { page: number(target.page) })}
     dismiss={back} className="signature-location-dialog">
     <div className="signature-location-toolbar">
       <Button icon={ArrowLeft} onClick={back}>{t('返回签名检查', 'Back to signature review')}</Button>
@@ -1520,8 +1530,8 @@ function ReadingView({ current, text, term, options, focus, finding, recognize, 
   </Empty>;
   return <div className={'pane-scroll reading-stage' + (allowCopy ? '' : ' pdf-copy-restricted')} ref={stageRef}
     onCopy={allowCopy ? undefined : preventPdfCopy}><article className="reading-paper" ref={paper}
-    aria-label={t(`第 ${current} 页的文字`, `Reading text page ${current}`)}>
-    <div className="reading-page-label">{t(`第 ${number(current)} 页`, `PAGE ${number(current)}`)}{text.value.recognized && t(' · 扫描识别', ' · OCR')}</div>
+    aria-label={t('第 {page} 页的文字', 'Reading text page {page}', { page: current })}>
+    <div className="reading-page-label">{t('第 {page} 页', 'PAGE {page}', { page: number(current) })}{text.value.recognized && t(' · 扫描识别', ' · OCR')}</div>
     {text.value.blocks.map((block, index) => {
       const range = finding?.find((part) => part.index === index);
       const marked = <Marked text={block.text} term={term} range={range}

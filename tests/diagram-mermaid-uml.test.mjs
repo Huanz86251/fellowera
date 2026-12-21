@@ -4,6 +4,7 @@ import { readDrawioFile } from '../src/diagram/drawio-file.js';
 import { drawioFigure } from '../src/diagram/drawio.js';
 import { drawingPreview } from '../src/diagram/export.js';
 import { planMermaidFlow } from '../src/diagram/mermaid-flow.js';
+import { planMermaidStructure } from '../src/diagram/mermaid-structured.js';
 import { mermaidSourceKind } from '../src/diagram/mermaid-source.js';
 import { planMermaidUml } from '../src/diagram/mermaid-uml.js';
 import { diagramFile, maxDiagramObjects, parseDiagram } from '../src/diagram/model.js';
@@ -81,8 +82,8 @@ test('imports distinct state boundaries in each scope and keeps transition text 
 });
 
 test('keeps unsupported Mermaid headers separate from actionable syntax and object limits', () => {
-  assert.deepEqual(planMermaidFlow('Notes\n~~~mermaid\ngantt\n  name | "(', 50).issue, { code: 'fence', line: 2, detail: undefined });
-  assert.deepEqual(planMermaidFlow('Notes\n~~~mermaid\ngantt\n  name | "(\n~~~', 50).issue, { code: 'unsupported', line: 3, detail: 'gantt' });
+  assert.deepEqual(planMermaidFlow('Notes\n~~~mermaid\npie\n  name | "(', 50).issue, { code: 'fence', line: 2, detail: undefined });
+  assert.deepEqual(planMermaidFlow('Notes\n~~~mermaid\npie\n  name | "(\n~~~', 50).issue, { code: 'unsupported', line: 3, detail: 'pie' });
   assert.deepEqual(planMermaidUml('classDiagram\nParent <|-- Child\nclass Child {\n +name').issue, { code: 'umlBlock', line: 3, detail: undefined });
   assert.deepEqual(planMermaidUml('stateDiagram\n[*] -> Ready').issue, { code: 'umlSyntax', line: 2, detail: undefined });
   assert.deepEqual(planMermaidUml('classDiagram\nParent <|-- Child', 2).issue,
@@ -117,4 +118,53 @@ test('renders Mermaid labels as escaped text and skips interactive commands', as
   const svg = await drawingPreview(figureScene(plan.objects), 'Class').text();
   assert.match(svg, /&lt;image/);
   assert.doesNotMatch(svg, /<image\b|<script\b|<a\b|example\.invalid\/resource/);
+});
+
+test('Mermaid mind maps retain hierarchy, editable topic shapes and the chosen layout', async () => {
+  const source = ['~~~mermaid', 'mindmap', '  root((Research))', '    Goals', '      a[Needs]', '      ::icon(fa fa-book)',
+    '      b{{Review}}', '    方法', '      Draft', '~~~'].join('\n');
+  assert.equal(mermaidSourceKind(source).kind, 'mindmap');
+  const plan = planMermaidStructure(source, 11, 'down');
+  assert.equal(plan.issue, undefined);
+  assert.equal(plan.nodeCount, 6);
+  assert.equal(plan.edgeCount, 5);
+  assert.deepEqual(plan.notes, [{ code: 'config', line: 6 }]);
+  const { objects } = parseDiagram(await diagramFile(plan).text());
+  const goals = objectByLabel(objects, 'Goals');
+  assert.equal(objectByLabel(objects, 'Needs').shape, 'rectangle');
+  assert.ok(goals.y < objectByLabel(objects, 'Review').y);
+  assert.equal(objectByLabel(objects, '方法').topic, 'down');
+  assert.equal(plan.outline.children[0].children[1].label, 'Review');
+  assert.equal(planMermaidStructure(source, 10).issue.code, 'capacity');
+  assert.equal(planMermaidStructure('mindmap\nOne\nTwo').issue.line, 3);
+  assert.equal(planMermaidStructure('mindmap\n  root((unfinished)').issue.code, 'unclosed');
+});
+
+test('Mermaid timelines and schedule tables keep sections, events, and date expressions editable', async () => {
+  const timeline = ['timeline', 'title History', 'section Launch', '2025 : Design : Review', ' : Publish', '2026 : Iterate'].join('\n');
+  const tasks = ['gantt', 'title Work', 'dateFormat YYYY-MM-DD', 'section Research', 'Discuss : done, a, 2025-01-02, 10d',
+    'Review : crit, after a, 2d', 'Launch : milestone, after a, 0d', 'click a call userCode()'].join('\n');
+  for (const source of [timeline, tasks]) {
+    const plan = planMermaidStructure(source);
+    assert.ok(!plan.issue);
+    const { objects } = parseDiagram(await diagramFile(plan).text());
+    assert.equal(objects.length, plan.nodeCount);
+    assert.ok(objects.every(item => item.kind === 'shape'));
+    assert.ok(objectByLabel(objects, 'Review'));
+    if (source === timeline) {
+      assert.equal(objects.filter(({ label }) => label === '2025').length, 3);
+      assert.equal(objectByLabel(objects, 'History').bold, true);
+      assert.ok(objectByLabel(objects, 'Publish'));
+    } else {
+      assert.deepEqual(plan.notes, [{ code: 'action', line: 8 }]);
+      assert.ok(objectByLabel(objects, 'crit, after a, 2d'));
+      assert.ok(objectByLabel(objects, 'dateFormat YYYY-MM-DD'));
+      assert.notEqual(objectByLabel(objects, 'Launch').fill, objectByLabel(objects, 'Discuss').fill);
+    }
+    assert.equal(planMermaidStructure(source, plan.nodeCount - 1).issue.code, 'capacity');
+  }
+  assert.equal(planMermaidStructure('timeline\n: No period').issue.line, 2);
+  const clock = planMermaidStructure('timeline\n09:30 : Meet by 10:15');
+  assert.deepEqual(clock.objects.map(item => item.label), ['09:30', 'Meet by 10:15']);
+  assert.equal(planMermaidStructure('gantt\nNo dates').issue.line, 2);
 });

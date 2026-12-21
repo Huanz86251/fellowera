@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { comparisonScale } from '../pdf/comparison-preview.js';
@@ -73,7 +74,7 @@ function regionStyle(region, size) {
 
 function TrialPane({ title, page, image, url, size, scale, active, elementRef, onScroll }) {
   const { t } = useLanguage();
-  const caption = t(title + ' · 第 ' + page + ' 页', title + ' · page ' + page);
+  const caption = t('{title} · 第 {page} 页', '{title} · page {page}', { title, page });
   return <figure className="latex-fit-pane" data-active={active}>
     <figcaption>{caption}</figcaption>
     <div className="latex-fit-scroll" role="region" aria-label={caption} tabIndex={0} ref={elementRef} onScroll={onScroll}>
@@ -170,7 +171,7 @@ export function LayoutTrialComparison({ original, candidate, review, count }) {
   const before = t('调整前', 'Before');
   const after = t('试排后', 'After trial');
   const parts = review.pairs.map(({ row, cell }, index) => ({ id: index,
-    label: row ? t('第 ' + row + ' 排', 'Row ' + row) : layoutBlockPositions(t, count)[cell],
+    label: row ? t('第 {row} 排', 'Row {row}', { row }) : layoutBlockPositions(t, count)[cell],
   }));
 
   return <section className="latex-fit-comparison" aria-label={t('试排前后对照', 'Trial comparison')}>
@@ -187,7 +188,7 @@ export function LayoutTrialComparison({ original, candidate, review, count }) {
         <Button disabled={!ready} onClick={resetZoom}>{t('适合宽度', 'Fit width')}</Button>
       </div>
     </div>
-    {error ? <p className="error-text" role="alert">{error}</p> : ready ? <div className="latex-fit-panes">
+    {error ? <p className="error-text" role="alert"><FailureMessage failure={error} /></p> : ready ? <div className="latex-fit-panes">
       <TrialPane title={before} page={pair.before.page} image={picture.images[0]} url={beforeUrl} size={picture.size}
         active={side === 'before'} scale={scale} elementRef={beforePane} onScroll={syncScroll} />
       <TrialPane title={after} page={pair.after.page} image={picture.images[1]} url={afterUrl} size={picture.size}

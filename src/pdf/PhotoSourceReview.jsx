@@ -27,7 +27,7 @@ export function PhotoSourceReview({ row, layout, busy, review, update }) {
   return <>
     {(row.split || canReviewSplit(row.preview, layout)) && <div className="photo-pdf-split-choice">
       <span>{stalePhotoBreaks(row, layout) ? t('照片或纸张已改变，请复查断点。', 'Photo or paper changed. Review its page breaks.') : row.split ?
-        t(`按纸张宽度分为 ${number(parts)} 页。`, `Split across ${number(parts)} pages at the paper width.`) :
+        t('按纸张宽度分为 {parts} 页。', 'Split across {parts} pages at the paper width.', { parts: number(parts) }) :
         t('长图可按纸张宽度分页，小字更容易读。', 'Split this long photo at the paper width to make small text easier to read.')}</span>
       {layout.paper !== 'image' && <Button icon={Rows3} disabled={busy || !row.preview} onClick={() => review('split')}>
         {row.split ? t('检查分页', 'Review page breaks') : t('长图分页', 'Split across pages')}</Button>}
@@ -35,7 +35,7 @@ export function PhotoSourceReview({ row, layout, busy, review, update }) {
     </div>}
     <div className="photo-source-picture">
       <PhotoPreview url={url} pending={!row.preview && !row.error} labels={{
-        alt: t('照片预览 ' + row.file.name, 'Photo preview ' + row.file.name), caption: row.file.name,
+        alt: t('照片预览 {value}', 'Photo preview {value}', { value: row.file.name }), caption: row.file.name,
         zoom: t('放大照片', 'Zoom photo'), fit: t('适合照片', 'Fit photo'),
       }} />
     </div>

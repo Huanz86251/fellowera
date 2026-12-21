@@ -548,16 +548,21 @@
 }
 
 @media (max-width: 400px) and (max-height: 600px) {
-  .reader-shell:has(.reader-document-view:not([hidden]) > .pdf-editor) > .workspace {
-    container: pdf-editor-workspace / size;
-    overflow-y: auto;
-  }
-  @container pdf-editor-workspace (max-height: 360px) {
-    .reader-document-view:not([hidden]) > .pdf-editor {
-      /* Keep the canvas and inspector or the expanded tools inside the editor frame. */
-      min-block-size: calc(144px + max(288px, 56dvh));
-    }
-  }
+  /* Let the outer workspace scroll when toolbars wrap at larger text sizes.
+     The page and inspector must keep usable, independently scrollable areas. */
+  .reader-shell:has(.reader-document-view:not([hidden]) > .pdf-editor) > .workspace { overflow-y: auto; }
+  .reader-document-view:not([hidden]) > .pdf-editor,
+  .pdf-editor .edit-workarea { min-block-size: min-content; }
+  .pdf-editor .edit-workarea > :is(.edit-stage, .edit-inspector) { contain: size; }
+  .pdf-editor .edit-workarea.no-edit-panel { grid-template-rows: auto minmax(225px, 1fr); }
+  .pdf-editor .edit-workarea:not(.no-edit-panel) { grid-template-rows: auto repeat(2, minmax(150px, 1fr)); }
+  .pdf-editor .edit-tools-bar { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.4fr); }
+  .edit-tools-bar .edit-tools-toggle { max-inline-size: 100%; overflow-wrap: anywhere; }
+}
+
+@media (pointer: coarse) {
+  .reader-shell:has(.reader-document-view:not([hidden]) > .pdf-editor) .statusbar,
+  .reader-shell:has(.reader-document-view:not([hidden]) > .pdf-editor) .statusbar > button { display: flex; }
 }
 
 @media (max-height: 540px) {

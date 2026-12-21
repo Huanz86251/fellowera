@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { RecognitionLoader } from './RecognitionLoader.jsx';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, RotateCcw, ScanLine } from 'lucide-react';
@@ -49,7 +50,7 @@ export function StraightenPdfDialog(props) {
     <p className="delivery-filename">{props.filename}</p>
     {encrypted ? <p role="status">{t('请使用未加密的 PDF 生成校正副本。', 'Use an unencrypted PDF to create a straightened copy.')}</p> :
       input ? <ScanCorrectionWorkspace {...props} input={input} /> : error ? <>
-        <p role="alert" className="error-text">{error}</p><Button onClick={() => setAttempt(attempt + 1)}>{t('重试打开', 'Retry opening')}</Button>
+        <p role="alert" className="error-text"><FailureMessage failure={error} /></p><Button onClick={() => setAttempt(attempt + 1)}>{t('重试打开', 'Retry opening')}</Button>
       </> : <Loader>{t('正在打开当前 PDF…', 'Opening the current PDF…')}</Loader>}
     {!input && <div className="dialog-actions"><Button onClick={props.close}>{t('关闭', 'Close')}</Button></div>}
   </Dialog>;

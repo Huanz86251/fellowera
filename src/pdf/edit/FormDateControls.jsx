@@ -61,8 +61,7 @@ export function FormDatePickerDialog({ picker, fieldLabel, value, limit, dismiss
         <span>{t('填入 PDF 的值', 'Value in the PDF')}</span>
         <output aria-label={t('选中的值', 'Selected value')}><bdi>{selected ?? formDateLabel(picker.rule)}</bdi></output>
       </div>
-      {outsideDates && <p className="error-text" role="alert">{t(`请选择 ${picker.min} 至 ${picker.max} 之间的日期。`,
-        `Choose a date between ${picker.min} and ${picker.max}.`)}</p>}
+      {outsideDates && <p className="error-text" role="alert">{t('请选择 {start} 至 {end} 之间的日期。', 'Choose a date between {start} and {end}.', { start: picker.min, end: picker.max })}</p>}
       {tooLong && <p className="error-text" role="alert">{t('所选值超出了字段的长度限制。', 'The selected value is longer than this field allows.')}</p>}
       <div className="dialog-actions">
         <Button onClick={dismiss}>{t('取消', 'Cancel')}</Button>

@@ -23,7 +23,7 @@ export function CertificateSigningPanel({ inventory, pages, target, placing, bus
           onClick={() => select(field, page)}>
           <strong dir="auto">{field.fieldName || t('签名字段', 'Signature field')}</strong>
           <span>{!field.ready ? t('签名字段已锁定', 'Locked signature field') : page ?
-            t('第 ' + (page.index + 1) + ' 页', 'Page ' + (page.index + 1)) : t('无可见位置', 'No visible placement')}</span>
+            t('第 {page} 页', 'Page {page}', { page: page.index + 1 }) : t('无可见位置', 'No visible placement')}</span>
         </button>;
       })}
       {candidates.length > limit && <Button disabled={busy} onClick={() => setLimit(limit + 18)}>{t('显示更多字段', 'Show more fields')}</Button>}
@@ -38,7 +38,7 @@ export function CertificateSigningPanel({ inventory, pages, target, placing, bus
     {!inventory.pending && data && !data.create && !candidates.some(({ ready }) => ready) &&
       <p>{t('该文件没有可签署的字段。', 'This PDF has no available signature fields.')}</p>}
     {target && <div className="certificate-target-selected">
-      <span>{target.visible ? t('签名位置 · 第 ' + (target.page + 1) + ' 页', 'Signature placement · Page ' + (target.page + 1)) :
+      <span>{target.visible ? t('签名位置 · 第 {page} 页', 'Signature placement · Page {page}', { page: target.page + 1 }) :
         t('将使用不可见签名', 'Invisible signature selected')}</span>
       <Button icon={LockKeyhole} variant="primary" disabled={busy} onClick={proceed}>{t('选择证书', 'Choose certificate')}</Button>
     </div>}
@@ -191,7 +191,7 @@ export function CertificateSigningDialog({ editor, source, name, loadFile, targe
   return <Dialog title={t('使用证书签署 PDF', 'Sign PDF with a certificate')} className="certificate-signing-dialog" dismiss={dismiss}
     description={t('签署发生在本机。证书与密码仅用于这次签署。', 'Signing happens on this device. The signing identity and password are used for this session.')}>
     <div className="certificate-document"><strong dir="auto">{name}</strong>
-      {target.visible && <span>{t('第 ' + (target.page + 1) + ' 页', 'Page ' + (target.page + 1))}</span>}</div>
+      {target.visible && <span>{t('第 {page} 页', 'Page {page}', { page: target.page + 1 })}</span>}</div>
     {issue && <p className="error-text" role="alert">{describeIssue(issue)}</p>}
     {!result && !identity && <form className="certificate-form" onSubmit={unlock}>
       <label className="field">{t('证书文件（P12 或 PFX）', 'Certificate file (P12 or PFX)')}

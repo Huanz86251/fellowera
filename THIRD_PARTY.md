@@ -14,6 +14,7 @@ The [root license](LICENSE) covers original FellowEra code. Bundled components, 
 | Template fonts | [Subset fonts and licenses](public/engines/latex/fonts/chinese-template-subset-v1/) |
 | PDF test documents | [veraPDF examples and attribution](tests/fixtures/pdf-preflight/README.md) and [document property fixtures](tests/fixtures/pdf-document-properties/README.md) |
 | PDF image resampling | [Pica](https://github.com/nodeca/pica), Multimath and Glur (MIT). The browser build includes their license notices. |
+| TIFF scan import | [UTIF2](https://github.com/photopea/UTIF.js) (MIT). The browser build includes the license notice. |
 | PDF JPEG encoding | [JPEGli](https://github.com/google/jpegli) via the independent [jpegli-wasm](https://github.com/WinriseF/jpegli-wasm) wrapper. The browser distribution includes upstream licenses, notices and patent grant in `THIRD-PARTY.txt`. This software is based in part on the work of the Independent JPEG Group. |
 | Packages fetched by npm | [Lockfile](package-lock.json) and the license and notice files distributed with each dependency |
 | Build-time assets | [Runtime preparation](tools/latex-runtime.mjs) and [packaging logic](tools/latex-runtime-vite.mjs), including spelling dictionaries and their notices |

@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 import { downloadBlob } from '../shared/io.js';
@@ -158,7 +159,7 @@ export function ReviewTrial({ trial, plan, savedVersion, task, stage, compilePro
           ? baselineStage : stage ?? t('正在加载…', 'Loading…')}</Loader>
           : !build && task && <small>{t('正在编译当前稿，完成后可试编译。', 'Trial compilation is available after the current build.')}</small>}
       </div>
-      {error && <p role="alert" className="error-text">{error}</p>}
+      {error && <p role="alert" className="error-text"><FailureMessage failure={error} /></p>}
       {build && <>
         <h4 ref={focus} tabIndex={-1}>{build.result ? t('试编译完成', 'Trial compile complete') : t('试编译失败', 'Trial compile failed')}</h4>
         {!build.result && <BuildIssues build={build} edit={edit} repair={diagnose} />}

@@ -28,6 +28,8 @@ async function open(page, baseURL, path, statuses) {
       requests.push({ method: request.method(), headers: await request.allHeaders(), body: request.postDataJSON() });
       const status = statuses.shift() || 503;
       const headers = status === 201 && request.postDataJSON().quick ? { 'X-Feedback-Receipt': receipt } : {};
+      if (status === 428) headers['X-Feedback-Site-Key'] = 'example-site';
+      if (status === 429 && statuses[0] === 'busy') headers['X-Feedback-Limit'] = statuses.shift();
       return route.fulfill({ status, headers, json: {} });
     }
     if (request.method() !== 'GET' || url.origin !== site || url.pathname.startsWith('/api/')) return route.fulfill({ status: 401 });
@@ -353,4 +355,41 @@ test.describe('phone layout', () => {
     await expect(send).toBeDisabled();
     expect(requests.map(({ body }) => body)).toEqual([{ rating: 5, message: '', locale: 'ar', tool: 'compress-pdf', shareRating: true }]);
   });
+});
+
+test('verification starts only on submission and preserves the exact rating and private comment', async ({ page, baseURL }) => {
+  await page.addInitScript(() => {
+    window.checks = [];
+    window.turnstile = {
+      render(host, options) {
+        window.checks.push([options.sitekey, options.action, options.appearance]);
+        setTimeout(() => options.callback('example-proof'), 50);
+        return 'fixture';
+      },
+      remove() {},
+    };
+  });
+  const requests = await open(page, baseURL, '/?lang=en', [428, 201]);
+  await button(page, 'Give feedback').click();
+  const form = dialog(page);
+  await form.getByRole('radio').first().press('Space');
+  await form.getByRole('textbox').fill('Only a synthetic comment.');
+  expect(await page.evaluate(() => window.checks)).toEqual([]);
+  await button(form, 'Send feedback').click();
+  await expect(button(page, 'Done')).toBeVisible();
+  expect(await page.evaluate(() => window.checks)).toEqual([['example-site', 'feedback', 'interaction-only']]);
+  expect(requests).toHaveLength(2);
+  expect(requests[1].body).toEqual(requests[0].body);
+  expect(requests[1].headers['x-feedback-verification']).toBe('example-proof');
+  expect(requests[0].headers['x-feedback-verification']).toBeUndefined();
+});
+
+test('temporary edge pressure is not described as a duplicate rating', async ({ page, baseURL }) => {
+  await open(page, baseURL, '/?lang=en', [429, 'busy']);
+  await button(page, 'Give feedback').click();
+  const form = dialog(page);
+  await form.getByRole('radio').first().press('Space');
+  await button(form, 'Send feedback').click();
+  await expect(form.getByRole('alert')).toContainText('receiving a lot of feedback');
+  await expect(form.getByRole('alert')).not.toContainText('24 hours');
 });

@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -117,7 +118,7 @@ export function GeneratedPdfPreview({ file, total, offset = 0, count = total, in
     </form>
     {children?.(page)}
     {!url && !error && <Loader>{t('正在绘制生成的 PDF…', 'Rendering the created PDF…')}</Loader>}
-    {error && <><p role="alert" className="error-text">{error}</p>
+    {error && <><p role="alert" className="error-text"><FailureMessage failure={error} /></p>
       <Button onClick={() => setAttempt((value) => value + 1)}>{t('重试 PDF 预览', 'Retry PDF preview')}</Button></>}
     <PhotoPreview url={url} pending={!url} labels={{
       alt: imageLabel?.(page) ?? t('生成的 PDF 第 {page} 页', 'Created PDF page {page}', { page }),

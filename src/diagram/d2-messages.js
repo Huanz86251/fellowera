@@ -18,10 +18,12 @@ export const d2Messages = {
 };
 
 export function describeD2(t, { nodeCount, tableCount, fieldCount, edgeCount }) {
-  return tableCount > 0 ? t(
-    tableCount + ' 张表 · ' + fieldCount + ' 个字段 · ' + edgeCount + ' 条连线',
-    tableCount + (tableCount === 1 ? ' table' : ' tables') + ' · ' + fieldCount + (fieldCount === 1 ? ' field' : ' fields') +
-      ' · ' + edgeCount + (edgeCount === 1 ? ' connector' : ' connectors')) : t(
-    nodeCount + ' 个节点 · ' + edgeCount + ' 条连线', nodeCount + (nodeCount === 1 ? ' node' : ' nodes') +
-      ' · ' + edgeCount + (edgeCount === 1 ? ' connector' : ' connectors'));
+  return tableCount > 0 ? [
+    t('{count} 张表', '{count} tables', { count: tableCount }, '{count} table'),
+    t('{count} 个字段', '{count} fields', { count: fieldCount }, '{count} field'),
+    t('{count} 条连线', '{count} connectors', { count: edgeCount }, '{count} connector')
+  ].join(' · ') : [
+        t('{count} 个节点', '{count} nodes', { count: nodeCount }, '{count} node'),
+        t('{count} 条连线', '{count} connectors', { count: edgeCount }, '{count} connector')
+      ].join(' · ');
 }

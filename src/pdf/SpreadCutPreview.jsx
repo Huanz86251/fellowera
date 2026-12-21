@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Loader, useBlobUrl } from '../shared/ui.jsx';
@@ -50,7 +51,7 @@ export function SpreadCutPreview({ opened, row, dimensions, axis, reverse, disab
   function end(event) {
     if (drag.current?.pointer === event.pointerId) drag.current = null;
   }
-  if (current?.error) return <div><p role="alert" className="error-text">{current.error}</p>
+  if (current?.error) return <div><p role="alert" className="error-text"><FailureMessage failure={current.error} /></p>
     <Button onClick={() => { setPicture(null); setAttempt(attempt + 1); }}>{t('重试原页预览', 'Retry source preview')}</Button></div>;
   return <div className="spread-cut-stage">
     {!url ? <Loader value={progress?.value} max={progress?.max} phase={progress?.phase}>{opened ?

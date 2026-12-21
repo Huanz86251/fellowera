@@ -1,3 +1,4 @@
+import { projectAccessCopy } from '../app/projectAccessCopy.js';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FileDiff, Paperclip, Plus, RefreshCw } from 'lucide-react';
 import { webLocale } from '../app/web-locales.js';
@@ -30,7 +31,7 @@ const unconfirmed = (error) => !error.status || error.status === 408 || error.st
 const canEdit = (member) => member?.role === 'owner' || member?.role === 'editor';
 const canCancel = (member, creatorId) => member?.role === 'owner' || member?.role === 'editor' && member.id === creatorId;
 
-function taskProblem(error, t) {
+function taskProblem(error, t, locale) {
   if (error.code === 'project-recovery-read-only') return accountQuotaMessage(error.code, t);
   if (error.code === 'review-session-changed') return t('账户会话已变化。请重新加入协作后重试。', 'The account session changed. Join the room again to review.');
   if (error.code === 'proposal-decision-access') return t('所选批注作者已经不能编辑此项目。请选择另一条批注或取消该权限。',
@@ -41,6 +42,8 @@ function taskProblem(error, t) {
     'Remove people-only comments before starting an AI task.');
   if (error.code === 'review-anchor-mismatch') return t('原批注位置不可用', 'Original comment location unavailable');
   if (error.code === 'ai-task-state-conflict') return t('任务状态已变化。请刷新 AI 任务。', 'The task status changed. Refresh AI tasks.');
+  if (error.code === 'ai-task-service-limit') return projectAccessCopy(locale).service;
+  if (error.code === 'ai-task-owner-limit') return projectAccessCopy(locale).account;
   if (taskCapacity(error)) return t('AI 任务已达到存储限额。', 'AI tasks have reached their storage limit.');
   if (error.status === 429) return t('AI 任务服务当前限流。请稍后重试同一请求。', 'The AI task service is rate limited. Retry the same request later.');
   return t('未能完成 AI 任务请求。', 'Could not complete the AI task request.');
@@ -1041,8 +1044,8 @@ export function CloudReviewTasks({
       {(currentView.busy || currentView.retrying || checkingReviewQueue) && <Loader>{
         currentView.retrying && !checkingReviewQueue ? retryMessage : t('正在读取 AI 任务…', 'Loading AI tasks…')
       }</Loader>}
-      {currentView.error && <p role="alert">{taskProblem(currentView.error, t)}</p>}
-      {!currentView.error && currentView.taskReadError && <p role="alert">{taskProblem(currentView.taskReadError, t)}</p>}
+      {currentView.error && <p role="alert">{taskProblem(currentView.error, t, locale)}</p>}
+      {!currentView.error && currentView.taskReadError && <p role="alert">{taskProblem(currentView.taskReadError, t, locale)}</p>}
     </> : <>
       {reviewIssue ? <p role="alert">{reviewIssue}</p>
         : checkReview ? <Loader>{reviewRetrying ? retryMessage : t('正在读取云端审阅…', 'Loading cloud review…')}</Loader>
@@ -1164,7 +1167,7 @@ export function CloudReviewTasks({
           {t('请保持此标签页打开，以保留 AI 任务草稿和未确认的操作。', 'Keep this tab open to preserve AI task drafts and unconfirmed actions.')}</p>}
         {currentWrite.error && <p role="alert">{rangeDraft && ['ai-task-input', 'review-anchor-mismatch'].includes(currentWrite.error.code)
           ? t('未能共享已保存的源码范围。请核对文件和行号。', 'The saved source range could not be shared. Check the file and lines.')
-          : taskProblem(currentWrite.error, t)}</p>}
+          : taskProblem(currentWrite.error, t, locale)}</p>}
       </form>}
     </div>}
     {evidenceTask && <CloudTaskEvidenceDialog key={owner + ':' + projectId + ':' + evidenceTask.id} projectId={projectId}

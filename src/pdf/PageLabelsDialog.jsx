@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, Check, Pencil, RotateCcw, Tag } from 'lucide-react';
 import { sameSections } from '@embedpdf/engine-core';
@@ -200,6 +201,6 @@ export function PageLabelsDialog({ filename, page, encrypted, source, loadFile, 
         <Button className="primary" icon={Tag} disabled={!canDeliver} onClick={() => finish('apply')}>{t('应用到 PDF', 'Apply to PDF')}</Button>
       </div>
     </>}
-    {error && <p className="error-text" role="alert">{error}</p>}
+    {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
   </Dialog>;
 }

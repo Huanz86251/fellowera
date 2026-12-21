@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, Loader, Pagination, useFocusRequest } from '../shared/ui.jsx';
@@ -80,7 +81,7 @@ function PassageDialog({ excerpt, initialQuote, signal, include, busy, dismiss }
     else if (!signal.aborted) setError(t('未能加入证据稿。请检查当前稿件版本。', 'The passage could not be included. Check the manuscript version.'));
   }
 
-  const pageLabel = t('原件第 ' + proof.target.page + ' 页', 'Source page ' + proof.target.page);
+  const pageLabel = t('原件第 {page} 页', 'Source page {page}', { page: proof.target.page });
   return <Dialog wide title={t('选取随稿原文', 'Choose a passage to include')} dismiss={() => { if (!busy) dismiss(); }}
     initialFocus={initialFocus} className="evidence-original evidence-passage-review">
     <p className="evidence-origin-caption"><strong>{proof.fileName}</strong><span>{pageLabel}</span></p>
@@ -94,14 +95,13 @@ function PassageDialog({ excerpt, initialQuote, signal, include, busy, dismiss }
       </div>
     </form>
     {pending && <Loader>{t('正在当前页定位原句…', 'Locating the passage on this page…')}</Loader>}
-    {error && <p className="error-text" role="alert">{error}</p>}
+    {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
     {candidates.length > 1 && <section className="evidence-passage-results" aria-label={t('原句候选', 'Passage candidates')}>
-      <p ref={matchHeading} tabIndex="-1" role="status">{t('本页有 ' + candidates.length + ' 处匹配，请按上下文选择。',
-        candidates.length + ' matches on this page. Choose using the surrounding text.')}</p>
+      <p ref={matchHeading} tabIndex="-1" role="status">{t('本页有 {count} 处匹配，请按上下文选择。', '{count} matches on this page. Choose using the surrounding text.', { count: candidates.length })}</p>
       <ul className="evidence-passage-matches">{candidates.slice(offset, offset + matchesPerPage).map((match, index) =>
         <li key={offset + index}><button className="evidence-passage-match" type="button" disabled={pending || busy}
           aria-pressed={preview?.match === match} onClick={() => void inspect(match)}>
-          <strong>{t('第 ' + (offset + index + 1) + ' 处', 'Match ' + (offset + index + 1))}</strong>
+          <strong>{t('第 {match} 处', 'Match {match}', { match: offset + index + 1 })}</strong>
           <small>{match.context.before}<mark>{match.quote}</mark>{match.context.after}</small>
         </button></li>)}</ul>
       {candidates.length > matchesPerPage && <Pagination offset={offset} size={matchesPerPage} total={candidates.length}

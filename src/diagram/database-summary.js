@@ -1,7 +1,9 @@
 export function describeDatabase(t, { tableCount, fieldCount, edgeCount, compositeCount }) {
-  const plural = (count, word, many = word + 's') => count + ' ' + (count === 1 ? word : many);
-  return t(tableCount + ' 张表 · ' + fieldCount + ' 个字段 · ' + edgeCount + ' 条关系' +
-    (compositeCount ? ' · ' + compositeCount + ' 条多列关系' : ''),
-    [plural(tableCount, 'table'), plural(fieldCount, 'column'), plural(edgeCount, 'relationship'),
-      ...(compositeCount ? [plural(compositeCount, 'multi-column relationship')] : [])].join(' · '));
+  return [
+    t('{count} 张表', '{count} tables', { count: tableCount }, '{count} table'),
+    t('{count} 个字段', '{count} columns', { count: fieldCount }, '{count} column'),
+    t('{count} 条关系', '{count} relationships', { count: edgeCount }, '{count} relationship'),
+    ...(compositeCount ? [t('{count} 条多列关系', '{count} multi-column relationships',
+      { count: compositeCount }, '{count} multi-column relationship')] : []),
+  ].join(' · ');
 }

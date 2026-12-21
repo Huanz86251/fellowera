@@ -50,3 +50,8 @@
   .privacy-dialog select { font-size: 16px; }
   .privacy-actions > :is(.privacy-verified, .loader) { flex-basis: 100%; }
 }
+.privacy-coverage { margin-block: 8px; color: #3e5b4e; font-size: .93em; }
+.privacy-coverage summary { cursor: pointer; font-weight: 600; }
+.privacy-coverage p { margin: 4px 0; }
+.privacy-coverage ul { columns: 16rem; padding-inline-start: 1.3em; }
+.privacy-coverage li { break-inside: avoid; }

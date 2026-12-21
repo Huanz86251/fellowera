@@ -1,0 +1,242 @@
+{
+  "en": {
+    "decline": "Decline",
+    "declineAll": "Decline all shown",
+    "closure": "Closing your account cancels pending invitations. New invitations are blocked during the withdrawal period.",
+    "account": "This account has reached its limit. Check your usage.",
+    "service": "FellowEra has reached its shared limit. Please try again later.",
+    "path": "Choose another name. Avoid Windows device names, special characters and trailing spaces or dots."
+  },
+  "zh": {
+    "decline": "拒绝",
+    "declineAll": "拒绝全部所示邀请",
+    "closure": "申请注销会取消待处理的邀请。撤回期限内不会收到新邀请。",
+    "account": "该账号已达限额，请查看用量。",
+    "service": "FellowEra 的共享额度已用完，请稍后重试。",
+    "path": "请换个名称，避开 Windows 保留名、特殊字符以及末尾的空格或句点。"
+  },
+  "zh-hant": {
+    "decline": "拒絕",
+    "declineAll": "拒絕所有顯示的邀請",
+    "closure": "申請註銷會取消待處理的邀請。撤回期限內不會收到新邀請。",
+    "account": "此帳號已達限額，請查看用量。",
+    "service": "FellowEra 的共用額度已用完，請稍後再試。",
+    "path": "請換個名稱，避開 Windows 保留名稱、特殊字元，以及結尾的空格或句點。"
+  },
+  "fr": {
+    "decline": "Refuser",
+    "declineAll": "Refuser toutes les invitations affichées",
+    "closure": "La demande de fermeture annule les invitations en attente et bloque les nouvelles pendant le délai de rétractation.",
+    "account": "Ce compte a atteint sa limite. Vérifiez votre utilisation.",
+    "service": "FellowEra a atteint sa limite partagée. Réessayez plus tard.",
+    "path": "Choisissez un autre nom. Évitez les noms réservés sous Windows, les caractères spéciaux et les espaces ou points à la fin."
+  },
+  "es-es": {
+    "decline": "Rechazar",
+    "declineAll": "Rechazar todas las invitaciones visibles",
+    "closure": "Solicitar el cierre cancela las invitaciones pendientes y bloquea las nuevas durante el plazo de cancelación.",
+    "account": "Esta cuenta ha alcanzado su límite. Consulta tu consumo.",
+    "service": "Se ha alcanzado el límite compartido de FellowEra. Vuelve a intentarlo más tarde.",
+    "path": "Elige otro nombre. Evita nombres reservados de Windows, caracteres especiales y espacios o puntos al final."
+  },
+  "es-ar": {
+    "decline": "Rechazar",
+    "declineAll": "Rechazar todas las invitaciones visibles",
+    "closure": "Solicitar el cierre cancela las invitaciones pendientes y bloquea las nuevas durante el plazo de cancelación.",
+    "account": "Esta cuenta alcanzó su límite. Revisá tu consumo.",
+    "service": "Se alcanzó el límite compartido de FellowEra. Volvé a intentarlo más tarde.",
+    "path": "Elegí otro nombre. Evitá nombres reservados de Windows, caracteres especiales y espacios o puntos al final."
+  },
+  "pt-pt": {
+    "decline": "Recusar",
+    "declineAll": "Recusar todos os convites visíveis",
+    "closure": "O pedido de encerramento cancela os convites pendentes e bloqueia os novos durante o prazo de anulação.",
+    "account": "A conta atingiu o limite. Verifique a utilização.",
+    "service": "O limite partilhado do FellowEra foi atingido. Tente mais tarde.",
+    "path": "Escolha outro nome. Evite nomes reservados do Windows, carateres especiais e espaços ou pontos no fim."
+  },
+  "pt-br": {
+    "decline": "Recusar",
+    "declineAll": "Recusar todos os convites exibidos",
+    "closure": "O pedido de encerramento cancela os convites pendentes e bloqueia os novos durante o prazo de cancelamento.",
+    "account": "Esta conta atingiu o limite. Confira seu uso.",
+    "service": "O limite compartilhado do FellowEra foi atingido. Tente novamente mais tarde.",
+    "path": "Escolha outro nome. Evite nomes reservados do Windows, caracteres especiais e espaços ou pontos no final."
+  },
+  "vi": {
+    "decline": "Từ chối",
+    "declineAll": "Từ chối mọi lời mời đang hiển thị",
+    "closure": "Yêu cầu đóng tài khoản sẽ hủy các lời mời đang chờ và chặn lời mời mới trong thời hạn rút yêu cầu.",
+    "account": "Tài khoản này đã đạt giới hạn. Hãy kiểm tra mức sử dụng.",
+    "service": "FellowEra đã đạt giới hạn dùng chung. Vui lòng thử lại sau.",
+    "path": "Hãy chọn tên khác. Tránh tên dành riêng của Windows, ký tự đặc biệt và dấu cách hoặc dấu chấm ở cuối."
+  },
+  "fil-ph": {
+    "decline": "Tanggihan",
+    "declineAll": "Tanggihan ang lahat ng nakikita",
+    "closure": "Kakanselahin ng kahilingan sa pagsasara ang mga nakabinbing imbitasyon. Walang bagong imbitasyon habang puwede pang bawiin ang kahilingan.",
+    "account": "Naabot na ang limitasyon ng account na ito. Suriin ang paggamit mo.",
+    "service": "Naabot na ang limitasyon ng buong FellowEra. Subukan ulit mamaya.",
+    "path": "Pumili ng ibang pangalan. Iwasan ang mga nakalaang pangalan sa Windows, espesyal na character, at espasyo o tuldok sa dulo."
+  },
+  "ms-my": {
+    "decline": "Tolak",
+    "declineAll": "Tolak semua jemputan yang dipaparkan",
+    "closure": "Permintaan penutupan membatalkan jemputan tertunda dan menyekat jemputan baharu sepanjang tempoh penarikan balik.",
+    "account": "Akaun ini telah mencapai hadnya. Semak penggunaan anda.",
+    "service": "Had bersama FellowEra telah dicapai. Cuba lagi nanti.",
+    "path": "Pilih nama lain. Elakkan nama khas Windows, aksara khas serta ruang atau noktah di hujung."
+  },
+  "ar": {
+    "decline": "رفض",
+    "declineAll": "رفض كل الدعوات المعروضة",
+    "closure": "يُلغي طلب إغلاق الحساب الدعوات المعلقة ويمنع الدعوات الجديدة خلال مهلة التراجع.",
+    "account": "بلغ هذا الحساب الحد المسموح به. تحقّق من استخدامك.",
+    "service": "بلغت FellowEra الحد المشترك. يُرجى المحاولة لاحقًا.",
+    "path": "اختر اسمًا آخر. تجنّب الأسماء المحجوزة في Windows والرموز الخاصة والمسافات أو النقاط في نهاية الاسم."
+  },
+  "de": {
+    "decline": "Ablehnen",
+    "declineAll": "Alle angezeigten Einladungen ablehnen",
+    "closure": "Mit dem Antrag auf Kontoschließung verfallen ausstehende Einladungen. Während der Widerrufsfrist sind neue Einladungen gesperrt.",
+    "account": "Dieses Konto hat sein Limit erreicht. Prüfe deine Nutzung.",
+    "service": "Das gemeinsame Limit von FellowEra ist erreicht. Versuche es später erneut.",
+    "path": "Wählen Sie einen anderen Namen. Vermeiden Sie reservierte Windows-Namen, Sonderzeichen und Leerzeichen oder Punkte am Ende."
+  },
+  "it": {
+    "decline": "Rifiuta",
+    "declineAll": "Rifiuta tutti gli inviti visibili",
+    "closure": "La richiesta di chiusura annulla gli inviti in sospeso e blocca quelli nuovi per il periodo di revoca.",
+    "account": "Questo account ha raggiunto il limite. Verifica i consumi.",
+    "service": "È stato raggiunto il limite condiviso di FellowEra. Riprova più tardi.",
+    "path": "Scegli un altro nome. Evita nomi riservati di Windows, caratteri speciali e spazi o punti finali."
+  },
+  "ja": {
+    "decline": "辞退",
+    "declineAll": "表示中の招待をすべて辞退",
+    "closure": "アカウントの閉鎖を申請すると、保留中の招待は取り消され、撤回期限までは新しい招待を受け取れません。",
+    "account": "このアカウントの上限に達しました。使用量をご確認ください。",
+    "service": "FellowEra 全体の上限に達しました。後でもう一度お試しください。",
+    "path": "別の名前を付けてください。Windows の予約名や特殊文字、末尾の空白とピリオドは使えません。"
+  },
+  "ko": {
+    "decline": "거절",
+    "declineAll": "표시된 초대 모두 거절",
+    "closure": "계정 해지를 신청하면 대기 중인 초대가 취소되며 철회 기간에는 새 초대를 받을 수 없습니다.",
+    "account": "이 계정의 한도에 도달했습니다. 사용량을 확인하세요.",
+    "service": "FellowEra 전체 한도에 도달했습니다. 나중에 다시 시도하세요.",
+    "path": "다른 이름을 선택하세요. Windows 예약 이름과 특수 문자를 피하고 끝에 공백이나 마침표를 넣지 마세요."
+  },
+  "hi": {
+    "decline": "अस्वीकार करें",
+    "declineAll": "दिखाए गए सभी आमंत्रण अस्वीकार करें",
+    "closure": "खाता बंद करने का अनुरोध करने पर लंबित आमंत्रण रद्द हो जाते हैं। अनुरोध वापस लेने की अवधि में नए आमंत्रण नहीं मिलेंगे।",
+    "account": "इस खाते की सीमा पूरी हो गई है। अपना उपयोग देखें।",
+    "service": "FellowEra की साझा सीमा पूरी हो गई है। बाद में फिर कोशिश करें।",
+    "path": "दूसरा नाम चुनें। Windows में आरक्षित नाम, विशेष चिह्न और अंत में स्पेस या बिंदु न रखें।"
+  },
+  "id": {
+    "decline": "Tolak",
+    "declineAll": "Tolak semua undangan yang ditampilkan",
+    "closure": "Permintaan penutupan akun membatalkan undangan tertunda dan memblokir undangan baru selama masa pembatalan.",
+    "account": "Akun ini mencapai batasnya. Periksa penggunaan Anda.",
+    "service": "Batas bersama FellowEra telah tercapai. Coba lagi nanti.",
+    "path": "Pilih nama lain. Hindari nama khusus Windows, karakter khusus, serta spasi atau titik di akhir."
+  },
+  "ru": {
+    "decline": "Отклонить",
+    "declineAll": "Отклонить все показанные приглашения",
+    "closure": "При подаче заявки на закрытие аккаунта ожидающие приглашения отменяются. Новые приглашения блокируются на время, пока заявку можно отозвать.",
+    "account": "Достигнут лимит аккаунта. Проверьте расход ресурсов.",
+    "service": "Достигнут общий лимит FellowEra. Повторите попытку позже.",
+    "path": "Выберите другое имя. Избегайте зарезервированных имён Windows, специальных символов и пробелов или точек в конце."
+  },
+  "th": {
+    "decline": "ปฏิเสธ",
+    "declineAll": "ปฏิเสธคำเชิญที่แสดงทั้งหมด",
+    "closure": "เมื่อขอปิดบัญชี คำเชิญที่รอดำเนินการจะถูกยกเลิก และจะไม่รับคำเชิญใหม่ในช่วงที่ถอนคำขอได้",
+    "account": "บัญชีนี้ถึงขีดจำกัดแล้ว โปรดตรวจสอบการใช้งาน",
+    "service": "ถึงขีดจำกัดส่วนรวมของ FellowEra แล้ว โปรดลองอีกครั้งในภายหลัง",
+    "path": "เลือกชื่ออื่น หลีกเลี่ยงชื่อที่สงวนไว้ใน Windows อักขระพิเศษ และช่องว่างหรือจุดท้ายชื่อ"
+  },
+  "tr": {
+    "decline": "Reddet",
+    "declineAll": "Gösterilen tüm davetleri reddet",
+    "closure": "Hesabı kapatma talebi bekleyen davetleri iptal eder. Geri çekme süresi boyunca yeni davetler engellenir.",
+    "account": "Bu hesap sınırına ulaştı. Kullanımınızı kontrol edin.",
+    "service": "FellowEra ortak sınırına ulaştı. Daha sonra tekrar deneyin.",
+    "path": "Başka bir ad seçin. Windows için ayrılmış adlar ve özel karakterler kullanmayın. Adı boşluk veya noktayla bitirmeyin."
+  },
+  "nl": {
+    "decline": "Weigeren",
+    "declineAll": "Alle getoonde uitnodigingen weigeren",
+    "closure": "Bij een verzoek tot sluiting vervallen openstaande uitnodigingen. Tijdens de bedenktijd worden nieuwe uitnodigingen geblokkeerd.",
+    "account": "Dit account heeft de limiet bereikt. Controleer je verbruik.",
+    "service": "De gedeelde limiet van FellowEra is bereikt. Probeer het later opnieuw.",
+    "path": "Kies een andere naam. Vermijd gereserveerde Windows-namen, speciale tekens en spaties of punten aan het einde."
+  },
+  "pl": {
+    "decline": "Odrzuć",
+    "declineAll": "Odrzuć wszystkie widoczne zaproszenia",
+    "closure": "Wniosek o zamknięcie konta anuluje oczekujące zaproszenia i blokuje nowe do końca okresu wycofania wniosku.",
+    "account": "Osiągnięto limit tego konta. Sprawdź wykorzystanie.",
+    "service": "Osiągnięto wspólny limit FellowEra. Spróbuj ponownie później.",
+    "path": "Wybierz inną nazwę. Unikaj nazw zastrzeżonych w Windows, znaków specjalnych oraz spacji i kropek na końcu."
+  },
+  "uk": {
+    "decline": "Відхилити",
+    "declineAll": "Відхилити всі показані запрошення",
+    "closure": "Запит на закриття облікового запису скасовує запрошення, що очікують відповіді, і блокує нові на час, поки запит можна відкликати.",
+    "account": "Досягнуто ліміту облікового запису. Перевірте використання.",
+    "service": "Досягнуто спільного ліміту FellowEra. Спробуйте пізніше.",
+    "path": "Виберіть іншу назву. Уникайте зарезервованих назв Windows, спеціальних символів і пробілів або крапок у кінці."
+  },
+  "bn": {
+    "decline": "প্রত্যাখ্যান করুন",
+    "declineAll": "দেখানো সব আমন্ত্রণ প্রত্যাখ্যান করুন",
+    "closure": "অ্যাকাউন্ট বন্ধ করার অনুরোধ করলে অপেক্ষমাণ আমন্ত্রণগুলো বাতিল হবে। অনুরোধ প্রত্যাহারের সময়সীমা পর্যন্ত নতুন আমন্ত্রণ বন্ধ থাকবে।",
+    "account": "এই অ্যাকাউন্টের সীমা শেষ হয়েছে। আপনার ব্যবহার দেখুন।",
+    "service": "FellowEra-এর যৌথ সীমা শেষ হয়েছে। পরে আবার চেষ্টা করুন।",
+    "path": "অন্য নাম দিন। Windows-এর সংরক্ষিত নাম ও বিশেষ চিহ্ন এড়িয়ে চলুন। শেষে স্পেস বা ডট দেবেন না।"
+  },
+  "fa": {
+    "decline": "رد کردن",
+    "declineAll": "رد همهٔ دعوت‌های نمایش‌داده‌شده",
+    "closure": "درخواست بستن حساب دعوت‌های معلق را لغو می‌کند و تا پایان مهلت انصراف، دعوت‌های جدید مسدود می‌شوند.",
+    "account": "این حساب به سقف مجاز رسیده است. میزان استفاده را بررسی کنید.",
+    "service": "سقف مشترک FellowEra پر شده است. بعداً دوباره تلاش کنید.",
+    "path": "نام دیگری انتخاب کنید. از نام‌های رزروشدهٔ Windows، نویسه‌های ویژه و فاصله یا نقطه در پایان نام استفاده نکنید."
+  },
+  "ur": {
+    "decline": "مسترد کریں",
+    "declineAll": "دکھائی گئی تمام دعوتیں مسترد کریں",
+    "closure": "اکاؤنٹ بند کرنے کی درخواست سے زیرِ التوا دعوتیں منسوخ ہو جاتی ہیں۔ درخواست واپس لینے کی مہلت کے دوران نئی دعوتیں روک دی جاتی ہیں۔",
+    "account": "یہ اکاؤنٹ اپنی حد تک پہنچ گیا ہے۔ اپنا استعمال دیکھیں۔",
+    "service": "FellowEra کی مشترکہ حد پوری ہو گئی ہے۔ بعد میں دوبارہ کوشش کریں۔",
+    "path": "دوسرا نام منتخب کریں۔ Windows کے مخصوص نام، خاص حروف اور آخر میں خالی جگہ یا نقطہ استعمال نہ کریں۔"
+  },
+  "he": {
+    "decline": "דחייה",
+    "declineAll": "דחיית כל ההזמנות המוצגות",
+    "closure": "בקשה לסגירת החשבון מבטלת הזמנות ממתינות וחוסמת הזמנות חדשות בתקופה שבה ניתן לבטל את הבקשה.",
+    "account": "החשבון הגיע למכסה שלו. כדאי לבדוק את השימוש.",
+    "service": "המכסה המשותפת של FellowEra נוצלה במלואה. כדאי לנסות שוב מאוחר יותר.",
+    "path": "אפשר לבחור שם אחר. יש להימנע משמות שמורים של Windows, מתווים מיוחדים ומרווחים או נקודות בסוף השם."
+  },
+  "sw": {
+    "decline": "Kataa",
+    "declineAll": "Kataa mialiko yote inayoonyeshwa",
+    "closure": "Ombi la kufunga akaunti linaghairi mialiko inayosubiri na kuzuia mipya katika kipindi cha kuondoa ombi.",
+    "account": "Akaunti hii imefikia kikomo. Angalia matumizi yako.",
+    "service": "FellowEra imefikia kikomo cha pamoja. Jaribu tena baadaye.",
+    "path": "Chagua jina lingine. Epuka majina yaliyohifadhiwa na Windows, herufi maalum na nafasi au nukta mwishoni."
+  },
+  "ta": {
+    "decline": "நிராகரி",
+    "declineAll": "காட்டப்படும் அழைப்புகள் அனைத்தையும் நிராகரி",
+    "closure": "கணக்கை மூடக் கோரினால் நிலுவையில் உள்ள அழைப்புகள் ரத்தாகும். கோரிக்கையைத் திரும்பப் பெறும் காலத்தில் புதிய அழைப்புகள் தடுக்கப்படும்.",
+    "account": "இந்தக் கணக்கு வரம்பை எட்டியது. பயன்பாட்டைச் சரிபார்க்கவும்.",
+    "service": "FellowEra பகிரப்பட்ட வரம்பை எட்டியது. பிறகு மீண்டும் முயலவும்.",
+    "path": "வேறு பெயரைத் தேர்வுசெய்யவும். Windows ஒதுக்கிய பெயர்கள், சிறப்புக் குறிகள், இறுதியில் இடைவெளி அல்லது புள்ளி ஆகியவற்றைத் தவிர்க்கவும்."
+  }
+}

@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { RecognitionLoader } from './RecognitionLoader.jsx';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowDownUp, FileText, GitCompareArrows, Upload } from 'lucide-react';
@@ -100,7 +101,7 @@ function RevisionFile({ slot, entry, opened, choose, range, updateRange, disable
       aria-describedby={failure ? failureId : undefined} onClick={() => input.current.click()}>
       <span id={actionId}>{fileAction}</span>
     </Button>
-    {failure && <p id={failureId} className="error-text" role="alert">{openError}</p>}
+    {failure && <p id={failureId} className="error-text" role="alert"><FailureMessage failure={openError} /></p>}
     {opened?.password && <form className="revision-password" onSubmit={(event) => {
       event.preventDefault();
       opened.password.submit(password);
@@ -262,7 +263,7 @@ export function RevisionDialog({ source, filename, loadFile, earlierFile, revise
       {progress.total > 0 && <bdi dir="ltr">{formatNumber(progress.current)} / {formatNumber(progress.total)}</bdi>}
       {progress.stage === 'report' && <Button onClick={() => operation.current?.abort()}>{t('取消导出', 'Cancel export')}</Button>}
     </div>}
-    {error && <p className="error-text" role="alert">{error}</p>}
+    {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
     {result && <RevisionResults findings={findings} wording={result.wording} earlier={earlier.reader} revised={revised.reader} signal={source.signal}
       names={names} selection={selection} options={options} busy={Boolean(progress)} adjust={adjust} exportReport={exportReport}
       reset={result.initial !== result.pairs ? () => setResult({ ...result, pairs: result.initial }) : undefined}

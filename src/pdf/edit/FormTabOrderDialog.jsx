@@ -23,7 +23,7 @@ function PageNumbers({ page, widgets, stops, labels, affected, current, pick, re
   const layout = useMemo(() => formLayoutPage(page, widgets), [page, widgets]);
   const boxes = useMemo(() => new Map(layout.entries.map(({ key, original }) => [key, original])), [layout]);
   return <PagePlacementPreview page={page} ready={ready} revision={revision} render={render} signal={signal} mark={layout.mark}
-    alt={t(`第 ${number(page.index + 1)} 页的字段预览`, `Fields on page ${number(page.index + 1)}`)}>
+    alt={t('第 {page} 页的字段预览', 'Fields on page {page}', { page: number(page.index + 1) })}>
     {(style) => <div className="form-tab-page-numbers" style={style}>
       {stops.map((stop, index) => {
         const box = boxes.get(stop.entry.key);
@@ -32,7 +32,8 @@ function PageNumbers({ page, widgets, stops, labels, affected, current, pick, re
           width: box.width / layout.width * 100 + '%', height: box.height / layout.height * 100 + '%' };
         return <button className={affected.has(stop.key) ? 'form-tab-number warning' : 'form-tab-number'}
           type="button" key={stop.key} style={position} tabIndex={-1} disabled={busy}
-          aria-label={t(`在页面上选择第 ${index + 1} 项 `, `Select step ${index + 1} on page `) + labels.get(stop.key)}
+          aria-label={t('在页面上选择第 {step} 项 {label}', 'Select step {step} on page {label}',
+            { step: index + 1, label: labels.get(stop.key) })}
           title={labels.get(stop.key)} aria-pressed={current?.key === stop.key} onClick={() => pick(stop.key, true)}>
           <span>{index + 1}</span>
         </button>;
@@ -77,7 +78,7 @@ export function FormTabOrderDialog({ page, pages, widgetsByPage, valueFor, encry
   }, [custom, manual, preview.stops]);
   const labels = useMemo(() => formPlacementNames(formTabPage(preview.page, widgetsByPage, preview.page.tabOrder, valueFor)
     .stops.map((stop) => ({ key: stop.key, field: stop.entry.widget.fieldInfo, label: stopName(stop) })), (name, index, total) =>
-    t(`${name} · 第 ${index} 处，共 ${total} 处`, `${name} · Placement ${index} of ${total}`)),
+    t('{name} · 第 {index} 处，共 {total} 处', '{name} · Placement {index} of {total}', { name, index, total })),
   [preview.page, widgetsByPage, valueFor, t]);
   const activeIndex = Math.max(0, stops.findIndex(({ key }) => key === active));
   const current = stops[activeIndex];
@@ -182,7 +183,7 @@ export function FormTabOrderDialog({ page, pages, widgetsByPage, valueFor, encry
           setTesting(false);
         }}>
           {candidates.map(({ page: item }) => <option key={item.index} value={item.index}>
-            {t(`第 ${number(item.index + 1)} 页`, `Page ${number(item.index + 1)}`)}
+            {t('第 {page} 页', 'Page {page}', { page: number(item.index + 1) })}
           </option>)}
         </select>
       </label>}
@@ -231,7 +232,7 @@ export function FormTabOrderDialog({ page, pages, widgetsByPage, valueFor, encry
               data-stop={stop.key} onClick={() => pick(stop.key)}>
               <span className="form-tab-index">{index + 1}</span>
               <span className="form-tab-name">{labels.get(stop.key)}</span>
-              {stop.placements.length > 1 && <small>{t(`${number(stop.placements.length)} 个选项`, `${number(stop.placements.length)} choices`)}</small>}
+              {stop.placements.length > 1 && <small>{t('{count} 个选项', '{count} choices', { count: stop.placements.length })}</small>}
               {custom && !readOnly && <GripVertical aria-hidden="true" size={16} />}
             </button>
           </li>)}
@@ -274,14 +275,14 @@ export function FormTabOrderDialog({ page, pages, widgetsByPage, valueFor, encry
       {encrypted && <p>{t('此加密 PDF 可预览顺序。请在可编辑的未加密副本中应用顺序。',
         'Review the order here. Apply changes in an editable, unencrypted copy.')}</p>}
       {!rangeNumbers && <p role="status">{t('请输入有效页码范围。', 'Enter a valid page range.')}</p>}
-      {untagged.length > 0 && <p role="status">{t(
-        `第 ${untagged.map(({ page }) => page.index + 1).join(', ')} 页没有链接到字段的文档标签。请选择其他顺序规则或调整页码。`,
-        `Pages ${untagged.map(({ page }) => page.index + 1).join(', ')} have no tags linked to fields. Choose another rule or adjust the page range.`)}</p>}
+      {untagged.length > 0 && <p role="status">{t('第 {pages} 页没有链接到字段的文档标签。请选择其他顺序规则或调整页码。',
+        'Pages {pages} have no tags linked to fields. Choose another rule or adjust the page range.',
+        { pages: untagged.map(({ page }) => page.index + 1).join(', ') })}</p>}
       {unidentified && <p role="status">{t('部分表单字段缺少可重排的引用。请选择自动顺序规则。',
         'Some fields have no saved reference for reordering. Choose a page rule.')}</p>}
       {overlap > 0 && <label className="check-label"><input type="checkbox" checked={keepOverlap} disabled={busy}
         onChange={(event) => setKeepOverlap(event.target.checked)} />
-        {t(`确认新的覆盖顺序，涉及 ${number(overlap)} 个重叠字段`, `Confirm the new stacking order for ${number(overlap)} overlapping fields`)}
+        {t('确认新的覆盖顺序，涉及 {count} 个重叠字段', 'Confirm the new stacking order for {count} overlapping fields', { count: overlap })}
       </label>}
       {error && <p role="alert" className="error-text">{error}</p>}
     </div>

@@ -1,0 +1,69 @@
+import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { PDFDocument, PDFName } from 'pdf-lib';
+import { numberedPdf, twoPageTiff } from '../pdf-copy-fixture.mjs';
+import { unexpectedPdfRequests } from './pdf-reader-tool.js';
+
+const button = (page, name) => page.getByRole('button', { name, exact: true }).last();
+const pageWidths = doc => doc.getPages().map(page => page.getWidth());
+
+async function open(page, route, buffer, name = 'example.pdf', mimeType = 'application/pdf') {
+  await page.goto('./' + route);
+  await page.locator('input[type=file]').first().setInputFiles({ name, mimeType, buffer });
+}
+async function download(page, name = 'Download PDF copy') {
+  const [item] = await Promise.all([page.waitForEvent('download'), button(page, name).click()]);
+  return PDFDocument.load(await readFile(await item.path()));
+}
+
+test('repair accepts a damaged PDF before opening and downloads a verified four-page copy', async ({ page, baseURL }) => {
+  test.setTimeout(70_000);
+  const unexpected = unexpectedPdfRequests(page, baseURL);
+  await open(page, 'pdf-editor-en.html#tool=repair', await numberedPdf({ damaged: true }));
+  await expect(page.getByText(/Missing content may be lost/)).toBeVisible();
+  await button(page, 'Create PDF').click();
+  expect(pageWidths(await download(page))).toEqual([264, 268, 272, 276]);
+  expect(unexpected).toEqual([]);
+});
+
+test('grayscale print copy keeps the paper sizes and uses one DeviceGray image per page', async ({ page, baseURL }) => {
+  test.setTimeout(70_000);
+  const unexpected = unexpectedPdfRequests(page, baseURL);
+  await open(page, 'compress-pdf-en.html', await numberedPdf());
+  await button(page, 'Grayscale PDF').click();
+  await expect(page.getByText(/Forms and links will no longer work/)).toBeVisible();
+  await button(page, 'Create PDF').click();
+  const doc = await download(page);
+  expect(pageWidths(doc)).toEqual([264, 268, 272, 276]);
+  const colors = doc.context.enumerateIndirectObjects().map(([, item]) => item.dict?.get(PDFName.of('ColorSpace'))?.toString());
+  expect(colors.filter(Boolean)).toEqual(Array(4).fill('/DeviceGray'));
+  expect(unexpected).toEqual([]);
+});
+
+test('one TIFF file adds every scan with the appropriate orientation', async ({ page, baseURL }) => {
+  test.setTimeout(70_000);
+  const unexpected = unexpectedPdfRequests(page, baseURL);
+  await open(page, 'jpg-to-pdf-en.html', twoPageTiff({ deflate: true }), 'scan.tif', 'image/tiff');
+  await expect(page.locator('.photo-pdf-row')).toHaveCount(2);
+  await button(page, 'Create PDF').click();
+  const doc = await download(page, 'Download PDF');
+  expect(doc.getPages().map(page => page.getWidth() > page.getHeight())).toEqual([true, false]);
+  expect(unexpected).toEqual([]);
+});
+
+test('reverse all pages is independent of selection, downloadable and undoable', async ({ page, baseURL }) => {
+  test.setTimeout(70_000);
+  const unexpected = unexpectedPdfRequests(page, baseURL);
+  await open(page, 'organize-pdf-en.html', await numberedPdf());
+  const cards = page.locator('.page-overview-pick');
+  await expect(cards.first()).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Reverse all pages').click();
+  await expect(cards.last()).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Select all').click();
+  expect(pageWidths(await download(page, 'Download selected'))).toEqual([276, 272, 268, 264]);
+  await button(page, 'Undo page operation').click();
+  await expect(button(page, 'Redo page operation')).toBeEnabled();
+  if (await button(page, 'Select all').isEnabled()) await button(page, 'Select all').click();
+  expect(pageWidths(await download(page, 'Download selected'))).toEqual([264, 268, 272, 276]);
+  expect(unexpected).toEqual([]);
+});

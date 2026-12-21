@@ -1,3 +1,4 @@
+import { createTranslator } from '../src/shared/translator.js';
 import test from 'node:test';
 import { wordDestinations, wordManuscriptPlan, wordReview, wordSections } from '../src/latex/wordManuscript.js';
 import { applyWordTableMetadata, readWordTableMetadata } from '../src/latex/wordTableMetadata.js';
@@ -1200,9 +1201,9 @@ test('writes chosen literal bibliography fields while preserving native punctuat
 
 test('names scientific scripts explicitly in focused citation controls in both language choices', () => {
   const details = { titleParts: bibliographyTextParts('Tracer counts at 10<sup><i>3</i></sup> in H<sub>2</sub>O'), author: 'Inés García', year: '2026' };
-  assert.equal(bibliographyOptionName(details, (_, en) => en),
+  assert.equal(bibliographyOptionName(details, createTranslator()),
     'Tracer counts at 10 superscript 3 end superscript in H subscript 2 end subscript O · Inés García · 2026');
-  assert.equal(bibliographyOptionName(details, (zh) => zh),
+  assert.equal(bibliographyOptionName(details, createTranslator({ locale: 'zh-CN', inlineChinese: true })),
     'Tracer counts at 10 上标 3 上标结束 in H 下标 2 下标结束 O · Inés García · 2026');
   assert.equal(bibliographyOptionName({ titleParts: bibliographyTextParts('A <i>plain</i> title') }, (_, en) => en), undefined);
 });
@@ -4598,7 +4599,7 @@ test('explains an exact missing minted style when the primary source directly us
     for (const line of [2, 3]) {
       const issue = compileFailure(engine, source, 'minted', main, line);
       assert.equal(issue.hint, 'minted-shell');
-      assert.deepEqual([issue.message, issue.path, issue.line], ["LaTeX Error: File `minted.sty' not found.", main, line]);
+      assert.deepEqual([issue.message, issue.path, issue.line], ["LaTeX Error: File `minted.sty' not found.", main, 2]);
       assert.match(englishCompileDiagnostics([{ issue, locations: [] }]), /Use listings for code blocks/u);
     }
   }

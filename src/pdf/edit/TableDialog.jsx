@@ -1,3 +1,4 @@
+import { FailureMessage } from '../../shared/FailureMessage.jsx';
 import { useState } from 'react';
 import { ClipboardPaste, Plus, Table2, X } from 'lucide-react';
 import { Button, Dialog, IconButton, Loader } from '../../shared/ui.jsx';
@@ -63,7 +64,7 @@ export function TableDialog({ initial, editing, browse, close, place, working, p
         <span>{formatNumber(rows.length)} × {formatNumber(width)}</span>
       </div>
       {paste && <label className="field">{t('在这里粘贴单元格', 'Paste cells here')}<textarea autoFocus rows={2} readOnly /></label>}
-      {error && <p className="error-text" role="alert">{error}</p>}
+      {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
       <div className="table-maker-scroll"><table style={{ '--table-header-color': color }}>
         <tbody>{rows.map((row, i) => <tr key={i}>
           {row.map((value, j) => <td key={j} className={i === 0 && header || j === 0 && headerColumn ? 'table-maker-header' : undefined}><textarea value={value} maxLength={tableCellLimit} dir="auto" rows={value.includes('\n') ? 2 : 1}
@@ -87,7 +88,7 @@ export function TableDialog({ initial, editing, browse, close, place, working, p
           {tableFontSizes.map((n) => <option key={n}>{n}</option>)}</select></label>
       </div>
     </fieldset>
-    {placementError && <p className="error-text" role="alert">{placementError}</p>}
+    {placementError && <p className="error-text" role="alert"><FailureMessage failure={placementError} /></p>}
     {working && <Loader>{working}</Loader>}
     <div className="dialog-actions">
       {browse && <Button onClick={browse} disabled={Boolean(working)}>{t('查看本页表格', 'See tables on this page')}</Button>}

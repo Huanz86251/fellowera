@@ -1,3 +1,4 @@
+import learnLabels from './learn-labels.json' with { type: 'json' };
 import workbenchLabels from './home-workbench-copy.json' with { type: 'json' };
 import ratingLabels from './ratings-copy.json' with { type: 'json' };
 import { validRating } from '../../tools/rating-policy.mjs';
@@ -60,6 +61,7 @@ function LatexShortcuts({ language, latexWorkbench }) {
     <a rel="nofollow" href={href('collaboration')}><Users size={17} aria-hidden="true" />{t('实时协作', 'Live collaboration')}</a>
     <a rel="nofollow" href={href('overleaf')}><Archive size={17} aria-hidden="true" />{t('从 Overleaf 导入', 'Import from Overleaf')}</a>
     <a href={'./' + mcpGuidePath} hrefLang="en" lang="en"><BookOpen size={17} aria-hidden="true" />{mcpGuideLabel(language)}</a>
+    <a href="./learn/latex/" hrefLang="en"><BookOpen size={17} aria-hidden="true" />{learnLabels[language]}</a>
   </nav>;
 }
 

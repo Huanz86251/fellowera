@@ -1,4 +1,7 @@
-import { createHash, createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
+import { setTimeout as wait } from 'node:timers/promises';
+const derive = promisify(scrypt);
 
 const hour = 60 * 60 * 1000;
 const durations = new Map([['1h', hour], ['24h', 24 * hour], ['7d', 7 * 24 * hour]]);
@@ -110,8 +113,34 @@ function validPassword(value) {
   return typeof value === 'string' && value.length <= 128 && value.isWellFormed() && !/[\p{Cc}\p{Bidi_Control}]/u.test(value);
 }
 
-function matchesPassword(row, password) {
-  return !row.password_proof ? password === '' : timingSafeEqual(row.password_proof, scryptSync(password, row.password_salt, 32));
+// Bound the memory cost of concurrent scrypt jobs without occupying the event
+// loop or a write transaction. Keep capacity for unrelated users and logins.
+function sharePasswordQueue() {
+  const sources = new Map();
+  const waiting = [];
+  let running = 0;
+  return async function proof(source, password, salt, failures = 0) {
+    const active = sources.get(source) ?? 0;
+    if (active >= 2 || sources.size >= 32) fail('share-rate', 1);
+    sources.set(source, active + 1);
+    try {
+      // The network may represent a household, classroom or an entire proxy.
+      // Apply friction to further attempts, never a link-wide password lock.
+      if (failures >= sharePasswordFailures) await wait(2000);
+      else if (failures >= 10) await wait(250);
+      if (running >= 2) await new Promise(resolve => waiting.push(resolve));
+      else running++;
+      try { return await derive(password, salt, 32); }
+      finally {
+        if (waiting.length) waiting.shift()();
+        else running--;
+      }
+    } finally {
+      const remaining = sources.get(source) - 1;
+      if (remaining) sources.set(source, remaining);
+      else sources.delete(source);
+    }
+  };
 }
 
 function shareToken(key, id) {
@@ -128,6 +157,7 @@ export function prepareLatexProjectSharing(db, { transaction, ownerAccess, confi
       !Number.isSafeInteger(maxServiceSessions) || maxServiceSessions < maxLinkSessions) {
     throw new TypeError('Share session limits must be positive integers with service capacity at least as large as link capacity.');
   }
+  const passwordProof = sharePasswordQueue();
   const key = db.prepare('SELECT secret FROM latex_project_share_key WHERE id = 1');
   const addKey = db.prepare('INSERT INTO latex_project_share_key VALUES (1, ?)');
   const links = `SELECT link.id, link.project_id, ${projectShareRole} AS role, link.duration, link.expires_at,
@@ -252,18 +282,24 @@ export function prepareLatexProjectSharing(db, { transaction, ownerAccess, confi
         return true;
       });
     },
-    createProjectShare(principal, projectId, operation, input) {
+    createProjectShare(principal, projectId, operation, input, stillAuthorized = () => true) {
       const commenter = guestCommenterEnabled && input?.role === 'commenter';
       if (!exact(input, ['role', 'duration', 'password']) || !(commenter || ['editor', 'viewer'].includes(input.role)) ||
           !durations.has(input.duration) ||
           !validPassword(input.password) || (input.password && input.password.length < 8)) fail('share-input');
-      return transaction('BEGIN IMMEDIATE', () => {
+      const actor = principal.accountId;
+      const commit = (salt, proof) => transaction('BEGIN IMMEDIATE', () => {
+        if (!stillAuthorized()) fail('sign-in-required');
         const project = ownerAccess(principal.accountId, projectId);
         if (commenter && !confirmedVersion(project)) fail('share-input');
         const owner = project.owner_id;
         const previous = byOperation.get(projectId, owner, operation);
         if (previous) {
-          if (previous.role !== input.role || previous.duration !== input.duration || !matchesPassword(previous, input.password)) fail('operation-conflict');
+          if (previous.role !== input.role || previous.duration !== input.duration ||
+              Boolean(previous.password_proof) !== Boolean(proof)) fail('operation-conflict');
+          // A concurrent retry may have committed before our proof resolved.
+          if (proof && !timingSafeEqual(previous.password_salt, salt)) return { retryWith: previous.password_salt };
+          if (proof && !timingSafeEqual(previous.password_proof, proof)) fail('operation-conflict');
           if (previous.revoked || previous.expires_at <= now()) fail('share-unavailable');
           return linkReceipt(previous, key.get().secret);
         }
@@ -275,13 +311,16 @@ export function prepareLatexProjectSharing(db, { transaction, ownerAccess, confi
         if (!secret) { secret = randomBytes(32); addKey.run(secret); }
         const id = randomUUID();
         const expires_at = time + durations.get(input.duration);
-        const salt = input.password ? randomBytes(16) : null;
-        const password_proof = salt ? scryptSync(input.password, salt, 32) : null;
-        const stored = linkReceipt({ id, role: input.role, expires_at, password_proof }, secret);
-        insert.run(id, projectId, owner, operation, digest(stored.token), commenter ? 'viewer' : input.role, input.duration, expires_at, salt, password_proof);
+        const stored = linkReceipt({ id, role: input.role, expires_at, password_proof: proof }, secret);
+        insert.run(id, projectId, owner, operation, digest(stored.token), commenter ? 'viewer' : input.role, input.duration, expires_at, salt, proof);
         if (commenter) grantComments.run(id);
         return stored;
       });
+      if (!input.password) return commit(null, null);
+      const owner = ownerAccess(actor, projectId).owner_id;
+      const salt = byOperation.get(projectId, owner, operation)?.password_salt ?? randomBytes(16);
+      const create = salt => passwordProof('account:' + actor, input.password, salt).then(proof => commit(salt, proof));
+      return create(salt).then(saved => saved.retryWith ? create(saved.retryWith) : saved);
     },
     revokeProjectShare(principal, projectId, linkId) {
       return transaction('BEGIN IMMEDIATE', () => {
@@ -299,46 +338,56 @@ export function prepareLatexProjectSharing(db, { transaction, ownerAccess, confi
       if (!exact(input, ['token', 'password']) || typeof input.token !== 'string' || !tokenPattern.test(input.token) || !validPassword(input.password)) {
         fail('share-input');
       }
-      const result = transaction('BEGIN IMMEDIATE', () => {
-        const time = now();
-        const link = byToken.get(digest(input.token), time);
-        if (!link || (!guestCommenterEnabled && link.role === 'commenter')) return { error: 'share-unavailable' };
+      const hash = digest(input.token);
+      const lookup = time => {
+        const link = byToken.get(hash, time);
+        if (!link || (!guestCommenterEnabled && link.role === 'commenter')) fail('share-unavailable');
         const started = leasePattern.test(previous ?? '') ? activeSession.get(digest(previous), time, time) : null;
-        if (started?.linkId === link.id) return { ...started, token: previous };
-        const cutoff = time - sharePasswordWindowMs;
-        pruneAttempts.run(cutoff);
-        if (link.password_proof) {
-          if (!input.password) return { error: 'share-password-required' };
-          const clientKey = clientAddress
-            ? createHmac('sha256', key.get().secret).update('fellowera/share-password/v1\0' + link.id + '\0' + clientAddress).digest('hex')
-            : '';
-          const attempts = passwordAttempts.get(link.id, clientKey, cutoff);
-          if (attempts.count >= sharePasswordFailures) {
-            return { error: 'share-rate', retryAfterSeconds: Math.ceil((attempts.first + sharePasswordWindowMs - time) / 1000) };
-          }
-          if (!matchesPassword(link, input.password)) {
+        return { link, started };
+      };
+      const time = now();
+      const { link, started } = lookup(time);
+      if (started?.linkId === link.id) return { ...started, token: previous };
+      const source = clientAddress || 'unknown';
+      const clientKey = createHmac('sha256', key.get().secret)
+        .update('fellowera/share-password/v1\0' + link.id + '\0' + source).digest('hex');
+      const commit = proof => {
+        // Check expiry, owner, role, revocation, lease and live limits again.
+        const result = transaction('BEGIN IMMEDIATE', () => {
+          const time = now();
+          const { link, started } = lookup(time);
+          if (started?.linkId === link.id) return { ...started, token: previous };
+          const cutoff = time - sharePasswordWindowMs;
+          pruneAttempts.run(cutoff);
+          if (link.password_proof && (!proof || !timingSafeEqual(link.password_proof, proof))) {
+            const failures = passwordAttempts.get(link.id, clientKey, cutoff).count;
+            if (failures >= sharePasswordFailures) return { error: 'share-rate', retryAfterSeconds: 2 };
             addPasswordFailure.run(link.id, clientKey, time);
             return { error: 'share-password-invalid' };
           }
-        }
-        pruneSessions.run(time);
-        const linkUsage = sessionUsage.get(link.id);
-        const serviceUsage = totalSessions.get();
-        // Switching an existing guest lease frees a service-wide slot in this same transaction.
-        const retryAt = Math.max(linkUsage.count >= maxLinkSessions ? linkUsage.nextExpiry : 0,
-          !started && serviceUsage.count >= maxServiceSessions ? serviceUsage.nextExpiry : 0);
-        if (retryAt > time) {
-          return { error: 'share-capacity', retryAfterSeconds: Math.ceil((retryAt - time) / 1000) };
-        }
-        if (started) dropSession.run(digest(previous));
-        const token = randomBytes(32).toString('base64url');
-        const accountId = 'project-guest-' + randomUUID();
-        const expiresAt = Math.min(time + 4 * hour, link.expires_at);
-        makeSession.run(digest(token), accountId, link.project_id, link.id, expiresAt);
-        return { token, accountId, projectId: link.project_id, expiresAt, role: link.role };
-      });
-      if (result.error) fail(result.error, result.retryAfterSeconds);
-      return result;
+          pruneSessions.run(time);
+          const linkUsage = sessionUsage.get(link.id);
+          const serviceUsage = totalSessions.get();
+          // Switching an existing guest lease frees a service-wide slot in this same transaction.
+          const retryAt = Math.max(linkUsage.count >= maxLinkSessions ? linkUsage.nextExpiry : 0,
+            !started && serviceUsage.count >= maxServiceSessions ? serviceUsage.nextExpiry : 0);
+          if (retryAt > time) {
+            return { error: 'share-capacity', retryAfterSeconds: Math.ceil((retryAt - time) / 1000) };
+          }
+          if (started) dropSession.run(digest(previous));
+          const token = randomBytes(32).toString('base64url');
+          const accountId = 'project-guest-' + randomUUID();
+          const expiresAt = Math.min(time + 4 * hour, link.expires_at);
+          makeSession.run(digest(token), accountId, link.project_id, link.id, expiresAt);
+          return { token, accountId, projectId: link.project_id, expiresAt, role: link.role };
+        });
+        if (result.error) fail(result.error, result.retryAfterSeconds);
+        return result;
+      };
+      if (!link.password_proof) return commit(null);
+      if (!input.password) fail('share-password-required');
+      const failures = passwordAttempts.get(link.id, clientKey, time - sharePasswordWindowMs).count;
+      return passwordProof('guest:' + source, input.password, link.password_salt, failures).then(commit);
     },
   };
 }

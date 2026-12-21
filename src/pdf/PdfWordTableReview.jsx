@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { RecognitionLoader } from './RecognitionLoader.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Crosshair, Plus, ScanSearch, Table2, Trash2 } from 'lucide-react';
@@ -264,7 +265,7 @@ export function PdfWordTableReview({ reader, signal, page, scan, mixed, language
     className="table-extract-dialog word-area-dialog">
     <div className={'table-extract-layout' + (draft ? '' : ' is-review')}>
       <section ref={sourcePane} tabIndex={-1} className="table-source-side" aria-label={t('PDF 原页', 'Source PDF page')}>
-        <div className="table-source-bar"><strong>{t(`原页 · 第 ${page} 页`, `Original · Page ${page}`)}</strong></div>
+        <div className="table-source-bar"><strong>{t('原页 · 第 {page} 页', 'Original · Page {page}', { page })}</strong></div>
         <TableSourcePreview number={page} picture={preview?.picture} loading={!preview} previewError={preview?.error}
           box={draft ? draft.box : current?.box} areas={marks} activeArea={draft ? draft.id : active}
           grid={draft ? undefined : current?.layoutEdited ? { ...grid, rows: [] } : grid}
@@ -276,8 +277,8 @@ export function PdfWordTableReview({ reader, signal, page, scan, mixed, language
         {!draft?.box && detectedAreas.length > 0 && !picking && capacity > 0 && <section className="word-table-suggestions" aria-label={t('已识别的表格', 'Detected tables')}>
           <strong>{t('已识别的表格', 'Detected tables')}</strong>
           {detectedAreas.map(({ id, box, table, rows, columns, scanned }) => <Button key={id} icon={Table2} disabled={working}
-            onClick={() => readArea({ box, scanned })}>{scanned ? t(`核对扫描表格 ${table}`, `Review scanned table ${table}`) :
-              t(`核对已识别表格 ${table}`, `Review detected table ${table}`)} · {rows} × {columns}</Button>)}
+            onClick={() => readArea({ box, scanned })}>{scanned ? t('核对扫描表格 {table}', 'Review scanned table {table}', { table }) :
+              t('核对已识别表格 {table}', 'Review detected table {table}', { table })} · {rows} × {columns}</Button>)}
         </section>}
         {!scan && !draft?.box && capacity > 0 && !suggestions && <Button className="word-table-find" icon={ScanSearch} disabled={working} onClick={findAreas}>
           {t('查找本页表格', 'Find tables on this page')}</Button>}
@@ -291,7 +292,7 @@ export function PdfWordTableReview({ reader, signal, page, scan, mixed, language
             const wording = grid.cells[0].filter(({ text }) => text).slice(0, 3).map(({ text }) => text).join(' · ')
               .replace(/\s+/gu, ' ').slice(0, 112);
             return <button key={item.id} type="button" className="button word-table-suggestion" disabled={working || !capacity}
-              aria-label={t(`核对建议表格 ${table}`, `Review suggested table ${table}`) + ' · ' + wording}
+              aria-label={t('核对建议表格 {table}', 'Review suggested table {table}', { table }) + ' · ' + wording}
               onClick={() => reviewSuggestions([item])}>
               <Table2 size={16} aria-hidden="true" /><span className="word-table-suggestion-number">{table}</span>
               <span className="word-table-suggestion-wording" title={wording}>{wording}</span>
@@ -320,7 +321,7 @@ export function PdfWordTableReview({ reader, signal, page, scan, mixed, language
             {regions.length > 1 && <label className="field">{t('核对的表格', 'Table to review')}
               <select value={active} disabled={working} onChange={(event) => choose(event.target.value)}>
                 {regions.map(({ id, grid }, index) => <option value={id} key={id}>
-                  {t(`表格 ${index + 1}`, `Table ${index + 1}`)} · {grid.cells.length} × {grid.columns.length + 1}
+                  {t('表格 {table}', 'Table {table}', { table: index + 1 })} · {grid.cells.length} × {grid.columns.length + 1}
                 </option>)}
               </select>
             </label>}
@@ -351,7 +352,7 @@ export function PdfWordTableReview({ reader, signal, page, scan, mixed, language
               <Button ref={mergeButton} disabled={grid.cells.length === 1 && !grid.columns.length}
                 onClick={() => { setPicking({ start: null, text: '' }); focusRange(); }}>{t('合并单元格', 'Merge cells')}</Button>
               {merges.length > 0 && <Button disabled={!activeMerge} onClick={splitMerge}>
-                {activeMerge ? t(`拆分 ${labelRange(activeMerge)}`, `Split ${labelRange(activeMerge)}`) : t('拆分单元格', 'Split cells')}</Button>}
+                {activeMerge ? t('拆分 {range}', 'Split {range}', { range: labelRange(activeMerge) }) : t('拆分单元格', 'Split cells')}</Button>}
             </div>}
             {!picking && mergeSuggestions.length > 0 && <section className="word-table-suggestions" aria-label={t('建议合并', 'Suggested merges')}>
               <strong>{t('建议合并', 'Suggested merges')}</strong>
@@ -361,7 +362,7 @@ export function PdfWordTableReview({ reader, signal, page, scan, mixed, language
                   .map((row) => row.slice(option.left, option.right + 1).find((cell) => cell.text.trim())?.text)
                   .find(Boolean)?.replace(/\s+/gu, ' ').slice(0, 112);
                 return <button key={label} type="button" className="button word-table-suggestion"
-                  aria-label={t(`核对建议合并 ${label}`, `Review suggested merge ${label}`)} onClick={() => previewSuggestedMerge(option)}>
+                  aria-label={t('核对建议合并 {label}', 'Review suggested merge {label}', { label })} onClick={() => previewSuggestedMerge(option)}>
                   <span className="word-table-suggestion-number">{label}</span>
                   {wording && <span className="word-table-suggestion-wording" title={wording}>{wording}</span>}
                 </button>;
@@ -398,7 +399,7 @@ export function PdfWordTableReview({ reader, signal, page, scan, mixed, language
         {reviewedGrid && !draft && reviewedGrid.cells.some((row) => row.some(({ crossing }) => crossing)) &&
           <p role="status" className="table-warning">{t('标出的文字跨过了列分隔线，请调整分隔线或修改相应单元格。',
             'Marked text crosses a column guide. Adjust the guides or correct those cells.')}</p>}
-        {job.error && <p role="alert" className="error-text table-extract-error">{job.error}</p>}
+        {job.error && <p role="alert" className="error-text table-extract-error"><FailureMessage failure={job.error} /></p>}
       </section>
     </div>
     <div className="table-extract-footer">

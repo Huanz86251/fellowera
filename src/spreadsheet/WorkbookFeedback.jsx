@@ -23,6 +23,7 @@ function issueMessage({ issue, details }, t, locale, formatNumber) {
       { size: sizeLabel(workbookInputBytes, locale, { exact: true }) });
     case 'workbook-source-encoding': return t('无法用所选编码读取原文件。', 'The original file could not be decoded with this encoding.');
     case 'workbook-protected': return t('此工作簿受保护。', 'This workbook is protected.');
+    case 'sheet-export-size': return t('导出的副本超过 160 MiB。', 'The exported copy exceeds 160 MiB.');
     case 'sheet-missing': return t('请选择现有的工作表。', 'Choose an existing worksheet.');
     case 'sheet-range': return t('请输入类似 A1:D20 的单元格或范围地址。', 'Use a cell or range such as A1:D20.');
     case 'sheet-range-extent': return t('所选范围超出此工作表。', 'The selected range is outside this worksheet.');

@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { RecognitionLoader } from './RecognitionLoader.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, FileText, ScanText, Table2 } from 'lucide-react';
@@ -127,7 +128,7 @@ function WordScanTextReview({ record, source, file, reader, cancel, apply }) {
       uncertain={uncertain} setUncertain={setUncertain}
       help={t('采用改动后更新 Word 的正文预览。留空可略过这个词。',
         'Apply your corrections to the Word preview. Clear the field to omit a word.')} />
-    {error && <p className="error-text" role="alert">{error}</p>}
+    {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
     <div className="word-review-footer">
       <Button onClick={cancel}>{t('取消', 'Cancel')}</Button>
       <Button variant="primary" onClick={approve}>{t('应用到 Word', 'Apply to Word')}</Button>

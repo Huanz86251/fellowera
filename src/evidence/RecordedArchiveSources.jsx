@@ -110,7 +110,7 @@ export function RecordedArchiveSources({ note, workbookFiles, signal }) {
     excerpt = <>
       <p className="pdf-archive-address">
         {!note.label.startsWith(source.name) && <strong>{source.name}</strong>}
-        <span>{t('来源第 ' + source.page + ' 页', 'Source page ' + source.page)}</span>
+        <span>{t('来源第 {page} 页', 'Source page {page}', { page: source.page })}</span>
       </p>
       <blockquote>{source.quote}</blockquote>
     </>;

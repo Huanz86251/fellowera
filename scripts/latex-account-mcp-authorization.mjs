@@ -734,14 +734,19 @@ export function prepareLatexMcpAuthorization(db, { transaction, withoutWriterWai
         if (standard) {
           const rateTime = rateNow();
           const budget = minuteRateBudget(connection.startBudget.get(resource), rateTime, ratePolicy.oauth);
+          // A pending intent must survive sign-in, but anonymous requests cannot
+          // use the final quarter of the per-resource admission budget.
+          const anonymous = !accountId && sourceRate('oauth-anonymous', resource, rateTime,
+            [[authRateMinute, Math.max(1, Math.floor(ratePolicy.oauth * 0.75))]]);
           const addressRate = sourceRate('oauth-ip:' + resource, clientAddress, rateTime, [[authRateMinute, ratePolicy.oauthPerIp]]);
           const accountRate = sourceRate('oauth-account:' + resource, accountId, rateTime, [[authRateMinute, ratePolicy.oauthPerAccount]]);
-          const retryAfterSeconds = Math.max(budget.retryAfterSeconds, addressRate?.retryAfterSeconds ?? 0,
+          const retryAfterSeconds = Math.max(budget.retryAfterSeconds, anonymous?.retryAfterSeconds ?? 0, addressRate?.retryAfterSeconds ?? 0,
             accountRate?.retryAfterSeconds ?? 0);
           if (retryAfterSeconds) throw Object.assign(new Error('mcp-oauth-start-limit'), {
             code: 'mcp-oauth-start-limit', retryAfterSeconds,
           });
           connection.reserveStart.run(resource, budget.minute, budget.starts + 1);
+          if (anonymous) anonymous.record();
           addressRate?.record();
           accountRate?.record();
         }

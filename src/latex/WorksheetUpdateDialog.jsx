@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FileSpreadsheet } from 'lucide-react';
 import { Button, Dialog, Loader, useFocusRequest } from '../shared/ui.jsx';
@@ -74,8 +75,7 @@ function WorksheetChanges({ review, choices, onChoice, removeRows, onRemoveRows,
               <strong>{review.keyed ? item.key + t(' · 新版工作簿已移除', ' · removed from workbook')
                 : t('删除行 ', 'Remove row ') + item.worksheetRow}{item.edited && t(' · 稿件中改过', ' · edited in manuscript')}</strong>
               <p>{item.before.join(' · ')}</p>
-              {description && <p id={description} className="latex-help">{t('这一行有审阅注释（' + location + '），请保留。',
-                'Keep this row. It has a source review at ' + location + '.')}</p>}
+              {description && <p id={description} className="latex-help">{t('这一行有审阅注释（{location}），请保留。', 'Keep this row. It has a source review at {location}.', { location })}</p>}
               {review.keyed && <label className="latex-checkbox">
                 <input type="checkbox" aria-label={t('从稿件删除 ', 'Remove from manuscript ') + item.key} aria-describedby={description}
                   disabled={Boolean(anchoredLine) && !choices.get(item.id)}
@@ -96,8 +96,9 @@ function WorksheetChanges({ review, choices, onChoice, removeRows, onRemoveRows,
           </li>;
           if (item.type === 'move') return <li key={item.id} className="latex-worksheet-change">
             <strong>{item.key + t(' · 调整顺序', ' · reorder')}</strong>
-            <p>{t('稿件数据第 ' + item.manuscriptRow + ' 行 · 工作表第 ' + item.worksheetRow + ' 行',
-              'Manuscript data row ' + item.manuscriptRow + ' · Worksheet row ' + item.worksheetRow)}</p>
+            <p>{t('稿件数据第 {manuscript} 行 · 工作表第 {worksheet} 行',
+              'Manuscript data row {manuscript} · Worksheet row {worksheet}',
+              { manuscript: item.manuscriptRow, worksheet: item.worksheetRow })}</p>
           </li>;
           const label = item.address + (item.part ? ' · ' + t(...tablePartLabels[item.part]) : '');
           const context = [item.rowName, item.columnTitle].filter(Boolean).join(' · ');
@@ -326,13 +327,12 @@ export function WorksheetUpdateDialog({ table, rows, origin, original, project, 
           onChoice={chooseChange}
           onRemoveRows={(checked) => setDecisions({ scope: reviewScope, removeRows: checked, choices })} />}
         {stale && <p className="latex-help" role="status">{staleNotice}</p>}
-        {error && <p className="error-text" role="alert">{error}</p>}
+        {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
       </div>
       <div>
         {blocked && <div className="latex-worksheet-blocked">
-          <p className="error-text" role="alert">{t('编号 ' + blocked.key + ' 有审阅注释。',
-            'Identifier ' + blocked.key + ' has a source review.')}</p>
-          <Button onClick={() => chooseChange(blocked.id, false)}>{t('保留 ' + blocked.key, 'Keep ' + blocked.key)}</Button>
+          <p className="error-text" role="alert">{t('编号 {key} 有审阅注释。', 'Identifier {key} has a source review.', { key: blocked.key })}</p>
+          <Button onClick={() => chooseChange(blocked.id, false)}>{t('保留 {key}', 'Keep {key}', { key: blocked.key })}</Button>
         </div>}
         <div className="dialog-actions">
           <Button onClick={back}>{t('返回表格', 'Back to table')}</Button>

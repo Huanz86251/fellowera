@@ -87,6 +87,7 @@ async function preview(t, rewrite = (_request, result) => result, { builtPages =
   }
   await write(stage, 'runtime-objects.json', JSON.stringify({ staticFiles: Object.keys(builtPages).length, objects, publicAccountApi }));
   await write(stage, 'worker.mjs', await readFile(new URL('../tools/cloudflare-worker.mjs', import.meta.url)));
+  await write(stage, 'client-network.mjs', await readFile(new URL('../src/shared/client-network.js', import.meta.url)));
   await write(stage, 'index.mjs', "import { cloudflareWorker } from './worker.mjs';\n");
   const latexPilot = '/latex-pilot/index.html' in builtPages;
   const runtimePaths = objects.map(({ path }) => '/' + path);

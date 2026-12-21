@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useState } from 'react';
 import { Eye } from 'lucide-react';
 import { createFeatureLoader } from '../shared/feature-module.js';
@@ -121,7 +122,7 @@ export function WorksheetSourceReview({ row, workbookCodec, remainingBytes, busy
     finally { if (!opened.signal.aborted) setJob(''); }
   }
 
-  if (!info) return issue ? <><p role="alert" className="error-text">{issue}</p>
+  if (!info) return issue ? <><p role="alert" className="error-text"><FailureMessage failure={issue} /></p>
     <Button onClick={restart} disabled={busy}>{t('重试工作簿', 'Retry workbook')}</Button></> :
     <Loader>{t('正在读取工作表…', 'Reading worksheets…')}</Loader>;
 
@@ -137,14 +138,16 @@ export function WorksheetSourceReview({ row, workbookCodec, remainingBytes, busy
         <input value={draft.range} onChange={(event) => change({ range: event.target.value })} aria-invalid={Boolean(reason)}
           disabled={disabled} placeholder="A1:D20" spellCheck={false} maxLength={30} autoComplete="off" />
       </label>
-      <p className="muted">{t(`工作表范围 · ${number(info.height)} 行 × ${number(info.width)} 列。可直接输入任意位置的单元格范围。`,
-        `Sheet size · ${number(info.height)} ${info.height === 1 ? 'row' : 'rows'} × ${number(info.width)} ${info.width === 1 ? 'column' : 'columns'}. Enter a range anywhere in the sheet.`)}</p>
+      <p className="muted">{t('工作表范围 · {rows} × {columns}。可直接输入任意位置的单元格范围。',
+        'Sheet size · {rows} × {columns}. Enter a range anywhere in the sheet.',
+        { rows: t('{count} 行', '{count} rows', { count: info.height }, '{count} row'), columns: t('{count} 列', '{count} columns', { count: info.width }, '{count} column') })}</p>
       <p className="muted">{t('打印页用表格版式呈现工作表的显示值。', 'Print pages use a table layout and the worksheet’s displayed values.')}</p>
       {shown && sample.missingFormulaCell && <p role="status" className="error-text">{missingFormulaNotice(t, sample.missingFormulaCell)}</p>}
       {reason && <p role="status" className="error-text">{reason === 'bounds' ?
         t('请选择此工作表范围内的单元格。', 'Choose cells within this worksheet.') : reason === 'limit' ?
-          t(`每段最多 ${pdfLimits.rows} 行、${pdfLimits.columns} 列。请选择更小的范围。`,
-            `Choose up to ${pdfLimits.rows} rows and ${pdfLimits.columns} columns for this section.`) :
+          t('每段最多 {rows} 行、{columns} 列。请选择更小的范围。',
+            'Choose up to {rows} rows and {columns} columns for this section.',
+            { rows: pdfLimits.rows, columns: pdfLimits.columns }) :
           t('请输入单个单元格或范围，例如 A1:D20。', 'Enter a cell or range such as A1:D20.')}</p>}
       <div className="page-import-worksheet-actions">
         <label className="field">{t('工作表纸张方向', 'Worksheet orientation')}
@@ -161,10 +164,10 @@ export function WorksheetSourceReview({ row, workbookCodec, remainingBytes, busy
           !prepared && <Button icon={Eye} type="submit" disabled={disabled || !area}>{t('预览工作表打印页', 'Preview worksheet pages')}</Button>}
       </div>
     </form>
-    {issue && <p role="alert" className="error-text">{issue}</p>}
+    {issue && <p role="alert" className="error-text"><FailureMessage failure={issue} /></p>}
     {job && <Loader>{job === 'sheet' ? t('正在切换工作表…', 'Opening worksheet…') : t('正在排版工作表…', 'Laying out worksheet pages…')}</Loader>}
     {!prepared && shown && <div className="page-import-cell-sample">
-      <table><caption>{rows > sampleRows ? t(`所选 ${number(rows)} 行的前 ${sampleRows} 行`, `First ${sampleRows} of ${number(rows)} selected rows`) :
+      <table><caption>{rows > sampleRows ? t('所选 {total} 行的前 {first} 行', 'First {first} of {total} selected rows', { first: sampleRows, total: number(rows) }) :
         t('所选单元格', 'Selected cells')}</caption>
         <thead><tr><th scope="col">{t('行', 'Row')}</th>
           {Array.from({ length: columns }, (_, index) => <th scope="col" key={index}>{columnName(area.left + index)}</th>)}</tr></thead>

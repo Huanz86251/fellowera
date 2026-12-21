@@ -1,3 +1,4 @@
+import { maintainTemporaryCopies } from './shared/temporary-copies.js';
 import './shared/browser-compat.js';
 import React from 'react';
 import { flushSync } from 'react-dom';
@@ -16,6 +17,7 @@ import './app/reading-guide.css';
 import './app/home-discovery.css';
 import './app/workspace-account-trigger.css';
 
+maintainTemporaryCopies(window);
 const root = document.getElementById('root');
 watchPublicStarts(root);
 const url = new URL(window.location.href);

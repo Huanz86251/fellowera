@@ -201,3 +201,7 @@
   .feedback-box[dir=rtl] .feedback-correction::after { transform-origin: right; }
   @keyframes feedback-window { to { transform: scaleX(0); } }
 }
+
+.feedback-card:has(.workspace-human-check) { inline-size: min(360px, calc(100vw - 28px)); }
+.feedback-card .workspace-human-check { margin-block: 8px; white-space: normal; }
+.feedback-card .account-verification-label { display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; }

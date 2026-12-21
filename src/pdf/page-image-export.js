@@ -36,7 +36,8 @@ export async function planPageImages(reader, pages, dpi, signal) {
   return plan;
 }
 
-function grayscale(canvas, signal) {
+function grayscale(canvas, signal, samples) {
+  let offset = 0;
   const context = canvas.getContext('2d');
   const stripe = Math.max(1, Math.floor(500_000 / canvas.width));
   for (let y = 0; y < canvas.height; y += stripe) {
@@ -45,11 +46,12 @@ function grayscale(canvas, signal) {
     const { data } = pixels;
     for (let index = 0; index < data.length; index += 4) {
       const light = Math.round(0.2126 * data[index] + 0.7152 * data[index + 1] + 0.0722 * data[index + 2]);
+      if (samples) { samples[offset++] = light; continue; }
       data[index] = light;
       data[index + 1] = light;
       data[index + 2] = light;
     }
-    context.putImageData(pixels, 0, y);
+    if (!samples) context.putImageData(pixels, 0, y);
   }
 }
 
@@ -91,6 +93,12 @@ export async function renderPageImage(reader, number, settings, signal, preview 
       optionalContent, undefined, { onImageLimit });
     if (!checkedImageLimit) throw new Error('The PDF renderer could not verify the image limit.');
     if (imageOmitted) throw new PageImageSourceLimitError(number);
+    if (format === 'gray-samples') {
+      const { width, height } = canvas;
+      const data = new Uint8Array(width * height);
+      grayscale(canvas, signal, data);
+      return { data, width, height, paper: page.getViewport({ scale: 1 }) };
+    }
     if (gray) grayscale(canvas, signal);
     const type = formats[format];
     const blob = await encodePageImage(canvas, type, quality, signal);

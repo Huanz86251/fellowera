@@ -1,3 +1,4 @@
+import { clientNetworkKey } from '../src/shared/client-network.js';
 import { minimumRatings } from './rating-policy.mjs';
 
 const origin = 'https://fellowera.com';
@@ -22,9 +23,10 @@ const tools = new Set(`home latex pdf latex-editor
   replace-image-in-pdf replace-pdf-pages resize-pdf-pages rotate-pdf search-pdf sign-pdf split-pdf split-pdf-spreads
   straighten-pdf word-to-pdf yaml-json`.split(/\s+/u));
 
-function reply(status, retry) {
+function reply(status, retry, reason) {
   const headers = { 'Cache-Control': 'no-store' };
   if (status === 405) headers.Allow = 'POST';
+  if (reason) headers['X-Feedback-Limit'] = reason;
   if (retry) headers['Retry-After'] = String(retry);
   return new Response(null, { status, headers });
 }
@@ -89,12 +91,24 @@ async function tagsFor(db, address) {
 
 // The 100th / 500th most recent reservations bound rolling global windows.
 // On a busy day a request only needs the expiry index and the two daily tags.
-const waitSeconds = `max(
-  coalesce((SELECT max(expires_at) FROM feedback_limits WHERE tag IN (?1, ?2)), 0),
-  coalesce((SELECT expires_at FROM feedback_limits WHERE expires_at > unixepoch() + 82800
-    ORDER BY expires_at DESC LIMIT 1 OFFSET 99) - 82800, 0),
-  coalesce((SELECT expires_at FROM feedback_limits ORDER BY expires_at DESC LIMIT 1 OFFSET 499), 0)
-) - unixepoch()`;
+// Leave 20 hourly and 100 daily slots for substantive feedback, including
+// private reports. The two paths still share one rolling network allowance.
+// Existing reservations (created before the prefix was introduced) count
+// conservatively as star-only until they expire.
+function windowDeadlines(filter, hourly, daily) {
+  return `coalesce((SELECT expires_at FROM feedback_limits WHERE ${filter}expires_at > unixepoch() + 82800
+      ORDER BY expires_at DESC LIMIT 1 OFFSET ${hourly - 1}) - 82800, 0),
+    coalesce((SELECT expires_at FROM feedback_limits WHERE ${filter}expires_at > unixepoch()
+      ORDER BY expires_at DESC LIMIT 1 OFFSET ${daily - 1}), 0)`;
+}
+
+function waitFor(hasComment) {
+  return `max(
+    coalesce((SELECT max(expires_at) FROM feedback_limits WHERE tag IN (?1, ?2)), 0),
+    ${windowDeadlines('', 100, 500)}
+    ${hasComment ? '' : ', ' + windowDeadlines("reservation NOT LIKE 'comment:%' AND ", 80, 400)}
+  ) - unixepoch()`;
+}
 
 const removeExpiredTags = 'DELETE FROM feedback_limits WHERE expires_at <= unixepoch()';
 
@@ -119,7 +133,8 @@ async function save(db, address, { rating, message, locale, tool, shareRating, q
   const receipt = quick ? crypto.randomUUID() : null;
   const digest = quick ? await receiptDigest(receipt) : null;
   const { current, previous, day } = await tagsFor(db, address);
-  const reservation = crypto.randomUUID();
+  const reservation = (message ? 'comment:' : '') + crypto.randomUUID();
+  const waitSeconds = waitFor(Boolean(message));
   // D1 runs the batch in one transaction. Only this request's reservation
   // may insert a rating. A failed insert rolls the reservation back too.
   const [, , blocked, saved] = await db.batch([
@@ -127,7 +142,8 @@ async function save(db, address, { rating, message, locale, tool, shareRating, q
     db.prepare(`INSERT INTO feedback_limits (tag, expires_at, reservation)
       SELECT ?1, unixepoch() + 86400, ?3 WHERE unixepoch() / 86400 = ?4 AND (${waitSeconds}) <= 0`)
       .bind(current, previous, reservation, day),
-    db.prepare(`SELECT ${waitSeconds} AS seconds
+    db.prepare(`SELECT ${waitSeconds} AS seconds,
+      EXISTS (SELECT 1 FROM feedback_limits WHERE tag IN (?1, ?2)) AS duplicate
       WHERE NOT EXISTS (SELECT 1 FROM feedback_limits WHERE tag = ?1 AND reservation = ?3)`)
       .bind(current, previous, reservation),
     db.prepare(`INSERT INTO feedback (rating, message, locale, tool)
@@ -153,7 +169,7 @@ async function save(db, address, { rating, message, locale, tool, shareRating, q
   }
   const retry = blocked.results[0]?.seconds;
   // If midnight fell between the two transactions, don't commit an old tag.
-  return retry > 0 ? reply(429, retry) : reply(503, 1);
+  return retry > 0 ? reply(429, retry, blocked.results[0].duplicate ? 'network' : 'capacity') : reply(503, 1);
 }
 
 // Each shared rating has the same weight across all entry points and languages.
@@ -183,6 +199,27 @@ export async function cleanupFeedback(env) {
   ]);
 }
 
+// The public site key is sent on demand. No third-party script is needed
+// until the visitor chooses to submit. The token never enters storage.
+async function challenge(request, config) {
+  const { sitekey, secret } = JSON.parse(config);
+  if (!sitekey || !secret) return reply(503, 60);
+  const token = request.headers.get('X-Feedback-Verification');
+  if (!token) {
+    const result = reply(428);
+    result.headers.set('X-Feedback-Site-Key', sitekey);
+    return result;
+  }
+  if (token.length > 2048) return reply(400);
+  const result = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+    method: 'POST', body: new URLSearchParams({ secret, response: token }),
+    signal: AbortSignal.timeout(6000), redirect: 'error',
+  });
+  if (!result.ok) return reply(503, 60);
+  const check = await result.json();
+  if (check.success !== true || check.action !== 'feedback' || check.hostname !== 'fellowera.com') return reply(403);
+}
+
 export async function handleFeedback(request, env) {
   if (request.method !== 'POST') return reply(405);
   const { headers } = request;
@@ -195,15 +232,20 @@ export async function handleFeedback(request, env) {
 
   // Cloudflare supplies this field. Never accept a forwarded chain, cookie,
   // device ID or arbitrary IP supplied inside a request body.
-  const address = headers.get('CF-Connecting-IP');
-  if (!address || !/^[a-f0-9:.]{2,45}$/iu.test(address)) return reply(503, 60);
+  const address = clientNetworkKey(headers.get('CF-Connecting-IP'));
+  if (!address) return reply(503, 60);
   try {
     const key = hex(await crypto.subtle.digest('SHA-256',
       encoder.encode(Math.floor(Date.now() / 86400000) + ':' + address)));
-    if (!(await env.FEEDBACK_RATE_LIMIT.limit({ key })).success ||
-        !(await env.FEEDBACK_BURST_LIMIT.limit({ key: 'feedback' })).success) return reply(429, 60);
+    if (!(await env.FEEDBACK_RATE_LIMIT.limit({ key })).success) return reply(429, 60, 'busy');
     const submission = await readSubmission(request.body);
     if (!submission) return reply(400);
+    // A one-use follow-up receipt was already issued after verification.
+    if (!submission.receipt && env.FEEDBACK_TURNSTILE) {
+      const blocked = await challenge(request, env.FEEDBACK_TURNSTILE);
+      if (blocked) return blocked;
+    }
+    if (!(await env.FEEDBACK_BURST_LIMIT.limit({ key: 'feedback' })).success) return reply(429, 60, 'busy');
     if (submission.receipt) return await addComment(env.FEEDBACK_DB, submission);
     return await save(env.FEEDBACK_DB, address, submission);
   } catch {
@@ -216,7 +258,10 @@ export async function handleFeedback(request, env) {
 export function withFeedback(site) {
   return {
     fetch(request, env, ctx) {
-      if (new URL(request.url).pathname === '/api/feedback') return handleFeedback(request, env);
+      if (new URL(request.url).pathname === '/api/feedback') {
+        if (request.method === 'POST' && !env.FEEDBACK_TURNSTILE) return reply(503, 60);
+        return handleFeedback(request, env);
+      }
       return site.fetch(request, env, ctx);
     },
     async scheduled(_event, env) {

@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useMemo } from 'react';
+import { createTranslator } from './translator.js';
 import { fillMessage } from './fill-message.js';
 
 export { fillMessage };
@@ -6,7 +7,7 @@ export { fillMessage };
 const Language = createContext({
   language: 'en', locale: 'en-US', direction: 'ltr',
   formatNumber: new Intl.NumberFormat('en-US').format,
-  t: (_, english, values) => fillMessage(english, values),
+  t: createTranslator(),
 });
 
 export function LanguageProvider({ language, locale = language === 'zh' ? 'zh-CN' : 'en-US',
@@ -17,9 +18,7 @@ export function LanguageProvider({ language, locale = language === 'zh' ? 'zh-CN
     locale,
     direction,
     formatNumber: new Intl.NumberFormat(locale).format,
-    t: (chinese, english, values) => fillMessage(
-      messages && typeof english === 'string' && Object.hasOwn(messages, english) ?
-        messages[english] : inlineChinese ? chinese : english, values),
+    t: createTranslator({ locale, messages, inlineChinese }),
   }), [language, locale, direction, messages, inlineChinese]);
   return <Language.Provider value={value}>{children}</Language.Provider>;
 }

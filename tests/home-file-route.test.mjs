@@ -64,3 +64,17 @@ test('one-use local transfers are scoped to their intended tool', () => {
     assert.equal(localTransferKey(hash + '&other', kind), undefined);
   }
 });
+
+test('ZIP preflight checks names without expanding files or trusting a .zip suffix', async () => {
+  const { hasLatexSource } = await import('../src/app/home-file-route.js');
+  const { BlobWriter, ZipWriter, TextReader } = await import('@zip.js/zip.js');
+  async function archive(...paths) {
+    const zip = new ZipWriter(new BlobWriter());
+    for (const path of paths) await zip.add(path, new TextReader('sample'), { level: 0 });
+    return zip.close();
+  }
+  assert.equal(await hasLatexSource(await archive('images/a.jpg', 'notes.bib', 'book/._main.tex', '__MACOSX/test.tex')), false);
+  assert.equal(await hasLatexSource(await archive('notes.tex.pdf', 'source.tex/readme')), false);
+  assert.equal(await hasLatexSource(await archive('figure.svg', '原稿/Main.TEX')), true);
+  await assert.rejects(hasLatexSource(new Blob(['broken ZIP'])));
+});

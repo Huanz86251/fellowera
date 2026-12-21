@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowUpRight } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -122,7 +123,7 @@ export function EvidenceFindings({ selection }) {
         }} />
       </label>
     </details>
-    {error && <p className="error-text" role="alert">{error}</p>}
+    {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
     {findings.length > 0 && <Button icon={ArrowDownToLine} onClick={download}>{t('下载核对记录', 'Download findings')}</Button>}
   </section>;
 }

@@ -223,6 +223,35 @@ def static_import_edges(root, names):
     return sorted(edges)
 
 
+def missing_test_commands(root, definitions):
+    """Require each executable test file to be selected by a harness command."""
+    tests = root / "tests"
+    pending = {path.relative_to(root).as_posix() for pattern in
+               ("*.test.mjs", "*.node.mjs", "*.spec.js", "test_*.py")
+               for path in tests.rglob(pattern) if path.is_file()}
+    for check in definitions.values():
+        command = check.get("command")
+        if not isinstance(command, list) or not all(isinstance(arg, str) for arg in command):
+            continue
+        for arg in command:
+            if arg.startswith("tests/"):
+                pending.discard(arg)
+        # unittest discovers Python files only and recurses into packages.
+        if "unittest" in command and "discover" in command and "-s" in command:
+            index = command.index("-s") + 1
+            if index < len(command):
+                directory = Path(command[index])
+                for name in tuple(pending):
+                    if not name.endswith(".py") or not Path(name).is_relative_to(directory):
+                        continue
+                    parent = Path(name).parent
+                    while parent != directory and (root / parent / "__init__.py").is_file():
+                        parent = parent.parent
+                    if parent == directory:
+                        pending.discard(name)
+    return [f"No check command selects test: {name}" for name in sorted(pending)]
+
+
 def validate(root, registry, checks):
     """Check IDs, source ownership, declared dependencies and fixed-check registration consistency."""
     errors = []
@@ -333,6 +362,7 @@ def validate(root, registry, checks):
         for capability_id in check.get("capabilities", []):
             if capability_id not in capabilities or identifier not in capabilities[capability_id].get("checks", []):
                 errors.append(f"{identifier}: capability registration is not reciprocal: {capability_id}")
+    errors.extend(missing_test_commands(root, definitions))
     return sorted(set(errors))
 
 

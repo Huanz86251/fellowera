@@ -43,13 +43,13 @@ export function prepareAccountChallengeUses(db) {
   const seen = db.prepare('SELECT 1 FROM latex_account_challenge_uses WHERE token_hash = ?');
   const recent = db.prepare('SELECT count(*) AS count, min(checked_at) AS first FROM latex_account_challenge_uses WHERE checked_at > ?');
   const insert = db.prepare('INSERT INTO latex_account_challenge_uses VALUES (?, ?)');
-  return (token, time) => {
+  return (token, time, verified = false) => {
     prune.run(time - replayWindow);
     const digest = createHash('sha256').update(token).digest('base64url');
     if (seen.get(digest)) return { replay: true };
     const usage = recent.get(time - minute);
     if (usage.count >= 120) return { retryAfterSeconds: Math.ceil((usage.first + minute - time) / 1000) };
-    insert.run(digest, time);
+    if (verified) insert.run(digest, time);
     return {};
   };
 }

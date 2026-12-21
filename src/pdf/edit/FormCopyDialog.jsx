@@ -64,7 +64,7 @@ export function FormCopyDialog({ source, widgets, pages, existing, ready, render
   }
 
   return <Dialog wide className="form-copy-dialog" title={t('复制表单字段', 'Copy form field')}
-    description={t(`来源字段「${fieldLabel(field)}」`, `Source field “${fieldLabel(field)}”`)} dismiss={() => { if (!busy) dismiss(); }}>
+    description={t('来源字段「{value}」', 'Source field “{value}”', { value: fieldLabel(field) })} dismiss={() => { if (!busy) dismiss(); }}>
     <div className="form-copy-layout">
       <div className="form-copy-controls">
         <label className="field">{t('放置位置', 'Place copies')}
@@ -103,12 +103,13 @@ export function FormCopyDialog({ source, widgets, pages, existing, ready, render
           <p className="muted">{t('原字段位于网格左上角，计入行列总数。', 'The original occupies the upper-left position and counts toward the grid.')}</p>
         </>}
         {(!groups || !offsets.length || !targets.length) && <p role="status" className="error-text">
-          {t(`选好页码或排列。每次最多放置 ${number(maximum)} 份副本。`, `Choose a page range or grid with up to ${number(maximum)} copies.`)}
+          {t('选好页码或排列。每次最多放置 {maximum} 份副本。', 'Choose a page range or grid with up to {maximum} copies.', { maximum: number(maximum) })}
         </p>}
         {blocked.length > 0 && <div className="form-copy-blocked">
-          <p role="status">{t(`${number(blocked.length)} 处超出页面或与已有字段重叠。`, blocked.length === 1 ?
-            'One placement is outside a page or overlaps a field.' : `${number(blocked.length)} placements are outside a page or overlap a field.`)}</p>
-          <ul>{blocked.slice(0, 6).map((entry, index) => <li key={index}>{t(`第 ${entry.page.index + 1} 页`, `Page ${entry.page.index + 1}`)}
+          <p role="status">{t('{count} 处超出页面或与已有字段重叠。',
+            '{count} placements are outside a page or overlap a field.',
+            { count: blocked.length }, 'One placement is outside a page or overlaps a field.')}</p>
+          <ul>{blocked.slice(0, 6).map((entry, index) => <li key={index}>{t('第 {page} 页', 'Page {page}', { page: entry.page.index + 1 })}
             {' · '}{entry.issue === 'outside' ? t('超出页边', 'Outside the page') : t('字段重叠', 'Overlapping fields')}</li>)}</ul>
           {valid.length > 0 && <label className="check-label"><input type="checkbox" checked={skip} disabled={busy}
             onChange={(event) => setSkippedPlan(event.target.checked ? blockedPlan : '')} />
@@ -120,24 +121,23 @@ export function FormCopyDialog({ source, widgets, pages, existing, ready, render
         <label className="field">{t('预览页', 'Preview page')}
           <select value={previewPage.index} disabled={targets.length < 2 || busy} onChange={(event) => setShowPage(Number(event.target.value))}>
             {(targets.length ? targets : [source]).map((entry) =>
-              <option key={entry.index} value={entry.index}>{t(`第 ${entry.index + 1} 页`, `Page ${entry.index + 1}`)}</option>)}
+              <option key={entry.index} value={entry.index}>{t('第 {page} 页', 'Page {page}', { page: entry.index + 1 })}</option>)}
           </select>
         </label>
         <PagePlacementPreview page={previewPage} ready={ready} render={render} signal={signal} revision={revision} mark={preview?.mark}
-          label={t('指定字段放置位置', 'Place fields in preview')} alt={t(`第 ${previewPage.index + 1} 页预览`, `Preview of page ${previewPage.index + 1}`)}
+          label={t('指定字段放置位置', 'Place fields in preview')} alt={t('第 {page} 页预览', 'Preview of page {page}', { page: previewPage.index + 1 })}
           choose={!busy && mode === 'pages' && targets.length ? movePreview : undefined}>
           {(style) => <span className="form-copy-outline" style={style} aria-hidden="true">
             {preview.rects.map((rect, index) => <span key={index} className={rect.issue ? 'blocked' : ''} style={rect.style} />)}
           </span>}
         </PagePlacementPreview>
-        <p className="muted">{t(`预览显示 ${number(layerCount)} 个放置位置。`, layerCount === 1 ?
-          'Preview shows one placement.' : `Preview shows ${number(layerCount)} placements.`)}</p>
+        <p className="muted">{t('预览显示 {count} 个放置位置。', 'Preview shows {count} placements.', { count: layerCount }, 'Preview shows one placement.')}</p>
       </div>
     </div>
     <footer className="dialog-actions">
       <Button disabled={busy} onClick={dismiss}>{t('取消', 'Cancel')}</Button>
       <Button variant="primary" disabled={!canCopy} onClick={() => apply({ groups: valid, link, values: keep })}>
-        {t(`放置 ${number(valid.length)} 份副本`, valid.length === 1 ? 'Place 1 copy' : `Place ${number(valid.length)} copies`)}
+        {t('放置 {count} 份副本', 'Place {count} copies', { count: valid.length }, 'Place {count} copy')}
       </Button>
     </footer>
   </Dialog>;

@@ -29,11 +29,12 @@ export function accountRequestAdmissionPolicy(input = {}) {
 // Pending requests do not read bodies or take active permits. Release wakes an eligible
 // request even when the oldest request is still held by its own account or byte budget.
 export function createAccountRequestLane({
-  limit, perPrincipal, waitMs, byteLimit = Infinity, maxWaiting = limit, yieldOnRelease = false,
+  limit, perPrincipal, waitMs, byteLimit = Infinity, principalByteLimit = byteLimit, maxWaiting = limit, yieldOnRelease = false,
 }) {
   let active = 0;
   let reservedBytes = 0;
   const byPrincipal = new Map();
+  const bytesByPrincipal = new Map();
   const waiting = new Set();
   const waitingByPrincipal = new Map();
 
@@ -43,15 +44,19 @@ export function createAccountRequestLane({
     else counts.delete(principal);
   }
 
+  const fits = (principal, bytes) => bytes <= byteLimit - reservedBytes &&
+    bytes <= principalByteLimit - (bytesByPrincipal.get(principal) ?? 0);
+
   function take(principal, bytes) {
-    if (active >= limit || (byPrincipal.get(principal) ?? 0) >= perPrincipal || bytes > byteLimit - reservedBytes) {
+    if (active >= limit || (byPrincipal.get(principal) ?? 0) >= perPrincipal || !fits(principal, bytes)) {
       return null;
     }
     active++;
     reservedBytes += bytes;
+    changeCount(bytesByPrincipal, principal, bytes);
     changeCount(byPrincipal, principal, 1);
     let held = true;
-    return () => {
+    const close = () => {
       if (!held) return;
       held = false;
       // Defer only the accounting. The response, database transaction and input
@@ -60,9 +65,22 @@ export function createAccountRequestLane({
       else release();
     };
 
+    // Content-Length is a size check, not a claim on other accounts' memory.
+    // Never queue a partial stream holding bytes while waiting for another stream.
+    close.resize = total => {
+      const extra = total - bytes;
+      if (!held || !Number.isSafeInteger(total) || extra < 0 || !fits(principal, extra)) return false;
+      reservedBytes += extra;
+      changeCount(bytesByPrincipal, principal, extra);
+      bytes = total;
+      return true;
+    };
+    return close;
+
     function release() {
       active--;
       reservedBytes -= bytes;
+      changeCount(bytesByPrincipal, principal, -bytes);
       changeCount(byPrincipal, principal, -1);
       for (const pending of waiting) {
         if (active >= limit) break;
@@ -76,7 +94,7 @@ export function createAccountRequestLane({
   }
 
   return function admit(principal, response, bytes = 0) {
-    if (response.destroyed || bytes > byteLimit) return null;
+    if (response.destroyed || !Number.isSafeInteger(bytes) || bytes < 0 || bytes > Math.min(byteLimit, principalByteLimit)) return null;
     const permit = take(principal, bytes);
     if (permit || !waitMs || waiting.size >= maxWaiting || (waitingByPrincipal.get(principal) ?? 0) >= perPrincipal) return permit;
     return new Promise(resolve => {

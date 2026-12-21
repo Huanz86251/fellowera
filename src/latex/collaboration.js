@@ -67,7 +67,7 @@ export function roomConnectionIssue(failure, t) {
   if (failure.code === 'room-draft-unavailable') return t(
     '暂时无法打开此房间的本机稿件。可以重试，或返回当前稿件。',
     'The saved room draft could not be opened. Retry or return to your current project.');
-  return failure.message;
+  return t('无法加入实时协作。请重试或打开本机副本。', 'Could not join the live room. Try again or open a local copy.');
 }
 
 export function connectProject(doc, id, input, name, onChange, { resume = false, captureDraft, restored, unavailable, caughtUp } = {}) {

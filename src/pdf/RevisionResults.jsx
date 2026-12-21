@@ -58,8 +58,8 @@ function RecognitionNotes({ row, showSource }) {
   };
   return revisionOcrNotes(row).filter(({ status }) => showSource || status !== 'recognized').map(({ side, page, status }) =>
     <p key={side + ':' + page} className={status === 'recognized' ? 'muted' : 'revision-coverage-note'}>
-      {side === 'earlier' ? t('较早版本第 ' + page + ' 页', 'Earlier page ' + page) :
-        t('修订版本第 ' + page + ' 页', 'Revised page ' + page)} · {notes[status]}
+      {side === 'earlier' ? t('较早版本第 {page} 页', 'Earlier page {page}', { page }) :
+        t('修订版本第 {page} 页', 'Revised page {page}', { page })} · {notes[status]}
     </p>);
 }
 

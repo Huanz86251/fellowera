@@ -1,4 +1,5 @@
 import * as Y from 'yjs';
+import { storedProjectPath } from './projectPaths.js';
 import { fileCommentAnchors, fileType, projectMaps, projectPath, reanchorFileComments, texFile, textFile, validateFiles } from './project.js';
 
 const treeOrigin = Symbol('latex-tree-operation');
@@ -47,9 +48,9 @@ function availableCopyPath(path, folder, occupied) {
   return target;
 }
 
-function validatePlan(files, folders) {
-  folders.forEach(projectPath);
-  validateFiles(files, folders);
+function validatePlan(files, folders, before) {
+  const retained = new Set([...Object.keys(before.files), ...(before.folders ?? [])]);
+  validateFiles(files, folders, null, retained);
 }
 
 function keepFormerParent(source, files, folders) {
@@ -68,7 +69,7 @@ export function planProjectTreeOperation(project, { kind, entry, destination }) 
     throw new TypeError('Choose a valid project file operation.');
   }
 
-  const source = projectPath(entry.path);
+  const source = storedProjectPath(entry.path);
   const folder = entry.kind === 'folder';
   const matches = (path) => path === source || folder && path.startsWith(source + '/');
   const files = Object.entries(project.files);
@@ -88,7 +89,7 @@ export function planProjectTreeOperation(project, { kind, entry, destination }) 
     }
     const nextFiles = Object.fromEntries(retainedFiles);
     const nextFolders = keepFormerParent(source, nextFiles, retainedFolders);
-    validatePlan(nextFiles, nextFolders);
+    validatePlan(nextFiles, nextFolders, project);
     return { files: nextFiles, folders: nextFolders, main: project.main, moved: [], removed, target: null };
   }
 
@@ -128,7 +129,7 @@ export function planProjectTreeOperation(project, { kind, entry, destination }) 
   const nextFiles = Object.fromEntries([...keptFiles, ...additions]);
   const rebasedFolders = folders.filter(matches).map(rebase);
   const nextFolders = copying ? [...folders, ...rebasedFolders] : keepFormerParent(source, nextFiles, [...retainedFolders, ...rebasedFolders]);
-  validatePlan(nextFiles, nextFolders);
+  validatePlan(nextFiles, nextFolders, project);
   if (copying) {
     for (const [path, data] of additions) {
       if (data instanceof Uint8Array) nextFiles[path] = new Uint8Array(data);

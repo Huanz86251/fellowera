@@ -122,7 +122,7 @@ export function ReplaceDrawingText({ source, close, apply }) {
             <div className="diagram-replace-values">
               <div><span>{t('原文', 'Before')}</span><bdi>{textExcerpt(entry.before, entry.at)}</bdi></div>
               {entry.issue ? <p className="error-text">{entry.issue === 'length' ?
-                t('替换结果超过 ' + entry.limit + ' 字符。', 'Replacement exceeds ' + entry.limit + ' characters.') : entry.issue === 'empty' ?
+                t('替换结果超过 {limit} 字符。', 'Replacement exceeds {limit} characters.', { limit: entry.limit }) : entry.issue === 'empty' ?
                   t('泳道或阶段名称需要保留文字。', 'Lane or phase names need text.') : t('此处文字相同。', 'This occurrence is unchanged.')}</p> :
                 <div><span>{t('替换后', 'After')}</span><bdi>{entry.after ? textExcerpt(entry.after, entry.at) : t('留空', 'Empty')}</bdi></div>}
             </div>

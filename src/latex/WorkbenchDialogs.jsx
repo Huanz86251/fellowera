@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
 import { latexPackageReportFilename, webLocale } from '../app/web-locales.js';
@@ -78,7 +79,7 @@ export function FileForm({ modal, dismiss, apply }) {
           setError('');
           setName(event.target.value);
         }} /></label>
-      {error && <p id={errorId} className="error-text" role="alert">{error}</p>}
+      {error && <p id={errorId} className="error-text" role="alert"><FailureMessage failure={error} /></p>}
       {creatingFile && <label>{t('文件类型', 'File type')}
         <select value={fileExtension} disabled={submitting || Boolean(typedExtension)} onChange={(event) => {
           setError('');
@@ -223,7 +224,7 @@ export function IssuePanel({ issues, liveSyntax, log, logTruncated, logTruncated
           'The updated compiler is still being prepared. Open the offline version to compile this project.')
         : compileFailureLabel(issue.compileFailure, locale) ??
           compileRuntimeDownloadLabel(issue.runtimeDownload, locale, t) ?? localizedSummary ?? issue.message;
-      const indexLabel = issue.index ? t('生成索引第 ' + issue.index.line + ' 行', 'Generated index line ' + issue.index.line) : '';
+      const indexLabel = issue.index ? t('生成索引第 {value} 行', 'Generated index line {value}', { value: issue.index.line }) : '';
       const notes = compileDiagnosticSourceNotes(issue, t, formatNumber);
       if (spelling && localizedSummary && !issue.commandLocation) notes.push(spelling.expected + '.sty');
       if (showNativeMessage && issue.message !== heading) notes.push(issue.message);

@@ -16,7 +16,7 @@ export function PathEditTools({ targets, item, points, active, chooseItem, choos
     const message = removal.kind === 'trim' ? t('移除端点会缩短路径。', 'Removing the endpoint shortens the path.') :
       removal.kind === 'seam' ? t('虚线从新的起点开始排列。', 'The dash pattern will start at the new anchor.') :
       removal.error < .05 ? t('轮廓的最大采样偏移小于 0.1 个绘图单位。', 'Largest sampled outline shift is less than 0.1 drawing units.') :
-      t(`轮廓的最大采样偏移约为 ${offset} 个绘图单位。`, `Largest sampled outline shift is about ${offset} drawing units.`);
+      t('轮廓的最大采样偏移约为 {offset} 个绘图单位。', 'Largest sampled outline shift is about {offset} drawing units.', { offset });
     return <div className="diagram-path-tools diagram-removal-review" role="group" aria-label={t('预览移除锚点', 'Review anchor removal')}>
       <span id={reviewInstructions} role="status">{message}</span>
       <PathOutlineLegend />
@@ -219,7 +219,7 @@ function PathJoinTools({ active, choices, target, chooseTarget, targetRef, cance
     plan.issue ? issues[plan.issue] :
     plan.closes ? t('预览闭合后的路径。', 'Preview of the closed path.') :
     gap <= 1e-8 ? t('预览把重合的端点合为一个锚点。', 'Preview of the two coincident ends joined at one anchor.') :
-    t(`预览补上一段直线，长度 ${length} 个绘图单位。`, `Preview of the straight bridge, ${length} drawing units long.`);
+    t('预览补上一段直线，长度 {count} 个绘图单位。', 'Preview of the straight bridge, {count} drawing units long.', { count: length });
   return <div className="diagram-path-tools diagram-join-review" role="group" aria-label={t('连接路径端点', 'Join path ends')}>
     {byPath && <label>
       {t('目标路径', 'Target path')}

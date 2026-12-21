@@ -167,7 +167,7 @@ test('concurrent submissions receive one admission per rolling day, even over UT
 
 test('the 100th hourly and 500th daily slots cannot be double booked', async t => {
   const { post, count, advance, sql } = fixture(t);
-  const send = i => post(shared, '2001:db8::' + (i + 1).toString(16));
+  const send = i => post({ ...shared, message: 'An observation' }, '2001:db8:' + (i + 1).toString(16) + '::1');
   for (let hour = 0; hour < 5; hour++) {
     if (hour) advance(3600);
     const rows = await Promise.all(Array.from({ length: 101 }, (_, i) => send(hour * 110 + i)));
@@ -223,10 +223,36 @@ test('the wrapper handles only the exact API path and runs scheduled maintenance
   for (const path of ['/', '/latex/', '/api/feedback-extra', '/api/feedback/']) {
     assert.equal(await (await site.fetch(new Request(origin + path), env, context)).text(), path);
   }
-  const saved = await site.fetch(new Request(origin + '/api/feedback', {
+  const makeRequest = () => new Request(origin + '/api/feedback', {
     method: 'POST', headers: { Origin: origin, 'CF-Connecting-IP': client, 'Content-Type': 'application/json' },
     body: JSON.stringify(example),
-  }), env, context);
+  });
+  assert.equal((await site.fetch(makeRequest(), env, context)).status, 503);
+  env.FEEDBACK_TURNSTILE = JSON.stringify({ sitekey: 'test-site', secret: 'test-only' });
+  const required = await site.fetch(makeRequest(), env, context);
+  assert.equal(required.status, 428);
+  assert.equal(required.headers.get('X-Feedback-Site-Key'), 'test-site');
+  assert.equal(count('feedback_limits'), 0);
+  const verified = async (result, expected) => {
+    const request = makeRequest();
+    request.headers.set('X-Feedback-Verification', 'example-token');
+    const mock = t.mock.method(globalThis, 'fetch', async (url, init) => {
+      assert.equal(url, 'https://challenges.cloudflare.com/turnstile/v0/siteverify');
+      assert.deepEqual([...init.body.keys()], ['secret', 'response']);
+      assert.equal(init.body.get('response'), 'example-token');
+      return Response.json(result);
+    });
+    const response = await site.fetch(request, env, context);
+    assert.equal(response.status, expected);
+    mock.mock.restore();
+    return response;
+  };
+  const proof = { success: true, action: 'feedback', hostname: 'fellowera.com' };
+  await verified({ ...proof, action: 'sign_in' }, 403);
+  await verified({ ...proof, hostname: 'other.example' }, 403);
+  await verified({ ...proof, success: false }, 403);
+  assert.equal(count('feedback_limits'), 0);
+  const saved = await verified(proof, 201);
   assert.equal(saved.status, 201);
   advance(91 * 86400);
   await site.scheduled({}, env);
@@ -439,4 +465,26 @@ test('feedback, receipts and public totals commit atomically and a failed follow
   sql.exec('DROP TRIGGER reject');
   assert.equal((await post(record)).status, 201);
   assert.equal(count('feedback_followups'), 0);
+});
+
+test('addresses in one IPv6 /64 and IPv4-mapped forms share network limits', async t => {
+  const { post, count } = fixture(t);
+  assert.equal((await post(shared, '2001:db8:8:1::3')).status, 201);
+  const duplicate = await post(shared, '2001:0db8:8:1:1111::8');
+  assert.equal(duplicate.status, 429);
+  assert.equal(duplicate.headers.get('X-Feedback-Limit'), 'network');
+  assert.equal((await post(shared, '2001:db8:8:2::3')).status, 201);
+  assert.equal((await post(shared, '::ffff:192.0.2.5')).status, 201);
+  assert.equal((await post(shared, client)).status, 429);
+  assert.equal(count(), 3);
+});
+
+test('a full star-only queue preserves room for genuine written feedback', async t => {
+  const { post, count } = fixture(t);
+  for (let i = 1; i <= 80; i++) assert.equal((await post(shared, '192.0.2.' + i)).status, 201);
+  const response = await post(shared, '192.0.2.81');
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get('X-Feedback-Limit'), 'capacity');
+  assert.equal((await post({ ...shared, message: 'The preview is clipped.' }, '192.0.2.81')).status, 201);
+  assert.equal(count(), 81);
 });

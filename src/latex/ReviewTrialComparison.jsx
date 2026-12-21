@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, ChevronLeft, ChevronRight, LocateFixed, Minus, Plus, Scan } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -226,7 +227,7 @@ export function TrialPdf({ data, title, active, zoom, target, request, locate, o
     </form>}
     <div className="latex-fit-scroll" ref={viewport} role="region" aria-label={title} tabIndex={0}
       onScroll={retainView ? rememberView : undefined}>
-      {error ? <p role="alert" className="error-text">{error.message}</p>
+      {error ? <p role="alert" className="error-text"><FailureMessage failure={error} /></p>
         : data?.pdf && view && scale ? <PreviewPage key={page} data={data} number={page} active
           geometry={{ scale, width: view.width * scale, height: view.height * scale }} onFollow={go}
           fresh={Boolean(onPick)} locate={locate} onPick={onPick}

@@ -20,7 +20,7 @@ export function directoryTools(input, copy, language) {
   return results.filter(({ id, score }) => score <= 1 && !id.startsWith('latex-')).slice(0, 4).map(({ id, name, score }) => {
     const office = id === 'office-to-pdf';
     const hash = id === 'yaml-json' && conversion?.direction ? '#' + conversion.direction :
-      id === 'compress-pdf' && fragment ? fragment : '';
+      (id === 'compress-pdf' || id === 'pdf-editor') && fragment ? fragment : '';
     const href = office ? officeHref(conversion?.edition, language) : toolHref(id, language);
     return { kind: 'directory', id, score, href: '.' + href + hash,
       displayLabel: office && language === 'en' ? officePages[conversion?.edition]?.[0] ?? name : name };

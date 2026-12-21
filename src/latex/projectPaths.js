@@ -1,9 +1,30 @@
-export function projectPath(name) {
+// Check each path component, including folders. Windows ignores extensions on
+// device names, so changing an extension cannot make those names portable.
+const deviceName = /^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[0-9¹²³]) *(?:\.|$)/iu;
+
+// A name that was legal in a previously saved draft must remain addressable
+// for renaming. Never use this relaxed check for destinations or ZIP entries.
+export function storedProjectPath(name) {
   if (typeof name !== 'string' || !name || name.length > 240 || /[\\:\u0000-\u001f\u007f]/.test(name)
     || name.split('/').some((part) => !part || part === '.' || part === '..')) {
     throw new Error('Use a relative project path without empty folders or parent segments.');
   }
   return name;
+}
+
+export function projectPath(name) {
+  storedProjectPath(name);
+  if (!name.isWellFormed() || /[<>"?*|\p{Cc}\p{Bidi_Control}]/u.test(name) ||
+      name.split('/').some(part => /[ .]$/u.test(part) || deviceName.test(part) || /^\.git$/i.test(part))) {
+    throw Object.assign(new Error('Use a relative project path with portable names. Avoid reserved names, special characters and trailing spaces or dots.'),
+      { code: 'project-path-portable' });
+  }
+  return name;
+}
+
+// Expose invisible direction changes literally in old tree labels.
+export function projectPathLabel(name) {
+  return name.replace(/[\p{Bidi_Control}\p{Cc}]/gu, c => '[U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0') + ']');
 }
 
 export function resolveProjectPath(main, name) {

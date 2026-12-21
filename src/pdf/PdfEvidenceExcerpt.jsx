@@ -363,7 +363,7 @@ export function OriginalPdfRegion({ source, pdf, optionalContent, dismiss, citat
     t('文稿中的链接目标', 'Linked page in the manuscript') : t('参考文献原页', 'Bibliography in the manuscript');
   return <Dialog wide title={title}
     dismiss={dismiss} className="evidence-original">
-    <p className="evidence-origin-caption"><strong>{source.fileName}</strong><span>{t('第 ' + page + ' 页', 'Page ' + page)}</span>
+    <p className="evidence-origin-caption"><strong>{source.fileName}</strong><span>{t('第 {page} 页', 'Page {page}', { page })}</span>
       {citation && <code>{citation.key}</code>}</p>
     <div className="evidence-original-tools">
       <label>{t('缩放', 'Zoom')} <select aria-label={t('缩放', 'Zoom')} value={zoom} onChange={(event) => setZoom(event.target.value)}>
@@ -382,10 +382,10 @@ function CitationLink({ citation, source, pdf, optionalContent, unconfirmed = fa
   const { t } = useLanguage();
   const [original, setOriginal] = useState(false);
   const [link, focusLink] = useFocusRequest();
-  const label = unconfirmed ? t('查看 ' + citation.key + ' 的链接目标', 'Open linked page for ' + citation.key) :
-    t('打开书目条目 ' + citation.key, 'Open bibliography entry ' + citation.key);
-  const page = unconfirmed ? t('链至第 ' + citation.page + ' 页', 'Linked page ' + citation.page) :
-    t('书目第 ' + citation.page + ' 页', 'Bibliography, page ' + citation.page);
+  const label = unconfirmed ? t('查看 {key} 的链接目标', 'Open linked page for {key}', { key: citation.key }) :
+    t('打开书目条目 {key}', 'Open bibliography entry {key}', { key: citation.key });
+  const page = unconfirmed ? t('链至第 {page} 页', 'Linked page {page}', { page: citation.page }) :
+    t('书目第 {page} 页', 'Bibliography, page {page}', { page: citation.page });
   return <li className="evidence-citation-link">
     <code>{citation.printedNumber && '[' + citation.printedNumber + '] '}{citation.key}</code>
     <Button ref={link} icon={ArrowUpRight} aria-label={label} onClick={() => setOriginal(true)}>{page}</Button>
@@ -488,7 +488,7 @@ export function PdfEvidenceExcerpt({ source, pdf, optionalContent, signal, asset
   }
   return <section className="evidence-excerpt evidence-pdf-excerpt" data-compact={compact || undefined} aria-label={t('PDF 证据', 'PDF evidence')}>
     {!compact && <div className="evidence-excerpt-heading">
-      <div><strong>{t('第 ' + source.target.page + ' 页', 'Page ' + source.target.page)}</strong><span>{source.fileName}</span></div>
+      <div><strong>{t('第 {page} 页', 'Page {page}', { page: source.target.page })}</strong><span>{source.fileName}</span></div>
     </div>}
     {!markerFirst && citationLinks}
     <div className="evidence-pdf-reading">

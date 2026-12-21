@@ -63,7 +63,7 @@ test('copies the visible JSON tree into an independently editable drawing that r
   const launch = page.getByRole('button', { name: 'Continue editing in Diagram Studio', exact: true });
   async function copyTree() {
     const [drawing] = await Promise.all([context.waitForEvent('page'), launch.click()]);
-    await expect(drawing).toHaveURL(/\/\?tool=diagram&project=[0-9a-f]{32}$/);
+    await expect(drawing).toHaveURL(/\/diagram-editor-en\.html\?tool=diagram&project=[0-9a-f]{32}$/);
     await expect(drawing.locator('g[data-figure-kind="shape"]')).toHaveCount(6);
     await expect(drawing.locator('g[data-figure-kind="edge"]')).toHaveCount(5);
     await expect(drawing.locator('.diagram-save-status')).toHaveText('Saved on this device');
@@ -224,7 +224,7 @@ test('finishes the captured tree copy while a dirty JSON document is replaced', 
   await expect(page.getByRole('heading', { name: 'replacement', exact: true })).toBeVisible();
 
   await library.evaluate(() => window.finishDrawingWrite());
-  await expect(drawing).toHaveURL(/\/\?tool=diagram&project=[0-9a-f]{32}$/);
+  await expect(drawing).toHaveURL(/\/diagram-editor-en\.html\?tool=diagram&project=[0-9a-f]{32}$/);
   await expect(drawing.locator('g[data-figure-kind="shape"]').filter({ hasText: 'Captured draft' })).toHaveCount(1);
   await expect(drawing.locator('.diagram-save-status')).toHaveText('Saved on this device');
   expect(JSON.parse(await download(page))).toEqual({ title: 'Next file' });

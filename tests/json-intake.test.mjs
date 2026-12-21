@@ -184,3 +184,23 @@ test('enforces a distinct UTF-8 source item budget before parsing the item', asy
     issue: 'json-array-item-size', details: { record: 2, limit },
   });
 });
+
+test('nesting capacity is separate from syntax errors across JSON, JSONL and array conversion', async () => {
+  const nested = count => '['.repeat(count) + '9007199254740993123' + ']'.repeat(count);
+  const boundary = nested(limits.jsonDepth);
+  await openDocument(input(boundary), 'json');
+  const quoted = JSON.stringify({ key: '[{\\"}]['.repeat(1500) });
+  assert.deepEqual(parseJson(quoted), JSON.parse(quoted));
+  for (const count of [limits.jsonDepth + 1, 3000, 200000]) {
+    for (const mode of ['json', 'auto']) {
+      await assert.rejects(openDocument(input(nested(count)), mode), { issue: 'json-depth', details: { limit: limits.jsonDepth } });
+    }
+  }
+  await assert.rejects(convertJsonArrayToLines(input('[' + nested(3000) + ']')), { issue: 'json-depth' });
+  const records = await openDocument(input(nested(3000) + '\n{"ok":true}', 'mixed.jsonl'), 'lines');
+  const { rows } = await records.page({ ref: { path: [] }, offset: 0, limit: 2 });
+  assert.equal(rows[0].issue, 'json-depth');
+  assert.equal(rows[0].state, 'oversize');
+  assert.equal(rows[1].state, 'valid');
+  await assert.rejects(openDocument(input('{"broken":}'), 'json'), { name: 'SyntaxError', issue: 'json-intake-syntax' });
+});

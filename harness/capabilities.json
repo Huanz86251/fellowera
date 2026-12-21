@@ -17,7 +17,8 @@
         "scripts/latex-cloud-store.mjs",
         "public/latex/NOTICES.md",
         "scripts/latex-account-*.mjs",
-        "scripts/latex-google-identity.mjs"
+        "scripts/latex-google-identity.mjs",
+        "scripts/require-node.mjs"
       ],
       "allowed_dependencies": [
         "shared",
@@ -45,7 +46,8 @@
         "spreadsheet",
         "diagram",
         "evidence",
-        "shared"
+        "shared",
+        "engineering"
       ]
     },
     {
@@ -83,7 +85,8 @@
       "allowed_dependencies": [
         "data",
         "shared",
-        "evidence"
+        "evidence",
+        "workspace"
       ]
     },
     {
@@ -162,11 +165,46 @@
         "tools/project_map.py::main"
       ],
       "tests": [
-        "tests/harness/test_project_map.py"
+        "tests/harness/test_project_map.py",
+        "tests/client-network.test.mjs",
+        "tests/converter-intent.test.mjs",
+        "tests/diagram-layout-progress.test.mjs",
+        "tests/document-refresh-clear.test.mjs",
+        "tests/download-progress.test.mjs",
+        "tests/editorial-examples.test.mjs",
+        "tests/engine-retention.test.mjs",
+        "tests/feedback.test.mjs",
+        "tests/file-size.test.mjs",
+        "tests/home-file-route.test.mjs",
+        "tests/image-preparation.test.mjs",
+        "tests/latex-column-layout.test.mjs",
+        "tests/latex-import-language.test.mjs",
+        "tests/latex-prose-input.test.mjs",
+        "tests/office-batch.test.mjs",
+        "tests/office-converter.test.mjs",
+        "tests/office-fonts.test.mjs",
+        "tests/office-input.test.mjs",
+        "tests/pdf-archive.test.mjs",
+        "tests/pdf-compact-font.test.mjs",
+        "tests/pdf-compression-detail.test.mjs",
+        "tests/pdf-compression-palette.test.mjs",
+        "tests/pdf-compression-profile.test.mjs",
+        "tests/pdf-copy-tools.test.mjs",
+        "tests/pdf-multilingual-search.test.mjs",
+        "tests/pdf-ocr-download.test.mjs",
+        "tests/pdf-runtime-progress.test.mjs",
+        "tests/pdf-task-client.test.mjs",
+        "tests/rating-display.test.mjs",
+        "tests/search-discovery.test.mjs",
+        "tests/search-tasks.test.mjs",
+        "tests/spreadsheet-export-guidance.test.mjs",
+        "tests/translation-templates.test.mjs",
+        "tests/yaml-conversion.test.mjs"
       ],
       "depends_on": [],
       "checks": [
-        "engineering.harness"
+        "engineering.harness",
+        "coverage.unit"
       ],
       "gaps": [],
       "platforms": {}
@@ -296,7 +334,24 @@
         "src/shared/use-abort-action.js",
         "src/shared/file-size.js",
         "src/shared/formula-notice.js",
-        "src/shared/latex-tool-file.js"
+        "src/shared/latex-tool-file.js",
+        "src/shared/AssetActivity.jsx",
+        "src/shared/DownloadProgress.jsx",
+        "src/shared/FailureMessage.jsx",
+        "src/shared/asset-activity.js",
+        "src/shared/client-network.js",
+        "src/shared/download-progress.css",
+        "src/shared/download-progress.js",
+        "src/shared/failure-message.js",
+        "src/shared/fill-message.js",
+        "src/shared/image-dimensions.js",
+        "src/shared/local-file-transfer.js",
+        "src/shared/recovery-storage.js",
+        "src/shared/temporary-copies.js",
+        "src/shared/tool-success.js",
+        "src/shared/translator.js",
+        "src/shared/use-activity-name.js",
+        "src/shared/use-local-files.js"
       ],
       "entrypoints": [
         "src/shared/case-offset.js::sourceLowercaseOffset",
@@ -393,7 +448,12 @@
         "src/data/json.js",
         "src/data/diagnostics.js",
         "src/data/json-lines-intake.js",
-        "src/data/edit-layout.js"
+        "src/data/edit-layout.js",
+        "src/data/array-alignment.js",
+        "src/data/yaml-conversion.js",
+        "src/data/yaml-conversion.worker.js",
+        "src/data/yaml-converter.css",
+        "src/data/yaml-limits.js"
       ],
       "entrypoints": [
         "src/data/json.js::formatJsonlRecord",
@@ -541,7 +601,9 @@
       "summary": "Reject converted record exports that request a worker-confirmed order outside the current document and record scope. Use an unfiltered root JSON order for whole-file CSV and XLSX while retaining physical source order for formatting and original downloads. For unresolved automatic intake, check the incomplete sampled physical record through its newline or true end of file within the existing JSONL record limit. Bound outgoing technical details while preserving the error identity and typed metadata. Own worker requests, cancellation, document revisions, record ordering, atomic batch edits, structural differences with an independent count of array branches compared by position above the key matching limit, repair suggestions and converted exports. Export native JSON array results from the confirmed array scope in the displayed record order. Reject a stale scope or sort token rather than exporting other rows. Recognize multiline clipboard JSONL in the document worker and reuse its line index when opening it. Use the entry's JSON parser or JSONL record repair fallback for other pasted content. Report byte progress while reading a second JSON file and cancel its stream when the active comparison stops. Preserve nonzero numbers below the Excel worksheet minimum as text in XLSX. Preserve trailing empty projected record positions in XLSX without changing the selected cell values. Quote a single empty CSV field so independent readers keep the original projected record positions. Carry structured failure codes alongside native detail. Preview an exact structured string edit under the approved revision, then allow a revision-guarded native commit that rechecks the revision. For unequal exact JSON numbers whose initial previews look identical, show the first differing digit and exponent in bounded excerpts. For strings that share their first preview, show Unicode-safe excerpts near the first change with visible separators. Include a complete final JSONL line when a bounded auto-detection sample reaches EOF, even when the line has no terminating newline. Include literal object row keys as a distinct column in automatic CSV and XLSX export of a JSON record table. Keep a bounded journal of confirmed mutations and replay over original bytes to recover exact edits, physical record IDs and available undo history. Report canonical JSON removals and restored array positions in the confirmed edit and history replies. Report the canonical source and destination of a JSON branch move on edit, Undo and Redo. After the recovery journal reaches its budget, checkpoint a fully undone original at its current revision and resume recovery for a new edit branch. Preserve the original source encoding and saved state.",
       "module": "data",
       "state": "implemented",
-      "requirements": ["Retain up to 1,000 structural differences in the all-results view and independently per category, and report exact totals for the current filter. Verify a selected JSON or JSON Lines path before conversion and keep file, matching-record and valid root exports distinct. Compare external plain JSON using the reader’s last-value rule for conflicting duplicate fields and report their original source positions. Keep whole-file JSONL record validation strict."],
+      "requirements": [
+        "Retain up to 1,000 structural differences in the all-results view and independently per category, and report exact totals for the current filter. Verify a selected JSON or JSON Lines path before conversion and keep file, matching-record and valid root exports distinct. Compare external plain JSON using the reader’s last-value rule for conflicting duplicate fields and report their original source positions. Keep whole-file JSONL record validation strict."
+      ],
       "aliases": [
         "worker",
         "request transfer",
@@ -570,7 +632,8 @@
         "src/data/formatter-preview.js",
         "src/data/json-text.js",
         "src/data/json-array-intake.js",
-        "src/data/json-intake-repair.js"
+        "src/data/json-intake-repair.js",
+        "src/data/YamlConverter.jsx"
       ],
       "entrypoints": [
         "src/data/client.js::createDocumentClient",
@@ -707,7 +770,9 @@
       "summary": "Keep invalid custom column paths in the open table dialog and describe unsupported source encoding in the active reader language. Identify colliding table labels by exact field path in the table, preview, column picker and field suggestions. Keep single-click selection and the table position stable for double-click editing. Show worker-confirmed record ordering in the rail and table. Follow a renamed JSON record array in the current and recovered view, keeping the confirmed filter and order. Return to its surviving parent when a removal or Redo deletes the active array or its containing branch. Follow the surviving array, selection and table through a position shift on removal, Undo and Redo. Retain their confirmed filter and order and restore the remapped scope after reload. Follow surviving and moved record arrays through a JSON branch move, remap their selected and table references, and restore the updated scope after reload. Recover a saved view whose array path is gone. Keep the shared JSONL table open when a confirmed order automatically selects an unreadable row. Let the user open the original text from the navigation rail. Keep the shared table visible when the previous selection is outside the filter and the first sorted row is arriving. Report the count and key matching limit for JSON arrays compared by position. Keep JSONL line fallback distinct. Keep the physical selection when a sort exceeds a limit and allow the requested field to be retried on fewer matches. Keep a native retry and the parser’s localized position visible for malformed JSON past the inline repair size. Preserve open documents until a corrected local file is accepted. Open JSON fields or a JSONL record item by item by default. Put items, table, source and tree diagram choices in the desktop side rail and above mobile document content. Keep visible actions for comparison, batch editing, validation and conversion. Preview at most twenty items from the first array of a small top-level object and open the first three small object entries. Offer connected draggable cards, record and file comparison, branch tables and conversation. Preserve the draft and active difference category after replacing a bad comparison file. Show measured read progress and allow retrying a stopped comparison with the same inputs and branch. Show a localized empty state when that category has no differences. Keep filters and results during navigation and editing. Retain the filter draft and current results when syntax is invalid, mark the offending condition and preserve current order and scoped downloads. Align the record rail and the active table page with an explicit selection under the current filter and order. Keep a selected physical record visible when clearing search or changing the table page size. Preserve the page location when the selected record is elsewhere. When a history entry falls outside the current results, show the physical record item by item and retain the filter and navigation trail. Wait for an outstanding JSONL filter before offering result-scoped batch edits. Wait for a JSON array or JSONL filter and sort to confirm before opening result-scoped conversion. Default conversion to the current results when a record filter is active, including zero matches. Keep the whole-file and selection choices. Name the pending sort next to the conversion action, keep original-format download available and retain the confirmed order in the exported results. Localize the reader, value editing, batch review, converted downloads, column selection and message roles. Explain sorting through the current results. Preserve source paths, numeric lexemes and literal cell text, and expose original diagnostics on demand. Stop a converted download while keeping scope, format and columns for a retry. Preserve literal whitespace in explicit JSON Pointer columns. Open the visible nodes, labels and connections of a JSON tree as an independent editable Diagram Studio drawing while retaining the original source session. Distinguish requested downloads from a confirmed file write for generated structured outputs. Keep the count of skipped JSONL records and the displayed bidirectional filename. Show the Excel cell text limit at an XLSX conversion failure and keep CSV and JSONL available in the same dialog. Preserve the line-ending spellings outside an ordinary simple string edit and retain explicit raw JSON editing. Restore the starting line endings when native undo returns to the start of the current simple text edit. Open JSON field by field and expand small object branches. Keep table view while choosing a branch. Offer the four reading views, raw source line numbers and JSON folding, 100 table rows, additional column counts and inline aggregate inspection. Distinguish generated JSON previews from literal source. Offer bounded exact clipboard text from unchanged documents and records separately from generated JSON, and keep exact byte downloads available. Open the dedicated formatter with source and result panes, direct clipboard delivery and a separate download. Restore the committed view, physical item and applied query configuration with the admitted recovery revision. Distinguish the UTF-8 source-item limit during local JSON array conversion from the serialized JSONL record limit. Open and download a larger escaped input when the generated records fit. Pass the entire field path from the batch-edit dialog through the worker preview, apply and recovery flow, including a long field that shares a valid shorter prefix. Preserve the complete field path in record filters and sorting, including a visible trailing space and a valid shorter prefix.",
       "module": "reader",
       "state": "implemented",
-      "requirements": ["Identify which comparison source has conflicting duplicate fields and show the location of its first conflict."],
+      "requirements": [
+        "Identify which comparison source has conflicting duplicate fields and show the location of its first conflict."
+      ],
       "aliases": [
         "JSONL editor",
         "tree navigation",
@@ -980,7 +1045,16 @@
         "src/pdf/searchable-regions.js",
         "src/pdf/OcrLanguage.jsx",
         "src/pdf/usePdfValue.js",
-        "src/pdf/usePdfExtractionSource.js"
+        "src/pdf/usePdfExtractionSource.js",
+        "src/pdf/CompressionAdvice.jsx",
+        "src/pdf/RecognitionLoader.jsx",
+        "src/pdf/compression-detail.js",
+        "src/pdf/compression-jpeg.js",
+        "src/pdf/compression-palette.js",
+        "src/pdf/compression-streams.js",
+        "src/pdf/editor-runtime-loader.js",
+        "src/pdf/ocr-model-sizes.js",
+        "src/pdf/pdf-copy-messages.js"
       ],
       "entrypoints": [
         "src/pdf/layer-text.js::pdfTextAdvance",
@@ -1093,7 +1167,8 @@
         "data.json",
         "pdf.bookmarks",
         "evidence.archive-format",
-        "shared.browser"
+        "shared.browser",
+        "workspace.tasks"
       ],
       "checks": [
         "browser.pdf-builtin-compatibility",
@@ -1113,7 +1188,9 @@
       "summary": "Normalize native outlines, browse and filter their hierarchy in bounded windows, validate branch moves, put initial keyboard focus in the bookmark title, and share the outline selection plan for page insertion and standalone extraction. Clear a verified direct destination as part of manual page deletion while preserving the bookmark and its subtree.",
       "module": "pdf",
       "state": "implemented",
-      "requirements": ["Capture Current view magnification in the reader’s scale for a rotated and cropped page with a nondefault PDF UserUnit."],
+      "requirements": [
+        "Capture Current view magnification in the reader’s scale for a rotated and cropped page with a nondefault PDF UserUnit."
+      ],
       "aliases": [
         "bookmarks",
         "outline",
@@ -1327,8 +1404,7 @@
         "pdf.geometry",
         "evidence.workbench"
       ],
-      "checks": [
-      ],
+      "checks": [],
       "gaps": [
         "Granted PDF quotes require a unique literal match in the bounded selectable text layer and geometry inside the displayed crop. Scans can be reviewed and recognized in the reader. Native text adoption requires one exact region in the same source. Across revised PDF bytes, locate the target again.",
         "Ordinary internal citation links require an unambiguous printed number and a native destination confirmed on a selectable bibliography page. Numbers represented only inside a compressed range stay unconfirmed. Inspect unresolved internal links and separately grant the cited source to read its text."
@@ -2420,7 +2496,10 @@
         "src/pdf/edit/preview.js",
         "src/pdf/edit/structure.js",
         "src/pdf/edit/structure.worker.js",
-        "src/pdf/DeliveryDialog.jsx"
+        "src/pdf/DeliveryDialog.jsx",
+        "src/pdf/CompressionDialog.jsx",
+        "src/pdf/PdfCopyDialog.jsx",
+        "src/pdf/PdfCopyEntry.jsx"
       ],
       "entrypoints": [
         "src/pdf/edit/revision-copy-client.js::prepareStickyNoteRevision",
@@ -2773,7 +2852,8 @@
         "src/pdf/edit/replacement.js",
         "src/pdf/edit/native-text-edit.js",
         "src/pdf/edit/replacement-source-clip.js",
-        "src/pdf/edit/page-source-preview.js"
+        "src/pdf/edit/page-source-preview.js",
+        "src/pdf/report-text.js"
       ],
       "entrypoints": [
         "src/pdf/edit/replacement-client.js::makeTextEditWorker",
@@ -2944,7 +3024,9 @@
       "files": [
         "src/pdf/edit/redaction.js",
         "src/pdf/edit/redaction-file.js",
-        "src/pdf/edit/redaction.worker.js"
+        "src/pdf/edit/redaction.worker.js",
+        "src/pdf/edit/redaction-audit.js",
+        "src/pdf/edit/redaction-match.js"
       ],
       "entrypoints": [
         "src/pdf/edit/redaction.js::redactionTerms",
@@ -3032,7 +3114,10 @@
       "summary": "Reuse a document worker for repeated previews within one session. Offer uniform Chinese UCS-2 advances to the native replacement order check when the descendant has no explicit CID widths. Complete the missing standard Helvetica resource in a verified empty unsigned AcroForm after a normal FreeText resize. Preserve valid inherited fonts, both document IDs, and object number reservations through the existing incremental writer. Verify the ownership of an indirect FreeText appearance dictionary and preserve every peer’s appearance through a bounded plain PDF rewrite. Verify the native solid or explicit two-length dashed border, clip and padding before aligning text in a saved ordinary form appearance. Use the verified active cross-reference view before adding encryption to a qualifying plain hybrid PDF. Preserve compressed links while checking the existing password roles and permissions. Accept single-PDF size limits in bytes, KB or MB and verify a bounded gentler compression setting against the exact byte ceiling. Hand the current PDF to browser printing or a local file download. Complete a resource-only AcroForm after native annotation edits. Isolate shared writable appearance resources while retaining font references and inherited page artwork. Append the plain PDF object at its existing identity and use the shared encrypted writer to retain recipient access. Apply, change or remove standard password protection with the locally hosted qpdf worker. Prepare fixed field copies, compare copies, add and correct searchable text against the original scans, recover omitted words in confirmed ruled grids while keeping known words and coordinates, keep a filtered draft attached to the selected source word until intentional navigation, compress single or multiple PDFs and selectively clean hidden content locally. Review each batch result and save individual files or a ZIP. Copy-worker inspection forwards scoped metadata options to the registered inspector. Shared rewrites preserve the effective PDF version from the header and catalog, including the version required by transferred structure. Preserve the visible dropdown label on prepared and filled copies when a PDF export value uses a different spelling. Reuse the standard fonts, the bundled CJK font and Inter subsets inside the existing field appearance. Localize comparison controls, page numbers and diagnostics. Keep physical page comparison and divider direction left to right. Translate the fixed form copy launcher, field states, selection and result counts, page locations, comparison labels and download in all 30 interface languages. Follow the interface direction in the dialog and retain the authored field names and values. Use browser request feedback for the anchor download in Share PDF while retaining the native platform share action. When redaction marks are pending, identify the source work copy as still containing the marked content and link to the existing redacted-copy review. Escape dismisses open print help before leaving expanded reading. Return keyboard focus to the launcher when focus was inside the help. Provide Brazilian Portuguese PDF protection controls, password and permission messages, progress and verified copy labels. Rebuild a fixed dropdown widget from its visible option label while preserving valid sibling appearances and unselected fields. Rebuild selected list rows from verified native indexes and export values, preserve valid sibling appearances, and leave uncertain rows editable. Restore keyboard focus to the Fixed form copy launch button after its dialog closes from the Fill forms panel. Read a classic trailer within its referenced cross-reference section when appending a PDF revision. Keep the existing offset origin when an accepted PDF counts cross-references from its header after a short prefix. Validate the referenced cross-reference dictionary and object range before selecting an origin. Hold both decoded comparison pictures until the requested page or zoom is ready. Keep the source-specific labels and native file readiness aligned with the painted result. Capture the print opener before pending values are committed. Restore the original control or the remounted field when the user dismisses print help, and preserve a later intentional focus change. Allow only one protected reader destination save through its pending write. Keep existing alternate widget appearances when a working copy isolates an indexed list field. Localize native printing and the temporary print recovery controls in all 30 languages. Keep screen-only field values in the editable downloaded PDF while native printing follows widget flags.",
       "module": "pdf",
       "state": "implemented",
-      "requirements": ["Prevent a fixed-form copy when fixing a selected input would break a remaining, verified standard calculation. Identify its dependent result before generating the copy.", "Cancel edited PDF compression while its native source is preparing. Allow a retry before the old source reply arrives and preserve the active edit and undo."],
+      "requirements": [
+        "Prevent a fixed-form copy when fixing a selected input would break a remaining, verified standard calculation. Identify its dependent result before generating the copy.",
+        "Cancel edited PDF compression while its native source is preparing. Allow a retry before the old source reply arrives and preserve the active edit and undo."
+      ],
       "aliases": [
         "UniGB-UCS2-H",
         "uniform Chinese text advance",
@@ -3116,7 +3201,6 @@
         "src/pdf/PdfFileNotices.jsx",
         "src/pdf/delivery.css",
         "src/pdf/NativePrintDialog.jsx",
-        "src/pdf/CompressionDialog.jsx",
         "src/pdf/compression-target.js",
         "src/pdf/BatchCompressionEntry.jsx",
         "src/pdf/BatchCompressionDialog.jsx",
@@ -3184,7 +3268,17 @@
         "src/pdf/edit/free-text-appearance.js",
         "src/pdf/edit/form-resources-client.js",
         "src/pdf/edit/form-resources.worker.js",
-        "src/pdf/edit/form-protected-widget-appearance.js"
+        "src/pdf/edit/form-protected-widget-appearance.js",
+        "src/pdf/archive/archive-file.js",
+        "src/pdf/archive/archive.js",
+        "src/pdf/archive/fonts.js",
+        "src/pdf/archive/links.js",
+        "src/pdf/archive/srgb.js",
+        "src/pdf/archive/vector.js",
+        "src/pdf/pdf-repair.js",
+        "src/pdf/pdf-repair.worker.js",
+        "src/pdf/privacy-labels.js",
+        "src/pdf/privacy-text.js"
       ],
       "entrypoints": [
         "src/pdf/NativePrintDialog.jsx::NativePrintDialog",
@@ -3489,7 +3583,8 @@
         "src/pdf/PageImageExportDialog.jsx",
         "src/pdf/page-image-export.js",
         "src/pdf/page-image-density.js",
-        "src/pdf/page-image-export.css"
+        "src/pdf/page-image-export.css",
+        "src/pdf/grayscale-pdf.js"
       ],
       "entrypoints": [
         "src/pdf/PageImageExportEntry.jsx::PageImageExportEntry",
@@ -4912,7 +5007,8 @@
         "src/pdf/signature-verification.worker.js",
         "src/pdf/signature-ranges.js",
         "src/pdf/signature-cms.js",
-        "src/pdf/signed-edits.js"
+        "src/pdf/signed-edits.js",
+        "src/pdf/signature-report-content.js"
       ],
       "entrypoints": [
         "src/pdf/SignatureVerificationDialog.jsx::SignatureVerificationDialog",
@@ -5366,7 +5462,10 @@
         "src/pdf/photo-pagination.js",
         "src/pdf/edit/photo-processor.js",
         "src/pdf/GeneratedPdfPreview.jsx",
-        "src/pdf/generated-pdf-preview.css"
+        "src/pdf/generated-pdf-preview.css",
+        "src/pdf/tiff-input.js",
+        "src/pdf/tiff-pages.js",
+        "src/pdf/tiff-pages.worker.js"
       ],
       "entrypoints": [
         "src/pdf/edit/PhotoDialog.jsx::PhotoDialog",
@@ -5518,7 +5617,8 @@
         "src/spreadsheet/worksheet-data-bars.js",
         "src/spreadsheet/worksheet-icon-sets.js",
         "src/spreadsheet/worksheet-population-conditions.js",
-        "src/spreadsheet/diagnostics.js"
+        "src/spreadsheet/diagnostics.js",
+        "src/spreadsheet/legacy-encoding.js"
       ],
       "entrypoints": [
         "src/spreadsheet/ooxml.js::ExcelBook",
@@ -5575,7 +5675,9 @@
       "summary": "Decode unmarked Windows-1252 input after UTF-8 and GB18030 fail. Preserve explicit Unicode encodings and provide legacy samples from a bounded prefix. Match canonically equivalent Unicode strings in worksheet find and text filters while preserving the original cell text and case-insensitive comparison. Keep delimiter detection independent of the editing column limit and allow a bounded read-only preview with an exact original download. Report the cached value of a calculated array or data-table result in detailed worksheet reads while keeping formula text scoped to the requested cell. Preserve native XLSX data-copy row extent, including an explicit blank range or a sorted blank tail. Use a consistent native-number order in mixed worksheet columns, natural text ordering and a final blank group. Use the selected CSV header for typed XLSX range inference and export. Check the generated UTF-8 JSON size before opening a table copy and keep the separate download budget. Load the active sheet in a disposable worker. Own row windows, search, typed filters and sort, sparse edits, undo, paste, replacements and scoped data exports. Report the sheet index of an applied workbook undo or redo without changing the active sheet. Read untruncated physical ranges with displayed values, underlying decimals when different, and cell error states. Preview and commit a guarded single-cell change with the same typed validation. Carry failure identifiers across the worker boundary and translate them through the shared diagnostic used by the worksheet workspace and evidence calculation. Preserve the shape of imported and edited CSV including single columns with literal delimiters, and use the CSV fallback when no separator can be inferred. Quote literal delimiters in single-column clipboard TSV so the selected column pastes into one destination column. Keep the original byte order of BOM-marked UTF-16 CSV and TSV when making an edited same-format copy. Sample the first nonempty physical CSV line and keep preceding blank records in the workbook and windowed preview. Recognize an exact leading separator directive when a bounded lookahead confirms the first complete CSV data record uses that delimiter. Decode the original delimited file through a selected supported codec and enforce the existing input limit on the UTF-8 copy. Reserve explicit header names before allocating JSON and JSONL suffixes for blanks or duplicates. Use the first exported row for manually requested JSON names from a physical range or a view without a configured worksheet header. Match canonical and locale-decimal numbers in CSV and TSV filters without rewriting source cells. Deduplicate CSV and TSV clean export by the encoded row, preserving values with distinct visible formatting. When numeric sorting encounters distinct tokens that round to the same number, compare their exact values and preserve the source order of equal values. Give clear feedback for an empty PDF export selection or a cell exceeding the existing 160-character maximum. Keep the selected scope available for retry. Shorten a CSV or TSV table export name over the byte budget to one normalized source stem and its complete type suffix. Retain ordinary names and actual workbook sheet identification. Open the first workbook view’s saved active tab when it maps to a visible usable worksheet. Keep physical chart slots separate from worksheet indices. Reuse the suggested filename budget for exported delimited worksheets and retain the established table suffix fallback. Export zero records for a wholly empty worksheet or current view, while keeping the first grid cell editable and honoring an explicit A1 export. Apply an authored row or column style when an absent XLSX cell is first edited and preserve explicit cell styles. Preserve an explicit empty cached formula string stored in the native shared-string table in JSONL and XLSX data exports. Remove the transport byte-order mark once when reading CSV and TSV bytes, preserving a following literal U+FEFF in the first field. Include authored merge extents in editable XLSX dimensions so a range can end in a covered cell while direct edits stay protected. Recognize a likely delimited header from distinct text labels and consistently numeric or date-shaped data columns without coercing stored cell values. Sample up to 200 rows and 128 columns for display width. Use the delimited parser’s field length for CSV and TSV edits, pasted fields and replacements. Enforce the Excel cell length for XLSX edits and XLSX delivery. Clean XLSX data copies after selected CSV type conversion and preserve the distinction between genuine Excel dates and lookalike text. Keep distinct numeric calendar values and plain numbers with the same stored serial during cleanup. Keep original row order and the selected header.",
       "module": "spreadsheet",
       "state": "implemented",
-      "requirements": ["Use the grid’s visible physical row and column selection for Current view export. Keep Entire sheet, Cell range and original download available on their existing physical scopes."],
+      "requirements": [
+        "Use the grid’s visible physical row and column selection for Current view export. Keep Entire sheet, Cell range and original download available on their existing physical scopes."
+      ],
       "aliases": [
         "Excel editor",
         "large spreadsheet",
@@ -5621,7 +5723,8 @@
       "depends_on": [
         "spreadsheet.codec",
         "data.worker",
-        "shared.browser"
+        "shared.browser",
+        "spreadsheet.preview"
       ],
       "checks": [
         "browser.spreadsheet-capacity-handoff",
@@ -5675,7 +5778,8 @@
         "src/spreadsheet/sheet-preview.worker.js",
         "src/spreadsheet/biff-print-breaks.js",
         "src/spreadsheet/biff-workbook.js",
-        "src/spreadsheet/biff-worksheet-formatting.js"
+        "src/spreadsheet/biff-worksheet-formatting.js",
+        "src/spreadsheet/locale-client.js"
       ],
       "entrypoints": [
         "src/spreadsheet/sheet-preview.js::openSheetPreview",
@@ -5952,7 +6056,8 @@
         "workspace.assistant-connection",
         "spreadsheet.engine",
         "spreadsheet.grid",
-        "shared.browser"
+        "shared.browser",
+        "workspace.tasks"
       ],
       "checks": [
         "browser.tool-pages"
@@ -6181,13 +6286,11 @@
         "src/evidence/WebCaptureEntry.jsx::WebCaptureEntry",
         "src/evidence/WebCaptureEntry.jsx::WebAccessTime"
       ],
-      "tests": [
-      ],
+      "tests": [],
       "depends_on": [
         "shared.browser"
       ],
-      "checks": [
-      ],
+      "checks": [],
       "gaps": [
         "Local captures preserve their recorded access time and acquisition method. Remote retrieval through an authorized connector has a separate acceptance."
       ],
@@ -6445,7 +6548,8 @@
         "src/diagram/source-xml.js",
         "src/diagram/dxf-conventions.js",
         "src/diagram/dxf-export.js",
-        "src/diagram/dxf-writer.js"
+        "src/diagram/dxf-writer.js",
+        "src/diagram/mermaid-format.js"
       ],
       "entrypoints": [
         "src/diagram/model.js::captureDiagramBlock",
@@ -7142,7 +7246,9 @@
         "src/diagram/drawio.js",
         "src/diagram/xml.js",
         "src/diagram/worksheet-export.js",
-        "src/diagram/drawio-worksheet.js"
+        "src/diagram/drawio-worksheet.js",
+        "src/diagram/layout-progress.js",
+        "src/diagram/mermaid-structured.js"
       ],
       "entrypoints": [
         "src/diagram/Diagram.jsx::beginBlockPlacement",
@@ -7506,7 +7612,6 @@
         "泰米尔语"
       ],
       "files": [
-        "src/app/web-locales.js",
         "src/app/mail-limit-copy.js",
         "src/app/pdf-calculation-copy.js",
         "src/app/LanguagePicker.jsx",
@@ -7551,7 +7656,9 @@
       "tests": [
         "tests/browser/tool-pages.spec.js"
       ],
-      "depends_on": [],
+      "depends_on": [
+        "workspace.tasks"
+      ],
       "checks": [
         "browser.localized-public-entry",
         "browser.pdf-merge-review-localization",
@@ -7691,7 +7798,6 @@
         "terms/index.html",
         "src/app/public-information.css",
         "src/app/WorkspaceToolLinks.jsx",
-        "src/app/tool-pages.js",
         "src/app/tool-copy.js",
         "src/app/worksheet-intent.js",
         "src/app/web-locale-loader.js",
@@ -7729,7 +7835,18 @@
         "src/app/AccountHumanCheck.jsx",
         "src/app/workspaceAccount.js",
         "src/app/workspace-account.css",
-        "src/app/structured-diff-copy.js"
+        "src/app/structured-diff-copy.js",
+        "src/app/TemporaryCopies.jsx",
+        "src/app/guides/archive.js",
+        "src/app/guides/compression-locales.js",
+        "src/app/guides/office-formats.js",
+        "src/app/guides/office.js",
+        "src/app/guides/word-locales.js",
+        "src/app/guides/yaml.js",
+        "src/app/navigation-tools.js",
+        "src/app/office-pages.js",
+        "src/app/pdf-directory.js",
+        "src/app/search-help.js"
       ],
       "entrypoints": [
         "src/app/privacy-policy.js::privacyPolicyLabel",
@@ -7792,7 +7909,9 @@
         "shared.browser",
         "pdf.tool-finder",
         "pdf.delivery",
-        "spreadsheet.codec"
+        "spreadsheet.codec",
+        "workspace.tasks",
+        "engineering.ratings"
       ],
       "checks": [
         "browser.localized-public-entry",
@@ -7852,13 +7971,42 @@
       "module": "workspace",
       "state": "implemented",
       "requirements": [],
-      "aliases": ["image converter", "PNG to WebP", "WebP to JPEG", "JPEG to PNG", "图片格式转换", "透明背景"],
-      "files": ["src/app/ImageConverter.jsx", "src/app/image-conversion.js", "src/app/image-conversion.worker.js", "src/app/image-converter.css"],
-      "entrypoints": ["src/app/ImageConverter.jsx::ImageConverter", "src/app/image-conversion.js::inspectConversionSource", "src/app/image-conversion.js::convertImage"],
-      "tests": ["tests/image-conversion.test.mjs", "tests/browser/image-converter.spec.js"],
-      "depends_on": ["workspace.discovery", "pdf.image", "data.worker", "shared.browser"],
-      "checks": ["image-converter.core", "browser.image-converter"],
-      "gaps": ["The one-image limit is 16 MiB, 4096 pixels per side and 12.5 megapixels. Animated images and PNG or WebP with a non-default EXIF orientation require separate support. Actual phone memory peaks remain to be measured. Canvas exports re-encode pixels and remove source metadata."],
+      "aliases": [
+        "image converter",
+        "PNG to WebP",
+        "WebP to JPEG",
+        "JPEG to PNG",
+        "图片格式转换",
+        "透明背景"
+      ],
+      "files": [
+        "src/app/ImageConverter.jsx",
+        "src/app/image-conversion.js",
+        "src/app/image-conversion.worker.js",
+        "src/app/image-converter.css"
+      ],
+      "entrypoints": [
+        "src/app/ImageConverter.jsx::ImageConverter",
+        "src/app/image-conversion.js::inspectConversionSource",
+        "src/app/image-conversion.js::convertImage"
+      ],
+      "tests": [
+        "tests/image-conversion.test.mjs",
+        "tests/browser/image-converter.spec.js"
+      ],
+      "depends_on": [
+        "workspace.discovery",
+        "pdf.image",
+        "data.worker",
+        "shared.browser"
+      ],
+      "checks": [
+        "image-converter.core",
+        "browser.image-converter"
+      ],
+      "gaps": [
+        "The one-image limit is 16 MiB, 4096 pixels per side and 12.5 megapixels. Animated images and PNG or WebP with a non-default EXIF orientation require separate support. Actual phone memory peaks remain to be measured. Canvas exports re-encode pixels and remove source metadata."
+      ],
       "platforms": {}
     },
     {
@@ -7868,13 +8016,37 @@
       "module": "workspace",
       "state": "implemented",
       "requirements": [],
-      "aliases": ["magnet link", "magnet URI", "BitTorrent info hash", "web seed", "磁力链接解析"],
-      "files": ["src/app/MagnetParser.jsx", "src/app/magnet-link.js", "src/app/magnet-parser.css"],
-      "entrypoints": ["src/app/MagnetParser.jsx::MagnetParser", "src/app/magnet-link.js::parseMagnetLink"],
-      "tests": ["tests/magnet-link.test.mjs", "tests/browser/workspace-intake.spec.js"],
-      "depends_on": ["workspace.discovery", "shared.browser"],
-      "checks": ["magnet-link.core", "browser.workspace-intake"],
-      "gaps": ["HTTP source addresses are supplied by the input and their availability is unverified. Torrent payload transfer is outside this tool."],
+      "aliases": [
+        "magnet link",
+        "magnet URI",
+        "BitTorrent info hash",
+        "web seed",
+        "磁力链接解析"
+      ],
+      "files": [
+        "src/app/MagnetParser.jsx",
+        "src/app/magnet-link.js",
+        "src/app/magnet-parser.css"
+      ],
+      "entrypoints": [
+        "src/app/MagnetParser.jsx::MagnetParser",
+        "src/app/magnet-link.js::parseMagnetLink"
+      ],
+      "tests": [
+        "tests/magnet-link.test.mjs",
+        "tests/browser/workspace-intake.spec.js"
+      ],
+      "depends_on": [
+        "workspace.discovery",
+        "shared.browser"
+      ],
+      "checks": [
+        "magnet-link.core",
+        "browser.workspace-intake"
+      ],
+      "gaps": [
+        "HTTP source addresses are supplied by the input and their availability is unverified. Torrent payload transfer is outside this tool."
+      ],
       "platforms": {}
     },
     {
@@ -7923,7 +8095,25 @@
         "public/licenses/brotli-decoder-Apache-2.0.txt",
         "public/licenses/cfworker-json-schema.txt",
         "public/engines/pdf-edit/NotoSansCJKsc-Regular.otf",
-        "public/engines/pdf-edit/Noto-Sans-CJK-OFL.txt"
+        "public/engines/pdf-edit/Noto-Sans-CJK-OFL.txt",
+        "src/app/ArchiveConverter.jsx",
+        "src/app/Feedback.jsx",
+        "src/app/OfficeConverter.jsx",
+        "src/app/PdfConverter.jsx",
+        "src/app/PdfConverterShared.jsx",
+        "src/app/archive-converter.css",
+        "src/app/feedback-invitation.js",
+        "src/app/feedback.css",
+        "src/app/home-file-route.js",
+        "src/app/office-results.js",
+        "src/app/office/batch.js",
+        "src/app/office/convert-office.js",
+        "src/app/office/formats.js",
+        "src/app/office/office-fonts.js",
+        "src/app/office/office-input.js",
+        "src/app/office/runtime.js",
+        "src/app/office/slide-tags.js",
+        "src/app/pdf-converter.css"
       ],
       "entrypoints": [
         "src/app/App.jsx::App",
@@ -7947,7 +8137,48 @@
         "tests/browser/structured-reload-recovery.spec.js",
         "tests/browser/workspace-intake.spec.js",
         "tests/browser/pdf-page-order-discovery.spec.js",
-        "tests/browser/tool-pages.spec.js"
+        "tests/browser/tool-pages.spec.js",
+        "tests/browser/feedback.spec.js",
+        "tests/browser/home-file-route.spec.js",
+        "tests/browser/home-workbenches.spec.js",
+        "tests/browser/intent-entry.spec.js",
+        "tests/browser/magnet-parser.spec.js",
+        "tests/browser/not-found.spec.js",
+        "tests/browser/office-converter.spec.js",
+        "tests/browser/pdf-archive.spec.js",
+        "tests/browser/pdf-bookmark-transfer.spec.js",
+        "tests/browser/pdf-compression-readability.spec.js",
+        "tests/browser/pdf-copy-tools.spec.js",
+        "tests/browser/pdf-document-properties.spec.js",
+        "tests/browser/pdf-duplex-assembly.spec.js",
+        "tests/browser/pdf-existing-tables.spec.js",
+        "tests/browser/pdf-first-use-v3.spec.js",
+        "tests/browser/pdf-form-data.spec.js",
+        "tests/browser/pdf-form-detection.spec.js",
+        "tests/browser/pdf-form-number-design.spec.js",
+        "tests/browser/pdf-heading-bookmarks.spec.js",
+        "tests/browser/pdf-local-signing.spec.js",
+        "tests/browser/pdf-page-labels.spec.js",
+        "tests/browser/pdf-page-tables.spec.js",
+        "tests/browser/pdf-photo-pdf.spec.js",
+        "tests/browser/pdf-preflight.spec.js",
+        "tests/browser/pdf-print.spec.js",
+        "tests/browser/pdf-printed-bookmarks.spec.js",
+        "tests/browser/pdf-protection.spec.js",
+        "tests/browser/pdf-redaction.spec.js",
+        "tests/browser/pdf-review-deletion.spec.js",
+        "tests/browser/pdf-review-exchange.spec.js",
+        "tests/browser/pdf-review-proposals.spec.js",
+        "tests/browser/pdf-revision-continuous.spec.js",
+        "tests/browser/pdf-revision-ocr.spec.js",
+        "tests/browser/pdf-revision-report.spec.js",
+        "tests/browser/pdf-revision.spec.js",
+        "tests/browser/pdf-shapes-preview.spec.js",
+        "tests/browser/pdf-watermark.spec.js",
+        "tests/browser/pdf-worksheet-assembly.spec.js",
+        "tests/browser/search-discovery.spec.js",
+        "tests/browser/temporary-copies.spec.js",
+        "tests/browser/yaml-converter.spec.js"
       ],
       "depends_on": [
         "workspace.discovery",
@@ -7984,7 +8215,8 @@
         "browser.pdf-image-intake",
         "browser.workspace-intake",
         "browser.pdf-page-order-discovery",
-        "browser.pdf-search-intake"
+        "browser.pdf-search-intake",
+        "coverage.browser"
       ],
       "gaps": [
         "An actual browser confirmation requires user activation and depends on browser support for beforeunload. A force-closed mobile browser can discard its in-memory session."
@@ -7997,14 +8229,34 @@
       "summary": "Check page reachability from the public homepage through HTML links and identify canonical, fragment, language and noindex mismatches before publication.",
       "module": "engineering",
       "state": "implemented",
-      "requirements": ["Keep pilot and recovery utilities separate from indexable pages. Report destination aliases separately from broken links."],
-      "aliases": ["hreflang", "sitemap audit", "broken links", "站内链接"],
-      "files": ["tools/check-search-links.py"],
-      "entrypoints": ["tools/check-search-links.py::audit"],
-      "tests": ["tests/test_search_links.py"],
-      "depends_on": ["workspace.discovery", "workspace.localization"],
-      "checks": ["engineering.search-links"],
-      "gaps": ["Live status, script navigation, external URLs and actual indexing require separate checks."],
+      "requirements": [
+        "Keep pilot and recovery utilities separate from indexable pages. Report destination aliases separately from broken links."
+      ],
+      "aliases": [
+        "hreflang",
+        "sitemap audit",
+        "broken links",
+        "站内链接"
+      ],
+      "files": [
+        "tools/check-search-links.py"
+      ],
+      "entrypoints": [
+        "tools/check-search-links.py::audit"
+      ],
+      "tests": [
+        "tests/test_search_links.py"
+      ],
+      "depends_on": [
+        "workspace.discovery",
+        "workspace.localization"
+      ],
+      "checks": [
+        "engineering.search-links"
+      ],
+      "gaps": [
+        "Live status, script navigation, external URLs and actual indexing require separate checks."
+      ],
       "platforms": {}
     },
     {
@@ -8013,14 +8265,36 @@
       "summary": "Compare complete periods of exported organic search results at their observed dimensions. Resolve known language routes from the public catalog.",
       "module": "engineering",
       "state": "implemented",
-      "requirements": ["Preserve separate UI tables, missing observations and the original API dimension order."],
-      "aliases": ["Google Search Console", "Search Analytics", "GSC", "organic traffic", "CTR", "自然流量"],
-      "files": ["tools/search-performance.py"],
-      "entrypoints": ["tools/search-performance.py::compare"],
-      "tests": ["tests/test_search_performance.py"],
-      "depends_on": ["workspace.discovery", "workspace.localization"],
-      "checks": ["engineering.search-performance"],
-      "gaps": ["Field traffic, actual rankings and consented usage reports require separate observations."],
+      "requirements": [
+        "Preserve separate UI tables, missing observations and the original API dimension order."
+      ],
+      "aliases": [
+        "Google Search Console",
+        "Search Analytics",
+        "GSC",
+        "organic traffic",
+        "CTR",
+        "自然流量"
+      ],
+      "files": [
+        "tools/search-performance.py"
+      ],
+      "entrypoints": [
+        "tools/search-performance.py::compare"
+      ],
+      "tests": [
+        "tests/test_search_performance.py"
+      ],
+      "depends_on": [
+        "workspace.discovery",
+        "workspace.localization"
+      ],
+      "checks": [
+        "engineering.search-performance"
+      ],
+      "gaps": [
+        "Field traffic, actual rankings and consented usage reports require separate observations."
+      ],
       "platforms": {}
     },
     {
@@ -8093,7 +8367,9 @@
         "tools/build-latex-lessons.py",
         "tools/latex-learn.mjs",
         "tools/latex-starter.jsx",
-        "tools/not-found-page.mjs"
+        "tools/not-found-page.mjs",
+        "tools/office-bindings.mjs",
+        "tools/office-runtime.mjs"
       ],
       "entrypoints": [
         "tools/pdfjs-image-limit.mjs::reportPdfJsImageLimit",
@@ -8134,7 +8410,8 @@
         "browser.latex-package-catalog",
         "release.static",
         "release.cloudflare",
-        "release.fellowera-origins"
+        "release.fellowera-origins",
+        "coverage.release"
       ],
       "gaps": [],
       "platforms": {}
@@ -8582,7 +8859,8 @@
         "src/latex/figureMapping.js",
         "src/latex/compiledReferences.js",
         "src/latex/companionReferences.js",
-        "src/latex/externalReferenceProof.js"
+        "src/latex/externalReferenceProof.js",
+        "src/latex/compilerStorage.js"
       ],
       "entrypoints": [
         "src/latex/compiler.js::createCompiler",
@@ -9214,7 +9492,8 @@
         "latex.project",
         "latex.index-syntax",
         "workspace.localization",
-        "pdf.engine"
+        "pdf.engine",
+        "spreadsheet.preview"
       ],
       "checks": [
         "latex.core",
@@ -9406,7 +9685,9 @@
         "tests/latex/private-stage-maintenance-plan.node.mjs",
         "tests/latex/private-retirement-marker.node.mjs"
       ],
-      "depends_on": ["latex.project"],
+      "depends_on": [
+        "latex.project"
+      ],
       "checks": [
         "latex.cloud-snapshots"
       ],
@@ -9434,7 +9715,7 @@
         "Keep inline figures in the transaction's SQLite snapshot during synchronous MCP manuscript text reads. Recheck grant and file visibility on each call and never retain snapshot bytes between calls.",
         "Compare long draft strings in their exact V1 positions without writing temporary UTF-8 copies. Reuse a measured length only for identical text at the same metadata offset within that comparison. Preserve full deletion, binary and prior draft coverage.",
         "Build room sync replies from the joining peer’s state vector. Send only missing figure data and all applicable deletions, preserving native V1 bytes and frame limits.",
-        "Retire one exact pending closure after its grace period. Preserve other owners\u2019 projects and old authorship. Never give an earlier callback the new registration.",
+        "Retire one exact pending closure after its grace period. Preserve other owners’ projects and old authorship. Never give an earlier callback the new registration.",
         "Keep the saved source read-only during keyboard selection. Clear a stale quotation when switching files or rejecting a selection while retaining the unsent comment.",
         "Render review text, quotations and the composer according to the author’s language without changing the interface direction or the stored message.",
         "Keep guest comments bound to the active link session and saved source. Return only that guest’s own messages. Leave editing, team discussions and AI permissions with the existing account roles.",
@@ -9765,7 +10046,8 @@
         "scripts/latex-account-invitations.mjs",
         "scripts/latex-project-share.mjs",
         "scripts/latex-invitation-email.mjs",
-        "scripts/latex-postfix-invitation.mjs"
+        "scripts/latex-postfix-invitation.mjs",
+        "scripts/require-node.mjs"
       ],
       "entrypoints": [
         "scripts/latex-account-closure-finalize.mjs::finalizeAccountClosure",
@@ -9924,7 +10206,16 @@
         "tests/latex/mcp-version-history.node.mjs",
         "tests/latex/account-rooms.node.mjs",
         "tests/latex/account-room-recovery.node.mjs",
-        "tests/latex/account-room-idle.node.mjs"
+        "tests/latex/account-room-idle.node.mjs",
+        "tests/latex/compile-engine-advice.node.mjs",
+        "tests/latex/directmail.node.mjs",
+        "tests/latex/figure-media.node.mjs",
+        "tests/latex/language-compiler.node.mjs",
+        "tests/latex/mail-limit-copy.node.mjs",
+        "tests/latex/mail-quota.node.mjs",
+        "tests/latex/printed-text-revision.node.mjs",
+        "tests/latex/review-text.node.mjs",
+        "tests/latex/room-asset-conflict.node.mjs"
       ],
       "depends_on": [
         "shared.browser",
@@ -9938,7 +10229,8 @@
         "latex.account-service",
         "latex.automatic-compilation",
         "latex.account-onboarding",
-        "latex.auth-gate"
+        "latex.auth-gate",
+        "coverage.server"
       ],
       "gaps": [
         "Separately run Node 24 process verified with synthetic identities and loopback HTTP and WebSockets. Live Google verification, broader project administration and production rollout remain pending. The optional workbench preview opens saved copies and joins rooms with editor access. Capacity limits cover payloads and transport. Aggregate live storage remains part of hosting design. Loopback TLS with the official MCP SDK and temporary SQLite verifies bounded task pickup and configured OAuth discovery, consent, manuscript reads, renewal after a simulated day and restart, and revocation. Real hosted AI clients, CIMD or dynamic registration, and real human hosted collaboration remain pending."
@@ -9951,7 +10243,20 @@
       "module": "engineering",
       "state": "partial",
       "summary": "Verify cleared MCP project usage, project limits and comment creation grants after managed recovery. Compare ownership, membership, credentials and closure states to a separate local seal in explicitly enrolled rehearsals. Keep superseded archives offline and require an independently pinned complete capture to reconcile an interrupted original writer. Take a consistent online SQLite backup of committed account and review state. Compress and encrypt the database snapshot and authenticate its capture interval. Restore to a fresh private path after validating the archive and database. Stream one authenticated SQLite staging file at a time and use the destination filesystem size budget or narrower operator byte limits. Keep archives and logical receipts compatible across versions. Verify a downloaded archive in private temporary storage and emit its capture interval and fingerprint after authenticated unpacking and database checks. Optionally bind verification and restore to the original create receipt using the size and SHA-256 of the opened archive. Preserve project membership, source and committed review receipts while retiring prior browser sessions, pending sign-ins and MCP host grants. Clear optional application grants, selected task scopes, pending authorization requests, codes and access tokens on restore. Report archive and database fingerprints and the invalidated record counts. Preserve working records and verify their project and saved-head relationships on backup and restore. Require a valid saved head when a project retains source, with legacy release and rewind semantics preserved. Match the recorded byte count and SHA-256 of every retained snapshot and working draft before publishing. Recheck the selected project’s retained snapshot lengths and digests in both live observations when verifying a closed review archive. Compare indexed event identity with persisted review, closure and AI withdrawal receipts before reporting closed history. The explicit closed-history observation compares a short journal to an authenticated backup and rechecks saved source, live membership and journal state without creating writer eligibility. An explicit managed-writer operation can compress a verified closed journal in SQLite and return its ordinary shared quota in the same transaction. Verify compressed frames in encrypted backups and restore the exact earlier schema and receipts before a binary rollback. Recover each attachment from its own confirmed or working state. Preserve released checkpoint receipts while keeping their payloads unavailable. An isolated operator can verify every exact encrypted archive in a pinned restore catalog and inspect retained Yjs and working drafts for a private retirement candidate. Bind retained inline saved sources for a due project to the authenticated capture interval and fresh worklist identity. Recheck authenticated inline evidence inside the caller's transaction with exact database identity, current holds and actual retained source hashes. Verify full database coverage for a fenced disposable inline purge rehearsal. Read the exact archive-linked receipt after atomic project removal and owner quota settlement. Reopen a specifically mapped retained version from an isolated recovery bucket under the original owner after checking the independently restored database, the old object ledger and the copied object's full digest.",
-      "aliases": [ "backup scratch space and compression-dependent archive budget", "account disposition ledger", "pre-closure archive", "interrupted disposition reconciliation","LaTeX account backup", "managed retained private source ZIP", "full review journal archive proof", "managed writer recovery proof", "SQLite disaster recovery", "encrypted project restore", "sealed import backup coverage", "云项目备份与恢复"],
+      "aliases": [
+        "backup scratch space and compression-dependent archive budget",
+        "account disposition ledger",
+        "pre-closure archive",
+        "interrupted disposition reconciliation",
+        "LaTeX account backup",
+        "managed retained private source ZIP",
+        "full review journal archive proof",
+        "managed writer recovery proof",
+        "SQLite disaster recovery",
+        "encrypted project restore",
+        "sealed import backup coverage",
+        "云项目备份与恢复"
+      ],
       "files": [
         "scripts/latex-account-dispositions.mjs",
         "scripts/latex-account-writer-lease.mjs",
@@ -10013,9 +10318,15 @@
         "tests/latex/private-recovery-stage-credit.node.mjs",
         "tests/latex/private-retirement-restore-catalog.node.mjs"
       ],
-      "depends_on": ["latex.account-service"],
-      "checks": ["latex.account-backup"],
-      "gaps": ["An operator verified a synthetic encrypted archive round trip through private development R2. Dedicated production storage access, automatic scheduling and retention, and hosted recovery objectives still need validation."],
+      "depends_on": [
+        "latex.account-service"
+      ],
+      "checks": [
+        "latex.account-backup"
+      ],
+      "gaps": [
+        "An operator verified a synthetic encrypted archive round trip through private development R2. Dedicated production storage access, automatic scheduling and retention, and hosted recovery objectives still need validation."
+      ],
       "platforms": {}
     },
     {
@@ -10515,7 +10826,13 @@
         "src/latex/worksheetUpdateCopy.js",
         "src/latex/worksheet-update-copy.json",
         "src/latex/WorksheetColumnMapping.jsx",
-        "src/latex/lesson-slugs.js"
+        "src/latex/lesson-slugs.js",
+        "src/latex/AssistantReview.jsx",
+        "src/latex/BrowserStorage.jsx",
+        "src/latex/ReviewDeliveryMenu.jsx",
+        "src/latex/directoryTools.js",
+        "src/latex/importArchive.js",
+        "src/latex/importArchive.worker.js"
       ],
       "entrypoints": [
         "src/latex/ProblemReportDialog.jsx::ProblemReportDialog",
@@ -10662,7 +10979,29 @@
         "tests/latex.test.mjs",
         "tests/latex/source-review-marks.node.mjs",
         "tests/latex/language.spec.js",
-        "tests/browser/workspace-intake.spec.js"
+        "tests/browser/workspace-intake.spec.js",
+        "tests/latex/account-room-latency.spec.js",
+        "tests/latex/cloud-entry.spec.js",
+        "tests/latex/cold-busytex-retry.spec.js",
+        "tests/latex/collaboration.spec.js",
+        "tests/latex/compile-package-fix.spec.js",
+        "tests/latex/feedback.spec.js",
+        "tests/latex/figure-media.spec.js",
+        "tests/latex/learning-center.spec.js",
+        "tests/latex/lesson-launch.spec.js",
+        "tests/latex/localized-account-room-join.spec.js",
+        "tests/latex/localized-owner-storage.spec.js",
+        "tests/latex/native-bibliography-recovery.spec.js",
+        "tests/latex/package-recovery.spec.js",
+        "tests/latex/pdf-inline-proof.spec.js",
+        "tests/latex/pdf-prose-input.spec.js",
+        "tests/latex/preview-adaptive.spec.js",
+        "tests/latex/project-intake.spec.js",
+        "tests/latex/reviewed-source.spec.js",
+        "tests/latex/source-completion.spec.js",
+        "tests/latex/spelling-language.spec.js",
+        "tests/latex/table-coordinates.spec.js",
+        "tests/latex/tool-launch.spec.js"
       ],
       "depends_on": [
         "latex.project",
@@ -10730,7 +11069,8 @@
         "release.static",
         "browser.latex-language",
         "browser.workspace-intake",
-        "browser.latex-public"
+        "browser.latex-public",
+        "coverage.workbench"
       ],
       "gaps": [
         "A printed section location needs one verified title occurrence on its mapped source line. Unmapped text, ambiguous output and a replaced heading leave the source route available. A linked section undo requires its generated file to remain at its initial content.",
@@ -11000,7 +11340,9 @@
         "src/app/locales/fr.json",
         "src/app/locales/ar.json",
         "src/latex/reviewText.js",
-        "src/latex/roomTextConflict.js"
+        "src/latex/roomTextConflict.js",
+        "src/latex/TransferDetails.jsx",
+        "src/latex/roomPeerRecovery.js"
       ],
       "entrypoints": [
         "src/latex/accountPrivateAssets.js::stageAccountPrivateAssets",
@@ -11272,10 +11614,6 @@
         "public/latex/notices/texlive-2026/cite.doc.r77682.tar.xz",
         "public/licenses/GNU-LGPL-2.1.txt",
         "public/latex/THIRD-PARTY-MATHLIVE.txt",
-        "public/engines/latex/glyphtex-0.1.6-sync1/tectonic_wasm.wasm",
-        "public/engines/latex/glyphtex-0.1.6-sync1/source.patch",
-        "public/engines/latex/glyphtex-0.1.6-sync1/NOTICE.md",
-        "public/engines/latex/glyphtex-0.1.6-sync1/LICENSES.txt",
         "public/engines/latex/glyphtex-0.1.6-sync4/tectonic_wasm.wasm",
         "public/engines/latex/glyphtex-0.1.6-sync3/tectonic_wasm.wasm",
         "public/engines/latex/glyphtex-0.1.6-sync4/source.patch",
@@ -11302,15 +11640,7 @@
         "public/engines/latex/glyphtex-0.1.6-sync4/sources/simplekv-0.32.zip",
         "public/engines/latex/glyphtex-0.1.6-sync4/GUST-FONT-LICENSE.txt",
         "public/engines/latex/glyphtex-0.1.6-sync3/companion-references.tar.gz",
-        "tools/latex-index-packs.py",
-        "public/engines/latex/glyphtex-0.1.6-sync2/tectonic_wasm.wasm",
-        "public/engines/latex/glyphtex-0.1.6-sync2/source.patch",
-        "public/engines/latex/glyphtex-0.1.6-sync2/NOTICE.md",
-        "public/engines/latex/glyphtex-0.1.6-sync2/LICENSES.txt",
-        "public/engines/latex/glyphtex-0.1.6-sync2/index-basics.tar.gz",
-        "public/engines/latex/glyphtex-0.1.6-sync2/index-symbols.tar.gz",
-        "public/engines/latex/glyphtex-0.1.6-sync2/index-glossaries.tar.gz",
-        "public/engines/latex/glyphtex-0.1.6-sync2/companion-references.tar.gz"
+        "tools/latex-index-packs.py"
       ],
       "entrypoints": [
         "tools/latex-runtime.mjs::publishRuntime",
@@ -11410,6 +11740,57 @@
       "gaps": [
         "The standalone scripts use command-specific inputs and evidence."
       ],
+      "platforms": {}
+    },
+    {
+      "id": "workspace.tasks",
+      "module": "workspace",
+      "title": "Multilingual tool routes and task matching",
+      "summary": "Multilingual tool routes and task matching",
+      "state": "implemented",
+      "aliases": [],
+      "entrypoints": [],
+      "files": [
+        "src/app/tool-pages.js",
+        "src/app/web-locales.js",
+        "src/app/common-search-terms.js",
+        "src/app/converter-intent.js",
+        "src/app/projectAccessCopy.js",
+        "src/app/search-tasks.js"
+      ],
+      "depends_on": [
+        "shared.browser"
+      ],
+      "tests": [],
+      "checks": [
+        "coverage.unit"
+      ],
+      "gaps": [],
+      "requirements": [],
+      "platforms": {}
+    },
+    {
+      "id": "engineering.ratings",
+      "module": "engineering",
+      "title": "Anonymous feedback and aggregate rating policy",
+      "summary": "Anonymous feedback and aggregate rating policy",
+      "state": "implemented",
+      "aliases": [],
+      "entrypoints": [],
+      "files": [
+        "tools/feedback.mjs",
+        "tools/rating-display.mjs",
+        "tools/rating-policy.mjs"
+      ],
+      "depends_on": [
+        "shared.browser"
+      ],
+      "tests": [],
+      "checks": [
+        "coverage.unit"
+      ],
+      "gaps": [],
+      "requirements": [],
       "platforms": {}
     }
   ]

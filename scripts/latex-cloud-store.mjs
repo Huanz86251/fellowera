@@ -1,3 +1,4 @@
+import { sharedCapacity } from './latex-account-capacity.mjs';
 import { projectFiles } from '../src/latex/projectFiles.js';
 import { createHash, randomUUID } from 'node:crypto';
 import * as Y from 'yjs';
@@ -586,6 +587,7 @@ export function openLatexCloudStore(path, {
     const insertProject = db.prepare('INSERT INTO latex_projects (id, owner_id) VALUES (?, ?)');
     const insertMember = db.prepare('INSERT INTO latex_project_members (project_id, account_id, role) VALUES (?, ?, ?)');
     const creation = db.prepare('SELECT * FROM latex_project_creations WHERE owner_id = ? AND operation_id = ?');
+    const projectCapacity = sharedCapacity('Cloud projects', maxProjectsPerService);
     const createdByOwner = db.prepare('SELECT count(*) AS total FROM latex_project_creations WHERE owner_id = ?');
     const createdByService = db.prepare('SELECT count(*) AS total FROM latex_project_creations');
     const recordCreation = db.prepare(`INSERT INTO latex_project_creations
@@ -1788,9 +1790,10 @@ export function openLatexCloudStore(path, {
           if (!detached && detachedRecords.operationReserved(ownerId, operationId)) {
             reject('operation-conflict', 'A private project creation already reserved this operation.');
           }
-          if (createdByOwner.get(ownerId).total >= maxProjectsPerOwner ||
-              (maxProjectsPerService !== null && createdByService.get().total >= maxProjectsPerService)) {
-            reject('project-creation-limit', 'The limit for creating cloud projects has been reached.');
+          const owned = createdByOwner.get(ownerId).total;
+          if (owned >= maxProjectsPerOwner) reject('project-creation-owner-limit', 'This account has reached its project limit.');
+          if (!projectCapacity(createdByService.get().total, 1, owned === 0)) {
+            reject('project-creation-service-limit', 'Shared project capacity is limited. Try again later.');
           }
           const initialSource = buildSource ? buildSource() : source;
           const previousQuota = privateCreationTicket ? quotaBefore(ownerId) : null;

@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { memo, useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDownToLine, ArrowLeft, BookMarked, ChevronLeft, ChevronRight, Ellipsis, FileCode2, FileText, Info, ListTree, LocateFixed, MessageSquareText, PencilLine, Redo2, ScanText, Search, Settings2, Type, Undo2, X } from 'lucide-react';
@@ -997,7 +998,7 @@ export function Preview({ desktopToolbar, phone, paneVisible, result, readingPro
   const editingPage = layout.pages[inline?.page - 1];
   if (editingPage && !renderedPages.includes(editingPage)) renderedPages.push(editingPage);
 
-  const checkLabel = t('排版检查（' + (layoutIssues?.length || 0) + '）', 'Layout checks (' + (layoutIssues?.length || 0) + ')');
+  const checkLabel = t('排版检查（{count}）', 'Layout checks ({count})', { count: layoutIssues?.length || 0 });
   const openLayoutChecks = () => onLayoutChecks(focusLayoutChecks, focusStage, focusLayoutReview);
 
   function closeLayoutReview() {
@@ -1353,7 +1354,7 @@ export function Preview({ desktopToolbar, phone, paneVisible, result, readingPro
           {!busy && onCompile && <Button variant="primary" onClick={() => { focusStage(); onCompile(); }}>{t('预览 PDF', 'Preview PDF')}</Button>}
           <p>{busy ? stage : t('也可把图片或表格拖到这里。', 'Drop an image or spreadsheet here to insert it.')}</p>
         </div>}
-      {error && <div className="latex-stage-error" role="alert">{error}</div>}
+      {error && <div className="latex-stage-error" role="alert"><FailureMessage failure={error} /></div>}
       {drag && <div className="latex-drop-tip"><ArrowLeft size={17} />{t('松开以加入项目或插入素材', 'Drop to add files or insert an asset')}</div>}
     </div>
     <PdfSelectionTools stage={stageRef} read={selectedText} result={result} mapped={textActions}

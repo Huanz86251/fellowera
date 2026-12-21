@@ -1,0 +1,152 @@
+{
+  "en": {
+    "page": "Page not found",
+    "hint": "Check the address or choose a tool below.",
+    "featured": "Popular tools"
+  },
+  "zh": {
+    "page": "找不到页面",
+    "hint": "请检查网址，或选择下方的工具。",
+    "featured": "常用工具"
+  },
+  "zh-hant": {
+    "page": "找不到頁面",
+    "hint": "請檢查網址，或選擇下方的工具。",
+    "featured": "常用工具"
+  },
+  "fr": {
+    "page": "Page introuvable",
+    "hint": "Vérifiez l’adresse ou choisissez un outil ci-dessous.",
+    "featured": "Outils populaires"
+  },
+  "es-es": {
+    "page": "Página no encontrada",
+    "hint": "Comprueba la dirección o elige una herramienta de la lista.",
+    "featured": "Herramientas populares"
+  },
+  "es-ar": {
+    "page": "Página no encontrada",
+    "hint": "Revisá la dirección o elegí una de las herramientas de abajo.",
+    "featured": "Herramientas populares"
+  },
+  "pt-pt": {
+    "page": "Página não encontrada",
+    "hint": "Verifique o endereço ou escolha uma ferramenta abaixo.",
+    "featured": "Ferramentas populares"
+  },
+  "pt-br": {
+    "page": "Página não encontrada",
+    "hint": "Confira o endereço ou escolha uma ferramenta abaixo.",
+    "featured": "Ferramentas populares"
+  },
+  "vi": {
+    "page": "Không tìm thấy trang",
+    "hint": "Kiểm tra địa chỉ hoặc chọn một công cụ bên dưới.",
+    "featured": "Công cụ phổ biến"
+  },
+  "fil-ph": {
+    "page": "Hindi mahanap ang pahina",
+    "hint": "Tingnan kung tama ang address o pumili ng tool sa ibaba.",
+    "featured": "Mga sikat na tool"
+  },
+  "ms-my": {
+    "page": "Halaman tidak ditemukan",
+    "hint": "Semak alamat atau pilih alat di bawah.",
+    "featured": "Alat popular"
+  },
+  "ar": {
+    "page": "الصفحة غير موجودة",
+    "hint": "تحقق من العنوان أو اختر إحدى الأدوات أدناه.",
+    "featured": "الأدوات الشائعة"
+  },
+  "de": {
+    "page": "Seite nicht gefunden",
+    "hint": "Prüfen Sie die Adresse oder wählen Sie unten ein Werkzeug aus.",
+    "featured": "Beliebte Werkzeuge"
+  },
+  "it": {
+    "page": "Pagina non trovata",
+    "hint": "Controlla l’indirizzo o scegli uno strumento qui sotto.",
+    "featured": "Strumenti popolari"
+  },
+  "ja": {
+    "page": "ページが見つかりません",
+    "hint": "アドレスを確認するか、下のツールを選んでください。",
+    "featured": "よく使われるツール"
+  },
+  "ko": {
+    "page": "페이지를 찾을 수 없습니다",
+    "hint": "주소를 확인하거나 아래에서 도구를 선택하세요.",
+    "featured": "인기 도구"
+  },
+  "hi": {
+    "page": "पेज नहीं मिला",
+    "hint": "पता जाँचें या नीचे कोई टूल चुनें।",
+    "featured": "लोकप्रिय टूल"
+  },
+  "id": {
+    "page": "Halaman tidak ditemukan",
+    "hint": "Periksa alamat atau pilih alat di bawah ini.",
+    "featured": "Alat populer"
+  },
+  "ru": {
+    "page": "Страница не найдена",
+    "hint": "Проверьте адрес или выберите инструмент ниже.",
+    "featured": "Популярные инструменты"
+  },
+  "th": {
+    "page": "ไม่พบหน้าเว็บ",
+    "hint": "ตรวจสอบที่อยู่หรือเลือกเครื่องมือด้านล่าง",
+    "featured": "เครื่องมือยอดนิยม"
+  },
+  "tr": {
+    "page": "Sayfa bulunamadı",
+    "hint": "Adresi kontrol edin veya aşağıdan bir araç seçin.",
+    "featured": "Popüler araçlar"
+  },
+  "nl": {
+    "page": "Pagina niet gevonden",
+    "hint": "Controleer het adres of kies hieronder een hulpmiddel.",
+    "featured": "Populaire hulpmiddelen"
+  },
+  "pl": {
+    "page": "Nie znaleziono strony",
+    "hint": "Sprawdź adres lub wybierz narzędzie poniżej.",
+    "featured": "Popularne narzędzia"
+  },
+  "uk": {
+    "page": "Сторінку не знайдено",
+    "hint": "Перевірте адресу або виберіть інструмент нижче.",
+    "featured": "Популярні інструменти"
+  },
+  "bn": {
+    "page": "পৃষ্ঠা খুঁজে পাওয়া যায়নি",
+    "hint": "ঠিকানা পরীক্ষা করুন অথবা নিচের কোনো টুল বেছে নিন।",
+    "featured": "জনপ্রিয় টুল"
+  },
+  "fa": {
+    "page": "صفحه پیدا نشد",
+    "hint": "نشانی را بررسی کنید یا یکی از ابزارهای زیر را انتخاب کنید.",
+    "featured": "ابزارهای محبوب"
+  },
+  "ur": {
+    "page": "صفحہ نہیں ملا",
+    "hint": "پتا چیک کریں یا نیچے کوئی ٹول منتخب کریں۔",
+    "featured": "مقبول ٹولز"
+  },
+  "he": {
+    "page": "הדף לא נמצא",
+    "hint": "אפשר לבדוק את הכתובת או לבחור אחד מהכלים שלמטה.",
+    "featured": "כלים פופולריים"
+  },
+  "sw": {
+    "page": "Ukurasa haukupatikana",
+    "hint": "Angalia anwani au uchague zana hapa chini.",
+    "featured": "Zana maarufu"
+  },
+  "ta": {
+    "page": "பக்கம் கிடைக்கவில்லை",
+    "hint": "முகவரியைச் சரிபார்க்கவும் அல்லது கீழே ஒரு கருவியைத் தேர்ந்தெடுக்கவும்.",
+    "featured": "பிரபலமான கருவிகள்"
+  }
+}

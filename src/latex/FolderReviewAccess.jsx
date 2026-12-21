@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FolderOpen, FolderSync } from 'lucide-react';
 import { Button, Loader, useFocusRequest } from '../shared/ui.jsx';
@@ -141,7 +142,7 @@ export function FolderReviewError({ error }) {
     'The browser denied folder access. Restore read access or choose a folder for this check.');
   else if (error?.name === 'NotFoundError') issue = t('找不到已连接的目录或其中的文件。请核对磁盘上的位置后重试。',
     'A linked directory or file could not be found. Check its location on disk and try again.');
-  return issue ? <p role="alert" className="error-text">{issue}</p> : null;
+  return issue ? <p role="alert" className="error-text"><FailureMessage failure={issue} /></p> : null;
 }
 
 export function FolderReviewAccess({ state, chooseOnce, back, focus, requestFocus, comparisonError }) {
@@ -172,7 +173,7 @@ export function FolderReviewAccess({ state, chooseOnce, back, focus, requestFocu
         'Choose the project folder on disk to review changes for the current draft.')}</p>}
     {busy && <Loader>{t('正在读取项目目录…', 'Reading the project folder…')}</Loader>}
     <FolderReviewError error={error} />
-    {comparisonError && <p role="alert" className="error-text">{comparisonError}</p>}
+    {comparisonError && <p role="alert" className="error-text"><FailureMessage failure={comparisonError} /></p>}
     <div className="dialog-actions">
       {state.cancelDrop && <Button onClick={() => { state.cancelDrop(); requestFocus(); }}>{t('取消', 'Cancel')}</Button>}
       {back && <Button onClick={back} disabled={busy}>{t('返回对照', 'Back to comparison')}</Button>}

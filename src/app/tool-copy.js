@@ -1,4 +1,5 @@
-import { conciseSearchText, latexSearchView, searchTask } from './search-tasks.js';
+import { pdfDirectoryIndex } from './pdf-directory.js';
+import { conciseSearchText, latexSearchView, pdfShortcut, searchTask } from './search-tasks.js';
 import { converterIntent } from './converter-intent.js';
 import { siteBrand, publicSiteName as siteName } from '../shared/site-name.js';
 import { compressionTarget } from '../pdf/compression-target.js';
@@ -347,7 +348,7 @@ function pageImageIntent({ text, compact }) {
     .replace(/ (?:one file per page|pro seite datei)$/u, '').replace(/\b(?:one|separate|eigene|einzeln) /gu, '')
     .replace(/^(?:save|convert|turn|export|combine|merge|create|make) /u, '')
     .replace(/ (?:umwandeln|konvertieren|speichern|sichern|exportieren|machen|erstellen)$/u, '')
-    .replace(/\b(jpe?g|png|webp|avif)s? (?:images?|files?|bild|datei(?:en)?)\b/u, '$1');
+    .replace(/\b(jpe?g|png|webp|avif|tiff?)s? (?:images?|files?|bild|datei(?:en)?)\b/u, '$1');
   // Search normalization decomposes the Thai vowel in ทำ. Restore it
   // before checking Thai verbs and document directions.
   const thai = compact.replace(/\u0e4d\u0e32/gu, 'ำ').replace(/^(?:วิธี|อยากได้)/u, '')
@@ -359,9 +360,9 @@ function pageImageIntent({ text, compact }) {
     .replace(/^fur pdf (png|jpe?g)$/u, /\bseiten?\b/u.test(task) ? 'pdf to $1' : '$&')
     .replace(/^(png|jpe?g) for pdf$/u, /\bpages?\b/u.test(task) ? 'pdf to $1' : '$&')
     .replace(/^pdf (?:from|aus) (.+)$/u, '$1 to pdf');
-  if (/^(?:jpe?gs?|pngs?|webp|avif|images?|photos?|fotos?|pictures?) (?:to|into|as|in|als|zu) pdf$/u.test(direction) ||
-      /^(?:ทำ|แปลง|เปลี่ยน|รวม)?(?:ไฟล์|รูป)?(?:png|jpe?g|webp|avif|รูปหลายรูป|รูปถ่าย)เป็น(?:ไฟล์)?pdf$/u.test(thai) ||
-      /^(?:ทำ|สร้าง)(?:ไฟล์)?pdfจาก(?:รูปถ่าย|ภาพ|รูป|png|jpe?g|webp|avif)$/u.test(thai)) return 'jpg-to-pdf';
+  if (/^(?:jpe?gs?|pngs?|webp|avif|tiff?|images?|photos?|fotos?|pictures?) (?:to|into|as|in|als|zu) pdf$/u.test(direction) ||
+      /^(?:ทำ|แปลง|เปลี่ยน|รวม)?(?:ไฟล์|รูป)?(?:png|jpe?g|webp|avif|tiff?|รูปหลายรูป|รูปถ่าย)เป็น(?:ไฟล์)?pdf$/u.test(thai) ||
+      /^(?:ทำ|สร้าง)(?:ไฟล์)?pdfจาก(?:รูปถ่าย|ภาพ|รูป|png|jpe?g|webp|avif|tiff?)$/u.test(thai)) return 'jpg-to-pdf';
   const format = /^pdf (?:to|into|as|in|als|zu) (png|jpe?g)$/u.exec(direction) ??
     /^(?:แปลง|เปลี่ยน|บันทึก|เซฟ|แยก)?(?:ไฟล์|หน้า(?:(?:แรก|ที่\d+)ของ)?)?pdf(?:หน้าเดียว|ทุกหน้า)?เป็น(?:รูป|ภาพ|ไฟล์)?(png|jpe?g)$/u.exec(thai) ??
     /^(?:รูป|ภาพ)?(png|jpe?g)เต็มหน้าจาก(?:ไฟล์)?pdf$/u.exec(thai);
@@ -573,6 +574,7 @@ const fileEntries = new Map([
   ...['jsonl', 'ndjson', 'ldjson', 'jsonlines'].map(name => [name, 'jsonl-viewer']),
   ...['csv', 'tsv'].map(name => [name, 'csv-viewer']),
   ...['excel', 'xlsx', 'xlsm'].map(name => [name, 'excel-viewer']),
+  ['tif', 'jpg-to-pdf'], ['tiff', 'jpg-to-pdf'],
   ...['jpg', 'jpeg', 'png', 'webp'].map(name => [name, 'image-converter']),
   ...['svg', 'dxf', 'graphml', 'mermaid', 'mmd', 'graphmlz', 'drawio', 'vsdx', 'mm', 'xmind'].map(name => [name, 'diagram-editor']),
   ['docx', 'office-to-pdf'], ['pptx', 'office-to-pdf'], ['powerpoint', 'office-to-pdf'], ['office', 'office-to-pdf'],
@@ -601,9 +603,11 @@ function publicSearchIndex(copy) {
       aliases.get(query.text).add(id);
       if (id === 'compress-pdf') sizeNames.push({ text: query.text.normalize('NFC'), compact: query.compact });
     }
-    return { id, name, scoreName: toolNameScorer(names, id.replaceAll('-', ' '), { wordPrefixes: true }), exactOnly: page.exactSearch };
+    const titles = page.exactSearch && [...new Set([name, ...page.title])].map(title =>
+      new Set(prepareToolQuery(title, toolSearchStopWords).tokens));
+    return { id, name, scoreName: toolNameScorer(names, id.replaceAll('-', ' '), { wordPrefixes: true }), titles, exactOnly: page.exactSearch };
   });
-  const index = { aliases, pages, sizeNames };
+  const index = { aliases, pages, sizeNames, pdfEntry: pdfDirectoryIndex(copy) };
   searchIndexes.set(copy, index);
   return index;
 }
@@ -628,7 +632,7 @@ export function searchPublicToolPages(input, copy, workbenchName = copy.messages
     return { active: true, results: [], unsupported: requested };
   }
   const single = compressionAlias(query.text);
-  const { aliases, pages, sizeNames } = publicSearchIndex(copy);
+  const { aliases, pages, sizeNames, pdfEntry } = publicSearchIndex(copy);
   // Exact local aliases take precedence over an inferred task.
   const matches = new Set(aliases.get(query.text) ?? aliases.get(conciseSearchText(query.text)));
   if (fileEntry) matches.add(fileEntry);
@@ -640,6 +644,19 @@ export function searchPublicToolPages(input, copy, workbenchName = copy.messages
   }
   if (single !== query.text && sizeNames.some(term => term.text === single) ||
       /[圧縮]/u.test(query.compact) && sizeNames.some(term => term.compact === query.compact)) matches.add('compress-pdf');
+  if (!matches.size && !conversion && !limit) {
+    // Explicit internal labels outrank partial page-title hits (e.g.
+    // signature verification versus adding a visible signature).
+    const entry = pdfEntry(query);
+    if (entry?.action) return { active: true, fragment: '#tool=' + entry.action,
+      results: [{ id: entry.id, name: entry.name, score: 1 }] };
+    const choices = query.text === 'duplicate pages' ? ['copy-pages-within-one-pdf', 'remove-duplicate-pdf-pages'] :
+      /^(?:resize pdf|pdf resize)$/u.test(query.text) ? ['resize-pdf-pages', 'compress-pdf'] : null;
+    if (choices) return { active: true, choose: true,
+      results: choices.map(id => ({ id, name: copy.tools[id][0], score: 1 })) };
+    const shortcut = entry?.id ?? pdfShortcut(query);
+    if (shortcut) matches.add(shortcut);
+  }
   if (!matches.size && requested) matches.add(requested);
   // Keep both Word conversion and manuscript import for DOCX searches.
   // The generic Word-to-PDF workflow comes first unless LaTeX was requested.
@@ -658,6 +675,17 @@ export function searchPublicToolPages(input, copy, workbenchName = copy.messages
     const view = latexSearchView(query);
     results.unshift({ id: 'latex-workbench', name: workbenchName, score: 0, ...(view && { view }) });
     results.splice(8);
+  }
+  // Last chance for terse, out-of-order requests on exact-only pages. Match
+  // whole words from one title to avoid confusing e.g. "word" and "password".
+  // Explicit conversions and ambiguous duplication requests stay with the
+  // directional matcher above. A title fragment never triggers automatic entry.
+  if (!results.length && !conversion && !limit && query.tokens.length && query.tokens.length <= 5 &&
+      !/\b(?:to|into|from|duplicate)\b/u.test(query.text)) {
+    const alternatives = pages.filter(page => page.titles &&
+      page.titles.some(title => query.tokens.every(word => title.has(word))));
+    if (alternatives.length) return { active: true, choose: true,
+      results: alternatives.slice(0, 8).map(({ id, name }) => ({ id, name, score: 6 })) };
   }
   if (conversion && results.some(result => result.id === conversion.id)) {
     return { active: true, results, conversion };

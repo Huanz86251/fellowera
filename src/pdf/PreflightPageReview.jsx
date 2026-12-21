@@ -183,12 +183,12 @@ export function PreflightPageReview({ source, file, reader, target, total, close
       {tableModel ? tableModel.table.pages.length > 1 && <label className="preflight-image-zoom">{t('表格所在页', 'Page with this table')}
         <select value={page} onChange={(event) => tableModel.choosePage(Number(event.target.value))}>
           {tableModel.table.pages.map((numbered) => <option key={numbered} value={numbered}>
-            {t('第 ' + number(numbered) + ' 页', 'Page ' + number(numbered))}</option>)}
+            {t('第 {page} 页', 'Page {page}', { page: number(numbered) })}</option>)}
         </select>
       </label> : figures ? figurePages.length > 1 && <label className="preflight-image-zoom">{t('插图所在页', 'Page with figures')}
         <select value={page} onChange={(event) => setPage(Number(event.target.value))}>
           {figurePages.map((numbered) => <option key={numbered} value={numbered}>
-            {t('第 ' + number(numbered) + ' 页', 'Page ' + number(numbered))}</option>)}
+            {t('第 {page} 页', 'Page {page}', { page: number(numbered) })}</option>)}
         </select>
       </label> : !fields && pageCount > 1 && <Pagination offset={page - 1} size={1} total={pageCount}
         onChange={(offset) => reading ? orderPage(offset + 1) : setPage(offset + 1)} countLabel={t('页', 'pages')} />}
@@ -199,11 +199,11 @@ export function PreflightPageReview({ source, file, reader, target, total, close
     {display.error && <p role="alert" className="error-text">{t('无法读取此页。', 'This page could not be read.')}</p>}
     {(display.value || tableModel) && <div className="preflight-preview-grid">
       <figure className="preflight-page-image" ref={imageViewport}>
-        <figcaption>{cropped ? fields || tableModel ? (fields ? fieldDetail : cellDetail) + ' · ' + t('第 ' + number(page) + ' 页', 'Page ' + number(page)) :
-          t('插图特写 · 第 ' + number(page) + ' 页', 'Figure close-up · Page ' + number(page))
-          : t('源文件第 ' + number(page) + ' 页', 'Source page ' + number(page))}</figcaption>
+        <figcaption>{cropped ? fields || tableModel ? (fields ? fieldDetail : cellDetail) + ' · ' + t('第 {page} 页', 'Page {page}', { page: number(page) }) :
+          t('插图特写 · 第 {page} 页', 'Figure close-up · Page {page}', { page: number(page) })
+          : t('源文件第 {page} 页', 'Source page {page}', { page: number(page) })}</figcaption>
         {image && (describing ? <div className="figure-preview-frame" style={{ width: zoomLabel === detailZoom ? '100%' : zoomLabel + '%' }}>
-          <img src={image} onLoad={revealPlacement} alt={t('PDF 第 ' + number(page) + ' 页预览', 'PDF page ' + number(page) + ' preview')} />
+          <img src={image} onLoad={revealPlacement} alt={t('PDF 第 {page} 页预览', 'PDF page {page} preview', { page: number(page) })} />
           {position && <span ref={highlight} aria-hidden="true"
             className={fields || tableModel ? 'figure-location field-location' : reading ? 'figure-location reading-location' : 'figure-location'}
             style={positionStyle(position)} />}
@@ -211,7 +211,7 @@ export function PreflightPageReview({ source, file, reader, target, total, close
             const area = display.value.locations[row.slot];
             if (!area) return null;
             return <button key={row.slot} type="button" className="reading-order-pin" aria-pressed={row.slot === selectedRow?.slot}
-              aria-label={t('定位阅读项目 ' + number(index + 1), 'Locate reading item ' + number(index + 1))}
+              aria-label={t('定位阅读项目 {value}', 'Locate reading item {value}', { value: number(index + 1) })}
               style={{ left: Math.min(area.x * 100, 90) + '%', top: Math.min(area.y * 100, 90) + '%' }}
               onClick={() => chooseRow(row)}>{number(index + 1)}</button>;
           })}
@@ -223,7 +223,7 @@ export function PreflightPageReview({ source, file, reader, target, total, close
               aria-label={t('定位单元格', 'Locate cell') + ' · ' + tableCellAddress(cell, t)}
               style={positionStyle(area)} onClick={() => tableModel.choose(cell)} />;
           })}
-        </div> : <img src={image} style={{ width: zoom + '%' }} alt={t('PDF 第 ' + number(page) + ' 页预览', 'PDF page ' + number(page) + ' preview')} />)}
+        </div> : <img src={image} style={{ width: zoom + '%' }} alt={t('PDF 第 {page} 页预览', 'PDF page {page} preview', { page: number(page) })} />)}
         {closeUp.pending && <Loader>{fields || tableModel ? t('正在生成特写…', 'Preparing the close-up…') :
           t('正在放大插图…', 'Preparing the figure close-up…')}</Loader>}
         {display.value && !display.value.rendered?.blob && <p>{t('无法渲染此页。', 'This page could not be rendered.')}</p>}

@@ -1,7 +1,7 @@
 import { diagramObjectCapacity, maxDiagramObjects } from './model.js';
 
 export const maxMermaidText = 96 * 1024;
-export const mermaidFile = (name) => /\.(?:mmd|mermaid)$/i.test(name);
+export { mermaidFile } from './mermaid-format.js';
 const directions = new Set(['TB', 'TD', 'BT', 'LR', 'RL']);
 const otherDiagram = /^(?:sequenceDiagram|classDiagram(?:-v2)?|stateDiagram(?:-v2)?|erDiagram|gantt|pie|mindmap|journey|timeline|gitGraph|quadrantChart|sankey-beta|xychart(?:-beta)?|block(?:-beta)?|architecture-beta|packet(?:-beta)?|requirementDiagram|C4(?:Context|Container|Component|Dynamic|Deployment)|kanban|zenuml|radar-beta|treemap-beta)\b/i;
 const idPattern = /^[\p{L}\p{N}_][\p{L}\p{N}\p{M}_]*(?:[-:.][\p{L}\p{N}\p{M}_]+)*/u;
@@ -79,7 +79,8 @@ function mermaidKind({ lines, base, fenced }) {
   const line = base + index;
   if (name) {
     const kind = /^classDiagram/i.test(name) ? 'class' : /^stateDiagram/i.test(name) ? 'state' :
-      /^erDiagram/i.test(name) ? 'er' : /^sequenceDiagram/i.test(name) ? 'sequence' : 'unsupported';
+      /^erDiagram/i.test(name) ? 'er' : /^sequenceDiagram/i.test(name) ? 'sequence' :
+      /^(?:mindmap|timeline|gantt)$/i.test(name) ? name.toLowerCase() : 'unsupported';
     return { kind, name, line };
   }
   if (fenced || /^flowchart\b/i.test(opening) || /^graph(?:$|[ \t]+(?:TB|TD|BT|LR|RL)\b|[ \t]*;)/i.test(opening)) {

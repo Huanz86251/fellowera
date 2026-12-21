@@ -3,6 +3,7 @@ import { StructuredIssue } from './diagnostics.js';
 
 export const limits = Object.freeze({
   jsonBytes: 48 * 1024 * 1024,
+  jsonDepth: 1024,
   arrayItemSourceBytes: 16 * 1024 * 1024,
   lineBytes: 8 * 1024 * 1024,
   linePreviewBytes: 64 * 1024,
@@ -20,11 +21,32 @@ const shortJsonEscapes = '"\\\b\t\n\f\r';
 const editPrettyLines = 4_000;
 export const byteLength = (text) => encoder.encode(text).length;
 
+function depthLimit() {
+  return new StructuredIssue('json-depth', 'This JSON exceeds the supported nesting depth.', { limit: limits.jsonDepth });
+}
+
+// Bound the recursive lossless parser before reaching the browser stack.
+// Brackets and escaped quotes inside strings are ordinary data.
+function checkDepth(text) {
+  if (text.length <= limits.jsonDepth) return;
+  let depth = 0;
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted && c === '\\') i++;
+    else if (c === '"') quoted = !quoted;
+    else if (!quoted && (c === '[' || c === '{')) {
+      if (++depth > limits.jsonDepth) throw depthLimit();
+    } else if (!quoted && (c === ']' || c === '}') && --depth < 0) return;
+  }
+}
+
 export function parseJson(text, onDuplicateKey) {
+  checkDepth(text);
   try {
     return parse(text.replace(/^\uFEFF/, ''), undefined, typeof onDuplicateKey === 'function' ? { onDuplicateKey } : undefined);
   } catch (error) {
-    if (error instanceof RangeError) throw new Error('This JSON is nested too deeply for the parser.');
+    if (error instanceof RangeError) throw depthLimit();
     throw error;
   }
 }
@@ -78,7 +100,10 @@ export function jsonSyntaxLocation(text, error) {
 
 export function parseDraftJson(text) {
   try { return parseJson(text); }
-  catch (error) { throw new StructuredIssue('draft-json', error.message); }
+  catch (error) {
+    if (error.issue === 'json-depth') throw error;
+    throw new StructuredIssue('draft-json', error.message);
+  }
 }
 
 export const formatJson = (value, indent) => stringify(value, null, indent);

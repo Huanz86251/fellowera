@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, Check, Copy, FileText } from 'lucide-react';
 import { copyText, downloadBlob } from '../shared/io.js';
@@ -183,7 +184,7 @@ export function PreparedTrialDialog({ attempt, stale, busy, back, retry, apply, 
           {stale && <p className="latex-help" role="status">
             {staleNotice}
           </p>}
-          {error && <p className="error-text" role="alert">{error}</p>}
+          {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
         </div>
       </div>
       <div className="dialog-actions">

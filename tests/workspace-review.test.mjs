@@ -637,3 +637,18 @@ async function verifyStdioReview(t, client) {
 
 test('discovers the shared MCP tools with Claude Code and cancels a browser call', (t) => verifyStdioReview(t, 'claude-code'));
 test('discovers the shared MCP tools with Gemini CLI and cancels a browser call', (t) => verifyStdioReview(t, 'gemini-cli'));
+
+test('queries the browser loopback permission without asking for broader network access', async () => {
+  const { localReviewPermission } = await import('../src/app/assistant-connection.js');
+  const calls = [];
+  const permission = await localReviewPermission({ query: async ({ name }) => {
+    calls.push(name);
+    if (name === 'loopback-network') throw new TypeError();
+    return { state: 'denied' };
+  } });
+  assert.equal(permission.state, 'denied');
+  assert.deepEqual(calls, ['loopback-network', 'local-network-access']);
+  assert.equal((await localReviewPermission({ query: async () => ({ state: 'granted' }) })).state, 'granted');
+  assert.equal(await localReviewPermission({}), undefined);
+  assert.equal(await localReviewPermission({ query: async () => { throw new TypeError(); } }), undefined);
+});

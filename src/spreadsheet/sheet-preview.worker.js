@@ -9,7 +9,7 @@ self.onmessage = ({ data: { id, action, payload } }) => {
     try {
       let value;
       if (action === 'open') {
-        workbook = await openSheetPreview(payload.file);
+        workbook = await openSheetPreview(payload.file, payload.languages);
         value = workbook.sheets.map(({ name, hidden }) => ({ name, hidden }));
       } else if (action === 'window' && workbook?.sheets[payload.index]) {
         const { row, column, rows, columns, fullText = false, includePrintLayout = false } = payload;

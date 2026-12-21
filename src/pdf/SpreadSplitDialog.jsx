@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, BookOpen, ScanLine, Scissors } from 'lucide-react';
 import { createWorkerClient } from '../data/client.js';
@@ -57,7 +58,7 @@ export function SpreadSplitDialog(props) {
 function SpreadSource({ retry, ...props }) {
   const { t } = useLanguage();
   const scan = usePdfCopySource({ ...props, createWorker, inspectOnly: true, onReady: () => {} });
-  if (scan.error) return <><p role="alert" className="error-text">{scan.error}</p><Button onClick={retry}>{t('重试打开', 'Retry opening')}</Button></>;
+  if (scan.error) return <><p role="alert" className="error-text"><FailureMessage failure={scan.error} /></p><Button onClick={retry}>{t('重试打开', 'Retry opening')}</Button></>;
   if (!scan.scan) return <Loader>{t('正在检查跨页…', 'Checking source pages…')}</Loader>;
   if (scan.scan.status !== 'ready') return <p role="status">{statusText(scan.scan.status, t)}</p>;
   return <SpreadWorkspace {...props} input={scan.original} pages={scan.scan.pages} signal={scan.request.current.signal} />;
@@ -298,7 +299,7 @@ function SpreadWorkspace({ input, pages, page, filename, source, reader, signal,
             <span>{row.split ? t('拖动切线或用滑块微调', 'Drag the line or adjust the slider') : t('保持单页', 'Kept as one page')}</span></div>
           {issue && <p role="status" className="spread-issue">{keepReason(issue, t)}</p>}
           {locked && <p role="status">{t('此 PDF 的权限限制了页面提取。', 'Page extraction is restricted in this PDF.')}</p>}
-          {sourceError && <><p role="alert" className="error-text">{sourceError}</p>
+          {sourceError && <><p role="alert" className="error-text"><FailureMessage failure={sourceError} /></p>
             <Button onClick={() => setAttempt(attempt + 1)}>{t('重试预览', 'Retry preview')}</Button></>}
           {!sourceError && !locked && issue !== 'geometry' && <SpreadCutPreview opened={opened} row={row} dimensions={pages[active - 1]} axis={axis}
             reverse={reverse} signal={signal} disabled={editingLocked} change={changeCut} progress={opened ? null : sourceProgress} />}

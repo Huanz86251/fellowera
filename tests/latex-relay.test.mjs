@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -17,6 +17,22 @@ const saved = {
   source: 'Saved manuscript with a revised measurement of 11.65%.\n',
   comment: 'Check the measurement before delivery.',
 };
+
+const origin = 'https://relay.test';
+class RelaySocket extends WebSocket {
+  constructor(url, protocols) { super(url, protocols, { origin }); }
+}
+
+test('the development relay requires an explicit browser origin before opening storage', () => {
+  for (const value of ['', '*', 'https://relay.test/some/path', origin + ',null']) {
+    const result = spawnSync(process.execPath, ['scripts/latex-relay.mjs'], {
+      cwd: new URL('../', import.meta.url), encoding: 'utf8', timeout: 5000,
+      env: { ...process.env, STRATA_LATEX_ORIGIN: value, STRATA_LATEX_RELAY_PORT: '0' },
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Set STRATA_LATEX_ORIGIN/u);
+  }
+});
 
 async function openStoredRelay(t) {
   const folder = await mkdtemp(join(tmpdir(), 'strata-relay-'));
@@ -55,7 +71,7 @@ async function openStoredRelay(t) {
     await import('./scripts/latex-relay.mjs');
   `], {
     cwd: new URL('../', import.meta.url),
-    env: { ...process.env, YPERSISTENCE: folder, STRATA_LATEX_RELAY_HOST: '127.0.0.1', STRATA_LATEX_RELAY_PORT: '0', STRATA_LATEX_ORIGIN: '' },
+    env: { ...process.env, YPERSISTENCE: folder, STRATA_LATEX_RELAY_HOST: '127.0.0.1', STRATA_LATEX_RELAY_PORT: '0', STRATA_LATEX_ORIGIN: origin },
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'], windowsHide: true,
   });
   let diagnostics = '';
@@ -78,7 +94,7 @@ async function openStoredRelay(t) {
 function firstRoomSync(t, endpoint) {
   const received = new Y.Doc();
   const client = new WebsocketProvider(endpoint, room, received, {
-    WebSocketPolyfill: WebSocket, disableBc: true, connect: false,
+    WebSocketPolyfill: RelaySocket, disableBc: true, connect: false,
   });
   t.after(() => {
     client.destroy();
@@ -106,7 +122,7 @@ test('the first sync includes the saved room after a cold relay start', { timeou
 test('retries the same saved room after a relay storage read fails', { timeout: 10_000 }, async (t) => {
   const relay = await openStoredRelay(t);
   const reading = relay.waitForRead();
-  const socket = new WebSocket(relay.endpoint + '/' + room);
+  const socket = new RelaySocket(relay.endpoint + '/' + room);
   const failed = once(socket, 'error', { signal: t.signal });
   t.after(() => socket.terminate());
   await reading;

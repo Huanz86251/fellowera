@@ -1,0 +1,182 @@
+{
+  "en": {
+    "unchanged": "No size reduction",
+    "imageFree": "Image settings cannot shrink text, vector graphics or fonts.",
+    "streams": "Losslessly packed streams",
+    "shared": "Shared identical resources"
+  },
+  "zh": {
+    "unchanged": "未能缩小",
+    "imageFree": "图像设置无法缩小文字、矢量图或字体。",
+    "streams": "无损压缩的数据流",
+    "shared": "合并的相同资源"
+  },
+  "zh-hant": {
+    "unchanged": "未能縮小",
+    "imageFree": "影像設定無法縮小文字、向量圖或字型。",
+    "streams": "無損壓縮的資料流",
+    "shared": "合併的相同資源"
+  },
+  "fr": {
+    "unchanged": "Taille inchangée",
+    "imageFree": "Les réglages d’image ne réduisent ni le texte, ni les tracés, ni les polices.",
+    "streams": "Flux compressés sans perte",
+    "shared": "Ressources identiques mutualisées"
+  },
+  "es-es": {
+    "unchanged": "Sin reducción",
+    "imageFree": "Los ajustes de imagen no reducen el texto, los gráficos vectoriales ni las fuentes.",
+    "streams": "Flujos comprimidos sin pérdida",
+    "shared": "Recursos idénticos compartidos"
+  },
+  "es-ar": {
+    "unchanged": "Sin reducción",
+    "imageFree": "Los ajustes de imagen no reducen el texto, los gráficos vectoriales ni las fuentes.",
+    "streams": "Flujos comprimidos sin pérdida",
+    "shared": "Recursos idénticos compartidos"
+  },
+  "pt-pt": {
+    "unchanged": "Sem redução",
+    "imageFree": "As definições de imagem não reduzem texto, gráficos vetoriais nem tipos de letra.",
+    "streams": "Fluxos comprimidos sem perdas",
+    "shared": "Recursos idênticos partilhados"
+  },
+  "pt-br": {
+    "unchanged": "Sem redução",
+    "imageFree": "Os ajustes de imagem não reduzem textos, gráficos vetoriais ou fontes.",
+    "streams": "Fluxos compactados sem perdas",
+    "shared": "Recursos idênticos compartilhados"
+  },
+  "vi": {
+    "unchanged": "Không giảm dung lượng",
+    "imageFree": "Cài đặt ảnh không thể giảm dung lượng văn bản, đồ họa vector hoặc phông chữ.",
+    "streams": "Luồng nén không mất dữ liệu",
+    "shared": "Tài nguyên giống nhau dùng chung"
+  },
+  "fil-ph": {
+    "unchanged": "Hindi lumiit",
+    "imageFree": "Hindi mapapaliit ng mga setting ng larawan ang teksto, vector graphics o font.",
+    "streams": "Mga stream na na-compress nang walang nawala",
+    "shared": "Magkakaparehong resource na pinagsama"
+  },
+  "ms-my": {
+    "unchanged": "Saiz tidak berkurang",
+    "imageFree": "Tetapan imej tidak mengecilkan teks, grafik vektor atau fon.",
+    "streams": "Aliran dimampatkan tanpa kehilangan data",
+    "shared": "Sumber serupa yang dikongsi"
+  },
+  "ar": {
+    "unchanged": "لم يتقلص الحجم",
+    "imageFree": "لا تُقلّل إعدادات الصور حجم النصوص أو الرسومات المتجهية أو الخطوط.",
+    "streams": "تدفقات مضغوطة بلا فقد",
+    "shared": "موارد متطابقة مشتركة"
+  },
+  "de": {
+    "unchanged": "Keine Verkleinerung",
+    "imageFree": "Bildeinstellungen verkleinern weder Text noch Vektorgrafiken oder Schriften.",
+    "streams": "Verlustfrei komprimierte Datenströme",
+    "shared": "Zusammengefasste identische Ressourcen"
+  },
+  "it": {
+    "unchanged": "Dimensioni invariate",
+    "imageFree": "Le impostazioni delle immagini non riducono testo, grafica vettoriale o caratteri.",
+    "streams": "Flussi compressi senza perdita",
+    "shared": "Risorse identiche condivise"
+  },
+  "ja": {
+    "unchanged": "サイズは変わりません",
+    "imageFree": "画像設定では文字、ベクター図形、フォントを圧縮できません。",
+    "streams": "可逆圧縮したストリーム",
+    "shared": "共有化した同一リソース"
+  },
+  "ko": {
+    "unchanged": "크기 변화 없음",
+    "imageFree": "이미지 설정으로는 텍스트, 벡터 그래픽 또는 글꼴의 크기를 줄일 수 없습니다.",
+    "streams": "무손실 압축 스트림",
+    "shared": "공유된 동일 리소스"
+  },
+  "hi": {
+    "unchanged": "आकार नहीं घटा",
+    "imageFree": "इमेज सेटिंग से टेक्स्ट, वेक्टर ग्राफ़िक्स या फ़ॉन्ट का आकार कम नहीं होता।",
+    "streams": "बिना हानि के कंप्रेस की गई स्ट्रीम",
+    "shared": "साझा किए गए समान संसाधन"
+  },
+  "id": {
+    "unchanged": "Ukuran tidak berkurang",
+    "imageFree": "Pengaturan gambar tidak memperkecil teks, grafik vektor, atau fon.",
+    "streams": "Aliran terkompresi tanpa kehilangan data",
+    "shared": "Sumber daya identik yang digunakan bersama"
+  },
+  "ru": {
+    "unchanged": "Размер не уменьшился",
+    "imageFree": "Настройки изображений не уменьшают размер текста, векторной графики и шрифтов.",
+    "streams": "Потоки, сжатые без потерь",
+    "shared": "Объединено одинаковых ресурсов"
+  },
+  "th": {
+    "unchanged": "ขนาดไม่ลดลง",
+    "imageFree": "การตั้งค่าภาพไม่ลดขนาดข้อความ กราฟิกเวกเตอร์ หรือแบบอักษร",
+    "streams": "สตรีมที่บีบอัดโดยไม่เสียข้อมูล",
+    "shared": "ทรัพยากรที่เหมือนกันและใช้ร่วมกัน"
+  },
+  "tr": {
+    "unchanged": "Boyut küçülmedi",
+    "imageFree": "Görüntü ayarları metni, vektör grafikleri veya yazı tiplerini küçültmez.",
+    "streams": "Kayıpsız sıkıştırılan akışlar",
+    "shared": "Paylaşılan özdeş kaynaklar"
+  },
+  "nl": {
+    "unchanged": "Geen verkleining",
+    "imageFree": "Afbeeldingsinstellingen verkleinen geen tekst, vectorafbeeldingen of lettertypen.",
+    "streams": "Gegevensstromen zonder verlies gecomprimeerd",
+    "shared": "Gedeelde identieke bronnen"
+  },
+  "pl": {
+    "unchanged": "Rozmiar bez zmian",
+    "imageFree": "Ustawienia obrazu nie zmniejszą tekstu, grafiki wektorowej ani czcionek.",
+    "streams": "Strumienie skompresowane bezstratnie",
+    "shared": "Współdzielone identyczne zasoby"
+  },
+  "uk": {
+    "unchanged": "Розмір не зменшився",
+    "imageFree": "Параметри зображень не зменшують текст, векторну графіку чи шрифти.",
+    "streams": "Потоки, стиснуті без втрат",
+    "shared": "Об’єднані однакові ресурси"
+  },
+  "bn": {
+    "unchanged": "আকার কমেনি",
+    "imageFree": "ছবির সেটিং দিয়ে লেখা, ভেক্টর গ্রাফিক্স বা ফন্ট ছোট করা যায় না।",
+    "streams": "তথ্য না হারিয়ে সংকুচিত স্ট্রিম",
+    "shared": "একত্র করা অভিন্ন রিসোর্স"
+  },
+  "fa": {
+    "unchanged": "حجم کم نشد",
+    "imageFree": "تنظیمات تصویر حجم متن، طرح‌های برداری یا قلم‌ها را کم نمی‌کند.",
+    "streams": "جریان‌های فشرده بدون افت",
+    "shared": "منابع یکسان مشترک"
+  },
+  "ur": {
+    "unchanged": "حجم کم نہیں ہوا",
+    "imageFree": "تصویر کی ترتیبات سے متن، ویکٹر گرافکس یا فونٹ کا حجم کم نہیں ہوتا۔",
+    "streams": "بغیر نقصان کے کمپریس شدہ اسٹریم",
+    "shared": "مشترکہ یکساں وسائل"
+  },
+  "he": {
+    "unchanged": "הגודל לא השתנה",
+    "imageFree": "הגדרות תמונה לא מקטינות טקסט, גרפיקה וקטורית או גופנים.",
+    "streams": "זרמי נתונים שנדחסו ללא אובדן",
+    "shared": "משאבים זהים משותפים"
+  },
+  "sw": {
+    "unchanged": "Ukubwa haukupungua",
+    "imageFree": "Mipangilio ya picha haiwezi kupunguza maandishi, michoro ya vekta au fonti.",
+    "streams": "Mitiririko iliyobanwa bila kupoteza data",
+    "shared": "Rasilimali zinazofanana zinazoshirikiwa"
+  },
+  "ta": {
+    "unchanged": "அளவு குறையவில்லை",
+    "imageFree": "பட அமைப்புகளால் உரை, திசையன் படங்கள் அல்லது எழுத்துருக்களைச் சுருக்க முடியாது.",
+    "streams": "இழப்பின்றிச் சுருக்கிய தரவோடைகள்",
+    "shared": "பகிரப்பட்ட ஒரே மாதிரியான வளங்கள்"
+  }
+}

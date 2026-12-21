@@ -1173,3 +1173,71 @@ test('rescues unsaved Chinese text offline without fetching a shared font', asyn
   await page.reload();
   await expect(source(page)).toContainText('离线样方记录');
 });
+
+test('filters local drafts, deletes only confirmed rows and keeps another draft open after deleting the current one', async ({ page, baseURL }) => {
+  const list = page.getByRole('dialog', { name: 'LaTeX projects', exact: true });
+  const button = (root, name) => root.getByRole('button', { name, exact: true });
+  const row = title => list.locator('.latex-project-list > div').filter({ has: button(page, title) });
+  await page.goto(entry(baseURL));
+  for (const title of ['Keep this draft', 'Study A', 'Study B']) {
+    await importTex(page, title);
+    await expect(source(page)).toContainText(title);
+    await expect(saveState(page)).toHaveAttribute('data-save-state', 'saved');
+    const skip = page.locator('.latex-editor-tour-skip');
+    if (await skip.isVisible()) await skip.click();
+  }
+  await button(page, 'Open project list').click();
+  await expect(button(list, 'Study B')).toHaveAttribute('aria-current', 'true');
+  await expect(button(list, 'Study A')).toContainText('≈');
+  await list.getByRole('searchbox').fill('study');
+  await expect(list.locator('.latex-project-row')).toHaveCount(2);
+  await list.getByRole('combobox').selectOption('name');
+  await expect(list.locator('.latex-project-row').first()).toHaveAccessibleName('Study A');
+  for (const name of ['Study A', 'Study B']) await row(name).getByRole('checkbox').check();
+  await button(list, 'Delete selected (2)').click();
+  await expect(list.locator('.latex-delete-project')).toContainText('Study A');
+  await button(list, 'Cancel').click();
+  await expect(list.locator('.latex-project-row')).toHaveCount(2);
+  await button(list, 'Delete selected (2)').click();
+  await button(list, 'Delete selected').click();
+  await expect(source(page)).toContainText('Keep this draft');
+  await button(page, 'Open project list').click();
+  await expect(list.locator('.latex-project-row')).toHaveCount(1);
+  await expect(button(list, 'Keep this draft')).toHaveAttribute('aria-current', 'true');
+  await page.reload();
+  await expect(source(page)).toContainText('Keep this draft');
+});
+
+test('clears replaceable compiler assets while retaining projects and unrelated browser data', async ({ page, baseURL }) => {
+  await page.goto(entry(baseURL));
+  const title = 'Retained after removing compiler files';
+  await importTex(page, title);
+  await expect(source(page)).toContainText(title);
+  await expect(saveState(page)).toHaveAttribute('data-save-state', 'saved');
+  const skip = page.locator('.latex-editor-tour-skip');
+  if (await skip.isVisible()) await skip.click();
+  await page.evaluate(async () => {
+    for (const name of ['siglum-wasm-tl2026-v3', 'unrelated']) await caches.open(name);
+    const root = await navigator.storage.getDirectory();
+    const engine = await root.getDirectoryHandle('bundle-cache', { create: true });
+    const packages = await engine.getDirectoryHandle('bundles', { create: true });
+    for (const name of ['tl2026-r1-example.data', 'local.data']) await packages.getFileHandle(name, { create: true });
+  });
+  await page.getByRole('button', { name: 'Open project list', exact: true }).click();
+  const list = page.getByRole('dialog', { name: 'LaTeX projects', exact: true });
+  await list.getByText('Site storage', { exact: true }).click();
+  const clear = list.getByRole('button', { name: 'Clear compiler cache', exact: true });
+  await clear.click();
+  await expect(list).toContainText('Your drafts will stay on this device');
+  await clear.click();
+  await expect(list.getByRole('status')).toHaveText('Done');
+  expect(await page.evaluate(async () => {
+    const engine = await (await navigator.storage.getDirectory()).getDirectoryHandle('bundle-cache');
+    const packages = await engine.getDirectoryHandle('bundles');
+    const files = [];
+    for await (const key of packages.keys()) files.push(key);
+    return [files, await caches.has('unrelated'), await caches.has('siglum-wasm-tl2026-v3')];
+  })).toEqual([['local.data'], true, false]);
+  await page.reload();
+  await expect(source(page)).toContainText(title);
+});

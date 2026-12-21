@@ -1,0 +1,152 @@
+{
+  "en": {
+    "images": "Extract the images, then convert them to PDF",
+    "pdf": "Extract the PDF, then open it in PDF Viewer",
+    "directory": "Browse all tools"
+  },
+  "zh": {
+    "images": "解压图片后转为 PDF",
+    "pdf": "解压后在 PDF 查看器中打开",
+    "directory": "浏览全部工具"
+  },
+  "zh-hant": {
+    "images": "解壓縮圖片後轉成 PDF",
+    "pdf": "解壓縮後在 PDF 檢視器中開啟",
+    "directory": "瀏覽所有工具"
+  },
+  "fr": {
+    "images": "Extraire les images, puis les convertir en PDF",
+    "pdf": "Extraire le PDF, puis l’ouvrir dans la visionneuse",
+    "directory": "Voir tous les outils"
+  },
+  "es-es": {
+    "images": "Extraer las imágenes y convertirlas a PDF",
+    "pdf": "Extraer el PDF y abrirlo en el visor",
+    "directory": "Ver todas las herramientas"
+  },
+  "es-ar": {
+    "images": "Extraer las imágenes y convertirlas a PDF",
+    "pdf": "Extraer el PDF y abrirlo en el visor",
+    "directory": "Ver todas las herramientas"
+  },
+  "pt-pt": {
+    "images": "Extrair as imagens e converter em PDF",
+    "pdf": "Extrair o PDF e abrir no visualizador",
+    "directory": "Ver todas as ferramentas"
+  },
+  "pt-br": {
+    "images": "Extrair as imagens e converter em PDF",
+    "pdf": "Extrair o PDF e abrir no visualizador",
+    "directory": "Ver todas as ferramentas"
+  },
+  "vi": {
+    "images": "Giải nén ảnh rồi chuyển sang PDF",
+    "pdf": "Giải nén PDF rồi mở bằng trình xem",
+    "directory": "Xem tất cả công cụ"
+  },
+  "fil-ph": {
+    "images": "I-extract ang mga larawan at i-convert sa PDF",
+    "pdf": "I-extract ang PDF at buksan sa viewer",
+    "directory": "Tingnan ang lahat ng tool"
+  },
+  "ms-my": {
+    "images": "Ekstrak imej dan tukar kepada PDF",
+    "pdf": "Ekstrak PDF dan buka dalam pemapar",
+    "directory": "Lihat semua alat"
+  },
+  "ar": {
+    "images": "استخرج الصور ثم حوّلها إلى PDF",
+    "pdf": "استخرج ملف PDF ثم افتحه في العارض",
+    "directory": "تصفّح جميع الأدوات"
+  },
+  "de": {
+    "images": "Bilder entpacken und in PDF umwandeln",
+    "pdf": "PDF entpacken und im Betrachter öffnen",
+    "directory": "Alle Werkzeuge anzeigen"
+  },
+  "it": {
+    "images": "Estrai le immagini e convertile in PDF",
+    "pdf": "Estrai il PDF e aprilo nel visualizzatore",
+    "directory": "Tutti gli strumenti"
+  },
+  "ja": {
+    "images": "画像を展開してから PDF に変換",
+    "pdf": "PDF を展開してからビューアーで開く",
+    "directory": "すべてのツールを見る"
+  },
+  "ko": {
+    "images": "이미지 압축을 풀고 PDF로 변환",
+    "pdf": "PDF 압축을 풀고 뷰어에서 열기",
+    "directory": "모든 도구 보기"
+  },
+  "hi": {
+    "images": "चित्र निकालें और PDF में बदलें",
+    "pdf": "PDF निकालें और व्यूअर में खोलें",
+    "directory": "सभी टूल देखें"
+  },
+  "id": {
+    "images": "Ekstrak gambar lalu ubah ke PDF",
+    "pdf": "Ekstrak PDF lalu buka di penampil",
+    "directory": "Lihat semua alat"
+  },
+  "ru": {
+    "images": "Извлечь изображения и преобразовать в PDF",
+    "pdf": "Извлечь PDF и открыть для просмотра",
+    "directory": "Все инструменты"
+  },
+  "th": {
+    "images": "แตกไฟล์ภาพแล้วแปลงเป็น PDF",
+    "pdf": "แตกไฟล์ PDF แล้วเปิดในโปรแกรมดู",
+    "directory": "ดูเครื่องมือทั้งหมด"
+  },
+  "tr": {
+    "images": "Görselleri çıkarıp PDF’ye dönüştürün",
+    "pdf": "PDF’yi çıkarıp görüntüleyicide açın",
+    "directory": "Tüm araçlar"
+  },
+  "nl": {
+    "images": "Afbeeldingen uitpakken en omzetten naar PDF",
+    "pdf": "PDF uitpakken en in de viewer openen",
+    "directory": "Alle hulpmiddelen bekijken"
+  },
+  "pl": {
+    "images": "Wypakuj obrazy i przekonwertuj na PDF",
+    "pdf": "Wypakuj PDF i otwórz w przeglądarce PDF",
+    "directory": "Wszystkie narzędzia"
+  },
+  "uk": {
+    "images": "Розпакувати зображення й перетворити на PDF",
+    "pdf": "Розпакувати PDF і відкрити для перегляду",
+    "directory": "Усі інструменти"
+  },
+  "bn": {
+    "images": "ছবি বের করে PDF বানান",
+    "pdf": "PDF বের করে ভিউয়ারে খুলুন",
+    "directory": "সব টুল দেখুন"
+  },
+  "fa": {
+    "images": "تصاویر را استخراج و به PDF تبدیل کنید",
+    "pdf": "PDF را استخراج و در نمایشگر باز کنید",
+    "directory": "همهٔ ابزارها"
+  },
+  "ur": {
+    "images": "تصاویر نکالیں اور PDF بنائیں",
+    "pdf": "PDF نکال کر ویوئر میں کھولیں",
+    "directory": "تمام ٹولز دیکھیں"
+  },
+  "he": {
+    "images": "חילוץ התמונות והמרתן ל־PDF",
+    "pdf": "חילוץ ה־PDF ופתיחתו במציג",
+    "directory": "כל הכלים"
+  },
+  "sw": {
+    "images": "Toa picha kisha uzibadilishe kuwa PDF",
+    "pdf": "Toa PDF kisha uifungue kwenye kisomaji",
+    "directory": "Angalia zana zote"
+  },
+  "ta": {
+    "images": "படங்களைப் பிரித்தெடுத்து PDF ஆக மாற்றவும்",
+    "pdf": "PDF ஐப் பிரித்தெடுத்து பார்வையாளரில் திறக்கவும்",
+    "directory": "அனைத்துக் கருவிகளும்"
+  }
+}

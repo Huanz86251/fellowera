@@ -1,3 +1,4 @@
+import { clientNetworkKey } from '../src/shared/client-network.js';
 export const runtimeRateWindow = 60;
 export const runtimeRequestLimit = 30;
 export const runtimeObjectVersionHeader = 'X-FellowEra-Runtime-Object-Version';
@@ -172,16 +173,26 @@ function writeActivity(dataset, page, event, source) {
   dataset.writeDataPoint({ indexes: [tool], blobs: [event, locale, source], doubles: [1] });
 }
 
-function countStart(request, dataset, catalog) {
+async function countStart(request, env, catalog) {
   const headers = request.headers;
   const page = catalog.get(headers.get('X-FellowEra-Page'));
   const event = headers.get('X-FellowEra-Start');
-  if (!page || (event !== 'file_select' && event !== 'workbench_open') ||
+  const view = event === 'view' && page && page[0] !== 'home';
+  const referral = headers.get('X-FellowEra-Source');
+  if (!page || (view ? !['google', 'bing', 'other', 'internal', 'direct'].includes(referral) :
+      referral !== null || (event !== 'file_select' && event !== 'workbench_open')) ||
       headers.get('Origin') !== publicOrigin || headers.get('Sec-Fetch-Site') !== 'same-origin' ||
       headers.get('Sec-Fetch-Mode') !== 'same-origin' || headers.get('Sec-Fetch-Dest') !== 'empty' ||
       headers.has('Referer') || headers.has('Content-Type') || headers.has('Transfer-Encoding') ||
       (headers.has('Content-Length') ? headers.get('Content-Length') !== '0' : request.body !== null)) return;
-  writeActivity(dataset, page, event, 'none');
+  // Use a separate key space. Activity can never consume feedback slots.
+  // No key is written to Analytics Engine or retained with the event.
+  const network = clientNetworkKey(headers.get('CF-Connecting-IP'));
+  if (!network || !env.FEEDBACK_RATE_LIMIT) return;
+  const bytes = new TextEncoder().encode(Math.floor(Date.now() / 86400000) + ':' + network);
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
+  const key = (view ? 'view:' : 'activity:') + Array.from(new Uint8Array(hash), value => value.toString(16).padStart(2, '0')).join('');
+  if ((await env.FEEDBACK_RATE_LIMIT.limit({ key })).success) writeActivity(env.SITE_EVENTS, page, event, view ? referral : 'none');
 }
 
 function publicHtmlResponse(request, asset, env, page) {
@@ -300,7 +311,7 @@ export function cloudflareWorker(entries, { latexPilot = false, videos = {} } = 
       if (path === activityPath && request.method === 'POST') {
         try {
           if (env.SITE_EVENTS && publicActivityAllowed(request, env.RELEASE_TEST_IPV4_PREFIX)) {
-            countStart(request, env.SITE_EVENTS, catalog);
+            await countStart(request, env, catalog);
           }
         } catch { /* Collection is optional. Never log a rejected request or retry it. */ }
         return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });

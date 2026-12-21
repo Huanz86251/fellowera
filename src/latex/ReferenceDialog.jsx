@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ChevronUp, FilePlus2, Search, X } from 'lucide-react';
 import { Button, Dialog, IconButton, Segmented, useFocusRequest } from '../shared/ui.jsx';
@@ -121,7 +122,7 @@ export function CitationLinkDialog({ citation, stale, dismiss, apply, visit }) {
       <div className="latex-reference-footer">
         {provided && <BibliographySourceChoice provided={provided} rebuild={rebuild} setRebuild={setRebuild} />}
         {stale && <p className="latex-help" role="status">{t('项目已更改。请返回源码重新选择引文。', 'The project changed. Choose the citation again in source.')}</p>}
-        {error && <p className="error-text latex-refs-error" role="alert">{error}</p>}
+        {error && <p className="error-text latex-refs-error" role="alert"><FailureMessage failure={error} /></p>}
         <div className="dialog-actions">
           <Button ref={cancel} onClick={dismiss}>{t('取消', 'Cancel')}</Button>
           <Button variant="primary" disabled={stale || Boolean(provided && !rebuild)} onClick={confirm}>
@@ -477,7 +478,7 @@ export function ReferenceDialog({ initialFile, project, bibliography, target, bu
           <ReferenceSourceLinks locations={declarations} label={t('相关文献库声明', 'Related bibliography declarations')} visit={visitSource} />
         </>}
         {provided && <BibliographySourceChoice provided={provided} rebuild={rebuild} setRebuild={setRebuild} />}
-        {error && <p className="error-text latex-refs-error" role="alert">{error}</p>}
+        {error && <p className="error-text latex-refs-error" role="alert"><FailureMessage failure={error} /></p>}
         <div className="dialog-actions">
           {picked.length > 0 && <div className="latex-reference-selection" onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget)) setShowPicked(false);

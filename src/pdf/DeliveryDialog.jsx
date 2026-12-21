@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useId, useState } from 'react';
 import { ArrowDownToLine, FileCheck2, LockKeyhole, MessageSquare, ScanSearch, Share2, ShieldCheck } from 'lucide-react';
 import { Button, Dialog, DownloadCopyNotice, Loader } from '../shared/ui.jsx';
@@ -62,7 +63,7 @@ function ShareDialog({ filename, source, loadFile, close, report, checkPrivacy, 
     {!file && !error && <Loader>{t('正在准备 PDF…', 'Preparing the PDF…')}</Loader>}
     {file && <p className="delivery-filename">{file.name}</p>}
     {file && !share && <p className="muted">{t('下载后可以通过常用应用发送。', 'Download the file and send it with your preferred app.')}</p>}
-    {error && <p className="error-text" role="alert">{error}</p>}
+    {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
     <div className="dialog-actions">
       <Button onClick={close}>{t('关闭', 'Close')}</Button>
       {reviewRedaction && <Button onClick={reviewRedaction}>{t('检查隐去副本', 'Review redacted copy')}</Button>}

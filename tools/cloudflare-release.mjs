@@ -116,7 +116,7 @@ function assetHeaders(files, pilot, customDomain) {
     '\n  Content-Type: text/plain; charset=utf-8\n  Cache-Control: no-store, no-transform\n  X-Robots-Tag: noindex\n' : '';
   const revalidated = routes.map((path) =>
     path + '\n  Cache-Control: public, max-age=0, must-revalidate' +
-    (customDomain === fellowEraApex && path === '/version.json' ? '' : ', no-transform') + '\n').join('');
+    (customDomain === fellowEraApex && ['/version.json', '/*.html', '/latex/'].includes(path) ? '' : ', no-transform') + '\n').join('');
   const immutableCache = (route) => '/' + route + '\n  Cache-Control: public, max-age=31536000, immutable' +
     (customDomain === fellowEraApex && route === 'assets/*' ? '' : ', no-transform') + '\n';
   const immutable = fingerprintDirectories.flatMap((directory) => {
@@ -472,12 +472,13 @@ export async function prepareCloudflareRelease(input, output, bucket, priorManif
   if (staticFiles > maxAssetCount) throw new Error('The static asset inventory exceeds the Cloudflare Workers Free plan limit.');
   const runtimePaths = [...entries.keys()].sort((a, b) => a.localeCompare(b)).map((path) => '/' + path);
   if (pilot) runtimePaths.push(...runtimePaths.map(latexPilotRuntimePath));
-  // Only navigation documents and the empty start event reach the counting code.
+  // Only localized home pages need server-rendered ratings. Static tools and
+  // editors can use the edge's native compression without running a Worker.
   // Send only the actual recordings through the Worker for byte-range playback.
   const videos = Object.fromEntries([...files.values()]
     .filter(({ path }) => path.startsWith('media/') && path.endsWith('.mp4'))
     .map(({ path, size }) => ['/' + path, size]));
-  if (apexPilot) runtimePaths.push('/', '/*.html', '/latex/', '/_activity/start');
+  if (apexPilot) runtimePaths.push(...webLocales.map(({ id }) => toolHref(null, id).slice(1)), '/_activity/start');
   if (apexPilot) runtimePaths.push(...Object.keys(videos).sort());
   if (feedbackDatabase) runtimePaths.push('/api/feedback');
   if (runtimePaths.length > maxWorkerFirstPaths) throw new Error('The runtime manifest exceeds 100 Cloudflare Worker-first paths.');
@@ -525,7 +526,13 @@ export async function prepareCloudflareRelease(input, output, bucket, priorManif
     const redirects = assetRedirects + (customDomain === 'fellowera.com' ? publicAliases + retiredPdfReviewRoutes : '') + infoRedirects(files) + (pilot ? pilotEntryRedirects : '');
     await writeFile(join(target, 'assets/_redirects'), redirects, { flag: 'wx' });
     await writeFile(join(target, 'assets/_headers'), assetHeaders(files, pilot, customDomain), { flag: 'wx' });
-    await copyReleaseAsset(fileURLToPath(new URL('./cloudflare-worker.mjs', import.meta.url)), join(target, 'worker.mjs'));
+    // The standalone Worker and account service use the same network normalization.
+    await copyReleaseAsset(fileURLToPath(new URL('../src/shared/client-network.js', import.meta.url)), join(target, 'client-network.mjs'));
+    const stageWorker = async (file, name) => {
+      const source = await readFile(new URL(file, import.meta.url), 'utf8');
+      await writeFile(join(target, name), source.replace("'../src/shared/client-network.js'", "'./client-network.mjs'"));
+    };
+    await stageWorker('./cloudflare-worker.mjs', 'worker.mjs');
     const objects = [...entries.values()].sort((a, b) => a.path.localeCompare(b.path));
     const manifest = { staticFiles, retainedStaticFiles, objects, ...(publicAccountApi && { publicAccountApi }) };
     await writeFile(join(target, 'runtime-objects.json'), JSON.stringify(manifest, null, 2) + '\n');
@@ -533,7 +540,8 @@ export async function prepareCloudflareRelease(input, output, bucket, priorManif
     const workerOptions = apexPilot && Object.keys(videos).length ? ', ' + JSON.stringify({ latexPilot: true, videos }) :
       pilot ? ', { latexPilot: true }' : '';
     if (feedbackDatabase) {
-      for (const file of ['feedback.mjs', 'rating-policy.mjs', 'rating-display.mjs', '../src/app/ratings-copy.json']) {
+      await stageWorker('./feedback.mjs', 'feedback.mjs');
+      for (const file of ['rating-policy.mjs', 'rating-display.mjs', '../src/app/ratings-copy.json']) {
         await copyReleaseAsset(fileURLToPath(new URL(file, import.meta.url)), join(target, basename(file)));
       }
     }
@@ -570,8 +578,9 @@ export async function prepareCloudflareRelease(input, output, bucket, priorManif
       ratelimits: [{
         name: 'TEX_RATE_LIMIT', namespace_id: '996041',
         simple: { limit: runtimeRequestLimit, period: runtimeRateWindow },
-      }, ...(feedbackDatabase ? [
+      }, ...(apexPilot ? [
         { name: 'FEEDBACK_RATE_LIMIT', namespace_id: '996042', simple: { limit: 5, period: 60 } },
+      ] : []), ...(feedbackDatabase ? [
         { name: 'FEEDBACK_BURST_LIMIT', namespace_id: '996043', simple: { limit: 60, period: 60 } },
       ] : [])],
     }, null, 2) + '\n');

@@ -1,3 +1,4 @@
+import { FailureMessage } from '../../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Crosshair, ScanSearch } from 'lucide-react';
 import { useLanguage } from '../../shared/locale.jsx';
@@ -129,13 +130,13 @@ export function ExistingTableDialog({ source, loadFile, page, pages, workbookCod
   const unavailable = locked || Boolean(sourceError);
   return <Dialog wide title={t(...existingTableTitle)} dismiss={() => { if (!writing) close(); }}
     className="table-extract-dialog existing-table-dialog">
-    {sourceError && <p className="table-extract-error error-text" role="alert">{sourceError}</p>}
+    {sourceError && <p className="table-extract-error error-text" role="alert"><FailureMessage failure={sourceError} /></p>}
     {locked && <p className="table-warning">{t('此 PDF 限制读取正文。', 'This PDF restricts access to its page text.')}</p>}
-    {job.error && <p className="table-extract-error error-text" role="alert">{job.error}</p>}
+    {job.error && <p className="table-extract-error error-text" role="alert"><FailureMessage failure={job.error} /></p>}
     {!candidate && <>
       <div className="table-extract-layout is-review">
         <section className="table-source-side" aria-label={t('原页表格位置', 'Table positions on the original page')}>
-          <div className="table-source-bar"><strong>{t('原页 · 第 ' + number(page) + ' 页', 'Original · Page ' + number(page))}</strong>
+          <div className="table-source-bar"><strong>{t('原页 · 第 {page} 页', 'Original · Page {page}', { page: number(page) })}</strong>
             <Button icon={Crosshair} aria-pressed={drawing} disabled={!picture || Boolean(job.busy)} onClick={() => { setDrawing(!drawing); setSelection(region?.box ?? null); }}>
               {drawing ? t('结束框选', 'Stop selecting') : t('框选区域', 'Select area')}</Button></div>
           <TableSourcePreview picture={picture} loading={!picture && !previewError && !unavailable} previewError={previewError} number={page}
@@ -179,7 +180,7 @@ export function ExistingTableDialog({ source, loadFile, page, pages, workbookCod
         pages={pages} region={candidate.area} ready={setReady} labels={labels} focusRef={previewFocus} initialSplit={0} />
     </>}
     <div className="table-extract-footer existing-table-footer">
-      <span role="status">{count ? t(number(count) + ' 个单元格已修改', number(count) + (count === 1 ? ' cell changed' : ' cells changed')) : ''}</span>
+      <span role="status">{count ? t('{count} 个单元格已修改', '{count} cells changed', { count }, '{count} cell changed') : ''}</span>
       <div className="table-extract-actions">
         {job.busy ? <Button onClick={job.stop}>{t('停止', 'Stop')}</Button> : <Button disabled={writing} onClick={close}>{t('取消', 'Cancel')}</Button>}
         {unavailable && !job.busy && <Button onClick={() => setAttempt(attempt + 1)}>{t('重试', 'Retry')}</Button>}

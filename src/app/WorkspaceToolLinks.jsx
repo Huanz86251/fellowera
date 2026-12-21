@@ -48,7 +48,7 @@ export function DiscoveryToolLinks({ locale, toolId, copy, onDraw, onDirectory, 
     }
     onDraw();
   }}>{drawing}</button> :
-    <a href={home + '?tool=diagram&view=projects'} rel="nofollow">{drawing}</a>;
+    <a href={toolHref('diagram-editor', locale.id) + '?tool=diagram&view=projects'} rel="nofollow">{drawing}</a>;
   const latexLink = <a href={latexWorkbenchHref(locale.id, undefined, latexWorkbench)} target="_blank" rel="noopener"
     aria-label={t('LaTeX 工作台', 'LaTeX workbench')} title={t('在新标签页打开', 'Open in a new tab')}>LaTeX</a>;
   const conversions = <a className="discovery-converters-link" href={directory + toolGroupHeadingId('converters')}

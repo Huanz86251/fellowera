@@ -1,0 +1,272 @@
+{
+  "en": {
+    "newest": "Recently modified",
+    "oldest": "Oldest first",
+    "storage": "Site storage",
+    "retained": "Persistent storage granted.",
+    "temporary": "The browser may clear local drafts. Keep a backup.",
+    "clear": "Clear compiler cache",
+    "confirm": "The compiler and TeX packages will download again when needed. Your drafts will stay on this device."
+  },
+  "zh": {
+    "newest": "最近修改优先",
+    "oldest": "最早修改优先",
+    "storage": "网站存储空间",
+    "retained": "已获持久存储权限。",
+    "temporary": "浏览器可能清理本机稿件，请保留备份。",
+    "clear": "清理编译器缓存",
+    "confirm": "编译器和 TeX 宏包会按需重新下载。本机稿件会保留。"
+  },
+  "zh-hant": {
+    "newest": "最近修改優先",
+    "oldest": "最早修改優先",
+    "storage": "網站儲存空間",
+    "retained": "已獲得永久儲存權限。",
+    "temporary": "瀏覽器可能清除本機草稿，請保留備份。",
+    "clear": "清除編譯器快取",
+    "confirm": "編譯器與 TeX 套件將視需要重新下載。本機草稿會保留。"
+  },
+  "fr": {
+    "newest": "Modifications récentes",
+    "oldest": "Plus anciens d’abord",
+    "storage": "Stockage du site",
+    "retained": "Stockage persistant autorisé.",
+    "temporary": "Le navigateur peut supprimer les brouillons locaux. Gardez une sauvegarde.",
+    "clear": "Vider le cache du compilateur",
+    "confirm": "Le compilateur et les paquets TeX seront téléchargés de nouveau au besoin. Vos brouillons resteront sur cet appareil."
+  },
+  "es-es": {
+    "newest": "Cambios recientes",
+    "oldest": "Más antiguos primero",
+    "storage": "Almacenamiento del sitio",
+    "retained": "Almacenamiento persistente permitido.",
+    "temporary": "El navegador puede borrar los borradores locales. Guarda una copia.",
+    "clear": "Vaciar la caché del compilador",
+    "confirm": "El compilador y los paquetes TeX se descargarán cuando se necesiten. Los borradores quedarán en este dispositivo."
+  },
+  "es-ar": {
+    "newest": "Cambios recientes",
+    "oldest": "Más antiguos primero",
+    "storage": "Almacenamiento del sitio",
+    "retained": "Almacenamiento persistente permitido.",
+    "temporary": "El navegador puede borrar los borradores locales. Guarda una copia.",
+    "clear": "Vaciar la caché del compilador",
+    "confirm": "El compilador y los paquetes TeX se descargarán cuando se necesiten. Los borradores quedarán en este dispositivo."
+  },
+  "pt-pt": {
+    "newest": "Alterações recentes",
+    "oldest": "Mais antigos primeiro",
+    "storage": "Armazenamento do site",
+    "retained": "Armazenamento persistente permitido.",
+    "temporary": "O navegador pode apagar os rascunhos locais. Guarde uma cópia.",
+    "clear": "Limpar cache do compilador",
+    "confirm": "O compilador e os pacotes TeX serão transferidos de novo quando necessário. Os rascunhos ficarão neste dispositivo."
+  },
+  "pt-br": {
+    "newest": "Alterações recentes",
+    "oldest": "Mais antigos primeiro",
+    "storage": "Armazenamento do site",
+    "retained": "Armazenamento persistente permitido.",
+    "temporary": "O navegador pode apagar os rascunhos locais. Guarde uma cópia.",
+    "clear": "Limpar cache do compilador",
+    "confirm": "O compilador e os pacotes TeX serão transferidos de novo quando necessário. Os rascunhos ficarão neste dispositivo."
+  },
+  "vi": {
+    "newest": "Mới sửa gần đây",
+    "oldest": "Cũ nhất trước",
+    "storage": "Bộ nhớ trang web",
+    "retained": "Đã cho phép lưu trữ lâu dài.",
+    "temporary": "Trình duyệt có thể xóa bản nháp cục bộ. Hãy giữ bản sao lưu.",
+    "clear": "Xóa bộ nhớ đệm trình biên dịch",
+    "confirm": "Trình biên dịch và các gói TeX sẽ được tải lại khi cần. Bản nháp vẫn ở trên thiết bị này."
+  },
+  "fil-ph": {
+    "newest": "Huling binago",
+    "oldest": "Pinakaluma muna",
+    "storage": "Storage ng site",
+    "retained": "Pinayagan ang permanenteng storage.",
+    "temporary": "Maaaring burahin ng browser ang mga lokal na draft. Magtabi ng kopya.",
+    "clear": "Burahin ang cache ng compiler",
+    "confirm": "Ida-download ulit ang compiler at mga TeX package kapag kailangan. Mananatili ang mga draft sa device na ito."
+  },
+  "ms-my": {
+    "newest": "Baru diubah",
+    "oldest": "Paling lama dahulu",
+    "storage": "Storan laman",
+    "retained": "Storan kekal dibenarkan.",
+    "temporary": "Pelayar mungkin memadam draf setempat. Simpan salinan sandaran.",
+    "clear": "Kosongkan cache pengkompil",
+    "confirm": "Pengkompil dan pakej TeX akan dimuat turun semula apabila perlu. Draf kekal pada peranti ini."
+  },
+  "ar": {
+    "newest": "آخر تعديل",
+    "oldest": "الأقدم أولاً",
+    "storage": "تخزين الموقع",
+    "retained": "تم السماح بالتخزين الدائم.",
+    "temporary": "قد يحذف المتصفح المسودات المحلية. احتفظ بنسخة احتياطية.",
+    "clear": "مسح ذاكرة المجمّع المؤقتة",
+    "confirm": "سيُعاد تنزيل المجمّع وحزم TeX عند الحاجة. ستبقى مسوداتك على هذا الجهاز."
+  },
+  "de": {
+    "newest": "Zuletzt geändert",
+    "oldest": "Älteste zuerst",
+    "storage": "Websitespeicher",
+    "retained": "Dauerhafte Speicherung erlaubt.",
+    "temporary": "Der Browser kann lokale Entwürfe löschen. Legen Sie eine Sicherung an.",
+    "clear": "Compiler-Cache leeren",
+    "confirm": "Compiler und TeX-Pakete werden bei Bedarf erneut geladen. Ihre Entwürfe bleiben auf diesem Gerät."
+  },
+  "it": {
+    "newest": "Modifiche recenti",
+    "oldest": "Prima i meno recenti",
+    "storage": "Spazio del sito",
+    "retained": "Archiviazione permanente consentita.",
+    "temporary": "Il browser può eliminare le bozze locali. Conserva una copia.",
+    "clear": "Svuota cache del compilatore",
+    "confirm": "Il compilatore e i pacchetti TeX saranno scaricati di nuovo quando serviranno. Le bozze resteranno su questo dispositivo."
+  },
+  "ja": {
+    "newest": "更新が新しい順",
+    "oldest": "更新が古い順",
+    "storage": "サイトのストレージ",
+    "retained": "永続ストレージが許可されています。",
+    "temporary": "ブラウザが下書きを削除する場合があります。バックアップを保存してください。",
+    "clear": "コンパイラのキャッシュを消去",
+    "confirm": "コンパイラと TeX パッケージは必要に応じて再ダウンロードされます。下書きはこの端末に残ります。"
+  },
+  "ko": {
+    "newest": "최근 수정순",
+    "oldest": "오래된 순",
+    "storage": "사이트 저장 공간",
+    "retained": "영구 저장이 허용되었습니다.",
+    "temporary": "브라우저가 로컬 초안을 삭제할 수 있습니다. 백업을 보관하세요.",
+    "clear": "컴파일러 캐시 지우기",
+    "confirm": "필요할 때 컴파일러와 TeX 패키지를 다시 다운로드합니다. 초안은 이 기기에 유지됩니다."
+  },
+  "hi": {
+    "newest": "हाल में संशोधित",
+    "oldest": "सबसे पुराने पहले",
+    "storage": "साइट का स्टोरेज",
+    "retained": "स्थायी स्टोरेज की अनुमति मिली।",
+    "temporary": "ब्राउज़र स्थानीय ड्राफ़्ट मिटा सकता है। बैकअप रखें।",
+    "clear": "कंपाइलर कैश मिटाएँ",
+    "confirm": "ज़रूरत होने पर कंपाइलर और TeX पैकेज फिर से डाउनलोड होंगे। आपके ड्राफ़्ट इस डिवाइस पर रहेंगे।"
+  },
+  "id": {
+    "newest": "Terakhir diubah",
+    "oldest": "Terlama dahulu",
+    "storage": "Penyimpanan situs",
+    "retained": "Penyimpanan persisten diizinkan.",
+    "temporary": "Peramban dapat menghapus draf lokal. Simpan salinan cadangan.",
+    "clear": "Hapus cache kompilator",
+    "confirm": "Kompilator dan paket TeX akan diunduh ulang saat dibutuhkan. Draf Anda tetap di perangkat ini."
+  },
+  "ru": {
+    "newest": "Недавно изменённые",
+    "oldest": "Сначала старые",
+    "storage": "Хранилище сайта",
+    "retained": "Постоянное хранение разрешено.",
+    "temporary": "Браузер может удалить локальные черновики. Сохраните резервную копию.",
+    "clear": "Очистить кэш компилятора",
+    "confirm": "Компилятор и пакеты TeX загрузятся снова при необходимости. Черновики останутся на устройстве."
+  },
+  "th": {
+    "newest": "แก้ไขล่าสุด",
+    "oldest": "เก่าสุดก่อน",
+    "storage": "พื้นที่เก็บข้อมูลเว็บไซต์",
+    "retained": "อนุญาตให้จัดเก็บข้อมูลถาวรแล้ว",
+    "temporary": "เบราว์เซอร์อาจล้างฉบับร่างในเครื่อง โปรดเก็บสำเนาสำรอง",
+    "clear": "ล้างแคชของคอมไพเลอร์",
+    "confirm": "ระบบจะดาวน์โหลดคอมไพเลอร์และแพ็กเกจ TeX อีกครั้งเมื่อจำเป็น ฉบับร่างจะยังอยู่ในอุปกรณ์นี้"
+  },
+  "tr": {
+    "newest": "Son değiştirilenler",
+    "oldest": "Önce en eski",
+    "storage": "Site depolaması",
+    "retained": "Kalıcı depolamaya izin verildi.",
+    "temporary": "Tarayıcı yerel taslakları silebilir. Yedek alın.",
+    "clear": "Derleyici önbelleğini temizle",
+    "confirm": "Derleyici ve TeX paketleri gerektiğinde yeniden indirilecek. Taslaklarınız bu cihazda kalacak."
+  },
+  "nl": {
+    "newest": "Onlangs gewijzigd",
+    "oldest": "Oudste eerst",
+    "storage": "Siteopslag",
+    "retained": "Permanente opslag toegestaan.",
+    "temporary": "De browser kan lokale concepten wissen. Bewaar een reservekopie.",
+    "clear": "Compilercache wissen",
+    "confirm": "De compiler en TeX-pakketten worden zo nodig opnieuw gedownload. Uw concepten blijven op dit apparaat."
+  },
+  "pl": {
+    "newest": "Ostatnio zmienione",
+    "oldest": "Najpierw najstarsze",
+    "storage": "Pamięć witryny",
+    "retained": "Trwałe przechowywanie dozwolone.",
+    "temporary": "Przeglądarka może usunąć lokalne wersje robocze. Zachowaj kopię.",
+    "clear": "Wyczyść pamięć kompilatora",
+    "confirm": "Kompilator i pakiety TeX w razie potrzeby zostaną pobrane ponownie. Wersje robocze pozostaną na tym urządzeniu."
+  },
+  "uk": {
+    "newest": "Нещодавно змінені",
+    "oldest": "Спочатку найстаріші",
+    "storage": "Сховище сайту",
+    "retained": "Постійне зберігання дозволено.",
+    "temporary": "Браузер може видалити локальні чернетки. Збережіть резервну копію.",
+    "clear": "Очистити кеш компілятора",
+    "confirm": "Компілятор і пакети TeX буде знову завантажено за потреби. Чернетки залишаться на пристрої."
+  },
+  "bn": {
+    "newest": "সম্প্রতি বদলানো",
+    "oldest": "পুরোনো আগে",
+    "storage": "সাইটের স্টোরেজ",
+    "retained": "স্থায়ী স্টোরেজের অনুমতি আছে।",
+    "temporary": "ব্রাউজার স্থানীয় খসড়া মুছতে পারে। ব্যাকআপ রাখুন।",
+    "clear": "কম্পাইলার ক্যাশ মুছুন",
+    "confirm": "প্রয়োজনে কম্পাইলার ও TeX প্যাকেজ আবার ডাউনলোড হবে। খসড়া এই ডিভাইসে থাকবে।"
+  },
+  "fa": {
+    "newest": "آخرین تغییر",
+    "oldest": "قدیمی‌ترها اول",
+    "storage": "فضای ذخیره‌سازی سایت",
+    "retained": "ذخیره‌سازی پایدار مجاز است.",
+    "temporary": "مرورگر ممکن است پیش‌نویس‌های محلی را پاک کند. نسخهٔ پشتیبان بگیرید.",
+    "clear": "پاک کردن حافظهٔ نهان کامپایلر",
+    "confirm": "کامپایلر و بسته‌های TeX در صورت نیاز دوباره بارگیری می‌شوند. پیش‌نویس‌ها روی این دستگاه می‌مانند."
+  },
+  "ur": {
+    "newest": "حالیہ تبدیلیاں",
+    "oldest": "پرانے پہلے",
+    "storage": "سائٹ کا ذخیرہ",
+    "retained": "مستقل ذخیرے کی اجازت مل گئی۔",
+    "temporary": "براؤزر مقامی مسودے مٹا سکتا ہے۔ بیک اپ رکھیں۔",
+    "clear": "کمپائلر کیش صاف کریں",
+    "confirm": "ضرورت پر کمپائلر اور TeX پیکیج دوبارہ ڈاؤن لوڈ ہوں گے۔ آپ کے مسودے اس آلے پر رہیں گے۔"
+  },
+  "he": {
+    "newest": "שינויים אחרונים",
+    "oldest": "הישנים תחילה",
+    "storage": "אחסון האתר",
+    "retained": "אחסון מתמיד אושר.",
+    "temporary": "הדפדפן עלול למחוק טיוטות מקומיות. מומלץ לשמור גיבוי.",
+    "clear": "ניקוי מטמון המהדר",
+    "confirm": "המהדר וחבילות TeX יורדו שוב לפי הצורך. הטיוטות יישארו במכשיר הזה."
+  },
+  "sw": {
+    "newest": "Yaliyobadilishwa karibuni",
+    "oldest": "Ya zamani kwanza",
+    "storage": "Hifadhi ya tovuti",
+    "retained": "Hifadhi ya kudumu imeruhusiwa.",
+    "temporary": "Kivinjari kinaweza kufuta rasimu za hapa. Hifadhi nakala.",
+    "clear": "Futa akiba ya mkusanyaji",
+    "confirm": "Mkusanyaji na vifurushi vya TeX vitapakuliwa tena vinapohitajika. Rasimu zako zitabaki kwenye kifaa hiki."
+  },
+  "ta": {
+    "newest": "சமீபத்திய மாற்றங்கள்",
+    "oldest": "பழையவை முதலில்",
+    "storage": "தளச் சேமிப்பு",
+    "retained": "நிரந்தரச் சேமிப்புக்கு அனுமதி உள்ளது.",
+    "temporary": "உலாவி உள்ளக வரைவுகளை நீக்கலாம். காப்புப் பிரதி எடுக்கவும்.",
+    "clear": "தொகுப்பியின் தற்காலிகச் சேமிப்பை அழி",
+    "confirm": "தேவைப்படும்போது தொகுப்பியும் TeX பொதிகளும் மீண்டும் பதிவிறக்கப்படும். வரைவுகள் இந்தச் சாதனத்தில் இருக்கும்."
+  }
+}

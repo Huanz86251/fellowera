@@ -1,4 +1,4 @@
-import { searchTask } from '../app/search-tasks.js';
+import { pdfWorkspaceIntent, searchTask } from '../app/search-tasks.js';
 import { toolPages } from '../app/tool-pages.js';
 import { prepareToolQuery, scoreToolNames } from '../shared/tool-search.js';
 
@@ -83,6 +83,7 @@ export const pdfReviewTools = {
 const reviewPermissions = (allowed) => Object.fromEntries(Object.keys(pdfReviewTools).map((id) => [id, allowed]));
 
 const catalog = {
+  repair: ['edit', ['修复 PDF', 'Repair PDF'], 'fix damaged PDF|repair corrupted PDF|修復 PDF'],
   edit: ['edit', ['编辑 PDF', 'Edit PDF'], 'open editor|modify pdf|修改文件|打开编辑器'],
   'delete-pages': ['organize', ['删除页面', 'Delete pages'], ''],
   'copy-pages': ['organize', ['复制所选页面', 'Copy selected pages'], ''],
@@ -262,9 +263,9 @@ export function findPdfTools(actions, input, group, t, exactActionTerms = {}) {
   // Reuse public routes, including directional conversions. A few workflows
   // use different command IDs or a shared export dialog in the workspace.
   const task = searchTask(query, input);
-  const intent = task === 'jpg-to-pdf' ? 'photo-pdf' : task === 'pdf-to-jpg' ? 'image-export' :
+  const intent = pdfWorkspaceIntent(query) ?? (task === 'jpg-to-pdf' ? 'photo-pdf' : task === 'pdf-to-jpg' ? 'image-export' :
     task === 'merge-pdf' ? 'merge-pdf' : task === 'unlock-pdf' ? 'remove-protection' :
-    task === 'pdf-editor' && !actions.some(({ id }) => id === 'edit') ? 'replace' : toolPages[task]?.action;
+    task === 'pdf-editor' && !actions.some(({ id }) => id === 'edit') ? 'replace' : toolPages[task]?.action);
   const matchesExact = (term) => prepareToolQuery(term, stopWords).text === query.text;
   const exactJpeg = task === 'pdf-to-jpg' || exactActionTerms['image-export-jpg']?.some(matchesExact);
   const exactPhotoPdf = (intent === 'photo-pdf' || matchesExact('JPG to PDF') || exactActionTerms['photo-pdf']?.some(matchesExact)) &&

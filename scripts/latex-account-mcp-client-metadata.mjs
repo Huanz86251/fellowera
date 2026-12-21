@@ -11,6 +11,9 @@ const requestLifetime = 4_000;
 const maxCacheEntries = 128;
 const maxInFlight = 4;
 const fetchBudget = 90;
+const sourceBudget = 18;
+const hostBudget = 30;
+const failureBackoff = 5_000;
 const jwksRefreshInterval = 30_000;
 const maxCacheAge = 5 * 60_000;
 const defaultCacheAge = 60_000;
@@ -186,6 +189,10 @@ export function createLatexMcpClientMetadata({ resolve = resolveAddresses, dial 
   const cache = new Map();
   const inFlight = new Map();
   const nextRefresh = new Map();
+  const failures = new Map();
+  // Only admitted work enters these maps, so neither can exceed fetchBudget.
+  const sources = new Map();
+  const hosts = new Map();
   let windowStart = -Infinity;
   let starts = 0;
 
@@ -215,7 +222,7 @@ export function createLatexMcpClientMetadata({ resolve = resolveAddresses, dial 
     }
   }
 
-  async function get(value, kind, validate, refresh) {
+  async function get(value, kind, validate, refresh, source = 'unknown') {
     const target = targetUrl(value, kind === 'client');
     const key = kind + ' ' + value;
     const current = now();
@@ -225,16 +232,30 @@ export function createLatexMcpClientMetadata({ resolve = resolveAddresses, dial 
       cache.set(key, known);
       return known.value;
     }
-    if (inFlight.has(key)) return inFlight.get(key);
+    if (inFlight.has(key)) return inFlight.get(key).work;
     if (refresh && nextRefresh.get(key) > current) {
       if (known?.until > current) return known.value;
       fail('mcp-client-metadata-unavailable');
     }
+    const failure = failures.get(key);
+    if (failure?.until > current) fail(failure.code);
+    failures.delete(key);
     if (current - windowStart >= 60_000) {
       windowStart = current;
       starts = 0;
+      sources.clear();
+      hosts.clear();
     }
-    if (inFlight.size >= maxInFlight || starts >= fetchBudget) fail('mcp-client-metadata-unavailable');
+    const host = target.hostname.replace(/\.$/u, '');
+    const fromSource = sources.get(source) ?? 0;
+    const toHost = hosts.get(host) ?? 0;
+    // Check before DNS. Cache hits and joins require no outbound work.
+    const active = [...inFlight.values()];
+    if (active.length >= maxInFlight || starts >= fetchBudget || fromSource >= sourceBudget || toHost >= hostBudget ||
+        active.filter(item => item.source === source).length >= 2 ||
+        active.filter(item => item.host === host).length >= 2) fail('mcp-client-metadata-unavailable');
+    sources.set(source, fromSource + 1);
+    hosts.set(host, toHost + 1);
     starts++;
     if (refresh) {
       nextRefresh.delete(key);
@@ -256,18 +277,21 @@ export function createLatexMcpClientMetadata({ resolve = resolveAddresses, dial 
       }
       return validated;
     }).catch(error => {
+      // Store only the sanitized result class, never the document or error message.
+      failures.set(key, { code: error.code, until: now() + failureBackoff });
+      if (failures.size > maxCacheEntries) failures.delete(failures.keys().next().value);
       if (refresh && error.code !== 'mcp-client-metadata-unavailable') cache.delete(key);
       throw error;
     }).finally(() => {
       signal.removeEventListener('abort', expire);
       inFlight.delete(key);
     });
-    inFlight.set(key, opened);
+    inFlight.set(key, { work: opened, source, host });
     return opened;
   }
 
   return {
-    client: value => get(value, 'client', json => clientProfile(json, value), false),
-    jwks: (value, { refresh = false } = {}) => get(value, 'jwks', publicKeys, refresh),
+    client: (value, { source } = {}) => get(value, 'client', json => clientProfile(json, value), false, source),
+    jwks: (value, { refresh = false, source } = {}) => get(value, 'jwks', publicKeys, refresh, source),
   };
 }

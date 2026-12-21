@@ -15,7 +15,7 @@ import PausedCollaboration from './PausedCollaboration.jsx';
 import { accountApiRequest } from './accountEndpoint.js';
 import { rememberProjectOpened } from './projectCatalogRecents.js';
 import { isCheckpointOwner } from './accountCheckpoint.js';
-import { acceptRecipientInvitation, openInvitationCreationDraft } from './accountInvitations.js';
+import { acceptRecipientInvitation, declineRecipientInvitations, openInvitationCreationDraft } from './accountInvitations.js';
 import { accountProjects, pinAccountCatalogProject, readAccountProjectPage, readAccountProjectRow } from './accountProjectCatalog.js';
 import { deleteCloudProject, openCloudProjectDeletion } from './accountProjectDeletion.js';
 import { pausedRoomMessages } from './accountRoomCopy.js';
@@ -996,10 +996,12 @@ export default function AccountProjects({ manageTarget, close, openCopy, beginJo
     setView(next);
   }
 
-  function acceptInboxInvitation(invitationId) {
+  function answerInboxInvitation(invitationIds, decline = false) {
+    const [invitationId] = invitationIds;
     const { checkpointOwner, recipientInvitations } = view;
     if (document.hidden || view.status !== 'ready' || !checkpointOwner ||
-        recipientInvitations?.status !== 'ready' || !recipientInvitations.items.some(({ id }) => id === invitationId)) return;
+        recipientInvitations?.status !== 'ready' || !invitationIds.length ||
+        !invitationIds.every(itemId => recipientInvitations.items.some(({ id }) => id === itemId))) return;
 
     function updateCatalog(update) {
       const current = remembered.current;
@@ -1011,13 +1013,19 @@ export default function AccountProjects({ manageTarget, close, openCopy, beginJo
     function removeRow(acceptance) {
       updateCatalog(current => ({ ...current, ...(acceptance && { recipientAcceptance: acceptance }),
         recipientInvitations: { ...current.recipientInvitations,
-          items: current.recipientInvitations.items.filter(({ id }) => id !== invitationId) },
+          items: current.recipientInvitations.items.filter(({ id }) => !invitationIds.includes(id)) },
       }));
     }
 
     let accepted = false;
-    return run('accept-invitation', async (signal) => {
+    return run(decline ? 'decline-invitation' : 'accept-invitation', async (signal) => {
       setPilotCode(null);
+      if (decline) {
+        await declineRecipientInvitations(invitationIds, checkpointOwner, signal);
+        signal.throwIfAborted();
+        removeRow();
+        return;
+      }
       const receipt = await acceptRecipientInvitation(invitationId, checkpointOwner, signal);
       signal.throwIfAborted();
       accepted = true;
@@ -1033,6 +1041,9 @@ export default function AccountProjects({ manageTarget, close, openCopy, beginJo
         remembered.current = null;
         setView({ status: 'error' });
         setFailure('review-session-changed');
+      } else if (decline) {
+        // Batch declines are atomic. Never discard the remaining rows on a stale invitation.
+        setFailure(error.status === 410 ? 'invite-unavailable' : 'unavailable');
       } else if (!accepted && error.status === 410) {
         removeRow();
         setFailure('invite-unavailable');
@@ -1224,7 +1235,7 @@ export default function AccountProjects({ manageTarget, close, openCopy, beginJo
       close={dismiss} refresh={refresh} loadMore={view.nextCursor ? loadMoreProjects : undefined}
       openProject={openProject} joinProject={joinProject} checkingResume={checkingResume}
       roomRecovery={recoveryScope} checkRoomRecovery={checkRoomRecovery} acceptQuotaRoomAccess={acceptQuotaRoomAccess}
-      acceptInboxInvitation={acceptInboxInvitation}
+      answerInboxInvitation={answerInboxInvitation}
       resumeProjectId={checkedResume?.binding?.projectId}
       viewReview={view.checkpointOwner ? viewReview : undefined} shareProject={view.checkpointOwner ? shareProject : undefined}
       newProject={view.checkpointOwner && view.creationEnabled ? newCloudProject : undefined}

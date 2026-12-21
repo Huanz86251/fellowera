@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, Loader } from '../shared/ui.jsx';
@@ -58,7 +59,7 @@ export function RecordedWorkbookSource({ location, workbookFiles, signal, dismis
       <input ref={initialFocus} type="file" accept={workbookInputAccept} onChange={(event) => setFile(event.currentTarget.files[0])} />
     </label>
     {file && !result && <Loader>{t('正在核对工作簿版本和单元格…', 'Checking the workbook revision and cells…')}</Loader>}
-    {result?.error && <p role="alert" className="error-text">{result.error}</p>}
+    {result?.error && <p role="alert" className="error-text"><FailureMessage failure={result.error} /></p>}
     {result?.source && <>
       <p role="status">{t('已核对工作簿版本和范围', 'Workbook revision and range verified')}</p>
       {!result.matches && <p role="alert" className="error-text">{t('随稿值与原件不一致。请检查下面标出的范围。',

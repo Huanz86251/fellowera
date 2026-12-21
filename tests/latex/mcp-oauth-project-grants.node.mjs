@@ -2075,8 +2075,9 @@ test('scopes saved-change form rendering and POST to the signed owner and the se
   const unapproved = f.access(f.projectConnection([projectId]).access_token);
   const all = f.access(f.exchange(f.commentCode([], true)).access_token);
   const { grantId } = eligible;
-  const path = "parts/<draft>&\"' notes.tex";
-  const escapedPath = 'parts/&lt;draft&gt;&amp;&quot;&#39; notes.tex';
+  const path = "parts/draft & author's notes.tex";
+  const escapedPath = 'parts/draft &amp; author&#39;s notes.tex';
+  const legacyPath = "parts/<draft>&\"' notes.tex";
   const opened = route + '?project_id=alpha&saved_changes=' + grantId + '&locale=en';
   const calls = { options: [], approve: [], withdraw: [] };
   let prepared = { headRevision: 9, toSave: 2, fromSaves: [{ save: 7, savedAt: '2026-12-05T08:01:00.000Z' }], files: [path] };
@@ -2194,11 +2195,16 @@ test('scopes saved-change form rendering and POST to the signed owner and the se
   }
   optionError = null;
 
+  // A legacy name must still be escaped on GET, even though it cannot be submitted.
+  prepared.files = [legacyPath];
+  const legacyOptions = await request(opened).done;
+  assert.ok(legacyOptions.body.includes('parts/&lt;draft&gt;&amp;&quot;&#39; notes.tex'));
+  prepared.files = [path];
   const wrongOrigin = await request(route, form, f.owner, 'https://other.scope.test').done;
   assert.equal(wrongOrigin.status, 403);
   assert.equal((await request(route, { ...form, confirmation: f.other.checkpoint }).done).status, 409);
   assert.equal((await request(route, { ...form, confirmation: f.other.checkpoint }, f.other).done).status, 403);
-  for (const invalid of [{ path: '../memo.tex' }, { from_save: '01' }, { from_save: '2' }, { expected_revision: '6' },
+  for (const invalid of [{ path: '../memo.tex' }, { path: legacyPath }, { from_save: '01' }, { from_save: '2' }, { expected_revision: '6' },
     { to_save: 'NaN' }, { after: 'bad' }]) {
     assert.equal((await request(route, { ...form, ...invalid }).done).status, 400);
   }

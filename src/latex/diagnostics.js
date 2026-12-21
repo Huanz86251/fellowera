@@ -4,7 +4,7 @@ import { projectIndexProblems } from './indexDiagnostics.js';
 import { mapProjectPath } from './synctex.js';
 import { compilerSourcePath, glyphtexInputPath, resolveProjectPath } from './projectPaths.js';
 import { compileCommandMatchesSource, mismatchedEnvironment, precedingInlineMathCause, runawayHeading, runawayOpening, savedCompileDiagnosticApplies, textUnderscoreError } from './diagnosticSourceDetails.js';
-import { sourceLineRange, stripComment } from './sourceSyntax.js';
+import { sourceLineRange, stripComment, texGroup, topLevelCommands } from './sourceSyntax.js';
 import { compileEngineIssueHint } from './compileEngineAdvice.js';
 
 const fileError = /^(.+?):(\d+):\s*(.+)$/;
@@ -415,6 +415,29 @@ function atTopLevel(source, end) {
   return depth === 0;
 }
 
+// TeX reads ahead to the next token before reporting a missing package.
+// Correct the source link only for an unambiguous literal declaration in the
+// reported file. Preserve the compiler transcript and indirect dependencies.
+function missingDeclarationLine(issue, source) {
+  const filename = missingCompilePackage(issue);
+  if (!filename || typeof source !== 'string' || !issue.line) return;
+  const commands = filename.endsWith('.cls') ? ['documentclass', 'LoadClass', 'LoadClassWithOptions'] :
+    ['usepackage', 'RequirePackage', 'RequirePackageWithOptions'];
+  const code = literalSource(source);
+  let found;
+  for (const command of topLevelCommands(code)) {
+    if (command.name === 'endinput' || command.name === 'begin' && texGroup(code, command.to)?.text.trim() === 'document') break;
+    if (!commands.includes(command.name)) continue;
+    const options = texGroup(code, command.to, '[', ']');
+    const group = texGroup(code, options?.to ?? command.to);
+    if (!group || !group.text.split(',').some(value => value.trim() === filename.slice(0, -4))) continue;
+    if (found) return;
+    const { fromLine, toLine } = sourceLineRange(code, command.from, group.to);
+    if (fromLine <= issue.line && issue.line <= toLine + 1) found = fromLine;
+  }
+  return found;
+}
+
 function standardMintedDeclarationLine(source) {
   if (typeof source !== 'string' || source.length > 128 * 1024) return null;
   let opening;
@@ -596,6 +619,8 @@ export function diagnostics(result, project, { directSourceErrors = false, packa
     const issue = { severity, message, path, line: line ? Number(line) : undefined,
       hint: hintCode,
       ...(fatal && { fatal }), ...(index ? { index } : {}), ...(boxText ? { boxText } : {}), ...(command || {}) };
+    const declaration = missingDeclarationLine(issue, project.files[path]);
+    if (declaration) issue.line = declaration;
     const possibleCause = precedingInlineMathCause(issue, project.files);
     if (possibleCause) issue.possibleCause = possibleCause;
     else if (/^Missing \$ inserted\.?$/iu.test(message) && issue.line) {

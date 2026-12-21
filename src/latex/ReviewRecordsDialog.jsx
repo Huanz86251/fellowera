@@ -27,8 +27,7 @@ function ApplicationSummary({ entry, comparison, comparisonRef, startRename, nam
       <div><dt>{t('引导修复', 'Guided repairs')}</dt><dd>{repairCount}</dd></div>
     </dl>
     {summary?.comparison === 'available' && <p className="latex-help">
-      {t('新增警告 ' + summary.added + ' 组 · 消除 ' + summary.cleared + ' 组',
-        'Warning groups added ' + summary.added + ' · cleared ' + summary.cleared)}
+      {t('新增警告 {added} 组 · 消除 {cleared} 组', 'Warning groups added {added} · cleared {cleared}', { added: summary.added, cleared: summary.cleared })}
     </p>}
     {entry.comparisonBytes !== undefined && <Button ref={comparisonRef} icon={FileDiff} onClick={comparison} disabled={pending}>
       {t('查看源码对照', 'Open source comparison')}</Button>}
@@ -175,8 +174,9 @@ export function ReviewRecordsDialog({ session, project, unsaved, renameUnsaved, 
         <summary>{t('查看技术记录与校验值', 'Technical record and checksums')}</summary>
         <pre tabIndex={0} aria-label={t('记录预览', 'Record preview')}>{recordText(entry, t)}</pre>
       </details>
-      <p className="latex-help latex-review-record-retention">{t('本机保留最近 ' + reviewRecordLimit + ' 次采纳记录。可下载全部记录的 ZIP。',
-        'This browser keeps the latest ' + reviewRecordLimit + ' applications. Download the ZIP to archive all listed receipts.')}</p>
+      <p className="latex-help latex-review-record-retention">{t('本机保留最近 {limit} 次采纳记录。可下载全部记录的 ZIP。',
+        'This browser keeps the latest {limit} applications. Download the ZIP to archive all listed receipts.',
+        { limit: reviewRecordLimit })}</p>
       <div className="dialog-actions latex-review-record-actions">
         <Button icon={FileArchive} onClick={() => void downloadAll()} disabled={Boolean(pending) || naming}>
           {pending === 'archive' ? t('正在生成 ZIP…', 'Building ZIP…') : t('下载全部 ZIP', 'Download all as ZIP')}

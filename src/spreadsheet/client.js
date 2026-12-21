@@ -1,5 +1,5 @@
-import { createWorkerClient } from '../data/client.js';
+import { createWorksheetWorkerClient } from './locale-client.js';
 
 export function createWorkbookClient() {
-  return createWorkerClient(new Worker(new URL('./book.worker.js', import.meta.url), { type: 'module' }));
+  return createWorksheetWorkerClient(new Worker(new URL('./book.worker.js', import.meta.url), { type: 'module' }));
 }

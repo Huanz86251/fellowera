@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react';
+import { FailureMessage } from '../../shared/FailureMessage.jsx';
+import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { Scan, Search, X } from 'lucide-react';
 import { useLanguage } from '../../shared/locale.jsx';
 import { Button, IconButton, Loader, Pagination, number } from '../../shared/ui.jsx';
 import { pageSelection, pastePageRange } from '../delivery.js';
-import { identifierQuery, redactionMatches, redactionTerms } from './redaction.js';
+import { redactionMatcher } from './redaction-match.js';
+import { privacyLabels } from '../privacy-labels.js';
+import { identifierQuery, outsideSearch, redactionMatches, redactionTerms } from './redaction.js';
 import { MatchSnippet, useEditTextSearch } from './text-search.jsx';
 
 const defaults = { matchCase: false, wholeWord: false, regex: false, ignoreWhitespace: false, ignoreAccents: true };
@@ -11,8 +14,10 @@ const resultsPerPage = 16;
 const markText = (mark) => mark.match?.snippet?.match ?? mark.match?.term;
 const clampMargin = (value) => Math.min(60, Math.max(0, Number(value) || 0));
 
-export function RedactionPanel({ active, doc, pages, marks, drawing, focus, busy, draw, show, update, review }) {
-  const { t } = useLanguage();
+export function RedactionPanel({ active, doc, drafts, loadFile, pages, marks, drawing, focus, busy, draw, show, update, review }) {
+  const { t, language } = useLanguage();
+  const copy = privacyLabels(language, t);
+  const [outside, setOutside] = useState(null);
   const [terms, setTerms] = useState('');
   const [range, setRange] = useState('');
   const [options, setOptions] = useState(defaults);
@@ -37,6 +42,40 @@ export function RedactionPanel({ active, doc, pages, marks, drawing, focus, busy
     const found = new Set(value.matches.filter(({ segments }) => segments.length).map(({ term }) => term));
     return redactionTerms(terms, options).filter((_, i) => !found.has(queries[i]?.text)).map(({ text }) => text);
   }, [value, terms, options, queries]);
+  const literals = useMemo(() => [...new Set([
+    ...queries.filter((query) => !query.regex).map((query) => query.text),
+    ...results.map(markText),
+  ].filter(Boolean))], [queries, results]);
+  const scanSource = useEffectEvent(async (signal) => {
+    const file = await loadFile(signal);
+    signal.throwIfAborted();
+    const { outside } = await outsideSearch(file, literals, signal);
+    // Preview also applies pending form answers on a working copy. Include
+    // their text in the search without committing changes to the source.
+    if (outside?.counts && drafts.size) {
+      const found = new Set(outside.found);
+      const matches = redactionMatcher(literals, found);
+      for (const { display } of drafts.values()) {
+        if (typeof display === 'string' && matches(display)) outside.counts.forms = (outside.counts.forms ?? 0) + 1;
+      }
+      outside.found = [...found];
+    }
+    return outside;
+  });
+  useEffect(() => {
+    if (!value || !active || !literals.length) return;
+    const controller = new AbortController();
+    scanSource(controller.signal).then((outside) => {
+      if (!controller.signal.aborted) setOutside({ value, ...outside });
+    }).catch((error) => {
+      if (!controller.signal.aborted) setOutside({ value, error: error.message });
+    });
+    return () => controller.abort();
+  }, [active, literals, value]);
+  const scan = value && outside?.value === value ? outside : null;
+  const hidden = Object.entries(scan?.counts ?? {});
+  const additional = !options.regex ? missing.filter((item) => scan?.found?.includes(item)) : [];
+  const absent = missing.filter((item) => !additional.includes(item));
   const expanded = useMemo(() => {
     const partial = new Set(scoped.filter((hit) => hit.partial).map(({ match }) => match.term));
     const next = queries.map((query) => partial.has(query.text) ? identifierQuery(query) : query);
@@ -46,7 +85,7 @@ export function RedactionPanel({ active, doc, pages, marks, drawing, focus, busy
   const coveredPages = new Set(marks.map(({ page }) => page)).size;
 
   function pageLabel(index) {
-    return t('第 ' + number(index + 1) + ' 页', 'Page ' + number(index + 1));
+    return t('第 {page} 页', 'Page {page}', { page: number(index + 1) });
   }
   function find(next) {
     show(null);
@@ -100,12 +139,13 @@ export function RedactionPanel({ active, doc, pages, marks, drawing, focus, busy
     </form>
     {pending && <div className="redaction-progress">
       <Loader value={progress && (progress.term - 1) * progress.totalPages + progress.pages}
-        max={progress && progress.terms * progress.totalPages}>{progress ? t('第 ' + number(progress.term) + ' / ' + number(progress.terms) + ' 项 · 已查 ' + number(progress.pages) + ' 页',
-        'Term ' + number(progress.term) + ' of ' + number(progress.terms) + ' · ' + number(progress.pages) + ' pages checked') :
+        max={progress && progress.terms * progress.totalPages}>{progress ? t('第 {term} / {total} 项 · 已查 {pages} 页',
+          'Term {term} of {total} · {pages} pages checked',
+          { term: number(progress.term), total: number(progress.terms), pages: number(progress.pages) }) :
         t('正在查找…', 'Finding matches…')}</Loader>
       <Button onClick={clear}>{t('停止查找', 'Stop search')}</Button>
     </div>}
-    {error && <p className="error-text" role="alert">{error}</p>}
+    {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
     {value && <div className="redaction-matches">
       <div className="redaction-fields">
         <label className="field">{t('筛选页码', 'Filter by pages')}
@@ -127,17 +167,26 @@ export function RedactionPanel({ active, doc, pages, marks, drawing, focus, busy
         </Button>
       </div>}
       <div className="redaction-list-heading">
-        <strong role="status">{t(number(scoped.length) + ' 个匹配', number(scoped.length) + (scoped.length === 1 ? ' match' : ' matches'))}</strong>
+        <strong role="status">{t('{count} 个匹配', '{count} matches', { count: scoped.length }, '{count} match')}</strong>
         <Button disabled={busy || !scoped.some(({ id }) => !byId.has(id))} onClick={markAll}>{t('标记全部匹配', 'Mark all matches')}</Button>
       </div>
-      {missing.length > 0 && <p role="alert">
-        {t('没有匹配', 'No matches')} · <bdi>{missing.slice(0, 5).join(', ')}{missing.length > 5 && '…'}</bdi>{' '}
+      {!scan && literals.length > 0 && <Loader>{t('正在查找…', 'Finding matches…')}</Loader>}
+      {scan?.error && <p role="alert"><FailureMessage failure={scan.error} /></p>}
+      {hidden.length > 0 && <div className="redaction-other" role="status">
+        <strong>{copy.outside}</strong>
+        <ul>{hidden.map(([key, count]) => <li key={key}>
+          {copy[key]} · {t('{count} 个匹配', '{count} matches', { count }, '{count} match')}
+        </li>)}</ul>
+        <p>{copy.remove}</p>
+      </div>}
+      {(scan || !literals.length) && absent.length > 0 && <p role="alert">
+        {t('没有匹配', 'No matches')} · <bdi>{absent.slice(0, 5).join(', ')}{absent.length > 5 && '…'}</bdi>{' '}
         {t('某些文字可能被拆分或存为图像。请检查页面并手动标记区域。', 'Some words may be split or stored as images. Check these pages and mark areas manually.')}
       </p>}
       {scoped.length ? <div className="redaction-list">
         {scoped.slice(offset, offset + resultsPerPage).map((result) => <div className="redaction-row" key={result.id}>
           <input type="checkbox" checked={byId.has(result.id)} disabled={busy}
-            aria-label={t('标记 ' + markText(result) + ' · ' + pageLabel(result.page), 'Mark ' + markText(result) + ' · ' + pageLabel(result.page))}
+            aria-label={t('标记 {text} · {page}', 'Mark {text} · {page}', { text: markText(result), page: pageLabel(result.page) })}
             onChange={(event) => markResult(result, event.target.checked)} />
           <button type="button" aria-pressed={focus?.id === result.id} onClick={() => show(byId.get(result.id) ?? { ...result, margin })}>
             <strong>{pageLabel(result.page)}</strong>
@@ -145,14 +194,16 @@ export function RedactionPanel({ active, doc, pages, marks, drawing, focus, busy
             <span><MatchSnippet match={result.match} find={result.match.term} /></span>
           </button>
         </div>)}
-      </div> : !range.trim() && <p>{t('没有可搜索的匹配。可在页面上框选，或先制作可搜索副本。', 'No searchable matches. Mark an area or make a searchable copy first.')}</p>}
+      </div> : !range.trim() && (scan || !literals.length) && !hidden.length && <p>{t('没有可搜索的匹配。可在页面上框选，或先制作可搜索副本。', 'No searchable matches. Mark an area or make a searchable copy first.')}</p>}
       {scoped.length > resultsPerPage && <Pagination offset={offset} total={scoped.length} size={resultsPerPage}
         onChange={setResultOffset} countLabel={t('个匹配', 'matches')} />}
     </div>}
     <div className="redaction-queue">
       <div className="redaction-list-heading">
-        <strong role="status">{t(number(marks.length) + ' 处标记 · ' + number(coveredPages) + ' 页',
-          number(marks.length) + (marks.length === 1 ? ' mark · ' : ' marks · ') + number(coveredPages) + (coveredPages === 1 ? ' page' : ' pages'))}</strong>
+        <strong role="status">{[
+          t('{count} 处标记', '{count} marks', { count: marks.length }, '{count} mark'),
+          t('{count} 页', '{count} pages', { count: coveredPages }, '{count} page')
+        ].join(' · ')}</strong>
         {marks.length > 0 && <Button disabled={busy} onClick={() => { update([]); show(null); }}>{t('清除全部', 'Clear marks')}</Button>}
       </div>
       {marks.length > 0 && <div className="redaction-list">
@@ -176,8 +227,8 @@ export function RedactionPanel({ active, doc, pages, marks, drawing, focus, busy
           update((previous) => previous.map((mark) => mark.id === current.id ? { ...mark, margin: value } : mark));
         }} /></label>}
     </div>
-    {marks.length > 0 && <div className="redaction-footer">
-      <Button variant="primary" disabled={busy || pending} onClick={review}>{t('检查隐去副本', 'Review redacted copy')}</Button>
+    {(marks.length > 0 || additional.length > 0) && <div className="redaction-footer">
+      <Button variant="primary" disabled={busy || pending} onClick={() => review(additional)}>{t('检查隐去副本', 'Review redacted copy')}</Button>
     </div>}
   </section>;
 }

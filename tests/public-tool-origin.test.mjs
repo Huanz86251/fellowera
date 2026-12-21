@@ -17,11 +17,46 @@ import projectSearchCopy from '../src/latex/project-search-copy.json' with { typ
 import { publicLatexCopy } from '../src/latex/public-entry.js';
 import { latexShortcutText } from '../src/latex/shortcuts.js';
 import { findPdfTools } from '../src/pdf/tool-catalog.js';
+import { pdfFontPlan } from '../src/pdf/pdf-script-fonts.js';
 import { learningPaths } from '../src/latex/lesson-slugs.js';
+import { learningHtml, learningPages } from '../tools/latex-learn.mjs';
+import learnLabels from '../src/app/learn-labels.json' with { type: 'json' };
 import { isIndexableTool, toolUpdated } from '../tools/search-index.js';
 import pdfStart from '../src/app/guides/pdf-start.js';
 import diagramStart from '../src/app/guides/diagram-start.js';
 import { localizationReport } from '../tools/localization-report.mjs';
+
+test('translated exercises reuse the seven canonical English lessons without scripts', async () => {
+  assert.deepEqual(Object.keys(learnLabels).sort(), webLocales.map(locale => locale.id).sort());
+  assert.equal(learnLabels.en, 'Learn LaTeX');
+  const cases = {
+    'first-document': ['Swifts above Mill Bridge', 'sunset', '\\section{Next visit}'],
+    equations: ['\\frac{6}{12}', '\\eqref{eq:ride}', '(3)'],
+    'figures-tables': ['{lrrrr}', 'counts.png', '\\ref{fig:means}'],
+    references: ['reading.bib', '\\cite{anscombe1973}', '[2]'],
+    troubleshooting: ['Missing $ inserted', '20\\%', '\\ref{sec:calculations}'],
+    templates: ['sections/readings.tex', '10.5', '1.02', 'pendulum-master.zip'],
+    'ai-review': ['Library bike racks', 'Selected projects', 'suggest', 'Compile selected changes'],
+  };
+  for (const page of learningPages) {
+    const html = await learningHtml(page, 'https://fellowera.com/');
+    assert.ok(html.includes('<html lang="en">'));
+    assert.ok(html.includes('href="https://fellowera.com/' + page.path + '">'));
+    assert.doesNotMatch(html, /<script(?! type="application\/ld\+json">)/iu);
+    for (const lang of ['zh-Hans', 'ja', 'es']) {
+      const start = '<details name="reading-guide" lang="' + lang + '">';
+      const section = html.split(start)[1]?.split('</details>')[0];
+      assert.ok(section && !section.includes('undefined'), page.path + lang);
+      if (!page.slug) {
+        for (const slug of Object.keys(cases)) assert.ok(section.includes('href="' + slug + '/"'), slug);
+        continue;
+      }
+      assert.ok(section.split('<li>').length >= 4);
+      for (const term of cases[page.slug]) assert.ok(section.includes(term), page.path + lang + term);
+      assert.ok(section.includes('<code>'));
+    }
+  }
+});
 
 const configFile = fileURLToPath(new URL('../vite.config.js', import.meta.url));
 const template = await readFile(new URL('../index.html', import.meta.url), 'utf8');
@@ -271,7 +306,7 @@ test('names the local photo formats in every localized JPG to PDF landing page',
   for (const locale of webLocales) {
     const copy = await copyFor(locale);
     const [, description, start] = copy.tools['jpg-to-pdf'];
-    for (const format of ['JPG', 'PNG', 'WebP', 'AVIF']) {
+    for (const format of ['JPG', 'PNG', 'TIFF', 'WebP', 'AVIF']) {
       assert.ok(description.includes(format) && start.includes(format), locale.id + ' ' + format);
     }
     assert.ok(start.includes('JPEG'), locale.id);
@@ -1667,7 +1702,9 @@ test('finds localized PDF watermark authoring without diverting other page edits
       assert.ok(searchPublicToolPages(query, copy).results.every(({ id }) => id !== task), locale.id + ' ' + query);
     }
     if (locale.id === locale.base) continue;
-    assert.equal(copy.messages.DRAFT, undefined, locale.id);
+    const watermark = copy.messages.DRAFT;
+    assert.ok(watermark?.trim() && watermark !== 'DRAFT', locale.id);
+    assert.deepEqual(pdfFontPlan(watermark, { embedded: true }).missing, [], locale.id + ' ' + watermark);
     for (const key of controls) {
       assert.ok(copy.messages[key] && copy.messages[key] !== key, locale.id + ' ' + key);
       assert.deepEqual(placeholders(copy.messages[key]), placeholders(key), locale.id + ' ' + key);
@@ -1757,7 +1794,10 @@ test('finds physical PDF paper sizes and names the actual resize controls', asyn
     for (const neighbor of neighbors) {
       assert.equal(searchPublicToolPages(copy.tools[neighbor][0], copy).results[0]?.id, neighbor, locale.id + ' ' + neighbor);
     }
-    for (const query of ['resize PDF', 'compress PDF to 200 KB', 'crop white PDF margins', 'change PDF opening zoom',
+    const resize = searchPublicToolPages('resize PDF', copy);
+    assert.equal(resize.choose, true);
+    assert.deepEqual(resize.results.map(({ id }) => id), [task, 'compress-pdf']);
+    for (const query of ['compress PDF to 200 KB', 'crop white PDF margins', 'change PDF opening zoom',
       'print PDF fit to A4', 'PDF/X', 'PDF bleed box']) {
       assert.ok(searchPublicToolPages(query, copy).results.every(({ id }) => id !== task), locale.id + ' ' + query);
     }
@@ -3069,7 +3109,8 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
     const newWorkflow = [apex, apex + 'batch-compress-pdf-en.html', apex + 'latex/', apex + 'latex-word-import-en.html', ...converterGuides.filter(path => !path.endsWith('yaml-json-en.html'))].includes(url);
     const revised = url === apex + 'yaml-json-en.html' ||
       /\/(?:latex-citations|json-viewer|json-formatter|json-validator|json-diff|compress-pdf|merge-pdf|pdf-to-word|csv-to-excel)-en\.html$/u.test(url);
-    const updated = newWorkflow ? '2026-12-20' : revised ? '2026-12-19' : url.startsWith(apex + 'learn/latex/') ||
+    const updated = url.startsWith(apex + 'learn/latex/') ? '2026-12-21' :
+      newWorkflow ? '2026-12-20' : revised ? '2026-12-19' :
       /\/(?:latex-[\w-]+|excel-viewer|jsonl-viewer)-en\.html$/u.test(url)
       ? '2026-12-17' : '2026-12-16';
     assert.ok(files.get('sitemap-priority.xml').includes('<loc>' + url + '</loc><lastmod>' + updated + '</lastmod>'), url);
@@ -3085,7 +3126,7 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
     assert.equal(crumbs['@type'], 'BreadcrumbList');
     assert.equal(crumbs.itemListElement.at(-1).item, apex + path);
     assert.equal(resource.url, apex + path);
-    assert.equal(resource.dateModified, '2026-12-17');
+    assert.equal(resource.dateModified, '2026-12-21');
     if (path === 'learn/latex/') {
       assert.equal(resource['@type'], 'CollectionPage');
       assert.deepEqual(resource.hasPart.map(item => item.url), learningPaths.slice(1).map(item => apex + item));

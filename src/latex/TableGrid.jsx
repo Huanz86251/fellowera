@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useState } from 'react';
 import { Columns3, Rows3, Trash2 } from 'lucide-react';
 import { Button, useFocusRequest } from '../shared/ui.jsx';
@@ -105,8 +106,9 @@ export function TableGrid({ rows, displayCell, update, firstCell, current, setCu
       const height = Math.max(rows.length, r + matrix.length);
       const columns = Math.max(width, c + matrix[0].length);
       if (height > rowLimit || columns > tableColumnLimit) {
-        setError(t('粘贴后的表格超过 ' + rowLimit + ' 行或 ' + tableColumnLimit + ' 列。',
-          'The pasted range would exceed ' + rowLimit + ' rows or ' + tableColumnLimit + ' columns.'));
+        setError(t('粘贴后的表格超过 {rows} 行或 {columns} 列。',
+          'The pasted range would exceed {rows} rows or {columns} columns.',
+          { rows: rowLimit, columns: tableColumnLimit }));
         return;
       }
       update(Array.from({ length: height }, (_, i) => Array.from({ length: columns }, (_, j) =>
@@ -134,6 +136,6 @@ export function TableGrid({ rows, displayCell, update, firstCell, current, setCu
       width={width} selection={[row, column]} onFocus={setCurrent} onPaste={paste} firstCell={firstCell} focusedCell={focusedCell}
       firstRow={firstRow}
       onEdit={(r, c, value) => update(rows.map((items, i) => i !== r ? items : items.map((old, j) => j !== c ? old : value)))} />
-    {error && <p className="error-text" role="alert">{error}</p>}
+    {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
   </div>;
 }

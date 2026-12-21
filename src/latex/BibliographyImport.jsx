@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FilePlus2 } from 'lucide-react';
 import { Button, Pagination, useFocusRequest } from '../shared/ui.jsx';
@@ -25,11 +26,12 @@ function entryIssue(problem, t) {
   if (!problem) return '';
   const { type, key } = problem;
   if (type === 'key') return t('请输入有效的引用键。支持字母、数字及 : . _ + / ! @ -。', 'Use letters, digits or : . _ + / ! @ - in the citation key.');
-  if (type === 'collision') return t('键名 ' + key + ' 已被使用，请更换。', 'The key ' + key + ' is already in use. Choose another.');
-  if (type === 'alias') return t('原生别名 ' + key + ' 有冲突，请在源文件里修改。', 'The native alias ' + key + ' conflicts. Edit the original file.');
-  if (type === 'expression') return t('请先在源文件里把 ' + key + ' 改成明确的引用键。', 'Expand ' + key + ' to literal keys in the original file.');
-  return t('依赖条目 ' + key + ' 需要保留原键名。请一起导入，或先登记它所在的文献库。',
-    'Include the required entry ' + key + ' with its original key, or link its existing library first.');
+  if (type === 'collision') return t('键名 {key} 已被使用，请更换。', 'The key {key} is already in use. Choose another.', { key });
+  if (type === 'alias') return t('原生别名 {key} 有冲突，请在源文件里修改。', 'The native alias {key} conflicts. Edit the original file.', { key });
+  if (type === 'expression') return t('请先在源文件里把 {key} 改成明确的引用键。', 'Expand {key} to literal keys in the original file.', { key });
+  return t('依赖条目 {key} 需要保留原键名。请一起导入，或先登记它所在的文献库。',
+    'Include the required entry {key} with its original key, or link its existing library first.',
+    { key });
 }
 
 function ImportEntry({ row, choice, issue, statusId, edit, reviewMatch, reviewButton, t }) {
@@ -221,7 +223,7 @@ export function BibliographyImport({ initialFile, project, cancel, complete, reu
       </section>
       {busy && <p role="status" className="latex-help">{t('正在读取文献并核对项目文献库…', 'Reading references and comparing project libraries…')}</p>}
       {draft && <>
-        <h3 className="latex-intake-heading" ref={reviewHeading} tabIndex={-1}>{draft.parsed.name} <small>{formats[draft.parsed.format]} · {t(rows.length + ' 条', rows.length + ' records')}</small></h3>
+        <h3 className="latex-intake-heading" ref={reviewHeading} tabIndex={-1}>{draft.parsed.name} <small>{formats[draft.parsed.format]} · {t('{count} 条', '{count} records', { count: rows.length })}</small></h3>
         {savedKey && <p className="latex-help" role="status">{t('已更新条目 ', 'Updated entry ')}<code>{savedKey}</code></p>}
         {stale && <div className="latex-intake-notice" role="status">
           <p>{t('项目已变化，请重新核对键名和重复条目。', 'The project changed. Refresh the keys and duplicate matches.')}</p>
@@ -266,10 +268,10 @@ export function BibliographyImport({ initialFile, project, cancel, complete, reu
       </>}
     </div>
     <div className="latex-reference-footer">
-      {error && <p className="error-text latex-refs-error" role="alert">{error}</p>}
+      {error && <p className="error-text latex-refs-error" role="alert"><FailureMessage failure={error} /></p>}
       {draft && <p className="latex-help" role="status">
-        {t('已选 ' + selection.selected.length + ' 条', selection.selected.length + ' selected')}
-        {selection.issues.size > 0 && t(' · ' + selection.issues.size + ' 条需检查', ' · Review ' + selection.issues.size + ' before importing')}
+        {t('已选 {count} 条', '{count} selected', { count: selection.selected.length })}
+        {selection.issues.size > 0 && t(' · {count} 条需检查', ' · Review {count} before importing', { count: selection.issues.size })}
       </p>}
       <div className="dialog-actions">
         <Button onClick={cancel}>{t('返回引用', 'Back to references')}</Button>

@@ -9,11 +9,12 @@ export function localTransferKey(hash, kind) {
   if (match && match[1] === kind) return match[2] + (kind === 'file' ? '' : ':' + kind);
 }
 
-function transfer(key, value) {
+function transfer(key, value, clear = false) {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('fellowera-latex-import', 1);
     request.onupgradeneeded = () => request.result.createObjectStore('files');
     request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error('Temporary storage is in use.'));
     request.onsuccess = () => {
       const db = request.result;
       try {
@@ -21,9 +22,10 @@ function transfer(key, value) {
         const store = tx.objectStore('files');
         // An interrupted navigation may have left a transfer behind.
         store.delete(IDBKeyRange.upperBound(String(Date.now() - lifetime + 1), true));
-        const read = value ? null : store.get(key);
-        if (value) store.add(value, key);
-        else store.delete(key);
+        const read = key && !value ? store.get(key) : null;
+        if (clear) store.clear();
+        else if (value) store.add(value, key);
+        else if (key) store.delete(key);
         tx.oncomplete = () => resolve(read?.result);
         tx.onabort = () => reject(tx.error);
       } catch (error) { reject(error); }
@@ -42,4 +44,8 @@ export async function stageLocalTransfer(kind, value, href) {
 export function takeLocalTransfer(kind, hash) {
   const key = localTransferKey(hash, kind);
   if (key) return transfer(key);
+}
+
+export function cleanLocalTransfers(clear = false) {
+  return transfer(null, null, clear);
 }

@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FileArchive, Play } from 'lucide-react';
 import { Button, Dialog, Loader, Segmented } from '../shared/ui.jsx';
@@ -91,7 +92,7 @@ export function SubmissionDialog({ project, engine, build, task, stage, compileP
             : t('查看 {count} 条编译提示', 'View {count} compiler messages', warningCount)}</Button>}
       </div>
       <div className="latex-submission-footer">
-        {error && <p className="error-text" role="alert">{error}</p>}
+        {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
         {writing && <Loader {...writing}>{writing.phase === 'font-assets'
           ? (compileControlsCopy[webLocale(locale).id] ?? compileControlsCopy.en).fontAssets
           : t('正在打包项目…', 'Preparing project ZIP…')}</Loader>}

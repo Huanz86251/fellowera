@@ -101,6 +101,7 @@ export async function openDocument(file, hint, onProgress, { encoding = 'auto', 
     let parsed;
     try { parsed = parseDocumentJson(source); }
     catch (error) {
+      if (error.issue === 'json-depth') throw error;
       if (mode === 'json') {
         const failure = new SyntaxError('Invalid JSON. ' + error.message);
         if (error instanceof SyntaxError) failure.issue = 'json-intake-syntax';
@@ -712,7 +713,10 @@ export class StructuredDocument {
         const parsed = parseDocumentJson(text);
         after = parsed.value;
         afterDuplicates = parsed.duplicateKeys;
-      } catch (error) { throw new StructuredIssue('diff-syntax', error.message); }
+      } catch (error) {
+        if (error.issue === 'json-depth') throw error;
+        throw new StructuredIssue('diff-syntax', error.message);
+      }
     } else {
       const other = await this.#target(right);
       if (other.state !== 'valid') throw new StructuredIssue('diff-record', 'Choose a readable record to compare.');

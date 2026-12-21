@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { destinationPage, paintPage, paintText } from '../pdf/engine.js';
@@ -467,6 +468,6 @@ export function PreviewPage({ data, build = data.result, number, geometry, activ
     {inline && <InlinePdfEditor edit={inline} geometry={geometry} apply={onInlineApply} dismiss={onInlineDismiss}
       actionShortcuts={inlineActionShortcuts(t, locale)}
       openTable={onInlineTable} pasteContent={onInlinePaste} openLayout={onInlineLayout} openFormula={onInlineFormula} openSection={onInlineSection} reveal={onHighlight} />}
-    {error && <div className="latex-stage-error" role="alert">{error}</div>}
+    {error && <div className="latex-stage-error" role="alert"><FailureMessage failure={error} /></div>}
   </div>;
 }

@@ -119,10 +119,7 @@ export function FolderChangeNotice({ notice, review, focusFallback }) {
     action.current = node;
   }, [focusFallback]);
   let text = '';
-  if (notice?.kind === 'changes') text = t(
-    '磁盘上有 ' + notice.count + ' 个文件发生变更',
-    notice.count === 1 ? '1 file changed on disk' : notice.count + ' files changed on disk',
-  );
+  if (notice?.kind === 'changes') text = t('磁盘上有 {count} 个文件发生变更', '{count} files changed on disk', { count: notice.count }, '{count} file changed on disk');
   else if (notice?.kind === 'permission') text = t('本机目录需要读取授权', 'The local folder needs read access');
   else if (notice?.kind === 'no-source') text = t('本机目录暂无 LaTeX 源文件', 'The local folder has no LaTeX source');
   else if (notice?.kind === 'unavailable') text = t('暂时无法核对本机目录', 'The local folder could not be checked');

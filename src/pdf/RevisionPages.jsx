@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, Columns2, ZoomIn } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -91,7 +92,7 @@ export function RevisionPages({ row, earlier, revised, sessionSignal, region, ov
       {row.appearance?.regions.length > 0 && <label className="revision-toggle"><input type="checkbox" checked={showRegions}
         onChange={(event) => setShowRegions(event.target.checked)} />{t('标出变化位置', 'Mark changed areas')}</label>}
     </div>
-    {picture?.error && <p className="error-text" role="alert">{picture.error}</p>}
+    {picture?.error && <p className="error-text" role="alert"><FailureMessage failure={picture.error} /></p>}
     {!picture && <Loader>{t('正在绘制对比页…', 'Rendering comparison pages…')}</Loader>}
     {picture && !picture.error && (showOverlay ?
       <ComparisonSlider className="revision-overlay" width={picture.before.pixelsWide} height={picture.before.pixelsHigh}
@@ -107,7 +108,7 @@ export function RevisionPages({ row, earlier, revised, sessionSignal, region, ov
         <div className="revision-papers" data-visible={first && second ? single : 'both'}>
           {summaries.map(({ id, label, url, image }) => <figure key={id} data-version={id}>
             <figcaption>{label}</figcaption>
-            {image?.error ? <p role="alert" className="error-text">{image.error}</p> : image ? <div className={'revision-paper-scroll' + (detail ? ' enlarged' : '')}>
+            {image?.error ? <p role="alert" className="error-text"><FailureMessage failure={image.error} /></p> : image ? <div className={'revision-paper-scroll' + (detail ? ' enlarged' : '')}>
               <div className="revision-paper" style={{ '--paper-width': image.pixelsWide + 'px', '--paper-aspect': image.width / image.height }}>
                 {url && <img src={url} alt={label} width={image.pixelsWide} height={image.pixelsHigh} />}
                 {marks}

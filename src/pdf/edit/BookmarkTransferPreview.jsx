@@ -24,7 +24,7 @@ export const transferStatus = {
 };
 
 export function transferPageName(position, label, t) {
-  const place = t('实际第 ' + number(position) + ' 页', 'Physical page ' + number(position));
+  const place = t('实际第 {page} 页', 'Physical page {page}', { page: number(position) });
   return label && label !== String(position) ? place + ' · ' + label : place;
 }
 

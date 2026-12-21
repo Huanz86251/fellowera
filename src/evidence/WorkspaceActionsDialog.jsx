@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, Loader } from '../shared/ui.jsx';
@@ -53,7 +54,7 @@ export function WorkspaceActionsDialog({ list, signal, dismiss }) {
         <select value={format} onChange={(event) => reset(() => setFormat(event.target.value))}>
           {formats.map(([id, zh, en]) => <option key={id} value={id}>{t(zh, en)}</option>)}</select></label>
     </div>
-    {error ? <p role="alert" className="error-text">{error}</p> :
+    {error ? <p role="alert" className="error-text"><FailureMessage failure={error} /></p> :
       !result ? <Loader>{t('正在读取工作台能力…', 'Reading available actions…')}</Loader> :
         result.total === 0 ? <p role="status">{t('没有匹配的能力。', 'No matching actions.')}</p> : <>
           <ul className="evidence-action-list">

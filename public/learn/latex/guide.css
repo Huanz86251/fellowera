@@ -82,6 +82,14 @@ details { margin: 1.25rem 0; background: #eef3ec; border: 1px solid #c9d8ca; pad
 summary { cursor: pointer; color: var(--green); font-weight: 600; line-height: 1.45 }
 details > :last-child, .prose aside > :last-child { margin-bottom: 0 }
 details.source { background: transparent; margin-top: 2rem }
+.lesson-languages { display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; margin-top: 1.3rem; overflow-wrap: anywhere }
+.lesson-languages details { min-width: 0; background: transparent; margin: 0; padding: 0; border: 0 }
+.lesson-languages summary { font-size: .95rem; padding-block: .48rem }
+.lesson-languages details[open] { flex-basis: 100%; line-height: 1.75 }
+.lesson-languages details[open] summary { border-bottom: 1px solid var(--line); margin-bottom: .75rem }
+.lesson-languages ol { margin-top: .6rem; padding-inline-start: 1.5em }
+.lesson-languages li + li { margin-top: .6rem }
+.cover .lesson-languages li + li { margin-top: .3rem }
 .prose aside, blockquote { margin: 1.5rem 0; padding: .2em 0 .2em 1.2em; border-left: 3px solid #be6e41 }
 .prose aside { font-size: .96em }
 .prose aside > :first-child { margin-top: 0 }
@@ -126,6 +134,7 @@ footer span { margin-right: auto }
   footer span { width: 100% }
 }
 @media print {
+  .lesson-languages details:not([open]) { display: none }
   .mast, .actions, footer, .rail, .skip, .adjacent, .hint, .cover img { display: none }
   .wrap { width: auto }
   .cover, .layout, .teaching { display: block; padding: 0 }

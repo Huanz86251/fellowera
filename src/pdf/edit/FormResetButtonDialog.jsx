@@ -95,8 +95,7 @@ export function FormResetButtonDialog({ widget, fields, scope, busy, error, dism
       </>}
       {rule === 'keep' && !known ?
         <p role="status">{t('原有范围将随按钮保留。', 'The button will keep its existing targets.')}</p> :
-        <p role="status">{t(`将恢复 ${number(targetFields.length)} 个可填写字段。`,
-          `${number(targetFields.length)} fillable fields will be restored.`)}</p>}
+        <p role="status">{t('将恢复 {count} 个可填写字段。', '{count} fillable fields will be restored.', { count: targetFields.length })}</p>}
       {error && <p className="error-text" role="alert">{error}</p>}
     </div>
     <footer className="dialog-actions">

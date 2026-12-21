@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, ChevronRight, ChevronUp, FileDiff } from 'lucide-react';
 import { webLocale } from '../app/web-locales.js';
@@ -253,7 +254,7 @@ function RestoringSelection({ plan, error, busy, back, apply, focus, labelFor, v
         changesLabel={changesLabel} paged={sharedSourceRestore} />)}
       {Object.keys(plan.settings).map((key) => <li key={key}><strong>{labelFor(key)}</strong><span>{valueFor(key)}</span></li>)}
     </ul>
-    {error && <p role="alert" className="error-text">{error}</p>}
+    {error && <p role="alert" className="error-text"><FailureMessage failure={error} /></p>}
     <div className="dialog-actions">
       <Button onClick={back} disabled={busy}>{t('返回差异', 'Back to differences')}</Button>
       <Button onClick={apply} variant="primary" disabled={busy}>{busy ? t('正在恢复…', 'Restoring…') : t('确认恢复', 'Confirm restore')}</Button>

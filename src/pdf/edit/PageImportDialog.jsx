@@ -1,3 +1,4 @@
+import { FailureMessage } from '../../shared/FailureMessage.jsx';
 import { RecognitionLoader } from '../RecognitionLoader.jsx';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowUp, Bookmark, Check, Eye, FileCheck2, FilePlus2, Files, GripVertical, Image, Table2, X } from 'lucide-react';
@@ -49,7 +50,7 @@ function GeneratedPagesPlacement({ row, targets, order, sourceLabel, busy, updat
       <input value={row.placement.page} inputMode="numeric" maxLength={7} onChange={(event) =>
         update({ placement: { ...row.placement, page: event.target.value } })} />
     </label>}
-    {first >= 0 && <p className="muted">{t(`从合并后的第 ${number(first + 1)} 页开始。`, `Starts on page ${number(first + 1)} of the result.`)}</p>}
+    {first >= 0 && <p className="muted">{t('从合并后的第 {page} 页开始。', 'Starts on page {page} of the result.', { page: number(first + 1) })}</p>}
   </fieldset>;
 }
 
@@ -63,9 +64,9 @@ function AssemblyOrder({ selected, order, sourceLabel }) {
     else sections.push({ id, first: index + 1, last: index + 1 });
   }
   return <details className="page-import-assembly-order" open>
-    <summary>{t(`合并页序 · ${number(order.length)} 页`, `Result order · ${number(order.length)} pages`)}</summary>
+    <summary>{t('合并页序 · {count} 页', 'Result order · {count} pages', { count: order.length })}</summary>
     <ol>{sections.map(({ id, first, last }) => <li key={first}>
-      <span>{first === last ? t(`第 ${number(first)} 页`, `Page ${number(first)}`) : t(`第 ${number(first)}–${number(last)} 页`, `Pages ${number(first)}–${number(last)}`)}</span>
+      <span>{first === last ? t('第 {page} 页', 'Page {page}', { page: number(first) }) : t('第 {first}–{last} 页', 'Pages {first}–{last}', { first: number(first), last: number(last) })}</span>
       <span dir="auto">{names.get(id).photo && <Image size={14} aria-hidden="true" />}
         {names.get(id).worksheet && <Table2 size={14} aria-hidden="true" />}{names.get(id).name}
         {names.get(id).worksheet && <small>{names.get(id).worksheet.sheet} · {names.get(id).worksheet.range}</small>}</span>
@@ -109,7 +110,7 @@ function AlternateOrder({ selected, order, trailing, sourceLabel, busy, offset, 
       const result = start + index + 1;
       const key = id + ':' + page;
       const generated = source.photo || source.worksheet;
-      const caption = source.photo ? t(`照片第 ${number(page)} 页`, `Photo page ${number(page)}`) :
+      const caption = source.photo ? t('照片第 {page} 页', 'Photo page {page}', { page: number(page) }) :
         source.worksheet ? source.worksheet.sheet + ' · ' + source.worksheet.range :
           t('来源第 {page} 页', 'Source page {page}', { page: number(page) });
       return <li key={key}>
@@ -458,9 +459,9 @@ export function PageImportDialog({ doc, files, workbookCodec, WorksheetReview, i
                 aria-label={t('查看来源 {file}', 'Review source {file}', { file: sourceLabel(row) })} onClick={() => choose(row.id)}>
                 <strong dir="auto">{sourceLabel(row)}</strong>
                 <small>{row.issue ? t('需要处理', 'Needs attention') : row.workbook ? row.worksheet ?
-                  row.worksheet.sheet + ' · ' + row.worksheet.range + ' · ' + t(`${number(row.worksheet.total)} 页`, `${number(row.worksheet.total)} ${row.worksheet.total === 1 ? 'page' : 'pages'}`) :
+                  row.worksheet.sheet + ' · ' + row.worksheet.range + ' · ' + t('{count} 页', '{count} pages', { count: row.worksheet.total }, '{count} page') :
                   t('请选择工作表区域', 'Choose a worksheet range') : row.photo ? row.preview ?
-                  t(`照片 · ${number((row.split?.cuts.length ?? 0) + 1)} 页`, `Photo · ${number((row.split?.cuts.length ?? 0) + 1)} ${row.split ? 'pages' : 'page'}`) :
+                  t('照片 · {count} 页', 'Photo · {count} pages', { count: (row.split?.cuts.length ?? 0) + 1 }, 'Photo · {count} page') :
                   t('正在读取照片', 'Reading photo') : row.total ?
                   t('{selected} / {total} 页已选', '{selected} of {total} selected', {
                     selected: pageNumber(row.numbers.length), total: pageNumber(row.total),
@@ -483,7 +484,7 @@ export function PageImportDialog({ doc, files, workbookCodec, WorksheetReview, i
         </aside>
         <section className={'page-import-source-detail' + (current.photo ? ' photo-pdf-detail' : '')} aria-label={t('来源页面', 'Source pages')}>
           {current.photo ? <>
-            {current.issue ? <><p role="alert" className="error-text">{current.issue}</p>
+            {current.issue ? <><p role="alert" className="error-text"><FailureMessage failure={current.issue} /></p>
               <Button disabled={Boolean(busy)} onClick={() => update(current.id, { attempt: current.attempt + 1, issue: null })}>{t('重试照片', 'Retry photo')}</Button></> :
               <PhotoSourceReview row={current} layout={photoLayout} busy={Boolean(busy)}
                 review={(type) => setPhotoTask({ type, id: current.id })} update={(patch) => update(current.id, patch)} />}
@@ -500,7 +501,7 @@ export function PageImportDialog({ doc, files, workbookCodec, WorksheetReview, i
             <GeneratedPagesPlacement row={current} targets={placedSources} order={order} sourceLabel={sourceLabel} busy={Boolean(busy)}
               update={(patch) => update(current.id, patch)} />
           </> : !livePreview ? <Loader>{t('正在读取来源 PDF…', 'Opening the source PDF…')}</Loader> : livePreview.issue ? <>
-            <p role="alert" className="error-text">{livePreview.issue}</p>
+            <p role="alert" className="error-text"><FailureMessage failure={livePreview.issue} /></p>
             {livePreview.issueDetail && <DiagnosticDetails label={t('技术细节', 'Technical details')} message={livePreview.issueDetail} />}
             <Button disabled={Boolean(busy)} onClick={() => update(current.id, { attempt: current.attempt + 1, issue: null, issueDetail: null })}>
               {t('重试来源', 'Retry source')}</Button>
@@ -653,8 +654,8 @@ export function PageImportDialog({ doc, files, workbookCodec, WorksheetReview, i
         replacing ? t('沿用来源内容的标题、表格和图片说明等标签。', 'Use source headings, table structure and figure descriptions for the replacement artwork.') :
           t('保留所选页的标题、表格层级与图片说明等标签。', 'Carry headings, table structure, figure descriptions and other tags for the selected pages.')}</p>
     </div>}
-    {error && (typeof error === 'string' ? <p role="alert" className="error-text page-import-error">{error}</p> :
-      <div role="alert" className="page-import-error"><p className="error-text">{error.message}</p>
+    {error && (typeof error === 'string' ? <p role="alert" className="error-text page-import-error"><FailureMessage failure={error} /></p> :
+      <div role="alert" className="page-import-error"><p className="error-text"><FailureMessage failure={error.message} /></p>
         <DiagnosticDetails label={t('技术细节', 'Technical details')} message={error.detail} /></div>)}
     {combining && rows.length === 1 && <p id={sourceCountNote} role="status" className="muted">
       {t('再添加一个文件即可合并。', 'Add one more file to combine.')}
@@ -663,12 +664,10 @@ export function PageImportDialog({ doc, files, workbookCodec, WorksheetReview, i
       'Select pages from at least two PDFs to alternate them.')}</p>}
     {invalidSize && <p role="alert" className="error-text">{t('请为“{file}”输入大于零的每次页数。',
       'Enter a positive page count for each turn from “{file}”.', { file: sourceLabel(invalidSize) })}</p>}
-    {unplaced && <p role="alert" className="error-text">{t(`请为“${sourceLabel(unplaced)}”选择一个仍在结果中的目标页。`,
-      `Choose a destination page still selected for “${sourceLabel(unplaced)}”.`)}</p>}
-    {unprepared && <p className="muted">{t(`预览“${sourceLabel(unprepared)}”的工作表打印页后即可继续。`,
-      `Preview the worksheet pages from “${sourceLabel(unprepared)}” to continue.`)}{' '}
+    {unplaced && <p role="alert" className="error-text">{t('请为“{value}”选择一个仍在结果中的目标页。', 'Choose a destination page still selected for “{value}”.', { value: sourceLabel(unplaced) })}</p>}
+    {unprepared && <p className="muted">{t('预览“{value}”的工作表打印页后即可继续。', 'Preview the worksheet pages from “{value}” to continue.', { value: sourceLabel(unprepared) })}{' '}
       {current.id !== unprepared.id && <Button disabled={Boolean(busy)} onClick={() => choose(unprepared.id)}>{t('选择区域', 'Choose range')}</Button>}</p>}
-    {stalePhoto && <p role="status" className="muted">{t(`请复查“${sourceLabel(stalePhoto)}”的分页。`, `Review the page breaks for “${sourceLabel(stalePhoto)}”.`)}{' '}
+    {stalePhoto && <p role="status" className="muted">{t('请复查“{value}”的分页。', 'Review the page breaks for “{value}”.', { value: sourceLabel(stalePhoto) })}{' '}
       <Button disabled={Boolean(busy)} onClick={() => choose(stalePhoto.id)}>{t('查看照片', 'Show photo')}</Button></p>}
     {invalidPaper && <p role="alert" className="error-text">{t('请检查照片的纸张大小和页边距。', 'Check the paper size and margins for the photos.')}</p>}
     {photoPages > photoPdfLimits.pages && <p role="alert" className="error-text">{t('照片最多可生成 300 页。请减少照片或改用更高的纸张。',

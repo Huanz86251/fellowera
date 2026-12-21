@@ -36,7 +36,7 @@ export function PdfThumbnailRail({ pdf, documentId, total, current, labels, go, 
         const page = offset + index + 1;
         const label = labels?.[page - 1];
         return <button className="pdf-thumbnail-button" type="button" key={page} aria-current={page === current ? 'page' : undefined}
-          aria-label={t(`查看第 ${number(page)} 页`, `View page ${number(page)}`)} onClick={() => visit(page)}>
+          aria-label={t('查看第 {page} 页', 'View page {page}', { page: number(page) })} onClick={() => visit(page)}>
           <PageThumbnail page={{ index: page - 1 }} sourceKey={documentId || 'pdf-reader'} revision={layerVersion} width={104} render={render} />
           <span>{label && label !== String(page) ? `${label} · ` : ''}{number(page)}</span>
         </button>;

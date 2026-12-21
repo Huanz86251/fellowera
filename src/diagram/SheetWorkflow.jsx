@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Workflow } from 'lucide-react';
 import { Button, Loader, useBlobUrl, useFocusRequest } from '../shared/ui.jsx';
@@ -54,8 +55,8 @@ function WorkflowChanges({ result }) {
   return <div className="worksheet-refresh-review">
     <p role="status">{summary ||
       (result.changed ? t('更新数据来源设置', 'Update worksheet settings') : t('没有需要更新的内容', 'No changes to apply'))}</p>
-    {retained > 0 && <p>{t(`保留 ${retained} 处手工改动。`, `Kept ${retained} manual ${retained === 1 ? 'edit' : 'edits'}.`)}</p>}
-    {result.moved > 0 && <p>{t(`${result.moved} 个原有步骤随泳道或阶段调整位置。`, `${result.moved} existing steps move with lane or phase changes.`)}</p>}
+    {retained > 0 && <p>{t('保留 {count} 处手工改动。', 'Kept {count} manual edits.', { count: retained }, 'Kept {count} manual edit.')}</p>}
+    {result.moved > 0 && <p>{t('{count} 个原有步骤随泳道或阶段调整位置。', '{count} existing steps move with lane or phase changes.', { count: result.moved })}</p>}
     {result.changes.length > 0 && <details open={result.changes.length <= 10}>
       <summary>{t('查看变更明细', 'Review individual changes')}</summary>
       <ul aria-label={t('变更明细', 'Individual changes')}>
@@ -83,9 +84,12 @@ function WorkflowPreview({ result, onInsert, onAdjust }) {
       {previewImage}
     </>}
     <div className="diagram-workflow-summary">
-      {!result.refresh && <p role="status">{t(`${steps} 个步骤 · ${edges} 条连线`, `${steps} steps · ${edges} connectors`)}
-        {roles ? t(` · ${roles} 个部门`, ` · ${roles} roles`) : ''}
-        {phases ? t(` · ${phases} 个阶段`, ` · ${phases} phases`) : ''}</p>}
+      {!result.refresh && <p role="status">{[
+        t('{count} 个步骤', '{count} steps', { count: steps }, '{count} step'),
+        t('{count} 条连线', '{count} connectors', { count: edges }, '{count} connector')
+      ].join(' · ')}
+        {roles ? t(' · {roles} 个部门', ' · {roles} roles', { roles }) : ''}
+        {phases ? t(' · {phases} 个阶段', ' · {phases} phases', { phases }) : ''}</p>}
       <Button icon={Workflow} variant="primary" disabled={result.refresh && !result.refresh.changed} onClick={onInsert}>
         {result.refresh ? t('更新流程图', 'Update flowchart') : t('插入流程图', 'Insert flowchart')}</Button>
     </div>
@@ -235,9 +239,9 @@ export function SheetWorkflow({ page, client, index, sheet, available, refresh, 
     </>}
     {busy && <Loader>{t('正在读取步骤…', 'Reading workflow steps…')}</Loader>}
     {!headers && !error && <Loader>{t('正在读取表头…', 'Reading column headings…')}</Loader>}
-    {error && <p className="error-text" role="alert">{error}</p>}
+    {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
     {result?.issues && <section className="diagram-workflow-issues error-text" aria-label={t('需要调整的内容', 'Items to correct')}>
-      <p role="alert">{t(`发现 ${result.issues.length} 处需要调整`, `${result.issues.length} ${result.issues.length === 1 ? 'issue' : 'issues'} to correct`)}</p>
+      <p role="alert">{t('发现 {count} 处需要调整', '{count} issues to correct', { count: result.issues.length }, '{count} issue to correct')}</p>
       <ul>{result.issues.slice(0, 8).map((issue, index) => <li key={index}>
         {Number.isInteger(issue.row) && <strong>{Number.isInteger(issue.column) ? address(issue.row, issue.column) : issue.row + 1} · </strong>}
         {issueText(issue, t)}{issue.value && <span> {issue.value.slice(0, 100)}</span>}

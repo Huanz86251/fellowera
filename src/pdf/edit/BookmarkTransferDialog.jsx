@@ -1,3 +1,4 @@
+import { FailureMessage } from '../../shared/FailureMessage.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookmarkPlus, ChevronLeft, FileDown, FileUp, ScanSearch, Square } from 'lucide-react';
 import { useLanguage } from '../../shared/locale.jsx';
@@ -41,7 +42,7 @@ function BranchSelection({ items, selected, change, locked, renderDetail, active
   const leading = (node) => {
     const { checked, eligible } = counts.get(node.id);
     const title = node.title || t('未命名书签', 'Untitled bookmark');
-    const label = t('选择书签分支 ' + title, 'Select bookmark branch ' + title);
+    const label = t('选择书签分支 {title}', 'Select bookmark branch {title}', { title });
     return <label className="bookmark-transfer-choice" title={label}>
       <input type="checkbox" checked={eligible > 0 && eligible === checked}
         ref={(input) => { if (input) input.indeterminate = checked > 0 && checked < eligible; }}
@@ -125,7 +126,7 @@ export function BookmarkTransferDialog({
   }
 
   const analyze = (archive, signal) => scanBookmarkPages(opened, numbers, archive.items.filter(({ pageNumber }) => pageNumber),
-    signal, (position) => setProgress(t('正在核对目标第 ' + number(position) + ' 页', 'Checking target page ' + number(position))), {
+    signal, (position) => setProgress(t('正在核对目标第 {page} 页', 'Checking target page {page}', { page: number(position) })), {
       allPages: pages.length, labels: pages.map(({ label }) => label),
     });
 
@@ -136,7 +137,7 @@ export function BookmarkTransferDialog({
       let archive;
       try {
         archive = await readTransferSource(file, AbortSignal.any([signal, controller.signal]), (position) =>
-          setProgress(t('正在读取原第 ' + number(position) + ' 页', 'Reading original page ' + number(position))));
+          setProgress(t('正在读取原第 {page} 页', 'Reading original page {page}', { page: number(position) })));
         const scan = archive.items.length ? await analyze(archive, signal) : { pages: [], limited: 0, complete: true };
         signal.throwIfAborted();
         donor.current?.reader?.close();
@@ -168,7 +169,7 @@ export function BookmarkTransferDialog({
     void run(async (signal) => {
       const targets = [...new Set(exported.flatMap(({ pageNumber }) => pageNumber ? [pageNumber] : []))].sort((a, b) => a - b);
       const { pages: scanned } = await scanBookmarkPages(opened, targets.slice(0, bookmarkTargetPageLimit), [], signal,
-        (position) => setProgress(t('正在读取第 ' + number(position) + ' 页', 'Reading page ' + number(position))), {
+        (position) => setProgress(t('正在读取第 {page} 页', 'Reading page {page}', { page: number(position) })), {
           labels: pages.map(({ label }) => label),
         });
       const seen = new Map(scanned.map((page) => [page.number, page]));
@@ -268,7 +269,7 @@ export function BookmarkTransferDialog({
     {(sourceError || outline.error) && <div><p role="alert" className="error-text">{sourceError || outline.error}</p>
       <Button onClick={() => sourceError ? retrySource(sourceAttempt + 1) : retryOutline()}>{t('重试读取', 'Retry reading')}</Button></div>}
     {progress && <Loader>{progress}</Loader>}
-    {error && <p role="alert" className="error-text">{error}</p>}
+    {error && <p role="alert" className="error-text"><FailureMessage failure={error} /></p>}
     {notice && <p role="status">{notice}</p>}
     {mode === 'export' && existing.length > 0 && <div className="bookmark-transfer-list">
       <p className="muted">{t('选择要保存的章节。JSON 包含书签和页面匹配摘要。', 'Choose the sections to save. The JSON contains bookmarks and page matching fingerprints.')}</p>
@@ -281,8 +282,8 @@ export function BookmarkTransferDialog({
     {mode === 'import' && result && !rows.length && <p role="status">{t('来源文件没有内置书签。', 'The source file has no bookmarks.')}</p>}
     {mode === 'import' && rows.length > 0 && <>
       <div className="bookmark-transfer-summary" role="status">
-        <strong>{t(number(selected.size) + ' 项已选', number(selected.size) + ' selected')}</strong>
-        <span>{t(number(unresolved) + ' 项待定位', number(unresolved) + ' need a destination')}</span>
+        <strong>{t('{count} 项已选', '{count} selected', { count: selected.size })}</strong>
+        <span>{t('{count} 项待定位', '{count} need a destination', { count: unresolved })}</span>
         {!result.scan.complete && <small>{t('部分扫描结果。请逐项确认建议。', 'Partial scan. Confirm suggested destinations.')}</small>}
       </div>
       <div className="bookmark-transfer-review">
@@ -307,8 +308,7 @@ export function BookmarkTransferDialog({
         </label>
         {replace && <label className="bookmark-transfer-confirm">
           <input type="checkbox" checked={confirmReplace} disabled={busy} onChange={(event) => setConfirmReplace(event.target.checked)} />
-          {t('替换 ' + number(existing.length) + ' 个已有书签，可撤销。',
-            'Replace ' + number(existing.length) + ' existing bookmarks. This can be undone.')}</label>}
+          {t('替换 {count} 个已有书签，可撤销。', 'Replace {count} existing bookmarks. This can be undone.', { count: existing.length })}</label>}
       </div>}
     </>}
     <div className="dialog-actions bookmark-transfer-footer">

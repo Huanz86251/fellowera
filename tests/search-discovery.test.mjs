@@ -101,7 +101,7 @@ test('distinguishes password removal from protection and preserves specialised P
     ['add-text-to-pdf', ['insert text in PDF', 'PDF添加文字']],
     ['fill-pdf', ['fill and sign PDF', 'PDF填写表单']],
     ['json-formatter', ['JSON pretty print', 'json美化', 'json压缩']],
-    ['diagram-editor', ['free flowchart maker', '在线画流程图', 'フローチャート作成']],
+    ['diagram-editor', ['free flowchart maker', '在线画流程图', 'フローチャート作成', 'Mermaid mindmap', 'Gantt chart', 'Mermaid timeline']],
     ['latex-templates', ['thesis template', '毕业论文模板', '論文模板', 'LaTeX thesis template']],
   ]) for (const query of queries) assert.equal(first(query), expected, query);
   assert.notEqual(first('remove watermark'), 'add-watermark-to-pdf');
@@ -120,4 +120,76 @@ test('AI review and collaboration search results carry the corresponding workben
     assert.equal(result.view, view, query);
     assert.equal(latexSearchView(prepared(query)), view, query);
   }
+});
+
+test('short task queries open the same workflows as the complete names', () => {
+  const pages = {
+    'remove-pdf-metadata': ['metadata', 'pdf metadata', 'remove metadata from PDF'],
+    'add-pdf-bookmarks': ['bookmarks', 'PDF bookmarks', 'add bookmarks'],
+    'add-pdf-table-of-contents': ['table of contents'],
+    'straighten-pdf': ['straighten', 'deskew', 'deskew PDF'],
+    'create-pdf-booklet': ['booklet', 'PDF booklet'],
+    'extract-pdf-attachments': ['attachments', 'PDF attachments'],
+    'remove-blank-pdf-pages': ['blank pages'], 'insert-pdf-pages': ['insert pages'],
+    'replace-pdf-pages': ['replace pages'], 'extract-images-from-pdf': ['extract images'],
+    'flatten-pdf-annotations': ['flatten annotations'], 'resize-pdf-pages': ['A4'],
+    'pdf-viewer': ['open PDF'], 'split-pdf-spreads': ['split spreads'],
+    'jpg-to-pdf': ['TIFF', 'convert TIFF to PDF', 'TIF → PDF', 'TIFF 转 PDF', 'PDF from TIFF'],
+    'organize-pdf': ['reverse page order'], 'compress-pdf': ['grayscale PDF'],
+  };
+  for (const [id, terms] of Object.entries(pages)) for (const term of terms) assert.equal(first(term), id, term);
+  assert.notEqual(first('PDF to TIFF'), 'jpg-to-pdf');
+  assert.equal(find('duplicate pages').choose, true);
+  assert.deepEqual(find('duplicate pages').results.map(hit => hit.id), ['copy-pages-within-one-pdf', 'remove-duplicate-pdf-pages']);
+});
+
+test('PDF workspace links preserve the intended tool across search surfaces and languages', async () => {
+  const { pdfEntryAction } = await import('../src/app/pdf-directory.js');
+  const { directoryTools } = await import('../src/latex/directoryTools.js');
+  const { pdfToolLabel, findPdfTools } = await import('../src/pdf/tool-catalog.js');
+  for (const name of ['print', 'download', 'share', 'save-local-file', 'constructor', 'privacy&extra=1']) {
+    assert.equal(pdfEntryAction('#tool=' + name), undefined);
+  }
+  const search = {
+    privacy: ['check PDF privacy', '检查 PDF 隐私'], 'sticky-note': ['sticky note', '便签'],
+    'verify-signatures': ['verify signature'], 'highlight-text': ['highlight pdf'],
+    'certificate-sign': ['sign with a certificate'], 'heading-bookmarks': ['create bookmarks from headings'],
+    'review-exchange': ['export comments'], 'detect-fields': ['detect form fields'], links: ['edit PDF links'],
+    preflight: ['check PDF delivery'], repair: ['repair PDF', 'fix corrupted PDF'],
+    marks: ['remove watermark', 'remove watermark from PDF', 'PDF去水印', '刪除浮水印', 'PDF 透かしを削除',
+      'Wasserzeichen entfernen', 'إزالة العلامة المائية', 'quitar marca de agua', 'supprimer le filigrane'],
+  };
+  for (const [id, terms] of Object.entries(search)) {
+    for (const term of terms) {
+      const { results, fragment } = find(term);
+      assert.equal(results[0]?.id, 'pdf-editor', term);
+      assert.equal(pdfEntryAction(fragment), id, term);
+      assert.equal(directoryTools(term, english, 'en')[0]?.href, '../pdf-editor-en.html#tool=' + id, term);
+    }
+  }
+  for (const { id, base } of webLocales) {
+    const local = id === base ? baseToolCopy(id) :
+      JSON.parse(await readFile(new URL('../src/app/locales/' + id + '.json', import.meta.url), 'utf8'));
+    const t = (zh, en) => local.messages[en] ?? (id === 'zh' ? zh : en);
+    for (const action of Object.keys(search)) {
+      const label = pdfToolLabel(action, t);
+      const { results, fragment } = find(label, local);
+      assert.equal(results[0]?.name, label, id + ' ' + label);
+      assert.equal(fragment, '#tool=' + action, id + ' ' + label);
+    }
+    assert.equal(findPdfTools([{ id: 'watermark' }, { id: 'marks' }], 'remove watermark from PDF', undefined, t)[0]?.id, 'marks');
+  }
+});
+
+test('title fragments are a fallback, never an instruction to start a different workflow', () => {
+  for (const [query, id] of [
+    ['booklet for printing', 'create-pdf-booklet'], ['files attach', 'attach-files-to-pdf'],
+    ['embedded images', 'extract-images-from-pdf'], ['clickable contents', 'add-pdf-table-of-contents'],
+    ['pages keep bookmarks', 'replace-pdf-pages'],
+  ]) {
+    assert.equal(first(query), id, query);
+    assert.equal(find(query).choose, true, query);
+  }
+  assert.notEqual(first('duplicate PDF pages'), 'remove-duplicate-pdf-pages');
+  assert.notEqual(first('PDF to JPG'), 'jpg-to-pdf');
 });

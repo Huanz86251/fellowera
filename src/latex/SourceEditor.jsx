@@ -495,7 +495,7 @@ export const SourceEditor = forwardRef(function SourceEditor({
   builtReferences.current = referenceBuild;
   const labelDetail = useRef(null);
   labelDetail.current = (entry, title, command) => [
-    title, command === 'pageref' && entry.page ? t('第 ' + entry.page + ' 页', 'page ' + entry.page) : entry.number,
+    title, command === 'pageref' && entry.page ? t('第 {page} 页', 'page {page}', { page: entry.page }) : entry.number,
     entry.path || entry.document || entry.auxiliary,
   ].filter(Boolean).join(' · ');
   const changed = useRef(onSelection);

@@ -1,5 +1,6 @@
 import { createWorkerClient } from '../../data/client.js';
 import { overprintedClusters, usesScriptSpacing } from '../script-spacing.js';
+import { redactionMatcher } from './redaction-match.js';
 import { retainedGlyphsEqual, usesRtlText } from './visual-text.js';
 import { cancellable, erasePageAreas, pageKey, textWithoutRanges, withoutTextSpacing } from './session.js';
 
@@ -91,6 +92,16 @@ function coalescedClusters(original, layout, ranges, retained) {
   return untouched.flatMap(({ first, second }) => [first, second].flatMap((part) => layout.segments(part).map(({ rect }) => rect)));
 }
 
+export function outsideSearch(file, terms, signal) {
+  const worker = createWorkerClient(new Worker(new URL('./redaction.worker.js', import.meta.url), { type: 'module' }));
+  const stop = () => worker.close();
+  signal.addEventListener('abort', stop, { once: true });
+  return worker.call('inspect', { file, terms }).finally(() => {
+    signal.removeEventListener('abort', stop);
+    worker.close();
+  });
+}
+
 export async function prepareRedaction({ file, editor, marks, settings, signal, report, prepareCopy }) {
   signal.throwIfAborted();
   const worker = createWorkerClient(new Worker(new URL('./redaction.worker.js', import.meta.url), { type: 'module' }));
@@ -99,6 +110,8 @@ export async function prepareRedaction({ file, editor, marks, settings, signal, 
   try {
     const { status, hasXfa } = await worker.call('inspect', { file });
     if (status !== 'ready') return { status };
+    const terms = [...new Set([...(settings.extraTerms ?? []),
+      ...marks.map(({ match }) => match?.snippet?.match ?? match?.term)].filter(Boolean))];
     const grouped = new Map();
     for (const mark of marks) {
       if (!grouped.has(mark.page)) grouped.set(mark.page, []);
@@ -147,7 +160,7 @@ export async function prepareRedaction({ file, editor, marks, settings, signal, 
                 changedRegions[pageNumber], signal)) return { status: 'text', page: pageNumber + 1 };
             }
           }
-          if (checkClusters || checkBidi) verifySaved.set(pageNumber, retained);
+          verifySaved.set(pageNumber, retained);
         }
         if (areas.length) {
           await erasePageAreas(copy, page, areas, options);
@@ -162,24 +175,35 @@ export async function prepareRedaction({ file, editor, marks, settings, signal, 
     }, signal);
     if (!outcome.bytes) return outcome;
     signal.throwIfAborted();
-    const result = await worker.call('finish', { bytes: outcome.bytes, options: { ...settings, changedPages, changedRegions: outcome.changedRegions } },
+    const result = await worker.call('finish', { bytes: outcome.bytes, options: { ...settings, terms, changedPages, changedRegions: outcome.changedRegions } },
       undefined, [outcome.bytes.buffer]);
     signal.throwIfAborted();
     if (!result.bytes) return result;
     const fileCopy = new Blob([result.bytes], { type: 'application/pdf' });
-    // Reopen the serialized copy before making a cluster redaction available.
+    // Reopen the serialized copy before making a text redaction available.
     // A rewrite can change how a reader interprets the remaining /ActualText.
-    if (verifySaved.size) {
+    const retainedPages = [];
+    if (terms.length || verifySaved.size) {
+      const matches = redactionMatcher(terms);
       const mismatch = await editor.withDocument(result.bytes, async (copy, { pages }) => {
-        for (const [index, expected] of verifySaved) {
+        for (const [index] of pages.entries()) {
+          const expected = verifySaved.get(index);
           const saved = await cancellable(copy.page(pages[index].ref).text.get(), signal);
-          if (withoutTextSpacing(saved.text) !== expected) return index + 1;
+          if (expected !== undefined && withoutTextSpacing(saved.text) !== expected) return index + 1;
+          if (matches(saved.text)) retainedPages.push(index + 1);
         }
       }, signal);
       if (mismatch) return { status: 'text', page: mismatch };
     }
+    // A raw string that the reader cannot see may be clipped or hidden.
+    // Permit a deliberate partial redaction only if page text confirms it.
+    const hiddenPage = result.rawPages.find((page) => !retainedPages.includes(page));
+    if (hiddenPage) return { status: 'text', page: hiddenPage };
+    const preview = [...new Set([...changedPages, ...result.additionalPages])].sort((a, b) => a - b);
     return {
-      status: result.status, changedPages, removedXfa: hasXfa || result.removedXfa,
+      status: result.status, remaining: result.remaining, checked: terms.length > 0, retainedPages,
+      changedPages: preview.length ? preview : [0],
+      removedXfa: hasXfa || result.removedXfa,
       privacy: result.privacy, file: fileCopy,
     };
   } finally {

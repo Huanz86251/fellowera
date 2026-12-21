@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useRef, useState } from 'react';
 import { ScanEye } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -32,6 +33,6 @@ export function EvidenceChangeForm({ text, signal, label, action, limit, prepare
     <Button ref={trigger} type="submit" icon={ScanEye}
       disabled={busy || !replacement.trim() || (!allowSame && replacement.trim() === text)}>{action}</Button>
     {busy && <Loader>{t('正在准备…', 'Preparing…')}</Loader>}
-    {error && <p role="alert" className="error-text">{error}</p>}
+    {error && <p role="alert" className="error-text"><FailureMessage failure={error} /></p>}
   </form>;
 }

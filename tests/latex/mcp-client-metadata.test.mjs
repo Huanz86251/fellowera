@@ -6,6 +6,12 @@ import { Readable } from 'node:stream';
 import test from 'node:test';
 import { createLatexMcpClientMetadata } from '../../scripts/latex-account-mcp-client-metadata.mjs';
 
+// Advance past negative cache lifetime between independent malformed response fixtures.
+function independentClock() {
+  let time = 0;
+  return () => time += 6000;
+}
+
 const clientId = 'https://publisher.test/oauth/client.json';
 const otherId = 'https://publisher.test:443/oauth/client.json';
 const callback = 'https://separate-callback.test:443/oauth/finish?mode=review?';
@@ -35,7 +41,7 @@ test('metadata uses exact identifier strings, HTTPS callbacks, safe JSON and sup
     token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'], token_endpoint_auth_method: 'none',
     jwks_uri: jwks, token_endpoint_auth_signing_alg: 'ES256' }), 200, { 'cache-control': 'no-store' });
   const attempts = [];
-  const resolver = createLatexMcpClientMetadata({
+  const resolver = createLatexMcpClientMetadata({ now: independentClock(),
     resolve: async () => [globalIPv4],
     dial: async (target, address) => { attempts.push({ target, address }); return next; },
   });
@@ -77,7 +83,7 @@ test('metadata will not dial malformed targets or public-looking DNS names with 
   let answer = [globalIPv4, '127.0.0.1'];
   let lookups = 0;
   let dials = 0;
-  const resolver = createLatexMcpClientMetadata({
+  const resolver = createLatexMcpClientMetadata({ now: independentClock(),
     resolve: async () => { lookups++; return answer; },
     dial: async () => { dials++; return response(document()); },
   });
@@ -103,7 +109,7 @@ test('metadata will not dial malformed targets or public-looking DNS names with 
 test('a network failure may try one more vetted address inside the same deadline', async () => {
   const attempted = [];
   let sameSignal;
-  const resolver = createLatexMcpClientMetadata({
+  const resolver = createLatexMcpClientMetadata({ now: independentClock(),
     resolve: async (_, signal) => { sameSignal = signal; return [globalIPv4, globalIPv6]; },
     dial: async (_, address, signal) => {
       assert.equal(signal, sameSignal);
@@ -148,7 +154,7 @@ test('the Node HTTPS adapter uses a literal peer and validates the publisher cer
   };
   syncBuiltinESMExports();
   try {
-    const resolver = createLatexMcpClientMetadata({ resolve: async () => [globalIPv4] });
+    const resolver = createLatexMcpClientMetadata({ now: independentClock(), resolve: async () => [globalIPv4] });
     await resolver.client(clientId);
     peer = globalIPv6;
     await assert.rejects(resolver.client(clientId), invalid);
@@ -167,7 +173,7 @@ test('the Node HTTPS adapter uses a literal peer and validates the publisher cer
 test('metadata rejects HTTP redirects, non-JSON and oversize payloads and separates temporary failures', async () => {
   let next;
   let dials = 0;
-  const resolver = createLatexMcpClientMetadata({
+  const resolver = createLatexMcpClientMetadata({ now: independentClock(),
     resolve: async () => [globalIPv4], dial: async () => { dials++; return next; },
   });
   for (const reply of [response(document(), 302, { location: 'https://elsewhere.test/client.json' }),
@@ -198,19 +204,21 @@ test('metadata bounds coalesced work, total admission, timeouts and document cac
       return response(document({ client_id: 'https://' + target.host + target.path }), 200, { 'cache-control': 'max-age=9999999' });
     },
   });
-  const parallel = [0, 1, 2, 3].map(index => resolver.client(clientId + '?id=' + index));
-  const coalesced = resolver.client(clientId + '?id=0');
-  await assert.rejects(resolver.client(clientId + '?id=4'), unavailable);
+  const endpoint = i => 'https://service' + i + '.test/client.json';
+  const lookup = i => resolver.client(endpoint(i), { source: String(i) });
+  const parallel = [0, 1, 2, 3].map(lookup);
+  const coalesced = lookup(0);
+  await assert.rejects(lookup(4), unavailable);
   gate.resolve();
   assert.equal((await Promise.all(parallel)).length, 4);
-  assert.equal((await coalesced).clientId, clientId + '?id=0');
-  await resolver.client(clientId + '?id=0');
+  assert.equal((await coalesced).clientId, endpoint(0));
+  await lookup(0);
   assert.equal(dials, 4);
-  for (let i = 4; i < 90; i++) await resolver.client(clientId + '?id=' + i);
-  await assert.rejects(resolver.client(clientId + '?id=90'), unavailable);
+  for (let i = 4; i < 90; i++) await lookup(i);
+  await assert.rejects(lookup(90), unavailable);
   assert.equal(dials, 90);
   now = 5 * 60_000 + 1;
-  await resolver.client(clientId + '?id=0');
+  await lookup(0);
   assert.equal(dials, 91);
 
   const delayed = createLatexMcpClientMetadata({ resolve: async () => new Promise(() => {}) });
@@ -240,4 +248,49 @@ test('a transient forced JWKS refresh retains warm keys and blocks a burst of re
   assert.equal((await resolver.jwks(jwks, { refresh: true })).keys[0].kid, 'rotated');
   assert.equal((await resolver.jwks(jwks)).keys[0].kid, 'rotated');
   assert.equal(dials, 3);
+});
+
+test('metadata shares limits across client IDs and keys but leaves capacity for another network and host', async () => {
+  const gate = Promise.withResolvers();
+  let lookups = 0;
+  let now = 0;
+  const resolver = createLatexMcpClientMetadata({
+    now: () => now,
+    resolve: async () => { lookups++; await gate.promise; return [globalIPv4]; },
+    dial: async target => response(document({ client_id: 'https://' + target.host + target.path })),
+  });
+  const source = { source: 'first' };
+  const second = { source: 'second' };
+  const alternate = 'https://another.test/client.json';
+  const parallel = [resolver.client(clientId, source), resolver.client(clientId + '?second', source)];
+  await assert.rejects(resolver.jwks(jwks, second), unavailable);
+  await assert.rejects(resolver.client(alternate, source), unavailable);
+  parallel.push(resolver.client(alternate, second));
+  assert.equal(lookups, 3);
+  gate.resolve();
+  await Promise.all(parallel);
+  for (let i = 2; i < 18; i++) await resolver.client(clientId + '?i=' + i, source);
+  await assert.rejects(resolver.client(alternate + '?other', source), unavailable);
+  for (let i = 18; i < 30; i++) await resolver.client(clientId + '?i=' + i, second);
+  await assert.rejects(resolver.client(clientId + '?extra', second), unavailable);
+  assert.equal((await resolver.client(clientId, source)).clientId, clientId);
+  assert.equal(lookups, 31);
+  now = 60_000;
+  assert.equal((await resolver.client(clientId, source)).clientId, clientId);
+  assert.equal(lookups, 32);
+});
+
+test('failed lookups back off briefly without storing documents or blocking unrelated clients', async () => {
+  let now = 0;
+  let calls = 0;
+  const resolver = createLatexMcpClientMetadata({
+    now: () => now, resolve: async () => [globalIPv4],
+    dial: async () => response(document(), ++calls === 1 ? 503 : 200),
+  });
+  await assert.rejects(resolver.client(clientId), unavailable);
+  await assert.rejects(resolver.client(clientId, { source: 'another' }), unavailable);
+  assert.equal(calls, 1);
+  now = 5_000;
+  assert.equal((await resolver.client(clientId)).clientId, clientId);
+  assert.equal(calls, 2);
 });

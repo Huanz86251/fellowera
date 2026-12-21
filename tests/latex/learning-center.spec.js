@@ -17,6 +17,24 @@ const examples = {
 
 const normalize = value => value.normalize('NFKC').replace(/\s+/gu, '');
 
+test.describe('localized reading guides', () => {
+  test.use({ javaScriptEnabled: false, viewport: { width: 320, height: 720 } });
+  test('offers each example and its translated exercise without JavaScript', async ({ page }) => {
+    await page.goto('/learn/latex/');
+    for (const lang of ['zh-Hans', 'ja', 'es']) {
+      const guide = page.locator('details[lang="' + lang + '"]');
+      await guide.locator('summary').click();
+      await expect(guide.getByRole('link')).toHaveCount(7);
+      await guide.locator('a[href="references/"]').click();
+      await guide.locator('summary').click();
+      await expect(guide.locator('ol')).toContainText('~\\cite{anscombe1973}');
+      await expect(page.locator('a.primary')).toHaveAttribute('href', '../../../latex/?lesson=references');
+      expect(await page.locator('body').evaluate(body => body.scrollWidth)).toBeLessThanOrEqual(320);
+      await page.goto('/learn/latex/');
+    }
+  });
+});
+
 async function pdfText(bytes, expectChart = false) {
   const task = getDocument({ data: new Uint8Array(bytes), verbosity: 0 });
   try {

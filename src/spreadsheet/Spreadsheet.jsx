@@ -323,9 +323,7 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
       </div>
     </header>
     {legacy && <div className="sheet-results">
-      <span role="status">{info.textEncoding === 'gb18030' ? t('本文件已按 GB18030 打开。如果文字显示不正确，请将原文件另存为 UTF-8 副本后打开。',
-        'Opened as GB18030. If the text looks wrong, save a UTF-8 copy of the original file and open it.') :
-        <>{t('原文件编码', 'Original file encoding')} · <bdi>{worksheetSourceEncodings[info.textEncoding]}</bdi></>}</span>
+      <span role="status">{t('原文件编码', 'Original file encoding')} · <bdi>{worksheetSourceEncodings[info.textEncoding]}</bdi></span>
       <span>{t('修改后的副本保存为带 BOM 的 UTF-8。原文件保持不变。',
         'Edited copies use UTF-8 with a byte-order mark. The original file stays unchanged.')}</span>
       {encodingCopy && <Button disabled={busy} onClick={() => show('encoding')}>{utf8CopyLabel}</Button>}

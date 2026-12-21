@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useCallback, useContext, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import * as Y from 'yjs';
@@ -143,6 +144,7 @@ import { createBibliographyReader } from './bibliographyClient.js';
 import { addFiles, anchorComment, anchorSourceRange, applySourceEdit, applySourcePatches, bibliographyFile, compiledPdfFile, createProjectFolder, engineNames, exportReviews, fileByteLimit, fileCommentAnchors, fileSize, newId, projectDocuments, projectFilePath, projectMaps, projectPath, reanchorFileComments, resolveSourceRange, reviewThreadLimit, sameTypesetting, sameTypesettingOptions, snapshot, sourceUndoManager, textByteLimit, textFile, texFile, undoSourceBatch, usesSiglum, validateFiles, visualOrigin, withSourceUndo } from './project.js';
 import { applyProjectTreePlan, planProjectTreeOperation } from './projectTreeOperations.js';
 import { fileTreeCopy } from './fileTreeCopy.js';
+import { projectAccessCopy } from '../app/projectAccessCopy.js';
 import { planNewProjectFile } from './newProjectFile.js';
 import { sampleFiles, sampleTitle } from './sample.js';
 import { parseSyncTeX, pdfFormulaPlaces, pdfLineLocation, pdfLinePlaces, pdfLocation, reviewColumnFit } from './synctex.js';
@@ -1600,7 +1602,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
     try {
       applySpelling(correction, snapshot(doc), false);
     } catch (error) {
-      report(error.message, true);
+      report(<FailureMessage failure={error} />, true);
       return;
     }
     setSpellingChoice(null);
@@ -1730,7 +1732,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
     void session.acknowledgeRoomOverlap(version).catch((failure) => {
       if (!doc.isDestroyed && client === relay.current) {
         setRoomOverlap((current) => current ?? previous);
-        report(failure.message, true);
+        report(<FailureMessage failure={failure} />, true);
       }
     });
   }
@@ -2204,7 +2206,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
         const insert = action === 'style' ? formatPrintedTarget(target, value) : literalReplacement(target, value);
         applyCheckedSourceEdit({ target, compiled }, insert);
       } catch (failure) {
-        report(failure.message, true);
+        report(<FailureMessage failure={failure} />, true);
         return false;
       }
       return;
@@ -2466,7 +2468,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
     setEvidenceSide('left');
     setEvidence({
       id, kind: 'latex', keyboard, signal: control.signal, name: compiled.title, manuscriptMain: compiled.main, quote: anchor?.quote, whole: picked.whole,
-      label: t('编译 PDF 第 ' + picked.page + ' 页', 'Compiled PDF page ' + picked.page),
+      label: t('编译 PDF 第 {page} 页', 'Compiled PDF page {page}', { page: picked.page }),
       current: currentProof,
       workspaceActions() {
         const hasNotes = publicationDraft.snapshot().some((note) => note.manuscript?.main === compiled.main);
@@ -2573,7 +2575,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
           if (!currentProof()) throw new Error(t('源码版本已改变。', 'The source version changed.'));
           const clients = { codex: 'Codex', 'claude-code': 'Claude Code' };
           const clientName = clients[author.client] ?? author.client;
-          const reviewer = t('本机助手 · ' + clientName, 'Local assistant · ' + clientName);
+          const reviewer = t('本机助手 · {clientname}', 'Local assistant · {clientname}', { clientname: clientName });
           const cleanup = change.type === 'remove-unused-citation' || change.type === 'remove-unused-citations';
           const reviewed = cleanup ? await module.prepareBibliographyCleanup(compiled, change, reviewer) : change.type === 'format-text' ?
             await module.prepareLatexFormatting(compiled, local.source, change.style, reviewer) :
@@ -2592,7 +2594,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
           const location = cleanup ? reviewed : local.source;
           return { summary: { format: 'latex', path: location.path, line: location.line, revision: target.revision,
             before: cleanup ? change.type === 'remove-unused-citation' ? change.key :
-              t(reviewed.removals.length + ' 条书目条目', reviewed.removals.length + ' bibliography entries') :
+              t('{count} 条书目条目', '{count} bibliography entries', { count: reviewed.removals.length }) :
               change.type === 'format-text' ? local.source.original : anchor.quote,
             after: cleanup ? t('移除未引用的条目', 'Remove unused bibliography entries') : reviewed.after ?? change.text,
             ...(cleanup && { bibliographyEntries: reviewed.removals }),
@@ -2839,7 +2841,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
 
   function applyVisualFormat(style) {
     try { applyCheckedSourceEdit(modal, formatPrintedTarget(modal.target, style)); }
-    catch (failure) { report(failure.message, true); }
+    catch (failure) { report(<FailureMessage failure={failure} />, true); }
     closeModal();
   }
 
@@ -2932,7 +2934,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
     }
     if (!fitPlan || !sameTypesetting(result.project, snapshot(doc))) return;
     try { validateFiles(fitPlan.project.files); }
-    catch (failure) { report(failure.message, true); return; }
+    catch (failure) { report(<FailureMessage failure={failure} />, true); return; }
 
     const id = Symbol('layout-trial');
     setModal({ type: 'layout-fit', id, plan: fitPlan, original: result, pending: true, restoreFocus, focusStage });
@@ -2954,7 +2956,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       applyCheckedSourceEdit({ target: modal.plan.target, compiled: modal.original.project }, modal.plan.insert, 'preview', modal.build);
       closeModal();
       modal.focusStage();
-    } catch (failure) { report(failure.message, true); }
+    } catch (failure) { report(<FailureMessage failure={failure} />, true); }
   }
 
   function repairManuscript(issue, checked) {
@@ -3419,7 +3421,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       setModal({ type: 'formatted-paste', plan, location, compiled, clipboard, restoreFocus: editor.current?.rememberSelection() });
       return true;
     } catch (failure) {
-      report(failure.message, true);
+      report(<FailureMessage failure={failure} />, true);
       return true;
     }
   }
@@ -3469,7 +3471,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       setModal({ type: 'asset', clipboard: rows, location: location || sourceLocation() });
     } catch (failure) {
       event.preventDefault();
-      report(failure.message, true);
+      report(<FailureMessage failure={failure} />, true);
     }
   }
 
@@ -3497,7 +3499,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       reviewPrintedPaste(content, selection, compiled, restoreFocus, clipboard);
     } catch (failure) {
       event.preventDefault();
-      report(failure.message, true);
+      report(<FailureMessage failure={failure} />, true);
     }
   }
 
@@ -3517,7 +3519,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       openWholeTable({ ...table, printedPage: point?.page }, compiled, restoreFocus, { values });
     } catch (failure) {
       event.preventDefault();
-      report(failure.message, true);
+      report(<FailureMessage failure={failure} />, true);
     }
   }
 
@@ -3951,6 +3953,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       if (failure.code === 'new-file-duplicate' || modal.type === 'rename' && failure.code === 'project-tree-collision') {
         return t('已存在同名文件。', 'That filename already exists.');
       }
+      if (failure.code === 'project-path-portable') return projectAccessCopy(locale).path;
       if (failure.code === 'new-file-reserved') return t('此文件名保留给审阅元数据。', 'This filename is reserved for review metadata.');
       if (failure.code === 'new-file-dotfile') return t('文件名不能以点开头。', 'Start the filename with a character other than a dot.');
       if (failure.code === 'new-file-type') return t('请使用受支持的文本扩展名，例如 .tex、.bib 或 .txt。', 'Use a supported text extension such as .tex, .bib or .txt.');
@@ -4062,7 +4065,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
       const { path, reviewer } = review.assistant;
       const position = plan.changes.find((entry) => entry.path === path)?.groups?.[0]?.newLine;
       if (!position || !verified?.result) return false;
-      const body = t('试编译通过后由 ' + review.approvedBy + ' 采纳。', 'Approved by ' + review.approvedBy + ' after a successful trial compile.');
+      const body = t('试编译通过后由 {approvedby} 采纳。', 'Approved by {approvedby} after a successful trial compile.', { approvedby: review.approvedBy });
       actions = [...actions, { kind: 'thread', thread: newId(), position,
         note: { path, author: reviewer, body, resolved: true, replies: [] } }];
     }
@@ -5141,8 +5144,8 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
         {!compactSourceToolbar && !insertionBesidePreview && <div className="latex-source-insert latex-inline-actions">{insertionActions}</div>}
         {currentRecovery?.opened && <div className="latex-source-return">
           <Button icon={ArrowLeft} onClick={returnToPdfPoint}>
-            {fresh ? t(`返回 PDF 第 ${currentRecovery.marker.page} 页`, `Back to PDF page ${currentRecovery.marker.page}`)
-              : t(`查看上次 PDF 第 ${currentRecovery.marker.page} 页`, `View previous PDF page ${currentRecovery.marker.page}`)}
+            {fresh ? t('返回 PDF 第 {page} 页', 'Back to PDF page {page}', { page: currentRecovery.marker.page })
+              : t('查看上次 PDF 第 {page} 页', 'View previous PDF page {page}', { page: currentRecovery.marker.page })}
           </Button>
         </div>}
         {referenceVisit && <div className="latex-source-return latex-reference-return">
@@ -5187,7 +5190,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
               try {
                 const before = snapshot(doc);
                 applyInsertion({ ...pdfAppendixPlan(before, asset, pages), project: before });
-              } catch (error) { report(error.message, true); }
+              } catch (error) { report(<FailureMessage failure={error} />, true); }
             } : undefined} />
             : <div className="latex-binary"><Loader>{t('等待项目文件…', 'Waiting for project files…')}</Loader></div>}
         {spellingEnabled && spellingChoice?.draft.path === active &&

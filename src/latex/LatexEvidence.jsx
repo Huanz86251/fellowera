@@ -264,7 +264,7 @@ function PrintedIndexEvidence({ entry, openSource }) {
   return <section className="evidence-excerpt" aria-label={t('印刷索引词条', 'Printed index entry')}>
     <div className="evidence-excerpt-heading"><BookMarked size={16} aria-hidden="true" />
       <div><strong>{entry.term ?? t('索引位置待核对', 'Index location needs confirmation')}</strong>
-        <span>{t('PDF 第 ' + entry.page + ' 页', 'PDF page ' + entry.page)}{entry.parent && ' · ' + entry.parent}</span></div>
+        <span>{t('PDF 第 {page} 页', 'PDF page {page}', { page: entry.page })}{entry.parent && ' · ' + entry.parent}</span></div>
     </div>
     {entry.status === 'verified-print' && <>
       <span className="evidence-precision">{t('词条所列页码 ', 'Listed pages ')}{entry.references}</span>
@@ -272,13 +272,14 @@ function PrintedIndexEvidence({ entry, openSource }) {
       <ul className="evidence-input-list">{entry.candidates.map((marker) =>
         <li key={marker.path + ':' + marker.from}>
           <Button onClick={() => setError(openSource({ ...marker, kind: 'index-marker' }) || '')}>
-            <span>{marker.path}</span><small>{t('第 ' + marker.line + ' 行', 'Line ' + marker.line)}</small>
+            <span>{marker.path}</span><small>{t('第 {line} 行', 'Line {line}', { line: marker.line })}</small>
           </Button>
           <code className="evidence-tex-source">{marker.text}</code>
         </li>)}</ul>
       {entry.candidates.length < entry.candidateCount && <p className="muted">
-        {t('显示 ' + entry.candidates.length + ' / ' + entry.candidateCount + ' 个候选标记',
-          'Showing ' + entry.candidates.length + ' of ' + entry.candidateCount + ' candidate markers')}</p>}
+        {t('显示 {count} / {total} 个候选标记',
+          'Showing {count} of {total} candidate markers',
+          { count: entry.candidates.length, total: entry.candidateCount })}</p>}
     </>}
     {error && <p role="alert" className="error-text">{error}</p>}
   </section>;
@@ -296,7 +297,7 @@ export function LatexEvidence({ result, signal, assetBase, openSource, previewCh
     {target ? <section className="evidence-excerpt" aria-label={target.kind === 'citation'
       ? t('TeX 引文命令', 'TeX citation command') : t('对应 TeX 源码', 'Mapped TeX source')}>
       <div className="evidence-excerpt-heading"><FileCode2 size={16} aria-hidden="true" />
-        <div><strong>{target.path}</strong><span>{t('第 ' + target.line + ' 行', 'Line ' + target.line)}
+        <div><strong>{target.path}</strong><span>{t('第 {line} 行', 'Line {line}', { line: target.line })}
           {result.navigationSource && ' · ' + t('表格', 'Table')}</span></div>
       </div>
       {target.raw && <code className="evidence-tex-source">{target.raw}</code>}

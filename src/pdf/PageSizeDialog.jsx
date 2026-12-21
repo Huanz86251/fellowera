@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useMemo, useState } from 'react';
 import { ArrowDownToLine, BookOpen, Scan } from 'lucide-react';
 import { saveCopy } from '../shared/io.js';
@@ -228,7 +229,7 @@ function PageSizeWorkspace({ filename, source, reader, loadFile, encrypted, page
       <DeliveryComparison original={original} copy={output.file} reader={original === source.file ? reader : undefined}
         signal={source.signal} initialPage={output.page} pages={total} ready={setReady} labels={comparisonLabels} focusRef={previewFocus} sideBySide />
     </>}
-    {error && <p role="alert" className="error-text">{error}</p>}
+    {error && <p role="alert" className="error-text"><FailureMessage failure={error} /></p>}
     {error && diagnostic && <DiagnosticDetails label={t('技术详情', 'Technical details')} message={diagnostic} />}
     {busy === 'prepare' && <Loader value={progress?.done} max={progress?.total} phase={progress?.phase}
       progressLabel={progress?.phase === 'pages' ? t('调整页面尺寸', 'Resizing pages') : undefined}>

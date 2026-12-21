@@ -9,7 +9,7 @@ export function SectionContinuation({ heading, undone, busy, failed, validating,
   const status = busy ? t('正在编译', 'Compiling')
     : failed ? t('编译失败', 'Compile failed')
       : validating ? t('核对 PDF 位置', 'Checking PDF position')
-      : location ? t('PDF 第 ' + location.page + ' 页', 'PDF page ' + location.page)
+      : location ? t('PDF 第 {page} 页', 'PDF page {page}', { page: location.page })
         : current ? t('此 PDF 中的位置未能确认', 'Position unconfirmed in this PDF')
           : t('编译后可定位 PDF', 'Compile to locate in PDF');
   return <aside className="latex-section-continuation" aria-label={undone ? t('撤回章节', 'Section undone') : t('继续写作', 'Continue writing')}>

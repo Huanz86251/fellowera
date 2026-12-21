@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { BookOpenCheck, Download } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -34,19 +35,19 @@ function CitationSourceMatches({ search, offset, setOffset, preview, choose, run
   return <section className="evidence-passage-results" aria-label={t('原句候选', 'Passage candidates')}>
     <div role="status" className="evidence-passage-status">
       {noMatch ? t('已检查的页区中没有找到可定位的原句。', 'No locatable passage was found on the inspected pages.') :
-        t('已定位 ' + search.found + ' 处候选', search.found === 1 ? '1 candidate located' : search.found + ' candidates located')}
+        t('已定位 {count} 处候选', '{count} candidates located', { count: search.found }, '{count} candidate located')}
     </div>
     <ul className="evidence-passage-files">
       {search.sources.map(({ name, read, from, last, issue, issues, error, issuePages, revision, physicalPages }, file) => (
         <li key={file}>
           <strong>{name}</strong>
-          {from && <span> · {t('已检查 ' + read + ' / ' + (last - from + 1) + ' 页', 'Inspected ' + read + ' of ' + (last - from + 1) + ' pages')}</span>}
+          {from && <span> · {t('已检查 {count} / {total} 页', 'Inspected {count} of {total} pages', { count: read, total: last - from + 1 })}</span>}
           {issue && <p className="evidence-issue">{passageIssue(issue, t, physicalPages)} {error}</p>}
           {Object.keys(issues).length > 0 && <details>
             <summary>{t('待核对页区', 'Pages needing review')} · {Object.values(issues).reduce((a, b) => a + b, 0)}</summary>
             <ul>{issuePages.map(({ page, status, error }) => <li key={page}>
               <Button onClick={() => choose({ id: file + ':issue:' + page, file, page, revision, name })}>
-                {t('查看第 ' + page + ' 页', 'Inspect page ' + page)}
+                {t('查看第 {page} 页', 'Inspect page {page}', { page })}
               </Button>
               <span>{passageIssue(status, t)} {error}</span>
             </li>)}</ul>
@@ -60,8 +61,8 @@ function CitationSourceMatches({ search, offset, setOffset, preview, choose, run
       <li key={candidate.id}>
         <button type="button" className="evidence-passage-match" aria-pressed={preview?.id === candidate.id} onClick={() => choose(candidate)}>
           <strong>{candidate.name}</strong>
-          <span>{t('物理页 ' + candidate.page, 'Physical page ' + candidate.page)}
-            {candidate.repeated && ' · ' + t('第 ' + candidate.occurrence + ' 处', 'Match ' + candidate.occurrence)}</span>
+          <span>{t('物理页 {page}', 'Physical page {page}', { page: candidate.page })}
+            {candidate.repeated && ' · ' + t('第 {match} 处', 'Match {match}', { match: candidate.occurrence })}</span>
           <small>{candidate.context.before}<mark>{candidate.quote}</mark>{candidate.context.after}</small>
         </button>
       </li>
@@ -69,8 +70,9 @@ function CitationSourceMatches({ search, offset, setOffset, preview, choose, run
     {search.candidates.length > 8 && <Pagination offset={offset} size={8} total={search.candidates.length} onChange={setOffset}
       countLabel={t('候选', 'candidates')} />}
     {search.found > search.candidates.length && <p className="evidence-issue">
-      {t('预览列表保留前 ' + search.candidates.length + ' 处。可输入更长的原句或限定物理页码。',
-        'The first ' + search.candidates.length + ' candidates are available to preview. Use a longer passage or a physical page to narrow the search.')}</p>}
+      {t('预览列表保留前 {count} 处。可输入更长的原句或限定物理页码。',
+        'The first {count} candidates are available to preview. Use a longer passage or a physical page to narrow the search.',
+        { count: search.candidates.length })}</p>}
   </section>;
 }
 
@@ -178,10 +180,10 @@ function PassageReview({ request, citations, target, signal, dismiss, attach, dr
   async function save() {
     if (!opened?.proof.target.quote || saving || request.current?.() === false) return;
     const source = publicationPdfSource(opened.proof);
-    const reference = chosen ? chosen.key + ' · ' + t('书目第 ' + chosen.page + ' 页', 'bibliography page ' + chosen.page) :
+    const reference = chosen ? chosen.key + ' · ' + t('书目第 {page} 页', 'bibliography page {page}', { page: chosen.page }) :
       t('书目位置待确认', 'Bibliography location unconfirmed');
-    const label = source.name + ' · ' + t('第 ' + source.page + ' 页', 'page ' + source.page) +
-      (preview.candidate.repeated ? ' · ' + t('第 ' + preview.candidate.occurrence + ' 处', 'match ' + preview.candidate.occurrence) : '');
+    const label = source.name + ' · ' + t('第 {page} 页', 'page {page}', { page: source.page }) +
+      (preview.candidate.repeated ? ' · ' + t('第 {match} 处', 'match {match}', { match: preview.candidate.occurrence }) : '');
     const recordedAt = new Date().toISOString();
     const text = [t('所核对的论断', 'Reviewed claim'), target.quote,
       t('论文中的引用', 'Manuscript citation'), reference,
@@ -216,7 +218,7 @@ function PassageReview({ request, citations, target, signal, dismiss, attach, dr
         <select value={citation} disabled={saving} onChange={(event) => { setCitation(event.target.value); setRelation('unclear'); }}>
           <option value="">{t('书目位置待确认', 'Bibliography location unconfirmed')}</option>
           {citations.entries.map(({ name, key, page, printedNumber }) => <option key={name} value={name}>
-            {printedNumber && '[' + printedNumber + '] '}{key} · {t('第 ' + page + ' 页', 'page ' + page)}</option>)}
+            {printedNumber && '[' + printedNumber + '] '}{key} · {t('第 {page} 页', 'page {page}', { page })}</option>)}
         </select>
       </label>
       <label>{t('选择来源 PDF', 'Choose source PDFs')}
@@ -240,13 +242,13 @@ function PassageReview({ request, citations, target, signal, dismiss, attach, dr
         {pending && <Loader>{t('正在查找原句…', 'Searching for the passage…')}</Loader>}
       </div>
     </form>
-    {error && <p role="alert" className="error-text">{error}</p>}
+    {error && <p role="alert" className="error-text"><FailureMessage failure={error} /></p>}
     <CitationSourceMatches {...{ search, offset, setOffset, preview, choose }} running={pending || saving} />
     {saving && <Loader>{t('正在收录出处…', 'Including passage…')}</Loader>}
     {preview?.pending && <Loader>{t('正在核对候选页区…', 'Checking the candidate page region…')}</Loader>}
-    {preview?.error && <p role="alert" className="error-text">{preview.error}</p>}
+    {preview?.error && <p role="alert" className="error-text"><FailureMessage failure={preview.error} /></p>}
     {opened && <section className="evidence-passage-preview">
-      <h3 tabIndex="-1" ref={previewHeading}>{opened.proof.fileName} · {t('物理页 ' + opened.proof.target.page, 'Physical page ' + opened.proof.target.page)}</h3>
+      <h3 tabIndex="-1" ref={previewHeading}>{opened.proof.fileName} · {t('物理页 {page}', 'Physical page {page}', { page: opened.proof.target.page })}</h3>
       <opened.view key={preview.id} source={opened.proof} pdf={opened.reader.pdf} assetBase={opened.assetBase} signal={signal} compact markPassage />
     </section>}
     {!isCurrent && <p className="evidence-issue" role="status">{t('文件版本已改变。请重新定位。', 'The file changed. Locate the passage again.')}</p>}
@@ -296,14 +298,14 @@ export function CitationReview({ request, source, target, citations, notes, atta
     </div>
     {loading && <Loader>{t('正在准备…', 'Preparing…')}</Loader>}
     {notes.map(({ id, label, text, target: location, inherited, evidence, origin }) => <details className="evidence-change evidence-note-row" key={id}>
-      <summary>{label} <small>{t('稿件第 ' + location.page + ' 页', 'manuscript page ' + location.page)}</small></summary>
-      {origin && <p className="muted">{t('原审阅第 ' + origin.location.page + ' 页', 'Originally reviewed on page ' + origin.location.page)}</p>}
+      <summary>{label} <small>{t('稿件第 {page} 页', 'manuscript page {page}', { page: location.page })}</small></summary>
+      {origin && <p className="muted">{t('原审阅第 {page} 页', 'Originally reviewed on page {page}', { page: origin.location.page })}</p>}
       <blockquote>{text}</blockquote>
       <RecordedPdfSource source={evidence?.source} openSource={request.openAssistantPdfSource} signal={signal} />
       {!inherited && <Button disabled={request.kind === 'latex' && !isCurrent} onClick={() => { remove(id); focusDelivery(); }}
-        aria-label={t('移除证据 ' + label, 'Remove evidence ' + label)}>{t('移除', 'Remove')}</Button>}
+        aria-label={t('移除证据 {label}', 'Remove evidence {label}', { label })}>{t('移除', 'Remove')}</Button>}
     </details>)}
-    {error && <p role="alert" className="error-text">{error}</p>}
+    {error && <p role="alert" className="error-text"><FailureMessage failure={error} /></p>}
     {review && <PassageReview {...{ request, target, signal, attach, draft }} citations={available}
       dismiss={() => { setReview(false); focusReview(); }} />}
     {Delivery && <Delivery {...{ source, target, notes, signal }} current={request.current}

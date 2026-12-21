@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import guides from '../learn/guides.json' with { type: 'json' };
 import { learningPaths, lessonSlugs } from '../src/latex/lesson-slugs.js';
 
 const courses = {
@@ -17,9 +18,23 @@ const arrow = '<span aria-hidden="true">→</span>';
 const read = path => readFile(new URL('../learn/' + path, import.meta.url), 'utf8');
 const parts = lessonSlugs.map((slug, i) => {
   const [title, time, intro] = courses[slug];
-  return { path: learningPaths[i + 1], slug, i, title, time, intro, updated: '2026-12-17' };
+  return { path: learningPaths[i + 1], slug, i, title, time, intro, updated: '2026-12-21' };
 });
-export const learningPages = [{ path: hub, updated: '2026-12-17', title: 'Learn LaTeX', intro: 'Seven hands-on LaTeX tutorials with editable projects and compiled PDFs. Practice equations, figures, citations, debugging and AI-assisted review.' }, ...parts];
+export const learningPages = [{ path: hub, updated: '2026-12-21', title: 'Learn LaTeX', intro: 'Seven hands-on LaTeX tutorials with editable projects and compiled PDFs. Practice equations, figures, citations, debugging and AI-assisted review.' }, ...parts];
+
+// Keep the source examples, links and English lesson URLs shared. Native
+// disclosures also work for visitors using just the HTML and downloaded ZIPs.
+function readingGuides(slug) {
+  const inline = text => escape(text).replace(/`([^`]+)`/gu, '<code>$1</code>');
+  return '<div class="lesson-languages">' + Object.entries(guides).map(([lang, guide]) => {
+    const [title, ...steps] = slug ? guide[slug] : [guide.intro];
+    const list = slug ? steps.map(step => '<li>' + inline(step) + '</li>') :
+      parts.map(p => '<li><a href="' + p.slug + '/">' + escape(guide[p.slug][0]) + '</a></li>');
+    return '<details name="reading-guide" lang="' + lang + '"><summary>' + escape(guide.label) +
+      '</summary><p>' + (slug ? '<strong>' + escape(title) + '</strong>' : escape(title)) +
+      '</p><ol>' + list.join('') + '</ol></details>';
+  }).join('') + '</div>';
+}
 
 function indexContent() {
   return `<section class="cover">
@@ -27,6 +42,7 @@ function indexContent() {
     <h1>Learn LaTeX</h1>
     <p class="deck">Start with a sentence about birds at dusk. By the last lesson, you’ll be checking whether the evidence in a paper supports its conclusion.</p>
     <div class="actions"><a class="primary" href="first-document/">Start the first lesson ${arrow}</a><a href="#teaching">For instructors</a></div>
+    ${readingGuides()}
   </div>
   <img src="mill.svg" width="540" height="370" alt="Swifts circling an old mill at sunset, the subject of the first field note.">
   </section>
@@ -64,6 +80,7 @@ async function article(p) {
       <a download="fellowera-${slug}.zip" href="project.zip">Download ZIP</a>
       <a href="example.pdf">View PDF</a></div>
       <p class="hint">Opens a local copy in a new tab. ${slug === 'ai-review' ? 'Sign in only when you reach the connected review.' : 'No sign-in needed.'}</p>
+      ${readingGuides(slug)}
     </header>
     <div class="prose">${text}
     <details class="source"><summary>Full starting file · main.tex</summary><pre><code>${escape((await read(slug + '/main.tex')).trimEnd())}</code></pre><p>The <a href="project.zip" download="fellowera-${slug}.zip">project ZIP</a> includes all files needed to compile this example.</p></details>

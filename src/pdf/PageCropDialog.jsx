@@ -179,7 +179,9 @@ function PageCropWorkspace({ filename, source, original, reviewedSource, reader,
       applied++;
     }
     setDrafts(next);
-    setNotice(t(`已复制边距到 ${applied} 页，${skipped} 页保留原设置。`, `Copied margins to ${applied} pages. ${skipped} pages kept their previous settings.`));
+    setNotice(t('已复制边距到 {count} 页，{skipped} 页保留原设置。',
+      'Copied margins to {count} pages. {skipped} pages kept their previous settings.',
+      { count: applied, skipped }));
   }
 
   function prepare() {
@@ -189,7 +191,7 @@ function PageCropWorkspace({ filename, source, original, reviewedSource, reader,
       const result = await runPdfTask(makePageCropWorker, 'Page crop preparation stopped.', 'crop', {
         file: original, ...(original !== source.file && { original: source.file }), changes,
       }, signal);
-      if (result.status === 'annotation-crop') throw new Error(t(`第 ${result.page} 页的裁切会挡住批注。`, `The crop for page ${result.page} would hide an annotation.`));
+      if (result.status === 'annotation-crop') throw new Error(t('第 {page} 页的裁切会挡住批注。', 'The crop for page {page} would hide an annotation.', { page: result.page }));
       if (result.status !== 'ready') throw new Error(statusMessage(result.status, t));
       const change = result.updated.length === 1 ? changes.find(({ page }) => page === result.updated[0]) : undefined;
       const cropReview = change && reviewedSource && (original === source.file) === reviewedSource.original
@@ -224,7 +226,7 @@ function PageCropWorkspace({ filename, source, original, reviewedSource, reader,
             <input value={range} onPaste={pastePageRange} placeholder="1–3, 7" disabled={Boolean(busy)}
               onChange={(event) => { clear(); setRange(event.target.value); setOffset(0); }} />
           </label>}
-          {!selection && <p role="alert">{t(`请输入有效的范围，最多 ${cropPageLimit} 页。`, `Enter a valid range of up to ${cropPageLimit} pages.`)}</p>}
+          {!selection && <p role="alert">{t('请输入有效的范围，最多 {croppagelimit} 页。', 'Enter a valid range of up to {croppagelimit} pages.', { croppagelimit: cropPageLimit })}</p>}
           <label className="field">{t('建议裁切保留边距（毫米）', 'Suggested padding (mm)')}
             <input type="number" min="0" max="50" step="any" value={padding} disabled={Boolean(busy)}
               onChange={(event) => { clear(); setPadding(event.target.value === '' ? '' : event.target.valueAsNumber); }} /></label>
@@ -233,12 +235,12 @@ function PageCropWorkspace({ filename, source, original, reviewedSource, reader,
             {t('逐页建议裁切', 'Suggest crops')}</Button>
           {busy === 'suggest' && progress && <div className="trim-progress">
             <Loader value={progress.done} max={progress.total} progressLabel={t('裁切检查进度', 'Crop scan progress')}>
-              {t(`正在检查 ${progress.done} / ${progress.total} 页`, `Checking ${progress.done} / ${progress.total} pages`)}</Loader>
+              {t('正在检查 {count} / {total} 页', 'Checking {count} / {total} pages', { count: progress.done, total: progress.total })}</Loader>
           </div>}
           <nav className="trim-page-list" aria-label={t('裁切检查列表', 'Crop review pages')}>
             {plan.slice(offset, offset + windowSize).map((item) => <button type="button" key={item.page} aria-pressed={target?.page === item.page}
               onClick={() => { clear(); setActive(item.page); }} disabled={busy === 'prepare'}>
-              <strong>{t(`第 ${item.page} 页`, `Page ${item.page}`)}</strong><span>{cropLabel(item.status, t)}</span>
+              <strong>{t('第 {page} 页', 'Page {page}', { page: item.page })}</strong><span>{cropLabel(item.status, t)}</span>
             </button>)}
           </nav>
           {plan.length > windowSize && <Pagination offset={offset} total={plan.length} size={windowSize} onChange={setOffset} />}
@@ -250,7 +252,7 @@ function PageCropWorkspace({ filename, source, original, reviewedSource, reader,
           {target && !target.frame && <p role="status">{t('无法确认此页的边界或批注位置，保留原尺寸。', 'Page bounds or annotations could not be verified. Original crop kept.')}</p>}
           {target?.frame && !locked && !sourceError && <>
             <div className="trim-page-heading">
-              <h3>{t(`第 ${target.page} 页`, `Page ${target.page}`)}</h3>
+              <h3>{t('第 {page} 页', 'Page {page}', { page: target.page })}</h3>
               <span>{millimeters(target.box.width)} × {millimeters(target.box.height)} mm</span>
             </div>
             <div className="trim-preview-stage" style={{ '--trim-aspect': target.frame.width / target.frame.height }}>
@@ -273,17 +275,20 @@ function PageCropWorkspace({ filename, source, original, reviewedSource, reader,
           </>}
         </section>
       </div>
-      {crossing.length > 0 && <p role="alert" className="error-text">{t(`${crossing.length} 页的裁切会挡住表单、链接或批注，请调整边距。`,
-        `${crossing.length} ${crossing.length === 1 ? 'crop would' : 'crops would'} hide a form, link or annotation. Adjust the margins.`)}</p>}
+      {crossing.length > 0 && <p role="alert" className="error-text">{t('{count} 页的裁切会挡住表单、链接或批注，请调整边距。',
+        '{count} crops would hide a form, link or annotation. Adjust the margins.',
+        { count: crossing.length }, '{count} crop would hide a form, link or annotation. Adjust the margins.')}</p>}
       {notice && <p role="status">{notice}</p>}
       <p className="muted">
-        <bdi>{t(`将裁切 ${changes.length} 页。`, `${changes.length} ${changes.length === 1 ? 'page' : 'pages'} to crop.`)}</bdi>{' '}
+        <bdi>{t('将裁切 {count} 页。', '{count} pages to crop.', { count: changes.length }, '{count} page to crop.')}</bdi>{' '}
         {t('裁切只改变页面显示范围，原有内容仍保存在 PDF 中。',
           'Cropping changes the visible page area. Original content stays in the PDF.')}
       </p>
     </>}
     {output && <>
-      <p role="status">{t(`已裁切 ${output.count} 页 · 同比例预览`, `${output.count} cropped ${output.count === 1 ? 'page' : 'pages'} · Same scale preview`)}</p>
+      <p role="status">{t('已裁切 {count} 页 · 同比例预览',
+        '{count} cropped pages · Same scale preview',
+        { count: output.count }, '{count} cropped page · Same scale preview')}</p>
       <DeliveryComparison original={original} copy={output.file} reader={opened} signal={source.signal} initialPage={output.page}
         pages={rows.length} ready={setReady} labels={comparisonLabels} focusRef={review} sideBySide />
     </>}

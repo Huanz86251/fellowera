@@ -186,10 +186,12 @@ export function worksheetReviewHold(t, moves, line) {
   const location = moves.path + ':' + line;
   const key = moves.removedKeys?.get(moves.rows.get(line));
   return key
-    ? t('编号 ' + key + ' 有审阅注释（' + location + '）。请返回并保留这一行。',
-      'Identifier ' + key + ' has a source review at ' + location + '. Go back and keep this row.')
-    : t('表格分隔处有审阅注释（' + location + '）。请返回并保留相关行。',
-      'A source review is attached to a table separator at ' + location + '. Go back and keep its row.');
+    ? t('编号 {key} 有审阅注释（{location}）。请返回并保留这一行。',
+      'Identifier {key} has a source review at {location}. Go back and keep this row.',
+      { key, location })
+    : t('表格分隔处有审阅注释（{location}）。请返回并保留相关行。',
+      'A source review is attached to a table separator at {location}. Go back and keep its row.',
+      { location });
 }
 
 export function reviewWorksheetChanges(table, rows, link, baseline, worksheet, matching = { column: link.keyColumn, order: link.rowOrder }) {

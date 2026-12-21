@@ -3848,3 +3848,23 @@ dialog.latex-report-dialog { width: min(552px, calc(100% - 28px)); }
   padding: 6px 10px; font-weight: 650; cursor: pointer; flex: none;
 }
 [data-room-notice] > button:hover { text-decoration: underline; }
+
+.latex-draft-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 8px; }
+.latex-draft-tools input, .latex-draft-tools select {
+  flex: 1 1 9rem;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 9px;
+  border: 1px solid var(--latex-info-border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+}
+.latex-project-list .latex-draft-checkbox { display: grid; place-items: center; min-width: 28px; min-height: 44px; cursor: pointer; }
+.latex-project-list .latex-draft-checkbox input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.latex-delete-project ul { max-height: 9rem; overflow: auto; overflow-wrap: anywhere; }
+.latex-device-storage { margin-block: 8px; }
+.latex-device-storage summary { cursor: pointer; color: var(--accent); padding-block: 8px; }
+.latex-device-storage .latex-inline-actions { flex-wrap: wrap; }
+.latex-device-storage .latex-inline-actions p { flex-basis: 100%; }

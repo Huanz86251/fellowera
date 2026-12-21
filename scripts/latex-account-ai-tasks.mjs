@@ -1,3 +1,4 @@
+import { sharedCapacity } from './latex-account-capacity.mjs';
 import { projectFiles } from '../src/latex/projectFiles.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { readVarUint8Array } from 'lib0/decoding';
@@ -1037,6 +1038,9 @@ export function prepareLatexAiTasks(db, {
   const projectUsage = db.prepare(`SELECT count(*) AS entries FROM latex_ai_tasks AS t WHERE t.project_id = ? AND ${activeTask}`);
   const ownerUsage = db.prepare(taskUsageSql + ' WHERE t.owner_id = ?');
   const serviceUsage = db.prepare(taskUsageSql);
+  const taskCapacity = sharedCapacity('Active AI tasks', serviceTaskLimit);
+  const taskBytes = sharedCapacity('AI task bytes', serviceTaskBytes);
+  const proposalBytes = sharedCapacity('AI proposal bytes', serviceProposalBytes);
   const evidenceColumns = `
       (SELECT json_group_array(json_object('threadId', r.thread_id, 'revision', r.revision, 'path', r.path,
           'fromLine', r.from_line, 'toLine', r.to_line, 'recordedAt', r.recorded_at) ORDER BY r.thread_id)
@@ -1411,7 +1415,8 @@ export function prepareLatexAiTasks(db, {
     const owner = ownerUsage.get(project.owner_id);
     if (owner.entries >= ownerTaskLimit || owner.bytes + bytes > ownerTaskBytes) fail('ai-task-owner-limit');
     const service = serviceUsage.get();
-    if (service.entries >= serviceTaskLimit || service.bytes + bytes > serviceTaskBytes) fail('ai-task-service-limit');
+    if (!taskCapacity(service.entries, 1, owner.entries < ownerTaskLimit / 10) ||
+        !taskBytes(service.bytes, bytes, owner.bytes + bytes <= ownerTaskBytes / 10)) fail('ai-task-service-limit');
     insert.run(projectId, task.id, project.owner_id, accountId, operationId, digest, bytes, value);
     return value;
   }
@@ -1947,8 +1952,9 @@ export function prepareLatexAiTasks(db, {
 
   function proposalQueueLimit(projectId, ownerId) {
     if (projectUsage.get(projectId).entries >= maxLatexProjectTasks) return 'ai-task-project-limit';
-    if (ownerUsage.get(ownerId).entries >= ownerTaskLimit) return 'ai-task-owner-limit';
-    if (serviceUsage.get().entries >= serviceTaskLimit) return 'ai-task-service-limit';
+    const count = ownerUsage.get(ownerId).entries;
+    if (count >= ownerTaskLimit) return 'ai-task-owner-limit';
+    if (!taskCapacity(serviceUsage.get().entries, 1, count < ownerTaskLimit / 10)) return 'ai-task-service-limit';
     return null;
   }
 
@@ -1957,9 +1963,11 @@ export function prepareLatexAiTasks(db, {
     if (limit) fail(limit);
   }
 
-  function fitsProposalStorage(ownerId, bytes) {
-    return proposalOwnerUsage.get(ownerId).bytes + bytes <= ownerProposalBytes &&
-      proposalServiceUsage.get().bytes + bytes <= serviceProposalBytes;
+  function proposalStorageLimit(ownerId, bytes) {
+    const next = proposalOwnerUsage.get(ownerId).bytes + bytes;
+    if (next > ownerProposalBytes) return 'proposal-storage-limit';
+    if (!proposalBytes(proposalServiceUsage.get().bytes, bytes, next <= ownerProposalBytes / 10)) return 'proposal-service-limit';
+    return null;
   }
 
   // Reopening preserves the submitted anchors even when they are omitted from the reader's response.
@@ -1969,7 +1977,8 @@ export function prepareLatexAiTasks(db, {
 
   function writeProposal({ projectId, taskId, ownerId, round, operationId, digest, submittedAt, payload }) {
     const bytes = Buffer.byteLength(payload);
-    if (!fitsProposalStorage(ownerId, bytes)) fail('proposal-storage-limit');
+    const limit = proposalStorageLimit(ownerId, bytes);
+    if (limit) fail(limit);
     insertProposal.run(projectId, taskId, round, operationId, digest, submittedAt, bytes, payload);
   }
 
@@ -2678,7 +2687,7 @@ export function prepareLatexAiTasks(db, {
         const mayRevert = mayRevisit && !reversal && Boolean(reversibleProposalChanges(project, round, head.round, decision, proposal.changes));
         const mayReconsider = mayRevisit && !reconsideration && reconsiderableProposal(project, round, head.round, decision, proposal) &&
           !proposalQueueLimit(projectId, project.owner_id) &&
-          fitsProposalStorage(project.owner_id, Buffer.byteLength(reopenedPayload(original, round + 1)));
+          !proposalStorageLimit(project.owner_id, Buffer.byteLength(reopenedPayload(original, round + 1)));
         const compilation = decision.snapshotId && latestCompilation.get(projectId, taskId, round);
         return { ...result, decision,
           ...(reversal && { reversal: JSON.parse(reversal.receipt) }),

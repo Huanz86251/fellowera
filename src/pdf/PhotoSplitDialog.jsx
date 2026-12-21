@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -88,7 +89,7 @@ export function PhotoSplitDialog({ row, layout, close, apply }) {
     </div>
     {!source && !workerError && <Loader>{t('正在分析长图…', 'Analyzing the photo…')}</Loader>}
     {workerError && <p role="alert" className="error-text">{workerError} <Button onClick={() => setAttempt((value) => value + 1)}>{t('重试预览', 'Retry preview')}</Button></p>}
-    {planError && <p role="alert" className="error-text">{planError}</p>}
+    {planError && <p role="alert" className="error-text"><FailureMessage failure={planError} /></p>}
     {plan && !plan.cuts.length && <p role="status" className="photo-pdf-notice">{t('这张照片可以按纸张宽度放进一页。', 'This photo fits on one page at the paper width.')}</p>}
     {range && <div className="photo-split-workspace">
       <section className="photo-split-overview" aria-label={t('长图断点总览', 'Photo break overview')}>
@@ -97,7 +98,7 @@ export function PhotoSplitDialog({ row, layout, close, apply }) {
           <span className="photo-split-highlight" aria-hidden="true" style={{ top: range.start / source.height * 100 + '%', height: (range.end - range.start) / source.height * 100 + '%' }} />
           {plan.cuts.map((row, index) => <i key={index} aria-hidden="true" className={index === selected ? 'active' : ''} style={{ top: row / source.height * 100 + '%' }} />)}
         </div>}
-        <div className="photo-split-overview-note"><strong>{t(`${number(plan.ranges.length)} 页`, `${number(plan.ranges.length)} pages`)}</strong>
+        <div className="photo-split-overview-note"><strong>{t('{count} 页', '{count} pages', { count: plan.ranges.length })}</strong>
           <small>{t('绿色框是正在检查的页面。', 'The green frame marks the selected page.')}</small></div>
       </section>
       <section className="photo-split-review" aria-label={t('检查分页', 'Review photo pages')}>
@@ -113,7 +114,7 @@ export function PhotoSplitDialog({ row, layout, close, apply }) {
         {bounds && <div className="photo-split-break">
           <label className="field">{t('移动分隔线', 'Move page break')}
             <input type="range" min={bounds.min} max={bounds.max} value={cut} disabled={bounds.min === bounds.max}
-              aria-label={t('移动分隔线', 'Move page break')} aria-valuetext={t(`第 ${number(cut)} 行`, `Row ${number(cut)}`)}
+              aria-label={t('移动分隔线', 'Move page break')} aria-valuetext={t('第 {row} 行', 'Row {row}', { row: number(cut) })}
               onChange={(event) => moveBreak(Number(event.target.value))} />
           </label>
           <p className="muted">{bounds.min === bounds.max ? t('已达到页数上限。纸张更高时可移动这个断点。', 'The page limit fixes this break. Taller paper gives it room to move.') :
@@ -129,7 +130,7 @@ export function PhotoSplitDialog({ row, layout, close, apply }) {
           </figure>}
         </div>}
         <div className="photo-split-sheet" style={{ aspectRatio: paper.pageWidth / paper.pageHeight, maxWidth: Math.min(660, 455 * paper.pageWidth / paper.pageHeight) }} aria-busy={!pageUrl && !workerError}>
-          {pageUrl && <img src={pageUrl} alt={t(`分页预览第 ${selected + 1} 页`, `Split page ${selected + 1} preview`)} draggable={false}
+          {pageUrl && <img src={pageUrl} alt={t('分页预览第 {page} 页', 'Split page {page} preview', { page: selected + 1 })} draggable={false}
             style={{ left: paper.x / paper.pageWidth * 100 + '%', top: (paper.pageHeight - paper.y - paper.height) / paper.pageHeight * 100 + '%',
               width: paper.width / paper.pageWidth * 100 + '%', height: paper.height / paper.pageHeight * 100 + '%' }} />}
           {!pageUrl && !workerError && <Loader>{t('正在绘制预览…', 'Rendering preview…')}</Loader>}

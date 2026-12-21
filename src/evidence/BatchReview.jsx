@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Loader, Pagination, useFocusRequest } from '../shared/ui.jsx';
@@ -81,7 +82,7 @@ export function BatchReview({ adapter, signal, askAssistant }) {
     }
   }
 
-  const caption = (index) => t('第 ' + index + ' 页', 'Page ' + index);
+  const caption = (index) => t('第 {page} 页', 'Page {page}', { page: index });
   const rows = issuesOnly ? concerns.current : collected.current;
   return <section className="evidence-batch" aria-label={t('逐页提取文字', 'Extract text by page')}>
     <p className="muted">{t('逐页提取 PDF 文字。请对照原页核实公式，扫描页可在设备上使用 OCR。', 'Extract PDF text page by page. Check equations against the original. For scans, use OCR on this device.')}</p>
@@ -95,8 +96,8 @@ export function BatchReview({ adapter, signal, askAssistant }) {
         {t('只看待核对项', 'Only show issues')}</label>}
     </div>
     <div role="status" className="evidence-coverage">
-      {t('已读取 ' + coverage.count + ' / ' + adapter.total + ' 页', 'Read ' + coverage.count + ' of ' + adapter.total + ' pages')}
-      {coverage.failed > 0 && <span>{t(coverage.failed + ' 页读取失败', coverage.failed + ' unreadable pages')}</span>}
+      {t('已读取 {count} / {total} 页', 'Read {count} of {total} pages', { count: coverage.count, total: adapter.total })}
+      {coverage.failed > 0 && <span>{t('{failed} 页读取失败', '{failed} unreadable pages', { failed: coverage.failed })}</span>}
       <progress value={coverage.count} max={adapter.total} aria-label={t('进度', 'Progress')} />
     </div>
     <ul className="evidence-page-results">{rows.slice(offset, offset + 8).map((row) => (
@@ -112,7 +113,7 @@ export function BatchReview({ adapter, signal, askAssistant }) {
     {preview && <div className="evidence-page-preview">
       <h3 tabIndex="-1" ref={previewHeading}>{caption(preview.index)}</h3>
       {preview.pending && <Loader>{t('正在读取页区…', 'Reading the page…')}</Loader>}
-      {preview.error && <p role="alert" className="error-text">{preview.error}</p>}
+      {preview.error && <p role="alert" className="error-text"><FailureMessage failure={preview.error} /></p>}
       {preview.source && adapter.render(preview.source)}
     </div>}
   </section>;

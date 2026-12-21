@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, FileSpreadsheet } from 'lucide-react';
 import { address, bounds, columnName, readRange } from '../spreadsheet/cells.js';
@@ -98,7 +99,7 @@ export function WorksheetOriginal({ snapshot, location, live, signal, dismiss })
   }, [snapshot, location, signal]);
   return <Dialog wide title={t('原始工作表', 'Original worksheet')} dismiss={dismiss} className="evidence-original">
     <p className="evidence-origin-caption"><strong dir="auto">{location.name}</strong><span>{worksheetTitle(location)}</span></p>
-    {error && <p role="alert" className="error-text">{error}</p>}
+    {error && <p role="alert" className="error-text"><FailureMessage failure={error} /></p>}
     {!source && !error && <Loader>{t('正在打开原件…', 'Opening original worksheet…')}</Loader>}
     {source && <WorksheetOriginalGrid {...{ source, location }} key={location.sheet.index + ':' + location.range} />}
     <div className="dialog-actions"><Button onClick={dismiss}>{t('返回证据', 'Back to evidence')}</Button></div>

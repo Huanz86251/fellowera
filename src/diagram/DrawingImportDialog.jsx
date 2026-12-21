@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { FolderOpen, Image, Plus } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -193,8 +194,9 @@ function OpmlBranchChoice({ source, branch, choose, busy }) {
     setOffset(to);
   }
   return <section className="diagram-workflow-preview diagram-source-preview" aria-label={t('选择提纲分支', 'Choose outline branch')}>
-    <p>{t('这个提纲有 ' + total + ' 个主题。请选择一条分支，保留它和它的所有下级主题。',
-      'This outline has ' + total + ' topics. Choose a branch to keep it and all its descendants.')}</p>
+    <p>{t('这个提纲有 {total} 个主题。请选择一条分支，保留它和它的所有下级主题。',
+      'This outline has {total} topics. Choose a branch to keep it and all its descendants.',
+      { total })}</p>
     {source.choices.length > step && <label className="field">{t('搜索分支', 'Find a branch')}
       <input type="search" value={query} disabled={busy} onChange={(event) => { setQuery(event.target.value); move(0); }} />
     </label>}
@@ -202,7 +204,7 @@ function OpmlBranchChoice({ source, branch, choose, busy }) {
       <select value={branch} disabled={busy || !page.length} onChange={(event) => choose(event.target.value)}>
         <option value="">{t('请选择分支', 'Choose a branch')}</option>
         {page.map(({ id, label, count }) => <option key={id} value={id}>
-          {(label || t('空主题', 'Empty topic')) + ' · ' + t(count + ' 个主题', count + (count === 1 ? ' topic' : ' topics'))}
+          {(label || t('空主题', 'Empty topic')) + ' · ' + t('{count} 个主题', '{count} topics', { count }, '{count} topic')}
         </option>)}
       </select>
     </label>
@@ -251,9 +253,9 @@ export function DrawingImportDialog({ file, format, located, signal, close, open
     async function prepare() {
       try {
         const labels = {
-          page: (index) => t('第 ' + index + ' 页', 'Page ' + index),
+          page: (index) => t('第 {page} 页', 'Page {page}', { page: index }),
           drawing: t('未命名绘图', 'Untitled drawing'),
-          frame: (index) => t('画框 ' + index, 'Frame ' + index),
+          frame: (index) => t('画框 {frame}', 'Frame {frame}', { frame: index }),
           locked: () => t('锁定图形', 'Locked artwork'),
           hidden: () => t('隐藏图形', 'Hidden artwork'),
           missingImage: () => t('图片不可用', 'Image unavailable'),
@@ -347,14 +349,15 @@ export function DrawingImportDialog({ file, format, located, signal, close, open
         <Segmented label={t('SVG 预览', 'SVG preview')} value={svgView} onChange={setSvgView} items={[
           { id: 'editable', label: t('可编辑稿', 'Editable drawing') }, { id: 'original', label: t('原图', 'Original') },
         ]} />
-        {summary && <p role="status">{t(summary.shapeCount + ' 个图形 · ' + summary.textCount + ' 处文字 · ' + summary.edgeCount + ' 条连线',
-          summary.shapeCount + ' shape' + (summary.shapeCount === 1 ? '' : 's') + ' · ' +
-          summary.textCount + ' label' + (summary.textCount === 1 ? '' : 's') + ' · ' +
-          summary.edgeCount + ' connector' + (summary.edgeCount === 1 ? '' : 's'))}
-          {summary.imageCount > 0 && t(' · ' + summary.imageCount + ' 张图片', ' · ' + summary.imageCount + ' pictures')}</p>}
+        {summary && <p role="status">{[
+          t('{count} 个图形', '{count} shapes', { count: summary.shapeCount }, '{count} shape'),
+          t('{count} 处文字', '{count} labels', { count: summary.textCount }, '{count} label'),
+          t('{count} 条连线', '{count} connectors', { count: summary.edgeCount }, '{count} connector')
+        ].join(' · ')}
+          {summary.imageCount > 0 && t(' · {count} 张图片', ' · {count} pictures', { count: summary.imageCount })}</p>}
         {result.inferred.length > 0 && <label className="diagram-check">
           <input type="checkbox" checked={bindSvg} onChange={(event) => setBindSvg(event.target.checked)} disabled={busy} />
-          {t('吸附推断出的连线（' + result.inferred.length + ' 条）', 'Attach inferred connectors (' + result.inferred.length + ')')}
+          {t('吸附推断出的连线（{count} 条）', 'Attach inferred connectors ({count})', { count: result.inferred.length })}
         </label>}
         {result.notes.length > 0 && <p className="muted">{t('部分外观已简化，可切换到原图对照。', 'Some details were simplified. Switch to Original to compare.')}</p>}
       </div>}
@@ -367,24 +370,29 @@ export function DrawingImportDialog({ file, format, located, signal, close, open
         {t('预览不显示隐藏图层。打开图稿后，可在「{layers}」中显示这些图层。',
           'Hidden layers are omitted from the preview. Open the drawing and use {layers} to show them.', { layers: t('图层', 'Layers') })}
       </p>}
-      {dxf && summary && <p role="status">{t(summary.objects + ' 个图元 · ' + summary.layers + ' 个图层',
-        summary.objects + ' entities · ' + summary.layers + ' layers')}
+      {dxf && summary && <p role="status">{[
+        t('{count} 个图元', '{count} entities', { count: summary.objects }, '{count} entity'),
+        t('{count} 个图层', '{count} layers', { count: summary.layers }, '{count} layer')
+      ].join(' · ')}
         {summary.units && ' · ' + summary.units}</p>}
       {database && summary && <p role="status">{describeDatabase(t, summary)}</p>}
       {d2 && summary && <p role="status">{describeD2(t, summary)}</p>}
-      {bpmn && summary && <p role="status">{t(
-        summary.pools + ' 个参与方框 · ' + summary.lanes + ' 条泳道 · ' + summary.nodes + ' 个图形 · ' + summary.edges + ' 条连线',
-        summary.pools + ' pools · ' + summary.lanes + ' lanes · ' + summary.nodes + ' symbols · ' + summary.edges + ' connectors')}</p>}
-      {graphviz && summary && <p role="status">{t(
-        summary.nodeCount + ' 个节点 · ' + summary.edgeCount + ' 条连线',
-        summary.nodeCount + ' nodes · ' + summary.edgeCount + ' connectors')}
-        {summary.groupCount > 0 && t(' · ' + summary.groupCount + ' 个分组', ' · ' + summary.groupCount + ' groups')}</p>}
+      {bpmn && summary && <p role="status">{[
+        t('{count} 个参与方框', '{count} pools', { count: summary.pools }, '{count} pool'),
+        t('{count} 条泳道', '{count} lanes', { count: summary.lanes }, '{count} lane'),
+        t('{count} 个图形', '{count} symbols', { count: summary.nodes }, '{count} symbol'),
+        t('{count} 条连线', '{count} connectors', { count: summary.edges }, '{count} connector')
+      ].join(' · ')}</p>}
+      {graphviz && summary && <p role="status">{[
+        t('{count} 个节点', '{count} nodes', { count: summary.nodeCount }, '{count} node'),
+        t('{count} 条连线', '{count} connectors', { count: summary.edgeCount }, '{count} connector')
+      ].join(' · ')}
+        {summary.groupCount > 0 && t(' · {count} 个分组', ' · {count} groups', { count: summary.groupCount })}</p>}
       {mindMap && summary && <div className="diagram-workflow-summary">
         <p role="status">
-          {t(summary.topicCount + ' 个主题', summary.topicCount + (summary.topicCount === 1 ? ' topic' : ' topics'))}
-          {summary.linkCount > 0 && t(' · ' + summary.linkCount + ' 条交叉连线',
-            ' · ' + summary.linkCount + (summary.linkCount === 1 ? ' cross-link' : ' cross-links'))}
-          {summary.hiddenCount > 0 && t(' · ' + summary.hiddenCount + ' 个已折叠', ' · ' + summary.hiddenCount + ' folded away')}
+          {t('{count} 个主题', '{count} topics', { count: summary.topicCount }, '{count} topic')}
+          {summary.linkCount > 0 && t(' · {count} 条交叉连线', ' · {count} cross-links', { count: summary.linkCount }, ' · {count} cross-link')}
+          {summary.hiddenCount > 0 && t(' · {count} 个已折叠', ' · {count} folded away', { count: summary.hiddenCount })}
         </p>
         {summary.hiddenCount > 0 && <label className="diagram-check diagram-preview-branches">
           <input type="checkbox" checked={expandBranches} disabled={busy} onChange={(event) => setExpandBranches(event.target.checked)} />
@@ -405,7 +413,7 @@ export function DrawingImportDialog({ file, format, located, signal, close, open
         <ul>{result.notes.map((note) => <li key={note.code + ':' + (note.pageId ?? '')}>{explain(note)}{note.count > 1 && ' (' + note.count + ')'}</li>)}</ul>
       </details>}
     </section>}
-    {openError && <p className="error-text" role="alert">{openError}</p>}
+    {openError && <p className="error-text" role="alert"><FailureMessage failure={openError} /></p>}
     <div className="dialog-actions">
       <Button disabled={busy} onClick={close}>{t('取消', 'Cancel')}</Button>
       {insertImage && <Button icon={Image} disabled={busy || svg && (imageFailed === file || file.size > maxDrawingImageBytes)}

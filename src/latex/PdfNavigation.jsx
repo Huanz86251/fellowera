@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { destinationPage } from '../pdf/engine.js';
@@ -82,12 +83,11 @@ export function PdfNavigation({ data, mode, select, dismiss, initialQuery = '', 
       </form>
       {progress && <p role="status" className="latex-help">{t('正在查找页面 ', 'Scanning pages ') + progress.scanned + ' / ' + progress.total}</p>}
       {found && <div className="latex-pdf-results">
-        <p role="status">{t(found.matches.length + ' 页匹配',
-          found.matches.length + (found.matches.length === 1 ? ' matching page' : ' matching pages'))}</p>
+        <p role="status">{t('{count} 页匹配', '{count} matching pages', { count: found.matches.length }, '{count} matching page')}</p>
         {review && !found.matches.length && <p>{t('可改用原句中更短的一段。', 'Try a shorter part of the saved passage.')}</p>}
         {found.matches.map(({ number, count, excerpt }) => <button type="button" className="latex-project-row" key={number}
           onClick={() => { if (activeSignal()) select(number, term); }}>
-          <div><strong>{t('第 ' + number + ' 页', 'Page ' + number)}<small>{t(count + ' 处', count + (count === 1 ? ' match' : ' matches'))}</small></strong><p>{excerpt}</p></div>
+          <div><strong>{t('第 {page} 页', 'Page {page}', { page: number })}<small>{t('{count} 处', '{count} matches', { count }, '{count} match')}</small></strong><p>{excerpt}</p></div>
         </button>)}
         {(found.emptyPages || found.partialPages || found.skipped) > 0 && <p className="latex-help">
           {t('缺少可选文字或提取不全的页面可能没有结果。', 'Search covers extractable PDF text. Some pages could only be read in part.')}
@@ -105,6 +105,6 @@ export function PdfNavigation({ data, mode, select, dismiss, initialQuery = '', 
       </div> : data && !error && <Loader>{t('正在读取书签…', 'Reading bookmarks…')}</Loader>}
     </>}
     {!data && !error && <Loader>{t('正在打开 PDF…', 'Opening PDF…')}</Loader>}
-    {error && <p role="alert" className="error-text">{error}</p>}
+    {error && <p role="alert" className="error-text"><FailureMessage failure={error} /></p>}
   </Dialog>;
 }

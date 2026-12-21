@@ -208,8 +208,9 @@ function DeleteBookmark({ item, count, disabled, error, close, remove }) {
   return <Dialog title={t('删除书签', 'Delete bookmark')} dismiss={close} className="pdf-bookmark-dialog">
     <div className="pdf-bookmark-form">
       <p className="pdf-bookmark-subject">{item.title}</p>
-      <p className="muted">{count ? t(`将一并删除其下的 ${number(count)} 个书签。可通过撤销恢复。`,
-        `This also deletes ${number(count)} nested ${count === 1 ? 'bookmark' : 'bookmarks'}. You can undo this edit.`) :
+      <p className="muted">{count ? t('将一并删除其下的 {count} 个书签。可通过撤销恢复。',
+        'This also deletes {count} nested bookmarks. You can undo this edit.',
+        { count }, 'This also deletes {count} nested bookmark. You can undo this edit.') :
         t('可通过撤销恢复这个书签。', 'You can undo this edit.')}</p>
       {error && <p className="error-text" role="alert">{error}</p>}
       <div className="dialog-actions"><Button onClick={close}>{t('取消', 'Cancel')}</Button>

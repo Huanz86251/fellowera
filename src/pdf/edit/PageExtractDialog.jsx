@@ -1,3 +1,4 @@
+import { FailureMessage } from '../../shared/FailureMessage.jsx';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button, Dialog, DownloadCopyNotice, Loader, Pagination, Segmented, sizeLabel, useFocusRequest } from '../../shared/ui.jsx';
 import { useLanguage } from '../../shared/locale.jsx';
@@ -257,7 +258,7 @@ export function PageExtractDialog({ pageCount, filename, range: initialRange, se
         <label className="check-label"><input type="checkbox" checked={keepTags} disabled={Boolean(busy)}
           onChange={(event) => { setKeepTags(event.target.checked); clearPreparation(); }} />{t('保留阅读结构', 'Keep reading structure')}</label>
       </>}
-      {error && <p className="error-text" role="alert">{error}</p>}
+      {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
       {notice && <p className="muted" role="status">{notice}</p>}
       {busy && <Loader value={stopping ? undefined : packed} max={measuring ? pageCount : zip && !sizeLimit ? outputCount : undefined}
         phase={stopping ? 'stop' : measuring ? 'measure' : 'pack'}>{progressText}</Loader>}

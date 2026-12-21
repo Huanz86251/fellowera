@@ -1,6 +1,7 @@
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Cloud, Copy, LogIn, LogOut, MessageSquareText, Plug, RefreshCw, Trash2, UserPlus } from 'lucide-react';
 import { AccountEmailForm, AccountSignInOptions } from '../app/WorkspaceAccount.jsx';
+import { projectAccessCopy } from '../app/projectAccessCopy.js';
 import { webLocale } from '../app/web-locales.js';
 import { accountReadRetryMessage } from '../shared/account-retry.js';
 import { copyText } from '../shared/io.js';
@@ -412,8 +413,8 @@ function PilotAccountCode({ id, code, dates, disabled }) {
   </section>;
 }
 
-function RecipientInvitationRow({ row, dates, disabled, accept }) {
-  const { t } = useLanguage();
+function RecipientInvitationRow({ row, dates, disabled, answer }) {
+  const { t, locale } = useLanguage();
   const name = useId();
   const expires = new Date(row.expiresAt);
   return <li className="latex-account-project latex-recipient-invitation">
@@ -427,14 +428,17 @@ function RecipientInvitationRow({ row, dates, disabled, accept }) {
     </div>
     <div className="latex-account-project-row-actions">
       <Button icon={UserPlus} aria-describedby={name} aria-disabled={disabled} onClick={event => {
-        if (!disabled) void accept(row.id, event.currentTarget);
+        if (!disabled) void answer([row.id], event.currentTarget);
       }}>{t('接受项目邀请', 'Accept project invitation')}</Button>
+      <Button aria-describedby={name} aria-disabled={disabled} onClick={event => {
+        if (!disabled) void answer([row.id], event.currentTarget, true);
+      }}>{projectAccessCopy(locale).decline}</Button>
     </div>
   </li>;
 }
 
-function RecipientInvitationInbox({ inbox, dates, disabled, signInOptions, acceptInvitation }) {
-  const { t } = useLanguage();
+function RecipientInvitationInbox({ inbox, dates, disabled, signInOptions, answerInvitation }) {
+  const { t, locale } = useLanguage();
   const heading = useId();
   const section = useRef(null);
   const [linkEmailOpened, setLinkEmailOpened] = useState(false);
@@ -444,10 +448,10 @@ function RecipientInvitationInbox({ inbox, dates, disabled, signInOptions, accep
       'If invited, open the original invitation link and verify the invited email address.')}
   </p>;
 
-  async function accept(id, control) {
+  async function answer(ids, control, decline = false) {
     const doc = control.ownerDocument;
     const focused = doc.activeElement === control;
-    await acceptInvitation(id);
+    await answerInvitation(ids, decline);
     requestAnimationFrame(() => {
       if (focused && !control.isConnected && doc.hasFocus() && doc.activeElement === doc.body) {
         section.current?.focus({ preventScroll: true });
@@ -469,8 +473,11 @@ function RecipientInvitationInbox({ inbox, dates, disabled, signInOptions, accep
     </>}
     {inbox.status === 'ready' && <>
       {inbox.items.length > 0 && <ul className="latex-account-projects" role="list">
-        {inbox.items.map(row => <RecipientInvitationRow key={row.id} row={row} dates={dates} disabled={disabled} accept={accept} />)}
+        {inbox.items.map(row => <RecipientInvitationRow key={row.id} row={row} dates={dates} disabled={disabled} answer={answer} />)}
       </ul>}
+      {inbox.items.length > 1 && <Button aria-disabled={disabled} onClick={event => {
+        if (!disabled) void answer(inbox.items.map(row => row.id), event.currentTarget, true);
+      }}>{projectAccessCopy(locale).declineAll}</Button>}
       {inbox.items.length === 0 && !inbox.hasMore && <p className="muted">{t('暂无待用邀请。', 'No pending invitations.')}</p>}
       {inbox.hasMore && <p className="muted">
         {t('还有更多邀请。处理当前邀请后可刷新项目列表。', 'More invitations are available. Refresh projects after responding to these invitations.')}
@@ -481,7 +488,7 @@ function RecipientInvitationInbox({ inbox, dates, disabled, signInOptions, accep
 
 export default function AccountProjectDialog({ manageProjectId, status, projects = [], hasMore = false, busy = null, issue = null, signInOptions,
   loginHref, draft, persistent, close, refresh, loadMore, openProject, joinProject, checkingResume, resumeProjectId, viewReview, shareProject, storage,
-  toggleStorage, releaseVersion, changeRetention, pilotCode, togglePilotCode, joinedProject, newProject, createdProject, recipientInvitations, acceptInboxInvitation,
+  toggleStorage, releaseVersion, changeRetention, pilotCode, togglePilotCode, joinedProject, newProject, createdProject, recipientInvitations, answerInboxInvitation,
   confirmProjectDeletion, pendingDeletion, deletionFeedback, deletionConfirmed, retryDeletion, checkpointOwner, projectQuotaAvailable,
   roomRecovery, checkRoomRecovery, acceptQuotaRoomAccess, onLeft, leftProjectTitle, recentOwner, recentRevision }) {
   const { t, locale } = useLanguage();
@@ -645,7 +652,7 @@ export default function AccountProjectDialog({ manageProjectId, status, projects
           : t('已加入项目。', 'You joined the project.')}{joinedTitle && <> <bdi>{joinedTitle}</bdi></>}
       </p>}
       <RecipientInvitationInbox inbox={recipientInvitations} dates={dates} signInOptions={signInOptions}
-        disabled={Boolean(busy)} acceptInvitation={acceptInboxInvitation} />
+        disabled={Boolean(busy)} answerInvitation={answerInboxInvitation} />
       {(quota.usage || quota.readFailed) && <AccountStorageQuota key={checkpointOwner} checkpointOwner={checkpointOwner} quota={quota} dates={dates}
         projects={projects} disabled={Boolean(busy)} roomRecoveryVersion={roomRecoveryVersion} />}
       {projects.length || loadMore ? <>

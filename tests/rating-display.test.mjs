@@ -77,13 +77,20 @@ test('render before gzip, avoid stale validators, leave normal asset traffic alo
   await get('/', { headers: { Range: 'bytes=0-100' } });
   assert.equal(queries(), 0);
   const head = await get('/', { method: 'HEAD' });
-  assert.equal(head.headers.get('ETag'), null);
+  assert.match(head.headers.get('ETag'), /^W\/"[a-f0-9]{64}"$/u);
   assert.equal(head.headers.get('Content-Length'), null);
   assert.equal(head.body, null);
   const response = await get('/', { headers: { 'If-None-Match': '"old"', 'Accept-Encoding': 'gzip' } });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('Content-Encoding'), 'gzip');
-  assert.equal(response.headers.get('ETag'), null);
+  const validator = head.headers.get('ETag');
+  assert.equal(response.headers.get('ETag'), validator);
+  for (const [method, condition] of [['HEAD', validator], ['GET', '"old", ' + validator.slice(2)]]) {
+    const cached = await get('/', { method, headers: { 'If-None-Match': condition } });
+    assert.equal(cached.status, 304);
+    assert.equal(cached.headers.get('ETag'), validator);
+    assert.equal(cached.body, null);
+  }
   const body = await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).text();
   assert.equal(body, ratedHtml(markup('/'), '/', home, rating, labels));
   assert.equal(await (await fixture(true).get('/')).text(), markup('/'));

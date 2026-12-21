@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { RecognitionLoader } from './RecognitionLoader.jsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowDownToLine, ScanLine } from 'lucide-react';
@@ -160,7 +161,7 @@ export function SearchablePdfDialog({ filename, page, pages, source, reader, loa
           <Button onClick={() => task.current?.abort()}>{t('取消识别', 'Cancel recognition')}</Button>
         </div>}
       </form>}
-    {error && <p className="error-text" role="alert">{error}</p>}
+    {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
     {result?.status === 'large' && <p role="status" className="muted">
       {t('可搜索副本支持 128 MiB 以内的 PDF。', 'Searchable copies support PDFs up to 128 MiB.')}</p>}
     {result?.status === 'signed' && <p role="status" className="muted">

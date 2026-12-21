@@ -1,5 +1,5 @@
 import * as Y from 'yjs';
-import { projectPath } from './projectPaths.js';
+import { storedProjectPath } from './projectPaths.js';
 
 const pathAttribute = 'strata-file-path';
 const views = new WeakMap();
@@ -13,7 +13,7 @@ function originalPath(slot) {
 
 function currentPath(slot, attribute) {
   if (attribute) {
-    try { return projectPath(attribute.path ?? attribute); } catch { /* Ignore malformed metadata. */ }
+    try { return storedProjectPath(attribute.path ?? attribute); } catch { /* Ignore malformed metadata. */ }
   }
   return originalPath(slot);
 }

@@ -34,9 +34,9 @@ export function FormDetection({ state, page, pages, selected, pending, busy, err
       <div className="form-detection-body">
         {scanning ? <>
           <RecognitionLoader ocrLoad={state.ocrLoad} value={state.scanned} max={state.total} progressLabel={t('字段识别进度', 'Form detection progress')}>
-            {state.recognizing ? t(`正在读取第 ${state.page} 页扫描文字…`, `Reading labels on scanned page ${state.page}…`) :
-            t(`正在检查第 ${state.page} 页…`, `Checking page ${state.page}…`)}</RecognitionLoader>
-          <p>{t(`已检查 ${number(state.scanned)} / ${number(state.total)} 页`, `${number(state.scanned)} of ${number(state.total)} pages checked`)}</p>
+            {state.recognizing ? t('正在读取第 {page} 页扫描文字…', 'Reading labels on scanned page {page}…', { page: state.page }) :
+            t('正在检查第 {page} 页…', 'Checking page {page}…', { page: state.page })}</RecognitionLoader>
+          <p>{t('已检查 {count} / {total} 页', '{count} of {total} pages checked', { count: state.scanned, total: number(state.total) })}</p>
           <Button onClick={cancelScan}>{t('取消识别', 'Cancel detection')}</Button>
         </> :
           <form className="form-detection-fields" onSubmit={(event) => {
@@ -46,8 +46,8 @@ export function FormDetection({ state, page, pages, selected, pending, busy, err
             <p>{t('查找空白填写位置，核对之后再加到 PDF。', 'Find blank areas to fill, then review them before adding fields to the PDF.')}</p>
             <label className="field">{t('检查页面', 'Pages to check')}
               <select value={scope} onChange={(event) => setScope(event.target.value)}>
-                <option value="current">{t(`当前第 ${page} 页`, `Current page (${page})`)}</option>
-                <option value="all">{t(`全部 ${number(pages)} 页`, `All ${number(pages)} pages`)}</option>
+                <option value="current">{t('当前第 {page} 页', 'Current page ({page})', { page })}</option>
+                <option value="all">{t('全部 {pages} 页', 'All {pages} pages', { pages: number(pages) })}</option>
                 <option value="range">{t('指定页码', 'Page range')}</option>
               </select></label>
             {scope === 'range' && <label className="field">{t('页码范围', 'Page range')}
@@ -77,24 +77,23 @@ function DetectionReview({ state, page, selected, busy, error, open, openPage, u
   const next = foundPages.find((number) => number > page);
   const previous = foundPages.findLast((number) => number < page);
   return <><div className="form-detection-body">
-    {state.skipped > 0 && <p className="muted">{t(`${number(state.skipped)} 页未能读取。`, `${number(state.skipped)} pages could not be checked.`)}</p>}
+    {state.skipped > 0 && <p className="muted">{t('{count} 页未能读取。', '{count} pages could not be checked.', { count: state.skipped })}</p>}
     {state.ocrFailed && <p className="muted">{t('扫描文字识别未能完成，框线结果仍可核对。', 'Reading scanned labels did not finish. The shape suggestions are available to review.')}</p>}
     {!items.length ? <><p>{t('所选页没有找到可用的空白字段。', 'No blank fields were found on the selected pages.')}</p>
       <Button onClick={close}>{t('返回手动添加', 'Back to manual placement')}</Button></> : <>
-      <p className="form-detection-count" aria-live="polite">{t(`已选 ${number(count)} / ${number(items.length)} 个字段`,
-        `${number(count)} of ${number(items.length)} fields selected`)}</p>
+      <p className="form-detection-count" aria-live="polite">{t('已选 {count} / {total} 个字段', '{count} of {total} fields selected', { count, total: number(items.length) })}</p>
       <div className="form-detection-navigation">
         <IconButton icon={ChevronLeft} label={t('上一处识别结果', 'Previous page with fields')} disabled={!previous || Boolean(busy)} onClick={() => openPage(previous)} />
         <select aria-label={t('核对页面', 'Review page')} value={page} disabled={Boolean(busy)} onChange={(event) => openPage(Number(event.target.value))}>
-          {!visible.length && <option value={page}>{t(`第 ${page} 页（无结果）`, `Page ${page} (no suggestions)`)}</option>}
-          {foundPages.map((number) => <option key={number} value={number}>{t(`第 ${number} 页`, `Page ${number}`)}</option>)}
+          {!visible.length && <option value={page}>{t('第 {page} 页（无结果）', 'Page {page} (no suggestions)', { page })}</option>}
+          {foundPages.map((number) => <option key={number} value={number}>{t('第 {page} 页', 'Page {page}', { page: number })}</option>)}
         </select>
         <IconButton icon={ChevronRight} label={t('下一处识别结果', 'Next page with fields')} disabled={!next || Boolean(busy)} onClick={() => openPage(next)} />
       </div>
       {visible.length > 0 && !chosen && <>
         <div className="form-detection-list">
           {visible.map((item) => <div className="form-detection-row" key={item.id} data-focused={selected === item.id || undefined}>
-            <input type="checkbox" aria-label={t(`添加 ${item.name}`, `Include ${item.name}`)} checked={item.checked}
+            <input type="checkbox" aria-label={t('添加 {name}', 'Include {name}', { name: item.name })} checked={item.checked}
               disabled={Boolean(busy)} onChange={(event) => update(item.id, { checked: event.target.checked })} />
             <button type="button" aria-pressed={selected === item.id} disabled={Boolean(busy)} onClick={() => open(item)}>
               <span>{item.name}</span><small>{kindName(item.kind, t)}</small>
@@ -112,7 +111,7 @@ function DetectionReview({ state, page, selected, busy, error, open, openPage, u
         <label className="field">{t('字段名称', 'Detected field name')}
           <input value={chosen.name} maxLength={80} disabled={Boolean(busy)} onChange={(event) => update(chosen.id, { name: event.target.value })} /></label>
         {chosen.kind === 'radio' ? chosen.widgets.map(({ choice }, index) => <label className="field" key={index}>
-          {t(`选项 ${index + 1}`, `Choice ${index + 1}`)}
+          {t('选项 {choice}', 'Choice {choice}', { choice: index + 1 })}
           <input value={choice} maxLength={120} disabled={Boolean(busy)} onChange={(event) => update(chosen.id, {
             widgets: chosen.widgets.map((widget, i) => i === index ? { ...widget, choice: event.target.value } : widget),
           })} /></label>) :
@@ -128,7 +127,7 @@ function DetectionReview({ state, page, selected, busy, error, open, openPage, u
   </div>
     {items.length > 0 && <div className="form-detection-footer">
       <Button icon={Check} variant="primary" disabled={!count || Boolean(busy)} onClick={apply}>
-        {t(`添加 ${number(count)} 个字段`, `Add ${number(count)} ${count === 1 ? 'field' : 'fields'}`)}</Button>
+        {t('添加 {count} 个字段', 'Add {count} fields', { count }, 'Add {count} field')}</Button>
     </div>}
   </>;
 }

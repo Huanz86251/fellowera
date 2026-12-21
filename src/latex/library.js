@@ -1,6 +1,6 @@
 import * as Y from 'yjs';
 import { clearDocument } from 'y-indexeddb';
-import { createDraftStorage, readDraftMetadata } from './draftStorage.js';
+import { createDraftStorage, estimateDraftBytes, readDraftMetadata } from './draftStorage.js';
 import { engines, fileSize, newId, projectMaps, projectPath, putProject, snapshot, texFile, validLocalId } from './project.js';
 import { templateProject } from './templates.js';
 import { addRecoveryPoint, retainSnapshots, versionEvidenceBytes } from './versionRecovery.js';
@@ -54,6 +54,10 @@ function localFolderDevice() {
 export function projects() {
   try { return JSON.parse(storageGet(catalogKey) || '[]').filter((item) => validId(item.id) && typeof item.title === 'string'); }
   catch { return []; }
+}
+
+export async function localProjectBytes(id, signal) {
+  if (validId(id)) return estimateDraftBytes(database(id), signal);
 }
 
 export function localProjectModified(id) {

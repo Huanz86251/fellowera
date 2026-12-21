@@ -240,17 +240,14 @@ export function projectInvitationMessage(link, suppliedContext) {
   }
   if (!context) return { subject: genericSubject, text: instructions + '\n\n' + link };
 
-  const [heading, byFellowEra, project, sender, role, editor, viewer, open, reason] = invitationCopy[locale];
+  const [, , project, sender, role, editor, viewer, open, reason] = invitationCopy[locale];
   const { projectTitle, inviterName, expiresAt, messageVersion } = context;
   const optimized = messageVersion === 2 ? versionTwoCopy[locale] : null;
-  let subject = genericSubject;
-  if (optimized) {
-    if (projectTitle) subject = optimized[0].replace('{project}', () => projectTitle);
-  } else if (projectTitle && inviterName) {
-    subject = heading.replace(/\{(inviter|project)\}/gu, (_, key) => key === 'inviter' ? inviterName : projectTitle);
-  } else if (projectTitle || inviterName) {
-    subject += ' — ' + (projectTitle ?? inviterName);
-  }
+  // Only trusted copy identifies the sender. Isolate the untrusted project
+  // name from the rest of the subject in either writing direction.
+  const subject = projectTitle
+    ? genericSubject + ' — “\u2068' + projectTitle.replace(/[“”]/gu, '"') + '\u2069”'
+    : genericSubject;
   const commenter = context.role === 'commenter' ? commenterCopy[locale] : null;
   const roleLabel = commenter?.[0] ?? (context.role === 'editor' ? editor : viewer);
   const rows = [[project, projectTitle], [sender, inviterName], [role, roleLabel]].filter(([, value]) => value);
@@ -269,7 +266,6 @@ export function projectInvitationMessage(link, suppliedContext) {
   }).join('');
   return {
     subject,
-    ...(inviterName && { fromName: byFellowEra.replace('{inviter}', () => inviterName) }),
     text: [...rows.map(([label, value]) => label + '\n' + value), ...(commenter ? [commenter[1]] : []),
       summary, open + '\n' + link, closing].join('\n\n'),
     html: '<!doctype html>' + `<html lang="${tag}" dir="${dir}"><body><dl>${details}</dl>` +

@@ -148,7 +148,7 @@ export function converterIntent(input) {
 // Resolve short format pairs before title scoring. A longer request with
 // extra constraints still belongs to its specialised matcher (e.g. extracting
 // embedded images, filling a form from Excel, or exporting selected cells).
-const searchPair = /(?<![a-z0-9])(?:pdf|powerpoint|pptx?|docx?|word|latex|tex|excel|xlsx|csv|tsv|jpg|jpeg|png|webp|avif|image)(?![a-z0-9])/gu;
+const searchPair = /(?<![a-z0-9])(?:pdf|powerpoint|pptx?|docx?|word|latex|tex|excel|xlsx|csv|tsv|jpg|jpeg|png|webp|avif|tiff?|image)(?![a-z0-9])/gu;
 const imageName = /\b(?:images?|photos?|pictures?|fotos?|imagenes|bilder?|bild|immagini|immagine|imagens|imagem|imagen|gambar|anh|resim|zdjecia|afbeeldingen?|picha|larawan)\b|图片|圖片|照片|相片|图像|圖像|画像|写真|이미지|사진|изображени[ея]|картинк[аи]|фото|зображення|صور(?:ة)?|عکس|تصویر|תמונה|รูปภาพ|รูปถ่าย|फ़ोटो|फोटो|इमेज|ছবি|படம்/gu;
 const pairJoiner = /^(?:2|to|in|into|as|from|out of|vers|en|a|a partir de|para|em|naar|aus|als|zu|в|из|у|з|на|do|na|sang|thanh|ke|kepada|dari|ang|bilang|to editable|as editable|como|come|et|от|از|به|الى|إلى|من|מ|ל|سے|کو|से|को|থেকে|இலிருந்து|เป็น|kuwa|kama|kutoka|(?:文档|文件|文件档|文書|文件檔)?(?:转换(?:成|为)?|轉換(?:成|為)?|转(?:换|为|成)?|轉(?:換|為|成)?|导出|匯出|合成|生成|保存为|另存为)?(?:可编辑|可編輯)?|から|を|に|へ|에서|을|를|로|으로|dan|den|yi|i|u|yu|ı|yı)$/u;
 
@@ -157,7 +157,7 @@ export function directionalSearch(input) {
   const text = formatWords(input)
     .replace(/\bmicrosoft (word|excel|powerpoint)\b/gu, '$1')
     .replace(imageName, 'image')
-    .replace(/\b(jpe?g|png|webp|avif|image|pdf|latex|tex|word|excel|xlsx|csv)(?:2|to)(pdf|word|latex|docx?|powerpoint|pptx?|png|jpg|jpeg|image|excel|xlsx|csv)\b/gu, '$1 to $2')
+    .replace(/\b(jpe?g|png|webp|avif|tiff?|image|pdf|latex|tex|word|excel|xlsx|csv)(?:2|to)(pdf|word|latex|docx?|powerpoint|pptx?|png|jpg|jpeg|tiff?|image|excel|xlsx|csv)\b/gu, '$1 to $2')
     .replace(/\b(?:online|free|gratis|gratuit|kostenlos|converter)\b/gu, '')
     .replace(/(?:在线|線上|免费|免費|工具|转换器|轉換器)/gu, '')
     .replace(/ +/gu, ' ').trim();
@@ -172,7 +172,7 @@ export function directionalSearch(input) {
   if (between && !pairJoiner.test(between)) return;
   const [a, b] = reversed(between) ? [last[0], first[0]] : [first[0], last[0]];
   if (a === 'pdf') {
-    if (['powerpoint', 'ppt', 'pptx', 'webp', 'avif'].includes(b)) return 'pdf-page-alternative';
+    if (['powerpoint', 'ppt', 'pptx', 'webp', 'avif', 'tif', 'tiff'].includes(b)) return 'pdf-page-alternative';
     if (b === 'image' && start === 'export' && between === 'from') return 'extract-images-from-pdf';
     if (['jpg', 'jpeg', 'image'].includes(b)) return 'pdf-to-jpg';
     if (b === 'png') return 'pdf-to-png';
@@ -181,7 +181,7 @@ export function directionalSearch(input) {
   }
   const images = ['jpg', 'jpeg', 'png', 'webp'];
   if (a !== b && images.includes(a) && images.includes(b)) return 'image-converter';
-  if (b === 'pdf' && ['image', 'jpg', 'jpeg', 'png', 'webp', 'avif'].includes(a)) return 'jpg-to-pdf';
+  if (b === 'pdf' && ['image', 'jpg', 'jpeg', 'png', 'webp', 'avif', 'tif', 'tiff'].includes(a)) return 'jpg-to-pdf';
   if (['latex', 'tex'].includes(a) && ['word', 'doc', 'docx'].includes(b)) return 'latex-to-word';
   if (['word', 'docx'].includes(a) && ['latex', 'tex'].includes(b)) return 'latex-word-import';
   if (a === 'csv' || a === 'tsv') {

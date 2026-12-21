@@ -189,8 +189,9 @@ export function ExportDialog({ title, objects, layers, dimensionScale, panels, i
           'Other formats retain pictures, tables, ink, backgrounds and free lines.') : ''}</p>}
       {dxf && <>
         {(!archivePages || pictures) && <p className="diagram-format-note">{!archivePages && (dimensionScale?.unit && dimensionScale.unit !== 'px'
-          ? t('以 ' + dimensionScale.unit + ' 导出当前页。图层、图形、文字和线性尺寸可以在 CAD 中编辑。',
-            'Exports the current page in ' + dimensionScale.unit + '. Edit layers, geometry, text and linear dimensions in CAD.')
+          ? t('以 {unit} 导出当前页。图层、图形、文字和线性尺寸可以在 CAD 中编辑。',
+            'Exports the current page in {unit}. Edit layers, geometry, text and linear dimensions in CAD.',
+            { unit: dimensionScale.unit })
           : t('以无单位坐标导出当前页。图层、图形、文字和线性尺寸可以在 CAD 中编辑。',
             'Exports the current page in unitless coordinates. Edit layers, geometry, text and linear dimensions in CAD.'))}
           {pictures && ' ' + t('图片可随 FellowEra 项目或 SVG 一同交付。', 'Use FellowEra or SVG to include pictures.')}

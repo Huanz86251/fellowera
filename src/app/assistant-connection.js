@@ -4,7 +4,20 @@ const requestDeadline = 5000;
 const cleanupDeadline = 2000;
 const pendingDisconnects = new Map();
 
-export const reviewConnectionIssue = Object.freeze({ address: 'invalid-relay-address', receipt: 'unconfirmed-relay-result' });
+export const reviewConnectionIssue = Object.freeze({ address: 'invalid-relay-address', receipt: 'unconfirmed-relay-result',
+  unreachable: 'relay-unreachable' });
+
+// Query without prompting or probing the user's network. Some browsers still
+// implement the older combined permission. LAN access alone is not loopback.
+export async function localReviewPermission(permissions = globalThis.navigator?.permissions) {
+  if (!permissions?.query) return;
+  for (const name of ['loopback-network', 'local-network-access']) {
+    try {
+      const status = await permissions.query({ name });
+      if (status) return status;
+    } catch { /* Unknown permission in this browser. */ }
+  }
+}
 
 function connectionError(code, message) {
   return Object.assign(new Error(message), { code });
@@ -43,7 +56,7 @@ export async function connectWorkspaceReview({ endpoint, code, runId, signal, di
       });
     } catch (error) {
       if (operation.aborted) throw error;
-      throw new Error('The local review relay could not be reached from this workspace.');
+      throw connectionError(reviewConnectionIssue.unreachable, 'The local review relay could not be reached from this workspace.');
     }
     const body = await response.json();
     if (!response.ok) {

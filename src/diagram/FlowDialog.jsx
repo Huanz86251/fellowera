@@ -24,6 +24,7 @@ import { describeSequence, plantUmlMessages } from './sequence-messages.js';
 import { figureScene } from './scene.js';
 
 const messages = {
+  structure: ['请检查此行的 Mermaid 语法。', 'Check the Mermaid syntax on this line.'],
   action: ['交互脚本和链接指令已跳过。', 'Interactive commands and links were skipped.'],
   config: ['此设置已跳过，仍会导入图形和连线。', 'This setting was skipped. The shapes and connectors will import.'],
   connector: ['请检查连线写法，例如 A -->|通过| B。', 'Check the connector syntax, for example A -->|Approved| B.'],
@@ -125,19 +126,21 @@ export function FlowDialog({ close, add, available, fileName, initial = '' }) {
   const laidOut = Boolean(layoutFormat);
   const mermaid = !laidOut && !outlineFile && (Boolean(fileName) || Boolean(mermaidKind));
   const mode = chosenMode ?? (looksLikeOutline(text) ? 'outline' : 'pipeline');
-  const outline = !laidOut && !sequence && !mermaid && (outlineFile || mode === 'outline');
+  const mindmap = mermaidKind === 'mindmap';
+  const schedule = mermaidKind === 'timeline' || mermaidKind === 'gantt';
+  const outline = mindmap || !laidOut && !sequence && !mermaid && (outlineFile || mode === 'outline');
   const structured = laidOut || sequence || mermaid || outline;
   const labels = structured ? [] : text.split(/\r?\n/).map((row) => row.trim()).filter(Boolean);
   const count = labels.length;
   const valid = count > 1 && count <= 24 && !labels.some((value) => value.length > 160) && count * 2 - 1 <= available;
   const mermaidInput = sequence ? t('Mermaid 时序图源码', 'Mermaid sequence source') :
-    er ? t('Mermaid ER 图源码', 'Mermaid ER source') : uml || mermaidKind === 'unsupported' ? t('Mermaid 源码', 'Mermaid source') :
+    er ? t('Mermaid ER 图源码', 'Mermaid ER source') : uml || mindmap || schedule || mermaidKind === 'unsupported' ? t('Mermaid 源码', 'Mermaid source') :
       t('Mermaid 流程图源码', 'Mermaid flowchart source');
   const inputName = plantUml ? t('PlantUML 时序图源码', 'PlantUML sequence source') : postgres ? t('PostgreSQL 源码', 'PostgreSQL source') : dbml ? t('DBML 源码', 'DBML source') : d2 ? t('D2 源码', 'D2 source') : graphviz ? t('Graphviz DOT 源码', 'Graphviz DOT source') : mermaid ? mermaidInput : outline ?
     t('Markdown 提纲', 'Markdown outline') : t('步骤，每行一项', 'Steps, one per line');
   const previewName = postgres ? t('PostgreSQL 预览', 'PostgreSQL preview') : dbml ? t('DBML 预览', 'DBML preview') : d2 ? t('D2 预览', 'D2 preview') : graphviz ? t('Graphviz 预览', 'Graphviz preview') : outline ? t('思维导图预览', 'Mind map preview') :
     sequence ? t('时序图预览', 'Sequence diagram preview') : er ? t('ER 图预览', 'ER diagram preview') : t('Mermaid 预览', 'Mermaid preview');
-  const drawingName = plantUml ? t('PlantUML 时序图', 'PlantUML sequence diagram') : postgres ? t('PostgreSQL 数据库图', 'PostgreSQL database diagram') : dbml ? t('DBML 数据库图', 'DBML database diagram') : d2 ? t('D2 图稿', 'D2 drawing') : graphviz ? t('Graphviz 图稿', 'Graphviz drawing') : outline ? t('思维导图', 'Mind map') : sequence ? t('Mermaid 时序图', 'Mermaid sequence diagram') : er ? t('Mermaid ER 图', 'Mermaid ER diagram') :
+  const drawingName = schedule ? 'Mermaid ' + mermaidKind : plantUml ? t('PlantUML 时序图', 'PlantUML sequence diagram') : postgres ? t('PostgreSQL 数据库图', 'PostgreSQL database diagram') : dbml ? t('DBML 数据库图', 'DBML database diagram') : d2 ? t('D2 图稿', 'D2 drawing') : graphviz ? t('Graphviz 图稿', 'Graphviz drawing') : outline ? t('思维导图', 'Mind map') : sequence ? t('Mermaid 时序图', 'Mermaid sequence diagram') : er ? t('Mermaid ER 图', 'Mermaid ER diagram') :
     classDiagram ? t('Mermaid 类图', 'Mermaid class diagram') : stateDiagram ? t('Mermaid 状态图', 'Mermaid state diagram') :
       t('Mermaid 流程图', 'Mermaid flowchart');
   function lineMessage({ code, line, detail }) {
@@ -206,7 +209,10 @@ export function FlowDialog({ close, add, available, fileName, initial = '' }) {
       else if (dbml) plan = await (await loadDbml(signal)).readDbmlText(text, available, signal, track);
       else if (d2) plan = await (await loadD2(signal)).readD2Text(text, available, signal, track);
       else if (graphviz) plan = await (await loadGraphviz(signal)).readGraphvizText(text, available, signal, track);
-      else if (outline) {
+      else if (mindmap || schedule) {
+        const { planMermaidStructure } = await import('./mermaid-structured.js');
+        plan = planMermaidStructure(text, available, direction);
+      } else if (outline) {
         const { planMarkdownOutline } = await import('./outline-drawing.js');
         const name = fileName?.replace(/\.(?:md|markdown)$/i, '').trim() || t('思维导图', 'Mind map');
         plan = planMarkdownOutline(text, available, direction, name);
@@ -245,13 +251,17 @@ export function FlowDialog({ close, add, available, fileName, initial = '' }) {
     }
   }
 
-  const image = url && <img src={url} alt={laidOut || er || sequence || uml ? drawingName :
+  const image = url && <img src={url} alt={laidOut || er || sequence || uml || schedule ? drawingName :
     outline ? t('生成的思维导图', 'Generated mind map') : t('生成的 Mermaid 流程图', 'Generated Mermaid flowchart')} />;
-  const summary = preview && <p role="status">{database ? describeDatabase(t, preview) : d2 ? describeD2(t, preview) : outline ? t(preview.nodeCount + ' 个主题 · ' + preview.edgeCount + ' 条分支',
-    preview.nodeCount + ' topics · ' + preview.edgeCount + ' branches') : sequence ? describeSequence(t, preview) : er ? erSummary(t, preview) :
-    t(preview.nodeCount + ' 个节点 · ' + preview.edgeCount + ' 条连线',
-    preview.nodeCount + ' nodes · ' + preview.edgeCount + ' connectors')}
-    {!d2 && preview.groupCount > 0 && t(' · ' + preview.groupCount + ' 个分组', ' · ' + preview.groupCount + ' groups')}</p>;
+  const summary = preview && <p role="status">{database ? describeDatabase(t, preview) : d2 ? describeD2(t, preview) : outline ? [
+    t('{count} 个主题', '{count} topics', { count: preview.nodeCount }, '{count} topic'),
+    t('{count} 条分支', '{count} branches', { count: preview.edgeCount }, '{count} branch')
+  ].join(' · ') : sequence ? describeSequence(t, preview) : er ? erSummary(t, preview) :
+    [
+      t('{count} 个节点', '{count} nodes', { count: preview.nodeCount }, '{count} node'),
+      t('{count} 条连线', '{count} connectors', { count: preview.edgeCount }, '{count} connector')
+    ].join(' · ')}
+    {!d2 && preview.groupCount > 0 && t(' · {count} 个分组', ' · {count} groups', { count: preview.groupCount })}</p>;
   return <Dialog title={t('从文字生成图', 'Build from text')} dismiss={close} wide={structured} initialFocus={inputRef} className={'diagram-flow-dialog' + (outline ? ' diagram-outline-dialog' : '')}
     description={t('输入步骤，或粘贴 Mermaid、PlantUML 时序图、Graphviz DOT、D2、DBML、PostgreSQL 或 Markdown 提纲。',
       'Enter steps, or paste Mermaid, a PlantUML sequence, Graphviz DOT, D2, DBML, PostgreSQL or a Markdown outline.')}>
@@ -287,6 +297,8 @@ export function FlowDialog({ close, add, available, fileName, initial = '' }) {
       {sequence ? <SequencePreview summary={summary} image={image} /> : <>
         <div className="diagram-workflow-summary">{summary}</div>{image}
       </>}
+      {mermaidKind === 'gantt' && <p>{t('任务将导入为可编辑表格。日期保留原文，不会计算依赖关系。',
+        'Tasks import as an editable table. Dates are kept as written and dependencies are not calculated.')}</p>}
       {preview.outline && <OutlinePreview outline={preview.outline} />}
       {preview.notes.length > 0 && <details className="diagram-workflow-issues">
         <summary>{t('导入说明', 'Import notes')} ({preview.notes.length})</summary>
@@ -299,7 +311,7 @@ export function FlowDialog({ close, add, available, fileName, initial = '' }) {
       <WaitProgress label={t('正在生成预览…', 'Preparing preview…')} />)}
     <div className="dialog-actions"><Button onClick={close}>{t('取消', 'Cancel')}</Button>
       {structured ? preview ?
-        <Button icon={Workflow} onClick={() => add(preview.objects)} variant="primary">{laidOut || uml ? t('插入图稿', 'Insert drawing') : outline ? t('插入思维导图', 'Insert mind map') : sequence ? t('插入时序图', 'Insert sequence diagram') : er ? t('插入 ER 图', 'Insert ER diagram') : t('插入流程图', 'Insert flowchart')}</Button> :
+        <Button icon={Workflow} onClick={() => add(preview.objects)} variant="primary">{laidOut || uml || schedule ? t('插入图稿', 'Insert drawing') : outline ? t('插入思维导图', 'Insert mind map') : sequence ? t('插入时序图', 'Insert sequence diagram') : er ? t('插入 ER 图', 'Insert ER diagram') : t('插入流程图', 'Insert flowchart')}</Button> :
         <Button icon={Workflow} onClick={review} disabled={busy || (!text.trim() && !fileName) || ['sourceSize', 'postgresSize'].includes(issue?.code)} variant="primary">
           {busy ? t('正在生成预览…', 'Preparing preview…') : t('检查并预览', 'Review and preview')}</Button> :
         <Button onClick={() => add(buildFlow(labels, mode === 'branch'))} disabled={!valid || Boolean(issue)} variant="primary">{t('生成图形', 'Build diagram')}</Button>}

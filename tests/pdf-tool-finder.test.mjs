@@ -1320,7 +1320,7 @@ test('keeps photo assembly separate from exporting PDF page images', () => {
       assert.ok(phrases.includes('PNG para PDF'), 'PNG para PDF');
       assert.ok(phrases.includes('Converter JPG para PDF'));
       assert.equal(copy.tools['jpg-to-pdf'][0], 'Converter JPG ou PNG para PDF');
-      assert.match(copy.tools['jpg-to-pdf'][2], /JPG, JPEG, PNG, WebP ou AVIF/u);
+      assert.match(copy.tools['jpg-to-pdf'][2], /JPG, JPEG, PNG, TIFF, WebP ou AVIF/u);
     }
     const pageImages = ['PDF to JPEG', 'PDF to PNG', ...(copy.searchTerms['pdf-to-jpg'] ?? [])];
     if (directions) pageImages.push(directions[1]);

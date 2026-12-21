@@ -67,8 +67,8 @@ export function preflightLabel(id, t) {
 export function preflightDescription(row, t) {
   const { id, state, detail } = row;
   if (id === 'declaration') {
-    if (state === 'ok') return t('文件声明 ' + detail + '。', 'The document declares ' + detail + '.');
-    if (state === 'review') return t('文件声明 ' + detail + '，与所选版本不同。', 'The document declares ' + detail + ', a different profile from the selection.');
+    if (state === 'ok') return t('文件声明 {detail}。', 'The document declares {detail}.', { detail });
+    if (state === 'review') return t('文件声明 {detail}，与所选版本不同。', 'The document declares {detail}, a different profile from the selection.', { detail });
     if (state === 'problem') return t('找不到有效的标准声明。', 'A valid profile declaration was not found.');
     return t('无法核对标准声明。', 'The profile declaration could not be inspected.');
   }
@@ -77,26 +77,31 @@ export function preflightDescription(row, t) {
     if (state === 'problem') return t('页面使用了未嵌入的字体。', 'Page content uses a font without an embedded program.') + (detail ? ' ' + detail : '');
     return t('无法完整检查这一范围的字体。', 'Font inspection was incomplete in this scope.');
   }
-  if (id === 'color') return t('找到 ' + detail + ' 个带嵌入色彩配置的 PDF/A 输出意图。仍需检查页面使用的颜色空间。',
-    detail + ' PDF/A output intents with embedded profiles found. Review the page color spaces.');
-  if (id === 'figure-description') return t('发现 ' + detail + ' 个插图标签缺少替代说明与替换文字。',
-    detail === 1 ? 'One figure tag lacks alternate or replacement text.' : detail + ' figure tags lack alternate or replacement text.');
+  if (id === 'color') return t('找到 {detail} 个带嵌入色彩配置的 PDF/A 输出意图。仍需检查页面使用的颜色空间。',
+    '{detail} PDF/A output intents with embedded profiles found. Review the page color spaces.',
+    { detail });
+  if (id === 'figure-description') return t('发现 {count} 个插图标签缺少替代说明与替换文字。',
+    '{count} figure tags lack alternate or replacement text.',
+    { count: detail }, 'One figure tag lacks alternate or replacement text.');
   if (id === 'table-headers') {
     const { count, missing, unresolved, implicit } = detail;
-    const checked = t('找到 ' + count + ' 个带标签的表格。', count === 1 ? 'Found one tagged table.' : 'Found ' + count + ' tagged tables.');
-    const unlinked = !missing ? '' : implicit ? t(' 请复核 ' + missing + ' 个数据格的表头推断。', ' Review the inferred headers of ' + missing + ' data cells.') :
-      t(' 有 ' + missing + ' 个数据格缺少可识别的表头。', missing === 1 ? ' One data cell has no identifiable header.' : ' ' + missing + ' data cells have no identifiable headers.');
+    const checked = t('找到 {count} 个带标签的表格。', 'Found {count} tagged tables.', { count }, 'Found one tagged table.');
+    const unlinked = !missing ? '' : implicit ? t(' 请复核 {missing} 个数据格的表头推断。', ' Review the inferred headers of {missing} data cells.', { missing }) :
+      t(' 有 {count} 个数据格缺少可识别的表头。',
+        ' {count} data cells have no identifiable headers.',
+        { count: missing }, ' One data cell has no identifiable header.');
     const invalid = !unresolved ? '' : t(' 另有表头方向或引用需要复核。', ' Review the unresolved header links or directions.');
     return checked + unlinked + invalid;
   }
-  if (id === 'field-descriptions') return t('有 ' + detail + ' 个字段缺少共用说明，且至少有一个位置没有标签说明。',
-    (detail === 1 ? 'One field lacks' : detail + ' fields lack') + ' a shared description and have an undescribed placement.');
+  if (id === 'field-descriptions') return t('有 {count} 个字段缺少共用说明，且至少有一个位置没有标签说明。',
+    '{count} fields lack a shared description and have an undescribed placement.',
+    { count: detail }, '{count} field lacks a shared description and has an undescribed placement.');
   if (id === 'widget-descriptions') {
     const { count, actionCount } = detail;
-    const missing = t('有 ' + count + ' 个控件需要补充说明。',
-      count === 1 ? 'One control needs a description.' : count + ' controls need their own descriptions.');
-    return actionCount ? missing + t(' 其中 ' + actionCount + ' 个带有动作，请说明触发后会发生什么。',
-      actionCount === 1 ? ' One has an action. Explain what it does.' : ' Explain the actions on ' + actionCount + ' of these controls.') : missing;
+    const missing = t('有 {count} 个控件需要补充说明。', '{count} controls need their own descriptions.', { count }, 'One control needs a description.');
+    return actionCount ? missing + t(' 其中 {count} 个带有动作，请说明触发后会发生什么。',
+      ' Explain the actions on {count} of these controls.',
+      { count: actionCount }, ' One has an action. Explain what it does.') : missing;
   }
   if (id === 'tab-order' && state === 'problem') return t('这些页面含有交互控件，需要把 Tab 跳转顺序设为标签顺序。',
     'These pages have interactive controls and need their tab order set to follow the tags.');

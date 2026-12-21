@@ -208,7 +208,8 @@ const toolErrors = new Map([
   ['workspace-files-cursor', 'The cursor no longer matches the approved files. Restart the file list.'],
   ['workspace-file-input', 'Specify the saved revision, target file, and one page position.'],
   ['workspace-file-unavailable', 'This saved text file is unavailable to this connection. Check its path and the current file permissions.'],
-  ['project-creation-limit', 'This account or FellowEra has reached its cloud project limit.'],
+  ['project-creation-owner-limit', 'This account has reached its cloud project limit.'],
+  ['project-creation-service-limit', 'FellowEra has limited shared project capacity. Try again later.'],
   ['project-deleted', 'The project created by this operation has since been deleted.'],
   ['snapshot-too-large', 'The saved project does not fit the cloud project size limit.'],
   ['snapshot-unavailable', 'The saved project is temporarily unavailable. Retry with the same operation ID.'],
@@ -337,7 +338,7 @@ function reviewWriteFailure(error, copy) {
   // Only a full project queue has a known self-service remedy. Historical
   // proposal bytes still count after an editor makes a decision.
   if (error.code === 'ai-task-project-limit' || error.code === 'ai-task-owner-limit' ||
-      error.code === 'ai-task-service-limit' || error.code === 'proposal-storage-limit') {
+      error.code === 'ai-task-service-limit' || error.code === 'proposal-storage-limit' || error.code === 'proposal-service-limit') {
     return { ...taskResult({
       error: error.code, nextAction: 'show-draft-in-chat',
       message: error.code === 'ai-task-project-limit' ? copy.taskQueueFull : copy.taskStorageFull,

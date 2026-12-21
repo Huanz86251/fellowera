@@ -23,7 +23,7 @@ export function IndexResult({ entry, waiting, failed, locations, shown, visit, r
   const status = failed ? t('编译失败', 'Compile failed')
     : waiting ? t('正在核对索引页', 'Checking the index page')
       : locations?.length > 1 ? t('选择要核对的印刷位置', 'Choose a printed occurrence')
-        : location ? t('PDF 第 ' + location.page + ' 页', 'PDF page ' + location.page)
+        : location ? t('PDF 第 {page} 页', 'PDF page {page}', { page: location.page })
           : t('无法确认印刷位置，可在源码中查看标记', 'Printed location unconfirmed. The marker is available in source.');
   return <aside className="latex-section-continuation latex-index-result" aria-label={t('索引条目结果', 'Index entry result')}>
     <div id={summary} className="latex-section-continuation-text">
@@ -43,7 +43,7 @@ export function IndexResult({ entry, waiting, failed, locations, shown, visit, r
           const matches = locations.filter((target) => target.page === page && target.references === references);
           const side = occurrenceSide(item, matches, t);
           return <option key={index} value={index}>
-            {t('PDF 第 ' + page + ' 页', 'PDF page ' + page)}
+            {t('PDF 第 {page} 页', 'PDF page {page}', { page })}
             {references && t(' · 词条页码 ', ' · Lists ') + references}
             {side || ((!references || matches.length > 1) && t(' · 位置 ', ' · Position ') + (index + 1))}
           </option>;

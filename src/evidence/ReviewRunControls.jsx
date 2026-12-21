@@ -61,10 +61,9 @@ export function ReviewRunControls({ session, statusRef, changing, request, log, 
   }
 
   async function copyRequest() {
-    const text = t(
-      `请用已配置的 FellowEra MCP 连接核对评审号 ${runId}。先调用 read_evidence_brief 获取问题和范围。按需读取已授权资料，每核实一项就把结论和出处挂回相应位置。`,
-      `Use the configured FellowEra MCP connection for review ${runId}. Start with read_evidence_brief for the question and scope. Read granted material as needed and submit each finding with its evidence and location as soon as it is ready.`,
-    );
+    const text = t('请用已配置的 FellowEra MCP 连接核对评审号 {review}。先调用 read_evidence_brief 获取问题和范围。按需读取已授权资料，每核实一项就把结论和出处挂回相应位置。',
+      'Use the configured FellowEra MCP connection for review {review}. Start with read_evidence_brief for the question and scope. Read granted material as needed and submit each finding with its evidence and location as soon as it is ready.',
+      { review: runId });
     if (await onCopy(text)) setCopied(true);
   }
 
@@ -80,7 +79,7 @@ export function ReviewRunControls({ session, statusRef, changing, request, log, 
       </div>
       {availableLinks.length > 0 && <div className="evidence-review-links">
         {availableLinks.map(({ id, label, action, count, open }) =>
-          <Button key={id} aria-controls={id} aria-label={t(action + '，' + count + ' 项', action + ', ' + count)} onClick={open}>
+          <Button key={id} aria-controls={id} aria-label={t('{action}，{count} 项', '{action}, {count}', { action, count })} onClick={open}>
             {label}<span className="evidence-review-count" aria-hidden="true">{count}</span>
           </Button>)}
       </div>}
@@ -109,7 +108,7 @@ export function ReviewRunControls({ session, statusRef, changing, request, log, 
         </ol>}
         {instructions.length > 0 && <p className="muted" role="status">
           {briefRead?.version === instructions.length
-            ? t('最新指示已返回给 ' + briefRead.client + '。', 'Latest instructions delivered to ' + briefRead.client + '.')
+            ? t('最新指示已返回给 {client}。', 'Latest instructions delivered to {client}.', { client: briefRead.client })
             : t('等待助手读取最新指示。', 'Waiting for the assistant to read the latest instructions.')}
         </p>}
         {canAdd ? <form className="evidence-change-form" onSubmit={add}>

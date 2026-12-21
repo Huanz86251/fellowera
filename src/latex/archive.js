@@ -373,7 +373,12 @@ export async function openProjectArchive(file, {
     }
     const choice = importedMainChoice(files, metadata.main);
     const main = choice.main || mainFile(files);
-    if (!main) throw new Error('No .tex document was found in the ZIP.');
+    if (!main) {
+      const paths = Object.keys(files);
+      const suggestion = paths.some(path => /\.(?:jpe?g|png|webp|avif)$/i.test(path)) ? 'images' :
+        paths.some(path => /\.pdf$/i.test(path)) ? 'pdf' : 'directory';
+      throw Object.assign(new Error('No .tex document was found in the ZIP.'), { code: 'zip-no-source', suggestion });
+    }
     const suggestJapanese = hasAlternateNames && entries.some(({ entry, alternate }) =>
       alternate && !entry.filenameUTF8 && /[\u2500-\u259f]/u.test(entry.filename) &&
       /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]{2}/u.test(alternate));

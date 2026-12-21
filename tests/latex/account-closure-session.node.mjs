@@ -251,7 +251,7 @@ test('linked Google and password logins preserve the credential and stop stale c
   const stale = passwordLogin();
   const receipt = f.request(linked);
   assert.deepEqual(s.signInPassword(stale), { error: 'account-session-changed' });
-  assert.deepEqual(f.begin(undefined, { invitationToken: invitation.token })(google), { error: 'account-closure-pending' });
+  assert.throws(() => f.begin(undefined, { invitationToken: invitation.token }), { code: 'invite-unavailable' });
   assert.deepEqual(f.begin(other)(google, { previous: undefined }), { error: 'account-closure-pending' });
   assert.deepEqual(f.begin()(google, { existingAccountOnly: true }), { error: 'account-closure-pending' });
   assert.deepEqual(s.signInPassword({ ...passwordLogin(), token: other }), { error: 'account-closure-pending' });

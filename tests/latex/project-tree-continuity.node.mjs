@@ -203,3 +203,38 @@ test('offline deletion conflicts identify the edited file by its visible path af
     assert.deepEqual(coldDeletedSources(local, replica(t), Y.snapshot(room).sv, update, baseline), [conflict]);
   }
 });
+
+test('project paths remain portable across editors, saved files and downloads without renaming Unicode', async () => {
+  const { projectPath, validateFiles } = await import('../../src/latex/project.js');
+  const names = ['main.tex', 'auxiliary/conclusion.tex', '日本語/紹介.tex', 'نتائج/تقرير.tex', 'a+b/part 1.bib', 'résumé/é.tex'];
+  for (const path of names) assert.equal(projectPath(path), path);
+  for (const path of ['.git/config', '.GIT', 'CON.tex', 'nul/photo.png', 'aux.tex', 'PRN .bib', 'com1.aux',
+    'lpt1/b.tex', 'LPT².bib', 'a\u2068b.tex', 'n\u202Egnp.tex', 'a\u0085b.tex', 'a?', 'a*', 'x<y>', '|',
+    'folder /inner.tex', 'folder./inner.tex', 'draft.', 'draft.tex ', '"hi".doc', 'hi\ud800.tex']) {
+    assert.throws(() => projectPath(path), /relative project path/);
+    assert.throws(() => validateFiles({ [path]: '' }), /relative project path/);
+    assert.throws(() => validateFiles({}, [path]), /relative project path/);
+  }
+  assert.throws(() => validateFiles({ 'Main.tex': '', 'main.tex': '' }), /unique name/);
+});
+
+test('a legacy draft can rename old device and directional names one at a time without dropping text', async t => {
+  const { projectPathLabel } = await import('../../src/latex/projectPaths.js');
+  const doc = replica(t);
+  putProject(doc, { title, main, files: { [main]: text } });
+  const { files, settings } = projectMaps(doc);
+  const former = 'CON.tex';
+  const second = 'summary\u202Ecod.tex';
+  files.moveText(files.get(main), former, true);
+  settings.set('main', former);
+  files.set(second, new Y.Text('second'));
+  assert.equal(projectPathLabel(second), 'summary[U+202E]cod.tex');
+  assert.equal(snapshot(doc).files[former], text);
+  assert.throws(() => tree(doc, 'rename', former, 'aux.tex'), { code: 'project-path-portable' });
+  tree(doc, 'rename', former, 'final.tex');
+  tree(doc, 'rename', second, 'summary.tex');
+  const current = snapshot(doc);
+  assert.equal(current.main, 'final.tex');
+  assert.deepEqual(current.files, { 'final.tex': text, 'summary.tex': 'second' });
+  assert.deepEqual(snapshot(replica(t, bytes(doc))), current);
+});

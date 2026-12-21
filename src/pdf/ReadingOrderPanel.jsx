@@ -13,12 +13,12 @@ const roles = {
 
 export function tagRole(role, t) {
   if (Object.hasOwn(roles, role)) return t(...roles[role]);
-  if (/^H\d*$/u.test(role)) return role.length === 1 ? t('标题', 'Heading') : t('标题 ' + role.slice(1), 'Heading ' + role.slice(1));
+  if (/^H\d*$/u.test(role)) return role.length === 1 ? t('标题', 'Heading') : t('标题 {heading}', 'Heading {heading}', { heading: role.slice(1) });
   return role;
 }
 
 function pageLabel(page, t) {
-  return page ? t('第 ' + number(page) + ' 页', 'Page ' + number(page)) : '';
+  return page ? t('第 {page} 页', 'Page {page}', { page: number(page) }) : '';
 }
 
 export function ReadingOrderPanel({ scan, group, rows, selected, view, edits, update, chooseGroup, choose, snippets, retry }) {
@@ -64,7 +64,7 @@ export function ReadingOrderPanel({ scan, group, rows, selected, view, edits, up
       <select id={groupLabel} value={group.id} onChange={(event) => chooseGroup(groups.find(({ id }) => id === event.target.value))}>
           {groups.map((item) => <option value={item.id} key={item.id}>
             {[item.title || tagRole(item.role, t), pageLabel(item.page, t),
-              t(number(item.members.length) + ' 项', number(item.members.length) + ' items')].filter(Boolean).join(' · ')}
+              t('{count} 项', '{count} items', { count: item.members.length })].filter(Boolean).join(' · ')}
           </option>)}
       </select>
       <p>{t('点击列表项目或页面编号查看位置。拖动或用箭头调整同一组的顺序。',
@@ -120,8 +120,7 @@ export function ReadingOrderPanel({ scan, group, rows, selected, view, edits, up
         }}>{t('恢复该组', 'Reset group')}</Button>}
       </div>
       {selected && <span className="sr-only" aria-live="polite">
-        {t('已选第 ' + number(active + 1) + ' 项，共 ' + number(rows.length) + ' 项',
-          'Item ' + number(active + 1) + ' of ' + number(rows.length) + ' selected')}
+        {t('已选第 {index} 项，共 {total} 项', 'Item {index} of {total} selected', { index: number(active + 1), total: number(rows.length) })}
       </span>}
       {scan.value?.partial && <p>{t('此处显示部分阅读组。', 'Some reading groups are outside this review.')}</p>}
     </>}

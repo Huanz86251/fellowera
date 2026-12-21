@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useId, useMemo, useRef, useState } from 'react';
 import { ListPlus } from 'lucide-react';
 import { Button, Dialog, Segmented } from '../shared/ui.jsx';
@@ -101,7 +102,7 @@ export function StructureDialog({ project, location, context, stale, submit, sel
       {!model.levels.length && <p className="latex-help">{t('信函模板以称呼和正文组织内容。', 'The letter template uses a salutation and body.')}</p>}
       {stale && <p className="error-text" role="status">
         {t('源码已更新。请重新编译，再从新的 PDF 选取标题。', 'The source changed. Recompile and pick the heading in the updated PDF.')}</p>}
-      {error && <p role="alert" className="error-text">{error}</p>}
+      {error && <p role="alert" className="error-text"><FailureMessage failure={error} /></p>}
       {destination && <div className="latex-section-destination" id={destinationId}>
         <div><strong>{proposal?.existing ? t('已有标题', 'Existing heading') : t('源码插入点', 'Source insertion point')}</strong>
           <code>{destination.path + ':' + destination.line}</code></div>

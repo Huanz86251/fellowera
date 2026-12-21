@@ -1,9 +1,11 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FileDiff, FolderOpen, Upload } from 'lucide-react';
 import { Button, DiagnosticDetails, Dialog, Loader, useFocusRequest } from '../shared/ui.jsx';
 import { useLanguage } from '../shared/locale.jsx';
 import { downloadBlob } from '../shared/io.js';
-import { matchingReview, openProjectArchive, verifiedReviewReturn, verifyReviewBase } from './archive.js';
+import { matchingReview, verifiedReviewReturn, verifyReviewBase } from './archive.js';
+import { importArchive } from './importArchive.js';
 import { folderReviewBaseline, folderReviewInputs } from './folderReview.js';
 import { FolderReviewAccess, FolderReviewError, useFolderReviewAccess } from './FolderReviewAccess.jsx';
 import { exportReviews, snapshot } from './project.js';
@@ -385,7 +387,7 @@ export function ReviewProposalDialog({ session, initial, baseSnapshot, atomic = 
       requestReviewFocus();
     }
     void compare().catch((failure) => {
-      if (!signal.aborted) { setError(failure.message); setPhase('failed'); }
+      if (!signal.aborted) { setError(<FailureMessage failure={failure} />); setPhase('failed'); }
     });
     return () => task.abort();
   }, [returned, manual, generation, session, requestReviewFocus, folder, folderIdentity, diskSelection]);
@@ -402,7 +404,7 @@ export function ReviewProposalDialog({ session, initial, baseSnapshot, atomic = 
     setError('');
     setArchiveDetail('');
     try {
-      const data = await openProjectArchive(input, {
+      const data = await importArchive(input, {
         onProgress: (progress) => { if (reader.current === id) setReading(progress); },
       });
       if (reader.current !== id) return;
@@ -446,7 +448,7 @@ export function ReviewProposalDialog({ session, initial, baseSnapshot, atomic = 
       const result = reviewProposalPlan(comparison.current, comparison.incoming, comparison.proposal, decisions);
       if (comparison.folder?.linkId && !comparison.proposal.rows.length) void accept(null, result);
       else confirmPlan(result, false);
-    } catch (failure) { setError(failure.message); }
+    } catch (failure) { setError(<FailureMessage failure={failure} />); }
   }
 
   function requireComplete(next) {
@@ -480,7 +482,7 @@ export function ReviewProposalDialog({ session, initial, baseSnapshot, atomic = 
           'Your current draft was kept. There are no selected changes to apply.'));
       }
       setDecisions(next);
-    } catch (failure) { setError(failure.message); }
+    } catch (failure) { setError(<FailureMessage failure={failure} />); }
   }
 
   async function accept(trial, selectedPlan = plan) {
@@ -506,7 +508,7 @@ export function ReviewProposalDialog({ session, initial, baseSnapshot, atomic = 
         setError(t('目录连接已在另一个标签页更改。请重新核对。',
           'The folder connection changed in another tab. Check it again before applying changes.'));
         requestReviewFocus();
-      } else setError(failure.message);
+      } else setError(<FailureMessage failure={failure} />);
     } finally {
       if (applyingJob.current === job) applyingJob.current = null;
       if (!job.signal.aborted) setApplying(false);

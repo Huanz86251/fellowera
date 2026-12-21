@@ -10,7 +10,7 @@ const needsReview = (relation, cell) => relation?.missing || relation?.unresolve
 
 export function tableCellAddress(cell, t) {
   const row = number(cell.row + 1), column = number(cell.column + 1);
-  return t('第 ' + row + ' 行，第 ' + column + ' 列', 'Row ' + row + ', column ' + column);
+  return t('第 {row} 行，第 {column} 列', 'Row {row}, column {column}', { row, column });
 }
 
 export function useTableHeaderView(config, edits) {
@@ -103,7 +103,7 @@ function TableCellGrid({ model, snippets }) {
       </table>
     </div>
     {table.rowCount > rowWindow && <div className="table-header-window">
-      <span className="muted">{t('第 ' + number(start + 1) + '–' + number(end) + ' 行', 'Rows ' + number(start + 1) + '–' + number(end))}</span>
+      <span className="muted">{t('第 {first}–{last} 行', 'Rows {first}–{last}', { first: number(start + 1), last: number(end) })}</span>
       <Button disabled={!start} onClick={() => choose(at(start - 1, 0))}>{t('上一组', 'Previous rows')}</Button>
       <Button disabled={end >= table.rowCount} onClick={() => choose(at(end, 0))}>{t('下一组', 'Next rows')}</Button>
     </div>}
@@ -124,7 +124,7 @@ function CellChoices({ cells, page, snippets, checked, toggle, searchLabel, empt
     <div className="table-header-options">{filtered.slice(0, limit).map((cell) => {
       const address = tableCellAddress(cell, t);
       const elsewhere = cell.page && cell.page !== page;
-      const location = elsewhere ? t('第 ' + number(cell.page) + ' 页', 'Page ' + number(cell.page)) + ' · ' + address : address;
+      const location = elsewhere ? t('第 {page} 页', 'Page {page}', { page: number(cell.page) }) + ' · ' + address : address;
       return <label key={cell.path} title={location}>
         <input type="checkbox" aria-description={location} checked={checked.has(cell.path)}
           onChange={(event) => toggle(cell, event.target.checked)} />
@@ -153,8 +153,7 @@ function LinkMoreCells({ cells, page, snippets, onApply }) {
         return next;
       })} />
     <Button disabled={!targets.length} onClick={() => { onApply(targets); setSelected(new Set()); }}>
-      {targets.length ? t('关联 ' + number(targets.length) + ' 个选中的格', 'Link ' + number(targets.length) +
-        (targets.length === 1 ? ' selected cell' : ' selected cells')) :
+      {targets.length ? t('关联 {count} 个选中的格', 'Link {count} selected cells', { count: targets.length }, 'Link {count} selected cell') :
         t('关联选中的格', 'Link selected cells')}
     </Button>
   </details>;
@@ -201,8 +200,9 @@ function LinkedHeaders({ model, snippets, editable, change, applyLinks, dependen
         <p className="muted">{t('当前没有可定位的表头。', 'There are no located headers for this cell.')}</p>}
     </div>
     {unresolved.length > 0 && <p className="table-header-warning" role="status">
-      {t(number(unresolved.length) + ' 个表头引用找不到对应单元格。', number(unresolved.length) + (unresolved.length === 1 ?
-        ' header link has no matching cell.' : ' header links have no matching cells.'))}
+      {t('{count} 个表头引用找不到对应单元格。',
+        '{count} header links have no matching cells.',
+        { count: unresolved.length }, '{count} header link has no matching cell.')}
     </p>}
     {editable && (candidates.length > 0 || selected.headers !== null) && <details>
       <summary>{t('选择指定表头', 'Assign specific headers')}</summary>
@@ -261,8 +261,8 @@ export function TableHeaderPanel({ model, edits, editable, snippets, located }) 
       <label htmlFor={label}>{t('选择表格', 'Choose a table')}</label>
       <select id={label} value={table.path} onChange={(event) => model.chooseTable(event.target.value)}>
         {records.map((item) => <option key={item.path} value={item.path}>
-          {t('表格 ' + number(item.number), 'Table ' + number(item.number))}{item.title ? ' · ' + item.title : ''}
-          {' · ' + t(number(item.rowCount) + ' 行 × ' + number(item.columns) + ' 列', number(item.rowCount) + ' × ' + number(item.columns) + ' cells')}
+          {t('表格 {table}', 'Table {table}', { table: number(item.number) })}{item.title ? ' · ' + item.title : ''}
+          {' · ' + t('{rows} 行 × {columns} 列', '{rows} × {columns} cells', { rows: number(item.rowCount), columns: number(item.columns) })}
         </option>)}
       </select>
     </div>

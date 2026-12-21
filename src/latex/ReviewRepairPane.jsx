@@ -13,12 +13,9 @@ function RepairScope({ scope }) {
   const other = uses - 1;
   return <ul className="latex-review-repair-scope" aria-label={t('修复影响', 'Repair impact')}>
     <li>{kind === 'replace'
-      ? t('改动 1 处源码引用，保留这个键的另外 ' + other + ' 处用法。',
-        'Changes 1 literal use. Other uses of this key left as written: ' + other + '.')
-      : t('试编译将检查书目或定义涉及的源码用法，共 ' + uses + ' 处。',
-        'Literal uses to check in the next trial: ' + uses + '.')}</li>
-    {discussions > 0 && <li>{t('将保留同行 ' + discussions + ' 条选中批注的位置。',
-      'Selected discussions kept on this edited line: ' + discussions + '.')}</li>}
+      ? t('改动 1 处源码引用，保留这个键的另外 {other} 处用法。', 'Changes 1 literal use. Other uses of this key left as written: {other}.', { other })
+      : t('试编译将检查书目或定义涉及的源码用法，共 {uses} 处。', 'Literal uses to check in the next trial: {uses}.', { uses })}</li>
+    {discussions > 0 && <li>{t('将保留同行 {discussions} 条选中批注的位置。', 'Selected discussions kept on this edited line: {discussions}.', { discussions })}</li>}
   </ul>;
 }
 

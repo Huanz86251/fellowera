@@ -55,8 +55,8 @@ export function bibliographySpokenTitle(parts, t) {
       const text = content.trim();
       if (!text || !['sup', 'sub'].includes(part.style)) return content;
       hasScripts = true;
-      return part.style === 'sup' ? t(' 上标 ' + text + ' 上标结束 ', ' superscript ' + text + ' end superscript ')
-        : t(' 下标 ' + text + ' 下标结束 ', ' subscript ' + text + ' end subscript ');
+      return part.style === 'sup' ? t(' 上标 {text} 上标结束 ', ' superscript {text} end superscript ', { text })
+        : t(' 下标 {text} 下标结束 ', ' subscript {text} end subscript ', { text });
     }).join('');
   }
   const spoken = read(parts || []);

@@ -1,0 +1,143 @@
+{
+  "zh-Hans": {
+    "label": "中文讲解",
+    "intro": "每节课都可以单独学习。进入课程后展开「中文讲解」，点击 Open in editor 打开本地副本。Download ZIP 可下载源码，View PDF 可查看原始排版。只有最后一课的在线审阅需要登录。",
+    "first-document": [
+      "写出第一份观鸟记录",
+      "打开 `main.tex`，等待预览。若没有开始排版，点 Compile。第 2 行的 `\\title` 保存标题，正文里的 `\\maketitle` 再把标题、作者和日期排到纸上。把标题花括号内的内容换成 `Swifts above Mill Bridge`，编译后检查页首。",
+      "在 PDF 的「We counted eight swifts at dusk.」上单击一次。把 `dusk` 改成 `sunset`，保留句号。点对勾 Apply and recompile，再看源码第 9 行。这里也应变成 `sunset`，说明改动已经写回文稿。",
+      "在 `\\end{document}` 前空一行，写 `\\section{Next visit}`，下一行写 `Can we see the chimney from the east bank?`。编译后应有第 3 节。把这两行移到第 2 节前，再看编号怎样变化。下次要接着写，请用 File → Download source ZIP 保存源码。"
+    ],
+    "equations": [
+      "给骑行时间的公式编号",
+      "去程和回程各 6 公里，速度分别是 12 和 24 公里每小时。在 `main.tex` 中找到 `$12$ km/h`。试把单位也放到两个美元符号之间，编译看看。字母会像变量一样排成斜体。试完还原。",
+      "在 `align*` 中，`&` 指定等号对齐的位置，`\\frac{6}{12}` 排出分数。把 `\\begin{align*}` 和 `\\end{align*}` 中的星号都删掉，再编译。上面两行各有一个编号，最后的公式和正文里的 `\\eqref{eq:ride}` 应一起从 (1) 变成 (3)。检查后把两个星号加回去。",
+      "上坡用时半小时，下坡用时四分之一小时。用总路程 12 除以总时间 0.75，结果是 16 公里每小时。直接算出 18 的前提是两段用时相同。"
+    ],
+    "figures-tables": [
+      "把蝴蝶计数表和柱状图放在一起",
+      "在 `main.tex` 中把 `{lrrr}` 改成 `{lrrrr}`，为平均数多留一列。表头换行符前加 `& Mean`，三行数据依次加 `& 3`、`& 6`、`& 5`。编译后，池塘 Pond 一行的五个单元格应是 Pond、7、6、5、6。每行需要四个 `&`。",
+      "池塘的平均数最高，但观察者 C 在长椅旁数到的蝴蝶更多。图像 `counts.png` 记录的是原来的平均数，改表格不会重画图片。把插图宽度从 `0.85\\linewidth` 改成 `0.60\\linewidth`，检查图中文字是否还清晰。",
+      "将下方 Test the numbering 小节中的路线图代码插到原图之前。`\\caption` 更新图号，所以 `\\label` 要紧跟在图注之后。再次编译，末段的 `\\ref{fig:means}` 应指向 Figure 2，表格仍是 Table 1。"
+    ],
+    "references": [
+      "用 BibTeX 补上一条文献引用",
+      "打开 `reading.bib`，找到文章 Graphs in Statistical Analysis。记录开头的 `anscombe1973` 是引用键。文件里有两条记录，最初的 PDF 只列出正文中引用过的一条。",
+      "在 `main.tex` 里把光标放在 `four small data sets.` 的句号之前。选择 Insert → Insert reference → Citations，搜索 `anscombe1973`，勾选文章并点 Insert and compile。也可以直接输入 `~\\cite{anscombe1973}`。波浪号让编号和前一个单词留在同一行。",
+      "查看 References。`\\bibliographystyle{plain}` 按作者姓氏排序。Anscombe 排在 Matejka 前面，所以新引用是 [1]，开头已有的引用变成 [2]。若显示问号，先核对引用键，再编译。"
+    ],
+    "troubleshooting": [
+      "从 PDF 和编译日志排查三种错误",
+      "用 View PDF 留一份原稿作对照。每次只改一处，修好并编译成功后再做下一步。先把 `20\\%` 改成 `20%`。编译会成功，但整行从百分号开始都成了注释。恢复反斜杠，确认句末的 `after the repair.` 重新出现。",
+      "在 Calculation 一节中，删去 `$50 - 40 = 10$` 的第二个美元符号。编译失败后打开 View diagnostics，查看第一条错误。若看到 `Missing $ inserted`，从报错处往前找未闭合的公式，把美元符号补在 10 后面。屏幕上可能仍是上次成功的 PDF。",
+      "把最后一段的 `\\ref{sec:calculation}` 改成 `\\ref{sec:calculations}`。出现 Section ?? 时，将键名与 `\\label{sec:calculation}` 逐字核对。去掉多余的 s，重新编译，确认显示 Section 1。"
+    ],
+    "templates": [
+      "把单摆实验报告改成可复用的模板",
+      "主文件始终选择 `main.tex`。两条 `\\input` 先读入 `sections/readings.tex` 中的数值，再排版 `sections/report.tex` 中的报告。先把主文件里的 Lab group 4 改成 Lab group 7，编译后检查右上角。",
+      "在 `sections/readings.tex` 中只把 `\\trialC` 的 9.9 改成 10.5。表格变了，周期仍显示 1.00 秒，因为宏只会代入数值。三次测量共计 30.6 秒，平均每十次摆动 10.2 秒。将 `\\meanTime` 改成 10.2，`\\periodSecs` 改成 1.02，编译核对算式。",
+      "先下载做完的源码 ZIP。再清空组名和示例数据，把七项数值分别换成 `\\rule{2em}{0.4pt}`，保留外层花括号。另存为 `pendulum-master.zip`。用 File → Open ZIP / .tex 重新打开，确认文件夹结构完整，表格和算式中都留出了空位。"
+    ],
+    "ai-review": [
+      "先核对证据，再决定是否接受 AI 的修改",
+      "打开练习中的虚构报告。中午，有顶车架用了 24/30 个车位，露天车架用了 18/30 个，分别是 80% 和 60%，相差 20 个百分点。两处离门口的距离也不同，又没有加装顶棚前的记录。仅凭这一次观察能判断顶棚带来的变化吗？",
+      "下载 ZIP，解压 `main.tex`。登录 Online projects，新建云项目 `Library bike racks`，用示例替换主文件内容，选择 Cloud save → Save cloud version，记下版本号。AI 客户端会收到它读取的源码。本练习只分享这个虚构项目。",
+      "在支持远程 MCP 的客户端中添加 `https://api.fellowera.com/mcp`，按需选 Streamable HTTP、OAuth 和 CIMD。核对应用和账号，选 Selected projects，勾选这一个项目。允许读取已保存的源码和审阅任务、提交审阅建议，保持直接改写关闭。",
+      "先请 AI 只读并标出版本、距离和两组计数所在的行，核对原稿第 15、19、20 行。再请它用 `suggest` 只改 Interpretation 下的一句，比较中午的占用率，避免因果结论，用 `\\%` 排版百分号。进入 Review → Awaiting my decision → Review proposal，勾选修改，点 Compile selected changes。检查试排 PDF 是否显示完整句子，再自行决定接受或拒绝。"
+    ]
+  },
+  "ja": {
+    "label": "日本語で読む",
+    "intro": "どの課からでも始められます。各ページで「日本語で読む」を開き、Open in editor を押すとブラウザー内に練習用のコピーができます。ソースは Download ZIP、見本は View PDF から入手できます。ログインが必要なのは最終課のオンラインレビューだけです。",
+    "first-document": [
+      "野鳥の観察記録を組版する",
+      "`main.tex` を開き、プレビューが始まらなければ Compile を押します。2 行目の `\\title` の波括弧の中を `Swifts above Mill Bridge` に書き換えてコンパイルします。ここで指定した題名を、本文の `\\maketitle` が著者名や日付と一緒に出力します。",
+      "PDF の「We counted eight swifts at dusk.」を 1 回クリックします。ピリオドを残して `dusk` を `sunset` に直し、チェックマークの Apply and recompile を押します。ソースの 9 行目を見てください。プレビューで直した語が原稿にも反映されています。",
+      "`\\end{document}` の前に空行を入れ、`\\section{Next visit}` と書きます。次の行に `Can we see the chimney from the east bank?` と入力してコンパイルすると第 3 節ができます。この 2 行を第 2 節の前に移すと、番号はどう変わるでしょうか。続きは File → Download source ZIP で保存できます。"
+    ],
+    "equations": [
+      "往復の平均速度を求め、式番号を参照する",
+      "片道 6 km の道を時速 12 km で上り、時速 24 km で下ります。`main.tex` の `$12$ km/h` を一度 `$12 km/h$` に変えてコンパイルします。数式の中では単位の文字も変数のように斜体になります。確認したら元に戻します。",
+      "`align*` では `&` の位置で等号をそろえ、`\\frac{6}{12}` で分数を組みます。`\\begin{align*}` と `\\end{align*}` の両方から星印を外してみましょう。各行に番号が付き、最後の式と本文中の `\\eqref{eq:ride}` の表示が (1) から (3) に変わります。確認後は星印を戻します。",
+      "上りは 1/2 時間、下りは 1/4 時間です。全行程 12 km を所要時間 0.75 時間で割ると、平均は時速 16 km です。単純平均の時速 18 km になるのは、二つの速さで走った時間が等しい場合です。"
+    ],
+    "figures-tables": [
+      "チョウの観察数を表と図で示す",
+      "`main.tex` の `{lrrr}` を `{lrrrr}` に変え、平均値の列を作ります。見出し行の改行記号の前に `& Mean`、データの各行には順に `& 3`、`& 6`、`& 5` を追加します。池の行は Pond、7、6、5、6 の 5 セルになります。列がずれたら `&` が各行に 4 個あるか確認します。",
+      "平均が最大なのは池ですが、観察者 C が一番多く数えたのはベンチのそばです。`counts.png` は元の平均値を描いた画像なので、表の変更は図には反映されません。幅を `0.85\\linewidth` から `0.60\\linewidth` に変え、ラベルの読みやすさを比べます。",
+      "下の Test the numbering にある経路図のコードを、元の図の直前に挿入します。図番号が進むのは `\\caption` の位置なので、`\\label` はその後に置きます。コンパイルすると末段の `\\ref{fig:means}` は Figure 2 を指します。表は別に数えるので Table 1 のままです。"
+    ],
+    "references": [
+      "BibTeX で引用を一つ追加する",
+      "`reading.bib` で Graphs in Statistical Analysis を探します。レコードの冒頭にある `anscombe1973` が引用キーです。ファイルには 2 件の文献がありますが、この例の参考文献一覧には本文で引用したものだけが載ります。",
+      "`main.tex` の `four small data sets.` のピリオドの直前にカーソルを置きます。Insert → Insert reference → Citations で `anscombe1973` を検索し、論文を選んで Insert and compile を押します。直接 `~\\cite{anscombe1973}` と入力しても同じです。チルダは直前の語と引用番号の間で改行されるのを防ぎます。",
+      "References を確認します。`\\bibliographystyle{plain}` では著者の姓の順に並ぶため、Anscombe が [1] に、先に引用してあった Matejka が [2] になります。疑問符が残る場合はキーの綴りを確認して再度コンパイルします。"
+    ],
+    "troubleshooting": [
+      "PDF とログから三つの不具合を切り分ける",
+      "View PDF で見本を開きます。一つずつ試し、直してコンパイルしてから次へ進みます。まず `20\\%` を `20%` にします。コンパイルは成功しても、% から行末までがコメントになるため文が途中で切れます。バックスラッシュを戻して `after the repair.` が見えることを確認します。",
+      "Calculation の `$50 - 40 = 10$` から末尾のドル記号を削除します。古い PDF が残っていても、コンパイルに失敗したら View diagnostics で最初のエラーを読みましょう。`Missing $ inserted` と出たら、指摘された行からさかのぼり、10 のすぐ後ろにドル記号を戻します。",
+      "最後の段落の `\\ref{sec:calculation}` に s を足し、`\\ref{sec:calculations}` にします。Section ?? と出たら `\\label{sec:calculation}` と一字ずつ照合します。余分な s を取り除き、再度コンパイルして Section 1 に戻ったことを確認します。"
+    ],
+    "templates": [
+      "振り子の実験レポートをひな形にする",
+      "メイン文書は `main.tex` のままにします。二つの `\\input` は、まず `sections/readings.tex` から測定値の定義を、次に `sections/report.tex` から本文を読み込みます。試しに主ファイルの Lab group 4 を Lab group 7 に変えて、右上の表示を確認します。",
+      "`sections/readings.tex` で `\\trialC` だけを 9.9 から 10.5 に変えます。表は変わっても周期は 1.00 秒のままです。マクロは値を置き換えるだけで再計算はしません。3 回の合計は 30.6 秒、10 往復の平均時間は 10.2 秒です。`\\meanTime` を 10.2、`\\periodSecs` を 1.02 に直して式を確認します。",
+      "完成版のソース ZIP を保存してから、班名を記入用に戻し、測定ファイルの 7 個の数値をそれぞれ `\\rule{2em}{0.4pt}` に置き換えます。外側の波括弧は残します。別名 `pendulum-master.zip` で保存し、File → Open ZIP / .tex から開き直します。表と式に記入欄があり、フォルダー構成も保たれているか確認します。"
+    ],
+    "ai-review": [
+      "AI の提案を採用する前に根拠を確かめる",
+      "架空の調査報告を開きます。正午に屋根付きの駐輪場は 30 台分のうち 24 台分、屋外は 18 台分が使用中でした。利用率は 80% と 60% で、差は 20 ポイントです。入口からの距離も違い、屋根の設置前の記録もありません。この観測だけで屋根の効果を示せるでしょうか。",
+      "ZIP を展開して `main.tex` を取り出します。Online projects にログインし、`Library bike racks` というクラウドプロジェクトを作ります。主ファイルを見本の内容に置き換え、Cloud save → Save cloud version で保存して版番号を控えます。AI クライアントは読み取ったソースを受け取るため、練習には架空の資料だけを使います。",
+      "リモート MCP 対応クライアントに `https://api.fellowera.com/mcp` を追加します。必要に応じて Streamable HTTP、OAuth、CIMD を選びます。アプリとアカウントを確認し、Selected projects でこのプロジェクトだけを共有します。保存済みソースとレビュー課題の読み取り、修正案の提出を許可し、直接編集はオフにします。",
+      "まず変更せずに版番号と距離、台数の根拠を行番号付きで示すよう依頼し、原稿の 15、19、20 行目と照合します。次に `suggest` で Interpretation の一文だけを提案してもらいます。因果関係は断定せず、正午の利用率を比較し、百分率には `\\%` を使います。Review → Awaiting my decision → Review proposal で変更を選び、Compile selected changes で試しに組版します。文末まで読んでから採否を決めます。"
+    ]
+  },
+  "es": {
+    "label": "Guía en español",
+    "intro": "Empieza por la lección que quieras. Despliega «Guía en español» y pulsa Open in editor para trabajar con una copia local. Download ZIP descarga el proyecto y View PDF muestra el resultado inicial. Solo necesitas una cuenta para la revisión en línea de la última lección.",
+    "first-document": [
+      "Escribe tu primera nota de campo",
+      "Abre `main.tex`. Si la vista previa tarda en iniciarse, pulsa Compile. En la línea 2, cambia el texto entre las llaves de `\\title` por `Swifts above Mill Bridge`. Compila de nuevo. El comando `\\maketitle` coloca el título que acabas de definir junto con el nombre del autor y la fecha.",
+      "En el PDF haz un solo clic en «We counted eight swifts at dusk.». Sustituye `dusk` por `sunset` y conserva el punto. Pulsa la marca de verificación, Apply and recompile. Comprueba la línea 9 del archivo fuente. El cambio hecho desde la vista previa también aparece en el manuscrito.",
+      "Antes de `\\end{document}` deja una línea en blanco. Escribe `\\section{Next visit}` y, en la línea siguiente, `Can we see the chimney from the east bank?`. Al compilar verás la sección 3. Mueve esas dos líneas antes de la segunda sección y comprueba cómo cambia la numeración. Guarda el proyecto con File → Download source ZIP."
+    ],
+    "equations": [
+      "Numera las ecuaciones de un viaje de ida y vuelta",
+      "Un ciclista sube 6 km a 12 km/h y regresa por el mismo camino a 24 km/h. En `main.tex` cambia `$12$ km/h` por `$12 km/h$` y compila. Las letras de la unidad aparecen en cursiva porque LaTeX las interpreta como variables. Deshaz el cambio.",
+      "En `align*`, el signo `&` marca el punto en que se alinean los signos de igualdad. `\\frac{6}{12}` escribe la fracción. Quita el asterisco tanto en `\\begin{align*}` como en `\\end{align*}` y compila. Cada fila recibe un número y la última ecuación pasa de (1) a (3). Busca en el texto la referencia `\\eqref{eq:ride}` y verifica que también cambió. Vuelve a poner los asteriscos.",
+      "La subida dura media hora y la bajada un cuarto de hora. Divide los 12 km entre las 0,75 horas del trayecto. El resultado es 16 km/h. La media aritmética de 18 km/h correspondería a dos tramos de igual duración."
+    ],
+    "figures-tables": [
+      "Compara una tabla de mariposas con su gráfico",
+      "En `main.tex` sustituye `{lrrr}` por `{lrrrr}` para añadir una columna de medias. Antes del fin de línea del encabezado añade `& Mean`. Completa las tres filas con `& 3`, `& 6` y `& 5`, en ese orden. La fila del estanque debe tener cinco celdas con Pond, 7, 6, 5 y 6. Cuenta cuatro signos `&` en cada fila.",
+      "El estanque tiene la media más alta, pero la persona C contó más mariposas junto al banco. Las barras de `counts.png` corresponden a las medias originales. Modificar la tabla no actualiza la imagen. Cambia el ancho de `0.85\\linewidth` a `0.60\\linewidth` y compara la legibilidad de los rótulos.",
+      "Copia el código del recorrido que aparece en Test the numbering e insértalo justo antes de la figura original. Coloca `\\label` después de `\\caption`, que incrementa el contador. Al compilar, `\\ref{fig:means}` en el último párrafo debe apuntar a Figure 2. La tabla conserva su propio número, Table 1."
+    ],
+    "references": [
+      "Añade la cita que falta con BibTeX",
+      "Busca Graphs in Statistical Analysis en `reading.bib`. La clave al principio de la entrada es `anscombe1973`. Hay dos registros en el archivo, pero la bibliografía inicial solo incluye el artículo citado en el texto.",
+      "En `main.tex` sitúa el cursor justo antes del punto de `four small data sets.`. Abre Insert → Insert reference → Citations. Busca `anscombe1973`, marca el artículo y pulsa Insert and compile. También puedes escribir `~\\cite{anscombe1973}` a mano. La virgulilla impide el salto de línea entre la palabra y el número de cita.",
+      "Revisa References. El estilo `\\bibliographystyle{plain}` ordena estas entradas por apellido. Anscombe precede a Matejka, así que la nueva cita lleva el número [1] y la cita del primer párrafo pasa a [2]. Si ves signos de interrogación, comprueba la clave y vuelve a compilar."
+    ],
+    "troubleshooting": [
+      "Diagnostica tres errores con el PDF y el registro",
+      "Abre View PDF como referencia. Provoca un error a la vez y comprueba que quede resuelto antes de continuar. Sustituye `20\\%` por `20%`. La compilación termina bien, pero el signo de porcentaje convierte el resto de la línea en un comentario. Repón la barra invertida y verifica que vuelva a aparecer `after the repair.`.",
+      "En Calculation elimina el segundo signo de dólar de `$50 - 40 = 10$`. Aunque todavía veas el último PDF válido, revisa el estado de la compilación y abre View diagnostics. Si el primer error dice `Missing $ inserted`, busca hacia atrás desde la línea señalada. Cierra la fórmula justo después de 10.",
+      "En el último párrafo cambia `\\ref{sec:calculation}` por `\\ref{sec:calculations}`. Si lees Section ??, compara la clave con `\\label{sec:calculation}` letra por letra. Quita la s sobrante, vuelve a compilar y verifica que el texto diga Section 1."
+    ],
+    "templates": [
+      "Convierte el informe del péndulo en una plantilla",
+      "Mantén `main.tex` como documento principal. Los dos comandos `\\input` cargan primero los valores de `sections/readings.tex` y luego el informe de `sections/report.tex`. Cambia Lab group 4 por Lab group 7 en el archivo principal. Compila y revisa la esquina superior derecha.",
+      "En `sections/readings.tex` cambia solo el valor de `\\trialC` de 9.9 a 10.5. La tabla cambia, pero el período sigue en 1.00 s. Estas macros sustituyen valores y los cálculos se hacen a mano. Los tres tiempos suman 30,6 s. La media de diez oscilaciones es 10,2 s. Escribe `10.2` en `\\meanTime` y `1.02` en `\\periodSecs`. Compila y comprueba la ecuación.",
+      "Descarga el ZIP resuelto antes de vaciar los campos. Deja espacio para el nombre del grupo y sustituye los siete números del archivo de medidas por `\\rule{2em}{0.4pt}`, sin quitar las llaves exteriores. Guarda el nuevo ZIP como `pendulum-master.zip`. Ábrelo con File → Open ZIP / .tex y comprueba que conserva las carpetas y los espacios en blanco de la tabla y la fórmula."
+    ],
+    "ai-review": [
+      "Contrasta las pruebas antes de aceptar una revisión con IA",
+      "Abre el informe ficticio. Al mediodía había 24 de 30 plazas ocupadas bajo techo y 18 de 30 al aire libre. Las tasas son del 80% y del 60%, una diferencia de 20 puntos porcentuales. La distancia a la puerta también cambia y faltan datos anteriores a la instalación del techo. ¿Basta una sola observación para atribuirle la diferencia?",
+      "Extrae `main.tex` del ZIP. Inicia sesión en Online projects y crea un proyecto en la nube llamado `Library bike racks`. Sustituye el contenido del archivo principal por el ejemplo y elige Cloud save → Save cloud version. Anota el número de versión. El cliente de IA recibirá el código fuente que lea, así que usa únicamente los datos ficticios.",
+      "Añade `https://api.fellowera.com/mcp` en un cliente compatible con MCP remoto. Si te lo pide, selecciona Streamable HTTP, OAuth y CIMD. Verifica la aplicación y la cuenta. En Selected projects marca solo este proyecto. Permite leer el código guardado y las tareas de revisión y enviar propuestas. Mantén desactivada la edición directa.",
+      "Pide una lectura sin cambios que indique la versión y cite las líneas con la distancia y los recuentos. Contrasta las líneas 15, 19 y 20. Después pide una única propuesta con `suggest` para la frase de Interpretation. Debe comparar las tasas al mediodía, evitar atribuir una causa y escribir `\\%` para los porcentajes. Abre Review → Awaiting my decision → Review proposal, marca el cambio y pulsa Compile selected changes. Lee la frase completa en el PDF de prueba antes de aceptarla o rechazarla."
+    ]
+  }
+}

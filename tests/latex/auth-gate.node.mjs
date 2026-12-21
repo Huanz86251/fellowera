@@ -243,6 +243,21 @@ test('counts all login starts before forwarding and preserves an OAuth callback 
   assert.equal(forwarded.length, 4);
 });
 
+test('limits a single gate peer without trusting or forwarding unverified addresses', async t => {
+  const forwarded = [];
+  const upstreamPort = await listen(t, createServer((incoming, response) => {
+    forwarded.push(incoming.headers['cf-connecting-ip']);
+    response.writeHead(303, { Location: 'https://identity.test/authorize' }).end();
+  }));
+  const server = createLatexAuthGate({ loginEnabled: true, upstreamPort,
+    maxLoginStartsPerMinute: 10, maxLoginStartsPerIp: 1, rateNow: () => 15_000 });
+  assert.equal(server.maxConnections, 1024);
+  const port = await listen(t, server);
+  assertPrivate(await send(port, login, { headers: { 'CF-Connecting-IP': '198.51.100.1' } }), 303);
+  assertPrivate(await send(port, login, { headers: { 'CF-Connecting-IP': '198.51.100.2' } }), 429);
+  assert.deepEqual(forwarded, [undefined]);
+});
+
 test('isolates checked Cloudflare sources at the login gate and ignores wall-clock jumps', async t => {
   const forwarded = [];
   const upstreamPort = await listen(t, createServer((incoming, response) => {
@@ -263,6 +278,7 @@ test('isolates checked Cloudflare sources at the login gate and ignores wall-clo
   const firstRefusal = await begin('2001:db8::0001');
   assertPrivate(firstRefusal, 429);
   assert.equal(firstRefusal.headers['retry-after'], '56');
+  assertPrivate(await begin('2001:db8::ffff'), 429);
   wall += 60 * 60_000;
   assertPrivate(await begin('198.51.100.2'), 303);
   wall = start;

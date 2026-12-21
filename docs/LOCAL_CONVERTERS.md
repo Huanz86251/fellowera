@@ -43,6 +43,13 @@ Save legacy DOC, XLS or PPT files as DOCX, XLSX or PPTX in an office application
 
 Choose one unprotected PDF with extraction permitted, up to 180 MiB and 2,048 pages. Each page at the selected resolution must fit within 16 million pixels and 8,192 pixels per side. The archive writer embeds an sRGB profile and limits output to 128 MiB. Try a lower resolution if the copy is too large.
 
+## Recover, print or reorder a document
+
+- **Repair PDF**. Search for “repair PDF” or choose **Repair PDF** after an opening failure. Select an unsigned, unencrypted PDF up to 100 MiB and choose **Create PDF**. The worker rebuilds damaged object indexes locally, checks the result with qpdf and compares page counts. It cannot recreate missing content or guarantee visual fidelity. Inspect every page and keep the original.
+- **Photos to PDF**. Add a single or multipage TIFF alongside other photos. Each scan becomes a separate item. Check its orientation, order and margins before export. The TIFF reader accepts classic strips, including common fax, LZW and Deflate scans. It skips embedded thumbnails. Tiled TIFF and BigTIFF require conversion first. Limits are 30 MiB per file, 24 megapixels per TIFF page, 100 photos and 256 MiB of decoded image files per document.
+- **Grayscale PDF**. Open a PDF in **Compress PDF**, choose **Grayscale PDF** and select **Create PDF**. The print copy uses 180 dpi grayscale images at the original paper sizes. Forms, links and selectable text are flattened. Keep the source for editing and accessibility. Up to 500 pages are supported, subject to the page image size and output limits.
+- **Reverse all pages**. Open **Organize PDF** and choose **Reverse all pages**. The action reverses the whole document even if only one page is selected. Use **Undo page operation** to restore the previous order. To export immediately, choose **Select all** and **Extract PDF**.
+
 ## YAML and JSON
 
 Open **YAML ↔ JSON Converter** and paste text or choose one UTF-8 file up to 2 MiB. A .yaml, .yml or .json extension sets the direction. Review the result and the notices before copying or downloading it. **Use result as input** switches direction for a return trip. The JSON reader can also export a whole document, a selection or an individual JSONL record as YAML.
@@ -69,8 +76,8 @@ Follow [the build guide](../README.md#run-the-project). Vite development and pre
 Run the focused checks after changing conversion code.
 
 ```sh
-node --test tests/office-converter.test.mjs tests/office-input.test.mjs tests/office-fonts.test.mjs tests/pdf-archive.test.mjs tests/yaml-conversion.test.mjs tests/public-tool-origin.test.mjs
-npx playwright test tests/browser/office-converter.spec.js tests/browser/pdf-archive.spec.js tests/browser/yaml-converter.spec.js
+node --test tests/pdf-copy-tools.test.mjs tests/office-converter.test.mjs tests/office-input.test.mjs tests/office-fonts.test.mjs tests/pdf-archive.test.mjs tests/yaml-conversion.test.mjs tests/public-tool-origin.test.mjs
+npx playwright test tests/browser/pdf-copy-tools.spec.js tests/browser/office-converter.spec.js tests/browser/pdf-archive.spec.js tests/browser/yaml-converter.spec.js
 ```
 
 The browser tests check local processing, output contents and mobile controls. For a standards check, run `verapdf -f 2b --format text file.pdf` on the downloaded samples. The application does not include a conformance validator.

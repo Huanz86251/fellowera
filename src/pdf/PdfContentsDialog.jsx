@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowUpRight, Eye, ListOrdered, Search, Square } from 'lucide-react';
 import { saveCopy } from '../shared/io.js';
@@ -290,7 +291,7 @@ export function PdfContentsDialog({ filename, currentPage, encrypted, source, lo
       {t('一次最多生成 5,000 个目录项。请选择较少的书签层级或条目。', 'Choose fewer bookmark levels or entries. One contents copy supports up to 5,000 entries.')}</p>}
     {busy === 'preview' && <Loader>{t('正在生成目录预览…', 'Creating the contents preview…')}</Loader>}
     {notice && <p role="status" className="muted">{notice}</p>}
-    {error && <p role="alert" className="error-text">{error}</p>}
+    {error && <p role="alert" className="error-text"><FailureMessage failure={error} /></p>}
     <div className="dialog-actions contents-footer">
       {!scan && error && <Button onClick={retrySource}>{t('重试读取书签', 'Retry reading bookmarks')}</Button>}
       {output ? <Button className="contents-review-toggle" disabled={Boolean(busy)} onClick={() => {

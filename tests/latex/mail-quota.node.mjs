@@ -36,12 +36,12 @@ async function fixture(t) {
 
 test('mail limits default consistently and require explicit positive integer overrides', () => {
   assert.deepEqual(mailLimitsFromEnv({}), {
-    cooldownSeconds: 60, emailHourlyLimit: 5, ipHourlyLimit: 20, dailyLimit: 10_000, monthlyLimit: 50_000,
+    cooldownSeconds: 60, emailHourlyLimit: 5, ipHourlyLimit: 20, inviterDailyLimit: 50, dailyLimit: 10_000, monthlyLimit: 50_000,
   });
   const env = { MAIL_COOLDOWN_SECONDS: '75', MAIL_EMAIL_HOURLY_LIMIT: '2', MAIL_IP_HOURLY_LIMIT: '3',
-    MAIL_DAILY_LIMIT: '4', MAIL_MONTHLY_LIMIT: '9' };
+    MAIL_DAILY_LIMIT: '4', MAIL_MONTHLY_LIMIT: '9', MAIL_INVITER_DAILY_LIMIT: '6' };
   assert.deepEqual(mailLimitsFromEnv(env), {
-    cooldownSeconds: 75, emailHourlyLimit: 2, ipHourlyLimit: 3, dailyLimit: 4, monthlyLimit: 9,
+    cooldownSeconds: 75, emailHourlyLimit: 2, ipHourlyLimit: 3, inviterDailyLimit: 6, dailyLimit: 4, monthlyLimit: 9,
   });
   for (const name of Object.keys(env)) {
     for (const value of ['', '0', ' 1', '-4', '2.5', '1e5', '9007199254740992']) {
@@ -170,4 +170,23 @@ test('independent senders competing for the last daily admission cannot both res
   const results = (await Promise.all(senders)).map(({ stdout }) => JSON.parse(stdout.split('\n')[1]));
   assert.deepEqual(results.filter(result => !result.error), [allowed]);
   assert.deepEqual(results.filter(result => result.error), Array(5).fill({ error: 'mail-day', retryAfterSeconds: 43_200 }));
+});
+
+test('invitation quota follows a sender across restarts, networks and UTC days without reducing sign-in capacity', async t => {
+  const store = await fixture(t);
+  let now = start;
+  const limits = { ipHourlyLimit: 1, inviterDailyLimit: 1 };
+  const initial = store.connect(() => now, limits);
+  assert.deepEqual(initial.reserve(recipient, '2001:db8::1', 'demo-author'), allowed);
+  assert.deepEqual(initial.reserve('next@example.test', '2001:db8::2', 'different-author'),
+    { error: 'mail-ip-hour', retryAfterSeconds: 3600 });
+  store.disconnect(initial);
+  now += 16 * hour;
+  const quota = store.connect(() => now, limits);
+  assert.deepEqual(quota.reserve('next@example.test', source, 'demo-author'),
+    { error: 'mail-inviter-day', retryAfterSeconds: 8 * 3600 });
+  assert.deepEqual(quota.reserve('next@example.test', source), allowed);
+  assert.deepEqual(quota.reserve('different@example.test', '192.0.2.3', 'different-author'), allowed);
+  now += 8 * hour;
+  assert.deepEqual(quota.reserve(recipient, source, 'demo-author'), allowed);
 });

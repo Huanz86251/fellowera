@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useMemo, useRef, useState } from 'react';
 import { ArrowLeftRight } from 'lucide-react';
 import { Button, Dialog, Segmented } from '../shared/ui.jsx';
@@ -126,7 +127,7 @@ export function ColumnsDialog({ project, location, existing, initialRows = 1, su
           <div className="latex-column-ratio-track" aria-hidden="true"
             style={{ gridTemplateColumns: left + '% ' + right + '%' }}><i /><i /></div>
           <p id="latex-column-ratio-help" className={validShare ? 'latex-help' : 'error-text'}>
-            {validShare ? t('右栏 ' + rightShare + '%，栏间距单独计算。', 'Right column ' + rightShare + '%. The gap is separate.')
+            {validShare ? t('右栏 {share}%，栏间距单独计算。', 'Right column {share}%. The gap is separate.', { share: rightShare })
               : t('输入 1 到 99，最多一位小数。', 'Enter 1 to 99 with up to one decimal place.')}
           </p>
         </div>}
@@ -172,7 +173,7 @@ export function ColumnsDialog({ project, location, existing, initialRows = 1, su
         {rows === 1 && blocks.slice(2).some(({ value }) => value.trim()) && <p className="latex-help">
           {t('应用一行布局将移除第二行。切回两行可恢复这里的草稿。', 'Applying one row will remove the second row. Switch back to two rows to restore the draft here.')}
         </p>}
-        {error && <p className="error-text" role="alert">{error}</p>}
+        {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
         <div className="dialog-actions">
           <Button onClick={dismiss}>{t('取消', 'Cancel')}</Button>
           <Button type="submit" variant="primary" disabled={invalid >= 0 || custom && !validShare || visible.every(({ value }) => !value.trim())}>{existing

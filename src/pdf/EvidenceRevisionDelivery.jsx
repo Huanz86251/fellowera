@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useState } from 'react';
 import { Download } from 'lucide-react';
 import { saveCopy } from '../shared/io.js';
@@ -38,7 +39,7 @@ export function EvidenceRevisionDelivery({ draft, prepare, signal, dismiss, open
       retry={prepared.error ? { label: t('重试', 'Retry'), run: () => retry((value) => value + 1) } : undefined}
       dismiss={{ label: revision ? t('返回编辑', 'Back to editing') : t('返回预览', 'Back to preview'), run: dismiss }} />
     {requested && <p className="muted" role="status"><DownloadCopyNotice name={draft.name} /></p>}
-    {saveError && <p className="error-text" role="alert">{saveError}</p>}
+    {saveError && <p className="error-text" role="alert"><FailureMessage failure={saveError} /></p>}
     {!prepared.pending && <div className="dialog-actions">
       <Button icon={Download} onClick={download}>
         {t('下载当前工作副本', 'Download the working copy')}</Button>

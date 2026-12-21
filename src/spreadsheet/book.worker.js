@@ -14,7 +14,7 @@ self.onmessage = ({ data: { id, action, payload } }) => {
     try {
       let value;
       if (action === 'open') {
-        const opened = await Workbook.open(payload.file, progress);
+        const opened = await Workbook.open(payload.file, progress, payload.languages);
         workbook = opened.book;
         preview = null;
         value = opened.info;

@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { proposalExcerpt } from './proposalExcerpt.js';
@@ -363,7 +364,7 @@ function ProposalContent({ result, task, currentRevision, choices, openThread, l
         <div id={savedViewId} hidden={!visibleSavedView}>
           {visibleSavedView?.busy && <Loader>{t('正在加载…', 'Loading…')}</Loader>}
           {savedLocations && <p className="muted" role="status">{t('云端版本 {revision}', 'Cloud version {revision}', { revision: base })}</p>}
-          {visibleSavedView?.error && <p role="alert">{visibleSavedView.error}</p>}
+          {visibleSavedView?.error && <p role="alert"><FailureMessage failure={visibleSavedView.error} /></p>}
         </div>
       </>}
       <ul className="latex-cloud-proposal-changes">

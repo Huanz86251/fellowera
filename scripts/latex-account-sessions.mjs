@@ -726,8 +726,24 @@ export function openLatexAccountSessions(path, now = Date.now, {
           return { token: issueSession(account.accountId, email, scope, time, userAgent) };
         });
       },
-      reserveAccountChallenge(token) {
-        return transact(() => reserveChallenge(token, now()));
+      reserveAccountChallenge(token, clientAddress) {
+        return transact(() => {
+          const time = rateNow();
+          const source = sourceRate('challenge-ip', clientAddress, time, [[minuteMilliseconds, 30]]);
+          if (source.retryAfterSeconds) return { local: true, retryAfterSeconds: source.retryAfterSeconds };
+          const check = reserveChallenge(token, time);
+          if (check.replay || check.retryAfterSeconds) return check;
+          // Bound outbound work separately. Invalid proofs must not spend verified capacity.
+          const work = sourceRate('challenge-work', 'provider', time, [[minuteMilliseconds, 360]]);
+          if (work.retryAfterSeconds) return { retryAfterSeconds: work.retryAfterSeconds };
+          source.record();
+          work.record();
+          return {};
+        });
+      },
+      confirmAccountChallenge(token) {
+        // Recheck the cap and replay window atomically after verification.
+        return transact(() => reserveChallenge(token, rateNow(), true));
       },
       reservePasswordAttempt(email, clientAddress) {
         return transact(() => {

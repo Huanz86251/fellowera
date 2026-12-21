@@ -613,7 +613,7 @@ export function ContentDialog({ kind, location, project: opened, dismiss, insert
                 {t('上一项', 'Previous field')}</Button>
               <small role="status">{activeParameter
                 ? t(...activeParameter) + ' · ' + (mathInput.active + 1) + ' / ' + mathInput.slots.length
-                : t('模板共 ' + mathInput.slots.length + ' 项', mathInput.slots.length + ' pattern fields')}</small>
+                : t('模板共 {count} 项', '{count} pattern fields', { count: mathInput.slots.length })}</small>
               <Button icon={ChevronRight} disabled={mathInput.active >= mathInput.slots.length - 1} onClick={() => mathInput.step(1)}>
                 {t('下一项', 'Next field')}</Button>
             </div>}

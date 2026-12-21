@@ -87,7 +87,7 @@ export async function figurePng(file, signal) {
   try { return (await prepareRasterImage(file, signal)).blob; }
   catch (error) {
     signal.throwIfAborted();
-    if (figureMime(file.name) !== 'image/tiff') throw error;
+    if (error.code === 'image-size' || figureMime(file.name) !== 'image/tiff') throw error;
   }
   const data = new Uint8Array(await file.arrayBuffer());
   signal.throwIfAborted();

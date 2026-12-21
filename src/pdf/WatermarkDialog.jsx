@@ -135,7 +135,7 @@ function WatermarkWorkspace({ filename, source, original, scan, page, actions, a
           <select disabled={Boolean(busy)} value={group?.id ?? 'new'} onChange={(event) => chooseGroup(event.target.value)}>
             <option value="new">{t('添加新水印', 'Add a new watermark')}</option>
             {scan.groups.map((entry) => <option key={entry.id} value={entry.id}>
-              {titleFor(entry).slice(0, 68)} · {t(`${number(entry.pages.length)} 页`, `${number(entry.pages.length)} pages`)}
+              {titleFor(entry).slice(0, 68)} · {t('{count} 页', '{count} pages', { count: entry.pages.length })}
             </option>)}
           </select>
         </label>}

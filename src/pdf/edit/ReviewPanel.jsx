@@ -16,7 +16,7 @@ import { TextMatches, useEditTextSearch } from './text-search.jsx';
 
 const listSize = 20;
 const emptyList = [];
-const pageTitle = (t, index) => t('第 ' + number(index + 1) + ' 页', 'Page ' + number(index + 1));
+const pageTitle = (t, index) => t('第 {page} 页', 'Page {page}', { page: number(index + 1) });
 const normalized = (value) => value?.normalize('NFKC').toLowerCase() ?? '';
 const reviewStatus = { completed: ['已解决', 'Resolved'], accepted: ['已采纳', 'Accepted'], rejected: ['已婉拒', 'Declined'] };
 const completed = (thread) => Object.hasOwn(reviewStatus, thread.review.lastChange?.state);

@@ -1,10 +1,13 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { RecognitionLoader } from './RecognitionLoader.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowDownToLine, ArrowUp, FileText, GripVertical, ImagePlus, Images, RotateCcw, X } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, Empty, IconButton, number, sizeLabel, useBlobUrl, useFocusRequest } from '../shared/ui.jsx';
 import { saveCopy } from '../shared/io.js';
-import { isPhotoInput, neutralPhotoSettings, photoInputAccept } from './edit/photo-settings.js';
+import { isPhotoPdfInput, isTiff, photoPdfInputAccept, readTiff } from './tiff-input.js';
+import { pdfCopyMessages } from './pdf-copy-messages.js';
+import { neutralPhotoSettings } from './edit/photo-settings.js';
 import { photoInputBytes } from './edit/photo-input.js';
 import { readPhotoThumbnail } from './edit/photo-processor.js';
 import { primeGeneratedPdfPreview } from './GeneratedPdfPreview.jsx';
@@ -17,6 +20,8 @@ import { PhotoSourceReview, PhotoSourceTask, stalePhotoBreaks } from './PhotoSou
 import { photoPdfTitle } from './tool-catalog.js';
 import './photo-pdf.css';
 
+const formats = 'PNG · JPG · WebP · AVIF · TIFF';
+
 function PhotoRow({ row, index, total, selected, inspecting, busy, splitStale, choose, move, remove, retry, drag }) {
   const { t, locale } = useLanguage(), url = useBlobUrl(row.preview?.blob);
   return <li className={'photo-pdf-row' + (selected ? ' selected' : '')} data-photo-id={row.id} draggable={!busy}
@@ -24,17 +29,17 @@ function PhotoRow({ row, index, total, selected, inspecting, busy, splitStale, c
     onDragEnd={() => { drag.current = null; }} onDragOver={(event) => { if (!busy && drag.current != null) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; } }}
     onDrop={(event) => { if (!busy && drag.current != null) { event.preventDefault(); event.stopPropagation(); move(drag.current, index); drag.current = null; } }}>
     <GripVertical size={17} aria-hidden="true" className="photo-pdf-grip" />
-    <button className="photo-pdf-select" type="button" disabled={busy} aria-pressed={selected} aria-label={t('查看照片 ' + row.file.name, 'View photo ' + row.file.name)} onClick={choose}>
+    <button className="photo-pdf-select" type="button" disabled={busy} aria-pressed={selected} aria-label={t('查看照片 {value}', 'View photo {value}', { value: row.file.name })} onClick={choose}>
       <span className="photo-pdf-thumb">{url ? <img draggable={false} alt="" src={url} /> : <Images size={22} />}</span>
       <span><strong dir="auto">{index + 1}. {row.file.name}</strong><small>{sizeLabel(row.file.size, locale)} · {row.error ? t('需要重试', 'Retry needed') :
         inspecting ? t('正在读取', 'Reading') : splitStale ? t('分页待复查', 'Review breaks') : row.split ?
-          t(`${row.split.cuts.length + 1} 页`, `${row.split.cuts.length + 1} pages`) : row.preview ? t('已就绪', 'Ready') : t('等待读取', 'Waiting')}</small></span>
+          t('{count} 页', '{count} pages', { count: row.split.cuts.length + 1 }) : row.preview ? t('已就绪', 'Ready') : t('等待读取', 'Waiting')}</small></span>
     </button>
     <div className="photo-pdf-order">
-      {row.error && <IconButton icon={RotateCcw} label={t('重试照片 ' + row.file.name, 'Retry photo ' + row.file.name)} disabled={busy} onClick={retry} />}
-      <IconButton icon={ArrowUp} label={t('上移照片 ' + row.file.name, 'Move up photo ' + row.file.name)} disabled={busy || index === 0} onClick={() => move(row.id, index - 1)} />
-      <IconButton icon={ArrowDown} label={t('下移照片 ' + row.file.name, 'Move down photo ' + row.file.name)} disabled={busy || index === total - 1} onClick={() => move(row.id, index + 1)} />
-      <IconButton icon={X} label={t('移除照片 ' + row.file.name, 'Remove photo ' + row.file.name)} disabled={busy} onClick={remove} />
+      {row.error && <IconButton icon={RotateCcw} label={t('重试照片 {value}', 'Retry photo {value}', { value: row.file.name })} disabled={busy} onClick={retry} />}
+      <IconButton icon={ArrowUp} label={t('上移照片 {value}', 'Move up photo {value}', { value: row.file.name })} disabled={busy || index === 0} onClick={() => move(row.id, index - 1)} />
+      <IconButton icon={ArrowDown} label={t('下移照片 {value}', 'Move down photo {value}', { value: row.file.name })} disabled={busy || index === total - 1} onClick={() => move(row.id, index + 1)} />
+      <IconButton icon={X} label={t('移除照片 {value}', 'Remove photo {value}', { value: row.file.name })} disabled={busy} onClick={remove} />
     </div>
   </li>;
 }
@@ -86,19 +91,45 @@ export function PhotoPdfDialog({ initialFiles = [], active = true, close, open }
     return () => control.abort();
   }, [pending?.id, pending?.settings, busy, task, active]);
 
-  function add(files) {
+  async function add(files) {
     if (operation.current || !files?.length) return;
-    const accepted = [], problems = []; let bytes = currentRows.current.reduce((sum, row) => sum + row.file.size, 0);
-    for (const file of Array.from(files)) {
-      let reason;
-      if (!isPhotoInput(file) || !file.size) reason = t('请选择 PNG、JPG、WebP 或 AVIF 图片。', 'Choose PNG, JPG, WebP or AVIF images.');
-      else if (file.size > photoInputBytes) reason = t('单张图片不能超过 30 MiB。', 'Each photo must be below 30 MiB.');
-      else if (currentRows.current.length + accepted.length >= photoPdfLimits.files || bytes + file.size > photoPdfLimits.inputBytes) reason = t('每份最多 100 张照片，总计不超过 256 MiB。', 'Use up to 100 photos and 256 MiB per document.');
-      if (reason) problems.push(file.name + ': ' + reason);
-      else { accepted.push({ id: ++counter.current, file, settings: neutralPhotoSettings }); bytes += file.size; }
+    const input = Array.from(files);
+    const controller = new AbortController();
+    const { signal } = controller;
+    const decode = input.some(isTiff);
+    if (decode) {
+      operation.current = controller;
+      setBusy(true);
+      setProgress(null);
     }
-    if (accepted.length) { setRows((all) => [...all, ...accepted]); setSelected((value) => value ?? accepted[0].id); setShowResult(false); }
-    setError(problems.join('\n')); setNotice('');
+    const accepted = [], problems = [];
+    let bytes = currentRows.current.reduce((sum, row) => sum + row.file.size, 0);
+    const limit = t('每份最多 100 张照片，总计不超过 256 MiB。', 'Use up to 100 photos and 256 MiB per document.');
+    try {
+      for (const file of input) {
+        let reason;
+        const remaining = photoPdfLimits.files - currentRows.current.length - accepted.length;
+        if (!isPhotoPdfInput(file) || !file.size) reason = formats;
+        else if (file.size > photoInputBytes) reason = t('单张图片不能超过 30 MiB。', 'Each photo must be below 30 MiB.');
+        else if (!remaining || bytes + file.size > photoPdfLimits.inputBytes) reason = limit;
+        if (reason) { problems.push(file.name + ': ' + reason); continue; }
+        try {
+          const pages = isTiff(file) ? await readTiff(file, remaining, photoPdfLimits.inputBytes - bytes, signal, setProgress) : [file];
+          for (const page of pages) {
+            accepted.push({ id: ++counter.current, file: page, settings: neutralPhotoSettings });
+            bytes += page.size;
+          }
+        } catch {
+          if (signal.aborted) return;
+          problems.push(file.name + ': ' + pdfCopyMessages(locale).error);
+        }
+      }
+      if (accepted.length) { setRows((all) => [...all, ...accepted]); setSelected((value) => value ?? accepted[0].id); setShowResult(false); }
+      setError(problems.join('\n')); setNotice('');
+    } finally {
+      if (operation.current === controller) operation.current = null;
+      if (decode && !lifetime.signal.aborted) { setBusy(false); setProgress(null); }
+    }
   }
   function changeRow(id, update) { setRows((all) => all.map((row) => row.id === id ? { ...row, ...update } : row)); setError(''); }
   function move(id, index) {
@@ -128,8 +159,9 @@ export function PhotoPdfDialog({ initialFiles = [], active = true, close, open }
         if (issue.name === 'AbortError') setNotice(t('已停止，照片和调整都保留着。', 'Stopped. Your photos and adjustments are retained.'));
         else {
           const failedPhoto = rows.find((row) => row.id === issue.photoId)?.file.name;
-          setError(issue.code === 'photo-ocr' ? t(`“${failedPhoto}”的文字识别失败。请重试，或取消勾选“让文字可搜索”后生成。`,
-            `Text recognition stopped on “${failedPhoto}”. Try again, or clear Make text searchable to create the PDF.`) : issue.message);
+          setError(issue.code === 'photo-ocr' ? t('“{failedphoto}”的文字识别失败。请重试，或取消勾选“让文字可搜索”后生成。',
+            'Text recognition stopped on “{failedphoto}”. Try again, or clear Make text searchable to create the PDF.',
+            { failedphoto: failedPhoto }) : issue.message);
           if (issue.photoId != null) setSelected(issue.photoId);
         }
       }
@@ -141,8 +173,10 @@ export function PhotoPdfDialog({ initialFiles = [], active = true, close, open }
   const progressLabel = !progress ? t('正在准备…', 'Preparing…') :
     progress.phase === 'preview' ? t('正在绘制生成的 PDF…', 'Rendering the created PDF…') :
     progress.phase === 'load' ? t('正在加载本地文字识别…', 'Loading local text recognition…') :
-    progress.phase === 'recognize' ? t(`正在识别第 ${progress.done + 1} / ${progress.total} 页的文字`, `Recognizing text on page ${progress.done + 1} / ${progress.total}`) :
-    progress.name ? t(`正在生成第 ${progress.done + 1} / ${progress.total} 页：${progress.name}`, `Preparing page ${progress.done + 1} / ${progress.total}: ${progress.name}`) :
+    progress.phase === 'recognize' ? t('正在识别第 {page} / {total} 页的文字', 'Recognizing text on page {page} / {total}', { page: progress.done + 1, total: progress.total }) :
+    progress.name ? t('正在生成第 {page} / {total} 页：{name}',
+      'Preparing page {page} / {total}: {name}',
+      { page: progress.done + 1, total: progress.total, name: progress.name }) :
     t('正在完成 PDF…', 'Finishing PDF…');
   return <>
     <Dialog title={t(...photoPdfTitle)} dismiss={close} active={active && !reviewing} wide className="photo-pdf-dialog"
@@ -151,13 +185,15 @@ export function PhotoPdfDialog({ initialFiles = [], active = true, close, open }
       onPaste={(event) => { if (!busy && event.clipboardData.files.length) { event.preventDefault(); add(event.clipboardData.files); } }}>
       <div className="photo-pdf-intake" onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); }}
         onDrop={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); event.stopPropagation(); add(event.dataTransfer.files); } }}>
-        <input ref={input} type="file" multiple accept={photoInputAccept} aria-label={t('添加照片', 'Add photos')} disabled={busy}
+        <input ref={input} type="file" multiple accept={photoPdfInputAccept} aria-label={t('添加照片', 'Add photos')} disabled={busy}
           onChange={(event) => { add(event.target.files); event.target.value = ''; }} />
         <Button icon={ImagePlus} disabled={busy} onClick={() => input.current.click()}>{t('添加照片', 'Add photos')}</Button>
         <span>{t('也可拖入或粘贴图片', 'Or drop or paste images')} · {number(rows.length)} / 100 · {sizeLabel(rows.reduce((sum, row) => sum + row.file.size, 0), locale)}</span>
       </div>
       {!rows.length ? <Empty icon={Images} title={t('把照片整理成一份文件', 'Bring your photos into one document')}>
-        <p>{t('支持 PNG、JPG、WebP、AVIF。每张最多 30 MiB，总计 256 MiB。', 'PNG, JPG, WebP and AVIF. Up to 30 MiB per photo and 256 MiB in total.')}</p>
+        <bdi>{formats}</bdi><br />
+        {t('单张图片不能超过 30 MiB。', 'Each photo must be below 30 MiB.')} {' '}
+        {t('每份最多 100 张照片，总计不超过 256 MiB。', 'Use up to 100 photos and 256 MiB per document.')}
       </Empty> : <div className="photo-pdf-workspace">
         <aside className="photo-pdf-list-pane" aria-label={t('照片顺序', 'Photo order')}><p className="muted">{t('拖动排序，或使用上移、下移按钮。', 'Drag to reorder, or use the up and down buttons.')}</p>
           <ol className="photo-pdf-list">{rows.map((row, index) => <PhotoRow key={row.id} row={row} index={index} total={rows.length} selected={!showResult && current?.id === row.id}
@@ -184,7 +220,7 @@ export function PhotoPdfDialog({ initialFiles = [], active = true, close, open }
         <Button disabled={busy} onClick={() => { setSelected(stale.values().next().value); setShowResult(false); }}>{t('查看待复查图片', 'Show photo needing review')}</Button></p>}
       {tooManyPages && <p role="alert" className="error-text">{t('一份照片 PDF 最多 300 页。请减少图片，或改用较高的纸张。', 'A photo PDF can have up to 300 pages. Use fewer photos or taller paper.')}</p>}
       {!busy && outdated && <p className="photo-pdf-notice" role="status">{t('设置或顺序已改变。更新 PDF 后才会包含这些调整；之前的 PDF 仍可下载。', 'Settings or order changed. Update the PDF to include them; the previous PDF is still downloadable.')}</p>}
-      {error && <p className="error-text photo-pdf-error" role="alert">{error}</p>}
+      {error && <p className="error-text photo-pdf-error" role="alert"><FailureMessage failure={error} /></p>}
       {notice && <p role="status" className="photo-pdf-notice">{notice}</p>}
       {busy && <div className="photo-pdf-progress">
         <RecognitionLoader ocrLoad={progress?.ocrLoad} value={finalizing ? undefined : (progress?.done ?? 0) + (progress?.fraction ?? 0)}
@@ -193,7 +229,7 @@ export function PhotoPdfDialog({ initialFiles = [], active = true, close, open }
       </div>}
       <div className="dialog-actions"><Button onClick={close}>{t('关闭', 'Close')}</Button>
         {rows.length > 0 && <span className="photo-pdf-count" aria-live="polite">
-          {pageCount === 1 ? t('预计 1 页', '1 planned page') : t(`预计 ${number(pageCount)} 页`, `${number(pageCount)} planned pages`)}
+          {pageCount === 1 ? t('预计 1 页', '1 planned page') : t('预计 {count} 页', '{count} planned pages', { count: pageCount })}
         </span>}
         {!busy && result && <><Button icon={ArrowDownToLine} onClick={download}>{outdated ? t('下载之前的 PDF', 'Download previous PDF') : t('下载 PDF', 'Download PDF')}</Button>
           <Button icon={FileText} onClick={() => open(new File([result.blob], result.name, { type: 'application/pdf' }))}>{outdated ? t('打开之前的 PDF', 'Open previous PDF') : t('打开 PDF', 'Open PDF')}</Button></>}

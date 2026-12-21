@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useMemo, useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -119,7 +120,7 @@ export function DiagnosticRepairDialog({ topic, project, select, repair, importD
               <Button key={name} onClick={() => setError(select(location) || '')}>{name}</Button>)}
           </div>}
         </>}
-      {error && <p className="error-text" role="alert">{error}</p>}
+      {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
       <div className="dialog-actions"><Button onClick={dismiss}>{t('关闭', 'Close')}</Button></div>
     </div>
   </Dialog>;

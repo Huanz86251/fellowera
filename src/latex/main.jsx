@@ -1,3 +1,5 @@
+import { watchPublicStarts } from '../app/public-activity.js';
+import { maintainTemporaryCopies } from '../shared/temporary-copies.js';
 import '../shared/browser-compat.js';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -29,6 +31,7 @@ import { latexWorkbenchHeading, publicLatexCopy } from './public-entry.js';
 import { applyLatexTheme, latexThemeKey, latexThemeOptions, readLatexTheme, saveLatexTheme } from './themePreference.js';
 
 const loadBackup = accountProjectsEnabled ? () => import('./accountBackup.js') : null;
+maintainTemporaryCopies(window);
 const root = document.getElementById('root');
 // Reuse the article for this route after React replaces the entry page.
 // Do not show it under a different language override.
@@ -39,6 +42,7 @@ const entryTitle = document.documentElement.lang === 'en' ? document.title
 const entry = new URL(location.href);
 const routeLanguage = publicLatexLocale(entry.pathname);
 const publicEntry = (!accountProjectsEnabled || publicAccountEnabled) && (root.hasAttribute('data-latex-public') || Boolean(routeLanguage));
+if (publicEntry) watchPublicStarts(root, routeLanguage || 'en');
 const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
 
 function subscribeSystemTheme(update) {

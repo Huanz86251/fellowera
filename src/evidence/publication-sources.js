@@ -60,7 +60,7 @@ export function describePublicationSource(source, t) {
   if (!source) return { label: t('证据待核对', 'Evidence needs review'),
     lines: [t('未附有定位的出处。', 'No located source is attached.')] };
   if (source.kind === 'pdf') {
-    const label = source.name + ' · ' + t('第 ' + source.page + ' 页', 'page ' + source.page);
+    const label = source.name + ' · ' + t('第 {page} 页', 'page {page}', { page: source.page });
     return { label, lines: [source.selectedBy === 'reviewer' ?
       t('审阅者选取的原文', 'Passage selected by the reviewer') : t('原文', 'Source passage'), source.quote, label, source.revision] };
   }

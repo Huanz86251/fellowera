@@ -1,3 +1,4 @@
+import { FailureMessage } from '../../shared/FailureMessage.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookmarkPlus, ChevronLeft, Eye, MapPin, ScanSearch, Square } from 'lucide-react';
 import { useLanguage } from '../../shared/locale.jsx';
@@ -22,9 +23,9 @@ const sourceText = {
   tag: ['文档结构', 'Document structure'],
   layout: ['页面标题', 'Page heading'],
 };
-const pageName = (page, t) => t('第 ' + number(page) + ' 页', 'Page ' + number(page));
+const pageName = (page, t) => t('第 {page} 页', 'Page {page}', { page: number(page) });
 const pageLabel = (page, label, t) => pageName(page, t) + (label && label !== String(page) ? ' · ' + label : '');
-const levelName = (level, t) => t('第 ' + level + ' 级', 'Level ' + level);
+const levelName = (level, t) => t('第 {level} 级', 'Level {level}', { level });
 const compareText = (value) => value.normalize('NFKC').toLocaleLowerCase();
 
 function HeadingRows({ rows, pages, active, saved, toggle, inspect, offset, setOffset, busy }) {
@@ -44,7 +45,7 @@ function HeadingRows({ rows, pages, active, saved, toggle, inspect, offset, setO
                 }</small>
             </span>
           </label>
-          <Button icon={Eye} aria-label={t('预览「' + entry.title + '」', 'Preview “' + entry.title + '”')}
+          <Button icon={Eye} aria-label={t('预览「{title}」', 'Preview “{title}”', { title: entry.title })}
             title={t('预览位置', 'Preview location')} disabled={busy} onClick={(event) => inspect(entry.id, event.currentTarget)} />
         </li>;
       })}
@@ -282,14 +283,14 @@ export function HeadingBookmarksDialog({ source, outline, retryOutline, revision
     {scanning && <div className="heading-progress">
       <Loader value={scanning.done} max={scanning.total} phase={Boolean(scanning.preparing)}
         progressLabel={printed ? t('目录读取进度', 'Contents review progress') : t('标题查找进度', 'Heading search progress')}>
-        {scanning.preparing ? t('正在定位目标页 ' + number(scanning.current), 'Locating the destination on page ' + number(scanning.current)) :
-        printed ? t('正在读取第 ' + number(scanning.current) + ' 页', 'Reading contents on page ' + number(scanning.current)) :
-          t('正在查找第 ' + number(scanning.current) + ' 页', 'Finding headings on page ' + number(scanning.current))}</Loader>
+        {scanning.preparing ? t('正在定位目标页 {page}', 'Locating the destination on page {page}', { page: number(scanning.current) }) :
+        printed ? t('正在读取第 {page} 页', 'Reading contents on page {page}', { page: number(scanning.current) }) :
+          t('正在查找第 {page} 页', 'Finding headings on page {page}', { page: number(scanning.current) })}</Loader>
     </div>}
     {!scanning && result && (result.failed > 0 || result.limited) && <p role="status" className="muted">{t(
       '部分页面或建议达到读取上限。请尝试较短的页码范围。', 'Some pages or suggestions could not be read completely. Try a shorter page range.')}</p>}
     {!scanning && result?.empty > 0 && <div className="heading-scan-note">
-      <span>{t(number(result.empty) + ' 页没有可选文字。', number(result.empty) + ' pages have no selectable text.')}</span>
+      <span>{t('{count} 页没有可选文字。', '{count} pages have no selectable text.', { count: result.empty })}</span>
       {searchable && <Button onClick={searchable}>{t('让 PDF 可搜索', 'Make PDF searchable')}</Button>}
     </div>}
     {!scanning && result && !rows.length && <div className="heading-scan-note" role="status">
@@ -316,11 +317,11 @@ export function HeadingBookmarksDialog({ source, outline, retryOutline, revision
           <label className="field">{t('显示层级', 'Show levels')}
             <select value={depth} disabled={busy} onChange={(event) => { setDepth(Number(event.target.value)); setOffset(0); }}>
               {levels.map((level) => <option key={level} value={level}>{level === headingLevelLimit ? t('全部层级', 'All levels') :
-                level === 1 ? t('仅第 1 级', 'Level 1 only') : t('第 1–' + level + ' 级', 'Levels 1–' + level)}</option>)}
+                level === 1 ? t('仅第 1 级', 'Level 1 only') : t('第 1–{level} 级', 'Levels 1–{level}', { level })}</option>)}
             </select></label>
         </div>
         <div className="heading-select-actions">
-          <span role="status">{t(number(matched.length) + ' 项匹配', number(matched.length) + ' matches')}</span>
+          <span role="status">{t('{count} 项匹配', '{count} matches', { count: matched.length })}</span>
           <Button disabled={busy || !matched.some((entry) => entry.page && !entry.checked && !saved(entry))}
             onClick={() => toggle(matched.filter((entry) => entry.page), true)}>{t('勾选匹配项', 'Select matches')}</Button>
           <Button disabled={busy || !matched.some((entry) => entry.checked && !saved(entry))}
@@ -348,7 +349,7 @@ export function HeadingBookmarksDialog({ source, outline, retryOutline, revision
       </section>}
     </div>}
     {notice && <p className="muted" role="status">{notice}</p>}
-    {error && <p className="error-text" role="alert">{error}</p>}
+    {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
     <div className="dialog-actions heading-footer" data-view={view}>
       <Button onClick={close} disabled={applying}>{t('关闭', 'Close')}</Button>
       <Button className="heading-back" icon={ChevronLeft} disabled={applying} onClick={back}>
@@ -356,7 +357,7 @@ export function HeadingBookmarksDialog({ source, outline, retryOutline, revision
       {scanning && <Button icon={Square} onClick={() => task.current?.abort()}>{scanning.preparing ?
         t('停止准备', 'Stop preparation') : t('停止查找', 'Stop search')}</Button>}
       {rows.length > 0 && <Button icon={BookmarkPlus} variant="primary" disabled={busy || !canApply} onClick={commit}>
-        {t('添加 ' + number(selected.length) + ' 个书签', 'Add ' + number(selected.length) + (selected.length === 1 ? ' bookmark' : ' bookmarks'))}</Button>}
+        {t('添加 {count} 个书签', 'Add {count} bookmarks', { count: selected.length }, 'Add {count} bookmark')}</Button>}
     </div>
   </Dialog>;
 }

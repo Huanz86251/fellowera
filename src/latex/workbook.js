@@ -1,5 +1,5 @@
 import { readRange } from '../spreadsheet/cells.js';
-import { createWorkerClient } from '../data/client.js';
+import { createWorksheetWorkerClient } from '../spreadsheet/locale-client.js';
 import { tableColumnLimit, tableRowLimit } from './authoring.js';
 
 const readerStopped = 'The workbook reader stopped.';
@@ -8,7 +8,7 @@ export async function openTable(file, signal, onProgress) {
   if (file.size > 24 * 1024 * 1024) throw new Error('Spreadsheet imports can be up to 24 MiB.');
   signal?.throwIfAborted();
   const worker = new Worker(new URL('./workbook.worker.js', import.meta.url), { type: 'module' });
-  const client = createWorkerClient(worker, readerStopped);
+  const client = createWorksheetWorkerClient(worker, readerStopped);
   function close() {
     signal?.removeEventListener('abort', close);
     client.close();

@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLanguage } from '../shared/locale.jsx';
 import { watchWorkspaceAccountChanges } from '../app/workspaceAccount.js';
@@ -98,7 +99,7 @@ function MergeDialog({ summary, current, handedOff, dismiss, compare, selectSour
         </li>)}
       </ul>
     </section>}
-    {failure && <p role="alert">{failure}</p>}
+    {failure && <p role="alert"><FailureMessage failure={failure} /></p>}
     <ol className="latex-merge-rows">
       {summary.rows.slice(0, limit).map((row, index) => <li className={'merge-' + row.side} key={index}>
         <div><strong>{labels[row.side]}</strong> <bdi>{row.path}</bdi>{' '}

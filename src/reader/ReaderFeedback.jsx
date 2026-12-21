@@ -7,6 +7,11 @@ import { sizeLabel } from '../shared/ui.jsx';
 import { StructuredDiagnostic } from './StructuredDiagnostic.jsx';
 import { recordLabel } from './value.jsx';
 
+function depthMessage(t) {
+  return t('这份 JSON 的嵌套超过了 {count} 层的处理上限。请单独打开较小的分支。',
+    'This JSON exceeds the nesting limit of {count} levels. Open a smaller branch separately.', { count: limits.jsonDepth });
+}
+
 function issueMessage(issue, t, formatNumber, locale, details) {
   switch (issue) {
     case 'path-pointer': return t('在 JSON Pointer 中，用 ~0 表示 ~，用 ~1 表示 /。', 'Use ~0 for ~ and ~1 for / in a JSON Pointer.');
@@ -39,6 +44,7 @@ function issueMessage(issue, t, formatNumber, locale, details) {
       'A converted JSONL record can contain up to {size}, including its line ending.',
       { size: sizeLabel(limits.lineBytes, locale, { exact: true }) });
     case 'record-index-limit': return t('文件最多可包含 {count} 条记录。', 'The file can contain up to {count} records.', { count: formatNumber(limits.lineCount) });
+    case 'json-depth': return depthMessage(t);
     case 'json-intake-size': return t('单个 JSON 文件最大为 {size}。逐行记录请用 JSONL 打开。', 'A JSON file can be up to {size}. Open line-delimited records as JSONL.',
       { size: sizeLabel(limits.jsonBytes, locale, { exact: true }) });
     case 'structured-detect': return t('无法识别格式。请明确选择 JSON 或 JSONL。', 'The format could not be detected. Choose JSON or JSONL explicitly.');
@@ -140,6 +146,7 @@ export function recordMessage(issue, t) {
     case 'record-encoding': return t('这行含有无效的 UTF-8 字节。', 'This line contains invalid UTF-8 bytes.');
     case 'record-blank': return t('这行为空，或只包含空白字符。', 'This line is empty or contains only whitespace.');
     case 'record-bom': return t('UTF-8 字节顺序标记只能出现在文件开头。', 'The UTF-8 byte-order mark is only allowed at the start of the file.');
+    case 'json-depth': return depthMessage(t);
     case 'record-size': return t('这行超出了 8 MiB 的解析上限。', 'This line exceeds the 8 MiB parsing limit.');
     default: return t('这行不是有效的 JSON。', 'This line is not valid JSON.');
   }

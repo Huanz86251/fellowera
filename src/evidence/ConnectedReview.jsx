@@ -1,6 +1,9 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ChevronDown, Download, Link2, LocateFixed } from 'lucide-react';
-import { connectWorkspaceReview, reviewConnectionIssue } from '../app/assistant-connection.js';
+import { webLocale } from '../app/web-locales.js';
+import relayNetwork from './relay-network.json';
+import { connectWorkspaceReview, localReviewPermission, reviewConnectionIssue } from '../app/assistant-connection.js';
 import { copyText, downloadBlob } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Loader, number, Pagination, useFocusRequest } from '../shared/ui.jsx';
@@ -24,8 +27,31 @@ function reviewErrorText(error, t) {
   switch (error?.code) {
     case reviewConnectionIssue.address: return t('请填写本机评审服务在终端中显示的地址。', error.message);
     case reviewConnectionIssue.receipt: return t('本机服务未确认结果。请重新授权并连接。', error.message);
-    default: return typeof error === 'string' ? error : error?.message;
+    default: return error && <FailureMessage failure={error} />;
   }
+}
+
+function RelayPermission({ failed }) {
+  const { locale } = useLanguage();
+  const copy = relayNetwork[webLocale(locale).id] ?? relayNetwork.en;
+  const [state, setState] = useState();
+  useEffect(() => {
+    let active = true;
+    let permission;
+    const update = () => setState(permission.state);
+    localReviewPermission().then(status => {
+      if (!active || !status) return;
+      permission = status;
+      update();
+      permission.addEventListener?.('change', update);
+    });
+    return () => {
+      active = false;
+      permission?.removeEventListener?.('change', update);
+    };
+  }, []);
+  if (failed || state === 'granted') return null;
+  return <p className="muted">{state === 'denied' ? copy.retry : copy.prompt}</p>;
 }
 
 function selectedContent(record, kind, recognition) {
@@ -102,7 +128,7 @@ function FindingSources({ finding, snapshots, pdfProofs, openWorksheet, openCalc
             assetBase={excerpt.assetBase} recordedRecognition={evidence.method === 'ocr' ? evidence : undefined} /> :
           evidence.text && <blockquote>{evidence.text}</blockquote>}
         {evidence.tex && <p><code>{evidence.tex.path}:{evidence.tex.line}</code><code className="evidence-tex-source">{evidence.tex.text}</code></p>}
-        {evidence.message && <p>{statusText('read-failed', t)} · {evidence.message}</p>}
+        {evidence.message && <p>{statusText('read-failed', t)} · <FailureMessage failure={evidence.message} /></p>}
         {evidence.dimensions && <WorksheetDimensions dimensions={evidence.dimensions} />}
         {kind === 'calculation' && evidence.row && <CalculationDetails row={evidence.row} sheets={sheets.filter(Boolean)} open={openWorksheet} />}
         {sheets.length > 0 && sheets.every(Boolean) && <Button onClick={() => openCalculation({
@@ -129,7 +155,7 @@ function FindingCard({ finding, selected, unplaced, select, children }) {
   const target = finding.target;
   const place = target.kind === 'workbook' ? target.sheet.name + '!' + target.range :
     target.kind === 'structured' ? target.pointer || t('根值', 'Root value') :
-      target.objectId ?? (Number.isInteger(target.page) ? t('第 ' + target.page + ' 页', 'Page ' + target.page) : '');
+      target.objectId ?? (Number.isInteger(target.page) ? t('第 {page} 页', 'Page {page}', { page: target.page }) : '');
   const ambiguous = finding.anchor?.status === 'needs-relocation';
   const status = finding.status === 'insufficient' && !finding.evidence.length ? t('未找到', 'No evidence found') :
     statusText(finding.status, t);
@@ -186,8 +212,8 @@ function ReviewDisclosures({ entries }) {
         const pages = inspected?.length === 1 ? inspected[0].page :
           inspected?.length > 1 ? inspected[0].page + '–' + inspected.at(-1).page : null;
         const place = target?.sheet?.name && target.range ? target.sheet.name + '!' + target.range :
-          Number.isInteger(target?.page) ? t('第 ' + target.page + ' 页', 'Page ' + target.page) :
-          pages ? t('第 ' + pages + ' 页', (inspected.length === 1 ? 'Page ' : 'Pages ') + pages) : '';
+          Number.isInteger(target?.page) ? t('第 {page} 页', 'Page {page}', { page: target.page }) :
+          pages ? t('第 {pages} 页', 'Pages {pages}', { pages }, 'Page {pages}', inspected.length) : '';
         const open = selected === key;
         return <details key={key} open={open} onToggle={(event) => {
           if (event.target !== event.currentTarget) return;
@@ -217,7 +243,7 @@ function ReviewDisclosures({ entries }) {
 
 export function ConnectedReview({ request, record, target, recognition, signal, openWorksheet, openCalculation, batchRequested,
   onConnected, onLinkChange, onQuestion, onAnotherQuestion, includePdfNote, includeScan, pdfNotes, draft }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [expanded, setExpanded] = useState(batchRequested || record.requestAssistant);
   const [endpoint, setEndpoint] = useState('');
   const [code, setCode] = useState('');
@@ -677,13 +703,15 @@ export function ConnectedReview({ request, record, target, recognition, signal, 
 
   const feedback = notice === 'stopped' ? t('操作已停止。', 'Stopped.') : notice === 'revoked' ?
     t('已断开并撤销授权。', 'Disconnected and access revoked.') : '';
-  const errorText = reviewErrorText(error, t);
+  const unreachable = error?.code === reviewConnectionIssue.unreachable;
+  const errorText = unreachable ? (relayNetwork[webLocale(locale).id] ?? relayNetwork.en).retry : reviewErrorText(error, t);
   return <section className="evidence-assistant" aria-label={t('本机助手', 'Local assistant')}>
     <Button ref={catalogButton} className="evidence-catalog-button" onClick={openCatalog}>{t('工具与授权', 'Tools and access')}</Button>
     {catalog && <WorkspaceActionsDialog list={catalog} signal={signal} dismiss={() => { setCatalog(null); focusCatalog(); }} />}
     {!expanded ? <Button icon={Link2} onClick={() => setExpanded(true)}>{t('连接本机助手', 'Connect a local assistant')}</Button> : <>
       <p role="status" className={feedback ? 'muted' : 'sr-only'}>{feedback}</p>
       {!session ? <form className="evidence-change-form" onSubmit={connect}>
+        <RelayPermission failed={unreachable} />
         <label>{t('本机服务地址', 'Local relay address')}
           <input ref={relayAddress} type="url" required value={endpoint} placeholder="http://127.0.0.1:4300" disabled={Boolean(pending)}
             onChange={(event) => setEndpoint(event.target.value)} /></label>
@@ -762,8 +790,8 @@ export function ConnectedReview({ request, record, target, recognition, signal, 
         <div className="evidence-answers-heading">
           <h3 tabIndex="-1" ref={findingsHeading}>{t('助手发现', 'Assistant findings')}</h3>
           <span aria-live="polite">{issuesOnly ?
-            t('显示 ' + visibleFindings.length + ' / ' + findings.length + ' 项', 'Showing ' + visibleFindings.length + ' of ' + findings.length) :
-            t(findings.length + ' 项', findings.length === 1 ? '1 finding' : findings.length + ' findings')}</span>
+            t('显示 {count} / {total} 项', 'Showing {count} of {total}', { count: visibleFindings.length, total: findings.length }) :
+            t('{count} 项', '{count} findings', { count: findings.length }, '{count} finding')}</span>
         </div>
         {findings.some(concerns) && <label className="evidence-check"><input type="checkbox" checked={issuesOnly}
           onChange={(event) => setIssuesOnly(event.target.checked)} />{t('只看待核对的发现', 'Only show findings to review')}</label>}
@@ -804,18 +832,17 @@ function PageCoverage({ grant, reads, wholeDocument, active, prepareNext }) {
   const nextFrom = to + 1;
   const nextTo = Math.min(total, to + assistantPageLimit);
   return <section className="evidence-coverage" aria-label={t('助手读取进度', 'Assistant page coverage')}>
-    <p role="status">{t('已读取 ' + scoped.length + ' / ' + granted + ' 个授权页面', 'Read ' + scoped.length + ' of ' + granted + ' granted pages')}</p>
+    <p role="status">{t('已读取 {count} / {total} 个授权页面', 'Read {count} of {total} granted pages', { count: scoped.length, total: granted })}</p>
     <progress value={scoped.length} max={granted} aria-label={t('助手读取进度', 'Assistant page coverage')} />
-    {granted !== total && <small>{active ? t('本次授权第 ' + from + '–' + to + ' 页', 'Granted pages ' + from + '–' + to) :
-      t('上次授权第 ' + from + '–' + to + ' 页', 'Previous grant covered pages ' + from + '–' + to)}</small>}
-    {wholeDocument && granted !== total && <p>{t('文档累计读取 ' + coverage.length + ' / ' + total + ' 页',
-      'Document coverage ' + coverage.length + ' of ' + total + ' pages')}</p>}
+    {granted !== total && <small>{active ? t('本次授权第 {first}–{last} 页', 'Granted pages {first}–{last}', { first: from, last: to }) :
+      t('上次授权第 {first}–{last} 页', 'Previous grant covered pages {first}–{last}', { first: from, last: to })}</small>}
+    {wholeDocument && granted !== total && <p>{t('文档累计读取 {count} / {total} 页', 'Document coverage {count} of {total} pages', { count: coverage.length, total })}</p>}
     {issues.length > 0 && <details className="evidence-change">
-      <summary>{t(issues.length + ' 个页面待核对', issues.length === 1 ? '1 page needs review' : issues.length + ' pages need review')}</summary>
-      <ul>{issues.map(({ page, value }) => <li key={page}>{t('第 ' + page + ' 页', 'Page ' + page)} · {statusText(value, t)}</li>)}</ul>
+      <summary>{t('{count} 个页面待核对', '{count} pages need review', { count: issues.length }, '{count} page needs review')}</summary>
+      <ul>{issues.map(({ page, value }) => <li key={page}>{t('第 {page} 页', 'Page {page}', { page })} · {statusText(value, t)}</li>)}</ul>
     </details>}
     {prepareNext && scoped.length === granted && nextFrom <= nextTo && <Button
-      onClick={() => prepareNext(nextFrom, nextTo)}>{t('准备第 ' + nextFrom + '–' + nextTo + ' 页的授权', 'Prepare pages ' + nextFrom + '–' + nextTo)}</Button>}
+      onClick={() => prepareNext(nextFrom, nextTo)}>{t('准备第 {first}–{last} 页的授权', 'Prepare pages {first}–{last}', { first: nextFrom, last: nextTo })}</Button>}
   </section>;
 }
 
@@ -850,10 +877,10 @@ function ProposalCard({ proposal, state, busy, open }) {
     </> : bibliographyEntries?.length > 1 ? <details className="evidence-bibliography-proposal" onToggle={({ currentTarget }) => {
       if (currentTarget.open) currentTarget.querySelector('li')?.scrollIntoView({ block: 'nearest' });
     }}>
-      <summary>{t(number(bibliographyEntries.length) + ' 条书目条目', number(bibliographyEntries.length) + ' bibliography entries')}</summary>
+      <summary>{t('{count} 条书目条目', '{count} bibliography entries', { count: bibliographyEntries.length })}</summary>
       <ul className="evidence-bibliography-entries">{bibliographyEntries.map(({ path, key, line }) =>
         <li key={JSON.stringify([path, key])}><strong>{key}</strong>
-          <small>{path} · {t('第 ' + number(line) + ' 行', 'line ' + number(line))}</small></li>)}</ul>
+          <small>{path} · {t('第 {line} 行', 'line {line}', { line: number(line) })}</small></li>)}</ul>
     </details> : <p>{before} → {after}</p>}
     {pending && state === 'recheck' && <p className="muted">
       {t('当前稿已有改动。请重新试编译后确认。', 'The source has changed. Review the current draft and trial-compile before confirming.')}</p>}

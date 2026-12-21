@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, Eye, FileArchive, FileSpreadsheet, MapPin, Paperclip, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { cleanFilename, saveCopy } from '../shared/io.js';
@@ -316,8 +317,7 @@ function AttachmentList({ doc, pages, revision, signal, filename, currentPage, l
     {mode === 'details' && row && <AttachmentEditDetails row={row} rows={inventory} busy={Boolean(job)} goBack={() => browse(true)}
       save={(changes) => applyEdit((fail) => updateDetails(row, changes, fail), t('已保存附件详情。', 'Attachment details saved.'))} />}
     {mode === 'remove' && <section className="attachment-form">
-      <h3>{t('移除 ' + removable.length + ' 个附件条目？',
-        removable.length === 1 ? 'Remove 1 attachment entry?' : 'Remove ' + removable.length + ' attachment entries?')}</h3>
+      <h3>{t('移除 {count} 个附件条目？', 'Remove {count} attachment entries?', { count: removable.length }, 'Remove {count} attachment entry?')}</h3>
       <ul className="attachment-remove-list">{removable.map((item) => <li key={item.key}><bdi>{displayName(item.name)}</bdi></li>)}</ul>
       <p>{t('通过 PDF 其他位置关联的文件，仍可在相应位置找到。', 'Files linked elsewhere in this PDF stay available at those locations.')}</p>
       {removable.length !== selected.length && <p>{t('其余选中文件受权限或关联关系保护，将保留。', 'The other selected files have restrictions or associations that keep them in the PDF.')}</p>}
@@ -332,7 +332,7 @@ function AttachmentList({ doc, pages, revision, signal, filename, currentPage, l
             })}>{t('确认移除', 'Remove entries')}</Button>
       </div>
     </section>}
-    {issue && (!issue.reason ? <p className="attachment-notice" role="alert">{issue}</p> : <>
+    {issue && (!issue.reason ? <p className="attachment-notice" role="alert"><FailureMessage failure={issue} /></p> : <>
       <p className="attachment-notice" role="alert">{t(...issue.reason)}</p>
       <DiagnosticDetails label={t('技术详情', 'Technical details')} message={issue.detail} />
     </>)}
@@ -435,7 +435,7 @@ function AttachmentAdd({ pages, currentPage, rows, signal, canEditDocument, canE
             t('点击预览，选择放置位置。使用键盘时，按 Enter 放在页面中央。', 'Select a spot on the preview. With the keyboard, press Enter to use the page center.')}</p>
         </div>}
     </>}
-    {error && <p role="alert">{error}</p>}
+    {error && <p role="alert"><FailureMessage failure={error} /></p>}
     <div className="attachments-toolbar">
       <Button icon={ArrowLeft} disabled={busy} onClick={() => goBack()}>{t('返回', 'Back')}</Button>
       <Button icon={pinned ? MapPin : Paperclip} variant="primary" disabled={busy || !files.length || pinned && (!rect || !page || files.length !== 1)}

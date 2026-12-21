@@ -3,10 +3,11 @@ import { flattenPdfLayers, verifyLayerCleanup } from './layer-cleanup.js';
 import { optionalLayerNames } from './layer-state.js';
 import { detachPdfObjects, prunePdfObjects, removePageAnnotations, walkPdfObjects } from './pdf-object-graph.js';
 import { embeddedFileStreams, isEmbeddedFile, removeAlternateXfa, removePdfAttachments } from './privacy-structure.js';
+import { inspectDocumentText, removeDocumentText } from './privacy-text.js';
 import { loadRewritablePdf, saveRewritablePdf } from './rewritable-pdf.js';
 
 const name = PDFName.of;
-const categoryKeys = ['properties', 'attachments', 'actions', 'notes', 'hiddenAnnotations', 'applicationData', 'thumbnails', 'xfa', 'tags', 'layers'];
+const categoryKeys = ['properties', 'attachments', 'actions', 'notes', 'hiddenAnnotations', 'applicationData', 'thumbnails', 'xfa', 'tags', 'layers', 'bookmarks', 'links', 'forms'];
 const metadataName = name('Metadata');
 const pieceInfoName = name('PieceInfo');
 const reviewMarkup = new Set(['Highlight', 'Underline', 'StrikeOut', 'Squiggly'].map(name));
@@ -177,7 +178,11 @@ function collectPrivacy(pdf) {
   const tags = collectTagDescriptions(pdf);
   for (const [, , value] of tags) add('tags', value);
   for (const label of optionalLayerNames(pdf)) add('layers', label.slice(0, 180));
-  return { rows, metadata, metadataSlots, applicationData, hiddenAnnotations, thumbnails, actionSlots, activeActions, markup, tags };
+  const documentText = inspectDocumentText(pdf);
+  for (const { category, sample } of documentText.items) {
+    add(category, sample?.replace(/[\p{Cc}\p{Bidi_Control}]/gu, ' ').trim().slice(0, 180));
+  }
+  return { rows, documentText, metadata, metadataSlots, applicationData, hiddenAnnotations, thumbnails, actionSlots, activeActions, markup, tags };
 }
 
 export function pdfFileIndicators(pdf) {
@@ -211,12 +216,13 @@ function stripReviewNotes(pdf, inventory) {
   }
 }
 
-export async function verifyPdfPrivacyCopy(bytes, pageCount, selected) {
+export async function verifyPdfPrivacyCopy(bytes, pageCount, selected, inspectCopy) {
   const reopened = await loadRewritablePdf(bytes);
   if (reopened.status !== 'ready' || reopened.pdf.getPageCount() !== pageCount) {
     throw new Error('The rewritten copy could not be verified.');
   }
   if (selected.has('layers')) verifyLayerCleanup(reopened.pdf);
+  inspectCopy?.(reopened.pdf);
   const after = inspectPrivacy(reopened.pdf);
   if ([...selected].some((category) => after[category].count)) {
     throw new Error('The rewritten copy still contains a selected type of hidden information.');
@@ -246,6 +252,7 @@ export async function cleanPdfPrivacy(bytes, requested) {
   if (selected.has('thumbnails')) for (const page of before.thumbnails) page.delete(name('Thumb'));
   if (selected.has('xfa')) removeAlternateXfa(pdf);
   if (selected.has('tags')) for (const [dictionary, key] of before.tags) dictionary.delete(key);
+  removeDocumentText(pdf, before.documentText, selected);
   if (selected.has('layers')) flattenPdfLayers(pdf);
   prunePdfObjects(pdf.context);
   const output = await saveRewritablePdf(pdf);

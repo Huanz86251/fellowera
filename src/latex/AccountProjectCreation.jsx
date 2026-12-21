@@ -1,3 +1,4 @@
+import { projectAccessCopy } from '../app/projectAccessCopy.js';
 import { useEffect, useRef, useState } from 'react';
 import { Cloud } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -6,11 +7,13 @@ import { createCloudProject, openCloudProjectCreation, validCloudProjectTitle } 
 import { accountQuotaMessage, accountQuotaRefusal } from './accountStorageQuota.js';
 import { newId } from './project.js';
 
-function creationProblem(error, t) {
+function creationProblem(error, t, locale) {
   const quotaMessage = accountQuotaMessage(accountQuotaRefusal(error.status, error.code), t);
   if (quotaMessage) return quotaMessage;
   switch (error.code) {
     case 'project-create-input': return t('请输入有效的项目名称。', 'Enter a valid project name.');
+    case 'project-creation-service-limit': return projectAccessCopy(locale).service;
+    case 'project-creation-owner-limit': return projectAccessCopy(locale).account;
     case 'project-creation-limit': return t('云端项目已达到创建限额。', 'The cloud project limit has been reached.');
     case 'daily-limit': return t('已达到今天的云端保存限额。', 'The daily cloud save limit has been reached.');
     case 'service-daily-limit': return t('今天的共享云端保存限额已用完。', 'The shared daily cloud save limit has been reached.');
@@ -25,12 +28,12 @@ function creationProblem(error, t) {
 }
 
 function definitiveRejection(error) {
-  return accountQuotaRefusal(error.status, error.code) !== null || ['project-create-input', 'project-creation-limit', 'project-conflict', 'operation-conflict',
+  return accountQuotaRefusal(error.status, error.code) !== null || ['project-create-input', 'project-creation-limit', 'project-creation-service-limit', 'project-creation-owner-limit', 'project-conflict', 'operation-conflict',
     'daily-limit', 'service-daily-limit', 'storage-limit', 'service-storage-limit'].includes(error.code);
 }
 
 export function AccountProjectCreation({ checkpointOwner, dismiss, onCreated }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [title, setTitle] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -100,7 +103,7 @@ export function AccountProjectCreation({ checkpointOwner, dismiss, onCreated }) 
       </label>
       {loading && <Loader>{t('正在核对上次创建请求…', 'Checking your last creation request…')}</Loader>}
       {busy && <Loader>{t('正在创建云端项目…', 'Creating cloud project…')}</Loader>}
-      {failure && <p className="error-text" role="alert">{creationProblem(failure, t)}</p>}
+      {failure && <p className="error-text" role="alert">{creationProblem(failure, t, locale)}</p>}
       {pending && !busy && !failure && <p role="status">
         {t('上次创建尚未确认。可以重试核对结果。', 'The last creation is unconfirmed. Retry to check the result.')}
       </p>}

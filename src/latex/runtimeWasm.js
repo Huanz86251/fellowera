@@ -108,10 +108,12 @@ async function storeRuntime(cache, url, body, signal) {
     // Commit a standalone response constructed from the validated download.
     return cache.put(url, new Response(bytes, { headers: { 'Content-Type': 'application/wasm' } }));
   });
-  try { await Promise.race([stored, interrupted]); }
+  let committed = false;
+  try { await Promise.race([stored, interrupted]); committed = true; }
   catch { /* The compiled engine remains usable when optional cache storage fails. */ }
   finally { signal.removeEventListener('abort', stop); }
   signal.throwIfAborted();
+  return committed;
 }
 
 async function compileBytes(response, signal, save) {
@@ -242,14 +244,33 @@ async function readPinnedCache(cache, key, signal) {
   return null;
 }
 
+async function retirePairedAliases(paired, url, signal) {
+  // Retain other releases and nonstandard paths. A failed v3 write must
+  // never discard the only working offline engine.
+  const storage = globalThis.caches;
+  try {
+    if (storage?.has && !await storage.has(legacyWasmCache)) return;
+    const legacy = await openRuntimeCache(legacyWasmCache, signal);
+    if (!legacy) return;
+    await Promise.all([url, paired.sibling].map(alias => legacy.delete(alias)));
+    if (legacy.keys && !(await legacy.keys()).length) await storage.delete(legacyWasmCache);
+  } catch { signal.throwIfAborted(); }
+}
+
 async function loadPairedCache(paired, url, signal) {
   const shared = await openRuntimeCache(sharedWasmCache, signal);
   const downloaded = await readPinnedCache(shared, paired.key, signal);
-  if (downloaded) return { module: downloaded.module };
+  if (downloaded) {
+    await retirePairedAliases(paired, url, signal);
+    return { module: downloaded.module };
+  }
 
-  const legacy = await openRuntimeCache(legacyWasmCache, signal);
+  const legacy = shared && globalThis.caches?.has && !await globalThis.caches.has(legacyWasmCache).catch(() => true) ? null :
+    await openRuntimeCache(legacyWasmCache, signal);
   const previous = await readPinnedCache(legacy, url, signal) ?? await readPinnedCache(legacy, paired.sibling, signal);
-  if (previous && shared) await storeRuntime(shared, paired.key, previous.bytes, signal);
+  if (previous && shared && await storeRuntime(shared, paired.key, previous.bytes, signal)) {
+    await retirePairedAliases(paired, url, signal);
+  }
   return { module: previous?.module, cache: shared ?? legacy, key: shared ? paired.key : url };
 }
 

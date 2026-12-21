@@ -46,9 +46,9 @@ test('imports a Mermaid class file and pasted states as editable native objects'
 
   await button(page, 'Build from text').click();
   const input = dialog.getByRole('textbox');
-  await input.fill('~~~mermaid\ngantt\n Invalid ("|\n~~~');
+  await input.fill('~~~mermaid\npie\n Invalid ("|\n~~~');
   await button(dialog, 'Review and preview').click();
-  await expect(dialog.getByRole('alert')).toHaveText(/Line 2 · .*Mermaid gantt diagrams/);
+  await expect(dialog.getByRole('alert')).toHaveText(/Line 2 · .*Mermaid pie diagrams/);
   await expect(input).toBeFocused();
   await input.fill('stateDiagram-v2\n[*] --> Queued\nQueued --> Checked : verify\nChecked --> [*]');
   await button(dialog, 'Review and preview').click();
@@ -110,4 +110,27 @@ test('opens and saves a visible D2 page under deeply nested folders', async ({ p
   expect(drawing.pages.map(({ objects }) => objects.map(({ label }) => label).filter(Boolean)))
     .toEqual([['Survey overview'], ['Final handoff checklist']]);
   expect(drawing.activePageId).toBe(drawing.pages[1].id);
+});
+
+test('imports a named Mermaid mind map, then inserts an editable schedule without renaming the project', async ({page}) => {
+  await page.goto('./?lang=en');
+  await page.getByLabel('Choose a local file').setInputFiles({
+    name: 'Study.v2.mmd', mimeType: 'text/plain', buffer: Buffer.from('mindmap\n  root((Field study))\n    Goals\n    Timeline'),
+  });
+  const dialog = page.getByRole('dialog', { name: 'Build from text' });
+  await expect(dialog.getByText('Study.v2.mmd')).toBeVisible();
+  await button(dialog, 'Review and preview').click();
+  await expect(dialog.getByRole('img', { name: 'Generated mind map' })).toBeVisible();
+  await button(dialog, 'Insert mind map').click();
+  const title = page.locator('.diagram-title-name h1');
+  await expect(title).toHaveText('Study.v2');
+  await button(page, 'Build from text').click();
+  await dialog.getByRole('textbox').fill('gantt\nsection Writing\nDraft : a, 2026-01-02, 2d\nPublish : after a, 1d');
+  await button(dialog, 'Review and preview').click();
+  await expect(dialog.getByText(/Tasks import as an editable table/)).toBeVisible();
+  await button(dialog, 'Insert drawing').click();
+  await expect(title).toHaveText('Study.v2');
+  const objects = await editableObjects(page);
+  expect(objects.some(item => item.label === 'Goals' && item.topic)).toBe(true);
+  expect(objects.some(item => item.label === 'after a, 1d')).toBe(true);
 });

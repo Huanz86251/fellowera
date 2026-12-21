@@ -361,3 +361,13 @@ export async function acceptRecipientInvitation(invitationId, checkpointOwner, s
     { checkpointOwner, signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]) });
   return { projectId, role, status };
 }
+
+export async function declineRecipientInvitations(invitationIds, checkpointOwner, signal) {
+  if (!Array.isArray(invitationIds) || !invitationIds.length || invitationIds.length > 30 ||
+      invitationIds.some(id => typeof id !== 'string' || !recipientInvitationId.test(id))) throw invitationProblem('invite-input');
+  const result = await inviteRequest('/api/latex/invitations/accept', {
+    method: 'POST', body: { action: 'decline', invitationIds }, checkpointOwner,
+    signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
+  });
+  if (result?.status !== 'declined') throw invitationProblem('invalid-invitation-response');
+}

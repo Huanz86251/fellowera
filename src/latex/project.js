@@ -1,6 +1,6 @@
 import * as Y from 'yjs';
 import { localLanguageFont } from './languageFonts.js';
-import { projectPath } from './projectPaths.js';
+import { projectPath, storedProjectPath } from './projectPaths.js';
 import { fileMapType, projectFilePath, projectFiles } from './projectFiles.js';
 export { projectFilePath };
 import { literalSource, sourceCommands, sourceLineRange, sourceSpanForLines, texGroup, topLevelCommands } from './sourceSyntax.js';
@@ -87,14 +87,17 @@ export function requireRecoveryFontArchiveCapacity(project) {
   }
 }
 
-export function validateFiles(files, folders = [], bundledFontPaths = null) {
+export function validateFiles(files, folders = [], bundledFontPaths = null, retained = null) {
+  // The file tree can fix one old name at a time. Recheck every new path
+  // strictly, and keep the same byte and collision checks for the entire tree.
+  const check = name => retained?.has(name) ? storedProjectPath(name) : projectPath(name);
   const paths = Object.keys(files);
   const ownedPaths = bundledFontPaths ? paths.filter(path => !bundledFontPaths.has(path)) : paths;
   if (ownedPaths.length > projectFileLimit) throw new Error('The project has too many files (maximum 384).');
   let size = 0;
   const names = new Set();
   for (const path of paths) {
-    projectPath(path);
+    check(path);
     const key = path.toLowerCase();
     if (names.has(key)) throw new Error('Project paths must each have a unique name: ' + path);
     names.add(key);
@@ -118,7 +121,7 @@ export function validateFiles(files, folders = [], bundledFontPaths = null) {
   if (!Array.isArray(folders) || folders.length > projectFileLimit) throw new Error('The project has too many folders.');
   const folderNames = new Set();
   for (const candidate of folders) {
-    const path = projectPath(candidate);
+    const path = check(candidate);
     const key = path.toLowerCase();
     if (folderNames.has(key)) throw new Error('Project paths must each have a unique name: ' + path);
     const folderPath = fileAtOrAbove(path, names);
@@ -149,7 +152,7 @@ function savedProjectFolders(doc, paths) {
   // Prefer the first sorted spelling when peers create a case-insensitive duplicate.
   for (const path of [...doc.getMap('folders').keys()].sort()) {
     if (found.size >= projectFileLimit) break;
-    try { projectPath(path); } catch { continue; }
+    try { storedProjectPath(path); } catch { continue; }
     const key = path.toLowerCase();
     if (!found.has(key) && !fileAtOrAbove(path, names)) found.set(key, path);
   }

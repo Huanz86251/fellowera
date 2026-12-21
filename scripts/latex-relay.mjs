@@ -1,11 +1,17 @@
 import { createServer } from 'node:http';
 import { WebSocketServer } from 'ws';
-import { docs, getPersistence, getYDoc, setPersistence, setupWSConnection } from '@y/websocket-server/utils';
+import { accountRoomFrameBytes } from '../src/latex/accountRoomLimits.js';
 
 const host = process.env.STRATA_LATEX_RELAY_HOST || '127.0.0.1';
 const port = Number(process.env.STRATA_LATEX_RELAY_PORT || 4189);
-const configuredOrigins = process.env.STRATA_LATEX_ORIGIN;
-const allowedOrigins = configuredOrigins && new Set(configuredOrigins.split(',').map((origin) => origin.trim()));
+const origins = (process.env.STRATA_LATEX_ORIGIN ?? '').split(',').map(origin => origin.trim());
+if (origins.some(origin => !URL.canParse(origin) || !['http:', 'https:'].includes(new URL(origin).protocol) ||
+    new URL(origin).origin !== origin)) {
+  throw new TypeError('Set STRATA_LATEX_ORIGIN to a comma-separated list of exact HTTP(S) origins.');
+}
+const allowedOrigins = new Set(origins);
+// Open persistent storage only after validating the relay configuration.
+const { docs, getPersistence, getYDoc, setPersistence, setupWSConnection } = await import('@y/websocket-server/utils');
 const roomsLimit = 32;
 const roomClientsLimit = 12;
 const roomIdleTime = 60 * 60 * 1000;
@@ -63,14 +69,15 @@ const server = createServer((request, response) => {
   response.writeHead(healthy ? 200 : 404, { 'Content-Type': 'text/plain' });
   response.end(healthy ? 'OK' : 'FellowEra LaTeX collaboration uses a room WebSocket.');
 });
+server.maxConnections = 512;
 const relay = new WebSocketServer({
-  noServer: true, maxPayload: 128 * 1024 * 1024,
+  noServer: true, maxPayload: accountRoomFrameBytes,
   verifyClient: persistence ? verifyStoredRoom : undefined,
 });
 
 server.on('upgrade', (request, socket, head) => {
   const room = /^\/([0-9a-f]{48})$/.exec(request.url)?.[1];
-  if (!room || allowedOrigins && !allowedOrigins.has(request.headers.origin)) { socket.destroy(); return; }
+  if (!room || !allowedOrigins.has(request.headers.origin)) { socket.destroy(); return; }
   const document = docs.get(room);
   if (!document && docs.size >= roomsLimit || (document?.conns.size || 0) >= roomClientsLimit) {
     socket.destroy();

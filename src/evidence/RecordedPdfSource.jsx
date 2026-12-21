@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FileSearch } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -44,11 +45,11 @@ function RecordedPdfSourceDialog({ source, openSource, signal, dismiss }) {
 
   return <Dialog wide title={t('复核记录中的原始 PDF', 'Verify the recorded source PDF')}
     className="evidence-original evidence-recorded-source" initialFocus={initialFocus} dismiss={dismiss}>
-    <p className="evidence-origin-caption"><strong>{source.name}</strong><span>{t('物理页 ' + source.page, 'Physical page ' + source.page)}</span></p>
+    <p className="evidence-origin-caption"><strong>{source.name}</strong><span>{t('物理页 {page}', 'Physical page {page}', { page: source.page })}</span></p>
     <label className="field">{t('选择同版原始 PDF', 'Choose the matching source PDF')}
       <input ref={initialFocus} type="file" accept=".pdf,application/pdf" onChange={(event) => choose(event.currentTarget.files[0])} /></label>
     {state?.pending && <Loader>{t('正在核对原件版本和页区…', 'Checking the source revision and page region…')}</Loader>}
-    {state?.error && <p role="alert" className="error-text">{state.error}</p>}
+    {state?.error && <p role="alert" className="error-text"><FailureMessage failure={state.error} /></p>}
     {state?.proof && <>
       <h3 ref={heading} tabIndex="-1">{t('已核对原件版本和原句', 'Source revision and passage verified')}</h3>
       <state.opened.view source={state.proof} pdf={state.opened.reader.pdf} assetBase={state.opened.assetBase} signal={signal} compact markPassage />

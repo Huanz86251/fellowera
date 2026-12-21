@@ -599,8 +599,13 @@ test('registers and recovers a password and keeps email code and Google sign-in 
   await password.fill('Test.Pass123');
   await confirmation.fill('Test.Pass123');
   await expect(send).toBeEnabled();
-  for (const invalid of ['test.pass1234', 'TEST.PASS1234', 'Test.PassWord', 'TestPass1234',
+  for (const valid of ['test.pass1234', 'TEST.PASS1234', 'Test.PassWord', 'TestPass1234',
     'Test。Pass1234', 'Test.Pass1234。', 'Test. Pass1234']) {
+    await password.fill(valid);
+    await confirmation.fill(valid);
+    await expect(send).toBeEnabled();
+  }
+  for (const invalid of ['Password123!', 'hello hello hello', 'A'.repeat(129)]) {
     await password.fill(invalid);
     await confirmation.fill(invalid);
     await expect(password).toHaveAttribute('aria-invalid', 'true');
@@ -934,14 +939,14 @@ test('localises registration guidance and code delivery in every website languag
     await expect(dialog).toHaveAccessibleName(t('Create an account', '注册账号'));
     await expect(dialog.locator('.account-verification-widget')).toHaveAttribute('data-language', widgetLanguages[id] ?? id);
     await expect(dialog.locator('.account-verification-label .verified')).toHaveText(t('Verified', '已通过'));
-    await expect(dialog).toContainText(t('Combine uppercase and lowercase English letters, numbers and symbols.',
-      '请组合使用英文大写字母、小写字母、数字和符号。'));
+    await expect(dialog).toContainText(t('Try a long phrase in any language, including spaces, or mix uppercase and lowercase letters, numbers and symbols.',
+      '可以使用任意语言的长短语，允许空格，也可以搭配大小写字母、数字和符号。'));
     await expect(fields.nth(1)).toHaveAccessibleName(t('Confirm password', '确认密码'));
     await dialog.locator('input[type=email]').fill(email);
-    await fields.first().fill('Test。Pass1234');
+    await fields.first().fill('Password123!');
     await fields.nth(1).fill('Test.Pass1234');
     await expect(dialog).toContainText(t('Passwords do not match.', '两次输入的密码不一致。'));
-    await expect(dialog.locator('.account-password-guidance [aria-live]')).toContainText(t('Symbol (e.g. . ! @ #)', '符号（如 . ! @ #）'));
+    await expect(dialog.locator('.account-password-guidance [aria-live]')).toContainText(t('Avoid common passwords and repeated patterns.', '请避免常见密码和重复的字符组合。'));
     await expect(send).toBeDisabled();
     expect(await dialog.evaluate(element => getComputedStyle(element).direction)).toBe(dir);
     expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);

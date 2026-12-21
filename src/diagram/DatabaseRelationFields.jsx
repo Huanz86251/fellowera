@@ -42,7 +42,7 @@ export function DatabaseRelationFields({ edge, objects, firstColumn, change, not
               .map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
           </select>
         </label>)}
-      {pairs.length > 1 && <Button className="diagram-relation-remove" aria-label={t('移除第 ' + (index + 1) + ' 组对应', 'Remove mapping ' + (index + 1))}
+      {pairs.length > 1 && <Button className="diagram-relation-remove" aria-label={t('移除第 {index} 组对应', 'Remove mapping {index}', { index: index + 1 })}
         onClick={() => change({ ...relation, pairs: pairs.filter((_, row) => row !== index) })}>{t('移除', 'Remove')}</Button>}
     </div>)}
     {next.every((id) => id !== undefined) && <Button onClick={() => change({ ...relation, pairs: [...pairs, next] })}>

@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { FolderOpen } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -96,7 +97,7 @@ function SavedChartDialog({ signal, dismiss, onReady }) {
         {tables.has(source.id) && <small role="status">{t('已核对原始版本', 'Original revision verified')}</small>}
       </fieldset>)}
       {pending && <Loader>{pending}</Loader>}
-      {error && <p className="error-text" role="alert">{error}</p>}
+      {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
       <div className="dialog-actions">
         <Button onClick={dismiss}>{t('取消', 'Cancel')}</Button>
         <Button type="submit" variant="primary" disabled={!record || tables.size !== record.sources.length || Boolean(pending)}>

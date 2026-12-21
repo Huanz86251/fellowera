@@ -2,6 +2,7 @@ import { createServer, request as requestOrigin } from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { authRateClock, authRateMinute, defaultAccountAuthRates, minuteRateBudget, trustedCloudflareAddress } from './latex-account-auth-rate.mjs';
+import { clientNetworkKey } from '../src/shared/client-network.js';
 import { accountReturnPath } from './latex-account-return.mjs';
 import { acceptsLoginRecoveryDocument, loginRecoveryDocument, loginRecoveryDocumentHeaders,
   loginRecoveryLocale, loginRetryDocumentHeaders, loginRetryMessage } from './latex-auth-recovery.mjs';
@@ -163,7 +164,7 @@ export function createLatexAuthGate({
       return Math.ceil(((budget.minute + 1) * authRateMinute - time) / 1000);
     }
     loginBudget = { minute: budget.minute, starts: budget.starts + 1 };
-    if (address) sources.set(address, count + 1);
+    sources.set(address, count + 1);
     return 0;
   }
 
@@ -222,13 +223,15 @@ export function createLatexAuthGate({
       return signInRecovery(request, response, siteOrigin, loginStart, 'closed');
     }
     if (request.method !== 'GET') return reply(response, 405, { allow: 'GET' });
-    const retryAfter = loginStart ? loginRetryAfter(clientAddress) : 0;
+    // Count peers locally when the trusted proxy address is absent. Forward only verified addresses.
+    const retryAfter = loginStart ? loginRetryAfter(clientNetworkKey(clientAddress ?? request.socket.remoteAddress) ?? 'unknown') : 0;
     if (retryAfter > 0) return signInRecovery(request, response, siteOrigin, loginStart, 'busy', retryAfter);
     forward(request, response, upstreamPort, undefined, clientAddress,
       () => signInRecovery(request, response, siteOrigin, loginStart, 'unavailable'));
   }
 
   const server = createServer({ requestTimeout: 10_000, headersTimeout: 5_000 }, handle);
+  server.maxConnections = 1024;
   server.on('checkContinue', handle);
   server.startupLimits = startupLimits;
   return server;

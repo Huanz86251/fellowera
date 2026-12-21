@@ -13,9 +13,9 @@ export function WorksheetColumnMapping({ alignment, start, choices, onChange }) 
   const route = (index) => [columnName(start + index), incoming[index].title].filter(Boolean).join(' · ');
   const matched = columns.filter(Number.isInteger).length;
   const retained = columns.filter((column) => column === null).length;
-  const summary = unresolved ? t(unresolved + ' 列待确认', unresolved + ' to review')
-    : t(matched + ' 列已匹配', matched + ' matched');
-  const positions = byPosition > 0 && t('按位置匹配 ' + byPosition + ' 列', byPosition + ' by position');
+  const summary = unresolved ? t('{count} 列待确认', '{count} to review', { count: unresolved })
+    : t('{matched} 列已匹配', '{matched} matched', { matched });
+  const positions = byPosition > 0 && t('按位置匹配 {byposition} 列', '{byposition} by position', { byposition: byPosition });
   const status = positions && byPosition === matched && !unresolved ? positions
     : [summary, positions].filter(Boolean).join(' · ');
 
@@ -27,7 +27,7 @@ export function WorksheetColumnMapping({ alignment, start, choices, onChange }) 
   return <div className="latex-worksheet-column-map">
     <Button className="latex-worksheet-map-toggle" aria-expanded={open} aria-controls={id} onClick={() => setExpanded(!open)}>
       {t('匹配列', 'Match columns')} · {status}
-      {retained > 0 && ' · ' + t('保留 ' + retained + ' 列', retained + ' kept')}
+      {retained > 0 && ' · ' + t('保留 {retained} 列', '{retained} kept', { retained })}
     </Button>
     <div id={id} hidden={!open}>
       {unresolved > 0 && <p className="latex-help">
@@ -42,7 +42,7 @@ export function WorksheetColumnMapping({ alignment, start, choices, onChange }) 
       </div>
       <div className="latex-worksheet-map-fields">
         {columns.map((column, index) => {
-          const name = t('稿件第 ' + (index + 1) + ' 列', 'Table column ' + (index + 1));
+          const name = t('稿件第 {index} 列', 'Table column {index}', { index: index + 1 });
           const title = [name, destinations[index]?.title].filter(Boolean).join(' · ');
           const taken = new Set([...choices].filter(([position]) => position !== index).map(([, value]) => value));
           return <label key={index}><span>{title}</span>

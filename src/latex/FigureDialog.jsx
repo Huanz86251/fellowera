@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { convertFigure, epsFigure, figureCandidate, figureFileAccept, figureMime, figurePngPath, useFigurePng } from './figureMedia.js';
 import { figureMediaCopy } from './figureMediaCopy.js';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -247,7 +248,7 @@ export function FigureDialog({ project: supplied, prepare, file, existing, locat
         {!existing && <label className="latex-checkbox"><input type="checkbox" checked={addReference} disabled={!caption.trim() || !effectiveKey}
           onChange={(event) => setAddReference(event.target.checked)} />{t('同时在此处插入正文引用', 'Insert a manuscript reference here')}</label>}
         {renamed && effectiveKey && uses.length > 0 && <section className="latex-figure-reference-plan" aria-label={t('引用更新', 'Reference updates')}>
-          <p>{t('将同时更新 ' + uses.length + ' 处正文引用。', uses.length + ' manuscript references will be updated with this key.')}</p>
+          <p>{t('将同时更新 {count} 处正文引用。', '{count} manuscript references will be updated with this key.', { count: uses.length })}</p>
           <details><summary>{t('查看引用位置', 'Show reference locations')}</summary><ul>{uses.map(({ path, line, from }) => <li key={path + ':' + from}><code>{path}:{line}</code></li>)}</ul></details>
         </section>}
         {source && !eps && <details className="latex-figure-source"><summary>{t('查看生成的 LaTeX', 'Show generated LaTeX')}</summary><pre>{source}</pre></details>}
@@ -255,7 +256,7 @@ export function FigureDialog({ project: supplied, prepare, file, existing, locat
         {!ready && (unavailable ? <div role="status"><p className="latex-help">{t('图片排版资源未能加载。恢复网络后可以重试，已填写的内容会保留。', 'Image typesetting resources could not load. Reconnect and retry; your entries are kept.')}</p>
           <Button onClick={() => { setUnavailable(false); setAttempt((value) => value + 1); }}>{t('重试图片工具', 'Retry image tools')}</Button></div>
           : <Loader>{t('正在准备图片排版…', 'Preparing image typesetting…')}</Loader>)}
-        {error && <p className="error-text" role="alert">{error}</p>}
+        {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
       </div>
       <div className="dialog-actions"><Button onClick={dismiss}>{t('取消', 'Cancel')}</Button>
         <Button type="submit" variant="primary" disabled={saving || !blob || !ready}>{existing ? t('保存并重新编译', 'Save and recompile') : t('插入并编译', 'Insert and compile')}</Button></div>

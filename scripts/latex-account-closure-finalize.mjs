@@ -1,6 +1,6 @@
 import { prepareAccountClosureInventory } from './latex-account-closure-inventory.mjs';
 import { retireAccountMcpAccess } from './latex-account-closure-mcp.mjs';
-import { closedAccountIssuer, rememberClosingLoginFlows, withdrawalWindow } from './latex-account-closure.mjs';
+import { closedAccountIssuer, rememberClosingLoginFlows, retireMailboxInvitations, withdrawalWindow } from './latex-account-closure.mjs';
 import { prepareAccountEmailChallenges } from './latex-account-email.mjs';
 
 function retireIdentity(db, accountId, requestId, at) {
@@ -9,14 +9,8 @@ function retireIdentity(db, accountId, requestId, at) {
     throw new Error('The closing account still has browser sessions.');
   }
   const addresses = rememberClosingLoginFlows(db, accountId, at);
-  // An outstanding invitation follows its mailbox. Wait for expiry or owner revocation.
-  // Accepted invitations already require the original actor and a current membership.
-  const pending = db.prepare(`SELECT 1 FROM main.latex_project_invitations
-    WHERE email = ? AND revoked = 0 AND accepted_by IS NULL AND expires_ms > ? LIMIT 1`);
-  if (addresses.some(({ email }) => pending.get(email, at))) {
-    throw Object.assign(new Error('An outstanding project invitation still addresses this mailbox.'),
-      { statusCode: 409, code: 'account-closure-invitation' });
-  }
+  // Include requests pending before this policy was introduced.
+  retireMailboxInvitations(db, addresses);
 
   const challenges = prepareAccountEmailChallenges(db);
   for (const { email } of addresses) challenges.clearMailbox(email);

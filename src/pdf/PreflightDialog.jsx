@@ -42,12 +42,12 @@ function PreflightRow({ row, open, repair, readingOrder, tableHeaders, firstPage
       <p>{preflightDescription(row, t)}</p>
       {reference && <a className="preflight-reference" href={reference.url} target="_blank" rel="noreferrer">{reference.label}</a>}
       {repair && repairField && <div className="preflight-locations">
-        <Button icon={FileText} aria-label={t('修正' + label, 'Fix ' + label.toLowerCase())} onClick={() => repair(repairField)}>
+        <Button icon={FileText} aria-label={t('修正{value}', 'Fix {value}', { value: label.toLowerCase() })} onClick={() => repair(repairField)}>
           {t('修正此项', 'Fix this property')}</Button>
       </div>}
       {(pages.length > 0 || viewerChecks.has(row.id)) && <div className="preflight-locations">
-        {pages.map((page) => <Button key={page} aria-label={t(label + '，第 ' + number(page) + ' 页', label + ', page ' + number(page))}
-          onClick={() => review(page)}>{t('第 ' + number(page) + ' 页', 'Page ' + number(page))}</Button>)}
+        {pages.map((page) => <Button key={page} aria-label={t('{label}，第 {page} 页', '{label}, page {page}', { label, page: number(page) })}
+          onClick={() => review(page)}>{t('第 {page} 页', 'Page {page}', { page: number(page) })}</Button>)}
         {pages.length === 0 && <Button icon={Eye} onClick={() => review(firstPage)}>{t('打开页面预览', 'Open page review')}</Button>}
         {row.id === 'reading-order' && readingOrder && <Button icon={ListOrdered} onClick={readingOrder.open}>
           {t('编辑阅读顺序', 'Edit reading order')}{readingOrder.count > 0 && ` · ${number(readingOrder.count)}`}
@@ -58,11 +58,11 @@ function PreflightRow({ row, open, repair, readingOrder, tableHeaders, firstPage
         {expanded && <label className="preflight-location-select">{t('选择问题所在页', 'Choose an affected page')}
           <select value="" onChange={(event) => review(Number(event.target.value))}>
             <option value="" disabled>{t('选择页码', 'Choose a page')}</option>
-            {row.pages.map((page) => <option key={page} value={page}>{t('第 ' + number(page) + ' 页', 'Page ' + number(page))}</option>)}
+            {row.pages.map((page) => <option key={page} value={page}>{t('第 {page} 页', 'Page {page}', { page: number(page) })}</option>)}
           </select>
         </label>}
         {!expanded && row.pages.length > pages.length && <Button onClick={() => setExpanded(true)}>
-          {t('再显示 ' + number(row.pages.length - pages.length) + ' 页', 'Show ' + number(row.pages.length - pages.length) + ' more pages')}</Button>}
+          {t('再显示 {count} 页', 'Show {count} more pages', { count: row.pages.length - pages.length })}</Button>}
       </div>}
     </div>
   </li>;
@@ -81,11 +81,9 @@ function FindingSection({ state, rows, open, repair, readingOrder, tableHeaders,
 function inspectionScope(result, total, t) {
   const count = result.pages.length;
   if (!count) return t('文件级检查', 'Document-level checks');
-  if (count === total) return t('已检查整份文件 · ' + number(total) + ' 页',
-    'Whole document checked · ' + number(total) + (total === 1 ? ' page' : ' pages'));
+  if (count === total) return t('已检查整份文件 · {count} 页', 'Whole document checked · {count} pages', { count: total }, 'Whole document checked · {count} page');
   const range = pageRangeText(result.pages.map(({ page }) => page));
-  return t('已检查第 ' + range + ' 页（共 ' + number(count) + ' / ' + number(total) + ' 页）',
-    'Pages checked · ' + range + ' (' + number(count) + ' of ' + number(total) + ')');
+  return t('已检查第 {range} 页（共 {count} / {total} 页）', 'Pages checked · {range} ({count} of {total})', { range, count, total: number(total) });
 }
 
 export function PreflightDialog({ filename, page, pages, source, reader, loadFile, close, encrypted, accessAllowed, editProperties, report,
@@ -267,8 +265,9 @@ export function PreflightDialog({ filename, page, pages, source, reader, loadFil
           {t('正在本机检查 PDF…', 'Checking the PDF on this device…')}</Loader>
       </div>}
       {problem && <p role={problem === 'cancelled' ? 'status' : 'alert'} className={problem === 'cancelled' ? 'muted' : 'error-text'}>
-        {problem === 'range' ? t('请输入有效范围，如 1-8, 12。一次最多检查 ' + number(pageLimit) + ' 页。',
-          'Enter a valid range such as 1-8, 12. Check up to ' + number(pageLimit) + ' pages at a time.') :
+        {problem === 'range' ? t('请输入有效范围，如 1-8, 12。一次最多检查 {pagelimit} 页。',
+          'Enter a valid range such as 1-8, 12. Check up to {pagelimit} pages at a time.',
+          { pagelimit: number(pageLimit) }) :
           problem === 'timeout' ? t('检查超时。可以缩小页码范围后重试。', 'The check timed out. Try a shorter page range.') :
           problem === 'cancelled' ? t('已取消页面检查。', 'Page check cancelled.') :
           t('无法完成检查，可以重新开始。', 'The check could not finish. You can try again.')}</p>}

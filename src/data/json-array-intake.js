@@ -62,7 +62,10 @@ export async function convertJsonArrayToLines(file, onProgress = () => {}, { enc
     if (records >= limits.lineCount) throw new StructuredIssue('record-index-limit', 'This array exceeds the 20 million record limit.');
     let value;
     try { value = parseJson(text); }
-    catch { throw syntax(); }
+    catch (error) {
+      if (error.issue === 'json-depth') throw error;
+      throw syntax();
+    }
     const line = formatJsonlRecord(value, records + 1);
     output.push(line);
     outputChars += line.length;

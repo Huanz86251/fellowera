@@ -83,7 +83,7 @@ export function PdfPeekDialog({ request, pdf, loadError, dismiss, expand, select
   return <Dialog className="latex-pdf-peek" title={t('局部 PDF 预览', 'PDF detail')} dismiss={dismiss}>
     <div className="latex-pdf-peek-place">
       <code><bdi>{point.path}:{point.line}</bdi></code>
-      {canOpen && places.length === 1 && <span>{t('PDF 第 ' + location.page + ' 页', 'PDF page ' + location.page)}</span>}
+      {canOpen && places.length === 1 && <span>{t('PDF 第 {page} 页', 'PDF page {page}', { page: location.page })}</span>}
     </div>
     {canOpen && places.length > 1 && <label className="latex-pdf-peek-places">
       <span>{t('PDF 位置', 'Printed location')}</span>
@@ -92,8 +92,9 @@ export function PdfPeekDialog({ request, pdf, loadError, dismiss, expand, select
         select(Number(event.currentTarget.value));
       }}>
         {places.map(({ page }, index) => <option key={index} value={index}>
-          {t('第 ' + page + ' 页 · 位置 ' + (index + 1) + ' / ' + places.length,
-            'Page ' + page + ' · Location ' + (index + 1) + ' of ' + places.length)}
+          {t('第 {page} 页 · 位置 {position} / {total}',
+            'Page {page} · Location {position} of {total}',
+            { page, position: index + 1, total: places.length })}
         </option>)}
       </select>
     </label>}

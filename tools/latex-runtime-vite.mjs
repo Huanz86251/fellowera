@@ -222,7 +222,8 @@ export function latexRuntimeAssets({ strictPublicFonts = false } = {}) {
           [eligibility, "const canUseFormat = this.enableDocCache && !diagnosticMode && projectFiles.length === 0 && !mainFile.includes('/');"],
           [auxiliaryCache, '        const auxCache = diagnosticMode || options.freshAuxiliary ? null :\n' +
             '            options.rebuildAuxCache ? options.rebuildAuxCache.get(auxCacheKey) : await getAuxCache(auxCacheKey);'],
-          [saveAuxiliary, '                            options.rebuildAuxCache?.set(auxCacheKey, { files: result.auxFilesToCache });\n' + saveAuxiliary],
+          [saveAuxiliary, '                            if (options.rebuildAuxCache) options.rebuildAuxCache.set(auxCacheKey, { files: result.auxFilesToCache });\n' +
+            '                            else ' + saveAuxiliary.trim()],
           [pending, pending.replace('            this.pendingCompile = {',
             '            this.pendingCompile = {\n                packageSignal: options.packageSignal,\n' +
             '                ...(diagnosticMode && { diagnosticRequestId: compileId }),') + `
@@ -409,6 +410,14 @@ export function latexRuntimeAssets({ strictPublicFonts = false } = {}) {
         const save = 'export async function saveBundleToCache(bundleName, data) {\n    try {\n        if (!await ensureBundleCacheMounted()) return false;';
         const write = "        await fs.writeBinary(\`/bundle-cache/bundles/\${bundleName}.data\`, new Uint8Array(buffer));";
         return siglumSource(source, [
+          // The worker already reads OPFS at bundle-cache/bundles. Reuse that
+          // namespace without changing the existing IndexedDB fallback.
+          ["import { fileSystem } from '@siglum/filesystem';", "import { fileSystem, getBackend } from '@siglum/filesystem';"],
+          ["            await fs.mountAuto('/bundle-cache');\n            bundleCacheMounted",
+            "            const shared = (await getBackend('auto')).name === 'opfs';\n" +
+            "            const options = shared ? { namespace: 'bundle-cache' } : {};\n" +
+            "            await fs.mountAuto('/bundle-cache', options);\n            bundleCacheMounted"],
+          ["                    await fs.mountAuto('/bundle-cache');", "                    await fs.mountAuto('/bundle-cache', options);"],
           [save, 'export async function saveBundleToCache(bundleName, data, signal) {\n    try {\n        if (signal?.aborted) return false;\n        if (!await ensureBundleCacheMounted() || signal?.aborted) return false;'],
           [write, '        if (signal?.aborted) return false;\n' + write],
         ]);

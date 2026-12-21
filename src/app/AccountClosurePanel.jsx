@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Cloud, RefreshCw } from 'lucide-react';
 import { accountApiRequest } from '../shared/account-api.js';
 import { accountApiRead } from '../shared/account-retry.js';
+import { projectAccessCopy } from './projectAccessCopy.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Loader } from '../shared/ui.jsx';
 import { accountProjectsHref, announceWorkspaceAccount, workspaceAccountRequest, workspaceAuthentication } from './workspaceAccount.js';
@@ -88,6 +89,7 @@ function Deadline({ receipt }) {
   const { t, locale } = useLanguage();
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'long' });
   return <div className="workspace-closure-deadline">
+    <p>{projectAccessCopy(locale).closure}</p>
     <strong>{t('撤回截止时间', 'Withdrawal deadline')}</strong>
     <time dateTime={receipt.withdrawUntil}>{date.format(new Date(receipt.withdrawUntil))}</time>
   </div>;
@@ -102,7 +104,7 @@ export function AccountClosureReceipt({ receipt }) {
 }
 
 function ClosureRequest({ checkpointOwner, recent, onRequested }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
@@ -128,6 +130,7 @@ function ClosureRequest({ checkpointOwner, recent, onRequested }) {
     <h3>{t('申请注销账号', 'Request account closure')}</h3>
     <p>{t('所有设备都会退出登录，AI 连接将被撤销。共享项目和其中的内容仍归原所有者。', 'All devices will sign out and AI connections will be revoked. Shared projects and their contents will stay with their owners.')}</p>
     <p>{t('你可以在 7 天内重新登录并撤回申请。AI 工具需要重新连接。', 'You have 7 days to sign in again and withdraw your request. You will need to reconnect your AI tools.')}</p>
+    <p>{projectAccessCopy(locale).closure}</p>
     <label><input type="checkbox" checked={checked} disabled={busy || !!failure} onChange={e => setChecked(e.target.checked)} />
       {t('我知道账号会立即停用。', 'I understand that access stops immediately.')}</label>
     <Button className="workspace-closure-submit" disabled={!checked || busy || !!failure} onClick={submit}>

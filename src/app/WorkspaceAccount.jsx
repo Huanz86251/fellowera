@@ -54,27 +54,23 @@ function PasswordRequirements({ id, password, checks, announce }) {
   const { t, locale } = useLanguage();
   const criteria = [
     [checks.length, t('使用 12 至 128 个字符。', 'Use 12 to 128 characters.')],
-    [checks.upper, t('大写字母 (A–Z)', 'Uppercase (A–Z)')],
-    [checks.lower, t('小写字母 (a–z)', 'Lowercase (a–z)')],
-    [checks.number, t('数字 (0–9)', 'Number (0–9)')],
-    [checks.symbol, t('符号（如 . ! @ #）', 'Symbol (e.g. . ! @ #)')],
+    [checks.uncommon, t('请避免常见密码和重复的字符组合。', 'Avoid common passwords and repeated patterns.')],
   ];
   const missing = criteria.filter(([met]) => !met).map(([, label]) => label);
   return <div className="account-password-guidance" id={id}>
-    <p>{t('请组合使用英文大写字母、小写字母、数字和符号。', 'Combine uppercase and lowercase English letters, numbers and symbols.')}</p>
+    <p>{t('可以使用任意语言的长短语，允许空格，也可以搭配大小写字母、数字和符号。', 'Try a long phrase in any language, including spaces, or mix uppercase and lowercase letters, numbers and symbols.')}</p>
     <span className="sr-only" aria-live="polite" aria-atomic="true">
       {announce && password && missing.length > 0 && t('尚未满足的要求：{items}', 'Missing requirements: {items}',
         { items: new Intl.ListFormat(locale).format(missing) })}
     </span>
     <ul className="account-password-rules">
-      {criteria.map(([met, label], index) => <li key={label} className={!password ? '' : met ? 'met' : 'unmet'}>
-        {!password ? <span aria-hidden="true">○</span> : met ? <Check aria-hidden="true" size={14} /> : <CircleAlert aria-hidden="true" size={14} />}
+      {criteria.map(([met, label], index) => <li key={label} className={!password || (index > 0 && !checks.length) ? '' : met ? 'met' : 'unmet'}>
+        {!password || (index > 0 && !checks.length) ? <span aria-hidden="true">○</span> : met ? <Check aria-hidden="true" size={14} /> : <CircleAlert aria-hidden="true" size={14} />}
         <span>{label}</span>
         {index === 0 && <bdi dir="ltr">{[...password].length} / 128</bdi>}
       </li>)}
     </ul>
-    {password && !checks.allowed && <p role="alert">{t('仅限英文字母、数字和半角符号，不能包含空格。',
-      'Use only English letters, numbers and standard keyboard symbols, without spaces.')}</p>}
+    {password && !checks.allowed && <p role="alert">{t('请使用 12 至 128 个字符，不含控制字符。', 'Use 12 to 128 characters with no control characters.')}</p>}
   </div>;
 }
 
@@ -98,7 +94,7 @@ function accountError(t, { code, retryAt }, locale) {
     case 'account-challenge-required': return t('请完成人机验证后再试。', 'Complete the human verification and try again.');
     case 'account-challenge-unavailable': return t('人机验证暂时无法完成。', 'The human verification could not be completed.');
     case 'password-invalid': return t('邮箱或密码不正确。', 'The email address or password is incorrect.');
-    case 'password-policy': return t('仅限英文字母、数字和半角符号，不能包含空格。', 'Use only English letters, numbers and standard keyboard symbols, without spaces.');
+    case 'password-policy': return <>{t('请使用 12 至 128 个字符，不含控制字符。', 'Use 12 to 128 characters with no control characters.')} {t('请避免常见密码和重复的字符组合。', 'Avoid common passwords and repeated patterns.')}</>;
     case 'account-password-exists': return t('此账号已有密码。请登录或重置密码。', 'This account already has a password. Sign in or reset your password.');
     case 'account-password-unavailable': return t('请使用邮箱验证码登录，再为账号设置密码。', 'Sign in with an email code to set a password for this account.');
     case 'email-delivery-unavailable': return t('邮件暂时无法发送。请稍等后重试。', 'Email delivery is temporarily unavailable. Wait a moment and try again.');

@@ -20,7 +20,7 @@ self.addEventListener('message', ({ data: { id, action, payload } }) => {
           lastPhase = progress.phase;
           lastReport = now;
         }
-      });
+      }, payload.languages);
       book = result.book;
       value = result.info;
     } else if (action === 'sheet') {

@@ -153,8 +153,8 @@ export function editFormNumber(rule, value) {
 export function formNumberRange(rule, t) {
   const min = rule.min === null ? null : editFormNumber(rule, rule.min);
   const max = rule.max === null ? null : editFormNumber(rule, rule.max);
-  if (min !== null && max !== null) return t(`范围 ${min} 至 ${max}`, `Range ${min} to ${max}`);
-  if (min !== null) return t(`最小值 ${min}`, `Minimum ${min}`);
-  if (max !== null) return t(`最大值 ${max}`, `Maximum ${max}`);
+  if (min !== null && max !== null) return t('范围 {min} 至 {max}', 'Range {min} to {max}', { min, max });
+  if (min !== null) return t('最小值 {min}', 'Minimum {min}', { min });
+  if (max !== null) return t('最大值 {max}', 'Maximum {max}', { max });
   return '';
 }

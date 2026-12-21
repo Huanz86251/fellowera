@@ -69,9 +69,11 @@ export function GraphImportDialog({ file, available, signal, close, add }) {
     {!result && <Loader>{t('正在本地读取流程图…', 'Reading the graph locally…')}</Loader>}
     {result?.issue && <p className="error-text" role="alert">{explanation(result.issue)}</p>}
     {prepared && <section className="diagram-workflow-preview diagram-source-preview" aria-label={t('GraphML 预览', 'GraphML preview')}>
-      <p role="status">{t(result.nodeCount + ' 个节点 · ' + result.edgeCount + ' 条连线',
-        result.nodeCount + ' nodes · ' + result.edgeCount + ' connectors')}
-        {result.groupCount > 0 && t(' · ' + result.groupCount + ' 个分组', ' · ' + result.groupCount + ' groups')}</p>
+      <p role="status">{[
+        t('{count} 个节点', '{count} nodes', { count: result.nodeCount }, '{count} node'),
+        t('{count} 条连线', '{count} connectors', { count: result.edgeCount }, '{count} connector')
+      ].join(' · ')}
+        {result.groupCount > 0 && t(' · {count} 个分组', ' · {count} groups', { count: result.groupCount })}</p>
       {url && <img src={url} alt={t('导入的 GraphML 绘图', 'Imported GraphML drawing')} />}
       {result.notes.length > 0 && <details className="diagram-workflow-issues">
         <summary>{t('导入说明', 'Import notes')} ({result.notes.length})</summary>

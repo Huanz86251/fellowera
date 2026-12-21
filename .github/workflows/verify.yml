@@ -1,0 +1,91 @@
+name: Verify FellowEra
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '24 7 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - name: Check test registration and project structure
+        run: |
+          python3 -m unittest discover -s tests/harness
+          python3 tools/project_map.py check
+          python3 -m unittest discover -s tests
+      - uses: actions/cache@v4
+        with:
+          path: .local/latex-runtime
+          key: tex-${{ runner.os }}-${{ hashFiles('package-lock.json', 'tools/latex-runtime.mjs', 'src/latex/runtime-config.js', 'src/latex/texlive-packages.js') }}
+      - run: npm run latex:assets
+      - run: npm test
+  browser:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [browser, latex, public, public-account, preview]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: .local/latex-runtime
+          key: tex-${{ runner.os }}-${{ hashFiles('package-lock.json', 'tools/latex-runtime.mjs', 'src/latex/runtime-config.js', 'src/latex/texlive-packages.js') }}
+      - run: npm ci
+      - run: npm run latex:assets
+      - run: npx playwright install --with-deps chromium
+      - name: Exercise the matching local build
+        env:
+          SUITE: ${{ matrix.suite }}
+          STRATA_SITE_URL: https://fellowera.com/
+          STRATA_PUBLIC_RELEASE: ${{ (matrix.suite == 'public' || matrix.suite == 'public-account') && '1' || '0' }}
+          FELLOWERA_PUBLIC_ACCOUNT: ${{ matrix.suite == 'public-account' && '1' || '0' }}
+          STRATA_LATEX_ACCOUNT_PREVIEW: ${{ matrix.suite == 'preview' && '1' || '0' }}
+        run: |
+          npm run build
+          # Keep the same-origin test API local. A local-only public release
+          # deliberately lacks the account controls exercised in public-account.
+          latex_tests() { npx playwright test --config tests/latex/playwright.config.js "$@"; }
+          account_rooms='(account-room-(merge|cursors|latency)|room-activity|room-rejoin)\.spec\.js'
+          case "$SUITE" in
+            browser) npm run test:browser ;;
+            latex) latex_tests --grep-invert "$account_rooms" ;;
+            public) latex_tests public-release.spec.js ;;
+            public-account)
+              npm run test:browser -- tests/browser/tool-pages.spec.js --grep 'public tool discovery without JavaScript'
+              latex_tests localized-account-room-join.spec.js localized-owner-storage.spec.js \
+                private-copy-quota.spec.js cloud-entry.spec.js
+              ;;
+            preview)
+              latex_tests 'account-.*\.spec\.js' "$account_rooms" project-compilation-notify.spec.js \
+                project-invitation-email.spec.js project-share-clarity.spec.js cloud-task-evidence.spec.js \
+                cloud-copy-capacity.spec.js guest-commenter.spec.js mcp-discussion-audience.spec.js \
+                saved-history-directory.spec.js saved-review-source-navigation.spec.js
+              ;;
+          esac

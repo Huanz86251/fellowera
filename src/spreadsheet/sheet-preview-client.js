@@ -1,7 +1,7 @@
-import { createWorkerClient } from '../data/client.js';
+import { createWorksheetWorkerClient } from './locale-client.js';
 
 export function createSheetPreviewClient() {
-  return createWorkerClient(new Worker(new URL('./sheet-preview.worker.js', import.meta.url), { type: 'module' }));
+  return createWorksheetWorkerClient(new Worker(new URL('./sheet-preview.worker.js', import.meta.url), { type: 'module' }));
 }
 
 export async function withSheetPreview(asset, signal, read) {

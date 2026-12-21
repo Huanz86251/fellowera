@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FileText, LocateFixed } from 'lucide-react';
 import { Button, DiagnosticDetails, Dialog, IconButton, Loader } from '../shared/ui.jsx';
@@ -117,12 +118,11 @@ function WordTableLocation({ review, path, files, reveal, disabled, retained }) 
   const column = target && matchedColumn !== anchor.column ? undefined : anchor.column;
   const shown = rowLabel || matchedText || text;
   const reading = shown && <code>{shown}</code>;
-  const place = t('表 ' + (anchor.table + 1) + ' · 第 ' + (anchor.row + 1) + ' 行', 'Table ' + (anchor.table + 1) + ' · Row ' + (anchor.row + 1));
-  const columnLabel = retained ? ' · Col. ' : ' · Column ';
+  const place = t('表 {table} · 第 {row} 行', 'Table {table} · Row {row}', { table: anchor.table + 1, row: anchor.row + 1 });
   return <div className="latex-word-row-review" data-retained={retained || undefined}>
     <div className="latex-word-row-details">
       <div role="status">
-        <span>{place}{column !== undefined && t(' · 第 ' + (column + 1) + ' 列', columnLabel + (column + 1))}</span>
+        <span>{place}{column !== undefined && t(' · 第 {column} 列', ' · Column {column}', { column: column + 1 })}</span>
         {!retained && <>{reading}<small><code>{path}:{line}</code></small></>}
         {!target && <small>{t('暂未确认这一行在 PDF 中的位置', 'The printed row location could not be confirmed')}</small>}
       </div>
@@ -295,7 +295,7 @@ export function WordManuscriptDialog({ initial, preferredPath, opened, project, 
     recovery={recoveryAction}
     downloadName="word-import-trial.pdf" showDownloadLabel>
     <WordTrialChanges plan={attempt.plan} />
-    {saveError && <p role="alert" className="error-text">{saveError}</p>}
+    {saveError && <p role="alert" className="error-text"><FailureMessage failure={saveError} /></p>}
     <TableWidthOptions plan={attempt.plan} disabled={busy || stale || attempt.pending}
       preview={(columnWidths) => changeLayout({ columnWidths })} />
     {(recovery === 'full-width' || attempt.plan.fullWidth) && <p className="latex-help">

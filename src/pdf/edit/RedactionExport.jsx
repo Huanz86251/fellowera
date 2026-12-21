@@ -1,14 +1,17 @@
+import { FailureMessage } from '../../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine } from 'lucide-react';
 import { saveCopy } from '../../shared/io.js';
 import { useLanguage } from '../../shared/locale.jsx';
 import { Button, Dialog, DownloadCopyNotice, Loader, number, useBlobUrl } from '../../shared/ui.jsx';
+import { privacyLabels } from '../privacy-labels.js';
 import { startPdf } from '../engine.js';
 import { renderPageImage } from './preview.js';
 
-export function RedactionExport({ filename, marks, pages, source, prepare, close, report }) {
-  const { t } = useLanguage();
-  const [settings, setSettings] = useState({ color: '#000000', removeProperties: true, removeAttachments: true });
+export function RedactionExport({ filename, marks, extraTerms, pages, source, prepare, close, report }) {
+  const { t, language } = useLanguage();
+  const copy = privacyLabels(language, t);
+  const [settings, setSettings] = useState({ extraTerms, color: '#000000', removeProperties: true, removeAttachments: true });
   const [progress, setProgress] = useState(null);
   const [output, setOutput] = useState(null);
   const [error, setError] = useState('');
@@ -68,10 +71,13 @@ export function RedactionExport({ filename, marks, pages, source, prepare, close
       const result = await prepare(settings, signal, (count, total) => setProgress({ count, total }));
       if (signal.aborted) return;
       if (result.status === 'ready') setOutput(result);
-      else if (result.status === 'text') {
+      else if (result.status === 'remaining') {
+        setError(<>{copy.blocked} {result.locations.map((key) => copy[key] ?? key).join(' · ')}</>);
+      } else if (result.status === 'text') {
         const pageNumber = number(result.page);
-        setError(t('第 ' + pageNumber + ' 页的文字删除范围无法确认。请调整余量，或框选要隐去的整块区域。',
-          'Text removal could not be verified on page ' + pageNumber + '. Adjust the margin or mark the whole intended area.'));
+        setError(t('第 {page} 页的文字删除范围无法确认。请调整余量，或框选要隐去的整块区域。',
+          'Text removal could not be verified on page {page}. Adjust the margin or mark the whole intended area.',
+          { page: pageNumber }));
       } else setError(t('请先打开未加密且未加数字签名的 PDF 副本。', 'Open an unencrypted and unsigned PDF copy first.'));
     } catch (issue) {
       if (!signal.aborted) setError(issue.message);
@@ -126,17 +132,27 @@ export function RedactionExport({ filename, marks, pages, source, prepare, close
   }
 
   return <Dialog title={t('检查隐去副本', 'Review redacted copy')} className="redaction-export" dismiss={close} wide>
-    <p>{t(number(marks.length) + ' 处标记，分布在 ' + number(pageCount) + ' 页。下载会生成新的 PDF。',
-      number(marks.length) + (marks.length === 1 ? ' mark on ' : ' marks on ') +
-      number(pageCount) + (pageCount === 1 ? ' page. ' : ' pages. ') + 'The download creates a new PDF.')}</p>
+    {marks.length > 0 && <p>{t('{marks}，分布在 {pages}。下载会生成新的 PDF。',
+      '{marks} on {pages}. The download creates a new PDF.',
+      { marks: t('{count} 处标记', '{count} marks', { count: marks.length }, '{count} mark'), pages: t('{count} 页', '{count} pages', { count: pageCount }, '{count} page') })}</p>}
     {!output && <>
-      <p>{t('请核对每一处标记。与标记重叠的表单控件和批注也会被移除。', 'Review every mark. Overlapping form fields and annotations are removed.')}</p>
+      {marks.length > 0 && <p>{t('请核对每一处标记。与标记重叠的表单控件和批注也会被移除。', 'Review every mark. Overlapping form fields and annotations are removed.')}</p>}
+      {(extraTerms?.length || marks.some(({ match }) => match)) ? <p>{copy.remove}</p> : null}
       <fieldset className="redaction-settings" disabled={Boolean(progress)}>
         <legend>{t('副本设置', 'Copy settings')}</legend>
-        <label className="field">{t('填充颜色', 'Fill color')}
+        {marks.length > 0 && <label className="field">{t('填充颜色', 'Fill color')}
           <select value={settings.color} onChange={(event) => setSettings({ ...settings, color: event.target.value })}>
             <option value="#000000">{t('黑色', 'Black')}</option><option value="#ffffff">{t('白色', 'White')}</option>
-          </select></label>
+          </select></label>}
+        {extraTerms?.length > 0 && <div>
+          <strong>{copy.outside}</strong>
+          {extraTerms.map((term) => <label key={term}>
+            <input type="checkbox" checked={settings.extraTerms.includes(term)} onChange={(event) => {
+              const next = event.target.checked ? [...settings.extraTerms, term] : settings.extraTerms.filter((item) => item !== term);
+              setSettings({ ...settings, extraTerms: next });
+            }} /> <bdi>{term}</bdi>
+          </label>)}
+        </div>}
         <label><input type="checkbox" checked={settings.removeProperties}
           onChange={(event) => setSettings({ ...settings, removeProperties: event.target.checked })} />
           {t('移除文档属性与 XMP', 'Remove document properties and XMP')}</label>
@@ -145,12 +161,13 @@ export function RedactionExport({ filename, marks, pages, source, prepare, close
           {t('移除内嵌和关联附件', 'Remove embedded and associated files')}</label>
       </fieldset>
       {progress && <Loader value={progress.count} max={progress.total}>{progress.count ?
-        t('已隐去 ' + number(progress.count) + ' / ' + number(progress.total) + ' 页',
-          'Redacted ' + number(progress.count) + ' of ' + number(progress.total) + ' pages') :
+        t('已隐去 {count} / {total} 页', 'Redacted {count} of {total} pages', { count: progress.count, total: number(progress.total) }) :
         t('正在本机生成副本…', 'Preparing the copy on this device…')}</Loader>}
     </>}
     {output && <>
       <ul>
+        <li>{output.checked ? copy.residual + ' · ' + number(output.remaining) : copy.areas}</li>
+        {output.retainedPages.length > 0 && <li className="redaction-warning">{copy.retained} · {output.retainedPages.map((page) => number(page)).join(', ')}</li>}
         <li>{t('文档属性与 XMP', 'Document properties and XMP')} · {privacyResult(output.privacy.properties)}</li>
         <li>{t('内嵌和关联附件', 'Embedded and associated files')} · {privacyResult(output.privacy.attachments)}</li>
       </ul>
@@ -160,18 +177,18 @@ export function RedactionExport({ filename, marks, pages, source, prepare, close
       <label className="field redaction-preview-page">{t('预览受影响的页面', 'Preview affected page')}
         <select value={index} onChange={(event) => selectPage(event.target.value)}>
           {output.changedPages.map((pageIndex, option) => <option key={pageIndex} value={option}>
-            {t('第 ' + number(pageIndex + 1) + ' 页', 'Page ' + number(pageIndex + 1))}</option>)}
+            {t('第 {page} 页', 'Page {page}', { page: number(pageIndex + 1) })}</option>)}
         </select></label>
       {imageUrl && <div className="redaction-proof" key={imageUrl} hidden={!viewed}>
-        <img src={imageUrl} alt={t('隐去后的第 ' + number(page.index + 1) + ' 页', 'Redacted page ' + number(page.index + 1))}
+        <img src={imageUrl} alt={t('隐去后的第 {page} 页', 'Redacted page {page}', { page: number(page.index + 1) })}
           onLoad={() => setLoadedUrl(imageUrl)} onError={() => setPreviewFailure({
             page: page.index, message: t('无法绘制当前页。', 'This page could not be rendered.'),
           })} />
       </div>}
       {!viewed && !previewError && <Loader>{t('正在绘制副本…', 'Rendering the redacted copy…')}</Loader>}
-      {previewError && <p className="error-text" role="alert">{previewError}</p>}
+      {previewError && <p className="error-text" role="alert"><FailureMessage failure={previewError} /></p>}
     </>}
-    {error && <p className="error-text" role="alert">{error}</p>}
+    {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
     <div className="dialog-actions">
       <Button onClick={close}>{output ? t('返回标记', 'Back to marks') : t('取消', 'Cancel')}</Button>
       {output ? <>
@@ -179,7 +196,7 @@ export function RedactionExport({ filename, marks, pages, source, prepare, close
         {previewError && <Button variant="primary" onClick={retryPreview}>{t('重试预览', 'Retry preview')}</Button>}
         <Button icon={ArrowDownToLine} variant={previewError ? undefined : 'primary'} disabled={!viewed || saving} onClick={download}>
           {t('下载隐去后的 PDF', 'Download redacted PDF')}</Button>
-      </> : <Button variant="primary" disabled={Boolean(progress)} onClick={createPreview}>
+      </> : <Button variant="primary" disabled={Boolean(progress) || !marks.length && !settings.extraTerms?.length} onClick={createPreview}>
         {t('生成预览', 'Generate preview')}</Button>}
     </div>
   </Dialog>;

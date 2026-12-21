@@ -2,6 +2,8 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { Download, FolderOpen } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, Loader, useFocusRequest } from '../shared/ui.jsx';
+import { toolHref, webLocale } from '../app/web-locales.js';
+import archiveLinks from './archive-links.json';
 import { formatProjectEncodingError } from './archive.js';
 import { engineNames, engines } from './project.js';
 import { importedProjectEngine } from './projectImport.js';
@@ -68,7 +70,10 @@ export function ProjectImportDialog({ intake, choose, dismiss, confirm, reviewZi
   const plan = appliedRepair?.plan ?? intake.plan;
   const folder = kind === 'folder';
   const zip = kind === 'zip';
-  const canReviewEncoding = zip && typeof reviewZipEncoding === 'function';
+  const noTex = failure?.code === 'zip-no-source';
+  const links = archiveLinks[webLocale(locale).id] ?? archiveLinks.en;
+  const destination = failure?.suggestion === 'images' ? 'jpg-to-pdf' : failure?.suggestion === 'pdf' ? 'pdf-viewer' : null;
+  const canReviewEncoding = zip && !noTex && typeof reviewZipEncoding === 'function';
   const legacyBibliography = failure?.code === 'project-bibtex-encoding' && typeof readLegacyBibliography === 'function';
   const preferEncoding = canReviewEncoding && Boolean(intake.reviewFileNames || intake.alternateFilenameEncoding ||
     plan?.alternateFilenameEncoding || failure && !legacyBibliography);
@@ -93,7 +98,8 @@ export function ProjectImportDialog({ intake, choose, dismiss, confirm, reviewZi
   const engine = ready ? report?.engine || chosenEngine || (main === plan.main && plan.engine) || importedProjectEngine(plan.files, main) : '';
   const noSource = plan && !hasSources;
   const fileCount = plan && Object.keys(plan.files).length;
-  const failureText = intake.failureText ?? (failure?.code === 'one-project-folder'
+  const failureText = noTex ? t('ZIP 中未找到 .tex 文档。', 'No .tex document was found in the ZIP.') :
+    intake.failureText ?? (failure?.code === 'one-project-folder'
     ? t('请一次只打开一个项目文件夹。', 'Choose one project folder at a time.')
     : failure?.code === 'zip-filename-encoding'
       ? t('有些 ZIP 文件名无法按日文编码读取。', 'Some ZIP file names could not be read as Japanese.')
@@ -199,6 +205,11 @@ export function ProjectImportDialog({ intake, choose, dismiss, confirm, reviewZi
           : t('此文件夹没有 .tex 源文件。请选择包含论文源码的上一级项目文件夹。',
             'This folder contains no .tex source. Choose the project folder that contains the manuscript source.')}</p>}
         {(failureText || saveError) && <p role="alert" className="error-text latex-folder-error">{failureText || saveError}</p>}
+        {noTex && <p className="latex-help">
+          <a href={'.' + toolHref(destination, locale)} target="_blank" rel="noopener noreferrer">
+            {links[failure.suggestion]}
+          </a>
+        </p>}
         {legacyBibliography && <Button ref={bibliographyControl} disabled={Boolean(progress) || saving} onClick={() => readLegacyBibliography()}>
           {t('按 Windows-1252 读取旧版 BibTeX', 'Read legacy BibTeX as Windows-1252')}
         </Button>}

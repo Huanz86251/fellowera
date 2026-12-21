@@ -11,16 +11,17 @@ import { balancedCompression, CompressionSettings, compressionComparisonLabels, 
 import { DeliveryComparison } from './DeliveryComparison.jsx';
 import { compressPdf } from './compression-client.js';
 import { canKeepPdfOriginal, pdfBatchEntries, pdfCompressionName, writePdfBatchZip } from './compression-archive.js';
+import compressionLabels from './compression-labels.json';
 import './batch-compression.css';
 
 const { maxFiles, maxFileBytes, maxBatchBytes } = batchCompressionLimits;
 const fileDrag = (event) => Array.from(event.dataTransfer.types).includes('Files');
 const optionalPreview = () => {};
 
-function fileStatus(t, active, saving, outcome, error) {
+function fileStatus(t, language, active, saving, outcome, error) {
   if (active) return t('正在压缩', 'Compressing');
   if (saving) return t('缩小了 {percent}', '{percent} smaller', { percent: saving });
-  if (outcome?.status === 'same') return t('已足够小', 'Already small');
+  if (outcome?.status === 'same') return (compressionLabels[language] ?? compressionLabels.en).unchanged;
   if (outcome?.status === 'encrypted') return t('有密码保护', 'Password protected');
   if (outcome?.status === 'signed') return t('含数字签名', 'Digitally signed');
   return error ? t('需要处理', 'Needs attention') : t('待处理', 'Ready');
@@ -45,7 +46,7 @@ function BatchFeedback({ notice, oneFileLimit }) {
 }
 
 function FileRow({ row, active, previewing, outdated, busy, compare, retry, download, remove, canRetry }) {
-  const { t, locale } = useLanguage();
+  const { t, locale, language } = useLanguage();
   const { file, outcome, error } = row;
   const compressed = outcome?.compressed;
   const saving = compressed && compressionSaving(file.size, compressed.size, locale);
@@ -65,7 +66,7 @@ function FileRow({ row, active, previewing, outdated, busy, compare, retry, down
       </div>}
     </div>
     <span className={'batch-file-status ' + (active ? 'working' : compressed ? 'smaller' : error ? 'problem' : '')}>
-      {fileStatus(t, active, saving, outcome, error)}</span>
+      {fileStatus(t, language, active, saving, outcome, error)}</span>
     <div className="batch-file-actions">
       {compressed && <Button icon={GitCompareArrows} aria-label={t('对照 {name}', 'Compare {name}', { name })} aria-expanded={previewing}
         disabled={busy} onClick={compare}>{t('对照页面', 'Compare pages')}</Button>}

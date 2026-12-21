@@ -1,0 +1,122 @@
+{
+  "en": {
+    "prompt": "Your browser may ask for local network access. Allow it to connect to the relay on this device.",
+    "retry": "Check that the relay is running. In your browser’s site settings, allow local network access and try again."
+  },
+  "zh": {
+    "prompt": "浏览器可能会请求本地网络访问权限。允许后即可连接此设备上的中继服务。",
+    "retry": "请确认中继服务正在运行，在浏览器的网站设置中允许访问本地网络，然后重试。"
+  },
+  "zh-hant": {
+    "prompt": "瀏覽器可能會請求區域網路存取權。允許後即可連線至這台裝置上的中繼服務。",
+    "retry": "請確認中繼服務正在執行，在瀏覽器的網站設定中允許存取區域網路，然後重試。"
+  },
+  "fr": {
+    "prompt": "Le navigateur peut demander l’accès au réseau local. Autorisez-le pour joindre le relais sur cet appareil.",
+    "retry": "Vérifiez que le relais fonctionne. Autorisez l’accès au réseau local dans les paramètres du site, puis réessayez."
+  },
+  "es-es": {
+    "prompt": "El navegador puede pedir acceso a la red local. Permítelo para conectar con el servicio de este dispositivo.",
+    "retry": "Comprueba que el servicio local esté activo. Permite el acceso a la red local en la configuración del sitio y vuelve a intentarlo."
+  },
+  "es-ar": {
+    "prompt": "El navegador puede pedir acceso a la red local. Permítelo para conectar con el servicio de este dispositivo.",
+    "retry": "Comprueba que el servicio local esté activo. Permite el acceso a la red local en la configuración del sitio y vuelve a intentarlo."
+  },
+  "pt-pt": {
+    "prompt": "O navegador pode pedir acesso à rede local. Permita o acesso para estabelecer ligação ao serviço neste dispositivo.",
+    "retry": "Verifique se o serviço está ativo. Permita o acesso à rede local nas definições do site e tente novamente."
+  },
+  "pt-br": {
+    "prompt": "O navegador pode pedir acesso à rede local. Permita o acesso para estabelecer ligação ao serviço neste dispositivo.",
+    "retry": "Verifique se o serviço está ativo. Permita o acesso à rede local nas definições do site e tente novamente."
+  },
+  "vi": {
+    "prompt": "Trình duyệt có thể yêu cầu truy cập mạng cục bộ. Hãy cho phép để kết nối với dịch vụ chuyển tiếp trên thiết bị này.",
+    "retry": "Kiểm tra dịch vụ chuyển tiếp đang chạy. Cho phép truy cập mạng cục bộ trong phần cài đặt trang web rồi thử lại."
+  },
+  "fil-ph": {
+    "prompt": "Maaaring humingi ang browser ng access sa lokal na network. Payagan ito para kumonekta sa relay sa device na ito.",
+    "retry": "Tiyaking tumatakbo ang relay. Payagan ang access sa lokal na network sa mga setting ng site at subukan ulit."
+  },
+  "ms-my": {
+    "prompt": "Pelayar mungkin meminta akses rangkaian setempat. Benarkan akses untuk menyambung ke geganti pada peranti ini.",
+    "retry": "Pastikan geganti berjalan. Benarkan akses rangkaian setempat dalam tetapan laman dan cuba lagi."
+  },
+  "ar": {
+    "prompt": "قد يطلب المتصفح إذن الوصول إلى الشبكة المحلية. اسمح بذلك للاتصال بالوسيط على هذا الجهاز.",
+    "retry": "تأكّد من تشغيل الوسيط. اسمح بالوصول إلى الشبكة المحلية في إعدادات الموقع ثم أعد المحاولة."
+  },
+  "de": {
+    "prompt": "Der Browser fragt eventuell nach Zugriff auf das lokale Netzwerk. Erlauben Sie ihn, um das Relay auf diesem Gerät zu erreichen.",
+    "retry": "Prüfen Sie, ob das Relay läuft. Erlauben Sie in den Website-Einstellungen den Zugriff auf das lokale Netzwerk und versuchen Sie es erneut."
+  },
+  "it": {
+    "prompt": "Il browser potrebbe chiedere di accedere alla rete locale. Consenti l’accesso per collegarti al relay su questo dispositivo.",
+    "retry": "Verifica che il relay sia in esecuzione. Consenti l’accesso alla rete locale nelle impostazioni del sito e riprova."
+  },
+  "ja": {
+    "prompt": "ブラウザがローカルネットワークへのアクセスを求めたら、許可するとこの端末の中継サービスに接続できます。",
+    "retry": "中継サービスが起動していることを確認し、ブラウザのサイト設定でローカルネットワークへのアクセスを許可してから、もう一度お試しください。"
+  },
+  "ko": {
+    "prompt": "브라우저에서 로컬 네트워크 액세스를 요청하면 허용해 이 기기의 릴레이에 연결하세요.",
+    "retry": "릴레이가 실행 중인지 확인하세요. 브라우저의 사이트 설정에서 로컬 네트워크 액세스를 허용하고 다시 시도하세요."
+  },
+  "hi": {
+    "prompt": "ब्राउज़र स्थानीय नेटवर्क की अनुमति माँग सकता है। इस डिवाइस के रिले से जुड़ने के लिए अनुमति दें।",
+    "retry": "देखें कि रिले चल रहा है। ब्राउज़र की साइट सेटिंग में स्थानीय नेटवर्क की अनुमति देकर फिर कोशिश करें।"
+  },
+  "id": {
+    "prompt": "Peramban mungkin meminta akses jaringan lokal. Izinkan untuk menyambung ke relai di perangkat ini.",
+    "retry": "Pastikan relai berjalan. Izinkan akses jaringan lokal di setelan situs dan coba lagi."
+  },
+  "ru": {
+    "prompt": "Браузер может запросить доступ к локальной сети. Разрешите его для подключения к ретранслятору на этом устройстве.",
+    "retry": "Убедитесь, что ретранслятор запущен. Разрешите доступ к локальной сети в настройках сайта и повторите попытку."
+  },
+  "th": {
+    "prompt": "เบราว์เซอร์อาจขอเข้าถึงเครือข่ายภายใน โปรดอนุญาตเพื่อเชื่อมต่อกับรีเลย์บนอุปกรณ์นี้",
+    "retry": "ตรวจสอบว่ารีเลย์ทำงานอยู่ อนุญาตให้เข้าถึงเครือข่ายภายในในการตั้งค่าเว็บไซต์แล้วลองอีกครั้ง"
+  },
+  "tr": {
+    "prompt": "Tarayıcı yerel ağ erişimi isteyebilir. Bu cihazdaki aktarıcıya bağlanmak için izin verin.",
+    "retry": "Aktarıcının çalıştığından emin olun. Site ayarlarında yerel ağ erişimine izin verip yeniden deneyin."
+  },
+  "nl": {
+    "prompt": "De browser kan toegang tot het lokale netwerk vragen. Sta dit toe om verbinding te maken met het relais op dit apparaat.",
+    "retry": "Controleer of het relais actief is. Sta toegang tot het lokale netwerk toe in de site-instellingen en probeer het opnieuw."
+  },
+  "pl": {
+    "prompt": "Przeglądarka może poprosić o dostęp do sieci lokalnej. Zezwól na dostęp, aby połączyć się z przekaźnikiem na tym urządzeniu.",
+    "retry": "Sprawdź, czy przekaźnik działa. W ustawieniach witryny zezwól na dostęp do sieci lokalnej i spróbuj ponownie."
+  },
+  "uk": {
+    "prompt": "Браузер може попросити доступ до локальної мережі. Дозвольте його для підключення до ретранслятора на цьому пристрої.",
+    "retry": "Переконайтеся, що ретранслятор працює. У налаштуваннях сайту дозвольте доступ до локальної мережі та повторіть спробу."
+  },
+  "bn": {
+    "prompt": "ব্রাউজার স্থানীয় নেটওয়ার্কের অনুমতি চাইতে পারে। এই ডিভাইসের রিলেতে সংযোগ করতে অনুমতি দিন।",
+    "retry": "রিলে চলছে কি না দেখুন। সাইটের সেটিংসে স্থানীয় নেটওয়ার্কের অনুমতি দিয়ে আবার চেষ্টা করুন।"
+  },
+  "fa": {
+    "prompt": "شاید مرورگر برای شبکهٔ محلی مجوز بخواهد. برای اتصال به واسط این دستگاه اجازه دهید.",
+    "retry": "از اجرای واسط مطمئن شوید. در تنظیمات سایت دسترسی به شبکهٔ محلی را مجاز کنید و دوباره بکوشید."
+  },
+  "ur": {
+    "prompt": "براؤزر مقامی نیٹ ورک تک رسائی مانگ سکتا ہے۔ اس آلے پر ریلے سے جڑنے کے لیے اجازت دیں۔",
+    "retry": "یقینی بنائیں کہ ریلے چل رہا ہے۔ سائٹ کی ترتیبات میں مقامی نیٹ ورک کی اجازت دیں اور دوبارہ کوشش کریں۔"
+  },
+  "he": {
+    "prompt": "הדפדפן עשוי לבקש גישה לרשת המקומית. יש לאשר אותה כדי להתחבר לממסר במכשיר הזה.",
+    "retry": "צריך לוודא שהממסר פועל. בהגדרות האתר בדפדפן יש לאפשר גישה לרשת המקומית ולנסות שוב."
+  },
+  "sw": {
+    "prompt": "Kivinjari kinaweza kuomba ufikiaji wa mtandao wa ndani. Ruhusu ili kuunganisha kwenye kipitishaji cha kifaa hiki.",
+    "retry": "Hakikisha kipitishaji kinafanya kazi. Ruhusu ufikiaji wa mtandao wa ndani katika mipangilio ya tovuti kisha ujaribu tena."
+  },
+  "ta": {
+    "prompt": "உலாவி உள்ளூர் பிணைய அணுகலைக் கேட்கலாம். இச்சாதனத்தின் இடைமாற்றுச் சேவையுடன் இணைய அனுமதிக்கவும்.",
+    "retry": "இடைமாற்றுச் சேவை இயங்குகிறதா பாருங்கள். தள அமைப்புகளில் உள்ளூர் பிணைய அணுகலை அனுமதித்து மீண்டும் முயலவும்."
+  }
+}

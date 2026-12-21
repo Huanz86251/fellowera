@@ -58,7 +58,10 @@ function usesDynamicReference(validator, draft) {
 
 function parseForSchema(text, syntaxIssue) {
   try { return parseJson(text); }
-  catch (error) { throw new StructuredIssue(syntaxIssue, error.message); }
+  catch (error) {
+    if (error.issue === 'json-depth') throw error;
+    throw new StructuredIssue(syntaxIssue, error.message);
+  }
 }
 
 export function compileSchema(schemaText) {

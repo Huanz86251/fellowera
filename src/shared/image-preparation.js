@@ -1,3 +1,4 @@
+import { imageDeclaredSize } from './image-dimensions.js';
 import { canvasPng } from './io.js';
 
 async function loadImage(url) {
@@ -11,11 +12,17 @@ async function loadImage(url) {
   return image;
 }
 
+function checkDimensions(width, height) {
+  if (!(width > 0 && height > 0) || width * height > 100_000_000) {
+    throw Object.assign(new Error('The image cannot be decoded safely at its original dimensions.'), { code: 'image-size' });
+  }
+}
+
 async function rasterImage(image, file, signal) {
   signal.throwIfAborted();
   const w = image.naturalWidth;
   const h = image.naturalHeight;
-  if (!w || !h || w * h > 100_000_000) throw new Error('The image cannot be decoded safely at its original dimensions.');
+  checkDimensions(w, h);
   const reduction = Math.min(1, 4096 / Math.max(w, h), Math.sqrt(12_000_000 / (w * h)));
   const width = Math.max(1, Math.round(w * reduction));
   const height = Math.max(1, Math.round(h * reduction));
@@ -33,6 +40,10 @@ async function rasterImage(image, file, signal) {
 
 export async function prepareRasterImage(file, signal) {
   const svg = /\.svg$/i.test(file.name) || file.type === 'image/svg+xml';
+  signal.throwIfAborted();
+  const size = await imageDeclaredSize(file, svg);
+  signal.throwIfAborted();
+  if (size) checkDimensions(size.width, size.height);
   const source = svg ? new Blob([file], { type: 'image/svg+xml' }) : file;
   const url = URL.createObjectURL(source);
   try {

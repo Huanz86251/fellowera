@@ -5,9 +5,10 @@ import { saveCopy } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, DiagnosticDetails, Dialog, IconButton, Loader, useBlobUrl, useFocusRequest } from '../shared/ui.jsx';
 import { pagePng, startPdf } from './engine.js';
+import { privacyLabels } from './privacy-labels.js';
 import './privacy.css';
 
-const categories = [
+const baseCategories = [
   ['properties', ['文档属性与 XMP', 'Document properties and XMP'],
     ['包括标题、作者、文件标识、自定义属性和页面上的 XMP。', 'Includes title, author, file identifiers, custom properties, and page-level XMP.']],
   ['actions', ['脚本和自动动作', 'Scripts and automatic actions'],
@@ -35,7 +36,14 @@ const suggested = ['properties', 'thumbnails'];
 const outputName = (name) => name.replace(/(?:\.reviewed)?\.pdf$/i, '') + '.reviewed.pdf';
 
 export function PrivacyDialog({ mode, filename, page, pages, source, loadFile, close, report, encrypted, checkPrivacy }) {
-  const { t, direction, formatNumber } = useLanguage();
+  const { t, language, direction, formatNumber } = useLanguage();
+  const copy = privacyLabels(language, t);
+  const categories = [
+    ...baseCategories.map(([key, title, description]) => [key, t(...title), t(...description)]),
+    ['bookmarks', copy.bookmarks, copy.bookmarkHelp],
+    ['links', copy.links, copy.linkHelp],
+    ['forms', copy.forms, copy.formHelp],
+  ];
   const metadataOnly = mode === 'privacy-metadata';
   const [finding, setFinding] = useState(null);
   const [input, setInput] = useState(null);
@@ -165,6 +173,15 @@ export function PrivacyDialog({ mode, filename, page, pages, source, loadFile, c
                 onClick={() => choose(new Set())}>{t('取消选择', 'Clear selection')}</Button>
             </div>}
           </div>
+          {!metadataOnly && <div className="privacy-coverage">
+            <details open={!listed.length}>
+              <summary>{copy.checked} · {formatNumber(categories.length)}</summary>
+              <ul>{categories.map(([key, title]) => <li key={key}>
+                {title} · {formatNumber((output?.rows ?? finding.rows)[key].count)}
+              </li>)}</ul>
+            </details>
+            <p>{copy.visual}</p>
+          </div>}
           {!listed.length && <p role="status">{metadataOnly ? t('未找到文档元数据。', 'No document metadata was found.') :
             t('已检查的类别中没有发现可清理的项目。', 'No removable items were found in the checked categories.')}</p>}
           {listed.length > 0 && <ul className="privacy-findings">
@@ -179,12 +196,12 @@ export function PrivacyDialog({ mode, filename, page, pages, source, loadFile, c
                       if (event.target.checked) next.add(key); else next.delete(key);
                       choose(next);
                     }} />}
-                  <span>{t(...title)}</span>
+                  <span>{title}</span>
                   <bdo dir="ltr" className={'privacy-count' + (remaining === 0 ? ' cleared' : '')}>
                     {formatNumber(row.count)}{remaining !== undefined && remaining !== row.count && ' → ' + formatNumber(remaining)}
                   </bdo>
                 </label>
-                <p>{t(...description)}</p>
+                <p>{description}</p>
                 {row.examples.length > 0 && (!metadataOnly || !output || compare === 'source') && <details>
                   <summary>{t('查看示例', 'See examples')}</summary>
                   <ul>{row.examples.map((value) => <li key={value} dir="auto">{value}</li>)}</ul>

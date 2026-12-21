@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ClipboardPaste } from 'lucide-react';
 import { Button, Dialog } from '../shared/ui.jsx';
@@ -113,7 +114,7 @@ export function FormattedPasteDialog({ initial, initialClipboard, location, open
         <textarea ref={field} rows={4} value={text} onChange={(event) => setClipboard({ text: event.target.value })}
           onPaste={(event) => { event.preventDefault(); preview(readClipboard(event.clipboardData)); }} />
       </label>
-      {message && <p role="alert" className="error-text">{message}</p>}
+      {message && <p role="alert" className="error-text"><FailureMessage failure={message} /></p>}
       {stale && <p role="status" className="latex-help">{t('稿件已变化，请重新打开粘贴工具。', 'The manuscript changed. Reopen the paste tool.')}</p>}
       <div className="dialog-actions">
         <Button onClick={cancel}>{t('取消', 'Cancel')}</Button>

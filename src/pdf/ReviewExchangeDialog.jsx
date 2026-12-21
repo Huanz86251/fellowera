@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, ClipboardPaste, FileUp, MessageSquare, RotateCcw } from 'lucide-react';
 import { downloadBlob } from '../shared/io.js';
@@ -23,7 +24,7 @@ const windowSize = 9;
 const empty = [];
 const createWorker = () => new Worker(new URL('./review-data.worker.js', import.meta.url), { type: 'module' });
 const queryText = (value) => String(value ?? '').normalize('NFKC').toLocaleLowerCase();
-const pageLabel = (t, index) => index == null ? t('未知页码', 'Unknown page') : t('第 ' + number(index + 1) + ' 页', 'Page ' + number(index + 1));
+const pageLabel = (t, index) => index == null ? t('未知页码', 'Unknown page') : t('第 {page} 页', 'Page {page}', { page: number(index + 1) });
 
 function ReviewPlacement({ doc, page, box, revision, preview, render, signal }) {
   const { t } = useLanguage();
@@ -57,13 +58,13 @@ function ExchangeRow({ item, type, importing, active, checked, enabled, pick, to
   const caption = text.length > 135 ? text.slice(0, 135) + '…' : text;
   return <li className="exchange-row" data-active={active}>
     <input type="checkbox" checked={checked} disabled={!enabled} onChange={toggle}
-      aria-label={t('选择 ' + caption, 'Select ' + caption)} />
+      aria-label={t('选择 {caption}', 'Select {caption}', { caption })} />
     <button type="button" className="exchange-row-content" aria-pressed={active} onClick={pick}>
       <span className="exchange-row-top"><strong dir="auto">{caption}</strong><small>{pageLabel(t, item.page)}</small></span>
       <span className="exchange-row-info">
         {item.author && <bdi>{item.author}</bdi>}<span>{item.reply ? t('回复', 'Reply') : type}</span>
         {importing && <span className={'exchange-state ' + item.status}>{t(...statuses[item.status])}</span>}
-        {!importing && item.size > 1 && <span>{t(number(item.size) + ' 条批注', number(item.size) + ' discussion items')}</span>}
+        {!importing && item.size > 1 && <span>{t('{count} 条批注', '{count} discussion items', { count: item.size })}</span>}
       </span>
     </button>
   </li>;
@@ -247,12 +248,11 @@ export function ReviewExchangeDialog({ doc, pages, sourcePages, revision, previe
       <Button onClick={stop}>{t('停止读取', 'Stop reading')}</Button></div>}
     {stopped && importing && <p role="status">{t('已停止读取批注文件。', 'Stopped reading the comments file.')}</p>}
     {snapshot.pending && <Loader>{t('正在读取 PDF 批注…', 'Reading PDF comments…')}</Loader>}
-    {snapshot.error && <div className="exchange-progress"><p className="error-text" role="alert">{snapshot.error}</p>
+    {snapshot.error && <div className="exchange-progress"><p className="error-text" role="alert"><FailureMessage failure={snapshot.error} /></p>
       <Button onClick={() => retryScan(scanAttempt + 1)}>{t('重试读取 PDF 批注', 'Retry reading PDF comments')}</Button></div>}
-    {error && <p className="error-text" role="alert">{error}</p>}
+    {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
     {Boolean(exportSnapshot?.excluded) && <p className="muted" role="status">
-      {t(number(exportSnapshot.excluded) + ' 条讨论包含无法导出的项目。',
-        number(exportSnapshot.excluded) + ' discussions contain items that cannot be exported.')}</p>}
+      {t('{count} 条讨论包含无法导出的项目。', '{count} discussions contain items that cannot be exported.', { count: exportSnapshot.excluded })}</p>}
     {importing && incoming && <div className="exchange-source">
       <h3 tabIndex={-1} ref={reviewHeading}><bdi>{incoming.name}</bdi></h3>
       <p className="muted">{incoming.file ? t('来源 PDF · ', 'Source PDF · ') + incoming.file :
@@ -263,8 +263,9 @@ export function ReviewExchangeDialog({ doc, pages, sourcePages, revision, previe
           'The PDF identifiers differ. I checked the placements and want to apply anyway.') :
           t('页面位置可能已变化。我已核对位置，仍要应用。',
             'Page placement may have changed. I checked the placements and want to apply anyway.')}</label>}
-      <p role="status">{t(number(available) + ' 条可导入 · ' + number(duplicate) + ' 条重复 · ' + number(issues) + ' 条需留意',
-        number(available) + ' ready · ' + number(duplicate) + ' already present · ' + number(issues) + ' to review')}</p>
+      <p role="status">{t('{ready} 条可导入 · {duplicate} 条重复 · {count} 条需留意',
+        '{ready} ready · {duplicate} already present · {count} to review',
+        { ready: number(available), duplicate: number(duplicate), count: issues })}</p>
     </div>}
     {entries.length ? <div className="exchange-grid" aria-busy={busy}>
       <section aria-label={t('批注选择', 'Comment selection')}>
@@ -294,7 +295,7 @@ export function ReviewExchangeDialog({ doc, pages, sourcePages, revision, previe
       </div>
     </div> : !importing && !busy && <p>{t('没有可导出的批注。', 'There are no supported comments to export.')}</p>}
     <footer className="exchange-actions">
-      <span aria-live="polite">{t('已选择 ' + number(count) + ' 条', number(count) + ' selected')}</span>
+      <span aria-live="polite">{t('已选择 {count} 条', '{count} selected', { count })}</span>
       {importing ? <Button variant="primary" icon={MessageSquare} disabled={busy || !count || needsConfirmation && !confirmed}
         onClick={addSelected}>{locked ? t('正在应用…', 'Applying…') : t('应用选中的批注', 'Apply selected comments')}</Button> :
         <Button variant="primary" icon={ArrowDownToLine} disabled={busy || !count} onClick={saveSelected}>{t('下载 XFDF', 'Download XFDF')}</Button>}

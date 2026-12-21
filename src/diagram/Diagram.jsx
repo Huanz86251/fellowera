@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
@@ -177,7 +178,7 @@ function ConvertDialog({ item, guess, names, close, convert }) {
   return <Dialog title={item.kind === 'ink' ? t('笔迹转图形', 'Convert stroke') : t('更改图形', 'Change shape')} dismiss={close}
     description={item.kind === 'ink' ? t('选一个图形来替换笔迹。可以用撤销恢复原样。', 'Choose a shape to replace the stroke. Undo restores the handwriting.') : undefined}>
     <div className="diagram-convert-options">
-      {canGuess && <Button variant="primary" icon={Sparkles} onClick={() => convert(null)}>{t(`自动识别 · ${names[guessed]}`, `Auto-fit · ${names[guessed]}`)}</Button>}
+      {canGuess && <Button variant="primary" icon={Sparkles} onClick={() => convert(null)}>{t('自动识别 · {value}', 'Auto-fit · {value}', { value: names[guessed] })}</Button>}
       {['rectangle', 'rounded', 'ellipse', 'diamond', 'triangle', 'trapezoid'].map((shape) =>
         <Button key={shape} onClick={() => convert(shape)} aria-pressed={item.shape === shape}>{names[shape]}</Button>)}
     </div>
@@ -202,7 +203,7 @@ function NameDialog({ title, description, initial, close, save, submitLabel }) {
       }
     }}>
       <label className="field">{t('名称', 'Name')}<input ref={input} dir="auto" maxLength={160} value={name} onChange={(event) => setName(event.target.value)} /></label>
-      {error && <p role="alert" className="error-text">{error}</p>}
+      {error && <p role="alert" className="error-text"><FailureMessage failure={error} /></p>}
       <div className="dialog-actions"><Button onClick={close}>{t('取消', 'Cancel')}</Button>
         <button type="submit" className="button primary" disabled={busy || !name.trim()}>{submitLabel ?? t('保存', 'Save')}</button></div>
     </form>
@@ -1115,7 +1116,7 @@ export default function Diagram({ session, onSnapshot, onClose, report, storageS
     if (recognized) {
       setConversion({ id: item.id, originals });
       setStatus(recognized === 'curve' ? t('已识别为曲线', 'Recognized as a curve.') :
-        t('已识别为' + names[recognized], 'Recognized as ' + names[recognized].toLowerCase()));
+        t('已识别为{name}', 'Recognized as {name}', { name: names[recognized].toLowerCase() }));
     } else if (item.kind === 'ink' && gestureTool !== 'pen') {
       setLastInk(item);
     }
@@ -1327,7 +1328,7 @@ export default function Diagram({ session, onSnapshot, onClose, report, storageS
     const next = formatSelection(scope, picked);
     if (next.changed) {
       commit(next.objects);
-      setStatus(t('已应用样式 · ' + next.changed + ' 个对象', 'Style applied · ' + next.changed));
+      setStatus(t('已应用样式 · {count} 个对象', 'Style applied · {count}', { count: next.changed }));
     } else setStatus(t('所选对象的样式无需更改。', 'The selected items already match or have no compatible styles.'));
   }
   function beginFormatPainting(scope) {
@@ -1644,7 +1645,7 @@ export default function Diagram({ session, onSnapshot, onClose, report, storageS
       const project = workspace.project(latestSnapshot.current);
       const { filename, delivery } = await workspace.download('project', [project], project.assets, project.name);
       if (!session.signal.aborted) report(<DownloadCopyNotice name={filename} written={delivery === 'written'} />);
-    } catch (failure) { if (!session.signal.aborted) report(failure.message, true); }
+    } catch (failure) { if (!session.signal.aborted) report(<FailureMessage failure={failure} />, true); }
   }
   function openExport(scope) {
     if (!prepareInlineLabel()) return;
@@ -1965,7 +1966,7 @@ export default function Diagram({ session, onSnapshot, onClose, report, storageS
     if (!asset) return;
     const name = asset.kind === 'image' ? `${exportName(asset.name.replace(/\.[^.]+$/, ''))}.${asset.blob.type === 'image/jpeg' ? 'jpg' : 'png'}` : asset.name;
     saveCopy(name, asset.blob.size, () => asset.blob, session.signal).catch((failure) => {
-      if (failure.name !== 'AbortError') report(failure.message, true);
+      if (failure.name !== 'AbortError') report(<FailureMessage failure={failure} />, true);
     });
   }
 
@@ -1990,7 +1991,7 @@ export default function Diagram({ session, onSnapshot, onClose, report, storageS
       const entry = await workspace.load(id);
       session.signal.throwIfAborted();
       insertTemplate(entry, repeat);
-    } catch (failure) { if (!session.signal.aborted) report(failure.message, true); }
+    } catch (failure) { if (!session.signal.aborted) report(<FailureMessage failure={failure} />, true); }
   }
 
   async function insertSymbol(id, position) {
@@ -2002,7 +2003,7 @@ export default function Diagram({ session, onSnapshot, onClose, report, storageS
       const at = position ?? [view.x + view.width / 2, view.y + view.height / 2];
       const shifted = translateItem(item, at[0] - (bounds.x + bounds.width / 2), at[1] - (bounds.y + bounds.height / 2));
       if (addMedia([(id) => ({ ...shifted, id })], record.assets)) setMobilePane(null);
-    } catch (failure) { if (!session.signal.aborted) report(failure.message, true); }
+    } catch (failure) { if (!session.signal.aborted) report(<FailureMessage failure={failure} />, true); }
   }
 
   const pageIndex = pages.findIndex(({ id }) => id === activePage);
@@ -2041,7 +2042,7 @@ export default function Diagram({ session, onSnapshot, onClose, report, storageS
     selected?.dimension?.kind === arcLengthKind ? t('拖动标注可调整弧线间距。', 'Drag the dimension to adjust its offset.') :
     selected?.dimension?.mode === radialMode ? t('拖动标注可调整引线。', 'Drag the dimension to position its line.') :
     radialOption ? t('拖动右下角等比缩放。按住 Alt 可自由缩放。', 'Drag the corner to resize proportionally. Hold Alt to stretch.') :
-    descriptions[tool] ?? (currentShape && t(names[tool] + ' · 点击或拖动放置', names[tool] + ' · Click or drag to place')));
+    descriptions[tool] ?? (currentShape && t('{name} · 点击或拖动放置', '{name} · Click or drag to place', { name: names[tool] })));
 
   function choose(next) {
     selectTool('select');
@@ -2399,10 +2400,10 @@ export default function Diagram({ session, onSnapshot, onClose, report, storageS
       saveCurrent={hasArtwork ? () => setDialog({ type: 'template-name' }) : undefined}
       saveSelection={selection.size ? openBlockTemplate : undefined}
       placeCopied={drawingClipboard ? () => beginBlockPlacement(drawingClipboard) : undefined}
-      onError={(failure) => { if (failure.name !== 'AbortError') report(failure.message, true); }} />}
+      onError={(failure) => { if (failure.name !== 'AbortError') report(<FailureMessage failure={failure} />, true); }} />}
     {dialog?.type === 'rename' && <NameDialog title={t('重命名绘图', 'Rename drawing')} initial={title} close={() => setDialog(null)} save={setTitle} />}
     {dialog?.type === 'template-name' && <NameDialog title={t('将当前页存为模板', 'Save current page as a template')} initial={title}
-      description={pages.length > 1 ? t(`将保存页面「${pages[pageIndex].name}」。`, `This template captures the page “${pages[pageIndex].name}”.`) : undefined}
+      description={pages.length > 1 ? t('将保存页面「{value}」。', 'This template captures the page “{value}”.', { value: pages[pageIndex].name }) : undefined}
       close={() => setDialog(null)}
       save={(name) => workspace.saveLibrary({ ...snapshot, name, kind: 'template' }, assets)} />}
     {dialog?.type === 'template-block' && <NameDialog title={t('将所选存为模板', 'Save selection as template')} initial={dialog.block.name}

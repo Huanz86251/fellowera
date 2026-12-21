@@ -4,12 +4,17 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
   "scripts": {
     "postinstall": "node tools/ssf-calendar.mjs --apply",
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test --test-concurrency=2 \"tests/*.test.mjs\" \"tests/latex/*.node.mjs\"",
+    "test:server": "node --test --test-concurrency=2 \"tests/latex/*.node.mjs\"",
+    "test:unit": "node --test --test-concurrency=2 \"tests/*.test.mjs\"",
     "test:browser": "playwright test",
     "locale:coverage": "node tools/localization-report.mjs",
     "latex:assets": "node tools/latex-runtime.mjs",
@@ -132,7 +137,8 @@
     "y-protocols": "1.0.7",
     "y-websocket": "3.1.0",
     "yaml": "2.9.1",
-    "yjs": "13.6.33"
+    "yjs": "13.6.33",
+    "utif2": "4.1.0"
   },
   "devDependencies": {
     "@babel/parser": "7.29.14",

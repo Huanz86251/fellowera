@@ -113,8 +113,7 @@ export function FormDesigner({ fields, widgets, selected, pick, input, setInput,
       </Button>}
     {placing ? <>
       <p>{placing.draft.kind === 'pushbutton' ? t('在页面上点击或拖出重置按钮的位置。', 'Click or drag on the page to place the reset button.') :
-        placing.slots.length > 1 ? t('点击或拖出「' + placing.slots[placing.widgets.length] + '」的按钮位置。',
-        'Click or drag where the “' + placing.slots[placing.widgets.length] + '” radio button goes.') :
+        placing.slots.length > 1 ? t('点击或拖出「{value}」的按钮位置。', 'Click or drag where the “{value}” radio button goes.', { value: placing.slots[placing.widgets.length] }) :
         t('在页面上点击或拖出字段的大小。', 'Click or drag on the page to place the field.')}</p>
       {placing.slots.length > 1 && <p className="muted">{t('已放置 ', 'Placed ') + placing.widgets.length + ' / ' + placing.slots.length}</p>}
       <Button disabled={Boolean(busy)} onClick={cancel}>{t('取消放置', 'Cancel field placement')}</Button>
@@ -223,8 +222,7 @@ function FieldProperties({ field, busy, update, remove, editChoices, choiceTrigg
     {field.kind === 'text' && !field.password && <Button ref={textSettingsTrigger} disabled={Boolean(busy)} onClick={() => editTextSettings(field)}>
       {t('文字字段设置', 'Text field settings')}</Button>}
     {ask ? <div className="form-designer-confirm">
-      <p>{t('删除这个字段的 ' + number(field.widgets.length) + ' 个填写位置？',
-        'Delete all ' + number(field.widgets.length) + ' placements of this field?')}</p>
+      <p>{t('删除这个字段的 {value} 个填写位置？', 'Delete all {value} placements of this field?', { value: number(field.widgets.length) })}</p>
       <Button onClick={() => setAsk(false)}>{t('取消', 'Cancel')}</Button>
       <Button variant="danger" disabled={Boolean(busy)} onClick={() => { setAsk(false); remove(field); }}>{t('确认删除字段', 'Confirm field deletion')}</Button>
     </div> : <Button icon={Trash2} disabled={Boolean(busy)} onClick={() => setAsk(true)}>{t('删除字段', 'Delete field')}</Button>}

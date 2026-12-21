@@ -18,6 +18,10 @@ function fileError(code, message) {
 }
 
 export function planNewProjectFile(project, name, { extension = '.tex', startDocument = false } = {}) {
+  // An unfinished extension needs the same localized guidance as a wrong one.
+  if (typeof name === 'string' && /[^./]\.$/u.test(name)) {
+    throw fileError('type', 'Use a supported text extension such as .tex, .bib or .txt.');
+  }
   const input = projectPath(name);
   const filename = basename(input);
   if (filename.toLowerCase() === '.strata-review.json') {

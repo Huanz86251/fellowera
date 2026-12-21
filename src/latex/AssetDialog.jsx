@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useMemo, useRef, useState } from 'react';
 import { Table2, Upload } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -134,7 +135,7 @@ export function AssetDialog({ file: initialFile, clipboard, grid, existing, loca
       dismiss();
     } catch (failure) {
       showError(failure);
-      if (!paginated) report(failure.message, true);
+      if (!paginated) report(<FailureMessage failure={failure} />, true);
     } finally { setSaving(false); }
   }
 
@@ -162,8 +163,8 @@ export function AssetDialog({ file: initialFile, clipboard, grid, existing, loca
       <div className="latex-native-trial-context latex-multipage-context" role="group" aria-label={t('表格插入位置', 'Table insertion location')}>
         <Table2 size={18} aria-hidden="true" />
         <div className="latex-native-trial-cell">
-          <strong>{t(rows.length + ' 行 × ' + rows[0].length + ' 列', rows.length + ' rows × ' + rows[0].length + ' columns')}</strong>
-          {pageList && <span>{t('PDF 第 ' + pageList + ' 页', 'PDF pages ' + pageList)}</span>}
+          <strong>{t('{rows} 行 × {columns} 列', '{rows} rows × {columns} columns', { rows: rows.length, columns: rows[0].length })}</strong>
+          {pageList && <span>{t('PDF 第 {pagelist} 页', 'PDF pages {pagelist}', { pagelist: pageList })}</span>}
         </div>
         <code title={plan.path + ':' + plan.line}><span>{plan.path}</span>:{plan.line}</code>
       </div>
@@ -244,7 +245,7 @@ export function AssetDialog({ file: initialFile, clipboard, grid, existing, loca
       {file && <p className="latex-help">{t('按显示值插入。保留原来的行列数，即可在表格编辑器里用新版工作簿更新数据。', 'Imports displayed values. Keep the same grid dimensions to refresh from a revised workbook in the table editor.')}</p>}
       {oversized && <p className="latex-help" role="status">{t('单页表格最多 36 行。请改用跨页表格，或缩小选区。', 'A single-page table accepts up to 36 rows. Choose Across pages or shorten the range.')}</p>}
       {paginated && stale && <p className="latex-help" role="status">{staleNotice}</p>}
-      {error && <p className="error-text" role="alert">{error}</p>}
+      {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
       <div className="dialog-actions"><Button type="button" onClick={dismiss}>{t('取消', 'Cancel')}</Button>
         <Button ref={action} type="submit" variant="primary" disabled={saving || !rows || oversized || paginated && (stale || busy)}>
           {paginated ? t('预览 PDF', 'Preview PDF') : review ? t('核对表格修改', 'Review table changes') :

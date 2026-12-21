@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { deflateSync } from 'node:zlib';
 import { BlobReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js';
-import { PDFDocument, PDFHexString, PDFName, PDFRawStream } from 'pdf-lib';
+import { PDFDocument, PDFHexString, PDFName, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 import { inflateBounded, readRaster, recodeImage } from '../src/pdf/compression-images.js';
 import { optimizePdf } from '../src/pdf/compression.js';
 import { compressionLimitFromLocation, compressionTarget } from '../src/pdf/compression-target.js';
@@ -36,9 +36,10 @@ test('unwraps ordinary ASCII-encoded JPEGs without changing DCT bytes or rewriti
   append('ASCII85Decode', ascii85(tinyJpeg) + 'X');
   const result = await optimizePdf(await pdf.save(), { quality: 0 });
   assert.equal(result.status, 'smaller');
-  assert.deepEqual(result.stats, { compressed: 2, resampled: 0, unsupported: 1 });
+  assert.deepEqual(result.stats, { compressed: 2, resampled: 0, unsupported: 1, sharedPrograms: 1 });
   const copy = await PDFDocument.load(result.bytes);
   const images = copy.getPage(0).node.Resources().lookup(PDFName.of('XObject')).values().map((ref) => copy.context.lookup(ref));
+  assert.equal(images[0], images[1]);
   for (const image of images.slice(0, 2)) {
     assert.equal(image.dict.lookup(PDFName.of('Filter')), PDFName.of('DCTDecode'));
     assert.deepEqual(Buffer.from(image.getContents()), tinyJpeg);
@@ -383,4 +384,53 @@ test('routes large wrapped JPEGs through bounded downsampling without opening an
   assert.deepEqual(calls, [['jpeg', 9000, 1300]]);
   assert.equal(result.stats.resampled, 1);
   assert.equal(result.stats.unsupported, 1);
+});
+
+test('packs vector drawings without changing any operators or retrying image presets', async () => {
+  const document = await PDFDocument.create();
+  const { context } = document;
+  const name = PDFName.of;
+  const drawing = Buffer.from(Array.from({ length: 9000 }, (_, index) =>
+    (index % 145) + ' 180 m 201 ' + (index % 356) + ' l S\n').join(''));
+  const raw = context.register(context.stream(drawing));
+  const deflated = context.register(context.stream(deflateSync(drawing, { level: 0 }), { Filter: 'FlateDecode' }));
+  for (const ref of [raw, deflated]) document.addPage().node.set(name('Contents'), context.obj([ref]));
+  const input = await document.save({ useObjectStreams: false });
+  const attempts = [];
+  const result = await optimizePdf(input, { quality: 78, edge: 1500, targetBytes: 512 },
+    ({ phase }) => { if (phase === 'read') attempts.push(phase); }, () => assert.fail('No images in the document.'));
+  assert.equal(result.status, 'smaller');
+  assert.equal(result.imageFree, true);
+  assert.equal(result.stats.packedStreams, 2);
+  assert.equal(result.stats.compressed, 0);
+  assert.deepEqual(attempts, ['read']);
+  assert.ok(result.bytes.length < input.length / 2);
+  const reopened = await PDFDocument.load(result.bytes);
+  for (const page of reopened.getPages()) {
+    const stream = page.node.Contents().lookup(0);
+    assert.equal(stream.dict.lookup(name('Filter')), name('FlateDecode'));
+    assert.deepEqual(Buffer.from(decodePDFRawStream(stream).decode()), drawing);
+  }
+  assert.equal((await optimizePdf(result.bytes, { quality: 78 })).status, 'same');
+});
+
+test('shares byte-identical embedded font programs only when their dictionaries agree', async () => {
+  const document = await PDFDocument.create();
+  const { context } = document;
+  document.addPage();
+  const bytes = Uint8Array.from({ length: 18000 }, (_, i) => (i * 7 + (i >> 8)) % 255);
+  const descriptors = [0, 0, 1].map((offset) => {
+    const stream = context.register(context.stream(bytes, { Length1: bytes.length - offset }));
+    return context.register(context.obj({ Type: 'FontDescriptor', FontFile2: stream }));
+  });
+  document.catalog.set(PDFName.of('Descriptors'), context.obj(descriptors));
+  const result = await optimizePdf(await document.save(), { quality: 0 });
+  assert.equal(result.status, 'smaller');
+  assert.equal(result.stats.sharedPrograms, 1);
+  const copy = await PDFDocument.load(result.bytes);
+  const array = copy.catalog.lookup(PDFName.of('Descriptors'));
+  const [a, b, c] = [0, 1, 2].map((i) => array.lookup(i).lookup(PDFName.of('FontFile2')));
+  assert.equal(a, b);
+  assert.notEqual(a, c);
+  assert.deepEqual(Buffer.from(decodePDFRawStream(a).decode()), Buffer.from(bytes));
 });

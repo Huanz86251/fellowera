@@ -159,13 +159,13 @@ async function legacyWorkbook(file) {
   };
 }
 
-export async function openSheetPreview(file) {
+export async function openSheetPreview(file, languages) {
   const format = await workbookFileFormat(file);
   if (format === 'xls') return legacyWorkbook(file);
   if (format === 'xlsx' || format === 'xlsm') return ExcelBook.open(file, { windowed: true });
   if (format !== 'csv' && format !== 'tsv') throw new Error('Choose an Excel, CSV or TSV file.');
   const prefix = new Uint8Array(await file.slice(0, worksheetCsvSampleBytes).arrayBuffer());
-  const { encoding, fallback = [] } = worksheetDelimitedEncoding(prefix, format, file.size);
+  const { encoding, fallback = [] } = worksheetDelimitedEncoding(prefix, format, file.size, languages);
   const encodings = [encoding, ...fallback];
   const layouts = new Map();
   // Both preview operations scan the complete file. Reuse a successful

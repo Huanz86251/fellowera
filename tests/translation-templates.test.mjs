@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parse } from '@babel/parser';
+import { createTranslator } from '../src/shared/translator.js';
+import { failureMessage } from '../src/shared/failure-message.js';
+import { webCopyWithMessages } from '../src/app/tool-copy.js';
+import { describeD2 } from '../src/diagram/d2-messages.js';
+
+const localeDirectory = 'src/app/locales';
+const copy = async id => webCopyWithMessages(id, JSON.parse(readFileSync(join(localeDirectory, id + '.json'), 'utf8')));
+const slots = value => value.match(/\{[a-z]+\}/gu)?.sort() ?? [];
+
+function checkArguments(node, file, keys) {
+  if (!node?.type) return;
+  if (node.type === 'CallExpression' && node.callee.name === 't') {
+    for (const arg of [node.arguments[1], node.arguments[3]]) {
+      if (!arg) continue;
+      const where = file + ':' + arg.loc.start.line;
+      const record = key => keys.set(key, where);
+      function inspect(value) {
+        if (value.type === 'StringLiteral') record(value.value);
+        if (value.type === 'TemplateLiteral' && !value.expressions.length) record(value.quasis[0].value.cooked);
+        if (value.type === 'ConditionalExpression') {
+          inspect(value.consequent);
+          inspect(value.alternate);
+        }
+        if ((value.type === 'BinaryExpression' && value.operator === '+') ||
+            (value.type === 'TemplateLiteral' && value.expressions.length)) {
+          assert.fail(where + ' builds a translation key at runtime. Pass a template and named values.');
+        }
+      }
+      inspect(arg);
+    }
+  }
+  for (const child of Object.values(node)) {
+    if (Array.isArray(child)) child.forEach(value => checkArguments(value, file, keys));
+    else if (child?.type) checkArguments(child, file, keys);
+  }
+}
+
+test('all workspace dictionaries cover UI templates and preserve named values', async () => {
+  const keys = new Map();
+  for (const name of readdirSync('src', { recursive: true })) {
+    if (!/\.m?jsx?$/u.test(name)) continue;
+    const file = join('src', name);
+    const ast = parse(readFileSync(file, 'utf8'), { sourceType: 'module', plugins: ['jsx', 'importAttributes'] });
+    checkArguments(ast.program, file, keys);
+  }
+  const missing = [];
+  for (const file of readdirSync(localeDirectory).filter(name => name.endsWith('.json'))) {
+    const { messages } = await copy(file.slice(0, -5));
+    for (const [key, where] of keys) {
+      if (!Object.hasOwn(messages, key)) missing.push([file, where, key]);
+      else assert.deepEqual(slots(messages[key]), slots(key), file + ' / ' + where + ' / ' + key);
+    }
+  }
+  assert.deepEqual(missing.slice(0, 10), [], missing.length + ' missing translations');
+});
+
+test('selects plural categories from raw counts and formats numbers without mutating values', () => {
+  const t = createTranslator({ locale: 'pl', messages: {
+    '{count} matches': '{count} dopasowań',
+    '{count} match': '{count} dopasowanie',
+    '{count} matches [few]': '{count} dopasowania',
+  } });
+  const text = count => t('', '{count} matches', { count }, '{count} match');
+  assert.equal(text(1), '1 dopasowanie');
+  assert.equal(text(2), '2 dopasowania');
+  assert.equal(text(11), '11 dopasowań');
+  assert.equal(text(22), '22 dopasowania');
+  const values = Object.freeze({ count: 123456, file: 'notes{$&}.tex' });
+  assert.equal(t('', '{file} · {count}', values), 'notes{$&}.tex · ' + new Intl.NumberFormat('pl').format(123456));
+});
+
+test('formats arbitrary counts, form errors and review locations in German', async () => {
+  const { messages } = await copy('de');
+  const t = createTranslator({ locale: 'de', messages });
+  assert.equal(describeD2(t, { nodeCount: 501, edgeCount: 572 }), '501 Knoten · 572 Verbinder');
+  assert.equal(t('', 'Whole document checked · {count} pages', { count: 101 }, 'Whole document checked · {count} page'),
+    'Gesamtes Dokument geprüft · 101 Seiten');
+  assert.match(t('', 'Enter a valid number for “{name}”.', { name: 'Preis' }), /gültige Zahl.*Preis|Preis.*gültige Zahl/u);
+  const location = failureMessage({ code: 'review-line', path: 'a{$&}.tex', line: 544 }, t);
+  assert.ok(location.includes('a{$&}.tex:544') && location.includes('Zeile'));
+  assert.match(failureMessage(new Error('The working PDF exceeds 128 MiB.'), t), /128 MiB/u);
+  assert.equal(failureMessage(new Error('Unknown worker failure'), t), undefined);
+});

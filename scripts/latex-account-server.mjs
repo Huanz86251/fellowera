@@ -1,3 +1,4 @@
+import './require-node.mjs';
 import { projectFiles } from '../src/latex/projectFiles.js';
 import { createHash } from 'node:crypto';
 import { on as streamEvents } from 'node:events';
@@ -31,6 +32,7 @@ import { newPasswordChecks } from '../src/shared/account-password-policy.js';
 import { accountChallengeSiteKey, accountChallengeToken, createLatexAccountTurnstile } from './latex-account-challenge.mjs';
 import { attachLatexAccountRooms, checkpointResult, roomUnavailableReporter } from './latex-account-rooms.mjs';
 import { createAccountRoomIdleDelay, createAccountRoomMemoryPressure } from './latex-account-room-pressure.mjs';
+import { clientNetworkKey } from '../src/shared/client-network.js';
 import { accountAuthRatePolicy, authRateClock, defaultAccountAuthRates, trustedCloudflareAddress } from './latex-account-auth-rate.mjs';
 import { accountEmailLifetimeSeconds } from './latex-account-email.mjs';
 import { normalizeInvitationEmail, projectInvitationContext } from './latex-account-invitations.mjs';
@@ -176,7 +178,8 @@ const reviewJsonDecoder = new TextDecoder('utf-8', { fatal: true });
 const dayMilliseconds = 24 * 60 * 60 * 1000;
 const roomSnapshotMediaType = 'application/vnd.strata.yjs-update';
 const coveredRoomSnapshotMediaType = 'application/vnd.strata.yjs-covered-update';
-const requestBodyMs = 30_000;
+const requestBodyMs = 12_000;
+const uploadBusy = Symbol('upload busy');
 const defaultUploadBodyTimeouts = Object.freeze({ idleMs: accountUploadIdleMs, totalMs: accountUploadTotalMs });
 const privateProgressCapacity = 512;
 
@@ -274,7 +277,8 @@ function snapshotFailure(error, now) {
   if (code === 'review-archive-unavailable') return { status: 503, error: code };
   if (code === 'review-source-unavailable' || code === 'review-anchor-mismatch') return { status: 422, error: code };
   if (['guest-review-limit', 'review-project-limit', 'review-owner-limit', 'review-service-limit',
-    'ai-task-project-limit', 'ai-task-owner-limit', 'ai-task-service-limit', 'proposal-storage-limit', 'invite-capacity', 'project-creation-limit',
+    'ai-task-project-limit', 'ai-task-owner-limit', 'ai-task-service-limit', 'proposal-storage-limit', 'proposal-service-limit', 'invite-capacity',
+    'invite-owner-capacity', 'invite-service-capacity', 'project-creation-owner-limit', 'project-creation-service-limit',
     'working-draft-limit', 'cloud-evidence-limit', 'mcp-file-visibility-limit', 'saved-compilation-operation-limit'].includes(code)) return { status: 507, error: code };
   if (code === 'snapshot-too-large' || code === 'cloud-evidence-size') return { status: 413, error: code };
   if (code === 'invalid-room-snapshot' || code === 'snapshot-main-missing') return { status: 422, error: code };
@@ -406,18 +410,29 @@ function sendInviteLoginDenied(request, response, error, language, locale, retur
   });
 }
 
-async function readBoundedPayload(request, byteLimit, { idleMs, totalMs = requestBodyMs, upgrade, bufferedBytes = 0 } = {}) {
+async function readBoundedPayload(request, byteLimit, { idleMs, totalMs = requestBodyMs, upgrade, reserve, bufferedBytes = 0 } = {}) {
   const chunks = [];
   let bytes = 0;
   const deadline = new AbortController();
   const expire = () => deadline.abort();
   const total = setTimeout(expire, totalMs);
   const idle = idleMs === undefined ? undefined : setTimeout(expire, idleMs);
+  // A short initial grace period absorbs mobile connection setup. Thereafter,
+  // allow 1 s per 32 KiB received, still subject to both hard deadlines.
+  const started = performance.now();
+  let rate;
+  function checkRate() {
+    const remaining = 12_000 + bytes * 1000 / 32768 - (performance.now() - started);
+    if (remaining <= 0) expire();
+    else rate = setTimeout(checkRate, Math.ceil(remaining));
+  }
+  if (reserve && totalMs > requestBodyMs) checkRate();
   try {
     // Small fixed-length MCP calls often have all bytes queued before the
     // HTTP parser finishes. Keep the same deadline and wait for the real end.
     if (bufferedBytes > 0 && bufferedBytes <= byteLimit && request.readableLength === bufferedBytes &&
         (!upgrade || bufferedBytes <= upgrade.after)) {
+      if (reserve && !reserve(bufferedBytes)) return uploadBusy;
       const body = request.read(bufferedBytes);
       request.resume();
       await finished(request, { cleanup: true, signal: deadline.signal });
@@ -435,6 +450,7 @@ async function readBoundedPayload(request, byteLimit, { idleMs, totalMs = reques
         if (!await upgrade.acquire()) return null;
         upgrade = undefined;
       }
+      if (reserve && !reserve(bytes)) return uploadBusy;
       chunks.push(chunk);
       idle?.refresh();
     }
@@ -446,6 +462,7 @@ async function readBoundedPayload(request, byteLimit, { idleMs, totalMs = reques
   } finally {
     clearTimeout(total);
     clearTimeout(idle);
+    clearTimeout(rate);
   }
 }
 
@@ -482,7 +499,10 @@ export function createLatexAccountServer({
   if (typeof trustCloudflareAuthAddress !== 'boolean' || typeof rateNow !== 'function') {
     throw new TypeError('Authentication admission requires an explicit Cloudflare trust flag and a clock.');
   }
-  const authClientAddress = request => trustedCloudflareAddress(request, trustCloudflareAuthAddress);
+  // Never use untrusted forwarding headers. The peer is the fallback even behind a proxy.
+  const network = (request, trusted) => clientNetworkKey(
+    trustedCloudflareAddress(request, trusted) ?? request.socket.remoteAddress) ?? 'unknown';
+  const authClientAddress = request => network(request, trustCloudflareAuthAddress);
   now = recoveryQuotaClock(writerLease, now);
   const origin = accountHttpsOrigin(siteOrigin);
   if (typeof trustCloudflareShareAddress !== 'boolean') throw new TypeError('Trusted Cloudflare share addresses must be explicitly enabled.');
@@ -674,7 +694,12 @@ export function createLatexAccountServer({
   const admissionLane = (limit, byteLimit, perPrincipal = admissionPolicy.perPrincipal) => createAccountRequestLane({
     limit, byteLimit, perPrincipal, waitMs: admissionPolicy.waitMs,
   });
-  const admitUpload = admissionLane(admissionPolicy.uploads, admissionPolicy.uploadBytes);
+  // One account may still save a complete 50 MB snapshot at the defaults.
+  const uploadByteLimit = Math.ceil(admissionPolicy.uploadBytes / 2);
+  const admitUpload = createAccountRequestLane({
+    limit: admissionPolicy.uploads, perPrincipal: Math.min(admissionPolicy.perPrincipal, Math.ceil(admissionPolicy.uploads / 2)),
+    waitMs: admissionPolicy.waitMs, byteLimit: admissionPolicy.uploadBytes, principalByteLimit: uploadByteLimit,
+  });
   const admitBrowserWrite = admissionLane(admissionPolicy.browserWrites);
   const admitMcpBody = admissionLane(Math.max(admissionPolicy.mcpReads, admissionPolicy.mcpWrites, admissionPolicy.mcpWaits),
     undefined, admissionPolicy.mcpReadsPerPrincipal);
@@ -1181,7 +1206,7 @@ export function createLatexAccountServer({
     const requireHeadCoverage = mediaType === coveredRoomSnapshotMediaType;
     const roomSnapshot = requireHeadCoverage || mediaType === roomSnapshotMediaType;
     const supported = roomSnapshot || mediaType === 'application/octet-stream';
-    const byteLimit = Math.min(maxStoredBytes, admissionPolicy.uploadBytes, roomSnapshot ? maxRoomUpdateBytes : Infinity);
+    const byteLimit = Math.min(maxStoredBytes, uploadByteLimit, roomSnapshot ? maxRoomUpdateBytes : Infinity);
     const operationId = request.headers['idempotency-key'] ?? '';
     const revision = request.headers[expectedRevisionHeader] ?? '';
     const expectedRevision = Number(revision);
@@ -1201,12 +1226,13 @@ export function createLatexAccountServer({
     if (admission.currentRevision !== undefined) {
       return early(409, 'revision-conflict', { [revisionHeader]: String(admission.currentRevision) });
     }
-    const release = await admitUpload(browserWritePrincipal(principal), response, requestBodyReservation(request, byteLimit));
+    const release = await admitUpload(browserWritePrincipal(principal), response);
     if (!release) return response.destroyed ? undefined : early(503, 'snapshot-writes-busy', { 'Retry-After': '1' });
     try {
       if (response.destroyed) return;
       if (request.headers.expect?.toLowerCase() === '100-continue') response.writeContinue();
-      const payload = await readBoundedPayload(request, byteLimit, uploadDeadlines);
+      const payload = await readBoundedPayload(request, byteLimit, { ...uploadDeadlines, reserve: release.resize });
+      if (payload === uploadBusy) return early(503, 'snapshot-writes-busy', { 'Retry-After': '1' });
       if (!payload) return early(413, 'snapshot-too-large');
       const receipt = await retryAccountTransactionAdmission(() => {
         const current = sessions.principal(token) ?? snapshots.projectSharePrincipal(token);
@@ -1474,14 +1500,14 @@ export function createLatexAccountServer({
       (personalCredential ? scope.permissions?.includes('propose') : scope.allowProposals === true);
     const canSubmitProposal = standard ? permitsProposal(initialScope) : credentialState === 'active';
     const canSuggest = standard && canSubmitProposal && (!personalCredential || initialScope.permissions?.includes('source'));
-    const bodyLimit = Math.min(Math.max(latexMcpRequestBytes, admissionPolicy.uploadBytes),
+    const bodyLimit = Math.min(Math.max(latexMcpRequestBytes, uploadByteLimit),
       permitsCreate(initialScope) || permitsWrite(initialScope)
       ? latexMcpWorkspaceRequestBytes
       : Math.max(latexMcpRequestBytes, permitsReplies(initialScope) ? latexMcpReplyRequestBytes : 0,
         canSubmitProposal ? latexMcpProposalRequestBytes : 0,
         permitsCommentCreation(initialScope) ? latexMcpCommentRequestBytes : 0));
     // A streaming client may be reading a single line even if its grant allows project imports.
-    // Start unknown lengths in the ordinary body lane. Reserve the full allowed upload only
+    // Start unknown lengths in the ordinary body lane. Switch to upload accounting only
     // when the stream crosses the small-request boundary, before buffering the larger body.
     const bodyBytes = requestBodyReservation(request, latexMcpRequestBytes);
     if (bodyBytes > bodyLimit) return early(413, 'mcp-payload-too-large');
@@ -1497,7 +1523,7 @@ export function createLatexAccountServer({
         error: 'mcp-busy', started: false, retryAfterSeconds, message: mcpCopy[locale.id].requestBusy,
       }, { Connection: 'close', 'Retry-After': String(retryAfterSeconds), 'Content-Language': locale.tag });
     };
-    let releaseBody = await (large ? admitUpload(principal, response, bodyBytes) : admitMcpBody(principal, response));
+    let releaseBody = await (large ? admitUpload(principal, response) : admitMcpBody(principal, response));
     if (!releaseBody) return busy();
     let releaseTool;
     try {
@@ -1507,14 +1533,15 @@ export function createLatexAccountServer({
         after: latexMcpRequestBytes,
         async acquire() {
           releaseBody();
-          releaseBody = await admitUpload(principal, response, bodyLimit);
+          releaseBody = await admitUpload(principal, response);
           return Boolean(releaseBody);
         },
       };
       const bufferedBytes = !large && request.headers['transfer-encoding'] === undefined && length !== undefined
         ? bodyBytes : 0;
-      const body = await readBoundedPayload(request, bodyLimit, { upgrade, bufferedBytes });
-      if (!releaseBody) return busy();
+      const body = await readBoundedPayload(request, bodyLimit, { upgrade, bufferedBytes,
+        reserve: bytes => bytes <= latexMcpRequestBytes || releaseBody.resize(bytes) });
+      if (!releaseBody || body === uploadBusy) return busy();
       if (!body) return early(413, 'mcp-payload-too-large');
       let payload;
       try { payload = JSON.parse(reviewJsonDecoder.decode(body)); }
@@ -2014,7 +2041,7 @@ export function createLatexAccountServer({
   }
 
   function mailAddress(request) {
-    return authClientAddress(request) ?? request.socket.remoteAddress;
+    return authClientAddress(request);
   }
 
   function mailLimitResponse(response, { error, retryAfterSeconds }) {
@@ -2034,13 +2061,13 @@ export function createLatexAccountServer({
     if (existingReceipt) return send(response, 200, existingReceipt);
     emailing.add(invitationId);
     try {
-      const challenge = await checkAccountChallenge(challengeToken, 'invite-email');
+      const challenge = await checkAccountChallenge(challengeToken, 'invite-email', authClientAddress(request));
       if (challenge) return sendAccountChallengeError(response, challenge);
       const mailer = sessions.principal(token);
       if (!mailer) return send(response, 401, { error: 'sign-in-required' });
       if (mailer.accountId !== current.accountId) return send(response, 409, { error: 'review-session-changed' });
       const prepared = snapshots.reserveProjectInvitationEmail(mailer, projectId, invitationId, inviteRequestDigests, invitationEmail.accepts, locale,
-        sessions.displayName(mailer), supportsCommenterInvitations, mailQuota && (email => mailQuota.reserve(email, mailAddress(request))));
+        sessions.displayName(mailer), supportsCommenterInvitations, mailQuota && (email => mailQuota.reserve(email, mailAddress(request), mailer.accountId)));
       if (prepared.error) return mailLimitResponse(response, prepared);
       if (prepared.disabled) return send(response, 503, { error: 'invite-email-unavailable' });
       if (prepared.sentAt !== undefined) return send(response, 200, prepared);
@@ -2066,7 +2093,8 @@ export function createLatexAccountServer({
     if (!action && kind !== 'application/json') return early(415, 'review-media-type');
     const operationId = request.headers['idempotency-key'] ?? '';
     if (!accepting && !action && !/^[A-Za-z0-9_-]{1,128}$/u.test(operationId)) return early(400, 'invite-input');
-    const limit = action === 'email' ? maxAccountAuthRequestBytes : maxInvitationRequestBytes;
+    // Allow at most one inbox page (30 UUIDs) for a batch decline.
+    const limit = action === 'email' ? maxAccountAuthRequestBytes : accepting ? 2_048 : maxInvitationRequestBytes;
     if (Number(request.headers['content-length']) > limit) return early(413, 'review-payload-too-large');
     if (activeInvitationWrites >= maxActiveInvitationWrites) return early(503, 'snapshot-writes-busy');
     activeInvitationWrites++;
@@ -2080,6 +2108,9 @@ export function createLatexAccountServer({
         catch { return early(400, 'invite-input'); }
       }
       if (accepting) {
+        if (input?.action === 'decline') {
+          return send(response, 200, snapshots.declineRecipientInvitations(input, () => invitationInboxSession(request, token)));
+        }
         if (Object.hasOwn(input ?? {}, 'invitationId')) {
           const verifyInboxSession = () => invitationInboxSession(request, token);
           return send(response, 200, snapshots.acceptRecipientInvitation(input, verifyInboxSession, notifyProjectAccess));
@@ -2143,17 +2174,27 @@ export function createLatexAccountServer({
     } finally { activeInvitationWrites--; }
   }
 
-  async function checkAccountChallenge(token, action) {
-    if (!accountTurnstile) return { status: 503, error: 'account-challenge-unavailable' };
-    if (!accountChallengeToken(token)) return { status: 403, error: 'account-challenge-required' };
-    const { replay, retryAfterSeconds } = sessions.reserveAccountChallenge(token);
-    if (replay) return { status: 403, error: 'account-challenge-required' };
-    if (retryAfterSeconds) return { status: 503, error: 'account-challenge-unavailable', retryAfterSeconds };
+  // Suppress simultaneous duplicates without keeping a database transaction open over the network.
+  const pendingChallenges = new Set();
+  async function checkAccountChallenge(token, action, address) {
+    const required = { status: 403, error: 'account-challenge-required' };
+    const unavailable = { status: 503, error: 'account-challenge-unavailable' };
+    if (!accountTurnstile) return unavailable;
+    if (!accountChallengeToken(token) || pendingChallenges.has(token)) return required;
+    const reservation = sessions.reserveAccountChallenge(token, address);
+    if (reservation.replay) return required;
+    if (reservation.retryAfterSeconds) return { ...unavailable, status: reservation.local ? 429 : 503,
+      retryAfterSeconds: reservation.retryAfterSeconds };
+    pendingChallenges.add(token);
     try {
-      if (await accountTurnstile.verify(token, action)) return null;
-      return { status: 403, error: 'account-challenge-required' };
+      if (!await accountTurnstile.verify(token, action)) return required;
+      const { replay, retryAfterSeconds } = sessions.confirmAccountChallenge(token);
+      if (replay) return required;
+      return retryAfterSeconds ? { ...unavailable, retryAfterSeconds } : null;
     } catch {
-      return { status: 503, error: 'account-challenge-unavailable', retryAfterSeconds: 5 };
+      return { ...unavailable, retryAfterSeconds: 5 };
+    } finally {
+      pendingChallenges.delete(token);
     }
   }
 
@@ -2196,7 +2237,7 @@ export function createLatexAccountServer({
       : action === 'google-link' || displayNameUpdate ? maxInvitationRequestBytes : maxAccountAuthRequestBytes;
     if (Number(request.headers['content-length']) > limit) return early(413, 'review-payload-too-large');
     const address = authClientAddress(request);
-    const subject = address ?? sessions.principal(token)?.accountId ?? Symbol();
+    const subject = address;
     const release = displayNameUpdate ? null : await admitAccountAuth(subject, response);
     if (!displayNameUpdate && !release) return response.destroyed ? undefined : passwordBusy();
     try {
@@ -2249,7 +2290,7 @@ export function createLatexAccountServer({
         if (Object.keys(input).some((key) => !['email', 'purpose', 'locale', 'challengeToken'].includes(key)) ||
             !email || (!['sign-in', 'link-email'].includes(purpose) && !accountPasswordPurposes.has(purpose)) ||
             typeof locale !== 'string' || locale.length > 32) return early(400, 'account-auth-input');
-        const challengeError = await checkAccountChallenge(challengeToken, 'account-email');
+        const challengeError = await checkAccountChallenge(challengeToken, 'account-email', address);
         if (challengeError) return sendAccountChallengeError(response, challengeError);
         if (accountEmail.accepts && !accountEmail.accepts(email)) return send(response, 202, { expiresIn: accountEmailLifetimeSeconds });
         const challenge = sessions.startEmail({ email, purpose, token, previous: emailToken,
@@ -2277,7 +2318,7 @@ export function createLatexAccountServer({
         if (Object.keys(input).some((key) => !['email', 'password', 'challengeToken'].includes(key)) ||
             !email || typeof password !== 'string') return early(400, 'account-auth-input');
         if (!validAccountPassword(password)) return early(401, 'password-invalid');
-        const challenge = await checkAccountChallenge(challengeToken, 'account-password');
+        const challenge = await checkAccountChallenge(challengeToken, 'account-password', address);
         if (challenge) return sendAccountChallengeError(response, challenge);
         const result = await passwordWork(response, address ?? email, async () => {
           const reservation = sessions.reservePasswordAttempt(email, address);
@@ -2332,7 +2373,7 @@ export function createLatexAccountServer({
   }
 
   async function writeProjectCreation(request, response, token, principal, cloudCopy = false) {
-    const early = (status, error) => send(response, status, { error }, { Connection: 'close' });
+    const early = (status, error, headers) => send(response, status, { error }, { Connection: 'close', ...headers });
     if (request.headers.origin !== origin) return early(403, 'request-origin');
     const checkpointOwner = request.headers[checkpointOwnerHeader.toLowerCase()];
     if (checkpointOwner !== checkpointOwnerFor(token, principal)) return early(409, 'review-session-changed');
@@ -2340,16 +2381,17 @@ export function createLatexAccountServer({
     if (!/^[A-Za-z0-9_-]{1,128}$/u.test(operationId)) return early(400, 'project-create-input');
     const kind = request.headers['content-type']?.split(';', 1)[0].trim().toLowerCase();
     if (kind !== (cloudCopy ? roomSnapshotMediaType : 'application/json')) return early(415, 'review-media-type');
-    const limit = cloudCopy ? Math.min(maxRoomUpdateBytes, maxStoredBytes, admissionPolicy.uploadBytes) : maxProjectCreationBytes;
+    const limit = cloudCopy ? Math.min(maxRoomUpdateBytes, maxStoredBytes, uploadByteLimit) : maxProjectCreationBytes;
     if (Number(request.headers['content-length']) > limit) return early(413, 'review-payload-too-large');
     const principalKey = browserWritePrincipal(principal);
-    const release = await (cloudCopy ? admitUpload(principalKey, response, requestBodyReservation(request, limit))
+    const release = await (cloudCopy ? admitUpload(principalKey, response)
       : admitBrowserWrite(principalKey, response));
     if (!release) return response.destroyed ? undefined : early(503, 'snapshot-writes-busy', { 'Retry-After': '1' });
     try {
       if (response.destroyed) return;
       if (request.headers.expect?.toLowerCase() === '100-continue') response.writeContinue();
-      const payload = await readBoundedPayload(request, limit, cloudCopy ? uploadDeadlines : undefined);
+      const payload = await readBoundedPayload(request, limit, cloudCopy ? { ...uploadDeadlines, reserve: release.resize } : undefined);
+      if (payload === uploadBusy) return early(503, 'snapshot-writes-busy', { 'Retry-After': '1' });
       if (!payload) return early(413, 'review-payload-too-large');
       let input;
       try {
@@ -2376,14 +2418,15 @@ export function createLatexAccountServer({
     if (!/^[A-Za-z0-9_-]{1,128}$/u.test(operationId)) return early(400, 'project-create-input');
     if (request.headers['content-type']?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') return early(415, 'review-media-type');
     const committing = action === 'commit';
-    const limit = Math.min(admissionPolicy.uploadBytes, committing ? maxPrivateCreationCommitBytes : maxPrivateCreationManifestBytes);
+    const limit = Math.min(uploadByteLimit, committing ? maxPrivateCreationCommitBytes : maxPrivateCreationManifestBytes);
     if (Number(request.headers['content-length']) > limit) return early(413, 'review-payload-too-large');
-    const release = await admitUpload(browserWritePrincipal(principal), response, requestBodyReservation(request, limit));
+    const release = await admitUpload(browserWritePrincipal(principal), response);
     if (!release) return response.destroyed ? undefined : early(503, 'snapshot-writes-busy', { 'Retry-After': '1' });
     try {
       if (response.destroyed) return;
       if (request.headers.expect?.toLowerCase() === '100-continue') response.writeContinue();
-      const payload = await readBoundedPayload(request, limit, committing ? uploadDeadlines : undefined);
+      const payload = await readBoundedPayload(request, limit, { ...(committing && uploadDeadlines), reserve: release.resize });
+      if (payload === uploadBusy) return early(503, 'snapshot-writes-busy', { 'Retry-After': '1' });
       if (!payload) return early(413, 'review-payload-too-large');
       let input;
       try { input = JSON.parse(reviewJsonDecoder.decode(payload)); }
@@ -2448,7 +2491,7 @@ export function createLatexAccountServer({
         notifyProjectAccess(projectId);
         return send(response, 204);
       });
-      if (sharing) return await retryWorkingDraftLock(() => {
+      if (sharing) return await retryWorkingDraftLock(async () => {
         const principal = sessions.principal(token);
         if (!principal) return early(401, 'sign-in-required');
         if (request.headers[checkpointOwnerHeader.toLowerCase()] !== checkpointOwnerFor(token, principal)) return early(409, 'review-session-changed');
@@ -2467,10 +2510,12 @@ export function createLatexAccountServer({
         }
         const operation = request.headers['idempotency-key'] ?? '';
         if (!/^[A-Za-z0-9_-]{1,128}$/u.test(operation)) return early(400, 'share-input');
-        return send(response, 201, { link: snapshots.createProjectShare(principal, sharing[1], operation, input) });
+        const link = await snapshots.createProjectShare(principal, sharing[1], operation, input,
+          () => !response.destroyed && sessions.principal(token)?.accountId === principal.accountId);
+        return send(response, 201, { link });
       });
-      const address = trustedCloudflareAddress(request, trustCloudflareShareAddress) ?? request.socket.remoteAddress;
-      const guest = snapshots.redeemProjectShare(browserToken(request, projectShareCookie), input, address);
+      const address = network(request, trustCloudflareShareAddress);
+      const guest = await snapshots.redeemProjectShare(browserToken(request, projectShareCookie), input, address);
       return send(response, 200, { projectId: guest.projectId, expiresAt: guest.expiresAt,
         ...(guest.role === 'commenter' && { role: guest.role, checkpointOwner: checkpointOwnerFor(guest.token, guest) }) }, {
         'Set-Cookie': setCookie(projectShareCookie, guest.token, Math.max(1, Math.ceil((guest.expiresAt - now()) / 1000))),
@@ -3513,7 +3558,8 @@ export function createLatexAccountServer({
     }
   }
   // The body reader applies route-specific deadlines after parsing the headers.
-  const server = createServer({ requestTimeout: Math.max(requestBodyMs, uploadDeadlines.totalMs), headersTimeout: 10_000 }, handle);
+  const server = createServer({ requestTimeout: Math.max(requestBodyMs, uploadDeadlines.totalMs), headersTimeout: 10_000, keepAliveTimeout: 5_000 }, handle);
+  server.maxConnections = 1024;
   server.on('checkContinue', handle);
   const roomMember = (projectId, member) => ({
     id: accountProjectMemberId(projectId, member.accountId), role: member.role, displayName: member.displayName,
@@ -4072,6 +4118,8 @@ async function runAccountWriterCommand(args, databasePath, writerLease) {
   const announce = () => {
     console.log('FellowEra LaTeX accounts on 127.0.0.1:' + port);
     reportStandaloneLimits(snapshotPolicy, admissionLimits, 'started-listener');
+    console.info(JSON.stringify({ event: 'authentication-address-mode',
+      mode: admissionLimits.trustCloudflareAuthAddress ? 'cloudflare-with-socket-fallback' : 'socket' }));
     if (productionInvitations || emailMode === 'production') {
       console.info(JSON.stringify({
         event: 'production-mail', provider: smtp?.provider ?? 'postfix', limits: mailLimits,

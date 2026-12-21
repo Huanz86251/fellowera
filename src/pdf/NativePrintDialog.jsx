@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowUpRight, X } from 'lucide-react';
 import { downloadBlob } from '../shared/io.js';
@@ -101,7 +102,7 @@ export function NativePrintDialog({ filename, source, loadFile, close, restoreFo
     {(preparing || error || fallback) && <aside ref={notice} className="native-print-notice" aria-label={title}>
       <div className="native-print-message">
         {preparing && <Loader>{t('正在打开浏览器打印…', 'Opening browser print preview…')}</Loader>}
-        {error && <p className="error-text" role="alert">{error}</p>}
+        {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
         {fallback && <p role="status">{preferViewer ?
           t('在浏览器里打开并解锁 PDF，再点打印。', 'Open and unlock the PDF in your browser, then choose Print.') :
           t('如果没有弹出打印预览，请下载 PDF，用 Chrome 或设备上的 PDF 查看器打开后打印。',

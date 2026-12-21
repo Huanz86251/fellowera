@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PDFDict, PDFDocument, PDFName, PDFRawStream, PDFString, decodePDFRawStream } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { editablePdf } from '../pdf-fixture.mjs';
+import { editablePdf, redactionPrivacyPdf } from '../pdf-fixture.mjs';
 import { editorPdfTool } from './pdf-reader-tool.js';
 
 const button = (root, name) => root.getByRole('button', { name, exact: true });
@@ -323,6 +323,8 @@ test('keeps pending form answers and marks through a failed preview and a correc
   await field.fill(answer);
   await expect(button(editor, 'Apply all fields')).toBeEnabled();
   await (await editorPdfTool(page, 'Redact')).click();
+  await find(panel, answer, 0);
+  await expect(panel.locator('.redaction-other')).toContainText('Form fields');
   await find(panel, 'CASE-128 private', 1);
   await panel.getByLabel('New mark margin (pt)').fill('54');
   await panel.locator('.redaction-matches .redaction-row').getByRole('checkbox').check();
@@ -896,4 +898,47 @@ test('keeps separate clipboard rows out of a redaction interval and preserves ex
   await expect(button(review, 'Download redacted PDF')).toBeEnabled({ timeout: 15_000 });
   const bytes = await download(page, review, 'Permit list.redacted.pdf');
   expect(await textPages(bytes, [1, 2, 3, 4, 5])).toEqual(['Quay', 'Permit-2', 'Quay Permit-3', 'Quay Permit-4', 'Permit-5']);
+});
+
+test('redacts outside page text and rechecks the serialized fields, links, notes and titles', async ({ page }) => {
+  const panel = await open(page, await redactionPrivacyPdf(), 'duplicates.pdf');
+  await find(panel, 'Quorvane Telbisk', 2);
+  for (const item of ['Bookmarks', 'External link addresses', 'Form fields', 'Review notes and replies']) {
+    await expect(panel.locator('.redaction-other')).toContainText(item);
+  }
+  await button(panel, 'Mark all matches').click();
+  await button(panel, 'Review redacted copy').click();
+  const dialog = page.getByRole('dialog', { name: 'Review redacted copy', exact: true });
+  await button(dialog, 'Generate preview').click();
+  await expect(dialog.getByText('Remaining matches outside page text · 0')).toBeVisible();
+  const bytes = await download(page, dialog, 'duplicates.redacted.pdf');
+  const copy = await PDFDocument.load(bytes, { updateMetadata: false });
+  expect(copy.getForm().getFields().map((field) => field.getName())).toEqual(['reference']);
+  expect(copy.getForm().getTextField('reference').getText()).toBe('Public record');
+  const visible = await textPages(bytes, [1, 2]);
+  expect(visible[0]).toContain('Public statement');
+  expect(visible.join(' ')).not.toMatch(/Quorvane|Telbisk/iu);
+  const objects = copy.context.enumerateIndirectObjects().map(([, value]) => value instanceof PDFRawStream
+    ? Buffer.from(decodePDFRawStream(value).decode()).toString('latin1') : String(value)).join('\n');
+  expect(objects).not.toMatch(/quorvane|telbisk|51756f7276616e65|00510075006f007200760061006e0065/iu);
+});
+
+test('finds a name held only outside page text and blocks a retained copy in metadata', async ({ page }) => {
+  const panel = await open(page, await redactionPrivacyPdf({ body: false, author: true }), 'form.pdf');
+  await find(panel, 'Quorvane Telbisk', 0);
+  await expect(panel.locator('.redaction-other')).toContainText('Form fields');
+  await button(panel, 'Review redacted copy').click();
+  const dialog = page.getByRole('dialog', { name: 'Review redacted copy', exact: true });
+  const metadata = dialog.getByRole('checkbox', { name: 'Remove document properties and XMP' });
+  await metadata.uncheck();
+  await button(dialog, 'Generate preview').click();
+  await expect(dialog.getByRole('alert')).toContainText('Matches remain. Download blocked.');
+  await expect(dialog.getByRole('alert')).toContainText('Document properties and XMP');
+  await expect(button(dialog, 'Download redacted PDF')).toHaveCount(0);
+  await metadata.check();
+  await button(dialog, 'Generate preview').click();
+  const bytes = await download(page, dialog, 'form.redacted.pdf');
+  const copy = await PDFDocument.load(bytes, { updateMetadata: false });
+  expect(copy.getAuthor()).toBeUndefined();
+  expect(copy.getForm().getFields().map((field) => field.getName())).toEqual(['reference']);
 });

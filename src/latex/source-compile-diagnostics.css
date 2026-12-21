@@ -23,6 +23,12 @@
 .latex-compile-diagnostic-card p { margin: .45rem 0; }
 .latex-compile-diagnostic-actions { display: flex; flex-wrap: wrap; gap: .25rem .75rem; }
 .latex-compile-diagnostic-actions button { color: var(--accent); text-align: start; }
+.latex-diagnostic-tools .latex-link-button,
+.latex-compile-diagnostic-actions button { min-inline-size: 24px; min-block-size: 24px; }
+@media (max-width: 720px), (pointer: coarse) {
+  .latex-diagnostic-tools .latex-link-button,
+  .latex-compile-diagnostic-actions button { min-block-size: 44px; }
+}
 .latex-compile-diagnostic-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .latex-editor-footer .latex-diagnostics-count { white-space: nowrap; }
 .latex-diagnostic-question textarea { width: 100%; min-width: 0; resize: vertical; }

@@ -136,6 +136,8 @@ function inspectBytes(bytes, line, allowPreview = false) {
   try {
     return { state: 'valid', value: parseJson(text), text: allowPreview ? text : undefined };
   } catch (error) {
+    if (error.issue === 'json-depth') return { state: 'oversize', issue: error.issue, message: error.message,
+      ...(allowPreview && linePreview(bytes, start, end, text)) };
     const syntax = allowPreview && jsonSyntaxLocation(text, error);
     if (syntax) {
       syntax.line = line + 1;

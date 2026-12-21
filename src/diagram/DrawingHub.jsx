@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, Archive, FolderOpen, HardDrive, LayoutTemplate, Plus, Trash2, Workflow } from 'lucide-react';
 import { saveCopy } from '../shared/io.js';
@@ -26,7 +27,7 @@ import { drawingIntakeAccept } from './intake-types.js';
 import { inlineLabelResult, readInlineLabelDraft, removeInlineLabelDraft, resumeInlineLabelDraft } from './inline-label-recovery.js';
 import { boardContent, changeDiagramPages, cleanPageName, documentAssets, firstPageId, maxDiagramPages, maxPageName, pageBackgrounds, projectPages } from './pages.js';
 import { drawingPageDestination } from './page-links.js';
-import { drawingFile, exportName, openDrawingFile, packDrawingFile, storageBudget } from './project-file.js';
+import { displayName, drawingFile, exportName, openDrawingFile, packDrawingFile, storageBudget } from './project-file.js';
 import { diagramTemplates } from './templates.js';
 
 const initial = { records: [], bytes: 0, preferences: {} };
@@ -95,7 +96,7 @@ export default function DrawingHub({ session, onDirty, report, intakeRef, projec
   stateRef.current = { library, onDirty, onProjectChange, report, t };
   const conflictMessage = t('另一个标签页改过这个项目。', 'Another tab changed this project.');
 
-  const pageName = (index) => t('第 ' + index + ' 页', 'Page ' + index);
+  const pageName = (index) => t('第 {page} 页', 'Page {page}', { page: index });
   function describePages(context) {
     const byId = new Map(context.pages.map((page) => [page.id, page]));
     const backgrounds = pageBackgrounds(byId, context.activePageId);
@@ -542,7 +543,9 @@ export default function DrawingHub({ session, onDirty, report, intakeRef, projec
   function canvasFiles(files, point, preparedImage) {
     if (!owner.current) {
       intake.current = { files, point, preparedImage };
-      activateBlank();
+      // Carry the source name only when creating a project, never on insert.
+      const base = files.length === 1 && files[0].name.replace(/\.[^.]+$/u, '').replace(/[\p{Bidi_Control}\p{Cc}]/gu, '');
+      activateBlank(undefined, displayName(base, t('未命名绘图', 'Untitled drawing')));
       return true;
     }
     return chooser.current?.files(files, point, preparedImage);
@@ -808,7 +811,7 @@ export default function DrawingHub({ session, onDirty, report, intakeRef, projec
     </section>}
     {templatesOpen && <TemplateDialog close={dismissTemplates} occupied={0} workspace={workspace}
       insert={(template, repeat) => activateBlank({ template, repeat })} insertSaved={startSavedTemplate}
-      onError={(failure) => { if (failure.name !== 'AbortError') report(failure.message, true); }} />}
+      onError={(failure) => { if (failure.name !== 'AbortError') report(<FailureMessage failure={failure} />, true); }} />}
     <input ref={areaInput} type="file" className="sr-only" tabIndex={-1} aria-label={t('选择绘图、模板或图形库文件', 'Choose a drawing, template or library file')}
       accept={drawingIntakeAccept} onChange={(event) => {
         const files = Array.from(event.currentTarget.files);

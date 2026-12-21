@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, BookOpen } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -25,7 +26,7 @@ export function PdfCombineDialog({ initialFiles, workbookCodec, active, close, o
   useEffect(() => () => lifetime.abort(), [lifetime]);
   useEffect(() => { if (active && output) focusName(); }, [active, output, focusName]);
   const photoMessage = photoProgress?.phase === 'load' ? t('正在加载本机文字识别…', 'Loading local text recognition…') :
-    photoProgress?.name ? t(`正在处理照片 · ${photoProgress.name}`, `Preparing photo · ${photoProgress.name}`) :
+    photoProgress?.name ? t('正在处理照片 · {name}', 'Preparing photo · {name}', { name: photoProgress.name }) :
       t('正在准备照片页面…', 'Preparing photo pages…');
   const phase = working?.phase;
   const progress = phase === 'photos' && photoProgress && photoProgress.phase !== 'finish' ? {
@@ -36,7 +37,7 @@ export function PdfCombineDialog({ initialFiles, workbookCodec, active, close, o
     const label = assemblySourceLabel(origin.name, origin.sourceOrdinal, formatNumber);
     if (origin.photo) return label;
     if (origin.worksheet) return label + ' · ' + origin.worksheet.sheet + ' · ' + origin.worksheet.range +
-      ' · ' + t(`打印第 ${number(origin.page)} 页`, `Print page ${number(origin.page)}`);
+      ' · ' + t('打印第 {page} 页', 'Print page {page}', { page: number(origin.page) });
     return label + ' · ' + t('原第 {page} 页', 'Source page {page}', { page: number(origin.page) });
   }
 
@@ -108,7 +109,7 @@ export function PdfCombineDialog({ initialFiles, workbookCodec, active, close, o
       <GeneratedPdfPreview file={output.blob} total={output.pages} initialPage={output.openingPage || 1}
         signal={lifetime.signal} ready={setPrepared} className="pdf-combine-preview" caption={caption}
         imageLabel={(page) => t('生成的 PDF 第 {page} 页', 'Created PDF page {page}', { page })} />
-      {error && <p role="alert" className="error-text">{error}</p>}
+      {error && <p role="alert" className="error-text"><FailureMessage failure={error} /></p>}
       {delivery && <Loader>{delivery === 'open' ? t('正在打开文件', 'Opening document') : t('正在准备 PDF…', 'Preparing the PDF…')}</Loader>}
       <div className="dialog-actions">
         <Button icon={ArrowLeft} onClick={() => { setOutput(null); setError(''); }} disabled={Boolean(delivery)}>{t('返回文件', 'Back to files')}</Button>

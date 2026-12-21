@@ -14,6 +14,7 @@ function schemaError(issue, t, formatNumber) {
     case 'selection-syntax': return t('这行没有可定位的 JSON 字段。', 'This line has no JSON fields.');
     case 'timeout': return t('检查超时。请简化规则或选择更小的分支。', 'The check timed out. Simplify the schema or select a smaller branch.');
     case 'schema-size': return t('请选择不超过 {count} 个字符的 JSON 内容。', 'Choose JSON content up to {count} characters.', { count: formatNumber(limits.editChars) });
+    case 'json-depth': return recordMessage(issue, t);
     case 'schema-syntax': return t('规则不是有效的 JSON。请修正语法后重试。', 'The schema is not valid JSON. Correct its syntax and try again.');
     case 'schema-type': return t('JSON Schema 必须是对象或布尔值。', 'A JSON Schema must be an object or a boolean.');
     case 'schema-number': return t('请在规则和选区中使用浏览器能准确处理的数字。', 'Use numbers the browser can represent safely in the schema and selection.');

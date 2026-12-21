@@ -2,151 +2,181 @@
   "en": {
     "summary": "FellowEra rating (90 days)",
     "count": "Ratings",
-    "question": "How would you rate FellowEra overall?"
+    "question": "How would you rate FellowEra overall?",
+    "busy": "We’re receiving a lot of feedback. Please try again later."
   },
   "zh": {
     "summary": "FellowEra 评分（近 90 天）",
     "count": "评分数",
-    "question": "你会给 FellowEra 的整体体验打几分？"
+    "question": "你会给 FellowEra 的整体体验打几分？",
+    "busy": "当前提交反馈的人较多，请稍后再试。"
   },
   "zh-hant": {
     "summary": "FellowEra 評分（近 90 天）",
     "count": "評分次數",
-    "question": "你會給 FellowEra 的整體使用體驗打幾分？"
+    "question": "你會給 FellowEra 的整體使用體驗打幾分？",
+    "busy": "目前提交意見的人數較多，請稍後再試。"
   },
   "fr": {
     "summary": "Note de FellowEra (90 jours)",
     "count": "Notes",
-    "question": "Quelle note donneriez-vous à FellowEra dans son ensemble ?"
+    "question": "Quelle note donneriez-vous à FellowEra dans son ensemble ?",
+    "busy": "Nous recevons beaucoup de retours. Veuillez réessayer plus tard."
   },
   "es-es": {
     "summary": "Valoración de FellowEra (90 días)",
     "count": "Valoraciones",
-    "question": "¿Cómo valorarías FellowEra en general?"
+    "question": "¿Cómo valorarías FellowEra en general?",
+    "busy": "Estamos recibiendo muchas opiniones. Vuelve a intentarlo más tarde."
   },
   "es-ar": {
     "summary": "Calificación de FellowEra (90 días)",
     "count": "Calificaciones",
-    "question": "¿Qué puntaje le darías a FellowEra en general?"
+    "question": "¿Qué puntaje le darías a FellowEra en general?",
+    "busy": "Estamos recibiendo muchas opiniones. Volvé a intentarlo más tarde."
   },
   "pt-pt": {
     "summary": "Classificação do FellowEra (90 dias)",
     "count": "Classificações",
-    "question": "Como classifica o FellowEra no geral?"
+    "question": "Como classifica o FellowEra no geral?",
+    "busy": "Estamos a receber muitas opiniões. Tente novamente mais tarde."
   },
   "pt-br": {
     "summary": "Avaliação do FellowEra (90 dias)",
     "count": "Avaliações",
-    "question": "Como você avalia o FellowEra de modo geral?"
+    "question": "Como você avalia o FellowEra de modo geral?",
+    "busy": "Estamos recebendo muitos comentários. Tente de novo mais tarde."
   },
   "vi": {
     "summary": "Điểm FellowEra (90 ngày)",
     "count": "Lượt đánh giá",
-    "question": "Bạn đánh giá tổng thể FellowEra như thế nào?"
+    "question": "Bạn đánh giá tổng thể FellowEra như thế nào?",
+    "busy": "Chúng tôi đang nhận nhiều phản hồi. Vui lòng thử lại sau."
   },
   "fil-ph": {
     "summary": "Rating ng FellowEra (90 araw)",
     "count": "Mga rating",
-    "question": "Paano mo ire-rate ang FellowEra sa kabuuan?"
+    "question": "Paano mo ire-rate ang FellowEra sa kabuuan?",
+    "busy": "Marami kaming natatanggap na puna. Pakisubukang muli mamaya."
   },
   "ms-my": {
     "summary": "Penilaian FellowEra (90 hari)",
     "count": "Bilangan penilaian",
-    "question": "Bagaimanakah anda menilai FellowEra secara keseluruhan?"
+    "question": "Bagaimanakah anda menilai FellowEra secara keseluruhan?",
+    "busy": "Kami sedang menerima banyak maklum balas. Sila cuba lagi kemudian."
   },
   "ar": {
     "summary": "تقييم FellowEra (آخر 90 يومًا)",
     "count": "عدد التقييمات",
-    "question": "كيف تقيّم تطبيق FellowEra بشكل عام؟"
+    "question": "كيف تقيّم تطبيق FellowEra بشكل عام؟",
+    "busy": "نتلقى الكثير من الملاحظات حاليًا. يُرجى المحاولة لاحقًا."
   },
   "de": {
     "summary": "Bewertung von FellowEra (90 Tage)",
     "count": "Bewertungen",
-    "question": "Wie bewerten Sie FellowEra insgesamt?"
+    "question": "Wie bewerten Sie FellowEra insgesamt?",
+    "busy": "Wir erhalten gerade sehr viele Rückmeldungen. Bitte versuche es später noch einmal."
   },
   "it": {
     "summary": "Voto di FellowEra (90 giorni)",
     "count": "Voti",
-    "question": "Come valuti FellowEra nel complesso?"
+    "question": "Come valuti FellowEra nel complesso?",
+    "busy": "Stiamo ricevendo molti commenti. Riprova più tardi."
   },
   "ja": {
     "summary": "FellowEra の評価（過去90日間）",
     "count": "評価件数",
-    "question": "FellowEra 全体の使い心地はいかがですか？"
+    "question": "FellowEra 全体の使い心地はいかがですか？",
+    "busy": "現在、多くのご意見が寄せられています。しばらくしてからもう一度お試しください。"
   },
   "ko": {
     "summary": "FellowEra 평점(최근 90일)",
     "count": "평가 수",
-    "question": "FellowEra를 전반적으로 어떻게 평가하시나요?"
+    "question": "FellowEra를 전반적으로 어떻게 평가하시나요?",
+    "busy": "지금 의견이 많이 접수되고 있습니다. 잠시 후 다시 시도해 주세요."
   },
   "hi": {
     "summary": "FellowEra की रेटिंग (पिछले 90 दिन)",
     "count": "रेटिंग की संख्या",
-    "question": "कुल मिलाकर आप FellowEra को कितने स्टार देंगे?"
+    "question": "कुल मिलाकर आप FellowEra को कितने स्टार देंगे?",
+    "busy": "अभी बहुत सारे सुझाव मिल रहे हैं। कृपया कुछ समय बाद फिर कोशिश करें।"
   },
   "id": {
     "summary": "Penilaian FellowEra (90 hari)",
     "count": "Jumlah penilaian",
-    "question": "Bagaimana penilaian Anda terhadap FellowEra secara keseluruhan?"
+    "question": "Bagaimana penilaian Anda terhadap FellowEra secara keseluruhan?",
+    "busy": "Saat ini kami menerima banyak masukan. Coba lagi nanti."
   },
   "ru": {
     "summary": "Оценка FellowEra (за 90 дней)",
     "count": "Число оценок",
-    "question": "Как вы оцениваете FellowEra в целом?"
+    "question": "Как вы оцениваете FellowEra в целом?",
+    "busy": "Сейчас поступает много отзывов. Повторите попытку позже."
   },
   "th": {
     "summary": "คะแนน FellowEra (90 วันที่ผ่านมา)",
     "count": "จำนวนการให้คะแนน",
-    "question": "คุณให้คะแนน FellowEra โดยรวมเท่าไร"
+    "question": "คุณให้คะแนน FellowEra โดยรวมเท่าไร",
+    "busy": "ขณะนี้มีผู้ส่งความคิดเห็นจำนวนมาก โปรดลองอีกครั้งภายหลัง"
   },
   "tr": {
     "summary": "FellowEra puanı (son 90 gün)",
     "count": "Oy sayısı",
-    "question": "FellowEra’ya genel olarak kaç yıldız verirsiniz?"
+    "question": "FellowEra’ya genel olarak kaç yıldız verirsiniz?",
+    "busy": "Şu anda çok sayıda geri bildirim alıyoruz. Lütfen daha sonra tekrar deneyin."
   },
   "nl": {
     "summary": "Score van FellowEra (90 dagen)",
     "count": "Beoordelingen",
-    "question": "Hoe beoordeelt u FellowEra als geheel?"
+    "question": "Hoe beoordeelt u FellowEra als geheel?",
+    "busy": "We krijgen veel reacties. Probeer het later opnieuw."
   },
   "pl": {
     "summary": "Ocena FellowEra (ostatnie 90 dni)",
     "count": "Liczba ocen",
-    "question": "Jak oceniasz FellowEra jako całość?"
+    "question": "Jak oceniasz FellowEra jako całość?",
+    "busy": "Otrzymujemy teraz wiele opinii. Spróbuj ponownie później."
   },
   "uk": {
     "summary": "Оцінка FellowEra (за 90 днів)",
     "count": "Кількість оцінок",
-    "question": "Як ви оцінюєте FellowEra загалом?"
+    "question": "Як ви оцінюєте FellowEra загалом?",
+    "busy": "Зараз надходить багато відгуків. Спробуйте пізніше."
   },
   "bn": {
     "summary": "FellowEra-এর রেটিং (গত ৯০ দিন)",
     "count": "রেটিংয়ের সংখ্যা",
-    "question": "সব মিলিয়ে আপনি FellowEra-কে কত তারা দেবেন?"
+    "question": "সব মিলিয়ে আপনি FellowEra-কে কত তারা দেবেন?",
+    "busy": "এখন অনেক মতামত আসছে। অনুগ্রহ করে পরে আবার চেষ্টা করুন।"
   },
   "fa": {
     "summary": "امتیاز FellowEra (۹۰ روز گذشته)",
     "count": "تعداد امتیازها",
-    "question": "در مجموع به FellowEra چند ستاره می‌دهید؟"
+    "question": "در مجموع به FellowEra چند ستاره می‌دهید؟",
+    "busy": "در حال حاضر بازخوردهای زیادی دریافت می‌کنیم. لطفاً بعداً دوباره تلاش کنید."
   },
   "ur": {
     "summary": "FellowEra کی درجہ بندی (گزشتہ ۹۰ دن)",
     "count": "درجہ بندیوں کی تعداد",
-    "question": "آپ مجموعی طور پر FellowEra کو کتنے ستارے دیں گے؟"
+    "question": "آپ مجموعی طور پر FellowEra کو کتنے ستارے دیں گے؟",
+    "busy": "اس وقت بہت سی آرا موصول ہو رہی ہیں۔ براہِ کرم بعد میں دوبارہ کوشش کریں۔"
   },
   "he": {
     "summary": "דירוג FellowEra (90 הימים האחרונים)",
     "count": "מספר דירוגים",
-    "question": "כמה כוכבים מגיעים ל־FellowEra בסך הכול?"
+    "question": "כמה כוכבים מגיעים ל־FellowEra בסך הכול?",
+    "busy": "מתקבלים כרגע משובים רבים. אפשר לנסות שוב מאוחר יותר."
   },
   "sw": {
     "summary": "Ukadiriaji wa FellowEra (siku 90)",
     "count": "Idadi ya tathmini",
-    "question": "Ungeipa FellowEra nyota ngapi kwa ujumla?"
+    "question": "Ungeipa FellowEra nyota ngapi kwa ujumla?",
+    "busy": "Tunapokea maoni mengi kwa sasa. Tafadhali jaribu tena baadaye."
   },
   "ta": {
     "summary": "FellowEra மதிப்பீடு (கடந்த 90 நாட்கள்)",
     "count": "மதிப்பீடுகளின் எண்ணிக்கை",
-    "question": "ஒட்டுமொத்தமாக FellowEra-க்கு எத்தனை நட்சத்திரங்கள் அளிப்பீர்கள்?"
+    "question": "ஒட்டுமொத்தமாக FellowEra-க்கு எத்தனை நட்சத்திரங்கள் அளிப்பீர்கள்?",
+    "busy": "இப்போது பல கருத்துகள் வருகின்றன. பிறகு மீண்டும் முயலவும்."
   }
 }

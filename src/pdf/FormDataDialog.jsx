@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, Check, ClipboardPaste, FileUp, Search } from 'lucide-react';
 import { saveCopy } from '../shared/io.js';
@@ -185,7 +186,7 @@ export function FormDataDialog({ fields, drafts, calculatedDrafts, calculations,
       onChange={(next) => {
         setMode(next); setQuery(''); setOffset(0); setError('');
       }} />}
-    {loadError && <p className="error-text" role="alert">{loadError}</p>}
+    {loadError && <p className="error-text" role="alert"><FailureMessage failure={loadError} /></p>}
     {pending && <Loader>{t('正在读取 PDF 字段…', 'Reading PDF fields…')}</Loader>}
     {importing ? <>
       <div className="form-data-intake" onDragOver={(event) => {
@@ -253,7 +254,7 @@ export function FormDataDialog({ fields, drafts, calculatedDrafts, calculations,
         countLabel={t('个字段', 'fields')} />}
     </>}
     {!pending && !importing && !rows.length && <p className="muted">{t('当前没有选定范围内可导出的数据。', 'There are no exportable values in this view.')}</p>}
-    {error && <p className="error-text" role="alert">{error}</p>}
+    {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
     {(importing ? data : rows.length > 0) && <div className="dialog-actions form-data-footer">
       <span aria-live="polite">{t('已选 {count} 个字段', '{count} selected', { count: formatNumber(picked.length) })}</span>
       {importing ? <Button icon={Check} variant="primary" disabled={busy || !picked.length || Boolean(loadError) || proposed.review.some(({ issue }) => issue)} onClick={install}>

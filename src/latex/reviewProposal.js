@@ -271,7 +271,7 @@ export function reviewProposalPlan(current, reviewed, proposal, decisions) {
   for (const row of proposal.rows) {
     const choice = decisions.get(row.id);
     if (!choice || choice.mode === 'keep') continue;
-    if (!['accept', 'manual'].includes(choice.mode)) throw new Error('Choose how to apply this review item.');
+    if (!['accept', 'manual'].includes(choice.mode)) throw Object.assign(new Error('Choose how to apply this review item.'), { code: 'review-choice' });
     if (choice.mode === 'manual' && row.kind !== 'text') throw new Error('Choose an available file or setting value.');
     chosen.push({ row, choice });
     if (row.kind === 'setting') {
@@ -295,7 +295,8 @@ export function reviewProposalPlan(current, reviewed, proposal, decisions) {
       const repaired = automatic && !row.note.sourceUnavailable && choice.repairAnchor ? repairedThreadLine(plan, row.path, choice.repairAnchor) : null;
       const line = repaired ?? commentTarget(row.note, reviewed.files, plan.files, choice.line);
       if (!line) {
-        throw new Error('Choose a line in the resulting file for the review comment on ' + row.path + ':' + row.line + '.');
+        throw Object.assign(new Error('Choose a line in the resulting file for the review comment on ' + row.path + ':' + row.line + '.'),
+          { code: 'review-line', path: row.path, line: row.line });
       }
       reviewActions.push({ ...row, position: line });
     } else reviewActions.push(row);

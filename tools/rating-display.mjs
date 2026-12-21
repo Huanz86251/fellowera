@@ -71,7 +71,7 @@ export async function ratedAsset(labels, request, env, ctx, page) {
   const rating = await currentRating(env.FEEDBACK_DB, ctx);
   if (!rating) return env.ASSETS.fetch(request);
 
-  const source = new Request(request);
+  const source = new Request(request, { method: 'GET' });
   source.headers.delete('If-None-Match');
   source.headers.delete('If-Modified-Since');
   source.headers.set('Accept-Encoding', 'identity');
@@ -83,6 +83,15 @@ export async function ratedAsset(labels, request, env, ctx, page) {
   for (const name of ['ETag', 'Last-Modified', 'Content-Length', 'Content-MD5', 'Content-Digest']) headers.delete(name);
   headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
   headers.set('Accept-Ranges', 'none');
-  const body = method === 'HEAD' ? null : ratedHtml(await asset.text(), new URL(request.url).pathname, page, rating, labels);
-  return new Response(body, { headers });
+  const html = ratedHtml(await asset.text(), new URL(request.url).pathname, page, rating, labels);
+  // Hash the final representation so a snapshot, label or page change invalidates
+  // both HEAD and GET. The validator remains weak across content encodings.
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(html));
+  const tag = '"' + Array.from(new Uint8Array(hash), value => value.toString(16).padStart(2, '0')).join('') + '"';
+  headers.set('ETag', 'W/' + tag);
+  const condition = request.headers.get('If-None-Match');
+  if (condition?.split(',').some(item => item.trim() === '*' || item.trim().replace(/^W\//u, '') === tag)) {
+    return new Response(null, { status: 304, headers });
+  }
+  return new Response(method === 'HEAD' ? null : html, { headers });
 }

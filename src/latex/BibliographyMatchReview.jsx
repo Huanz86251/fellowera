@@ -86,7 +86,7 @@ export function BibliographyMatchReview({ project, row, stale, busy, error, back
     </div>
     <div className="latex-reference-footer">
       {error && <p className="error-text latex-refs-error" role="alert">{error}</p>}
-      {chosen.length > 0 && <p role="status" className="latex-help">{t('已选 ' + chosen.length + ' 个字段', chosen.length + ' fields selected')}</p>}
+      {chosen.length > 0 && <p role="status" className="latex-help">{t('已选 {count} 个字段', '{count} fields selected', { count: chosen.length })}</p>}
       <div className="dialog-actions latex-intake-match-actions">
         <Button onClick={back}>{t('返回导入列表', 'Back to import')}</Button>
         {chosen.length > 0 && <Button disabled={!usable} onClick={() => confirm(false)}>{t('保存字段', 'Save fields')}</Button>}
