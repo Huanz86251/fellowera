@@ -619,7 +619,18 @@ export function searchPublicToolPages(input, copy, workbenchName = copy.messages
   if (limit?.invalid) return { active: true, results: [], unsupported: 'invalid-size', unit: limit.unit };
   const fileEntry = fileEntries.get(query.text);
   const conversion = converterIntent(input);
+  const { aliases, pages, sizeNames, pdfEntry } = publicSearchIndex(copy);
+  // Exact command labels are stronger evidence than a word like “review”
+  // or “AI” (also an Italian preposition). Keep converter-specific details
+  // when the converter already recognizes the same destination.
   const task = searchTask(query, input);
+  const direct = pdfEntry(query, true);
+  if (direct && !limit && (direct.action || direct.id === 'pdf-viewer' || direct.id === 'pdf-editor' ||
+      task && task !== direct.id || conversion && conversion.id !== direct.id)) {
+    const name = direct.name ?? copy.tools[direct.id][0];
+    return { active: true, results: [{ id: direct.id, name, score: 0 }],
+      ...(direct.action && { fragment: '#tool=' + direct.action }) };
+  }
   if (['heic', 'translate-pdf', 'latex-to-word', 'pdf-page-alternative'].includes(task)) {
     return { active: true, results: [], unsupported: task };
   }
@@ -632,7 +643,6 @@ export function searchPublicToolPages(input, copy, workbenchName = copy.messages
     return { active: true, results: [], unsupported: requested };
   }
   const single = compressionAlias(query.text);
-  const { aliases, pages, sizeNames, pdfEntry } = publicSearchIndex(copy);
   // Exact local aliases take precedence over an inferred task.
   const matches = new Set(aliases.get(query.text) ?? aliases.get(conciseSearchText(query.text)));
   if (fileEntry) matches.add(fileEntry);

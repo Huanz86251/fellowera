@@ -193,3 +193,57 @@ test('title fragments are a fallback, never an instruction to start a different 
   assert.notEqual(first('duplicate PDF pages'), 'remove-duplicate-pdf-pages');
   assert.notEqual(first('PDF to JPG'), 'jpg-to-pdf');
 });
+
+test('every PDF command title resolves to the right workflow in all 30 locales', async () => {
+  const { pdfToolLabel } = await import('../src/pdf/tool-catalog.js');
+  const { toolPages } = await import('../src/app/tool-pages.js');
+  const routes = new Map();
+  for (const [page, { group, action }] of Object.entries(toolPages)) {
+    if (group === 'pdf' && action && !['attachment-add', 'image-export-jpg', 'privacy-metadata'].includes(action)) {
+      routes.set(action, page);
+    }
+  }
+  for (const [action, page] of Object.entries({
+    'photo-pdf': 'jpg-to-pdf', 'merge-pdf': 'merge-pdf', 'batch-numbering': 'pdf-bates-numbering',
+    'image-export': 'pdf-to-jpg', 'recognize-page': 'ocr-pdf', 'copy-text': 'pdf-to-text',
+    select: 'pdf-editor', pages: 'organize-pdf', 'save-local-file': 'pdf-editor',
+  })) routes.set(action, page);
+  // The viewer is the destination for user-driven or stateful commands.
+  for (const action of ['print', 'share', 'download', 'view-pages', 'previous-view', 'next-view',
+    'expand-reading-space', 'exit-reading-space']) routes.set(action, 'pdf-viewer');
+  for (const action of [
+    'repair', 'privacy', 'preflight', 'marks', 'verify-signatures', 'certificate-sign',
+    'heading-bookmarks', 'printed-bookmarks', 'bookmark-transfer', 'add-blank-page',
+    'review-exchange', 'review', 'ink', 'highlight-text', 'highlight', 'sticky-note',
+    'underline', 'strikeout', 'squiggly', 'draw-line', 'draw-arrow', 'shape', 'insert-date',
+    'photo-correct', 'design', 'detect-fields', 'form-data', 'form-reset', 'links', 'table',
+    'page-tables', 'existing-table', 'view-bookmarks', 'view-thumbnails', 'view-layers', 'reading',
+  ]) routes.set(action, 'pdf-editor#tool=' + action);
+  assert.equal(routes.size, 99);
+  for (const { id, base } of webLocales) {
+    const copy = id === base ? baseToolCopy(id) :
+      JSON.parse(await readFile(new URL('../src/app/locales/' + id + '.json', import.meta.url), 'utf8'));
+    const t = (zh, en) => copy.messages[en] ?? (id === 'zh' ? zh : en);
+    for (const [action, target] of routes) {
+      const label = pdfToolLabel(action, t);
+      const { results, fragment } = find(label, copy);
+      assert.equal(results[0]?.id + (fragment ?? ''), target, id + ' ' + action + ' ' + label);
+    }
+  }
+});
+
+test('print and review phrases do not collide with page numbering or manuscript review', () => {
+  for (const q of ['PDF print', 'print a PDF', 'print preview', 'PDF 打印', '列印 PDF', 'imprimir PDF', 'PDF drucken']) {
+    assert.equal(first(q), 'pdf-viewer', q);
+    assert.equal(find(q).fragment, undefined);
+  }
+  for (const q of ['PDF review', 'review and comment', 'comment on PDF']) {
+    assert.equal(first(q), 'pdf-editor', q);
+    assert.equal(find(q).fragment, '#tool=review', q);
+  }
+  for (const q of ['review copy', 'create PDF review copy', '审阅副本']) {
+    assert.equal(first(q), 'flatten-pdf-annotations', q);
+  }
+  assert.equal(first('LaTeX review'), 'latex-workbench');
+  assert.equal(first('print booklet'), 'create-pdf-booklet');
+});
