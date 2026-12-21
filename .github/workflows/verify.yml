@@ -36,6 +36,10 @@ jobs:
           path: .local/latex-runtime
           key: tex-${{ runner.os }}-${{ hashFiles('package-lock.json', 'tools/latex-runtime.mjs', 'src/latex/runtime-config.js', 'src/latex/texlive-packages.js') }}
       - run: npm run latex:assets
+      - name: Install PDF inspection tools for native LaTeX tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils
       - run: npm test
   browser:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

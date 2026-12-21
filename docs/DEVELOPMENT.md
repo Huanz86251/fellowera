@@ -10,7 +10,9 @@ Run `npm run build` for a static site, then `npm run preview` to serve the resul
 
 ## Check a change
 
-Node.js 24 is required for the account service and test suite. Use `nvm use` in the checkout before installing dependencies. After preparing the LaTeX assets, run `npm test` for both app and server tests. Use `npm run test:unit` or `npm run test:server` for one group. Pull requests and pushes run these tests and the Python checks. Browser jobs also run nightly and on manual dispatch.
+Node.js 24 is required for the account service and test suite. Use `nvm use` in the checkout before installing dependencies. Native LaTeX tests inspect the generated PDFs with `pdfinfo` and `pdftotext`. Install Poppler first (`sudo apt-get install poppler-utils` on Debian or Ubuntu, or `brew install poppler` on macOS).
+
+After preparing the LaTeX assets, run `npm test` for both app and server tests. Use `npm run test:unit` or `npm run test:server` for one group. Pull requests and pushes run these tests and the Python checks. Browser jobs also run nightly and on manual dispatch.
 
 Register each new suite in a command in `harness/checks.json` and update its capability mapping. Run `python3 tools/project_map.py sync` and `python3 tools/project_map.py check` to update and verify navigation and test coverage.
 
