@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { notFoundPage } from '../../tools/not-found-page.mjs';
 import { toolPages } from '../../src/app/tool-pages.js';
-import { toolHref } from '../../src/app/web-locales.js';
+import { toolHref, webLocale } from '../../src/app/web-locales.js';
 
 async function openMissingPage(page) {
   await page.route('**/nested/deleted/address', route => route.fulfill({
@@ -65,4 +65,16 @@ test.describe('without JavaScript', () => {
     const expected = ['/latex/', ...Object.keys(toolPages).map(id => toolHref(id, 'en').slice(1))];
     expect(links.sort()).toEqual(expected.sort());
   });
+});
+
+test('missing pages keep the locale from a regional language parameter on recovery links', async ({ page }) => {
+  const body = notFoundPage();
+  await page.route('**/missing*', route => route.fulfill({ status: 404, contentType: 'text/html', body }));
+  for (const lang of ['en-US', 'JA-JP', 'zh-TW', 'es', 'ar-EG', 'unknown']) {
+    await page.goto('/missing?lang=' + lang);
+    const locale = webLocale(lang);
+    await expect(page.locator('html')).toHaveAttribute('lang', locale.tag);
+    await expect(page.locator('html')).toHaveAttribute('dir', locale.dir);
+    await expect(page.locator('nav a').first()).toHaveAttribute('href', toolHref(null, locale.id).slice(1));
+  }
 });

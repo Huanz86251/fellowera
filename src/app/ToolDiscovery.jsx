@@ -180,12 +180,17 @@ export function HomeToolSearch({ locale, copy, inputRef, close }) {
     return unsupported === 'unsupported-output' ? <>{empty} · <a href={href('csv-to-excel')}>XLSX</a></> : empty;
   }
   function alreadyOpen(href) {
-    // An identical fragment won't fire the normal hashchange listener.
-    return close && fragment && new URL(href, location.href).href === location.href;
+    // Reopening the current page would discard local input. An identical
+    // fragment would leave the dialog open because no hashchange fires.
+    return close && new URL(href, location.href).href === location.href;
   }
   return <form className="home-tool-search" role="search" onClick={event => {
+    if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest('a[href]');
-    if (link && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && alreadyOpen(link.href)) close();
+    if (link && alreadyOpen(link.href)) {
+      event.preventDefault();
+      close();
+    }
   }} onSubmit={(event) => {
     event.preventDefault();
     const [first, second] = results;

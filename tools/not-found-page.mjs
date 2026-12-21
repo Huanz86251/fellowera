@@ -8,7 +8,7 @@ import { pdfWorkspaceAliases } from '../src/app/search-tasks.js';
 import { pdfEntryAction } from '../src/app/pdf-directory.js';
 import { pdfToolLabel } from '../src/pdf/tool-catalog.js';
 import { publicInfoLabels } from '../src/app/privacy-policy.js';
-import { publicLatexPath, toolHref, webLocales } from '../src/app/web-locales.js';
+import { publicLatexPath, toolHref, webLocale, webLocaleRequestCodes, webLocales } from '../src/app/web-locales.js';
 
 const featured = new Map([
   ['pdf-editor', 'Edit a PDF'], ['compress-pdf', 'Compress a PDF'], ['merge-pdf', 'Merge PDFs'],
@@ -20,9 +20,18 @@ const featured = new Map([
 function searchTools(languages, keys, aliases, key) {
   const path = location.pathname.toLowerCase();
   const suffix = path.split('/').pop().replace(/\.html?$/u, '');
+  // Recovery must work without fetching a locale bundle, even on old links
+  // with regional language tags such as ja-JP or aliases such as zh-TW.
+  let requested = new URLSearchParams(location.search).get('lang')?.trim().toLowerCase();
+  let parameter;
+  while (requested && requested.length <= 64) {
+    parameter = languages.find(language => language.codes.includes(requested));
+    if (parameter || !requested.includes('-')) break;
+    requested = requested.slice(0, requested.lastIndexOf('-'));
+  }
   const language = languages.find(({ id }) => suffix === id || suffix.endsWith('-' + id)) ??
     languages.find(({ id }) => path.startsWith('/' + id + '/')) ??
-    languages.find(({ id }) => id === new URLSearchParams(location.search).get('lang')) ??
+    parameter ??
     languages.find(({ id }) => id === 'en');
   const { id, tag, dir, page, hint, featured, home, all, search, empty, found, results, titles, support } = language;
   document.documentElement.lang = tag;
@@ -102,7 +111,8 @@ export function notFoundPage() {
       JSON.parse(readFileSync(new URL('../src/app/locales/' + id + '.json', import.meta.url), 'utf8'));
     const message = (cn, en) => copy.messages[en] ?? (zh ? cn : en);
     return {
-      id, tag, dir, ...labels[id], home: toolHref(null, id).slice(1), latex: '/' + publicLatexPath(id),
+      id, tag, dir, codes: webLocaleRequestCodes().filter(code => webLocale(code).id === id),
+      ...labels[id], home: toolHref(null, id).slice(1), latex: '/' + publicLatexPath(id),
       suffix: toolHref('x', id).slice(3), all: copy.directory.label, support: publicInfoLabels(id)[0].label,
       search: id === 'en' ? 'Find a tool' : message('搜索工具', 'Search tools'), results: message('搜索结果', 'Search results'),
       found: id === 'en' ? '{count} tools found' : message('找到 {count} 个工具', '{count} found'),

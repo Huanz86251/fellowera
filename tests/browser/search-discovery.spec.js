@@ -1,6 +1,51 @@
 import { expect, test } from '@playwright/test';
 import { toolHref } from '../../src/app/web-locales.js';
 
+test('choosing the current tool with Enter returns to the draft without reloading', async ({ page }) => {
+  const target = toolHref('magnet-link-parser', 'en');
+  await page.goto(target);
+  const draft = page.getByRole('textbox', { name: 'Magnet link', exact: true });
+  await draft.fill('magnet:?dn=Unsaved');
+  await draft.blur();
+  const navigations = [];
+  page.on('request', request => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) navigations.push(request.url());
+  });
+  await page.keyboard.press('Control+k');
+  const dialog = page.locator('.tool-search-dialog');
+  const search = dialog.getByRole('searchbox');
+  await search.fill('magnet link parser');
+  await expect(dialog.getByRole('link').first()).toHaveAttribute('href', target);
+  await search.press('Enter');
+  await expect(dialog).toBeHidden();
+  expect(navigations).toEqual([]);
+  await expect(draft).toHaveValue('magnet:?dn=Unsaved');
+});
+
+test.describe('touch navigation', () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 812 } });
+
+  test('tapping the same conversion dismisses search and switching direction still works', async ({ page }) => {
+    const target = toolHref('yaml-json', 'en');
+    await page.goto(target + '#yaml-to-json');
+    const draft = page.locator('.yaml-converter textarea:not([readonly])');
+    await draft.fill('status: draft');
+    const menu = page.locator('.discovery-compact-nav');
+    const dialog = page.locator('.tool-search-dialog');
+    for (const [query, direction] of [['YAML to JSON', '#yaml-to-json'], ['JSON to YAML', '#json-to-yaml']]) {
+      await menu.locator('summary').tap();
+      await menu.locator('.discover-search-trigger').tap();
+      await dialog.getByRole('searchbox').fill(query);
+      const result = dialog.getByRole('link').first();
+      await expect(result).toHaveAttribute('href', target + direction);
+      await result.tap();
+      await expect(dialog).toBeHidden();
+      expect(new URL(page.url()).hash).toBe(direction);
+      await expect(draft).toHaveValue('status: draft');
+    }
+  });
+});
+
 test('search covers supported conversions and offers clear alternatives on a narrow screen', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 770 });
   await page.goto('./');
