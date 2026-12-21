@@ -675,6 +675,7 @@ function ProjectAccessControls({ projectId, checkpointOwner, dates, viewerSave, 
   const [linkToRevoke, setLinkToRevoke] = useState(null);
   const [time, setTime] = useState(Date.now);
   const pending = useRef(null);
+  const copying = useRef(null);
   const revokeLauncher = useRef(null);
   const memberRoleLauncher = useRef(null);
   const [copyField, focusCopyField] = useFocusRequest();
@@ -726,9 +727,22 @@ function ProjectAccessControls({ projectId, checkpointOwner, dates, viewerSave, 
     }
   }, [access, linkToRevoke, time, focusDirectSummary]);
 
+  // A clipboard permission prompt can outlive the link, or another device
+  // may revoke access while it is open. Keep only the latest live receipt.
+  useLayoutEffect(() => {
+    const current = copying.current;
+    if (!current || access?.links.some(link => link.id === current.id && link.expiresAt > time)) return;
+    copying.current = null;
+    setNotice(value => value === 'code' || value === 'link' ? null : value);
+    setManualCopy(null);
+  }, [access, time]);
+  useLayoutEffect(() => () => { copying.current = null; }, []);
+
   function beginAccessOperation() {
     if (operationActive.current) return false;
     operationActive.current = true;
+    copying.current = null;
+    setManualCopy(null);
     setWorking(true);
     setError(false);
     setNotice(null);
@@ -835,8 +849,15 @@ function ProjectAccessControls({ projectId, checkpointOwner, dates, viewerSave, 
     const value = asCode ? link.token : projectShareLink(link.token, locale);
     setNotice(null);
     setManualCopy(null);
-    try { await copyText(value, { allowFallback: () => link.expiresAt > Date.now() }); setNotice(asCode ? 'code' : 'link'); }
-    catch { setManualCopy({ value, asCode, id: link.id }); focusCopyField(); }
+    const attempt = { value, asCode, id: link.id };
+    copying.current = attempt;
+    const current = () => copying.current === attempt && link.expiresAt > Date.now();
+    try {
+      await copyText(value, { allowFallback: current });
+      if (current()) setNotice(asCode ? 'code' : 'link');
+    } catch {
+      if (current()) { setManualCopy(attempt); focusCopyField(); }
+    }
   }
 
   async function revoke(link) {
@@ -845,7 +866,6 @@ function ProjectAccessControls({ projectId, checkpointOwner, dates, viewerSave, 
       await revokeProjectShare(projectId, link.id, { checkpointOwner });
       setAccess(current => ({ ...current, links: current.links.filter(row => row.id !== link.id) }));
       setLinkToRevoke(null);
-      if (manualCopy?.id === link.id) setManualCopy(null);
       setNotice('revoked');
       focusDirectSummary();
     } catch { setError(true); }

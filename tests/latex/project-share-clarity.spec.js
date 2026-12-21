@@ -855,6 +855,22 @@ test('recovers a failed sharing read and issues a commenter link only when avail
   await button(dialog, 'Create direct link').click();
   await expect(dialog.getByRole('listitem').filter({ hasText: 'AAAA1111' })).toContainText('Commenter');
   expect(writes).toEqual([{ role: 'commenter', duration: '24h', password: '' }]);
+
+  // Another device revokes the link. A delayed clipboard confirmation must
+  // not advise the user to share an access code that no longer works.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText: () => new Promise(resolve => { window.finishGuestCopy = resolve; }),
+    } });
+  });
+  await button(dialog, 'Copy direct link').click();
+  await button(dialog, 'Refresh session counts').click();
+  await expect(dialog.getByRole('listitem').filter({ hasText: 'AAAA1111' })).toHaveCount(0);
+  await page.evaluate(async () => {
+    window.finishGuestCopy();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  await expect(dialog.getByText('Project link copied.')).toHaveCount(0, { timeout: 1500 });
 });
 
 for (const role of ['owner', 'editor']) {
