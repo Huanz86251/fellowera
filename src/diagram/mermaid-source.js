@@ -100,6 +100,16 @@ export function isMermaidText(text) {
   return Boolean(mermaidSourceKind(text));
 }
 
+const entityCode = /#(?:quot|amp|lt|gt|apos|\d{1,7})/;
+const labelEntities = new RegExp(entityCode.source + ';', 'g');
+const entityTail = new RegExp(entityCode.source + '$');
+
+function labelSemicolon(statement, at = statement.length) {
+  // A numeric color such as fill:#123 ends at a statement separator.
+  return entityTail.test(statement.slice(Math.max(0, at - 8), at)) &&
+    !/^\s*(?:style|linkStyle|classDef)\s/i.test(statement);
+}
+
 export function plainLabel(value, line, { sourceQuotes = true } = {}) {
   let text = sourceQuotes ? value.trim() : value;
   if (sourceQuotes && text.startsWith('"')) {
@@ -107,7 +117,7 @@ export function plainLabel(value, line, { sourceQuotes = true } = {}) {
     text = text.slice(1, -1).replace(/\\(["\\])/g, '$1');
   }
   if (sourceQuotes && text.startsWith('\x60') && text.endsWith('\x60')) text = text.slice(1, -1);
-  text = text.replace(/<br\s*\/?>/gi, '\n').replace(/#(?:quot|amp|lt|gt|apos|\d{1,7});/g, (entity) => {
+  text = text.replace(/<br\s*\/?>/gi, '\n').replace(labelEntities, (entity) => {
     const key = entity.slice(1, -1);
     const named = { quot: '"', amp: '&', lt: '<', gt: '>', apos: "'" };
     if (named[key]) return named[key];
@@ -162,7 +172,7 @@ function statements(source) {
       if (!depth && character === '|') pipes = !pipes;
       if (!pipes && ('[{('.includes(character) || !depth && character === '>' && /[\p{L}\p{N}\p{M}_]/u.test(input[at - 1] ?? ''))) depth++;
       if (!pipes && ']})'.includes(character) && depth) depth--;
-      if (!depth && !pipes && (character === '\n' || character === ';')) {
+      if (!depth && !pipes && (character === '\n' || (character === ';' && !labelSemicolon(value)))) {
         emit();
         if (character === '\n') row++;
         continue;
@@ -181,7 +191,7 @@ export function until(value, start, closing, quotes = '"') {
   let quoted = '';
   for (let i = start; i < value.length; i++) {
     if (quoted && value[i] === '\\' && [quoted, '\\'].includes(value[i + 1])) { i++; continue; }
-    if (!quoted && value.startsWith(closing, i)) return i;
+    if (!quoted && value.startsWith(closing, i) && !(closing === ';' && labelSemicolon(value, i))) return i;
     if (value[i] === quoted) quoted = '';
     else if (!quoted && quotes.includes(value[i])) quoted = value[i];
   }

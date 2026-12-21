@@ -2267,6 +2267,20 @@ test('keeps Mermaid return loops, labels and native port attachments through dra
   assert.ok(path.slice(1).every((point, index) => !segmentCrossesBox(path[index], point, clearOfDecision)));
 });
 
+test('Mermaid inline labels keep entity semicolons without joining statements or hex colors', async () => {
+  for (const [parse, source] of [
+    [planMermaidFlow, 'flowchart LR\nA -- R #amp; D #35;1 --> B; B -- costs #59; fees --> C'],
+    [planMermaidEr, 'erDiagram\nA ||--o{ B : R #amp; D #35;1; B ||--o{ C : costs #59; fees'],
+  ]) {
+    const plan = parse(source + '\nstyle A fill:#123; style B fill:#123456;');
+    assert.equal(plan.issue, undefined);
+    const { objects } = parseDiagram(await diagramFile(plan).text());
+    assert.deepEqual(objects.filter(item => item.kind === 'edge').map(item => item.label), ['R & D #1', 'costs ; fees']);
+    assert.equal(objects.find(item => item.label === 'A').fill, '#112233');
+    assert.equal(objects.find(item => item.label === 'B').fill, '#123456');
+  }
+});
+
 test('imports fenced Mermaid with nested direction, styled nodes and connector variants', async () => {
   const source = ['# Design', '\x60\x60\x60mermaid', '---', 'title: Revue des données', '---',
     'flowchart RL', 'subgraph batch ["审核"]', 'direction TB',

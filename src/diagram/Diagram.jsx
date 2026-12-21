@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -1383,13 +1384,13 @@ export default function Diagram({ session, onSnapshot, onClose, report, storageS
 
   useEffect(() => {
     function key(event) {
-      if (window.document.querySelector('dialog[open]')) return;
+      if (isCompositionKey(event) || window.document.querySelector('dialog[open]')) return;
       const character = event.key.toLowerCase();
       const command = (event.ctrlKey || event.metaKey) && !event.altKey;
       const editingField = event.target.closest?.('input, textarea, select, [contenteditable=true]');
       if (command && character === 's' && (inlineText || !editingField)) {
         event.preventDefault();
-        if (!event.repeat && !event.isComposing && event.keyCode !== 229) void saveProject();
+        if (!event.repeat) void saveProject();
         return;
       }
       if (inlineText) return;
@@ -1425,7 +1426,7 @@ export default function Diagram({ session, onSnapshot, onClose, report, storageS
         else if (!event.repeat) placeBlock(placement, viewCenter());
         return;
       }
-      if (event.altKey && !event.shiftKey && !event.isComposing && !event.getModifierState('AltGraph') && ['KeyC', 'KeyV'].includes(event.code) &&
+      if (event.altKey && !event.shiftKey && !event.getModifierState('AltGraph') && ['KeyC', 'KeyV'].includes(event.code) &&
           event.target.closest?.('.diagram-workspace')) {
         const scope = event.ctrlKey || event.metaKey ? 'text' : 'full';
         const copy = event.code === 'KeyC';

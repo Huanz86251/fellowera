@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLanguage } from '../shared/locale.jsx';
@@ -88,7 +89,7 @@ export function InlineDrawingText({ item, creating, canvasRef, view, input, comp
     if (!tooLong && !detached) save();
   }
   function keyDown(event) {
-    if (composing.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+    if (composing.current || isCompositionKey(event)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();

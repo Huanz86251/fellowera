@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -29,7 +30,7 @@ export function DrawingFind({ pages, pageId, target, input, close, reveal, clear
   }
 
   return <section className="diagram-find" role="search" aria-label={label} onKeyDown={(event) => {
-    if (event.nativeEvent.isComposing) return;
+    if (isCompositionKey(event)) return;
     const command = (event.ctrlKey && !event.metaKey && !event.shiftKey || event.metaKey && event.shiftKey) && !event.altKey;
     if (event.key !== 'Escape' && !(command && event.key.toLowerCase() === 'h')) return;
     event.preventDefault();
@@ -43,7 +44,7 @@ export function DrawingFind({ pages, pageId, target, input, close, reveal, clear
         clear();
         setText(event.target.value);
       }} onKeyDown={(event) => {
-        if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+        if (event.key !== 'Enter' || isCompositionKey(event)) return;
         event.preventDefault();
         step(event.shiftKey ? -1 : 1);
       }} />

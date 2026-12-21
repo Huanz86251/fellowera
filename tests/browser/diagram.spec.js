@@ -8607,6 +8607,8 @@ test('finds Chinese drawing labels and French notes across pages without changin
   await openSearchBenchmark(page);
   const original = await download(page, 'Save editable file');
   await canvas(page).focus();
+  await canvas(page).dispatchEvent('keydown', { key: 'f', ctrlKey: true, isComposing: true, bubbles: true });
+  await expect(page.getByRole('search', { name: 'Find in drawing' })).toHaveCount(0, { timeout: 2500 });
   await page.keyboard.press('Control+f');
   const finder = page.getByRole('search', { name: 'Find in drawing' });
   const query = finder.getByRole('searchbox', { name: 'Find in drawing' });
@@ -8615,6 +8617,13 @@ test('finds Chinese drawing labels and French notes across pages without changin
   await expect(query).toBeFocused();
   await query.fill('复核');
   await expect(status).toHaveText('2 matches');
+  // Confirming or dismissing a candidate must not navigate or close Find,
+  // including browsers that only report 229 on the last composition key.
+  for (const key of ['Enter', 'Escape']) {
+    await query.dispatchEvent('keydown', { key, keyCode: 229, bubbles: true, cancelable: true });
+    await expect(status).toHaveText('2 matches', { timeout: 2500 });
+    await expect(query).toBeFocused();
+  }
   await query.press('Enter');
   await expect(status).toHaveText('1 of 2');
   await expect(finder.getByText('Overview', { exact: true })).toBeVisible();

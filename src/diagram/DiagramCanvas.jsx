@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { linePath } from '../shared/ink.js';
 import { useCapturedGestureTouch } from '../shared/ui.jsx';
@@ -809,6 +810,7 @@ export function DiagramCanvas({ objects, layers, dimensionScale, visibleObjects,
       onPointerDown={start} onPointerMove={move} onPointerUp={end}
       onPointerLeave={() => { if ((penHover.current || insertHover.current || placementHover.current) && !drag.current) clearDrag(); }}
       onKeyDown={(event) => {
+        if (isCompositionKey(event)) return;
         const current = drag.current;
         if (current?.pathPoint && (['Escape', 'Delete', 'Backspace'].includes(event.key) || event.key.startsWith('Arrow')) ||
             current?.tool === pathPenTool && ['Escape', 'Enter'].includes(event.key)) {
