@@ -86,3 +86,16 @@ test('formats arbitrary counts, form errors and review locations in German', asy
   assert.match(failureMessage(new Error('The working PDF exceeds 128 MiB.'), t), /128 MiB/u);
   assert.equal(failureMessage(new Error('Unknown worker failure'), t), undefined);
 });
+
+test('matches complete translated errors without mistaking English substrings for translations', () => {
+  const t = createTranslator({ locale: 'ms', messages: {
+    '{count} files': '{count} fail',
+    'Check {path} at line {line}.': 'Semak {path} pada baris {line}.',
+  } });
+  assert.equal(failureMessage(new Error('Unknown worker failure'), t), undefined);
+  assert.equal(failureMessage(new Error('Files may fail'), t), undefined);
+  assert.equal(failureMessage(new Error('7 fail'), t), '7 fail');
+  const message = t('', 'Check {path} at line {line}.', { path: 'a.β', line: 2 });
+  assert.equal(failureMessage(message, t), message);
+  assert.equal(failureMessage('Error with ' + message, t), undefined);
+});

@@ -42,14 +42,14 @@ function CitationSourceMatches({ search, offset, setOffset, preview, choose, run
         <li key={file}>
           <strong>{name}</strong>
           {from && <span> · {t('已检查 {count} / {total} 页', 'Inspected {count} of {total} pages', { count: read, total: last - from + 1 })}</span>}
-          {issue && <p className="evidence-issue">{passageIssue(issue, t, physicalPages)} {error}</p>}
+          {issue && <p className="evidence-issue">{passageIssue(issue, t, physicalPages)} <FailureMessage failure={error} fallback="" /></p>}
           {Object.keys(issues).length > 0 && <details>
             <summary>{t('待核对页区', 'Pages needing review')} · {Object.values(issues).reduce((a, b) => a + b, 0)}</summary>
             <ul>{issuePages.map(({ page, status, error }) => <li key={page}>
               <Button onClick={() => choose({ id: file + ':issue:' + page, file, page, revision, name })}>
                 {t('查看第 {page} 页', 'Inspect page {page}', { page })}
               </Button>
-              <span>{passageIssue(status, t)} {error}</span>
+              <span>{passageIssue(status, t)} <FailureMessage failure={error} fallback="" /></span>
             </li>)}</ul>
             {Object.values(issues).reduce((a, b) => a + b, 0) > issuePages.length &&
               <p className="muted">{t('上面列出前 12 页，可按物理页码重新查找。', 'The first 12 pages are listed. Search by physical page to inspect another.')}</p>}

@@ -1,3 +1,4 @@
+import { FailureMessage } from '../../shared/FailureMessage.jsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ImagePlus, RotateCcw, RotateCw, ScanLine } from 'lucide-react';
 import { useLanguage } from '../../shared/locale.jsx';
@@ -52,7 +53,8 @@ export function PhotoDialog({ scan, signature = false, replacement = false, pers
       const result = review ? await photo.thumbnail() : await photo.fullResolution();
       if (alive.current) await place({ ...result, settings });
     } catch (failure) {
-      if (alive.current && failure.name !== 'AbortError') setError(failure.message);
+      if (alive.current && failure.name !== 'AbortError') setError(
+        <FailureMessage failure={failure} fallback={t('无法转换这张图片。', 'The image could not be converted.')} />);
     } finally { if (alive.current) setExporting(false); }
   }
   return <Dialog title={review ? t('调整这一张照片', 'Adjust this photo') : perspective ? t('拉正斜拍照片', 'Correct a document photo') : scan ? t('增强扫描页', 'Enhance a scanned page') : signature ? t('调整签名图片', 'Adjust the signature image') :
@@ -105,7 +107,8 @@ export function PhotoDialog({ scan, signature = false, replacement = false, pers
       {scan && <p className="muted">{t('增强结果会作为整页图层插入，可以撤销或移除。', 'The adjusted image is placed over this page as a removable layer.')}</p>}
     </>}
     {(error || photo.error || placementError) && <p role="alert" className="error-text">{previewIssue ?
-      t('无法使用这张图片，请选择其他图片。', 'Choose another image to use for the replacement.') : error || photo.error || placementError}</p>}
+      t('无法使用这张图片，请选择其他图片。', 'Choose another image to use for the replacement.') :
+        error || (photo.error ? <FailureMessage failure={photo.error} fallback={t('无法生成预览，请重试。', 'Could not prepare the preview. Try again.')} /> : placementError)}</p>}
     {previewIssue && <DiagnosticDetails label={t('技术详情', 'Technical details')} message={previewIssue} />}
     {photo.error && <Button disabled={exporting} onClick={() => { setError(''); photo.retry(); }}>{t('重试图片预览', 'Retry image preview')}</Button>}
     <div className="dialog-actions">

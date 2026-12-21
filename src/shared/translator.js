@@ -4,6 +4,20 @@ import { fillMessage } from './fill-message.js';
 // positions may have to be copied back into a command exactly as supplied.
 const quantities = new Set(['count', 'total', 'rows', 'columns', 'limit', 'skipped', 'failed']);
 
+// Check the complete localized layout in order. A substring such as the
+// Malay word "fail" (file) can also occur in an English error like "failure".
+function matchesTemplate(text, { parts, numeric }) {
+  if (!text.startsWith(parts[0]) || !text.endsWith(parts.at(-1))) return false;
+  if (numeric && !/\p{Number}/u.test(text)) return false;
+  let cursor = parts[0].length;
+  for (let i = 1; i < parts.length - 1; i++) {
+    const index = text.indexOf(parts[i], cursor);
+    if (index < 0) return false;
+    cursor = index + parts[i].length;
+  }
+  return cursor <= text.length - parts.at(-1).length;
+}
+
 export function createTranslator({ locale = 'en-US', messages, inlineChinese = false } = {}) {
   const plurals = new Intl.PluralRules(locale);
   const { format } = new Intl.NumberFormat(locale);
@@ -35,16 +49,17 @@ export function createTranslator({ locale = 'en-US', messages, inlineChinese = f
   // Keep only catalogue strings here, never filenames or user-entered data.
   let localized, fragments;
   translate.resolveMessage = text => {
+    if (typeof text !== 'string') return;
     if (has(text)) return messages[text];
     if (inlineChinese && /[\p{Script=Han}]/u.test(text)) return text;
     if (!messages) return;
     if (!localized) {
       localized = new Set(Object.values(messages));
       fragments = [...localized].filter(value => typeof value === 'string' && value.includes('{'))
-        .map(value => value.split(/\{[a-z]+\}/gu).filter(part => part.trim().length > 3))
-        .filter(parts => parts.length);
+        .map(value => ({ parts: value.split(/\{[a-z]+\}/gu), numeric: value.includes('{count}') }))
+        .filter(({ parts }) => parts.length > 1 && parts.some(part => /\p{Letter}/u.test(part)));
     }
-    if (localized.has(text) || fragments.some(parts => parts.every(part => text.includes(part)))) return text;
+    if (localized.has(text) || fragments.some(template => matchesTemplate(text, template))) return text;
   };
   return translate;
 }

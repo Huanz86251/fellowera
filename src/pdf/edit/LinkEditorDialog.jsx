@@ -1,3 +1,4 @@
+import { FailureMessage } from '../../shared/FailureMessage.jsx';
 import { useMemo, useState } from 'react';
 import { ArrowRight, Link2, MapPin, Trash2 } from 'lucide-react';
 import { useLanguage } from '../../shared/locale.jsx';
@@ -25,7 +26,7 @@ const inputSettings = {
 function DestinationPreview({ page, point, choose, preview, render, signal, revision }) {
   const { t } = useLanguage();
   const mark = point && { x: point.x, y: point.y, width: 0, height: 0 };
-  if (preview.error) return <p role="alert">{preview.error}</p>;
+  if (preview.error) return <p role="alert"><FailureMessage failure={preview.error} fallback={t('无法预览这一页。', 'Could not preview this page.')} /></p>;
   return <div className="pdf-link-destination-preview">
     <PagePlacementPreview page={page} ready={preview.ready} revision={revision} render={render} signal={signal} mark={mark}
       choose={choose} alt={t('目标页面预览', 'Destination page preview')}

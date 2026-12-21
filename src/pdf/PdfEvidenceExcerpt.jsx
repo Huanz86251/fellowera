@@ -1,3 +1,4 @@
+import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { RecognitionLoader } from './RecognitionLoader.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Copy, ScanLine } from 'lucide-react';
@@ -509,8 +510,8 @@ export function PdfEvidenceExcerpt({ source, pdf, optionalContent, signal, asset
         src={preview} alt={t('原始 PDF 页区', 'Original PDF region')} />}
     </div>
     {markerFirst && citationLinks}
-    {prepared?.error && <p role="alert" className="error-text">{t('无法显示原件小图。', 'The original thumbnail could not be rendered.')} {prepared.error}</p>}
-    {error && <p className="error-text" role="alert">{t('读取失败', 'Read failed')} · {error}</p>}
+    {prepared?.error && <p role="alert" className="error-text">{t('无法显示原件小图。', 'The original thumbnail could not be rendered.')} <FailureMessage failure={prepared.error} fallback="" /></p>}
+    {error && <p className="error-text" role="alert">{t('读取失败', 'Read failed')} · <FailureMessage failure={error} fallback="" /></p>}
     {!source.target.quote && (source.text ? <details className="evidence-change">
       <summary>{t('本机识别', 'Local recognition')}</summary>{recognition}
     </details> : recognition)}

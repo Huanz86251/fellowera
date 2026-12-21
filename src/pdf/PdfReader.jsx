@@ -1521,7 +1521,7 @@ function ReadingView({ current, text, term, options, focus, finding, recognize, 
     if (selector) paper.current.querySelector(selector)?.scrollIntoView({ block: 'nearest' });
   }, [focus, term, finding, text.value, frameRevision, stageRef, textPosition]);
   if (text.pending) return <div className="pane-loading"><Loader>{t('正在提取文字…', 'Extracting text…')}</Loader></div>;
-  if (text.error) return <Empty icon={BookOpen} title={t('无法提取文字', 'Text extraction failed')}>{text.error}</Empty>;
+  if (text.error) return <Empty icon={BookOpen} title={t('无法提取文字', 'Text extraction failed')}><FailureMessage failure={text.error} fallback="" /></Empty>;
   if (!text.value?.text) return <Empty icon={ScanLine} title={t('本页没有可选择的文字', 'No selectable text on this page')}
     action={allowCopy && <Button variant="primary" icon={ScanLine} disabled={recognizing} onClick={recognize}>
       {recognizing ? t('正在识别…', 'Recognizing…') : t('识别本页文字', 'Recognize page')}</Button>}>

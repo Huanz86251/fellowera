@@ -105,7 +105,7 @@ export function BatchReview({ adapter, signal, askAssistant }) {
         <Button aria-expanded={preview?.index === row.index} onClick={() => peek(row.index)}>
           <strong>{caption(row.index)}</strong><span>{pageStatus(row, t)}</span>
         </Button>
-        {row.error && <p className="muted">{row.error}</p>}
+        {row.error && <p className="muted"><FailureMessage failure={row.error} fallback="" /></p>}
         {row.text && <p>{row.text}</p>}
       </li>
     ))}</ul>
