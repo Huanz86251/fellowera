@@ -2005,3 +2005,19 @@ test('uses the referenced resource dialect and visits a cyclic local schema once
   assert.throws(() => validateSchema('"Notes"', JSON.stringify(cycle)),
     { issue: 'schema-dynamic-ref', message: /Draft 2020-12 \$dynamicRef/u });
 });
+
+test('numeric bracket paths never round a long identifier into a neighbouring key', async () => {
+  const id = '9007199254740993';
+  const record = '{"9007199254740992":"other","9007199254740993":"selected"}';
+  const path = '$[' + id + ']';
+  for (const mode of ['json', 'lines']) {
+    const doc = await openDocument(file(record), mode);
+    const ref = mode === 'lines' ? row(0) : root;
+    const selected = await doc.locate({ ref, path });
+    assert.deepEqual(selected, { ...ref, path: [id] });
+    assert.equal((await doc.describe({ ref: selected, expanded: true, limit: 0 })).fullString, 'selected');
+    await assert.rejects(doc.locate({ ref, path: '$[9007199254740992' + '0'.repeat(400) + ']' }), { issue: 'path-missing' });
+  }
+  assert.equal(atPath(['first'], readPath(path)), undefined);
+  assert.deepEqual(readPath('$[0]'), [0]);
+});

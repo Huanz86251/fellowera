@@ -67,7 +67,11 @@ export async function discoverExportColumns(rows, { keyedTable = false, check = 
     headings.add(label.toLowerCase());
     return label;
   }
-  const columns = [...fields].map((field) => ({ path: [field], label: field === '' ? heading('""') : field }));
+  // Numeric object keys also match array indices in explicit paths. Inferred
+  // fields belong to objects only, since arrays already have a Value column.
+  const columns = [...fields].map((field) => ({
+    path: [field], label: field === '' ? heading('""') : field, objectOnly: hasValues,
+  }));
   if (hasValues || !columns.length) columns.push({ ...valueColumn, label: heading('Value'), nonObjectOnly: hasValues });
   if (keyedTable) columns.unshift({ label: heading('Key'), recordKey: true });
   return columns;

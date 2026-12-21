@@ -214,7 +214,12 @@ export function readPath(source, { wildcard = false } = {}) {
     } else if (token[2].startsWith('"')) {
       try { path.push(JSON.parse(token[2])); }
       catch (error) { throw new StructuredIssue('path-syntax', error.message); }
-    } else path.push(Number(token[2]));
+    } else {
+      // A long numeric field name cannot be an array index. Keep its
+      // digits intact when resolving the same path on an object.
+      const index = Number(token[2]);
+      path.push(Number.isSafeInteger(index) ? index : token[2]);
+    }
     rest = rest.slice(token[0].length);
   }
   return path;

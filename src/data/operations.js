@@ -127,6 +127,7 @@ function checkedExportText(value, column, ref, row) {
 }
 
 function exportValue(row, column, ref) {
+  if (column.objectOnly && kindOf(row.value) !== 'object') return undefined;
   if (column.nonObjectOnly && kindOf(row.value) === 'object') return undefined;
   const value = column.recordKey ? row.key : atPath(row.value, column.path);
   return checkedExportText(value, column, ref, row);

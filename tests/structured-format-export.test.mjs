@@ -281,6 +281,24 @@ test('keeps the generated empty-field heading distinct in CSV and XLSX', async (
   }
 });
 
+test('inferred CSV and XLSX object fields do not copy array elements from mixed records', async () => {
+  const object = '{"0":"north","1":"south","Value":"field"}';
+  const array = '["east","west"]';
+  for (const source of [file('[' + object + ',' + array + ']', 'mixed.json'), file(object + '\n' + array, 'mixed.jsonl')]) {
+    const doc = await openDocument(source, 'auto');
+    for (const format of ['csv', 'xlsx']) {
+      const { blob } = await doc.convert({ scope: 'file', format });
+      const { book } = await Workbook.open(file(blob, 'mixed.' + format));
+      const row = index => [0, 1, 2, 3].map(col => book.get(index, col)?.raw ?? '');
+      assert.deepEqual(row(0), ['0', '1', 'Value', 'Value_2']);
+      assert.deepEqual(row(1), ['north', 'south', 'field', '']);
+      assert.deepEqual(row(2), ['', '', '', array]);
+    }
+    const projected = await doc.convert({ scope: 'file', format: 'csv', fields: ['$[0]', '$[1]'] });
+    assert.equal((await projected.blob.text()).split('\r\n')[2], 'east,west');
+  }
+});
+
 test('requires explicit fields when automatic export would exceed 32 columns', async () => {
   const wide = Array.from({ length: 32 }, (_, index) => [String.fromCharCode(65 + index % 26) + index, index]);
   const atLimit = await openDocument(file(JSON.stringify(Object.fromEntries(wide)), 'exact.json'), 'json');
