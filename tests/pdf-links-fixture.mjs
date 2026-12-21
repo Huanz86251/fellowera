@@ -49,7 +49,8 @@ export async function linkFixture() {
 export async function denseReaderLinkFixture() {
   const pdf = await PDFDocument.create();
   const { context } = pdf;
-  const source = pdf.addPage([540, 666]);
+  // Fit-page on the compact reader must still exercise sub-four-pixel links.
+  const source = pdf.addPage([1050, 666]);
   const target = pdf.addPage([540, 666]);
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   for (const [title, rect, y] of [

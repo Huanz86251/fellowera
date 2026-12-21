@@ -2552,6 +2552,43 @@ test('creates native form fields, resizes a widget and preserves a variety of fi
   if (process.env.STRATA_SAVE_EVIDENCE) await writeFile(testInfo.outputPath('authored-forms.pdf'), file.bytes);
 });
 
+test('finds imported comments and replies across PDF line breaks and repeated spaces', async ({ page }) => {
+  const pdf = await PDFDocument.load(await editablePdf());
+  const sheet = pdf.getPage(0).node;
+  const note = pdf.context.register(pdf.context.obj({
+    Type: 'Annot', Subtype: 'Text', Rect: [30, 180, 50, 200],
+    Contents: PDFString.of('Check the\r\n   delivery date'), T: PDFString.of('Casey   Blake'),
+  }));
+  sheet.addAnnot(note);
+  sheet.addAnnot(pdf.context.register(pdf.context.obj({
+    Type: 'Annot', Subtype: 'Text', Rect: [30, 180, 50, 200], IRT: note, RT: 'R',
+    Contents: PDFString.of('Shipping\rconfirmed'),
+  })));
+  await open(page, await pdf.save({ updateFieldAppearances: false }));
+  await (await editorPdfTool(page, 'Review')).click();
+  const panel = page.getByRole('region', { name: 'PDF review' });
+  const search = panel.getByRole('searchbox', { name: 'Search comments' });
+  const result = panel.getByRole('group', { name: 'Comment list' }).getByRole('button', { name: /Check the/ });
+  await expect(result).toBeVisible();
+  for (const term of ['the delivery', 'Delivery   Date', 'Casey Blake', 'shipping confirmed']) {
+    await search.fill(term);
+    await expect(result).toBeVisible({ timeout: 3000 });
+  }
+  await search.fill('shipping delivery');
+  await expect(panel.getByText('No comments match.')).toBeVisible();
+  await chrome(panel, 'Import or export comments').click();
+  const exchange = page.getByRole('dialog', { name: 'Import or export comments' });
+  await chrome(exchange, 'Export').click();
+  const query = exchange.getByRole('searchbox', { name: 'Search comments' });
+  await query.fill('shipping confirmed');
+  await exchange.getByRole('button', { name: /Check the/ }).click();
+  const preview = exchange.locator('.exchange-reviewed');
+  await expect(preview).toContainText('Check the');
+  await query.fill('shipping delivery');
+  await expect(exchange.getByText('No comments match.')).toBeVisible();
+  await expect(preview).not.toContainText('Check the');
+});
+
 test('reviews original PDF text with native marks, notes, replies and resolution across pages', async ({ page }, testInfo) => {
   test.setTimeout(55_000);
   const original = await PDFDocument.load(await editablePdf());

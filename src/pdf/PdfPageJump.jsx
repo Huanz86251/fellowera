@@ -6,11 +6,20 @@ import './pdf-page-jump.css';
 
 const choiceSize = 8;
 
+// A label can itself look like a physical target (e.g. "#2" on page 1).
+// Pressing Enter on the prefilled field must keep the current destination.
+function jumpValue(page, index, pages) {
+  if (!index || !page) return String(page);
+  const label = index.labels[page - 1] || String(page);
+  const targets = resolvePdfPageTarget(label, index, pages);
+  return targets.length === 1 && targets[0] === page ? label : '#' + page;
+}
+
 export function PdfPageJump({ current, pages, index, go, disabled, className, compact, inputRef,
   label, submitLabel, onDraft, initialLabel }) {
   const { t, formatNumber } = useLanguage();
   const field = useId();
-  const display = initialLabel ?? (index?.labels[current - 1] || String(current));
+  const display = initialLabel ?? jumpValue(current, index, pages);
   const [value, setValue] = useState(display);
   const [matches, setMatches] = useState(null), [offset, setOffset] = useState(0);
   const [firstMatch, focusFirstMatch] = useFocusRequest();
@@ -18,7 +27,7 @@ export function PdfPageJump({ current, pages, index, go, disabled, className, co
 
   function jump(page) {
     setMatches(null);
-    setValue(index?.labels[page - 1] || String(page));
+    setValue(jumpValue(page, index, pages));
     onDraft?.(false);
     go(page);
   }

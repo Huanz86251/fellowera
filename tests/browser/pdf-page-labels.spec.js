@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { toolHref } from '../../src/app/web-locales.js';
 import { navigationPacketPdf } from '../pdf-page-label-fixture.mjs';
@@ -184,9 +184,43 @@ test('stops preparation on a narrow display, retains a staged Unicode range and 
   expect(await labelsOf(bytes)).toEqual(initialLabels.slice(0, 6).concat('附录章', '附录章'));
   await button(modal, '关闭窗口').click();
   await button(page, '关闭文件').click();
-  await page.getByRole('heading', { name: /打开/u }).first().waitFor();
+  await expect(page.getByRole('heading', { name: '全部工具', exact: true })).toBeVisible();
   await expect.poll(() => page.workers().length).toBe(0);
   expect(outbound).toEqual([]);
-  expect(await page.evaluate(async () => [localStorage.length, sessionStorage.length, (await indexedDB.databases()).length, (await caches.keys()).length]))
-    .toEqual([0, 0, 0, 0]);
+  // Only the two document-independent feedback flags may survive closing.
+  const storage = await page.evaluate(async () => [
+    localStorage.length, Object.entries(sessionStorage), (await indexedDB.databases()).length, (await caches.keys()).length,
+  ]);
+  const [local, flags, databases, caches] = storage;
+  expect([local, databases, caches]).toEqual([0, 0, 0]);
+  for (const [key, value] of flags) {
+    if (key === 'fellowera.feedback.completed') expect(value).toBe('1');
+    else {
+      expect(key).toBe('fellowera.feedback.prompt');
+      if (value !== 'seen') {
+        expect(value).toMatch(/^\d{1,5}$/u);
+        expect(Number(value)).toBeLessThanOrEqual(20_000);
+      }
+    }
+  }
+});
+
+test('accepting the prefilled jump never redirects a literal # label to a different physical page', async ({ page }) => {
+  const pdf = await PDFDocument.create();
+  pdf.addPage();
+  pdf.addPage();
+  pdf.catalog.set(PDFName.of('PageLabels'), pdf.context.obj({ Nums: [
+    0, { P: PDFString.of('#2') }, 1, { S: 'D' },
+  ] }));
+  await open(page, await pdf.save());
+  const location = page.locator('.pdf-location');
+  await expect(location).toContainText('#2');
+  await button(page, 'Open page jump').click();
+  const dialog = page.getByRole('dialog', { name: 'Jump to page' });
+  await dialog.getByRole('textbox').press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(location).toContainText('Page 1 of 2', { timeout: 3000 });
+  await button(page, 'Open page jump').click();
+  await submit(dialog, 'Jump to page', '#2');
+  await expect(location).toContainText('Page 2 of 2');
 });

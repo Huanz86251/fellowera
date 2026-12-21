@@ -15,6 +15,7 @@ async function loadReader(page, fixture = readerLinkFixture, count = 3) {
 
 test('uses native covered wording and explicit titles to distinguish links on a rotated crop', async ({ page }) => {
   await loadReader(page);
+  await button(page, 'Page details').click();
   const list = pageLinks(page);
   const canvas = overlays(page, 1);
   const title = '2.3 Valve schedule';

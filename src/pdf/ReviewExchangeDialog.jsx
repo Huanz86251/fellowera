@@ -10,6 +10,7 @@ import { importPdfReview } from './review-exchange-native.js';
 import { planReviewImport, reviewExportThreads, sameReviewPlacement, selectedReviewImports } from './review-exchange.js';
 import { createReviewXfdf, reviewSourceDiffers } from './review-xfdf.js';
 import { pdfReviewExchangeTitle } from './tool-catalog.js';
+import { reviewSearchText } from './review-search.js';
 import { usePdfValue } from './usePdfValue.js';
 import './review-exchange.css';
 
@@ -23,7 +24,6 @@ const statuses = {
 const windowSize = 9;
 const empty = [];
 const createWorker = () => new Worker(new URL('./review-data.worker.js', import.meta.url), { type: 'module' });
-const queryText = (value) => String(value ?? '').normalize('NFKC').toLocaleLowerCase();
 const pageLabel = (t, index) => index == null ? t('未知页码', 'Unknown page') : t('第 {page} 页', 'Page {page}', { page: number(index + 1) });
 
 function ReviewPlacement({ doc, page, box, revision, preview, render, signal }) {
@@ -72,7 +72,7 @@ function ExchangeRow({ item, type, importing, active, checked, enabled, pick, to
 
 export function ReviewExchangeDialog({ doc, pages, sourcePages, revision, preview, render, reviewLabel, signal, filename, documentId, revisionId, canImport,
   canExport, apply, close, report }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [mode, setMode] = useState(canImport ? 'import' : 'export');
   const [incoming, setIncoming] = useState(null);
   const [pending, setPending] = useState('');
@@ -112,12 +112,14 @@ export function ReviewExchangeDialog({ doc, pages, sourcePages, revision, previe
   const needsConfirmation = sourceDiffers || incoming?.placementNeedsReview || placementChanged;
   const placementScope = doc.id + ':' + revision;
   const confirmed = confirmedPlacement === placementScope;
-  const queryKey = queryText(query.trim());
-  const rows = entries.filter((item) => (!queryKey || [item.text, item.author, item.name, item.replyName, pageLabel(t, item.page)]
-    .some((value) => queryText(value).includes(queryKey))) && (!importing || filter === 'all' ||
+  const queryKey = reviewSearchText(query, locale);
+  const matches = (value) => reviewSearchText(value, locale).includes(queryKey);
+  const rows = entries.filter((item) => (!queryKey ||
+    [item.text, item.author, item.name, item.replyName, pageLabel(t, item.page)].some(matches) ||
+    item.rows?.some((row) => [row.contents, row.title, row.subject].some(matches))) && (!importing || filter === 'all' ||
     (filter === 'ready' ? item.status === 'ready' : item.status !== 'ready')));
   const start = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / windowSize) * windowSize));
-  const active = entries.find(({ key }) => key === viewed) ?? rows.find(({ box }) => box) ?? rows[0];
+  const active = rows.find(({ key }) => key === viewed) ?? rows.find(({ box }) => box) ?? rows[0];
   const locked = pending === 'apply';
   const busy = Boolean(pending || snapshot.pending || snapshot.error);
 

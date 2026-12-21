@@ -100,6 +100,8 @@ test('makes a summary-only copy from the narrow viewport and keeps the original 
   const search = dialog.getByRole('searchbox', { name: 'Find marks', exact: true });
   await search.fill('Proof mark 10');
   await expect(dialog.getByRole('checkbox', { name: 'Proof mark 10', exact: true })).toBeVisible();
+  await search.fill('  PROOF   mark　１０  ');
+  await expect(dialog.getByRole('checkbox', { name: 'Proof mark 10', exact: true })).toBeVisible();
   await button(dialog, 'Clear selection').click();
   await dialog.getByRole('checkbox', { name: 'Include all readable discussions', exact: true }).check();
   await button(dialog, 'Prepare review copy').click();

@@ -4,6 +4,7 @@ import { saveCopy } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, DiagnosticDetails, Dialog, Loader, Pagination, useFocusRequest } from '../shared/ui.jsx';
 import { DeliveryComparison } from './DeliveryComparison.jsx';
+import { reviewSearchText } from './review-search.js';
 import { reviewCopyLabel, reviewSummaryCopy } from './review-copy-labels.js';
 import { usePdfCopySource } from './usePdfCopySource.js';
 import './fixed-form.css';
@@ -49,10 +50,10 @@ export function ReviewCopyDialog({ filename, page, pages, source, reader, loadFi
   });
   const marks = scan?.marks;
   const shown = useMemo(() => {
-    const filter = query.trim().toLocaleLowerCase(locale);
+    const filter = reviewSearchText(query, locale);
     return marks?.filter((mark) => (!currentPageOnly || mark.page === page) &&
       (!filter || [mark.label, mark.author, mark.snippet, t(...reviewCopyLabel(mark.kind))]
-        .some((value) => value?.toLocaleLowerCase(locale).includes(filter)))) ?? [];
+        .some((value) => reviewSearchText(value, locale).includes(filter)))) ?? [];
   }, [marks, query, currentPageOnly, page, locale, t]);
   const choice = useMemo(() => marks?.filter(({ id }) => selected.has(id)) ?? [], [marks, selected]);
   const threads = allDiscussions ? scan?.threads ?? 0 : choice.filter(({ notes }) => notes > 0).length;

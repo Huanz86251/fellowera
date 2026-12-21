@@ -3982,6 +3982,7 @@
       "files": [
         "src/pdf/ReviewExchangeEntry.jsx",
         "src/pdf/ReviewExchangeDialog.jsx",
+        "src/pdf/review-search.js",
         "src/pdf/review-exchange.css",
         "src/pdf/review-exchange.js",
         "src/pdf/review-exchange-native.js",

@@ -3,6 +3,7 @@ import { Check, ChevronLeft, FileCheck2, Highlighter, MessageSquare, MessagesSqu
 import { annotationKey, buildCommentThreads } from '@embedpdf/engine';
 import { useLanguage } from '../../shared/locale.jsx';
 import { Button, Loader, number, Pagination } from '../../shared/ui.jsx';
+import { reviewSearchText } from '../review-search.js';
 import { usePdfValue } from '../usePdfValue.js';
 import { pdfReviewExchangeTitle } from '../tool-catalog.js';
 import { AnnotationTextField, RevisionCopyAction } from './Panels.jsx';
@@ -17,11 +18,9 @@ import { TextMatches, useEditTextSearch } from './text-search.jsx';
 const listSize = 20;
 const emptyList = [];
 const pageTitle = (t, index) => t('第 {page} 页', 'Page {page}', { page: number(index + 1) });
-const normalized = (value) => value?.normalize('NFKC').toLowerCase() ?? '';
 const reviewStatus = { completed: ['已解决', 'Resolved'], accepted: ['已采纳', 'Accepted'], rejected: ['已婉拒', 'Declined'] };
 const completed = (thread) => Object.hasOwn(reviewStatus, thread.review.lastChange?.state);
 const statusLabel = (thread, t) => t(...reviewStatus[thread.review.lastChange.state]);
-const contains = (item, query) => [item.contents, item.author, item.subject].some((value) => normalized(value).includes(query));
 
 // Keep composers with this editor while the user visits another thread or tool.
 // A draft can only write back to the same annotation on the same physical page.
@@ -126,7 +125,7 @@ export function ReviewPanel({ active, session, markStyle, doc, revision, page, p
   continueNote, discardNote, changeNoteText, noteInput,
   choose, chooseText, mark, addNote, open, edit, reply, resolve, remove, suggest, previewProposal, declineProposal, reviewCopy,
   downloadRevision, exchange, exchangeTrigger }) {
-  const { t, formatNumber } = useLanguage();
+  const { t, locale, formatNumber } = useLanguage();
   const [term, setTerm] = useState('');
   const [kind, setKind] = useState('');
   const [scope, setScope] = useState('all');
@@ -135,12 +134,13 @@ export function ReviewPanel({ active, session, markStyle, doc, revision, page, p
   const { snapshot, threads, pageIndices, deletionBlocked } = session;
   if (!active) return null;
   const thread = selected && threads.find(({ root }) => annotationKey(root.ref) === selected);
-  const query = normalized(term.trim());
+  const query = reviewSearchText(term, locale);
+  const contains = (item) => [item.contents, item.author, item.subject].some((value) => reviewSearchText(value, locale).includes(query));
   const matches = threads.filter((thread) => (!kind || thread.root.subtype === kind) &&
     (scope === 'all' || samePage(thread.page, page.ref)) &&
     (!status || completed(thread) === (status === 'completed')) &&
-    (!query || contains(thread.root, query) || thread.replies.some((item) => contains(item, query)) ||
-      contains(reviewProposal(thread)?.mark ?? {}, query)));
+    (!query || contains(thread.root) || thread.replies.some(contains) ||
+      contains(reviewProposal(thread)?.mark ?? {})));
   const start = Math.min(offset, Math.max(0, Math.floor((matches.length - 1) / listSize) * listSize));
   const noteHere = samePage(notePage?.ref, page.ref);
   const composingNote = mode === 'review-note' && (!noteDraft || noteHere);
