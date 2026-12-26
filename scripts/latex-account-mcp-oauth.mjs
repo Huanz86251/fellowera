@@ -633,13 +633,16 @@ export function createLatexMcpOAuth({
 
   function connectionSetup(text, open) {
     const hosts = [
-      ['ChatGPT', 'setupChatGPT', 'https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt'],
-      ['Claude', 'setupClaude', 'https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp'],
-      [null, 'setupOther'],
+      ['Claude', 'setupClaude', 'claude'],
+      ['ChatGPT', 'setupChatGPT', 'chatgpt'],
+      [null, 'setupOther', 'connect'],
     ];
-    const cards = hosts.map(([name, prompt, href]) => '<li><strong>' + (name ?? text('setupOtherClients')) + '</strong><p>' + text(prompt) + '</p>' +
-      (href ? '<a href="' + href + '" target="_blank" rel="noopener noreferrer" aria-label="' + name + ' · ' + text('setupDocs') + '">' +
-        text('setupDocs') + '</a>' : '') + '</li>').join('');
+    const cards = hosts.map(([name, prompt, anchor]) => {
+      const label = name ?? text('setupOtherClients');
+      return '<li><strong>' + label + '</strong><p>' + text(prompt) + '</p>' +
+        '<a href="' + escape(site + '/latex-mcp/#' + anchor) + '" hreflang="en" target="_blank" rel="noopener noreferrer" aria-label="' +
+        label + ' · ' + text('setupDocs') + ' (English)">' + text('setupDocs') + ' <span lang="en">(English)</span></a></li>';
+    }).join('');
     return '<details class="connection-setup"' + (open ? ' open' : '') + '><summary>' + text('setupHeading') + '</summary><ol>' +
       '<li><div class="connection-address">' + addressField(text) +
       '<button class="primary" id="copy-connection-address" type="button">' + text('copyServerAddress') + '</button></div>' +

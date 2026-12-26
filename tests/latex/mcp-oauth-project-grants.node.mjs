@@ -1794,7 +1794,10 @@ test('shows first-use setup and verifies only the selected active connection in 
   assert.match(setup.body, /<h1>AI connections<\/h1>/u);
   assert.match(setup.body, /class="connection-setup" open/u);
   assert.match(setup.body, /id="connection-address"[^>]+value="https:\/\/api\.scope\.test\/mcp" readonly/u);
-  assert.match(setup.body, /ChatGPT[\s\S]+Claude[\s\S]+Other clients[\s\S]+get_connection_info/u);
+  assert.match(setup.body, /Claude[\s\S]+ChatGPT[\s\S]+Other clients[\s\S]+get_connection_info/u);
+  for (const anchor of ['claude', 'chatgpt', 'connect']) {
+    assert.ok(setup.body.includes('/latex-mcp/#' + anchor + '" hreflang="en"'));
+  }
   const nonce = /script-src 'nonce-([^']+)'/u.exec(setup.headers['Content-Security-Policy'])?.[1];
   assert.ok(nonce);
   assert.ok(setup.body.includes('<script nonce="' + nonce + '">'));
