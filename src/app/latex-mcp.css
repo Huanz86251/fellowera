@@ -144,11 +144,6 @@
 .client-links a:last-child { margin-inline-start: auto; }
 .mcp-guide kbd { font: inherit; padding: .05rem .28rem; border: 1px solid var(--rule); border-radius: .24rem; }
 .mcp-guide pre { overflow-wrap: anywhere; }
-.mcp-layout {
-  grid-template-columns: 14.6rem minmax(0, 1fr);
-  gap: clamp(2rem, 4vw, 3.8rem);
-  padding-top: 2.25rem;
-}
 .mcp-outline {
   display: block;
   top: 1rem;

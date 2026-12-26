@@ -4,7 +4,7 @@
   const guide = document.querySelector('.mcp-guide');
   if (!outline || !guide) return;
 
-  const links = [...outline.querySelectorAll('a[href^="#"]')];
+  const links = [...outline.querySelectorAll('nav:not(.manual-chapters) a[href^="#"]')];
   const anchors = new Map(links.map(link => [link.hash.slice(1), link]));
   const sections = [...guide.querySelectorAll('[id]')].filter(node => anchors.has(node.id));
   const mobile = window.matchMedia('(max-width: 50rem)');
@@ -21,6 +21,7 @@
   }
   function chooseApp() {
     expand(true);
+    outline.querySelector('.all-chapters').open = false;
     document.getElementById('connect').focus({ preventScroll: true });
     outline.scrollTop = 0;
     document.getElementById('guide-sections').scrollTop = 0;

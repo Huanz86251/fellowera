@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Copy, ExternalLink, Plug } from 'lucide-react';
-import { mcpGuidePath } from '../app/privacy-policy.js';
-import { webLocale } from '../app/web-locales.js';
+import { mcpShortcuts } from '../app/guide-links.js';
+import { mcpGuidePath, webLocale } from '../app/web-locales.js';
 import { accountApiUrl } from '../shared/account-api.js';
 import { copyText } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
@@ -14,7 +14,7 @@ export function assistantReviewCopy(locale) {
 
 export function McpGuideLink({ onClick }) {
   const { locale } = useLanguage();
-  return <a className="latex-mcp-guide" href={'../' + mcpGuidePath} hrefLang="en"
+  return <a className="latex-mcp-guide" href={'../' + mcpGuidePath + '#connect'} hrefLang="en"
     target="_blank" rel="noopener noreferrer" onClick={onClick}>
     <ExternalLink size={16} aria-hidden="true" />
     {assistantReviewCopy(locale).guide}{webLocale(locale).id !== 'en' && ' (English)'}
@@ -51,7 +51,11 @@ export function AssistantReview({ dismiss, manageApps, createCopy, reviewTasks, 
       </div>
       {copied === false && <p role="alert">{t('无法写入剪贴板。请重试复制。', 'Clipboard access is unavailable. Try copying again.')}</p>}
     </>}
-    <McpGuideLink />
+    <nav className="latex-assistant-guides" aria-label={copy.guide}>
+      <McpGuideLink />
+      {mcpShortcuts.map(({ id, path, label }) => <a key={id} href={'../' + path} lang="en" hrefLang="en"
+        target="_blank" rel="noopener noreferrer">{label}</a>)}
+    </nav>
     {(manageApps || reviewTasks) && <div className="dialog-actions">
       {manageApps && <Button icon={Plug} onClick={manageApps} aria-haspopup="dialog">{t('AI 连接', 'AI connections')}</Button>}
       {reviewTasks && <Button variant="primary" onClick={reviewTasks}>{t('AI 任务', 'AI tasks')}</Button>}

@@ -210,12 +210,17 @@ for (const [language, width] of [['en', 1280], ['ar', 320]]) {
     }
     const review = await openWorkbenchMenu(page, 'review');
     const guide = review.getByRole('link');
-    await expect(guide).toHaveAttribute('href', '../latex-mcp/');
+    await expect(guide).toHaveAttribute('href', '../latex-mcp/#connect');
     await expect(guide).toHaveAttribute('target', '_blank');
     const label = /Claude.+ChatGPT.*MCP/u;
     await review.getByRole('button', { name: label }).press('Enter');
     const setup = page.getByRole('dialog', { name: label });
-    await expect(setup.getByRole('link')).toHaveAttribute('href', '../latex-mcp/');
+    await expect(setup.locator('.latex-mcp-guide')).toHaveAttribute('href', '../latex-mcp/#connect');
+    for (const client of ['Claude', 'ChatGPT']) {
+      const shortcut = setup.getByRole('link', { name: client, exact: true });
+      await expect(shortcut).toHaveAttribute('href', '../latex-mcp/#' + client.toLowerCase());
+      await expect(shortcut).toHaveAttribute('target', '_blank');
+    }
     if (await setup.locator('code').count()) await expect(setup.locator('code')).toHaveText(/^https:\/\/[^/]+\/mcp$/u);
     await expect.poll(() => setup.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await page.keyboard.press('Escape');

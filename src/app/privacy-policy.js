@@ -4,7 +4,7 @@ export const privacyPolicyPath = 'privacy/';
 export { mcpGuidePath };
 export const publicInfoUpdated = {
   [privacyPolicyPath]: '2026-12-21',
-  'support/': '2026-12-16',
+  'support/': '2026-12-26',
   'terms/': '2026-12-15',
   [mcpGuidePath]: '2026-12-26',
 };

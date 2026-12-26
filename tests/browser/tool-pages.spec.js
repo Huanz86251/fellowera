@@ -935,6 +935,19 @@ test.describe('public tool discovery without JavaScript', () => {
     expect(broken).toEqual([]);
   });
 
+  test('the user guide shares its chapter index with MCP without scripts', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 760 });
+    await page.goto('./support/');
+    const chapters = page.getByRole('navigation', { name: 'User guide chapters' });
+    await expect(page.getByRole('heading', { level: 1 })).toBeInViewport();
+    await expectHorizontalFit(page, '.manual-layout, .manual-chapters, article');
+    await chapters.getByRole('link', { name: 'Connect an AI app (MCP)' }).click();
+    await expect(page.locator('#connect')).toBeInViewport();
+    await page.locator('.all-chapters summary').click();
+    await chapters.getByRole('link', { name: 'Excel and CSV' }).click();
+    await expect(page.locator('#spreadsheets')).toBeInViewport();
+  });
+
   test('reads the LaTeX MCP walkthrough and sample without scripts', async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 320, height: 760 });
     await page.goto('./support/#connect');

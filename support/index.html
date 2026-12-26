@@ -3,28 +3,111 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Get help with FellowEra LaTeX, MCP access, sign-in, shared projects and file tools. Find out how to contact support or disconnect an AI client.">
-  <title>FellowEra Support | FellowEra</title>
+  <meta name="description" content="Learn how to edit PDFs, export spreadsheets, convert files and share LaTeX projects in FellowEra. Fix sign-in and sync problems or contact support.">
+  <title>FellowEra User Guide and Support</title>
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <!-- strata:info-head -->
 </head>
 <body>
   <!-- strata:info-header -->
-  <main id="content" tabindex="-1" aria-labelledby="support-title">
-    <article>
-    <h1 id="support-title">FellowEra Support</h1>
-    <p class="lead">Get help with the LaTeX editor, connected AI clients, your account or a file you’re working on.</p>
-    <div id="contact" class="contact">
-      <strong>Email support</strong>
-      <p><a href="mailto:support@fellowera.com">support@fellowera.com</a></p>
-      <p>Tell us which tool you used, what you expected and what happened. Include the browser or app name and any error code. For privacy or account requests, tell us what you’d like us to check.</p>
-      <p class="note">Leave out passwords, sign-in codes, tokens, invitation links and unpublished files. Crop or redact personal details in screenshots.</p>
+  <main class="manual-layout" id="content" tabindex="-1" aria-labelledby="support-title">
+    <div class="manual-intro">
+      <h1 id="support-title">FellowEra user guide and support</h1>
+      <p class="lead">Find the steps for your file, <a href="../latex-mcp/#connect">connect an AI app with MCP</a> or <a href="#contact">contact support</a>.</p>
+      <p>Keep the original until you’ve reopened the download. To practise first, try the <a href="../csv-to-excel-en.html#example">sample spreadsheet</a> or <a href="../learn/latex/first-document/">edit a one-page paper</a>. Both exercises work without signing in.</p>
     </div>
+    <!-- strata:info-index -->
+    <article>
+    <h2 id="files">Work with PDFs</h2>
+    <p>Open the <a href="../pdf-viewer-en.html">PDF viewer</a> and try selecting a sentence. If the page behaves like a picture, start with text recognition.</p>
+    <ul>
+      <li><a href="../ocr-pdf-en.html">Make a scan searchable.</a> Try one page, set <strong>Recognition language</strong> and choose <strong>Recognize scanned text</strong>. Check a name or number against the scan. Choose <strong>Download searchable PDF</strong> and search for it in the copy. The download keeps all pages.</li>
+      <li><a href="../organize-pdf-en.html">Fix the page order.</a> In <strong>Page overview</strong>, select thumbnails and choose <strong>Move pages</strong> or rotate them. To save separate chapters, <a href="../split-pdf-en.html#split-by-bookmarks">split by bookmarks</a> and check the first page of each part.</li>
+      <li><a href="../merge-pdf-en.html">Combine files.</a> Select the pages to keep from each file and drag the files into order. Choose <strong>Review combined PDF</strong>, check the page count and choose <strong>Download combined PDF</strong>.</li>
+      <li><a href="../compress-pdf-en.html">Meet a file size limit.</a> Start with an unsigned, unencrypted PDF. Enter the limit and unit, then choose <strong>Prepare preview</strong>. Check the actual size and zoom in on the smallest print. The result can still exceed the limit.</li>
+    </ul>
+    <p class="note">For private information, use <a href="../redact-pdf-en.html">Redact PDF</a>. Drawing a rectangle can leave the words underneath searchable. Review attachments and document properties, then reopen the download and search for the removed text.</p>
+
+    <h2 id="spreadsheets">Export Excel and CSV files</h2>
+    <p>Open your <a href="../excel-viewer-en.html">Excel workbook</a> or <a href="../csv-viewer-en.html">CSV or TSV file</a>. To send just the rows that match a filter, follow these steps.</p>
+    <ol>
+      <li>Choose the sheet. In <strong>Filter</strong>, turn on <strong>Keep a header row</strong> if the first row contains labels. Apply your filter.</li>
+      <li>Choose <strong>Export table → Current view</strong>, pick the format and select <strong>Download export</strong>. Reopen the file and compare the headings and row count.</li>
+      <li>Use <strong>Download copy</strong> only when you want the whole file. <strong>Cell range</strong> uses the original addresses and can include rows hidden by the filter.</li>
+    </ol>
+    <p><strong>Keep leading zeros.</strong> In <a href="../csv-to-excel-en.html">CSV to Excel</a>, set identifier columns to <strong>Text</strong> before exporting. Going <a href="../excel-to-csv-en.html">from Excel to CSV</a>, select <strong>Cell values → Displayed values</strong> to preserve an ID such as <code>00017</code>. Import that column as text when you reopen the CSV.</p>
+
+    <h2 id="data">Check JSON, JSONL and YAML</h2>
+    <ul>
+      <li><a href="../json-viewer-en.html">Inspect a JSON document.</a> Expand a field to see its value and path. If the file won’t open, use <a href="../json-validator-en.html">Validate JSON</a> to find the error. Review any suggested repair before using it.</li>
+      <li><a href="../jsonl-viewer-en.html">Fix a JSONL or NDJSON file.</a> Each line must contain one complete value. Choose <strong>Check record format</strong>, select an unreadable line, choose <strong>Edit</strong> and then <strong>Apply edit</strong>. Run the check again. After filtering, choose <strong>Entire file</strong> in the download dialog to include every record.</li>
+      <li><a href="../yaml-json-en.html#yaml-to-json">Convert YAML to JSON.</a> Paste your YAML and choose <strong>Convert to JSON</strong>. If <code>200</code> and <code>"200"</code> occur as keys in the same mapping, both would become the same JSON key. Follow the error location and decide which one to keep.</li>
+    </ul>
+    <p>Keep the YAML original if you need its comments. <a href="../json-diff-en.html">Compare two JSON versions</a> to check what changed in the values. The comparison ignores object key order and spaces outside strings.</p>
+
+    <h2 id="convert">Convert Office files and images</h2>
+    <p>To hand in one PDF containing a report, a budget and slides, open <a href="../office-to-pdf-en.html">Office to PDF</a>.</p>
+    <ol>
+      <li>Select the originals together or use <strong>Add files</strong>. Use the arrows to arrange them and choose <strong>Convert to PDF</strong>. The first run downloads the converter and fonts, so keep the tab open.</li>
+      <li>Open <strong>Preview PDF</strong> for each result. Check the budget’s last column and the page breaks. <strong>Fit each sheet to one page</strong> can expose hidden sheets and cells outside the print area. Remove private data from a copy first.</li>
+      <li>Choose <strong>Merge PDFs → Download combined PDF</strong> for one document. Choose <strong>Download ZIP</strong> to keep the PDFs separate.</li>
+    </ol>
+    <p>Need an editable draft? In <a href="../pdf-to-word-en.html">PDF to Word</a>, choose the pages and check paragraph order and table columns before downloading. For a transparent logo, choose PNG or WebP in the <a href="../image-converter-en.html">image converter</a>. JPEG gives transparent areas a white background.</p>
+
+    <h2 id="diagrams">Draw a flowchart for a slide</h2>
+    <p>Start with a template in <a href="../diagram-editor-en.html">Diagram Studio</a>, or try its five-line Mermaid example for a draft review.</p>
+    <ol>
+      <li>Save the example as plain UTF-8 text named <code>review.mmd</code>. Select <strong>Open drawing file</strong> and choose that file.</li>
+      <li>Choose <strong>Review and preview</strong>. Look for four nodes and four connectors. Follow the arrow from <strong>Revise</strong> back to <strong>Review draft</strong>, then choose <strong>Insert flowchart</strong>.</li>
+      <li>Under <strong>Export</strong>, save an editable drawing for later. Choose <strong>PowerPoint (PPTX) → Download PPTX</strong> to edit shapes on a slide. For an illustration you can enlarge, choose <strong>SVG → Download figure</strong>.</li>
+    </ol>
+
+    <h2 id="latex">Start a LaTeX paper</h2>
+    <p>You can write, compile and download a local project without an account. To learn with working examples, open the <a href="../learn/latex/">LaTeX lessons</a>.</p>
+    <ol>
+      <li>Choose a <a href="../latex-templates-en.html">template</a> or select <strong>Open ZIP / .tex</strong> in the <a href="../latex/">editor</a>. For a paper with figures, chapters or references, <a href="../latex-zip-to-pdf-en.html">open the complete ZIP</a> with the original folders intact.</li>
+      <li>Choose <strong>Compile</strong> before editing and check that you see the intended paper. To bring in a <a href="../latex-word-import-en.html">Word draft</a>, choose <strong>File actions → Import Word manuscript</strong>. Select the sections and destination file, then review the preview before applying the import.</li>
+      <li>To <a href="../latex-citations-en.html">cite a source</a>, place the cursor after the claim and choose <strong>Insert reference → Import bibliography</strong>. Open a BibTeX, RIS or CSL JSON file, check the keys and choose <strong>Add to project</strong>. Select the work and choose <strong>Insert and compile</strong> or <strong>Link, insert and compile</strong>.</li>
+    </ol>
+    <p>If the PDF shows <code>[?]</code>, compare the key in <code>\cite{...}</code> with the entry in the <code>.bib</code> file, including capitals. The <a href="../learn/latex/references/">BibTeX lesson</a> shows how to check the printed reference.</p>
+
+    <h2 id="compile">Fix compilation and sync</h2>
+    <ul>
+      <li><strong>Wrong document in the preview?</strong> Open the file containing <code>\documentclass</code> and <code>\begin{document}</code>. Choose <strong>File actions → Set as main document</strong>, then compile again.</li>
+      <li><strong>Compilation stopped?</strong> Select the first reported file and line. Check paths and spelling. For a missing <code>.sty</code> or <code>.cls</code> file, open <strong>Help → <a href="../latex-package-compatibility.html">Supported LaTeX packages</a></strong>. The first compile may need a connection to fetch packages. Try the <a href="../learn/latex/troubleshooting/">debugging exercise</a>.</li>
+      <li><strong>Changes missing on another device?</strong> Keep the original tab open and choose <strong>Download source ZIP</strong> before clearing browser data. Restore the connection. In the cloud project, check the latest saved version before retrying a save. Confirm the new version number before switching devices.</li>
+    </ul>
+
+    <h2 id="collaboration">Share a project and review it</h2>
+    <ol>
+      <li>To share a local paper, sign in and choose <strong>Share → Create cloud copy</strong>. Choose <strong>Open cloud copy</strong> to keep working with others. Later edits in your local draft stay separate.</li>
+      <li>As the cloud project owner, open <strong>Share</strong>. Enter the address under <strong>Invite by email</strong> and choose a role. Pick <strong>Viewer</strong> for reading, <strong>Commenter</strong> for feedback if available, or <strong>Editor</strong> for writing. Choose <strong>Send email</strong> if offered or send the link from <strong>Create invite link</strong> privately.</li>
+      <li>To ask about a passage, select it and open <strong>Review → Review comments → Cloud review</strong>. Enter your question, keep <strong>People only</strong> for a discussion among collaborators and choose <strong>Add cloud comment</strong>.</li>
+    </ol>
+    <p>Before asking someone to review a particular revision, choose <strong>Cloud save → Save cloud version</strong> and share the confirmed version number with them.</p>
+
+    <h2 id="connect">Connect an AI client</h2>
+    <p>The <a href="../latex-mcp/"><strong>FellowEra LaTeX MCP guide</strong></a> includes a <a href="../latex-mcp/#video">captioned walkthrough</a>, a <a href="../latex-mcp/#sample">sample paper</a> and a <a href="../latex-mcp/#tools">list of MCP tools</a>.</p>
+    <ol>
+      <li>Save a cloud version of one paper you can share. <a href="../latex-mcp/#connect">Choose your app</a> for the exact steps. If it asks for a server URL, use <code dir="ltr">https://api.fellowera.com/mcp</code>.</li>
+      <li>Check the account and <a href="../latex-mcp/#authorize">approve just that project</a> with read access. <strong>All projects</strong> can include shared and future projects.</li>
+      <li>In a new chat, <a href="../latex-mcp/#verify-client">check the project list</a> before opening files. If your paper is missing, check the saved cloud version, invitation status and project selection.</li>
+    </ol>
+    <p>For suggested revisions, try the <a href="../learn/latex/ai-review/">AI review lesson</a>. A proposal waits for a person to accept it. Direct editing can change saved files immediately.</p>
+
+    <h2 id="disconnect">Change or revoke AI access</h2>
+    <p>In <a href="../latex/?view=account&amp;lang=en" rel="nofollow">your account</a>, open <strong>Settings → AI connections</strong>. Find the app and choose <strong>Revoke access</strong>. Check for earlier approvals too. For a personal token, open <strong>Advanced connection settings → Personal access tokens</strong> and choose <strong>Revoke token</strong>.</p>
+    <p>Revocation stops future requests through that connection. Copies the app already received and edits already saved can remain. If you need different permissions, reconnect the app or <a href="../latex-mcp/#token">create a replacement token</a>. Your project role still determines what you can do.</p>
+
+    <h2 id="login">Sign in and accept invitations</h2>
+    <p>Open <a href="../latex/?view=account&amp;lang=en" rel="nofollow">Online projects</a> and sign in using a method linked to your account. If a verification code is missing, check the address and your junk folder. Wait for the countdown before choosing <strong>Resend code</strong>.</p>
+    <p>To accept an email invitation, verify the exact address the owner invited and open the link again. Invitation links expire in seven days. Ask the owner for a fresh invitation if yours has expired.</p>
+    <p>For account data or closure, open account settings and choose <strong>Export account data</strong> or <strong>Before closing your account</strong>. See <a href="../privacy/#retention">what happens to your data</a>.</p>
 
     <h2 id="local-processing">Check what leaves your browser</h2>
-    <p>Try a small experiment with the <a href="../csv-to-excel-en.html#example">sample delivery records</a>. It includes two identifiers that look like the same number, <code>0017</code> and <code>17</code>. You can check both the exported spreadsheet and the network activity without using a private file.</p>
+    <p>Try a small experiment with two delivery records. Their identifiers look like the same number, <code>0017</code> and <code>17</code>. You can check both the exported spreadsheet and the network activity without using a private file.</p>
     <ol>
-      <li>Download the sample CSV. Open your browser’s developer tools, choose <strong>Network</strong> and clear the request list. Keep recording on and leave all request types visible.</li>
+      <li><a href="../examples/leading-zeros.csv" download>Download the sample CSV</a> and open <a href="../csv-to-excel-en.html">CSV to Excel</a>. Open your browser’s developer tools, choose <strong>Network</strong> and clear the request list. Keep recording on and leave all request types visible.</li>
       <li>In the converter, open the downloaded CSV and choose <strong>Download export</strong>. In the workbook, check that cells A2 and A3 still show <code>0017</code> and <code>17</code> as separate text values.</li>
       <li>Inspect the outgoing request headers and payloads. You may see requests for program files and a signal that the file picker was used. The conversion should send neither the file name nor the rows. The workbook is created in the browser.</li>
       <li>For a second check, set the Network panel to <strong>Offline</strong> after the first export. Keep the same sheet open. Double-click B3, change <code>8 Station Road</code> to <code>9 Station Road</code> and choose <strong>Apply cell edit</strong>. Choose <strong>Export table</strong>, select Excel (XLSX) and choose <strong>Download export</strong>. Check B3 in the second workbook, then restore the network setting. Opening a new file or refreshing may need a connection.</li>
@@ -32,33 +115,15 @@
     <p>This checks one local workflow. Other tools can fetch additional components on first use. Saving an online project sends its files to FellowEra. An authorised AI client can read shared material under its permissions. See the <a href="../privacy/">privacy policy</a> for those data flows.</p>
     <p>FellowEra is an open-source project. You can <a href="https://github.com/Huanz86251/fellowera">inspect the code</a> and <a href="https://github.com/Huanz86251/fellowera/commits/main/">review recent changes</a>. If you find unexpected behaviour, send us reproduction steps using sample data. Never send a raw network log containing account or file details.</p>
 
-    <h2 id="connect">Connect an AI client</h2>
-    <p><a href="../latex-mcp/"><strong>FellowEra LaTeX MCP guide</strong></a> · Watch the captioned walkthrough, practise with a sample paper and look up <a href="../latex-mcp/#tools">all MCP tools</a>.</p>
-    <p>In a client that supports remote MCP servers, add <strong>FellowEra LaTeX</strong> using this server address and choose OAuth if prompted.</p>
-    <p><code dir="ltr">https://api.fellowera.com/mcp</code></p>
-    <ol>
-      <li>Sign in to the FellowEra account that has access to your online project.</li>
-      <li>Check the client name and the project selection. For a single paper, select just that project. All projects can include future and shared projects.</li>
-      <li>Choose the permissions you need. If you want suggestions only, leave direct editing off. Confirm and return to your client.</li>
-    </ol>
-    <p>Try asking “Which FellowEra projects can you access?” If your paper is missing, check that it has been saved online and that the relevant invitation has been accepted. A local file on your device is not visible to the remote client.</p>
+    <h2 id="contact">Contact support</h2>
+    <div class="contact">
+      <strong>Email support</strong>
+      <p><a href="mailto:support@fellowera.com">support@fellowera.com</a></p>
+      <p>Tell us which tool you used, what you expected and what happened. Include the browser or app name and any error code. For a file problem, tell us the format, approximate size and the last step that worked. A small example with invented data can help us reproduce it. For privacy or account requests, tell us what you’d like us to check.</p>
+      <p class="note">Leave out passwords, sign-in codes, tokens, invitation links and unpublished files. Crop or redact personal details in screenshots.</p>
+    </div>
 
-    <h2 id="disconnect">Change or revoke access</h2>
-    <p>Open <a href="../latex/">FellowEra LaTeX</a>, sign in and select your account. Go to <strong>Settings → AI connections</strong>. Find the client and choose <strong>Revoke access</strong> to disconnect it. Personal access tokens are managed separately.</p>
-    <p>If a client can read but cannot edit, check both your project role and the connection permissions. To grant additional permissions, reconnect from the client. A review proposal waits for a person to accept it. Direct editing can change a file immediately.</p>
-
-    <h2 id="login">Sign-in and invitations</h2>
-    <p>Check the exact address on the invitation. Sign in with that address and open the invitation again. If a code or invitation is missing, check spam and junk folders. For an expired invitation, ask the project owner for a new one.</p>
-    <p>For account data or closure, open account settings and choose <strong>Export account data</strong> or <strong>Before closing your account</strong>. See <a href="../privacy/#retention">what happens to your data</a>.</p>
-
-    <h2 id="compile">Compilation and sync</h2>
-    <p>Download a source ZIP before clearing browser data or changing devices. If compilation fails, start with the first error and check the file name and line number. Missing packages may require a connection on the first compile.</p>
-    <p>If sync is interrupted, keep the editor open, save a local copy and check your connection. Confirm the latest saved version before continuing on another device.</p>
-
-    <h2 id="files">PDF and file tools</h2>
-    <p>Keep the original file while you check the exported copy. If a tool fails, try a small example without personal information. Tell support the file format, approximate size and which action failed. We don’t need your original file to start investigating.</p>
     </article>
-    <!-- strata:info-index -->
   </main>
   <!-- strata:info-footer -->
 </body>

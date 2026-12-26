@@ -429,7 +429,8 @@ dialog.latex-editor-guide.wide { width: min(60rem, calc(100% - 20px)); overflow:
 .latex-workbench-menu .latex-menu-pop svg { flex: none; }
 .latex-mcp-guide { display: inline-flex; gap: 8px; align-items: center; }
 .latex-mcp-guide svg { flex: none; }
-.latex-assistant-review .latex-mcp-guide { margin-block-start: 1em; }
+.latex-assistant-guides { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; margin-block-start: 1em; }
+.latex-assistant-guides a { display: inline-flex; align-items: center; min-height: 44px; }
 .latex-assistant-review .dialog-heading .icon-button { flex: none; }
 .latex-assistant-review .latex-inline-actions { flex-wrap: wrap; }
 .latex-assistant-review code { max-inline-size: 100%; overflow-wrap: anywhere; user-select: all; }

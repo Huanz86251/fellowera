@@ -3,7 +3,7 @@ import { chooseWorkbenchLayout, openWithExample } from './start-project.mjs';
 
 test.use({ serviceWorkers: 'block' });
 
-const order = ['Choose language', 'Command palette', 'Keyboard shortcuts', 'Getting started', 'LaTeX quick reference', 'New features',
+const order = ['Choose language', 'Command palette', 'Keyboard shortcuts', 'Getting started', 'LaTeX MCP guide', 'LaTeX quick reference', 'New features',
   'Report a problem', 'Support', 'Open site recovery', 'Privacy Policy', 'About FellowEra'];
 
 test.beforeEach(async ({ context, baseURL }) => {
@@ -166,6 +166,8 @@ test('opens the ordered workbench help and uses the real finder with files and s
   expect(recovery.pathname).toBe('/site-recovery.html');
   expect(recovery.searchParams.get('from')).toBe('latex');
   expect(recovery.searchParams.get('lang')).toMatch(/^en(?:-US)?$/u);
+  await expect(help.getByRole('link', { name: 'LaTeX MCP guide', exact: true }))
+    .toHaveAttribute('href', new URL('../latex-mcp/#connect', entry).href);
   const support = help.getByRole('link', { name: 'Support', exact: true });
   expect(new URL(await support.getAttribute('href'), entry).pathname).toBe('/support/');
   const privacy = new URL(await help.getByRole('link', { name: 'Privacy Policy', exact: true }).getAttribute('href'), entry);

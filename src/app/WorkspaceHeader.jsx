@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUpFromLine, BookOpen, FileCode2, FileText, Search, ShieldCheck, Workflow } from 'lucide-react';
+import { ArrowUpFromLine, ArrowUpRight, BookOpen, FileCode2, FileText, Search, ShieldCheck, Workflow } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
 import { siteRecoveryHref } from '../shared/site-recovery.js';
 import { Button, Dialog, IconButton } from '../shared/ui.jsx';
 import { LanguagePicker } from './LanguagePicker.jsx';
+import { guideChapters, mcpShortcuts } from './guide-links.js';
 import { DiscoveryToolLinks } from './WorkspaceToolLinks.jsx';
 import { WorkspaceAccount } from './WorkspaceAccountEntry.jsx';
 import { publicAccountEnabled } from './workspaceAccount.js';
@@ -88,6 +89,25 @@ export function WorkspaceHeader({ discovery, renderSearch, onDocuments, onDraw, 
   </header>;
 }
 
+function GuideChapters() {
+  const { t, locale, direction } = useLanguage();
+  const connect = guideChapters.find(({ id }) => id === 'connect');
+  function link({ path, label }) {
+    return <a href={'./' + path} target="_blank" rel="noopener noreferrer" hrefLang="en">
+      {label}<ArrowUpRight size={15} aria-hidden="true" />
+    </a>;
+  }
+  return <nav className="workspace-manual" aria-label="User manual" lang="en" dir="ltr">
+    <h3>{link({ path: 'support/', label: 'User manual (English)' })}</h3>
+    <p lang={locale} dir={direction}>{t('在新标签页中打开', 'Open in a new tab')}</p>
+    <div className="workspace-manual-mcp">
+      {link(connect)}
+      <ul>{mcpShortcuts.map(item => <li key={item.id}>{link(item)}</li>)}</ul>
+    </div>
+    <ul>{guideChapters.filter(item => item !== connect).map(item => <li key={item.id}>{link(item)}</li>)}</ul>
+  </nav>;
+}
+
 export function WorkspaceGuide({ close }) {
   const { t, locale } = useLanguage();
   const sections = [
@@ -100,12 +120,15 @@ export function WorkspaceGuide({ close }) {
     [FileCode2, 'LaTeX', t('在新标签页打开。可用模板新建项目，整理源文件，在浏览器里编译并下载 PDF。',
       'Open in a separate tab to start from a template, manage your source files, compile in the browser and download the PDF.')],
   ];
-  return <Dialog title={t('使用指南', 'Workspace guide')} dismiss={close}>
-    <dl className="workspace-guide">
-      {sections.map(([Icon, title, content]) => <div key={title}>
-        <Icon aria-hidden="true" size={19} /><dt>{title}</dt><dd>{content}</dd>
-      </div>)}
-    </dl>
+  return <Dialog title={t('使用指南', 'Workspace guide')} dismiss={close} className="workspace-guide-dialog">
+    <div className="workspace-guide-content">
+      <GuideChapters />
+      <dl className="workspace-guide">
+        {sections.map(([Icon, title, content]) => <div key={title}>
+          <Icon aria-hidden="true" size={19} /><dt>{title}</dt><dd>{content}</dd>
+        </div>)}
+      </dl>
+    </div>
     <div className="dialog-actions">
       <a className="button" target="_blank" rel="noopener noreferrer nofollow" href={siteRecoveryHref(locale)}>
         {t('打开站点恢复', 'Open site recovery')}

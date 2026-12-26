@@ -1,5 +1,41 @@
 import { expect, test } from '@playwright/test';
+import { guideChapters, mcpShortcuts } from '../../src/app/guide-links.js';
 import { toolHref } from '../../src/app/web-locales.js';
+
+test('the workspace guide keeps local help and opens English chapters beside the workspace', async ({ page, baseURL }) => {
+  for (const [locale, title, drawings, recovery] of [
+    ['en', 'Workspace guide', 'Save and export drawings', 'Open site recovery'],
+    ['ar', 'دليل مساحة العمل', 'حفظ الرسومات وتصديرها', 'فتح صفحة استعادة الموقع'],
+  ]) {
+    await page.setViewportSize({ width: locale === 'en' ? 1120 : 320, height: 780 });
+    await page.goto(toolHref(null, locale));
+    const trigger = page.getByRole('button', { name: title, exact: true });
+    await trigger.click();
+    const guide = page.getByRole('dialog', { name: title });
+    await expect(guide.getByText(drawings, { exact: true })).toBeVisible();
+    await expect(guide.getByRole('link', { name: recovery })).toBeVisible();
+    const manual = guide.getByRole('navigation', { name: 'User manual' });
+    await expect(manual).toHaveAttribute('lang', 'en');
+    await expect(manual).toHaveAttribute('dir', 'ltr');
+    await expect(manual.getByRole('link', { name: 'User manual (English)' })).toHaveAttribute('href', './support/');
+    for (const { label, path } of [...guideChapters, ...mcpShortcuts]) {
+      const link = manual.getByRole('link', { name: label, exact: true });
+      await expect(link).toHaveAttribute('href', './' + path);
+      await expect(link).toHaveAttribute('hreflang', 'en');
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    }
+    expect(await guide.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+    const path = locale === 'en' ? 'support/#files' : 'latex-mcp/#chatgpt';
+    const [chapter] = await Promise.all([page.waitForEvent('popup'), manual.locator('a[href="./' + path + '"]').click()]);
+    await expect(chapter).toHaveURL(new URL(path, baseURL).href);
+    await expect(chapter.locator(':target')).toBeInViewport();
+    await chapter.close();
+    await expect(guide).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+  }
+});
 
 test('MCP searches open the requested setup instructions from home and tool pages', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 360, height: 770 });

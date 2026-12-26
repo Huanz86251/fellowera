@@ -4,6 +4,7 @@ import { accountApiRequest, isCheckpointOwner } from '../shared/account-api.js';
 import { accountApiRead, accountReadRetryMessage } from '../shared/account-retry.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Loader, useFocusRequest } from '../shared/ui.jsx';
+import { mcpShortcuts } from './guide-links.js';
 import { mcpGuideLabel, mcpGuidePath } from './privacy-policy.js';
 
 const connectionsPath = '/api/latex/ai-connections';
@@ -255,8 +256,8 @@ export function AiConnectionsPanel({ checkpointOwner, profileRead, refreshProfil
     </div>
     <nav className="workspace-mcp-guides" lang="en" dir="ltr" aria-label={mcpGuideLabel(localeId)}>
       <a href={'/' + mcpGuidePath + '#connect'} hrefLang="en" target="_blank" rel="noopener noreferrer">{mcpGuideLabel(localeId)}</a>
-      <a href={'/' + mcpGuidePath + '#claude'} hrefLang="en" target="_blank" rel="noopener noreferrer">Claude</a>
-      <a href={'/' + mcpGuidePath + '#chatgpt'} hrefLang="en" target="_blank" rel="noopener noreferrer">ChatGPT</a>
+      {mcpShortcuts.map(({ id, path, label }) => <a key={id} href={'/' + path}
+        hrefLang="en" target="_blank" rel="noopener noreferrer">{label}</a>)}
     </nav>
     {status && <p ref={result} tabIndex={-1} role={failure ? 'alert' : 'status'}>{status}</p>}
     {pending && <Loader>{pending === 'revoke' ? t('正在撤销…', 'Revoking…')

@@ -5,6 +5,7 @@ import { decodeHTML, decodeHTMLAttribute } from 'entities';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { mcpGuideLabel, mcpGuidePath, privacyPolicyLabel, privacyPolicyPath, publicInfoPaths, publicInfoUpdated, publicInfoLabels } from '../src/app/privacy-policy.js';
+import { guideChapters } from '../src/app/guide-links.js';
 import { LatexStarter } from './latex-starter.jsx';
 import { learningHtml, learningPages } from './latex-learn.mjs';
 import { isIndexableTool, packageReportUpdated, toolUpdated } from './search-index.js';
@@ -304,14 +305,26 @@ function mcpGuideMetadata(template, site, canonical) {
   ];
 }
 
+function manualNavigation(inMcp) {
+  const chapters = guideChapters.map(({ id, label, path }) => {
+    const href = !inMcp && id !== 'connect' ? '#' + id : '../' + path;
+    return '<li><a href="' + href + '">' + escapeMarkup(label) + '</a></li>';
+  }).join('');
+  const contact = (inMcp ? '../support/' : '') + '#contact';
+  return '<nav class="manual-chapters" aria-label="User guide chapters"><ul>' + chapters +
+    '<li><a href="../learn/latex/">LaTeX tutorials</a></li><li><a href="' + contact + '">Contact support</a></li></ul></nav>';
+}
+
 async function informationHtml(page, site) {
   if (page.lesson) return learningHtml(page.lesson, site);
   const guide = page.path === mcpGuidePath;
-  const [template, sharedStyle, guideStyle, tools] = await Promise.all([
-    page.file, 'src/app/public-information.css', ...(guide ? ['src/app/latex-mcp.css', 'latex-mcp/tools.html'] : []),
+  const manual = page.path === 'support/';
+  const [template, sharedStyle, manualStyle, guideStyle, tools] = await Promise.all([
+    page.file, 'src/app/public-information.css', ...(guide || manual ? ['src/app/user-guide.css'] : []),
+    ...(guide ? ['src/app/latex-mcp.css', 'latex-mcp/tools.html'] : []),
   ].map(file => readFile(new URL('../' + file, import.meta.url), 'utf8')));
   const html = guide ? template.replace('<!-- strata:mcp-tools -->', () => tools) : template;
-  const style = guide ? sharedStyle + '\n' + guideStyle : sharedStyle;
+  const style = [sharedStyle, manualStyle, guideStyle].filter(Boolean).join('\n');
   const canonical = new URL(page.path, site ?? apexSite).href;
   const head = [
     '<link rel="canonical" href="' + escapeMarkup(canonical) + '">',
@@ -322,12 +335,16 @@ async function informationHtml(page, site) {
     (path === page.path ? ' aria-current="page"' : '') + '>' + infoTitles[path] + '</a>').join('');
   const contents = [...html.matchAll(/<h2 id="([a-z-]+)">([^<]+)<\/h2>/gu)]
     .map(([, id, title]) => '<a href="#' + id + '">' + title + '</a>').join('');
+  const index = manual
+    ? '<aside class="manual-index" aria-label="User guide"><strong>In this guide</strong>' + manualNavigation(false) + '</aside>'
+    : '<nav class="index" aria-label="On this page"><strong>On this page</strong>' + contents + '</nav>';
   return html.replace('<!-- strata:info-head -->', () => head.join('\n  '))
+    .replace('<!-- strata:manual-chapters -->', () => manualNavigation(true))
     .replace('<!-- strata:info-header -->', () =>
       '<a class="skip" href="#content">Skip to content</a><header id="top"><div>' +
       '<a class="brand" href="../"><img src="../favicon.svg" width="32" height="32" alt="">FellowEra</a>' +
       '<nav aria-label="Information">' + links + '</nav></div></header>')
-    .replace('<!-- strata:info-index -->', () => '<nav class="index" aria-label="On this page"><strong>On this page</strong>' + contents + '</nav>')
+    .replace('<!-- strata:info-index -->', () => index)
     .replace('<!-- strata:info-footer -->', () => '<footer><a href="../latex/">Open the LaTeX editor</a><a href="#top">Back to top ↑</a></footer>');
 }
 

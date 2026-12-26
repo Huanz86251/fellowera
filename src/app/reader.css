@@ -116,8 +116,31 @@
 .workspace-utilities { display: flex; align-items: center; gap: 6px; }
 .reader-shell .workspace-utilities .icon-button { width: 36px; min-height: 36px; }
 .reader-shell .topbar .workspace-guide-button { min-height: 36px; padding-inline: 9px; }
+.workspace-guide-dialog { width: min(790px, calc(100% - 28px)); }
+.workspace-guide-content { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 24px; font-size: 14px; }
+.workspace-manual { min-inline-size: 0; overflow-wrap: anywhere; }
+.workspace-manual ul { margin: 0; padding: 0; list-style: none; }
+.workspace-manual > ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr)); column-gap: 16px; }
+.workspace-manual > ul li { border-bottom: 1px solid #e2ebe3; }
+.workspace-manual a {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 36px;
+  padding: 5px 6px; color: #235c47; text-decoration: none; font-weight: 550; line-height: 1.35;
+}
+.workspace-manual a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.workspace-manual svg { flex: none; color: #507961; }
+.workspace-manual h3 { margin: 0; font-size: 16px; }
+.workspace-manual h3 a { font-weight: 680; }
+.workspace-manual p { margin: 0 6px 12px; color: var(--muted); font-size: 12px; }
+.workspace-manual-mcp { background: #e8f4eb; border-radius: 8px; padding: 4px 6px; margin-bottom: 5px; }
+.workspace-manual-mcp > a { font-weight: 680; }
+.workspace-manual-mcp ul { display: flex; flex-wrap: wrap; column-gap: 8px; }
+.workspace-manual-mcp li a { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 700px) {
+  .workspace-guide-content { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .workspace-manual a { min-height: 44px; }
+}
 .workspace-guide { display: grid; margin: 0; }
-.workspace-guide > div { display: grid; grid-template-columns: 21px minmax(0, 1fr); column-gap: 11px; row-gap: 3px; padding: 11px 0; border-bottom: 1px solid #e2ebe3; overflow-wrap: anywhere; }
+.workspace-guide > div { display: grid; grid-template-columns: 21px minmax(0, 1fr); align-content: center; column-gap: 11px; row-gap: 3px; padding: 11px 0; border-bottom: 1px solid #e2ebe3; overflow-wrap: anywhere; }
 .workspace-guide svg { grid-row: span 2; color: #2c6a51; }
 .workspace-guide dt { color: #234b37; font-weight: 670; }
 .workspace-guide dd { grid-column: 2; margin: 0; color: #455e50; line-height: 1.55; }

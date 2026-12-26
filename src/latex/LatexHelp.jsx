@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { BookMarked, BookOpen, BookOpenCheck, ChevronRight, CircleHelp, ClipboardList, Info, Keyboard, LifeBuoy, Search, Shield, Sparkles } from 'lucide-react';
-import { privacyPolicyLabel, privacyPolicyPath, publicInfoLabels } from '../app/privacy-policy.js';
+import { BookMarked, BookOpen, BookOpenCheck, ChevronRight, CircleHelp, ClipboardList, Info, Keyboard, LifeBuoy, Plug, Search, Shield, Sparkles } from 'lucide-react';
+import { mcpGuideLabel, mcpGuidePath, privacyPolicyLabel, privacyPolicyPath, publicInfoLabels } from '../app/privacy-policy.js';
 import { latexPackageReportFilename, webLocale } from '../app/web-locales.js';
 import { Button, Dialog, Loader } from '../shared/ui.jsx';
 import { fillMessage, useLanguage } from '../shared/locale.jsx';
@@ -60,6 +60,8 @@ export function latexHelpOptions({ t, locale, open, report, onLanguage, openEdit
     { id: 'shortcuts', icon: Keyboard, label: t(...latexShortcutLabel('keyboard-shortcuts')), view: 'keyboard-shortcuts' },
     { id: 'start', icon: BookOpenCheck, label: copy('Getting started'), view: 'help-start' },
     ...(openEditorGuide ? [{ id: 'editor-guide', icon: BookMarked, label: editorGuideLabel(locale), action: openEditorGuide }] : []),
+    { id: 'mcp-guide', icon: Plug, label: mcpGuideLabel(webLocale(locale).id), hrefLang: 'en',
+      href: new URL('../' + mcpGuidePath + '#connect', document.baseURI).href },
     { id: 'reference', icon: BookOpen, label: copy('LaTeX quick reference'), view: 'help-reference' },
     { id: 'updates', icon: Sparkles, label: copy('New features'), view: 'help-updates' },
     { id: 'report', icon: ClipboardList, label: latexProblemCopy(locale).report, action: report },

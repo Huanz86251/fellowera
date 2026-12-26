@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { loadConfigFromFile } from 'vite';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { guideChapters } from '../src/app/guide-links.js';
 import localizedGuides from '../src/app/guides/localized.js';
 import { toolPages } from '../src/app/tool-pages.js';
 import { baseToolCopy, searchPublicToolPages, validateToolCopy, webCopyWithMessages } from '../src/app/tool-copy.js';
@@ -3060,7 +3061,17 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
     assert.ok(guide.includes('href="#' + client + '"'), client);
     assert.equal(guide.split(' id="' + client + '"').length, 2, client);
   }
-  assert.ok(files.get('support/index.html').includes('href="../latex-mcp/"'));
+  const manual = files.get('support/index.html');
+  assert.ok(manual.includes('href="../latex-mcp/"'));
+  assert.doesNotMatch(manual, /<script\b|strata:(?:manual-|info-)|\bnoindex\b/iu);
+  assert.ok(files.get('sitemap-en.xml').includes('<loc>' + apex + 'support/</loc><lastmod>2026-12-26</lastmod>'));
+  assert.ok(guide.includes('href="../support/"'));
+  for (const { id, path } of guideChapters) {
+    const target = id === 'connect' ? '../latex-mcp/#connect' : '#' + id;
+    assert.ok(manual.includes('href="' + target + '"'), target);
+    assert.ok(guide.includes('href="../' + path + '"'), path);
+    assert.equal(manual.split(' id="' + id + '"').length, 2, id);
+  }
   assert.ok(guide.includes('https://api.fellowera.com/mcp'));
   assert.ok(guide.includes('<h2 id="tools">'));
   assert.ok(guide.includes('<code>list_projects</code>'));
