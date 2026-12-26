@@ -74,7 +74,7 @@ test('a canceled caller can rejoin while a slow feature and stylesheet keep load
 test('retries genuinely failed CSS and lets a concurrent replacement finish', async t => {
   const { links, add } = stylesheetDocument(t);
   const original = Promise.withResolvers();
-  const addresses = ['Example-FirstAbC.css', 'Example-SecondAB.css'].map(asset);
+  const addresses = ['Example-FirstAbC.css', 'Example.theme.dark-SecondAB.css'].map(asset);
   const tool = { render() {} };
   let starts = 0;
   const load = createFeatureLoader('Example', ['render'], () => {
@@ -120,19 +120,19 @@ test('retries genuinely failed CSS and lets a concurrent replacement finish', as
   assert.equal(links[0].isConnected, false);
 });
 
-test('an actual entry refusal can use a fresh URL, then returns the cached module', async t => {
+test('a failed dotted entry can use a fresh URL, then returns the cached module', async t => {
   stylesheetDocument(t);
   const directory = await mkdtemp(join(tmpdir(), 'fellowera-feature-module-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   await copyFile(featureSource, join(directory, 'feature-module.js'));
   await copyFile(new URL('../src/shared/site-recovery.js', import.meta.url), join(directory, 'site-recovery.js'));
   await writeFile(join(directory, 'package.json'), '{"type":"module"}');
-  const entry = join(directory, 'LocalFeature-AbCdEfGH.js');
+  const entry = join(directory, 'zip.js-DtWJXHM1.js');
   await writeFile(entry, 'export default function render() { return import.meta.url; }\n');
   const { createFeatureLoader: create, FeatureLoadError: Failure } = await import(pathToFileURL(join(directory, 'feature-module.js')));
   const error = new TypeError('Failed to fetch dynamically imported module: ' + pathToFileURL(entry).href);
   let starts = 0;
-  const load = create('LocalFeature', ['default'], () => {
+  const load = create('zip.js', ['default'], () => {
     starts++;
     return Promise.reject(error);
   });
@@ -143,4 +143,21 @@ test('an actual entry refusal can use a fresh URL, then returns the cached modul
   assert.ok(loaded.searchParams.has('strata-retry'));
   assert.equal(await load(new AbortController().signal), module);
   assert.equal(starts, 1);
+});
+
+test('malformed chunk names never replace the original importer on retry', async t => {
+  stylesheetDocument(t);
+  const signal = new AbortController().signal;
+  const tool = { render() {} };
+  for (const file of [
+    '.zip.js-DtWJXHM1.js', 'zip..js-DtWJXHM1.js', 'zip.js.-DtWJXHM1.js',
+    'zip.js-DtWJXHM.js', 'zip.js-DtWJXHM12.js', 'zip.js-DtWJXHM1.css',
+  ]) {
+    const error = new TypeError('Failed to fetch dynamically imported module: ' + asset(file));
+    let starts = 0;
+    const load = createFeatureLoader(file.split('-')[0], ['render'], () =>
+      ++starts === 1 ? Promise.reject(error) : Promise.resolve(tool));
+    await assert.rejects(load(signal), failure => failure instanceof FeatureLoadError && failure.cause === error);
+    assert.equal(await load(signal), tool, file);
+  }
 });

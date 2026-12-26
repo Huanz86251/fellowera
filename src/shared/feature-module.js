@@ -23,7 +23,7 @@ function builtAsset(address, extension) {
     const url = new URL(address, assetDirectory);
     const file = url.pathname.slice(assetDirectory.pathname.length);
     if (url.origin !== assetDirectory.origin || !url.pathname.startsWith(assetDirectory.pathname) ||
-      !/^[\w-]+-[\w-]{8}\.(css|js)$/.test(file) || !file.endsWith('.' + extension)) return null;
+      !/^[\w-]+(?:\.[\w-]+)*-[\w-]{8}\.(css|js)$/.test(file) || !file.endsWith('.' + extension)) return null;
     return { url: new URL(file, assetDirectory), file };
   } catch { return null; }
 }

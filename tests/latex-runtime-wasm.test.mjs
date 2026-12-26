@@ -1744,6 +1744,25 @@ test('offline shell warming leaves compiler-owned runtime bodies to normal reque
   assert.equal(cached.has(commonCm), false);
 });
 
+test('recognizes dotted Vite chunks in offline manifests and resolves retries to the same cache key', async () => {
+  const scope = 'https://runtime.example.test/notes/latex/';
+  const worker = { self: { registration: { scope }, addEventListener() {} }, URL };
+  runInNewContext(await readFile(new URL('../public/latex/sw.js', import.meta.url), 'utf8'), worker);
+  const file = '../assets/zip.js-DtWJXHM1.js';
+  const url = new URL(file, scope);
+  const retry = new URL(url);
+  retry.searchParams.set('strata-retry', '1');
+  assert.equal(worker.assetKey(retry), url.href);
+  for (const section of ['shell', 'compiler', 'math-tools', 'visual-math', 'workbook']) {
+    const files = last => worker.releaseAssets(
+      '<meta name="strata-latex-offline-' + section + '" content="../assets/compiler-Abc123xy.js ' + last + '">', section);
+    assert.deepEqual([...files(file)], [new URL('../assets/compiler-Abc123xy.js', scope).href, url.href]);
+    for (const invalid of ['../zip.js-DtWJXHM1.js', 'zip..js-DtWJXHM1.js', 'zip.js-short.js', 'zip.js-DtWJXHM1.html']) {
+      assert.equal(files('../assets/' + invalid).length, 0);
+    }
+  }
+});
+
 test('reuses prepared release assets during shell warmup and repairs missing or invalid copies', async () => {
   const home = 'https://runtime.example.test/latex/';
   const script = new URL('../assets/latex-Abc123xy.js', home).href;

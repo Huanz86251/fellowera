@@ -32,7 +32,7 @@ function xeAsset(file) {
 }
 
 async function cachedModules(cache, home, assets) {
-  if (!assets?.length || !assets.every((file) => /^\.\.\/assets\/[\w-]+-[\w-]{8}\.(?:js|css)$/.test(file) ||
+  if (!assets?.length || !assets.every((file) => /^\.\.\/assets\/[\w-]+(?:\.[\w-]+)*-[\w-]{8}\.(?:js|css)$/.test(file) ||
     /^\.\.\/latex\/runtime\/releases\/tl\d{4}-[0-9a-f]{16}\/strata-compiler-v\d+\.js$/.test(file) ||
     xeAsset(file) || biberWorker.test(file))) return false;
   const cached = await cache.keys();

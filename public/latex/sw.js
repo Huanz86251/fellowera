@@ -48,6 +48,8 @@ const earlierXeAddons = new Map([['east-asian-macros-v2.tar.gz', 'east-asian-mac
 const maxXeAddonBytes = 25 * 1024 * 1024;
 const wordBinary = /^engines\/latex\/pandoc-\d+\.\d+\/pandoc\.wasm\.gz$/;
 const mathFontFile = /^KaTeX_[\w-]+-[\w-]{8}\.woff2$/;
+// Vite keeps package names such as zip.js in hashed chunk filenames.
+const builtChunk = /^[\w-]+(?:\.[\w-]+)*-[\w-]{8}\.(?:js|css)$/;
 const pdfTeXWorker = /^runtime\/releases\/tl\d{4}-[0-9a-f]{16}\/strata-compiler-v\d+\.js$/;
 const pdfTeXBootstrap = /^runtime\/releases\/tl\d{4}-[0-9a-f]{16}\/wasm\/busytex\.js$/;
 const pdfTeXRuntimeBody = /^runtime\/releases\/tl\d{4}-[0-9a-f]{16}\/(?:wasm\/busytex\.wasm|cm-super\.data\.gz)$/;
@@ -109,7 +111,7 @@ function versionedAsset(url) {
   return isWordRuntime(url) || isRuntimeWorker(url, 'workbook') || isPdfPreviewWorker(url) ||
     isRuntimeWorker(url, 'liveSourceSyntax') || isRuntimeWorker(url, 'biber') || isPdfTeXWorker(url) ||
     (url.pathname.startsWith(latex) && pdfTeXBootstrap.test(url.pathname.slice(latex.length))) || isXeRuntime(url) ||
-    url.pathname.startsWith(assets) && (/\/[\w-]+-[\w-]{8}\.(?:css|js)$/.test(url.pathname) ||
+    url.pathname.startsWith(assets) && (builtChunk.test(url.pathname.slice(assets.length)) ||
       mathFontFile.test(url.pathname.slice(assets.length)));
 }
 
@@ -188,12 +190,12 @@ function releaseAssets(html, section) {
   const content = new RegExp('<meta name="strata-latex-offline-' + section + '" content="([^"]+)">').exec(html)?.[1];
   if (!content) return [];
   const files = content.split(' ');
+  const directory = '../assets/';
   if (section === 'math-fonts') {
-    const directory = '../assets/';
     if (!files.every(file => file.startsWith(directory) && mathFontFile.test(file.slice(directory.length)))) return [];
     return files.map(file => new URL(file, home).href);
   }
-  if (!files.every((file) => /^\.\.\/assets\/[\w-]+-[\w-]{8}\.(?:js|css)$/.test(file) ||
+  if (!files.every((file) => file.startsWith(directory) && builtChunk.test(file.slice(directory.length)) ||
     section === 'workbook' && /^\.\.\/latex\/runtime\/workers\/workbook\.worker-[\w-]{8}\.js$/.test(file) ||
     section === 'compiler' && (
       file.startsWith('../latex/') && [pdfTeXWorker, xeWorker, biberWorker].some(pattern => pattern.test(file.slice('../latex/'.length))) ||
