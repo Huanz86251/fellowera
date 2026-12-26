@@ -1,6 +1,36 @@
 import { expect, test } from '@playwright/test';
 import { toolHref } from '../../src/app/web-locales.js';
 
+test('MCP searches open the requested setup instructions from home and tool pages', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 360, height: 770 });
+  for (const [locale, query, section] of [
+    ['en', 'OpenAI Codex', 'codex'], ['fr', 'Configurer Claude Code', 'claude-code'],
+    ['es-es', 'Conectar Chat GPT', 'chatgpt'], ['ja', 'Gemini CLI の設定', 'gemini'],
+    ['zh', '连接Grok', 'grok'], ['ar', 'MCP + GitHub Copilot', 'vscode'],
+  ]) {
+    await page.goto(toolHref(null, locale));
+    const input = page.locator('.home-tool-search input[type="search"]');
+    await input.fill(query);
+    const results = page.locator('.home-tool-results');
+    const link = results.getByRole('link').first();
+    await expect(link).toHaveAttribute('href', './latex-mcp/#' + section);
+    await expect(link).toHaveAttribute('hreflang', 'en');
+    await expect(link).toHaveAttribute('lang', 'en');
+    await expect(link).toContainText(locale === 'en' ? 'LaTeX MCP guide' : 'LaTeX MCP guide (English)');
+    expect(await results.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+    await input.press('Enter');
+    await expect(page).toHaveURL(new URL('latex-mcp/#' + section, baseURL).href);
+    await expect(page.locator('#' + section)).toBeInViewport();
+  }
+  await page.goto(toolHref('yaml-json', 'en'));
+  await page.keyboard.press('Control+k');
+  const dialog = page.locator('.tool-search-dialog');
+  await dialog.getByRole('searchbox').fill('MCP');
+  await dialog.getByRole('link', { name: 'LaTeX MCP guide' }).click();
+  await expect(page).toHaveURL(new URL('latex-mcp/#connect', baseURL).href);
+  await expect(page.locator('#connect')).toBeInViewport();
+});
+
 test('choosing the current tool with Enter returns to the draft without reloading', async ({ page }) => {
   const target = toolHref('magnet-link-parser', 'en');
   await page.goto(target);

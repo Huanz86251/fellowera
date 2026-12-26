@@ -52,10 +52,12 @@ function exportStep(page, locale, t, pdfGuideTitle) {
       : value)}{after}</>;
 }
 
-function DirectoryLink({ id, href, title, note, anchorId }) {
+function DirectoryLink({ id, href, title, note, anchorId, hrefLang }) {
   const noteId = note ? 'tool-conversion-' + id : undefined;
   return <li className={note ? 'tool-converter' : undefined}>
-    <a id={anchorId} href={href} aria-describedby={noteId}><span>{title}</span><ArrowRight size={14} aria-hidden="true" /></a>
+    <a id={anchorId} href={href} hrefLang={hrefLang} lang={hrefLang} aria-describedby={noteId}>
+      <span dir={hrefLang ? 'auto' : undefined}>{title}</span><ArrowRight size={14} aria-hidden="true" />
+    </a>
     {note && <p id={noteId} className="tool-conversion-note">{note}</p>}
   </li>;
 }
@@ -125,13 +127,13 @@ export function HomeToolSearch({ locale, copy, inputRef, close }) {
     return () => window.removeEventListener('hashchange', fillFromWorkbench);
   }, [inputId, inputRef]);
   const workbenchName = t('打开 LaTeX 工作台', 'Open LaTeX workbench');
-  const { active, results, unsupported, fragment, unit, conversion, choose } = searchPublicToolPages(input, copy, workbenchName);
+  const { active, results, unsupported, fragment, unit, conversion, choose } = searchPublicToolPages(input, copy, workbenchName, locale.id);
   const searchLabel = t('搜索工具', 'Search tools');
   const href = (id) => {
     if (id === 'latex-workbench') return latexWorkbenchHref(locale.id, results.find(item => item.id === id)?.view);
     if (id === 'office-to-pdf') return officeHref(conversion?.edition, locale.id);
     const hash = id === 'yaml-json' && conversion?.direction ? '#' + conversion.direction :
-      (id === 'compress-pdf' || id === 'pdf-editor') && fragment ? fragment : '';
+      (id === 'compress-pdf' || id === 'pdf-editor' || id === 'latex-mcp') && fragment ? fragment : '';
     return searchResultHref(id, locale.id) + hash;
   };
   function resultNote(id) {
@@ -237,6 +239,7 @@ export function HomeToolSearch({ locale, copy, inputRef, close }) {
     </div>
     {active && (results.length ? <ul id={inputId + '-results'} className="home-tool-results" aria-label={searchLabel}>
       {results.map(({ id, name }) => <DirectoryLink key={id} id={'result-' + id} href={href(id)}
+        hrefLang={id === 'latex-mcp' ? 'en' : undefined}
         title={id === 'office-to-pdf' && locale.id === 'en' ? officePages[conversion?.edition]?.[0] ?? name : name}
         note={resultNote(id)} />)}
     </ul> : <div id={inputId + '-results'} className="home-tool-results search-no-match">

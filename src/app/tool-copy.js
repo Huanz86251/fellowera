@@ -1,4 +1,5 @@
 import { pdfDirectoryIndex } from './pdf-directory.js';
+import { mcpGuideLabel } from './privacy-policy.js';
 import { conciseSearchText, latexSearchView, pdfShortcut, searchTask } from './search-tasks.js';
 import { converterIntent } from './converter-intent.js';
 import { siteBrand, publicSiteName as siteName } from '../shared/site-name.js';
@@ -551,6 +552,40 @@ export function pdfActionSearchTerms(copy, locale) {
   return terms;
 }
 
+// More specific client names come first, e.g. OpenAI Codex and Claude Code.
+// Only these fixed fragments can reach the public guide from a search.
+const mcpClients = [
+  ['claude-code', 'Claude Code', /\bclaude ?code\b|克劳德代码|克勞德程式碼|クロード ?コード/u],
+  ['grok-build', 'Grok Build', /\bgrok ?build\b/u],
+  ['codex', 'Codex', /\bcodex(?:cli)?\b/u],
+  ['vscode', 'VS Code · GitHub Copilot', /\b(?:vs ?code|visual ?studio ?code|(?:github ?)?co ?pilot)\b/u],
+  ['cursor', 'Cursor', /\bcursor\b/u],
+  ['gemini', 'Gemini CLI', /\bgemini(?: ?cli)?\b|双子座|雙子座|ジェミニ|جيميني/u],
+  ['mistral', 'Mistral', /\b(?:mistral|le chat(?! gpt\b))\b/u],
+  ['perplexity', 'Perplexity', /\bperplexity\b/u],
+  ['windsurf', 'Windsurf', /\b(?:wind ?surf|codeium)\b/u],
+  ['antigravity', 'Antigravity', /\banti ?gravity\b|反重力/u],
+  ['claude', 'Claude', /\b(?:claude|anthropic)\b|克劳德|克勞德|クロード|كلود/u],
+  ['chatgpt', 'ChatGPT', /\b(?:(?:chat ?)?gpt|open ?ai)\b|チャットgpt|شات جي بي تي/u],
+  ['grok', 'Grok', /\b(?:grok|x ?ai)\b|格罗克|格羅克|グロック|غروك/u],
+];
+
+function mcpGuideSearch(query, language) {
+  if (query.text.length > 320) return;
+  const text = query.text.normalize('NFC');
+  const protocol = /\b(?:(?:latex|fellowera)?mcp|model context protocol|protocole de contexte du modele|protocolo de contexto del? modelo)\b/u.test(text)
+    || /模型(?:上下文|脈絡)(?:协议|協議|協定)|モデルコンテキストプロトコル|بروتوكول سياق النموذج/u.test(text);
+  if (!protocol && /\b(?:pdf|csv|json|excel|image|mouse|pointer)\b/u.test(text)) return;
+  const platform = text.replace(/\bmcp|mcp\b/gu, ' ').replace(/ +/gu, ' ').trim();
+  const client = mcpClients.find(([, , pattern]) => pattern.test(platform));
+  const other = protocol ? /\b(?:other|autres?|otros?)\b|其他|其它|その他|أخرى/u.test(text)
+    : /^other (?:ai )?(?:apps?|clients?)$/u.test(text);
+  if (!client && !other && !protocol) return;
+  const [section, label] = client ?? (other ? ['other', 'Other MCP clients'] : ['connect']);
+  const name = [label, mcpGuideLabel(language)].filter(Boolean).join(' · ');
+  return { active: true, fragment: '#' + section, results: [{ id: 'latex-mcp', name, score: 0 }] };
+}
+
 // The workbench has its own local and release URLs. Match its translated
 // navigation labels and editor queries without stealing template or ZIP tasks.
 function asksForLatexEditor(query, copy) {
@@ -612,9 +647,11 @@ function publicSearchIndex(copy) {
   return index;
 }
 
-export function searchPublicToolPages(input, copy, workbenchName = copy.messages?.['Open LaTeX workbench'] ?? 'Open LaTeX workbench') {
+export function searchPublicToolPages(input, copy, workbenchName = copy.messages?.['Open LaTeX workbench'] ?? 'Open LaTeX workbench', language = 'en') {
   const query = prepareToolQuery(input, toolSearchStopWords);
   if (!query.compact) return { active: false, results: [] };
+  const guide = mcpGuideSearch(query, language);
+  if (guide) return guide;
   const limit = /pdf|пдф/u.test(query.compact) && pdfSizeRequest(input);
   if (limit?.invalid) return { active: true, results: [], unsupported: 'invalid-size', unit: limit.unit };
   const fileEntry = fileEntries.get(query.text);

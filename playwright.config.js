@@ -24,7 +24,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   webServer: process.env.STRATA_TEST_URL ? undefined : {
-    command: 'node node_modules/vite/bin/vite.js preview --port 4174 --strictPort',
+    command: 'node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4174 --strictPort',
     url: baseURL, reuseExistingServer: true, timeout: 20_000,
   },
 });

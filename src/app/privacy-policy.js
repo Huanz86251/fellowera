@@ -1,12 +1,12 @@
-import { webLocale } from './web-locales.js';
+import { mcpGuidePath, webLocale } from './web-locales.js';
 
 export const privacyPolicyPath = 'privacy/';
-export const mcpGuidePath = 'latex-mcp/';
+export { mcpGuidePath };
 export const publicInfoUpdated = {
   [privacyPolicyPath]: '2026-12-21',
   'support/': '2026-12-16',
   'terms/': '2026-12-15',
-  [mcpGuidePath]: '2026-12-16',
+  [mcpGuidePath]: '2026-12-26',
 };
 export const publicInfoPaths = Object.keys(publicInfoUpdated);
 

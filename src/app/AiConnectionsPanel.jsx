@@ -4,6 +4,7 @@ import { accountApiRequest, isCheckpointOwner } from '../shared/account-api.js';
 import { accountApiRead, accountReadRetryMessage } from '../shared/account-retry.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Loader, useFocusRequest } from '../shared/ui.jsx';
+import { mcpGuideLabel, mcpGuidePath } from './privacy-policy.js';
 
 const connectionsPath = '/api/latex/ai-connections';
 const isTextList = value => Array.isArray(value) && value.every(item => typeof item === 'string');
@@ -252,6 +253,11 @@ export function AiConnectionsPanel({ checkpointOwner, profileRead, refreshProfil
       <Button type="button" ref={backButton} onClick={back}>{t('返回设置', 'Back to settings')}</Button>
       <a className="button" href={settingsHref} target="_blank" rel="noopener">{labels.advanced}</a>
     </div>
+    <nav className="workspace-mcp-guides" lang="en" dir="ltr" aria-label={mcpGuideLabel(localeId)}>
+      <a href={'/' + mcpGuidePath + '#connect'} hrefLang="en" target="_blank" rel="noopener noreferrer">{mcpGuideLabel(localeId)}</a>
+      <a href={'/' + mcpGuidePath + '#claude'} hrefLang="en" target="_blank" rel="noopener noreferrer">Claude</a>
+      <a href={'/' + mcpGuidePath + '#chatgpt'} hrefLang="en" target="_blank" rel="noopener noreferrer">ChatGPT</a>
+    </nav>
     {status && <p ref={result} tabIndex={-1} role={failure ? 'alert' : 'status'}>{status}</p>}
     {pending && <Loader>{pending === 'revoke' ? t('正在撤销…', 'Revoking…')
       : pending === 'retry' ? accountReadRetryMessage(localeId) : t('正在加载…', 'Loading…')}</Loader>}

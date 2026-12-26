@@ -103,8 +103,10 @@ export function toolHref(id, language) {
 }
 
 export const canonicalToolHref = toolHref;
+export const mcpGuidePath = 'latex-mcp/';
 
 export function searchResultHref(id, language, workbench) {
+  if (id === 'latex-mcp') return './' + mcpGuidePath;
   return id === 'latex-workbench' ? latexWorkbenchHref(language, undefined, workbench) : toolHref(id, language);
 }
 

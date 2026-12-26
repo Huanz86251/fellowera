@@ -1,4 +1,5 @@
 import { pdfTaskLabel } from '../../src/app/navigation-tools.js';
+import { officePages } from '../../src/app/office-pages.js';
 import { learningPaths } from '../../src/latex/lesson-slugs.js';
 import { expect, test } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -643,6 +644,36 @@ for (const { action, replacement, heading } of [
   });
 }
 
+test('the MCP outline follows the current platform and copies setup text on desktop and mobile', async ({ page, context, baseURL }) => {
+  await context.grantPermissions(['clipboard-write', 'clipboard-read'], { origin: new URL(baseURL).origin });
+  await page.goto('./latex-mcp/');
+  const outline = page.locator('.mcp-outline');
+  expect((await outline.boundingBox()).x).toBeLessThan((await page.locator('.mcp-guide').boundingBox()).x);
+  await page.getByRole('button', { name: 'Copy URL' }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('https://api.fellowera.com/mcp');
+  await outline.locator('a[href="#cursor"]').click();
+  await expect(outline.locator('a[aria-current]')).toHaveAttribute('href', '#cursor');
+  await page.locator('#cursor button').click();
+  expect(JSON.parse(await page.evaluate(() => navigator.clipboard.readText())).mcpServers.fellowera.url)
+    .toBe('https://api.fellowera.com/mcp');
+  await page.setViewportSize({ width: 360, height: 720 });
+  await page.goto('./latex-mcp/#connect');
+  const toggle = outline.locator('button');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await outline.locator('a[href="#mistral"]').click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toContainText('Mistral');
+  await expect(page.locator('#mistral h3')).toBeInViewport();
+  await page.locator('#mistral a[href="#connect"]').click();
+  await expect(page.locator('#connect')).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(toggle).toBeFocused();
+  await page.goto('./latex-mcp/#verify-client');
+  await page.locator('.endpoint button').last().click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^Use FellowEra .+changes\.$/u);
+  await expectHorizontalFit(page, '.mcp-guide, .copyable, .client, .mcp-outline');
+});
+
 test.describe('public tool discovery without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
@@ -874,6 +905,36 @@ test.describe('public tool discovery without JavaScript', () => {
     });
   }
 
+  test('finds client-specific MCP steps and checks access without scripts', async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 320, height: 760 });
+    await page.goto('./latex-mcp/');
+    const apps = page.getByRole('navigation', { name: 'Choose your app' });
+    const clients = ['claude', 'chatgpt', 'grok', 'mistral', 'perplexity', 'claude-code', 'codex',
+      'vscode', 'cursor', 'gemini', 'windsurf', 'antigravity', 'grok-build', 'other'];
+    await expect(apps.getByRole('link')).toHaveCount(clients.length);
+    for (const client of clients) {
+      await apps.locator('a[href="#' + client + '"]').press('Enter');
+      await expect(page).toHaveURL(new URL('latex-mcp/#' + client, baseURL).href);
+      const section = page.locator('section#' + client);
+      await expect(section.locator('h3')).toBeInViewport();
+      await expect(section.locator('a[href="#verify-client"]:visible')).toBeVisible();
+      await expectHorizontalFit(page, '.mcp-guide, .client-picker, .client, .mcp-guide pre');
+      await section.locator('a[href="#connect"]').press('Enter');
+      await expect(page.locator('#connect')).toBeInViewport();
+    }
+    await expect(page.locator('#claude')).toContainText('Search for FellowEra');
+    await expect(page.locator('#chatgpt')).toContainText('Add custom MCP server');
+    for (const [id, urlKey, variable] of [['cursor', 'url', 'env:FELLOWERA_MCP_TOKEN'], ['gemini', 'httpUrl', 'FELLOWERA_MCP_TOKEN'],
+      ['windsurf', 'serverUrl', 'env:FELLOWERA_MCP_TOKEN']]) {
+      const config = JSON.parse(await page.locator('#' + id + ' pre code').textContent());
+      expect(config.mcpServers.fellowera[urlKey]).toBe('https://api.fellowera.com/mcp');
+      expect(config.mcpServers.fellowera.headers.Authorization).toBe('Bearer ${' + variable + '}');
+    }
+    const broken = await page.locator('a[href^="#"]').evaluateAll(links =>
+      links.map(a => a.hash).filter(hash => !document.getElementById(hash.slice(1))));
+    expect(broken).toEqual([]);
+  });
+
   test('reads the LaTeX MCP walkthrough and sample without scripts', async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 320, height: 760 });
     await page.goto('./support/#connect');
@@ -881,11 +942,22 @@ test.describe('public tool discovery without JavaScript', () => {
     await expect(page).toHaveURL(new URL('latex-mcp/', baseURL).href);
     await expect(page.locator('video[controls] source')).toHaveAttribute('src', '../media/fellowera-latex-mcp.mp4');
     await expect(page.locator('track[kind="captions"][srclang="en"]')).toHaveAttribute('src', '../media/fellowera-latex-mcp.en.vtt');
-    await page.locator('summary').first().press('Enter');
-    const source = (await page.locator('pre code').textContent()).split('\n');
+    const sample = page.locator('article details').filter({
+      has: page.getByText('Show the sample source for main.tex', { exact: true }),
+    });
+    await sample.locator('summary').press('Enter');
+    const code = sample.locator('pre code');
+    await expect(code).toBeVisible();
+    const source = (await code.textContent()).split('\n');
     expect(source[5]).toContain('18 days for group A and 15 days for group B');
     expect(source[6]).toBe('The change was large.');
-    await expect(page.locator('article blockquote')).toHaveCount(5);
+    await expect(page.locator('article > blockquote')).toHaveCount(5);
+    const secondOpinion = page.locator('article details').filter({
+      has: page.getByText('Get a second opinion on the proposed sentence', { exact: true }),
+    });
+    await secondOpinion.locator('summary').press('Enter');
+    await expect(secondOpinion.locator('blockquote')).toBeVisible();
+    await expect(secondOpinion.locator('blockquote')).toContainText('get_task');
     await page.locator('.index a[href="#tools"]').press('Enter');
     await expect(page.locator('h2#tools')).toBeInViewport();
     await page.locator('#tools ~ details summary').first().press('Enter');
@@ -957,9 +1029,10 @@ test.describe('public tool discovery without JavaScript', () => {
       await page.goto(toolUrl('pdf-editor', language));
       await expect(page.locator('html')).toHaveAttribute('dir', direction);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
-      const instructions = page.locator('.tool-instructions li');
+      const instructions = page.locator('.tool-instructions > ol > li');
       await expect(instructions).toHaveText(steps);
       await expect(instructions.nth(3)).toBeVisible();
+      await expect(page.locator('.tool-instructions .tool-walkthrough li')).toHaveText(pdfStart[language].steps);
       await expectHorizontalFit(page, '.tool-landing, .tool-instructions, .tool-related');
       const redact = page.locator('.tool-related').getByRole('link', { name: redactTitle, exact: true });
       const target = toolUrl('redact-pdf', language);
@@ -971,9 +1044,9 @@ test.describe('public tool discovery without JavaScript', () => {
   });
 
   test('serves the localized directory, task HTML and crawl files over HTTP', async ({ page, request, baseURL }) => {
-    // The production Worker also serves all localized pages outside the sitemap.
-    // Allow for all 2,190 directory/tool responses and trace recording on slower CI.
-    test.setTimeout(360_000);
+    // Include every locale, even pages outside the sitemap. Allow time for
+    // the directory checks, individual HTTP requests and trace recording per locale.
+    test.setTimeout(webLocales.length * 30_000);
     const site = process.env.STRATA_SITE_URL;
     const documents = [null, ...Object.keys(toolPages)];
     const canonicals = new Set();
@@ -1355,11 +1428,25 @@ test.describe('public tool discovery without JavaScript', () => {
       const reports = apexPublicRelease ? latexPackageReportLocales.map(({ id }) =>
         new URL(latexPackageReportFilename(id), [...canonicals][0]).href) : [];
       const information = [...publicInfoPaths, ...learningPaths].map(path => new URL(path, base).href);
-      const expectedLocations = [...indexed, ...editors, ...information, ...reports];
+      // These English guides share one converter and are outside the localized tool grid.
+      const formats = [];
+      for (const [edition, [title]] of Object.entries(officePages)) {
+        const route = canonicalToolHref(edition, 'en');
+        const url = new URL(route, base).href;
+        const response = await request.get(new URL(route, baseURL).href);
+        expect(response.status(), route).toBe(200);
+        const html = await response.text();
+        expect(html).toContain('data-office-edition="' + edition + '"');
+        expect(html).toContain('<h1>' + htmlText(title) + '</h1>');
+        expect(html).toContain('<link rel="canonical" href="' + url + '">');
+        expect(html).not.toMatch(/<meta name="robots" content="noindex/iu);
+        formats.push(url);
+      }
+      const expectedLocations = [...indexed, ...formats, ...editors, ...information, ...reports];
       expect(locations).toHaveLength(expectedLocations.length);
       expect(new Set(locations)).toEqual(new Set(expectedLocations));
       if (apexPublicRelease) {
-        expect(locations).toHaveLength(347);
+        expect(locations).toHaveLength(363);
         const readLocations = async path => {
           const response = await request.get(new URL(path, baseURL).href);
           expect(response.status(), path).toBe(200);

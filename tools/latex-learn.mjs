@@ -18,7 +18,7 @@ const arrow = '<span aria-hidden="true">→</span>';
 const read = path => readFile(new URL('../learn/' + path, import.meta.url), 'utf8');
 const parts = lessonSlugs.map((slug, i) => {
   const [title, time, intro] = courses[slug];
-  return { path: learningPaths[i + 1], slug, i, title, time, intro, updated: '2026-12-21' };
+  return { path: learningPaths[i + 1], slug, i, title, time, intro, updated: slug === 'ai-review' ? '2026-12-26' : '2026-12-21' };
 });
 export const learningPages = [{ path: hub, updated: '2026-12-21', title: 'Learn LaTeX', intro: 'Seven hands-on LaTeX tutorials with editable projects and compiled PDFs. Practice equations, figures, citations, debugging and AI-assisted review.' }, ...parts];
 

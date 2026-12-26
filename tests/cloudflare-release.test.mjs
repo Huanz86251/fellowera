@@ -444,8 +444,10 @@ test('stages an explicitly account-enabled public build with matching HTTPS and 
     'index.html': csp(api) + '<link rel="canonical" href="https://fellowera.com/">',
     'latex/index.html': '<head>' + marker + csp(api + ' wss://api.fellowera.com https://raw.githubusercontent.com') +
       '<link rel="canonical" href="https://fellowera.com/latex/"></head>',
+    'latex-mcp/index.html': '<head><link rel="canonical" href="https://fellowera.com/latex-mcp/"></head>',
     'robots.txt': 'Sitemap: https://fellowera.com/sitemap.xml',
-    'sitemap.xml': '<urlset><loc>https://fellowera.com/</loc><loc>https://fellowera.com/latex/</loc></urlset>',
+    'sitemap.xml': '<urlset><loc>https://fellowera.com/</loc><loc>https://fellowera.com/latex/</loc>' +
+      '<loc>https://fellowera.com/latex-mcp/</loc></urlset>',
   });
   const pilot = await compiledVersion(join(directory, 'pilot'), 'pilot fixture', {
     'latex/index.html': '<head>' + pilotMarker + '<meta name="robots" content="noindex"></head>',
@@ -489,7 +491,14 @@ test('stages an explicitly account-enabled public build with matching HTTPS and 
   assert.match(editor, /wss:\/\/api\.fellowera\.com https:\/\/raw\.githubusercontent\.com;/u);
   assert.doesNotMatch(await readFile(join(stage, 'assets/index.html'), 'utf8'), /raw\.githubusercontent\.com/u);
   assert.match(await readFile(join(stage, 'assets/latex-pilot/index.html'), 'utf8'), /content="account-preview".*content="noindex"/u);
-  assert.match(await readFile(join(stage, 'assets/_headers'), 'utf8'), /\/latex-pilot\/\n  X-Robots-Tag: noindex/u);
+  const headers = await readFile(join(stage, 'assets/_headers'), 'utf8');
+  assert.match(headers, /\/latex-pilot\/\n  X-Robots-Tag: noindex/u);
+  const guideHeaders = headers.match(/^\/latex-mcp\/\n(?:  .+\n)+/mu)[0];
+  assert.doesNotMatch(guideHeaders, /X-Robots-Tag/iu);
+  const redirects = await readFile(join(stage, 'assets/_redirects'), 'utf8');
+  assert.deepEqual(redirects.split('\n').filter(line => line.startsWith('/latex-mcp')), [
+    '/latex-mcp/ /latex-mcp/index.html 200', '/latex-mcp /latex-mcp/ 308', '/latex-mcp/index.html /latex-mcp/ 308',
+  ]);
   const rejected = join(directory, 'rejected');
   await writeFile(join(dist, 'latex/index.html'), marker + csp(api));
   await assert.rejects(prepareCloudflareRelease(dist, rejected, publicBucket, [], config), /account API must match/);

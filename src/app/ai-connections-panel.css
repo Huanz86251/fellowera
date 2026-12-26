@@ -9,6 +9,8 @@ dialog.workspace-account-dialog.wide:has(.workspace-ai-connections) { width: min
     overflow-wrap: anywhere;
 }
 .workspace-ai-connections { gap: 12px; }
+.workspace-mcp-guides { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+.workspace-mcp-guides a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); text-underline-offset: 3px; }
 .workspace-ai-connection-group {
     padding: 12px 14px 4px;
     border: 1px solid var(--border);

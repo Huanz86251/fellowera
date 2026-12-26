@@ -10,6 +10,29 @@ import { wordManuscriptFixture } from '../fixtures/latex-word-manuscript.mjs';
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 
+const apexBuild = process.env.STRATA_PUBLIC_RELEASE === '1' &&
+  process.env.STRATA_SITE_URL?.trim().replace(/\/?$/u, '/') === 'https://fellowera.com/';
+
+function guideEditor(baseURL, params = {}) {
+  const editor = new URL('./latex/', baseURL);
+  if (!apexBuild) editor.searchParams.set('lang', 'en');
+  for (const [key, value] of Object.entries(params)) editor.searchParams.set(key, value);
+  return editor;
+}
+
+async function openGuideEditor(cta, target) {
+  // Check the published link first. Only the origin changes for the local preview,
+  // so a click never opens production or switches away from the test draft store.
+  const path = target.pathname + target.search;
+  if (apexBuild) {
+    await expect(cta).toHaveAttribute('href', 'https://fellowera.com' + path);
+    await cta.evaluate(link => { link.href = link.pathname + link.search; });
+  } else {
+    await expect(cta).toHaveJSProperty('href', target.href);
+  }
+  await cta.click();
+}
+
 async function download(page, action) {
   const [file] = await Promise.all([page.waitForEvent('download'), action.click()]);
   return readFile(await file.path());
@@ -187,7 +210,7 @@ test('keeps the first TeX engine preparation alive past the compilation deadline
 
 test('opens a LaTeX ZIP guide, keeps the prior project and downloads the compiled PDF', async ({ page, baseURL }) => {
   const guide = new URL('./latex-zip-to-pdf-en.html', baseURL);
-  const target = new URL('./latex/?lang=en&view=projects', baseURL);
+  const target = guideEditor(baseURL, { view: 'projects' });
   const projects = page.getByRole('dialog', { name: 'LaTeX projects', exact: true });
   const gallery = page.getByRole('dialog', { name: 'New LaTeX project', exact: true });
   const source = page.locator('.cm-content');
@@ -201,10 +224,10 @@ test('opens a LaTeX ZIP guide, keeps the prior project and downloads the compile
   });
 
   await page.goto(guide.href);
-  await expect(cta).toHaveJSProperty('href', target.href);
-  await cta.click();
+  await expect(page.locator('.static-tool-shell')).toHaveCount(0);
+  await openGuideEditor(cta, target);
   await expect(projects).toBeVisible();
-  await expect(page).toHaveURL(new URL('./latex/?lang=en', baseURL).href);
+  await expect(page).toHaveURL(guideEditor(baseURL).href);
   await expect(button(projects, 'Open ZIP / .tex')).toBeVisible();
   await button(projects, 'New project').click();
   await gallery.getByRole('textbox', { name: 'Project name (optional)' }).fill('Prior local draft');
@@ -217,7 +240,7 @@ test('opens a LaTeX ZIP guide, keeps the prior project and downloads the compile
   await page.goto(target.href);
   await expect(projects).toBeVisible();
   await expect(source).toContainText('% Retained prior draft');
-  await expect(page).toHaveURL(new URL('./latex/?lang=en&from=zip-guide-test', baseURL).href);
+  await expect(page).toHaveURL(guideEditor(baseURL, { from: 'zip-guide-test' }).href);
 
   const body = '\\documentclass{article}\n\\begin{document}\nThis project came from a ZIP.\n' +
     '\\input{sections/findings}\n\\end{document}\n';
@@ -252,7 +275,7 @@ test('opens a LaTeX ZIP guide, keeps the prior project and downloads the compile
 });
 
 test('reopens and compiles a local draft through a localized editor path', async ({ page, context, baseURL }) => {
-  test.skip(process.env.STRATA_SITE_URL !== 'https://fellowera.com/', 'Requires the localized apex build.');
+  test.skip(!apexBuild, 'Requires the localized apex build.');
   const sentence = 'The same draft follows both editor paths.';
   const source = page.locator('.cm-content');
   const projectId = () => page.evaluate(() => localStorage.getItem('strata.latex.last.v1'));
@@ -345,8 +368,8 @@ test('recompiles a changed Chinese title after an offline reload without downloa
 
 test('opens the template guide CTA for clean and saved drafts and compiles the chosen template', async ({ page, baseURL }) => {
   const guide = new URL('./latex-templates-en.html', baseURL);
-  const workbench = new URL('./latex/?lang=en', baseURL);
-  const intent = './latex/?lang=en&view=templates';
+  const workbench = guideEditor(baseURL);
+  const intent = guideEditor(baseURL, { view: 'templates' });
   const gallery = page.getByRole('dialog', { name: 'New LaTeX project', exact: true });
   const cta = page.locator('.tool-page-actions').getByRole('link', { name: 'Browse LaTeX templates', exact: true });
   const source = page.locator('.cm-content');
@@ -362,8 +385,7 @@ test('opens the template guide CTA for clean and saved drafts and compiles the c
   await page.goto(guide.href);
   await expect(page.locator('.static-tool-shell')).toHaveCount(0);
   await expect(page.locator('.tool-landing')).toBeVisible();
-  await expect(cta).toHaveAttribute('href', intent);
-  await cta.click();
+  await openGuideEditor(cta, intent);
   await expect(gallery.getByRole('radio', { name: 'Blank document', exact: true })).toBeChecked();
   await expect(page).toHaveURL(workbench.href);
   expect(await draftId()).toBeNull();
@@ -378,13 +400,13 @@ test('opens the template guide CTA for clean and saved drafts and compiles the c
   const retainedId = await draftId();
   expect(retainedId).toMatch(/^[0-9a-f]{48}$/u);
 
-  const warm = new URL(intent, guide);
+  const warm = new URL(intent);
   warm.searchParams.set('from', 'templates-guide');
   await page.goto(warm.href);
   await expect(gallery).toBeVisible();
   await expect(source).toContainText(retained);
   expect(await draftId()).toBe(retainedId);
-  await expect(page).toHaveURL(new URL('./latex/?lang=en&from=templates-guide', baseURL).href);
+  await expect(page).toHaveURL(guideEditor(baseURL, { from: 'templates-guide' }).href);
   await button(gallery, 'Close dialog').click();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(source).toContainText(retained);
@@ -392,7 +414,7 @@ test('opens the template guide CTA for clean and saved drafts and compiles the c
   expect(await draftId()).toBe(retainedId);
 
   await page.goto(guide.href);
-  await cta.click();
+  await openGuideEditor(cta, intent);
   await expect(gallery).toBeVisible();
   const ieee = page.getByRole('radio', { name: 'IEEE two-column', exact: true });
   await gallery.locator('.latex-template-card').filter({ has: ieee }).click();
@@ -433,7 +455,7 @@ test('opens the template guide CTA for clean and saved drafts and compiles the c
 
 test('imports selected Word sections from the LaTeX guide and downloads the compiled project', async ({ page, context, baseURL }, evidence) => {
   const guide = new URL('./latex-word-import-en.html', baseURL);
-  const workbench = new URL('./latex/?lang=en', baseURL);
+  const workbench = guideEditor(baseURL);
   const title = 'Import a Word Manuscript into a LaTeX Template';
   const cta = page.locator('.tool-page-actions').getByRole('link', { name: 'Open LaTeX workbench', exact: true });
   const gallery = page.getByRole('dialog', { name: 'New LaTeX project', exact: true });
@@ -454,8 +476,7 @@ test('imports selected Word sections from the LaTeX guide and downloads the comp
   await page.locator('.tool-related').getByRole('link', { name: title, exact: true }).click();
   await expect(page).toHaveURL(guide.href);
   await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
-  await expect(cta).toHaveAttribute('href', './latex/?lang=en');
-  await cta.click();
+  await openGuideEditor(cta, workbench);
   await expect(page).toHaveURL(workbench.href);
   await expect(gallery).toBeVisible();
   const [starterFile] = await Promise.all([page.waitForEvent('filechooser'), button(gallery, 'Open ZIP / .tex').click()]);
@@ -467,7 +488,7 @@ test('imports selected Word sections from the LaTeX guide and downloads the comp
   expect(saved).toMatch(/^[a-f0-9]{48}$/u);
 
   await page.goto(guide.href);
-  await cta.click();
+  await openGuideEditor(cta, workbench);
   await expect(source).toContainText('Template baseline');
   await expect(gallery).toBeHidden();
   expect(await draftId()).toBe(saved);
@@ -538,7 +559,7 @@ test('imports selected Word sections from the LaTeX guide and downloads the comp
 
 test('reviews a local bibliography from the citation guide and downloads its compiled citation', async ({ page, context, baseURL }, evidence) => {
   const guide = new URL('./latex-citations-en.html', baseURL);
-  const workbench = new URL('./latex/?lang=en', baseURL);
+  const workbench = guideEditor(baseURL);
   const title = 'Insert Citations and Build a LaTeX Bibliography Online';
   const gallery = page.getByRole('dialog', { name: 'New LaTeX project', exact: true });
   const cta = page.locator('.tool-page-actions').getByRole('link', { name: 'Open LaTeX workbench', exact: true });
@@ -557,8 +578,7 @@ test('reviews a local bibliography from the citation guide and downloads its com
   await expect(page).toHaveURL(guide.href);
   await expect(page.locator('.static-tool-shell')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
-  await expect(cta).toHaveAttribute('href', './latex/?lang=en');
-  await cta.click();
+  await openGuideEditor(cta, workbench);
   await expect(page).toHaveURL(workbench.href);
   await expect(gallery.getByRole('radio', { name: 'Blank document', exact: true })).toBeChecked();
   await button(gallery, 'Create project').click();
@@ -574,7 +594,7 @@ test('reviews a local bibliography from the citation guide and downloads its com
   expect(saved).toMatch(/^[a-f0-9]{48}$/u);
 
   await page.goto(guide.href);
-  await cta.click();
+  await openGuideEditor(cta, workbench);
   await expect(source).toContainText(sentence);
   await expect(gallery).toBeHidden();
   expect(await draftId()).toBe(saved);
@@ -647,7 +667,7 @@ test('reviews a local bibliography from the citation guide and downloads its com
 
 test('compiles the PDF appendix guide with selected pages in the requested order', async ({ page, context, baseURL }, evidence) => {
   const guide = new URL('./latex-pdf-appendix-en.html', baseURL);
-  const workbench = new URL('./latex/?lang=en', baseURL);
+  const workbench = guideEditor(baseURL);
   const title = 'Add a PDF Appendix to LaTeX';
   const usePdfPages = '\\usepackage{pdfpages}';
   const includeAppendix = '\\includepdf[pages={2,1}]{appendix.pdf}';
@@ -671,8 +691,7 @@ test('compiles the PDF appendix guide with selected pages in the requested order
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
   await expect(page.locator('.tool-instructions')).toContainText(usePdfPages);
   await expect(page.locator('.tool-instructions')).toContainText(includeAppendix);
-  await expect(cta).toHaveAttribute('href', './latex/?lang=en');
-  await cta.click();
+  await openGuideEditor(cta, workbench);
   await expect(page).toHaveURL(workbench.href);
   await expect(gallery.getByRole('radio', { name: 'Blank document', exact: true })).toBeChecked();
   await button(gallery, 'Create project').click();
@@ -715,7 +734,7 @@ test('compiles the PDF appendix guide with selected pages in the requested order
   expect(saved).toMatch(/^[a-f0-9]{48}$/u);
 
   await page.goto(guide.href);
-  await cta.click();
+  await openGuideEditor(cta, workbench);
   await expect(gallery).toBeHidden();
   await expect(appendixFile).toBeVisible();
   await expect(source).toContainText(includeAppendix);

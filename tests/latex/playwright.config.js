@@ -31,7 +31,7 @@ export default defineConfig({
   },
   webServer: [
     ...(process.env.STRATA_LATEX_TEST_URL ? [] : [{
-      command: 'node node_modules/vite/bin/vite.js preview --port 4191 --strictPort',
+      command: 'node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4191 --strictPort',
       url: base, cwd: root, reuseExistingServer: false, timeout: 20_000,
     }]),
     { command: 'node scripts/latex-relay.mjs', url: 'http://127.0.0.1:' + relayPort + '/healthz', cwd: root,

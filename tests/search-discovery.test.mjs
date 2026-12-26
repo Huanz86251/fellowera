@@ -5,7 +5,8 @@ import { baseToolCopy, searchPublicToolPages, validateToolCopy } from '../src/ap
 import { searchHelp } from '../src/app/search-help.js';
 import { latexSearchView, searchTask } from '../src/app/search-tasks.js';
 import { prepareToolQuery } from '../src/shared/tool-search.js';
-import { webLocales } from '../src/app/web-locales.js';
+import { searchResultHref, webLocales } from '../src/app/web-locales.js';
+import { directoryTools } from '../src/latex/directoryTools.js';
 
 const english = baseToolCopy('en');
 const find = (input, copy = english) => searchPublicToolPages(input, copy);
@@ -109,9 +110,50 @@ test('distinguishes password removal from protection and preserves specialised P
   assert.notEqual(first('verify PDF signature'), 'sign-pdf');
 });
 
+test('MCP setup searches link to the same English guide from every public locale and the editor', async () => {
+  for (const { id, base } of webLocales) {
+    const copy = id === base ? baseToolCopy(id) :
+      JSON.parse(await readFile(new URL('../src/app/locales/' + id + '.json', import.meta.url), 'utf8'));
+    for (const [query, section] of [
+      ['MCP', 'connect'], ['Claude', 'claude'], ['ChatGPT', 'chatgpt'], ['Grok', 'grok'],
+      ['Claude Code', 'claude-code'], ['Grok Build', 'grok-build'], ['OpenAI Codex', 'codex'],
+      ['GitHub Copilot', 'vscode'], ['Cursor', 'cursor'], ['Gemini CLI', 'gemini'], ['Mistral', 'mistral'],
+      ['Perplexity', 'perplexity'], ['Windsurf', 'windsurf'], ['Antigravity', 'antigravity'], ['Other MCP clients', 'other'],
+    ]) {
+      const { results, fragment } = searchPublicToolPages(query, copy, undefined, id);
+      const [guide] = results;
+      assert.equal(guide.id, 'latex-mcp', id + ' ' + query);
+      assert.ok(guide.name.includes('LaTeX MCP guide'));
+      assert.equal(guide.name.includes('(English)'), id !== 'en');
+      assert.equal(searchResultHref(guide.id, id) + fragment, './latex-mcp/#' + section);
+      const [item] = directoryTools(query, copy, id);
+      assert.equal(item.href, '../latex-mcp/#' + section);
+      assert.equal(item.displayLabel, guide.name);
+      assert.equal(find('MCP + ' + query, copy).fragment, '#' + section);
+    }
+  }
+});
+
+test('client names and connection queries accept punctuation, casing and local phrasing', () => {
+  for (const [section, queries] of [
+    ['connect', ['LaTeX MCP', 'latexmcp', 'Model Context Protocol', '模型上下文协议', 'Protocole de contexte du modèle',
+      'protocolo de contexto del modelo', 'モデルコンテキストプロトコル', 'بروتوكول سياق النموذج']],
+    ['chatgpt', ['gPt', 'OpenAI', 'Chat GPT', 'le Chat GPT', 'ChatGPTmcp', 'Conectar ChatGPT', 'ربط ChatGPT', '如何连接ChatGPT']],
+    ['claude-code', ['Claude-Code MCP', 'ClaudeCode', 'Claude Codeの接続方法']],
+    ['claude', ['Connecter Claude à FellowEra', 'CLAUDE.AI', '克劳德', 'Anthropic', 'MCPClaude']],
+    ['codex', ['OpenAI Codex CLI', '添加Codex服务器']],
+    ['vscode', ['Copilot Chat', 'vs code', 'Visual Studio Code', 'vScOdE MCP']],
+    ['grok', ['xAI', 'Grokの設定']], ['gemini', ['Gemini', 'GeminiCLI']],
+    ['mistral', ['Le Chat', 'Mistral AI']], ['other', ['Other apps', '其他MCP客户端', 'autres clients MCP']],
+  ]) for (const query of queries) assert.equal(find(query).fragment, '#' + section, query);
+  for (const query of ['mouse cursor', 'cursor in PDF', 'precursor', 'compression', 'other', 'OpenAIr', 'gptx']) {
+    assert.notEqual(first(query), 'latex-mcp', query);
+  }
+});
+
 test('AI review and collaboration search results carry the corresponding workbench view', () => {
   for (const [view, queries] of [
-    ['review', ['Claude', 'MCP', 'AI review', 'ChatGPT', 'LaTeX review', 'AI 审稿']],
+    ['review', ['AI review', 'LaTeX review', 'AI 审稿']],
     ['collaboration', ['collaborate', 'share LaTeX project', 'LaTeX 协作']],
     ['overleaf', ['Import Overleaf ZIP', 'Overleaf']],
   ]) for (const query of queries) {
@@ -145,7 +187,6 @@ test('short task queries open the same workflows as the complete names', () => {
 
 test('PDF workspace links preserve the intended tool across search surfaces and languages', async () => {
   const { pdfEntryAction } = await import('../src/app/pdf-directory.js');
-  const { directoryTools } = await import('../src/latex/directoryTools.js');
   const { pdfToolLabel, findPdfTools } = await import('../src/pdf/tool-catalog.js');
   for (const name of ['print', 'download', 'share', 'save-local-file', 'constructor', 'privacy&extra=1']) {
     assert.equal(pdfEntryAction('#tool=' + name), undefined);

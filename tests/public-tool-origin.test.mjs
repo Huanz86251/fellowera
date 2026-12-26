@@ -3031,14 +3031,43 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
     }
   }
   const guide = files.get('latex-mcp/index.html');
-  assert.ok(guide.includes('<link rel="canonical" href="' + apex + 'latex-mcp/">'));
-  assert.doesNotMatch(guide, /<script\b|\bnoindex\b|strata:(?:info-|mcp-)/iu);
+  const guideUrl = apex + 'latex-mcp/';
+  assert.deepEqual([...files.keys()].filter(name => name.startsWith('latex-mcp')), ['latex-mcp/index.html']);
+  const head = guide.split('</head>')[0];
+  const metadataTags = html => html.match(/<(?:link|meta) [^>]*>|<title>[^<]+<\/title>/gu);
+  assert.deepEqual(metadataTags(account.files.get('latex-mcp/index.html')), metadataTags(head));
+  assert.match(head, /<html lang="en"/u);
+  assert.deepEqual(head.match(/<link rel="canonical"[^>]*>/gu), ['<link rel="canonical" href="' + guideUrl + '">']);
+  // Index and follow are the defaults. There are no language editions of this page.
+  assert.doesNotMatch(head, /<meta [^>]*name="(?:robots|googlebot|bingbot)"|hreflang=|og:locale:alternate/iu);
+  const guideTitle = head.match(/<title>([^<]+)<\/title>/u)[1];
+  const guideSummary = head.match(/<meta name="description" content="([^"]+)">/u)[1];
+  assert.ok(guideTitle.length <= 65 && guideSummary.length >= 120 && guideSummary.length <= 155);
+  for (const term of ['LaTeX', 'MCP', 'Claude', 'ChatGPT', 'Cursor']) {
+    assert.ok(guideTitle.includes(term) && guideSummary.includes(term), term);
+  }
+  assert.ok(head.includes('<meta property="og:url" content="' + guideUrl + '">'));
+  assert.ok(head.includes('<meta property="og:locale" content="en_US">'));
+  for (const [key, value] of [['title', guideTitle], ['description', guideSummary]]) {
+    assert.ok(head.includes(`<meta property="og:${key}" content="${value}">`));
+    assert.ok(head.includes(`<meta name="twitter:${key}" content="${value}">`));
+  }
+  const enhancement = '<script defer src="../media/fellowera-mcp-guide.js"></script>';
+  assert.ok(guide.includes(enhancement));
+  assert.doesNotMatch(guide.replace(enhancement, ''), /<script\b|\bnoindex\b|strata:(?:info-|mcp-)/iu);
+  for (const client of ['claude', 'chatgpt', 'grok', 'claude-code', 'codex', 'vscode', 'cursor', 'gemini',
+    'grok-build', 'mistral', 'perplexity', 'windsurf', 'antigravity', 'other']) {
+    assert.ok(guide.includes('href="#' + client + '"'), client);
+    assert.equal(guide.split(' id="' + client + '"').length, 2, client);
+  }
   assert.ok(files.get('support/index.html').includes('href="../latex-mcp/"'));
   assert.ok(guide.includes('https://api.fellowera.com/mcp'));
   assert.ok(guide.includes('<h2 id="tools">'));
   assert.ok(guide.includes('<code>list_projects</code>'));
   assert.ok(guide.includes('<code>edit_project_files</code>'));
   for (const { id } of webLocales) {
+    const home = files.get(id === 'en' ? 'index.html' : id + '.html');
+    assert.match(home, /<a href="\.\/latex-mcp\/" hrefLang="en" lang="en">/iu, id + ' home MCP guide');
     const editor = id === 'en' ? workbenchHtml : files.get(publicLatexPath(id));
     assert.ok(editor.includes('href="../latex-mcp/" lang="en" hreflang="en"'), id + ' MCP guide');
   }
@@ -3109,7 +3138,8 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
     const newWorkflow = [apex, apex + 'batch-compress-pdf-en.html', apex + 'latex/', apex + 'latex-word-import-en.html', ...converterGuides.filter(path => !path.endsWith('yaml-json-en.html'))].includes(url);
     const revised = url === apex + 'yaml-json-en.html' ||
       /\/(?:latex-citations|json-viewer|json-formatter|json-validator|json-diff|compress-pdf|merge-pdf|pdf-to-word|csv-to-excel)-en\.html$/u.test(url);
-    const updated = url.startsWith(apex + 'learn/latex/') ? '2026-12-21' :
+    const updated = [apex + 'latex-mcp/', apex + 'learn/latex/ai-review/'].includes(url) ? '2026-12-26' :
+      url.startsWith(apex + 'learn/latex/') ? '2026-12-21' :
       newWorkflow ? '2026-12-20' : revised ? '2026-12-19' :
       /\/(?:latex-[\w-]+|excel-viewer|jsonl-viewer)-en\.html$/u.test(url)
       ? '2026-12-17' : '2026-12-16';
@@ -3126,7 +3156,7 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
     assert.equal(crumbs['@type'], 'BreadcrumbList');
     assert.equal(crumbs.itemListElement.at(-1).item, apex + path);
     assert.equal(resource.url, apex + path);
-    assert.equal(resource.dateModified, '2026-12-21');
+    assert.equal(resource.dateModified, path === 'learn/latex/ai-review/' ? '2026-12-26' : '2026-12-21');
     if (path === 'learn/latex/') {
       assert.equal(resource['@type'], 'CollectionPage');
       assert.deepEqual(resource.hasPart.map(item => item.url), learningPaths.slice(1).map(item => apex + item));

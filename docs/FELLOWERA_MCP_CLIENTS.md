@@ -1,27 +1,45 @@
 # Connect an AI client to FellowEra
 
-**Server URL** `https://api.fellowera.com/mcp`
+Save a cloud version of a paper you have permission to share. A draft saved only in the browser will not appear in the project list. For a first test, give the app read access to one project.
 
-Use Streamable HTTP and OAuth. The client discovers FellowEra’s authorization server from the protected resource metadata and can identify itself with its HTTPS Client ID Metadata Document. When FellowEra asks for approval, choose **Selected projects** or **All projects**. All projects includes your current and future cloud projects and projects you join as a member. Select the app again in a fresh conversation to use the same approved connection.
+## Claude
+
+1. Open [Connectors](https://claude.ai/customize/connectors). In **Discover**, search for **FellowEra** in one word and choose the LaTeX connector. You can skip manual server setup.
+2. Choose **Connect to Claude** or **Add**, then **Connect** if prompted. Sign in to FellowEra, choose **Selected projects**, select your paper and choose **Allow access**.
+3. In a new chat, enable FellowEra under **+ → Connectors** or **Plugins**. If you see **Request**, ask your workspace owner to enable the connector.
+
+[Claude setup and manual fallback](https://fellowera.com/latex-mcp/#claude) · [Claude’s connector guide](https://claude.com/docs/connectors/getting-started)
 
 ## ChatGPT on the web
 
-1. Open **Plugins**, select **+**, then **Add custom MCP server**. Workspaces that still show **Apps** may put the creation form in **Settings → Apps**. Custom apps can be subject to workspace permissions.
-2. Enter **FellowEra** for the name and optionally **Work with your approved LaTeX projects** for the description.
-3. Under **Connection**, enter `https://api.fellowera.com/mcp` as the server URL. Use **Streamable HTTP** if the form offers a transport selector.
-4. Under **Authentication**, select **OAuth**, then **CIMD** when asked how to identify the OAuth client. Leave manually supplied client credentials empty. Keep member-specific tool discovery enabled if the workspace offers that setting.
-5. Create and install the plugin. Follow the FellowEra sign-in and approval prompts. In a chat, select **FellowEra** from the plugin picker.
+1. Open [Plugins](https://chatgpt.com/plugins) and choose **+ → Add custom MCP server**. Some workspaces still show **Settings → Apps → Create**. Your workspace may require an administrator to enable custom connections.
+2. Name it **FellowEra**. Under **Connection → Server URL**, enter `https://api.fellowera.com/mcp`. Select **Streamable HTTP** if offered.
+3. Choose **OAuth** and, if prompted, **Client ID Metadata Document (CIMD)**. Leave manual credentials blank.
+4. Read the permissions notice. If you agree, choose **Create as a plugin**, review the tools and install the plugin. Sign in to FellowEra when prompted and approve your project.
+5. In a new chat, type **@** and choose **FellowEra**.
 
-[OpenAI's custom MCP setup](https://developers.openai.com/api/docs/guides/custom-mcp-server) · [OpenAI's authentication reference](https://developers.openai.com/plugins/build/auth)
+[ChatGPT setup and workspace permissions](https://fellowera.com/latex-mcp/#chatgpt) · [OpenAI’s setup guide](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
 
-## Claude on the web
+## Other clients
 
-1. Open **Plugins → Connectors** or **Customize → Connectors**. Search for **FellowEra**. If available, select **Connect** and continue with approval. For manual setup choose **+ Add → Add custom connector**. A managed workspace may require an administrator to add the web connector first from **Organization settings → Connectors**.
-2. Enter **FellowEra** for the name and `https://api.fellowera.com/mcp` for the remote MCP server URL.
-3. Choose **OAuth** if the form asks for the authentication type. For **OAuth client**, choose **Claude’s OAuth client (CIMD)**. Leave manual client credentials and request headers empty.
-4. Add the connector and choose **Connect**. Follow the FellowEra sign-in and approval prompts. Enable **FellowEra** from the connector picker in the chat.
+| App | Where to start |
+| --- | --- |
+| [Grok](https://fellowera.com/latex-mcp/#grok) | Choose **New Connector → Custom** if your account offers it. |
+| [Mistral Vibe Work](https://fellowera.com/latex-mcp/#mistral) | An admin adds a [Custom MCP Connector](https://docs.mistral.ai/vibe/work/web/connectors/mcp-connectors). Use a personal token only if Work offers a private HTTP Bearer field. Dynamic client registration is unavailable. |
+| [Perplexity Computer](https://fellowera.com/latex-mcp/#perplexity) | In personal **Plugins**, [add a remote MCP connector](https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors). Choose **Streamable HTTP** and **API Key**. Enter the token without the `Bearer` prefix. |
+| [Claude Code](https://fellowera.com/latex-mcp/#claude-code) | Use the same Claude account and check `/mcp` before adding another server. |
+| [Codex](https://fellowera.com/latex-mcp/#codex) | Configure a personal token in the local CLI, then check **Settings → MCP servers** in the app. |
+| [VS Code with GitHub Copilot](https://fellowera.com/latex-mcp/#vscode) | Run **MCP: Add Server** and select **HTTP**. |
+| [Cursor](https://fellowera.com/latex-mcp/#cursor) | Add a `url` entry to the user’s `~/.cursor/mcp.json`. |
+| [Gemini CLI](https://fellowera.com/latex-mcp/#gemini) | Add an `httpUrl` entry to `~/.gemini/settings.json`. |
+| [Windsurf Cascade](https://fellowera.com/latex-mcp/#windsurf) | Choose [Open MCP config file](https://docs.devin.ai/windsurf/plugins/cascade/mcp) in Cascade. Set `serverUrl`, use `Bearer ${env:FELLOWERA_MCP_TOKEN}` for the `Authorization` header and refresh. |
+| [Google Antigravity](https://fellowera.com/latex-mcp/#antigravity) | In the [local app](https://antigravity.google/docs/mcp/), open **Plugins → Installed → MCP Servers → Add MCP Server → + Custom**. Keep **OAuth client** on **Automatic** and authenticate. |
+| [Grok Build](https://fellowera.com/latex-mcp/#grok-build) | The Agents Window reads the local Cursor configuration. Check **Customize → MCP** before adding a second entry. |
+| [Other remote MCP clients](https://fellowera.com/latex-mcp/#other) | Use Streamable HTTP with OAuth and CIMD or a securely stored bearer token. |
 
-[Claude's connector setup](https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities)
+## Verify access
+
+Ask the client to “List only the titles of my approved FellowEra projects. Do not open any files or make changes.” If you shared one project, expect just that title. Check the account and scope if you see anything else. **All projects** also includes future cloud projects you create or join.
 
 ## Account settings and personal access tokens
 

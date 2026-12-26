@@ -3,21 +3,326 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Connect Claude, Codex CLI or ChatGPT to FellowEra LaTeX with MCP. Try five prompts on a sample paper, compare revisions and revoke access.">
-  <title>Connect an AI client to FellowEra LaTeX with MCP | FellowEra</title>
+  <meta name="description" content="Set up the FellowEra LaTeX MCP server in Claude, ChatGPT, Cursor and other AI apps. Choose a project, verify read access and review suggested edits.">
+  <title>Connect Claude, ChatGPT or Cursor to LaTeX with MCP | FellowEra</title>
+  <script defer src="../media/fellowera-mcp-guide.js"></script>
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="alternate" type="text/markdown" href="../media/fellowera-mcp-tools.md" title="FellowEra LaTeX MCP tool reference">
   <!-- strata:info-head -->
 </head>
 <body>
   <!-- strata:info-header -->
-  <main id="content" tabindex="-1" aria-labelledby="guide-title">
+  <main class="mcp-layout" id="content" tabindex="-1" aria-labelledby="guide-title">
+    <aside class="index mcp-outline" aria-label="Guide outline">
+      <div id="guide-sections">
+        <nav class="client-picker" aria-labelledby="connect">
+          <h2 id="connect" tabindex="-1">Choose your app</h2>
+          <strong>Chat and research</strong>
+          <ul>
+            <li><a href="#claude">Claude</a></li>
+            <li><a href="#chatgpt">ChatGPT</a></li>
+            <li><a href="#grok">Grok</a></li>
+            <li><a href="#mistral">Mistral</a></li>
+            <li><a href="#perplexity">Perplexity</a></li>
+          </ul>
+          <strong>Editors and terminals</strong>
+          <ul>
+            <li><a href="#claude-code">Claude Code</a></li>
+            <li><a href="#codex">Codex</a></li>
+            <li><a href="#vscode">VS Code · GitHub Copilot</a></li>
+            <li><a href="#cursor">Cursor</a></li>
+            <li><a href="#gemini">Gemini CLI</a></li>
+            <li><a href="#windsurf">Windsurf</a></li>
+            <li><a href="#antigravity">Google Antigravity</a></li>
+            <li><a href="#grok-build">Grok Build</a></li>
+            <li><a href="#other">Other MCP clients</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Setup and examples">
+          <strong>Connection</strong>
+          <ul>
+            <li><a href="#setup">Server URL</a></li>
+            <li><a href="#token">Personal tokens</a></li>
+            <li><a href="#authorize">Project permissions</a></li>
+            <li><a href="#verify-client">Test the connection</a></li>
+          </ul>
+          <strong>Using FellowEra</strong>
+          <ul>
+            <li><a href="#video">Video walkthrough</a></li>
+            <li><a href="#sample">Sample paper</a></li>
+            <li><a href="#prompts">Five prompts</a></li>
+            <li><a href="#review">Review edits</a></li>
+            <li><a href="#limits">Access limits</a></li>
+            <li><a href="#tools">Tool reference</a></li>
+            <li><a href="#disconnect">Revoke access</a></li>
+            <li><a href="#help">Troubleshooting</a></li>
+          </ul>
+        </nav>
+      </div>
+    </aside>
     <article class="mcp-guide">
       <p class="eyebrow">FellowEra LaTeX · MCP guide</p>
-      <h1 id="guide-title">Connect an AI client to your paper</h1>
-      <p class="lead">Use the Model Context Protocol (MCP) to ask about a saved paper, read a shared comment and propose a clearer sentence. You choose which projects to share and whether the client can save changes.</p>
-      <p class="guide-links"><a href="#claude">Claude</a><a href="#codex">Codex CLI</a><a href="#chatgpt">ChatGPT</a><a href="#video">Watch the walkthrough</a></p>
-      <figure id="video">
+      <h1 id="guide-title">Connect your AI assistant to FellowEra LaTeX</h1>
+      <p class="lead">Choose your app to connect it through the Model Context Protocol (MCP). Start with read access to one paper. You can ask where a number came from and check the answer against the saved lines in your project.</p>
+      <aside class="directory-news" aria-label="Claude Directory">
+        <div><strong>FellowEra is in the Claude Directory</strong>
+          <p>Search for <b>FellowEra</b> in Connectors. You can connect without entering a server address.</p></div>
+        <a href="#claude">Set up Claude <span aria-hidden="true">↓</span></a>
+      </aside>
+      <p class="guide-links"><a href="#video">Watch the walkthrough</a><a href="#sample">Try a sample paper</a><a href="#verify-client">Test a connection</a><a href="#help">Get help</a></p>
+      <h2 id="setup">Before you connect</h2>
+      <p>Sign in to FellowEra and <a href="../latex/?view=account&amp;lang=en" rel="nofollow">open a cloud project</a> you can share. Save a cloud version first. A paper that exists only in your browser will be missing from the project list.</p>
+      <p id="server">For manual setup, use this <strong>Streamable HTTP</strong> server URL. Everyone uses the same address and signs in separately.</p>
+      <p class="endpoint"><code dir="ltr">https://api.fellowera.com/mcp</code></p>
+      <section class="client" id="claude" aria-labelledby="claude-title" tabindex="-1">
+        <h3 id="claude-title">Claude <small>Directory</small></h3>
+        <ol>
+          <li>Open <a href="https://claude.ai/customize/connectors" rel="noreferrer">Claude Connectors</a>. If you see <strong>Discover</strong>, open it. Some layouts put Connectors under <strong>Plugins</strong> or <strong>Customize</strong>.</li>
+          <li>Search for <strong>FellowEra</strong> in one word. Choose the LaTeX connector. Check that the server is <code>api.fellowera.com</code> if Claude shows the address.</li>
+          <li>Select <strong>Connect to Claude</strong> or <strong>Add</strong>, then <strong>Connect</strong> if prompted. Sign in to FellowEra, choose <strong>Selected projects</strong>, select one saved paper and choose <strong>Allow access</strong>. If you have no cloud projects yet, <a href="#sample">save a sample paper</a> first.</li>
+          <li>In a new chat, open <strong>+ → Connectors</strong> or <strong>Plugins</strong>. Enable FellowEra, then <a href="#verify-client">ask for the project list</a>.</li>
+        </ol>
+        <details>
+          <summary>What if I see Request or cannot find FellowEra?</summary>
+          <p>On Team or Enterprise, choose <strong>Request</strong> if offered. An owner can open <strong>Organization settings → Connectors → Browse connectors</strong> and add FellowEra to the team. Then connect your own account.</p>
+          <p>If your workspace allows custom connectors, choose <strong>Add → Add custom connector</strong>, name it <strong>FellowEra</strong> and paste <a href="#server">the server URL</a>. If asked, select <strong>OAuth → Claude’s OAuth client (CIMD)</strong>. Leave the client ID, secret and extra headers empty. Choose <strong>Add</strong>, then <strong>Connect</strong>.</p>
+        </details>
+        <p class="client-links"><a href="https://claude.com/docs/connectors/getting-started" rel="noreferrer">Claude’s connector guide</a><a href="#connect">Choose another app ↑</a></p>
+      </section>
+
+      <section class="client" id="chatgpt" aria-labelledby="chatgpt-title" tabindex="-1">
+        <h3 id="chatgpt-title">ChatGPT <small>Private plugin on the web</small></h3>
+        <ol>
+          <li>Open <a href="https://chatgpt.com/plugins" rel="noreferrer">Plugins in ChatGPT</a> in a browser. Choose <strong>+ → Add custom MCP server</strong>. You can skip the public directory search.</li>
+          <li>Name it <strong>FellowEra</strong>. Paste <code>https://api.fellowera.com/mcp</code> into <strong>Connection → Server URL</strong>. Choose <strong>Streamable HTTP</strong> if shown, then <strong>OAuth</strong>. If asked for the client type, use <strong>Client ID Metadata Document (CIMD)</strong>. Leave manual credentials blank.</li>
+          <li>Read the permissions notice. If you agree, select <strong>I understand and want to continue</strong> and <strong>Create as a plugin</strong>. Review the tools and install the plugin in your personal space or authorised workspace.</li>
+          <li>When prompted, sign in to FellowEra, select one project and <a href="#authorize">approve access</a>. Back in ChatGPT, start a new chat, type <strong>@</strong>, select <strong>FellowEra</strong> and <a href="#verify-client">check the connection</a>.</li>
+        </ol>
+        <details>
+          <summary>I only see Apps, or I cannot create a plugin</summary>
+          <p>If your workspace shows <strong>Settings → Apps → Create</strong>, enter the same address and OAuth settings. Choose <strong>Scan Tools</strong>, approve access, review the tools and select <strong>Create</strong>. The current web flow does not require a Developer Mode switch.</p>
+          <p>Check that you are in the right workspace. Business creation requires an admin or owner. Enterprise and Edu admins can grant the permission to create plugins with MCPs. Availability also depends on your account and workspace policy.</p>
+        </details>
+        <p class="client-links"><a href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt" rel="noreferrer">OpenAI’s setup guide</a><a href="#connect">Choose another app ↑</a></p>
+      </section>
+
+      <section class="client" id="grok" aria-labelledby="grok-title" tabindex="-1">
+        <h3 id="grok-title">Grok <small>Custom connector on the web</small></h3>
+        <ol>
+          <li>Open <a href="https://grok.com/connectors" rel="noreferrer">Grok Connectors</a> and choose <strong>New Connector → Custom</strong> if available.</li>
+          <li>Enter <code>https://api.fellowera.com/mcp</code>. Choose OAuth if offered. Complete the <a href="#authorize">FellowEra sign-in</a> if the browser opens it.</li>
+          <li>After Grok discovers the tools, start a conversation with the connector enabled and <a href="#verify-client">check which projects appear</a>.</li>
+        </ol>
+        <p class="note">Only seeing a catalogue? Custom setup may be unavailable for your account. On Business or Enterprise, a team admin can open <strong>Grok Business → Connectors → + Add Connector → Other</strong> in the cloud console. Members then connect individually. If sign-in stops at client registration, see <a href="#help">OAuth compatibility</a>.</p>
+        <p class="client-links"><a href="https://docs.grok.com/grok/connectors#custom-mcp-connectors" rel="noreferrer">Grok’s connector guide</a><a href="https://docs.grok.com/grok/connector-management" rel="noreferrer">Team setup</a><a href="#connect">Choose another app ↑</a></p>
+      </section>
+
+      <section class="client" id="mistral" aria-labelledby="mistral-title" tabindex="-1">
+        <h3 id="mistral-title">Mistral <small>Vibe Work</small></h3>
+        <ol>
+          <li>In <a href="https://chat.mistral.ai/work" rel="noreferrer">Vibe Work</a>, open <strong>Connectors → + Add Connector → Custom MCP Connector</strong>. Only an administrator can add it. On Free, Pro and Max, the account owner has this role by default.</li>
+          <li>Name it <strong>FellowEra</strong>, enter <code>https://api.fellowera.com/mcp</code> as the server URL and choose <strong>Connect</strong>. Work detects the authentication method.</li>
+          <li>If Work offers <strong>HTTP Bearer Token</strong> for your own account, enter a <a href="#token">read-only personal token</a> in that protected field. Keep personal tokens out of shared connector settings.</li>
+          <li>In a new task, choose <strong>+ → Tools</strong>, enable FellowEra and <a href="#verify-client">check your project list</a>.</li>
+        </ol>
+        <p class="note">If Work requires dynamic client registration, stop setup. FellowEra does not offer that OAuth method. <a href="#help">Check sign-in compatibility</a> before trying another client.</p>
+        <p class="client-links"><a href="https://docs.mistral.ai/vibe/work/web/connectors/mcp-connectors" rel="noreferrer">Mistral’s MCP guide</a><a href="#connect">Choose another app ↑</a></p>
+      </section>
+
+      <section class="client" id="perplexity" aria-labelledby="perplexity-title" tabindex="-1">
+        <h3 id="perplexity-title">Perplexity <small>Computer</small></h3>
+        <ol>
+          <li>Open <a href="https://www.perplexity.ai/computer/plugins" rel="noreferrer">Plugins in Perplexity</a> for your own account. Choose <strong>Add custom → Add MCP connector → Remote</strong>. Your administrator may need to enable <strong>Allow members to add custom connectors</strong>.</li>
+          <li>Enter <strong>FellowEra</strong> as the name and <code>https://api.fellowera.com/mcp</code> as the MCP server URL.</li>
+          <li>Under <strong>Advanced</strong>, choose <strong>Streamable HTTP</strong> for transport and <strong>API Key</strong> for authentication. Paste a <a href="#token">personal token for one project</a> into the API key field. Enter only the token. Perplexity adds the <code>Bearer</code> prefix.</li>
+          <li>Review the warning. If you agree, check the box and choose <strong>Add as plugin</strong>. Select <strong>Connect</strong> if prompted. In Computer, type <code>/</code>, select <strong>FellowEra</strong> under <strong>Plugins</strong> and <a href="#verify-client">verify access</a>.</li>
+        </ol>
+        <details>
+          <summary>Use the Perplexity CLI instead</summary>
+          <p>In the signed-in CLI, run this command once for your personal account. Paste the token only at the hidden prompt.</p>
+          <pre><code>perplexity computer connectors create FellowEra --url https://api.fellowera.com/mcp --transport streamable-http --auth api-key</code></pre>
+          <p>In Computer, name FellowEra in your request and <a href="#verify-client">check the project list</a>.</p>
+        </details>
+        <p class="client-links"><a href="https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors" rel="noreferrer">Perplexity’s remote connector guide</a><a href="#connect">Choose another app ↑</a></p>
+      </section>
+
+      <section class="client" id="claude-code" aria-labelledby="claude-code-title" tabindex="-1">
+        <h3 id="claude-code-title">Claude Code <small>Use your Claude connection</small></h3>
+        <ol>
+          <li><a href="#claude">Connect FellowEra in Claude</a> and finish sign-in there.</li>
+          <li>Start Claude Code with the same Claude account. Run <code>/mcp</code> and look for FellowEra in the claude.ai section. Expand <strong>Show unused connectors</strong> if necessary.</li>
+          <li>If it is connected, <a href="#verify-client">run the read-only check</a>. If the entry is missing, check the account and whether your organisation allows claude.ai connectors before adding a duplicate server.</li>
+        </ol>
+        <p class="client-links"><a href="https://code.claude.com/docs/en/mcp#use-mcp-servers-from-claude-ai" rel="noreferrer">Claude Code’s MCP guide</a><a href="#connect">Choose another app ↑</a></p>
+      </section>
+
+      <section class="client" id="codex" aria-labelledby="codex-title" tabindex="-1">
+        <h3 id="codex-title">Codex <small>Desktop or command line</small></h3>
+        <p><strong>CLI with a personal token.</strong> First <a href="#token">issue a project token</a> and make it available to your terminal as <code>FELLOWERA_MCP_TOKEN</code>. Use this method on its own. If the same server is configured already, edit the existing entry instead of adding it twice.</p>
+        <pre><code>codex mcp add fellowera --url https://api.fellowera.com/mcp --bearer-token-env-var FELLOWERA_MCP_TOKEN
+codex mcp list</code></pre>
+        <p><strong>Desktop.</strong> Local Codex uses the same server settings. Restart the app with the environment variable available and check <strong>Settings → MCP servers</strong>. If you added FellowEra there with browser sign-in and the local callback failed, replace that entry with the CLI configuration above.</p>
+        <p>Start a fresh Codex session. Run <code>/mcp</code>, check that <code>fellowera</code> appears and <a href="#verify-client">test project access</a>. Local Codex settings do not install a ChatGPT web plugin.</p>
+        <p class="client-links"><a href="https://learn.chatgpt.com/docs/extend/mcp#connect-an-existing-mcp-server" rel="noreferrer">Codex MCP settings</a><a href="#connect">Choose another app ↑</a></p>
+      </section>
+
+      <section class="client" id="vscode" aria-labelledby="vscode-title" tabindex="-1">
+        <h3 id="vscode-title">VS Code <small>GitHub Copilot</small></h3>
+        <ol>
+          <li>In Chat, select <strong>Copilot</strong> as the session target. Open the Command Palette with <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> or <kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> on macOS. Run <strong>MCP: Add Server</strong>.</li>
+          <li>Select <strong>HTTP</strong>, paste <code>https://api.fellowera.com/mcp</code> and name the server <code>fellowera</code>. Select <strong>Global</strong>, then <strong>Copilot Global</strong> if asked.</li>
+          <li>Run <strong>MCP: List Servers</strong>. Select <code>fellowera</code>, choose <strong>Start</strong> if offered and review the trust prompt. Choose <strong>Authenticate</strong> if needed and <a href="#authorize">approve the project</a> in your browser.</li>
+          <li>Open Copilot Chat, enable the FellowEra tools in the tool picker and <a href="#verify-client">test access</a>. If a policy blocks MCP servers, contact your workspace administrator.</li>
+        </ol>
+        <details>
+          <summary>What if the browser cannot return to VS Code?</summary>
+          <p>For <strong>Copilot Global</strong>, create a <a href="#token">personal token</a> and start VS Code with <code>FELLOWERA_MCP_TOKEN</code> in its environment. In your personal <code>~/.copilot/mcp-config.json</code>, add this property inside the existing <code>fellowera</code> server object, separating properties with a comma.</p>
+          <pre><code>"headers": { "Authorization": "Bearer ${FELLOWERA_MCP_TOKEN}" }</code></pre>
+          <p>Restart the server and check the tool picker again. See the <a href="https://code.visualstudio.com/docs/agents/reference/mcp-configuration#_authentication-and-secrets" rel="noreferrer">VS Code configuration reference</a> for other scopes.</p>
+        </details>
+        <p class="client-links"><a href="https://code.visualstudio.com/docs/agent-customization/mcp-servers" rel="noreferrer">VS Code’s MCP guide</a><a href="#connect">Choose another app ↑</a></p>
+      </section>
+
+      <section class="client" id="cursor" aria-labelledby="cursor-title" tabindex="-1">
+        <h3 id="cursor-title">Cursor <small>Desktop editor</small></h3>
+        <ol>
+          <li>Set up a <a href="#token">FellowEra personal token</a>. Launch the editor with <code>FELLOWERA_MCP_TOKEN</code> available to its process.</li>
+          <li>Open your user file <code>~/.cursor/mcp.json</code>. For a new file use the example below. If it already contains servers, merge just the <code>fellowera</code> entry into <code>mcpServers</code>.</li>
+        </ol>
+        <pre><code>{
+  "mcpServers": {
+    "fellowera": {
+      "url": "https://api.fellowera.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:FELLOWERA_MCP_TOKEN}"
+      }
+    }
+  }
+}</code></pre>
+        <p>Keep the placeholder exactly as shown. Restart the editor, enable <code>fellowera</code> in MCP settings and <a href="#verify-client">check the project list</a> in Agent chat. Hosted agents do not read this local file.</p>
+        <p class="client-links"><a href="https://cursor.com/docs/context/mcp" rel="noreferrer">Cursor MCP configuration</a><a href="#connect">Choose another app ↑</a></p>
+      </section>
+
+      <section class="client" id="gemini" aria-labelledby="gemini-title" tabindex="-1">
+        <h3 id="gemini-title">Gemini CLI <small>Existing CLI installs</small></h3>
+        <ol>
+          <li>Make a <a href="#token">project token</a> available to Gemini CLI as <code>FELLOWERA_MCP_TOKEN</code>. Open <code>~/.gemini/settings.json</code>.</li>
+          <li>Use <code>httpUrl</code> for Streamable HTTP. Merge the entry into any existing <code>mcpServers</code> object.</li>
+        </ol>
+        <pre><code>{
+  "mcpServers": {
+    "fellowera": {
+      "httpUrl": "https://api.fellowera.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${FELLOWERA_MCP_TOKEN}"
+      }
+    }
+  }
+}</code></pre>
+        <p>Restart Gemini CLI and run <code>/mcp</code>. Check that <code>fellowera</code> is connected, then <a href="#verify-client">ask for the project list</a>.</p>
+        <p class="client-links"><a href="https://geminicli.com/docs/tools/mcp-server/" rel="noreferrer">Gemini CLI’s MCP guide</a><a href="#connect">Choose another app ↑</a></p>
+      </section>
+
+      <section class="client" id="windsurf" aria-labelledby="windsurf-title" tabindex="-1">
+        <h3 id="windsurf-title">Windsurf <small>Cascade</small></h3>
+        <ol>
+          <li>Create a <a href="#token">personal token</a> and start your editor with <code>FELLOWERA_MCP_TOKEN</code> available in its environment.</li>
+          <li>In Cascade’s MCP menu, choose <strong>Open MCP config file</strong>. Use the personal <code>mcp_config.json</code> it opens. The location varies by installation.</li>
+          <li>For an empty file, use the example below. If you already have servers, add only the <code>fellowera</code> entry inside <code>mcpServers</code>. Keep the environment variable placeholder as shown.</li>
+        </ol>
+        <pre><code>{
+  "mcpServers": {
+    "fellowera": {
+      "serverUrl": "https://api.fellowera.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:FELLOWERA_MCP_TOKEN}"
+      }
+    }
+  }
+}</code></pre>
+        <p>Save the file, refresh the MCP list in Cascade and <a href="#verify-client">test project access</a>. If your team restricts servers, ask your administrator to allow FellowEra.</p>
+        <p class="client-links"><a href="https://docs.devin.ai/windsurf/plugins/cascade/mcp" rel="noreferrer">Windsurf’s Cascade MCP guide</a><a href="#connect">Choose another app ↑</a></p>
+      </section>
+
+      <section class="client" id="antigravity" aria-labelledby="antigravity-title" tabindex="-1">
+        <h3 id="antigravity-title">Google Antigravity <small>Local app</small></h3>
+        <ol>
+          <li>In the Antigravity app, open <strong>Plugins → Installed → MCP Servers</strong>. If the section is hidden, set <strong>Settings → General → Interface Layout</strong> to <strong>Software Engineering</strong>.</li>
+          <li>Choose <strong>Add MCP Server (+) → + Custom</strong>. Paste <code>https://api.fellowera.com/mcp</code> into <strong>Server URL</strong> and choose <strong>Continue</strong>.</li>
+          <li>Name it <strong>FellowEra</strong>. Leave <strong>OAuth client</strong> on <strong>Automatic</strong>, leave extra headers empty and select <strong>Add</strong>.</li>
+          <li>Choose <strong>Authenticate</strong> next to FellowEra. In your browser, <a href="#authorize">approve one project</a>. Return to a local conversation and <a href="#verify-client">check the project list</a>.</li>
+        </ol>
+        <p class="note">Automatic sign-in uses a client ID metadata document (CIMD) in the local app. Antigravity Remote Agents do not support this method.</p>
+        <p class="client-links"><a href="https://antigravity.google/docs/mcp/" rel="noreferrer">Google’s MCP guide</a><a href="https://antigravity.google/docs/build-mcp-servers/#client-id-metadata-document-cimd" rel="noreferrer">OAuth support</a><a href="#connect">Choose another app ↑</a></p>
+      </section>
+
+      <section class="client" id="grok-build" aria-labelledby="grok-build-title" tabindex="-1">
+        <h3 id="grok-build-title">Grok Build <small>Agents Window</small></h3>
+        <ol>
+          <li>Open <strong>Customize → MCP</strong> in the desktop editor. If FellowEra is already listed, check its tools before adding another entry.</li>
+          <li>The Agents Window reads <code>~/.cursor/mcp.json</code>. Follow the <a href="#cursor">Cursor configuration</a> above to add the server and supply your personal token through the environment. Both clients can read the same file.</li>
+          <li>Restart Grok Build with the variable available, enable FellowEra and <a href="#verify-client">test access</a> in a new agent session.</li>
+        </ol>
+        <p class="note">Hosted agents cannot read this local file. For a conversation on grok.com, use the <a href="#grok">Grok web connector</a>.</p>
+        <p class="client-links"><a href="https://docs.grok.com/build/agents-window/mcp#config-interpolation" rel="noreferrer">Grok Build MCP configuration</a><a href="#connect">Choose another app ↑</a></p>
+      </section>
+
+      <section class="client" id="other" aria-labelledby="other-title" tabindex="-1">
+        <h3 id="other-title">Other MCP clients <small>Remote server</small></h3>
+        <p>Add a remote server named <strong>FellowEra</strong> with <strong>Streamable HTTP</strong> and <code>https://api.fellowera.com/mcp</code>. For browser sign-in, choose <strong>OAuth</strong> with <strong>Client ID Metadata Document (CIMD)</strong> if available. Leave client secrets and extra headers blank. If your app only accepts a bearer token, use its protected credential field and <a href="#token">issue a token</a>.</p>
+        <p>Refresh the app’s tool list, then <a href="#verify-client">verify access</a>. A client that only runs local commands needs a different connection method.</p>
+        <p class="client-links"><a href="#connect">Choose another app ↑</a></p>
+      </section>
+
+      <h2 id="token">Create a personal token</h2>
+      <p>Only follow these steps for an app configured to send a bearer token. A connection that already uses browser sign-in needs no token from you.</p>
+      <ol>
+        <li>In FellowEra, open <strong>Account → Settings → AI connections → Advanced connection settings → Personal access tokens</strong>.</li>
+        <li>Name the token after the app. Choose one project, the shortest useful expiry and <strong>Read saved LaTeX and BibTeX files</strong>. Leave editing off for your first test.</li>
+        <li>Choose <strong>Create access token</strong>. Copy it once to a secret manager. Keep the token out of chat, shell history and repository files.</li>
+        <li><a href="#connect">Return to your app’s instructions</a>. For a private API key or HTTP Bearer field, enter the token there. For configuration examples, have the manager provide <code>FELLOWERA_MCP_TOKEN</code> to the app when it starts. Keep the placeholder in the file.</li>
+        <li>When you stop using the connection, choose <strong>Revoke token</strong> in FellowEra and remove the client entry.</li>
+      </ol>
+      <details>
+        <summary>How do I use a token for one terminal session?</summary>
+        <p>In a dedicated Bash terminal, run this command. Paste your token only at the hidden prompt and press Enter.</p>
+        <pre><code>read -rs -p "FellowEra token: " FELLOWERA_MCP_TOKEN &amp;&amp; export FELLOWERA_MCP_TOKEN</code></pre>
+        <p>Start your client from that terminal. The variable is available to any program started there. After closing the client, run <code>unset FELLOWERA_MCP_TOKEN</code> or close the terminal. You can still revoke the token in FellowEra.</p>
+      </details>
+      <h2 id="authorize">Choose what to share</h2>
+      <p>If you use a personal token, skip to <a href="#verify-client">the connection check</a>. For OAuth, choose a project you are allowed to share or <a href="#sample">make the sample paper</a> before connecting.</p>
+      <ol>
+        <li>Start the connection and sign in on FellowEra. Verify the requesting app and your account. Never paste a password, sign-in code or token into chat.</li>
+        <li>Choose <strong>Selected projects</strong> and check one project. If you made the sample, select only <strong>Orchard Study</strong>. <strong>All projects</strong> can include shared projects and those you join later.</li>
+        <li>The standard project connection reads saved LaTeX and BibTeX files and review tasks. For prompts 1 and 2, clear optional permissions. Keep unsaved draft access off under advanced permissions.</li>
+        <li>For prompt 3, allow reading project comments and replies. For prompt 4, allow review proposals. Leave <strong>Edit files and save cloud versions</strong> off unless you want the direct save in prompt 5.</li>
+        <li>Choose <strong>Allow access</strong> and return to your client. To add permissions later, reconnect and review the selection again.</li>
+      </ol>
+      <h2 id="verify-client">Test the connection</h2>
+      <p>Open a fresh chat with FellowEra enabled. This first check only needs the project list.</p>
+      <p class="endpoint">Use FellowEra to list the titles of the projects I shared with you. Do not open any files or make changes.</p>
+      <p><strong>Expected result.</strong> Expect only the title you selected, such as <strong>Orchard Study</strong>. If the list is empty, check that you <a href="#sample">saved a cloud version</a> and approved it. If another project appears, stop and check the account and project selection in <strong>Settings → AI connections</strong>.</p>
+      <details>
+        <summary>Why does my approval still say “Waiting for the app to verify”?</summary>
+        <p>For an OAuth connection, ask the client to run <code>get_connection_info</code> and show only the approval reference. In <strong>AI connections → Advanced connection settings</strong>, match that reference to the approval, then choose <strong>Test connection</strong>. Look for <strong>Connection verified</strong> and the time of the check.</p>
+      </details>
+      <p class="guide-links"><a href="#prompts">Try the five sample prompts</a><a href="#disconnect">Revoke access</a><a href="#help">Troubleshoot</a></p>
+      <p class="note">Only share material you have permission to disclose. Check how your client handles the text it receives. See the <a href="../privacy/" hreflang="en">FellowEra Privacy Policy</a>.</p>
+
+      <details>
+        <summary>Which permissions should I keep?</summary>
+        <dl>
+          <dt>Questions about the paper</dt>
+          <dd>Keep the standard read access. Ask for a file and line number so you can verify the answer. Reading saved files does not require sharing your draft or version history.</dd>
+          <dt>Discussion or suggestions</dt>
+          <dd>Sharing comments lets the client read eligible conversations beyond linked tasks. Posting comments and replies requires separate permissions. Review proposals let you compare suggested changes before accepting any of them.</dd>
+          <dt>Additional access</dt>
+          <dd>History, synchronised drafts and shared evidence can reveal more than the current manuscript. Enable each only when needed. Creating a cloud project requires All projects. This exercise needs no project creation permission.</dd>
+        </dl>
+      </details>
+
+      <h2 id="video">Watch the walkthrough</h2>
+      <figure>
         <video controls playsinline preload="none" width="1280" height="720" poster="../media/fellowera-latex-mcp.webp" aria-describedby="video-description" aria-label="FellowEra LaTeX MCP walkthrough">
           <source src="../media/fellowera-latex-mcp.mp4" type="video/mp4">
           <track kind="captions" src="../media/fellowera-latex-mcp.en.vtt" srclang="en" label="English">
@@ -29,7 +334,7 @@
       <nav aria-label="Walkthrough steps" class="steps">
         <ol>
           <li><a href="#sample"><span>1. Editor</span>Save a paper</a></li>
-          <li><a href="#connect"><span>2. FellowEra</span>Grant access</a></li>
+          <li><a href="#connect"><span>2. FellowEra</span>Connect an app</a></li>
           <li><a href="#prompts"><span>3. AI client</span>Ask a question</a></li>
           <li><a href="#review"><span>4. Editor</span>Review changes</a></li>
         </ol>
@@ -52,40 +357,6 @@ The change was large.
 \end{document}</code></pre>
       </details>
       <p>For the comment example, select the sentence under Methods. Open <strong>Review → Review comments → Cloud review</strong>. Under <strong>New cloud comment</strong>, enter “How many trees were in each group?” Choose <strong>Allow AI</strong>, then <strong>Add cloud comment</strong>. Leave the discussion open. You can add a second, fictional comment marked <strong>People only</strong> to test privacy. Comments are separate from the ZIP.</p>
-
-      <h2 id="connect">Connect your AI client</h2>
-      <p>In an AI client that supports remote MCP servers, add a server named <strong>FellowEra LaTeX</strong>. Choose <strong>Streamable HTTP</strong> and <strong>OAuth</strong> if prompted. Paste this server address into the client’s connection settings.</p>
-      <p class="endpoint"><code dir="ltr">https://api.fellowera.com/mcp</code></p>
-      <h3 id="claude">Claude</h3>
-      <p>Open <strong>Plugins → Connectors</strong> or <strong>Customize → Connectors</strong> and search for <strong>FellowEra</strong>. If it appears, choose <strong>Connect</strong>. Otherwise, choose <strong>Add → Add custom connector</strong> and enter the address above. If prompted, choose Claude’s OAuth client (CIMD). Leave client credentials and extra headers empty. A managed workspace may require an administrator to add the connector.</p>
-      <h3 id="codex">Codex CLI</h3>
-      <p>For a personal connection, open <strong>Account → Settings → AI connections → Advanced connection settings</strong> in FellowEra. Issue a personal access token for just the sample project with read access. Set <code>FELLOWERA_MCP_TOKEN</code> in your local environment using your secret manager. Run this command in a terminal that has access to the variable.</p>
-      <pre><code>codex mcp add fellowera --url https://api.fellowera.com/mcp --bearer-token-env-var FELLOWERA_MCP_TOKEN</code></pre>
-      <p>Run <code>codex mcp list</code> to check the entry, then start a new Codex session. With a token, the project permissions come from the token settings. Skip the OAuth screen below and <a href="#verify-client">verify access</a>. Revoke the token from the same settings when finished.</p>
-      <h3 id="chatgpt">ChatGPT</h3>
-      <p>If your workspace supports custom MCP apps, open <strong>Plugins → Add custom MCP server</strong> or <strong>Settings → Apps</strong> and find the creation form. Enter the address above and choose <strong>OAuth</strong>. If asked, choose <strong>CIMD</strong>. Select the installed app in your chat. If there is no creation option, check workspace permissions with an administrator.</p>
-      <h3>Choose what to share on the OAuth screen</h3>
-      <ol>
-        <li>Start the connection and sign in on FellowEra. Verify the requesting app and your account. Never paste a password, sign-in code or token into chat.</li>
-        <li>Choose <strong>Selected projects</strong> and check only <strong>Orchard Study</strong>. <strong>All projects</strong> can include shared projects and those you join later.</li>
-        <li>The standard connection reads saved LaTeX and BibTeX files and review tasks. For prompts 1 and 2, clear optional permissions. Keep unsaved draft access off under advanced permissions.</li>
-        <li>For prompt 3, allow reading project comments and replies. For prompt 4, allow review proposals. Leave <strong>Edit files and save cloud versions</strong> off unless you want the direct save in prompt 5.</li>
-        <li>Choose <strong>Allow access</strong> and return to your client. To add permissions later, reconnect and review the selection again.</li>
-      </ol>
-      <p id="verify-client"><strong>Check the connection.</strong> Ask “Which FellowEra projects can you see? List their titles without opening any files.” For the sample, you should see only Orchard Study. If the list is different, check the signed-in account and the projects you approved before continuing.</p>
-      <p class="note">Only share material you have permission to disclose. Check how your client handles the text it receives. See the <a href="../privacy/" hreflang="en">FellowEra Privacy Policy</a>.</p>
-
-      <details>
-        <summary>Which permissions should I keep?</summary>
-        <dl>
-          <dt>Questions about the paper</dt>
-          <dd>Keep the standard read access. Ask for a file and line number so you can verify the answer. Reading saved files does not require sharing your draft or version history.</dd>
-          <dt>Discussion or suggestions</dt>
-          <dd>Sharing comments lets the client read eligible conversations beyond linked tasks. Posting comments and replies requires separate permissions. Review proposals let you compare suggested changes before accepting any of them.</dd>
-          <dt>Additional access</dt>
-          <dd>History, synchronised drafts and shared evidence can reveal more than the current manuscript. Enable each only when needed. Creating a cloud project requires All projects. This exercise needs no project creation permission.</dd>
-        </dl>
-      </details>
 
       <h2 id="prompts">Try five prompts</h2>
       <p>Send one prompt at a time in your client. Check any proposed tool action before approving it. Compare the results with your project in the browser.</p>
@@ -150,6 +421,10 @@ The change was large.
 
       <h2 id="help">Troubleshooting</h2>
       <dl>
+        <dt>OAuth compatibility or client registration error?</dt>
+        <dd>FellowEra supports OAuth with a client ID metadata document (CIMD). It does not advertise automatic client registration (DCR). If your app requires DCR, try a <a href="#token">personal token</a> only if the app supports a secure bearer field. Otherwise use a compatible client. A token never goes in the URL or the client secret field.</dd>
+        <dt>The server URL asks me to sign in or returns 401.</dt>
+        <dd>A direct browser visit has no access token. Start from <a href="#connect">your app’s connection screen</a>. For a token-based client, check that the app can read the variable and the token has not expired.</dd>
         <dt>Connection incomplete?</dt>
         <dd>Check the server address and OAuth support. If the return to your client stalls, restart the connection from the client.</dd>
         <dt>Paper or latest changes missing?</dt>
@@ -159,7 +434,6 @@ The change was large.
       </dl>
       <p>For more help, <a href="../support/#contact" hreflang="en">contact support</a> with the client name and error code. Leave out private files and sign-in details.</p>
     </article>
-    <!-- strata:info-index -->
   </main>
   <!-- strata:info-footer -->
 </body>

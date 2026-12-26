@@ -2789,6 +2789,11 @@ test('opens the same AI connections panel before choosing a project', async ({ p
   await button(settings, 'AI connections').click();
   const connections = page.getByRole('dialog', { name: 'AI connections', exact: true });
   await expect(connections.getByText('No approved AI connections yet.')).toBeVisible();
+  for (const client of ['Claude', 'ChatGPT']) {
+    const setup = connections.getByRole('link', { name: client, exact: true });
+    await expect(setup).toHaveAttribute('href', '/latex-mcp/#' + client.toLowerCase());
+    await expect(setup).toHaveAttribute('target', '_blank');
+  }
   expect(panelRequests).toEqual([accountBase + '/ai-connections']);
   await button(connections, 'Back to settings').click();
   await expect(button(settings, 'AI connections')).toBeFocused();
@@ -17974,8 +17979,10 @@ test('sets up an AI connection and verifies the exact app from signed settings',
     await showSignedAccount(settings + '?locale=en');
     await expect(page.getByRole('heading', { name: 'AI connections', level: 1 })).toBeVisible();
     await expect(page.locator('.connection-setup')).toHaveAttribute('open', '');
-    await expect(page.getByRole('link', { name: 'ChatGPT · Setup instructions' })).toHaveAttribute('href', /help\.openai\.com/u);
-    await expect(page.getByRole('link', { name: 'Claude · Setup instructions' })).toHaveAttribute('href', /support\.claude\.com/u);
+    for (const [label, anchor] of [['Claude', 'claude'], ['ChatGPT', 'chatgpt'], ['Other clients', 'connect']]) {
+      await expect(page.getByRole('link', { name: label + ' · Setup instructions (English)', exact: true }))
+        .toHaveAttribute('href', 'https://connection-workbench.example.test/latex-mcp/#' + anchor);
+    }
     await button(page, 'Copy server address').press('Enter');
     await expect(page.getByRole('status')).toHaveText('Server address copied.');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(resource);

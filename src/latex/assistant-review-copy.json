@@ -3,180 +3,180 @@
     "review": "AI review with Claude or ChatGPT (MCP)",
     "guide": "MCP setup guide",
     "cloud": "Start with a saved cloud project. Local drafts stay on this device.",
-    "connect": "Add this server in Claude or ChatGPT, sign in to FellowEra and choose which projects and permissions to allow."
+    "connect": "In Claude, search for FellowEra under Connectors. In ChatGPT, add the server below as a custom MCP server. Sign in to FellowEra and choose which projects to share."
   },
   "zh": {
     "review": "用 Claude 或 ChatGPT 进行 AI 审阅 (MCP)",
     "guide": "MCP 设置指南",
     "cloud": "请使用已保存的云端项目。本机草稿会留在此设备上。",
-    "connect": "在 Claude 或 ChatGPT 中添加此服务器，登录 FellowEra，然后选择要授权的项目和权限。"
+    "connect": "在 Claude 的 Connectors 中搜索 FellowEra。在 ChatGPT 中，将下方地址添加为自定义 MCP 服务器。登录 FellowEra，然后选择要共享的项目。"
   },
   "zh-hant": {
     "review": "使用 Claude 或 ChatGPT 進行 AI 審閱 (MCP)",
     "guide": "MCP 設定指南",
     "cloud": "請使用已儲存的雲端專案。本機草稿會留在此裝置。",
-    "connect": "在 Claude 或 ChatGPT 中新增此伺服器，登入 FellowEra，然後選擇要授權的專案與權限。"
+    "connect": "在 Claude 的「Connectors」中搜尋 FellowEra。在 ChatGPT 中，使用下方網址新增自訂 MCP 伺服器。登入 FellowEra，然後選擇要分享的專案。"
   },
   "ar": {
     "review": "مراجعة بالذكاء الاصطناعي مع Claude أو ChatGPT (MCP)",
     "guide": "دليل إعداد MCP",
     "cloud": "استخدم مشروعًا محفوظًا في السحابة. تبقى المسودات المحلية على هذا الجهاز.",
-    "connect": "أضف هذا الخادم في Claude أو ChatGPT، ثم سجّل الدخول إلى FellowEra واختر المشاريع والأذونات التي تريد منحها."
+    "connect": "في ⁦Claude⁩، ابحث عن ⁦FellowEra⁩ في قسم «⁦Connectors⁩». في ⁦ChatGPT⁩، أضف خادم ⁦MCP⁩ مخصصًا باستخدام العنوان أدناه. سجّل الدخول إلى ⁦FellowEra⁩ واختر المشاريع التي تريد مشاركتها."
   },
   "bn": {
     "review": "Claude বা ChatGPT দিয়ে AI পর্যালোচনা (MCP)",
     "guide": "MCP সেটআপ নির্দেশিকা",
     "cloud": "ক্লাউডে সংরক্ষিত প্রজেক্ট ব্যবহার করুন। স্থানীয় খসড়া এই ডিভাইসেই থাকবে।",
-    "connect": "Claude বা ChatGPT-তে এই সার্ভার যোগ করুন, FellowEra-তে সাইন ইন করুন এবং প্রজেক্ট ও অনুমতি বেছে নিন।"
+    "connect": "Claude-এর «Connectors» বিভাগে FellowEra খুঁজুন। ChatGPT-তে নিচের ঠিকানা দিয়ে একটি কাস্টম MCP সার্ভার যোগ করুন। FellowEra-তে সাইন ইন করে কোন প্রজেক্টগুলো শেয়ার করবেন তা বেছে নিন।"
   },
   "de": {
     "review": "KI-Prüfung mit Claude oder ChatGPT (MCP)",
     "guide": "Anleitung zur MCP-Einrichtung",
     "cloud": "Verwenden Sie ein in der Cloud gespeichertes Projekt. Lokale Entwürfe bleiben auf diesem Gerät.",
-    "connect": "Fügen Sie diesen Server in Claude oder ChatGPT hinzu, melden Sie sich bei FellowEra an und wählen Sie Projekte und Berechtigungen aus."
+    "connect": "Suchen Sie in Claude unter „Connectors“ nach FellowEra. Fügen Sie in ChatGPT mit der folgenden Adresse einen benutzerdefinierten MCP-Server hinzu. Melden Sie sich bei FellowEra an und wählen Sie die Projekte aus, die Sie freigeben möchten."
   },
   "es-ar": {
     "review": "Revisión con IA en Claude o ChatGPT (MCP)",
     "guide": "Guía de configuración de MCP",
     "cloud": "Usá un proyecto guardado en la nube. Los borradores locales quedan en este dispositivo.",
-    "connect": "Agregá este servidor en Claude o ChatGPT, iniciá sesión en FellowEra y elegí los proyectos y permisos que quieras autorizar."
+    "connect": "En Claude, buscá FellowEra en «Connectors». En ChatGPT, agregá un servidor MCP personalizado con la dirección que aparece abajo. Iniciá sesión en FellowEra y elegí qué proyectos compartir."
   },
   "es-es": {
     "review": "Revisión con IA en Claude o ChatGPT (MCP)",
     "guide": "Guía de configuración de MCP",
     "cloud": "Usa un proyecto guardado en la nube. Los borradores locales se quedan en este dispositivo.",
-    "connect": "Añade este servidor en Claude o ChatGPT, inicia sesión en FellowEra y elige los proyectos y permisos que quieras autorizar."
+    "connect": "En Claude, busca FellowEra en «Connectors». En ChatGPT, añade un servidor MCP personalizado con la dirección que aparece abajo. Inicia sesión en FellowEra y elige qué proyectos compartir."
   },
   "fa": {
     "review": "بازبینی با هوش مصنوعی در Claude یا ChatGPT (MCP)",
     "guide": "راهنمای راه‌اندازی MCP",
     "cloud": "از پروژه‌ای استفاده کنید که در فضای ابری ذخیره شده است. پیش‌نویس‌های محلی روی این دستگاه می‌مانند.",
-    "connect": "این سرور را در Claude یا ChatGPT اضافه کنید، به FellowEra وارد شوید و پروژه‌ها و مجوزهای دسترسی را انتخاب کنید."
+    "connect": "در بخش «⁦Connectors⁩» در ⁦Claude⁩، عبارت ⁦FellowEra⁩ را جست‌وجو کنید. در ⁦ChatGPT⁩ با نشانی زیر یک سرور ⁦MCP⁩ سفارشی اضافه کنید. وارد حساب ⁦FellowEra⁩ خود شوید و پروژه‌هایی را که می‌خواهید به اشتراک بگذارید انتخاب کنید."
   },
   "fil-ph": {
     "review": "Pagsusuri ng AI gamit ang Claude o ChatGPT (MCP)",
     "guide": "Gabay sa pag-set up ng MCP",
     "cloud": "Gumamit ng proyektong naka-save sa cloud. Mananatili sa device na ito ang mga lokal na draft.",
-    "connect": "Idagdag ang server na ito sa Claude o ChatGPT, mag-sign in sa FellowEra at piliin ang mga proyekto at pahintulot na ibibigay."
+    "connect": "Sa Claude, hanapin ang FellowEra sa “Connectors”. Sa ChatGPT, magdagdag ng custom na MCP server gamit ang address sa ibaba. Mag-sign in sa FellowEra at piliin ang mga proyektong ibabahagi mo."
   },
   "fr": {
     "review": "Relecture par IA avec Claude ou ChatGPT (MCP)",
     "guide": "Guide de configuration MCP",
     "cloud": "Utilisez un projet enregistré dans le cloud. Les brouillons locaux restent sur cet appareil.",
-    "connect": "Ajoutez ce serveur dans Claude ou ChatGPT, connectez-vous à FellowEra et choisissez les projets et les autorisations à accorder."
+    "connect": "Dans Claude, recherchez FellowEra sous « Connectors ». Dans ChatGPT, ajoutez un serveur MCP personnalisé avec l’adresse ci-dessous. Connectez-vous à FellowEra et choisissez les projets à partager."
   },
   "he": {
     "review": "סקירה בעזרת AI עם Claude או ChatGPT (MCP)",
     "guide": "מדריך להגדרת MCP",
     "cloud": "יש להשתמש בפרויקט שנשמר בענן. טיוטות מקומיות נשארות במכשיר הזה.",
-    "connect": "יש להוסיף את השרת הזה ב־Claude או ב־ChatGPT, להיכנס ל־FellowEra ולבחור את הפרויקטים וההרשאות שברצונך לאשר."
+    "connect": "ב־⁦Claude⁩ חפשו את ⁦FellowEra⁩ בקטע ״⁦Connectors⁩״. ב־⁦ChatGPT⁩ הוסיפו שרת ⁦MCP⁩ מותאם אישית באמצעות הכתובת שלמטה. היכנסו ל־⁦FellowEra⁩ ובחרו אילו פרויקטים לשתף."
   },
   "hi": {
     "review": "Claude या ChatGPT से AI समीक्षा (MCP)",
     "guide": "MCP सेटअप गाइड",
     "cloud": "क्लाउड में सेव किया गया प्रोजेक्ट इस्तेमाल करें। स्थानीय ड्राफ़्ट इसी डिवाइस पर रहते हैं।",
-    "connect": "Claude या ChatGPT में यह सर्वर जोड़ें, FellowEra में साइन इन करें और प्रोजेक्ट व अनुमतियाँ चुनें।"
+    "connect": "Claude में “Connectors” के तहत FellowEra खोजें। ChatGPT में नीचे दिए गए पते से कस्टम MCP सर्वर जोड़ें। FellowEra में साइन इन करें और चुनें कि कौन से प्रोजेक्ट शेयर करने हैं।"
   },
   "id": {
     "review": "Tinjauan AI dengan Claude atau ChatGPT (MCP)",
     "guide": "Panduan penyiapan MCP",
     "cloud": "Gunakan proyek yang disimpan di cloud. Draf lokal tetap ada di perangkat ini.",
-    "connect": "Tambahkan server ini di Claude atau ChatGPT, masuk ke FellowEra, lalu pilih proyek dan izin yang ingin diberikan."
+    "connect": "Di Claude, cari FellowEra di bagian “Connectors”. Di ChatGPT, tambahkan server MCP khusus menggunakan alamat di bawah ini. Masuk ke FellowEra, lalu pilih proyek yang ingin Anda bagikan."
   },
   "it": {
     "review": "Revisione IA con Claude o ChatGPT (MCP)",
     "guide": "Guida alla configurazione di MCP",
     "cloud": "Usa un progetto salvato nel cloud. Le bozze locali restano su questo dispositivo.",
-    "connect": "Aggiungi questo server in Claude o ChatGPT, accedi a FellowEra e scegli i progetti e le autorizzazioni da concedere."
+    "connect": "In Claude, cerca FellowEra nella sezione «Connectors». In ChatGPT, aggiungi un server MCP personalizzato con l’indirizzo qui sotto. Accedi a FellowEra e scegli quali progetti condividere."
   },
   "ja": {
     "review": "Claude または ChatGPT で AI レビュー (MCP)",
     "guide": "MCP 設定ガイド",
     "cloud": "クラウドに保存したプロジェクトを使います。ローカルの下書きはこの端末に残ります。",
-    "connect": "Claude または ChatGPT にこのサーバーを追加し、FellowEra にログインして、アクセスを許可するプロジェクトと権限を選びます。"
+    "connect": "Claude では「Connectors」で FellowEra を検索します。ChatGPT では下記のアドレスを使ってカスタム MCP サーバーを追加します。FellowEra にログインし、共有するプロジェクトを選びます。"
   },
   "ko": {
     "review": "Claude 또는 ChatGPT로 AI 검토 (MCP)",
     "guide": "MCP 설정 가이드",
     "cloud": "클라우드에 저장한 프로젝트를 사용하세요. 로컬 초안은 이 기기에 남습니다.",
-    "connect": "Claude 또는 ChatGPT에 이 서버를 추가하고 FellowEra에 로그인한 후 접근을 허용할 프로젝트와 권한을 선택하세요."
+    "connect": "Claude에서는 ‘Connectors’에서 FellowEra를 검색하세요. ChatGPT에서는 아래 주소로 맞춤 MCP 서버를 추가하세요. FellowEra에 로그인한 후 공유할 프로젝트를 선택하세요."
   },
   "ms-my": {
     "review": "Semakan AI dengan Claude atau ChatGPT (MCP)",
     "guide": "Panduan persediaan MCP",
     "cloud": "Gunakan projek yang disimpan di awan. Draf setempat kekal pada peranti ini.",
-    "connect": "Tambahkan pelayan ini dalam Claude atau ChatGPT, log masuk ke FellowEra dan pilih projek serta kebenaran akses."
+    "connect": "Dalam Claude, cari FellowEra di bahagian “Connectors”. Dalam ChatGPT, tambah pelayan MCP tersuai menggunakan alamat di bawah. Log masuk ke FellowEra dan pilih projek yang ingin anda kongsikan."
   },
   "nl": {
     "review": "AI-beoordeling met Claude of ChatGPT (MCP)",
     "guide": "MCP instellen",
     "cloud": "Begin met een project dat in de cloud is opgeslagen. Lokale concepten blijven op dit apparaat.",
-    "connect": "Voeg deze server toe in Claude of ChatGPT, meld je aan bij FellowEra en kies de projecten en machtigingen die je wilt toestaan."
+    "connect": "Zoek in Claude onder ‘Connectors’ naar FellowEra. Voeg in ChatGPT een aangepaste MCP-server toe met het onderstaande adres. Meld je aan bij FellowEra en kies welke projecten je wilt delen."
   },
   "pl": {
     "review": "Recenzja AI w Claude lub ChatGPT (MCP)",
     "guide": "Instrukcja konfiguracji MCP",
     "cloud": "Użyj projektu zapisanego w chmurze. Lokalne szkice pozostają na tym urządzeniu.",
-    "connect": "Dodaj ten serwer w Claude lub ChatGPT, zaloguj się do FellowEra i wybierz projekty oraz uprawnienia, które chcesz przyznać."
+    "connect": "W Claude wyszukaj FellowEra w sekcji „Connectors”. W ChatGPT dodaj niestandardowy serwer MCP, używając poniższego adresu. Zaloguj się do FellowEra i wybierz projekty do udostępnienia."
   },
   "pt-br": {
     "review": "Revisão por IA com Claude ou ChatGPT (MCP)",
     "guide": "Guia de configuração do MCP",
     "cloud": "Use um projeto salvo na nuvem. Os rascunhos locais ficam neste dispositivo.",
-    "connect": "Adicione este servidor no Claude ou no ChatGPT, entre no FellowEra e escolha os projetos e as permissões que deseja autorizar."
+    "connect": "No Claude, procure FellowEra em «Connectors». No ChatGPT, adicione um servidor MCP personalizado com o endereço abaixo. Entre no FellowEra e escolha os projetos que deseja compartilhar."
   },
   "pt-pt": {
     "review": "Revisão por IA com Claude ou ChatGPT (MCP)",
     "guide": "Guia de configuração do MCP",
     "cloud": "Utilize um projeto guardado na nuvem. Os rascunhos locais ficam neste dispositivo.",
-    "connect": "Adicione este servidor no Claude ou no ChatGPT, inicie sessão no FellowEra e escolha os projetos e as permissões a autorizar."
+    "connect": "No Claude, procure FellowEra em «Connectors». No ChatGPT, adicione um servidor MCP personalizado com o endereço abaixo. Inicie sessão no FellowEra e escolha os projetos que pretende partilhar."
   },
   "ru": {
     "review": "Проверка с ИИ в Claude или ChatGPT (MCP)",
     "guide": "Руководство по настройке MCP",
     "cloud": "Используйте проект, сохранённый в облаке. Локальные черновики остаются на этом устройстве.",
-    "connect": "Добавьте этот сервер в Claude или ChatGPT, войдите в FellowEra и выберите проекты и права доступа."
+    "connect": "В Claude найдите FellowEra в разделе «Connectors». В ChatGPT добавьте пользовательский сервер MCP по указанному ниже адресу. Войдите в FellowEra и выберите проекты, к которым хотите открыть доступ."
   },
   "sw": {
     "review": "Ukaguzi wa AI kwa Claude au ChatGPT (MCP)",
     "guide": "Mwongozo wa kusanidi MCP",
     "cloud": "Tumia mradi uliohifadhiwa kwenye wingu. Rasimu za ndani hubaki kwenye kifaa hiki.",
-    "connect": "Ongeza seva hii katika Claude au ChatGPT, ingia kwenye FellowEra kisha uchague miradi na ruhusa unazotaka kutoa."
+    "connect": "Katika Claude, tafuta FellowEra kwenye sehemu ya “Connectors”. Katika ChatGPT, ongeza seva maalum ya MCP ukitumia anwani iliyo hapa chini. Ingia kwenye FellowEra na uchague miradi unayotaka kushiriki."
   },
   "ta": {
     "review": "Claude அல்லது ChatGPT மூலம் AI மதிப்பாய்வு (MCP)",
     "guide": "MCP அமைப்பு வழிகாட்டி",
     "cloud": "மேகத்தில் சேமித்த திட்டத்தைப் பயன்படுத்தவும். உள்ளூர் வரைவுகள் இந்தச் சாதனத்திலேயே இருக்கும்.",
-    "connect": "Claude அல்லது ChatGPT இல் இந்தச் சேவையகத்தைச் சேர்த்து, FellowEra இல் உள்நுழைந்து, திட்டங்களையும் அனுமதிகளையும் தேர்ந்தெடுக்கவும்."
+    "connect": "Claude இன் “Connectors” பகுதியில் FellowEra என்பதைத் தேடவும். ChatGPT இல் கீழே உள்ள முகவரியைப் பயன்படுத்தித் தனிப்பயன் MCP சேவையகத்தைச் சேர்க்கவும். FellowEra இல் உள்நுழைந்து, பகிர விரும்பும் திட்டங்களைத் தேர்ந்தெடுக்கவும்."
   },
   "th": {
     "review": "ตรวจทานด้วย AI ใน Claude หรือ ChatGPT (MCP)",
     "guide": "คู่มือตั้งค่า MCP",
     "cloud": "ใช้โปรเจกต์ที่บันทึกไว้บนคลาวด์ ฉบับร่างในเครื่องจะอยู่บนอุปกรณ์นี้",
-    "connect": "เพิ่มเซิร์ฟเวอร์นี้ใน Claude หรือ ChatGPT ลงชื่อเข้าใช้ FellowEra แล้วเลือกโปรเจกต์และสิทธิ์ที่ต้องการอนุญาต"
+    "connect": "ใน Claude ให้ค้นหา FellowEra ใน “Connectors” ใน ChatGPT ให้เพิ่มเซิร์ฟเวอร์ MCP แบบกำหนดเองโดยใช้ที่อยู่ด้านล่าง ลงชื่อเข้าใช้ FellowEra แล้วเลือกโปรเจกต์ที่ต้องการแชร์"
   },
   "tr": {
     "review": "Claude veya ChatGPT ile yapay zekâ incelemesi (MCP)",
     "guide": "MCP kurulum kılavuzu",
     "cloud": "Bulutta kayıtlı bir proje kullanın. Yerel taslaklar bu cihazda kalır.",
-    "connect": "Bu sunucuyu Claude veya ChatGPT’ye ekleyin, FellowEra’da oturum açın ve erişim verilecek projelerle izinleri seçin."
+    "connect": "Claude’da «Connectors» bölümünde FellowEra’yı arayın. ChatGPT’de aşağıdaki adresi kullanarak özel bir MCP sunucusu ekleyin. FellowEra’da oturum açın ve paylaşacağınız projeleri seçin."
   },
   "uk": {
     "review": "Перевірка за допомогою ШІ в Claude або ChatGPT (MCP)",
     "guide": "Посібник із налаштування MCP",
     "cloud": "Використовуйте проєкт, збережений у хмарі. Локальні чернетки залишаються на цьому пристрої.",
-    "connect": "Додайте цей сервер у Claude або ChatGPT, увійдіть у FellowEra та виберіть проєкти й дозволи на доступ."
+    "connect": "У Claude знайдіть FellowEra в розділі «Connectors». У ChatGPT додайте власний сервер MCP за вказаною нижче адресою. Увійдіть у FellowEra й виберіть проєкти, до яких хочете надати доступ."
   },
   "ur": {
     "review": "Claude یا ChatGPT سے AI جائزہ (MCP)",
     "guide": "MCP سیٹ اپ کی رہنما",
     "cloud": "کلاؤڈ میں محفوظ پروجیکٹ استعمال کریں۔ مقامی مسودے اسی آلے پر رہتے ہیں۔",
-    "connect": "Claude یا ChatGPT میں یہ سرور شامل کریں، FellowEra میں سائن ان کریں اور پروجیکٹس اور رسائی کی اجازتیں منتخب کریں۔"
+    "connect": "⁦Claude⁩ میں «⁦Connectors⁩» کے تحت ⁦FellowEra⁩ تلاش کریں۔ ⁦ChatGPT⁩ میں نیچے دیے گئے پتے سے حسبِ ضرورت ⁦MCP⁩ سرور شامل کریں۔ ⁦FellowEra⁩ میں سائن ان کریں اور وہ پروجیکٹس منتخب کریں جن کا اشتراک کرنا چاہتے ہیں۔"
   },
   "vi": {
     "review": "Đánh giá bằng AI qua Claude hoặc ChatGPT (MCP)",
     "guide": "Hướng dẫn thiết lập MCP",
     "cloud": "Hãy dùng dự án đã lưu trên đám mây. Bản nháp cục bộ vẫn ở trên thiết bị này.",
-    "connect": "Thêm máy chủ này vào Claude hoặc ChatGPT, đăng nhập vào FellowEra rồi chọn dự án và quyền truy cập muốn cấp."
+    "connect": "Trong Claude, tìm FellowEra trong mục “Connectors”. Trong ChatGPT, thêm máy chủ MCP tùy chỉnh bằng địa chỉ bên dưới. Đăng nhập vào FellowEra rồi chọn các dự án muốn chia sẻ."
   }
 }

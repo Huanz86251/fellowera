@@ -1,6 +1,7 @@
 import learnLabels from '../src/app/learn-labels.json' with { type: 'json' };
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { decodeHTML, decodeHTMLAttribute } from 'entities';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { mcpGuideLabel, mcpGuidePath, privacyPolicyLabel, privacyPolicyPath, publicInfoPaths, publicInfoUpdated, publicInfoLabels } from '../src/app/privacy-policy.js';
@@ -167,13 +168,13 @@ const socialLocale = ({ id, tag }) => tag.split('-')[0] + '_' + (socialTerritori
 const metaTag = (attribute, key, content) =>
   '<meta ' + attribute + '="' + key + '" content="' + escapeMarkup(content) + '">';
 
-function socialTags(site, canonical, locale, title, description) {
+function socialTags(site, canonical, locale, title, description, locales = webLocales) {
   const image = new URL('social/fellowera-share.jpg', site).href;
   const language = socialLocale(locale);
   return [
     ...[
       ['og:type', 'website'], ['og:url', canonical], ['og:image', image], ['og:image:width', '1200'], ['og:image:height', '630'],
-      ['og:locale', language], ...webLocales.filter((option) => option !== locale).map((option) => ['og:locale:alternate', socialLocale(option)]),
+      ['og:locale', language], ...locales.filter((option) => option !== locale).map((option) => ['og:locale:alternate', socialLocale(option)]),
     ].map(([key, content]) => metaTag('property', key, content)),
     ...[
       ['twitter:card', 'summary_large_image'], ['twitter:title', title], ['twitter:description', description], ['twitter:image', image],
@@ -290,6 +291,19 @@ function robots(site, apexRelease) {
     (apexRelease ? 'Sitemap: ' + new URL('sitemap-index.xml', site).href + '\n' : '');
 }
 
+function mcpGuideMetadata(template, site, canonical) {
+  // Use the English guide's own search snippet. All editors link to this one page.
+  const title = decodeHTML(template.match(/<title>([^<]+)<\/title>/u)?.[1] ?? '');
+  const description = decodeHTMLAttribute(template.match(/<meta name="description" content="([^"]+)">/u)?.[1] ?? '');
+  if (!title || !description) throw new Error('The LaTeX MCP guide needs a title and description.');
+  return [
+    metaTag('property', 'og:site_name', siteName),
+    metaTag('property', 'og:title', title),
+    metaTag('property', 'og:description', description),
+    ...socialTags(site, canonical, homepage.locale, title, description, [homepage.locale]),
+  ];
+}
+
 async function informationHtml(page, site) {
   if (page.lesson) return learningHtml(page.lesson, site);
   const guide = page.path === mcpGuidePath;
@@ -299,12 +313,16 @@ async function informationHtml(page, site) {
   const html = guide ? template.replace('<!-- strata:mcp-tools -->', () => tools) : template;
   const style = guide ? sharedStyle + '\n' + guideStyle : sharedStyle;
   const canonical = new URL(page.path, site ?? apexSite).href;
+  const head = [
+    '<link rel="canonical" href="' + escapeMarkup(canonical) + '">',
+    ...(guide ? mcpGuideMetadata(template, site ?? apexSite, canonical) : []),
+    '<style>' + style + '</style>',
+  ];
   const links = infoPages.filter(({ path }) => infoTitles[path]).map(({ path }) => '<a href="../' + path + '"' +
     (path === page.path ? ' aria-current="page"' : '') + '>' + infoTitles[path] + '</a>').join('');
   const contents = [...html.matchAll(/<h2 id="([a-z-]+)">([^<]+)<\/h2>/gu)]
     .map(([, id, title]) => '<a href="#' + id + '">' + title + '</a>').join('');
-  return html.replace('<!-- strata:info-head -->', () =>
-    '<link rel="canonical" href="' + escapeMarkup(canonical) + '">\n  <style>' + style + '</style>')
+  return html.replace('<!-- strata:info-head -->', () => head.join('\n  '))
     .replace('<!-- strata:info-header -->', () =>
       '<a class="skip" href="#content">Skip to content</a><header id="top"><div>' +
       '<a class="brand" href="../"><img src="../favicon.svg" width="32" height="32" alt="">FellowEra</a>' +
