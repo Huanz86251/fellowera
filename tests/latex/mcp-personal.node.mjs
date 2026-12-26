@@ -383,6 +383,66 @@ test('enforces per-account active limits and expires tokens exactly at the deadl
   assert.equal(db.prepare('SELECT COUNT(*) AS total FROM latex_mcp_personal_tokens').get().total, 2);
 });
 
+test('keeps admin-issued discovery tokens revocable after expiry cleanup without granting project access', async t => {
+  const { db, tokens, open, advance } = await fixture(t);
+  const form = { name: 'Tool discovery', allProjects: true, permissions: ['source'], days: 7 };
+  assert.throws(() => tokens.create(owner, { ...form, discoveryOnly: true }), { code: 'mcp-personal-input' });
+  const { id, name, token } = tokens.create(owner, form);
+  db.prepare('DELETE FROM latex_mcp_personal_all_projects WHERE token_id = ?').run(id);
+  db.prepare('INSERT INTO latex_mcp_personal_discovery (token_id) VALUES (?)').run(id);
+  const scope = { discoveryOnly: true, projectIds: [], permissions: [] };
+  const listed = { id, name, ...scope, expiresAt: null };
+  const admission = { ...owner, ...scope, expiresAt: null, catalogPermissions: ['source'] };
+  assert.deepEqual(tokens.list(owner), [listed]);
+  assert.deepEqual(tokens.list(secondOwner), []);
+  assert.equal(tokens.revoke(secondOwner, id), false);
+  assert.deepEqual(tokens.authenticate(token), admission);
+  const unavailable = () => assert.fail('Discovery must never authorize a project operation.');
+  assert.equal(tokens.authenticate(token, unavailable), null);
+  for (const mutation of [true, latexMcpProjectCreateScope, latexMcpProjectWriteScope]) {
+    assert.equal(tokens.authenticate(token, unavailable, mutation), null);
+  }
+
+  const ordinary = tokens.create(owner, { ...form, name: 'Manuscript reader' });
+  const apps = tokens.authenticate(ordinary.token, () => tokens.projectAppsFor(owner.accountId, 'manuscript', initialTime));
+  assert.deepEqual(apps.map(app => app.grantId), [ordinary.id]);
+  advance(form.days * dayMs);
+  assert.equal(tokens.authenticate(ordinary.token), null);
+  assert.equal(tokens.smallBodyAccount(ordinary.token), null);
+  assert.deepEqual(tokens.list(owner), [listed]);
+  advance(365 * dayMs);
+  const reopened = open().tokens;
+  reopened.create(owner, input);
+  assert.equal(db.prepare('SELECT id FROM latex_mcp_personal_tokens WHERE id = ?').get(ordinary.id), undefined);
+  assert.deepEqual(reopened.list(owner).find(record => record.id === id), listed);
+  assert.deepEqual({ ...reopened.smallBodyAccount(token) }, owner);
+  assert.deepEqual(reopened.authenticate(token), admission);
+  const otherResource = open('https://other.example.test/mcp').tokens;
+  assert.equal(otherResource.authenticate(token), null);
+  assert.equal(otherResource.smallBodyAccount(token), null);
+  assert.equal(reopened.revoke(owner, id), true);
+  assert.equal(tokens.authenticate(token), null);
+  assert.equal(tokens.smallBodyAccount(token), null);
+  assert.equal(db.prepare('SELECT count(*) AS total FROM latex_mcp_personal_discovery').get().total, 0);
+});
+
+test('rejects personal tokens with conflicting or missing discovery and project scopes', async t => {
+  const { db, tokens } = await fixture(t);
+  const { id, token } = tokens.create(owner, { name: 'Tool discovery', allProjects: true, permissions: ['source'], days: 7 });
+  const selected = tokens.create(owner, input);
+  const markDiscovery = db.prepare('INSERT INTO latex_mcp_personal_discovery (token_id) VALUES (?)');
+  markDiscovery.run(id);
+  markDiscovery.run(selected.id);
+  for (const conflicting of [token, selected.token]) {
+    assert.equal(tokens.authenticate(conflicting), null);
+    assert.equal(tokens.smallBodyAccount(conflicting), null);
+  }
+  db.prepare('DELETE FROM latex_mcp_personal_all_projects WHERE token_id = ?').run(id);
+  db.prepare('DELETE FROM latex_mcp_personal_discovery WHERE token_id = ?').run(id);
+  assert.equal(tokens.authenticate(token), null);
+  assert.equal(tokens.smallBodyAccount(token), null);
+});
+
 test('rejects a repeated browser operation after reconnect or revocation, without recovering its raw secret', async t => {
   const { db, tokens, open, advance } = await fixture(t);
   const operationId = 'f'.repeat(43);

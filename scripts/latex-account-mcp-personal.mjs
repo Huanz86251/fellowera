@@ -52,6 +52,11 @@ export const latexMcpPersonalSchema = `
   CREATE TABLE IF NOT EXISTS latex_mcp_personal_all_projects (
     token_id TEXT PRIMARY KEY REFERENCES latex_mcp_personal_tokens(id) ON DELETE CASCADE
   );
+  -- Operator-managed directory checks have no project grant. The original
+  -- permissions describe the catalogue to list, never permission to run it.
+  CREATE TABLE IF NOT EXISTS latex_mcp_personal_discovery (
+    token_id TEXT NOT NULL PRIMARY KEY REFERENCES latex_mcp_personal_tokens(id) ON DELETE CASCADE
+  ) WITHOUT ROWID;
   CREATE TABLE IF NOT EXISTS latex_mcp_personal_proposal_permissions (
     token_id TEXT PRIMARY KEY REFERENCES latex_mcp_personal_tokens(id) ON DELETE CASCADE
   );
@@ -212,7 +217,9 @@ export function prepareLatexMcpPersonalTokens(db, { transaction, ownerAccess, me
   const addCreateComment = db.prepare('INSERT INTO latex_mcp_personal_comment_create_permissions (token_id) VALUES (?)');
   const addHistory = db.prepare('INSERT INTO latex_mcp_personal_history_permissions (token_id, project_id) VALUES (?, ?)');
   const addWorkspace = db.prepare('INSERT INTO latex_mcp_personal_workspace_permissions (token_id, permission) VALUES (?, ?)');
+  const isDiscovery = 'EXISTS (SELECT 1 FROM latex_mcp_personal_discovery WHERE token_id = t.id)';
   const scopedRecord = `SELECT t.id, t.name, t.owner_id AS accountId, t.allow_source, t.allow_review, t.expires_ms,
+      ${isDiscovery} AS discoveryOnly,
       a.token_id IS NOT NULL AS allProjects, w.token_id IS NOT NULL AS allowPropose, e.token_id IS NOT NULL AS allowEvidence,
       d.token_id IS NOT NULL AS allowWorkingDraft, ep.token_id IS NOT NULL AS allowEvidenceProposals,
       c.token_id IS NOT NULL AS allowComments, r.token_id IS NOT NULL AS allowReviewReplies, cc.token_id IS NOT NULL AS allowCreateComment,
@@ -229,10 +236,10 @@ export function prepareLatexMcpPersonalTokens(db, { transaction, ownerAccess, me
     LEFT JOIN latex_mcp_personal_workspace_permissions AS wc ON wc.token_id = t.id AND wc.permission = '${latexMcpProjectCreateScope}'
     LEFT JOIN latex_mcp_personal_workspace_permissions AS ww ON ww.token_id = t.id AND ww.permission = '${latexMcpProjectWriteScope}'`;
   const owned = db.prepare(`${scopedRecord}
-    WHERE t.owner_id = ? AND t.resource = ? AND t.expires_ms > ? ORDER BY t.created_ms DESC, t.id`);
-  const count = db.prepare(`SELECT COUNT(*) AS total FROM latex_mcp_personal_tokens
-    WHERE owner_id = ? AND resource = ? AND expires_ms > ?`);
-  const purge = db.prepare('DELETE FROM latex_mcp_personal_tokens WHERE expires_ms <= ?');
+    WHERE t.owner_id = ? AND t.resource = ? AND (t.expires_ms > ? OR ${isDiscovery}) ORDER BY t.created_ms DESC, t.id`);
+  const count = db.prepare(`SELECT COUNT(*) AS total FROM latex_mcp_personal_tokens AS t
+    WHERE t.owner_id = ? AND t.resource = ? AND (t.expires_ms > ? OR ${isDiscovery})`);
+  const purge = db.prepare(`DELETE FROM latex_mcp_personal_tokens AS t WHERE expires_ms <= ? AND NOT ${isDiscovery}`);
   const expireOperations = db.prepare('DELETE FROM latex_mcp_personal_operations WHERE expires_ms <= ?');
   const previousOperation = db.prepare('SELECT 1 FROM latex_mcp_personal_operations WHERE owner_id = ? AND resource = ? AND digest = ?');
   const operationCount = db.prepare('SELECT COUNT(*) AS total FROM latex_mcp_personal_operations WHERE owner_id = ? AND resource = ?');
@@ -242,7 +249,7 @@ export function prepareLatexMcpPersonalTokens(db, { transaction, ownerAccess, me
   // input row keeps the joins inexpensive without caching any authorization.
   const credential = 'credential(digest, resource, now) AS (VALUES (?, ?, ?))';
   const activeToken = `JOIN credential ON t.digest = credential.digest
-    AND t.resource = credential.resource AND t.expires_ms > credential.now`;
+    AND t.resource = credential.resource AND (t.expires_ms > credential.now OR ${isDiscovery})`;
   const lookup = db.prepare(`WITH ${credential} ${scopedRecord} ${activeToken}`);
   const durableMember = "p.owner_id = input.account OR m.role IN ('editor', 'viewer')";
   const selectedProjects = `FROM input JOIN latex_mcp_personal_token_projects AS s ON s.token_id = input.id
@@ -257,15 +264,22 @@ export function prepareLatexMcpPersonalTokens(db, { transaction, ownerAccess, me
   projects.setReturnArrays(true);
   // Only admit the account if the same selection as currentScope is still valid.
   // An empty selection yields NULL. A missing member must count as zero, not be skipped by MIN.
-  const bodyAccount = db.prepare(`WITH ${credential}, input(id, account) AS MATERIALIZED (
-      SELECT t.id, t.owner_id FROM latex_mcp_personal_tokens AS t ${activeToken}
+  const bodyAccount = db.prepare(`WITH ${credential}, input(id, account, discovery) AS MATERIALIZED (
+      SELECT t.id, t.owner_id, ${isDiscovery} FROM latex_mcp_personal_tokens AS t ${activeToken}
     )
     SELECT input.account AS accountId FROM input
-    WHERE EXISTS (SELECT 1 FROM latex_mcp_personal_all_projects AS a WHERE a.token_id = input.id)
-       OR (SELECT MIN(COALESCE(${durableMember}, 0)) ${selectedProjects}) = 1`);
+    WHERE CASE WHEN input.discovery THEN
+      NOT EXISTS (SELECT 1 FROM latex_mcp_personal_all_projects WHERE token_id = input.id)
+      AND NOT EXISTS (SELECT 1 FROM latex_mcp_personal_token_projects WHERE token_id = input.id)
+    ELSE EXISTS (SELECT 1 FROM latex_mcp_personal_all_projects AS a WHERE a.token_id = input.id)
+      OR (SELECT MIN(COALESCE(${durableMember}, 0)) ${selectedProjects}) = 1 END`);
   const forget = db.prepare('DELETE FROM latex_mcp_personal_token_projects WHERE project_id = ?');
 
   function currentScope(record) {
+    if (record.discoveryOnly) {
+      if (record.allProjects || projects.get({ $token: record.id, $account: record.accountId })) return null;
+      return { discoveryOnly: true, projectIds: [] };
+    }
     if (record.allProjects) return { allProjects: true, projectIds: [] };
     const projectIds = [];
     const historyProjectIds = [];
@@ -342,6 +356,7 @@ export function prepareLatexMcpPersonalTokens(db, { transaction, ownerAccess, me
       const accountId = accountFor(principal);
       return transaction('BEGIN', () => owned.all(accountId, resource, now()).flatMap(record => {
         const scope = currentScope(record);
+        if (scope?.discoveryOnly) return [{ id: record.id, name: record.name, ...scope, permissions: [], expiresAt: null }];
         return scope ? [publicRecord(record, scope)] : [];
       }));
     },
@@ -354,12 +369,19 @@ export function prepareLatexMcpPersonalTokens(db, { transaction, ownerAccess, me
       if (typeof rawToken !== 'string' || !personalTokenPattern.test(rawToken)) return null;
       return transaction('BEGIN', () => bodyAccount.get(digest(rawToken), resource, now()) ?? null);
     },
-    authenticate(rawToken, use = scope => scope, mutating = false) {
+    authenticate(rawToken, use, mutating = false) {
       if (typeof rawToken !== 'string' || !personalTokenPattern.test(rawToken)) return null;
       return transaction(mutating ? 'BEGIN IMMEDIATE' : 'BEGIN', () => {
         const record = lookup.get(digest(rawToken), resource, now());
         const scope = record && currentScope(record);
         if (!scope) return null;
+        // A catalogue can only be inspected at admission. Never pass it to a
+        // project operation, including a read queued before conversion.
+        if (scope.discoveryOnly) {
+          if (mutating || use !== undefined) return null;
+          return { accountId: record.accountId, ...scope, permissions: [], expiresAt: null,
+            catalogPermissions: outputPermissions(record, { allProjects: true }) };
+        }
         const authorization = { accountId: record.accountId, ...scope,
           permissions: outputPermissions(record, scope) };
         if ((mutating === 'propose-evidence' || mutating === latexMcpReplyScope || mutating === latexMcpCreateCommentScope ||
@@ -370,7 +392,7 @@ export function prepareLatexMcpPersonalTokens(db, { transaction, ownerAccess, me
           name: { value: record.name },
           expiresAt: { value: new Date(record.expires_ms).toISOString() },
         });
-        const result = use(authorization);
+        const result = use === undefined ? authorization : use(authorization);
         if (typeof result?.then === 'function') throw new TypeError('Personal MCP token readers must be synchronous.');
         return result;
       });

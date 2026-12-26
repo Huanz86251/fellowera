@@ -662,10 +662,12 @@ export function createLatexMcpOAuth({
     const permissionEntry = (entry, permission) => '<li>' +
       (permission === latexMcpCreateCommentScope ? tokenCommentConsent(text, entry) : text(permissionLabel[permission])) +
       (permission === latexMcpHistoryScope && entry.historyProjectIds?.length ? ' · ' + entry.historyProjectIds.map(projectLabel).join(' · ') : '') + '</li>';
-    const entries = personal.list(principal).map(entry => '<li><strong dir="auto">' + escape(entry.name) + '</strong> · ' +
-      expiresText(text, entry.expiresAt) + '<p>' + (entry.allProjects ? text('allProjects') + ' · ' + text('allProjectsDescription')
+    const tokenDetails = entry => entry.discoveryOnly ? text('tokenDiscoveryOnly')
+      : expiresText(text, entry.expiresAt) + '<p>' + (entry.allProjects ? text('allProjects') + ' · ' + text('allProjectsDescription')
         : entry.projectIds.map(projectLabel).join(' · ')) +
-      '</p><ul>' + entry.permissions.map(permission => permissionEntry(entry, permission)).join('') + '</ul>' +
+      '</p><ul>' + entry.permissions.map(permission => permissionEntry(entry, permission)).join('') + '</ul>';
+    const entries = personal.list(principal).map(entry => '<li><strong dir="auto">' + escape(entry.name) + '</strong> · ' +
+      tokenDetails(entry) +
       settingsForm(locale, confirmation, 'revoke-token') + hidden('token_id', entry.id) +
       '<button type="submit">' + text('tokenRevoke') + '</button></form></li>').join('');
     const history = projects.some(project => project.role === 'owner')

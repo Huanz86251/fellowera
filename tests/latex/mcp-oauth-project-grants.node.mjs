@@ -131,6 +131,59 @@ async function fixture(t, { firstOpen = openLatexCloudStore, mcpPolicy = policy 
   };
 }
 
+test('directory credentials can inspect tool schemas without running any tool', async t => {
+  const f = await fixture(t);
+  const tokens = f.store.mcpPersonalTokens;
+  const permissions = ['source', 'review', 'propose', 'evidence', 'propose-evidence', commentsScope,
+    latexMcpCreateCommentScope, latexMcpReplyScope, latexMcpProjectCreateScope, latexMcpProjectWriteScope];
+  const probe = tokens.create(f.owner, { name: 'Directory probe', permissions, allProjects: true, days: 90 });
+  f.db.prepare('DELETE FROM latex_mcp_personal_all_projects WHERE token_id=?').run(probe.id);
+  f.db.prepare('INSERT INTO latex_mcp_personal_discovery(token_id) VALUES (?)').run(probe.id);
+  const unexpected = () => assert.fail('Only use a local test account');
+  let now = initialTime;
+  const server = createLatexAccountServer({ siteOrigin: 'https://scope.test', apiOrigin: new URL(resource).origin,
+    databasePath: f.path, now: () => now, enableMcp: true, identity: { authorizationUrl: unexpected, exchangeCode: unexpected },
+    mcpOAuthClients: [{ clientId, name: 'Fixture', redirectUris: [redirectUri] }] });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const sdk = new Client({ name: 'Directory', version: '1.0' });
+  t.after(async () => {
+    await sdk.close();
+    server.closeRooms();
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  });
+  for (const locale of ['en', 'ja', 'ar']) {
+    const page = await fetch(origin + '/oauth/connections?view=tokens&locale=' + locale, {
+      headers: { Cookie: '__Host-strata-latex-session=' + f.owner.token }, redirect: 'manual',
+    });
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    assert.ok(html.includes(projectCopy[locale].tokenDiscoveryOnly));
+    assert.ok(html.includes(probe.id) && !html.includes(probe.token));
+  }
+  now += 365 * day;
+  const headers = { Authorization: 'Bearer ' + probe.token };
+  await sdk.connect(new StreamableHTTPClientTransport(new URL(origin + '/mcp'), { requestInit: { headers } }));
+  await sdk.ping();
+  const { tools } = await sdk.listTools();
+  for (const name of ['list_projects', 'get_connection_info', 'read', 'create_project', 'edit_project_files', 'suggest']) {
+    assert.ok(tools.some(tool => tool.name === name), name);
+  }
+  const post = async (method, params) => {
+    const response = await fetch(origin + '/mcp', { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+    await response.text();
+    return response.status;
+  };
+  for (const { name } of tools) assert.equal(await post('tools/call', { name, arguments: {} }), 403, name);
+  assert.equal(await post('resources/read', { uri: 'test:gamma' }), 403);
+  assert.equal(await post('unknown/method', {}), 403);
+  assert.ok(tokens.revoke(f.owner, probe.id));
+  assert.equal(await post('tools/list', {}), 401);
+});
+
 test('project consent is an explicit owned subset with one binding per rendered form', async t => {
   const f = await fixture(t);
   const { requestId } = f.start();

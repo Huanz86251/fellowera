@@ -167,6 +167,10 @@ const latexMcpRequestBytes = 16_384;
 // Eight before/after pairs of 2,048 code units plus questions, rationale and
 // paths, including clients that escape each non-ASCII character in JSON.
 const latexMcpProposalRequestBytes = 256 * 1024;
+const mcpDiscoveryMethods = new Set([
+  'initialize', 'notifications/initialized', 'notifications/cancelled', 'ping',
+  'tools/list', 'prompts/list', 'resources/list', 'resources/templates/list',
+]);
 const mcpWriteTools = new Set([
   'prepare_project_import', 'create_project', 'edit_project_files', 'create_comment', 'reply_to_comment', 'request_compile',
   'attach_evidence', 'post_review_reply', 'submit_review_proposal', 'suggest', 'add_reference', 'claim_review_task',
@@ -1572,8 +1576,12 @@ export function createLatexAccountServer({
       if (!releaseTool) return busy(payload.params?._meta);
       if (response.destroyed) return;
       if (standard) {
-        const scope = authenticate();
-        if (!scope) return oauthRequired();
+        const active = authenticate();
+        if (!active) return oauthRequired();
+        if (active.discoveryOnly && !mcpDiscoveryMethods.has(payload.method)) return early(403, 'discovery-only');
+        // Use the original tool catalogue only for protocol discovery. It has
+        // no account identity and cannot authorize an operation or read data.
+        const scope = active.discoveryOnly ? { allProjects: true, permissions: active.catalogPermissions } : active;
         const authorized = (read, mutating) => {
           const result = authenticate(read, mutating);
           if (!result) throw Object.assign(new Error('Connection no longer active'), { code: 'access-denied' });
@@ -1790,7 +1798,7 @@ export function createLatexAccountServer({
                   allowFullReplyEvidence: allowFullReplyEvidence(current) }, selection, legacyMcpEndpoint);
               }),
               readSource: selection => inProject('review', selection.projectId, context => snapshots.readMcpConnectionSource(context, selection)),
-              ...(snapshots.canReadMcpFocus(scope) && { readFocus: selection => inProject('review', selection.projectId,
+              ...(!active.discoveryOnly && snapshots.canReadMcpFocus(scope) && { readFocus: selection => inProject('review', selection.projectId,
                 context => snapshots.readMcpFocus(context, selection)) }),
             }),
             ...(permitsComments && {

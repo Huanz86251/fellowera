@@ -1099,6 +1099,7 @@ test('managed recovery verifies the exact interrupted database before constructi
       tasks: db.prepare('SELECT count(*) AS n FROM latex_mcp_oauth_granted_tasks').get().n,
       usage: db.prepare('SELECT count(*) AS n FROM latex_mcp_oauth_project_usage').get().n,
       commentCreation: db.prepare('SELECT count(*) AS n FROM latex_mcp_personal_comment_create_permissions').get().n,
+      discovery: db.prepare('SELECT count(*) AS n FROM latex_mcp_personal_discovery').get().n,
       oauthLimits: db.prepare('SELECT count(*) AS n FROM latex_mcp_oauth_project_limits').get().n,
       personalLimits: db.prepare('SELECT count(*) AS n FROM latex_mcp_personal_project_limits').get().n,
     }), { readOnly: true });
@@ -1138,6 +1139,9 @@ test('managed recovery verifies the exact interrupted database before constructi
         application.observeConnectionUse(token, resource, application.authenticate(token, resource).grantId);
         store.mcpPersonalTokens.create(owner.principal, { name: 'Managed recovery', projectIds: [projectId], days: 7,
           permissions: ['source', 'review', latexMcpCreateCommentScope, 'project:write'] });
+        const probe = store.mcpPersonalTokens.create(owner.principal, { name: 'Directory', allProjects: true, days: 7, permissions: ['source'] });
+        writer.prepare('DELETE FROM latex_mcp_personal_all_projects WHERE token_id=?').run(probe.id);
+        writer.prepare('INSERT INTO latex_mcp_personal_discovery(token_id) VALUES (?)').run(probe.id);
         for (const { id } of store.listProjectApps(owner.principal, projectId).apps) {
           store.setProjectAppMode(owner.principal, projectId, { id, mode: 'comment', expectedMode: 'edit' });
         }
@@ -1161,7 +1165,7 @@ test('managed recovery verifies the exact interrupted database before constructi
     const state = readManagedLatexWriterState(database);
     assert.equal(state.active, true);
     assert.equal(state.interruptedEpoch, null);
-    assert.deepEqual(accessRows(database), { tasks: 1, usage: 1, commentCreation: 1, oauthLimits: 1, personalLimits: 1 });
+    assert.deepEqual(accessRows(database), { tasks: 1, usage: 1, commentCreation: 1, discovery: 1, oauthLimits: 1, personalLimits: 1 });
     const selected = await capture('selected.backup');
     const before = await fileReceipt(database);
     await assert.rejects(prove(stale), { code: 'backup-managed-source-mismatch' });
@@ -1180,7 +1184,7 @@ test('managed recovery verifies the exact interrupted database before constructi
     assert.deepEqual(receipt.database, await fileReceipt(target));
     assert.deepEqual(receipt.archive, selected.archive);
     assert.equal(receipt.invalidated.sessions, 2);
-    assert.equal(receipt.invalidated.hostGrants, 3);
+    assert.equal(receipt.invalidated.hostGrants, 4);
     assert.deepEqual(await fileReceipt(database), before);
     assert.deepEqual(readManagedLatexWriterState(database), state);
     assert.deepEqual(readManagedLatexWriterState(target), { status: 'held', reason: 'writer-file-mismatch' });
@@ -1199,7 +1203,7 @@ test('managed recovery verifies the exact interrupted database before constructi
     assert.equal(original.role, 'viewer');
     assert.equal(original.review.length, 1);
     assert.deepEqual(readProjectData(target), original);
-    assert.deepEqual(accessRows(target), { tasks: 0, usage: 0, commentCreation: 0, oauthLimits: 0, personalLimits: 0 });
+    assert.deepEqual(accessRows(target), { tasks: 0, usage: 0, commentCreation: 0, discovery: 0, oauthLimits: 0, personalLimits: 0 });
     assert.throws(() => openLatexAccountSessions(target, now), { code: 'account-writer-lease-required' });
     await assert.rejects(runWithIsolatedLatexRecoveryWriter(receipt, () => assert.fail('ordinary receipt admitted')),
       { code: 'account-recovery-proof-required' });

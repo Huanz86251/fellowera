@@ -64,7 +64,7 @@ const recoveredAccessProjection = {
     'latex_mcp_trusted_pdf_approvals',
     'latex_mcp_saved_change_reports',
     'latex_mcp_oauth_granted_projects',
-    ...['token_projects', 'all_projects', 'project_limits', 'proposal_permissions', 'evidence_permissions',
+    ...['token_projects', 'all_projects', 'discovery', 'project_limits', 'proposal_permissions', 'evidence_permissions',
       'working_draft_permissions', 'evidence_proposal_permissions', 'comment_permissions', 'reply_permissions',
       'comment_create_permissions', 'workspace_permissions', 'history_permissions'].map(name => 'latex_mcp_personal_' + name),
     ...['codes', 'tokens', 'refresh', 'granted_tasks', 'granted_files'].map(name => 'latex_mcp_oauth_' + name),
