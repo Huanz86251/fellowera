@@ -5912,13 +5912,18 @@ test('opens reported source and returns to the clicked PDF point on a Chinese to
     await previous.tap();
     await expect(stage(page)).toBeFocused();
     await expect(status(page)).toHaveText('源码有更新');
-    await expect(page.getByRole('button', { name: '编辑文字', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: '编辑文字', exact: true })).toBeEnabled();
     await expect(mark).toBeInViewport();
     await expect.poll(async () => (await imageHintGeometry(mark)).whole).toBe(true);
     const [marker, returnedPage] = await Promise.all([mark.boundingBox(), paper.boundingBox()]);
     expect(Math.abs(marker.x + marker.width / 2 - returnedPage.x - point.x * returnedPage.width)).toBeLessThan(4);
     expect(Math.abs(marker.y + marker.height / 2 - returnedPage.y - point.y * returnedPage.height)).toBeLessThan(4);
     await page.screenshot({ path: evidence.outputPath('touch-previous-pdf-location.png') });
+    // Edit mode can recheck unchanged text. This macro has no unique editable source range.
+    await prose.tap();
+    await expect(page.locator('[data-refresh-text]')).toBeVisible();
+    await expect(paper.locator('.latex-inline-edit')).toHaveCount(0);
+    await expect(source(page)).toContainText('% local revision');
   } finally { await context.close(); }
 });
 
@@ -6296,7 +6301,7 @@ test('checks a manuscript and repairs a reference with one shared undo step', as
   await expect(panel.getByText('sec:method', { exact: true }).filter({ visible: true })).toBeVisible();
   await panel.getByRole('button', { name: 'study.tex:4' }).click();
   await expect(page.locator('.latex-editor-footer')).toContainText('Ln 4');
-  await launcher.click();
+  await (await sourceToolbarAction(page, 'review', 'Check manuscript')).click();
   await panel.getByText('See proposed edit', { exact: true }).click();
   await expect(panel.locator('.latex-repair-preview code').first()).toHaveText('Reference \\ref{sec:method} ends here. $x+1$');
   await expect(panel.locator('.latex-repair-preview code').last()).toHaveText('Reference \\ref{sec:methods} ends here. $x+1$');
@@ -15066,7 +15071,7 @@ test('builds a nested Chinese XeLaTeX index with the current generated style and
   context.on('request', (request) => {
     const url = request.url();
     requests.push(url);
-    if (!request.serviceWorker() && url.endsWith('/wasm/busytex.wasm')) indexDownloads.push(url);
+    if (!request.serviceWorker() && url.endsWith('/busytex.wasm')) indexDownloads.push(url);
   });
   const fontResponse = await fetch(new URL('engines/pdf-edit/NotoSansCJKsc-Regular.otf', baseURL));
   expect(fontResponse.ok).toBe(true);
@@ -15122,14 +15127,15 @@ delim_0 " : "
   await saveIndexEvidence(evidence, 'xelatex-nested-source.zip', await exportZip(page, 'source'), 'application/zip');
   expect(requests.some((url) => url.endsWith('/index-basics.tar.gz'))).toBe(true);
   expect(requests.some((url) => url.endsWith('/index-symbols.tar.gz') || url.endsWith('/index-glossaries.tar.gz'))).toBe(false);
-  expect(indexDownloads).toHaveLength(1);
-  expect(indexDownloads[0]).toBe(new URL(`latex/runtime/releases/${runtimeRelease}/${busyTexWasmPin.path}`, baseURL).href);
-  const indexWasm = new URL(`latex/runtime-cache/${runtimeRelease}/${busyTexWasmPin.sha256}/${busyTexWasmPin.bytes}/busytex.wasm`, baseURL).href;
+  const indexWasm = new URL(`latex/runtime/releases/${runtimeRelease}/${busyTexWasmPin.path}`, baseURL).href;
+  expect(indexDownloads).toEqual([indexWasm]);
+  // The shared cache uses a content-addressed key, distinct from the URL fetched over HTTP.
+  const indexCacheKey = new URL(`latex/runtime-cache/${runtimeRelease}/${busyTexWasmPin.sha256}/${busyTexWasmPin.bytes}/busytex.wasm`, baseURL).href;
   expect(await page.evaluate(async (url) => {
     const response = await caches.match(url);
-    await response?.body?.cancel();
-    return response?.status === 200 && response.headers.get('Content-Type') === 'application/wasm';
-  }, indexWasm)).toBe(true);
+    return response?.status === 200 && response.headers.get('Content-Type') === 'application/wasm' &&
+      (await response.arrayBuffer()).byteLength;
+  }, indexCacheKey)).toBe(busyTexWasmPin.bytes);
   expect(requests.some((url) => url.endsWith('/core.data.gz'))).toBe(false);
   expect(requests.filter((url) => /^https?:/.test(url) && new URL(url).origin !== new URL(baseURL).origin)).toEqual([]);
 

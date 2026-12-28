@@ -606,10 +606,22 @@ test('keeps selectable text aligned with cropped pages at every quarter turn and
         const box = await text.boundingBox();
         const layer = await sheet.locator('.textLayer').boundingBox();
         if (!canvas || !box || !layer) return false;
+        // PDF.js positions the selectable line using the browser's fallback font.
+        // Helvetica's PDF cap height is not the ascent of that line box.
+        const ascent = await text.evaluate((span) => {
+          const style = getComputedStyle(span);
+          const probe = document.createElement('canvas');
+          probe.lang = span.closest('[lang]').lang;
+          const ctx = probe.getContext('2d');
+          ctx.font = style.fontSize + ' ' + style.fontFamily;
+          const metrics = ctx.measureText(span.textContent);
+          return metrics.fontBoundingBoxAscent / (metrics.fontBoundingBoxAscent + Math.abs(metrics.fontBoundingBoxDescent));
+        });
         const scale = canvas.width / (angle % 180 ? crop.height : crop.width);
         return box.width > box.height * 2 &&
+          Math.abs(box.height - 18 * scale) < 1 &&
           Math.abs(box.x - canvas.x - 60 * scale) < 2 &&
-          Math.abs(box.y - canvas.y - (75 - 18 * .718) * scale) < 3 &&
+          Math.abs(box.y - canvas.y - (75 - 18 * ascent) * scale) < 3 &&
           Math.abs(layer.x - canvas.x) < 1.5 && Math.abs(layer.y - canvas.y) < 1.5 &&
           Math.abs(layer.width - canvas.width) < 1.5 && Math.abs(layer.height - canvas.height) < 1.5;
       }).toBe(true);

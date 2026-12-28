@@ -863,6 +863,9 @@ test('places a scoped native reset button on a rotated page and reopens it for f
   await chrome(page, 'Page 2').click();
   await expect(canvas(page).getByAltText('Preview of page 2')).toBeVisible();
   await (await editorPdfTool(page, 'Design form')).click();
+  // At fit width, the lower quarter of this rotated page falls below the editing viewport.
+  await expect(canvas(page)).toHaveAttribute('aria-busy', 'false');
+  await canvas(page).evaluate((sheet) => sheet.scrollIntoView({ block: 'end' }));
   const designer = page.getByRole('region', { name: 'Design fillable form' });
   const launch = chrome(designer, 'Add reset button');
   const author = page.getByRole('dialog', { name: 'Add reset button' });

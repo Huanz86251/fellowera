@@ -58,7 +58,7 @@ const cases = {
     unresolved: 'تعذّر حل الاستشهادات {keys} في {path}.',
     overflow: 'تعذّر في {path} حل الاستشهادات {keys}، بالإضافة إلى {count} من الاستشهادات الأخرى.',
     missing: 'أضف {path} أولًا.',
-    rebuild: 'استخدام ملفات .bib الخاصة بالمشروع والتجميع',
+    rebuild: 'استخدام ملفات \u2066.bib\u2069 الخاصة بالمشروع والتجميع',
     loading: 'تجميع', compiled: 'اكتمل التجميع', failed: 'تعذّر التجميع',
     raw: 'السجل الخام', closeDiagnostics: 'إغلاق التشخيص',
     downloadPdf: 'تنزيل PDF', sourceZip: 'تنزيل ملفات المصدر بصيغة ZIP',

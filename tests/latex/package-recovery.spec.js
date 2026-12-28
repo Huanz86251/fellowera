@@ -54,9 +54,11 @@ async function waitForOfflineDocument(page) {
 }
 
 async function assertDownloadedPdf(page) {
+  const button = page.locator('.latex-preview-actions').getByRole('button', { name: 'Download PDF', exact: true });
+  await expect(button).toBeEnabled({ timeout: 85_000 });
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.locator('.latex-preview-actions').getByRole('button', { name: 'Download PDF', exact: true }).click({ timeout: 85_000 }),
+    button.click(),
   ]);
   const bytes = await readFile(await download.path());
   expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
@@ -334,11 +336,15 @@ See \cite{example}.
   const coldPass = { auxiliary: [], bibliography: false };
   const bibliographyPass = { auxiliary: [], bibliography: true };
   expect(await requests()).toEqual([coldPass, bibliographyPass]);
+  // An unchanged draft reuses the entire PDF. Edit prose while keeping the citation unchanged.
+  await page.locator('.cm-content').fill(source.replace('See ', 'Revised text. See '));
+  await expect(page.locator('.cm-content')).toContainText('Revised text.');
   await compile(page);
   await expect.poll(async () => (await requests()).slice(beforeWarm), { timeout: 85_000 })
     .toEqual([bibliographyPass]);
   await expect(page.locator('.latex-preview-footer [role=status]')).toContainText('Compiled', { timeout: 85_000 });
 
+  await expect(page.locator('.textLayer').first()).toContainText('Revised text.');
   const beforeFresh = (await requests()).length;
   const settings = await compilerSettings(page);
   await settings.getByRole('button', { name: 'Recompile from scratch', exact: true }).click();
