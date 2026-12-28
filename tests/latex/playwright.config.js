@@ -35,7 +35,13 @@ export default defineConfig({
       url: base, cwd: root, reuseExistingServer: false, timeout: 20_000,
     }]),
     { command: 'node scripts/latex-relay.mjs', url: 'http://127.0.0.1:' + relayPort + '/healthz', cwd: root,
-      env: { STRATA_LATEX_RELAY_PORT: relayPort, STRATA_LATEX_ORIGIN: new URL(base).origin + ', https://room-recipient.example' },
+      env: {
+        STRATA_LATEX_RELAY_PORT: relayPort,
+        STRATA_LATEX_ORIGIN: new URL(base).origin + ', https://room-recipient.example',
+        // Keep disconnected rooms longer than a normal test, without retaining
+        // a full hour of unrelated fixtures against the 32-room relay limit.
+        STRATA_LATEX_RELAY_IDLE_SECONDS: '120',
+      },
       reuseExistingServer: false, timeout: 20_000 },
   ],
 });

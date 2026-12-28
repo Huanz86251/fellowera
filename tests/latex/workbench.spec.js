@@ -5403,6 +5403,8 @@ test('pastes spreadsheet HTML into the preview and emits an escaped table with w
 
 async function selectTextInPdf(page, firstWord, lastWord) {
   await stage(page).evaluate((preview, [first, last]) => {
+    // A real drag focuses the PDF. Otherwise CodeMirror can reclaim the range on its next update.
+    preview.focus({ preventScroll: true });
     const elements = [...preview.querySelectorAll('.latex-paper[data-rendered=true] .textLayer span')];
     const start = elements.find((element) => element.textContent.includes(first));
     const end = elements.find((element) => element.textContent.includes(last));
@@ -5428,6 +5430,7 @@ test('checks the current passage for formatting and indexing while source naviga
   await (await pdfToolbarAction(page, 'Format selected text')).click();
   const format = page.getByRole('dialog', { name: 'Format selected text' });
   await expect(format).toBeVisible();
+  await expect(format.locator('blockquote')).toHaveText(phrase);
   await format.getByRole('button', { name: 'Cancel', exact: true }).click();
   await selectTextInPdf(page, 'Change this', 'your project.');
   await (await pdfToolbarAction(page, 'Index selected PDF text')).click();

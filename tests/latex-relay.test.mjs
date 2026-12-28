@@ -136,3 +136,42 @@ test('retries the same saved room after a relay storage read fails', { timeout: 
   relay.finishRead('restore');
   assert.deepEqual(await restored, saved);
 });
+
+test('only idle rooms release their slots when the relay reaches capacity', { timeout: 10_000 }, async (t) => {
+  const env = {
+    ...process.env, STRATA_LATEX_RELAY_HOST: '127.0.0.1', STRATA_LATEX_RELAY_PORT: '0',
+    STRATA_LATEX_ORIGIN: origin, STRATA_LATEX_RELAY_IDLE_SECONDS: '1',
+  };
+  delete env.YPERSISTENCE;
+  const relay = spawn(process.execPath, ['scripts/latex-relay.mjs'], {
+    cwd: new URL('../', import.meta.url), env, windowsHide: true,
+  });
+  const clients = new Set();
+  t.after(async () => {
+    for (const socket of clients) socket.terminate();
+    if (relay.exitCode === null && relay.signalCode === null) {
+      const exit = once(relay, 'exit');
+      relay.kill();
+      await exit;
+    }
+  });
+  const output = createInterface({ input: relay.stdout, signal: t.signal });
+  const [ready] = await once(output, 'line', { signal: t.signal });
+  const port = /127\.0\.0\.1:(\d+)/u.exec(ready)?.[1];
+  assert.ok(port);
+  async function joinRoom(index) {
+    const client = new RelaySocket('ws://127.0.0.1:' + port + '/' + index.toString(16).padStart(48, '0'));
+    clients.add(client);
+    await once(client, 'open', { signal: t.signal });
+    return client;
+  }
+  const rooms = await Promise.all(Array.from({ length: 32 }, (_, i) => joinRoom(i)));
+  await assert.rejects(joinRoom(32), { code: 'ECONNRESET' });
+  const duplicate = await joinRoom(0);
+  rooms[0].close();
+  rooms[1].close();
+  await once(rooms[1], 'close');
+  await t.waitFor(() => joinRoom(32), { timeout: 5000, interval: 100 });
+  assert.equal(duplicate.readyState, WebSocket.OPEN);
+  await assert.rejects(joinRoom(33), { code: 'ECONNRESET' });
+});

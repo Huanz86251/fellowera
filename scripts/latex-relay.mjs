@@ -10,11 +10,14 @@ if (origins.some(origin => !URL.canParse(origin) || !['http:', 'https:'].include
   throw new TypeError('Set STRATA_LATEX_ORIGIN to a comma-separated list of exact HTTP(S) origins.');
 }
 const allowedOrigins = new Set(origins);
+const idleSeconds = Number(process.env.STRATA_LATEX_RELAY_IDLE_SECONDS ?? 3600);
+if (!Number.isInteger(idleSeconds) || idleSeconds < 1 || idleSeconds > 3600) {
+  throw new TypeError('Set STRATA_LATEX_RELAY_IDLE_SECONDS to a whole number from 1 to 3600.');
+}
 // Open persistent storage only after validating the relay configuration.
 const { docs, getPersistence, getYDoc, setPersistence, setupWSConnection } = await import('@y/websocket-server/utils');
 const roomsLimit = 32;
 const roomClientsLimit = 12;
-const roomIdleTime = 60 * 60 * 1000;
 const idleRooms = new Map();
 const persistence = getPersistence();
 const roomRestores = new WeakMap();
@@ -37,7 +40,7 @@ function expireIdleRoom(room) {
       document.destroy();
     }
     idleRooms.delete(room);
-  }, roomIdleTime);
+  }, idleSeconds * 1000);
   timer.unref();
   idleRooms.set(room, timer);
 }

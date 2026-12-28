@@ -53,6 +53,7 @@ The source includes the browser application and server implementations. The defa
 
 - `npm run latex:account` starts the separately configured account server. Inspect its startup configuration before using it. It requires your own origins, database and relevant identity settings. The server binds to loopback. Remote MCP and cloud features require explicit configuration.
 - `npm run latex:relay` and `npm run review:relay` are separate collaboration and evidence tools. Read the corresponding entry points in `scripts/` to decide whether you need them.
+  The LaTeX relay retains up to 32 rooms. By default an empty room stays available for one hour. `STRATA_LATEX_RELAY_IDLE_SECONDS` accepts 1 to 3600 seconds. Playwright uses 120 seconds for its local relay so completed tests release their slots. Without persistent storage, expiring a room also discards its relay copy. Active rooms do not expire.
 - The [hosted MCP guide](FELLOWERA_MCP_CLIENTS.md) describes the service on fellowera.com. Running a local editor does not redirect that service to your machine.
 
 ## Running your own deployment
