@@ -162,6 +162,27 @@ for (const { locale, direction, picker, dialogName, orientation, landscape, repe
   });
 }
 
+test('caps a wide worksheet at the PDF cell limit before requesting a preview', async ({ page }) => {
+  await page.goto('./?lang=en');
+  const row = Array.from({ length: 24 }, (_, column) => 'Column ' + column).join(',') + '\n';
+  await page.getByLabel('Choose a local file').setInputFiles([
+    input('Checklist.pdf', await combineFixture('Checklist'), 'application/pdf'),
+    input('Wide.csv', row.repeat(501), 'text/csv'),
+  ]);
+  const dialog = intake(page);
+  await source(dialog, 'Wide.csv').click();
+  const field = dialog.getByLabel('Cell range', { exact: true });
+  const preview = button(dialog, 'Preview worksheet pages');
+  await expect(field).toHaveValue('A1:X500');
+  await expect(preview).toBeEnabled();
+  await field.fill('A1:X501');
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await expect(dialog.getByText(/12,000 cells/u)).toBeVisible();
+  await expect(preview).toBeDisabled();
+  await field.fill('A2:X501');
+  await expect(preview).toBeEnabled();
+});
+
 test('pastes a large worksheet, seeks its last rows on mobile, and retries a canceled print preview', async ({ browser, baseURL }, evidence) => {
   const context = await browser.newContext({ baseURL, viewport: { width: 320, height: 720 }, isMobile: true, hasTouch: true });
   try {
@@ -197,7 +218,7 @@ test('pastes a large worksheet, seeks its last rows on mobile, and retries a can
     await expect(dialog.getByText(/25,000 rows × 2 columns/u)).toBeVisible();
     const field = dialog.getByLabel('Cell range', { exact: true });
     await field.fill('A1:B25000');
-    await expect(dialog.getByText('Choose up to 120 rows and 8 columns for this section.')).toBeVisible();
+    await expect(dialog.getByText('Up to 1,000 rows, 24 columns, and 12,000 cells. Wide tables continue on more pages.')).toBeVisible();
     await field.fill('A24994:B25000');
     await dialog.getByLabel('Repeat first row on each page').uncheck();
     await expect(dialog.getByRole('cell', { name: '0024994', exact: true })).toBeVisible();

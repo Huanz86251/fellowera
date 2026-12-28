@@ -29,5 +29,12 @@
   .page-labels-dialog .page-labels-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .page-labels-dialog .page-labels-range { order: -1; }
   .page-labels-fields :is(input,select) { font-size: 16px; }
-  .page-labels-dialog .button { min-height: 44px; }
+  .page-labels-dialog .button {
+    min-height: 44px;
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+  }
+  .page-labels-dialog .button svg { flex: none; }
 }

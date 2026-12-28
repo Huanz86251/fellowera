@@ -524,7 +524,7 @@ function AccountRoomPanel({ room: { connection, saver, project }, projectFiles, 
   const presence = useSyncExternalStore(connection.checkpoint.subscribePresence, connection.checkpoint.getPresence);
   const cloud = useSyncExternalStore(saver.subscribe, saver.getState);
   const [storage, setStorage] = useState(null);
-  const [storageUnavailable, setStorageUnavailable] = useState(false);
+  const [storageCatalogFor, setStorageCatalogFor] = useState(null);
   const [storageAction, setStorageAction] = useState(null);
   const [storageGeneration, refreshStorage] = useReducer(count => count + 1, 0);
   const needsStorage = project.role === 'owner' && status === 'synced' && cloud.status === 'storage-limit';
@@ -532,7 +532,7 @@ function AccountRoomPanel({ room: { connection, saver, project }, projectFiles, 
   const needsQuotaCheck = project.role === 'owner' && ['account-quota-limit', 'project-recovery-read-only',
     'quota-source-unavailable', 'quota-objects-unavailable'].includes(cloud.status);
   const showAccountProjects = issue === 'project-recovery-read-only' || needsSharedStorage || needsQuotaCheck ||
-    (needsStorage && (storageUnavailable || storage?.olderVersion === null));
+    (needsStorage && storageCatalogFor === project.id);
   const storageOpen = needsStorage && storageAction !== null;
 
   useEffect(() => {
@@ -541,10 +541,17 @@ function AccountRoomPanel({ room: { connection, saver, project }, projectFiles, 
     return () => cloudStorageChanges.removeEventListener('change', refreshStorage);
   }, [needsStorage]);
 
+  const updateRoomStorage = useCallback((next) => {
+    setStorage(next);
+    setStorageCatalogFor(next?.olderVersion === null ? project.id : null);
+  }, [project.id]);
+
   useEffect(() => {
+    // Recheck owner access without unmounting the catalog launcher. Closing
+    // Online projects must restore focus even when a different project changed.
     setStorage(null);
-    setStorageUnavailable(false);
     if (!needsStorage) {
+      setStorageCatalogFor(null);
       setStorageAction(null);
       return;
     }
@@ -552,12 +559,12 @@ function AccountRoomPanel({ room: { connection, saver, project }, projectFiles, 
     const { signal } = controller;
     // The role from the project list can change while the room stays open.
     void accountStorage(project.id, signal).then((next) => {
-      if (!signal.aborted) setStorage(next);
+      if (!signal.aborted) updateRoomStorage(next);
     }, (error) => {
-      if (!signal.aborted && error?.code !== 'storage-not-authorized') setStorageUnavailable(true);
+      if (!signal.aborted) setStorageCatalogFor(error?.code === 'storage-not-authorized' ? null : project.id);
     });
     return () => controller.abort();
-  }, [needsStorage, project.id, storageGeneration]);
+  }, [needsStorage, project.id, storageGeneration, updateRoomStorage]);
 
   function closeStorage() {
     setStorageAction(null);
@@ -574,7 +581,7 @@ function AccountRoomPanel({ room: { connection, saver, project }, projectFiles, 
       localDraft={localDraft} persistent={persistent} downloadSource={downloadSource} detailsRef={detailsRef} headerStatus={headerStatus} openVersions={openVersions}
       overlayOpen={storageOpen || accountCatalogOpen} openAccountProjects={showAccountProjects ? openAccountProjects : undefined}
       manageStorage={needsStorage && storage ? (restoreFocus) => setStorageAction({ restoreFocus }) : undefined} />
-    {storageOpen && <RoomStorage projectId={project.id} checkpointOwner={connection.checkpoint.getCapability()?.checkpointOwner} close={closeStorage} onStorage={setStorage} onDenied={() => setStorage(null)} />}
+    {storageOpen && <RoomStorage projectId={project.id} checkpointOwner={connection.checkpoint.getCapability()?.checkpointOwner} close={closeStorage} onStorage={updateRoomStorage} onDenied={() => updateRoomStorage(null)} />}
   </>;
 }
 

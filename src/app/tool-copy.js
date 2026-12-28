@@ -38,8 +38,22 @@ export const latexReviewGuide = [
   'After opening a project, use Offline review to download a review ZIP you can share.',
 ];
 
+const signatureVerificationQueries = [
+  ['检查PDF证书签名是否有效', '比较已签名版本和当前 PDF'],
+  ['verify PDF digital signature online', 'compare signed version to current PDF'],
+];
+
+const embeddedImageQueryKey = embeddedImageQueries[1].join('|');
+export const signatureVerificationQueryKey = signatureVerificationQueries[1].join('|');
+const formResetQueryKey = 'reset PDF form fields to default values|restore PDF form field defaults';
+
 // These strings are required for every translated public entry and its common workspace controls.
 export const shellMessages = [
+  // These labels and aliases are needed before the full workspace is loaded.
+  'For .xls or .ods, save an .xlsx copy with a free app such as LibreOffice.',
+  'Combined document', 'Move pages', 'Move selected pages', 'Find PDF text',
+  embeddedImageQueryKey, formResetQueryKey,
+  '{count} empty or oversized files were left out.',
   'PDF attachments', 'Search attachments', 'No attachments', 'Download file', 'Open spreadsheet',
   'This PDF restricts downloading and previewing attachments.',
   pdfTextExportStep[1],
@@ -505,8 +519,6 @@ export function organizePageSearchTerms(copy) {
   return [...localLabels, ...(copy.searchTerms?.['organize-pdf'] ?? [])];
 }
 
-const embeddedImageQueryKey = embeddedImageQueries[1].join('|');
-
 export function embeddedImageSearchTerms(copy, locale) {
   const localized = copy.messages[embeddedImageQueryKey];
   if (localized) return localized.split('|');
@@ -514,20 +526,15 @@ export function embeddedImageSearchTerms(copy, locale) {
   return locale === 'en' ? embeddedImageQueries[1] : [];
 }
 
-const signatureVerificationQueries = [
-  ['检查PDF证书签名是否有效', '比较已签名版本和当前 PDF'],
-  ['verify PDF digital signature online', 'compare signed version to current PDF'],
-];
-
 export function signatureVerificationSearchTerms(copy, locale) {
-  const localized = copy.messages[signatureVerificationQueries[1].join('|')];
+  const localized = copy.messages[signatureVerificationQueryKey];
   if (localized) return localized.split('|');
   if (locale === 'zh') return signatureVerificationQueries[0];
   return locale === 'en' ? signatureVerificationQueries[1] : [];
 }
 
 export function formResetSearchTerms(copy) {
-  return copy.messages['reset PDF form fields to default values|restore PDF form field defaults']?.split('|') ?? [];
+  return copy.messages[formResetQueryKey]?.split('|') ?? [];
 }
 
 // Some public tools open a specific mode of a broader reader action.

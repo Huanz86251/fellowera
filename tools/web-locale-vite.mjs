@@ -2,14 +2,15 @@ import { readFile, readdir } from 'node:fs/promises';
 import { parse } from '@babel/parser';
 // The release runner closes the config module loader before the first load hook.
 // Resolve build-only dictionaries now, keeping them out of the browser graph.
-import { shellMessages, composeToolCopy } from '../src/app/tool-copy.js';
+import { shellMessages, signatureVerificationQueryKey, composeToolCopy } from '../src/app/tool-copy.js';
 import * as accounts from '../src/app/workspace-account-copy.js';
 import * as calculations from '../src/app/pdf-calculation-copy.js';
 import * as comparisons from '../src/app/structured-diff-copy.js';
 
 // Include labels passed via arrays, samples and action catalogs as well as literal t() calls.
 async function entryKeys(watch) {
-  const keys = new Set(shellMessages);
+  // Search aliases for signature verification are available in a subset of locales.
+  const keys = new Set([...shellMessages, signatureVerificationQueryKey]);
   const app = new URL('../src/app/', import.meta.url);
   const sources = (await readdir(app)).filter(name => name.endsWith('.jsx'));
   sources.push('../data/YamlConverter.jsx', '../shared/DownloadProgress.jsx', '../shared/AssetActivity.jsx', '../shared/ui.jsx', '../shared/samples.js', '../shared/SiteRecoveryNotice.jsx',

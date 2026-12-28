@@ -15,6 +15,12 @@ const dialog = (page, name = 'Number multiple PDFs') => page.getByRole('dialog',
 const file = (name, bytes) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(bytes) });
 const labelWorker = (worker) => /\/running-labels\.worker(?:-|\.)/u.test(new URL(worker.url()).pathname);
 
+async function expectBatchClosed(page) {
+  await expect.poll(() => page.workers().some(labelWorker)).toBe(false);
+  // The shared PDF.js parser stays warm for 15 seconds between previews.
+  await expect.poll(() => page.workers().map(worker => worker.url()), { timeout: 20_000 }).toEqual([]);
+}
+
 async function volume(label, pages, rotated = false) {
   const pdf = await PDFDocument.create();
   for (let number = 1; number <= pages; number++) {
@@ -216,7 +222,7 @@ test('numbers two separate volumes in reviewed order and downloads the exact pre
   expect((await texts(single)).map((pageText) => /CASE-\d{6}-A/u.exec(pageText)?.[0])).toEqual(['CASE-000050-A', 'CASE-000051-A', 'CASE-000052-A']);
   expect((await PDFDocument.load(single)).getPage(1).getRotation().angle).toBe(90);
   await button(batch, 'Close dialog').click();
-  await expect.poll(() => page.workers().length).toBe(0);
+  await expectBatchClosed(page);
   expect(requests).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -362,7 +368,7 @@ test('stops a batch worker, keeps a Chinese draft at 390 pixels and retries afte
   const bytes = await download(page, button(batch, '下载当前 PDF'), testInfo.outputPath('chinese-batch.pdf'));
   expect((await texts(bytes))[1].replace(/\s+/gu, '')).toContain('展件000089');
   await button(batch, '关闭窗口').click();
-  await expect.poll(() => page.workers().length).toBe(0);
+  await expectBatchClosed(page);
 });
 
 test('keeps a pasted long range and the next file starting reference in Bates numbering', async ({ page, baseURL }, proof) => {

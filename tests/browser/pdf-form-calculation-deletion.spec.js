@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { editorPdfTool } from './pdf-reader-tool.js';
 import { readFile, writeFile } from 'node:fs/promises';
 import { PDFDocument, PDFName } from 'pdf-lib';
 import { calculatedFormPdf } from '../pdf-fixture.mjs';
@@ -39,7 +40,7 @@ test('protects a calculated input until its existing rule is repaired', async ({
   await writeFile(proof.outputPath('source.pdf'), source);
   const outside = unexpectedPdfRequests(page, baseURL);
   await openForm(page, source);
-  await button(page, 'Design form').click();
+  await (await editorPdfTool(page, 'Design form')).click();
   const design = designer(page);
   await removeUnits(page);
   const retained = await download(page, proof, 'after-attempt');

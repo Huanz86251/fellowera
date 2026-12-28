@@ -1,3 +1,4 @@
+import { expectSameRebuiltPdf } from './rebuilt-pdf.mjs';
 import { expectCandidateKey, chooseWorkbenchLayout, workbenchLayoutOption, openWithExample, editPdfTextAction, pdfToolbarAction, localVersionsAction, openWorkbenchMenu, sourceToolbarAction, quickStartTitle } from './start-project.mjs';
 import { expect, test } from '@playwright/test';
 import { createHash } from 'node:crypto';
@@ -17,7 +18,7 @@ import { makeExcel } from '../../src/spreadsheet/ooxml.js';
 import { createWorksheetLink, worksheetLinkLine } from '../../src/latex/worksheetTable.js';
 import { longtableInsertion } from '../../src/latex/tableInsertion.js';
 import { stringCell } from '../../src/spreadsheet/cells.js';
-import { biberDataPin, biberStaticLoader, glyphtexRuntime, glyphtexWasm, runtimeRelease, runtimeWorker } from '../../src/latex/runtime-config.js';
+import { biberDataPin, biberStaticLoader, busyTexWasmPin, glyphtexRuntime, glyphtexWasm, runtimeRelease, runtimeWorker } from '../../src/latex/runtime-config.js';
 import { nativeSyncProject } from '../fixtures/latex-sync-project.mjs';
 import { openForegroundBrowser } from './foreground-browser.mjs';
 import { wordManuscriptFixture } from '../fixtures/latex-word-manuscript.mjs';
@@ -296,7 +297,9 @@ test('tool discovery hands a bilingual equation query and a local workbook to th
     await expect(finder.getByRole('option', { name: label, exact: true }).first()).toBeVisible();
   }
   await query.fill('edit pdf text');
-  const disabled = finder.getByRole('option', { name: 'Edit PDF text', exact: true });
+  await expect(finder.getByRole('option', { name: 'Edit PDF text', exact: true })).toHaveAttribute('aria-disabled', 'false');
+  await query.fill('Locate source from PDF');
+  const disabled = finder.getByRole('option', { name: 'Locate source from PDF', exact: true });
   await expect(disabled).toHaveAttribute('aria-disabled', 'true');
   await expect(disabled).toHaveAccessibleDescription('Recompile the current draft first.');
   await query.press('Enter');
@@ -2501,7 +2504,7 @@ test('previews the first page of a reused PDF figure offline and keeps the draft
   await compile(page);
   await page.setViewportSize({ width: 320, height: 568 });
   await page.getByRole('button', { name: 'Preview', exact: true }).click();
-  await page.locator('.latex-insert-layout summary').click();
+  await openWorkbenchMenu(page, 'insert');
   await page.getByRole('button', { name: 'Insert image', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Insert image', exact: true });
   const preview = dialog.getByRole('img', { name: 'First page of the PDF image', exact: true });
@@ -4397,7 +4400,7 @@ test('registers a BibLaTeX library from a chapter and undoes the link, citation 
   expect(requests.some((url) => url.includes('/biber-2.22-'))).toBe(false);
 
   await page.setViewportSize({ width: 320, height: 568 });
-  await (await pdfToolbarAction(page, 'Compiler settings')).click();
+  await page.locator('.latex-preview .latex-pane-title').getByRole('button', { name: 'Compiler settings', exact: true }).click();
   const settings = page.getByRole('dialog', { name: 'Compiler settings' });
   await expect(settings).toContainText('doc/main.bbl');
   const rebuild = settings.getByRole('button', { name: 'Build from project .bib files and compile' });
@@ -4406,7 +4409,7 @@ test('registers a BibLaTeX library from a chapter and undoes the link, citation 
   await rebuild.click();
   await waitForCompile(page);
   await expect(text).toContainText('Updated Project Measurements');
-  await (await pdfToolbarAction(page, 'Compiler settings')).click();
+  await page.locator('.latex-preview .latex-pane-title').getByRole('button', { name: 'Compiler settings', exact: true }).click();
   await settings.getByRole('button', { name: 'Use existing .bbl and compile' }).click();
   await waitForCompile(page);
   await expect(text).toContainText('Traceable Reference Measurements');
@@ -4747,7 +4750,7 @@ test('adds an unnumbered child from the correct repeated Chinese PDF heading whi
     await page.screenshot({ path: evidence.outputPath('continue-writing-zh-320.png') });
     await writeBody.tap();
     await expect(source(page)).toBeFocused();
-    await expect(page.locator('.latex-editor-footer')).toContainText('行 11，列 1');
+    await expect(page.locator('.latex-editor-footer')).toContainText('第 11 行，第 1 列');
     const peekHeading = guidance.getByRole('button', { name: '就地查看标题', exact: true });
     await expect.poll(() => imageHintGeometry(peekHeading)).toMatchObject({ whole: true, hit: true });
     expect((await peekHeading.boundingBox()).height).toBeGreaterThanOrEqual(44);
@@ -5204,7 +5207,7 @@ test('reopens the active preview compile and queues only the latest requested dr
     probe.deliver = null;
   });
   async function keepWriting() {
-    await page.keyboard.press('Escape');
+    await peek.getByRole('button', { name: 'Keep writing', exact: true }).press('Escape');
     await expect(peek).toBeHidden();
     await expect(source(page)).toBeFocused();
   }
@@ -5218,9 +5221,9 @@ test('reopens the active preview compile and queues only the latest requested dr
   await page.keyboard.press('Alt+Shift+P');
   await expect.poll(received).toHaveLength(1);
   await keepWriting();
-  await expect(await open()).toBeEnabled();
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('Alt+Shift+P');
+  const reopen = await open();
+  await expect(reopen).toBeEnabled();
+  await reopen.click();
   await expect(peek.getByRole('status')).toHaveText('Compiling this source…');
   expect(await received()).toHaveLength(1);
   await deliver();
@@ -5274,7 +5277,7 @@ test('chooses the recently viewed PDF page and opens either printed column at 32
     await page.getByRole('button', { name: 'note.tex', exact: true }).tap();
     await expect(source(page)).toHaveAttribute('aria-label', 'note.tex');
     await source(page).getByText(sentence, { exact: true }).tap();
-    const launch = page.getByRole('button', { name: '就地查看 PDF', exact: true });
+    const launch = await sourceToolbarAction(page, 'view', '就地查看 PDF');
     await expect.poll(() => imageHintGeometry(launch)).toMatchObject({ whole: true, hit: true });
     await launch.tap();
     const peek = page.getByRole('dialog', { name: '局部 PDF 预览', exact: true });
@@ -5344,7 +5347,7 @@ test('keeps a selected display formula together in every mapped rendering', asyn
   await expectPaintedFormula();
   await expect(choice).toHaveCount(0);
   await peek.screenshot({ path: evidence.outputPath('whole-display-formula-peek.png') });
-  await page.keyboard.press('Escape');
+  await peek.getByRole('region', { name: 'Scrollable PDF detail' }).press('Escape');
   await expectSourceSelection(page, 'main.tex', formula);
 
   await page.getByRole('button', { name: 'formula.tex', exact: true }).click();
@@ -5355,7 +5358,7 @@ test('keeps a selected display formula together in every mapped rendering', asyn
     await expectPaintedFormula();
     await expect(peek.locator('.latex-pdf-peek-scroll')).toHaveAttribute('data-page', index === '2' ? '2' : '1');
   }
-  await page.keyboard.press('Escape');
+  await peek.getByRole('region', { name: 'Scrollable PDF detail' }).press('Escape');
   await expectSourceSelection(page, 'formula.tex', formula);
 });
 
@@ -5890,7 +5893,7 @@ test('opens reported source and returns to the clicked PDF point on a Chinese to
     await openSource.tap();
     await expect(page.locator('.latex-file-tab')).toHaveText(path);
     await expect(source(page)).toBeFocused();
-    await expect(page.locator('.latex-editor-footer')).toContainText('行 ' + line + '，列 1');
+    await expect(page.locator('.latex-editor-footer')).toContainText('第 ' + line + ' 行，第 1 列');
     await expect.poll(() => source(page).evaluate((element) => {
       const node = document.getSelection()?.focusNode;
       const parent = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
@@ -6188,7 +6191,7 @@ test('creates and edits a two by two table from the preview', async ({ page, bas
   await createFromGallery(page, 'Blank document');
   await page.setViewportSize({ width: 320, height: 568 });
   await page.getByRole('button', { name: 'Preview', exact: true }).click();
-  const menu = page.locator('.latex-insert-layout summary');
+  const menu = page.locator('[data-workbench-menu="insert"] > summary');
   await expect(menu).toBeInViewport({ ratio: 1 });
   await menu.click();
   await page.getByRole('button', { name: 'Insert 2 × 2 table', exact: true }).click();
@@ -6280,7 +6283,7 @@ test('checks a manuscript and repairs a reference with one shared undo step', as
   await expect(activePaper(page).locator('.textLayer')).toContainText(/Reference\s+\?\?/);
   await page.setViewportSize({ width: 320, height: 568 });
   await page.getByRole('button', { name: 'Source', exact: true }).click();
-  const launcher = page.getByRole('button', { name: 'Check manuscript', exact: true });
+  const launcher = await sourceToolbarAction(page, 'review', 'Check manuscript');
   await expect(launcher).toBeInViewport({ ratio: 1 });
   await launcher.click();
   const panel = page.getByRole('dialog', { name: 'Check manuscript' });
@@ -6316,7 +6319,7 @@ test('writes a paragraph and a numbered equation from the PDF pane and undoes on
   await createFromGallery(page, 'Blank document');
   await page.setViewportSize({ width: 320, height: 568 });
   await page.getByRole('button', { name: 'Preview', exact: true }).click();
-  const menu = page.locator('.latex-insert-layout summary');
+  const menu = page.locator('[data-workbench-menu="insert"] > summary');
   await menu.click();
   await page.getByRole('button', { name: 'Insert text', exact: true }).click();
   const textDialog = page.getByRole('dialog', { name: 'Insert text' });
@@ -6450,7 +6453,7 @@ test('inserts derivative templates and portable currency from the Chinese touch 
     await page.getByRole('button', { name: '编译', exact: true }).tap();
     await expect(status(page)).toHaveText(/编译完成 ·/, { timeout: 85_000 });
     await page.getByRole('button', { name: '预览', exact: true }).tap();
-    const launch = page.getByRole('button', { name: '公式模板', exact: true });
+    const launch = await sourceToolbarAction(page, 'insert', '公式模板');
     await expect(launch).toBeInViewport({ ratio: 1 });
     expect((await launch.boundingBox()).width).toBeGreaterThanOrEqual(44);
     const dialog = page.getByRole('dialog', { name: '插入公式', exact: true });
@@ -6518,7 +6521,7 @@ test('inserts derivative templates and portable currency from the Chinese touch 
     await expect(status(page)).toHaveText(/编译完成 ·/, { timeout: 85_000 });
     await expect(activePaper(page).locator('.textLayer')).toContainText(/dT\s*dt/);
 
-    await launch.tap();
+    await (await sourceToolbarAction(page, 'insert', '公式模板')).tap();
     await expect(search).toBeFocused();
     await search.fill('欧元');
     const euro = dialog.getByRole('button', { name: '欧元符号', exact: true });
@@ -6548,7 +6551,7 @@ test('inserts derivative templates and portable currency from the Chinese touch 
     await expect(source(page)).not.toContainText('\\usepackage{amsmath}');
 
     await page.getByRole('button', { name: '预览', exact: true }).tap();
-    await launch.tap();
+    await (await sourceToolbarAction(page, 'insert', '公式模板')).tap();
     await search.fill('二重积分');
     await dialog.getByRole('button', { name: '查看二重积分公式源码', exact: true }).tap();
     const integralExample = dialog.getByRole('region', { name: '二重积分公式的 LaTeX 源码', exact: true });
@@ -6590,7 +6593,7 @@ test('keeps narrow formula search reachable and selects source when copy is deni
     const model = '\\documentclass{article}\n\\begin{document}\nLocal symbols.\n\\end{document}\n';
     await openProjectSearchFixture(page, baseURL, { 'main.tex': model });
     await page.getByRole('button', { name: 'Preview', exact: true }).tap();
-    await page.getByRole('button', { name: 'Equation templates', exact: true }).tap();
+    await (await sourceToolbarAction(page, 'insert', 'Equation templates')).tap();
     const dialog = page.getByRole('dialog', { name: 'Insert formula', exact: true });
     const search = dialog.getByRole('searchbox', { name: 'Search symbols and equations', exact: true });
     const hit = (control) => control.evaluate((element) => {
@@ -7093,7 +7096,7 @@ test('repairs a failed template in the named fields from a narrow printed formul
     await source(page).press('Control+z');
     await expect(source(page)).toContainText(original);
     await page.getByRole('button', { name: 'Preview', exact: true }).tap();
-    expect(await download()).toEqual(previous);
+    expectSameRebuiltPdf(await download(), previous);
   } finally {
     await context.close();
   }
@@ -7123,7 +7126,7 @@ for (const engine of ['pdflatex', 'xelatex', 'lualatex']) {
         } finally { await loading.destroy(); }
       };
       const baseline = await download();
-      await use('Equation templates').tap();
+      await (await sourceToolbarAction(page, 'insert', 'Equation templates')).tap();
       const dialog = page.getByRole('dialog', { name: 'Insert formula', exact: true });
       await dialog.getByRole('searchbox').fill('a⁄b');
       await use('Fill Fraction parameters', dialog).tap();
@@ -7191,7 +7194,7 @@ test('keeps the project toolbar operable across narrow and split layouts with en
           const selectors = '.latex-project-title, .latex-top-actions > button, .latex-top-actions summary, .latex-mobile-tabs button, .latex-run-action > button';
           const clipping = [...bar.querySelectorAll(selectors)].filter((control) => {
             const rect = control.getBoundingClientRect();
-            if (!rect.width || !rect.height) return false;
+            if (!control.checkVisibility() || !rect.width || !rect.height) return false;
             const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
             const label = control.matches('.latex-project-title') ? null : control.querySelector(':scope > span');
             const text = label && document.createRange();
@@ -7207,7 +7210,10 @@ test('keeps the project toolbar operable across narrow and split layouts with en
             clipped: clipping.map((control) => control.getAttribute('aria-label') || control.textContent),
             scrollWidth: document.documentElement.scrollWidth,
             projectSize: [projectRect.width, projectRect.height],
-            projectTitleFits: projectName.scrollWidth <= projectName.clientWidth,
+            projectTitleFits: projectName.scrollWidth <= projectName.clientWidth ||
+              (projectName.clientWidth >= 44 && getComputedStyle(projectName).textOverflow === 'ellipsis' &&
+                projectControl.getAttribute('aria-description') === projectName.textContent &&
+                projectControl.title === projectName.textContent),
           };
         });
         const layout = await toolbarLayout();
@@ -7253,8 +7259,10 @@ test('shows the compiled PDF on first preview with enlarged text and a short vie
   const context = await (largeText || browser).newContext({ viewport: { width: 320, height: 480 }, isMobile: true, hasTouch: true });
   try {
     const page = await context.newPage();
-    await open(page, baseURL);
+    // At 22px the virtualized editor has not rendered the title line yet.
+    await openWithExample(page, entry(baseURL));
     const baseline = await openProjectArchive(new File([await exportZip(page, 'source')], 'before.zip'));
+    expect(baseline.files['main.tex']).toContain(quickStartTitle);
     const marker = 'Willow Finch compact preview check.';
     const next = 'Juniper second page check.';
     await source(page).fill('\\documentclass{article}\n\\begin{document}\n' + marker + '\n\\newpage\n' + next + '\n\\end{document}');
@@ -7324,7 +7332,7 @@ test('reads a long native expansion trace and repairs the same formula without g
     const paper = activePaper(page).locator('.textLayer');
     await expect(paper).toContainText(/Blue\s*filter\s*reference\./);
     const before = (await paper.textContent()).replace(/\s/g, '');
-    await button('Equation templates').tap();
+    await (await sourceToolbarAction(page, 'insert', 'Equation templates')).tap();
     const dialog = page.getByRole('dialog', { name: 'Insert formula', exact: true });
     await dialog.getByRole('searchbox').fill('a⁄b');
     await button('Fill Fraction parameters', dialog).tap();
@@ -7419,7 +7427,7 @@ test('opens the precise local macro definition from a failed formula and preserv
     const paper = activePaper(page).locator('.textLayer');
     await expect(paper).toContainText(/Blue\s*filter\s*reference\./);
     const baseline = await paper.textContent();
-    await use('Equation templates').tap();
+    await (await sourceToolbarAction(page, 'insert', 'Equation templates')).tap();
     const dialog = page.getByRole('dialog', { name: 'Insert formula', exact: true });
     await dialog.getByRole('searchbox').fill('a⁄b');
     await use('Fill Fraction parameters', dialog).tap();
@@ -7517,7 +7525,7 @@ test('retains the native log for rebound and clipped formula macros', async ({ b
     const paper = activePaper(page).locator('.textLayer');
     await expect(paper).toContainText(/Blue\s*filter\s*reference\./);
     const baseline = await paper.textContent();
-    await use('Equation templates').tap();
+    await (await sourceToolbarAction(page, 'insert', 'Equation templates')).tap();
     const dialog = page.getByRole('dialog', { name: 'Insert formula', exact: true });
     await dialog.getByRole('searchbox').fill('a⁄b');
     await use('Fill Fraction parameters', dialog).tap();
@@ -9325,7 +9333,7 @@ test('searches equation patterns offline and fills matrix slots with one shared 
   await page.getByRole('button', { name: 'results.tex', exact: true }).click();
   await expect(source(page)).toContainText('A stable calibration paragraph.');
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
-  await page.locator('.latex-insert-layout summary').click();
+  await openWorkbenchMenu(page, 'insert');
   await page.getByRole('button', { name: 'Insert formula', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Insert formula', exact: true });
   const input = dialog.getByRole('textbox', { name: 'Formula LaTeX', exact: true });
@@ -11344,7 +11352,8 @@ test('verifies a right-column CJK width trial with the XeLaTeX compiler', async 
   await page.getByRole('button', { name: 'Try fitting widths', exact: true }).click();
   const trial = page.getByRole('dialog', { name: 'Try fitting widths', exact: true });
   await expect(trial).toContainText('Trial verified. The blocks in this layout fit.', { timeout: 45_000 });
-  await expect(trial).toContainText(/Left column 66\.7% → [1-4]\d(?:\.\d+)?%/);
+  // The available font metrics can allow an even split.
+  await expect(trial).toContainText(/Left column 66\.7% → (?:[1-4]\d(?:\.\d+)?|50)%/);
   await expect(trial.getByRole('img', { name: 'Before · page 1', exact: true })).toBeVisible();
   await expect(trial.getByRole('img', { name: 'After trial · page 1', exact: true })).toBeVisible();
   await trial.getByRole('button', { name: 'Apply widths' }).click();
@@ -12485,16 +12494,6 @@ test('cancels a returned review trial during local engine loading and can retry 
     page.on('worker', (worker) => {
       if (/\/strata-compiler-v\d+\.js$/.test(new URL(worker.url()).pathname)) workers.push(worker);
     });
-    await page.addInitScript(() => {
-      window.busyTexModulesReady = 0;
-      const compileStreaming = WebAssembly.compileStreaming.bind(WebAssembly);
-      WebAssembly.compileStreaming = async (source) => {
-        const response = await source;
-        const module = await compileStreaming(response);
-        if (response.url.endsWith('/wasm/busytex.wasm')) window.busyTexModulesReady++;
-        return module;
-      };
-    });
     await page.route(runtime, async (route) => {
       await pause;
       await route.continue().catch(() => {});
@@ -12514,15 +12513,19 @@ test('cancels a returned review trial during local engine loading and can retry 
     const compileSelection = dialog.getByRole('button', { name: 'Compile selected changes' });
     const fetching = page.waitForRequest(runtime);
     await compileSelection.click();
-    await fetching;
+    const cancelled = await fetching;
     await dialog.getByRole('button', { name: 'Cancel trial compile' }).click();
     await expect(compileSelection).toBeEnabled();
     await expect(dialog.getByRole('heading', { name: 'Trial compile complete' })).toHaveCount(0);
     await expect(source(page)).toContainText('\\input{parts/results}');
+    const retrying = page.waitForRequest(runtime);
     await compileSelection.click();
+    const retry = await retrying;
     await expect.poll(() => workers.length).toBe(1);
     release();
-    await expect.poll(() => page.evaluate(() => window.busyTexModulesReady)).toBe(2);
+    // Cancellation now aborts the pending download before it can compile.
+    expect(await cancelled.response()).toBeNull();
+    expect((await retry.response()).ok()).toBe(true);
     await expect(dialog.getByRole('region', { name: 'Trial draft', exact: true }).locator('.textLayer'))
       .toContainText('Retried proof endpoint.', { timeout: 70_000 });
     expect(workers).toHaveLength(1);
@@ -13302,7 +13305,7 @@ test('uses the shared spelling vocabulary and recovers local source checks at 32
     const main = '\\documentclass{article}\n\\begin{document}\nWe recieve a colour signal from Neuraflux.\n\\end{document}\n';
     await openProjectSearchFixture(page, baseURL, { 'main.tex': main }, 'zh');
     await expect.poll(() => offlineReleaseState(page), { timeout: 30_000 }).toMatchObject({ prepared: true });
-    await page.getByRole('button', { name: '编辑器设置', exact: true }).tap();
+    await (await sourceToolbarAction(page, 'edit', '编辑器设置')).tap();
     const settings = page.getByRole('dialog', { name: '编辑器设置', exact: true });
     await settings.getByLabel('词典', { exact: true }).selectOption('en-GB');
     await context.setOffline(true);
@@ -13514,7 +13517,7 @@ test('recovers an unprepared spelling dictionary and keeps source navigation rea
     await expectSourceSelection(page, 'main.tex', 'recieve');
     await openSpelling(page, 'zh');
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('button', { name: '文稿检查', exact: true })).toBeFocused();
+    await expect(page.locator('[data-workbench-menu="review"] > summary')).toBeFocused();
   } finally { await context.close(); }
 });
 
@@ -13683,7 +13686,7 @@ test('distinguishes original Excel files in source and review downloads after re
   const menu = page.locator('.latex-export-menu');
   const toggle = menu.locator('summary');
   await toggle.click();
-  await expect(menu.locator('.latex-menu-caption')).toHaveCount(0);
+  await expect(menu.locator('.latex-menu-caption small').filter({ hasText: 'original Excel files' })).toHaveCount(0);
   await toggle.click();
 
   const rows = [['Station', 'Observed'], ['0041', 'Tide']].map(row => row.map(stringCell));
@@ -13703,9 +13706,14 @@ test('distinguishes original Excel files in source and review downloads after re
     if (language !== 'en') await page.goto(new URL('latex/?lang=' + language, baseURL).href);
     await expect(rail.getByRole('button', { name, exact: true })).toBeVisible();
     await toggle.click();
-    const hints = menu.locator('.latex-menu-caption small');
-    await expect(hints).toHaveText([sourceHint, reviewHint]);
+    const hints = menu.locator('.latex-menu-caption small').filter({ hasText: 'Excel' });
+    await expect(hints.first()).toHaveText(sourceHint);
+    await expect(hints.first()).toBeInViewport({ ratio: 1 });
+    await menu.locator('.latex-delivery-trigger').click();
+    await expect(hints).toHaveCount(2);
+    await expect(hints.last()).toContainText(reviewHint);
     for (const hint of await hints.all()) {
+      await hint.scrollIntoViewIfNeeded();
       await expect(hint).toBeInViewport({ ratio: 1 });
       expect(await hint.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
     }
@@ -14120,6 +14128,8 @@ test('creates a first index from wrapped PDF text with one shared undo and porta
   const zoom = page.getByLabel('PDF zoom', { exact: true });
   await zoom.selectOption('actual');
   await expect.poll(() => activePaper(page).evaluate((paper) => paper.clientWidth)).toBeGreaterThan(750);
+  // Wait for the zoomed page to finish painting before recording the return position.
+  await expect(activePaper(page)).toHaveAttribute('data-rendered', 'true');
   const originalScroll = await stage(page).evaluate((element) => {
     element.scrollTo(68, 84);
     return [element.scrollLeft, element.scrollTop];
@@ -15106,7 +15116,8 @@ delim_0 " : "
   expect(requests.some((url) => url.endsWith('/index-basics.tar.gz'))).toBe(true);
   expect(requests.some((url) => url.endsWith('/index-symbols.tar.gz') || url.endsWith('/index-glossaries.tar.gz'))).toBe(false);
   expect(indexDownloads).toHaveLength(1);
-  const [indexWasm] = indexDownloads;
+  expect(indexDownloads[0]).toBe(new URL(`latex/runtime/releases/${runtimeRelease}/${busyTexWasmPin.path}`, baseURL).href);
+  const indexWasm = new URL(`latex/runtime-cache/${runtimeRelease}/${busyTexWasmPin.sha256}/${busyTexWasmPin.bytes}/busytex.wasm`, baseURL).href;
   expect(await page.evaluate(async (url) => {
     const response = await caches.match(url);
     await response?.body?.cancel();
@@ -15655,7 +15666,7 @@ test('trial-compiles a same-name alternate document and navigates from its own o
   await dialog.getByRole('button', { name: 'Compile trial', exact: true }).click();
   await waitForTrial(dialog, alternateAppendix);
   const offline = await binaryDownload(page, () => dialog.getByRole('button', { name: 'Download trial PDF', exact: true }).click());
-  expect(offline).toEqual(trialBytes);
+  expectSameRebuiltPdf(offline, trialBytes);
   await dialog.getByLabel('Trial document', { exact: true }).selectOption(alternateReply);
   await expect(dialog.getByLabel('Trial engine', { exact: true })).toHaveValue('pdflatex');
   await dialog.getByRole('button', { name: 'Compile trial', exact: true }).click();
@@ -15877,7 +15888,7 @@ test('keeps each collaborator’s automatic trial on their own target across sha
     await waitForTrial(ownerDialog, alternateAppendix);
     await ownerDialog.getByRole('button', { name: 'Trial PDF next page', exact: true }).click();
     await expect(alternatePaper(ownerDialog)).toContainText(finished);
-    expect(await trialDownload(page, ownerDialog)).toEqual(appendix);
+    expectSameRebuiltPdf(await trialDownload(page, ownerDialog), appendix);
     await close(ownerDialog);
     const saved = await openProjectArchive(new File([await exportZip(page, 'source')], 'personal-trials.zip'));
     expect(saved.main).toBe(alternateMain);
@@ -16056,6 +16067,8 @@ test('requires a deliberate sibling selection when an automatic trial file loses
   await page.locator('.latex-rail').getByTitle(alternateAppendix, { exact: true }).click();
   await source(page).fill('This file is now a shared fragment.\n');
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  await expect(page.locator('.latex-local')).toHaveAttribute('data-save-state', 'saved');
+  await expect.poll(() => offlineReleaseState(page), { timeout: 30_000 }).toMatchObject({ prepared: true });
   await context.setOffline(true);
   const reopened = await page.reload({ waitUntil: 'commit' });
   expect(reopened.fromServiceWorker()).toBe(true);
@@ -16551,6 +16564,7 @@ test('retries a first named reference package after reconnecting and reuses the 
   const dialog = await openReferenceAtLine(page, /^Prepare reference\.$/);
   await dialog.getByRole('checkbox', { name: /sec:base/ }).check();
   await dialog.getByLabel('Reference display').selectOption('capitalized');
+  await expect.poll(() => offlineReleaseState(page), { timeout: 30_000 }).toMatchObject({ prepared: true });
   await context.setOffline(true);
   await dialog.getByRole('button', { name: 'Preview PDF', exact: true }).click();
   const review = page.getByRole('dialog', { name: 'Reference preview', exact: true });
@@ -17179,7 +17193,7 @@ for (const engine of ['pdflatex', 'xelatex']) {
       };
       expect(await objects(restored)).toEqual(await objects(before));
     } else {
-      expect(restored).toEqual(before);
+      expectSameRebuiltPdf(restored, before);
     }
   });
 }
@@ -17334,6 +17348,7 @@ for (const engine of ['xelatex', 'lualatex']) {
     const trial = page.getByRole('dialog', { name: 'Table preview', exact: true });
     await edit.click();
     await sheet.locator('span').filter({ hasText: /^37\.559$/ }).click();
+    await page.getByRole('button', { name: 'Edit whole table', exact: true }).click();
     const unique = dialog.getByRole('textbox', { name: 'Row 2, column 2', exact: true });
     await expect(unique).toBeFocused();
     await expect(unique).toHaveValue('37.559');
@@ -17402,7 +17417,8 @@ test('keeps a native table unselected when a macro prints the same reading as a 
   await expect(dialog.locator('td[data-current=true]')).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Preview PDF', exact: true })).toBeDisabled();
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await sheet.locator('span').filter({ hasText: /^37\.559$/ }).click();
+  // Check the literal occurrence as well as the one generated by the macro.
+  await duplicate.first().click();
   await expect(dialog.getByRole('status')).toContainText('Choose the cell to edit.');
   await expect(dialog.locator('td[data-current=true]')).toHaveCount(0);
   await expect(dialog.getByRole('textbox', { name: 'Row 2, column 3', exact: true })).toHaveValue('18.208');
@@ -18176,7 +18192,7 @@ test('pastes a formatted Word excerpt into an included chapter, previews the PDF
   await page.getByRole('button', { name: 'Undo PDF edit', exact: true }).click();
   const reverted = await openProjectArchive(new File([await exportZip(page, 'source')], 'formatted-paste-undo.zip'));
   expect(reverted.files).toEqual(original);
-  expect(await binaryDownload(page, () => page.getByRole('button', { name: 'Download PDF', exact: true }).click())).toEqual(previousPdf);
+  expectSameRebuiltPdf(await binaryDownload(page, () => page.getByRole('button', { name: 'Download PDF', exact: true }).click()), previousPdf);
   expect(external).toEqual([]);
 });
 
@@ -18402,7 +18418,7 @@ test('pastes a Markdown manuscript excerpt with equations and a formatted pipe t
   await page.getByRole('button', { name: 'Undo PDF edit', exact: true }).click();
   const reverted = await openProjectArchive(new File([await exportZip(page, 'source')], 'survey-undo.zip'));
   expect(reverted.files).toEqual(files);
-  expect(await binaryDownload(page, () => page.getByRole('button', { name: 'Download PDF', exact: true }).click())).toEqual(beforePdf);
+  expectSameRebuiltPdf(await binaryDownload(page, () => page.getByRole('button', { name: 'Download PDF', exact: true }).click()), beforePdf);
 });
 
 test('switches a narrow PDF Markdown paste to literal text without losing the selection or excerpt', async ({ browser, baseURL }, evidence) => {
@@ -18552,11 +18568,11 @@ test('imports selected Word revisions into a two-column template with native fig
   const undo = page.getByRole('button', { name: 'Undo PDF edit', exact: true });
   await undo.click();
   await expect(activePaper(page)).toContainText(/2\s*<\s*3/);
-  expect(await download()).toEqual(proof);
+  expectSameRebuiltPdf(await download(), proof);
   await undo.click();
   const restored = await openProjectArchive(new File([await exportZip(page, 'source')], 'word-undo.zip'));
   expect(restored.files).toEqual(files);
-  expect(await download()).toEqual(previous);
+  expectSameRebuiltPdf(await download(), previous);
 });
 
 test('reopens a warmed Word manuscript reader offline and imports from a narrow Chinese PDF drop', async ({ browser, baseURL }, evidence) => {
@@ -18580,6 +18596,7 @@ test('reopens a warmed Word manuscript reader offline and imports from a narrow 
       return (await cache.keys()).map(({ url }) => new URL(url).pathname).filter((path) => path.endsWith('/pandoc.wasm.gz'));
     })).toHaveLength(1);
     await dialog.getByRole('radio', { name: '采用修订后的文字', exact: true }).tap();
+    await dialog.getByRole('button', { name: '取消全选', exact: true }).click();
     await dialog.getByRole('checkbox', { name: 'Results', exact: true }).check();
     await dialog.getByRole('button', { name: '预览 PDF', exact: true }).tap();
     const warm = page.getByRole('dialog', { name: 'Word 导入预览', exact: true });
@@ -18598,6 +18615,7 @@ test('reopens a warmed Word manuscript reader offline and imports from a narrow 
     const revised = dialog.getByRole('radio', { name: '采用修订后的文字', exact: true });
     await expect(revised).toBeVisible({ timeout: 55_000 });
     await revised.tap();
+    await dialog.getByRole('button', { name: '取消全选', exact: true }).click();
     await dialog.getByRole('checkbox', { name: 'Results', exact: true }).check();
     await expect(dialog.getByRole('combobox', { name: '写入 LaTeX 文件末尾', exact: true })).toHaveValue(chapter);
     await dialog.getByRole('button', { name: '预览 PDF', exact: true }).tap();
@@ -18692,9 +18710,10 @@ test('paginates wrapped Word table rows and resumes the selected two-column temp
   await expect(apply).toBeEnabled({ timeout: 85_000 });
   await expect(trialPaper).toHaveAttribute('data-page', '4');
   await expect(pageNumber).toHaveValue('4');
-  expect(await trialDownload()).toEqual(result);
+  const rebuilt = await trialDownload();
+  expectSameRebuiltPdf(rebuilt, result);
   await apply.click();
-  expect(await download()).toEqual(result);
+  expect(await download()).toEqual(rebuilt);
   const represented = await exportZip(page, 'source');
   const built = await openProjectArchive(new File([represented], 'paginated-word.zip'));
   expect(built.files[chapter]).toMatch(/\\onecolumn\n\\begin\{longtable\}[^]*\\endhead[^]*Station-30[^]*\\end\{longtable\}\n\\twocolumn/);
@@ -18706,7 +18725,7 @@ test('paginates wrapped Word table rows and resumes the selected two-column temp
   await page.getByRole('button', { name: 'Undo PDF edit', exact: true }).click();
   const restored = await openProjectArchive(new File([await exportZip(page, 'source')], 'paginated-word-undo.zip'));
   expect(restored.files).toEqual(files);
-  expect(await download()).toEqual(previous);
+  expectSameRebuiltPdf(await download(), previous);
 });
 
 test('holds a narrow fixed Word column and previews a native width that prints the whole identifier', async ({ page, baseURL }, evidence) => {
@@ -18779,6 +18798,7 @@ async function openWordWidthTrial(page, baseURL, { buffer, files }, language = '
   const revised = intake.getByRole('radio', { name: t('采用修订后的文字', 'Use revised text'), exact: true });
   await expect(revised).toBeVisible({ timeout: 55_000 });
   await revised.tap();
+  await intake.getByRole('button', { name: t('取消全选', 'Clear all'), exact: true }).click();
   await intake.getByRole('checkbox', { name: 'Results', exact: true }).check();
   await button(intake, '预览 PDF', 'Preview PDF').tap();
   const trial = page.getByRole('dialog', { name: t('Word 导入预览', 'Word import preview'), exact: true });
@@ -18852,7 +18872,7 @@ test('follows an overwide Word cell across a longtable page boundary at 320 pixe
     expect(applied.files[chapter]).toContain('Station-22 & ' + reading);
     await button(page, '撤销 PDF 编辑').tap();
     await expect(button(page, '下载 PDF')).toBeEnabled({ timeout: 85_000 });
-    expect(await download()).toEqual(before);
+    expectSameRebuiltPdf(await download(), before);
     const restored = await openProjectArchive(new File([await zipped()], 'row-review-undo.zip'));
     expect(restored.files).toEqual(files);
     await saveIndexEvidence(evidence, 'word-cell-fitted.pdf', proof, 'application/pdf');
@@ -19036,6 +19056,7 @@ test('copies a complete wrapped trial line and verifies two local package repair
     const revised = intake.getByRole('radio', { name: 'Use revised text', exact: true });
     await expect(revised).toBeVisible({ timeout: 55_000 });
     await revised.tap();
+    await intake.getByRole('button', { name: 'Clear all', exact: true }).click();
     await intake.getByRole('checkbox', { name: 'Results', exact: true }).check();
     await button(intake, 'Preview PDF').tap();
 
@@ -19095,7 +19116,7 @@ test('copies a complete wrapped trial line and verifies two local package repair
     await button(page, 'Undo PDF edit').tap();
     const undone = await openProjectArchive(new File([await exportZip(page, 'source')], 'word-repaired-undo.zip'));
     expect(undone.files).toEqual(files);
-    expect(await downloadPdf()).toEqual(baseline);
+    expectSameRebuiltPdf(await downloadPdf(), baseline);
   } finally { await context.close(); }
 });
 
@@ -19120,6 +19141,7 @@ for (const engine of ['xelatex', 'lualatex']) {
         type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', bytes: [...buffer] });
       const intake = page.getByRole('dialog', { name: 'Import Word manuscript', exact: true });
       await intake.getByRole('radio', { name: 'Use revised text', exact: true }).check({ timeout: 55_000 });
+      await intake.getByRole('button', { name: 'Clear all', exact: true }).click();
       await intake.getByRole('checkbox', { name: 'Results', exact: true }).check();
       await button(intake, 'Preview PDF').tap();
 
@@ -19202,6 +19224,7 @@ test('withdraws a Word package fix after a peer changes its preamble and continu
     const button = (scope, name) => scope.getByRole('button', { name, exact: true });
     const options = await openWordManuscript(page, buffer);
     await options.getByRole('radio', { name: 'Use revised text', exact: true }).check({ timeout: 55_000 });
+    await options.getByRole('button', { name: 'Clear all', exact: true }).click();
     await options.getByRole('checkbox', { name: 'Results', exact: true }).check();
     await button(options, 'Preview PDF').click();
 
@@ -19362,7 +19385,7 @@ for (const { language, viewportHeight, minimumFont, viewportWidth = 320, precedi
 
     const retainedLine = precedingLines + 48;
     const previousRow = trial.locator('.latex-word-row-review').getByRole('status');
-    await expect(previousRow).toContainText(t('表 1 · 第 25 行 · 第 2 列', 'Table 1 · Row 25 · Col. 2'));
+    await expect(previousRow).toContainText(t('表 1 · 第 25 行 · 第 2 列', 'Table 1 · Row 25 · Column 2'));
     const disclosure = trial.locator('.latex-word-row-review .latex-source-location');
     const sourceSummary = disclosure.locator('summary');
     const fullSource = disclosure.locator('.latex-source-location-full');

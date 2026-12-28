@@ -1,4 +1,4 @@
-import { readerPdfTool, unexpectedPdfRequests } from './pdf-reader-tool.js';
+import { editorPdfTool, readerPdfTool, unexpectedPdfRequests } from './pdf-reader-tool.js';
 import { expect, test } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -274,6 +274,7 @@ test('opens a permission-only PDF directly and exposes only the permitted page a
   await expect(button(page, 'Print PDF')).toBeDisabled();
   await button(page, 'Edit PDF').click();
   await expect(button(page, 'Add text')).toHaveCount(0);
+  if (!await button(page, 'Extract this page').isVisible()) await (await editorPdfTool(page, 'Organize pages')).click();
   await expect(button(page, 'Extract this page')).toBeDisabled();
   await button(page, 'Rotate right').click();
   await expect(button(page, 'Undo PDF edit')).toBeEnabled();

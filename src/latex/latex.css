@@ -1224,7 +1224,8 @@ body[data-latex-pane-dragging] { user-select: none; }
 }
 .latex-preview-evidence-status:empty { display: none; }
 @container latex-preview (max-width: 548px) {
-  .latex-preview-tools.latex-preview-tools-desktop { --latex-preview-control-size: 26px; }
+  .latex-preview-tools.latex-preview-tools-desktop { --latex-preview-control-size: 24px; padding-inline: 2px; gap: 2px; }
+  .latex-preview-tools-desktop :is(.latex-page-controls, .latex-zoom-controls, .latex-preview-actions) { gap: 2px; }
   .latex-preview-tools-desktop .latex-preview-zoom > select { padding-inline: 3px; }
   .latex-preview-tools-desktop .latex-page-controls input { inline-size: 29px; }
 }
@@ -2877,7 +2878,6 @@ dialog.latex-report-dialog { width: min(552px, calc(100% - 28px)); }
   .latex-top-actions :is(.button, summary) > span, .latex-top-actions summary > svg:last-child, .latex-top-actions small { display: none; }
   .latex-top-actions svg { width: 17px; }
   .latex-top-actions > .room-reconnecting { min-height: 44px; width: auto; padding-inline: 8px; }
-  .latex-top-actions > .room-reconnecting > span { display: inline; white-space: nowrap; }
   .latex-top-actions > .room-reconnecting > svg { display: none; }
 }
 @media (max-width: 520px) {
@@ -2888,6 +2888,7 @@ dialog.latex-report-dialog { width: min(552px, calc(100% - 28px)); }
   .latex-top-actions { flex-wrap: nowrap; gap: 2px; }
   .latex-product, .latex-home > span:last-child { display: none; }
   .latex-project-title { flex-basis: 11rem; max-width: none; min-height: 44px; margin: 0; padding-inline: 5px; gap: 4px; }
+  .latex-project-title svg:first-child { display: block; }
   .latex-project-title svg:last-child { display: none; }
   .latex-top-actions > :is(.button, .icon-button, details) { flex: none; }
   .latex-top-actions > .button, .latex-top-actions summary, .latex-top-actions > .icon-button { min-height: 44px; min-width: 44px; width: 44px; justify-content: center; padding-inline: 5px; }
@@ -2925,6 +2926,11 @@ dialog.latex-report-dialog { width: min(552px, calc(100% - 28px)); }
   .latex-topbar .latex-top-actions > .room-reconnecting {
     grid-row: 4; grid-column: 1 / -1;
     inline-size: 100%; white-space: normal;
+  }
+  /* The reconnect action has a full row. Keep the status visible when
+     compact toolbar buttons switch to icons. */
+  .latex-topbar .latex-top-actions > .room-reconnecting > span {
+    display: inline; white-space: normal; overflow-wrap: anywhere;
   }
   .latex-topbar .latex-workbench-menus {
     grid-column: 1 / -1;
@@ -3424,7 +3430,10 @@ dialog.latex-report-dialog { width: min(552px, calc(100% - 28px)); }
 .latex-review-comparison .latex-fit-scroll > :is(.loader, .error-text) { margin: 10px; }
 .latex-review-comparison .latex-paper { margin-block: 0; box-shadow: none; }
 .latex-review-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-.latex-review-pages input { width: 4ch; min-height: 44px; padding: 5px; box-sizing: content-box; text-align: center; }
+/* A trial page number shares the row with both navigation buttons, even inside a full-width form. */
+.latex-review-pages > input[inputmode=numeric] {
+  width: max(44px, 4ch + 12px); min-height: 44px; padding: 5px; box-sizing: border-box; text-align: center;
+}
 .latex-review-comparison :is(.icon-button, .segmented button) { min-height: 44px; }
 .latex-review-comparison .icon-button { width: 44px; }
 @container latex-review-proof (max-width: 560px) {

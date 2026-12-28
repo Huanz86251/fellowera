@@ -249,7 +249,10 @@ test('edits an embedded outline, keeps imported targets, and opens a precise des
   await expect.poll(async () => (await canvas.boundingBox())?.width).toBeGreaterThan(width * 1.8);
   const stage = page.locator('.edit-stage');
   const wanted = await stage.evaluate((viewport) => {
-    viewport.scrollTo(180, 190);
+    // The editor scrolls through a continuous run of pages. Offset within the active sheet.
+    const active = viewport.querySelector('.edit-sheet').getBoundingClientRect();
+    const frame = viewport.getBoundingClientRect();
+    viewport.scrollBy(active.left - frame.left + 180, active.top - frame.top + 190);
     const paper = viewport.querySelector('.edit-sheet').getBoundingClientRect();
     const clipping = viewport.getBoundingClientRect();
     return { zoom: paper.width / 700, x: clipping.left - paper.left, y: clipping.top - paper.top };

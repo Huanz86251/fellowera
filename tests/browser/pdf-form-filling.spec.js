@@ -367,7 +367,7 @@ for (const locale of [
     await expect(page.getByText(locale.readOnly, { exact: true })).toBeVisible();
     await expect(page.locator('.pdf-form-field').filter({ has: page.getByLabel('Applicant', { exact: true }) })
       .getByText(withNumbers(locale.linked), { exact: true })).toBeVisible();
-    const followUp = page.getByRole('checkbox', { name: 'Needs follow-up', exact: true });
+    const followUp = page.locator('.pdf-form-field').getByRole('checkbox', { name: 'Needs follow-up', exact: true });
     await expect(followUp).not.toBeChecked();
     await followUp.check();
 
@@ -398,16 +398,16 @@ test('keeps the paper large and field drafts in reach while changing PDF tools',
   const draft = '林晓 · Room 204';
   await expect.poll(async () => (await paper.boundingBox())?.height).toBeGreaterThan(650);
   const desktop = await paper.boundingBox();
-  await expect(button(toolbar, 'Design form')).toBeVisible();
+  await expect(button(toolbar, 'Edit text')).toBeVisible();
   await expect(button(page, 'Open file')).toBeVisible();
   await expect(button(page, 'Download PDF')).toBeVisible();
-  await expect(button(toolbar, 'Edit text')).toBeHidden();
+  await expect(button(toolbar, 'Design form')).toBeHidden();
   await page.screenshot({ path: run.outputPath('focus-desktop.png') });
 
   await applicant.fill(draft);
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  const other = button(toolbar.getByRole('group', { name: 'Edit content', exact: true }), 'Edit text');
+  const other = button(toolbar.getByRole('group', { name: 'Fill and sign', exact: true }), 'Design form');
   await other.focus();
   const expanded = await paper.boundingBox();
   expect(Math.abs(expanded.height - desktop.height)).toBeLessThan(2);

@@ -19,7 +19,7 @@ const cases = {
   fr: {
     loading: 'Chargement du compilateur local…', downloadProgress: 'Téléchargement de l’environnement du compilateur…',
     retry: 'Relancez la compilation après {time}',
-    compile: 'Compiler', compiled: 'Compilation terminée', view: 'Voir le diagnostic', raw: 'Journal brut',
+    compile: 'Compiler', compiled: 'Compilation terminée', view: 'Voir les diagnostics', raw: 'Journal brut',
     diagnostics: 'Afficher le diagnostic', download: 'Télécharger le PDF',
   },
   en: {

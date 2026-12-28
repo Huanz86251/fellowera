@@ -377,7 +377,8 @@ export function IssuePanel({ issues, liveSyntax, log, logTruncated, logTruncated
       {notices.length > 0 && <CompileLogDisclosure title={noticeLabel + ' · ' + formatNumber(notices.length)}
         label={noticeLabel} log={notices.join('\n')} language="en" />}
       {provenance}
-      {shareCompilation}
+      {/* A background pass can replace the initial report and cancel its pending receipt. */}
+      {!collectErrors?.scheduled && !collectErrors?.collecting && shareCompilation}
       {withdrawCompilation}
     </div>}
   </section>;

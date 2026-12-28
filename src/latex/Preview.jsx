@@ -734,7 +734,9 @@ export function Preview({ desktopToolbar, phone, paneVisible, result, readingPro
       restoreInlineOffset(scroller, horizontal, offset);
     } else if (restored) {
       offset = restored.offset;
-      if (sameInlineViewport(restored, horizontal)) scroller.scrollLeft = restored.left;
+      // An enlarged index page can still extend the scroll area during repaint.
+      // Restore the saved pixel position when the reading pane itself did not resize.
+      if (restored.width === horizontal.width && restored.direction === horizontal.direction) scroller.scrollLeft = restored.left;
       else restoreInlineOffset(scroller, horizontal, offset);
     } else if (previous.zoom === viewZoom) {
       offset = previous.offset;

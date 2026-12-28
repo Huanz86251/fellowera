@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { editorPdfTool } from './pdf-reader-tool.js';
 import { readFile, writeFile } from 'node:fs/promises';
 import { PDFDocument, PDFName } from 'pdf-lib';
 import { calculatedFormPdf } from '../pdf-fixture.mjs';
@@ -16,8 +17,7 @@ async function openDesigner(page, sourcePath) {
   await page.goto('./?lang=en');
   await page.locator('input[type=file]').first().setInputFiles({ name: 'Order design.pdf', mimeType: 'application/pdf', buffer });
   await button(page, 'Fill form').click();
-  if (page.viewportSize().width <= 720) await button(page, 'Editing tools').click();
-  await button(page, 'Design form').click();
+  await (await editorPdfTool(page, 'Design form')).click();
 }
 
 async function chooseTarget(page, name) {
@@ -112,7 +112,7 @@ test('authors dependent formulas, tries values locally and keeps the native orde
     script: 'AFSimple_Calculate("SUM", new Array("Line subtotal", "Delivery charge"));' });
   expect(authored.pdf.getPage(1).getRotation().angle).toBe(90);
 
-  await button(page, 'Design form').click();
+  await (await editorPdfTool(page, 'Design form')).click();
   dialog = await chooseTarget(page, 'Order total');
   await dialog.getByRole('combobox', { name: 'Calculation', exact: true }).selectOption('');
   await expect(dialog.getByRole('checkbox', { name: 'Make the result field read-only' })).not.toBeChecked();

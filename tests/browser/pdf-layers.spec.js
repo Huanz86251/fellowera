@@ -75,5 +75,9 @@ test('reports unverified layer geometry and allows other privacy choices on a na
   await layerChoice(dialog).uncheck();
   await button(dialog, 'Prepare reviewed copy').click();
   await expect(button(dialog, 'Download reviewed PDF')).toBeVisible();
-  await expect(dialog.getByText('Findings remain in other categories (2).')).toBeVisible();
+  for (const name of ['Review notes and replies 1', 'Hidden layer content and layer controls 3',
+    'Bookmarks 1', 'External link addresses 1', 'Form fields 1']) {
+    await expect(dialog.getByRole('checkbox', { name, exact: true })).not.toBeChecked();
+  }
+  await expect(dialog.getByText('Findings remain in other categories (5).')).toBeVisible();
 });

@@ -24,7 +24,7 @@ const cases = {
   fr: {
     compile: 'Compiler',
     failed: 'Échec de la compilation',
-    diagnostics: 'Diagnostic de compilation',
+    diagnostics: 'Diagnostics de compilation',
     raw: 'Journal brut',
     structured: 'Afficher le diagnostic',
     review: 'Examiner le correctif de paquet',

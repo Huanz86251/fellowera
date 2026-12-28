@@ -255,7 +255,10 @@ async function chooseLanguage(page, name) {
 }
 
 async function readerAction(reader, tr, english, chinese) {
-  await button(reader, tr(english, chinese)).click();
+  const action = button(reader, tr(english, chinese));
+  const toggle = reader.locator('.mobile-workflow-toggle');
+  if (!await action.isVisible() && await toggle.isVisible()) await toggle.click();
+  await action.click();
 }
 
 async function pdfSample() {
@@ -617,8 +620,10 @@ for (const { action, replacement, heading } of [
     await page.goto(toolUrl(null));
     const input = page.getByLabel('Choose a local file', { exact: true });
     const open = (name) => input.setInputFiles({ name: name + '.json', mimeType: 'application/json', buffer: Buffer.from('{"text":"kept"}') });
-    await open('original');
-    await expect(page.getByRole('heading', { name: 'original', exact: true })).toBeVisible();
+    const examples = page.locator('.home-hero .sample-options');
+    await examples.locator('summary').click();
+    await examples.getByRole('button', { name: /^Mint journal/u }).click();
+    await expect(page.getByRole('heading', { name: 'mint-journal', exact: true })).toBeVisible();
     await page.route(codec, async (route) => {
       ready.resolve();
       await release.promise;
@@ -778,8 +783,11 @@ test.describe('public tool discovery without JavaScript', () => {
       return;
     }
     await page.goto(toolUrl(null, 'pt-br'));
-    await expect(page.locator('.topbar a[href="./latex/?lang=pt-br"]')).toBeVisible();
+    const compact = page.locator('.topbar .discovery-compact-nav');
+    await compact.locator('summary').press('Enter');
+    await expect(compact.locator('a[href="./latex/?lang=pt-br"]')).toBeVisible();
     await page.goto(toolUrl(null));
+    await compact.locator('summary').press('Enter');
     const [latex] = await Promise.all([page.waitForEvent('popup'),
       page.getByRole('link', { name: 'LaTeX workbench', exact: true }).press('Enter')]);
     await expect(latex).toHaveURL(new URL('./latex/?lang=en', baseURL).href);
@@ -799,7 +807,8 @@ test.describe('public tool discovery without JavaScript', () => {
     await expect(entry.locator('p[lang^="zh"]')).toHaveCount(0);
     await expect(latex.locator('meta[name="description"]')).toHaveAttribute('content', /Open a \.tex file or LaTeX project ZIP/u);
     await expect(entry.locator('p[lang="en"]')).toContainText(['in your browser.', 'pdfpages', 'JavaScript is required']);
-    const instruction = entry.getByText('JavaScript is required to open the workbench.');
+    const instruction = entry.locator('noscript p');
+    await expect(instruction).toHaveText('JavaScript is required to open the workbench.');
     await expect(instruction).toBeVisible();
     await expect(instruction).toHaveAttribute('lang', 'en');
     await entry.getByText('Simplified Chinese resources', { exact: true }).press('Enter');
@@ -1605,7 +1614,9 @@ test('uses the public site name on the homepage, PDF editor and LaTeX workbench'
   const gallery = page.getByRole('dialog', { name: 'New LaTeX project', exact: true });
   if (apexPublicRelease) await expect(gallery.getByText(/Compile and download a PDF in your browser without signing in\./u)).toBeVisible();
   await gallery.getByRole('button', { name: 'Create project', exact: true }).click();
-  await expect(page.getByRole('link', { name: siteName, exact: true })).toBeVisible();
+  const home = page.getByRole('link', { name: siteBrand, exact: true });
+  await expect(home).toBeVisible();
+  await expect(home).toHaveAttribute('title', 'Back · ' + siteName);
   if (apexPublicRelease) await expectPageMetadata(page, 'latex-editor', 'en');
   else await expect(page).toHaveTitle('LaTeX Workbench | ' + siteBrand);
   await expect(meta).toHaveAttribute('content', siteName);
@@ -1852,7 +1863,8 @@ test('keeps public desktop menu labels on one line beside translated account con
     await expect(header.locator('button.workspace-guide-button')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const links = header.locator('.discovery-wide-nav > *');
-    await expect(links).toHaveCount(7);
+    await expect(links).toHaveCount(8);
+    await expect(header.locator('.discovery-wide-nav .discover-search-trigger')).toBeVisible();
     const geometry = await links.evaluateAll((items) => items.map((item) => {
       const { top, bottom } = item.getBoundingClientRect();
       return { top, bottom, clipped: item.scrollWidth > item.clientWidth + 1 };
@@ -1960,7 +1972,7 @@ test('reaches localized worksheet conversion links and the directory shortcut fr
   await menus.locator('summary').press('Enter');
   await expect(page.getByRole('link', { name: 'Convert files', exact: true })).toHaveCount(1);
   await expect(page.getByRole('link', { name: 'All tools', exact: true })).toHaveCount(1);
-  for (const id of ['excel-viewer', 'csv-viewer', 'csv-to-excel', 'excel-to-csv']) {
+  for (const id of ['excel-viewer', 'csv-viewer', 'csv-to-excel', 'excel-to-csv', 'office-to-pdf']) {
     const link = menus.getByRole('link', { name: copies.get('en').tools[id][0], exact: true });
     await expect(link).toHaveAttribute('href', toolUrl(id));
     await page.keyboard.press('Tab');
@@ -2738,6 +2750,11 @@ test('prints PDF page numbers from the localized landing while keeping the cover
     await expect(footer).toHaveValue('PRINTED PAGE {page}');
     await labels.getByRole('spinbutton', { name: tr('Starting number'), exact: true }).fill('9');
     const examples = labels.getByRole('region', { name: tr('First and last labels'), exact: true });
+    const format = labels.getByRole('combobox', { name: tr('Number format'), exact: true });
+    await expect(format).toHaveValue('arab');
+    await expect(examples.getByText('PRINTED PAGE ٩', { exact: true })).toBeVisible();
+    await expect(examples.getByText('PRINTED PAGE ١٥', { exact: true })).toBeVisible();
+    await format.selectOption('decimal');
     await expect(examples.getByText('PRINTED PAGE 9', { exact: true })).toBeVisible();
     await expect(examples.getByText('PRINTED PAGE 15', { exact: true })).toBeVisible();
     await expectHorizontalFit(page, '.running-label-dialog, .running-slot-grid, .running-label-settings');
@@ -3075,7 +3092,7 @@ for (const locale of webLocales) {
     const preview = split.getByRole('region', { name: tr('Split preview', '拆分预览'), exact: true });
     await expect(split).toHaveAttribute('dir', locale.dir);
     await expect(count).toHaveAttribute('dir', 'ltr');
-    if (locale.dir === 'rtl') await expect(page.locator('.reader-document-view')).toHaveAttribute('dir', 'ltr');
+    await expect(page.locator('.reader-document-view')).toHaveAttribute('dir', locale.dir);
     await count.fill('0');
     await expect(submit).toBeDisabled();
     await expect(split.getByText(tr('Enter a whole number from 1 to {max}.', '输入 1 至 {max} 之间的整数。',
@@ -3995,8 +4012,9 @@ test('finds the Russian single-line JSON guide and downloads compact JSON', asyn
   await expect(results).toHaveCount(1);
   await expect(results.first()).toHaveAttribute('href', toolUrl('json-validator', locale));
   await search.fill('сжать JSONL в одну строку');
-  await expect(page.locator('.home-tool-results')).toHaveText(tr('No matching tools'));
-  await expect(results).toHaveCount(0);
+  await expect(page.locator('.home-tool-results').getByRole('status')).toHaveText(tr('No matching tools'));
+  await expect(page.locator('.home-tool-results > li')).toHaveCount(0);
+  await expect(page.locator('.search-suggestions').getByRole('link').first()).toBeVisible();
   for (const query of ['СЖАТЬ JSON В ОДНУ СТРОКУ', 'сжать JSON в одну строку']) {
     await search.fill(query);
     await expect(results).toHaveCount(1);
@@ -4571,6 +4589,7 @@ test('compares two pinned JSONL records with localized record labels', async ({ 
   await page.getByLabel(tr('Choose JSONL/NDJSON file', '选择 JSONL/NDJSON 文件'), { exact: true }).setInputFiles({
     name: 'record-history.jsonl', mimeType: 'application/x-ndjson', buffer: Buffer.from('{"item":"قديم"}\n{"item":"جديد"}\n'),
   });
+  await button(page, tr('Tree diagram', '树状图')).click();
   await button(page, tr('Compare', '并排看')).click();
   await page.locator('.rail-row input[type="checkbox"]').nth(1).check();
   await button(page, tr('Show differences', '查看差异')).click();

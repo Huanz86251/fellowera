@@ -116,6 +116,11 @@
   }
 }
 @container pdf-reader (max-width:355px){
+  /* Keep the expanded reader's actions in one row on a narrow touch screen. */
+  .pdf-reading-expanded .pdf-reader-actions:not(:has(.pdf-archive-button)) :is(.pdf-reader-find,.pdf-find-tool,.pdf-reader-fill,.pdf-reader-edit){
+    justify-content:center;min-width:44px;width:44px;padding-inline:0
+  }
+  .pdf-reading-expanded .pdf-reader-actions:not(:has(.pdf-archive-button)) :is(.pdf-reader-find,.pdf-find-tool,.pdf-reader-fill,.pdf-reader-edit) span{display:none}
   .pdf-reader-actions:has(.pdf-reader-fill) .pdf-reader-share{display:none}
   .pdf-reader-actions:has(.pdf-archive-button) :is(.pdf-reader-find,.pdf-find-tool,.pdf-archive-button) > svg{display:none}
   .pdf-reader-actions:has(.pdf-archive-button) .pdf-reader-edit{min-width:36px;justify-content:center}

@@ -1236,7 +1236,9 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
     const names = new Set([activeInfo.current?.name, ...retained.current.map(({ info }) => info.name)]);
     const stamp = new Date().toLocaleString('sv-SE', { hour12: false }).replaceAll(':', '-');
     function clipboardName(suffix) {
-      const title = `${t('粘贴的内容', 'Pasted content')} ${suffix.slice(1).toUpperCase()} ${stamp}`;
+      // Browsers replace invisible joining controls with underscores on download.
+      const label = t('粘贴的内容', 'Pasted content').replace(/[\u200c\u200d]/gu, ' ');
+      const title = `${label} ${suffix.slice(1).toUpperCase()} ${stamp}`;
       let name = title + suffix;
       for (let next = 2; names.has(name); next++) name = title + '-' + next + suffix;
       return name;
@@ -1448,7 +1450,8 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
   const pasteLabel = toolPasteLabel(landing, t);
   const [exampleLead, exampleTail] = failedOpen?.example ?
     t('无法打开样例 {name}。', 'Could not open the example {name}.').split('{name}') : [];
-  const exampleNotice = failedOpen?.example && <StartupNotice
+  const homeExample = !info && !landing;
+  const exampleNotice = failedOpen?.example && <StartupNotice floating={homeExample}
     label={t('文件打开失败', 'Could not open file')}
     message={<>{exampleLead}<bdi>{t(failedOpen.example.zh, failedOpen.example.en)}</bdi>{exampleTail}</>}
     retry={{ label: t('重试', 'Retry'), run: (event) => {
@@ -1670,7 +1673,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
             combinePdfs={() => setCombineIntake({ files: [] })}
             photos={() => openPhotos()} compress={() => setDialog({ type: 'batch-compression' })}
             numberPdfs={() => setDialog({ type: 'batch-numbering' })} collectForms={() => setDialog({ type: 'form-responses' })}
-            batchFill={() => setDialog({ type: 'batch-fill' })} samples={openExample} />
+            batchFill={() => setDialog({ type: 'batch-fill' })} samples={openExample} exampleNotice={exampleNotice} />
         </>}
       </div>}
       <footer className="statusbar">
@@ -1686,7 +1689,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
         dismiss={{ label: t('关闭', 'Close'), run: () => setFailedLanguage(null) }} />
     </div>}
     <div className="reader-startup-notices" ref={startupNoticeRoot}>
-      {exampleNotice}
+      {!homeExample && exampleNotice}
       {failedFileOpen && <StartupNotice label={failedOpen.drawing ? t('绘图工作台', 'Diagram Studio') : t('文件打开失败', 'Could not open file')}
         message={failedOpen.drawing ? t('绘图工作台未能加载。', 'Diagram Studio could not load.') :
           t('读取工具加载失败。可以重试打开「{name}」。', 'The reader could not load. You can try opening “{name}” again.', { name: failedOpen.name })}
@@ -1861,10 +1864,10 @@ function ShortcutDialog({ pdf, groups, pasteLabel, close }) {
   </Dialog>;
 }
 
-function HomeEntry({ locale, copy, picker, open, paste, combinePdfs, photos, compress, numberPdfs, collectForms, batchFill, samples, languageSuggestion }) {
+function HomeEntry({ locale, copy, picker, open, paste, combinePdfs, photos, compress, numberPdfs, collectForms, batchFill, samples, exampleNotice, languageSuggestion }) {
   return <>
     <HomeHero copy={copy} languageSuggestion={languageSuggestion} search={<HomeToolSearch copy={copy} locale={locale} />}
-      actions={<HomeActions picker={picker} open={open} paste={paste} examples={<Examples open={samples} />} />} />
+      actions={<HomeActions picker={picker} open={open} paste={paste} examples={<><Examples open={samples} />{exampleNotice}</>} />} />
     <ToolDirectory locale={locale} copy={copy} pdfActions={<HomePdfActions combinePdfs={combinePdfs} photos={photos}
       compress={compress} numberPdfs={numberPdfs} collectForms={collectForms} batchFill={batchFill} />} />
   </>;

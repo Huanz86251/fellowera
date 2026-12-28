@@ -1,3 +1,4 @@
+import { keepRoomAlive } from './room-heartbeat.mjs';
 import { pdfToolbarAction, sourceToolbarAction } from './start-project.mjs';
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -79,6 +80,7 @@ async function accountEvidenceFixture(page, { loseReceipt = false, staleSecondTh
   if (viewer) await page.route(`**/api/latex/projects/${project.id}/membership`, (route) => route.fulfill({ json: member }));
   let liveRoom, liveRoomEpoch;
   await page.routeWebSocket('**/api/latex/rooms/' + project.id, (room) => {
+    keepRoomAlive(page, room);
     liveRoom = room;
     const roomEpoch = resumableSource ? 'worksheet-room-' + ++connections : 'worksheet-room';
     liveRoomEpoch = roomEpoch;
@@ -662,7 +664,7 @@ test('groups approved evidence for one printed passage and reopens the remaining
     await file.saveAs(path);
     return readFile(path);
   }
-  if (!await visiblePage.count() && await button(page, 'Compile').isVisible()) await button(page, 'Compile').click();
+  // The verified room compiles automatically. Compare the same build before and after placement.
   await expect(visiblePage).toHaveAttribute('data-page', '1', { timeout: 65_000 });
   await expect(visiblePage.locator('.textLayer')).toContainText(claim);
   await expect(capsule).toHaveCount(0);

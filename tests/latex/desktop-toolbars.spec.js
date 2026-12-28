@@ -42,7 +42,9 @@ for (const lang of ['en', 'de', 'ar', 'ta', 'fil-ph', 'fr']) {
       if (width > 1100) {
         const label = await save.getAttribute('aria-label');
         expect(label).toContain(' · ');
-        await expect(save).toHaveText(label, { useInnerText: true });
+        // The monitor icon carries the location when the translated label is long.
+        const visible = label.length > 17 ? label.split(' · ').at(-1) : label;
+        await expect(save).toHaveText(visible, { useInnerText: true });
         expect(await save.locator('span').evaluate(text => text.scrollWidth <= text.clientWidth)).toBe(true);
       } else {
         await expect(save.locator('.lucide-monitor-check')).toBeVisible();

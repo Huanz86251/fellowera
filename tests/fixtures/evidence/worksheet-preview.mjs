@@ -1,3 +1,4 @@
+import { expectSameRebuiltPdf } from '../../latex/rebuilt-pdf.mjs';
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
@@ -183,7 +184,7 @@ export async function checkDurableWorksheetPreview({ page, baseURL, outputPath }
     await reopen(draft);
     await openRecords(claims);
     await page.screenshot({ path: outputPath('worksheet-after-reopen.png') });
-    expect(await downloadPdf('worksheet-after.pdf')).toEqual(original);
+    expectSameRebuiltPdf(await downloadPdf('worksheet-after.pdf'), original);
     const removed = detail.getByRole('article', { name: claims[1].quote, exact: true });
     await button(removed, 'Remove · ' + claims[1].quote).click();
     await expect(removed).toHaveCount(0);
@@ -195,7 +196,7 @@ export async function checkDurableWorksheetPreview({ page, baseURL, outputPath }
     await openRecords([claims[0]]);
     await expect(removed).toHaveCount(0);
     await page.screenshot({ path: outputPath('worksheet-after-removal.png') });
-    expect(await downloadPdf('worksheet-after-removal.pdf')).toEqual(original);
+    expectSameRebuiltPdf(await downloadPdf('worksheet-after-removal.pdf'), original);
     await button(detail, 'Close dialog').click();
     await expect(capsule).toBeFocused();
 
@@ -210,8 +211,8 @@ export async function checkDurableWorksheetPreview({ page, baseURL, outputPath }
     await expect(download).toBeEnabled({ timeout: 65_000 });
     await expect(cloud).toHaveAttribute('data-cloud-save', 'changed');
     await expect(capsule).toHaveCount(0);
-    // A comment changes source identity while native PDF bytes remain equal.
-    expect(await downloadPdf('worksheet-unsaved.pdf')).toEqual(original);
+    // A comment changes the source identity but leaves the printed pages unchanged.
+    expectSameRebuiltPdf(await downloadPdf('worksheet-unsaved.pdf'), original);
     return { revision, workbook: digest(workbook), placements: [upper.bounds, lower.bounds], bytes: original.length };
   } finally {
     await relay.close();

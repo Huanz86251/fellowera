@@ -2437,6 +2437,7 @@ test('picks an exact printed ViTeX citation from the touch review toolbar', asyn
     files: { 'main.tex': texWithCite } });
   const page = await browser.newPage({ viewport: { width: 320, height: 480 }, hasTouch: true });
   try {
+    await page.addInitScript(() => localStorage.setItem('strata.latex.editor-tour.v1', 'complete'));
     await page.goto(new URL('latex/?lang=en', baseURL).href);
     await page.getByLabel('Choose LaTeX project').setInputFiles({
       name: 'touch-citation.zip', mimeType: 'application/zip', buffer: Buffer.from(await draft.arrayBuffer()),

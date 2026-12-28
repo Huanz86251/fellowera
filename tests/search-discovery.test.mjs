@@ -4,7 +4,7 @@ import test from 'node:test';
 import { baseToolCopy, searchPublicToolPages, validateToolCopy } from '../src/app/tool-copy.js';
 import { searchHelp } from '../src/app/search-help.js';
 import { latexSearchView, searchTask } from '../src/app/search-tasks.js';
-import { prepareToolQuery } from '../src/shared/tool-search.js';
+import { findToolNameInPhrase, prepareToolQuery } from '../src/shared/tool-search.js';
 import { searchResultHref, webLocales } from '../src/app/web-locales.js';
 import { directoryTools } from '../src/latex/directoryTools.js';
 
@@ -12,6 +12,20 @@ const english = baseToolCopy('en');
 const find = (input, copy = english) => searchPublicToolPages(input, copy);
 const first = (input, copy) => find(input, copy).results[0]?.id;
 const prepared = input => prepareToolQuery(input, new Set());
+
+test('matches the intended template across scripts without matching an empty alias', () => {
+  const names = ['IEEE', 'assignment', '作业', '课程作业', 'العربية', '日本語', '한국어', '€'];
+  const findName = phrase => findToolNameInPhrase(phrase, names);
+  assert.equal(findName('Where is my assignment?'), 'assignment');
+  assert.equal(findName('我想做个课程作业'), '课程作业');
+  assert.equal(findName('IEEE模板'), 'IEEE');
+  assert.equal(findName('قالب العربية'), 'العربية');
+  assert.equal(findName('日本語のテンプレート'), '日本語');
+  assert.equal(findName('한국어 서식'), '한국어');
+  assert.equal(findName('一些其他模板'), undefined);
+  assert.equal(findName('reassignment'), undefined);
+  assert.equal(findName('…'), undefined);
+});
 
 // Check both a local landing page and the English home page. A language
 // change should localize the results without changing the intended action.

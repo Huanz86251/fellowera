@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { validateToolCopy, webCopyWithMessages } from '../src/app/tool-copy.js';
+import { pdfActionSearchTerms, validateToolCopy, webCopyWithMessages } from '../src/app/tool-copy.js';
 import { toolPages } from '../src/app/tool-pages.js';
 import { latexWorkbenchHref, toolHref, webLocale, webLocales } from '../src/app/web-locales.js';
 import { webLocaleAssets } from '../tools/web-locale-vite.mjs';
@@ -46,10 +46,13 @@ test('keeps the localized entry compact and the complete workspace identical to 
     const source = await load(file + '?entry');
     const entry = validateToolCopy(id, JSON.parse(source));
     assert.ok(gzipSync(source).length < 60_000, id + ' entry exceeds 60 KB');
-    for (const key of ['Account', 'Account: {name}', 'Sign in', 'Sign in with Google', 'Online projects',
+    for (const key of ['{count} empty or oversized files were left out.', 'Find PDF text',
+      'For .xls or .ods, save an .xlsx copy with a free app such as LibreOffice.', 'Combined document',
+      'Account', 'Account: {name}', 'Sign in', 'Sign in with Google', 'Online projects',
       'Downloading {name}…', 'Loading {name} from cache…', 'Waiting for more data…']) {
       assert.equal(entry.messages[key], full.messages[key], id + ' ' + key);
     }
+    assert.deepEqual(pdfActionSearchTerms(entry, id), pdfActionSearchTerms(full, id), id + ' entry search terms');
     for (const [key, value] of Object.entries(entry.messages)) assert.equal(value, full.messages[key], id + ' ' + key);
     assert.deepEqual({ ...entry, messages: full.messages }, full, id);
   }

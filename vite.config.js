@@ -216,6 +216,7 @@ function pdfJsOpeningDestinations() {
     transform(source, id) {
       if (id.includes('?worker&url') || !/\/pdfjs-dist\/(?:legacy\/)?build\/pdf\.worker\.mjs$/u.test(id.replaceAll('\\', '/').split('?')[0])) return;
       const opening = '  get openAction() {\n    const obj = this.#catDict.get("OpenAction");\n    const openAction = new Map();';
+      const openingDict = opening + '\n    if (obj instanceof Dict) {';
       const outline = '      const title = outlineDict.get("Title");';
       const link = `    this.data.borderColor ||= this.data.color;
     Catalog.parseDestDictionary({
@@ -224,7 +225,7 @@ function pdfJsOpeningDestinations() {
       docBaseUrl: annotationGlobals.baseUrl,
       docAttachments: annotationGlobals.attachments
     });`;
-      if ([opening, outline, link].some((anchor) => source.split(anchor).length !== 2)) {
+      if ([openingDict, outline, link].some((anchor) => source.split(anchor).length !== 2)) {
         throw new Error('Recheck the pinned PDF.js destination adapter.');
       }
       const radioValue = '    this.data.buttonValue = this._getExportValue(onState, optInfo, params.xref);';
@@ -294,15 +295,15 @@ function pdfJsOpeningDestinations() {
   }
 `;
       // PDF.js 6.5 reports explicit opening destinations and defaults absent PageMode to UseNone.
-      return source.replace(opening, typedDestination + opening + `
+      // Keep the native return path. The legacy bundle renames the shadow helper.
+      return source.replace(openingDict, typedDestination + opening + `
     const navigation = this.#catDict.get("PageMode");
     if (navigation instanceof Name) openAction.set("navigation", navigation.name);
     const operand = obj instanceof Dict && isName(obj.get("S"), "GoTo") ? obj.get("D") : obj;
     if (operand instanceof Name || typeof operand === "string") {
       const destination = this.#typedNamedDestination(operand);
       if (destination) openAction.set("dest", destination);
-      return shadow(this, "openAction", openAction.size ? openAction : null);
-    }`).replace(outline, `      this.resolveLegacyNamedDestination(outlineDict, data);\n${outline}`)
+    } else if (obj instanceof Dict) {`).replace(outline, `      this.resolveLegacyNamedDestination(outlineDict, data);\n${outline}`)
         .replace(link, `${link}\n    annotationGlobals.catalog.resolveLegacyNamedDestination(dict, this.data);`)
         // A saved off appearance can distinguish widgets with the same export value. Shared resources stay ambiguous.
         .replace(radioValue, `    if (!this._needAppearances && this.appearance && isName(params.dict.get("AS"), "Off")) {

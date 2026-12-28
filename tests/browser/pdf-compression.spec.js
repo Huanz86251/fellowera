@@ -219,7 +219,7 @@ test('opens a requested PDF size limit once without sending the search or prepar
   await search.fill('compress PDF to 0 KB');
   await search.press('Enter');
   await expect(search).toHaveValue('compress PDF to 0 KB');
-  await expect(page.locator('.home-tool-results[role=status]')).toContainText('positive size');
+  await expect(page.locator('.home-tool-results [role=status]')).toContainText('positive size');
   await search.fill('compress PDF to 500 KB');
   await expect(page.locator('.home-tool-results a').first()).toHaveAttribute('href', './compress-pdf-en.html#max=500KB');
   await search.press('Enter');

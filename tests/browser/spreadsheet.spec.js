@@ -1433,9 +1433,9 @@ for (const format of ['csv', 'tsv']) {
     await exporter.getByLabel('Export scope').selectOption('range');
     await exporter.getByLabel('Range address').fill('A2:B2');
     const exported = await download(page, 'Download export');
-    expect(exported.buffer.toString('utf8')).toBe(delimited([["'-7.500", 'Reviewed']]));
+    expect(exported.buffer.toString('utf8')).toBe(delimited([['-7.500', 'Reviewed']]));
     const { book: exportedBook } = await Workbook.open(new File([exported.buffer], exported.name));
-    expect(exportedBook.value({ row: 0, col: 0 }).text).toBe("'-7.500");
+    expect(exportedBook.value({ row: 0, col: 0 }).text).toBe('-7.500');
 
     const copy = await download(page, 'Download copy');
     expect(copy.name).toBe('adjustments.edited.' + format);
@@ -1940,7 +1940,7 @@ test('explains the worksheet PDF cell limit in German and retries without changi
   page.on('download', (file) => downloads.push(file.suggestedFilename()));
   await button(exporter, 'Export herunterladen').press('Enter');
   await expect(exporter.getByRole('alert')).toHaveText(
-    'Wählen Sie für den PDF-Export einen nicht leeren Zellbereich mit höchstens 160 Zeichen pro Zelle.');
+    'Wählen Sie für den PDF-Export einen Bereich mit mindestens einer Zeile und höchstens 160 Zeichen pro Zelle.');
   expect(downloads).toHaveLength(0);
   await expect(format).toHaveValue('pdf');
   await expect(scope).toHaveValue('sheet');

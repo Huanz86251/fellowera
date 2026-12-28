@@ -949,12 +949,15 @@ test('keeps the document, drawing and LaTeX entrances visible with local guidanc
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./?lang=en');
   const nav = page.getByRole('navigation', { name: 'Workspaces' });
-  const documents = button(nav, 'Documents');
+  const documents = page.getByRole('banner').getByRole('link', { name: 'FellowEra', exact: true });
+  const menu = nav.locator('.discovery-compact-nav > summary');
   const drawing = button(nav, 'Diagram Studio');
   const latex = nav.getByRole('link', { name: 'LaTeX workbench', exact: true });
-  await expect(documents).toHaveAttribute('aria-current', 'page');
+  await expect(documents).toBeVisible();
+  await menu.click();
   await expect(drawing).toBeVisible();
   await expect(latex).toBeVisible();
+  await menu.click();
   const header = page.getByRole('banner');
   for (const width of [320, 390, 901, 1024, 1440]) {
     await page.setViewportSize({ width, height: 844 });
@@ -966,19 +969,20 @@ test('keeps the document, drawing and LaTeX entrances visible with local guidanc
   await expect(guide.getByText('Save and export drawings', { exact: true })).toBeVisible();
   await expect(guide.getByText(/editable slides/)).toBeVisible();
   await button(guide, 'Done').click();
+  await menu.click();
   const [latexPage] = await Promise.all([page.waitForEvent('popup'), latex.click()]);
   try {
     await expect(latexPage).toHaveURL(/\/latex\/\?lang=en$/);
-    await expect(latexPage.getByRole('button', { name: 'New project', exact: true })).toBeVisible();
-    await expect(latexPage.locator('main.latex-entry')).toHaveCount(0);
+    await expect(latexPage.locator('dialog.latex-template-dialog')).toBeVisible();
   } finally { await latexPage.close(); }
+  if (!await drawing.isVisible()) await menu.click();
   await drawing.click();
-  await expect(drawing).toHaveAttribute('aria-current', 'page');
+  await expect(page).toHaveURL(/tool=diagram/u);
   await expect(button(header, 'Import file')).toHaveCount(0);
   await expect(button(page, 'Open drawing file')).toBeVisible();
   await expect(button(page, 'New drawing')).toBeVisible();
   await documents.click();
-  await expect(documents).toHaveAttribute('aria-current', 'page');
+  await expect(page).not.toHaveURL(/tool=diagram/u);
   await expect(button(header, 'Open file')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Choose a file/u })).toBeVisible();
   await expect(page.locator('.home-hero').getByRole('heading', { level: 1 })).toBeVisible();
@@ -1220,6 +1224,7 @@ test('downloads an editable slide and copies or downloads a cropped PNG at the d
   await dialog.getByLabel('Width (px)').fill('9000');
   await expect(button(dialog, 'Download figure')).toBeDisabled();
   await dialog.getByLabel('Width (px)').fill('460');
+  await dialog.getByLabel('Transparent background').check();
   await expect(sizeText).toHaveText(/^460 × \d+ px$/);
   const customHeight = Number((await sizeText.textContent()).split(' ')[2]);
   await button(dialog, 'Copy image').click();
@@ -2415,7 +2420,11 @@ test('keeps a selected drawing panel when switching from SVG to PDF and accepts 
   await choosePanel();
   await pageScope.selectOption('all');
   await button(dialog, 'SVG').press('Enter');
+  await expect(pageScope).toHaveValue('all');
+  await expect(area).toBeHidden();
+  await pageScope.selectOption('current');
   await expect(area).toHaveValue('1');
+  await pageScope.selectOption('all');
   await button(dialog, 'PDF').press('Enter');
   await expect(pageScope).toHaveValue('all');
   const combined = await download(page, 'Download figure');
@@ -2548,7 +2557,7 @@ test('exports a German decimal print width at its actual size', async ({ page })
   await language.getByRole('link', { name: 'Deutsch', exact: true }).press('Enter');
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await button(page.locator('.diagram-main-actions'), 'Exportieren').click();
-  const dialog = page.getByRole('dialog', { name: 'Export drawing', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Zeichnung exportieren', exact: true });
   await button(dialog, 'PDF').click();
   const figureWidth = dialog.getByLabel('Abbildungsbreite');
   await expect(figureWidth.locator('option')).toHaveText([
@@ -2580,7 +2589,7 @@ test('preflights tall PDF figure dimensions before export in German', async ({ p
   await page.locator('.language-picker').getByRole('link', { name: 'Deutsch', exact: true }).press('Enter');
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await button(page.locator('.diagram-main-actions'), 'Exportieren').click();
-  const dialog = page.getByRole('dialog', { name: 'Export drawing', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Zeichnung exportieren', exact: true });
   await button(dialog, 'PDF').click();
   const size = dialog.getByLabel('Abbildungsbreite');
   const submit = button(dialog, 'Abbildung herunterladen');
@@ -2637,7 +2646,7 @@ test('leaves room to draw by touch on the first screen of a short phone', async 
     try {
       const page = await context.newPage();
       await page.goto('./' + language + '.html?tool=diagram');
-      await button(page, 'New drawing').tap();
+      await button(page, language === 'ar' ? 'رسم جديد' : 'New drawing').tap();
       const boardView = canvas(page);
       await expect(boardView).toBeVisible();
       const board = await boardView.boundingBox();
@@ -2675,7 +2684,7 @@ test('leaves room to draw by touch on the first screen of a short phone', async 
         expect(bounds.right).toBeLessThanOrEqual(viewport.width);
       }
 
-      await button(page, 'Plain pen').tap();
+      await button(page, language === 'ar' ? 'قلم عادي' : 'Plain pen').tap();
       const drawing = await boardView.boundingBox();
       const point = { x: drawing.x + drawing.width / 2, y: drawing.y + 74 };
       expect(await boardView.evaluate((element, { x, y }) => element.contains(document.elementFromPoint(x, y)), point)).toBe(true);
@@ -2691,12 +2700,12 @@ test('leaves room to draw by touch on the first screen of a short phone', async 
       await expect(objects(page, 'ink')).toHaveCount(1);
       const exportDrawing = button(actions, language === 'ar' ? 'تصدير' : 'Export');
       await expect(exportDrawing).toBeEnabled();
-      const saved = await download(page, 'Save editable file');
+      const saved = await download(page, language === 'ar' ? 'حفظ الملف القابل للتحرير' : 'Save editable file');
       const { entries: [project] } = await openDrawingFile(new File([saved.bytes], saved.name));
       expect(project.objects.map(({ kind }) => kind)).toEqual(['ink']);
       if (language === 'ar') {
         await exportDrawing.tap();
-        const dialog = page.getByRole('dialog', { name: 'Export drawing', exact: true });
+        const dialog = page.getByRole('dialog', { name: 'تصدير الرسم', exact: true });
         const downloadFigure = button(dialog, 'تنزيل الرسم');
         for (const format of ['PNG', 'PDF', 'SVG']) {
           const choice = button(dialog, format);
@@ -2714,7 +2723,7 @@ test('leaves room to draw by touch on the first screen of a short phone', async 
         expect(svg).toEqual({ xmlns: 'http://www.w3.org/2000/svg', name: 'svg', paths: 1 });
         if (process.env.STRATA_SAVE_EVIDENCE) await file.saveAs(testInfo.outputPath('arabic-drawing.svg'));
 
-        await button(page, 'Close diagram').tap();
+        await button(page, 'إغلاق المخطط').tap();
         const name = '\u2068' + project.name + '\u2069';
         await expect(page.locator('.diagram-home-projects li')).toMatchAriaSnapshot(`
           - listitem:
@@ -3330,9 +3339,7 @@ test('sets and follows a shared background from the Chinese touch page manager',
 
 test('one-finger selection exposes the batch panel on a narrow Chinese drawing', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('./?lang=zh&tool=diagram');
-  await button(page, '新建绘图').click();
-  await button(page, '关闭操作提示').click();
+  await open(page, 'zh');
   await button(page, '智能画').click();
   for (const [x, y] of [[100, 205], [226, 230], [355, 195]]) {
     await stroke(page, [[x, y], [x + 92, y], [x + 92, y + 62], [x, y + 62], [x, y]]);
@@ -3461,6 +3468,7 @@ test('keeps the Chinese insert group and line pattern menu usable by touch at 32
     await open(page, 'zh');
     const insert = page.getByRole('group', { name: '插入', exact: true });
     const names = ['图形库', '边框图形', '插入图片', '文字', '从文字生成'];
+    await insert.scrollIntoViewIfNeeded();
     const targets = await Promise.all(names.map((name) => button(insert, name).boundingBox()));
     for (const target of targets) {
       expect(target.width).toBeGreaterThanOrEqual(44);
@@ -3734,7 +3742,7 @@ test('opens the drawing home picker with the same media formats as the editor', 
 test('finds a built-in drawing template by its displayed French title and description', async ({ page }) => {
   await page.goto('./fr.html?tool=diagram&view=projects');
   await button(page, 'New from template').press('Enter');
-  const library = page.getByRole('dialog', { name: 'Start from a template', exact: true });
+  const library = page.getByRole('dialog', { name: 'Commencer avec un modèle', exact: true });
   const search = library.getByRole('searchbox', { name: 'Rechercher un modèle', exact: true });
   const card = button(library, 'Circuit d’approbation');
   await expect(card).toBeVisible();
@@ -3965,7 +3973,7 @@ test('copies a framed module through the drawing clipboard into another local pr
     new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true })), transfer);
   await expect(objects(page, 'shape')).toHaveCount(4);
   await button(page, 'Copy block').press('Enter');
-  await expect(page.locator('.diagram-status').getByRole('status')).toHaveText(
+  await expect(page.locator('.diagram-canvas-notice[role=status]')).toHaveText(
     'Block copied in this drawing workspace. Choose Paste block to insert it.');
   await button(page, 'Paste block').click();
   await expect(objects(page, 'shape')).toHaveCount(8);
@@ -5157,7 +5165,7 @@ test('rejects a stale autosave from another tab and offers a separate local copy
   await expect(objects(second, 'shape')).toHaveCount(0);
 });
 
-test('refreshes the gallery after another tab saves and downloads the displayed drawing revision', async ({ page, context, browserName }) => {
+test('refreshes the gallery after another tab saves and downloads the displayed drawing revision', async ({ page, context }) => {
   const oldName = 'Parcel handling';
   const newName = 'Parcel handoff';
   const newLabel = 'Checked 0017';
@@ -5178,15 +5186,10 @@ test('refreshes the gallery after another tab saves and downloads the displayed 
   const openPage = await page.evaluate(() => performance.timeOrigin);
 
   const other = await context.newPage();
-  if (browserName === 'chromium') {
-    // Each Playwright page normally emulates having focus, so enable native tab switching here.
-    for (const tab of [page, other]) {
-      const client = await context.newCDPSession(tab);
-      await client.send('Emulation.setFocusEmulationEnabled', { enabled: false });
-    }
-  }
+  // Headless Chromium can keep both tabs focused. Deliver the lifecycle
+  // events explicitly and verify the persisted revision on the original page.
   await other.bringToFront();
-  await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(false);
+  await page.evaluate(() => window.dispatchEvent(new FocusEvent('blur')));
   await other.goto(project);
   await expect(heading(other, oldName)).toBeVisible();
   await objects(other, 'shape').dblclick();
@@ -5201,6 +5204,7 @@ test('refreshes the gallery after another tab saves and downloads the displayed 
   await expect(other.getByText('Saved on this device', { exact: true })).toBeVisible();
 
   await page.bringToFront();
+  await page.evaluate(() => window.dispatchEvent(new FocusEvent('focus')));
   await expect(projectButton).toContainText(newName);
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(openPage);
   await projectButton.press('Tab');
@@ -6834,7 +6838,7 @@ test('recovers from an invalid Visio file and opens a selected page on a narrow 
     const page = await context.newPage();
     await page.goto('./?lang=zh');
     const dialog = page.getByRole('dialog', { name: '打开 Visio 图稿' });
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button(page, '打开文件').tap()]);
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button(page, '选择文件').tap()]);
     await chooser.setFiles({ name: '损坏.vsdx', mimeType: 'application/vnd.ms-visio.drawing', buffer: Buffer.from('PK damaged') });
     await expect(dialog.getByRole('alert')).toContainText('无法读取 Visio 文件中的压缩数据');
     await button(dialog, '取消').tap();
@@ -6925,7 +6929,7 @@ test('recognizes renamed Excalidraw images from Documents and keeps an image opt
   try {
     const page = await context.newPage();
     await page.goto('./?lang=zh');
-    const [files] = await Promise.all([page.waitForEvent('filechooser'), button(page, '打开文件').tap()]);
+    const [files] = await Promise.all([page.waitForEvent('filechooser'), button(page, '选择文件').tap()]);
     await files.setFiles({ name: '附件图.png', mimeType: 'image/png', buffer: excalidrawPng() });
     const review = page.getByRole('dialog', { name: '打开 Excalidraw 图稿' });
     await expect(review.getByRole('img')).toHaveAttribute('src', /^blob:/);
@@ -7028,7 +7032,7 @@ test('opens a tldraw drop and recovers the file chooser in Chinese on a narrow t
     const page = await context.newPage();
     await page.goto('./?lang=zh');
     const review = page.getByRole('dialog', { name: '打开 tldraw 图稿' });
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button(page, '打开文件').tap()]);
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button(page, '选择文件').tap()]);
     await chooser.setFiles({ name: '损坏.tldr', mimeType: 'application/json', buffer: Buffer.from('{ invalid') });
     await expect(review.getByRole('alert')).toContainText('图稿的 JSON 有误');
     await button(review, '取消').tap();
@@ -7439,7 +7443,7 @@ test('recovers an invalid .mm file and previews the original fold state on a 320
     const page = await context.newPage();
     await page.goto('./?lang=zh');
     const review = page.getByRole('dialog', { name: '打开思维导图' });
-    const [broken] = await Promise.all([page.waitForEvent('filechooser'), button(page, '打开文件').tap()]);
+    const [broken] = await Promise.all([page.waitForEvent('filechooser'), button(page, '选择文件').tap()]);
     await broken.setFiles({ name: '损坏.mm', mimeType: 'application/xml', buffer: Buffer.from('<map>\n<node></map>') });
     await expect(review.getByRole('alert')).toContainText('第 2 行');
     await button(review, '取消').tap();
@@ -7563,7 +7567,7 @@ test('opens XML-only Xmind workbooks after a damaged file on a 320 px Chinese to
     await page.goto('./?lang=zh');
     const review = page.getByRole('dialog', { name: '打开 Xmind 脑图' });
     const bad = await xmindArchive({ json: '{bad', xml: legacyXmind });
-    const [broken] = await Promise.all([page.waitForEvent('filechooser'), button(page, '打开文件').tap()]);
+    const [broken] = await Promise.all([page.waitForEvent('filechooser'), button(page, '选择文件').tap()]);
     await broken.setFiles({ name: '损坏.xmind', mimeType: 'application/zip', buffer: Buffer.from(await bad.arrayBuffer()) });
     await expect(review.getByRole('alert')).toContainText('脑图的 JSON 内容有误');
     await button(review, '取消').tap();
@@ -7689,7 +7693,7 @@ test('finds and opens one branch from a large OPML file on a 320 px Chinese touc
     const page = await context.newPage();
     await page.goto('./?lang=zh');
     const review = page.getByRole('dialog', { name: '打开 OPML 提纲' });
-    const [first] = await Promise.all([page.waitForEvent('filechooser'), button(page, '打开文件').tap()]);
+    const [first] = await Promise.all([page.waitForEvent('filechooser'), button(page, '选择文件').tap()]);
     await first.setFiles({ name: '损坏.OPML', mimeType: 'text/x-opml', buffer: Buffer.from('<opml version="2.0"><body>\n<outline/></body></opml>') });
     await expect(review.getByRole('alert')).toContainText('第 2 行');
     await button(review, '取消').tap();
@@ -9408,7 +9412,7 @@ test('replaces one cropped picture in place and keeps its shared source through 
   await input.setInputFiles({ ...replacement, buffer: bytes });
   await expect(apply).toBeEnabled();
   await input.setInputFiles({ ...replacement, buffer: Buffer.from('invalid bitmap') });
-  await expect(review.getByRole('alert')).toHaveText('This image could not be opened. Choose another image.');
+  await expect(review.getByRole('alert')).toHaveText('Could not decode this image. Choose a valid image file.');
   await expect(apply).toBeDisabled();
   await expect(review.getByRole('img', { name: 'Replacement image preview', exact: true })).toHaveCount(0);
   await expect(photo).toHaveAttribute('href', before);

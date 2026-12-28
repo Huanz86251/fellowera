@@ -532,7 +532,9 @@ export function useCompile(project, externalPackages, auto, readDiagnosticSource
     }
   }, [externalPackages, run]);
 
-  const trialCompile = useCallback((candidate, signal, background = false, { retryPackages = false, materializeProject } = {}) =>
+  // An explicit preview or Retry can follow an offline package miss. Only
+  // background refreshes should reuse the automatic package backoff.
+  const trialCompile = useCallback((candidate, signal, background = false, { retryPackages = !background, materializeProject } = {}) =>
     run(candidate, false, { signal, background, retryPackages, materializeProject }), [run]);
   const compileLocalTrial = useCallback((candidate, signal, { materializeProject } = {}) =>
     run(candidate, false, { signal, background: true, localPackagesOnly: true, materializeProject }, { freshAuxiliary: true }), [run]);
@@ -581,13 +583,16 @@ export function useCompile(project, externalPackages, auto, readDiagnosticSource
   // Keep the completed pass with its original build as the draft changes.
   // Only the current source can start another pass or navigate to a location.
   const collected = collectionResult?.failure === eligible ? collectionResult : null;
+  const collectionScheduled = currentFailure && eligible.collectAutomatically && !eligible.automaticStarted &&
+    !eligible.completed && !task && !isStoppedDraft(eligible.project);
   useEffect(() => {
-    if (!currentFailure || !eligible.collectAutomatically || eligible.automaticStarted || task) return;
+    if (!collectionScheduled) return;
     // Yield to the editor after the initial error becomes visible.
     const timer = setTimeout(() => { void collectMoreErrors(true); }, 0);
     return () => clearTimeout(timer);
-  }, [collectMoreErrors, currentFailure, eligible, task]);
+  }, [collectMoreErrors, collectionScheduled, eligible]);
   const diagnosticsAction = currentFailure && readDiagnosticSource && !runtimeDownload ? {
+    scheduled: collectionScheduled,
     run: collectMoreErrors, disabled: Boolean(task) || eligible.completed === true,
     collecting: current.current?.collection?.failure === eligible,
     stop: () => { if (current.current?.collection?.failure === eligible) stop(); },

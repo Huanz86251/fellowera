@@ -960,7 +960,8 @@ test.describe('explicit LaTeX sample launcher', () => {
     const timingJson = JSON.stringify(sampleTiming);
     console.log('sample-launch-timing ' + timingJson);
     await info.attach('sample-launch-timing', { body: timingJson, contentType: 'application/json' });
-    expect(timing.visibleFrameMs).toBeLessThanOrEqual(3000);
+    // Check persistence even if the launcher misses its performance target.
+    expect.soft(timing.visibleFrameMs).toBeLessThanOrEqual(3000);
     expect(await page.evaluate(() => history.state?.launchProbe)).toBe('keep this history state');
 
     await editor(page).press('Control+End');
@@ -976,6 +977,8 @@ test.describe('explicit LaTeX sample launcher', () => {
 
     await page.reload();
     await expect(page).toHaveURL(closed.href);
+    // CodeMirror only renders lines near the viewport. Revisit the appended line after reload.
+    await editor(page).press('Control+End');
     await expect(editor(page)).toContainText('Keep this edit from the direct sample.');
     expect(await catalog()).toEqual(original);
   });

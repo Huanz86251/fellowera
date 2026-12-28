@@ -1,3 +1,4 @@
+import { keepRoomAlive } from './room-heartbeat.mjs';
 import { expectCandidateKey, chooseWorkbenchLayout, workbenchLayoutOption, openWithExample, pdfToolbarAction, sourceToolbarAction, quickStartTitle } from './start-project.mjs';
 import { fixtureSiteKey, mockHumanCheck } from './account-human-check.mjs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -1245,14 +1246,7 @@ async function cloudReviewDraftFixture(page, lostReply, threadCount = 1, paper =
   const connectRoomFixture = (room) => {
     liveSocket = room;
     const { roomEpoch } = state;
-    if (paper.trialHeartbeat) {
-      // The account server sends an empty awareness frame every 15 s. A cold
-      // TeX startup can otherwise outlast y-websocket's 30 s inactivity timer.
-      const heartbeat = setInterval(() => room.send(Buffer.from([1, 1, 0])), 15_000);
-      heartbeat.unref();
-      room.onClose(() => { clearInterval(heartbeat); void room.close(); });
-      page.once('close', () => clearInterval(heartbeat));
-    }
+    if (paper.trialHeartbeat) keepRoomAlive(page, room);
     const observed = paper.ordinaryEntry ? { messages: [], closed: false } : null;
     if (observed) {
       connections.push(observed);
@@ -1403,7 +1397,7 @@ async function cloudReviewDraftFixture(page, lostReply, threadCount = 1, paper =
     state.roomEpoch = 'review-draft-resumed';
     return liveSocket.close({ code: 1012 });
   }
-  await page.goto('latex/?lang=' + (paper.lang ?? 'en') + (paper.ordinaryEntry ? '' : '&view=account'));
+  await page.goto((paper.fixtureOrigin ?? '') + 'latex/?lang=' + (paper.lang ?? 'en') + (paper.ordinaryEntry ? '' : '&view=account'));
   if (paper.ordinaryEntry) {
     await button(page.getByRole('dialog', { name: 'New LaTeX project', exact: true }), 'Close dialog').click();
     await button(page.locator('.latex-landing'), 'Online projects').click();
@@ -1576,7 +1570,7 @@ test('collapses narrow desktop side rails in order and restores the intended lay
   await expect.poll(async () => (await widths()).project).toBeGreaterThan(44);
   evidence.push({ label: 'no open review dock leaves no placeholder', ...(await widths()) });
   await resize(1440);
-  await button(page.locator('.latex-run-action'), 'Compile').click();
+  // This verified saved room compiles on entry. Do not queue a second build.
   await expect(paper.locator('.textLayer')).toContainText(first, { timeout: 65_000 });
   await stage.press('End');
   await expect(paper.locator('.textLayer')).toContainText(second);
@@ -1753,7 +1747,7 @@ test('applies the desktop layout presets without editing the project or losing t
     evidence.push({ name, widths: await widths(), page: await paper.getAttribute('data-page').catch(() => null) });
   };
 
-  await button(page.locator('.latex-run-action'), 'Compile').click();
+  // This verified saved room compiles on entry. Do not queue a second build.
   await expect(paper.locator('.textLayer')).toContainText(first, { timeout: 65_000 });
   await stage.press('End');
   await expect(paper.locator('.textLayer')).toContainText(second);
@@ -2638,7 +2632,7 @@ async function roomReloadPreflightFixture(page, roomFixture = {}) {
   const source = page.locator('.cm-content');
   await source.press('Control+End');
   await page.keyboard.insertText(kept + '\n');
-  const saved = () => expect(page.locator('.latex-local')).toHaveAttribute('data-save-state', 'saved');
+  const saved = () => expect(page.locator('.latex-rail-bottom .latex-local')).toHaveAttribute('data-save-state', 'saved');
   await saved();
 
   const projectPath = `${accountBase}/projects/${project.id}`;
@@ -4014,12 +4008,14 @@ for (const [width, projectTitle] of [[1280, 'Kalibrierung an der Nordküste'], [
     await expect(page.getByRole('dialog', { name: label('Find LaTeX tools'), exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(tools).toBeFocused();
-    await exportMenu.press('Enter');
-    await expect(button(header, label('Download source ZIP'))).toBeVisible();
+    await exportMenu.focus();
     await expect(page.getByRole('tooltip')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('tooltip')).toHaveCount(0);
+    await expect(exportMenu).toBeFocused();
+    await exportMenu.press('Enter');
     await expect(button(header, label('Download source ZIP'))).toBeVisible();
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(exportMenu).toBeFocused();
     await expect(button(header, label('Download source ZIP'))).toBeHidden();
@@ -5585,9 +5581,28 @@ test('uses current AI task permissions for cancellation and keeps instruction dr
   ]);
 });
 
+// Host credentials are restricted to HTTPS. Present the local build under an
+// intercepted HTTPS origin, with API and room traffic handled by the same mocks.
+async function mcpReviewFixture(page, threadCount = 1, paper = {}) {
+  paper = { trialHeartbeat: true, ...paper };
+  const local = new URL(test.info().project.use.baseURL);
+  if (accountApiOrigin || local.protocol === 'https:') return cloudReviewDraftFixture(page, undefined, threadCount, paper);
+  const origin = 'https://latex-mcp.example';
+  await page.route(origin + '/**', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.method() !== 'GET' || url.pathname.startsWith('/api/')) return route.abort();
+    const target = new URL(local);
+    target.pathname = url.pathname;
+    target.search = url.search;
+    await route.fulfill({ response: await route.fetch({ url: target.href }) });
+  });
+  return cloudReviewDraftFixture(page, undefined, threadCount, { ...paper, fixtureOrigin: origin + '/' });
+}
+
 test('opens MCP directly, rechecks its project scope, and drops a hidden credential', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  const { state, review, openReview } = await cloudReviewDraftFixture(page, undefined, 2, { role: 'owner' });
+  const { state, review, openReview } = await mcpReviewFixture(page, 2, { role: 'owner' });
   const member = { id: 'm'.repeat(43), role: 'owner', displayName: 'Study owner' };
   const date = '2026-11-26T08:00:00.000Z';
   const tasks = ['First selected task', 'The second grant'].map((instructions, index) => ({
@@ -5795,7 +5810,7 @@ test('opens MCP directly, rechecks its project scope, and drops a hidden credent
 });
 
 test('shows only each task’s linked comments before project sharing and opens the original waiting thread', async ({ page }) => {
-  const { review, openReview } = await cloudReviewDraftFixture(page, undefined, 2);
+  const { review, openReview } = await mcpReviewFixture(page, 2);
   const member = { id: 'm'.repeat(43), role: 'owner', displayName: 'Study owner' };
   const tasks = [1, 2].map((id) => ({ id, revision: 1, threadIds: [id], actor: member, instructions: 'Check the result.',
     status: 'waiting', createdAt: '2026-11-26T08:00:00.000Z' }));
@@ -5837,7 +5852,7 @@ test('shows only each task’s linked comments before project sharing and opens 
 });
 
 test('renews an expired project MCP connection with the selected tasks', async ({ page }) => {
-  const { state, review, openReview } = await cloudReviewDraftFixture(page, undefined, 2);
+  const { state, review, openReview } = await mcpReviewFixture(page, 2);
   await page.clock.install();
   const now = await page.evaluate(() => Date.now());
   const deadline = now + 40_000;
@@ -5906,7 +5921,7 @@ test('renews an expired project MCP connection with the selected tasks', async (
 });
 
 test('renews an expired task MCP connection after copying its token', async ({ page, context }) => {
-  const { state, review, openReview } = await cloudReviewDraftFixture(page);
+  const { state, review, openReview } = await mcpReviewFixture(page);
   await page.clock.install();
   const now = await page.evaluate(() => Date.now());
   const deadline = now + 40_000;
@@ -5996,7 +6011,7 @@ test('copies host connection setup and clears the in-memory task token after cop
   let popups = 0;
   page.on('request', (request) => requests.push(new URL(request.url())));
   page.on('popup', () => popups++);
-  const { state, review, openReview, notifyAiTask } = await cloudReviewDraftFixture(page);
+  const { state, review, openReview, notifyAiTask } = await mcpReviewFixture(page);
   const member = { id: 'm'.repeat(43), role: 'editor', displayName: 'Study editor' };
   const task = { id: 9, revision: 1, threadIds: [1], actor: member, createdAt: '2026-11-26T08:00:00.000Z',
     instructions: 'Check the explanation for this result.', status: 'waiting' };
@@ -6242,7 +6257,7 @@ test('shows the audience on an existing standard MCP task without offering manua
 
 test('pauses task access when any linked comment becomes people only without blocking other grants', async ({ page }) => {
   const { state, review, reviewEvents, openReview, notifyReviewEvent } =
-    await cloudReviewDraftFixture(page, undefined, 3, { role: 'owner' });
+    await mcpReviewFixture(page, 3, { role: 'owner' });
   const member = { ...reviewEvents[0].actor, role: 'owner' };
   const createdAt = reviewEvents[0].committedAt;
   const tasks = [[1, 2], [3]].map((threadIds, i) => ({
@@ -6311,7 +6326,7 @@ test('pauses task access when any linked comment becomes people only without blo
 });
 
 test('confirms AI assistant access before copying and withholds late or unconfirmed grants', async ({ page }) => {
-  const { state, review, openReview, notifyAiTask } = await cloudReviewDraftFixture(page);
+  const { state, review, openReview, notifyAiTask } = await mcpReviewFixture(page);
   const member = { id: 'm'.repeat(43), role: 'editor', displayName: 'Study editor' };
   const task = { id: 1, revision: 1, threadIds: [1], actor: member, createdAt: '2026-11-26T08:00:00.000Z',
     instructions: 'Inspect the saved passage.', status: 'waiting' };
@@ -6465,12 +6480,12 @@ test('confirms AI assistant access before copying and withholds late or unconfir
 
 for (const sample of [
   { lang: 'fr', direction: 'ltr', quote: 'Le diamètre du tronc est de 18 cm.', note: 'Vérifier le relevé de l’arbre marqué.',
-    scope: 'Ce jeton donne accès à distance à cette seule tâche enregistrée dans le cloud. Vous vous connectez au modèle dans votre client IA.',
+    scope: 'Ce jeton donne accès à distance à cette seule tâche enregistrée dans le cloud. Vous vous connectez au modèle dans votre assistant IA.',
     start: 'Lancez le client que vous avez configuré, puis collez le prompt de la tâche dans sa conversation.',
     copied: 'Prompt de la tâche copié.', setupCopied: 'Configuration de connexion copiée.', tokenCopied: 'Jeton de la tâche copié.',
     terminal: 'Effacez cette variable après utilisation.', claude: 'Au premier démarrage de Claude Code, autorisez ce serveur.' },
   { lang: 'ar', direction: 'rtl', quote: 'قطر الجذع 24 سم.', note: 'تحقّق من قياس الشجرة المعلّمة.',
-    scope: 'يمنح رمز المهمة وصولًا عن بُعد إلى هذه المهمة المحفوظة في السحابة وحدها. يتولى عميل الذكاء الاصطناعي تسجيل الدخول إلى النموذج.',
+    scope: 'يمنح رمز المهمة وصولًا عن بُعد إلى هذه المهمة المحفوظة في السحابة وحدها. يتولى مساعد الذكاء الاصطناعي تسجيل الدخول إلى النموذج.',
     start: 'بعد تشغيل العميل الذي أعددته، ألصق نص تعليمات المهمة في محادثته.',
     copied: 'تم نسخ نص تعليمات المهمة.', setupCopied: 'تم نسخ إعدادات الاتصال.', tokenCopied: 'تم نسخ رمز المهمة.',
     terminal: 'امسح المتغير بعد الاستخدام.', claude: 'وافق على هذا الخادم عند تشغيل ⁦Claude Code⁩ لأول مرة.' },
@@ -6479,7 +6494,7 @@ for (const sample of [
     const { lang } = sample;
     const labels = await accountTestMessages(lang);
     const label = (key) => labels[key] ?? key;
-    const { state, review, openReview } = await cloudReviewDraftFixture(page, undefined, 2, { lang, quote: sample.quote, comment: sample.note,
+    const { state, review, openReview } = await mcpReviewFixture(page, 2, { lang, quote: sample.quote, comment: sample.note,
       labels: { review: label('Review comments'), catalog: label('Online projects'), input: label('Write a cloud comment…') } });
     const tasksPath = accountBase + '/projects/' + state.projectId + '/ai-tasks';
     const accessPath = tasksPath + '/17/host-access';
@@ -6899,33 +6914,33 @@ for (const [scenario, memberRole, target] of [
 
 for (const locale of [
   { lang: 'fr', dir: 'ltr', catalog: 'Projets en ligne', review: 'Examiner les commentaires', input: 'Écrire un commentaire en ligne…',
-    ask: 'Demander à l’IA', form: 'Formulaire de tâche IA', instructions: 'Instructions pour le client IA', selected: 'Fils sélectionnés (1/8)',
+    ask: 'Demander à l’IA', form: 'Formulaire de tâche IA', instructions: 'Instructions pour l’assistant IA', selected: 'Fils sélectionnés (1/8)',
     sourceOptIn: 'Partager plus de code source enregistré avec l’IA',
     create: 'Créer une tâche IA', retry: 'Réessayer la demande de tâche IA', unconfirmed: 'La demande de tâche IA n’a pas été confirmée. Réessayez la même demande.',
-    noProposal: 'Aucune proposition sur le manuscrit', claimed: 'Prise en charge par un client IA', pending: 'À examiner', refresh: 'Actualiser les tâches IA',
+    noProposal: 'Aucune proposition sur le manuscrit', claimed: 'Prise en charge par un assistant IA', pending: 'À examiner', refresh: 'Actualiser les tâches IA',
     proposal: 'Examiner la proposition', original: 'Lire les commentaires d’origine',
     discussion: 'Voir la discussion', body: 'Vérifier le dénominateur de la mesure.',
-    accept: 'Accepter la modification {number}', apply: 'Appliquer les modifications sélectionnées',
+    select: 'Sélectionner la modification {number}', apply: 'Appliquer les modifications sélectionnées',
     conflict: 'Certaines modifications sélectionnées sont en conflit avec le code source actuel. Désélectionnez-les avant de réessayer.',
     marker: 'Conflit avec le code source actuel', deselect: 'Désélectionner les modifications en conflit',
-    remaining: 'À accepter {number} · À refuser {number}',
-    preview: 'Cet aperçu enregistre les tâches pour plus tard. La prise en charge par un client IA et les notifications sont indisponibles ici.' },
+    remaining: 'Sélectionnées : {number} · Refusées à l’application : {number}',
+    preview: 'Cet aperçu enregistre les tâches pour plus tard. La prise en charge par un assistant IA et les notifications sont indisponibles ici.' },
   { lang: 'ar', dir: 'rtl', catalog: 'المشاريع عبر الإنترنت', review: 'مراجعة التعليقات', input: 'اكتب تعليقًا سحابيًا…',
-    ask: 'اسأل الذكاء الاصطناعي', form: 'نموذج مهمة الذكاء الاصطناعي', instructions: 'تعليمات لعميل الذكاء الاصطناعي', selected: 'النقاشات المحددة (1/8)',
+    ask: 'اسأل الذكاء الاصطناعي', form: 'نموذج مهمة الذكاء الاصطناعي', instructions: 'تعليمات لمساعد الذكاء الاصطناعي', selected: 'النقاشات المحددة (1/8)',
     sourceOptIn: 'مشاركة المزيد من الشيفرة المصدرية المحفوظة مع الذكاء الاصطناعي',
     create: 'إنشاء مهمة ذكاء اصطناعي', retry: 'إعادة محاولة طلب مهمة الذكاء الاصطناعي', unconfirmed: 'لم يتأكد طلب مهمة الذكاء الاصطناعي. أعد محاولة الطلب نفسه.',
-    noProposal: 'لا يوجد اقتراح للمخطوطة بعد', claimed: 'استلمها عميل ذكاء اصطناعي', pending: 'بانتظار المراجعة', refresh: 'تحديث مهام الذكاء الاصطناعي',
+    noProposal: 'لا يوجد اقتراح للمخطوطة بعد', claimed: 'استلمها مساعد ذكاء اصطناعي', pending: 'بانتظار المراجعة', refresh: 'تحديث مهام الذكاء الاصطناعي',
     proposal: 'مراجعة الاقتراح', original: 'قراءة التعليقات الأصلية',
     discussion: 'عرض النقاش', body: 'تحقق من مقام القياس قبل النشر.',
-    accept: 'قبول التغيير {number}', apply: 'تطبيق التغييرات المحددة',
+    select: 'تحديد التعديل {number}', apply: 'تطبيق التغييرات المحددة',
     conflict: 'تتعارض بعض التغييرات المحددة مع الشيفرة المصدرية الحالية. ألغِ تحديدها قبل إعادة المحاولة.',
     marker: 'يتعارض مع الشيفرة المصدرية الحالية', deselect: 'إلغاء تحديد التغييرات المتعارضة',
-    remaining: 'للقبول {number} · للرفض {number}',
-    preview: 'تحفظ هذه المعاينة المهام لاستخدامها لاحقًا. لا يمكن لعميل الذكاء الاصطناعي استلام المهام هنا، ولا تتوفر الإشعارات.' },
+    remaining: 'المحدد: {number} · سيُرفض عند التطبيق: {number}',
+    preview: 'تحفظ هذه المعاينة المهام لاستخدامها لاحقًا. لا يمكن لمساعد الذكاء الاصطناعي استلام المهام هنا، ولا تتوفر الإشعارات.' },
 ]) {
   test('retries a localized AI task, isolates a conflict and reopens its original comment in ' + locale.lang, async ({ page }) => {
     const quote = '% Exact saved measurement denominator 🧪';
-    const { state, review, openReview } = await cloudReviewDraftFixture(page, undefined, 1, { lang: locale.lang, labels: locale, quote });
+    const { state, review, openReview } = await cloudReviewDraftFixture(page, undefined, 1, { lang: locale.lang, labels: locale, quote, trialHeartbeat: true });
     const member = { id: 'm'.repeat(43), role: 'editor', displayName: 'Study editor' };
     const createdAt = '2026-11-26T08:00:00.000Z';
     const changes = [['measurement', 'normalized measurement'], ['denominator', 'verified denominator']].map(([before, after], index) => {
@@ -7002,14 +7017,14 @@ for (const locale of [
     const detail = page.getByRole('dialog', { name: locale.proposal, exact: true });
     await expect(detail.locator('.latex-source-change-before .latex-source-change-text')).toHaveText(changes.map(({ before }) => before));
     await expect(detail.locator('.latex-source-change-after .latex-source-change-text')).toHaveText(changes.map(({ after }) => after));
-    const first = detail.getByRole('checkbox', { name: locale.accept.replace('{number}', numbers.one), exact: true });
-    const second = detail.getByRole('checkbox', { name: locale.accept.replace('{number}', numbers.two), exact: true });
+    const first = detail.getByRole('checkbox', { name: locale.select.replace('{number}', numbers.one), exact: true });
+    const second = detail.getByRole('checkbox', { name: locale.select.replace('{number}', numbers.two), exact: true });
     await first.check();
     await second.check();
     const apply = button(detail, locale.apply);
     await apply.press('Enter');
     await expect(detail.getByRole('alert')).toHaveText(locale.conflict);
-    const conflicting = detail.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: locale.accept.replace('{number}', numbers.two), exact: true }) });
+    const conflicting = detail.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: locale.select.replace('{number}', numbers.two), exact: true }) });
     await expect(conflicting.getByText(locale.marker, { exact: true })).toBeVisible();
     await expect(detail.getByText(locale.marker, { exact: true })).toHaveCount(1);
     await button(detail, locale.deselect).press('Enter');
@@ -7031,7 +7046,7 @@ for (const locale of [
 }
 
 test('reads a saved AI proposal beside the manuscript and keeps canceled proposal history and the task draft', async ({ page }, testInfo) => {
-  const { state, review, openReview } = await cloudReviewDraftFixture(page, undefined, 3);
+  const { state, review, openReview } = await cloudReviewDraftFixture(page, undefined, 3, { trialHeartbeat: true });
   const member = { id: 'm'.repeat(43), role: 'editor', displayName: 'Study editor' };
   const date = '2026-11-26T08:00:00.000Z';
   const submittedAt = '2026-11-26T08:14:00.000Z';
@@ -7161,7 +7176,10 @@ test('reads a saved AI proposal beside the manuscript and keeps canceled proposa
   await expect(rewrittenChanges.last()).toHaveJSProperty('textContent', '');
   await expect(dialog.getByText(proposal.rationale)).toBeVisible();
   await expect(dialog.getByText(proposal.questions[0])).toBeVisible();
-  await expect(dialog.getByRole('button')).toHaveCount(4);
+  await expect(button(dialog, 'Refresh proposal')).toBeEnabled();
+  await expect(button(dialog, 'Open review thread 1')).toBeEnabled();
+  await expect(button(dialog, 'Open review thread 2')).toBeEnabled();
+  await expect(dialog.getByRole('button')).toHaveCount(5);
   await expect(dialog.getByRole('checkbox')).toHaveCount(0);
   expect(await page.evaluate((text) => [...Object.values(sessionStorage), ...Object.values(localStorage)]
     .some((value) => value.includes(text)), proposal.rationale)).toBe(false);
@@ -7203,7 +7221,8 @@ test('reads a saved AI proposal beside the manuscript and keeps canceled proposa
   await expect(advisoryComments.getByRole('listitem')).toHaveCount(1);
   await expect(advisoryComments.getByText('Earlier cloud comment.', { exact: true })).toBeVisible();
   await expect(button(advisoryComments, 'View discussion')).toHaveAccessibleDescription('Open review thread 1');
-  await expect(advisory.getByRole('button')).toHaveCount(5);
+  await expect(button(advisory, 'Refresh proposal')).toBeEnabled();
+  await expect(advisory.getByRole('button')).toHaveCount(6);
   await expect(advisory.locator('del, ins')).toHaveCount(0);
   await button(advisory, 'Back').click();
   await button(review, 'Close dialog').click();
@@ -9713,7 +9732,7 @@ test('reports confirmed AI diagnostic readback and keeps older receipts neutral'
   const command = '\\StrataDiagnosticProbe';
   const source = ['\\documentclass{article}', '\\begin{document}', quote, command, '\\end{document}', ''].join('\n');
   const { project, state, room, checkpoints, sourceUpdates } = await cloudReviewDraftFixture(page, undefined, 1, {
-    lang, labels: { catalog: label('Online projects') }, source, quote, unchangedCheckpoint: true,
+    lang, labels: { catalog: label('Online projects') }, source, quote, unchangedCheckpoint: true, trialHeartbeat: true,
   });
   const writes = [];
   const reads = [];
@@ -10896,7 +10915,7 @@ test.describe('AI proposal on a short touch viewport', () => {
       return route.fulfill({ json: { member, tasks: [task], hasMore: false } });
     });
 
-    const reviewControl = button(page.locator('.latex-source'), 'Review comments');
+    const reviewControl = page.locator('[data-workbench-menu="review"] > summary');
     const citeControl = button(page.locator('.latex-editbar'), 'Insert reference');
     await expect(reviewControl).toBeVisible();
     await expect(citeControl).toBeVisible();
@@ -11079,6 +11098,12 @@ test('recovers one frozen AI task request after reload and hides it from a diffe
   const firstAsk = button(review.getByRole('article').filter({ hasText: 'Earlier cloud comment.' }), 'Ask AI');
   const secondAsk = button(review.getByRole('article').filter({ hasText: 'Saved review note 2.' }), 'Ask AI');
   const draft = '  Check the durable selection.  ';
+  const otherProject = 'other-task-project';
+  const previousProjectChecks = [];
+  await page.route(url => url.pathname === accountBase + '/projects/' + otherProject, route => {
+    previousProjectChecks.push(route.request().method());
+    return route.fulfill({ status: 404, json: { error: 'not-found' } });
+  });
   try {
     await openReview();
     await firstAsk.click();
@@ -11086,9 +11111,12 @@ test('recovers one frozen AI task request after reload and hides it from a diffe
     await button(review, 'Create AI task').click();
     await expect.poll(() => writes.length).toBe(1);
     for (const scope of [{ checkpointOwner: 'q'.repeat(43), projectId: project.id },
-      { checkpointOwner: previousOwner, projectId: 'other-task-project' }]) {
+      { checkpointOwner: previousOwner, projectId: otherProject }]) {
       Object.assign(state, scope);
       await page.reload();
+      await expect(page.getByText('Sign in to the original account to open its local collaboration draft.', { exact: true })).toBeVisible();
+      await expect(page.locator('.cm-content')).toHaveCount(0);
+      await button(page.locator('.latex-landing'), 'Online projects').click();
       await join();
       await openReview();
       await button(review, 'AI tasks').click();
@@ -11098,6 +11126,10 @@ test('recovers one frozen AI task request after reload and hides it from a diffe
     }
     state.projectId = project.id;
     await page.reload();
+    await expect.poll(() => previousProjectChecks).toEqual(['GET']);
+    await expect.poll(() => page.evaluate(() => history.state?.strataLatexLiveDraft ?? null)).toBeNull();
+    await button(page, 'Open project list').click();
+    await button(page.getByRole('dialog', { name: 'LaTeX projects', exact: true }), 'Online projects').click();
     await join();
     await openReview();
     await expect(secondAsk).toBeDisabled();
@@ -11460,9 +11492,16 @@ test('declines a binary attachment that cannot fit in a live room frame', async 
   encoding.writeVarUint(initial, 0);
   sync.writeSyncStep2(initial, draft);
   draft.destroy();
-  await page.route('**/api/latex/auth/session*', (route) => route.fulfill({ json: { signedIn: true } }));
+  await page.route('**/api/latex/auth/session*', (route) => route.fulfill({ json: { signedIn: true, checkpointOwner: 'd'.repeat(43) } }));
   await page.route('**/api/latex/projects', (route) => route.fulfill({ json: { projects: [project], hasMore: false } }));
-  await page.routeWebSocket('**/api/latex/rooms/' + project.id, (socket) => socket.send(Buffer.from(encoding.toUint8Array(initial))));
+  await page.routeWebSocket('**/api/latex/rooms/' + project.id, socket => {
+    socket.send(Buffer.from(encoding.toUint8Array(initial)));
+    socket.onMessage(message => {
+      if (message.toString() === 'Strata/checkpoint-v1') socket.send(JSON.stringify({
+        type: 'checkpoint-ready', version: 1, roomEpoch: 'attachment-check', revision: project.revision, checkpointOwner: 'd'.repeat(43),
+      }));
+    });
+  });
   await openWithExample(page, 'latex/?lang=en');
   await button(page, 'Open project list').click();
   await button(page.getByRole('dialog', { name: 'LaTeX projects' }), 'Online projects').click();
@@ -12176,7 +12215,7 @@ for (const { label, revoked = false, resumedRevision = 8, confirmed = false, loc
   }
   await button(saveDetails, 'Close dialog').click();
   if (localNote) await expect(draft).toContainText('Newer local note');
-  await expect(page.locator('.latex-local')).toHaveAttribute('data-save-state', 'saved');
+  await expect(page.locator('.latex-rail-bottom .latex-local')).toHaveAttribute('data-save-state', 'saved');
   expect(joinedDraft).toBeTruthy();
   expect(await draftId()).toBe(joinedDraft);
   const exports = page.locator('.latex-top-actions');
@@ -12568,13 +12607,13 @@ test('shows the next daily save time in the room and preserves manual retry acro
   const reset = new Date('2026-11-25T00:00:00Z');
   try {
     await page.clock.setFixedTime(new Date('2026-11-24T23:58:29Z'));
-    await page.route('**/api/latex/auth/session*', (route) => route.fulfill({ json: { signedIn: true } }));
+    await page.route('**/api/latex/auth/session*', (route) => route.fulfill({ json: { signedIn: true, checkpointOwner: 'd'.repeat(43) } }));
     await page.route('**/api/latex/projects', (route) => route.fulfill({ json: { projects: [project], hasMore: false } }));
     await page.routeWebSocket('**/api/latex/rooms/' + projectId, (socket) => {
       socket.send(Buffer.from(encoding.toUint8Array(initial)));
       socket.onMessage((message) => {
         if (typeof message !== 'string') {
-          if (message.toString() === 'Strata/checkpoint-v1') socket.send(JSON.stringify({ type: 'checkpoint-ready', version: 1, roomEpoch, revision: 7 }));
+          if (message.toString() === 'Strata/checkpoint-v1') socket.send(JSON.stringify({ type: 'checkpoint-ready', version: 1, roomEpoch, revision: 7, checkpointOwner: 'd'.repeat(43) }));
           return;
         }
         const operation = JSON.parse(message);
@@ -13568,7 +13607,7 @@ test('retries an unconfirmed invitation and rejoins after scoped Google account 
   const writes = [];
   const draftKey = 'strata.latex.invitation-creation.v1/latex/';
   const tabDraft = () => page.evaluate((key) => sessionStorage.getItem(key), draftKey);
-  let interruptInvitationRead = false;
+  let interruptedInvitationReads = 0;
   const seed = new Y.Doc();
   putProject(seed, { title: projectTitle, main: 'main.tex', files: { 'main.tex': '% Same project in the live room\n' } });
   const initial = encoding.createEncoder();
@@ -13600,6 +13639,9 @@ test('retries an unconfirmed invitation and rejoins after scoped Google account 
     const { pathname, searchParams } = new URL(request.url());
     if (pathname === accountBase + '/auth/session') {
       if (isAccountProfileRead(request)) return route.fulfill({ json: { signedIn: Boolean(session) } });
+      if (searchParams.get('include') === 'latex-onboarding-v1') {
+        return route.fulfill({ json: { signedIn: Boolean(session), completed: true } });
+      }
       expect(searchParams.get('include')).toBe('checkpoint-owner');
       return route.fulfill({ json: session ? { signedIn: true, checkpointOwner: session } : { signedIn: false } });
     }
@@ -13615,12 +13657,15 @@ test('retries an unconfirmed invitation and rejoins after scoped Google account 
         session === editor && joined ? [{ ...project, title: projectTitle, role: 'editor' }] : [], hasMore: false } });
     }
     expect(request.headers()['x-strata-checkpoint-owner']).toBe(session);
+    if (pathname === accountBase + '/projects/' + project.id + '/sharing' && request.method() === 'GET') {
+      return route.fulfill({ json: { members: [], links: [] } });
+    }
     if (pathname === accountBase + '/projects/' + unrelatedProject.id + '/invitations' && request.method() === 'GET') {
       return route.fulfill({ status: 403, json: { error: 'invite-owner-required' } });
     }
     if (pathname === createPath && request.method() === 'GET') {
-      if (interruptInvitationRead) {
-        interruptInvitationRead = false;
+      if (interruptedInvitationReads > 0) {
+        interruptedInvitationReads--;
         return route.fulfill({ status: 503 });
       }
       return route.fulfill({ json: { invitations: issued ? [invitation] : [], emailDeliveryEnabled: false } });
@@ -13671,15 +13716,15 @@ test('retries an unconfirmed invitation and rejoins after scoped Google account 
   expect(await tabDraft()).toBeNull();
 
   await button(sharing, 'Create invite link').click();
-  await expect(sharing.getByRole('alert')).toContainText('Could not confirm the invitation operation');
+  await expect(sharing.locator('p.error-text[role=alert]')).toContainText('Could not confirm the invitation operation');
   const stored = await tabDraft();
   expect(JSON.parse(stored)).toEqual({ owner: createHash('sha256').update(owner).digest('hex'), projectId: project.id,
     operation: { id: writes[0].id, body: writes[0].body } });
 
-  interruptInvitationRead = true;
+  interruptedInvitationReads = 2; // Both the initial GET and its automatic retry must fail.
   await page.reload();
   await shareProject.click();
-  await expect(sharing.getByRole('alert')).toContainText('Could not confirm the invitation operation');
+  await expect(sharing.locator('p.error-text[role=alert]')).toContainText('Could not confirm the invitation operation');
   await expect(recipient).toHaveCount(0);
   await expect(button(sharing, 'Retry invitation request')).toHaveCount(0);
   expect(await tabDraft()).toBe(stored);
@@ -13695,7 +13740,7 @@ test('retries an unconfirmed invitation and rejoins after scoped Google account 
   await expect(catalog).toHaveCount(0);
   await button(page.getByRole('dialog', { name: 'LaTeX projects', exact: true }), 'Online projects').click();
   await button(projectRow(unrelatedProject.id), 'Share project').click();
-  await expect(sharing.getByRole('alert')).toContainText('This account cannot access invitations for this project');
+  await expect(sharing.locator('p.error-text[role=alert]')).toContainText('This account cannot access invitations for this project');
   expect(await tabDraft()).toBe(stored);
   await page.keyboard.press('Escape');
   await shareProject.click();
@@ -13863,7 +13908,7 @@ test('does not restore a revoked invitation from a successful exact retry', asyn
 
   revoked = true;
   await retry.click();
-  await expect(sharing.getByRole('status')).toHaveText('Invitation request confirmed. Its link is no longer pending.');
+  await expect(sharing.locator('p[role=status]')).toHaveText('Invitation request confirmed. Its link is no longer pending.');
   await expect(button(sharing, 'Copy invitation link')).toHaveCount(0);
   await expect(sharing.getByRole('listitem')).toHaveCount(0);
   await expect(sharing.getByLabel('Invite by email')).toBeFocused();
@@ -13873,7 +13918,7 @@ test('does not restore a revoked invitation from a successful exact retry', asyn
 });
 
 test('keeps a copied invitation in its selected language through the base-language callback', async ({ page, context, baseURL }) => {
-  const project = { id: 'localized-invite', role: 'owner', revision: 1, format: 'yjs-v1', committedAt: null };
+  const project = { id: 'localized-invite', title: 'Estudio local', role: 'owner', revision: 1, format: 'yjs-v1', committedAt: null };
   const invitation = { id: 'localized-example', email: 'reader@example.test', role: 'viewer',
     expiresAt: Date.now() + 86_400_000, token: 'fe_invite_' + 'A'.repeat(43) };
   const ownerSession = 'o'.repeat(43);
@@ -13918,7 +13963,7 @@ test('keeps a copied invitation in its selected language through the base-langua
   await button(catalog, 'Compartir proyecto').click();
   const sharing = page.getByRole('dialog', { name: 'Compartir proyecto', exact: true });
   await button(sharing, 'Copiar enlace de invitación').click();
-  await expect(sharing.getByRole('status')).toContainText('Enlace de invitación copiado.');
+  await expect(sharing.locator('p[role=status]')).toContainText('Enlace de invitación copiado.');
   const link = new URL(await page.evaluate(() => navigator.clipboard.readText()));
   expect(link.searchParams.get('lang')).toBe('es-ar');
   expect(link.hash).toBe('#project-invite=' + invitation.token);
@@ -13933,7 +13978,7 @@ test('keeps a copied invitation in its selected language through the base-langua
 
   await button(invite, 'Aceptar invitación al proyecto').click();
   await expect(catalog).toBeVisible();
-  await expect(catalog.getByRole('status').filter({ hasText: 'Te uniste al proyecto.' })).toContainText(project.id);
+  await expect(catalog.getByRole('status').filter({ hasText: 'Te uniste al proyecto.' })).toContainText(project.title);
   await expect(catalog.getByText('Lector', { exact: true })).toBeVisible();
   await expect(html).toHaveAttribute('lang', 'es-AR');
   expect(requests.filter(path => path === '/invitations/accept')).toHaveLength(1);
@@ -13991,9 +14036,11 @@ test('restores the invited language and keeps callback-confirmed unavailability 
   expect(accepts).toBe(0);
 
   await button(invitation, 'Cerrar el cuadro de diálogo').click();
-  await expect(editor).toContainText('Retained invitation test draft');
   expect(await page.evaluate((key) => sessionStorage.getItem(key), slot)).toBeNull();
   expect(new URL(page.url()).searchParams.has('invite-status')).toBe(false);
+  // The invitation screen must not expose a previous draft. Reopen the editor to verify it.
+  await page.goto('latex/?lang=en');
+  await expect(editor).toContainText('Retained invitation test draft');
 
   await page.goto('latex/?view=invite&lang=es-ar&invite-status=unavailable#project-invite=' + fresh);
   await expect(signIn).toBeVisible();
@@ -14121,6 +14168,8 @@ test('checks account projects after acceptance was committed, its reply was lost
       expect(store.readHead(owner, { projectId }).revision).toBe(1);
       await button(catalog, 'Close dialog').click();
       await button(page.getByRole('dialog', { name: 'LaTeX projects', exact: true }), 'Close dialog').click();
+      // The invitation screen must not expose a previous draft. Reopen the editor to verify it.
+      await page.goto('latex/?lang=en');
       await expect(source).toContainText('Keep this local draft while checking the invitation.');
       expect(await page.evaluate(() => localStorage.getItem('strata.latex.last.v1'))).toBe(draft);
 
@@ -14134,6 +14183,7 @@ test('checks account projects after acceptance was committed, its reply was lost
       await expect(close).toBeFocused();
       await close.press('Enter');
       await expect(join).toBeHidden();
+      await page.goto('latex/?lang=en');
       await expect(source).toContainText('Keep this local draft while checking the invitation.');
       expect(catalogReads).toBe(2);
       expect(previews).toEqual([200, 410]);
@@ -14230,6 +14280,8 @@ test('switches same-document invitation links without acting on an older session
 
     await accept.click();
     await expect(page.getByRole('dialog', { name: 'Online projects', exact: true })).toBeVisible();
+    // The invitation screen must not expose a previous draft. Reopen the editor to verify it.
+    await page.goto('latex/?lang=en');
     await expect(editor).toContainText(note);
     expect(requests.accepts).toEqual([{ token: tokens[2], checkpoint: visitor }]);
     expect(requests.provider).toBe(0);
@@ -14611,6 +14663,19 @@ test('lets a viewer read cloud comments and proposal history without joining the
   expect(roomAttempts).toEqual([]);
 });
 
+async function dismissReviewDialog(page, dialog) {
+  const tooltip = dialog.locator('[data-action-tooltip-active="true"]:focus');
+  const focusedTooltip = await tooltip.count() === 1;
+  await page.keyboard.press('Escape');
+  if (focusedTooltip) {
+    // The focused tooltip handles Escape before the dialog can dismiss.
+    await expect(tooltip).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
+  await expect(dialog).toHaveCount(0);
+}
+
 test('retires only the saved review whose AI task read confirms a lost account session', async ({ page, baseURL }, evidence) => {
   const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
   const { StreamableHTTPClientTransport } = await import('@modelcontextprotocol/sdk/client/streamableHttp.js');
@@ -14793,16 +14858,7 @@ test('retires only the saved review whose AI task read confirms a lost account s
     await expect(detail.getByText(rationale(ids[1]), { exact: true })).toBeVisible();
     await expect(detail.locator('ins')).toHaveText('eleven');
     await expect(detail.getByRole('checkbox')).toHaveCount(0);
-    const tooltip = detail.locator('[data-action-tooltip-active="true"]:focus');
-    const focusedTooltip = await tooltip.count() === 1;
-    await page.keyboard.press('Escape');
-    if (focusedTooltip) {
-      // The focused tooltip handles Escape before the dialog can dismiss.
-      await expect(tooltip).toHaveCount(0);
-      await expect(detail).toBeVisible();
-      await page.keyboard.press('Escape');
-    }
-    await expect(detail).toHaveCount(0);
+    await dismissReviewDialog(page, detail);
     const ended = await fetch(endpoint + accountBase + '/auth/logout', { method: 'POST', headers: { Origin: site, Cookie: peer.cookie } });
     expect(ended.status).toBe(204);
     const expiredRead = requests.length;
@@ -14901,7 +14957,7 @@ test('opens only the saved review belonging to the current viewer copy', async (
   await expect(review.getByRole('article')).toContainText('Cloud version 1');
   await expect(review.getByText(comments[0], { exact: true })).toHaveCount(0);
   await expect(button(review, 'Open source selection')).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  await dismissReviewDialog(page, review);
   await expect(shortcut).toBeFocused();
   expect(reads).toEqual(['snapshot', 'scope', 'metadata', 'review'].map(kind => [kind, projects[1].id]));
   const gate = { started: Promise.withResolvers(), release: Promise.withResolvers() };
@@ -14927,7 +14983,7 @@ test('opens only the saved review belonging to the current viewer copy', async (
   }
   await expect(review.getByRole('article')).toContainText(comments[1]);
   expect(reads.slice(6)).toEqual([['review', projects[1].id]]);
-  await page.keyboard.press('Escape');
+  await dismissReviewDialog(page, review);
   await expect(shortcut).toBeFocused();
   const beforeSwitch = reads.length;
   currentMarker = 'b'.repeat(43);
@@ -14936,7 +14992,7 @@ test('opens only the saved review belonging to the current viewer copy', async (
   await expect(review.getByRole('article')).toHaveCount(0);
   await expect(review.getByText(projects[1].title, { exact: true })).toHaveCount(0);
   expect(reads.slice(beforeSwitch)).toEqual([['scope', projects[1].id]]);
-  await page.keyboard.press('Escape');
+  await dismissReviewDialog(page, review);
   await expect(button(origin, 'Online projects')).toBeFocused();
   await page.reload();
   await expect(origin).toHaveText('Based on cloud version 2');
@@ -15622,7 +15678,7 @@ for (const confirmation of ['sign-out response', 'sign-out recheck', 'session re
       if (signOuts && !signedIn) profileRechecked = true;
       return route.fulfill({ json: menuProfile(signedIn, checkpointOwner) });
     }
-    if (secondWindow && signOuts && url.searchParams.has('draft-scope')) {
+    if (secondWindow && signOuts && url.searchParams.has('draft-scope') && route.request().frame().page() === page) {
       draftChecks++;
       await releaseCheck.promise;
     }
@@ -15688,7 +15744,7 @@ for (const confirmation of ['sign-out response', 'sign-out recheck', 'session re
     await closeProjectCatalog(page, account);
     const sender = await context.newPage();
     try {
-      await sender.goto('merge-pdf-en.html');
+      await sender.goto('latex/?lang=en');
       await button(sender, 'Account: Study editor').click();
       await button(sender, 'Sign out').click();
       await expect(button(sender, 'Sign in')).toBeVisible();
@@ -16212,6 +16268,8 @@ for (const path of ['inbox', 'email link', 'email link after a role change', 'in
     expect(requested.unexpected).toEqual([]);
     expect(roomAttempts).toEqual([]);
     expect(await localId()).toBe(before);
+    // The invitation screen must not expose a previous draft. Reopen the editor to verify it.
+    await page.goto('latex/?lang=en');
     await expect(source).toContainText(localText);
   });
 }
@@ -17850,11 +17908,10 @@ test('compiles the signed MCP LuaLaTeX starter from its returned workbench link'
 
     link.searchParams.set('lang', 'en');
     await page.goto(new URL(link.pathname + link.search, baseURL).href);
-    const shared = page.getByRole('dialog', { name: 'Shared project', exact: true });
-    await expect(shared).toContainText(title);
-    await expect(shared.getByText('You can edit this project online.', { exact: true })).toBeVisible();
-    await button(shared, 'Open online').click();
+    // An authenticated author opens their own returned project link directly in the room.
     await expect(page.locator('.latex-account-room-status')).toHaveAttribute('data-connection', 'synced');
+    await expect(button(page, 'Open project list')).toContainText(title);
+    await expect(button(page, 'Share project')).toBeVisible();
     const source = page.locator('.cm-content');
     await expect(source).toHaveAttribute('aria-label', 'main.tex');
     await expect(source).toContainText('dofile("analysis/mean.lua")');

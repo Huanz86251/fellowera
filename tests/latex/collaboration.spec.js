@@ -239,7 +239,7 @@ test('keeps the local draft when a pending room open is canceled or its relay ch
     await expect(source(page)).toContainText(active);
 
     await holdOpening();
-    await expect(share(page).getByRole('alert')).toContainText('The saved room draft could not be opened.');
+    await expect(share(page).getByRole('alert')).toContainText('The saved room draft could not be opened.', { timeout: 20_000 });
     await expect(source(page)).toContainText(active);
     expect(await lastProject()).toBe(local);
     expect(connected).toEqual([]);

@@ -26,7 +26,19 @@ test('follows system color, applies a manual theme and keeps the draft across re
   const paper = page.locator('.latex-paper[data-active=true]').first();
   await expect(paper).toBeVisible();
   const newProject = page.getByRole('button', { name: 'New project', exact: true });
-  await expect(newProject).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  async function checkNewProjectColor() {
+    const expected = await newProject.evaluate(button => {
+      const swatch = document.createElement('span');
+      swatch.style.backgroundColor = 'color-mix(in srgb, var(--accent) 8%, var(--panel))';
+      button.append(swatch);
+      const color = getComputedStyle(swatch).backgroundColor;
+      swatch.remove();
+      return color;
+    });
+    await expect(newProject).toHaveCSS('background-color', expected);
+    return expected;
+  }
+  const lightColor = await checkNewProjectColor();
   await page.screenshot({ path: info.outputPath('workbench-light.png') });
   const source = page.locator('.cm-content').first();
   await source.press('ControlOrMeta+Home');
@@ -47,7 +59,7 @@ test('follows system color, applies a manual theme and keeps the draft across re
   });
   await expect.poll(selectedInk).toBe(palettes.dark.ink);
   await expect(paper).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await expect(newProject).toHaveCSS('background-color', 'rgb(26, 30, 35)');
+  expect(await checkNewProjectColor()).not.toBe(lightColor);
   await page.screenshot({ path: info.outputPath('workbench-dark.png') });
   await source.press('ControlOrMeta+z');
   await expect(source).not.toContainText(marker);

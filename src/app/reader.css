@@ -808,6 +808,10 @@
 .reader-shell[data-document] .document-ident .format-icon { display: none; }
 .reader-shell[data-document] .document-actions { flex-wrap: nowrap; justify-content: flex-end; gap: 4px; order: 0; margin-inline-start: auto; }
 .reader-shell[data-document] .file-meta { margin-block-start: 3px; gap: 5px; }
+/* Allow the filename and editing controls to reflow independently at high zoom. */
+.reader-shell[data-structured] .document-heading { flex-wrap: wrap; }
+.reader-shell[data-structured] .document-ident { flex-basis: min(100%, 12rem); }
+.reader-shell[data-structured] .document-actions { flex-wrap: wrap; }
 @media (min-width: 1200px) {
   .reader-start .reader-view-choices { grid-template-columns: minmax(0, 1fr); }
   .reader-start .reader-view-choices .button { min-height: 29px; padding-block: 3px; }

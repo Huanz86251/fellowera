@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
+import { decodePDFRawStream, PDFDict, PDFDocument, PDFHexString, PDFName } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { revisionFixture } from '../pdf-revision-fixture.mjs';
 import { editablePdf } from '../pdf-fixture.mjs';
@@ -64,11 +64,11 @@ test('localizes Arabic page findings and exports the matched physical pages', as
   expect(outlines.lookup(PDFName.of('Count')).asNumber()).toBe(4);
   expect(report.getPage(0).node.Annots().size()).toBe(2);
   const text = await reportPageText(bytes);
-  expect(text).toContain('Report scope · Current filter · Page order');
+  expect(text.replace(/\s+/gu, ' ')).toContain('ترتيب الصفحات · التصفية الحالية · نطاق التقرير');
   expect(text).not.toContain('[U+');
 });
 
-test('uses a readable report label when the Thai filter cannot be drawn', async ({ page }, evidence) => {
+test('keeps the localized Thai filter as logical text in the shaped PDF report', async ({ page }, evidence) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto('./compare-pdf-th.html');
   await page.getByLabel('เลือก PDF', { exact: true }).setInputFiles(pdf('earlier.pdf', await revisionFixture(false)));
@@ -85,8 +85,15 @@ test('uses a readable report label when the Thai filter cannot be drawn', async 
   const [download] = await Promise.all([page.waitForEvent('download'), button(dialog, 'ดาวน์โหลดรายงาน PDF').click()]);
   const path = evidence.outputPath('comparison-thai-page-four.pdf');
   await download.saveAs(path);
-  const text = await reportPageText(await readFile(path));
-  expect(text).toContain('Report scope · Current filter · Page order');
+  const bytes = await readFile(path);
+  const text = await reportPageText(bytes);
+  // PDF.js reads the visual glyphs independently, including reordered combining marks.
+  // Verify the logical Thai wording saved in the marked-content span.
+  const report = await PDFDocument.load(bytes);
+  const streams = report.getPage(0).node.Contents().asArray().map(ref =>
+    Buffer.from(decodePDFRawStream(report.context.lookup(ref)).decode()).toString('latin1'));
+  const wording = PDFHexString.fromText('ขอบเขตรายงาน · ผลตามตัวกรองที่ใช้ · ลำดับหน้า');
+  expect(streams.join('\n')).toContain('/ActualText ' + wording);
   expect(text).not.toMatch(/\[U\+|shown using their Unicode code points/);
 });
 
@@ -315,7 +322,7 @@ test('compares a working PDF with its unsaved changes and keeps editing availabl
   await button(editor, 'Place in the middle').click();
   await expect(button(editor, 'Undo PDF edit')).toBeEnabled();
   await button(editor, 'Forms').click();
-  await editor.getByLabel('Project name').fill('New project value');
+  await editor.getByRole('region', { name: 'Fill forms', exact: true }).getByLabel('Project name', { exact: true }).fill('New project value');
   await button(editor, 'Editing tools').click();
   await button(editor, 'Compare PDF versions').click();
   const dialog = comparison(page);
@@ -659,12 +666,12 @@ test('localizes French PDF comparison and report waits through cancel and retry'
     page.waitForEvent('download', { timeout: 25_000 }),
     startReport.click(),
   ]);
-  expect(download.suggestedFilename()).toBe('PDF-comparison-report.pdf');
+  expect(download.suggestedFilename()).toBe('rapport-de-comparaison-PDF.pdf');
   const path = evidence.outputPath('comparison-fr-progress-retry.pdf');
   await download.saveAs(path);
   const bytes = await readFile(path);
   const report = await PDFDocument.load(bytes, { updateMetadata: false });
-  expect(report.getTitle()).toBe('PDF comparison report');
+  expect(report.getTitle()).toBe('Rapport de comparaison PDF');
   expect(report.getPageCount()).toBeGreaterThanOrEqual(3);
   expect(report.getPage(0).node.Annots().size()).toBe(5);
   const contents = await Promise.all(report.getPages().map((_, index) => reportPageText(bytes, index + 1)));

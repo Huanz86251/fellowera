@@ -421,8 +421,7 @@ for (const { id, width, direction } of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await page.screenshot({ path: run.outputPath('fixed-form-' + id + '.png') });
     const output = await download(page, button(dialog, label('Download fixed copy')));
-    const sourceName = id === 'fr' ? 'Localized work order.edited' : 'Localized work order';
-    expect(output.name).toBe(sourceName + '.fields-fixed.pdf');
+    expect(output.name).toBe('Localized work order.fields-fixed.pdf');
     await writeFile(run.outputPath(output.name), output.bytes);
     const received = await openPdf(output.bytes);
     const remaining = received.getForm();

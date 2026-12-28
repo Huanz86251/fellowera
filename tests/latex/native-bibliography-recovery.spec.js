@@ -155,7 +155,7 @@ for (const locale of locales) {
         if (await indicator.getAttribute('aria-expanded') !== 'true') await indicator.click();
         await expect(issues).toBeVisible();
         const raw = btn(issues, labels.raw);
-        const bibliographyLog = issues.locator('header button[aria-pressed]');
+        const bibliographyLog = issues.locator('button[aria-pressed]');
         if (mode === 'bibliography') {
           await expect(bibliographyLog).toBeVisible();
           if (await bibliographyLog.getAttribute('aria-pressed') !== 'true') await bibliographyLog.click();

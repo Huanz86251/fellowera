@@ -301,7 +301,10 @@ test('keeps prior auxiliary files out of the Biber continuation of a clean rebui
     const post = Worker.prototype.postMessage;
     Worker.prototype.postMessage = function (message, ...args) {
       if (message?.type === 'compile' && message.mainFile === mainFile && Object.hasOwn(message, 'cachedAuxFiles')) {
-        window.cleanBibliographyRequests.push(Object.keys(message.cachedAuxFiles ?? {}));
+        window.cleanBibliographyRequests.push({
+          auxiliary: Object.keys(message.cachedAuxFiles ?? {}),
+          bibliography: Object.hasOwn(message.ctanFiles ?? {}, '/' + mainFile.replace(/\.tex$/u, '.bbl')),
+        });
       }
       return post.call(this, message, ...args);
     };
@@ -327,9 +330,13 @@ See \cite{example}.
 
   const requests = () => page.evaluate(() => window.cleanBibliographyRequests);
   const beforeWarm = (await requests()).length;
+  // A warm build can reuse the validated bibliography, never another build's auxiliary files.
+  const coldPass = { auxiliary: [], bibliography: false };
+  const bibliographyPass = { auxiliary: [], bibliography: true };
+  expect(await requests()).toEqual([coldPass, bibliographyPass]);
   await compile(page);
   await expect.poll(async () => (await requests()).slice(beforeWarm), { timeout: 85_000 })
-    .toEqual(expect.arrayContaining([expect.arrayContaining(['.aux'])]));
+    .toEqual([bibliographyPass]);
   await expect(page.locator('.latex-preview-footer [role=status]')).toContainText('Compiled', { timeout: 85_000 });
 
   const beforeFresh = (await requests()).length;
@@ -337,7 +344,7 @@ See \cite{example}.
   await settings.getByRole('button', { name: 'Recompile from scratch', exact: true }).click();
   await expect.poll(async () => (await requests()).length - beforeFresh, { timeout: 85_000 }).toBeGreaterThanOrEqual(2);
   await expect(page.locator('.latex-preview-footer [role=status]')).toContainText('Compiled', { timeout: 85_000 });
-  expect((await requests()).slice(beforeFresh, beforeFresh + 2)).toEqual([[], []]);
+  expect((await requests()).slice(beforeFresh)).toEqual([coldPass, bibliographyPass]);
   await assertDownloadedPdf(page);
   await expect(page.locator('.cm-content')).toHaveAttribute('aria-label', mainFile);
 });

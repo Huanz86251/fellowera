@@ -371,14 +371,14 @@ export function PageOrganizer({ doc, pages, page, revision, preview, busy, error
       <div className="page-organizer-quick" role="group" aria-label={t('整理所选页面', 'Organize selected pages')}>
         {startDeletion ? deleteAction : startCopy ? copyAction : startBlank ? blankAction : <>
           {!startRotation && moveAction}
-          {pages.length > 1 && <Button icon={ArrowUpDown} disabled={!selectionReady} onClick={event =>
-            applyFromButton(event, 'move', { move: { refs: pages.slice(1).reverse().map(item => item.ref), position: 'start' } })}>
-            {pdfCopyMessages(locale).reverse}
-          </Button>}
           <Button icon={RotateCcw} className="page-organizer-rotate" aria-label={t('左转', 'Rotate left')} title={t('左转', 'Rotate left')}
             disabled={!canUseSelected} onClick={(event) => applyFromButton(event, 'rotate', { delta: -90 })}><span>{t('左转', 'Rotate left')}</span></Button>
           <Button icon={RotateCw} className="page-organizer-rotate" aria-label={t('右转', 'Rotate right')} title={t('右转', 'Rotate right')}
             disabled={!canUseSelected} onClick={(event) => applyFromButton(event, 'rotate', { delta: 90 })}><span>{t('右转', 'Rotate right')}</span></Button>
+          {pages.length > 1 && <Button icon={ArrowUpDown} disabled={!selectionReady} onClick={event =>
+            applyFromButton(event, 'move', { move: { refs: pages.slice(1).reverse().map(item => item.ref), position: 'start' } })}>
+            {pdfCopyMessages(locale).reverse}
+          </Button>}
           {startRotation && moveAction}
           {startReplace && replaceAction}
           {startInsertion && <Button ref={insertButton} icon={FilePlus2} variant="primary" disabled={!selectionReady}

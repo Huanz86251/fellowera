@@ -1112,7 +1112,7 @@ test('keeps primary PDF editing tools visible beside the page or above it in a c
   const stage = page.locator('.edit-stage');
   const toggle = chrome(toolbar, 'Editing tools');
   const select = chrome(toolbar, 'Select');
-  const primaryTools = ['Edit text', 'Add text', 'Insert image', 'Forms', 'Pages'];
+  const primaryTools = ['Edit text', 'Add text', 'Sign', 'Forms', 'Organize pages'];
   for (const tool of primaryTools) await expect(chrome(toolbar, tool)).toBeInViewport();
   const wideToolbar = await toolbar.boundingBox();
   const wideStage = await stage.boundingBox();
@@ -1189,13 +1189,15 @@ test('processes a local image, places it, drags it and preserves the new stamp p
   const overlay = canvas(page).getByRole('button', { name: 'Inserted image', exact: true });
   await expect(overlay).toBeVisible();
   const first = await overlay.boundingBox();
+  const topOnPage = () => overlay.evaluate(node => node.getBoundingClientRect().top - node.closest('.edit-sheet').getBoundingClientRect().top);
+  const initialTop = await topOnPage();
   await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
   await page.mouse.down();
   await page.mouse.move(first.x + first.width / 2 + 65, first.y + first.height / 2 + 52, { steps: 12 });
   await page.mouse.up();
   await expect.poll(async () => (await overlay.boundingBox())?.x).toBeGreaterThan(first.x + 50);
   await chrome(page, 'Align to bottom margin').click();
-  await expect.poll(async () => (await overlay.boundingBox())?.y).toBeGreaterThan(first.y + 90);
+  await expect.poll(topOnPage).toBeGreaterThan(initialTop + 90);
   const saved = await PDFDocument.load((await download(page)).bytes);
   const stamp = annotation(saved.getPage(0), 'Stamp');
   expect(stamp?.has(PDFName.of('AP'))).toBe(true);
@@ -1723,14 +1725,16 @@ test('downloads rotation-only revisions and keeps earlier PDF bytes after reopen
     await mark.check();
     await expect(next.getByText('Redaction marks pending', { exact: true })).toBeVisible();
     await organize(next);
+    const review = next.getByRole('dialog', { name: 'Review redacted copy', exact: true });
+    await expect(review).toBeVisible();
     await expect(nextRevision).toHaveCount(0);
-    await (await editorPdfTool(next, 'Redact')).click();
+    await chrome(review, 'Cancel').click();
     await mark.uncheck();
     await organize(next);
     await expect(nextRevision).toBeEnabled();
 
     await chrome(next, 'Forms').click();
-    await next.getByLabel('Project name').fill('Pending client change');
+    await next.getByRole('region', { name: 'Fill forms', exact: true }).getByLabel('Project name', { exact: true }).fill('Pending client change');
     await organize(next);
     await expect(next.getByText('Form entries pending', { exact: true })).toBeVisible();
     await expect(nextRevision).toHaveCount(0);
@@ -1795,7 +1799,7 @@ test('organizes pages, extracts one and appends another local PDF', async ({ pag
   expect(final.getPage(1).getRotation().angle).toBe(270);
 });
 
-test('clears direct links to a deleted page through both editor deletion controls', async ({ page }, evidence) => {
+test('clears direct and named links to a deleted page through both editor deletion controls', async ({ page }, evidence) => {
   test.setTimeout(75_000);
   const source = await pageDeletionLinksPdf();
   const key = PDFName.of;
@@ -1811,7 +1815,7 @@ test('clears direct links to a deleted page through both editor deletion control
         String(item.lookup(key('Border')) ?? ''), actionFacts(item.lookup(key('AP')))];
     });
   }
-  const expected = linkFacts(original).map((link) => ['Direct GoTo', 'Direct destination'].includes(link[0]) ?
+  const expected = linkFacts(original).map((link) => ['Direct GoTo', 'Direct destination', 'Named destination', 'Named GoTo'].includes(link[0]) ?
     [...link.slice(0, 3), '', '', ...link.slice(5)] : link);
   await open(page, source);
   const rail = page.getByRole('complementary', { name: 'Edit page navigation', exact: true });
@@ -2034,6 +2038,8 @@ test('reveals the editing page in the side rail and returns keyboard focus after
     await expect(current).toBeInViewport({ ratio: 0.99 });
     await expect(chrome(rail, 'Close')).toBeFocused();
     await page.keyboard.press('Tab');
+    await expect(rail.getByRole('combobox', { name: 'PDF page layout' })).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(field).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(rail).toBeHidden();
@@ -2110,6 +2116,7 @@ test('keeps the current physical page when returning from the PDF editor', async
 
   await openAt(3);
   await chrome(rail, 'Page 1').press('Enter');
+  await (await editorPdfTool(page, 'Organize pages')).press('Enter');
   await chrome(page, 'Rotate right').press('Enter');
   await expect(undo).toBeEnabled();
   await undo.press('Enter');
@@ -2118,6 +2125,7 @@ test('keeps the current physical page when returning from the PDF editor', async
 
   await openAt(1);
   await chrome(rail, 'Page 2').press('Enter');
+  await (await editorPdfTool(page, 'Organize pages')).press('Enter');
   await chrome(page, 'Rotate right').press('Enter');
   await expect(undo).toBeEnabled();
   await backTo(2);
@@ -2168,6 +2176,7 @@ test('fits the complete PDF thumbnail in reading, editing and page overview', as
     await check(chrome(rail, 'Page 2'), 1);
     await chrome(rail, 'Page 2').tap();
     await expect(rail).toBeHidden();
+    await (await editorPdfTool(page, 'Organize pages', { touch: true })).tap();
     await chrome(page, 'Page overview').tap();
     const overview = page.getByRole('dialog', { name: 'Page overview' });
     for (const [number, aspect] of [[1, -1], [2, 1]]) {

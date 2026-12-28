@@ -9,11 +9,13 @@ export function prepareToolQuery(input, stopWords) {
 
 export function findToolNameInPhrase(input, names) {
   const text = normalize(input);
-  const words = (value) => (value.match(/[a-z0-9]+/g) ?? []).join(' ');
-  const sentence = ' ' + words(text) + ' ';
+  // A Latin abbreviation can touch a word in another script (e.g. IEEE模板).
+  // Keep non-Latin names intact so unrelated scripts cannot match as empty strings.
+  const sentence = ' ' + (text.match(/[a-z0-9]+/g) ?? []).join(' ') + ' ';
   return names.filter((name) => {
     const term = normalize(name);
-    return /\p{Script=Han}/u.test(term) ? text.includes(term) : sentence.includes(' ' + words(term) + ' ');
+    if (!term) return false;
+    return /[^a-z0-9 ]/u.test(term) ? text.includes(term) : sentence.includes(' ' + term + ' ');
   }).sort((first, second) => second.length - first.length)[0];
 }
 

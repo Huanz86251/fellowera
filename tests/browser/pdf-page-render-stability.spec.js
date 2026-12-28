@@ -559,6 +559,7 @@ test('keeps a zoomed form preview in place while opening image export and return
   await (await readerPdfTool(page, 'PDF to images')).click();
   const dialog = page.getByRole('dialog', { name: 'PDF to images', exact: true });
   await expect(dialog).toBeVisible();
+  await dialog.getByRole('combobox', { name: 'Image format', exact: true }).selectOption('png');
   await expect.poll(pending).toBe(1);
   await expect(dialog.getByRole('img', { name: 'Image preview of page 1', exact: true })).toBeVisible();
   const held = {

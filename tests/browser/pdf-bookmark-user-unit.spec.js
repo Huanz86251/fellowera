@@ -39,7 +39,10 @@ test('restores the captured PDF bookmark zoom on a rotated page with a nondefaul
   const expectedEditWidth = (429 - 12) * 96 / 72 * 2;
   await expect.poll(async () => Math.abs((await paper.boundingBox()).width - expectedEditWidth)).toBeLessThan(4);
   const wanted = await page.locator('.edit-stage').evaluate((stage) => {
-    stage.scrollTo(155, 165);
+    // The editor scrolls through a continuous run of pages. Offset within the active sheet.
+    const active = stage.querySelector('.edit-sheet').getBoundingClientRect();
+    const frame = stage.getBoundingClientRect();
+    stage.scrollBy(active.left - frame.left + 155, active.top - frame.top + 165);
     const clip = stage.getBoundingClientRect();
     const rect = stage.querySelector('.edit-sheet').getBoundingClientRect();
     return { x: clip.left - rect.left, y: clip.top - rect.top, width: rect.width };

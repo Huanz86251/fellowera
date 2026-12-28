@@ -336,7 +336,9 @@ test('returns from an open document to the directory and protects an unsaved edi
 
 test('opens a top-down Chinese diagram with connected cards, pan, zoom and readable type', async ({ page }) => {
   await open(page, false);
-  await expect(page.locator('.tree-connections path')).toHaveCount(6);
+  const cards = page.locator('.node-card');
+  await expect(cards).toHaveCount(8);
+  await expect(page.locator('.tree-connections path')).toHaveCount(7);
   await expect(page.getByRole('heading', { name: '树状图' })).toBeVisible();
   await expect(page.getByRole('table')).toHaveCount(0);
   const plan = await card(page, '行程').boundingBox();
@@ -444,7 +446,6 @@ test('resizes cards and sibling windows without clipping larger reading fonts', 
     说明: '周末都有空', 订单号: 'NS0004' });
   await file(page, '社区周末活动.json', content);
   const label = page.locator('.node-root .node-copy');
-  await page.locator('.document-more > summary').click();
   const more = page.getByRole('button', { name: 'Increase reading font size' });
   let current = 17;
   for (const target of [17, 22, 26]) {
@@ -1282,6 +1283,8 @@ test('finds structural differences in two JSON files and opens a changed field',
   await comparison.setInputFiles({
     name: 'right.json', mimeType: 'application/json', buffer: Buffer.from(source.replace('sage', 'mint')),
   });
+  await expect(comparisonPanel.getByRole('button', { name: 'All 1', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await comparisonPanel.getByRole('button', { name: 'Added 0', exact: true }).click();
   await expect(comparisonPanel.getByRole('button', { name: 'Added 0', exact: true })).toHaveAttribute('aria-pressed', 'true');
   const noMatches = comparisonPanel.getByRole('status').filter({ hasText: 'No matches' });
   await expect(noMatches).toBeVisible();
@@ -1452,7 +1455,7 @@ test('reports measured file progress and time in English before a language is se
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await page.getByLabel('Choose a local file').setInputFiles(file);
     const meter = page.getByRole('progressbar', { name: 'File reading progress' });
-    await expect(meter).toHaveAttribute('aria-valuetext', /^[1-9]\d?% · About .+ remaining$/u);
+    await expect(meter).toHaveAttribute('aria-valuetext', /^[1-9]\d?% · About .+ remaining(?: · Elapsed .+)?$/u);
     await expect(page.getByRole('heading', { name: 'progress', exact: true })).toBeVisible();
     await expect(meter).toHaveCount(0);
 

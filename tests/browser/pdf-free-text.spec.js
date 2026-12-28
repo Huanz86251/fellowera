@@ -354,7 +354,7 @@ for (const mode of ['direct', 'inline-direct']) {
     await expect(page.getByRole('alert')).toHaveText('The text box could not be updated safely. Any typed text is kept in your draft.');
     await expect(field).toHaveValue(sharedFreeTextUpdate);
     await expect(button(page, 'Undo PDF edit')).toBeDisabled();
-    const { bytes } = await output(page, run, 'unmodified-' + mode, 0, sharedFreeTextOriginal);
+    const { bytes } = await output(page, run, 'unmodified-' + mode, 0, sharedFreeTextOriginal, [sharedFreeTextUpdate]);
     expect(bytes).toEqual(input);
     const records = await freeTextWitness(bytes);
     expect(records[1]).toEqual(records[0]);
@@ -376,7 +376,7 @@ for (const mode of ['shared-dictionary', 'direct']) {
     if (mode === 'shared-dictionary') {
       await expect(page.getByRole('alert')).toContainText('the working copy must be 3 MiB or smaller. Any typed text is kept in your draft.');
       await expect(mark(page, sharedFreeTextOriginal)).toBeVisible();
-      const refused = await output(page, run, 'photo-shared-over-budget', 0, sharedFreeTextOriginal);
+      const refused = await output(page, run, 'photo-shared-over-budget', 0, sharedFreeTextOriginal, [sharedFreeTextUpdate]);
       expect(refused.bytes).toEqual(input);
       await expect(field).toHaveValue(sharedFreeTextUpdate);
       await expect(button(page, 'Undo PDF edit')).toBeDisabled();
@@ -430,7 +430,7 @@ for (const mode of ['shared-dictionary', 'direct']) {
       await expect(mark(page, sharedFreeTextUpdate)).toBeVisible();
     }
     async function downloadCopy(name) {
-      const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Download PDF').click()]);
+      const download = await downloadApplied(page, mode === 'shared-dictionary' ? [sharedFreeTextUpdate] : []);
       const path = run.outputPath(name + '.pdf');
       await download.saveAs(path);
       return readFile(path);

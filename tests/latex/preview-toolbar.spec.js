@@ -555,6 +555,8 @@ test('keeps a printed draft through navigation, composition and a changed source
   const apply = tools.getByRole('button', { name: 'Apply and recompile' });
   const draft = 'Count 20% more';
   async function edit() {
+    // Undo can restore cached text while a new PDF is still compiling.
+    await expect(page.locator('.latex-preview-footer [role=status]')).toHaveText(/Compiled ·/, { timeout: 85_000 });
     await expect(printed).toBeVisible({ timeout: 85_000 });
     await stage.evaluate(el => { el.scrollTop = 0; });
     await expect(printed).toBeInViewport({ ratio: 1 });

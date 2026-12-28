@@ -106,7 +106,8 @@ for (const [locale, query, width] of [
   test.setTimeout(75_000);
   const copy = locale === 'en' || locale === 'zh' ? baseToolCopy(locale) :
     JSON.parse(await readFile(new URL('../../src/app/locales/' + locale + '.json', import.meta.url), 'utf8'));
-  const { dir } = webLocales.find(({ id }) => id === locale);
+  const { dir, tag } = webLocales.find(({ id }) => id === locale);
+  const number = new Intl.NumberFormat(tag).format;
   const t = (key, chinese) => copy.messages[key] ?? (locale === 'zh' ? chinese : key);
   const origin = new URL(baseURL).origin;
   const outside = [];
@@ -174,15 +175,15 @@ for (const [locale, query, width] of [
   await panel.getByRole('textbox', { name: t('Page range', '页码范围'), exact: true }).fill('9');
   await recognize.click();
   const rangeError = t('Enter page numbers or ranges between 1 and {total}.', '页码请输入 1 到 {total} 之间的数字或范围。');
-  await expect(panel.getByRole('alert')).toHaveText(rangeError.replace('{total}', '1'));
+  await expect(panel.getByRole('alert')).toHaveText(rangeError.replace('{total}', number(1)));
   await scope.selectOption('all');
   await language.selectOption('eng');
   await recognize.click();
   await expect(panel.locator('pre')).toContainText('Evidence code 5274', { timeout: 35_000 });
-  const summary = t('Text added to {count} page', '已给 {count} 页添加文字').replace('{count}', '1');
+  const summary = t('Text added to {count} page', '已给 {count} 页添加文字').replace('{count}', number(1));
   await expect(panel.locator('.searchable-counts').getByText(summary, { exact: true })).toBeVisible();
   const wordPosition = t('Word {current} of {total}', '第 {current} / {total} 个词')
-    .replace('{current}', '1').replace('{total}', '8');
+    .replace('{current}', number(1)).replace('{total}', number(8));
   await expect(panel.getByText(wordPosition, { exact: true })).toBeVisible();
   const word = panel.getByRole('textbox', { name: t('Correct recognized word', '修正识别文字'), exact: true });
   if (locale === 'en' || dir === 'rtl') {
@@ -198,7 +199,7 @@ for (const [locale, query, width] of [
     await expect(word).toHaveValue('ARCHIVE');
   }
   await word.fill('ARCHIVED');
-  const corrected = t('{count} word corrected', '{count} 个词已修改').replace('{count}', '1');
+  const corrected = t('{count} word corrected', '{count} 个词已修改').replace('{count}', number(1));
   await expect(panel.getByText(corrected, { exact: true })).toBeVisible();
   await button(panel, t('Restore recognized word', '恢复识别值')).click();
   await expect(word).toHaveValue('ARCHIVE');
@@ -210,7 +211,7 @@ for (const [locale, query, width] of [
   }
   const [file] = await Promise.all([page.waitForEvent('download'), saveCopy.click()]);
   expect(await file.failure()).toBeNull();
-  expect(file.suggestedFilename()).toBe('Archive scan.edited.searchable.pdf');
+  expect(file.suggestedFilename()).toBe('Archive scan.searchable.pdf');
   const result = await readFile(await file.path());
   expect(await readText(bytes, 1)).toBe('');
   expect(await readText(result, 1)).toContain('Evidence code 5274');
@@ -521,7 +522,7 @@ test('corrects scan words across pages and retains the query, selection and late
     selected.addRange(range);
     return { text: selected.toString(), box: range.getBoundingClientRect().toJSON() };
   });
-  const canvas = await page.locator('.pdf-sheet').filter({ has: corrected }).locator('canvas').boundingBox();
+  const canvas = await page.locator('.pdf-sheet').filter({ hasText: '现场复核' }).locator('canvas').boundingBox();
   expect(selection.text).toBe('现场复核');
   expect(selection.box.width).toBeGreaterThan(selection.box.height * 2);
   expect(selection.box.x).toBeGreaterThan(canvas.x);

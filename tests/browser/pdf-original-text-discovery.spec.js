@@ -82,7 +82,12 @@ for (const [locale, width, queries] of [
   await expect(page.locator('html')).toHaveAttribute('dir', dir);
   const guide = page.locator('.tool-landing');
   await expect(guide.getByRole('heading', { level: 1 })).toHaveText(tools['edit-pdf-text'][0]);
-  if (locale === 'sw') await expect(guide.locator('.tool-instructions li').last()).toHaveText(tools['edit-pdf-text'][3]);
+  if (locale === 'sw') {
+    const instruction = tools['edit-pdf-text'][3].replace('{text}', t('Replacement text'))
+      .replace('{replace}', t('Replace this match')).replace('{confirm}', t('Confirm replacement'))
+      .replace('{download}', t('Download PDF'));
+    await expect(guide.locator('.tool-instructions li').last()).toHaveText(instruction);
+  }
   expect(await guide.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   const source = Buffer.from(await originalTextPdf());
   await page.getByLabel(t('Choose PDF'), { exact: true }).setInputFiles({

@@ -16,7 +16,9 @@ function rangeLabel(address, top, left, bottom, right) {
 }
 
 function initialRange({ height, width }, { address, pdfLimits }) {
-  return rangeLabel(address, 0, 0, Math.min(height, pdfLimits.rows) - 1, Math.min(width, pdfLimits.columns) - 1);
+  const columns = Math.min(width, pdfLimits.columns);
+  const rows = Math.min(height, pdfLimits.rows, Math.floor(pdfLimits.cells / columns));
+  return rangeLabel(address, 0, 0, rows - 1, columns - 1);
 }
 
 function selectionOf(range, info, { readRange, pdfLimits }) {
@@ -25,13 +27,13 @@ function selectionOf(range, info, { readRange, pdfLimits }) {
     const area = readRange(range);
     const rows = area.bottom - area.top + 1, columns = area.right - area.left + 1;
     if (area.bottom >= info.height || area.right >= info.width) return { area: null, reason: 'bounds' };
-    if (rows > pdfLimits.rows || columns > pdfLimits.columns) return { area: null, reason: 'limit' };
+    if (rows > pdfLimits.rows || columns > pdfLimits.columns || rows * columns > pdfLimits.cells) return { area: null, reason: 'limit' };
     return { area, rows, columns };
   } catch { return { area: null, reason: 'syntax' }; }
 }
 
 export function WorksheetSourceReview({ row, workbookCodec, remainingBytes, busy, update }) {
-  const { t } = useLanguage();
+  const { t, formatNumber } = useLanguage();
   const [opened, setOpened] = useState(null), [issue, setIssue] = useState('');
   const [job, setJob] = useState(''), [sample, setSample] = useState(null);
   const [previewFocus, focusPreview] = useFocusRequest();
@@ -145,9 +147,9 @@ export function WorksheetSourceReview({ row, workbookCodec, remainingBytes, busy
       {shown && sample.missingFormulaCell && <p role="status" className="error-text">{missingFormulaNotice(t, sample.missingFormulaCell)}</p>}
       {reason && <p role="status" className="error-text">{reason === 'bounds' ?
         t('请选择此工作表范围内的单元格。', 'Choose cells within this worksheet.') : reason === 'limit' ?
-          t('每段最多 {rows} 行、{columns} 列。请选择更小的范围。',
-            'Choose up to {rows} rows and {columns} columns for this section.',
-            { rows: pdfLimits.rows, columns: pdfLimits.columns }) :
+          t('最多 {rows} 行、{columns} 列、{cells} 个单元格。宽表格会跨页排版。',
+            'Up to {rows} rows, {columns} columns, and {cells} cells. Wide tables continue on more pages.',
+            { rows: formatNumber(pdfLimits.rows), columns: formatNumber(pdfLimits.columns), cells: formatNumber(pdfLimits.cells) }) :
           t('请输入单个单元格或范围，例如 A1:D20。', 'Enter a cell or range such as A1:D20.')}</p>}
       <div className="page-import-worksheet-actions">
         <label className="field">{t('工作表纸张方向', 'Worksheet orientation')}

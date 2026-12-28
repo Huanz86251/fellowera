@@ -77,7 +77,7 @@ test.describe('PDF reading in a short viewport', () => {
       await openShortReader(page, language);
       await expect(page.locator('.pdf-reader-fill')).toBeVisible();
       await expect.poll(() => visiblePaperHeight(page)).toBeGreaterThan(200);
-      await expect(page.locator('.pdf-stage .textLayer')).toContainText('Field brief · physical page 1');
+      await expect(page.locator('[data-pdf-paper="1"] .textLayer')).toContainText('Field brief · physical page 1');
     });
   }
 
@@ -114,7 +114,7 @@ test.describe('PDF reading in a short viewport', () => {
     await expectPosition(page, 1, before);
 
     await button(page, 'Next PDF page').press('Enter');
-    await expect(page.locator('.pdf-sheet .textLayer')).toContainText('Field brief · physical page 2');
+    await expect(paper(page, 2).locator('.textLayer')).toContainText('Field brief · physical page 2');
     const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Download this PDF').press('Enter')]);
     expect(await readFile(await download.path())).toEqual(source);
 
@@ -407,7 +407,7 @@ test.describe('narrow touch zoom', () => {
     const search = page.getByRole('textbox', { name: 'Find PDF text', exact: true });
     await search.fill('Valve detail');
     await search.press('Enter');
-    await expect(page.getByText('1 match', { exact: true })).toBeVisible();
+    await expect(page.locator('.pdf-find-position[role=status]').filter({ hasText: /^1 match$/ })).toBeVisible();
     await search.press('Enter');
     await expect(page.getByRole('group', { name: 'Search result navigation', exact: true })).toContainText('Match 1 of 1');
     await expect.poll(() => page.evaluate(() => {

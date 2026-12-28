@@ -404,7 +404,8 @@ test('adds a native review note to a certified PDF and reopens the incremental r
   const comments = active.getByRole('region', { name: 'PDF review', exact: true });
   await expect(active.locator('.edit-sheet img')).toBeVisible();
   await expect(comments).toBeHidden();
-  await active.locator('[data-edit-tool="highlight"]:visible').click();
+  await button(active, 'Editing tools').click();
+  await button(active, 'Highlight area').click();
   await page.keyboard.press('Escape');
   await expect(comments).toBeHidden();
   await button(active, 'Find PDF tools').click();

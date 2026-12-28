@@ -858,6 +858,10 @@ test('canceling a delayed project-list open keeps the current manuscript', async
   const idA = await activeId();
   expect(idA).not.toBe(idB);
 
+  // The project list opens the same database to measure each visible draft.
+  // Wait for that read before intercepting the actual switch.
+  await button(page, 'Open project list').click();
+  await expect(button(local, titleB)).toContainText('≈');
   await page.evaluate(id => {
     const originalOpen = IDBFactory.prototype.open;
     const originalClose = IDBDatabase.prototype.close;
@@ -883,7 +887,6 @@ test('canceling a delayed project-list open keeps the current manuscript', async
     };
   }, idB);
 
-  await button(page, 'Open project list').click();
   await button(local, titleB).click();
   await expect.poll(() => page.evaluate(() => typeof window.releaseDelayedProjectOpen)).toBe('function');
   await button(local, 'Close dialog').click();
@@ -927,10 +930,11 @@ test('reports a timed-out local open in French and supports a fresh retry', asyn
   const idA = await activeId();
   expect(idA).not.toBe(idB);
 
-  await page.evaluate(holdDraftDatabaseOpen, idB);
   await page.getByRole('button', { name: 'Ouvrir la liste des projets', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Projets LaTeX', exact: true });
   const project = dialog.getByRole('button', { name: titleB, exact: true });
+  await expect(project).toContainText('≈');
+  await page.evaluate(holdDraftDatabaseOpen, idB);
   await project.click();
   await expect.poll(() => page.evaluate(() => typeof window.releaseDraftOpen)).toBe('function');
   await expect(dialog.getByText('Ouverture du projet local…')).toBeVisible();

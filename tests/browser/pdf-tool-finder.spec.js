@@ -316,7 +316,7 @@ test.describe('touch tool search', () => {
       return { overflow: panel.scrollWidth - panel.clientWidth, buttons };
     });
     expect(layout.overflow).toBeLessThanOrEqual(1);
-    expect(layout.buttons).toHaveLength(8);
+    expect(layout.buttons).toHaveLength(9);
     for (const target of layout.buttons) expect(target).toEqual({ inside: true, touchSize: true, reachable: true });
     await button(dialog, '清除工具搜索').tap();
     await expect(input).toHaveValue('');

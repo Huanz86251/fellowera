@@ -528,7 +528,7 @@ test('opens the current edited copy from the PDF editor', async ({ page }) => {
   await open(page, await stockTablePdf(page.url()), 'Stock working copy.pdf');
   await action(page, 'Edit PDF').click();
   await expect(page.locator('.edit-sheet img')).toBeVisible({ timeout: 16_000 });
-  await action(page, 'Pages').click();
+  await action(page, 'Organize pages').click();
   await action(page, 'Delete this page').click();
   await expect(page.getByRole('button', { name: 'Page 2', exact: true })).toHaveCount(0);
   const panel = await tableTool(page, await editorPdfTool(page, 'PDF to Excel'));

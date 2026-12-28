@@ -137,6 +137,7 @@ test('routes Spanish firma to visible signing and keeps certificate signing dist
   await tool('firma manuscrita', 'signature');
   await button(dialog, 'Escribir').click();
   await dialog.getByLabel('Nombre o iniciales').fill('DEMO 42');
+  await expect(button(dialog, 'Colocar firma')).toBeEnabled();
   await button(dialog, 'Colocar firma').press('Enter');
   const center = button(page, 'Colocar en el centro');
   await expect(center).toBeFocused();

@@ -188,7 +188,7 @@ test('warns before refreshing an unapplied structured edit', async ({ page }) =>
 
 test('clears a closed JSONL recovery copy when Back restores the cached page', async ({ baseURL }, testInfo) => {
   test.setTimeout(55_000);
-  const browser = await chromium.launch({ ...testInfo.project.use.launchOptions,
+  const browser = await chromium.launch({ ...testInfo.project.use.launchOptions, channel: 'chromium',
     ignoreDefaultArgs: ['--disable-back-forward-cache'] });
   try {
     const page = await browser.newPage({ baseURL });

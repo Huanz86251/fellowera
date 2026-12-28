@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { editorPdfTool } from './pdf-reader-tool.js';
 import { BlobReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js';
 import { readFile, writeFile } from 'node:fs/promises';
 import { PDFDocument, PDFName } from 'pdf-lib';
@@ -20,9 +21,7 @@ async function openForm(page, bytes, file) {
 }
 
 async function chooseDesign(page) {
-  const design = button(page, 'Design form');
-  if (page.viewportSize().width <= 720 && !await design.isVisible()) await button(page, 'Editing tools').click();
-  await design.click();
+  await (await editorPdfTool(page, 'Design form')).click();
 }
 
 async function chooseField(page, label) {

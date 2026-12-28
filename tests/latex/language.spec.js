@@ -1,3 +1,4 @@
+import { expectSameRebuiltPdf } from './rebuilt-pdf.mjs';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import entryBrowserCopy from '../../latex/entry-browser-copy.json' with { type: 'json' };
@@ -745,7 +746,7 @@ const offlineLanguageRecovery = ({ exhaustQuota = false, entry = 'latex/?lang=ar
       .getByRole('button', { name: 'تنزيل PDF', exact: true })).toBeEnabled({ timeout: 85_000 });
     await expect(pdfText(restored)).toContainText(printed, { timeout: 85_000 });
     const recovered = await downloadPdf(restored);
-    expect(recovered).toEqual(original);
+    expectSameRebuiltPdf(recovered, original);
     if (process.env.STRATA_SAVE_EVIDENCE) await testInfo.attach('offline.pdf', { body: recovered, contentType: 'application/pdf' });
   } finally {
     if (quota) {

@@ -3,6 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
 import { editablePdf, fillableWorkOrderPdf } from '../pdf-fixture.mjs';
 
+// The Chromium headless shell does not include the native PDF viewer.
+test.use({ channel: 'chromium' });
+
 const button = (root, name) => root.getByRole('button', { name, exact: true });
 const printHelp = (page) => page.getByRole('complementary', { name: 'PDF printing', exact: true });
 const printFrame = (page) => page.locator('iframe.native-print-frame');

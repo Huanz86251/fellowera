@@ -239,11 +239,17 @@ function StructuredReading({ session, info, onInfo, report, writing, findSignal,
   }
 
   function closeFileTool() {
+    setDialog(null);
+  }
+
+  // A download can finish between frames. Wait for the modal to unmount so
+  // the page is no longer inert when we restore the keyboard position.
+  useLayoutEffect(() => {
+    if (dialog || !fileToolReturn.current) return;
     const trigger = fileToolReturn.current;
     fileToolReturn.current = null;
-    setDialog(null);
-    if (trigger?.isConnected) requestAnimationFrame(() => trigger.focus({ preventScroll: true }));
-  }
+    if (trigger.isConnected) trigger.focus({ preventScroll: true });
+  }, [dialog]);
 
   function visit(patch, replace = false) {
     setTrail((previous) => {

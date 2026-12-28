@@ -93,7 +93,7 @@ test('keeps visible line 40 in place through three zoom steps and scales source 
   await source(page).screenshot({ path: info.outputPath('source-zoom-desktop.png') });
 
   await field.press('Control+End');
-  await page.keyboard.insertText('\n% \\sec');
+  await page.keyboard.insertText('\n\\sec');
   await field.press('Control+Space');
   const completion = page.locator('.latex-source .cm-tooltip-autocomplete');
   await expect(completion).toBeVisible();
