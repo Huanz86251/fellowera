@@ -2258,7 +2258,7 @@ test('inserts a dropped image and selected Excel cells, then exports and reopens
   const { blob } = await makeExcel({ sheetName: 'Measurements', width: 2, rows });
   const bytes = [...new Uint8Array(await blob.arrayBuffer())];
   await drop(page, { name: 'samples.xlsx', type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', bytes });
-  await expect(page.getByLabel('Worksheet')).toContainText('Measurements');
+  await expect(page.getByRole('combobox', { name: 'Worksheet', exact: true }).locator('option:checked')).toHaveText('Measurements');
   await page.getByLabel('Cell range').fill('A1:B2');
   await expect(page.locator('.latex-table-preview')).toContainText('57 lux');
   await expect(page.locator('.latex-table-preview')).not.toContainText('999 lux');
@@ -5190,6 +5190,7 @@ test('keeps the submitted PDF search and focused draft while the preview reader 
 });
 
 test('reopens the active preview compile and queues only the latest requested draft', async ({ page, baseURL }) => {
+  await page.clock.install();
   await installPreviewCompileProbe(page);
   const original = 'Original local preview text.';
   const active = 'The active second draft.';
@@ -5222,8 +5223,13 @@ test('reopens the active preview compile and queues only the latest requested dr
 
   await page.keyboard.press('Alt+Shift+P');
   await expect.poll(received).toHaveLength(1);
+  // Open View before the first frame after Escape. A late selection restore must not close it.
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1_000)));
   await keepWriting();
-  const reopen = await open();
+  const view = await openWorkbenchMenu(page, 'view');
+  await page.clock.runFor(32);
+  await page.clock.resume();
+  const reopen = view.getByRole('button', { name: 'Peek at PDF', exact: true });
   await expect(reopen).toBeEnabled();
   await reopen.click();
   await expect(peek.getByRole('status')).toHaveText('Compiling this source…');
@@ -16650,7 +16656,7 @@ test('reopens a native journal table from the PDF and applies a reviewed Excel r
   await dropDesktopFiles(page, inlet, [workbook]);
   const range = editor.getByRole('region', { name: 'Paste from workbook', exact: true });
   await expect(range).toContainText('Paste to row 3, column 2');
-  await expect(range.getByLabel('Worksheet')).toContainText('Verified rates');
+  await expect(range.getByRole('combobox', { name: 'Worksheet', exact: true }).locator('option:checked')).toHaveText('Verified rates');
   await range.getByLabel('Cell range').fill('A2:B3');
   await range.getByRole('button', { name: 'Paste range into table', exact: true }).click();
   await expect(inlet).toHaveValue('0007');
@@ -16711,7 +16717,7 @@ test('drops a desktop workbook directly on a printed cell and previews its exact
   await expect(intake).toContainText('coastal-corrections.xlsx');
   await expect(intake).toContainText('Paste to row 3, column 2');
   await expect(value).toHaveValue('12.42');
-  await expect(intake.getByLabel('Worksheet')).toContainText('Coastal readings');
+  await expect(intake.getByRole('combobox', { name: 'Worksheet', exact: true }).locator('option:checked')).toHaveText('Coastal readings');
   await intake.getByLabel('Cell range').fill('A2:B3');
   await intake.getByRole('button', { name: 'Paste range into table', exact: true }).click();
   await expect(value).toHaveValue('0065');
@@ -17385,7 +17391,7 @@ for (const engine of ['xelatex', 'lualatex']) {
       await writeFile(file, Buffer.from(await blob.arrayBuffer()));
       await dropDesktopFiles(page, dialog.locator('form'), [file]);
       const range = dialog.getByRole('region', { name: 'Paste from workbook', exact: true });
-      await expect(range.getByLabel('Worksheet')).toContainText('Corrections');
+      await expect(range.getByRole('combobox', { name: 'Worksheet', exact: true }).locator('option:checked')).toHaveText('Corrections');
       await expect(range.getByRole('button', { name: 'Choose starting cell', exact: true })).toBeEnabled();
       const paste = range.getByRole('button', { name: 'Paste range into table', exact: true });
       await expect(paste).toHaveCount(0);

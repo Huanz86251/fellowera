@@ -2063,10 +2063,10 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
   function dismissPdfPeek() {
     pendingPdfPeek.current = null;
     const restore = requestedPeek?.restore;
-    setModal(null);
-    if (restore) requestAnimationFrame(() => {
-      if (!document.querySelector('dialog[open]')) restore();
-    });
+    // Close the native dialog before restoring the selection. A later frame
+    // could steal focus from the next menu or undo a new caret movement.
+    flushSync(() => setModal(null));
+    if (!document.querySelector('dialog[open]')) restore?.();
   }
 
   function expandPdfPeek() {

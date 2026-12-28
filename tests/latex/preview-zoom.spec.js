@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
+import { checkZoomCaption } from './preview-caption.mjs';
 import { openWithExample } from './start-project.mjs';
 
 test.use({ serviceWorkers: 'block', viewport: { width: 1632, height: 950 } });
@@ -97,15 +98,7 @@ test('keeps the Arabic PDF fit label readable at 1024 pixels', async ({ page, ba
   await expect(select).toBeEnabled();
   await select.selectOption('width');
   await expect(select.locator('option:checked')).toContainText('ملاءمة العرض');
-  const dimensions = await select.evaluate(element => {
-    const style = getComputedStyle(element);
-    const canvas = document.createElement('canvas').getContext('2d');
-    canvas.font = [style.fontWeight, style.fontSize, style.fontFamily].join(' ');
-    const text = element.selectedOptions[0].textContent;
-    const available = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    return { available, required: canvas.measureText(text).width + 18 };
-  });
-  expect(dimensions.available).toBeGreaterThanOrEqual(dimensions.required);
+  await checkZoomCaption(bar, true);
   expect(await bar.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   await bar.screenshot({ path: info.outputPath('arabic-fit-width.png') });
 });

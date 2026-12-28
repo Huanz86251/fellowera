@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
+import { checkZoomCaption } from './preview-caption.mjs';
 import { openWithExample } from './start-project.mjs';
 
 test.use({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
@@ -29,24 +30,6 @@ async function checkDesktopRow(page) {
   })).toEqual({ count: 11, fits: true, oneLine: true, separated: true });
 }
 
-async function checkZoomCaption(page, fullMode) {
-  const zoom = toolbar(page).locator('.latex-preview-zoom');
-  const field = zoom.locator('select');
-  const caption = zoom.locator('.latex-preview-zoom-caption');
-  await expect(caption).toBeVisible();
-  await expect.poll(() => zoom.evaluate(node => {
-    const field = node.querySelector('select');
-    const line = node.querySelector('.latex-preview-zoom-caption > span');
-    const box = line.getBoundingClientRect();
-    const [value, mode] = [...line.children].map(part => part.getBoundingClientRect());
-    const fits = part => part.left >= box.left - 1 && part.right <= box.right + 1 &&
-      part.top >= box.top - 1 && part.bottom <= box.bottom + 1;
-    return field.title === field.selectedOptions[0].textContent && line.textContent === field.title &&
-      fits(value) && (fits(mode) ? 'full' : mode.top >= box.bottom - 1 && 'number');
-  })).toMatch(fullMode ? /^full$/u : /^(full|number)$/u);
-  await expect(field).toHaveValue('width');
-}
-
 for (const language of ['en', 'zh', 'de', 'ar']) {
   test(`keeps desktop PDF controls in one row in ${language}`, async ({ page, baseURL }, info) => {
     await openWithExample(page, new URL(`latex/?lang=${language}`, baseURL).href);
@@ -55,7 +38,7 @@ for (const language of ['en', 'zh', 'de', 'ar']) {
       await page.setViewportSize({ width, height });
       await checkDesktopRow(page);
     }
-    await checkZoomCaption(page, language !== 'de');
+    await checkZoomCaption(toolbar(page), language !== 'de');
     await toolbar(page).screenshot({ path: info.outputPath('pdf-toolbar-1024.png') });
     await more(page).press('Enter');
     const menu = toolbar(page).locator('.latex-preview-more > .latex-menu-pop');
@@ -72,12 +55,12 @@ for (const language of ['en', 'zh', 'de', 'ar']) {
       await pane.evaluate(element => { element.style.maxInlineSize = '285px'; });
       await expect.poll(async () => Math.round((await pane.boundingBox()).width)).toBe(285);
       await checkDesktopRow(page);
-      await checkZoomCaption(page, false);
+      await checkZoomCaption(toolbar(page), false);
       const zoom = toolbar(page).locator('.latex-preview-zoom select');
       await zoom.selectOption('page');
       await expect(zoom).toHaveValue('page');
       await zoom.selectOption('width');
-      await checkZoomCaption(page, false);
+      await checkZoomCaption(toolbar(page), false);
     }
   });
 }
