@@ -91,7 +91,7 @@ import { laneCenter, laneContains, laneMemberBounds, makeSwimlanePool, resizeSwi
 import { recognizeStroke, recognizeStrokeGroup } from '../src/diagram/recognize.js';
 import { materializeRecognition } from '../src/diagram/drawing.js';
 import { buildTemplate, diagramTemplates } from '../src/diagram/templates.js';
-import { planWorksheetFlow, suggestWorkflowColumns, workflowColumns, worksheetSource } from '../src/diagram/worksheet-flow.js';
+import { planWorksheetFlow, suggestWorkflowColumns, workflowColumns, workflowRowLimit, worksheetSource } from '../src/diagram/worksheet-flow.js';
 import { planWorksheetRefresh, worksheetScope } from '../src/diagram/worksheet-refresh.js';
 import { defaultDiagramLayers } from '../src/diagram/layers.js';
 import { planMermaidFlow } from '../src/diagram/mermaid-flow.js';
@@ -2228,6 +2228,9 @@ test('reports exact workflow cells and handles ID-free and capacity-limited work
   assert.deepEqual(duplicates.issues, [{ code: 'duplicateId', row: 45, column: 3, value: '01' }]);
   const missing = planWorksheetFlow({ rows: [row(3, ['001', 'A', '1'])] }, columns, mapping);
   assert.deepEqual(missing.issues, [{ code: 'missingTarget', row: 3, column: 5, value: '1' }]);
+  assert.equal(workflowRowLimit(maxDiagramObjects), 512);
+  assert.equal(workflowRowLimit(4), 5);
+  assert.equal(workflowRowLimit(0), 1);
   assert.deepEqual(planWorksheetFlow({ rows: [], overflow: true }, columns, mapping).issues, [{ code: 'capacity' }]);
   const names = suggestWorkflowColumns(['步骤名称']);
   const linear = planWorksheetFlow({ rows: [row(3, ['收单']), row(9, []), row(12, ['归档'])] }, [0], names);

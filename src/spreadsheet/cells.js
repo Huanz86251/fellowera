@@ -139,6 +139,7 @@ export function pastedWorkbookCell(raw, target, decimal, date1904) {
 
 export const cellText = (cell) => cell?.display ?? (cell?.type === 'b' ? (cell.raw === '1' ? 'TRUE' : 'FALSE') : cell?.raw ?? '');
 
+export const projectionRowLimit = 512;
 export const projectionTextLimit = 4096;
 
 function projectedNumber(cell) {

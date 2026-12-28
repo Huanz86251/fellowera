@@ -1,5 +1,5 @@
 import { flowConnectors } from './flow-graph.js';
-import { projectionTextLimit } from '../spreadsheet/cells.js';
+import { projectionRowLimit, projectionTextLimit } from '../spreadsheet/cells.js';
 import { shapesById } from './catalog.js';
 import { arrangeFlow, boxItem, diagramDefaults, maxDiagramObjects } from './model.js';
 import { laneCapacity, maxLaneName, phaseCapacity, sizeSwimlanePool, swimlaneCell, swimlaneLayout } from './swimlanes.js';
@@ -66,6 +66,12 @@ const shapeAliases = new Map([
 function workflowShape(value) {
   if (shapesById.has(value.toLowerCase()) && value.toLowerCase() !== 'swimlane') return value.toLowerCase();
   return shapeAliases.get(heading(value));
+}
+
+// A page can hold more objects than the worker may read in one projection.
+// The worker reports overflow so a large range never becomes a partial workflow.
+export function workflowRowLimit(available) {
+  return Math.min(projectionRowLimit, Math.max(1, available + 1));
 }
 
 export function planWorksheetFlow(projection, columns, mapping, { available = maxDiagramObjects, title = 'Workflow', defaultRole = 'Process', defaultPhase = 'Unspecified', identity } = {}) {

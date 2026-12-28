@@ -6,7 +6,7 @@ import { useLanguage } from '../shared/locale.jsx';
 import { address, columnName, readRange } from '../spreadsheet/cells.js';
 import { figureScene } from './scene.js';
 import { localId } from './media.js';
-import { planWorksheetFlow, suggestWorkflowColumns, workflowColumns, worksheetSource } from './worksheet-flow.js';
+import { planWorksheetFlow, suggestWorkflowColumns, workflowColumns, workflowRowLimit, worksheetSource } from './worksheet-flow.js';
 import { worksheetColumnLimit } from './worksheet-origin.js';
 import { startingWorksheetRange, worksheetRangeText as rangeText } from './worksheet-range.js';
 import { planWorksheetRefresh, worksheetScope } from './worksheet-refresh.js';
@@ -172,7 +172,7 @@ export function SheetWorkflow({ page, client, index, sheet, available, refresh, 
     setResult(null);
     setError('');
     try {
-      const data = await client.call('project', { index, first: range.top + 1, last: range.bottom, columns, limit: Math.max(1, available + 1) });
+      const data = await client.call('project', { index, first: range.top + 1, last: range.bottom, columns, limit: workflowRowLimit(available) });
       if (task.current !== request) return;
       const title = sheet.name.slice(0, 160);
       const identity = Number.isInteger(mapping.id) ? { id: refresh?.id ?? localId(), source: worksheetSource(page, sheet, range, headers, mapping) } : undefined;

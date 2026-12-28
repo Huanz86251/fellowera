@@ -236,6 +236,8 @@ function mediaStore(query) {
 }
 
 const singlePane = mediaStore('(max-width: 900px)');
+// Review commands can outlive a render, particularly during a worksheet selection.
+const [, usesSinglePane] = singlePane;
 const desktopToolbar = mediaStore('(min-width: 901px) and (pointer: fine)');
 const phoneToolbar = mediaStore('(max-width: 620px)');
 

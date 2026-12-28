@@ -1,3 +1,4 @@
+import { projectionRowLimit } from '../spreadsheet/cells.js';
 import { formatCalendarStamp } from '../spreadsheet/calendar.js';
 import { fitImportedContour } from './imported-geometry.js';
 import { boxItem, diagramDefaults, groupSelection, maxDiagramObjects, maxDiagramLabel } from './model.js';
@@ -6,7 +7,7 @@ import { maxPlotSeries, normalizePlotLayout, normalizePlotMapping, normalizePlot
 import { worksheetCalendarScale } from './worksheet-plot-calendar.js';
 export { plotColumns } from './worksheet-plot-source.js';
 
-export const plotRowLimit = 512;
+export const plotRowLimit = projectionRowLimit;
 const seriesStyles = [
   ['#22538d', 'solid', 'circle'], ['#a24525', 'dash', 'square'],
   ['#1f7359', 'dash-dot', 'diamond'], ['#7b4583', 'dot', 'triangle'],

@@ -1,4 +1,4 @@
-import { maxCells, maxColumns, maxRows } from './cells.js';
+import { maxCells, maxColumns, maxRows, projectionRowLimit } from './cells.js';
 import { openSheetPreview } from './sheet-preview.js';
 import { validatePrintGrids } from './print-layout.js';
 
@@ -35,7 +35,7 @@ self.onmessage = ({ data: { id, action, payload } }) => {
       } else if (action === 'project' && workbook?.sheets[payload.index]) {
         const { first, last, columns, limit, includeNumbers = false, dateColumn } = payload;
         if (typeof includeNumbers !== 'boolean' || ![first, last, limit].every(Number.isInteger) || first < 0 || last < first || last >= maxRows ||
-            limit < 1 || limit > 512 || !Array.isArray(columns) || !columns.length || columns.length > (includeNumbers ? 25 : 8) ||
+            limit < 1 || limit > projectionRowLimit || !Array.isArray(columns) || !columns.length || columns.length > (includeNumbers ? 25 : 8) ||
             columns.some((column) => !Number.isInteger(column) || column < 0 || column >= maxColumns) || new Set(columns).size !== columns.length ||
             (dateColumn !== undefined && (!includeNumbers || !columns.includes(dateColumn)))) {
           throw new Error('Invalid worksheet row projection.');

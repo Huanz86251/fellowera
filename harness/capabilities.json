@@ -7796,6 +7796,8 @@
         "latex-mcp/index.html",
         "latex-mcp/tools.html",
         "src/app/latex-mcp.css",
+        "src/app/guide-links.js",
+        "src/app/user-guide.css",
         "terms/index.html",
         "src/app/public-information.css",
         "src/app/WorkspaceToolLinks.jsx",
