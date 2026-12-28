@@ -37,6 +37,7 @@ const texLiveCurl = ['-q', '--fail', '--silent', '--show-error', '--proto', '=ht
   '--connect-timeout', '8', '--speed-time', '8', '--speed-limit', '1', '--max-time', '240',
   '--max-filesize', String(maxTexLiveArchiveBytes)];
 const publishedCompilerDigests = new Map([
+  ['strata-compiler-v26.js', '5c0459a9e42664c8aa2fd01697885a1564c7762d15ed1763f6793f0b2d3e408b'],
   ['strata-compiler-v25.js', '870708c5998d73188d35a7b4c0b2205a2dcfab7756a6bc911d833dc0ae79873b'],
   ['strata-compiler-v24.js', 'b4def61e53813055b47588fad54e720e69062b1b2324f2e59206dd38d993e28d'],
   [legacyRuntimeWorker, '17a4f1a9597f65493b497901203dfb1e6070349c3bf8dd34c3930e31cc486a23'],
@@ -220,8 +221,8 @@ function diagnosticLog(FS, path, result) {
       .replace('  }\n\n  if (position !== size)', '  };\n\n  if (position !== size)')
       .replace('      }\n      return output;', '      };\n      return output;');
   }
-  // Only the new worker can return an incomplete preview. Earlier worker URLs are immutable.
-  const partialPreview = name === 'strata-compiler-v26.js';
+  // Partial previews were introduced in v26. Earlier worker URLs are immutable.
+  const partialPreview = name === 'strata-compiler-v27.js' || name === 'strata-compiler-v26.js';
   const readDiagnostic = projection ? "readBusytexDiagnosticLog(FS, docBase + '.log', result, engine)"
     : "diagnosticLog(FS, docBase + '.log', result)";
   const changes = [
@@ -274,7 +275,8 @@ function diagnosticLog(FS, path, result) {
 
 export async function compilerWorkerSource(name = runtimeWorker) {
   if (!runtimeWorkers.includes(name)) throw new Error('Unknown local compiler worker version.');
-  const nativeClock = name === 'strata-compiler-v26.js';
+  const queueStorageProbe = name === 'strata-compiler-v27.js';
+  const nativeClock = queueStorageProbe || name === 'strata-compiler-v26.js';
   const releaseUsedModule = nativeClock || name === 'strata-compiler-v25.js';
   const usesComputerModernTier = releaseUsedModule || name === 'strata-compiler-v24.js';
   const defersLatinModernType1 = usesComputerModernTier || name === 'strata-compiler-v23.js';
@@ -487,6 +489,12 @@ function runLuaLatex(Module, sourcePath) {
       '    if (result.success && (bundleName !== latinModernType1Pin.name || await matchesLatinModernType1(result.bundleData))) {\n' +
       '        workerBundleCache.set(bundleName, result.bundleData);'],
   );
+  // Keep the ready signal and WASM warm-up asynchronous. The first compile must
+  // know whether it can read the cached Computer Modern subset before choosing a bundle.
+  if (queueStorageProbe) changes.push([
+    'detectWorkerOPFS().then(available => {',
+    'operationQueue = operationQueue.then(detectWorkerOPFS).then(available => {',
+  ]);
   if (preservesGeneratedBibliography) changes.push(
     ["result = Module.callMainWithRedirects([\n                    'xelatex', '--no-shell-escape', '--interaction=nonstopmode',",
       "result = Module.callMainWithRedirects([\n                    'xelatex', '--no-shell-escape', '--recorder', '--interaction=nonstopmode',"],

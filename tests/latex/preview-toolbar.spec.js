@@ -541,6 +541,7 @@ test('keeps a printed draft through navigation, composition and a changed source
   test.setTimeout(150_000);
   await openWithExample(page, new URL('latex/?lang=en', baseURL).href);
   const source = page.locator('.cm-content');
+  const buildStatus = page.locator('.latex-preview-footer [role=status]');
   const original = 'Measure the notebook';
   await source.press('ControlOrMeta+a');
   await page.keyboard.insertText([
@@ -556,7 +557,8 @@ test('keeps a printed draft through navigation, composition and a changed source
   const draft = 'Count 20% more';
   async function edit() {
     // Undo can restore cached text while a new PDF is still compiling.
-    await expect(page.locator('.latex-preview-footer [role=status]')).toHaveText(/Compiled ·/, { timeout: 85_000 });
+    await expect(buildStatus).toHaveText(/Compiled ·/, { timeout: 85_000 });
+    await expect(page.getByRole('button', { name: 'Edit PDF text', exact: true })).toBeEnabled();
     await expect(printed).toBeVisible({ timeout: 85_000 });
     await stage.evaluate(el => { el.scrollTop = 0; });
     await expect(printed).toBeInViewport({ ratio: 1 });
@@ -608,15 +610,32 @@ test('keeps a printed draft through navigation, composition and a changed source
   await edit();
   await source.press('ControlOrMeta+Home');
   await page.keyboard.insertText('% New source\n');
+  // A new line above an unchanged paragraph can be remapped. A change
+  // inside that paragraph must preserve the draft without replaying it.
+  await expect(source).toContainText('% New source');
+  await expect(buildStatus).toHaveText('Source changed');
+  await expect(apply).toBeEnabled();
+  await source.press('ArrowDown');
+  await source.press('ArrowDown');
+  await source.press('Home');
+  await page.keyboard.insertText('Revised: ');
+  await expect(source).toContainText('Revised: ' + original);
+  await field.press('Enter');
+  const refresh = page.locator('.latex-preview-stale[data-refresh-text]');
+  await expect(refresh.getByRole('status')).toHaveText('The source changed. Recompile before selecting text.');
+  await expect(field).toHaveValue(draft);
+  await expect(source).toContainText('Revised: ' + original);
+  await expect(source).not.toContainText('Count 20');
+  await refresh.getByRole('button', { name: 'Compile', exact: true }).click();
+  await expect(buildStatus).toHaveText(/Compiled ·/, { timeout: 35_000 });
+  await expect(field).toHaveValue(draft);
   await expect(tools.getByRole('status')).toHaveText('Source changed');
   await expect(apply).toHaveCount(0);
-  await compile.click();
-  await expect(field).toHaveValue(draft, { timeout: 35_000 });
   await field.press('Enter');
   await expect(tools.getByRole('button', { name: 'Copy', exact: true })).toBeVisible();
   await expect(field).toHaveValue(draft);
   await expect(source).toContainText('% New source');
-  await expect(source).toContainText(original);
+  await expect(source).toContainText('Revised: ' + original);
   await expect(source).not.toContainText('Count 20');
   await page.locator('.latex-preview').screenshot({ path: info.outputPath('printed-source-changed.png') });
   await tools.getByRole('button', { name: 'Cancel edit' }).click();

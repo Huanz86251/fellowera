@@ -70,6 +70,16 @@ test('rereads only a low-confidence label beside an unchanged, positioned decima
   const cellBox = { x: 0, y: 0, width: 60, height: 30 };
   const evidence = (left, right) => ({ sourceRuns: [left, right].map((run) => ({ run })) });
   assert.equal(uncertainScanLabel(evidence({ ...label, confidence: 66 }, value)), undefined);
+  const neighbor = (text, confidence = 95) => ({ sourceRuns: [{ run: { text, confidence } }] });
+  const above = neighbor('检查'), below = neighbor('保留');
+  const ambiguous = { ...label, confidence: 69 };
+  const row = evidence(ambiguous, value);
+  assert.deepEqual(uncertainScanLabel(row, above, below), { label: ambiguous, value });
+  assert.equal(uncertainScanLabel(row, above, undefined), undefined);
+  assert.equal(uncertainScanLabel(row, above, neighbor('RPM')), undefined);
+  assert.equal(uncertainScanLabel(row, neighbor('检查', 55), below), undefined);
+  assert.equal(uncertainScanLabel(row, above, { ...below, crossing: true }), undefined);
+  assert.equal(uncertainScanLabel(evidence({ ...label, confidence: 76 }, value), above, below), undefined);
   assert.equal(uncertainScanLabel(evidence(label, { ...value, line: 4 })), undefined);
   const original = uncertainScanLabel(evidence(label, value));
   function read(number, x = 32) {

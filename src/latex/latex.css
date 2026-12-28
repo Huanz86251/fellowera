@@ -1224,8 +1224,7 @@ body[data-latex-pane-dragging] { user-select: none; }
 }
 .latex-preview-evidence-status:empty { display: none; }
 @container latex-preview (max-width: 548px) {
-  .latex-preview-tools.latex-preview-tools-desktop { --latex-preview-control-size: 24px; padding-inline: 2px; gap: 2px; }
-  .latex-preview-tools-desktop :is(.latex-page-controls, .latex-zoom-controls, .latex-preview-actions) { gap: 2px; }
+  .latex-preview-tools.latex-preview-tools-desktop { --latex-preview-control-size: 24px; padding-inline: 2px; }
   .latex-preview-tools-desktop .latex-preview-zoom > select { padding-inline: 3px; }
   .latex-preview-tools-desktop .latex-page-controls input { inline-size: 29px; }
 }

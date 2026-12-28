@@ -509,8 +509,19 @@ test('localizes PDF table scan progress and skipped pages in Traditional Chinese
   await page.getByLabel(tr('Choose PDF'), { exact: true }).setInputFiles({ name: 'scanned-table.pdf', mimeType: 'application/pdf', buffer: input });
   const panel = page.getByRole('dialog', { name: tr('PDF to Excel'), exact: true });
   await panel.getByRole('textbox', { name: tr('Pages to extract'), exact: true }).fill('1–2');
-  await action(panel, tr('Extract and review')).click();
-  await expect(panel.getByText(tr('Recognizing page {page}…', { page: 1 }), { exact: true })).toBeVisible();
+  // Keep the actual download in flight long enough to inspect its localized page label.
+  const pattern = '**/chi_tra.traineddata.gz';
+  let releaseModel;
+  const modelGate = new Promise(resolve => { releaseModel = resolve; });
+  await page.route(pattern, async route => { await modelGate; await route.continue(); }, { times: 1 });
+  try {
+    await action(panel, tr('Extract and review')).click();
+    await expect(panel.locator('.download-file')).toContainText('chi_tra.traineddata.gz');
+    const status = tr('Recognizing page {page}…', { page: 1 });
+    await expect(panel.getByText(status, { exact: true })).toBeVisible();
+    await expect(panel.getByRole('progressbar', { name: status, exact: true })).toBeVisible();
+    await expect(action(panel, tr('Cancel extraction'))).toBeEnabled();
+  } finally { releaseModel(); }
   await expect(panel.getByRole('heading', { name: tr('Review the extracted cells'), exact: true })).toBeVisible({ timeout: 38_000 });
   await expect(panel.getByText(tr('Grid lines detected') + ' · ' + tr('Scanned text'), { exact: true })).toBeVisible();
   await expect(panel.getByText(tr('One page has no extracted data and will be skipped.'), { exact: true })).toBeVisible();

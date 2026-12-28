@@ -13,11 +13,11 @@ export const busyTexStaticPin = Object.freeze({
   sha256: busyTexGzipSha256,
 });
 export const busyTexStaticPath = /^latex-runtime\/tl\d{4}-[a-f0-9]{16}\/([a-f0-9]{64})\/busytex\.wasm\.gz$/u;
-export const runtimeWorker = 'strata-compiler-v26.js';
-export const previousRuntimeWorker = 'strata-compiler-v25.js';
+export const runtimeWorker = 'strata-compiler-v27.js';
+export const previousRuntimeWorker = 'strata-compiler-v26.js';
 export const legacyRuntimeWorker = 'strata-compiler-v18.js';
 export const runtimeWorkers = [
-  runtimeWorker, previousRuntimeWorker, 'strata-compiler-v24.js', 'strata-compiler-v23.js', 'strata-compiler-v22.js', 'strata-compiler-v21.js', 'strata-compiler-v20.js', 'strata-compiler-v19.js', legacyRuntimeWorker,
+  runtimeWorker, previousRuntimeWorker, 'strata-compiler-v25.js', 'strata-compiler-v24.js', 'strata-compiler-v23.js', 'strata-compiler-v22.js', 'strata-compiler-v21.js', 'strata-compiler-v20.js', 'strata-compiler-v19.js', legacyRuntimeWorker,
 ];
 export const latinModernType1Pin = Object.freeze({
   name: 'fonts-lm-type1',

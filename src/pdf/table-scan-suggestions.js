@@ -16,12 +16,21 @@ function enclosingBox(previous, box) {
     height: Math.max(previous.y + previous.height, box.y + box.height) - y };
 }
 
-export function uncertainScanLabel(cell) {
+function startsWithHanLabel(cell) {
+  const first = cell?.sourceRuns?.[0]?.run;
+  return !cell?.crossing && first?.confidence >= 88 && hanText.test(first.text);
+}
+
+export function uncertainScanLabel(cell, above, below) {
   const runs = cell.sourceRuns.map(({ run }) => run);
   const [label, value] = runs;
   if (!value || runs.some((run) => run.line !== label.line)) return undefined;
-  if (runs.length === 2 && label.confidence < 65 && value.confidence >= 88 &&
-      /^[A-Za-z]{2,8}$/u.test(label.text) && /^\d+[.,]\d+$/u.test(value.text)) return { label, value };
+  if (runs.length === 2 && label.confidence < 76 && value.confidence >= 88 &&
+      /^[A-Za-z]{2,8}$/u.test(label.text) && /^\d+[.,]\d+$/u.test(value.text)) {
+    // A Latin-looking outlier between two clear Han labels merits a second look
+    // within the table's review band. Both crop reads still have to agree.
+    if (label.confidence < 65 || (startsWithHanLabel(above) && startsWithHanLabel(below))) return { label, value };
+  }
   if (!runs.every((run) => hanText.test(run.text))) return undefined;
   const low = runs.findIndex((run) => run.confidence < 75);
   if (low <= 0 || low >= runs.length - 1 || [...runs[low].text].length !== 1 ||

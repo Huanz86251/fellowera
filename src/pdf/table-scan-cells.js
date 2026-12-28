@@ -31,6 +31,7 @@ function* scanCellCandidates(plans, runs, area, detectionScale) {
         const right = left + box.width - inset * 2, bottom = top + box.height - inset * 2;
         if (left >= 0 && top >= 0 && right <= area.width && bottom <= area.height) {
           yield { crop: { left, top, right, bottom }, box, existing, enclosed: sides === 4, crossing,
+            above: grid.cells[row - 1]?.[col], below: grid.cells[row + 1]?.[col],
             partial: cell.text && !existing ? cell : undefined };
         }
       }
@@ -130,7 +131,7 @@ export async function rereadScanCells(engine, { blob, scale }, area, plans, dete
   }
 
   try {
-    for (const { crop, box, existing, enclosed, crossing, partial } of scanCellCandidates(plans, runs, area, detectionScale)) {
+    for (const { crop, box, existing, enclosed, crossing, partial, above, below } of scanCellCandidates(plans, runs, area, detectionScale)) {
       signal.throwIfAborted();
       if ((existing || partial) && !readsLeft) continue;
       if (!source) {
@@ -148,7 +149,7 @@ export async function rereadScanCells(engine, { blob, scale }, area, plans, dete
         marked = true;
       }
       if (enclosed && partial && ['chi_sim+eng', 'chi_tra+eng'].includes(engine.language) && labels.length < maxCellReads / 2) {
-        const original = uncertainScanLabel(partial);
+        const original = uncertainScanLabel(partial, above, below);
         if (original) labels.push({ crop, box, original });
       }
       const cropEvidence = cropInk(ink, source, crop, scale, area, Boolean(partial));

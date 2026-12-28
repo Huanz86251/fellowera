@@ -180,6 +180,7 @@ test('preserves published worker bytes across the Vite config loaders', async (t
   }));
   chunkFiles['assets/compiler.js'].code += ' latex/runtime/workers/biber.worker-XyZ12345.js';
   const published = {
+    'strata-compiler-v26.js': '5c0459a9e42664c8aa2fd01697885a1564c7762d15ed1763f6793f0b2d3e408b',
     'strata-compiler-v24.js': 'b4def61e53813055b47588fad54e720e69062b1b2324f2e59206dd38d993e28d',
     'strata-compiler-v18.js': '17a4f1a9597f65493b497901203dfb1e6070349c3bf8dd34c3930e31cc486a23',
     'strata-compiler-v19.js': 'f66ed7cf5b631fe12c726a41ba28d07b91462d8e0bceed826bf0a56381567480',
@@ -223,6 +224,30 @@ export default { probe: [log, readBusytexDiagnosticLog.name], plugins: [latexRun
         if (published[name]) assert.equal(createHash('sha256').update(served).digest('hex'), published[name], name);
       }
     });
+  }
+});
+
+test('the first BusyTeX compile waits for worker storage detection before selecting offline fonts', async () => {
+  const source = await compilerWorkerSource();
+  const start = source.indexOf("case 'init':");
+  const end = source.indexOf("case 'generate-format':", start);
+  assert.ok(start >= 0 && end > start);
+  const handler = source.slice(start, end);
+  for (const available of [true, false]) {
+    const probe = Promise.withResolvers();
+    const events = [];
+    const state = {
+      operationQueue: Promise.resolve(), canUseWorkerOPFS: false, globalModuleUsed: false,
+      detectWorkerOPFS: () => probe.promise, initBusyTeX: async () => ({}), workerLog() {},
+      self: { postMessage(message) { events.push(message.type); } },
+      handleCompile() { events.push(state.canUseWorkerOPFS ? 'worker-cache' : 'host-fallback'); },
+    };
+    runInNewContext('for (const msg of [{type:"init"},{type:"compile"}]) { switch (msg.type) {' + handler + '} }', state);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(events, ['ready']);
+    probe.resolve(available);
+    await state.operationQueue;
+    assert.deepEqual(events, ['ready', available ? 'worker-cache' : 'host-fallback']);
   }
 });
 

@@ -387,14 +387,26 @@ function layerCopyAudit(qpdf, bytes, password) {
   };
 }
 
-const redLayerPixels = (canvas) => canvas.evaluate((element) => {
-  if (!element.width || !element.height) return 0;
-  const data = element.getContext('2d').getImageData(0, 0, element.width, element.height).data;
-  let count = 0;
-  for (let index = 0; index < data.length; index += 4) {
-    if (data[index] > data[index + 1] + 50 && data[index] > data[index + 2] + 50) count++;
+const layerPixels = (canvas) => canvas.evaluate((element) => {
+  const ctx = element.getContext('2d');
+  // Probe the two actual swatches, away from the label's antialiased glyphs.
+  // The fixture's 90° rotation maps PDF (x, y) to (y, x) relative to the crop.
+  const sx = element.width / 540, sy = element.height / 445;
+  function count(x, y, width, height, matches) {
+    if (!sx || !sy) return 0;
+    const left = Math.floor((y - 28) * sx), top = Math.floor((x - 17) * sy);
+    const right = Math.ceil((y + height - 28) * sx), bottom = Math.ceil((x + width - 17) * sy);
+    const { data } = ctx.getImageData(left, top, right - left, bottom - top);
+    let pixels = 0;
+    for (let index = 0; index < data.length; index += 4) {
+      if (matches(data[index], data[index + 1], data[index + 2])) pixels++;
+    }
+    return pixels;
   }
-  return count;
+  return {
+    operating: count(45, 370, 110, 45, (r, g, b) => g > r + 50 && g > b + 50),
+    alternate: count(170, 365, 90, 60, (r, g, b) => r > g + 50 && r > b + 50),
+  };
 });
 
 test('keeps a protected layered page editable after an authorized quick copy', async ({ page, baseURL }, proof) => {
@@ -442,12 +454,21 @@ test('keeps a protected layered page editable after an authorized quick copy', a
   await button(page, 'Layers').click();
   const alternate = page.getByRole('checkbox', { name: 'Alternate layout', exact: true });
   await expect(alternate).not.toBeChecked();
-  await expect.poll(() => redLayerPixels(canvas)).toBe(0);
+  async function expectLayers(shown) {
+    let pixels;
+    await expect(async () => {
+      pixels = await layerPixels(canvas);
+      expect(pixels.operating).toBeGreaterThan(1000);
+      if (shown) expect(pixels.alternate).toBeGreaterThan(1000);
+      else expect(pixels.alternate).toBe(0);
+    }).toPass({ timeout: 5000 });
+    return pixels.alternate;
+  }
+  await expectLayers(false);
   await alternate.check();
-  await expect.poll(() => redLayerPixels(canvas)).toBeGreaterThan(1000);
-  const visible = await redLayerPixels(canvas);
+  const visible = await expectLayers(true);
   await alternate.uncheck();
-  await expect.poll(() => redLayerPixels(canvas)).toBe(0);
+  await expectLayers(false);
   await page.screenshot({ path: proof.outputPath('reopened.png') });
   expect(outside).toEqual([]);
   await writeFile(proof.outputPath('browser-readback.json'), JSON.stringify({

@@ -1192,8 +1192,14 @@ test('processes a local image, places it, drags it and preserves the new stamp p
   const overlay = canvas(page).getByRole('button', { name: 'Inserted image', exact: true });
   await expect(overlay).toBeVisible();
   const first = await overlay.boundingBox();
-  const topOnPage = () => overlay.evaluate(node => node.getBoundingClientRect().top - node.closest('.edit-sheet').getBoundingClientRect().top);
+  // Aligning rewrites the page and replaces the annotation. Locate and measure
+  // it in one browser task so a detached handle cannot outlive its sheet.
+  const topOnPage = () => overlay.evaluateAll(([node]) => {
+    const sheet = node?.closest('.edit-sheet');
+    return sheet ? node.getBoundingClientRect().top - sheet.getBoundingClientRect().top : null;
+  });
   const initialTop = await topOnPage();
+  expect(initialTop).toBeGreaterThan(0);
   await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
   await page.mouse.down();
   await page.mouse.move(first.x + first.width / 2 + 65, first.y + first.height / 2 + 52, { steps: 12 });
