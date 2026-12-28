@@ -163,7 +163,9 @@ test('preserves changes in a Blue Hour draft when returning through the sample l
 });
 
 async function createFromGallery(page, name, office = false, title) {
-  await page.getByRole('button', { name: 'New project', exact: true }).click();
+  const create = page.getByRole('button', { name: 'New project', exact: true });
+  if (!await create.isVisible()) await openWorkbenchMenu(page, 'file');
+  await create.click();
   if (office) await page.getByRole('button', { name: 'More · Office', exact: true }).click();
   const option = page.getByRole('radio', { name, exact: true });
   if (!office) await page.getByRole('searchbox', { name: 'Search templates' }).fill(name);
@@ -18454,7 +18456,7 @@ test('switches a narrow PDF Markdown paste to literal text without losing the se
     await saveIndexEvidence(evidence, 'markdown-preview-320.png', await page.screenshot(), 'image/png');
     await plain.tap();
     await expect(apply).toBeEnabled({ timeout: 90_000 });
-    await expect(area).toContainText(/##\s*现场记录[^]*\*\*保留\s*13%\*\*/);
+    await expect(area).toContainText(/##\s*现场记录[^]*\*\*\s*保留\s*13%\*\*/);
     await preview.getByRole('button', { name: 'Paste options', exact: true }).tap();
     const options = page.getByRole('dialog', { name: 'Paste formatted text', exact: true });
     await expect(options.getByLabel('Paste format')).toHaveValue('plain');

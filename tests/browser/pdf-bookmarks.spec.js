@@ -244,7 +244,21 @@ test('edits an embedded outline, keeps imported targets, and opens a precise des
   await expect(editPage(page)).toHaveText('Page 5');
   const canvas = page.locator('.edit-sheet img');
   await expect(canvas).toBeVisible();
+  await expect(page.locator('.edit-sheet')).toHaveAttribute('aria-busy', 'false');
   const width = (await canvas.boundingBox()).width;
+  // The old raster stays visible at its new size while a sharper one decodes.
+  await page.evaluate(() => {
+    const decode = HTMLImageElement.prototype.decode;
+    const gate = Promise.withResolvers();
+    HTMLImageElement.prototype.decode = async function () {
+      await decode.call(this);
+      if (this.src.startsWith('blob:')) await gate.promise;
+    };
+    window.finishBookmarkZoom = () => {
+      HTMLImageElement.prototype.decode = decode;
+      gate.resolve();
+    };
+  });
   await page.getByLabel('Page zoom', { exact: true }).selectOption('2');
   await expect.poll(async () => (await canvas.boundingBox())?.width).toBeGreaterThan(width * 1.8);
   const stage = page.locator('.edit-stage');
@@ -259,8 +273,11 @@ test('edits an embedded outline, keeps imported targets, and opens a precise des
   });
   expect(wanted.x).toBeGreaterThan(50);
   expect(wanted.y).toBeGreaterThan(50);
+  await expect(page.locator('.edit-sheet')).toHaveAttribute('aria-busy', 'true');
   await button(panel, 'Add bookmark').click();
   dialog = page.getByRole('dialog', { name: 'Add bookmark' });
+  await page.evaluate(() => window.finishBookmarkZoom());
+  await expect(dialog.getByLabel('Destination').locator('option[value="view"]')).toHaveText('Current view of page 5');
   await expect(dialog.getByLabel('Bookmark title')).toBeFocused();
   await dialog.getByLabel('Bookmark title').fill('Inspection · 第五页');
   await dialog.getByLabel('Destination').selectOption('view');

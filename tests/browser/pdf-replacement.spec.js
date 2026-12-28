@@ -726,6 +726,7 @@ test('never moves an unsent reply to another comment with the same wording', asy
 });
 
 test('keeps the replacement action stationary and both drafts available across pages', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 830 });
   await open(page, await originalTextPdf());
   await chooseTool(page, 'Edit text');
   await find(page, 'A17', 1);
@@ -734,6 +735,7 @@ test('keeps the replacement action stationary and both drafts available across p
   await expect(input(page)).toHaveValue('A17');
   await expect(button(page, 'Resume text edit')).toBeVisible();
   const action = button(tool(page), 'Replace this match');
+  await expect(action).toBeInViewport({ ratio: 1 });
   const before = await action.boundingBox();
   await input(page).fill('B25');
   const resume = button(tool(page), 'Resume text edit');

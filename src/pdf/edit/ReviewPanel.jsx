@@ -59,11 +59,17 @@ export function useReviewSession(doc, revision, pages, active) {
     pending.set(key, { ...entry, key, target });
   }
 
-  function change(key, value) {
+  function change(key, value, version) {
     setDrafts((previous) => {
       const next = new Map(previous);
-      if (value) next.set(key, value);
-      else next.delete(key);
+      if (value) next.set(key, { ...value, version: Symbol() });
+      else if (version) {
+        // Saving pending form values can rewrite the PDF and move this reply
+        // to a new annotation key while posting. Only clear the submitted draft.
+        for (const [currentKey, item] of previous) {
+          if (item.version === version) next.delete(currentKey);
+        }
+      } else next.delete(key);
       return next;
     });
   }
@@ -104,7 +110,7 @@ export function useReviewSession(doc, revision, pages, active) {
     return {
       draft: entry?.target ? entry.draft : undefined,
       input: requested === key ? input : undefined,
-      changeDraft: (draft) => change(key, draft ? { owner: annotationDraftKey(doc, note), note, draft, reply } : null),
+      changeDraft: (draft) => change(key, draft ? { owner: annotationDraftKey(doc, note), note, draft, reply } : null, entry?.version),
     };
   }
 

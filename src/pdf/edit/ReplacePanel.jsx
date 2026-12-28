@@ -223,17 +223,20 @@ function ReplacementSelection({ active, doc, pages, page, busy, layout, selectio
   }, [active, paragraphMode, selectionKey, old, focusParagraphInput]);
   const replacementInput = useRef(null);
   const transferred = active && !paragraphMode && selection?.fromToolbar;
+  const searchMatch = active && !paragraphMode && Boolean(selection?.snippet);
   useLayoutEffect(() => {
     const input = replacementInput.current;
-    if (!transferred || !old || !input) return;
+    if (!(transferred || searchMatch) || !old || !input || layout.pending) return;
     const panel = input.closest('.edit-inspector');
-    if (panel) scrollItemIntoView(panel, input.closest('form'));
+    // Reveal the entry and submit button together before typing. Scrolling
+    // to the full form would jump when its formatting controls disappear.
+    if (panel) scrollItemIntoView(panel, input.form?.querySelector('[type="submit"]'));
     if (window.matchMedia('(min-width: 721px) and (pointer: fine)').matches &&
         !document.activeElement?.matches('input, textarea, [contenteditable=true]')) {
       input.focus({ preventScroll: true });
       if (input.value === old) input.select();
     }
-  }, [transferred, selectionKey, old]);
+  }, [transferred, searchMatch, selectionKey, old, layout.pending]);
   const processor = useRef(null);
   const preparing = Boolean(active && old);
   useEffect(() => {

@@ -188,7 +188,7 @@ export function Canvas({ doc, page, pages, continuous, pick, revision, frameTran
   const rendering = viewport.width >= 12 && viewport.height >= 12 && preview.ready && !preview.error;
   const request = useMemo(() => ({ doc, scope, revision, width: renderedWidth, rendering, alternate: preview.pdf, compatible, uprightStamps }),
     [doc, scope, revision, renderedWidth, rendering, preview.pdf, compatible, uprightStamps]);
-  // A repainted page can keep its decoded image, but only the current frame can supply geometry or controls.
+  // A repainted page can keep its decoded image. Editing controls require the current frame.
   const previous = frame?.request;
   const afterRewrite = frameTransition?.after === doc && frameTransition.revision === revision &&
     frameTransition.before === previous?.doc && previous.revision === revision - 1;
@@ -224,18 +224,21 @@ export function Canvas({ doc, page, pages, continuous, pick, revision, frameTran
     const anchor = readPdfPaperCenter(container.current, raster.current);
     zoomPosition.current = anchor && { anchor, doc, scope, revision, reveal, fit: nextFit, zoom: nextZoom };
   }, [doc, scope, revision, reveal]);
+  // A zoom repaint keeps the same page geometry. Map the visible sheet's
+  // normalized position through the held raster only for this exact revision.
+  const viewFrame = held && held.request.doc === doc && held.request.revision === revision ? held.picture : null;
   useImperativeHandle(viewRef, () => () => {
-    if (!picture || !sheet.current) return null;
+    if (!viewFrame || !sheet.current) return null;
     const visible = container.current.getBoundingClientRect();
     const paper = sheet.current.getBoundingClientRect();
     if (!paper.width || !paper.height) return null;
-    const x = clamp((visible.left - paper.left) * picture.width / paper.width, picture.width);
-    const y = clamp((visible.top - paper.top) * picture.height / paper.height, picture.height);
-    const point = picture.transform.pixelsToPage({ x, y, width: 0, height: 0 });
+    const x = clamp((visible.left - paper.left) * viewFrame.width / paper.width, viewFrame.width);
+    const y = clamp((visible.top - paper.top) * viewFrame.height / paper.height, viewFrame.height);
+    const point = viewFrame.transform.pixelsToPage({ x, y, width: 0, height: 0 });
     // PDFium reports page dimensions in default user space. The reader applies UserUnit at scale one.
     const physicalWidth = (sideways ? page.size.height : page.size.width) * (page.userUnit || 1);
     return { kind: 'xyz', page: page.ref, x: point.x, y: point.y, zoom: paper.width / physicalWidth };
-  }, [picture, page, sideways]);
+  }, [viewFrame, page, sideways]);
   useImperativeHandle(stampFrameRef, () => (item, transform) => {
     if (!picture) return previewError ? null : undefined;
     const drawn = picture.stampBoxes?.get(objectKey(item));

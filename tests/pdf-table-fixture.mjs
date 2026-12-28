@@ -243,11 +243,18 @@ export async function ruledMergeControlsPdf() {
   return Buffer.from(await pdf.save());
 }
 
-export async function scanTablePdf(page) {
-  const png = await page.evaluate(async () => {
+async function loadTableScanFont(page) {
+  await page.evaluate(async () => {
     // Pin the glyphs in A117. Some Linux Arial substitutes look like All7 to OCR.
+    if ([...document.fonts].some(face => face.family === 'ScanTableFixture')) return;
     const font = new FontFace('ScanTableFixture', 'url(' + new URL('engines/pdf-edit/NotoSans-Regular.ttf', document.baseURI) + ')');
     document.fonts.add(await font.load());
+  });
+}
+
+export async function scanTablePdf(page) {
+  await loadTableScanFont(page);
+  const png = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
     canvas.width = 1050;
     canvas.height = 1250;
@@ -334,6 +341,7 @@ export async function mixedTablePdf(browserPage, base) {
 }
 
 export async function mixedWordTablePdf(browserPage, ruled = true) {
+  await loadTableScanFont(browserPage);
   const png = await browserPage.evaluate((drawRules) => {
     const canvas = document.createElement('canvas');
     canvas.width = 860;
@@ -352,7 +360,7 @@ export async function mixedWordTablePdf(browserPage, ruled = true) {
       context.stroke();
     }
     context.fillStyle = '#15221c';
-    context.font = '32px Arial';
+    context.font = '32px ScanTableFixture';
     context.fillText('Photographed inspection register', 47, 61);
     [['Code', 'Product', 'Count'], ['A117', 'Valve housing', '23'], ['B204', 'Service seal', '']]
       .forEach((row, index) => row.forEach((value, col) => context.fillText(value, columns[col] + 22, rows[index] + 61)));

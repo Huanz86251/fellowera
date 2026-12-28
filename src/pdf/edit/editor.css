@@ -414,6 +414,11 @@
   .edit-workarea > .edit-stage { grid-area: 2 / 2; }
   .edit-workarea > .edit-inspector { grid-area: 2 / 3; }
 }
+@media (min-width: 721px) and (max-width: 900px) {
+  .edit-tools-bar .edit-primary-tools .button {
+    flex-direction: column; justify-content: center; gap: 2px; padding: 3px 5px; min-height: 44px; text-align: center;
+  }
+}
 @media (max-width: 900px) {
   .pdf-button-grid .button { min-height: 34px; padding-inline: 5px; font-size: 12px; }
 }

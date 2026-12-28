@@ -143,6 +143,7 @@ test('posts a proposal for the second identical phrase, applies a real preview a
   await button(thread(page), 'Post reply').click();
   const reply = thread(page).locator('summary').filter({ hasText: 'Adjusted against the signed invoice.' });
   await expect(reply).toBeVisible();
+  await expect(thread(page).getByRole('textbox', { name: 'Reply text' })).toHaveCount(0);
   await chooseTool(page, 'Forms');
   await page.getByRole('textbox', { name: 'Record code', exact: true }).fill('00036');
   await chooseTool(page, 'Review');

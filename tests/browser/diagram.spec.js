@@ -2599,7 +2599,7 @@ test('preflights tall PDF figure dimensions before export in German', async ({ p
   await expect(submit).toBeDisabled();
   await size.selectOption('custom');
   const width = dialog.getByRole('textbox', { name: 'Breite (mm)', exact: true });
-  await expect(width).toHaveAccessibleDescription(/1–127,39 mm$/u);
+  await expect(width).toHaveAccessibleDescription('Die Druckbreite muss zwischen 1 und 127,39 mm liegen.');
   await width.fill('127,4');
   await expect(submit).toBeDisabled();
   await width.fill('127,39');
@@ -3741,7 +3741,7 @@ test('opens the drawing home picker with the same media formats as the editor', 
 
 test('finds a built-in drawing template by its displayed French title and description', async ({ page }) => {
   await page.goto('./fr.html?tool=diagram&view=projects');
-  await button(page, 'New from template').press('Enter');
+  await button(page, 'Nouveau à partir d’un modèle').press('Enter');
   const library = page.getByRole('dialog', { name: 'Commencer avec un modèle', exact: true });
   const search = library.getByRole('searchbox', { name: 'Rechercher un modèle', exact: true });
   const card = button(library, 'Circuit d’approbation');
@@ -7144,6 +7144,7 @@ test('builds an editable Markdown mind map, updates a topic note and delivers at
   await page.goto('./?lang=en&tool=diagram');
   await expect(canvas(page).getByText('数据复核', { exact: true })).toBeVisible();
   await canvas(page).getByText('数据复核', { exact: true }).dblclick();
+  await button(page, 'Text style').click();
   await editor.getByText('Topic notes', { exact: true }).click();
   await expect(editor.getByLabel('Note text')).toHaveValue(noteAfterReview);
   await button(editor, 'Cancel').click();

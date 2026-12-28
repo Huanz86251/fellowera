@@ -50,8 +50,15 @@ export function PdfArrangedPages({ layout, total, page, zoom, allowCopy, onVisib
   const measuredRows = useRef(new Set());
   const [initialDestination] = useState(() => {
     const { destination } = props;
-    if (!arrangement.flow || !destination) return null;
+    if (!arrangement.flow) return null;
     const anchor = zoomAnchor?.current;
+    if (!destination) {
+      // Next, previous and page-number jumps have no PDF destination. Align
+      // them again once the preceding row has its real height. Search hits,
+      // evidence and zoom restoration already supply their own scroll target.
+      return selection > 0 && !anchor && props.findHit?.number !== page && props.evidenceMark?.page !== page
+        ? { row: selection, destination } : null;
+    }
     if (destination.page === page && destination.reviewRect &&
         (!anchor || anchor.page === page && anchor.zoom === zoom)) {
       return { row: selection, destination, anchor };
@@ -87,7 +94,7 @@ export function PdfArrangedPages({ layout, total, page, zoom, allowCopy, onVisib
       pending.width = width;
       pending.height = area.height;
       pending.measured.clear();
-      pending.place = undefined;
+      pending.place = initialDestination.destination ? undefined : null;
     }
     if (row === null) pending.place = place ?? null;
     else pending.measured.add(row);

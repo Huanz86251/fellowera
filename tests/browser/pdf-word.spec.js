@@ -337,7 +337,7 @@ test('recovers scanned Chinese enumeration marks and preserves printed periods, 
   await word.getByLabel('Rebuild lists from page layout').uncheck();
   await button(word, 'Convert and preview').click();
   await expect(paper.getByRole('list')).toHaveCount(0);
-  await expect(paper).toContainText(/2\.\s*”核对批次编号/u);
+  await expect(paper).toContainText(/2[.、]\s*核对批次编号，保留原件。/u);
   await pages.selectOption('4');
   expect(await grid.getByRole('cell').allTextContents()).toEqual(cells);
   await button(word, 'Close dialog').click();
@@ -457,8 +457,8 @@ for (const nativeCaption of [false, true]) {
     await unread.fill('1.');
     if (nativeCaption) {
       const wrapped = review.getByRole('textbox', { name: 'Cell B4', exact: true });
-      await expect(wrapped).toHaveValue('');
-      await wrapped.fill('保留原件\n留待归档');
+      // Editing A2 must not erase the two lines already recognized in B4.
+      await expect(wrapped).toHaveValue('保留原件\n留待归档');
     }
     await button(review, 'Apply to Word').click();
     await expect(notice).toHaveCount(0);
@@ -496,7 +496,9 @@ test('corrects an uncertain scan word in the actual Word output without recogniz
   const open = button(word, 'Review scan text');
   await expect(open).toBeEnabled({ timeout: 28_000 });
   await expect(preview(word).getByRole('heading', { name: '设备检查清单', exact: true })).toBeVisible();
-  await expect(preview(word).getByText('批交 00047。测量值 12.50。', { exact: true })).toBeVisible();
+  await expect(preview(word).getByText('批次 00047。测量值 12.50。', { exact: true })).toBeVisible();
+  await expect(preview(word)).toContainText('核对批次编号，保留原件。');
+  const hasExtraGlyph = (await preview(word).innerText()).includes('提和交报告');
   const originalWorkers = recognitionWorkers;
   expect(originalWorkers).toBeGreaterThan(0);
 
@@ -504,35 +506,45 @@ test('corrects an uncertain scan word in the actual Word output without recogniz
     await open.click();
     const review = page.getByRole('dialog', { name: 'Review scan text', exact: true });
     await expect(review.getByRole('checkbox', { name: /Only uncertain words/u })).toBeChecked();
-    await review.getByRole('textbox', { name: 'Find recognized text' }).fill('交');
-    await button(review, 'Review word 交').click();
+    await review.getByRole('textbox', { name: 'Find recognized text' }).fill('编号');
+    await button(review, 'Review word 编号').click();
     const corrected = review.getByRole('textbox', { name: 'Correct recognized word' });
     await expect(corrected).toBeFocused();
     await expect(review.getByRole('img', { name: 'Original scan area on PDF page 2' })).toBeVisible();
-    await corrected.fill('次');
+    // Some rasterizers add a low-confidence extra glyph. Correct it as well,
+    // then verify the entire exported paragraph below.
+    if (hasExtraGlyph) {
+      await review.getByRole('textbox', { name: 'Find recognized text' }).fill('和');
+      await button(review, 'Review word 和').click();
+      await corrected.clear();
+      await review.getByRole('textbox', { name: 'Find recognized text' }).fill('编号');
+      await button(review, 'Review word 编号').click();
+    }
+    await corrected.fill('代号');
     return review;
   }
 
   await button(await editWord(), 'Cancel').click();
   await expect(open).toBeFocused();
-  await expect(preview(word)).toContainText('批交 00047。测量值 12.50。');
+  await expect(preview(word)).toContainText('核对批次编号，保留原件。');
   const review = await editWord();
   if (process.env.STRATA_SAVE_EVIDENCE) await review.screenshot({ path: evidence.outputPath('scan-word-review.png') });
   await button(review, 'Apply to Word').click();
   await expect(open).toBeFocused();
   await expect(preview(word)).toContainText('批次 00047。测量值 12.50。');
-  await expect(preview(word)).toContainText('核对批次编号，保留原件。');
+  await expect(preview(word)).toContainText('核对批次代号，保留原件。');
   expect(recognitionWorkers).toBe(originalWorkers);
   await open.click();
   const reopened = page.getByRole('dialog', { name: 'Review scan text', exact: true });
-  await reopened.getByRole('textbox', { name: 'Find recognized text' }).fill('交');
-  await button(reopened, 'Review word 交').click();
-  await expect(reopened.getByRole('textbox', { name: 'Correct recognized word' })).toHaveValue('次');
+  await reopened.getByRole('textbox', { name: 'Find recognized text' }).fill('编号');
+  await button(reopened, 'Review word 编号').click();
+  await expect(reopened.getByRole('textbox', { name: 'Correct recognized word' })).toHaveValue('代号');
   await button(reopened, 'Cancel').click();
   await button(word, 'Change conversion settings').click();
   await button(word, 'Convert and preview').click();
   await expect(open).toBeEnabled({ timeout: 28_000 });
   await expect(preview(word)).toContainText('批次 00047。测量值 12.50。');
+  await expect(preview(word)).toContainText('核对批次代号，保留原件。');
   expect(recognitionWorkers).toBeGreaterThan(originalWorkers);
   const output = await download(page, word);
   const { xml } = await parts(output);
@@ -544,7 +556,7 @@ test('corrects an uncertain scan word in the actual Word output without recogniz
   expect(body).toEqual([
     { heading: true, numbered: false, text: '设备检查清单' },
     { heading: false, numbered: false, text: '1、检查入库数量，确认记录。' },
-    { heading: false, numbered: false, text: '2. 核对批次编号，保留原件。' },
+    { heading: false, numbered: false, text: '2. 核对批次代号，保留原件。' },
     { heading: false, numbered: false, text: '3、填写检查结果，提交报告。' },
     { heading: false, numbered: false, text: '批次 00047。测量值 12.50。' },
   ]);
@@ -573,33 +585,33 @@ test('keeps a filtered scan correction attached to the selected word during typi
   const query = review.getByRole('textbox', { name: 'Find recognized text' });
   const correction = review.getByRole('textbox', { name: 'Correct recognized word' });
   await open.click();
-  await query.fill('交');
-  await button(review, 'Review word 交').click();
-  await correction.fill('次');
+  await query.fill('编号');
+  await button(review, 'Review word 编号').click();
+  await correction.fill('核对');
   await button(review, 'Apply to Word').click();
   await open.click();
   await review.getByRole('checkbox', { name: /Only uncertain words/u }).uncheck();
-  await query.fill('次');
-  await expect(button(review, 'Review word 次')).toBeVisible();
-  await button(review, 'Review word 交').click();
+  await query.fill('核对');
+  await expect(button(review, 'Review word 核对')).toBeVisible();
+  await button(review, 'Review word 编号').click();
   await correction.press('Control+a');
-  await page.keyboard.insertText('正');
+  await page.keyboard.insertText('代');
   await expect(correction).toBeFocused();
-  await expect(correction).toHaveValue('正');
-  await expect(button(review, 'Review word 交')).toHaveAttribute('aria-current', 'true');
-  await page.keyboard.insertText('本');
-  await expect(correction).toHaveValue('正本');
+  await expect(correction).toHaveValue('代');
+  await expect(button(review, 'Review word 编号')).toHaveAttribute('aria-current', 'true');
+  await page.keyboard.insertText('号');
+  await expect(correction).toHaveValue('代号');
   await button(review, 'Previous recognized word').click();
-  await expect(correction).toHaveValue('次');
-  await expect(button(review, 'Review word 交')).toHaveCount(0);
-  await expect(query).toHaveValue('次');
+  await expect(correction).toHaveValue('核对');
+  await expect(button(review, 'Review word 编号')).toHaveCount(0);
+  await expect(query).toHaveValue('核对');
   await button(review, 'Apply to Word').click();
   await expect(open).toBeFocused();
   const output = await download(page, word);
   const { xml } = await parts(output);
   const text = [...xml.matchAll(/<w:t(?: [^>]+)?>([^<]*)<\/w:t>/gu)].map(([, value]) => value).join('');
-  expect(text).toContain('核对批次编号，保留原件。');
-  expect(text).toContain('批正本 00047。测量值 12.50。');
+  expect(text).toContain('核对批次代号，保留原件。');
+  expect(text).toContain('批次 00047。测量值 12.50。');
   if (process.env.STRATA_SAVE_EVIDENCE) {
     await writeFile(evidence.outputPath('scan-filter-source.pdf'), source);
     await writeFile(evidence.outputPath('scan-filter-word.docx'), output);

@@ -115,6 +115,8 @@ test.describe('PDF reading in a short viewport', () => {
 
     await button(page, 'Next PDF page').press('Enter');
     await expect(paper(page, 2).locator('.textLayer')).toContainText('Field brief · physical page 2');
+    await expect(paper(page, 2)).toBeInViewport();
+    await expect(paper(page, 1)).not.toBeInViewport();
     const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Download this PDF').press('Enter')]);
     expect(await readFile(await download.path())).toEqual(source);
 

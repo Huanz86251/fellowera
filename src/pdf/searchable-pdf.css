@@ -1,6 +1,6 @@
 .searchable-settings,.searchable-review { display: grid; gap: 10px; }
 .searchable-review { margin-top: 10px; }
-.searchable-inputs { display: grid; grid-template-columns: 1fr 1.2fr; gap: 9px; }
+.searchable-inputs { display: grid; grid-template-columns: 1fr 1.2fr; align-items: start; gap: 9px; }
 .searchable-pdf-dialog .field :is(input,select) { font-size: 14px; }
 .searchable-settings > button { justify-self: start; }
 .searchable-mixed { align-items: flex-start; line-height: 1.45; }
@@ -30,6 +30,18 @@
   white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto; max-height: 190px; color: #1e3b31;
 }
 .searchable-pdf-dialog.has-word-review { width: min(1130px,calc(100vw - 26px)); max-width: none; }
+.searchable-pdf-dialog .dialog-actions {
+  position: sticky; bottom: 0; z-index: 1; margin-inline: -17px; padding: 7px 17px;
+  border-top: 1px solid #dbe9de; background: #fff;
+}
+.searchable-pdf-dialog .dialog-actions .button {
+  max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; line-height: 1.35;
+}
+@media (min-width: 851px) {
+  /* Keep the page scope and both language labels alongside their selects. */
+  .has-word-review .searchable-inputs { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .has-word-review .searchable-inputs > div { display: contents; }
+}
 .has-word-review .searchable-review-grid { grid-template-columns: minmax(135px,170px) minmax(0,1fr); }
 .has-word-review .searchable-preview { padding: 11px; background: #f8fbf8; }
 .ocr-region-choice { max-width: 240px; margin: 8px 0; }
@@ -81,10 +93,6 @@
 @media (max-width: 580px) {
   .searchable-inputs,.searchable-review-grid { grid-template-columns: 1fr; }
   .searchable-pdf-dialog .field :is(input,select) { font-size: 16px; }
-  .searchable-pdf-dialog .dialog-actions {
-    position: sticky; bottom: 0; z-index: 1; margin-inline: -17px; padding: 7px 17px;
-    border-top: 1px solid #dbe9de; background: #fff;
-  }
   .searchable-page-results { max-height: 166px; overflow: auto; }
   .searchable-preview pre { max-height: 130px; }
   .searchable-progress { grid-template-columns: minmax(0,1fr) auto; gap: 4px; }

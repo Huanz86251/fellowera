@@ -213,6 +213,7 @@ test('finds PDF attachments from localized viewers and downloads the original fi
       const page = await context.newPage();
       await page.goto(toolHref(null, locale));
       const group = page.locator(`section[aria-labelledby="${toolGroupHeadingId('pdf')}"]`);
+      await group.locator('.home-more-pdf > summary').press('Enter');
       await group.getByRole('link', { name: copy.tools['pdf-viewer'][0], exact: true }).press('Enter');
       await expect(page).toHaveURL(new URL(toolHref('pdf-viewer', locale), baseURL).href);
       const label = t('PDF attachments');

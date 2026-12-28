@@ -539,6 +539,8 @@
   .diagram-sheet-list { flex-basis: auto; max-height: 120px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .diagram-template-tools { flex-wrap: wrap; }
   .reader-shell.diagram-active .workspace { padding: 10px 8px 0; }
+  /* Keep save notifications above both rows of touch controls. */
+  .reader-shell.diagram-active .toast { bottom: calc(132px + env(safe-area-inset-bottom, 0px)); }
   .diagram-workspace { gap: 8px; --diagram-height: clamp(355px, 62dvh, 620px); }
   .diagram-titlebar { grid-row: 1; gap: 7px; }
   .diagram-body { grid-row: 2; }

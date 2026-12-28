@@ -139,12 +139,17 @@ export async function wordCjkListScanPdf(page, {
         return canvas.toDataURL('image/png').split(',')[1];
       }
       const quote = index === 2 ? '”' : index === 4 ? '“' : '';
+      // Keep the list's stems distinct after PDF.js resamples the scan at 1.5x.
+      context.font = '40px ChecklistFixture';
       [['1、', '检查入库数量，确认记录。'], [second, quote + '核对批次编号，保留原件。'],
         ['3、', '填写检查结果，提交报告。']].forEach(([mark, text], row) => {
         context.fillText(mark, 113, 263 + row * 74);
         context.fillText(text, 202, 263 + row * 74);
       });
-      if (index === 1) context.fillText('批次 00047。测量值 12.50。', 110, 566);
+      if (index === 1) {
+        context.font = '38px ChecklistFixture';
+        context.fillText('批次 00047。测量值 12.50。', 110, 566);
+      }
       return canvas.toDataURL('image/png').split(',')[1];
     });
   }, { extendedGrid, interruptedDivider, missedGlyph });

@@ -361,14 +361,17 @@ test('returns to the same short last page after resizing the editor during signi
   const name = dialog.getByLabel('Name or initials');
   await name.fill('Sample QA');
 
-  // The available scroll range shrinks below the top of the last sheet.
-  for (const viewport of [{ width: 1024, height: 1160 }, { width: 375, height: 812 }]) {
+  // The tablet can now show a wider sheet. Exercise it as well as both
+  // narrow layouts where the scroll range shrinks below the last sheet.
+  const sheetWidth = () => paper(page).evaluate((node) => node.clientWidth);
+  const desktopWidth = await sheetWidth();
+  for (const viewport of [{ width: 1024, height: 1160 }, { width: 640, height: 1160 }, { width: 375, height: 812 }]) {
     await page.setViewportSize(viewport);
-    await expect.poll(() => paper(page).evaluate((node) => node.clientWidth)).toBeLessThan(600);
+    await expect.poll(sheetWidth).toBeLessThan(viewport.width === 1024 ? desktopWidth : 600);
     await expect(current).toHaveAttribute('alt', 'Preview of page 2');
     await expect.poll(() => stage.evaluate((node) => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeLessThan(1);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect.poll(() => paper(page).evaluate((node) => node.clientWidth)).toBeGreaterThan(750);
+    await expect.poll(sheetWidth).toBe(desktopWidth);
     await expect(current).toHaveAttribute('alt', 'Preview of page 2');
     await expect.poll(offset).toBeCloseTo(initial, 0);
     await expect(name).toHaveValue('Sample QA');

@@ -37,16 +37,19 @@ async function openComparison(page, earlier, revised, { compact = false } = {}) 
 test('compares scanned wording in two languages after pages move and exports searchable findings', async ({ page }, evidence) => {
   await page.goto('./?lang=en');
   const header = ['Service inspection', 'Equipment reading SR 017'];
-  const chinese = ['现场巡检记录', '项目名称 城北泵站设备维护'];
-  const images = await rasterTextPages(page, [
-    [...header, 'Delivery date: 22 November', 'Retain the inspection documents'],
-    [...chinese, '交付状态 等待审核', '更换滤芯前记录读数'],
-    [...chinese, '交付状态 完成验收', '更换滤芯前记录读数'],
-    [...header, 'Delivery date: 3 December', 'Retain the inspection documents'],
-  ]);
+  const chinese = ['现场巡检记录', '项目名称 城北设备维护'];
+  // Use short lines and large print so OCR keeps the date and rotated status legible.
+  const [before, after] = await rasterTextPages(page, [
+    [...header, 'Delivery date: 22 November', 'Keep all records'],
+    [...header, 'Delivery date: 3 December', 'Keep all records'],
+  ], { bodySize: 50 });
+  const [pending, accepted] = await rasterTextPages(page, [
+    [...chinese, '交付状态 等待审核', '保留检查记录'],
+    [...chinese, '交付状态 完成验收', '保留检查记录'],
+  ], { bodySize: 54 });
   const dialog = await openComparison(page,
-    await scanPdf(images.slice(0, 2), { cover: 'Native cover', rotated: 1 }),
-    await scanPdf(images.slice(2), { cover: 'Native cover', rotated: 0 }));
+    await scanPdf([before, pending], { cover: 'Native cover', rotated: 1 }),
+    await scanPdf([accepted, after], { cover: 'Native cover', rotated: 0 }));
   const workers = [];
   const unexpected = [];
   const origin = new URL(page.url()).origin;
