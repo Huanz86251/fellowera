@@ -605,8 +605,11 @@ test('opens the reviewed workbook locally and keeps both versions through round 
   expect(book.value({ row: 2, col: 1 }).text).toBe('Café seal · counted');
   expect(book.value({ row: 4, col: 0 }).text).toBe('00008');
   if (process.env.STRATA_SAVE_EVIDENCE) await writeFile(info.outputPath('linked-edited.xlsx'), buffer);
-  await expect(page.getByText('Unsaved changes')).toHaveCount(0);
+  // The browser can cancel a requested download. Only a confirmed write clears the draft.
+  await expect(page.getByText('Unsaved changes', { exact: true })).toBeVisible();
   await action(page, 'Close workbook').click();
+  await expect(confirm).toContainText('Stock handoff-tables.xlsx');
+  await action(confirm, 'Discard changes').click();
   await expect(cell(panel, 'B3')).toHaveValue('Café seal · review');
   await expect(action(panel, 'Open in spreadsheet')).toBeEnabled();
   await action(panel, 'Close dialog').click();

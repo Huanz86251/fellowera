@@ -4767,7 +4767,7 @@ test('adds an unnumbered child from the correct repeated Chinese PDF heading whi
     await page.screenshot({ path: evidence.outputPath('pdf-peek-zh-320.png') });
     await resume.tap();
     await expect(source(page)).toBeFocused();
-    await expect(page.locator('.latex-editor-footer')).toContainText('行 11，列 1');
+    await expect(page.locator('.latex-editor-footer')).toContainText('第 11 行，第 1 列');
     await expect(stage(page)).toBeHidden();
     await show.tap();
     await expect(stage(page)).toBeFocused();
@@ -5352,7 +5352,10 @@ test('keeps a selected display formula together in every mapped rendering', asyn
   await peek.getByRole('region', { name: 'Scrollable PDF detail' }).press('Escape');
   await expectSourceSelection(page, 'main.tex', formula);
 
+  // Source only hides the project tree. Switch files in the split layout.
+  await chooseWorkbenchLayout(page, 'Side by side');
   await page.getByRole('button', { name: 'formula.tex', exact: true }).click();
+  await chooseWorkbenchLayout(page, 'Source only');
   await selectFormula('formula.tex');
   await expect(choice.getByRole('option')).toHaveCount(3);
   for (const index of ['0', '1', '2']) {
@@ -13120,6 +13123,8 @@ async function openProjectSearchFixture(page, baseURL, files, language = 'en', {
   await page.getByLabel(label, { exact: true }).setInputFiles({
     name: 'project-search.zip', mimeType: 'application/zip', buffer: Buffer.from(await archive.arrayBuffer()),
   });
+  // Common preamble lines can already be present in the sample being replaced.
+  await expect(page.locator('.latex-project-title')).toContainText('project-search');
   await expect(source(page)).toContainText(files[main].split('\n')[2]);
 }
 

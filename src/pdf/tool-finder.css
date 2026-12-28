@@ -35,6 +35,8 @@
   .pdf-find-tool kbd, .tool-finder-summary kbd, .tool-finder-keys { display: none; }
   .pdf-tool-finder .dialog-body { padding: 13px; gap: 8px; }
   .pdf-tool-finder :is(.dialog-heading, .tool-finder-field) .icon-button,
+  .pdf-tool-finder .tool-finder-summary .button,
+  .pdf-tool-finder .tool-finder-search-all,
   .tool-finder-groups button { min-width: 44px; min-height: 44px; }
   .tool-finder-result { gap: 8px; }
 }

@@ -310,14 +310,15 @@ test.describe('touch tool search', () => {
       const buttons = Array.from(panel.querySelectorAll('button'), (control) => {
         const { left, top, right, width, height } = control.getBoundingClientRect();
         const hit = document.elementFromPoint(left + width / 2, top + height / 2);
-        return { inside: left >= bounds.left && right <= bounds.right, touchSize: width >= 44 && height >= 44,
+        return { control: (control.getAttribute('aria-label') || control.innerText) + ' (' + width + ' × ' + height + ')',
+          inside: left >= bounds.left && right <= bounds.right, touchSize: width >= 44 && height >= 44,
           reachable: control.contains(hit) };
       });
       return { overflow: panel.scrollWidth - panel.clientWidth, buttons };
     });
     expect(layout.overflow).toBeLessThanOrEqual(1);
     expect(layout.buttons).toHaveLength(9);
-    for (const target of layout.buttons) expect(target).toEqual({ inside: true, touchSize: true, reachable: true });
+    for (const { control, ...target } of layout.buttons) expect(target, control).toEqual({ inside: true, touchSize: true, reachable: true });
     await button(dialog, '清除工具搜索').tap();
     await expect(input).toHaveValue('');
     await expect(input).toBeFocused();

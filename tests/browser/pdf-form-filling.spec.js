@@ -449,21 +449,27 @@ test('keeps the paper large and field drafts in reach while changing PDF tools',
   await expect(page.locator('.language-picker summary')).toBeInViewport({ ratio: 1 });
   await expect(button(page, 'Open file')).toBeInViewport({ ratio: 1 });
   const workspaces = page.getByRole('navigation', { name: 'Workspaces', exact: true });
-  if (await workspaces.count()) {
-    for (const entrance of [button(workspaces, 'Documents'), button(workspaces, 'Diagram Studio'),
-      workspaces.getByRole('link', { name: 'LaTeX workbench', exact: true })]) {
-      await expect(entrance).toBeInViewport({ ratio: 1 });
-      await entrance.click({ trial: true });
-    }
-    const navigation = await workspaces.boundingBox();
-    const heading = await page.locator('.document-heading').boundingBox();
-    expect(navigation.y + navigation.height).toBeLessThanOrEqual(heading.y);
+  const tools = workspaces.locator('.discovery-compact-nav > summary');
+  await expect(tools).toBeInViewport({ ratio: 1 });
+  await tools.press('Enter');
+  for (const entrance of [workspaces.getByRole('link', { name: 'All tools', exact: true }), button(workspaces, 'Diagram Studio'),
+    workspaces.getByRole('link', { name: 'LaTeX workbench', exact: true })]) {
+    await expect(entrance).toBeInViewport({ ratio: 1 });
+    await entrance.click({ trial: true });
   }
+  await tools.press('Enter');
+  await expect(button(workspaces, 'Diagram Studio')).toBeHidden();
+  const navigation = await workspaces.boundingBox();
+  const heading = await page.locator('.document-heading').boundingBox();
+  expect(navigation.y + navigation.height).toBeLessThanOrEqual(heading.y);
   await button(page, 'Find PDF tools').click();
   await finder.getByRole('combobox', { name: 'Search PDF tools' }).fill('password');
   await expect(finder.getByRole('option', { name: 'PDF password protection' })).toBeVisible();
   await page.keyboard.press('Escape');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  const zoom = page.getByLabel('Page zoom', { exact: true });
+  await expect(zoom).toHaveValue('width');
+  await zoom.selectOption('page');
   const narrow = await paper.boundingBox();
   await page.screenshot({ path: run.outputPath('focus-narrow.png') });
   await toggle.click();
@@ -473,7 +479,7 @@ test('keeps the paper large and field drafts in reach while changing PDF tools',
   await design.click();
   await button(page.getByRole('region', { name: 'Design fillable form' }), 'Try filling').click();
   await expect(applicant).toHaveValue(draft);
-  await expect(page.getByLabel('Page zoom')).toHaveValue('page');
+  await expect(zoom).toHaveValue('page');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 
   const pending = page.waitForEvent('download');

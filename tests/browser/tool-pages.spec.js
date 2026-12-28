@@ -5759,8 +5759,10 @@ test.describe('localized PDF to PNG and JPG', () => {
       await expect(imageSize(645, 1041, 150)).toBeVisible();
       const preview = panel.getByRole('img', { name: tr('Image preview of page {page}', '第 {page} 页图片预览', { page: number.format(3) }), exact: true });
       await enlarge();
-      await preview.scrollIntoViewIfNeeded();
+      // Changing DPI can replace the preview between locating and scrolling it.
+      // Scroll and hit-test the same decoded image on each attempt.
       await expect.poll(() => preview.evaluate((image) => {
+        image.scrollIntoView({ block: 'center', behavior: 'instant' });
         const { left, top, width, height } = image.getBoundingClientRect();
         return image.complete && image.naturalWidth > 0 && document.elementFromPoint(left + width / 2, top + height / 2) === image;
       })).toBe(true);
@@ -5846,6 +5848,7 @@ test('continues the localized PDF search task when opening a file after its exam
     const page = await context.newPage();
     const copy = copies.get('ar');
     await page.goto(toolUrl(null, 'ar'));
+    await page.locator('.home-more-pdf > summary').tap();
     await page.getByRole('link', { name: copy.tools['search-pdf'][0], exact: true }).tap();
     await button(page, copy.messages['Try an example']).tap();
     const search = page.getByRole('textbox', { name: copy.messages['Find PDF text'], exact: true });

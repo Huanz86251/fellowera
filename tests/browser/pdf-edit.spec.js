@@ -2103,7 +2103,11 @@ test('keeps the current physical page when returning from the PDF editor', async
     await expect(chrome(rail, 'Page ' + number)).toHaveAttribute('aria-current', 'page');
   };
   const backTo = async (number) => {
-    await chrome(page, 'Back to reading').press('Enter');
+    // Undo is disabled as soon as the operation begins. Wait for the
+    // document rewrite to finish before sending the next keyboard action.
+    const back = chrome(page, 'Back to reading');
+    await expect(back).toBeEnabled();
+    await back.press('Enter');
     await expect(reader).toHaveAttribute('data-page-count', `${number} / 3`);
   };
 
