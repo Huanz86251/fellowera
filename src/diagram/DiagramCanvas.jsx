@@ -313,10 +313,12 @@ export function DiagramCanvas({ objects, layers, dimensionScale, visibleObjects,
 
   useCapturedGestureTouch(svg, () => {
     const current = drag.current;
-    // Releasing a text placement opens the editor before the same touch can synthesize a click.
-    return current?.tool === 'text' || current?.handle === 'resize' || current?.pathPoint || current?.pathInsertion ||
+    // Keep a completed stroke out of native fling recognition. Chromium can
+    // otherwise consume the next toolbar tap even after pointerup was delivered.
+    return brushes.has(current?.tool) || lines.has(current?.tool) ||
+      current?.tool === 'text' || current?.handle === 'resize' || current?.pathPoint || current?.pathInsertion ||
       current?.tool === 'place-block' || creatingPath && current;
-  }, tool === 'select' || tool === 'text' || editingPath || creatingPath);
+  }, brushes.has(tool) || lines.has(tool) || tool === 'select' || tool === 'text' || editingPath || creatingPath);
 
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 

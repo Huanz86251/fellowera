@@ -2706,6 +2706,7 @@ test('leaves room to draw by touch on the first screen of a short phone', async 
       if (language === 'ar') {
         await exportDrawing.tap();
         const dialog = page.getByRole('dialog', { name: 'تصدير الرسم', exact: true });
+        await expect(dialog, 'The first tap on Export after a pen stroke should open the dialog').toBeVisible();
         const downloadFigure = button(dialog, 'تنزيل الرسم');
         for (const format of ['PNG', 'PDF', 'SVG']) {
           const choice = button(dialog, format);
