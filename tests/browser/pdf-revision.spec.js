@@ -184,7 +184,9 @@ test('matches moved pages and skips an insertion while navigating distinct wordi
   page.on('request', (request) => {
     if (/^https?:/.test(request.url()) && (new URL(request.url()).origin !== origin || request.method() !== 'GET')) unexpected.push(request.url());
   });
-  const workers = page.workers().length;
+  // A short-lived reader worker can finish during comparison. Check identities
+  // so its exit neither masks a leak nor fails an otherwise clean close.
+  const readerWorkers = new Set(page.workers());
   await (await readerPdfTool(page, 'Compare PDF versions')).click();
   const dialog = comparison(page);
   await compare(dialog, await revisionFixture(true));
@@ -223,7 +225,7 @@ test('matches moved pages and skips an insertion while navigating distinct wordi
   await expect(divider).toHaveValue('0');
   await dialog.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect.poll(() => page.workers().length).toBe(workers);
+  await expect.poll(() => page.workers().filter(worker => !readerWorkers.has(worker)).map(worker => worker.url())).toEqual([]);
   expect(unexpected).toEqual([]);
 });
 

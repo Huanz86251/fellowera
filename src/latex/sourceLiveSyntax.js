@@ -1,7 +1,7 @@
 import { StateEffect, StateField } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin } from '@codemirror/view';
 import { createWorkerClient } from '../data/client.js';
-import { maxLiveSourceSyntaxIssues, maxLiveSourceSyntaxUnits } from './liveSourceSyntax.js';
+import { maxLiveSourceSyntaxIssues, maxLiveSourceSyntaxUnits, scanLiveSourceSyntax } from './liveSourceSyntax.js';
 
 const checkDelay = 350;
 const limited = () => ({ status: 'limited', issues: [] });
@@ -75,8 +75,14 @@ export function createSourceLiveSyntaxScheduler({ readDocument, createClient, pu
     pending = job;
     let result;
     try {
-      worker ??= createClient();
-      result = await worker.call('scan', doc.toString());
+      // A newly opened file may finish its debounce after connectivity drops.
+      // Without a worker or a service worker cache, use the same bounded scanner locally.
+      if (!worker && globalThis.navigator?.onLine === false && !navigator.serviceWorker?.controller) {
+        result = scanLiveSourceSyntax(doc.toString());
+      } else {
+        worker ??= createClient();
+        result = await worker.call('scan', doc.toString());
+      }
     } catch {
       if (pending !== job) return;
       closeWorker();

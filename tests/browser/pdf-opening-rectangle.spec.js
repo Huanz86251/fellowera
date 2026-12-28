@@ -32,8 +32,7 @@ for (const spec of openingRectangleCases) test(`centers a FitR opening view for 
   await expect(page.locator('.pdf-location-count')).toHaveText(`Page ${spec.page} of 4`);
   const stage = page.locator('.pdf-stage');
   await expect(stage.locator(`[data-pdf-paper="${spec.page}"] canvas`)).toBeVisible({ timeout: 15_000 });
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  const geometry = await stage.evaluate((frame, { number, origin, size }) => {
+  const measure = () => stage.evaluate((frame, { number, origin, size }) => {
     const paper = frame.querySelector(`[data-pdf-paper="${number}"]`).getBoundingClientRect();
     const bounds = frame.getBoundingClientRect();
     const viewport = [frame.clientWidth, frame.clientHeight];
@@ -43,9 +42,17 @@ for (const spec of openingRectangleCases) test(`centers a FitR opening view for 
     const center = [left + extent[0] / 2, top + extent[1] / 2];
     return { viewport, center, extent, scroll: [frame.scrollLeft, frame.scrollTop] };
   }, { number: spec.page, ...projection });
+  // The toolbar can resize the stage while the old canvas is still visible.
+  // Require the same centered geometry on two successive measurements.
+  let geometry;
+  await expect(async () => {
+    const previous = geometry;
+    geometry = await measure();
+    expect(geometry.viewport[spec.spare] - geometry.extent[spec.spare]).toBeGreaterThan(120);
+    expect(Math.abs(geometry.center[0] - geometry.viewport[0] / 2)).toBeLessThan(2);
+    expect(Math.abs(geometry.center[1] - geometry.viewport[1] / 2)).toBeLessThan(2);
+    expect(geometry).toEqual(previous);
+  }).toPass({ timeout: 5000 });
   await writeFile(proof.outputPath(`page-${spec.page}-geometry.json`), JSON.stringify(geometry, null, 2) + '\n');
-  expect(geometry.viewport[spec.spare] - geometry.extent[spec.spare]).toBeGreaterThan(120);
-  expect(Math.abs(geometry.center[0] - geometry.viewport[0] / 2)).toBeLessThan(2);
-  expect(Math.abs(geometry.center[1] - geometry.viewport[1] / 2)).toBeLessThan(2);
   expect(requests).toEqual([]);
 });

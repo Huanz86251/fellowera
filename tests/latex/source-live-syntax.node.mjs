@@ -135,3 +135,42 @@ test('reports oversized files without copying source and worker failures without
   assert.equal(f.reports.at(-1).status, 'limited');
   assert.deepEqual(f.reports.at(-1).issues, []);
 });
+
+test('checks a newly opened source locally if connectivity drops during debounce, then resumes using the worker', async t => {
+  const network = { onLine: true };
+  t.mock.getter(globalThis, 'navigator', () => network);
+  const f = fixture(t, project('Line one\nalpha {'));
+  f.checker.schedule();
+  f.tick(349);
+  network.onLine = false;
+  f.tick(1);
+  assert.equal(f.clients.length, 0);
+  const report = f.reports.at(-1);
+  assert.equal(report.status, 'complete');
+  assert.deepEqual(report.issues, [{ kind: 'unclosed-brace', from: 15, to: 16, line: 2, column: 7 }]);
+
+  network.onLine = true;
+  f.options.document = project('Line one\nalpha {}');
+  f.checker.schedule();
+  assert.equal(report.isCurrent(), false);
+  f.tick(350);
+  const worker = f.clients[0];
+  worker.requests[0].resolve(empty);
+  await Promise.resolve();
+  assert.deepEqual(f.reports.at(-1).issues, []);
+
+  network.onLine = false;
+  f.options.document = project('More text');
+  f.checker.schedule();
+  f.tick(350);
+  assert.equal(worker.requests[1].payload, 'More text');
+  assert.equal(f.clients.length, 1);
+});
+
+test('keeps the worker path when the offline editor has a service worker controller', t => {
+  t.mock.getter(globalThis, 'navigator', () => ({ onLine: false, serviceWorker: { controller: {} } }));
+  const f = fixture(t, project('Offline'));
+  f.checker.schedule();
+  f.tick(350);
+  assert.equal(f.clients[0].requests[0].payload, 'Offline');
+});
