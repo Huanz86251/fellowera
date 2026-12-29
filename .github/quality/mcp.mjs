@@ -1,8 +1,9 @@
 // Exercise the application transport on loopback. No accounts, tokens or project store.
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
+import { env } from 'node:process';
 import { json } from 'node:stream/consumers';
 import { promisify } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -10,6 +11,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
 import { serveLatexMcpConnection } from '../../scripts/latex-account-mcp.mjs';
+import { manuscriptPage } from '../../scripts/latex-account-mcp-file-context.mjs';
 
 const protocol = '2025-11-25';
 const features = [
@@ -48,11 +50,53 @@ async function connect(url) {
 async function conformance(url, scenario) {
   const { stdout } = await promisify(execFile)('.github/quality/node_modules/.bin/conformance', [
     'server', '--url', url.href, '--spec-version', protocol, '--scenario', scenario,
-  ], { timeout: 45000, env: { ...process.env, NO_COLOR: '1' } });
+  ], { timeout: 45000, env: { ...env, NO_COLOR: '1' } });
   // A skipped scenario can exit successfully with zero checks.
   const counts = /Passed: (\d+)\/(\d+), (\d+) failed/.exec(stdout);
   assert(counts && Number(counts[1]) > 0 && counts[1] === counts[2] && counts[3] === '0', stdout);
   console.log('MCP ' + scenario + ' passed ' + counts[1] + ' checks.');
+}
+
+async function verifyPages(client) {
+  const examples = ['', 'x\r\n\r\ny\nb\rc\r', '\r\n🚀⏱ language Ελληνικά 日本語\r\nآزمون\r\n',
+    'a🧪b\rC\n\r\nD', '0123456789\r\n99 999\r\n', 'e\u0301x\u2028Y\u2029z\r\n\n'];
+  const cases = examples.flatMap(source => [2, 3, 4, 5, 7, 16, 48, 16384].map(limit => ({ source, limit })));
+  cases.push({ source: 'X\r\n'.repeat(804), limit: 16384 }, { source: 'A'.repeat(16383) + '🚀\r\nB', limit: 16384 });
+  const identity = { projectId: 'sample', path: 'main.tex' };
+  let reads = 0;
+  for (const sample of cases) {
+    handlers.readFile = ({ path, projectId, offset, maxUnits }) => {
+      reads++;
+      return { path, projectId, revision: 12, ...manuscriptPage(sample.source, { offset }, { units: maxUnits, lines: 400 }) };
+    };
+    sample.pages = [];
+    let args = { ...identity, maxUnits: sample.limit };
+    for (;;) {
+      assert(sample.pages.length < 200, 'Continuation did not finish');
+      const result = await client.callTool({ name: 'read', arguments: args });
+      assert(!result.isError);
+      const { nextOffset, offset, fromLine, toLine, projectId, path, revision } = result.structuredContent;
+      assert.deepEqual({ projectId, path, revision }, { ...identity, revision: 12 });
+      const response = result.content[0].text;
+      const marker = '\n\n[More saved source. Continue with read: ';
+      const at = nextOffset === null ? response.length : response.lastIndexOf(marker);
+      assert(at >= 0);
+      sample.pages.push({ text: response.slice(0, at), offset, fromLine, toLine, nextOffset });
+      if (nextOffset === null) break;
+      // Replay the actual printed arguments, including the saved revision.
+      assert(nextOffset > offset && response.endsWith(']'));
+      args = JSON.parse(response.slice(at + marker.length, -1));
+      assert.deepEqual(args, { ...identity, maxUnits: sample.limit, offset: nextOffset, expectedRevision: 12 });
+    }
+  }
+  const before = reads;
+  const invalid = await client.callTool({ name: 'read', arguments: { ...identity, maxUnits: 1 } });
+  assert.equal(invalid.isError, true);
+  assert.equal(reads, before);
+  const output = execFileSync('python3', ['-I', '.github/quality/mcp-pages.py'], {
+    input: JSON.stringify(cases), timeout: 10000, encoding: 'utf8',
+  });
+  console.log(output.trim());
 }
 
 app.listen(0, '127.0.0.1');
@@ -84,8 +128,9 @@ try {
 
   const limited = await connect(new URL('/templates', url));
   assert.deepEqual((await limited.listTools()).tools.map(tool => tool.name), ['list_templates']);
+  await verifyPages(client);
   assert.deepEqual(calls, ['listProjects']);
-  console.log('Validated ' + validators.size + ' input schemas, one restricted catalogue and one synthetic read.');
+  console.log('Validated ' + validators.size + ' input schemas, a restricted catalogue and a project listing.');
 } finally {
   await Promise.allSettled(clients.map(client => client.close()));
   app.close();
