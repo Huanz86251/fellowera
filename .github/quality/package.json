@@ -21,6 +21,7 @@
     "eslint-plugin-regexp": "3.3.3",
     "eslint-plugin-sonarjs": "4.2.3",
     "eslint-plugin-unicorn": "81.0.2",
+    "fake-indexeddb": "6.2.9",
     "html-validate": "11.30.0",
     "lighthouse": "13.9.1",
     "lockfile-lint": "5.1.2",
