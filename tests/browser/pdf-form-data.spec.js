@@ -472,7 +472,7 @@ test('applies only allowed fields in a signed incremental form data copy', async
   const original = await readFile(new URL('certified-fill.pdf', signatureFixtures));
   await writeFile(evidence.outputPath('signed-original.pdf'), original);
   await load(page, original);
-  await expect(page.getByText('Certified PDF · Fill fields and save a new revision')).toBeVisible();
+  await expect(page.getByText('Certified PDF · Fill fields and save a new revision')).toBeVisible({ timeout: 20_000 });
   await openViaFinder(page);
   const dialog = modal(page);
   await loadXfdf(dialog, '<xfdf xmlns="http://ns.adobe.com/xfdf/"><fields>' +

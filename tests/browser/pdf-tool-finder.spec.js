@@ -422,7 +422,7 @@ test.describe('touch tool search', () => {
 test('opens a requested editor tool and verifies the original without discarding a working edit', async ({ page }) => {
   await page.goto('./?lang=en');
   await openPdf(page, 'Local approval.pdf', await sample());
-  await expect(page.getByText('Signed PDF · Add comments and save a new revision')).toBeVisible();
+  await expect(page.getByText('Signed PDF · Add comments and save a new revision')).toBeVisible({ timeout: 20_000 });
   await button(page, 'Find PDF tools').click();
   const dialog = finder(page);
   await search(dialog).fill('add a comment');

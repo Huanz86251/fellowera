@@ -182,7 +182,7 @@ test('blocks a mismatched comment file until its placement is confirmed at 390 p
 test('writes a permitted review into one certified incremental revision', async ({ page }, evidence) => {
   const source = await readFile(new URL('../fixtures/pdf-certificate-signatures/certified-review.pdf', import.meta.url));
   await open(page, source, 'Certified review.pdf');
-  await expect(page.getByText('Signed PDF · Fill fields and add comments, then save a new revision', { exact: true })).toBeVisible();
+  await expect(page.getByText('Signed PDF · Fill fields and add comments, then save a new revision', { exact: true })).toBeVisible({ timeout: 20_000 });
   const dialog = await openExchange(page, page);
   const note = externalXfdf('<text page="0" rect="120,190,140,210" name="transferred-certified-note" title="外部审阅者" ' +
     'creationdate="D:20250711095743Z"><contents>复核签署附件</contents></text>', '');

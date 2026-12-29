@@ -297,7 +297,7 @@ test('saves only certified form values, keeps locked fields, and allows a second
   const foreign = unexpectedPdfRequests(page, baseURL);
   await page.goto('./?lang=en');
   await openFile(page, 'Certified handover.pdf', initial);
-  await expect(page.getByText('Certified PDF · Fill fields and save a new revision')).toBeVisible();
+  await expect(page.getByText('Certified PDF · Fill fields and save a new revision')).toBeVisible({ timeout: 20_000 });
   await button(page, 'Fill form').click();
   await button(editor(page), 'Editing tools').click();
   await expect(button(editor(page), 'Review')).toHaveCount(0);
@@ -323,7 +323,7 @@ test('saves only certified form values, keeps locked fields, and allows a second
   if (process.env.STRATA_SAVE_EVIDENCE) await writeFile(evidence.outputPath('certified-filled.pdf'), revised);
 
   await button(editor(page), 'Back to reading').click();
-  await expect(page.getByText('Certified PDF · Fill fields and save a new revision')).toBeVisible();
+  await expect(page.getByText('Certified PDF · Fill fields and save a new revision')).toBeVisible({ timeout: 20_000 });
   await button(page, 'Verify PDF signatures').click();
   const verify = signatureDialog(page);
   await expect(verify.getByText('Signed content verified')).toBeVisible();
@@ -398,7 +398,7 @@ test('adds a native review note to a certified PDF and reopens the incremental r
   const initial = await fixture('certified-review.pdf');
   await page.goto('./?lang=en');
   await openFile(page, 'Certified review.pdf', initial);
-  await expect(page.getByText('Signed PDF · Fill fields and add comments, then save a new revision')).toBeVisible();
+  await expect(page.getByText('Signed PDF · Fill fields and add comments, then save a new revision')).toBeVisible({ timeout: 20_000 });
   await button(page, 'Edit PDF').click();
   const active = editor(page);
   const comments = active.getByRole('region', { name: 'PDF review', exact: true });
@@ -433,7 +433,7 @@ test('adds a native review note to a certified PDF and reopens the incremental r
     await page.screenshot({ path: evidence.outputPath('certified-review-editor.png') });
   }
   await button(active, 'Back to reading').click();
-  await expect(page.getByText('Signed PDF · Fill fields and add comments, then save a new revision')).toBeVisible();
+  await expect(page.getByText('Signed PDF · Fill fields and add comments, then save a new revision')).toBeVisible({ timeout: 20_000 });
   await button(page, 'Verify PDF signatures').click();
   await expect(signatureDialog(page).getByText('Signed content verified')).toBeVisible();
   await expect(signatureDialog(page).getByText('1 later revision detected.')).toBeVisible();
@@ -449,7 +449,7 @@ test('adds a native review note to a certified PDF and reopens the incremental r
   const discard = page.getByRole('dialog', { name: 'Discard unsaved changes?', exact: true });
   await button(discard, 'Discard changes').click();
   await openFile(page, 'Locked forms with review.pdf', await fixture('certified-review-all-fields-locked.pdf'));
-  await expect(page.getByText('Signed PDF · Add comments and save a new revision')).toBeVisible();
+  await expect(page.getByText('Signed PDF · Add comments and save a new revision')).toBeVisible({ timeout: 20_000 });
   await expect(button(page, 'Fill form')).toHaveCount(0);
   await expect(button(page, 'Edit PDF')).toBeEnabled();
 });

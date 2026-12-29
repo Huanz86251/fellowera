@@ -8,6 +8,7 @@
     "@stryker-mutator/core": "10.3.0",
     "ajv": "8.21.0",
     "ajv-formats": "3.0.1",
+    "bpmn-moddle": "10.4.0",
     "chrome-launcher": "1.2.3",
     "dependency-cruiser": "18.9.1",
     "eslint": "10.17.0",
