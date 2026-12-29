@@ -25,7 +25,14 @@ node --test tests/json-intake.test.mjs tests/latex-new-project-file.test.mjs
 node --test tests/latex/mcp-personal.node.mjs tests/latex/mcp-suggest.node.mjs
 ```
 
-Run `node --test tests/latex/saved-pdf-excerpt.node.mjs` after changing the trusted PDF reader, compiler profile or their imports. The tests stage only the files selected by the launcher. They check source approval and, on Linux x64, verify pinned PDF dependencies, render a synthetic pdfTeX page and reject a missing page. These tests cover application packaging. Full process isolation still needs the pinned compiler runtime and the Linux sandbox.
+Run `node --test tests/latex/saved-pdf-excerpt.node.mjs` after changing the trusted PDF reader, compiler profile or their imports. The tests stage only the files selected by the launcher. They check source approval and, on Linux x64, verify pinned PDF dependencies, render a synthetic pdfTeX page and reject a missing page. These tests cover application packaging. GitHub also repeats the MCP test with Bubblewrap and the pinned server compiler. The account preview suite uses this setup to check access withdrawal and the separation of two OAuth connections. On Linux x64 with Bubblewrap, Poppler and the LaTeX assets installed, reproduce the server check with
+
+```sh
+bash .github/format-checks/native-pdf.sh node --test \
+  --test-name-pattern='serves a separately approved trusted PDF page' tests/latex/mcp-project-write.node.mjs
+```
+
+The output must include the rendered page size and PNG digest. The test uses a synthetic project and the fixture's existing resource limits. Keep the network namespace and the production control group requirements intact.
 
 The end-to-end protocol fixture spins up a local account service and test client with temporary data. Run it when changing permissions or saved project behavior.
 
