@@ -2,6 +2,7 @@
 
 import csv
 import io
+from itertools import product
 import json
 from pathlib import Path
 from select import select
@@ -13,6 +14,7 @@ from hypothesis import example, given, settings, strategies as st
 from hypothesis.configuration import set_hypothesis_home_dir
 from jsonpointer import JsonPointer, resolve_pointer
 from jsonschema import Draft202012Validator
+from pybtex.database import BibliographyData, Entry, Person, parse_string
 from ruamel.yaml import YAML
 
 
@@ -101,6 +103,40 @@ def check_schema(bridge, key, value, limit):
         assert call(bridge, kind="schema", schema=schema, data=data) == reference.is_valid(data)
 
 
+def author_labels(source):
+    def label(person):
+        words = person.first_names + person.middle_names + person.prelast_names + person.last_names + person.lineage_names
+        return " ".join(words).removeprefix("{").removesuffix("}")
+
+    entries = parse_string(source, "bibtex").entries
+    return [", ".join(label(person) for person in entry.persons["author"]) for entry in entries.values()]
+
+
+def check_bibliography(bridge):
+    names = ["van der Meer, Anna and de la Cruz, Jr., Luis", "{Bird and Tree Group}",
+             "de la Vallée Martin, Ana Luisa", "Reed, III, Lee", "Carter, Iris"]
+    native = "\n".join(f"@book{{ref{i}, title={{Survey}}, author={{{name}}}}}" for i, name in enumerate(names))
+    # Exercise a different writer's quoted field style as well as braced literals.
+    variants = product(["Ana", "Anna Louise", "Émile"], ["", "de la", "van der", "von"], ["", "Jr.", "III"])
+    for index, (first_name, particle, suffix) in enumerate(variants):
+        author = Person(first=first_name, prelast=particle, last="Meer", lineage=suffix)
+        entry = Entry("book", fields={"title": "Rain"}, persons={"author": [author]})
+        native += "\n" + BibliographyData({f"study{index}": entry}).to_string("bibtex").strip()
+    csl = json.dumps([{"type": "book", "id": "group", "title": "Rain", "author": [
+        {"given": "Luis", "non-dropping-particle": "de la", "family": "Cruz", "suffix": "Jr."},
+        {"given": "Anna", "dropping-particle": "van der", "family": "Meer"},
+        {"literal": "Bird and Tree Group"},
+    ]}])
+    for ext, source in [("bib", native), ("json", csl)]:
+        result = call(bridge, kind="bibliography", source=source, format=ext)
+        if ext == "bib":
+            assert result["bib"] == native
+        expected = author_labels(result["bib"])
+        assert result["preview"] == expected, (ext, result["preview"], expected)
+        assert result["reopened"] == expected, (ext, result["reopened"], expected)
+    print("Checked BibTeX and CSL author previews and reopened libraries against Pybtex.")
+
+
 def check_locales(bridge):
     locales = call(bridge, kind="locales")
     assert len({item["tag"] for item in locales}) == len(locales) >= 30
@@ -130,6 +166,7 @@ def main():
                 call(bridge, kind="yaml", source='{"x":', format="json", issue="json-syntax")
                 call(bridge, kind="pointer", pointer="/~9", data={}, parts=[], issue="path-pointer")
                 print("Rejected duplicate YAML keys, incomplete JSON and an invalid JSON Pointer escape.")
+                check_bibliography(bridge)
                 check_locales(bridge)
                 for check in [check_yaml, check_csv, check_pointer, check_schema]:
                     check(bridge)

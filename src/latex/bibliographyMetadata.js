@@ -5,6 +5,14 @@ import { bibliographyPlainText, bibliographyTextParts } from './bibliographyText
 
 const display = (value) => typeof value === 'string' ? bibliographyPlainText(bibliographyTextParts(value.slice(0, 1200))).trim().slice(0, 450) : '';
 
+function authorLabel(person) {
+  if (person?.literal) return display(person.literal);
+  const name = [person?.given, person?.['dropping-particle'], person?.['non-dropping-particle'], person?.family]
+    .map(display).filter(Boolean).join(' ');
+  const suffix = display(person?.suffix);
+  return name && suffix ? name + (person['comma-suffix'] ? ', ' : ' ') + suffix : name;
+}
+
 export function citationDetails(entry) {
   const authors = Array.isArray(entry.author) ? entry.author : [];
   const titleParts = typeof entry.title === 'string' ? bibliographyTextParts(entry.title.trim().slice(0, 1000)) : [];
@@ -12,7 +20,7 @@ export function citationDetails(entry) {
   return {
     title: bibliographyPlainText(titleParts).trim().slice(0, 450),
     titleParts: titleParts.some((part) => typeof part === 'object') ? titleParts : undefined,
-    author: authors.map((author) => display(author?.literal || [author?.given, author?.family].filter(Boolean).join(' '))).join(', ').slice(0, 450),
+    author: authors.map(authorLabel).filter(Boolean).join(', ').slice(0, 450),
     year: String(issued?.[0] || ''),
     date: issued?.length > 1 ? issued.map((part, index) => String(part).padStart(index ? 2 : 4, '0')).join('-') : '',
     journal: display(entry['container-title']),

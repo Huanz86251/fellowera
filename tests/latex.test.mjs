@@ -1130,6 +1130,31 @@ test('excludes masked examples and nonliteral citation arguments from completion
     [['known', 2, 'known', false], ['next', 3, 'next', false], ['*', 4, '*', true], ['actual', 5, 'actual', false]]);
 });
 
+test('keeps particles and suffixes visible and searchable across bibliography previews and imports', () => {
+  const bib = '@book{survey, author={van der Meer, Anna and de la Cruz, Jr., Luis}, title={Rain}, year={2025}}';
+  const encode = source => new TextEncoder().encode(source);
+  const [record] = parseBibliographyInput('library.bib', encode(bib)).entries;
+  assert.equal(record.details.author, 'Anna van der Meer, Luis de la Cruz Jr.');
+  assert.equal(record.prefix + record.key + record.suffix, bib);
+
+  const files = { 'main.tex': 'Draft', 'library.bib': bib };
+  const library = createBibliographyReader().forFiles(files);
+  const { details } = readBibliography(files);
+  for (const query of ['van der Meer', 'de la Cruz Jr.']) {
+    const results = citationMatches(library.keys, details, new Set(['library.bib']), query, []);
+    assert.deepEqual(results.map(({ name }) => name), ['survey']);
+  }
+  const source = JSON.stringify([{ id: 'test', type: 'book', title: 'Rain', author: [
+    { given: 'Ana', 'dropping-particle': 'de', family: 'Vries' },
+    { given: 'Lee', 'non-dropping-particle': 'van', family: 'Meer', suffix: 'III', 'comma-suffix': true },
+    { literal: 'Bird and Tree Group' },
+  ] }]);
+  const [csl] = parseBibliographyInput('export.json', encode(source)).entries;
+  assert.equal(csl.details.author, 'Ana de Vries, Lee van Meer, III, Bird and Tree Group');
+  const [ris] = parseBibliographyInput('export.ris', encode('TY  - JOUR\nTI  - Rain\nAU  - de la Cruz, Luis, Jr.\nER  -\n')).entries;
+  assert.equal(ris.details.author, 'Luis de la Cruz Jr.');
+});
+
 test('indexes local publication metadata once per library and suppresses duplicate and shadowed completion keys', () => {
   const files = {
     'main.tex': 'Draft',
