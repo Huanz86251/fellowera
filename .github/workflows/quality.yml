@@ -39,7 +39,7 @@ jobs:
         run: |
           .github/quality/node_modules/.bin/eslint -c .github/quality/eslint.config.mjs --max-warnings=0 \
             src scripts tests tools '*.config.js' harness '.github/quality/*.{cjs,mjs,json}' \
-            '.github/format-checks/*.mjs' '.github/photo-checks/*.mjs' '.github/lesson-checks/*.mjs' '.github/data-checks/*.mjs' '.github/sheet-checks/*.mjs' \
+            '.github/format-checks/*.mjs' '.github/photo-checks/*.mjs' '.github/scan-checks/*.mjs' '.github/lesson-checks/*.mjs' '.github/data-checks/*.mjs' '.github/sheet-checks/*.mjs' \
             '.github/drawing-checks/*.mjs' '.github/docx-checks/*.mjs' '.github/graphml-checks/*.mjs' '.github/pdf-nav-checks/*.mjs' \
             '.github/dxf-checks/*.mjs' '.github/pptx-checks/*.mjs' package*.json .oxlintrc.json .github/workerd/package*.json
       - name: Check hook placement and compare dependency warnings with the first parent
@@ -157,6 +157,9 @@ jobs:
         run: node node_modules/@playwright/test/cli.js install firefox webkit
       - name: Check keyboard use, accessibility, XML, text and SVG imports across engines
         run: node node_modules/@playwright/test/cli.js test -c tests/discovery/engines.config.mjs
+      - name: Compare saved SVG geometry with Firefox
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        run: node .github/drawing-checks/viewports.mjs firefox
       - name: Install readers for photo PDF comparisons
         id: readers
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
@@ -208,6 +211,11 @@ jobs:
         env:
           STRATA_BROWSER: /usr/bin/google-chrome
         run: /usr/bin/python3 -I .github/photo-checks/check.py
+      - name: Compare saved SVG geometry with Chrome
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          STRATA_BROWSER: /usr/bin/google-chrome
+        run: node .github/drawing-checks/viewports.mjs
       - name: Install Office readers and Inkscape for weekly and manual runs
         if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.install.outcome == 'success' }}
         run: sudo apt-get install -y --no-install-recommends libreoffice-calc libreoffice-writer libreoffice-impress fonts-liberation inkscape
@@ -238,6 +246,13 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         with:
           python-version: '3.12'
+      - name: Read compressed scan labels and barcodes with Tesseract and ZXing
+        if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.python.outcome == 'success' }}
+        env:
+          STRATA_BROWSER: /usr/bin/google-chrome
+        run: |
+          sudo apt-get install -y --no-install-recommends tesseract-ocr fontconfig fonts-dejavu-core fonts-noto-core fonts-noto-cjk
+          bash .github/format-checks/roundtrip.sh scan
       - name: Compare native and fallback grapheme boundaries with Unicode 17
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
