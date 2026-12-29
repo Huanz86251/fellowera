@@ -5706,6 +5706,65 @@ test('prints distinct log axis ticks when positive samples are very close', () =
   assert.equal(yLabels.length, new Set(yLabels).size);
 });
 
+test('aligns the log scale with printed values even when rounded labels look distinct', () => {
+  const rows = [1_000_000, 1_000_001].map((value, row) => ({ row, values: [], numbers: [row, value] }));
+  const plot = planWorksheetPlot({ rows }, [0, 1], { x: 0, y: 1 }, { scales: { y: 'log' } });
+  const [first, last] = plot.unitPoints;
+  const ticks = plot.items.filter(({ label }) => Number(label) >= first.y);
+  assert.ok(ticks.length >= 3);
+  const step = Math.abs(ticks[1].y - ticks[0].y);
+  for (const { label, y, height } of ticks) {
+    const fraction = Math.log1p((Number(label) - first.y) / first.y) / Math.log1p((last.y - first.y) / first.y);
+    const expected = first.plotY + fraction * (last.plotY - first.plotY);
+    assert.ok(Math.abs(y + height / 2 - expected) <= .001 * step, label);
+  }
+});
+
+for (const scale of ['linear', 'log']) {
+  test(`keeps adjacent microsecond timestamps separated on ${scale} worksheet axes and in SVG`, async () => {
+    const times = [1_700_000_000_000_000, 1_700_000_000_000_001, 1_700_000_000_000_002];
+    const csv = ['Clock A (us),Clock B (us)', ...times.map((value) => value + ',' + value)].join('\n');
+    const workbook = await openSheetPreview(new File([csv], 'clock-sync.csv', { type: 'text/csv' }));
+    const data = await workbook.projectRows(0, { first: 1, last: 3, columns: [0, 1], limit: 4, includeNumbers: true });
+    const plot = planWorksheetPlot(data, [0, 1], { x: 0, y: 1 }, { scales: { x: scale, y: scale } });
+    assert.deepEqual(plot.unitPoints.map(({ x }) => x), times);
+    const [a, b, c] = plot.unitPoints;
+    assert.ok(a.plotX < b.plotX && b.plotX < c.plotX && a.plotY > b.plotY && b.plotY > c.plotY);
+    assert.ok(Math.abs((a.plotX + c.plotX) / 2 - b.plotX) < .001);
+    assert.ok(Math.abs((a.plotY + c.plotY) / 2 - b.plotY) < .001);
+    const svg = svgFigure(figureScene(plot.items, measure), { title: 'Clock comparison' });
+    for (const { x, plotX, plotY } of plot.unitPoints) {
+      const ticks = plot.items.filter(({ label }) => label === String(x));
+      assert.equal(ticks.length, 2);
+      assert.ok(ticks.some((item) => Math.abs(item.x + item.width / 2 - plotX) < .001));
+      assert.ok(ticks.some((item) => Math.abs(item.y + item.height / 2 - plotY) < .001));
+      assert.equal(svg.split('>' + x + '</text>').length - 1, 2);
+    }
+  });
+}
+
+test('uses only representable, unique ticks between adjacent measurements', () => {
+  for (const scale of ['linear', 'log']) {
+    for (const values of [[1, 1 + Number.EPSILON], [Number.MIN_VALUE, 2 * Number.MIN_VALUE], [Number.MIN_VALUE]]) {
+      const rows = values.map((y, row) => ({ row, values: [], numbers: [row, y] }));
+      const plot = planWorksheetPlot({ rows }, [0, 1], { x: 0, y: 1 }, { scales: { y: scale } });
+      const ticks = plot.items.filter(({ kind, y, fontSize }) => kind === 'text' && fontSize === 17 && y < 313);
+      assert.deepEqual(ticks.map(({ label }) => Number(label)), values);
+    }
+  }
+});
+
+test('preserves equal error bounds below zero and leaves the zero baseline in column plots', () => {
+  const y = -1_700_000_000_000_001;
+  const rows = [{ row: 1, values: [], numbers: [1, y, y - 1, y + 1] }];
+  const mapping = { x: 0, y: 1, lower: 2, upper: 3 };
+  const [point] = planWorksheetPlot({ rows }, [0, 1, 2, 3], mapping).unitPoints;
+  assert.ok(point.plotLower > point.plotY && point.plotUpper < point.plotY);
+  assert.ok(Math.abs((point.plotLower + point.plotUpper) / 2 - point.plotY) < .001);
+  const [column] = planWorksheetPlot({ rows }, [0, 1, 2, 3], mapping, { mode: 'column' }).unitPoints;
+  assert.ok(column.plotY > column.plotBaseline);
+});
+
 
 test('stacked worksheet panels share physical X coordinates, distinct Y ranges and a single labeled X axis', async () => {
   const book = await openSheetPreview(new File([panelMeasurementsCsv], 'panels.csv'));

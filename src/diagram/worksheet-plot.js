@@ -36,17 +36,54 @@ export function suggestPlotColumns(headers, left) {
 }
 
 function axisLabels(values) {
+  // Distinct labels can still imply a noticeably different position. Bound
+  // rounding by the closer adjacent tick, including on logarithmic scales.
+  const tolerance = values.map((value, index) => .001 * Math.min(...[values[index - 1], values[index + 1]]
+    .filter(Number.isFinite).map((neighbor) => Math.abs(neighbor - value))));
   let labels;
   for (const digits of [6, 8, 10, 12, 14, 16, 17]) {
     labels = values.map((value) => typeof value === 'string' ? value : String(Number(value.toPrecision(digits))));
-    if (new Set(labels).size === labels.length) break;
+    if (labels.every((label, index) => typeof values[index] === 'string' ||
+      Number.isFinite(Number(label)) && Math.abs(Number(label) - values[index]) <= tolerance[index])) break;
   }
   return labels;
+}
+
+function closeRangeScale(min, max, logarithmic = false) {
+  const span = max - min;
+  const magnitude = Math.max(Math.abs(min), Math.abs(max));
+  if (!span) {
+    if (!min || magnitude * Number.EPSILON > Number.MIN_VALUE) return null;
+    return { at: () => .5, ticks: [{ fraction: .5, label: String(min) }] };
+  }
+  if (span > magnitude * Math.sqrt(Number.EPSILON) && span * Number.EPSILON > Number.MIN_VALUE) return null;
+
+  // Subtract the origin before scaling. At large offsets even distinct
+  // integers can have identical log10 values or unequal normalized steps.
+  const offset = logarithmic ? (value) => Math.log1p((value - min) / min) : (value) => value - min;
+  const extent = offset(max);
+  const at = (value) => (.06 + offset(value) / extent) / 1.12;
+  // Reduce the number of divisions when intermediate values round onto
+  // each other or would leave visibly uneven gaps.
+  let values;
+  for (let steps = 4; steps > 0; steps--) {
+    values = [min];
+    for (let i = 1; i < steps; i++) {
+      const delta = extent * (i / steps);
+      values.push(min + (logarithmic ? min * Math.expm1(delta) : delta));
+    }
+    values.push(max);
+    if (values.every((value, i) => Math.abs(offset(value) / extent * steps - i) < .01)) break;
+  }
+  const ticks = axisLabels(values).map((label) => ({ fraction: at(Number(label)), label }));
+  return { at, ticks };
 }
 
 function axisScale(values) {
   const min = Math.min(...values);
   const max = Math.max(...values);
+  const close = closeRangeScale(min, max);
+  if (close) return close;
   const unit = Math.max(Math.abs(min), Math.abs(max)) || 1;
   let low = min / unit;
   let high = max / unit;
@@ -76,6 +113,8 @@ function axisScale(values) {
 }
 
 function logarithmicScale(values) {
+  const close = closeRangeScale(Math.min(...values), Math.max(...values), true);
+  if (close) return close;
   const logs = values.map(Math.log10);
   let low = Math.min(...logs);
   let high = Math.max(...logs);
