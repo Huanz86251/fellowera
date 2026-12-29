@@ -170,8 +170,37 @@ ${freeTextRecord.replace('\n\t\tintent,', '\n\t\t...(appearanceBinding && { appe
         // The engine may find several code units in one printed character.
         // Store each original range only once before computing continuation cursors.
         const append = 'out.push(toOriginalRange(haystack, at, needle.length));';
-        if (source.split(append).length !== 2) throw new Error('Recheck the EmbedPDF literal hit compatibility patch.');
-        return source.replace(append, [
+        const boundaries = [
+          'if (!query.ignoreWhitespace) return !wordBefore(haystack.folded, at) && !wordAt(haystack.folded, at + needleLength);',
+          'const { start, count } = toOriginalRange(haystack, at, needleLength);',
+          'return !wordBefore(haystack.original, start) && !wordAt(haystack.original, start + count);',
+        ].join('\n\t');
+        if (source.split(append).length !== 2 || source.split(boundaries).length !== 2) {
+          throw new Error('Recheck the EmbedPDF literal hit compatibility patch.');
+        }
+        // A combining mark is not a word separator. Dropping whitespace
+        // must not create whole words within one folded glyph (ﬁ, ß).
+        return source.replace(boundaries, [
+          'let text = haystack.folded, left = at, right = at + needleLength;',
+          'if (query.matchDiacritics && right < text.length && MARK.test(String.fromCodePoint(text.codePointAt(right)))) return false;',
+          'if (query.ignoreWhitespace) {',
+          '  const { map } = haystack;',
+          '  if (map[at - 1] === map[at] || map[right - 1] === map[right]) return false;',
+          '  const { start, count } = toOriginalRange(haystack, at, needleLength);',
+          '  text = haystack.original;',
+          '  left = start;',
+          '  right = start + count;',
+          '  while (right < text.length && MARK.test(String.fromCodePoint(text.codePointAt(right)))) {',
+          '    right += text.codePointAt(right) > 0xffff ? 2 : 1;',
+          '  }',
+          '}',
+          'while (left > 0) {',
+          '  const previous = left - (left >= 2 && text.codePointAt(left - 2) > 0xffff ? 2 : 1);',
+          '  if (!MARK.test(String.fromCodePoint(text.codePointAt(previous)))) break;',
+          '  left = previous;',
+          '}',
+          'return !wordBefore(text, left) && !wordAt(text, right);',
+        ].join('\n')).replace(append, [
           'const hit = toOriginalRange(haystack, at, needle.length);',
           'const last = out[out.length - 1];',
           'if (!last || last.start !== hit.start || last.count !== hit.count) out.push(hit);',

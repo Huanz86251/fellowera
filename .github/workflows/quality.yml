@@ -425,6 +425,13 @@ jobs:
           echo "e2d134d2c52919bace503ebb6a551c1855fe1a1faec18478c78fff254a1793ec  $data" | sha256sum -c -
           node .github/data-checks/graphemes.mjs "$data"
           node .github/data-checks/graphemes.mjs "$data" --fallback
+      - name: Check whole-word PDF search and LaTeX counts against Unicode word boundaries
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          data="$RUNNER_TEMP/WordBreakTest.txt"
+          curl -fsSL --retry 2 --max-time 40 --max-filesize 500000 https://www.unicode.org/Public/17.0.0/ucd/auxiliary/WordBreakTest.txt -o "$data"
+          echo "1de23a75f37904abc7d206239ee8d34f8fdf0fb4ab32a7174dfbabbde25419b2  $data" | sha256sum -c -
+          node .github/data-checks/words.mjs "$data"
       - name: Compare PDF revision excerpts with Perl grapheme boundaries
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |

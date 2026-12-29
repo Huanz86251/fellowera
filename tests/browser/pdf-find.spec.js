@@ -158,6 +158,32 @@ test('keeps a PDF search cleared when page recognition finishes', async ({ page 
   await expect(page.locator('.reading-paper mark')).toHaveCount(0);
 });
 
+test('keeps whole-word PDF results stable beside accents and expanded letters when spaces are ignored', async ({ page }) => {
+  await page.goto('./?lang=en');
+  const pdf = await PDFDocument.create();
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  pdf.addPage([460, 680]).drawText('école cole Maß mas', { x: 52, y: 600, size: 20, font });
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'Words.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()),
+  });
+  await expect(page.locator('.pdf-sheet canvas').first()).toBeVisible();
+  await button(page, 'Find').click();
+  await button(page, 'Whole words').click();
+  for (const term of ['cole', 'mas', 'mass']) {
+    await input(page).fill(term);
+    await input(page).press('Enter');
+    await expect(desktopPosition(page)).toHaveText('1 match');
+    await button(page, 'Ignore spaces').click();
+    await expect(desktopPosition(page)).toHaveText('1 match');
+    await expect(page.getByRole('button', { name: /^Page 1 1 match/ }).locator('mark')).toHaveText(term === 'mass' ? 'Maß' : term);
+    await button(page, 'Next match').click();
+    await expect(desktopPosition(page)).toHaveText('Match 1 of 1');
+    await visibleHit(page);
+    await expect(hits(page)).toHaveCount(1);
+    await button(page, 'Ignore spaces').click();
+  }
+});
+
 test('selects an overprinted accent without shifting the following PDF search match', async ({ page }) => {
   await page.goto('./?lang=en');
   const pdf = await PDFDocument.create();

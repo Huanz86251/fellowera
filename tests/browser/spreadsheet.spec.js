@@ -193,6 +193,30 @@ test('keeps input method arrows from resizing worksheet columns', { tag: '@input
   await expect(divider).toHaveAttribute('aria-valuenow', String(width + 8));
 });
 
+test('moves between visible Excel matches without stopping on hidden cells or covered values', async ({ page }) => {
+  const { utils, write } = await import('xlsx');
+  const book = utils.book_new();
+  const sheet = utils.aoa_to_sheet([
+    ['Station', 'Notes', 'Internal'], ['Site A', 'Site covered', 'Site hidden'],
+    ['Site hidden row'], ['Site B'], ['Site C'],
+  ]);
+  sheet['!cols'] = [{}, {}, { hidden: true }];
+  sheet['!rows'] = [{}, {}, { hidden: true }];
+  sheet['!merges'] = [utils.decode_range('A2:B2')];
+  utils.book_append_sheet(book, sheet, 'Stations');
+  const buffer = write(book, { type: 'buffer', bookType: 'xlsx', cellStyles: true });
+  await page.goto('./excel-viewer-en.html');
+  await page.getByLabel('Choose Excel file', { exact: true }).setInputFiles({ name: 'Survey.xlsx', mimeType: mime, buffer });
+  await expect(cell(page, 'A2')).toHaveText('Site A');
+  const search = page.getByRole('searchbox', { name: 'Find in this sheet', exact: true });
+  await search.fill('Site');
+  for (const [index, address] of ['A2', 'A4', 'A5', 'A2'].entries()) {
+    await search.press('Enter');
+    await expect(page.locator('.sheet-results').getByRole('status')).toHaveText(`${index % 3 + 1} / 3`);
+    await expect(cell(page, address)).toHaveAttribute('aria-selected', 'true');
+  }
+});
+
 for (const language of ['en', 'ja']) test(`keeps keyboard search and results on the current ${language} worksheet query`, async ({ page }) => {
   const messages = language === 'ja' ? JSON.parse(await readFile(new URL('../../src/app/locales/ja.json', import.meta.url), 'utf8')).messages : {};
   const label = (key) => messages[key] ?? key;

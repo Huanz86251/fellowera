@@ -199,6 +199,18 @@ test('keeps the next keyboard target when leaving save details before the next f
   expect(traffic).toEqual({ blocked: [], writes: [] });
 });
 
+test('counts decomposed accents and multilingual words in the manuscript footer', async ({ page, context, baseURL }) => {
+  const traffic = await localTraffic(context, baseURL);
+  const files = {
+    'main.tex': ['\\documentclass{article}', '\\begin{document}', 'Field study: nai\u0308ve e\u0301le\u0300ve',
+      '\\input{chapters/part}', '\\end{document}'].join('\n'),
+    [part]: 'हिन्दी عَرَبِيّ שָׁלוֹם カレー。' + '한글'.normalize('NFD'),
+  };
+  await open(page, baseURL, files, 'status-words');
+  await readCount(page, 7, 5);
+  expect(traffic).toEqual({ blocked: [], writes: [] });
+});
+
 test('opens the six ordered source controls and publishes body counts only after a full quiet second', async ({ page, context, baseURL }, info) => {
   const traffic = await localTraffic(context, baseURL);
   await observeCountWorker(page);

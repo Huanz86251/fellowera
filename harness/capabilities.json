@@ -191,6 +191,7 @@
         "tests/pdf-compression-profile.test.mjs",
         "tests/pdf-copy-tools.test.mjs",
         "tests/pdf-multilingual-search.test.mjs",
+        "tests/pdf-whole-word.test.mjs",
         "tests/pdf-ocr-download.test.mjs",
         "tests/pdf-runtime-progress.test.mjs",
         "tests/pdf-task-client.test.mjs",
@@ -2975,6 +2976,7 @@
       ],
       "tests": [
         "tests/pdf-multilingual-search.test.mjs",
+        "tests/pdf-whole-word.test.mjs",
         "tests/pdf-compact-font.test.mjs",
         "tests/pdf-script-fonts.test.mjs",
         "tests/browser/pdf-direct-edit.spec.js",
@@ -5721,6 +5723,7 @@
         "src/spreadsheet/worksheet-column-projection.js",
         "src/spreadsheet/diagnostics.js",
         "src/spreadsheet/delimited-preview.js",
+        "src/spreadsheet/worksheet-grid-layout.js",
         "src/spreadsheet/worksheet-grid-stats.js",
         "src/spreadsheet/book.worker.js",
         "src/spreadsheet/conversion-types.js",
@@ -5850,7 +5853,6 @@
       "files": [
         "src/spreadsheet/SheetGrid.jsx",
         "src/spreadsheet/worksheet-clipboard.js",
-        "src/spreadsheet/worksheet-grid-layout.js",
         "src/spreadsheet/spreadsheet.css"
       ],
       "entrypoints": [

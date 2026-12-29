@@ -1322,6 +1322,36 @@ test('round-trips stored empty inline strings without promoting blank worksheet 
   assert.equal(book.get(1, 1).raw, '');
 });
 
+test('keeps worksheet search hits navigable across hidden rows, hidden columns and merges', async () => {
+  const { utils, write } = await import('xlsx');
+  const sheet = utils.aoa_to_sheet([
+    ['Find anchor', 'Find covered', 'Find hidden', 'Type'],
+    ['Find hidden', null, null, 'A'],
+    ['Find visible', null, null, 'B'],
+    ...Array.from({ length: 500 }, () => [null, null, 'Find hidden']),
+    ['Find last'],
+  ]);
+  sheet['!cols'] = [{}, {}, { hidden: true }];
+  sheet['!rows'] = [{}, { hidden: true }];
+  sheet['!merges'] = [utils.decode_range('A1:B1')];
+  const native = utils.book_new();
+  utils.book_append_sheet(native, sheet, 'Notes');
+  const { book } = await Workbook.open(named(write(native, { type: 'buffer', bookType: 'xlsx', cellStyles: true })));
+  const search = () => book.find({ query: 'Find' });
+  const { matches, total } = search();
+  assert.equal(total, 3);
+  assert.deepEqual(matches.map(hit => hit.text), ['Find anchor', 'Find visible', 'Find last']);
+  assert.deepEqual(matches.map(hit => book.locate(hit).position), [0, 1, 502]);
+  assert.equal(book.locate({ row: 0, col: 2 }).position, -1);
+  assert.equal(book.locate({ row: 1, col: 0 }).position, -1);
+  assert.equal(book.get(0, 1).raw, 'Find covered');
+  assert.equal(book.get(0, 2).raw, 'Find hidden');
+  // The search UI can reset a temporary filter to reveal matches.
+  book.query({ filter: { col: 3, kind: 'empty' } });
+  assert.equal(book.locate(matches[1]).position, -1);
+  assert.deepEqual(search().matches, matches);
+});
+
 test('finds displayed formula results alongside formula text and stored values', async () => {
   const raw = '0.2857142857142857';
   const displayed = '0.285714285714286';

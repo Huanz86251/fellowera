@@ -319,6 +319,19 @@ export function readingLineContent(runs) {
 const compactGap = String.raw`(?:[^\S\r\n]+|[^\S\r\n]*\r?\n[^\S\r\n]*)`;
 const findWhitespace = new RegExp('(' + recognizedCjkSpacing(compactGap) + ')|\\s+', 'gu');
 
+const markAt = (text, at) => at < text.length && /\p{M}/u.test(String.fromCodePoint(text.codePointAt(at)));
+
+// A combining mark does not separate a word from the letter before it.
+// Only cross marks, so an actual space or a symbol still ends the word.
+function continuesWord(text, at) {
+  while (at > 0) {
+    const previous = at - (at >= 2 && text.codePointAt(at - 2) > 0xffff ? 2 : 1);
+    if (!markAt(text, previous)) break;
+    at = previous;
+  }
+  return wordBefore(text, at);
+}
+
 // The final visible letter can have separately encoded combining marks.
 // Include them in the source range even when searching without accents.
 function foldedRange(mapped, at, length) {
@@ -366,8 +379,12 @@ function findSpacedText(text, term, { matchCase, wholeWord, ignoreAccents, searc
       const { start, end } = range(at);
       while (boundary < searchBreaks.length && searchBreaks[boundary] <= start) boundary++;
       if (searchBreaks[boundary] < end || !compact && /[\r\n]/.test(text.slice(start, end))) continue;
-      if (/\p{M}/u.test(mapped.folded[at + needle.length] ?? '')) continue;
-      if (!wholeWord || !(wordBefore(text, start) || wordAt(text, end))) return at;
+      const after = at + needle.length;
+      if (markAt(mapped.folded, after)) continue;
+      // Several folded letters can belong to the same printed glyph (ﬁ, ß).
+      if (wholeWord && (mapped.map[at - 1] === mapped.map[at] || mapped.map[after - 1] === mapped.map[after] ||
+          continuesWord(text, start) || wordAt(text, end))) continue;
+      return at;
     }
     return -1;
   }
@@ -409,8 +426,8 @@ function findText(text, term, options = {}, adjustments) {
   function next(from) {
     if (!needle) return -1;
     for (let match = folded.indexOf(needle, from); match >= 0; match = folded.indexOf(needle, match + 1)) {
-      if (mapped && /\p{M}/u.test(folded[match + needle.length] ?? '')) continue;
-      if (wholeWord && (wordBefore(folded, match) || wordAt(folded, match + needle.length))) continue;
+      if (mapped && markAt(folded, match + needle.length)) continue;
+      if (wholeWord && (continuesWord(folded, match) || wordAt(folded, match + needle.length))) continue;
       if (column < boundaries.length) {
         const { start, end } = range(match);
         while (boundaries[column] <= start) column++;

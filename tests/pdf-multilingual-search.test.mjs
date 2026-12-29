@@ -251,13 +251,29 @@ test('the bundled editor and its worker agree on original PDF glyph ranges and s
   }
   const fold = await bundled('calibrate', 'foldText, SEARCH_FOLD_VERSION');
   const { foldText, SEARCH_FOLD_VERSION } = await import(fold);
-  const { matchLiteral } = await import(await bundled('regex', 'matchLiteral', { './calibrate': fold }));
+  const { matchLiteral, foldOptionsFor } = await import(await bundled('regex', 'matchLiteral, foldOptionsFor', { './calibrate': fold }));
   const match = (input, text) => matchLiteral(foldText(input), { text });
   assert.deepEqual(match('STRAẞE', 'strasse'), [{ start: 0, count: 6 }]);
   assert.deepEqual(match('Straße', 'STRAẞE'), [{ start: 0, count: 6 }]);
   assert.deepEqual(match('ßss', 's'), [{ start: 0, count: 1 }, { start: 1, count: 1 }, { start: 2, count: 1 }]);
   assert.deepEqual(match('oﬃce', 'f'), [{ start: 1, count: 1 }]);
   assert.deepEqual(matchLiteral(foldText('ẞ', { keepCase: true }), { text: 'ß', matchCase: true }), []);
+  for (const [source, partial, full] of [
+    ['école', 'cole', 'école'], ['e\u0301cole', 'cole', 'école'], ['e\u0301\u0327cole', 'cole', 'e\u0301\u0327cole'],
+    ['विज्ञान', 'ज्ञान', 'विज्ञान'], ['a\u{1D165}b', 'b', 'a\u{1D165}b'], ['a\u0301b', 'a', 'a\u0301b'],
+    ['ﬁsh', 'ish', 'fish'], ['oﬃ', 'of', 'offi'], ['Maß', 'mas', 'mass'], ['ß', 's', 'ss'],
+  ]) {
+    for (const ignoreWhitespace of [false, true]) for (const matchDiacritics of [false, true]) {
+      const find = (input, text) => {
+        const query = { text, wholeWord: true, ignoreWhitespace, matchDiacritics };
+        return matchLiteral(foldText(input, foldOptionsFor(query)), query);
+      };
+      assert.deepEqual(find(source, full), [{ start: 0, count: source.length }]);
+      assert.deepEqual(find('☀️' + partial, partial), [{ start: 2, count: partial.length }]);
+      assert.deepEqual(find(source, partial), [], source);
+      assert.deepEqual(find(source + ' ' + partial, partial), [{ start: source.length + 1, count: partial.length }]);
+    }
+  }
   assert.notEqual(SEARCH_FOLD_VERSION, 2, 'old folded indexes must be rebuilt');
 });
 

@@ -38,6 +38,26 @@ test('the counts-only path matches Check manuscript for reachable body text, CJK
   assert.ok(checked.issues.length > 0);
 });
 
+test('counts accented words across scripts without changing source text or inflating CJK totals', () => {
+  for (const [text, words, characters] of [
+    ["A researcher's long-term plan", 4, 0],
+    ['naïve élève l’été co‑author', 4, 0],
+    ['हिन्दी عَرَبِيّ שָׁלוֹם می‌نویسم', 4, 0],
+    ['カレー。が 한글 〆', 0, 7],
+    ['́ ̈ study 2026 $x + y$ Ⅲ', 3, 0],
+  ]) {
+    for (const form of ['NFC', 'NFD']) {
+      const body = text.normalize(form);
+      const paper = { main, files: { [main]: body } };
+      const expected = { words, characters, formulas: text.includes('$') ? 1 : 0 };
+      assert.deepEqual(countManuscript(paper).count, expected, body);
+      const [checked] = checkManuscript(paper).files;
+      assert.deepEqual(checked, { path: main, ...expected });
+      assert.equal(paper.files[main], body);
+    }
+  }
+});
+
 test('preserves the existing incomplete-document and includeonly estimate', () => {
   const incomplete = { main: 'main.tex', files: { 'main.tex': 'A work in progress.\\cite{notprose}' } };
   assert.deepEqual(countManuscript(incomplete).count, { words: 4, characters: 0, formulas: 0 });

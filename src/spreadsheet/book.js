@@ -17,6 +17,7 @@ import { worksheetIssue } from './diagnostics.js';
 import { csvExcelCell, inferredCsvColumns } from './conversion-types.js';
 import { gridText, gridWidthUnits } from './grid-display.js';
 import { worksheetColumnProjection } from './worksheet-column-projection.js';
+import { gridMergeIndex } from './worksheet-grid-layout.js';
 import { worksheetStats } from './worksheet-grid-stats.js';
 
 const maxExport = 160 * 1024 * 1024;
@@ -604,7 +605,8 @@ export class Workbook {
       dataRevision: this.cursor, file: this.file } : projected;
   }
 
-  locate({ row }) {
+  locate({ row, col }) {
+    if (Number.isInteger(col) && isHidden(this.current.grid?.hiddenColumns ?? [], col)) return { position: -1 };
     return { position: this.indexRows ? this.indexRows.indexOf(row) : row };
   }
 
@@ -620,20 +622,32 @@ export class Workbook {
       if (!editedRows.has(row)) editedRows.set(row, new Set());
       editedRows.get(row).add(col);
     }
+    // A temporary filter can be cleared to reveal a hit. Authored hidden
+    // tracks and covered merge slots can never be selected by Find.
+    const { hiddenRows, hiddenColumns, merges } = this.current.grid ?? {};
+    const findMerges = merges?.length ? gridMergeIndex(merges) : null;
     const sorted = [...candidates].sort((a, b) => a - b);
     const matches = [];
     let total = 0;
     progress?.({ phase: 'worksheet-find', read: 0, total: sorted.length });
     for (const [index, row] of sorted.entries()) {
+      if ((index + 1) % 1024 === 0) progress?.({ phase: 'worksheet-find', read: index + 1, total: sorted.length });
+      if (hiddenRows?.length && isHidden(hiddenRows, row)) continue;
+      let rowMerges;
       const columns = new Set(editedRows.get(row));
       for (const col of Object.keys(this.current.rows.get(row) ?? [])) columns.add(Number(col));
       for (const col of [...columns].sort((a, b) => a - b)) {
+        if (hiddenColumns?.length && isHidden(hiddenColumns, col)) continue;
         const cell = this.get(row, col);
         const value = cellText(cell);
         const displayed = displayedCellText(cell, this.source);
         const visibleMatch = worksheetMatchText(displayed).includes(needle);
         if (visibleMatch || (displayed !== value && worksheetMatchText(value).includes(needle)) ||
             (cell?.formula && worksheetMatchText(cell.formula).includes(needle))) {
+          if (findMerges) {
+            rowMerges ??= [...findMerges([{ row }])];
+            if (lockedRegion(rowMerges, row, col)) continue;
+          }
           if (matches.length < 500) {
             const text = visibleMatch ? displayed : value;
             matches.push({ row, col, text: text.length > 140 ? text.slice(0, graphemeClipper()(text, 140, 'left')) : text });
@@ -641,7 +655,6 @@ export class Workbook {
           total++;
         }
       }
-      if ((index + 1) % 1024 === 0) progress?.({ phase: 'worksheet-find', read: index + 1, total: sorted.length });
     }
     return { total, matches };
   }
