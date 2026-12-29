@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 
+import yaml
 from ruamel.yaml import YAML
 
 
@@ -19,6 +20,35 @@ def convert(inputs):
         stdout=subprocess.PIPE, encoding="utf-8", check=True, timeout=45,
     ).stdout
     return map(json.loads, output.rstrip("\n").split("\n"))
+
+
+def check_legacy():
+    # Compare both the native scanner and the pure Python reader on the
+    # JSON-compatible part of YAML 1.1. Never load arbitrary user input here.
+    samples = {
+        "identifiers": "city: 札幌\ncode: 08\nstart: 08:30\ntransfer: 01:23:45\n",
+        "paths": "作業: .\npath: ./assets\nalias: &path .\ncopy: *path\n",
+        "seats": "seat: E10\ngate: e12\nmore: [e-1, .E+2, E+7, '+.', 'E20']\n",
+        "keys": "08: نص\n'8': 窓\nE10: 水\n",
+        "numbers": "counts: [0, 0123, 0xFA, 0b101, 1_500, 1:03, 00:01.5, 3.5e-2, 9007199254740993123]\n",
+        "flags": "active: yes\nmore: [off, null, '001', '1:20', true, 'yes', 'नमस्ते']\n",
+        "comments": "city: 京都 # platform\nactive: yes\n",
+    }
+    sources = {
+        (name, ending): ("%YAML 1.1\n---\n" + body).replace("\n", ending)
+        for name, body in samples.items()
+        for ending in ["\n", "\r", "\r\n", "\u0085", "\u2028", "\u2029"]
+    }
+    sources["last emoji", "\n"] = "a" * 1023 + "🦉: last\n"
+    sources["all supplementary", "\n"] = "🦉" * 1024 + ": full\n"
+    replies = convert(("yaml", source) for source in sources.values())
+    for (label, source), result in zip(sources.items(), replies, strict=True):
+        expected = yaml.load(source, Loader=yaml.CSafeLoader)
+        reference = json.dumps(expected, sort_keys=True)
+        assert reference == json.dumps(yaml.safe_load(source), sort_keys=True), label
+        assert "value" in result, (label, result)
+        assert json.dumps(json.loads(result["value"]), sort_keys=True) == reference, (label, result)
+    print(f"libyaml and PyYAML verified {len(sources)} legacy YAML and Unicode key cases.")
 
 
 def check_breaks(examples):
@@ -65,5 +95,6 @@ if __name__ == "__main__":
     fixtures = json.loads(subprocess.check_output(
         [sys.executable, "-I", Path(__file__).with_name("yaml_examples.py"), sys.argv[1]], timeout=20,
     ))
+    check_legacy()
     check_exports(fixtures)
     check_breaks(fixtures)

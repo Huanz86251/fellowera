@@ -40,6 +40,31 @@ test('reads a local YAML file, copies and downloads exact JSON, and reverses wit
   expect(unexpected).toEqual([]);
 });
 
+test('downloads legacy YAML identifiers without folding clock labels or dropping a field after a comment', async ({ page, baseURL }) => {
+  const monitor = await guardLocalConversions(page, baseURL, /private-platform|station-copy/iu);
+  await page.goto('/yaml-json-en.html#yaml-to-json');
+  const form = page.locator('.yaml-converter');
+  await expect(form).toBeVisible();
+  const unexpected = await monitor();
+  const source = '%YAML 1.1\n---\nname: private-platform\nfolder: .\nseat: E10\ntime: 08:30 # local\u0085active: yes\n';
+  await form.locator('input[type=file]').setInputFiles({
+    name: 'station-copy.yml', mimeType: 'application/yaml', buffer: Buffer.from(source),
+  });
+  await expect(input(form)).toHaveValue(/private-platform/u);
+  await button(form, 'Convert to JSON').click();
+  await expect(form.locator('.yaml-notes li')).toHaveText('YAML 1.1 rules applied.');
+  const expected = { name: 'private-platform', folder: '.', seat: 'E10', time: '08:30', active: true };
+  expect(JSON.parse(await output(form).inputValue())).toEqual(expected);
+  const download = page.waitForEvent('download');
+  await button(form, 'Download JSON').click();
+  expect(JSON.parse(await readFile(await (await download).path(), 'utf8'))).toEqual(expected);
+  await input(form).fill('time: 08:30\nactive: yes\n');
+  await button(form, 'Convert to JSON').click();
+  await expect(output(form)).toHaveValue(/"active": "yes"/u);
+  await expect(form.locator('.yaml-notes li')).toHaveCount(0);
+  expect(unexpected).toEqual([]);
+});
+
 test('stops a pending YAML conversion without resubmitting and retries only on request', async ({ page, context }) => {
   await page.goto('/yaml-json-en.html');
   const form = page.locator('.yaml-converter');

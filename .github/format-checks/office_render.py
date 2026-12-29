@@ -37,6 +37,10 @@ def main(folder):
             for index, markers in enumerate(expected):
                 for marker in markers:
                     assert marker in pages[index], f"{name} page {index + 1}: missing {marker!r}"
+            if name == "report.docx":
+                # Writer joins raw Unicode separators even if the DOCX XML retains them.
+                batches = [line.strip() for line in pages[2].split("\n") if "Batch" in line]
+                assert batches == ["Batch41", "Batch42", "Batch43", "Batch44"], batches
             print(f"LibreOffice rendered {name} and verified all page markers ({len(pages)}).")
 
 

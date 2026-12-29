@@ -13,7 +13,7 @@ import { RecognitionWords } from './RecognitionReview.jsx';
 import { checkedOcrCorrection, ocrLowConfidence } from './ocr-review.js';
 import { exportPdfWord } from './pdf-word-client.js';
 import { pdfWordScanTextKey, preparePdfWord, replacePdfWordPage, reviewPdfWordScanPage, savePdfWordScanTextEdits, wordPageLimit } from './pdf-word-source.js';
-import { wordTableHeaderRows, wordTableRows, wordTableWidths } from './pdf-word-table-model.js';
+import { wordDisplayText, wordTableHeaderRows, wordTableRows, wordTableWidths } from './pdf-word-table-model.js';
 import { tablePagePreview } from './table-source.js';
 import { usePdfExtractionSource } from './usePdfExtractionSource.js';
 import './pdf-word.css';
@@ -29,7 +29,8 @@ function EditablePreview({ record, pages, keepPageBreaks, choose }) {
   const { t, formatNumber } = useLanguage();
   const label = t('PDF 第 {page} 页的图片', 'Image from PDF page {page}', { page: formatNumber(record.number) });
   const linkText = (link) => link.href ?? t('跳到 PDF 第 {page} 页', 'Go to PDF page {page}', { page: formatNumber(link.page) });
-  function linked(text, link, key) {
+  function linked(value, link, key) {
+    const text = wordDisplayText(value);
     if (link?.href) return <a key={key} href={link.href} rel="noopener noreferrer" target="_blank">{text}</a>;
     if (link?.page && pages.some(({ number, blocks }) => number === link.page && (keepPageBreaks || blocks.length))) {
       return <button type="button" key={key} className="word-inline-link" onClick={() => choose(link.page)}>{text}</button>;

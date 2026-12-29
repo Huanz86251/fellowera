@@ -20,6 +20,7 @@ def verify(report, merged):
         "Inspection & repair", "Readings", "Details results unselected plain",
         "مكتب PDF ۱۲٫۵", "Keep {source-list-1-0} and {{default-bullet-numbering-0}}",
         "Check the totals.", "Text recognized from PDF page 4", " Café <δ>\nApproved 🧪 ",
+        "Batch41\nBatch42\nBatch43\nBatch44",
     ]
     fonts = report.styles.element.xpath("./w:docDefaults/w:rPrDefault/w:rPr/w:rFonts")[0]
     assert fonts.get(qn("w:ascii")) == "Arial"

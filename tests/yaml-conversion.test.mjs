@@ -201,3 +201,90 @@ test('file diagnostics address the original text even with a leading byte order 
     }
   }
 });
+
+const legacyHeader = '%YAML 1.1\n---\n';
+
+test('YAML 1.1 distinguishes paths, seat labels and clock strings from octal and base-60 numbers', () => {
+  const output = json(legacyHeader + 'workdir: .\ncode: 08\nstart: 08:30\nclock: [01:23:45, 0:00, -09:45, +08]\n' +
+    'numbers: [0, -0, 010, +0123, 0b11, 0xA, 1:30, 01:30.5, 1_500, 3.00e+3, .5, 3.]\n');
+  assert.deepEqual(JSON.parse(output), {
+    workdir: '.', code: '08', start: '08:30', clock: ['01:23:45', '0:00', '-09:45', '+08'],
+    numbers: [0, -0, 8, 83, 3, 10, 90, 90.5, 1500, 3000, 0.5, 3],
+  });
+  assert.deepEqual(JSON.parse(json(legacyHeader + '[E10, e0, +., -., .E+2, e-1]')), ['E10', 'e0', '+.', '-.', '.E+2', 'e-1']);
+});
+
+test('YAML 1.1 aliases preserve text identity without leaking legacy coercion into YAML 1.2', () => {
+  const notes = new Set();
+  const source = legacyHeader + '08: &slot 09:30\n8: *slot\nE10: .\n...\n%YAML 1.2\n---\n[08,0123,08:30,E10,.]\n';
+  assert.deepEqual(JSON.parse(convertYamlJson(source, 'yaml', notes)),
+    [{ '08': '09:30', '8': '09:30', E10: '.' }, [8, 123, '08:30', 'E10', '.']]);
+  assert.deepEqual([...notes], ['legacy', 'keys', 'documents']);
+  assert.throws(() => json(legacyHeader + '08: city\n"08": duplicate\n'), { issue: 'yaml-key' });
+  assert.deepEqual(JSON.parse(json('[08,09,0123,08:30,E10,.]')), [8, 9, 123, '08:30', 'E10', '.']);
+});
+
+test('malformed explicit legacy numbers cannot silently become strings or zero', () => {
+  for (const token of ['!!int 08', '!!int 08:30', '!!float E10', '!!float .']) {
+    assert.throws(() => json(legacyHeader + token), { issue: 'yaml-unsupported' });
+  }
+  for (const token of ['.NaN', '.inf', '-.Inf']) assert.throws(() => json(legacyHeader + token), { issue: 'yaml-number' });
+  assert.deepEqual(JSON.parse(json(legacyHeader + '[!!str 08, !!float 0.5, !!int 011, !!int 1:01]')), ['08', 0.5, 9, 61]);
+});
+
+test('simple keys count Unicode code points up to the colon, including tags and quoted delimiters', () => {
+  const key = 'a'.repeat(1023) + '🦉';
+  const other = '🦉'.repeat(1024);
+  for (const name of [key, other]) {
+    assert.deepEqual(JSON.parse(json('- ' + name + ': ok')), [{ [name]: 'ok' }]);
+    assert.deepEqual(JSON.parse(json('[ ' + name + ': ok ]')), [{ [name]: 'ok' }]);
+    for (const prefix of ['x', '!!str ', '&ticket ']) {
+      assert.throws(() => json(prefix + name + ': value'), { issue: 'yaml-syntax' });
+      assert.throws(() => json('[' + prefix + name + ': value]'), { issue: 'yaml-syntax' });
+    }
+    assert.throws(() => json(name + ' : value'), { issue: 'yaml-syntax' });
+    assert.throws(() => json('"' + name + '": value'), { issue: 'yaml-syntax' });
+    assert.deepEqual(JSON.parse(json('? ' + name + 'x\n: value')), { [name + 'x']: 'value' });
+  }
+  assert.throws(() => json(key + ': ok\nnext: [oops'), { issue: 'yaml-syntax' });
+});
+
+test('legacy line endings after a YAML comment cannot swallow the next field', () => {
+  for (const ending of ['\u0085', '\u2028', '\u2029']) {
+    const sample = 'city: 京都 # station' + ending + 'active: yes';
+    const mixed = legacyHeader + sample + '\n...\n%YAML 1.2\n---\n' + sample + '\n';
+    assert.deepEqual(JSON.parse(json(mixed)), [{ city: '京都', active: true }, { city: '京都' }]);
+    assert.deepEqual(JSON.parse(json((legacyHeader + sample).replaceAll('\n', ending))), { city: '京都', active: true });
+    assert.deepEqual(JSON.parse(json('label: "a' + ending + 'b"')), { label: 'a' + ending + 'b' });
+  }
+  assert.deepEqual(JSON.parse(json(legacyHeader + 'notes: |\n  first\u0085  second\n')), { notes: 'first\nsecond\n' });
+  assert.deepEqual(JSON.parse(json(legacyHeader + 'notes: "first\\Lsecond\\P"')), { notes: 'first\u2028second\u2029' });
+});
+
+test('literal YAML 1.1 separators retain their values and ambiguous folded breaks are not lost', () => {
+  for (const ending of ['\u2028', '\u2029']) {
+    const text = 'notes: |\n  a' + ending + '  b\n';
+    assert.deepEqual(JSON.parse(json(legacyHeader + text)), { notes: 'a' + ending + 'b\n' });
+    assert.throws(() => json(legacyHeader + text.replace('|', '>')), { issue: 'yaml-unsupported' });
+  }
+});
+
+test('a quoted version example cannot opt the rest of a document into YAML 1.1', () => {
+  for (const mark of ['\u0085', '\u2028', '\u2029']) {
+    for (const quote of ['"', "'"]) {
+      assert.equal(JSON.parse(json(quote + 'hello\n%YAML 1.1\nworld' + mark + 'before' + quote)), 'hello %YAML 1.1 world' + mark + 'before');
+    }
+    for (const directive of ['\uFEFF%YAML 1.2', '%TAG !e! tag:example.org,2000:']) {
+      const stream = legacyHeader + 'active: yes\n...\n' + directive + '\n---\nmsg: "a' + mark + 'b"';
+      assert.deepEqual(JSON.parse(json(stream)), [{ active: true }, { msg: 'a' + mark + 'b' }]);
+    }
+  }
+});
+
+test('legacy block headers are separate from scalar content, including explicitly typed values', () => {
+  for (const mark of ['\u2028', '\u2029']) {
+    const source = legacyHeader + 'val: !!int |-' + mark + '  7\nactive: !!bool |-' + mark + '  true\n' +
+      'msg: >' + mark + '  one\n  two\nshort: >-\n  note' + mark + 'next: 7\n';
+    assert.deepEqual(JSON.parse(json(source)), { val: 7, active: true, msg: 'one two\n', short: 'note', next: 7 });
+  }
+});

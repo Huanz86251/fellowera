@@ -32,6 +32,7 @@ const pages = [
   { number: 3, mode: 'omitted', blocks: [] },
   { number: 4, mode: 'ocr', blocks: [
     { kind: 'paragraph', text: ' Café <δ>\r\nApproved 🧪 ' },
+    { kind: 'paragraph', text: 'Batch41\vBatch42\u2028Batch43\u2029Batch44' },
     { kind: 'image', data: replacementPng, width: 48, height: 36 },
   ] },
 ];

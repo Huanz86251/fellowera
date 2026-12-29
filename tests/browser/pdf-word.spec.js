@@ -816,9 +816,10 @@ test('suggests independent table areas and converts only reviewed tables into Wo
   await candidates.getByRole('button', { name: /^Review suggested table 1.*Code/u }).click();
   await expect(review.getByRole('textbox', { name: 'Cell A2', exact: true })).toHaveValue('0042');
   await expect(review.getByRole('textbox', { name: 'Cell B4', exact: true })).toHaveValue('Tube holder\nOutdoor rated');
-  await review.getByRole('textbox', { name: 'Cell B2', exact: true }).fill('Valve housing\n已检验');
+  await review.getByRole('textbox', { name: 'Cell B2', exact: true }).fill('Valve housing\u2028Checked\n已检验');
   await button(review, 'Apply to Word').click();
   await expect(content.getByRole('table')).toHaveCount(1);
+  await expect(content.getByRole('cell').filter({ hasText: 'Checked' })).toHaveJSProperty('textContent', 'Valve housing\nChecked\n已检验');
   await expect(content.getByText('Retain this note below the first table.')).toBeVisible();
   await expect(content).toContainText('North crew');
   await findAreas(2);
@@ -836,7 +837,7 @@ test('suggests independent table areas and converts only reviewed tables into Wo
   const result = await download(page, word);
   const { xml } = await parts(result);
   expect(xml.match(/<w:tbl>/gu)).toHaveLength(3);
-  expect(xml).toMatch(/Handover report[\s\S]*<w:tbl>[\s\S]*0042[\s\S]*Valve housing[\s\S]*<w:br\/>[\s\S]*已检验[\s\S]*Tube holder[\s\S]*Outdoor rated[\s\S]*<\/w:tbl>[\s\S]*Retain this note/u);
+  expect(xml).toMatch(/Handover report[\s\S]*<w:tbl>[\s\S]*0042[\s\S]*Valve housing[\s\S]*<w:br\/>[\s\S]*Checked[\s\S]*<w:br\/>[\s\S]*已检验[\s\S]*Tube holder[\s\S]*Outdoor rated[\s\S]*<\/w:tbl>[\s\S]*Retain this note/u);
   expect(xml).toContain('Two columns of body text');
   if (process.env.STRATA_SAVE_EVIDENCE) {
     await writeFile(evidence.outputPath('suggested-tables.docx'), result);

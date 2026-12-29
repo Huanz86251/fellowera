@@ -553,7 +553,7 @@ jobs:
       - name: Check JSON file handling and YAML conversion
         if: ${{ !cancelled() && steps.json_cases.outcome == 'success' && steps.yaml_cases.outcome == 'success' }}
         run: node .github/data-checks/parsers.mjs .json-suite/test_parsing .yaml-suite
-      - name: Compare YAML line endings and read JSON exports with ruamel.yaml
+      - name: Check legacy YAML with libyaml and compare line endings and exports with ruamel.yaml
         if: ${{ !cancelled() && steps.data_checks.outcome == 'success' && steps.yaml_cases.outcome == 'success' }}
         run: |
           "$RUNNER_TEMP/data/bin/python" -I .github/data-checks/yaml_roundtrip.py .yaml-suite

@@ -1,5 +1,5 @@
 import { LosslessNumber, isLosslessNumber } from 'lossless-json';
-import { Composer, Document, Lexer, LineCounter, Parser, Scalar, isAlias, isMap, isScalar, isSeq, visit } from 'yaml';
+import { Composer, CST, Document, Lexer, LineCounter, Parser, Scalar, isAlias, isMap, isScalar, isSeq, visit } from 'yaml';
 import { yamlInputBytes as inputBytes } from './yaml-limits.js';
 import { StructuredIssue } from './diagnostics.js';
 import { boundedText, byteLength, jsonSyntaxLocation, parseDocumentJson, walk } from './json.js';
@@ -37,7 +37,99 @@ function numberFromSource(node) {
   return new LosslessNumber(decimal);
 }
 
-function readYaml(text, notices) {
+function importTags(tags) {
+  const supported = tags.filter(({ tag }) => /:(?:map|seq|str|null|bool|float|int)$/u.test(tag));
+  // Only the legacy schema has base-60 numbers. Keep the 1.2 rules intact.
+  if (!supported.some(tag => tag.format === 'TIME')) return supported;
+  return supported.map(tag => {
+    if (tag.tag === yamlNamespace + 'int') {
+      // A leading zero is reserved for octal, binary or hex. Preserve
+      // identifiers like 08 and clock labels like 08:30 as text.
+      if (!tag.format) return { ...tag, test: /^[-+]?(?:0|[1-9][0-9_]*)$/u };
+      if (tag.format === 'TIME') return { ...tag, test: /^[-+]?[1-9][0-9_]*(?::[0-5]?[0-9])+$/u };
+    }
+    // Neither a directory named "." nor a seat like "E10" has a mantissa.
+    if (tag.tag === yamlNamespace + 'float' && tag.test.test('.')) {
+      return { ...tag, test: /^[-+]?(?:[0-9][0-9_]*\.[0-9_]*|\.[0-9][0-9_]*)$/u };
+    }
+    if (tag.tag === yamlNamespace + 'float' && tag.format === 'EXP') {
+      return { ...tag, test: /^[-+]?(?:[0-9][0-9_]*(?:\.[0-9_]*)?|\.[0-9][0-9_]*)[eE][-+]?[0-9]+$/u };
+    }
+    return tag;
+  });
+}
+
+// A legacy directive can itself end with a NEL, LS or PS. Probe the lexer
+// with length-preserving breaks. Keep the original 1.2 text, including any
+// quoted example of a version directive and separators inside comments.
+function legacyBreaks(text) {
+  if (!text.includes('%YAML') || !/[\u0085\u2028\u2029]/u.test(text)) return text;
+  const normalized = text.replace(/[\u0085\u2028\u2029]/gu, '\n');
+  let offset = 0, start = 0, result = '';
+  let scalar = false, directives = false, legacy = false;
+  for (const token of new Lexer().lex(normalized)) {
+    if (token === CST.DOCUMENT) directives = false;
+    else if (token === CST.SCALAR) scalar = true;
+    else if (token !== CST.FLOW_END) {
+      if (!scalar && token.startsWith('%') && (legacy || !offset || /[\n\uFEFF]/u.test(text[offset - 1]))) {
+        result += (legacy ? normalized : text).slice(start, offset);
+        start = offset;
+        if (!directives) legacy = false;
+        if (token.startsWith('%YAML')) legacy = /^%YAML[ \t]+1\.1[ \t]*$/u.test(token);
+        directives = true;
+      }
+      scalar = false;
+      offset += token.length;
+    }
+  }
+  return result + (legacy ? normalized : text).slice(start);
+}
+
+// A raw LS or PS in a YAML 1.1 literal is data, unlike NEL. Restore the
+// physical break for each retained line. A folded value can lose locations,
+// so flag ambiguous breaks for review instead of silently substituting spaces.
+function legacyValue(node, sourceText, text, fail) {
+  const [begin, end] = node.range;
+  const literal = node.type === Scalar.BLOCK_LITERAL;
+  const block = literal || node.type === Scalar.BLOCK_FOLDED;
+  const content = block ? text.indexOf('\n', begin) + 1 : begin;
+  if (content < begin || content >= end) return node.value;
+  let raw = sourceText.slice(content, end);
+  if (raw === text.slice(content, end) || !/[\u2028\u2029]/u.test(raw)) return node.value;
+  if (!literal) {
+    if (block && !node.value.endsWith('\n')) raw = raw.replace(/[\r\n\u0085\u2028\u2029]+$/u, '');
+    if (/[\u2028\u2029]/u.test(raw)) fail('yaml-unsupported', begin);
+    return node.value;
+  }
+  const breaks = raw.match(/[\n\u0085\u2028\u2029]/gu);
+  let index = 0;
+  return node.value.replace(/\n/gu, () => {
+    const separator = breaks[index++];
+    return separator === '\u2028' || separator === '\u2029' ? separator : '\n';
+  });
+}
+
+// The parser measures the distance to the colon in UTF-16 units. Only
+// excuse its length diagnostic for a verified simple key within the limit.
+function checkKeyLengths(token, text, allowed) {
+  CST.visit(token, ({ start, key, sep }) => {
+    if (!key || !sep) return;
+    const colon = sep.find(part => part.type === 'map-value-ind')?.offset;
+    if (colon === undefined) return;
+    const first = start.find(part => part.type === 'anchor' || part.type === 'tag')?.offset ?? key.offset;
+    const length = colon - first;
+    if (length > 1024 && length <= 2048 && [...text.slice(first, colon)].length <= 1024) {
+      // Block mappings report the key. Flow sequence pairs report the colon.
+      allowed.add(key.offset);
+      allowed.add(colon);
+    }
+  });
+}
+
+function readYaml(sourceText, notices) {
+  const text = legacyBreaks(sourceText);
+  const checkSeparators = text !== sourceText && /[\u2028\u2029]/u.test(sourceText);
+  const allowedKeys = text.length > 1024 && /[\u{10000}-\u{10ffff}]/u.test(text) ? new Set() : null;
   // Bound dense collections before the parser allocates a node for each item.
   // A long quoted string or block of text still counts as a single scalar.
   if (text.length >= maxValues) {
@@ -56,7 +148,7 @@ function readYaml(text, notices) {
   const parser = new Parser(lineCounter.addNewLine);
   const composer = new Composer({
     uniqueKeys: false, resolveKnownTags: false, version: '1.2',
-    customTags: tags => tags.filter(({ tag }) => /:(?:map|seq|str|null|bool|float|int)$/u.test(tag)),
+    customTags: importTags,
   });
   function fail(issue, offset) {
     const loc = lineCounter.linePos(offset ?? 0);
@@ -69,7 +161,10 @@ function readYaml(text, notices) {
   function* checkedTokens() {
     const seen = new Set();
     for (const token of parser.parse(text)) {
-      if (token.type === 'document') seen.clear();
+      if (token.type === 'document') {
+        seen.clear();
+        if (allowedKeys) checkKeyLengths(token, text, allowedKeys);
+      }
       if (token.type === 'directive') {
         const [directive, handle] = token.source.split(/[ \t]+/u, 2);
         if (directive === '%YAML' || (directive === '%TAG' && handle)) {
@@ -136,7 +231,8 @@ function readYaml(text, notices) {
     if (isMap(node)) value = readMap(node, depth);
     else if (isSeq(node)) value = node.items.map((item) => read(item, depth + 1));
     else if (isScalar(node)) {
-      value = node.value;
+      value = checkSeparators && typeof node.value === 'string' && node.range
+        ? legacyValue(node, sourceText, text, fail) : node.value;
       if (typeof value === 'number') {
         try { value = numberFromSource(node); }
         catch (error) {
@@ -157,7 +253,8 @@ function readYaml(text, notices) {
   const values = [];
   for (const doc of composer.compose(checkedTokens())) {
     anchors.clear();
-    const problem = doc.errors[0] ?? doc.warnings.find(({ code, pos }) => {
+    const problem = doc.errors.find(error => error.code !== 'KEY_OVER_1024_CHARS' ||
+      !allowedKeys?.has(error.pos[0])) ?? doc.warnings.find(({ code, pos }) => {
       // A trailing colon is legal in a name. The exact alias must still resolve
       // to a complete node in this document. Parser errors remain fatal.
       if (code === 'BAD_ALIAS' && text[pos[0]] === ':') return false;

@@ -72,7 +72,9 @@ Open **YAML ↔ JSON Converter** and paste text or choose one UTF-8 file up to 2
 | Compose defaults such as `<<: [*base, *extra]` | Aliases expand. Explicit fields win, then earlier mappings take priority. Quote `"<<"` for a literal key. |
 | Several documents separated by `---` | One array in source order. Each document has its own anchors. A single document keeps its original shape. |
 | A custom tag such as `!Ref Bucket` | An inert object such as `{"!Ref":"Bucket"}`. No resource is fetched and no tag is executed. |
-| An explicit `%YAML 1.1` directive | Legacy boolean and number rules apply. With the default YAML 1.2 rules, `on` and `off` are text. Ordinary dates stay strings. |
+| An explicit `%YAML 1.1` directive | Legacy boolean and number rules apply. For example, `010` becomes 8 and `1:30` becomes 90. The path `.`, the code `08` and the time `08:30` stay strings. With the default YAML 1.2 rules, `on` and `off` are text. Ordinary dates stay strings. |
+
+In YAML 1.1, use a literal block (`|`) or the double-quoted escapes `\L` and `\P` for a Unicode line or paragraph separator inside a value. Conversion stops if a raw separator could be folded into a space. YAML 1.2 keeps these characters as text.
 
 Quote boolean and null keys, and quote identifiers such as `"0042"` to preserve leading zeros. The converter preserves large integers and long decimals, though a downstream reader may round them. Keep the original YAML for comments, anchors, tags, document boundaries and formatting. Duplicate keys, cyclic references, unsupported standard tags and non-finite numbers stop conversion. Expanded values, nesting and output size are bounded. The output limit is 8 MiB.
 

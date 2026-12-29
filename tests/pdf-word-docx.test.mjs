@@ -45,6 +45,19 @@ test('preserves literal list placeholders without disabling native Word numberin
   assert.match(numbering, /<w:startOverride w:val="5"\/>/u);
 });
 
+test('retains pasted line breaks in reviewed Word cells and linked paragraphs', async () => {
+  const text = 'Lot1\vLot2\fLot3\u0085Lot4\u2028Lot5\u2029Lot6\r\nLot7\rLot8\nLot9';
+  const cells = editTableCell([[{ text: 'Replace' }]], 0, 0, text);
+  const { document } = await contents({ pages: [{ number: 1, blocks: [
+    { kind: 'paragraph', parts: [{ text: 'Open\u2028Notes', link: { href: 'https://example.org/' } }] },
+    { kind: 'table', columns: [0, 1], cells: wordReviewedCells({ cells }, [], false) },
+  ] }] });
+  assert.equal(document.match(/<w:br\/>/gu)?.length, 9);
+  assert.deepEqual([...document.matchAll(/<w:t [^>]*>([^<]*)<\/w:t>/gu)].map(([, label]) => label),
+    ['Open', 'Notes', 'Lot1', 'Lot2', 'Lot3', 'Lot4', 'Lot5', 'Lot6', 'Lot7', 'Lot8', 'Lot9']);
+  assert.equal(cells[0][0].text, text);
+});
+
 test('writes editable titles, multiline CJK cells, local bookmarks and safe links', async () => {
   const { document, links } = await contents({ pages: [{ number: 1, mode: 'native', blocks: [
     { kind: 'heading', text: 'Inspection A & B', fontSize: 24 },
