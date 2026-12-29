@@ -39,7 +39,7 @@ const pageFiles = [
   'scripts/latex-saved-pdf-excerpt.mjs', 'scripts/latex-saved-pdf-container.mjs', 'scripts/latex-saved-pdf-type1.mjs',
   'scripts/latex-saved-pdf-cmr10.json', 'scripts/latex-saved-pdf-cmmi10.json', 'scripts/latex-saved-pdf-cmbx10.json',
   'src/latex/savedImageEvidence.js',
-  'src/pdf/embedded-image-png.js', 'src/pdf/compression-images.js', 'src/pdf/compression-detail.js',
+  'src/pdf/embedded-image-png.js', 'src/pdf/compression-images.js', 'src/pdf/jpeg-geometry.js', 'src/pdf/compression-detail.js',
   'src/pdf/compression-palette.js', 'src/pdf/compression-jpeg.js', 'src/pdf/stream-predictors.js',
   'src/pdf/content-stream.js', 'src/pdf/viewport.js',
 ];

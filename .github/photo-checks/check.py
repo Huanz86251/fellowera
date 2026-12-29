@@ -81,11 +81,44 @@ def rendered_pages(folder, name):
     return pages
 
 
+def print_scans(folder):
+    # Uneven page height gives each JPEG-compressed TIFF a short seventh strip.
+    for mode, palette in (
+        ("L", (8, 75, 164, 243)),
+        ("CMYK", ((255, 0, 0, 0), (0, 255, 0, 0), (0, 0, 255, 0), (0, 0, 0, 210))),
+        ("RGB", ((240, 21, 40), (0, 235, 30), (0, 14, 245), (200, 50, 205))),
+    ):
+        scan = Image.new(mode, (384, 197))
+        scan.putdata([palette[(x // 96 + y // 64) % 4] for y in range(scan.height) for x in range(scan.width)])
+        path = folder / f"{mode}.tif"
+        scan.save(path, compression="jpeg", tiffinfo={278: 32}, quality=95)
+        with Image.open(path) as image:
+            assert len(image.tag_v2[273]) == 7
+            yield image.convert("RGB")
+
+
+def verify_prints(folder, references):
+    subprocess.run(["pdfimages", "-png", folder / "prints.pdf", folder / "print"], check=True, timeout=20)
+    files = sorted(folder.glob("print-*.png"))
+    for file, reference in zip(files, references, strict=True):
+        with Image.open(file) as decoded:
+            actual = decoded.convert("RGB")
+        assert actual.size == reference.size
+        for y in (31, 95, 159, 195):
+            for x in (48, 144, 240, 336):
+                expected = reference.getpixel((x, y))
+                observed = actual.getpixel((x, y))
+                error = max(abs(a - b) for a, b in zip(expected, observed, strict=True))
+                assert error <= 4, f"{file.name} ({x}, {y}) expected {expected}, got {observed}"
+    print("Poppler verified 48 gray, CMYK and RGB patches in the downloaded three-page TIFF conversion.")
+
+
 def main():
     with TemporaryDirectory() as directory:
         folder = Path(directory)
         expected = reference(folder)
         expected_scan = gray_scan(folder)
+        prints = list(print_scans(folder))
         # Verify the fixture distinguishes all flips, including mirrors with equal dimensions.
         orientations = list(expected.values())[:8]
         for i, current in enumerate(orientations):
@@ -114,6 +147,7 @@ def main():
                 if not matches(actual, sample):
                     failures.append(f"{kind} {name}")
         assert not failures, f"Wrong orientation in {failures}"
+        verify_prints(folder, prints)
         original = rendered_pages(folder, "original")
         compressed = rendered_pages(folder, "compressed")
         assert len(set(original[:8])) == 4, "Expected four distinct page rotations"

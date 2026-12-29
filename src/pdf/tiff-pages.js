@@ -1,4 +1,5 @@
 import UTIF from 'utif2';
+import { jpegGeometry } from './jpeg-geometry.js';
 
 // Only read the TIFF fields used for raster decoding. Do not follow camera
 // metadata, embedded thumbnails or recursive sub-IFDs. Limits apply before
@@ -118,6 +119,43 @@ function orderedStrips(buffer, frame, compression) {
   return bytes.buffer;
 }
 
+// Abbreviated JPEG strips store their quantization and Huffman tables in
+// tag 347. Drop only the outer EOI/SOI pair when joining the two streams.
+function jpegStrip(strip, tables) {
+  if (!tables?.length) return strip;
+  if (tables[0] !== 255 || tables[1] !== 216 || tables.at(-2) !== 255 || tables.at(-1) !== 217 ||
+      strip[0] !== 255 || strip[1] !== 216) reject();
+  const bytes = new Uint8Array(tables.length + strip.length - 4);
+  bytes.set(tables.subarray(0, -2));
+  bytes.set(strip.subarray(2), tables.length - 2);
+  return bytes;
+}
+
+// UTIF's TIFF wrapper expands JPEG to RGB before writing into a strip
+// allocated for the original sample count. Keep grayscale and inks in their
+// native channels until the page is assembled, including a short final strip.
+function decodeJpegStrips(source, frame, { width, height, rowBytes }) {
+  const channels = frame.t277?.[0] ?? 1;
+  const rows = frame.t278[0];
+  if (frame.t258?.[0] !== 8 || ![1, 3, 4].includes(channels) || rowBytes !== width * channels) reject();
+  const data = new Uint8Array(rowBytes * height);
+  for (let i = 0; i < frame.t273.length; i++) {
+    const strip = new Uint8Array(source, frame.t273[i], frame.t279[i]);
+    const bytes = jpegStrip(strip, frame.t347);
+    const lines = Math.min(rows, height - i * rows);
+    if (!jpegGeometry(bytes, channels, width, lines, true)) reject();
+    const decoder = new UTIF.JpegDecoder();
+    decoder.parse(bytes);
+    if (decoder.width !== width || decoder.height !== lines) reject();
+    // The decoder's PDF option leaves non-inverted TIFF CMYK samples alone.
+    const pixels = decoder.getData({ width, height: lines, forceRGB: false, isSourcePDF: true });
+    if (pixels.length !== rowBytes * lines) reject();
+    data.set(pixels, i * rows * rowBytes);
+  }
+  if (frame.t262[0] === 6) frame.t262 = [2]; // The decoder already converted YCbCr.
+  Object.assign(frame, { data, width, height });
+}
+
 // UTIF's separated-color branch looks up window.UDOC, which does not exist
 // in a worker. Use the standard device CMYK approximation for unprofiled ink.
 function inkPixels(data) {
@@ -155,7 +193,8 @@ export async function tiffPixels(buffer, page) {
   const frame = { ...page.frame };
   const ordered = orderedStrips(buffer, frame, page.compression);
   const source = [8, 32946].includes(page.compression) ? await inflateStrips(ordered, { ...page, frame }) : ordered;
-  UTIF.decodeImage(source, frame, [frame]);
+  if (page.compression === 7) decodeJpegStrips(source, frame, page);
+  else UTIF.decodeImage(source, frame, [frame]);
   if (!frame.data?.length) reject();
   // UTIF2 only implements 4-bit grayscale expansion for WhiteIsZero. Convert
   // BlackIsZero on the decoded pixel buffer, retaining row padding.

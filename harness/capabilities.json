@@ -3236,6 +3236,7 @@
         "src/pdf/pdf-xmp.js",
         "src/pdf/compression.js",
         "src/pdf/compression-images.js",
+        "src/pdf/jpeg-geometry.js",
         "src/pdf/compression.worker.js",
         "src/pdf/compression.css",
         "src/pdf/rewritable-pdf.js",

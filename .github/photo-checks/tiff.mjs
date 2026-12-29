@@ -5,6 +5,7 @@ import { tiffPages, tiffPixels } from '../../src/pdf/tiff-pages.js';
 
 const cases = JSON.parse(readFileSync(0, 'utf8'));
 const failures = [];
+let controls = 0;
 for (const [name, hex, expected] of cases) {
   const buffer = Uint8Array.from(Buffer.from(hex, 'hex')).buffer;
   try {
@@ -12,7 +13,19 @@ for (const [name, hex, expected] of cases) {
     const rgba = await tiffPixels(buffer, page);
     const reference = Buffer.from(expected, 'hex');
     assert.equal(rgba.length, reference.length);
-    const index = rgba.findIndex((v, i) => v !== reference[i]);
+    // JPEG implementations differ slightly in IDCT rounding. Alpha is exact.
+    const jpeg = page.compression === 7;
+    if (jpeg) {
+      // A mismatched directory must never rescale a strip or silently pad a page.
+      const badRows = { ...page.frame, t278: [1] };
+      const badTables = { ...page.frame, t347: Uint8Array.of(255, 216, 0, 0) };
+      for (const frame of [badRows, badTables]) {
+        await assert.rejects(tiffPixels(buffer, { ...page, frame }), /Unsupported or incomplete TIFF/u);
+        controls++;
+      }
+    }
+    const tolerance = jpeg ? (page.frame.t262[0] === 5 ? 2 : 1) : 0;
+    const index = rgba.findIndex((v, i) => Math.abs(v - reference[i]) > (i % 4 === 3 ? 0 : tolerance));
     if (index !== -1) failures.push(`${name}: byte ${index} was ${rgba[index]}, expected ${reference[index]}`);
     assert.equal(Buffer.from(buffer).toString('hex'), hex, 'Input was modified');
   } catch (error) {
@@ -20,4 +33,5 @@ for (const [name, hex, expected] of cases) {
   }
 }
 assert.deepEqual(failures, []);
-console.log(`Checked all RGBA bytes in ${cases.length} TIFF scans against Pillow.`);
+assert.equal(controls, 12);
+console.log(`Checked RGBA channels in ${cases.length} TIFF scans against Pillow.`);

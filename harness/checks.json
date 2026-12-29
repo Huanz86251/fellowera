@@ -1069,6 +1069,7 @@
         "src/pdf/document-properties.worker.js",
         "src/pdf/privacy-structure.js",
         "src/pdf/compression-images.js",
+        "src/pdf/jpeg-geometry.js",
         "src/pdf/qpdf-json.js",
         "src/pdf/pdf-xmp.js",
         "src/pdf/xmp-packet.js",
@@ -2766,7 +2767,7 @@
       "inputs": [
         "tests/pdf-embedded-images.test.mjs", "tests/pdf-embedded-images-fixture.mjs", "tests/pdf-compression-fixture.mjs", "tests/pdf-embedded-masked-jpeg-fixture.mjs", "tests/embedded-png-readback.mjs", "tests/pdf-page-labels.test.mjs",
         "tests/fixtures/pdf-certificate-signatures/certified-no-changes.pdf", "src/pdf/embedded-images.js", "src/pdf/embedded-images.worker.js",
-        "src/pdf/compression-images.js", "src/pdf/stream-predictors.js", "src/pdf/compression.js", "src/pdf/embedded-image-dct.js", "src/pdf/embedded-image-png.js",
+        "src/pdf/compression-images.js", "src/pdf/jpeg-geometry.js", "src/pdf/stream-predictors.js", "src/pdf/compression.js", "src/pdf/embedded-image-dct.js", "src/pdf/embedded-image-png.js",
         "src/pdf/embedded-image-group4.js", "src/pdf/embedded-image-group4-codebooks.js", "public/licenses/ccitt-group4.txt", "src/pdf/edit/page-images.js", "src/pdf/content-stream.js", "src/pdf/rewritable-pdf.js",
         "src/pdf/engine-limits.js", "src/pdf/pdf-copy-worker.js", "src/pdf/page-label-navigation.js",
         "src/shared/io.js", "src/shared/locale-number.js", "package-lock.json"
@@ -2796,7 +2797,7 @@
         "src/pdf/tool-catalog.js", "src/pdf/EmbeddedImageEntry.jsx", "src/pdf/EmbeddedImageDialog.jsx", "src/pdf/embedded-image-dialog.css",
         "src/pdf/embedded-images.js", "src/pdf/embedded-images.worker.js", "src/pdf/embedded-image-dct.js", "src/pdf/embedded-image-png.js",
         "src/pdf/embedded-image-group4.js", "src/pdf/embedded-image-group4-codebooks.js", "public/licenses/ccitt-group4.txt", "src/pdf/PdfPageJump.jsx", "src/pdf/page-label-navigation.js",
-        "src/pdf/edit/page-images.js", "src/pdf/compression-images.js", "src/pdf/stream-predictors.js", "src/pdf/compression.js", "src/pdf/compression.worker.js",
+        "src/pdf/edit/page-images.js", "src/pdf/compression-images.js", "src/pdf/jpeg-geometry.js", "src/pdf/stream-predictors.js", "src/pdf/compression.js", "src/pdf/compression.worker.js",
         "src/pdf/CompressionDialog.jsx", "src/pdf/page-image-export.css", "src/shared/ui.jsx", "src/shared/io.js",
         "tools/tool-pages-vite.mjs", "playwright.config.js", "vite.config.js", "package-lock.json"
       ],
