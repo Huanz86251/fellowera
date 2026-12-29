@@ -31,6 +31,11 @@ function pointCommands(points, closed) {
   return commands;
 }
 
+function ellipseCommands(x, y, rx, ry) {
+  return [pathCommand('M', x + rx, y),
+    ...arcPathCommands([x, y], [rx, 0], [0, ry], 0, Math.PI * 2), pathCommand('Z')];
+}
+
 function svgShape(node, context) {
   const { name, attrs } = node;
   const at = (key, fallback) => coordinate(node, key, context, fallback);
@@ -52,8 +57,17 @@ function svgShape(node, context) {
   const rx = name === 'circle' ? at('r') : at('rx');
   const ry = name === 'circle' ? rx : at('ry');
   if (rx <= 0 || ry <= 0) return null;
-  return { standard: 'ellipse', commands: [pathCommand('M', x + rx, y),
-    ...arcPathCommands([x, y], [rx, 0], [0, ry], 0, Math.PI * 2), pathCommand('Z')] };
+  return { standard: 'ellipse', commands: ellipseCommands(x, y, rx, ry) };
+}
+
+// Zero-length edges cannot be routed. Keep the cap itself as an editable filled contour.
+function penDotCommands(point, width, { paint, matrix, rootScale }) {
+  const fixed = paint['vector-effect'] === 'non-scaling-stroke';
+  const [x, y] = fixed ? affinePoint(matrix, point) : point;
+  const r = width * (fixed ? rootScale : 1) / 2;
+  const commands = paint['stroke-linecap'] === 'round' ? ellipseCommands(x, y, r, r) :
+    pointCommands([x - r, y - r, x + r, y - r, x + r, y + r, x - r, y + r], true);
+  return fixed ? commands : projectPathCommands(commands, matrix);
 }
 
 function ink(value, fallback, opacity, context) {
@@ -66,7 +80,7 @@ function ink(value, fallback, opacity, context) {
   return resolved ?? fallback;
 }
 
-function shapePaint(node, context) {
+function shapePaint(node, context, dot) {
   const { paint, warn, matrix } = context;
   const [sx, sy] = axes(matrix);
   const fill = node.name === 'line' ? 'none' : ink(paint.fill, '#d7dfe4', paint['fill-opacity'], context);
@@ -74,7 +88,7 @@ function shapePaint(node, context) {
   const sourceWeight = sizedValue(paint['stroke-width'], 'r', context) ?? 1;
   const hasLine = stroke !== 'none' && sourceWeight > 0;
   const scaled = sourceWeight * (paint['vector-effect'] === 'non-scaling-stroke' ? context.rootScale : Math.sqrt(sx * sy));
-  if (hasLine && (scaled < 1 || scaled > 16 || Math.abs(sx - sy) > .01 * Math.max(sx, sy) &&
+  if (hasLine && !dot && (scaled < 1 || scaled > 16 || Math.abs(sx - sy) > .01 * Math.max(sx, sy) &&
       paint['vector-effect'] !== 'non-scaling-stroke')) warn('svgStroke');
   let strokeStyle = 'solid';
   if (hasLine && paint['stroke-dasharray'] !== 'none') {
@@ -92,7 +106,7 @@ function shapePaint(node, context) {
     if (!validStrokeEnds(ends)) warn('svgStroke');
     else if (ends.cap !== 'round' || ends.join !== 'round') style.strokeEnds = ends;
   }
-  return { style, hasLine };
+  return { style, hasLine, sourceWeight };
 }
 
 function marker(value, context) {
@@ -114,9 +128,16 @@ export function svgShapeItem(node, id, context) {
   const source = svgShape(node, context);
   if (!source || source.commands.length < 2) return null;
   const { matrix, paint, warn } = context;
-  const { style, hasLine } = shapePaint(node, context);
+  const point = source.commands[0].values;
+  const dot = source.commands.every(({ type, values }, index) => !index ||
+    type !== 'M' && values.every((value, i) => value === point[i % 2]));
+  const { style, hasLine, sourceWeight } = shapePaint(node, context, dot);
   if (!hasLine && style.fill === 'none') return null;
-  const commands = projectPathCommands(source.commands, matrix);
+  if (dot) {
+    if (!hasLine || !['round', 'square'].includes(paint['stroke-linecap'])) return null;
+    style.fill = style.color;
+  }
+  const commands = dot ? penDotCommands(point, sourceWeight, context) : projectPathCommands(source.commands, matrix);
   const extent = contourBounds([{ commands }]);
   const [x, y, right, bottom] = extent;
   if (!extent.every(Number.isFinite)) throw sourceIssue('svgGeometry', node.line);
@@ -134,7 +155,7 @@ export function svgShapeItem(node, id, context) {
   if (paint['marker-start'] !== 'none' || paint['marker-end'] !== 'none' || paint['marker-mid'] !== 'none') warn('svgCurveMarkers');
   const box = importedBox(extent, warn);
   const standard = source.standard && upright(matrix) && right - x >= 16 && bottom - y >= 16 && hasLine;
-  const contours = standard ? undefined : [fitImportedContour(commands, box, Math.max(16, right - x), Math.max(16, bottom - y), hasLine ? 'outline' : 'fill')];
+  const contours = standard ? undefined : [fitImportedContour(commands, box, Math.max(16, right - x), Math.max(16, bottom - y), hasLine && !dot ? 'outline' : 'fill')];
   const item = boxItem(id, 'shape', source.standard ?? source.shape ?? 'rectangle', box, style);
   return { item: { ...item, ...(contours && { contours }) }, extent, connectable: Boolean(source.standard || source.connectable ||
     style.fill !== 'none' && commands.some(({ type }) => type === 'Z')) };

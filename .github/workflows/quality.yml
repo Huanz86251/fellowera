@@ -205,9 +205,14 @@ jobs:
         env:
           STRATA_BROWSER: /usr/bin/google-chrome
         run: /usr/bin/python3 -I .github/photo-checks/check.py
-      - name: Install desktop Office readers for weekly and manual runs
+      - name: Install Office readers and Inkscape for weekly and manual runs
         if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.install.outcome == 'success' }}
-        run: sudo apt-get install -y --no-install-recommends libreoffice-calc libreoffice-writer libreoffice-impress fonts-liberation
+        run: sudo apt-get install -y --no-install-recommends libreoffice-calc libreoffice-writer libreoffice-impress fonts-liberation inkscape
+      - name: Check editable SVG stroke caps with Inkscape and Chrome
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.install.outcome == 'success' }}
+        env:
+          STRATA_BROWSER: /usr/bin/google-chrome
+        run: node .github/drawing-checks/pen-dots.mjs
       - name: Check Office XML schemas and sequential ZIP reading
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:

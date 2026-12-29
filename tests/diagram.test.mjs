@@ -19,7 +19,7 @@ import { contourJoinTargets, openContourEnds, planContourJoin } from '../src/dia
 import { contourCutAnchor, planContourCut } from '../src/diagram/contour-cut.js';
 import { planContourSegmentChange, worldContourCommands } from '../src/diagram/contour-topology.js';
 import { fitImportedContour } from '../src/diagram/imported-geometry.js';
-import { contourSpans, readContours, segmentPoint } from '../src/diagram/paths.js';
+import { contourBounds, contourSpans, readContours, segmentPoint } from '../src/diagram/paths.js';
 import { canClosePenPath, maxPenAnchors, penAnchor, penPathCommands, penPathItem } from '../src/diagram/path-pen.js';
 import { readSvgTransform, svgViewport } from '../src/diagram/svg-style.js';
 import { affinePoint } from '../src/pdf/affine.js';
@@ -5326,6 +5326,44 @@ test('preserves SVG paint order for crossing connectors after saving, without re
     const connector = edgeItem(6, [[0, 40], [240, 40]], diagramDefaults, [], 0, false);
     assert.deepEqual(figureScene([shape, connector], measure).map(({ id }) => id), [connector.id, shape.id]);
   }
+});
+
+test('imports a single SVG pen dot without inventing ink for a butt cap or a move alone', async () => {
+  const read = (marks) => readSvgFile(new File([
+    `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" fill="none" stroke="#105e24" stroke-width="12">
+      ${marks}
+    </svg>`], 'Dot.svg'), AbortSignal.timeout(3000));
+  const mark = await read('<path d="M30 60h0" stroke-linecap="round"/>');
+  assert.equal(mark.issue, undefined);
+  assert.deepEqual(mark.notes, []);
+  assert.equal(mark.summary.shapeCount, 1);
+  const empty = await read(`<path d="M30 60v0"/><path d="M30 60" stroke-linecap="round"/>
+    <line x1="10" y1="10" x2="10" y2="10" stroke-width="0" stroke-linecap="square"/>
+    <path d="M20 20h0" fill="red" stroke-linecap="butt"/>`);
+  assert.equal(empty.issue.code, 'svgEmpty');
+});
+
+test('preserves SVG pen dot footprints under transforms, non-scaling strokes and native save', async () => {
+  const source = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120" fill="none" stroke="#105e24" stroke-width="12">
+    <g stroke-linecap="round"><path d="M30 60h0" transform="scale(2 1)"/></g>
+    <line x1="80" y1="60" x2="80" y2="60" transform="skewX(45)" stroke-linecap="square" stroke="#ef4655"/>
+    <polyline points="100,30 100,30 100,30" transform="scale(2)" style="stroke-linecap: square" vector-effect="non-scaling-stroke"/>
+    <path d="M20 90h25" stroke-linecap="round"/>
+  </svg>`;
+  const { project, notes } = await readSvgFile(new File([source], 'Pen.svg'), AbortSignal.timeout(3000));
+  const packed = await packDrawingFile('project', [project], project.assets);
+  const reopened = (await openDrawingFile(new File([packed], 'Pen.strata-diagram'))).entries[0];
+  for (const [page] of [project.pages, reopened.pages]) {
+    assert.deepEqual(page.objects.map(({ kind }) => kind), ['shape', 'shape', 'shape', 'edge']);
+    const [round, square, fixed] = page.objects;
+    assert.deepEqual([round.fill, square.fill, fixed.fill], ['#105e24', '#ef4655', '#105e24']);
+    const geometry = (item) => readSvgPath(shapeGeometry(item.shape, item)[0].d);
+    assert.ok(geometry(round).some(({ type }) => type === 'C'));
+    assert.deepEqual(contourBounds([{ commands: geometry(round) }]), [48, 54, 72, 66]);
+    assert.deepEqual(geometry(square), readSvgPath('M128 54H140L152 66H140Z'));
+    assert.deepEqual(contourBounds([{ commands: geometry(fixed) }]), [194, 54, 206, 66]);
+  }
+  assert.deepEqual(notes, []);
 });
 
 test('retains imported SVG line caps and joins through native save without changing existing drawing defaults', async () => {
