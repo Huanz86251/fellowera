@@ -1383,7 +1383,10 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
       const { fields } = await cancellable(doc.forms.list(), operationSignal);
       for (const field of fields) {
         const draft = fill.drafts.get(fieldKey(field));
-        if (draft) pending.push([field.name, draft.display]);
+        if (draft) {
+          const indices = draft.value.selectedIndices;
+          pending.push(indices ? [field.name, draft.display, indices] : [field.name, draft.display]);
+        }
       }
     }
     return { file, password: source.password, pending };

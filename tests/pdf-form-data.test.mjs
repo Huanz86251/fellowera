@@ -127,3 +127,44 @@ test('keeps the same repeated list values on JSON and XFDF import', async () => 
   const [invalid] = makeFormDataPlan([{ ...list, selectedValues: ['missing', 'missing'] }], [[name, ['missing', 'missing']]], drafts);
   assert.equal(invalid.status, 'choice');
 });
+
+test('restores distinct list rows sharing an export code into a blank form or a cleared draft', async () => {
+  const name = 'survey.berths';
+  const list = field(19, name, { kind: 'listbox', multiSelect: true, selectedValues: ['B', 'B'],
+    options: [{ value: 'B', label: 'Morning' }, { value: 'A', label: 'Other' }, { value: 'B', label: 'Evening' }] });
+  const blank = { ...list, selectedValues: [] };
+  const cleared = new Map([[fieldKey(list), formValueDraft(list, [], { selectedIndices: [] })]]);
+  const { offered } = exportableFormData([list], new Map());
+  for (const format of ['json', 'xfdf']) {
+    const { entries } = await readFormData(createFormDataCopy(offered, format));
+    for (const [target, drafts] of [[blank, new Map()], [list, cleared]]) {
+      const [row] = makeFormDataPlan([target], entries, drafts);
+      assert.equal(row.status, 'change');
+      assert.deepEqual(row.entry.display, ['B', 'B']);
+      assert.deepEqual(row.entry.value, { selectedIndices: [0, 2] });
+      assert.equal(row.entry.appearance, 'MorningEvening');
+      const restored = new Map([[row.key, row.entry]]);
+      assert.equal(makeFormDataPlan([target], entries, restored)[0].status, 'same');
+      assert.deepEqual(exportableFormData([target], restored).offered[0][format], ['B', 'B']);
+    }
+  }
+  const plan = (target, values) => makeFormDataPlan([target], [[name, values]], new Map())[0];
+  assert.deepEqual(plan(blank, ['A', 'B', 'B']).display, ['B', 'A', 'B']);
+  assert.equal(plan(blank, ['B', 'B', 'missing']).status, 'choice');
+  assert.equal(plan(blank, ['B', 'B', 'B']).status, 'choice');
+  assert.deepEqual(plan(blank, ['A', 'A']).display, ['A']);
+  assert.equal(plan({ ...blank, multiSelect: false }, ['B', 'B']).status, 'choice');
+});
+
+test('accepts only exact row references from a template and distinguishes equal export codes', () => {
+  const list = field(20, 'shift', { kind: 'listbox', multiSelect: true, selectedValues: ['B'],
+    options: [{ value: 'B', label: 'Morning', selected: true }, { value: 'B', label: 'Evening' }] });
+  const plan = (indices, values = ['B']) => makeFormDataPlan([list], [['shift', values, indices]], new Map())[0];
+  assert.equal(plan([0]).status, 'same');
+  assert.equal(plan([1]).status, 'change');
+  assert.deepEqual(plan([1]).entry.value, { selectedIndices: [1] });
+  assert.deepEqual(plan([1, 0], ['B', 'B']).entry.value, { selectedIndices: [0, 1] });
+  for (const indices of [[2], [0, 1], ['0'], [-1], [1.5], null]) assert.equal(plan(indices).status, 'choice');
+  assert.equal(plan([0], ['A']).status, 'choice');
+  assert.equal(plan([0, 0], ['B', 'B']).status, 'choice');
+});

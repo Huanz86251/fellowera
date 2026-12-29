@@ -4,12 +4,12 @@ import { useLanguage } from '../../shared/locale.jsx';
 import { Button, Dialog, Loader, number, Pagination, Segmented } from '../../shared/ui.jsx';
 import { FormCalculationReview, OtherPdfCalculations } from './FormCalculationReview.jsx';
 import { calculateFormValues } from './form-calculations.js';
-import { fieldLabel, fieldOptions, formValueDraft } from './form-values.js';
+import { fieldLabel, fieldOptions, formValueDraft, listValueIndices } from './form-values.js';
 import './form-reset.css';
 
 const pageSize = 12;
 
-function Answer({ field, answer, placements }) {
+function Answer({ field, answer, placements, indices }) {
   const { t, locale, formatNumber } = useLanguage();
   if (answer === null) return <span className="muted">{t('默认值无效', 'Unavailable default')}</span>;
   if (typeof answer === 'boolean') return answer ? t('已勾选', 'Checked') : t('未勾选', 'Unchecked');
@@ -17,6 +17,10 @@ function Answer({ field, answer, placements }) {
   if (field.kind === 'text' && field.password) return <span aria-label={t('密码已隐藏', 'Hidden password')}>••••••</span>;
   const values = Array.isArray(answer) ? answer : [answer];
   const options = field.kind === 'combobox' || field.kind === 'listbox' ? fieldOptions(field) : [];
+  if (field.kind === 'listbox') {
+    const rows = indices ?? listValueIndices(options, values);
+    if (rows.length === values.length) return rows.map((index) => options[index].label).join(' · ');
+  }
   const label = values.map((value) => options.find((option) => option.value === value)?.label ?? value).join(' · ');
   return placements?.length ? label + ' · ' + new Intl.ListFormat(locale).format(placements.map(formatNumber)) : label;
 }
@@ -73,7 +77,7 @@ export function FormResetDialog({ rows, calculations, locations, page, pages, bu
       {!filtered.length && <p className="muted">{search ? t('没有匹配的字段。', 'No matching fields.') :
         t('此范围内的答案已是默认值。', 'The answers in this scope are already at their defaults.')}</p>}
       <ul className="form-reset-rows">
-        {filtered.slice(first, first + pageSize).map(({ key, field, before, after, beforePlacements, afterPlacements, draft, issue: blocked }) => <li key={key}>
+        {filtered.slice(first, first + pageSize).map(({ key, field, before, after, beforeIndices, beforePlacements, afterPlacements, draft, issue: blocked }) => <li key={key}>
           <label className="form-reset-field">
             <input type="checkbox" checked={!blocked && !skipped.has(key)} disabled={busy || Boolean(blocked)}
               aria-label={t('恢复 {value}', 'Restore {value}', { value: fieldLabel(field) })} onChange={(event) => select([key], event.target.checked)} />
@@ -81,7 +85,7 @@ export function FormResetDialog({ rows, calculations, locations, page, pages, bu
               t('第 {pages} 页', 'Pages {pages}', { pages: locations.get(key).join(', ') }, 'Page {pages}', locations.get(key).length) : t('无页面控件', 'No page widget')}</small></span>
           </label>
           {blocked ? <small className="muted form-reset-reason">{messages[blocked]}</small> : <dl className="form-reset-answer">
-            <div><dt>{draft ? t('当前草稿', 'Current draft') : t('当前', 'Current')}</dt><dd><Answer field={field} answer={before} placements={beforePlacements} /></dd></div>
+            <div><dt>{draft ? t('当前草稿', 'Current draft') : t('当前', 'Current')}</dt><dd><Answer field={field} answer={before} indices={beforeIndices} placements={beforePlacements} /></dd></div>
             <div><dt>{t('重置后', 'After reset')}</dt><dd><Answer field={field} answer={after} placements={afterPlacements} /></dd></div>
           </dl>}
         </li>)}

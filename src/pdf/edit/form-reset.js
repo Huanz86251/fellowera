@@ -1,4 +1,4 @@
-import { fieldAppearanceText, fieldKey, fieldOptions, fieldValue, formPlacementNames, supportedFormField, valueEquals } from './form-values.js';
+import { fieldKey, fieldOptions, fieldValue, formPlacementNames, formValueDraft, listSelectionIndices, listValueIndices, supportedFormField, valueEquals } from './form-values.js';
 import { reviewFormText } from './form-text.js';
 
 function defaultAnswer(field) {
@@ -7,9 +7,10 @@ function defaultAnswer(field) {
   if (field.kind === 'listbox') {
     const requested = value.kind === 'array' ? value.values : value.kind === 'scalar' ? [value.value] : [];
     const options = fieldOptions(field);
-    if ((!field.multiSelect && requested.length > 1) || requested.some((item) => !options.some(({ value }) => value === item))) return null;
-    const chosen = new Set(requested);
-    return [...new Set(options.map((option) => option.value).filter((item) => chosen.has(item)))];
+    if (!field.multiSelect && requested.length > 1) return null;
+    const indices = listValueIndices(options, requested);
+    if (indices.length !== requested.length) return null;
+    return indices.map((index) => options[index].value);
   }
   if (value.kind === 'array') return null;
   const scalar = value.kind === 'scalar' ? value.value : '';
@@ -98,7 +99,8 @@ export function formResetReview(fields, drafts, scope) {
     if (after !== null && !writes && draftMatches) continue;
     const issue = field.signatureLocked ? 'signature' : field.readOnly ? 'readonly' : after === null ? 'default' : '';
     rows.push({ key, field, before, after, draft: Boolean(draft), writes, issue,
-      appearance: issue ? '' : fieldAppearanceText(field, after),
+      appearance: issue ? '' : formValueDraft(field, after).appearance,
+      ...(field.kind === 'listbox' && { beforeIndices: listSelectionIndices(field, draft) }),
       ...(radioTarget && { radioTarget, beforePlacements: radioResetPlacements(field, before, currentWidgets),
         afterPlacements: radioResetPlacements(field, after, radioTarget.widgets) }),
     });

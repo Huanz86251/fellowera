@@ -112,7 +112,13 @@ export function fieldDraftValue(field, draft) {
 
 export function pdfFieldValue(field, value) {
   if (field.kind === 'checkbox') return { checked: value };
-  if (field.kind === 'listbox') return { selectedValues: value };
+  if (field.kind === 'listbox') {
+    if (field.multiSelect && new Set(value).size < value.length) {
+      const selectedIndices = listValueIndices(field.options, value);
+      if (selectedIndices.length === value.length) return { selectedIndices };
+    }
+    return { selectedValues: value };
+  }
   return { value: value || null };
 }
 
@@ -122,11 +128,26 @@ export function fieldOptions(field) {
   return values.map((value) => ({ value, label: value }));
 }
 
+// An export code can belong to several distinct rows. Each occurrence
+// consumes one row, in PDF option order, unless we know the exact indices.
+export function listValueIndices(options, values) {
+  const remaining = new Map();
+  for (const value of values) remaining.set(value, (remaining.get(value) ?? 0) + 1);
+  const indices = [];
+  options.forEach(({ value }, index) => {
+    const count = remaining.get(value);
+    if (count) {
+      indices.push(index);
+      remaining.set(value, count - 1);
+    }
+  });
+  return indices;
+}
+
 export function listSelectionIndices(field, draft) {
   if (draft?.value.selectedIndices) return draft.value.selectedIndices;
   if (!draft) return field.options.flatMap(({ selected }, index) => selected ? [index] : []);
-  const requested = new Set(draft.display);
-  return field.options.flatMap(({ value }, index) => requested.delete(value) ? [index] : []);
+  return listValueIndices(field.options, draft.display);
 }
 
 export function fieldAppearanceText(field, display, numberAppearance = formNumberAppearance(formNumberRule(field), display)) {

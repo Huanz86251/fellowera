@@ -5,7 +5,7 @@ import { Button, Pagination } from '../shared/ui.jsx';
 import { FormCalculationReview, OtherPdfCalculations } from './edit/FormCalculationReview.jsx';
 import { formCalculationRule } from './edit/form-calculations.js';
 import { formNumberRange, formNumberRule } from './edit/form-number.js';
-import { fieldLabel } from './edit/form-values.js';
+import { fieldKey, fieldLabel, listSelectionIndices } from './edit/form-values.js';
 import { formDateIssues, formDateLabel, formDateRule } from './form-date.js';
 
 const windowSize = 8;
@@ -58,7 +58,16 @@ export function BatchFillMapping({ fields, columns, mapping, setMapping, auto, f
   </section>;
 }
 
-export function BatchFillRows({ rows, excluded, toggle, inspected, pick, outcomes, disabled, otherCalculations }) {
+function listRowText(field, draft, values) {
+  const indices = listSelectionIndices(field, draft);
+  if (indices.length !== values.length || indices.some((row, i) => field.options[row].value !== values[i])) return display(values);
+  return display(indices.map((row) => {
+    const { label, value } = field.options[row];
+    return label && value && label !== value ? `${label} (${value})` : label || value;
+  }));
+}
+
+export function BatchFillRows({ rows, defaults, excluded, toggle, inspected, pick, outcomes, disabled, otherCalculations }) {
   const { t, formatNumber } = useLanguage();
   const [offset, setOffset] = useState(0);
   const [fieldOffset, setFieldOffset] = useState(0);
@@ -84,9 +93,14 @@ export function BatchFillRows({ rows, excluded, toggle, inspected, pick, outcome
     {inspected && <div className="batch-fill-row-detail">
       <h3>{t('第 {row} 行的字段', 'Fields for row {row}', { row: formatNumber(inspected.row) })}</h3>
       <dl>{review.slice(reviewFrom, reviewFrom + windowSize).map(({ field, before, incoming, worksheet, status, display: value, entry }) => {
-        const old = display(before);
-        const proposed = entry?.numberAppearance?.fallbackText ??
+        let old = display(before);
+        let proposed = entry?.numberAppearance?.fallbackText ??
           display(status === 'change' || status === 'blank' ? value : status === 'retain' ? before : incoming);
+        if (field.kind === 'listbox' && new Set(field.options.map((option) => option.value)).size < field.options.length) {
+          old = listRowText(field, defaults.get(fieldKey(field)), before);
+          if (entry) proposed = listRowText(field, entry, value);
+          else if (status === 'retain' || status === 'same') proposed = old;
+        }
         const range = status === 'range' && formNumberRange(formNumberRule(field), t);
         const date = formDateIssues[status] && formDateLabel(formDateRule(field));
         const render = (entry) => typeof entry === 'boolean' ? entry ? t('已勾选', 'Checked') : t('未勾选', 'Unchecked') :

@@ -2,8 +2,9 @@ import { documentStorage } from './document-storage.js';
 import { expect, test } from '@playwright/test';
 import { BlobReader, TextWriter, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js';
 import { readFile, writeFile } from 'node:fs/promises';
-import { PDFDict, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
 import { signatureFixtures } from '../pdf-certificate-fixture.mjs';
+import { fixedListPdf } from '../pdf-fixed-list-fixture.mjs';
 import { batchFillTemplatePdf, batchFillWorkbook, calculatedBatchWorkbook, northNotes, numericBatchWorkbook } from '../pdf-batch-fill-fixture.mjs';
 import { calculatedFormPdf, numericFormPdf } from '../pdf-fixture.mjs';
 
@@ -345,4 +346,41 @@ test('uses a protected reader template and carries an editor draft into copies',
   await button(dialog, 'Close dialog').click();
   await expect(app).toHaveValue('手工草稿');
   await expect(page.getByText('1 field edited', { exact: true })).toBeVisible();
+});
+
+test('uses draft and worksheet list rows with shared export codes in each PDF copy', async ({ page }, evidence) => {
+  test.setTimeout(70_000);
+  const name = 'Approved operations';
+  const codes = ['A', 'A', 'B'];
+  const source = await fixedListPdf(['North', 'South', 'East'], { selected: [0, 2], codes, missing: false });
+  await page.goto('./?lang=en');
+  await page.locator('input[type=file]').first().setInputFiles(file('Regions.pdf', source));
+  await button(page, 'Fill form').click();
+  const list = page.getByRole('group', { name: 'Fillable fields on the page' }).getByLabel(name, { exact: true });
+  await list.selectOption([{ label: 'South' }, { label: 'East' }]);
+  await expect(list.locator('option:checked')).toHaveText(['South', 'East']);
+  await findTool(page);
+  const dialog = panel(page);
+  await expect(dialog.getByText('Regions.pdf', { exact: true })).toBeVisible({ timeout: 25_000 });
+  const rows = ['Editable ID,Approved operations', 'keep,', 'south,South', 'north,North', 'both,"[""South"",""North""]"'];
+  await chooseTable(dialog, file('Regions.csv', rows.join('\r\n'), 'text/csv'));
+  await button(dialog, 'Read range').click();
+  await button(dialog, 'Review copies').click();
+  await expect(dialog.getByText('4 selected · 0 need review')).toBeVisible();
+  await item(dialog, 4).click();
+  await expect(dialog.getByText('South (A) · East (B)', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('North (A)', { exact: true })).toBeVisible();
+  await item(dialog, 5).click();
+  await expect(dialog.getByText('North (A) · South (A)', { exact: true })).toBeVisible();
+  const output = evidence.outputPath('regions.zip');
+  await save(page, dialog, 'Download PDF ZIP', output);
+  const copies = await archive(output);
+  for (const [i, expected] of [[1, 2], [1], [0], [0, 1]].entries()) {
+    const bytes = copies.get('Regions - ' + (i + 2) + '.pdf');
+    const form = (await PDFDocument.load(bytes, { updateMetadata: false })).getForm();
+    const field = form.getOptionList(name);
+    const indices = field.acroField.dict.lookup(PDFName.of('I'), PDFArray).asArray().map((index) => index.asNumber());
+    expect.soft(indices, 'worksheet row ' + (i + 2)).toEqual(expected);
+    expect.soft(field.getSelected()).toEqual(expected.map((index) => codes[index]));
+  }
 });

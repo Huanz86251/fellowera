@@ -65,6 +65,24 @@ function renewListNormalAppearances(runtime, docPtr, widgets, signal) {
     source = replaceOnce(source, noOp, noOp.replace('\n\t\t\t', '\n\t\t\tif (write.indices !== void 0) return field.options.every((option, index) => option.selected === write.indices.includes(index));\n\t\t\t'));
     const predict = 'return redrawn(choiceFieldWith(field, write.values), current);';
     source = replaceOnce(source, predict, 'return redrawn(choiceFieldWith(field, write.values, write.indices), current);');
+    // fieldAfterReset normally matches only the first row for each export
+    // code. Match the occurrence counts used by the reset review.
+    const reset = 'return redrawn(choiceFieldWith(field, values), current);';
+    source = replaceOnce(source, reset, `if (field.kind === "listbox" && field.multiSelect && new Set(values).size < values.length) {
+				const counts = new Map();
+				for (const code of values) counts.set(code, (counts.get(code) ?? 0) + 1);
+				const indices = [];
+				field.options.forEach(({ value }, index) => {
+					const count = counts.get(value);
+					if (count) {
+						indices.push(index);
+						counts.set(value, count - 1);
+					}
+				});
+				if (indices.length !== values.length) throw notReset(field);
+				return redrawn(choiceFieldWith(field, values, indices), current);
+			}
+			` + reset);
     const match = 'function choiceFieldWith(field, values) {\n\tconst matched = choiceMatches(field, values) ? matchedIndexes(field.options, values) : [];';
     return replaceOnce(source, match, `function choiceOfIndices(field, selection) {
 	const { selectedIndices: indices, selectedValues, value, checked, widgetObjectNumber } = selection;

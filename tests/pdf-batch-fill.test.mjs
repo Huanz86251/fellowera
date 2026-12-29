@@ -55,3 +55,31 @@ test('reviews typed values, safe names and blank policy over pending form defaul
   assert.equal(cleared[0].entries.find(({ ref }) => ref.objectNumber === 3).value.checked, false);
   assert.match(await batchFillIndex([{ row: 10, name: '=input.pdf', status: 'Ready' }]).text(), /10,'=input\.pdf,Ready/u);
 });
+
+test('matches list rows by worksheet label even when two rows share an export code', async () => {
+  const options = [{ value: 'A', label: 'North', selected: true }, { value: 'A', label: 'South' }, { value: 'B', label: 'East' }];
+  const fields = [field(6, 'Region', { kind: 'listbox', multiSelect: true, selectedValues: ['A'], options })];
+  const csv = ['ID,Region', '1,South', '2,North', '3,"[""East"",""South""]"', '4,"[""South"",""North""]"',
+    '5,A', '6,', '7,"[""South"",""Missing""]"'].join('\r\n');
+  const { book } = await Workbook.open(new File([csv], 'Regions.csv'));
+  const table = book.readTable({ range: 'A1:B8' });
+  const mapping = autoBatchMapping(batchFormFields(fields), worksheetColumns(table, columnName));
+  function fill(pending = []) {
+    const template = { file: { name: 'Regions.pdf' }, fields, defaults: reviewedTemplateDefaults(fields, pending) };
+    return planBatchFill({ template, table, mapping, clearEmpty: false });
+  }
+  const rows = fill();
+  assert.equal(rows[0].review[0].status, 'change');
+  assert.deepEqual(rows[0].entries[0].value, { selectedIndices: [1] });
+  assert.equal(rows[0].entries[0].appearance, 'South');
+  assert.equal(rows[1].review[0].status, 'same');
+  assert.deepEqual(rows[2].entries[0].value, { selectedIndices: [1, 2] });
+  assert.deepEqual(rows[2].entries[0].display, ['A', 'B']);
+  assert.deepEqual(rows[3].entries[0].value, { selectedIndices: [0, 1] });
+  assert.equal(rows[6].issues, 1);
+  const drafts = fill([['Region', ['A'], [1]]]);
+  assert.equal(drafts[0].review[0].status, 'same');
+  assert.deepEqual(drafts[1].entries[0].value, { selectedIndices: [0] });
+  // A raw export code does not identify a different row. Blanks retain the draft too.
+  for (const row of [drafts[4], drafts[5]]) assert.deepEqual(row.entries[0].value, { selectedIndices: [1] });
+});

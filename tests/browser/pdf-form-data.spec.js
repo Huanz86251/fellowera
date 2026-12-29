@@ -504,3 +504,53 @@ test('applies only allowed fields in a signed incremental form data copy', async
   expect(defaults.getTextField('Site').getText()).toBe('Bay 4');
   expect(defaults.getCheckBox('Confirmed').isChecked()).toBe(false);
 });
+
+test('writes both shared-code rows to the PDF after replacing a different selection from XFDF', async ({ page }, evidence) => {
+  const name = 'Approved operations';
+  const source = await fixedListPdf(['First berth', 'Storage', 'Last berth', 'Dispatch'],
+    { selected: [1, 3], codes: ['B-17', 'N-03', 'B-17', 'D-04'], missing: false });
+  await load(page, source);
+  await button(page, 'Fill form').click();
+  const labels = () => value(page, name).locator('option:checked').allTextContents();
+  await expect.poll(labels).toEqual(['Storage', 'Dispatch']);
+  await button(panel(page), 'Form data').click();
+  const dialog = modal(page);
+  await loadXfdf(dialog, '<xfdf xmlns="http://ns.adobe.com/xfdf/"><fields><field name="Approved operations">' +
+    '<value>B-17</value><value>B-17</value></field></fields></xfdf>');
+  await button(dialog, 'Apply selected values').click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(labels).toEqual(['First berth', 'Last berth']);
+  const bytes = await collect(page, button(page, 'Download PDF'), evidence.outputPath('shared-code.pdf'));
+  const document = await PDFDocument.load(bytes, { updateMetadata: false });
+  const field = document.getForm().getOptionList(name).acroField.dict;
+  expect(field.lookup(PDFName.of('I'), PDFArray).asArray().map((index) => index.asNumber())).toEqual([0, 2]);
+  expect(field.lookup(PDFName.of('V'), PDFArray).asArray().map((code) => code.decodeText())).toEqual(['B-17', 'B-17']);
+  await button(page, 'Undo PDF edit').click();
+  await expect.poll(labels).toEqual(['Storage', 'Dispatch']);
+  await button(page, 'Redo PDF edit').click();
+  await expect.poll(labels).toEqual(['First berth', 'Last berth']);
+});
+
+test('shows both list labels in the default review and restores both rows in the saved PDF', async ({ page }, evidence) => {
+  const name = 'Approved operations';
+  const source = await fixedListPdf(['First berth', 'Storage', 'Last berth', 'Dispatch'],
+    { selected: [1, 3], codes: ['B-17', 'N-03', 'B-17', 'D-04'], missing: false });
+  const document = await PDFDocument.load(source);
+  const list = document.getForm().getOptionList(name).acroField;
+  const defaults = list.getOptions().filter((_, index) => index === 0 || index === 2).map(({ value }) => value);
+  list.dict.set(PDFName.of('DV'), document.context.obj(defaults));
+  await load(page, await document.save({ updateFieldAppearances: false }));
+  await button(page, 'Fill form').click();
+  await button(panel(page), 'Restore defaults').click();
+  const review = modal(page, 'Restore form defaults');
+  await expect(review.getByText('First berth · Last berth', { exact: true })).toBeVisible();
+  await button(review, 'Apply reset').click();
+  await expect(review).toHaveCount(0, { timeout: 20_000 });
+  const labels = () => value(page, name).locator('option:checked').allTextContents();
+  await expect.poll(labels).toEqual(['First berth', 'Last berth']);
+  const bytes = await collect(page, button(page, 'Download PDF'), evidence.outputPath('list-defaults.pdf'));
+  const saved = await PDFDocument.load(bytes);
+  const field = saved.getForm().getOptionList(name).acroField.dict;
+  expect(field.lookup(PDFName.of('I'), PDFArray).asArray().map((index) => index.asNumber())).toEqual([0, 2]);
+  expect(field.lookup(PDFName.of('V'), PDFArray).asArray().map((code) => code.decodeText())).toEqual(['B-17', 'B-17']);
+});

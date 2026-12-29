@@ -241,7 +241,7 @@ export function BatchFillDialog({ initial, sessionSignal, workbookCodec, close, 
         setFilename={(next) => { setFilename(next); setOutcomes(new Map()); }} clearEmpty={clearEmpty}
         setClearEmpty={(next) => { setClearEmpty(next); setOutcomes(new Map()); }} busy={busy} />}
     </div>
-    {rows.length > 0 && <div hidden={mode !== 'rows'}><BatchFillRows rows={rows} excluded={excluded} toggle={(row, include) => {
+    {rows.length > 0 && <div hidden={mode !== 'rows'}><BatchFillRows rows={rows} defaults={template.defaults} excluded={excluded} toggle={(row, include) => {
       const next = new Set(excluded);
       if (include) next.delete(row); else next.add(row);
       setExcluded(next);

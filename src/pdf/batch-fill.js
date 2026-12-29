@@ -44,11 +44,31 @@ export function autoBatchMapping(fields, columns) {
   return mapping;
 }
 
-function fieldChoice(field, value) {
+function uniqueChoice(options, text) {
+  const codes = options.filter(({ value }) => value === text);
+  const matches = codes.length ? codes : options.filter(({ label }) => label === text);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+function listEntry(field, text) {
+  let array;
+  if (field.multiSelect && text.trimStart().startsWith('[')) {
+    try {
+      const values = JSON.parse(text);
+      if (Array.isArray(values) && values.every((value) => typeof value === 'string')) array = values;
+    } catch { /* Keep the literal choice when the cell is not a JSON array. */ }
+  }
   const options = fieldOptions(field);
-  if (options.some((option) => option.value === value)) return value;
-  const matches = options.filter(({ label }) => label === value);
-  return matches.length === 1 ? matches[0].value : value;
+  const values = array ?? [text];
+  const matched = values.map((value) => uniqueChoice(options, value));
+  // A label can identify a specific row even if its export code is shared.
+  // Leave unresolved inputs to the normal code-based validator.
+  if (matched.some((option) => !option)) {
+    const incoming = values.map((value, i) => matched[i]?.value ?? value);
+    return [field.name, array ? incoming : incoming[0]];
+  }
+  const rows = [...new Set(matched)];
+  return [field.name, rows.map(({ value }) => value), rows.map((option) => options.indexOf(option))];
 }
 
 function spreadsheetValue(cell, field, date) {
@@ -63,15 +83,8 @@ function spreadsheetValue(cell, field, date) {
     if (fieldOptions(field).some((option) => option.value === text)) return text;
     if (/^(?:true|yes|on|1|x)$/iu.test(text.trim())) return true;
     if (/^(?:false|no|off|0)$/iu.test(text.trim())) return false;
-    return fieldChoice(field, text);
   }
-  if (field.kind === 'listbox' && field.multiSelect && text.trimStart().startsWith('[')) {
-    try {
-      const values = JSON.parse(text);
-      if (Array.isArray(values) && values.every((value) => typeof value === 'string')) return values.map((value) => fieldChoice(field, value));
-    } catch { /* Keep the literal choice when the cell is not a JSON array. */ }
-  }
-  return fieldChoice(field, text);
+  return uniqueChoice(fieldOptions(field), text)?.value ?? text;
 }
 
 export function reviewedTemplateDefaults(fields, proposed) {
@@ -102,6 +115,7 @@ export function planBatchFill({ template, table, mapping, filenameColumn, clearE
       if (cell?.issue) before.set(field.name, { field, before: current, incoming: cell.text, status: 'cell' });
       else if (date && cell?.calendar === null) before.set(field.name, { field, before: current, incoming: cell.text, status: date.kind });
       else if (!cell?.text && !clearEmpty) before.set(field.name, { field, before: current, status: 'retain' });
+      else if (field.kind === 'listbox' && cell?.text) pending.push(listEntry(field, cell.text));
       else {
         const value = cell?.text ? spreadsheetValue(cell, field, date) : null;
         if (date && value !== cell?.text) worksheet.set(field.name, cell?.text);

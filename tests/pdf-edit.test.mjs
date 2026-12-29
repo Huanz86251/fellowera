@@ -1127,3 +1127,16 @@ test('redaction cleans nested annotation appearances, field defaults, labels and
   assert.equal(blocked.status, 'remaining');
   assert.equal(blocked.bytes, undefined);
 });
+
+test('reviews a repeated list default using each matching row only once', () => {
+  const list = { name: 'Shift', ref: { kind: 'objectNumber', objectNumber: 84 }, kind: 'listbox', multiSelect: true, widgets: [],
+    selectedValues: ['A'], defaultValueEntry: { kind: 'array', values: ['B', 'B'] },
+    options: [{ value: 'B', label: 'Morning' }, { value: 'A', label: 'Other', selected: true }, { value: 'B', label: 'Evening' }] };
+  const [review] = formResetReview([list], new Map());
+  assert.deepEqual(review.after, ['B', 'B']);
+  assert.equal(review.appearance, 'MorningEvening');
+  assert.deepEqual(formValueDraft(list, review.after).value, { selectedIndices: [0, 2] });
+  assert.equal(formResetReview([{ ...list, multiSelect: false }], new Map())[0].issue, 'default');
+  const excess = { ...list, defaultValueEntry: { kind: 'array', values: ['B', 'B', 'B'] } };
+  assert.equal(formResetReview([excess], new Map())[0].issue, 'default');
+});
