@@ -56,6 +56,8 @@ Open **Image Converter** and select a static JPEG, PNG or WebP. Choose the outpu
 
 To make a smaller copy, set the longest edge in pixels. A 1600 × 900 image rotated 90° by its camera tag becomes 450 × 800 with a limit of 800. Rotation and mirroring are applied to the pixels. Keep the original if you need the camera metadata. Check the result before downloading.
 
+For static WebP files with a supported embedded RGB profile, the converter loads a small color reader from FellowEra and converts the pixels to sRGB on your device. It uses the browser’s own decoding if the reader is unavailable or the profile is unsupported. For color-critical work, compare the exported image with the original in a color-managed viewer.
+
 The limit is 16 MiB, 4096 pixels on either side and 12.5 megapixels. For an animation, export a single frame first. If a PNG or WebP has conflicting orientation tags, save a fresh copy with its intended rotation before converting.
 
 ## YAML and JSON

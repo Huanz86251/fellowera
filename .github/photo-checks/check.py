@@ -6,7 +6,7 @@ from random import Random
 import subprocess
 from tempfile import TemporaryDirectory
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageCms, ImageOps
 
 
 def reference(folder):
@@ -34,6 +34,60 @@ def reference(folder):
     return expected
 
 
+def profiled_webp(folder):
+    # The same channel values have visibly different meanings in these profiles.
+    # Include a plain image without EXIF and a translucent rotated image.
+    profiles = Path("/usr/share/color/icc")
+    srgb = ImageCms.createProfile("sRGB")
+    wide = "compatibleWithAdobeRGB1998"
+    expected = {}
+    for profile, orientation in ((wide, None), (wide, 2), (wide, 6), ("sRGB", 7)):
+        icc = profiles / f"{profile}.icc"
+        path = folder / f"icc-{profile}-{orientation or 'plain'}.webp"
+        frame = Image.new("RGBA", (176, 112))
+        for index, color in enumerate(["#b25d4f", "#60ade2", "#74a360", "#9036b2"]):
+            x, y = index % 2 * 88, index // 2 * 56
+            frame.paste(color, (x, y, x + 88, y + 56))
+        if orientation == 6:
+            frame.putalpha(160)
+        exif = Image.Exif()
+        if orientation:
+            exif[274] = orientation
+        frame.save(path, lossless=True, icc_profile=icc.read_bytes(), exif=exif.tobytes() if orientation else b"")
+        with Image.open(path) as image:
+            image.load()
+            assert image.info["icc_profile"] == icc.read_bytes()
+            assert image.getexif().get(274) == orientation
+            oriented = ImageOps.exif_transpose(image).convert("RGBA")
+            managed = ImageCms.profileToProfile(oriented.convert("RGB"), str(icc), srgb)
+            managed.putalpha(oriented.getchannel("A"))
+            assert matches(signature(oriented), signature(managed)) == (profile == "sRGB")
+            expected[path.name] = managed
+    return expected
+
+
+def verify_profiles(folder, profiles, pages):
+    failures = []
+    for (name, image), page in zip(profiles.items(), pages, strict=True):
+        white = Image.new("RGBA", image.size, "white")
+        expected = signature(Image.alpha_composite(white, image))
+        with Image.open(page) as rendered:
+            actual = signature(rendered)
+        if not matches(actual, expected, tolerance=8):
+            failures.append(f"PDF {name}: expected {expected}, got {actual}")
+        size, colors = signature(image, mode="RGBA")
+        # The converter resizes to an 88 px long edge. Drawing and LaTeX keep the native dimensions.
+        half = tuple(n // 2 for n in size)
+        for output, dimensions in [(name + ".png", half), ("drawing-" + name, size), ("figure-" + name, size)]:
+            with Image.open(folder / output) as stored:
+                assert stored.format == "PNG"
+                actual = signature(stored, mode="RGBA")
+            if not matches(actual, (dimensions, colors), tolerance=5):
+                failures.append(f"{output}: expected {(dimensions, colors)}, got {actual}")
+    assert not failures, "\n".join(failures)
+    print("Little CMS verified WebP color, orientation and alpha in converted PNGs, drawings, figures and PDFs.")
+
+
 def gray_scan(folder):
     gray = Image.new("L", (800, 560))
     for index, level in enumerate([16, 88, 164, 240]):
@@ -52,20 +106,20 @@ def gray_scan(folder):
     return signature(gray.transpose(Image.Transpose.ROTATE_270).resize((140, 200)))
 
 
-def signature(image):
-    rgb = image.convert("RGB")
+def signature(image, mode="RGB"):
+    rgb = image.convert(mode)
     return rgb.size, tuple(
         rgb.getpixel((rgb.width * x // 4, rgb.height * y // 4))
         for y in (1, 3) for x in (1, 3)
     )
 
 
-def matches(actual, expected):
+def matches(actual, expected, tolerance=20):
     size, colors = actual
     dimensions, samples = expected
     # Allow JPEG and WebP decoding differences, not a change of quadrant.
     return size == dimensions and all(
-        abs(x - y) <= 20
+        abs(x - y) <= tolerance
         for a, b in zip(colors, samples, strict=True)
         for x, y in zip(a, b, strict=True)
     )
@@ -146,6 +200,7 @@ def main():
     with TemporaryDirectory() as directory:
         folder = Path(directory)
         expected = reference(folder)
+        profiles = profiled_webp(folder)
         expected_scan = gray_scan(folder)
         prints = list(print_scans(folder))
         # Verify the fixture distinguishes all flips, including mirrors with equal dimensions.
@@ -153,7 +208,7 @@ def main():
         for i, current in enumerate(orientations):
             assert not any(matches(current, other) for other in orientations[:i])
         subprocess.run(
-            ["node", Path(__file__).with_name("export.mjs"), folder, *expected],
+            ["node", Path(__file__).with_name("export.mjs"), folder, *expected, *profiles],
             check=True, timeout=90,
         )
         subprocess.run(
@@ -161,8 +216,10 @@ def main():
             check=True, timeout=20,
         )
         pages = sorted(folder.glob("page-*.ppm"))
-        assert len(pages) == len(expected), f"Expected {len(expected)} pages, got {len(pages)}"
-        for page, (name, sample) in zip(pages, expected.items(), strict=True):
+        total = len(expected) + len(profiles)
+        assert len(pages) == total, f"Expected {total} pages, got {len(pages)}"
+        verify_profiles(folder, profiles, pages[len(expected):])
+        for page, (name, sample) in zip(pages[:len(expected)], expected.items(), strict=True):
             with Image.open(page) as rendered:
                 actual = signature(rendered)
             assert matches(actual, sample), f"{name}: expected {sample}, got {actual}"
@@ -187,7 +244,7 @@ def main():
             assert matches(pages[8], expected_scan), f"Wrong grayscale scan in {label}: {pages[8]}"
     print("Poppler verified eight JPEG orientations across four rotations and a wrapped progressive grayscale scan.")
     print("Pillow verified 24 embedded drawing images and 8 WebP conversions for LaTeX.")
-    print(f"Pillow and Poppler verified dimensions and four corners on {len(expected)} photo PDF pages.")
+    print(f"Pillow and Poppler verified dimensions and four corners on {total} photo PDF pages.")
 
 
 if __name__ == "__main__":

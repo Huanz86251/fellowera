@@ -24,3 +24,15 @@ export function webpWithOrientation(value) {
   buffer.writeUInt16BE(value, buffer.length - 8);
   return { ...mirroredWebp, buffer };
 }
+
+export function profiledWebp(profile, { repeat = false, flags = 32 } = {}) {
+  const original = mirroredWebp.buffer;
+  const chunk = Buffer.alloc(8 + profile.length + profile.length % 2);
+  chunk.write('ICCP');
+  chunk.writeUInt32LE(profile.length, 4);
+  chunk.set(profile, 8);
+  const bytes = Buffer.concat([original.subarray(0, 30), chunk, ...(repeat ? [chunk] : []), original.subarray(30)]);
+  bytes.writeUInt32LE(bytes.length - 8, 4);
+  bytes[20] |= flags;
+  return { name: 'swatches.webp', mimeType: webp, buffer: bytes };
+}

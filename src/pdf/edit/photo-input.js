@@ -5,11 +5,13 @@ export { photoDeclaredSize, webpChunkSize } from '../../shared/image-dimensions.
 export const photoInputBytes = 30 * 1024 * 1024;
 export const photoInputPixels = 75_000_000;
 
-function orientBitmap(bitmap, orientation) {
+function orientBitmap(bitmap, { orientation, correct }) {
   try {
     const { width, height } = bitmap;
     const canvas = orientation >= 5 ? new OffscreenCanvas(height, width) : new OffscreenCanvas(width, height);
-    drawOrientedImage(canvas.getContext('2d'), bitmap, orientation, canvas.width, canvas.height);
+    const context = canvas.getContext('2d', correct ? { willReadFrequently: true } : undefined);
+    drawOrientedImage(context, bitmap, orientation, canvas.width, canvas.height);
+    correct?.(context, canvas.width, canvas.height);
     return canvas.transferToImageBitmap();
   } finally { bitmap.close(); }
 }
@@ -23,5 +25,5 @@ export async function openPhotoBitmap(file, decode = createImageBitmap) {
   if (bitmap.width * bitmap.height > photoInputPixels) {
     bitmap.close(); throw new Error('Choose an image below 75 megapixels.');
   }
-  return transform ? orientBitmap(bitmap, transform.orientation) : bitmap;
+  return transform ? orientBitmap(bitmap, transform) : bitmap;
 }

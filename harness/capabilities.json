@@ -321,6 +321,7 @@
         "public/site-recovery-clear.txt",
         "src/shared/io.js",
         "src/shared/image-exif.js",
+        "src/shared/webp-color.js",
         "src/shared/image-preparation.js",
         "src/shared/wait-progress.js",
         "src/shared/samples.js",
@@ -8005,7 +8006,7 @@
     {
       "id": "workspace.image-converter",
       "title": "Local static image conversion and download",
-      "summary": "Accept the exact grouping and digits shown by the localized dimension guidance. Convert one static PNG, JPEG, or WebP using a disposable browser worker. Offer static formats in the shared file pickers and keep animated payload detection after selection. Validate dimensions and static frame metadata before bitmap decoding. Respect all eight EXIF orientations in JPEG, PNG and WebP, preserve PNG and WebP alpha or composite JPEG onto white, and verify the encoded MIME type and signature before showing download. Support an optional aspect-preserving longest-edge cap and JPEG or WebP quality, with source dimensions and quality 86 as defaults. Stop without losing the selected image or format and return focus to Convert. Ignore Enter auto-repeat on Convert. Report an interruption when an output setting stops conversion, keep focus in the changed field and discard stale results. Return lost focus after a failed submission from Convert. Preserve the conversion and format suffix when a generated filename exceeds the suggested UTF-8 budget. The English and Simplified Chinese guide describes the actual .jpg suffix for JPEG output. Show the shared browser-download request notice with the current result and clear it when conversion settings change.",
+      "summary": "Accept the exact grouping and digits shown by the localized dimension guidance. Convert one static PNG, JPEG, or WebP using a disposable browser worker. Offer static formats in the shared file pickers and keep animated payload detection after selection. Validate dimensions and static frame metadata before bitmap decoding. Apply supported embedded RGB profiles to static WebP images once, with browser decoding as a fallback. Respect all eight EXIF orientations in JPEG, PNG and WebP, preserve PNG and WebP alpha or composite JPEG onto white, and verify the encoded MIME type and signature before showing download. Support an optional aspect-preserving longest-edge cap and JPEG or WebP quality, with source dimensions and quality 86 as defaults. Stop without losing the selected image or format and return focus to Convert. Ignore Enter auto-repeat on Convert. Report an interruption when an output setting stops conversion, keep focus in the changed field and discard stale results. Return lost focus after a failed submission from Convert. Preserve the conversion and format suffix when a generated filename exceeds the suggested UTF-8 budget. The English and Simplified Chinese guide describes the actual .jpg suffix for JPEG output. Show the shared browser-download request notice with the current result and clear it when conversion settings change.",
       "module": "workspace",
       "state": "implemented",
       "requirements": [],
@@ -8030,6 +8031,7 @@
       ],
       "tests": [
         "tests/image-conversion.test.mjs",
+        "tests/webp-color.test.mjs",
         "tests/browser/image-converter.spec.js"
       ],
       "depends_on": [

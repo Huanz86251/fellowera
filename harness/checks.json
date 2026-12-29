@@ -495,15 +495,15 @@
       "capabilities": ["workspace.image-converter"],
       "command": [
         "node", "--test", "--test-reporter=junit", "--test-reporter-destination=.local/image-converter-core.xml",
-        "tests/image-conversion.test.mjs"
+        "tests/image-conversion.test.mjs", "tests/webp-color.test.mjs"
       ],
-      "scope": "Identify actual PNG and WebP container bytes, check oriented dimensions and reject animation and invalid orientation metadata before decoding, and check the encoded file size and the declared canvas and frame limits. Check optional longest-edge and quality values before decoding.",
+      "scope": "Identify actual PNG and WebP container bytes, check oriented dimensions and reject animation and invalid orientation metadata before decoding, and check the encoded file size and the declared canvas and frame limits. Check WebP color handling alongside EXIF, alpha, invalid profiles, cancellation and bounded strip sizes. Check optional longest-edge and quality values before decoding.",
       "environment": "Node.js 22.12+ with npm dependencies installed.",
       "kind": "unit",
-      "inputs": ["tests/image-conversion.test.mjs", "tests/image-conversion-fixture.mjs", "src/pdf/edit/photo-input.js", "src/app/image-conversion.js", "src/shared/image-exif.js", "src/shared/locale-number.js", "package.json", "package-lock.json"],
+      "inputs": ["tests/image-conversion.test.mjs", "tests/webp-color.test.mjs", "tests/image-conversion-fixture.mjs", "src/pdf/edit/photo-input.js", "src/app/image-conversion.js", "src/shared/image-exif.js", "src/shared/webp-color.js", "src/pdf/archive/srgb.js", "src/shared/locale-number.js", "package.json", "package-lock.json"],
       "result_parser": "junit",
       "result_path": ".local/image-converter-core.xml",
-      "minimum_tests": 6,
+      "minimum_tests": 8,
       "timeout_seconds": 120
     },
     {
@@ -511,13 +511,13 @@
       "environment_inputs": ["STRATA_TEST_URL", "STRATA_BROWSER", "PLAYWRIGHT_BROWSERS_PATH"],
       "capabilities": ["workspace.image-converter"],
       "command": ["node", "node_modules/@playwright/test/cli.js", "test", "tests/browser/image-converter.spec.js"],
-      "scope": "Open the dedicated image route through the localized Converters directory from desktop and phone navigation. Download and reopen WebP and PNG, inspect alpha and JPEG white-pixel samples, and replace the selected input. Check pixels and dimensions of rotated PNG and mirrored WebP downloads after resizing. Verify readable animation and invalid orientation errors on a 320-pixel viewport. Restore lost keyboard focus to Convert after failure and keep focus in a setting that submitted the form. Reopen resized output, preserve transparency and clear a stale result when changing a setting. Stop a native worker by changing settings or choosing Stop and retain the visible stop message. Hold Enter on Stop through the return to Convert, then retry with a fresh press. Deliver old replies during a retry without enabling stale download. Reopen the exported WebP under a valid long Unicode name. Download and decode a PNG whose suggested name fits the budget and retains the complete extension. When the browser declines a download, show the suggested filename and the requested state, keep focus and retry available, and clear the notice on settings changes.",
+      "scope": "Open the dedicated image route through the localized Converters directory from desktop and phone navigation. Download and reopen WebP and PNG, inspect alpha and JPEG white-pixel samples, and replace the selected input. Check on-demand profile loading, native fallback and retry. Check pixels and dimensions of rotated PNG and mirrored WebP downloads after resizing. Verify readable animation and invalid orientation errors on a 320-pixel viewport. Restore lost keyboard focus to Convert after failure and keep focus in a setting that submitted the form. Reopen resized output, preserve transparency and clear a stale result when changing a setting. Stop a native worker by changing settings or choosing Stop and retain the visible stop message. Hold Enter on Stop through the return to Convert, then retry with a fresh press. Deliver old replies during a retry without enabling stale download. Reopen the exported WebP under a valid long Unicode name. Download and decode a PNG whose suggested name fits the budget and retains the complete extension. When the browser declines a download, show the suggested filename and the requested state, keep focus and retry available, and clear the notice on settings changes.",
       "environment": "Serve the built static application or set STRATA_TEST_URL. Playwright uses Chromium by default.",
       "kind": "runtime",
-      "inputs": ["tests/browser/image-converter.spec.js", "tests/image-conversion-fixture.mjs", "src/app/App.jsx", "src/app/ImageConverter.jsx", "src/app/image-converter.css", "src/app/image-conversion.js", "src/shared/image-exif.js", "src/app/image-conversion.worker.js", "src/app/ToolDiscovery.jsx", "src/app/WorkspaceToolLinks.jsx", "src/app/tool-pages.js", "playwright.config.js", "package.json", "package-lock.json", "src/shared/io.js"],
+      "inputs": ["tests/browser/image-converter.spec.js", "tests/image-conversion-fixture.mjs", "src/app/App.jsx", "src/app/ImageConverter.jsx", "src/app/image-converter.css", "src/app/image-conversion.js", "src/shared/image-exif.js", "src/shared/webp-color.js", "src/pdf/archive/srgb.js", "src/app/image-conversion.worker.js", "src/app/ToolDiscovery.jsx", "src/app/WorkspaceToolLinks.jsx", "src/app/tool-pages.js", "playwright.config.js", "package.json", "package-lock.json", "src/shared/io.js"],
       "result_parser": "junit",
       "result_path": ".local/browser.xml",
-      "minimum_tests": 7,
+      "minimum_tests": 8,
       "timeout_seconds": 180
     },
     {
@@ -6219,6 +6219,7 @@
         "src/latex/sourceImageIntake.js", "src/latex/sourceImageRename.js", "src/latex/sourceImageHistory.js",
         "src/latex/figures.js", "src/latex/project.js", "src/latex/projectTreeOperations.js", "src/latex/projectFiles.js",
         "src/shared/image-exif.js",
+        "src/shared/webp-color.js",
         "src/shared/image-preparation.js",
         "tests/latex/source-image-intake.node.mjs", "tests/latex/source-image-history.node.mjs",
         "tests/latex/source-image-rename.node.mjs"
@@ -6244,6 +6245,7 @@
         "src/latex/sourceImageNotice.css", "src/latex/source-image-intake-copy.json", "src/latex/FigureDialog.jsx",
         "src/latex/sourceImageIntake.js", "src/latex/sourceImageRename.js", "src/latex/sourceImageHistory.js",
         "src/shared/image-exif.js",
+        "src/shared/webp-color.js",
         "src/shared/image-preparation.js",
         "tests/latex/playwright.config.js", "tests/latex/source-image-intake.spec.js", "tests/latex/source-image-fixtures.js"
       ],

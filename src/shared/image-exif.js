@@ -1,3 +1,5 @@
+import { webpColor } from './webp-color.js';
+
 const tag = (view, offset = 0) => String.fromCharCode(...new Uint8Array(view.buffer, view.byteOffset + offset, 4));
 const read = async (file, from, to) => new DataView(await file.slice(from, to).arrayBuffer());
 
@@ -48,10 +50,20 @@ export async function photoTransform(file, signal) {
   const header = await read(file, 0, 21);
   if (header.byteLength >= 16 && header.getUint32(0) === 0x89504e47 &&
     header.getUint32(4) === 0x0d0a1a0a && tag(header, 12) === 'IHDR') return pngTransform(file, signal);
-  // Extended WebP (RIFF WEBP VP8X) advertises the EXIF chunk in bit 3.
+  // Extended WebP advertises the ICC profile in bit 5 and EXIF in bit 3.
   if (header.byteLength < 21 || tag(header) !== 'RIFF' || tag(header, 8) !== 'WEBP' ||
-    tag(header, 12) !== 'VP8X' || !(header.getUint8(20) & 8)) return;
-  const end = Math.min(file.size, header.getUint32(4, true) + 8);
+    tag(header, 12) !== 'VP8X') return;
+  const flags = header.getUint8(20);
+  const color = flags & 32 ? await webpColor(file, signal) : undefined;
+  signal?.throwIfAborted();
+  if (!(flags & 8)) return color;
+  const declared = color?.source.size ?? (header.getUint32(4, true) + 8);
+  const exif = await webpOrientation(color?.source ?? file, declared, signal);
+  return color && exif ? { ...color, ...exif } : exif ?? color;
+}
+
+async function webpOrientation(file, declared, signal) {
+  const end = Math.min(file.size, declared);
   let at = 12;
   for (let chunks = 0; chunks < 64 && at + 8 <= end; chunks++) {
     signal?.throwIfAborted();

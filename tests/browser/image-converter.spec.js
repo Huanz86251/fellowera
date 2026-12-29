@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { srgbProfile } from '../../src/pdf/archive/srgb.js';
 import { readFile } from 'node:fs/promises';
-import { alphaPng, apng, mirroredWebp, turnedPng, webpWithOrientation } from '../image-conversion-fixture.mjs';
+import { alphaPng, apng, mirroredWebp, profiledWebp, turnedPng, webpWithOrientation } from '../image-conversion-fixture.mjs';
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const directory = (page) => page.locator('section[aria-labelledby="tool-group-converters"]');
@@ -157,6 +158,30 @@ test('bakes PNG and WebP orientation into resized downloads once on a narrow scr
   const mirrored = await pixels(page, second.buffer, 'image/png');
   expect(mirrored[0]).toEqual([231, 231, 25, 255]);
   expect(mirrored[3]).toEqual([25, 25, 232, 255]);
+});
+
+test('loads the local WebP color reader on demand and preserves the mirror if it is unavailable', async ({ page, baseURL }, testInfo) => {
+  const requests = [];
+  await page.route(/qcms_bg(?:-[\w-]+)?\.wasm(?:\?|$)/u, async (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.has('import')) return route.continue();
+    requests.push(url.origin);
+    if (requests.length === 1) return route.fulfill({ status: 503, body: '' });
+    return route.continue();
+  });
+  await open(page);
+  await download(page, 'png', 'plain.png', testInfo);
+  expect(requests).toEqual([]);
+  for (const name of ['native', 'managed']) {
+    await choose(page, button(tool(page), 'Choose another image'), profiledWebp(srgbProfile()));
+    const result = await download(page, 'png', name + '.png', testInfo, '56 × 32 px');
+    const colors = await pixels(page, result.buffer, 'image/png');
+    expect(colors[0][0]).toBeGreaterThan(220);
+    expect(colors[0][2]).toBeLessThan(35);
+    expect(colors[3][2]).toBeGreaterThan(220);
+  }
+  const { origin } = new URL(baseURL);
+  expect(requests).toEqual([origin, origin]);
 });
 
 test('requires static inputs on a phone and keeps the converted output tied to the current file', async ({ page }) => {

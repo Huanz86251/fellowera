@@ -19,7 +19,7 @@ function checkDimensions(width, height) {
   }
 }
 
-async function rasterImage(image, file, signal, orientation) {
+async function rasterImage(image, file, signal, { orientation, correct } = {}) {
   signal.throwIfAborted();
   const w = orientation >= 5 ? image.naturalHeight : image.naturalWidth;
   const h = orientation >= 5 ? image.naturalWidth : image.naturalHeight;
@@ -31,7 +31,9 @@ async function rasterImage(image, file, signal, orientation) {
   canvas.width = width;
   canvas.height = height;
   try {
-    drawOrientedImage(canvas.getContext('2d'), image, orientation, width, height);
+    const context = canvas.getContext('2d', correct ? { willReadFrequently: true } : undefined);
+    drawOrientedImage(context, image, orientation, width, height);
+    correct?.(context, width, height);
     const jpeg = /\.jpe?g$/i.test(file.name) || file.type === 'image/jpeg';
     const blob = jpeg ? await new Promise((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error('The image could not be encoded.')), 'image/jpeg', .93)) : await canvasPng(canvas);
     signal.throwIfAborted();
@@ -50,7 +52,7 @@ export async function prepareRasterImage(file, signal) {
   const source = svg ? new Blob([file], { type: 'image/svg+xml' }) : transform?.source ?? file;
   const url = URL.createObjectURL(source);
   try {
-    return await rasterImage(await loadImage(url), file, signal, transform?.orientation);
+    return await rasterImage(await loadImage(url), file, signal, transform);
   } catch (error) {
     signal.throwIfAborted();
     if (!svg || error.name !== 'SecurityError') throw error;
