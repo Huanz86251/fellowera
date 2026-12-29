@@ -64,6 +64,24 @@ function readYaml(text, notices) {
       line: loc.line, column: loc.col, offset: offset ?? 0,
     });
   }
+  // The composer accepts a second version or tag handle and silently uses the
+  // last declaration. Check tokens so quoted strings and block scalars stay inert.
+  function* checkedTokens() {
+    const seen = new Set();
+    for (const token of parser.parse(text)) {
+      if (token.type === 'document') seen.clear();
+      if (token.type === 'directive') {
+        const [directive, handle] = token.source.split(/[ \t]+/u, 2);
+        if (directive === '%YAML' || (directive === '%TAG' && handle)) {
+          const key = directive === '%YAML' ? directive : '%TAG ' + handle;
+          if (seen.has(key)) fail('yaml-syntax', token.offset);
+          seen.add(key);
+        }
+      }
+      yield token;
+    }
+  }
+
   const anchors = new Map();
   let mergeBudget = maxValues;
 
@@ -137,9 +155,12 @@ function readYaml(text, notices) {
   // Stream the documents so a large Kubernetes manifest does not hold
   // every syntax tree in memory. An anchor never crosses a document boundary.
   const values = [];
-  for (const doc of composer.compose(parser.parse(text))) {
+  for (const doc of composer.compose(checkedTokens())) {
     anchors.clear();
     const problem = doc.errors[0] ?? doc.warnings.find(({ code, pos }) => {
+      // A trailing colon is legal in a name. The exact alias must still resolve
+      // to a complete node in this document. Parser errors remain fatal.
+      if (code === 'BAD_ALIAS' && text[pos[0]] === ':') return false;
       if (code !== 'TAG_RESOLVE_FAILED') return true;
       // A custom tag can be represented as a key. A malformed standard
       // tag (e.g. !!int hello) must still produce a source diagnostic.
@@ -148,6 +169,9 @@ function readYaml(text, notices) {
     });
     if (problem) fail(problem.code === 'TAG_RESOLVE_FAILED' || problem.code === 'BAD_DIRECTIVE'
       ? 'yaml-unsupported' : 'yaml-syntax', problem.pos[0]);
+    // The composer creates a zero-width placeholder for a standalone '...'.
+    // An explicit empty document ('---') and an explicit null must still count.
+    if (doc.directives.docEnd && !doc.directives.docStart && doc.range[0] === doc.range[1]) continue;
     if (doc.directives.yaml.version === '1.1') notices.add('legacy');
     if (values.length >= maxValues) tooLarge();
     values.push(read(doc.contents, 0));

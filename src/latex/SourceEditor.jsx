@@ -662,7 +662,8 @@ export const SourceEditor = forwardRef(function SourceEditor({
       (entry) => reviewLink.current({ ...entry, path, text })) : null;
     const completeLabel = tex && !/\.bib$/i.test(path) ? labelSource(path, text.doc, refs, builtReferences, undo, labelDetail) : null;
     const completeEquation = texFile(path) ? equationCompletion(text.doc, undo, translate, emptyInlineMathPair) : null;
-    const completeText = tex ? texSourceCompletion(text.doc, path, (...labels) => translate.current(...labels), uiLocale) : null;
+    const completeText = tex ? texSourceCompletion(text.doc, path, (...labels) => translate.current(...labels),
+      () => findLocale.current.locale) : null;
     const eligibleForLiveSyntax = texFile(path);
     function canCheckLiveSyntax() {
       const scope = syntaxScope.current;

@@ -163,3 +163,19 @@ test('search links select the requested direction and a same-page direction chan
   await button(form, 'Convert to JSON').click();
   await expect(output(form)).toHaveValue(/"active": true/u);
 });
+
+test('keeps YAML document boundaries and jumps to a conflicting directive', async ({ page }) => {
+  await page.goto('/yaml-json-en.html#yaml-to-json');
+  const form = page.locator('.yaml-converter');
+  const convert = button(form, 'Convert to JSON');
+  await input(form).fill('item: &id: desk\ncopy: *id:\n...\n# next\n...\n---\nnull\n');
+  await convert.click();
+  await expect(output(form)).toHaveValue(/"copy": "desk"/u);
+  expect(JSON.parse(await output(form).inputValue())).toEqual([{ item: 'desk', copy: 'desk' }, null]);
+  await input(form).fill('%YAML 1.1\n%YAML 1.2\n---\nyes');
+  await convert.click();
+  await expect(output(form)).toHaveValue('');
+  await expect(button(form, 'Download JSON')).toBeDisabled();
+  await button(form, 'Line 2, column 1.').click();
+  expect(await input(form).evaluate(node => node.selectionStart)).toBe(10);
+});

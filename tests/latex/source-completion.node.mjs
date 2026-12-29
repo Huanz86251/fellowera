@@ -64,11 +64,15 @@ test('localizes note placeholders for footnote and marginpar in every supported 
   for (const locale of locales) {
     const footnote = localizedSourceTemplate('footnote', '{¤{note}}', locale);
     const margin = localizedSourceTemplate('marginpar', '{¤{note}}', locale);
-    assert.equal(footnote, margin);
+    assert.notEqual(footnote, margin, locale);
+    assert.match(margin, /^\{¤\{[^{}]+\}\}$/u, locale);
+    if (locale !== 'en') assert.notEqual(margin, '{¤{Margin note}}', locale);
     assert.notEqual(footnote, '{¤{note}}', locale);
     assert.match(footnote, /^\{¤\{[^{}]+\}\}$/u, locale);
     samples.add(footnote);
   }
+  assert.equal(localizedSourceTemplate('marginpar', '{¤{note}}', 'en'), '{¤{Margin note}}');
+  assert.equal(localizedSourceTemplate('footnote', '{¤{note}}', 'en'), '{¤{Footnote}}');
   assert.ok(samples.size >= 25, 'common translations may share wording, but the supported set is localized');
   assert.equal(localizedSourceTemplate('cite', '{¤{key}}', 'zh'), '{¤{key}}', 'unrelated placeholders retain their meaning');
   t.diagnostic(JSON.stringify({ supportedLocales: locales.length, distinctSlotLabels: samples.size }));

@@ -829,3 +829,27 @@ test('retries a failed ViTeX language switch and keeps the latest choice and dra
     expect(await workbench.evaluate((element) => element.isConnected)).toBe(true);
   } finally { await context.close(); }
 });
+
+test('localizes note completions after switching language without replacing the source editor', async ({ page, baseURL }) => {
+  await openWithExample(page, new URL('latex/?lang=en', baseURL).href);
+  const editor = page.locator('.latex-source .cm-content');
+  await editor.press('Control+a');
+  await page.keyboard.insertText('\\documentclass{article}\n\\begin{document}\nDraft text.');
+  await expect(editor).toContainText('Draft text.');
+  const original = await editor.elementHandle();
+
+  const languages = await openHelpLanguagePicker(page);
+  await languages.getByRole('button', { name: 'Français', exact: true }).press('Enter');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+  await expect(editor).toContainText('Draft text.');
+  expect(await original.evaluate(node => node.isConnected)).toBe(true);
+
+  for (const [command, label] of [['footnote', 'Note de bas de page'], ['marginpar', 'Note en marge']]) {
+    await editor.press('Control+End');
+    await page.keyboard.insertText('\n\\' + command.slice(0, -1));
+    await editor.press('Control+Space');
+    await expect(page.getByRole('listbox').getByRole('option').first().locator('.cm-completionLabel')).toHaveText('\\' + command);
+    await editor.press('Tab');
+    await expect(editor.locator('.cm-line').last()).toHaveText('\\' + command + '{' + label + '}');
+  }
+});

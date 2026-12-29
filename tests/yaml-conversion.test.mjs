@@ -147,3 +147,31 @@ test('reader exports the current object or selection and can save an individual 
   assert.deepEqual(readYaml(await row.blob.text()), { n: 4 });
   await assert.rejects(() => lines.convert({ format: 'yaml', scope: 'file' }), { issue: 'export-selection' });
 });
+
+test('directives are unique per document and are checked at the second declaration', () => {
+  for (const source of [
+    '%YAML 1.2\n%YAML 1.2\n---\ntrue',
+    '%YAML 1.1\r\n%YAML 1.2\r\n---\nyes',
+    '%TAG !biz! tag:example.net,2025:\n%TAG !biz! tag:example.org,2026:\n---\n!biz!order "A"',
+  ]) {
+    assert.throws(() => json(source), error => error.issue === 'yaml-syntax' &&
+      error.details.line === 2 && error.details.column === 1);
+  }
+  const part = '%YAML 1.2\n%TAG !a! tag:example.org,2026:\n%TAG !b! tag:example.net,2026:\n---\n!a!id 42\n...\n';
+  assert.deepEqual(JSON.parse(json(part + part)), Array(2).fill({ 'tag:example.org,2026:id': '42' }));
+  assert.equal(JSON.parse(json('|\n  %YAML 1.1\n  %YAML 1.2\n')), '%YAML 1.1\n%YAML 1.2\n');
+});
+
+test('a trailing colon is part of a YAML anchor name and cannot alias a different name', () => {
+  const source = 'one: &a: first\ntwo: &a second\ncopy: *a:\n';
+  assert.deepEqual(JSON.parse(json(source)), { one: 'first', two: 'second', copy: 'first' });
+  assert.throws(() => json('one: &a first\ncopy: *a:'), { issue: 'yaml-alias' });
+  assert.throws(() => json('one: &a: [*a:]'), { issue: 'yaml-alias' });
+});
+
+test('standalone end markers never insert a null into a multi-document stream', () => {
+  assert.deepEqual(JSON.parse(json('first\n...\n# gap\n...\nsecond\n')), ['first', 'second']);
+  assert.deepEqual(JSON.parse(json('...\n---\n...\n...\n---\nnull\n...\n')), [null, null]);
+  assert.equal(JSON.parse(json('...\nhello\n...\n...\n')), 'hello');
+  assert.throws(() => json('# no document\n...\n'), { issue: 'yaml-syntax' });
+});

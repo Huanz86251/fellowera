@@ -82,8 +82,12 @@ function stroke(part, units, pattern, endings) {
   const attributes = pattern === 'double' ? ' cmpd="dbl"' : '';
   const markers = endings ? ['head', 'tail'].map((tag, i) =>
     `<a:${tag}End type="${endings[i]}" w="med" len="med"/>`).join('') : '';
-  return `<a:ln w="${Math.max(1, units.length(part.width))}" cap="rnd"${attributes}>${fill(part.stroke)}
-    <a:prstDash val="${dash ?? 'solid'}"/><a:round/>${markers}</a:ln>`;
+  const ends = part.strokeEnds;
+  const cap = ends?.cap === 'butt' ? 'flat' : ends?.cap === 'square' ? 'sq' : 'rnd';
+  const join = ends?.join === 'miter' ? `<a:miter lim="${Math.round(ends.limit * 100000)}"/>` :
+    ends?.join === 'bevel' ? '<a:bevel/>' : '<a:round/>';
+  return `<a:ln w="${Math.max(1, units.length(part.width))}" cap="${cap}"${attributes}>${fill(part.stroke)}
+    <a:prstDash val="${dash ?? 'solid'}"/>${join}${markers}</a:ln>`;
 }
 
 function runProperties(line, units, hideText) {
@@ -263,7 +267,7 @@ function connectorShape(id, item, name, points, markers, context, route, termina
       (points[1][axis] - ends[0][axis]) / span : item.bendPosition;
   }
   const geom = geometry(preset, bend);
-  const paint = stroke({ stroke: item.color, width: item.weight }, units, item.strokeStyle, markers);
+  const paint = stroke({ stroke: item.color, width: item.weight, strokeEnds: item.strokeEnds }, units, item.strokeStyle, markers);
   return `<p:cxnSp><p:nvCxnSpPr>${idName(id, name, undefined, databaseRelationText(item, nodes))}<p:cNvCxnSpPr>${binding('stCxn', item.from, terminals?.[0])}${binding('endCxn', item.to, terminals?.[1])}
     </p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr><p:spPr>${transform(rect, units)}
     ${geom}<a:noFill/>${paint}</p:spPr></p:cxnSp>`;

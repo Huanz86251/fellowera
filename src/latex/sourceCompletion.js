@@ -14,9 +14,19 @@ const footnoteWords = {
   ur: 'حاشیہ', he: 'הערת שוליים', sw: 'Tanbihi chini ya ukurasa', ta: 'அடிக்குறிப்பு',
 };
 
+const marginNoteWords = {
+  en: 'Margin note', zh: '旁注', 'zh-hant': '旁註', fr: 'Note en marge', 'es-es': 'Nota al margen', 'es-ar': 'Nota al margen',
+  'pt-pt': 'Nota à margem', 'pt-br': 'Nota à margem', vi: 'Chú thích bên lề', 'fil-ph': 'Tala sa gilid', 'ms-my': 'Nota tepi',
+  ar: 'ملاحظة في الهامش', de: 'Randnotiz', it: 'Nota a margine', ja: '欄外注', ko: '여백 주석', hi: 'हाशिए की टिप्पणी',
+  id: 'Catatan pinggir', ru: 'Заметка на полях', th: 'หมายเหตุที่ขอบหน้ากระดาษ', tr: 'Kenar notu', nl: 'Kanttekening',
+  pl: 'Notatka na marginesie', uk: 'Примітка на полях', bn: 'মার্জিনে টীকা', fa: 'یادداشت حاشیه‌ای',
+  ur: 'حاشیے میں نوٹ', he: 'הערה בשולי הדף', sw: 'Dokezo pembeni', ta: 'ஓரக்குறிப்பு',
+};
+
 export function localizedSourceTemplate(name, source, locale = 'en') {
   if (name !== 'footnote' && name !== 'marginpar') return source;
-  const word = footnoteWords[webLocale(locale).id] ?? footnoteWords.en;
+  const words = name === 'footnote' ? footnoteWords : marginNoteWords;
+  const word = words[webLocale(locale).id] ?? words.en;
   return source.replace('¤{note}', '¤{' + word + '}');
 }
 
@@ -215,9 +225,11 @@ export function texSourceCompletion(doc, path, t = (_chinese, english) => englis
       const to = pos + ((slot[1] ? /^[A-Za-z@*]*/u : /^[\w.\-]*/u).exec(tail)?.[0].length ?? 0);
       return { from: pos - prefix.length, to, options, filter: false };
     }
+    // The editor stays mounted when the user changes the interface language.
+    const currentLocale = typeof locale === 'function' ? locale() : locale;
     const options = matching(projectFeatures().names, command[0].slice(1), ([name]) => name)
       .map(([name, args]) => {
-        const template = snippet(commandTemplate(name, localizedSourceTemplate(name, args, locale)));
+        const template = snippet(commandTemplate(name, localizedSourceTemplate(name, args, currentLocale)));
         const description = commandDetails.get(name);
         const detail = description ? t(...description) : args?.replace(/¤\{[^}]*\}/gu, '…').trim();
         return { label: '\\' + name, type: args ? 'function' : 'keyword', ...(detail && { detail }),

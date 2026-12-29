@@ -105,7 +105,8 @@ function Path({ part, hit, interior, interactive = true, gradientId }) {
       {gradient.stops.map(([offset, color]) => <stop key={offset} offset={offset} stopColor={color} />)}
     </linearGradient></defs>}
     <path d={part.d} fill={fill} fillOpacity={gradient?.opacity} stroke={hit ? 'transparent' : part.stroke}
-      strokeWidth={hit ? 17 : part.width} strokeLinecap="round" strokeLinejoin="round"
+      strokeWidth={hit ? 17 : part.width} strokeLinecap={hit ? 'round' : part.strokeEnds?.cap ?? 'round'}
+      strokeLinejoin={hit ? 'round' : part.strokeEnds?.join ?? 'round'} strokeMiterlimit={part.strokeEnds?.limit}
       strokeDasharray={hit ? undefined : part.dash?.join(' ')} pointerEvents={interactive ? (pickInterior ? 'all' : undefined) : 'none'}
       vectorEffect={hit ? 'non-scaling-stroke' : undefined} />
   </>;

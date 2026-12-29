@@ -12,7 +12,7 @@ import { routeConnector } from './routing.js';
 import { readFigurePanels } from './panels.js';
 import { readContours } from './paths.js';
 import { canLinkToDrawingPage, validDrawingPageId, withoutDrawingPageLinks } from './page-links.js';
-import { validMarker, validStrokeStyle } from './styles.js';
+import { validMarker, validStrokeEnds, validStrokeStyle } from './styles.js';
 import { readWorksheetOrigin, withoutWorksheetOrigin } from './worksheet-origin.js';
 import { worksheetPreviewTextLimit } from '../spreadsheet/cells.js';
 import { readPlotSource } from './worksheet-plot-source.js';
@@ -82,9 +82,11 @@ function normalizeStyle(item) {
 }
 
 function outlineStyle(item) {
-  if (item.strokeStyle === undefined) return {};
-  if (!validStrokeStyle(item.strokeStyle)) throw new Error('Invalid diagram stroke pattern.');
-  return { strokeStyle: item.strokeStyle };
+  const { strokeStyle, strokeEnds } = item;
+  if (strokeStyle !== undefined && !validStrokeStyle(strokeStyle)) throw new Error('Invalid diagram stroke pattern.');
+  if (strokeEnds !== undefined && !validStrokeEnds(strokeEnds)) throw new Error('Invalid diagram stroke geometry.');
+  return { ...(strokeStyle && { strokeStyle }),
+    ...(strokeEnds && { strokeEnds: { cap: strokeEnds.cap, join: strokeEnds.join, limit: strokeEnds.limit } }) };
 }
 
 export function textStyle(item) {
@@ -248,6 +250,7 @@ function normalizeObject(item) {
     const fontSize = item.fontSize ?? 18;
     if (typeof item.arrow !== 'boolean' || !orientations.includes(item.elbow) || !labelValid(label) ||
         (item.topicBranch !== undefined && typeof item.topicBranch !== 'boolean') ||
+        (item.sourceOrder !== undefined && typeof item.sourceOrder !== 'boolean') ||
         !number(fontSize, 10, 72) || (item.avoidShapes !== undefined && typeof item.avoidShapes !== 'boolean') ||
         (item.labelBackground !== undefined && !colorValid(item.labelBackground)) ||
         (item.flowLight !== undefined && typeof item.flowLight !== 'boolean') ||
@@ -270,7 +273,7 @@ function normalizeObject(item) {
       label, fontSize, dimension };
     return { ...base, ...outlineStyle(item), ...connectorMarkers(item), ...textStyle(item), ...ends,
       arrow: item.arrow, elbow: item.elbow, ...(item.avoidShapes && { avoidShapes: true }), ...(item.flowLight && { flowLight: true }),
-      ...(item.topicBranch && { topicBranch: true }),
+      ...(item.topicBranch && { topicBranch: true }), ...(item.sourceOrder && { sourceOrder: true }),
       ...(item.labelBackground && { labelBackground: item.labelBackground }),
       ...(item.bendPosition !== undefined && { bendPosition: item.bendPosition }),
       ...(item.waypoints?.length && { waypoints: item.waypoints.map(([x, y]) => [x, y]) }), label, fontSize };

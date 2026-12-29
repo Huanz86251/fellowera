@@ -43,7 +43,9 @@ export function svgFigure(scene, options, pictures = new Map(), { box, regions }
       gradient.stops.map(([offset, color]) => '<stop offset="' + offset + '" stop-color="' + color + '"/>').join('') +
       '</linearGradient></defs>' : '';
     const fill = gradient ? `fill="url(#${id})" fill-opacity="${gradient.opacity}"` : `fill="${part.fill}"`;
-    return paint + `<path d="${part.d}" ${fill} stroke="${part.stroke}" stroke-width="${part.width}" stroke-linecap="round" stroke-linejoin="round"${part.dash ? ` stroke-dasharray="${part.dash.map(round).join(' ')}"` : ''}/>`;
+    const { cap = 'round', join = 'round', limit } = part.strokeEnds ?? {};
+    const miter = join === 'miter' ? ` stroke-miterlimit="${limit}"` : '';
+    return paint + `<path d="${part.d}" ${fill} stroke="${part.stroke}" stroke-width="${part.width}" stroke-linecap="${cap}" stroke-linejoin="${join}"${miter}${part.dash ? ` stroke-dasharray="${part.dash.map(round).join(' ')}"` : ''}/>`;
   }
   function pictureMarkup(image) {
     const crop = image.imageCrop;
@@ -76,8 +78,6 @@ export function svgFigure(scene, options, pictures = new Map(), { box, regions }
 }
 
 export function paintFigure(context, scene, pictures = new Map()) {
-  context.lineCap = 'round';
-  context.lineJoin = 'round';
   context.textAlign = 'center';
   context.textBaseline = 'alphabetic';
   for (const item of scene) {
@@ -96,6 +96,9 @@ export function paintFigure(context, scene, pictures = new Map()) {
         context.restore();
       } else if (part.fill !== 'none') { context.fillStyle = part.fill; context.fill(path); }
       if (part.stroke !== 'none') {
+        context.lineCap = part.strokeEnds?.cap ?? 'round';
+        context.lineJoin = part.strokeEnds?.join ?? 'round';
+        context.miterLimit = part.strokeEnds?.limit ?? 4;
         context.lineWidth = part.width;
         context.strokeStyle = part.stroke;
         context.setLineDash(part.dash ?? []);
@@ -262,10 +265,18 @@ async function addPdfFigure({ scene, box, regions }, options, signal, pictures, 
     }
     for (const part of deliveryPaths(item)) {
       if (part.gradient) pdfMaterial(page, part, library, x, y);
+      const ends = part.strokeEnds;
+      if (ends) {
+        const join = { round: LineJoinStyle.Round, miter: LineJoinStyle.Miter, bevel: LineJoinStyle.Bevel };
+        const cap = { round: LineCapStyle.Round, butt: LineCapStyle.Butt, square: LineCapStyle.Projecting };
+        page.pushOperators(pushGraphicsState(), setLineJoin(join[ends.join]), library.setLineCap(cap[ends.cap]),
+          library.PDFOperator.of('M', [library.PDFNumber.of(ends.limit)]));
+      }
       if (!part.gradient || part.stroke !== 'none') page.drawSvgPath(part.d, {
         x: x(0), y: y(0), scale, color: part.gradient ? undefined : color(part.fill), borderColor: color(part.stroke),
-        borderWidth: part.stroke === 'none' ? 0 : part.width, borderDashArray: part.dash, borderLineCap: LineCapStyle.Round,
+        borderWidth: part.stroke === 'none' ? 0 : part.width, borderDashArray: part.dash, borderLineCap: ends ? undefined : LineCapStyle.Round,
       });
+      if (ends) page.pushOperators(popGraphicsState());
     }
     for (const line of labels) {
       if (!line.value) continue;

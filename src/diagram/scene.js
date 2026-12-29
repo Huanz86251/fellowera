@@ -452,7 +452,8 @@ export function swimlaneFigure(item, measure = measureFigureText) {
 
 function paintOrder(item, nodes) {
   if (item.lanePool || item.groupFrame) return 0;
-  if (item.kind !== 'edge') return 2;
+  // SVG lines can be foreground artwork. Keep their order among shapes in the same layer.
+  if (item.kind !== 'edge' || item.sourceOrder) return 2;
   const separateGroup = ({ port }) => nodes.get(port?.id)?.groupIds?.find((id) => !item.groupIds?.includes(id));
   const from = separateGroup(item.from);
   const to = separateGroup(item.to);
@@ -496,7 +497,7 @@ export function figureItem(item, nodes, measure = measureFigureText, complete = 
     const double = item.strokeStyle === 'double';
     const tracks = double ? parallelLines(shaft, weight * .77) : [shaft];
     const paths = tracks.map((track) => ({ d: linePath(track), stroke: color, fill: 'none', width: double ? weight * .72 : weight,
-      dash: dashPattern(item.strokeStyle, weight) }));
+      ...(item.strokeEnds && { strokeEnds: item.strokeEnds }), dash: dashPattern(item.strokeStyle, weight) }));
     if (start) paths.push(start.part);
     if (end) paths.push(end.part);
     const labels = connectorLabels(item, points, measure, space);
@@ -530,6 +531,7 @@ export function figureItem(item, nodes, measure = measureFigureText, complete = 
     const gradient = surfaceGradient(item.surface, item.fill, y, y + height);
     paths.push(...geometry.map(({ role, d }) => ({ d, stroke: role === 'fill' ? 'none' : color,
       fill: role === 'detail' ? 'none' : item.fill, width: role === 'outline' ? rail : weight,
+      ...(item.strokeEnds && { strokeEnds: item.strokeEnds }),
       ...(gradient && role !== 'detail' && { gradient }),
       dash: role === 'outline' || !outlined ? dashPattern(item.strokeStyle, weight) : undefined })));
     if (double) {

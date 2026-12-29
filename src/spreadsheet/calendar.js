@@ -77,6 +77,20 @@ export function worksheetDate(cell, format, date1904 = false) {
   return stamp < afterLastCalendarDay ? stamp : null;
 }
 
+// XlsxWriter writes serial days with 16 significant digits. Recreate that
+// representation instead of widening the tolerance for sub-millisecond data.
+function serializedCalendarMatches(serial, rounded) {
+  const nearest = Math.floor(serial) + rounded / calendarDay;
+  if (Number(nearest.toPrecision(16)) === serial) return true;
+
+  // Python rounds exact ties to even, while toPrecision rounds them up. At
+  // n decimal places, a midpoint above an even digit has 2 * x * 10^n = 1
+  // modulo 4. Drop 5^n (also 1 modulo 4) so the test stays exact in binary.
+  const places = 15 - Math.floor(Math.log10(nearest));
+  return (nearest * 2 ** (places + 1)) % 4 === 1 &&
+    Number((nearest - .5 * 10 ** -places).toPrecision(16)) === serial;
+}
+
 export function worksheetCalendar(cell, date1904 = false, milliseconds = false) {
   const kind = cell?.calendarStyle;
   if (!kind) return undefined;
@@ -86,7 +100,7 @@ export function worksheetCalendar(cell, date1904 = false, milliseconds = false) 
   if (kind === 'date') return new Date(midnight).toISOString().slice(0, 10);
   const step = milliseconds ? 1 : 1000;
   const rounded = Math.round(elapsed / step) * step;
-  if (Math.abs(elapsed - rounded) > tolerance) return null;
+  if (Math.abs(elapsed - rounded) > tolerance && !serializedCalendarMatches(Number(cell.raw), rounded)) return null;
   const end = rounded % 1000 ? 23 : 19;
   if (kind === 'time') return new Date(rounded % calendarDay).toISOString().slice(11, end);
   const timestamp = midnight + rounded;

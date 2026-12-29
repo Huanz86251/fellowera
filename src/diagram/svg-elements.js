@@ -5,6 +5,7 @@ import { arcPathCommands, contourBounds, maxContourCommands, pathCommand, projec
 import { measureFigureText } from './scene.js';
 import { readSvgPath } from './svg-path.js';
 import { svgColor, svgFraction, svgLength, svgNumbers, svgPaintReference } from './svg-style.js';
+import { validStrokeEnds } from './styles.js';
 import { sourceIssue } from './source-xml.js';
 
 const meanSize = ({ width, height }) => Math.hypot(width, height) / Math.SQRT2;
@@ -85,7 +86,13 @@ function shapePaint(node, context) {
   }
   if (hasLine && svgLength(paint['stroke-dashoffset']) !== 0) warn('svgStroke');
   if (fill !== 'none' && paint['fill-rule'] !== 'nonzero') warn('svgPaint');
-  return { style: { ...diagramDefaults, color: hasLine ? stroke : fill, weight: clamp(scaled, 1, 16), strokeStyle, fill }, hasLine };
+  const style = { ...diagramDefaults, color: hasLine ? stroke : fill, weight: clamp(scaled, 1, 16), strokeStyle, fill };
+  if (hasLine) {
+    const ends = { cap: paint['stroke-linecap'], join: paint['stroke-linejoin'], limit: Number(paint['stroke-miterlimit']) };
+    if (!validStrokeEnds(ends)) warn('svgStroke');
+    else if (ends.cap !== 'round' || ends.join !== 'round') style.strokeEnds = ends;
+  }
+  return { style, hasLine };
 }
 
 function marker(value, context) {
@@ -121,7 +128,7 @@ export function svgShapeItem(node, id, context) {
     const startMarker = marker(paint['marker-start'], context), endMarker = marker(paint['marker-end'], context);
     if (paint['marker-mid'] !== 'none') warn('markers');
     const item = edgeItem(id, [route[0], route.at(-1)], style, [], 0, endMarker !== 'none');
-    return { item: { ...item, startMarker, endMarker, ...(route.length > 2 && { waypoints: route.slice(1, -1) }) },
+    return { item: { ...item, sourceOrder: true, startMarker, endMarker, ...(route.length > 2 && { waypoints: route.slice(1, -1) }) },
       extent, inferPorts: startMarker !== 'none' || endMarker !== 'none' };
   }
   if (paint['marker-start'] !== 'none' || paint['marker-end'] !== 'none' || paint['marker-mid'] !== 'none') warn('svgCurveMarkers');

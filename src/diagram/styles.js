@@ -26,6 +26,8 @@ export const relationshipMarkers = [
 export const markers = [...standardMarkers, ...relationshipMarkers];
 export const isRelationshipMarker = (marker) => relationshipMarkers.some(([id]) => id === marker);
 
+export const validStrokeEnds = (ends) => Boolean(ends && ['round', 'butt', 'square'].includes(ends.cap) &&
+  ['round', 'miter', 'bevel'].includes(ends.join) && Number.isFinite(ends.limit) && ends.limit >= 1 && ends.limit <= 100);
 export const validStrokeStyle = (value) => strokeStyles.some(([id]) => id === value);
 export const validMarker = (value) => markers.some(([id]) => id === value);
 export const edgeMarkers = (item) => [item.startMarker ?? 'none', item.endMarker ?? (item.arrow ? 'triangle' : 'none')];

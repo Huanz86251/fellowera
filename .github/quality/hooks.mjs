@@ -1,0 +1,78 @@
+// Fail invalid hook calls everywhere. Report existing dependency warnings and
+// block newly introduced ones without forcing a remount of stateful editors.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { relative } from 'node:path';
+import { ESLint } from 'eslint';
+import hooks from 'eslint-plugin-react-hooks';
+
+const paths = ['src/**/*.jsx', 'src/**/use[A-Z]*.js'];
+const lint = new ESLint({
+  overrideConfigFile: true,
+  overrideConfig: [{
+    files: paths,
+    languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+    plugins: { 'react-hooks': hooks },
+    rules: { 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'warn' },
+  }],
+});
+
+const [probe] = await lint.lintText(`
+  function Picker({ locale, enabled }) {
+    if (enabled) useState(null);
+    useEffect(() => { document.title = locale; }, []);
+  }
+`, { filePath: 'src/Picker.jsx' });
+assert.deepEqual(probe.messages.map(item => item.ruleId), ['react-hooks/rules-of-hooks', 'react-hooks/exhaustive-deps']);
+
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
+const base = process.env.GITHUB_ACTIONS === 'true' ? 'HEAD^1' : 'HEAD';
+const changed = new Set(git('diff', '--name-only', '--no-renames', '-z', base, '--', 'src').split('\0'));
+const previous = new Set(git('ls-tree', '-r', '--name-only', '-z', base, '--', 'src').split('\0'));
+
+// A shorter list after a fix changes the diagnostic wording. Compare individual
+// names so fixing one dependency cannot hide a different missing one.
+function warningKeys({ message }) {
+  const hook = /^React Hook (\w+) has (?:a )?missing dependenc(?:y|ies): (.+?)\. /u.exec(message);
+  if (!hook) return [message];
+  const names = [...hook[2].matchAll(/'([^']+)'/gu)].map(match => hook[1] + ':' + match[1]);
+  return names.length ? names : [message];
+}
+
+function newWarnings(messages, prior) {
+  const remaining = prior.filter(item => item.severity === 1).flatMap(warningKeys);
+  return messages.filter(item => {
+    if (item.severity !== 1) return false;
+    let added = false;
+    for (const key of warningKeys(item)) {
+      const match = remaining.indexOf(key);
+      if (match < 0) added = true;
+      else remaining.splice(match, 1);
+    }
+    return added;
+  });
+}
+
+assert.deepEqual(newWarnings([...probe.messages, ...probe.messages], probe.messages), [probe.messages[1]]);
+const prior = [{ severity: 1, message: "React Hook useEffect has missing dependencies: 'uiLocale' and 'locale'. Either include them." }];
+assert.deepEqual(newWarnings(probe.messages, prior), []);
+const results = await lint.lintFiles(paths);
+let added = 0;
+let errors = 0;
+let warnings = 0;
+for (const result of results) {
+  const file = relative(process.cwd(), result.filePath);
+  errors += result.errorCount;
+  warnings += result.warningCount;
+  if (!result.warningCount || (previous.has(file) && !changed.has(file))) continue;
+  const old = previous.has(file)
+    ? (await lint.lintText(git('cat-file', 'blob', base + ':' + file), { filePath: file }))[0].messages
+    : [];
+  for (const item of newWarnings(result.messages, old)) {
+    added++;
+    console.error('New hook dependency warning', file, item.line, item.message);
+  }
+}
+console.log((await lint.loadFormatter('stylish')).format(results));
+console.log('React hooks', { files: results.length, errors, warnings, added });
+if (errors || added) process.exitCode = 1;

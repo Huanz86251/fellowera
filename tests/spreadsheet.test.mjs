@@ -3474,3 +3474,19 @@ test('legacy encoding previews include late non-ASCII fields and manual choices 
     assert.equal(opened.book.value({ row: 1001, col: 1 }).text, '山田太郎');
   }
 });
+
+test('recognizes millisecond timestamps serialized to 16 significant digits without rounding sub-milliseconds', () => {
+  // 12:34:56.800001 is close to, but distinct from, the serialized whole millisecond.
+  assert.equal(worksheetCalendar({ raw: '45351.52426851853', calendarStyle: 'date-time' }, false, true), null);
+  for (const [raw, date1904, expected] of [
+    ['45351.52426847223', false, '2024-02-29 12:34:56.796'],
+    ['43889.52426847223', true, '2024-02-29 12:34:56.796'],
+    ['1313471.934570312', true, '5500-02-28 22:25:46.875'],
+  ]) {
+    const cell = { raw, calendarStyle: 'date-time' };
+    assert.equal(worksheetCalendar(cell, date1904, true), expected);
+    assert.equal(worksheetCalendar(cell, date1904), null);
+    const fraction = String(Number(raw) + .25 / 86_400_000);
+    assert.equal(worksheetCalendar({ ...cell, raw: fraction }, date1904, true), null);
+  }
+});

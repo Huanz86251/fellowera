@@ -261,7 +261,7 @@ export function CloudSavedPdfEvidence({ projectId, task, owner, checkpoint, mayS
     openSourcePage(candidate, source, '', binary, event.currentTarget);
   }
 
-  function useSourceQuote(review, value) {
+  function applySourceQuote(review, value) {
     if (current.current.sourcePage !== review || review.controller.signal.aborted ||
         !samePicker(review.target) || !isSavedPdfExcerptQuote(value)) return;
     setSelection(prior => ({ ...prior, quote: value }));
@@ -451,7 +451,7 @@ export function CloudSavedPdfEvidence({ projectId, task, owner, checkpoint, mayS
         <div className="latex-cloud-pdf-evidence-page">
           <SavedPdfSourcePage file={pageReview.file} page={pageReview.record.page}
             quote={pageReview.quote} sourceSignal={pageReview.controller.signal}
-            onUseQuote={pickingQuote ? value => useSourceQuote(pageReview, value) : undefined} />
+            onUseQuote={pickingQuote ? value => applySourceQuote(pageReview, value) : undefined} />
         </div>
         <div className="dialog-actions"><Button onClick={closeSourcePage}>{t('返回证据', 'Back to evidence')}</Button></div>
       </Dialog>}

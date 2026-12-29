@@ -22,6 +22,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -38,7 +39,11 @@ jobs:
         run: |
           .github/quality/node_modules/.bin/eslint -c .github/quality/eslint.config.mjs --max-warnings=0 \
             src scripts tests tools '*.config.js' harness '.github/quality/*.{cjs,mjs,json}' \
-            '.github/format-checks/*.mjs' '.github/data-checks/*.mjs' package*.json .oxlintrc.json .github/workerd/package*.json
+            '.github/format-checks/*.mjs' '.github/data-checks/*.mjs' '.github/sheet-checks/*.mjs' \
+            '.github/drawing-checks/*.mjs' package*.json .oxlintrc.json .github/workerd/package*.json
+      - name: Check hook placement and compare dependency warnings with the first parent
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/quality/hooks.mjs
       - name: Check accessible JSX and CSS declarations
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
@@ -155,11 +160,14 @@ jobs:
         id: install
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends poppler-utils unzip pandoc python3-openpyxl qpdf mupdf-tools python3-pil
+          sudo apt-get install -y --no-install-recommends poppler-utils unzip pandoc python3-openpyxl qpdf mupdf-tools python3-pil librsvg2-bin
           npm ci --ignore-scripts --no-fund --no-audit
           npm run postinstall
       - name: Check exported files from synthetic inputs
         run: PYTHON=/usr/bin/python3 node .github/format-checks/check.mjs
+      - name: Compare the original SVG with an editable round trip using librsvg
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: /usr/bin/python3 .github/drawing-checks/check.py
       - name: Validate real archive writer output against PDF/A-2b
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bash .github/format-checks/pdfa.sh
@@ -175,6 +183,13 @@ jobs:
           "$RUNNER_TEMP/data/bin/python" -m pip install --disable-pip-version-check \
             --only-binary=:all: --no-deps --require-hashes -r .github/data-checks/requirements.txt
           "$RUNNER_TEMP/data/bin/python" -I .github/data-checks/check.py
+      - name: Exercise workbook import and export with XlsxWriter
+        if: ${{ !cancelled() && steps.python.outcome == 'success' }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/sheet"
+          "$RUNNER_TEMP/sheet/bin/python" -m pip install --disable-pip-version-check \
+            --only-binary=:all: --no-deps --require-hashes -r .github/sheet-checks/requirements.txt
+          "$RUNNER_TEMP/sheet/bin/python" -I .github/sheet-checks/check.py
       - name: Fetch pinned JSON Schema test data
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         id: schemas
@@ -188,6 +203,28 @@ jobs:
       - name: Compare structural validation with Draft 2020-12 examples
         if: ${{ !cancelled() && steps.schemas.outcome == 'success' }}
         run: node .github/data-checks/draft.mjs .schema-suite/validation/tests
+      - name: Get the pinned JSON parsing fixtures
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        id: json_cases
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: nst/JSONTestSuite
+          ref: 1ef36fa01286573e846ac449e8683f8833c5b26a
+          path: .json-suite
+          sparse-checkout: test_parsing
+          persist-credentials: false
+      - name: Get the pinned YAML Test Suite data
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        id: yaml_cases
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: yaml/yaml-test-suite
+          ref: 6ad3d2c62885d82fc349026c136ef560838fdf3d
+          path: .yaml-suite
+          persist-credentials: false
+      - name: Check JSON file handling and YAML conversion
+        if: ${{ !cancelled() && steps.json_cases.outcome == 'success' && steps.yaml_cases.outcome == 'success' }}
+        run: node .github/data-checks/parsers.mjs .json-suite/test_parsing .yaml-suite
 
   lessons:
     name: Rebuild the LaTeX lessons from their downloadable archives

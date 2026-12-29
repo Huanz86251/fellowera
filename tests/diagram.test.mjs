@@ -47,6 +47,7 @@ import { graphvizRecordPorts } from '../src/diagram/graphviz-records.js';
 import { workflowDot } from './diagram-graphviz-fixture.mjs';
 import test from 'node:test';
 import { gzipSync, inflateRawSync } from 'node:zlib';
+import { decodePDFRawStream, PDFDocument } from 'pdf-lib';
 import { BlobReader, BlobWriter, TextReader, TextWriter, Uint8ArrayWriter, ZipReader, ZipWriter } from '@zip.js/zip.js';
 import { SaxesParser } from 'saxes';
 import { shapeCatalog, shapeGeometry } from '../src/diagram/catalog.js';
@@ -4832,6 +4833,92 @@ test('imports editable SVG artwork with measurable coordinates, typography, grou
   const packed = await packDrawingFile('project', [result.project], result.project.assets);
   const reopened = (await openDrawingFile(new File([packed], 'Pipeline.strata-diagram'))).entries[0];
   assert.deepEqual(reopened.pages[0].objects, page.objects);
+});
+
+test('imports SVG colour inheritance and inline comments without losing the source colours', async () => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="80" color="#345678">
+    <style>.Tile { fill: #4b7251 ! Important }</style>
+    <defs><rect id="Tile" width="50" height="50" fill="currentColor"/></defs>
+    <use href="#Tile" color="INHERIT"/>
+    <rect x="65" width="50" height="50" fill="#aa0000" style="/* sample */ fill: #994411 /* red */"/>
+    <rect x="130" width="50" height="50" class="Tile" style="fill: red"/>
+    <g color="currentColor"><rect x="195" width="50" height="50" fill="currentColor"/></g>
+    <g fill="#112233"><rect x="260" width="50" height="50" fill="  InHerit "/></g>
+    <rect x="325" width="50" height="50" fill="rgba(51, 85, 119, 120%)"/>
+  </svg>`;
+  const result = await readSvgFile(new File([svg], 'Tiles.svg'), AbortSignal.timeout(3000));
+  assert.equal(result.issue, undefined);
+  assert.deepEqual(result.project.pages[0].objects.map(({ fill }) => fill),
+    ['#345678', '#994411', '#4b7251', '#345678', '#112233', '#335577']);
+  assert.deepEqual(result.notes, []);
+});
+
+test('respects SVG visibility overrides and clips out-of-range alpha before creating editable objects', async () => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="80">
+    <rect width="40" height="40" display="  NoNe  "/>
+    <g style="/* draft */ display: NONE"><rect x="50" width="40" height="40"/></g>
+    <g opacity="-0.1"><rect x="100" width="40" height="40"/></g>
+    <rect x="150" width="40" height="40" fill-opacity="-3%"/>
+    <rect x="200" width="40" height="40" fill="rgba(255,0,0,-0.5)"/>
+    <rect x="250" width="40" height="40" stroke="red" stroke-opacity="-10%" fill="none"/>
+    <g visibility="hidden"><rect x="300" width="40" height="40" visibility="VISIBLE" opacity="130%"/></g>
+    <rect x="350" width="40" height="40" fill-opacity="0.5"/>
+  </svg>`;
+  const result = await readSvgFile(new File([svg], 'Visibility.svg'), AbortSignal.timeout(3000));
+  assert.equal(result.issue, undefined);
+  assert.deepEqual(result.project.pages[0].objects.map(({ x }) => x), [300, 350]);
+  assert.deepEqual(result.notes.map(({ code, count }) => [code, count]), [['svgPaint', 1]]);
+});
+
+test('preserves SVG paint order for crossing connectors after saving, without reordering native edges', async () => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="120">
+    <path d="M20 30H270" fill="none" stroke="red" stroke-width="6"/>
+    <rect x="80" y="10" width="130" height="100" fill="white"/>
+    <line x1="20" y1="90" x2="270" y2="90" stroke="blue" stroke-width="6"/>
+  </svg>`;
+  const { project } = await readSvgFile(new File([svg], 'Crossing lines.svg'), AbortSignal.timeout(3000));
+  const packed = await packDrawingFile('project', [project], project.assets);
+  const reopened = (await openDrawingFile(new File([packed], 'Lines.strata-diagram'))).entries[0];
+  for (const [page] of [project.pages, reopened.pages]) {
+    const [behind, shape, above] = page.objects;
+    assert.deepEqual(page.objects.map(({ kind }) => kind), ['edge', 'shape', 'edge']);
+    assert.deepEqual(figureBoard(page, measure).map(({ id }) => id), [behind.id, shape.id, above.id]);
+    const connector = edgeItem(6, [[0, 40], [240, 40]], diagramDefaults, [], 0, false);
+    assert.deepEqual(figureScene([shape, connector], measure).map(({ id }) => id), [connector.id, shape.id]);
+  }
+});
+
+test('retains imported SVG line caps and joins through native save without changing existing drawing defaults', async () => {
+  const source = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="160" fill="none" stroke="#345678">
+    <path d="M10 70H90V20"/>
+    <polyline points="120,70 150,20 180,70" style="stroke-linecap:square; stroke-linejoin:bevel"/>
+    <path d="M210 60Q240 20 250 70L290 20" stroke-linecap="round" stroke-miterlimit="1.5"/>
+  </svg>`;
+  const { project } = await readSvgFile(new File([source], 'Corners.svg'), AbortSignal.timeout(3000));
+  const packed = await packDrawingFile('project', [project], project.assets);
+  const saved = (await openDrawingFile(new File([packed], 'Corners.strata-diagram'))).entries[0];
+  const scene = figureBoard(saved.pages[0], measure);
+  const svg = svgFigure(scene, { title: 'Corners' });
+  assert.match(svg, /stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="4"/);
+  assert.match(svg, /stroke-linecap="square" stroke-linejoin="bevel"/);
+  assert.match(svg, /stroke-linecap="round" stroke-linejoin="miter" stroke-miterlimit="1.5"/);
+  const native = edgeItem(1, [[5, 15], [65, 15]], diagramDefaults, [], 0);
+  assert.match(svgFigure(figureScene([native], measure), { title: 'Line' }), /stroke-linecap="round" stroke-linejoin="round"/);
+  const malformed = { ...native, strokeEnds: { cap: 'square', join: 'miter', limit: -2 } };
+  assert.throws(() => parseDiagram(JSON.stringify({ format: 'strata-diagram', version: 1, objects: [malformed] })),
+    /Invalid diagram stroke geometry/);
+  const [{ objects, layers }] = saved.pages;
+  const deliver = (format) => exportFigure(objects, { format, layers, title: 'Corners', widthMm: 100 }, AbortSignal.timeout(5000));
+  const pdf = await PDFDocument.load(await (await deliver('pdf')).arrayBuffer());
+  const stream = pdf.getPage(0).node.Contents().lookup(0);
+  const operators = new TextDecoder().decode(decodePDFRawStream(stream).decode());
+  assert.deepEqual(operators.match(/\d+ j\n\d+ J\n[\d.]+ M/g), ['0 j\n0 J\n4 M', '2 j\n2 J\n4 M', '0 j\n1 J\n1.5 M']);
+  const archive = new ZipReader(new BlobReader(await deliver('pptx')));
+  try {
+    const slide = await (await archive.getEntries()).find(({ filename }) => filename === 'ppt/slides/slide1.xml').getData(new TextWriter());
+    assert.deepEqual(slide.match(/cap="\w+"/g), ['cap="flat"', 'cap="sq"', 'cap="rnd"']);
+    assert.deepEqual(slide.match(/<a:(?:miter lim="\d+"|bevel)\/>/g), ['<a:miter lim="400000"/>', '<a:bevel/>', '<a:miter lim="150000"/>']);
+  } finally { await archive.close(); }
 });
 
 test('preserves cloned SVG symbols, nested transforms and multilingual text while reviewing approximations', async () => {

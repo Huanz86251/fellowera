@@ -96,14 +96,17 @@ const localProperties = {
 };
 const properties = { ...defaults, ...localProperties };
 
+const withoutComments = (source) => source.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, ' ');
+
 function declarations(source) {
   return source.split(';').flatMap((field) => {
     const index = field.indexOf(':');
     const name = field.slice(0, index).trim().toLowerCase();
     if (index < 1 || !Object.hasOwn(properties, name)) return [];
     const raw = field.slice(index + 1).trim();
-    const important = /\s*!important\s*$/i.test(raw);
-    const value = important ? raw.replace(/\s*!important\s*$/i, '') : raw;
+    const priority = /!\s*important$/i.exec(raw);
+    const important = Boolean(priority);
+    const value = priority ? raw.slice(0, priority.index).trimEnd() : raw;
     return value ? [[name, value, important]] : [];
   });
 }
@@ -143,7 +146,7 @@ function selectorRule(selector) {
 export function svgRules(styles, warn) {
   const rules = [];
   for (const style of styles) {
-    const source = style.body.replace(/\/\*[\s\S]*?\*\//g, '');
+    const source = withoutComments(style.body);
     if (/@/.test(source)) { warn('svgCss', style); continue; }
     for (const [, selectors, body] of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       const fields = declarations(body);
@@ -170,17 +173,26 @@ export function svgPaint(node, parent, ancestors, rules) {
   for (const rule of rules) {
     if (rule.matches(node, ancestors)) for (const field of rule.fields) assign(...field);
   }
-  for (const field of declarations(node.attrs.style ?? '')) assign(...field);
+  for (const field of declarations(withoutComments(node.attrs.style ?? ''))) assign(...field);
   for (const [key, { value }] of values) {
-    paint[key] = value === 'inherit' || value === 'unset' && Object.hasOwn(defaults, key) ? parent[key] ?? properties[key] :
-      value === 'initial' || value === 'unset' ? properties[key] : value;
+    // CSS keywords ignore case. Preserve case-sensitive fragment names in url(#Marker).
+    const raw = value.trim();
+    const keyword = /^[a-z-]+$/i.test(raw) ? raw.toLowerCase() : raw;
+    const inherited = keyword === 'inherit' || keyword === 'unset' && Object.hasOwn(defaults, key) ||
+      key === 'color' && keyword === 'currentcolor';
+    paint[key] = inherited ? parent[key] ?? properties[key] :
+      keyword === 'initial' || keyword === 'unset' ? properties[key] : keyword;
   }
   const font = parent['font-size'] ?? defaults['font-size'];
   if (typeof paint['font-size'] !== 'number') paint['font-size'] = svgLength(paint['font-size'], font, font) ?? font;
   return paint;
 }
 
-export const svgFraction = (value) => svgLength(value, 1);
+export function svgFraction(value) {
+  const fraction = colorChannel(value.trim(), 1);
+  return fraction === undefined ? undefined : clamp(fraction, 0, 1);
+}
+
 export const svgReference = (value) => /^#([^\s#]+)$/.exec(value?.trim() ?? '')?.[1];
 export const svgPaintReference = (value) => /^url\(\s*['"]?#([^\s'"#)]+)['"]?\s*\)$/i.exec(value?.trim() ?? '')?.[1];
 
@@ -211,7 +223,7 @@ export function svgColor(value, current) {
   const rgb = /^rgba?\(([^)]+)\)$/.exec(raw)?.[1]?.split(/[\s,/]+/).filter(Boolean);
   if (rgb && (rgb.length === 3 || rgb.length === 4)) {
     const channels = rgb.slice(0, 3).map((amount) => colorChannel(amount, 255));
-    const alpha = rgb[3] === undefined ? 1 : colorChannel(rgb[3], 1);
+    const alpha = rgb[3] === undefined ? 1 : svgFraction(rgb[3]);
     return alpha === 0 ? 'none' : alpha === 1 && channels.every(Number.isFinite) ? hex(channels) : undefined;
   }
   if (Object.hasOwn(namedColors, raw)) return namedColors[raw];
