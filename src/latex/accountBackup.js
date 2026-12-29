@@ -122,7 +122,8 @@ export async function prepareAccountBackup(checkpointOwner, plan, { request = fe
     if (JSON.stringify(plan) !== JSON.stringify(current)) throw changed();
   };
   await verifyPlan();
-  const writer = new ZipWriter(new BlobWriter('application/zip'), { useWebWorkers: false });
+  // Streaming readers need the size and CRC in each stored member's local header.
+  const writer = new ZipWriter(new BlobWriter('application/zip'), { useWebWorkers: false, dataDescriptor: false });
   const add = (name, data) => writer.add(name, data instanceof Blob ? new BlobReader(data) :
     new TextReader(JSON.stringify(data, null, 2)), { level: 0, signal });
   const proofs = new Map();

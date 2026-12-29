@@ -46,7 +46,8 @@ import { isGraphvizText } from '../src/diagram/graphviz-format.js';
 import { graphvizRecordPorts } from '../src/diagram/graphviz-records.js';
 import { workflowDot } from './diagram-graphviz-fixture.mjs';
 import test from 'node:test';
-import { gzipSync, inflateRawSync } from 'node:zlib';
+import { checkStoredHeaders } from './stored-zip.mjs';
+import { crc32, gzipSync, inflateRawSync } from 'node:zlib';
 import { decodePDFRawStream, PDFDocument } from 'pdf-lib';
 import { BlobReader, BlobWriter, TextReader, TextWriter, Uint8ArrayWriter, ZipReader, ZipWriter } from '@zip.js/zip.js';
 import { SaxesParser } from 'saxes';
@@ -126,7 +127,7 @@ import {
   placeSelectionInLane, refreshSwimlaneMembership, reshapeSwimlanePool, resizeItem, reverseDimensionSeries, shapeMap, swimlaneBandMinimum, throughPort, translateItem, translateSelection, ungroupSelection,
 } from '../src/diagram/model.js';
 import { figureBoard, figureBounds, figureDelivery, figureHierarchy, figureScene } from '../src/diagram/scene.js';
-import { exportFigure, svgFigure } from '../src/diagram/export.js';
+import { exportDrawingPages, exportFigure, svgFigure } from '../src/diagram/export.js';
 import { editableDiagramIds, layerOf, mergeDiagramLayers, putOnLayer, visibleDiagramObjects } from '../src/diagram/layers.js';
 
 test('copies projected JSON cards and connectors within the drawing page object capacity', () => {
@@ -1373,6 +1374,42 @@ test('keeps paper panels in drawing packages and prepares only their shared clip
   assert.doesNotMatch(framed, /Reviewer draft/);
 });
 
+// A sequential reader must locate each stored entry without a central directory.
+async function checkStoredDrawingEntries(file, names) {
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const contents = [];
+  let start = 0;
+  for (const name of names) {
+    assert.equal(bytes.readUInt32LE(start), 0x04034b50);
+    assert.equal(bytes.readUInt16LE(start + 8), 0, name);
+    assert.equal(bytes.readUInt16LE(start + 6) & 8, 0, name + ' requires a data descriptor');
+    const size = bytes.readUInt32LE(start + 18);
+    assert.equal(size, bytes.readUInt32LE(start + 22));
+    const end = start + 30 + bytes.readUInt16LE(start + 26);
+    assert.equal(bytes.toString('utf8', start + 30, end), name);
+    const data = end + bytes.readUInt16LE(start + 28);
+    const content = bytes.subarray(data, data + size);
+    assert.equal(crc32(content), bytes.readUInt32LE(start + 14));
+    contents.push(content);
+    start = data + size;
+  }
+  assert.equal(bytes.readUInt32LE(start), 0x02014b50);
+  return contents;
+}
+
+test('writes stream-readable stored page archives and reports completed pages', async () => {
+  const pages = ['Overview', 'Détail'].map((name, index) => ({ id: 'p' + index, name, objects: [box(1, 80, 60)] }));
+  const progress = [];
+  const options = { format: 'graphml', onProgress: ({ value }) => progress.push(value) };
+  const file = await exportDrawingPages(pages, options, AbortSignal.timeout(5000));
+  assert.deepEqual(progress, [0, 1, 2]);
+  await checkStoredDrawingEntries(file, ['1 - Overview.graphml', '2 - Détail.graphml']);
+  const controller = new AbortController();
+  await assert.rejects(exportDrawingPages(pages, { ...options, onProgress: ({ value }) => {
+    if (value === 1) controller.abort();
+  } }, controller.signal), { name: 'AbortError' });
+});
+
 test('validates named pages and keeps stable identities, active view and shared project attachments', async () => {
   const fixture = { objects: [box(1, 80, 60, 'rectangle', 'First step')], settings: { gridOn: false } };
   const first = projectPages(fixture, 'Page 1');
@@ -1434,8 +1471,7 @@ test('bounds native drawing archives by distinct referenced attachments before w
   assert.equal(reopened.pages[0].objects.at(-1).asset, reopened.pages[0].objects[0].asset);
 });
 
-test('preserves legacy native drawing project bytes with and without attachments', async (context) => {
-  context.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 0, 14, 12) });
+test('preserves drawing payload bytes and reopens legacy archives with data descriptors', async () => {
   const blob = new Blob([Uint8Array.of(255, 216, 255, 217)], { type: 'image/jpeg' });
   const asset = { id: '33e3d2f0a8094533adfb328148c0cf92', kind: 'image', name: 'Repère.jpg', blob, width: 30, height: 24 };
   const shape = { ...box(1, 12, 20, 'rectangle', 'Étude 📐'), note: 'Vérifier « A »\nC:\\Plans' };
@@ -1458,12 +1494,15 @@ test('preserves legacy native drawing project bytes with and without attachments
         assert.equal(file.type, 'application/json');
         assert.deepEqual(Buffer.from(await file.arrayBuffer()), Buffer.from(manifest));
       } else {
-        const legacy = new ZipWriter(new BlobWriter('application/zip'), { level: 0, useWebWorkers: false });
+        assert.equal(file.type, 'application/zip');
+        const contents = await checkStoredDrawingEntries(file, ['strata.json', 'assets/' + asset.id]);
+        assert.deepEqual(contents, [Buffer.from(manifest), Buffer.from(await blob.arrayBuffer())]);
+        const legacy = new ZipWriter(new BlobWriter('application/zip'), { level: 0, dataDescriptor: true, useWebWorkers: false });
         await legacy.add('strata.json', new TextReader(manifest));
         await legacy.add('assets/' + asset.id, new BlobReader(blob));
-        const expected = await legacy.close();
-        assert.equal(file.type, expected.type);
-        assert.deepEqual(Buffer.from(await file.arrayBuffer()), Buffer.from(await expected.arrayBuffer()));
+        const reopened = await openDrawingFile(new File([await legacy.close()], 'legacy.strata-diagram'));
+        assert.equal(reopened.entries[0].name, name);
+        assert.deepEqual(Buffer.from(await [...reopened.assets.values()][0].blob.arrayBuffer()), contents[1]);
       }
     }
   }
@@ -1779,6 +1818,7 @@ test('packs editable presentation geometry, Unicode, tables, connected ports and
   const signal = new AbortController().signal;
   const slide = await exportPresentation(items, scene, bounds, { title: '报告 & <v1>', slideSize: 'drawing' }, pictures, signal);
   assert.equal(slide.type, 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
+  assert.deepEqual(await checkStoredHeaders(slide), ['ppt/media/image1.png']);
   const archive = new ZipReader(new BlobReader(slide));
   try {
     const entries = await archive.getEntries();

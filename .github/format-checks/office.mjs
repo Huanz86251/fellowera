@@ -3,6 +3,8 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import process from 'node:process';
 import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } from '@zip.js/zip.js';
+import { PDFDocument } from 'pdf-lib';
+import { writePdfBatchZip } from '../../src/pdf/compression-archive.js';
 import { Workbook } from '../../src/spreadsheet/book.js';
 import { stringCell } from '../../src/spreadsheet/cells.js';
 import { makeExcel } from '../../src/spreadsheet/ooxml.js';
@@ -34,3 +36,10 @@ const { book } = await Workbook.open(new File([await writer.close()], 'stations.
 book.edit({ row: 1, col: 1, type: 'n', text: '63' });
 book.edit({ row: 2, col: 0, type: 's', text: ' East ' });
 await writeFile(join(folder, 'edited.xlsx'), new Uint8Array(await (await book.save()).arrayBuffer()));
+
+const document = await PDFDocument.create();
+document.addPage([72, 72]);
+const pdf = new Blob([await document.save()], { type: 'application/pdf' });
+const batch = await writePdfBatchZip([{ name: 'Résumé.pdf', blob: pdf }, { name: 'Notes.pdf', blob: pdf }],
+  AbortSignal.timeout(5000));
+await writeFile(join(folder, 'batch.zip'), new Uint8Array(await batch.arrayBuffer()));

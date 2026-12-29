@@ -523,7 +523,7 @@ export async function exportDrawingPages(pages, options, signal, assets = new Ma
 async function exportDrawingPageArchive(pages, options, signal, assets) {
   const { BlobReader, BlobWriter, ZipWriter } = await import('@zip.js/zip.js');
   signal.throwIfAborted();
-  const writer = new ZipWriter(new BlobWriter('application/zip'), { level: 0, useWebWorkers: false });
+  const writer = new ZipWriter(new BlobWriter('application/zip'), { level: 0, dataDescriptor: false, useWebWorkers: false });
   const byId = new Map(pages.map((page) => [page.id, page]));
   const digits = String(pages.length).length;
   const report = (value) => options.onProgress?.({ phase: 'drawing-page-archive', value, max: pages.length });

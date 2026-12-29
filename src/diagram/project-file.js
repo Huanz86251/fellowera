@@ -136,7 +136,7 @@ export async function packDrawingFile(type, entries, assets, preferences, signal
   const header = new Blob([manifest], { type: 'application/json' });
   if (header.size > manifestLimit) throw new Error('This package is too large to reopen. Download drawings or templates separately.');
   if (!parts.length && !listed.length) return header;
-  const writer = new ZipWriter(new BlobWriter('application/zip'), { level: 0, useWebWorkers: false });
+  const writer = new ZipWriter(new BlobWriter('application/zip'), { level: 0, dataDescriptor: false, useWebWorkers: false });
   await writer.add(manifestPath, new TextReader(manifest), { signal });
   const sources = [...parts, ...listed.map(({ id }) => ['assets/' + id, assets.get(id).blob])];
   const total = sources.reduce((bytes, [, blob]) => bytes + blob.size, 0);

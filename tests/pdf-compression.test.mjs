@@ -7,6 +7,7 @@ import { inflateBounded, readRaster, recodeImage } from '../src/pdf/compression-
 import { optimizePdf } from '../src/pdf/compression.js';
 import { compressionLimitFromLocation, compressionTarget } from '../src/pdf/compression-target.js';
 import { pdfBatchEntries, writePdfBatchZip } from '../src/pdf/compression-archive.js';
+import { checkStoredHeaders } from './stored-zip.mjs';
 import { ascii85, transparencyGroupCompressionPdf } from './pdf-compression-fixture.mjs';
 import { editablePdf } from './pdf-fixture.mjs';
 
@@ -337,6 +338,7 @@ test('packages only completed PDF results with unique portable entry names', asy
   const reader = new ZipReader(new BlobReader(zip), { useWebWorkers: false });
   try {
     const files = await reader.getEntries();
+    assert.deepEqual(await checkStoredHeaders(zip), entries.map(({ name }) => name).sort());
     assert.deepEqual(files.map(({ filename }) => filename),
       ['Résumé.compressed.pdf', 'Résumé.compressed (2).pdf', '_CON.review.pdf', '_受保护.pdf']);
     const contents = await Promise.all(files.map((file) => file.getData(new Uint8ArrayWriter())));

@@ -11,3 +11,7 @@ node .github/format-checks/office.mjs "$work"
 node .github/pptx-checks/export.mjs "$work"
 node .github/docx-checks/export.mjs > "$work/report.docx"
 /usr/bin/python3 -I .github/format-checks/office.py "$work"
+java -Xmx128m .github/format-checks/CheckZip.java "$work"/*.xlsx "$work"/*.docx "$work"/*.pptx "$work/batch.zip"
+if [[ ${STRATA_OFFICE_RENDER:-0} == 1 ]]; then
+  /usr/bin/python3 -I .github/format-checks/office_render.py "$work"
+fi

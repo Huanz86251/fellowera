@@ -3,10 +3,11 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { BlobReader, BlobWriter, ZipReader } from '@zip.js/zip.js';
 import * as Y from 'yjs';
+import { checkStoredHeaders } from '../stored-zip.mjs';
 import { prepareAccountBackup, readAccountBackupPlan } from '../../src/latex/accountBackup.js';
 import { accountProjectCatalogAccept } from '../../src/latex/accountEndpoint.js';
 import { roomSnapshotMediaType } from '../../src/latex/accountSave.js';
-import { openProjectArchive } from '../../src/latex/archive.js';
+import { exportProject, openProjectArchive } from '../../src/latex/archive.js';
 import { putProject } from '../../src/latex/project.js';
 
 const owner = 'M'.repeat(43);
@@ -84,6 +85,16 @@ async function extract(blob) {
   }
 }
 
+test('project ZIP supplies local headers for empty folders alongside compressed files', async () => {
+  const project = { title: 'Notes', main: 'main.tex', files: { 'main.tex': 'Study', 'empty.tex': '' },
+    folders: ['notes', 'notes/empty'] };
+  const archive = await exportProject(project);
+  assert.deepEqual(await checkStoredHeaders(archive), ['notes/', 'notes/empty/']);
+  const reopened = await openProjectArchive(new File([archive], 'project.zip'));
+  assert.deepEqual(reopened.folders, project.folders);
+  assert.equal(reopened.files['empty.tex'], '');
+});
+
 test('account ZIP keeps two same-title papers separate, indexes shared and empty projects, and follows restored physical heads', async () => {
   const api = fixture();
   const progress = [];
@@ -95,6 +106,7 @@ test('account ZIP keeps two same-title papers separate, indexes shared and empty
   assert.deepEqual(progress, [{ current: 1, total: 3 }, { current: 2, total: 3 }, { current: 3, total: 3 }, { checking: true }]);
   const files = await extract(archive);
   assert.equal(files.size, 5);
+  assert.deepEqual(await checkStoredHeaders(archive), [...files.keys()].sort());
   const index = await files.get('index.json').text();
   for (const value of [owner, 'private-id', 'physical-', 'first-owned', 'other-team', 'second-owned', 'untitled-id', api.manifest.headDigest]) {
     assert.ok(!index.includes(value));

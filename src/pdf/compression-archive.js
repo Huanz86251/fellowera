@@ -45,7 +45,8 @@ export function pdfBatchEntries(rows, includeOriginals) {
 export async function writePdfBatchZip(files, signal, onEntry) {
   signal.throwIfAborted();
   const target = new BlobWriter('application/zip');
-  const writer = new ZipWriter(target, { level: 0, useWebWorkers: false });
+  // Stored PDFs have no end marker for readers without a central directory.
+  const writer = new ZipWriter(target, { level: 0, dataDescriptor: false, useWebWorkers: false });
   try {
     let added = 0;
     for await (const { name, blob } of files) {

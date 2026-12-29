@@ -89,7 +89,8 @@ export async function packPresentation({ title, width, height, slides, images, b
     for (const { file, blob } of images) {
       signal.throwIfAborted();
       const bytes = typeof blob === 'function' ? await blob() : blob;
-      await writer.add('ppt/media/' + file, new BlobReader(bytes), { signal, level: 0 });
+      // Impress and streaming ZIP readers need the size before a stored image.
+      await writer.add('ppt/media/' + file, new BlobReader(bytes), { signal, level: 0, dataDescriptor: false });
     }
     signal.throwIfAborted();
     return await writer.close();

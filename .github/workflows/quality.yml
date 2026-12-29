@@ -194,8 +194,13 @@ jobs:
         env:
           STRATA_BROWSER: /usr/bin/google-chrome
         run: /usr/bin/python3 -I .github/photo-checks/check.py
-      - name: Verify XLSX, DOCX and PPTX structure against Apache POI schemas
+      - name: Install desktop Office readers for weekly and manual runs
+        if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.install.outcome == 'success' }}
+        run: sudo apt-get install -y --no-install-recommends libreoffice-calc libreoffice-writer libreoffice-impress fonts-liberation
+      - name: Check Office XML schemas and sequential ZIP reading
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          STRATA_OFFICE_RENDER: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '0' }}
         run: bash .github/format-checks/office.sh
       - name: Compare the original SVG with an editable round trip using librsvg
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
