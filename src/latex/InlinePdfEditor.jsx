@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, Copy, FileImage, LayoutGrid, ListPlus, Plus, Search, SquareFunction, Table2, X } from 'lucide-react';
 import { Button, IconButton } from '../shared/ui.jsx';
 import { copyText } from '../shared/io.js';
+import { preserveTextBreaks, textareaText } from '../shared/textarea-text.js';
 import { isCompositionKey } from '../shared/keyboard.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { defaultInlineStyle, toggleInlineStyle } from './authoring.js';
@@ -15,6 +16,7 @@ export function InlinePdfEditor({ edit, geometry, apply, dismiss, openTable, pas
   const formula = target.kind === 'formula';
   const paragraph = target.kind === 'paragraph';
   const [value, setValue] = useState(target.text);
+  const visibleValue = formula ? textareaText(value) : value;
   const [format, setFormat] = useState(null);
   const [inserting, setInserting] = useState(false);
   const style = format?.style ?? target.style ?? defaultInlineStyle;
@@ -32,7 +34,7 @@ export function InlinePdfEditor({ edit, geometry, apply, dismiss, openTable, pas
   const left = Math.max(6, Math.min(anchor.x * geometry.width - 4, geometry.width - width - 6));
   const top = Math.max(6, Math.min(anchor.y * geometry.height - 5, geometry.height - 74));
   const actionsAbove = edit.quick && top > 104;
-  const rows = Math.max(formula ? 3 : 1, Math.min(8, value.split('\n').length));
+  const rows = Math.max(formula ? 3 : 1, Math.min(8, visibleValue.split('\n').length));
   const hasStructureDraft = Boolean(structure && dirty);
   const whole = !format || format.start === format.end || format.start === 0 && format.end === value.length;
   const display = whole ? style : target.style ?? defaultInlineStyle;
@@ -102,7 +104,7 @@ export function InlinePdfEditor({ edit, geometry, apply, dismiss, openTable, pas
         setFormat(to > from ? { ...format, start: from, end: to } : null);
       }
     } else if (format) setFormat({ ...format, start: 0, end: 0 });
-    setValue(next);
+    setValue(formula ? preserveTextBreaks(value, next, field.current.selectionEnd) : next);
     setError(null);
     setInserting(false);
   }
@@ -116,7 +118,7 @@ export function InlinePdfEditor({ edit, geometry, apply, dismiss, openTable, pas
   }
 
   async function copyDraft() {
-    const active = () => field.current?.value === value;
+    const active = () => field.current?.value === visibleValue;
     try {
       await copyText(value, { allowFallback: active, exactText: true });
       setError(current => current === error ? { ...current, copied: true } : current);
@@ -157,7 +159,7 @@ export function InlinePdfEditor({ edit, geometry, apply, dismiss, openTable, pas
         showEquationTools(true);
       }
     }}>
-    <textarea ref={field} value={value} aria-label={formula ? t('公式 LaTeX 源码', 'Formula LaTeX source') : t('替换文字', 'Replacement text')}
+    <textarea ref={field} value={visibleValue} aria-label={formula ? t('公式 LaTeX 源码', 'Formula LaTeX source') : t('替换文字', 'Replacement text')}
       dir="auto" autoCapitalize="off" spellCheck={false} rows={rows}
       maxLength={formula ? 18000 : 2500} style={formula ? undefined : textStyle}
       onKeyDown={paragraph ? event => { if (!composing.current) paragraphKey(event); } : undefined}

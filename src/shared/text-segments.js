@@ -39,6 +39,18 @@ export function graphemeClipper() {
   };
 }
 
+// A textarea exposes LF for each CRLF in the file. Diagnostics still refer
+// to raw UTF-16 offsets. A caret at the end of input must stay collapsed.
+export function textareaDiagnosticRange(source, value, offset) {
+  let at = offset;
+  if (source.length !== value.length) {
+    if (source[at - 1] === '\r' && source[at] === '\n') at--;
+    at = source.slice(0, at).replace(/\r\n/g, '\n').length;
+  }
+  const clip = graphemeClipper();
+  return [clip(value, at, 'left'), clip(value, at + 1, 'right')];
+}
+
 export function graphemeBoundaryTest() {
   const cut = graphemeClipper();
   return (text, offset) => cut(text, offset, 'left') === offset;

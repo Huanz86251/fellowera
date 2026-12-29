@@ -1,3 +1,4 @@
+import { textareaDiagnosticRange } from '../shared/text-segments.js';
 import { useLocalFiles } from '../shared/use-local-files.js';
 import { yamlInputBytes as limit } from './yaml-limits.js';
 import { recordToolSuccess } from '../shared/tool-success.js';
@@ -157,7 +158,7 @@ export default function YamlConverter() {
   }
   function jump() {
     field.current.focus();
-    field.current.setSelectionRange(location.offset, location.offset + 1);
+    field.current.setSelectionRange(...textareaDiagnosticRange(source, field.current.value, location.offset));
   }
   async function copy() {
     try {

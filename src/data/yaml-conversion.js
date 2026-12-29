@@ -243,7 +243,8 @@ export function yamlFromValue(value) {
 
 export function convertYamlJson(text, from, notices = new Set()) {
   if (text.length > inputBytes || byteLength(text) > inputBytes) tooLarge();
-  text = text.replace(/^\uFEFF/u, '');
+  const hasBom = text.startsWith('\uFEFF');
+  if (hasBom) text = text.slice(1);
   try {
     if (from === 'json') return yamlFromValue(readJson(text));
     if (from !== 'yaml') throw new TypeError('Expected yaml or json.');
@@ -259,6 +260,8 @@ export function convertYamlJson(text, from, notices = new Set()) {
     return output + '\n';
   } catch (error) {
     if (error instanceof RangeError) tooLarge();
+    // Paste may retain a byte order mark even when file decoding strips it.
+    if (hasBom && Number.isInteger(error.details?.offset)) error.details.offset++;
     throw error;
   }
 }

@@ -1287,7 +1287,10 @@ async function cloudReviewDraftFixture(page, lostReply, threadCount = 1, paper =
         if (decoding.readVarUint(frame) === 0) {
           const kind = decoding.readVarUint(frame);
           if (kind === sync.messageYjsSyncStep1) room.send(Buffer.from(encoding.toUint8Array(initial)));
-          if (kind === sync.messageYjsUpdate) sourceUpdates++;
+          if (kind === sync.messageYjsUpdate) {
+            sourceUpdates++;
+            paper.onSourceUpdate?.(decoding.readVarUint8Array(frame));
+          }
         }
       }
     });
@@ -4635,6 +4638,32 @@ test('groups signed AI suggestions by task and keeps original review threads key
 });
 
 for (const [label, eol] of [['CR', '\r'], ['CRLF', '\r\n']]) {
+  test('edits the selected formula token without changing ' + label + ' line breaks in a room', async ({ page }) => {
+    const source = ['\\documentclass{article}', '\\begin{document}', '\\[', 'a+b', '\\]', '\\end{document}'].join(eol);
+    const peer = new Y.Doc();
+    try {
+      const fixture = await cloudReviewDraftFixture(page, null, 1, {
+        source, quote: 'a+b', onSourceUpdate: update => Y.applyUpdate(peer, update),
+      });
+      Y.applyUpdate(peer, fixture.savedUpdate);
+      const editor = page.locator('.cm-content');
+      await editor.locator('.cm-line').filter({ hasText: 'a+b' }).click();
+      await editor.press('End');
+      await editor.press('Shift+ArrowLeft');
+      await expect.poll(() => page.evaluate(() => document.getSelection().toString())).toBe('b');
+      await editor.press('Alt+m');
+      const dialog = page.getByRole('dialog', { name: 'Edit formula', exact: true });
+      const field = dialog.getByRole('textbox', { name: 'Formula LaTeX', exact: true });
+      await expect(field).toHaveValue('\\[\na+b\n\\]');
+      expect(await field.evaluate(input => input.value.slice(input.selectionStart, input.selectionEnd))).toBe('b');
+      await expect(button(dialog, 'Apply and recompile')).toBeDisabled();
+      await button(dialog, 'Square root').click();
+      await expect(field).toHaveValue('\\[\na+\\sqrt{b}\n\\]');
+      await button(dialog, 'Apply and recompile').click();
+      await expect.poll(() => projectMaps(peer).files.get('paper.tex').toString()).toBe(source.replace('a+b', 'a+\\sqrt{b}'));
+    } finally { peer.destroy(); }
+  });
+
   test('opens a relocated cloud comment across ' + label + ' line breaks', async ({ page }) => {
     const prefix = '% Evidence heading' + eol;
     const quote = 'Temperature 🧪.' + eol + 'Method line.';

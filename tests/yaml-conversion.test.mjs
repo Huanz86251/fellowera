@@ -189,3 +189,15 @@ test('standalone end markers never insert a null into a multi-document stream', 
   assert.equal(JSON.parse(json('...\nhello\n...\n...\n')), 'hello');
   assert.throws(() => json('# no document\n...\n'), { issue: 'yaml-syntax' });
 });
+
+test('file diagnostics address the original text even with a leading byte order mark', () => {
+  for (const [convert, sample, marker] of [
+    [json, 'site: one\r\nsite: two', 'site'],
+    [yaml, '{\r\n "name": !}', '!'],
+  ]) {
+    for (const text of [sample, '\uFEFF' + sample]) {
+      assert.throws(() => convert(text), error =>
+        error.details.line === 2 && error.details.offset === text.lastIndexOf(marker));
+    }
+  }
+});

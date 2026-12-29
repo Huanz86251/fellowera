@@ -1,3 +1,4 @@
+import { textareaDiagnosticRange } from '../shared/text-segments.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { WandSparkles } from 'lucide-react';
 import { createDocumentClient } from '../data/client.js';
@@ -117,10 +118,8 @@ function IntakeChoice({ file, issue, details, onClose, onOpen }) {
 
 function placeErrorSelection(editor, original, details) {
   if (!editor || !Number.isInteger(details?.offset)) return;
-  const offset = original.slice(0, details.offset).replace(/\r\n?/gu, '\n').length;
-  const width = editor.value.codePointAt(offset) > 0xffff ? 2 : 1;
   editor.focus({ preventScroll: true });
-  editor.setSelectionRange(offset, Math.min(editor.value.length, offset + width));
+  editor.setSelectionRange(...textareaDiagnosticRange(original, editor.value, details.offset));
   const lineHeight = parseFloat(getComputedStyle(editor).lineHeight);
   if (Number.isFinite(lineHeight)) editor.scrollTop = Math.max(0, (details.line - 1) * lineHeight - editor.clientHeight / 3);
 }

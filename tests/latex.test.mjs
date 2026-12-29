@@ -993,6 +993,19 @@ test('project search retries a valid overlap when part of a character was reject
   assert.deepEqual(search('🇦🇧🇧🇧', '(?=🇧)', { regex: true }), [[2, 2], [4, 4], [6, 6]]);
 });
 
+test('literal blank-line searches never split a single Windows line ending', () => {
+  const spans = (source, query, regex = false) => findProjectMatches({
+    files: { 'main.tex': source }, query, regex, replacement: 'X',
+  }).matches.map(({ from, to }) => [from, to]);
+  assert.deepEqual(spans('A\r\nB', '\n\n'), []);
+  assert.deepEqual(spans('A\r\nB', 'A\n\nB'), []);
+  for (const query of ['\n\n', '\r\n\r\n', '\r\r']) {
+    assert.deepEqual(spans('A\r\nB\r\n\r\nC\n\rD\r\r\nE', query), [[4, 8], [9, 11], [12, 15]]);
+  }
+  assert.deepEqual(spans('A\r\nB', '\n'), [[1, 3]]);
+  assert.deepEqual(spans('A\r\nB', '\\r\\n', true), [[1, 3]]);
+});
+
 test('project search uses exact UTF-16 occurrence ranges, word boundaries and literal TeX syntax', () => {
   const files = { 'a.tex': '😀报告 报告。\r\nNOTE Note notebook.\n\\textbf{Note}', 'scan.pdf': new Uint8Array([23]) };
   const search = (query, options = {}) => findProjectMatches({ files, query, ...options }).matches;

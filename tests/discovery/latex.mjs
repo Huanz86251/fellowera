@@ -3,6 +3,7 @@ import test from 'node:test';
 import fc from 'fast-check';
 import * as Y from 'yjs';
 import { projectMaps, putProject, snapshot, sourceUndoManager } from '../../src/latex/project.js';
+import { findProjectMatches } from '../../src/latex/projectSearch.js';
 import { anchorSection, sectionSource } from '../../src/latex/sectionNavigation.js';
 import { restorationPlan, restoreRevision } from '../../src/latex/versionRecovery.js';
 
@@ -51,4 +52,27 @@ test('Write section body follows the original heading after an earlier heading i
       assert.deepEqual(section.body, { path, line: 4, column: 1 });
     });
   }), { examples: [['\r', '', '\r'], ['\r', '', '\n']] });
+});
+
+test('literal line breaks match the same ranges as a normalized editor view', () => {
+  const text = fc.array(fc.oneof(newline, phrase), { maxLength: 18 }).map(parts => parts.join(''));
+  fc.assert(fc.property(text, fc.integer({ min: 1, max: 5 }), (source, count) => {
+    // Count one visible unit for CRLF. Map each boundary back to the
+    // original file without interpreting any part of the query as a regex.
+    const offsets = [0];
+    let visible = '';
+    for (let i = 0; i < source.length;) {
+      const char = source[i++];
+      if (char === '\r' && source[i] === '\n') i++;
+      visible += char === '\r' ? '\n' : char;
+      offsets.push(i);
+    }
+    const query = '\n'.repeat(count);
+    const expected = [];
+    for (let at = visible.indexOf(query); at >= 0; at = visible.indexOf(query, at + count)) {
+      expected.push([offsets[at], offsets[at + count]]);
+    }
+    const { matches } = findProjectMatches({ files: { [path]: source }, query, replacement: 'X' });
+    assert.deepEqual(matches.map(({ from, to }) => [from, to]), expected);
+  }), { examples: [['A\r\nB', 2], ['\n\r\r\n\n', 2]] });
 });

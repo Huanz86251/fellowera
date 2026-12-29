@@ -9,7 +9,8 @@ export function escapeProjectSearchQuery(query) {
 }
 
 function searchPattern({ query, regex, caseSensitive, wholeWord }) {
-  const pattern = regex ? query : escapeProjectSearchQuery(query).replace(/\r\n?|\n/g, '(?:\\r\\n?|\\n)');
+  // A CRLF is one logical break. Backtracking must not turn it into a blank line.
+  const pattern = regex ? query : escapeProjectSearchQuery(query).replace(/\r\n?|\n/g, '(?:\\r\\n|\\r(?!\\n)|\\n)');
   const bounded = wholeWord ? '(?<!' + wordCharacter + ')(?:' + pattern + ')(?!' + wordCharacter + ')' : pattern;
   return new RegExp(bounded, caseSensitive ? 'gmu' : 'gimu');
 }

@@ -7,13 +7,14 @@ import process from 'node:process';
 const fallback = process.argv.includes('--fallback');
 if (fallback) delete Intl.Segmenter;
 else assert.equal(typeof Intl.Segmenter, 'function');
-const { graphemeBoundaryTest, graphemeClipper, graphemeExcerpt, graphemeSegments } = await import('../../src/shared/text-segments.js');
+const { graphemeBoundaryTest, graphemeClipper, graphemeExcerpt, graphemeSegments, textareaDiagnosticRange } = await import('../../src/shared/text-segments.js');
 const { summarize } = await import('../../src/data/json.js');
 const boundary = graphemeBoundaryTest();
 const graphemeCut = graphemeClipper();
 const lines = (await readFile(process.argv[2], 'utf8')).split('\n');
 let checked = 0;
 let previews = 0;
+let selections = 0;
 for (const line of lines) {
   const input = line.split('#')[0].trim();
   if (!input) continue;
@@ -38,7 +39,19 @@ for (const line of lines) {
     assert.equal(summarize(text, i).preview, text.slice(0, safe), input);
     previews++;
   }
+  // Every UTF-16 position must address the same whole
+  // character after a textarea folds file line endings. Include a CRLF prefix.
+  const field = 'field\r\n';
+  const source = field + text;
+  const shown = source.replace(/\r\n?/g, '\n');
+  let cursor = 'field\n'.length;
   for (const [start, segment] of expected) {
+    const limit = cursor + segment.replace(/\r\n?/g, '\n').length;
+    for (let i = 0; i < segment.length; i++) {
+      assert.deepEqual(textareaDiagnosticRange(source, shown, field.length + start + i), [cursor, limit], input);
+      selections++;
+    }
+    cursor = limit;
     const end = start + segment.length;
     for (let i = start; i <= end; i++) {
       if (i < end) {
@@ -49,11 +62,14 @@ for (const line of lines) {
       assert.equal(graphemeCut(text, i, 'right'), i === start ? start : end, input);
     }
   }
+  assert.deepEqual(textareaDiagnosticRange(source, shown, source.length), [shown.length, shown.length], input);
+  selections++;
   checked++;
 }
 assert.equal(checked, 766);
 assert.equal(previews, 2863);
-console.log('Unicode 17 grapheme breaks', fallback ? 'compatibility' : 'native', checked, 'previews', previews);
+assert.equal(selections, 2863);
+console.log('Unicode 17 grapheme breaks', fallback ? 'compatibility' : 'native', checked, 'previews', previews, 'diagnostic selections', selections);
 
 // Exercise a complete results page. Each side crosses a character at a
 // different offset, and the two cursors must reset when the file changes.

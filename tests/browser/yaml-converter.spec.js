@@ -179,3 +179,27 @@ test('keeps YAML document boundaries and jumps to a conflicting directive', asyn
   await button(form, 'Line 2, column 1.').click();
   expect(await input(form).evaluate(node => node.selectionStart)).toBe(10);
 });
+
+test('jumps from file diagnostics to the complete character in the normalized textarea', async ({ page }) => {
+  await page.goto('/yaml-json-en.html');
+  const form = page.locator('.yaml-converter');
+  const field = input(form);
+  for (const [extension, source, target, text, link] of [
+    ['yaml', 'city: Paris\r\nnotes: ok\rdate: today\ncity: Lyon\r', 'JSON', 'c', 'Line 4, column 1.'],
+    ['yaml', '🧑🏽‍🔬: one\n🧑🏽‍🔬: two', 'JSON', '🧑🏽‍🔬', 'Line 2, column 1.'],
+    ['json', '{\r\n"n":1,\r\n"t": 🪴\r\n}', 'YAML', '🪴', 'Line 3, column 6.'],
+  ]) {
+    await form.locator('input[type=file]').setInputFiles({
+      name: 'field.' + extension, mimeType: 'application/' + extension, buffer: Buffer.from(source),
+    });
+    const shown = source.replace(/\r\n?/gu, '\n');
+    await expect(field).toHaveValue(shown);
+    await button(form, 'Convert to ' + target).click();
+    await button(form, link).click();
+    await expect(field).toBeFocused();
+    const range = await field.evaluate(node => [node.selectionStart, node.selectionEnd]);
+    const start = shown.lastIndexOf(text);
+    expect.soft(range, link).toEqual([start, start + text.length]);
+    await expect(field).toHaveValue(shown);
+  }
+});

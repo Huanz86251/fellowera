@@ -8,7 +8,9 @@ function searchableText(text) {
 }
 
 export function foldDrawingText(text, locale) {
-  return locale === 'tr' || locale?.startsWith('tr-') ? text.toLocaleLowerCase('tr') : text.toLowerCase();
+  const lower = locale === 'tr' || locale?.startsWith('tr-') ? text.toLocaleLowerCase('tr') : text.toLowerCase();
+  // A final Σ lowercases to ς in a word but to σ in an isolated query.
+  return lower.replaceAll('ς', 'σ');
 }
 
 export function drawingSearchText(text, matchCase = false, locale) {

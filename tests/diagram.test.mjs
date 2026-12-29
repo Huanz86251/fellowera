@@ -4117,6 +4117,28 @@ test('finds one visible source object per page across Unicode labels, notes, wor
   assert.equal(relations[0].field, 'relation');
 });
 
+test('drawing search and replacement treat Greek final sigma like medial sigma unless matching case', () => {
+  const pages = [{ id: 'p', objects: [
+    { id: 1, kind: 'shape', label: 'ΑΘΗΝΑΣ' },
+    { id: 2, kind: 'shape', label: 'ΚΟΣΜΟΣ', note: 'σ ς Σ' },
+  ] }];
+  const fields = { text: 'Σ', replacement: 'X', scope: 'all', includeNotes: true };
+  const edits = (changes) => changes.map(({ itemId, kind, after }) => [itemId, kind, after]);
+  assert.deepEqual(edits(planDrawingReplacement(pages, { ...fields, matchCase: true })), [
+    [1, 'label', 'ΑΘΗΝΑX'], [2, 'label', 'ΚΟXΜΟX'], [2, 'note', 'σ ς X'],
+  ]);
+  for (const [locale, text] of [['el', 'Σ'], ['en', 'ς'], ['tr-TR', 'σ']]) {
+    const options = { ...fields, locale, text };
+    const hits = findDrawingText(pages, text, undefined, locale);
+    const changes = planDrawingReplacement(pages, options);
+    assert.deepEqual({ hits: hits.map(({ excerpt }) => excerpt), edits: edits(changes) }, {
+      hits: ['ΑΘΗΝΑΣ', 'ΚΟΣΜΟΣ'],
+      edits: [[1, 'label', 'ΑΘΗΝΑX'], [2, 'label', 'ΚΟXΜΟX'], [2, 'note', 'X X X']],
+    });
+    assert.equal(selectDrawingReplacement(changes[1], options, 2).after, 'ΚΟΣΜΟX');
+  }
+});
+
 test('uses Turkish case in drawing find and replacement and keeps long match excerpts at their source', () => {
   const shape = (id, label, note) => ({ ...boxItem(id, 'shape', 'rectangle', { x: 20, y: 30, width: 120, height: 60 }, diagramDefaults), label, note });
   const page = makePage('Şehirler', { objects: [

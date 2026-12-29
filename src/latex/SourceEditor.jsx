@@ -130,7 +130,11 @@ function spellingAt(view, from, to, next = false) {
 function sourceSelectionRange(view, path, nonempty = false) {
   if (!view || !/\.tex$/i.test(path) || view.composing || view.state.selection.ranges.length !== 1) return null;
   const { from, to } = view.state.selection.main;
-  return nonempty && from === to ? null : { path, from, to, source: view.state.doc.toString() };
+  if (nonempty && from === to) return null;
+  const { ytext, positions } = view.state.facet(ySyncFacet);
+  const source = ytext.toString();
+  if (source !== positions.source || !view.state.doc.eq(view.state.toText(source))) return null;
+  return { path, from: positions.native(from), to: positions.native(to), source };
 }
 
 function sourceImageTarget(view, path, current, coordinates) {

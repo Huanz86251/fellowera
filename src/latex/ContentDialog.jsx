@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, FileSpreadsheet, Grid2X2, Redo2, Search, SquareFunction, Type, Undo2 } from 'lucide-react';
 import { Button, Dialog, Loader, Segmented, useFocusRequest } from '../shared/ui.jsx';
+import { preserveTextBreaks, textareaText } from '../shared/textarea-text.js';
 import { isCompositionKey } from '../shared/keyboard.js';
 import { paragraphKey, proseKeys } from './proseInput.js';
 import { useLanguage } from '../shared/locale.jsx';
@@ -48,7 +49,13 @@ export function ContentDialog({ kind, location, project: opened, dismiss, insert
   const [field, focusSource] = useFocusRequest();
   const reference = useRef(null);
   const [errorNotice, focusErrorNotice] = useFocusRequest();
-  const [value, setValue] = useState(initial?.value ?? existing?.text ?? sourceTarget?.initial ?? '');
+  // The browser counts each line break once. Keep raw source for the edit plan.
+  const [rawValue, setRawValue] = useState(initial?.value ?? existing?.text ?? sourceTarget?.initial ?? '');
+  const value = textareaText(rawValue);
+  function setValue(next) {
+    const caret = field.current?.value === next ? field.current.selectionEnd : 0;
+    setRawValue(previous => preserveTextBreaks(previous, next, caret));
+  }
   const latestValue = useRef(value);
   latestValue.current = value;
   const visualEditor = useRef(null);
@@ -158,7 +165,12 @@ export function ContentDialog({ kind, location, project: opened, dismiss, insert
     const start = input.value.indexOf(body);
     const end = body !== input.value ? start + body.length : input.value.lastIndexOf('\\end{');
     const at = end > 0 ? end : input.value.length;
-    const selection = initial ?? sourceTarget?.selection;
+    // Inline editor selections are already textarea offsets. Source ranges use Y.Text.
+    let selection = initial ?? sourceTarget?.selection;
+    if (!initial && selection && existing.text.includes('\r')) {
+      const offset = index => textareaText(existing.text.slice(0, index)).length;
+      selection = { start: offset(selection.start), end: offset(selection.end) };
+    }
     const inside = selection && selection.start >= start && selection.end <= at && selection.start > 0;
     const range = { from: inside ? selection.start : at, to: inside ? selection.end : at };
     input.setSelectionRange(range.from, range.to);
@@ -478,7 +490,7 @@ export function ContentDialog({ kind, location, project: opened, dismiss, insert
     let controller;
     try {
       let plan;
-      if (existing) plan = formulaEditPlan(project, existing, value);
+      if (existing) plan = formulaEditPlan(project, existing, rawValue);
       else {
         const content = math
           ? mode === 'inline' ? inlineFormulaSource(value) : formulaSource(value, numbered, key, project.files)
@@ -642,7 +654,7 @@ export function ContentDialog({ kind, location, project: opened, dismiss, insert
       </div>
       <div className="dialog-actions" hidden={library || matrixEditing}><Button onClick={dismiss}>{t('取消', 'Cancel')}</Button>
         {checking && <Loader>{t('正在试编译公式…', 'Trial-compiling the formula…')}</Loader>}
-        <Button type="submit" variant="primary" disabled={!value.trim() || Boolean(existing && value === existing.text) || !canApply || checking}>
+        <Button type="submit" variant="primary" disabled={!value.trim() || Boolean(existing && rawValue === existing.text) || !canApply || checking}>
           {existing ? t('写回并重新编译', 'Apply and recompile') : t('插入并编译', 'Insert and compile')}</Button></div>
     </form>
   </Dialog>;
