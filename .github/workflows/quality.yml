@@ -68,6 +68,9 @@ jobs:
       - name: Compare chart positions and numeric labels with D3 scales
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/quality/chart-scales.mjs
+      - name: Check sectioned Office presentations with PptxGenJS
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/quality/office-slides.mjs
       - name: Compare imported path geometry and exported outlines with svg-pathdata
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/quality/svg-paths.mjs
@@ -182,7 +185,7 @@ jobs:
       - name: Install readers for photo PDF comparisons
         id: readers
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
-        run: sudo apt-get install -y --no-install-recommends poppler-utils python3-pil
+        run: sudo apt-get install -y --no-install-recommends poppler-utils python3-pil libimage-exiftool-perl
       - name: Check photo orientations in Firefox PDF downloads
         if: ${{ !cancelled() && steps.readers.outcome == 'success' }}
         run: STRATA_PHOTO_ENGINE=firefox /usr/bin/python3 -I .github/photo-checks/check.py
@@ -207,11 +210,14 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25 \
-            install -y --no-install-recommends poppler-utils unzip pandoc python3-openpyxl python3-lxml qpdf mupdf-tools python3-pil librsvg2-bin graphviz
+            install -y --no-install-recommends poppler-utils unzip pandoc python3-openpyxl python3-lxml qpdf mupdf-tools python3-pil libimage-exiftool-perl librsvg2-bin graphviz
           npm ci --ignore-scripts --no-fund --no-audit
           npm run postinstall
       - name: Check exported files from synthetic inputs
         run: PYTHON=/usr/bin/python3 node .github/format-checks/check.mjs
+      - name: Reopen localized review summaries and user replies with Poppler
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/format-checks/review-copy.mjs
       - name: Check spreadsheet previews and edited saves against CSV Spectrum
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         shell: bash

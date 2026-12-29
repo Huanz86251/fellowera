@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { convertImage, imageConversionAccept, imageConversionLimits, imageConversionSetting, inspectConversionSource } from '../src/app/image-conversion.js';
 import { webLocales } from '../src/app/web-locales.js';
-import { alphaPng, animatedWebp, apng, mirroredWebp, turnedPng, unturnedWebp } from './image-conversion-fixture.mjs';
+import { alphaPng, animatedWebp, apng, mirroredWebp, turnedPng, unturnedWebp, webpWithOrientation } from './image-conversion-fixture.mjs';
 
 const asFile = ({ buffer, name, mimeType }) => new File([buffer], name, { type: mimeType });
 const rejected = (code) => ({ issue: { code } });
@@ -17,11 +17,38 @@ test('checks the actual headers for static images and rejects frame loss or unsu
   for (const fixture of [apng, animatedWebp]) {
     await assert.rejects(convertImage(asFile(fixture), 'png', () => assert.fail('Preflight must stop decoding')), rejected('animation'));
   }
-  for (const fixture of [turnedPng, mirroredWebp]) {
+  for (const fixture of [webpWithOrientation(0), webpWithOrientation(9)]) {
     await assert.rejects(convertImage(asFile(fixture), 'png', () => assert.fail('Preflight must stop decoding')), rejected('orientation'));
   }
   const wrongFormat = { ...alphaPng, buffer: Buffer.from('GIF89a') };
   await assert.rejects(inspectConversionSource(asFile(wrongFormat)), rejected('format'));
+});
+
+test('accounts for orientation before resizing static PNG and WebP images', async () => {
+  assert.deepEqual(await inspectConversionSource(asFile(turnedPng)), { format: 'png', width: 32, height: 56 });
+  assert.deepEqual(await inspectConversionSource(asFile(mirroredWebp)), { format: 'webp', width: 56, height: 32 });
+  for (let n = 1; n <= 8; n++) {
+    assert.deepEqual(await inspectConversionSource(asFile(webpWithOrientation(n))),
+      { format: 'webp', width: n >= 5 ? 32 : 56, height: n >= 5 ? 56 : 32 });
+  }
+});
+
+test('does not guess the orientation of conflicting or unadvertised metadata', async () => {
+  const original = mirroredWebp.buffer;
+  const unmarked = Buffer.from(original);
+  unmarked[20] &= ~8;
+  const duplicate = Buffer.concat([original, unturnedWebp.buffer.subarray(-34)]);
+  duplicate.writeUInt32LE(duplicate.length - 8, 4);
+  const missing = Buffer.from(original.subarray(0, -34));
+  missing.writeUInt32LE(missing.length - 8, 4);
+  for (const data of [unmarked, duplicate, missing]) {
+    await assert.rejects(inspectConversionSource(new File([data], 'scan.webp')), rejected('input'));
+  }
+  const png = turnedPng.buffer;
+  const start = png.indexOf('eXIf') - 4;
+  const metadata = png.subarray(start, start + 12 + png.readUInt32BE(start));
+  const repeated = new File([png.subarray(0, start), metadata, png.subarray(start)], 'twice.png');
+  await assert.rejects(inspectConversionSource(repeated), rejected('input'));
 });
 
 test('bounds the encoded file and both the declared WebP canvas and frame', async () => {

@@ -51,6 +51,7 @@ try {
     const { imageItem, prepareImage, assetDataUrl } = await import('/src/diagram/media.js');
     const { diagramDefaults } = await import('/src/diagram/model.js');
     const { drawingPagePreview } = await import('/src/diagram/export.js');
+    const { convertImage } = await import('/src/app/image-conversion.js');
     const { figurePng } = await import('/src/latex/figureMedia.js');
     const { signal } = new AbortController();
     const results = [];
@@ -65,12 +66,15 @@ try {
       const xml = new DOMParser().parseFromString(await svg.text(), 'image/svg+xml');
       const drawing = xml.querySelector('image').getAttribute('href');
       const figure = file.name.endsWith('.webp') ? await assetDataUrl(await figurePng(file, signal)) : null;
-      results.push({ drawing, figure });
+      const { blob } = await convertImage(file, 'png', () => {}, { maxEdge: 88 });
+      results.push({ drawing, figure, converted: await assetDataUrl(blob) });
     }
     return results;
   });
   assert.equal(outputs.length, files.length);
-  for (const [index, { drawing, figure }] of outputs.entries()) {
+  for (const [index, { drawing, figure, converted }] of outputs.entries()) {
+    assert.match(converted, /^data:image\/png;base64,/);
+    await writeFile(join(folder, files[index] + '.png'), Buffer.from(converted.split(',')[1], 'base64'));
     for (const [kind, url] of [['drawing', drawing], ['figure', figure]]) {
       if (kind === 'figure' && !files[index].endsWith('.webp')) continue;
       assert.match(url, /^data:image\/(?:png|jpeg);base64,/);

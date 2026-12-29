@@ -5,6 +5,7 @@ import test from 'node:test';
 import { PDFDocument, PDFName, PDFRawStream, PDFString, decodePDFRawStream } from 'pdf-lib';
 import { inspectReviewCopy, makeReviewCopy } from '../src/pdf/review-copy.js';
 import { reviewSummaryCopy } from '../src/pdf/review-copy-labels.js';
+import { appendReviewSummary, prepareReviewSummary } from '../src/pdf/review-summary.js';
 import { structureParentEntries, tagEntries, tagValue } from '../src/pdf/tagged-page-objects.js';
 import { mixedReviewHandoffPdf, reviewHandoffPdf, reviewPrintGroupPdf } from './pdf-review-copy-fixture.mjs';
 import { fixtureReadingTags, taggedPagesPdf } from './pdf-tagged-pages-fixture.mjs';
@@ -164,6 +165,87 @@ test('keeps complete unrenderable threads interactive after explicit review-copy
   assert.deepEqual(pdf.getPage(2).getCropBox(), before.getPage(2).getCropBox());
   assert.equal(annots(pdf.getPage(3))[0].lookup(name('Dest')).get(0), pdf.getPage(2).ref);
   assert.equal(pdf.getForm().getTextField('Applicant').getText(), 'Initial draft');
+});
+
+async function summaryCopyFor(locale) {
+  const { messages } = JSON.parse(await readFile(new URL('../src/app/locales/' + locale + '.json', import.meta.url), 'utf8'));
+  return reviewSummaryCopy((_, en) => messages[en] ?? en, locale);
+}
+
+test('localizes discussion labels in the exported summary without rewriting the reviewer’s own words', async () => {
+  const original = await open(await reviewHandoffPdf());
+  const note = annots(original.getPage(1)).find((entry) => entry.lookup(name('Subtype')) === name('Text'));
+  note.delete(name('T'));
+  note.set(name('Contents'), PDFString.of('Reply with the word "Resolved".'));
+  const source = await save(original);
+  for (const [locale, comment, reply, resolved, unnamed] of [
+    ['en', 'Comment', 'Reply', 'Resolved', 'Unnamed reviewer'],
+    ['fr', 'Commentaire', 'Réponse', 'Résolu', 'Auteur anonyme'],
+    ['de', 'Kommentar', 'Antwort', 'Erledigt', 'Anonym'],
+    ['und', 'Comment', 'Reply', 'Resolved', 'Unnamed reviewer'],
+  ]) {
+    const summaryCopy = ['en', 'und'].includes(locale) ? reviewSummaryCopy((_, en) => en, locale) : await summaryCopyFor(locale);
+    const result = await makeReviewCopy(source, { selected: [], allDiscussions: true, language: 'en', summaryCopy });
+    assert.deepEqual([result.status, result.summaryPages, result.threads], ['ready', 1, 2]);
+    const pdf = await open(result.bytes);
+    const streams = pdf.getPage(3).node.Contents().asArray().map((ref) => decodePDFRawStream(pdf.context.lookup(ref)).decode());
+    const contents = streams.map((stream) => Buffer.from(stream).toString('ascii')).join('\n');
+    const lines = [...contents.matchAll(/<([0-9a-f]+)> Tj/gi)].map(([, hex]) => Buffer.from(hex, 'hex').toString('latin1'));
+    for (const expected of [comment + ' · Morgan', reply + ' · Lin', resolved, comment + ' · ' + unnamed,
+      'Check layout before approval.', 'Checked the label and kept the link.', 'Reply with the word "Resolved".']) {
+      assert.ok(lines.includes(expected), locale + ' missing ' + expected);
+    }
+  }
+});
+
+test('localizes every PDF review state and preserves dates, names and quoted statuses', async () => {
+  const pdf = await PDFDocument.create();
+  const messages = ['accepted', 'rejected', 'cancelled', 'completed', 'none', 'marked', 'unmarked'].map((state) =>
+    ({ reply: true, author: 'Lin', date: '2026-01-01', text: 'Accepted', state }));
+  const rows = [{ id: 'note', page: pdf.addPage(), kind: 'Text', number: 1, messages }];
+  const result = await prepareReviewSummary(pdf, rows, { language: 'en', signal: new AbortController().signal,
+    summaryCopy: await summaryCopyFor('fr') });
+  const labels = ['Accepté', 'Rejeté', 'Annulé', 'Résolu', 'Rouvert', 'Marqué', 'Non marqué'];
+  assert.deepEqual(result.drafts[0].entries, labels.map((label) =>
+    ({ byline: 'Réponse · Lin · 2026-01-01', body: label + ' · Accepted' })));
+});
+
+test('fits translated bylines to a bundled font and retains the original text limit', async (context) => {
+  const base = 'https://strata.test/';
+  const font = await readFile(new URL('../public/engines/pdf-edit/NotoSans-Regular.ttf', import.meta.url));
+  context.mock.method(globalThis, 'fetch', async (url) => {
+    assert.equal(String(url), base + 'engines/pdf-edit/NotoSans-Regular.ttf');
+    return new Response(font);
+  });
+  const pdf = await PDFDocument.create();
+  const settings = { language: 'en', signal: new AbortController().signal, base };
+  const row = { id: 'test', page: pdf.addPage(), number: 1, kind: 'Text', messages: [{ reply: true, author: 'Lin', text: 'Original' }] };
+  const result = await prepareReviewSummary(pdf, [row], { ...settings, summaryCopy: await summaryCopyFor('ru') });
+  const [draft] = result.drafts;
+  assert.equal(draft.entries[0].byline, 'Ответ · Lin');
+  assert.equal(appendReviewSummary(pdf, result, settings.signal), 1);
+  const long = { ...row, messages: Array(1000).fill({ author: 'Lin', text: 'x'.repeat(485) }) };
+  const fallback = await prepareReviewSummary(pdf, [long], { ...settings, summaryCopy: await summaryCopyFor('fr') });
+  assert.equal(fallback.title, 'Review summary');
+  assert.equal(fallback.drafts[0].entries[0].byline, 'Comment · Lin');
+  assert.equal(fallback.drafts[0].entries.length, 1000);
+});
+
+test('uses independent fonts for a Polish reply label and the original Japanese message', async (context) => {
+  const base = 'https://strata.test/';
+  const signal = new AbortController().signal;
+  const fonts = new Map();
+  for (const file of ['NotoSans-Regular.ttf', 'NotoSansCJKsc-Regular.otf']) {
+    fonts.set(base + 'engines/pdf-edit/' + file, await readFile(new URL('../public/engines/pdf-edit/' + file, import.meta.url)));
+  }
+  context.mock.method(globalThis, 'fetch', async (url) => new Response(fonts.get(String(url))));
+  const pdf = await PDFDocument.create();
+  const rows = [{ id: 'note', page: pdf.addPage(), kind: 'Text', number: 1,
+    messages: [{ reply: true, author: 'Lin', text: '元の文章を確認しました。' }] }];
+  const result = await prepareReviewSummary(pdf, rows, { language: 'en', signal, base, summaryCopy: await summaryCopyFor('pl') });
+  assert.deepEqual(result.drafts[0].entries, [{ byline: 'Odpowiedź · Lin', body: '元の文章を確認しました。' }]);
+  assert.equal(appendReviewSummary(pdf, result, signal), 1);
+  assert.equal((await open(await save(pdf))).getPageCount(), 2);
 });
 
 test('uses the document interface language for the native summary title and linked annotation heading', async () => {

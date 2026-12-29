@@ -16,3 +16,11 @@ export const mirroredWebp = fixture('orientation-2.webp', webp,
   'UklGRnwAAABXRUJQVlA4WAoAAAAIAAAANwAAHwAAVlA4TDsAAAAvN8AHAB8gECA6fPhPkKRDSEDY5P8jFwSBQJLG/kArzX9Qm0UGNW0bQSVZkkfyzd41ov8TIC5OpNmcCABFWElGGgAAAE1NACoAAAAIAAEBEgADAAAAAQACAAAAAAAA');
 export const unturnedWebp = fixture('orientation-1.webp', webp,
   'UklGRnwAAABXRUJQVlA4WAoAAAAIAAAANwAAHwAAVlA4TDsAAAAvN8AHAB8gECA6fPhPkKRDSEDY5P8jFwSBQJLG/kArzX9Qm0UGNW0bQSVZkkfyzd41ov8TIC5OpNmcCABFWElGGgAAAE1NACoAAAAIAAEBEgADAAAAAQABAAAAAAAA');
+
+// The eight-byte WebP EXIF value area holds the single orientation, padding
+// and next-IFD offset. Keep the original fixtures reusable across conversions.
+export function webpWithOrientation(value) {
+  const buffer = Buffer.from(mirroredWebp.buffer);
+  buffer.writeUInt16BE(value, buffer.length - 8);
+  return { ...mirroredWebp, buffer };
+}

@@ -20,7 +20,7 @@ Use **Choose an Office file** to select files together or **Add files** to inclu
 
 - **DOCX, ODT and RTF**. Check the last line of each page and the location of footnotes. Embed linked pictures in the source before conversion. The converter cannot fetch content from external URLs or shared drives.
 - **XLSX and ODS**. Leave the original print settings in place for paper copies. **Fit each sheet to one page** can include **hidden sheets and data outside print areas**. Remove private content from a working copy first. Check the last column, text size and totals before sharing.
-- **PPTX and ODP**. Leave **Slide range** empty for the full deck or enter a range for each presentation, such as `1, 3-5`. **Include speaker notes** adds notes pages. Leave it off for audience copies. For a standard PDF, select **Handout · 2 slides per page, no notes** to fit two slides vertically on each A4 page. The print layout keeps slide text and graphics, omits interactive links and switches off notes. Selecting notes switches off the handout layout. PDF/A-2b always uses full-page slides. Presentation and spreadsheet options apply to every file of the matching type in the batch.
+- **PPTX and ODP**. Leave **Slide range** empty for the full deck or enter a range for each presentation, such as `1, 3-5`. Count each slide once, even if the presentation groups slides into sections. **Include speaker notes** adds notes pages. Leave it off for audience copies. For a standard PDF, select **Handout · 2 slides per page, no notes** to fit two slides vertically on each A4 page. The print layout keeps slide text and graphics, omits interactive links and switches off notes. Selecting notes switches off the handout layout. PDF/A-2b always uses full-page slides. Presentation and spreadsheet options apply to every file of the matching type in the batch.
 
 The converter runs one file at a time. Use **Preview PDF** to check each result. A failed document leaves earlier results available. Remove or replace the problem file and retry. After the batch succeeds, use **Download ZIP** for separate files. For ordinary PDFs you can also choose **Combine PDFs**, preview the assembled document and select **Download combined PDF**. Combining would discard archive metadata, so PDF/A-2b copies remain separate. Download results before closing the tab.
 
@@ -49,6 +49,14 @@ Choose one unprotected PDF with extraction permitted, up to 180 MiB and 2,048 pa
 - **Photos to PDF**. Add a single or multipage TIFF alongside other photos. Each scan becomes a separate item. Check its orientation, order and margins before export. The TIFF reader accepts classic strips, including common fax, LZW and Deflate scans. It skips embedded thumbnails. Tiled TIFF and BigTIFF require conversion first. Limits are 30 MiB per file, 24 megapixels per TIFF page, 100 photos and 256 MiB of decoded image files per document.
 - **Grayscale PDF**. Open a PDF in **Compress PDF**, choose **Grayscale PDF** and select **Create PDF**. The print copy uses 180 dpi grayscale images at the original paper sizes. Forms, links and selectable text are flattened. Keep the source for editing and accessibility. Up to 500 pages are supported, subject to the page image size and output limits.
 - **Reverse all pages**. Open **Organize PDF** and choose **Reverse all pages**. The action reverses the whole document even if only one page is selected. Use **Undo page operation** to restore the previous order. To export immediately, choose **Select all** and **Extract PDF**.
+
+## Convert or resize one image
+
+Open **Image Converter** and select a static JPEG, PNG or WebP. Choose the output format. For transparent artwork use PNG or WebP. JPEG fills transparent areas with white.
+
+To make a smaller copy, set the longest edge in pixels. A 1600 × 900 image rotated 90° by its camera tag becomes 450 × 800 with a limit of 800. Rotation and mirroring are applied to the pixels. Keep the original if you need the camera metadata. Check the result before downloading.
+
+The limit is 16 MiB, 4096 pixels on either side and 12.5 megapixels. For an animation, export a single frame first. If a PNG or WebP has conflicting orientation tags, save a fresh copy with its intended rotation before converting.
 
 ## YAML and JSON
 

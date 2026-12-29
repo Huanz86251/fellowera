@@ -108,3 +108,20 @@ test('validates slide ranges before confirmation, and cancelling confirmation sk
   }
   assert.equal(fetch.mock.callCount(), 0);
 });
+
+test('counts only the main presentation slide list across PowerPoint namespaces', async () => {
+  for (const uri of ['http://schemas.openxmlformats.org/presentationml/2006/main', 'http://purl.oclc.org/ooxml/presentationml/main']) {
+    const fileWithSections = await file('Sections.pptx', {
+      '[Content_Types].xml': '<Types/>',
+      'ppt/presentation.xml': `<deck:presentation xmlns:deck="${uri}" xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main">
+        <deck:sldIdLst><deck:sldId id="256"/><deck:sldId id="257"/></deck:sldIdLst>
+        <deck:extLst><deck:ext uri="{521415D9-36F7-43E2-AB2F-B90AF26B5E84}">
+          <p14:sectionLst><p14:section name="Review"><p14:sldIdLst>
+            <p14:sldId id="256"/><p14:sldId id="257"/>
+          </p14:sldIdLst></p14:section></p14:sectionLst>
+        </deck:ext></deck:extLst>
+      </deck:presentation>`,
+    });
+    assert.equal((await inspectOffice(fileWithSections)).slides, 2);
+  }
+});

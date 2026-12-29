@@ -1,5 +1,6 @@
 """Check photo PDF pages, embedded drawing images and LaTeX figures against Pillow."""
 
+import json
 from pathlib import Path
 from random import Random
 import subprocess
@@ -19,6 +20,8 @@ def reference(folder):
             path = folder / f"frame-{extension}-{orientation}.{extension}"
             exif = Image.Exif()
             exif[274] = orientation
+            exif[315] = "Synthetic photographer"
+            exif[270] = "Private test caption"
             frame.save(path, exif=exif.tobytes())
             with Image.open(path) as image:
                 image.load()
@@ -79,6 +82,32 @@ def rendered_pages(folder, name):
             pages.append(signature(image))
     assert len(pages) == 9, (name, len(pages))
     return pages
+
+
+def check_converter(folder, expected):
+    # Positive controls prove that the reader can see the original metadata in
+    # each container. Check the actual bytes returned by the browser encoder.
+    sources = [folder / name for name in expected]
+    outputs = [folder / (name + ".png") for name in expected]
+    tags = ["Orientation", "Artist", "ImageDescription"]
+    report = subprocess.run(
+        ["exiftool", "-json", "-n", *("-" + name for name in tags), *sources, *outputs],
+        check=True, stdout=subprocess.PIPE, timeout=25,
+    )
+    records = {Path(row["SourceFile"]): row for row in json.loads(report.stdout)}
+    assert len(records) == 2 * len(expected)
+    for source, output in zip(sources, outputs, strict=True):
+        orientation = int(source.stem.rsplit("-", 1)[1])
+        metadata = records[source]
+        assert metadata["Orientation"] == orientation
+        assert metadata["Artist"] == "Synthetic photographer"
+        assert metadata["ImageDescription"] == "Private test caption"
+        assert not set(tags).intersection(records[output]), f"Unexpected EXIF in {output.name}"
+        (width, height), colors = expected[source.name]
+        with Image.open(output) as image:
+            assert image.format == "PNG"
+            assert matches(signature(image), ((width // 2, height // 2), colors)), source.name
+    print(f"ExifTool and Pillow verified orientation, size and metadata removal on {len(outputs)} conversions.")
 
 
 def print_scans(folder):
@@ -147,6 +176,7 @@ def main():
                 if not matches(actual, sample):
                     failures.append(f"{kind} {name}")
         assert not failures, f"Wrong orientation in {failures}"
+        check_converter(folder, expected)
         verify_prints(folder, prints)
         original = rendered_pages(folder, "original")
         compressed = rendered_pages(folder, "compressed")

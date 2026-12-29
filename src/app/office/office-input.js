@@ -18,21 +18,22 @@ export function officeLanguage(value) {
 // declarations, linked data or active content in an OpenDocument package.
 async function inspectXml(entry, signal, inspect) {
   const xml = new SaxesParser({ xmlns: true });
-  let depth = 0;
+  const parents = []; // References to open tags only, bounded by the XML depth limit.
   let bytes = 0;
   let language;
   let inLanguage = false;
   let value = '';
   xml.on('doctype', () => { throw failure('unsupported'); });
   xml.on('opentag', tag => {
-    if (++depth > 512) throw failure('large');
+    if (parents.length >= 512) throw failure('large');
     inLanguage = tag.local === 'language' && tag.uri === 'http://purl.org/dc/elements/1.1/';
-    inspect?.(tag);
+    inspect?.(tag, parents);
+    parents.push(tag);
     if (tag.local === 'lang') language ??= officeLanguage(attribute(tag, 'val'));
     if (tag.local === 'rPr') language ??= officeLanguage(attribute(tag, 'lang'));
   });
   xml.on('text', text => { if (inLanguage && value.length < 50) value += text; });
-  xml.on('closetag', () => { depth--; inLanguage = false; });
+  xml.on('closetag', () => { parents.pop(); inLanguage = false; });
   let decoder;
   let parseError;
   await entry.getData(new WritableStream({ write(chunk) {
@@ -158,8 +159,15 @@ export async function inspectOffice(file, signal) {
       ({ slides, language: fallback } = await inspectOpenDocument(entries, ext, signal));
     } else {
       if (!entries.has('[content_types].xml') || !entries.has(documentParts[ext])) throw failure('unsupported');
-      if (ext === 'pptx') await inspectXml(entries.get(documentParts[ext]), signal, tag => {
-        if (tag.local === 'sldId') slides++;
+      if (ext === 'pptx') await inspectXml(entries.get(documentParts[ext]), signal, (tag, parents) => {
+        // PowerPoint sections repeat slide IDs in extension lists. Count
+        // only the main list, regardless of namespace prefix or OOXML edition.
+        if (tag.local !== 'sldId') return;
+        const list = parents.at(-1);
+        if (list?.local !== 'sldIdLst' || list.uri !== tag.uri) return;
+        const root = parents[0];
+        const mainList = parents.length === 2 && root.local === 'presentation' && root.uri === list.uri;
+        if (mainList || (parents.length === 1 && !list.uri)) slides++;
       });
     }
 

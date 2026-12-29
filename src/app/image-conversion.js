@@ -45,12 +45,14 @@ const sameSize = (a, b) => a.width === b.width && a.height === b.height;
 async function checkExifOrientation(metadata) {
   const orientation = await readExifOrientation(metadata);
   if (!orientation) issue('input');
-  if (orientation.value !== 1) issue('orientation');
+  if (orientation.value < 1 || orientation.value > 8) issue('orientation');
+  return orientation.value;
 }
 
 async function inspectPng(file) {
   let at = 8;
   let imageData = false;
+  let orientation;
   for (let chunks = 0; chunks < 4096 && at + 12 <= file.size; chunks++) {
     const bytes = await read(file, at, at + 8);
     const length = view(bytes).getUint32(0);
@@ -59,9 +61,12 @@ async function inspectPng(file) {
     if (next > file.size || at === 8 && (type !== 'IHDR' || length !== 13)) issue('input');
     if (type === 'acTL' || type === 'fcTL' || type === 'fdAT') issue('animation');
     if (type === 'IDAT') imageData = true;
-    if (type === 'eXIf') await checkExifOrientation(file.slice(at + 8, next - 4));
+    if (type === 'eXIf') {
+      if (orientation !== undefined) issue('input');
+      orientation = await checkExifOrientation(file.slice(at + 8, next - 4));
+    }
     if (type === 'IEND') {
-      if (imageData && length === 0) return;
+      if (imageData && length === 0) return orientation;
       break;
     }
     at = next;
@@ -73,6 +78,8 @@ async function inspectWebp(file, prefix, declared) {
   if (view(prefix).getUint32(4, true) + 8 !== file.size) issue('input');
   let at = 12;
   let frame;
+  let advertisesExif = false;
+  let orientation;
   for (let chunks = 0; chunks < 64 && at + 8 <= file.size; chunks++) {
     const bytes = await read(file, at, at + 18);
     const type = tag(bytes, 0);
@@ -83,8 +90,12 @@ async function inspectWebp(file, prefix, declared) {
     if (type === 'VP8X') {
       if (at !== 12 || length !== 10) issue('input');
       if (bytes[8] & 2) issue('animation');
+      advertisesExif = Boolean(bytes[8] & 8);
     }
-    if (type === 'EXIF') await checkExifOrientation(file.slice(at + 8, at + 8 + length));
+    if (type === 'EXIF') {
+      if (!advertisesExif || orientation !== undefined) issue('input');
+      orientation = await checkExifOrientation(file.slice(at + 8, at + 8 + length));
+    }
     if (type === 'VP8 ' || type === 'VP8L') {
       if (frame) issue('input');
       frame = webpChunkSize(type, bytes.subarray(8), length);
@@ -93,6 +104,8 @@ async function inspectWebp(file, prefix, declared) {
     at = next;
   }
   if (!frame || at !== file.size || !sameSize(frame, declared)) issue('input');
+  if (advertisesExif && orientation === undefined) issue('input');
+  return orientation;
 }
 
 export async function inspectConversionSource(file) {
@@ -102,8 +115,11 @@ export async function inspectConversionSource(file) {
   if (!format) issue('format');
   const declared = await photoDeclaredSize(file);
   checkDimensions(declared);
-  if (format === 'png') await inspectPng(file);
-  if (format === 'webp') await inspectWebp(file, prefix, declared);
+  let orientation;
+  if (format === 'png') orientation = await inspectPng(file);
+  if (format === 'webp') orientation = await inspectWebp(file, prefix, declared);
+  // openPhotoBitmap applies the transform once. Compare its result with the displayed dimensions.
+  if (orientation >= 5) return { format, width: declared.height, height: declared.width };
   return { format, ...declared };
 }
 

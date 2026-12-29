@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { alphaPng, apng, mirroredWebp } from '../image-conversion-fixture.mjs';
+import { alphaPng, apng, mirroredWebp, turnedPng, webpWithOrientation } from '../image-conversion-fixture.mjs';
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const directory = (page) => page.locator('section[aria-labelledby="tool-group-converters"]');
@@ -141,6 +141,24 @@ test('reports the requested image download inside the converter when the browser
   } finally { await context.close(); }
 });
 
+test('bakes PNG and WebP orientation into resized downloads once on a narrow screen', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 600 });
+  await open(page, turnedPng);
+  await edge(page).fill('28');
+  const first = await download(page, 'png', 'rotated.png', testInfo, '16 × 28 px');
+  const rotated = await pixels(page, first.buffer, 'image/png');
+  expect(rotated[0]).toEqual([25, 25, 232, 255]);
+  expect(rotated[3]).toEqual([235, 25, 25, 255]);
+
+  await choose(page, button(tool(page), 'Choose another image'), mirroredWebp);
+  await expect(button(tool(page), 'Download image')).toBeDisabled();
+  await edge(page).fill('28');
+  const second = await download(page, 'png', 'mirrored.png', testInfo, '28 × 16 px');
+  const mirrored = await pixels(page, second.buffer, 'image/png');
+  expect(mirrored[0]).toEqual([231, 231, 25, 255]);
+  expect(mirrored[3]).toEqual([25, 25, 232, 255]);
+});
+
 test('requires static inputs on a phone and keeps the converted output tied to the current file', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('./en.html');
@@ -157,7 +175,7 @@ test('requires static inputs on a phone and keeps the converted output tied to t
   await expect(tool(page).getByRole('alert')).toContainText('Animated images are unsupported.');
   await expect(convert).toBeFocused();
   await expect(button(tool(page), 'Download image')).toBeDisabled();
-  await choose(page, button(tool(page), 'Choose another image'), mirroredWebp);
+  await choose(page, button(tool(page), 'Choose another image'), webpWithOrientation(9));
   await edge(page).press('Enter');
   await expect(tool(page).getByRole('alert')).toContainText('unsupported rotation or mirror setting');
   await expect(edge(page)).toBeFocused();

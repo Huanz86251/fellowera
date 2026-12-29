@@ -2,7 +2,7 @@ import { PDFName, PDFOperator, StandardFonts, beginMarkedContent, endMarkedConte
 import { normalizePdfText, wrapPdfText } from './pdf-text-layout.js';
 import { embedPdfSubset, readCjkFont, readContentsFont } from './font.js';
 import { linkReportPage } from './report-navigation.js';
-import { reviewCopyLabel } from './review-copy-labels.js';
+import { defaultReviewDiscussion, reviewCopyLabel } from './review-copy-labels.js';
 import { resolvedTagRole, tagEntries, tagValue } from './tagged-page-objects.js';
 import { addGeneratedPageTags } from './tagged-pages.js';
 
@@ -15,10 +15,24 @@ const accent = rgb(.16, .38, .29);
 const rule = rgb(.82, .88, .83);
 const size = 11;
 const leading = 16;
-const states = {
-  accepted: ['已接受', 'Accepted'], rejected: ['已拒绝', 'Rejected'], cancelled: ['已取消', 'Cancelled'],
-  completed: ['已解决', 'Resolved'], none: ['重新打开', 'Reopened'], marked: ['已标记', 'Marked'], unmarked: ['已取消标记', 'Unmarked'],
-};
+
+function discussionEntries(messages, copy) {
+  return messages.map(({ author, text, state, reply, date }) => {
+    const status = Object.hasOwn(copy.states, state) ? copy.states[state] : state;
+    return {
+      byline: normalizePdfText([reply ? copy.reply : copy.comment, author || copy.unnamed, date].filter(Boolean).join(' · ')),
+      body: normalizePdfText([status, text].filter(Boolean).join(' · ')),
+    };
+  });
+}
+
+function draftLength({ heading, entries }) {
+  return entries.reduce((sum, { byline, body }) => sum + byline.length + body.length, heading.length);
+}
+
+function coveredEntries(entries, coverage) {
+  return entries.every(({ byline, body }) => coveredReviewText(byline, coverage) && coveredReviewText(body, coverage));
+}
 
 function summaryHeadingRole(pdf) {
   const root = tagValue(pdf.catalog, 'StructTreeRoot');
@@ -41,22 +55,38 @@ function summaryHeadingRole(pdf) {
   return 'H';
 }
 
-async function localizeReviewSummary(pdf, prepared, copy, standard, cjk, { signal, base, length }) {
+async function localizeReviewSummary(pdf, prepared, copy, standard, cjk, { signal, base, length, rows }) {
   if (!copy || !prepared.drafts.length) return prepared;
   const formatPage = new Intl.NumberFormat(copy.locale, { useGrouping: false }).format;
-  const headings = prepared.drafts.map(({ number, kind }) => normalizePdfText(
-    copy.page.replace('{page}', () => formatPage(number)) + ' · ' + (copy.labels[kind] ?? copy.annotation)));
   const title = normalizePdfText(copy.title);
   const continued = normalizePdfText(copy.continued);
-  const samples = [title, continued, formatPage(1234567890), ...headings];
-  const templateLength = title.length + continued.length + headings.reduce((sum, heading) => sum + heading.length, 0);
-  const oldLength = prepared.title.length + prepared.continued.length +
-    prepared.drafts.reduce((sum, { heading }) => sum + heading.length, 0);
-  if (length - oldLength + templateLength > 500_000) return prepared;
-
-  let font = standard;
+  const samples = [title, continued, formatPage(1234567890)];
   const standardCoverage = new Set(standard.getCharacterSet());
-  if (!samples.every((sample) => coveredReviewText(sample, standardCoverage))) {
+  const messages = new Map(rows.map((row) => [row.id, row.messages]));
+  const drafts = [];
+  let localizedLength = length - prepared.title.length - prepared.continued.length + title.length + continued.length;
+  for (const row of prepared.drafts) {
+    const heading = normalizePdfText(copy.page.replace('{page}', () => formatPage(row.number)) +
+      ' · ' + (copy.labels[row.kind] ?? copy.annotation));
+    const entries = discussionEntries(messages.get(row.id), copy);
+    samples.push(heading);
+    // A byline may need a different face from the original comment, e.g. Polish above Japanese.
+    const coverage = row.font === standard ? standardCoverage : cjk.coverage;
+    const reportText = new Set();
+    for (const { byline, body } of entries) {
+      if (!coveredReviewText(byline, coverage)) reportText.add(byline);
+      if (!coveredReviewText(body, coverage)) reportText.add(body);
+    }
+    for (const value of reportText) samples.push(value);
+    const draft = { ...row, heading, entries, reportText };
+    localizedLength += draftLength(draft) - draftLength(row);
+    drafts.push(draft);
+  }
+  if (localizedLength > 500_000) return prepared;
+
+  const fits = (coverage) => samples.every((sample) => coveredReviewText(sample, coverage));
+  let font = standard;
+  if (!fits(standardCoverage)) {
     const needsCjk = ['zh-Hant', 'ja', 'ko'].includes(copy.locale);
     try {
       const [{ create }, bytes] = await Promise.all([
@@ -64,7 +94,7 @@ async function localizeReviewSummary(pdf, prepared, copy, standard, cjk, { signa
       ]);
       signal.throwIfAborted();
       const coverage = new Set(create(bytes).characterSet);
-      if (!samples.every((sample) => coveredReviewText(sample, coverage))) return prepared;
+      if (!fits(coverage)) return prepared;
       font = needsCjk && cjk.font ? cjk.font : await embedPdfSubset(pdf, bytes, signal);
     } catch {
       signal.throwIfAborted();
@@ -72,7 +102,7 @@ async function localizeReviewSummary(pdf, prepared, copy, standard, cjk, { signa
     }
   }
   return { ...prepared, title, titleFont: font, continued, formatPage,
-    drafts: prepared.drafts.map((row, index) => ({ ...row, heading: headings[index], headingFont: font })) };
+    drafts: drafts.map((row) => ({ ...row, headingFont: font })) };
 }
 
 function coveredReviewText(value, coverage) {
@@ -84,16 +114,13 @@ export async function prepareReviewSummary(pdf, rows, { signal, base, language, 
   if (!rows.length) return { drafts: [], blocked: [] };
   const choose = (zh, en) => language === 'zh' ? zh : en;
   const title = choose('审阅摘要', 'Review summary');
-  const continued = choose('（续）', ' (continued)');
+  const discussion = defaultReviewDiscussion(language);
+  const { continued } = discussion;
   const drafts = rows.map(({ id, page, number, kind, messages }) => ({
     id, page, kind, number, heading: choose(`第 ${number} 页`, `Page ${number}`) + ' · ' + choose(...reviewCopyLabel(kind)),
-    entries: messages.map(({ author, text, state, reply, date }) => ({
-      byline: normalizePdfText([reply ? choose('回复', 'Reply') : choose('批注', 'Comment'), author || choose('未署名', 'Unnamed reviewer'), date].filter(Boolean).join(' · ')),
-      body: normalizePdfText(state ? [choose(...(states[state] ?? [state, state])), text].filter(Boolean).join(' · ') : text),
-    })),
+    entries: discussionEntries(messages, discussion),
   }));
-  const text = drafts.map(({ heading, entries }) => [heading, ...entries.flatMap(({ byline, body }) => [byline, body])]);
-  const length = text.flat().reduce((sum, value) => sum + value.length, title.length + continued.length);
+  const length = drafts.reduce((sum, draft) => sum + draftLength(draft), title.length + continued.length);
   if (length > 500_000) {
     throw new Error('Choose fewer discussions to keep the PDF summary within the local text limit.');
   }
@@ -101,8 +128,9 @@ export async function prepareReviewSummary(pdf, rows, { signal, base, language, 
   const standard = await pdf.embedFont(StandardFonts.Helvetica);
   const standardCoverage = new Set(standard.getCharacterSet());
   const standardTitle = coveredReviewText(title, standardCoverage);
-  const standardDrafts = text.map((values) =>
-    coveredReviewText(continued, standardCoverage) && values.every((value) => coveredReviewText(value, standardCoverage)));
+  const fits = ({ heading, entries }, coverage) => coveredReviewText(continued, coverage) &&
+    coveredReviewText(heading, coverage) && coveredEntries(entries, coverage);
+  const standardDrafts = drafts.map((draft) => fits(draft, standardCoverage));
   let bytes, fallbackCoverage = new Set();
   if (!standardTitle || standardDrafts.includes(false)) {
     const [fontkit, data] = await Promise.all([import('fontkit'), readCjkFont(signal, base)]);
@@ -113,14 +141,14 @@ export async function prepareReviewSummary(pdf, rows, { signal, base, language, 
   if (!standardTitle && !coveredReviewText(title, fallbackCoverage)) {
     throw new Error('The local PDF font cannot draw the review summary heading.');
   }
-  const fallbackDrafts = text.map((values, index) => !standardDrafts[index] &&
-    coveredReviewText(continued, fallbackCoverage) && values.every((value) => coveredReviewText(value, fallbackCoverage)));
+  const fallbackDrafts = drafts.map((draft, index) => !standardDrafts[index] && fits(draft, fallbackCoverage));
   const fallback = fallbackDrafts.includes(true) || !standardTitle && standardDrafts.includes(true) ? await embedPdfSubset(pdf, bytes, signal) : null;
   const prepared = { title, continued, titleFont: standardTitle ? standard : fallback,
     drafts: drafts.flatMap((draft, index) => standardDrafts[index] ? [{ ...draft, font: standard }] :
       fallbackDrafts[index] ? [{ ...draft, font: fallback }] : []),
     blocked: drafts.flatMap(({ id }, index) => standardDrafts[index] || fallbackDrafts[index] ? [] : [id]) };
-  return localizeReviewSummary(pdf, prepared, summaryCopy, standard, { bytes, font: fallback }, { signal, base, length });
+  return localizeReviewSummary(pdf, prepared, summaryCopy, standard, { bytes, font: fallback, coverage: fallbackCoverage },
+    { signal, base, length, rows });
 }
 
 export function appendReviewSummary(pdf, { drafts, title, continued, titleFont, formatPage = String }, signal) {
@@ -172,7 +200,7 @@ export function appendReviewSummary(pdf, { drafts, title, continued, titleFont, 
   }
 
   function paragraph(row, text, color) {
-    const { font } = row;
+    const font = row.reportText?.has(text) ? row.headingFont : row.font;
     let lines = [];
     function flush() {
       if (!lines.length) return;
