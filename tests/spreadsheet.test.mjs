@@ -2298,16 +2298,35 @@ test('accepts equivalent legacy Calc print names and rejects conflicts and nonli
   }
 });
 
+test('keeps hidden and very hidden tabs out of the default worksheet selection across Excel generations', async () => {
+  const { utils, write } = await import('xlsx');
+  const workbook = utils.book_new();
+  const names = ['Internal', 'Public', 'Archive'];
+  for (const name of names) utils.book_append_sheet(workbook, utils.aoa_to_sheet([[name]]), name);
+  workbook.Workbook = { Sheets: [1, 0, 2].map((Hidden) => ({ Hidden })) };
+  for (const bookType of ['xlsx', 'biff8', 'biff5']) {
+    const bytes = write(workbook, { type: 'buffer', bookType });
+    const book = await openSheetPreview(named(bytes, bookType === 'xlsx' ? 'tabs.xlsx' : 'tabs.xls'));
+    assert.deepEqual(book.sheets.map(({ name, hidden }) => [name, hidden]),
+      [['Internal', true], ['Public', false], ['Archive', true]], bookType);
+    // A user can still explicitly choose any tab by its original index.
+    for (const [index, name] of names.entries()) {
+      const page = await book.previewWindow(index, { row: 0, column: 0, rows: 1, columns: 1 });
+      assert.equal(page.cells[0][0], name);
+    }
+  }
+});
+
 test('projects hidden BIFF8 rows and columns onto selected and disjoint slide ranges without requiring styled slides', async () => {
   const { CFB, utils, write } = await import('xlsx');
-  const { biff8Workbook, biffWorksheetRecords } = await import('../src/spreadsheet/biff-workbook.js');
+  const { biffWorkbookDirectory, biffWorksheetRecords } = await import('../src/spreadsheet/biff-workbook.js');
   const sheet = utils.aoa_to_sheet(Array.from({ length: 6 }, (_, row) => Array.from({ length: 6 }, (_, col) => address(row, col))));
   sheet['!cols'] = [{ width: 11, level: 1 }, { hidden: true }, { width: 15 }, { hidden: true }];
   const workbook = utils.book_new();
   utils.book_append_sheet(workbook, sheet, 'Orders');
   const bytes = write(workbook, { bookType: 'biff8', type: 'buffer' });
   // SheetJS writes COLINFO but not ROW. Insert two BIFF8 ROW records just after DIMENSIONS.
-  const binary = biff8Workbook(CFB, bytes);
+  const binary = biffWorkbookDirectory(CFB, bytes).biff8;
   const dimensions = Array.from(biffWorksheetRecords(binary, 0)).find(record => record.type === 0x0200);
   const offset = dimensions.data + dimensions.length;
   const hiddenRow = row => {

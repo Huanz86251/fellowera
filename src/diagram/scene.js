@@ -416,8 +416,10 @@ function tableScene(item, measure) {
       direction: textDirection(shown), anchor: 'start' };
   }
   const columns = columnTracks.length;
-  const extent = `${columnName(column)}${row + 1}–${columnName(column + columns - 1)}${row + cells.length}`;
-  const suffix = preview.totalRows > row + cells.length || preview.totalColumns > column + columns ? ` / ${preview.totalRows}×${preview.totalColumns}` : '';
+  const lastRow = row + (preview.sourceRows?.at(-1) ?? cells.length - 1);
+  const lastColumn = column + (preview.sourceColumns?.at(-1) ?? columns - 1);
+  const extent = `${columnName(column + (preview.sourceColumns?.[0] ?? 0))}${row + (preview.sourceRows?.[0] ?? 0) + 1}–${columnName(lastColumn)}${lastRow + 1}`;
+  const suffix = preview.totalRows > lastRow + 1 || preview.totalColumns > lastColumn + 1 ? ` / ${preview.totalRows}×${preview.totalColumns}` : '';
   const title = `${item.label} · ${extent}${suffix}`;
   const caption = header > 0 && text(title, x + 8, y + header * .67, width - 16, Math.min(15, header * .57), { ...item, bold: true });
   const rows = cells.map((values, r) => {

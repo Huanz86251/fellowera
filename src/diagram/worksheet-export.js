@@ -1,5 +1,5 @@
 import { keyOf, worksheetPreviewTextLimit } from '../spreadsheet/cells.js';
-import { withSheetPreview } from '../spreadsheet/sheet-preview-client.js';
+import { readWorksheetTableWindow, withSheetPreview } from '../spreadsheet/sheet-preview-client.js';
 
 export async function readWorksheetExportCells(pages, assets, signal) {
   const bySource = new Map();
@@ -18,13 +18,16 @@ export async function readWorksheetExportCells(pages, assets, signal) {
     await withSheetPreview(assets.get(source), signal, async (workbook) => {
       for (const item of tables) {
         signal.throwIfAborted();
-        const { cells, row, column } = item.preview;
-        const expanded = await workbook.call('window', { index: item.sheet, row, column,
-          rows: cells.length, columns: Math.max(...cells.map((values) => values.length)), fullText: true });
+        const { cells, row, column, sourceRows, sourceColumns } = item.preview;
+        const expanded = await readWorksheetTableWindow(workbook, { index: item.sheet, row, column,
+          rows: sourceRows ? sourceRows.at(-1) + 1 : cells.length,
+          columns: sourceColumns ? sourceColumns.at(-1) + 1 : Math.max(...cells.map((values) => values.length)), fullText: true });
         signal.throwIfAborted();
         const clipped = new Map(item.preview.clipped?.map(([key, length, total]) => [key, { length, total }]));
         const exportCells = cells.map((values, r) => values.map((text, c) => {
-          const original = expanded.cells[r]?.[c];
+          const y = sourceRows?.[r] ?? r, x = sourceColumns?.[c] ?? c;
+          if (expanded.hiddenRows?.includes(y) || expanded.hiddenColumns?.includes(x)) return text;
+          const original = expanded.cells[y]?.[x];
           // Preserve captured values when the source was replaced or the selected window was shortened.
           const saved = clipped.get(keyOf(r, c));
           const expand = saved ? saved.length === text.length && saved.total === original?.length : text.length >= worksheetPreviewTextLimit;

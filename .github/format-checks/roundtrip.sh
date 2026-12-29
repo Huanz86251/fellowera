@@ -30,6 +30,7 @@ case "$1" in
   sheet)
     "$python" -I "$checks/check.py"
     "$python" -I "$checks/layout.py"
+    "$python" -I "$checks/visible.py"
     ;;
   *) "$python" -I "$checks/check.py" ;;
 esac

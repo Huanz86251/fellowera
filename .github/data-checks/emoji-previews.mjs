@@ -10,10 +10,44 @@ else assert.equal(typeof Intl.Segmenter, 'function');
 const { readingSummary, transcriptPage } = await import('../../src/data/reading.js');
 const { mapCaption } = await import('../../src/diagram/mind-map-text.js');
 const { repairExcerpt, threadChoiceQuote, versionExcerpt } = await import('../../src/latex/reviewText.js');
+const { keyOf, worksheetPreviewTextLimit, worksheetWindowText } = await import('../../src/spreadsheet/cells.js');
+const { retainOcrText, reviewedPagePreview, originalOcrLayer } = await import('../../src/pdf/ocr-review.js');
+const { recognitionPreviewLimit } = await import('../../src/pdf/ocr.js');
 const data = await readFile(process.argv[2], 'utf8');
 let checked = 0;
 let cuts = 0;
 let reviewCuts = 0;
+let replays = 0;
+async function checkDocumentPreviews(symbol, code) {
+  const fit = 'm'.repeat(worksheetPreviewTextLimit - symbol.length) + symbol;
+  const markers = [];
+  assert.equal(worksheetWindowText(fit, false, markers, 3, 5), fit, code);
+  assert.equal(worksheetWindowText(fit + 'Z', false, markers, 3, 5), fit, code);
+  assert.deepEqual(markers, [], code);
+  for (let inside = 1; inside < symbol.length; inside++) {
+    const prefix = 'x'.repeat(worksheetPreviewTextLimit - inside);
+    const clipped = [], value = prefix + symbol + ' tail';
+    assert.equal(worksheetWindowText(value, false, clipped, 3, 5), prefix, code);
+    assert.deepEqual(clipped, [[keyOf(3, 5), prefix.length, value.length]], code);
+    assert.equal(worksheetWindowText(value, true), value, code);
+
+    // An edit in a later region cannot be appended directly to a truncated preview.
+    const start = 'B'.repeat(recognitionPreviewLimit - inside);
+    const prose = start + symbol + ' tail';
+    const region = { ...retainOcrText(prose), id: 0, words: [{ text: 'partial' }] };
+    const page = { page: 7, review: [region, { id: 1, words: [{ text: 'extra' }], ...retainOcrText('extra') }] };
+    const edits = new Map([['7:1:0', 'Changed']]);
+    assert.deepEqual(reviewedPagePreview(page, edits), { preview: start, truncated: true }, code);
+    edits.set('7:0:0', '  Café  ');
+    assert.deepEqual(reviewedPagePreview(page, edits), { preview: 'Café\n\nChanged', truncated: false }, code);
+    if (inside === 1) {
+      const original = await originalOcrLayer(7, { ...region, layer: new Blob(['TS']) });
+      assert.equal(original.prose, prose, code);
+      replays++;
+    }
+  }
+}
+
 function checkCaption(text, expected, code) {
   const warnings = [];
   const { label, notes } = mapCaption(text, [], kind => warnings.push(kind), 1);
@@ -25,6 +59,7 @@ for (const line of data.split('\n')) {
   if (!/; fully-qualified\s*#/u.test(line)) continue;
   const code = line.split(';', 1)[0].trim();
   const symbol = String.fromCodePoint(...code.split(/\s+/u).map(hex => Number.parseInt(hex, 16)));
+  await checkDocumentPreviews(symbol, code);
   const exact = 'a'.repeat(96 - symbol.length) + symbol;
   assert.equal(readingSummary({ title: exact }).title, exact, code);
   const end = 'b'.repeat(95 - symbol.length) + symbol;
@@ -74,5 +109,7 @@ for (const line of data.split('\n')) {
 assert.equal(checked, 3944);
 assert.equal(cuts, 16120);
 assert.equal(reviewCuts, 32992);
+assert.equal(replays, 3884);
+console.log('Verified', cuts, 'worksheet and OCR preview cuts and', replays, 'original OCR layers.');
 console.log('Verified', reviewCuts, 'LaTeX review boundaries and', cuts, 'mind map boundaries with original notes.');
 console.log('Verified', checked, 'Unicode 17 emoji and', cuts, 'interior title boundaries using', fallback ? 'fallback' : 'native', 'segmentation.');

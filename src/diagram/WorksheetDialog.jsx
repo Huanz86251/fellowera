@@ -5,7 +5,7 @@ import { Button, Dialog, IconButton, Loader, sizeLabel, useFocusRequest } from '
 import { useLanguage } from '../shared/locale.jsx';
 import { tableSize } from '../shared/table-summary.js';
 import { columnName, coordinates } from '../spreadsheet/cells.js';
-import { createSheetPreviewClient } from '../spreadsheet/sheet-preview-client.js';
+import { createSheetPreviewClient, readWorksheetTableWindow, visibleWorksheetTable } from '../spreadsheet/sheet-preview-client.js';
 import { tableWindow } from './model.js';
 import { SheetWorkflow } from './SheetWorkflow.jsx';
 import { SheetPlot } from './SheetPlot.jsx';
@@ -30,6 +30,9 @@ export function WorksheetDialog({ asset, item, refresh, source, close, apply, bu
   const { row, column } = position;
   const page = result?.index === index && result.preview.row === row && result.preview.column === column ? result.preview : null;
 
+  const table = page && result.table;
+  const emptyRange = t('此范围内没有可见单元格。请选择其他范围。', 'No visible cells in this range. Choose a different range.');
+
   useEffect(() => {
     if (!asset) { setError(t('工作簿文件已丢失。', 'The workbook is missing.')); return; }
     const worker = createSheetPreviewClient();
@@ -38,11 +41,10 @@ export function WorksheetDialog({ asset, item, refresh, source, close, apply, bu
     worker.call('open', { file }).then((loaded) => {
       const entries = loaded.map((sheet, at) => ({ ...sheet, index: at }));
       const visible = entries.filter((sheet) => !sheet.hidden);
-      const defaults = visible.length ? visible : entries;
       const revised = refresh?.source && entries.find(({ name }) => name === refresh.source.sheet);
-      const chosen = item?.sheet ?? entries[source?.sheet]?.index ?? revised?.index ?? defaults[0]?.index ?? 0;
+      const chosen = item?.sheet ?? entries[source?.sheet]?.index ?? revised?.index ?? visible[0]?.index ?? 0;
       setIndex(chosen);
-      setMarked(new Set(item || defaults.length >= 5 ? [chosen] : defaults.map((sheet) => sheet.index)));
+      setMarked(new Set(item ? [chosen] : (visible.length >= 5 ? visible.slice(0, 1) : visible).map((sheet) => sheet.index)));
       setSheets(entries);
       if (!entries.length) setError(t('文件没有可读的工作表。', 'This workbook has no readable worksheets.'));
     }).catch((failure) => { if (failure.name !== 'AbortError') setError(failure.message); });
@@ -54,8 +56,8 @@ export function WorksheetDialog({ asset, item, refresh, source, close, apply, bu
     let current = true;
     setError('');
     setJump(columnName(column) + (row + 1));
-    client.current.call('window', { index, row, column, ...tableWindow, includePrintLayout: !refresh }).then(({ printLayout, ...preview }) => {
-      if (current) setResult({ index, preview, printLayout });
+    readWorksheetTableWindow(client.current, { index, row, column, ...tableWindow, includePrintLayout: !refresh }).then(({ printLayout, ...preview }) => {
+      if (current) setResult({ index, preview, printLayout, table: visibleWorksheetTable(preview) });
     }).catch((failure) => { if (current && failure.name !== 'AbortError') setError(failure.message); });
     return () => { current = false; };
   }, [sheets, index, row, column, refresh]);
@@ -70,14 +72,16 @@ export function WorksheetDialog({ asset, item, refresh, source, close, apply, bu
   }
 
   async function insert() {
-    if (inserting || !client.current || !page) return;
+    if (inserting || !client.current || !page || (!table && (item || marked.has(index)))) return;
     setInserting(true);
     setError('');
     try {
-      if (item) { apply([{ sheet: sheets[index], preview: page }]); return; }
+      if (item) { apply([{ sheet: sheets[index], preview: table }]); return; }
       const result = [];
       for (const sheet of sheets.filter(({ index }) => marked.has(index))) {
-        const preview = sheet.index === index ? page : await client.current.call('window', { index: sheet.index, row: 0, column: 0, ...tableWindow });
+        const preview = sheet.index === index ? table : visibleWorksheetTable(
+          await readWorksheetTableWindow(client.current, { index: sheet.index, row: 0, column: 0, ...tableWindow }));
+        if (!preview) { setError(`${sheet.name} · ${emptyRange}`); return; }
         result.push({ sheet, preview });
       }
       apply(result);
@@ -132,12 +136,14 @@ export function WorksheetDialog({ asset, item, refresh, source, close, apply, bu
           </form>
           {page ? <>
             <p className="diagram-sheet-size" role="status">{tableSize(t, page.totalRows, page.totalColumns)}
-              {large && t(' · 画布显示当前窗口，原表完整保留', ' · The canvas shows this window. The workbook is kept in full.')}</p>
-            <div className="diagram-sheet-preview" tabIndex={0}>
-              <table><thead><tr><th scope="col">#</th>{page.cells[0].map((_, c) => <th key={c} scope="col">{columnName(column + c)}</th>)}</tr></thead>
-                <tbody>{page.cells.map((values, r) => <tr key={r}><th scope="row">{row + r + 1}</th>{values.map((value, c) =>
+              {page.hiddenRows?.length > 0 && <> · {t('隐藏行 {count}', 'Hidden rows {count}', { count: page.hiddenRows.length })}</>}
+              {page.hiddenColumns?.length > 0 && <> · {t('隐藏列 {count}', 'Hidden columns {count}', { count: page.hiddenColumns.length })}</>}
+              {(large || page.hiddenRows || page.hiddenColumns) && t(' · 画布显示当前窗口，原表完整保留', ' · The canvas shows this window. The workbook is kept in full.')}</p>
+            {table ? <div className="diagram-sheet-preview" tabIndex={0}>
+              <table><thead><tr><th scope="col">#</th>{table.cells[0].map((_, c) => <th key={c} scope="col">{columnName(column + (table.sourceColumns?.[c] ?? c))}</th>)}</tr></thead>
+                <tbody>{table.cells.map((values, r) => <tr key={r}><th scope="row">{row + (table.sourceRows?.[r] ?? r) + 1}</th>{values.map((value, c) =>
                   <td key={c} title={value}>{value}</td>)}</tr>)}</tbody></table>
-            </div>
+            </div> : <p role="status">{emptyRange}</p>}
           </> : !error && <Loader>{t('正在加载当前窗口…', 'Loading this window…')}</Loader>}
         </div>
       </div>}
@@ -155,7 +161,7 @@ export function WorksheetDialog({ asset, item, refresh, source, close, apply, bu
         {!refresh && <Button ref={slidesRef} icon={Presentation} onClick={() => setMode('slides')}
           disabled={!page?.totalRows || !page.totalColumns || inserting}>{t('转成幻灯片', 'Turn into slides')}</Button>}
         <Button onClick={close}>{t('关闭', 'Close')}</Button>
-        {!refresh && <Button icon={Table2} variant="primary" disabled={inserting || !page || (!item && (!marked.size || tooMany))} onClick={insert}>
+        {!refresh && <Button icon={Table2} variant="primary" disabled={inserting || !page || (!table && (item || marked.has(index))) || (!item && (!marked.size || tooMany))} onClick={insert}>
           {inserting ? t('正在放入…', 'Inserting…') : item ? t('应用到画布', 'Apply to canvas') : t('放入画布 · {count} 张', 'Insert {count} sheets', { count: marked.size }, 'Insert {count} sheet')}</Button>}
       </div>
     </>}

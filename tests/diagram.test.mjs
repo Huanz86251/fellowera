@@ -7,6 +7,8 @@ import { maxDiagramLabel, maxDiagramNote, maxDiagramObjects } from '../src/diagr
 import { editableTreeSnapshot } from '../src/reader/graph-export.js';
 import { layoutTree } from '../src/reader/graph-layout.js';
 import { readWorksheetExportCells } from '../src/diagram/worksheet-export.js';
+import { keyOf } from '../src/spreadsheet/cells.js';
+import { readWorksheetTableWindow, visibleWorksheetTable } from '../src/spreadsheet/sheet-preview-client.js';
 import { openSheetPreview } from '../src/spreadsheet/sheet-preview.js';
 import { drawioImageCrop, fullImageCrop, imageCropForFrame, imageCropFromPixels, imageCropPixels, imageSourceFrame, orientedImageCrop, readDrawioImageCrop, readExcalidrawImageCrop, unorientImageCrop } from '../src/diagram/image-crop.js';
 import { imageOrientationMatrix, orientedImagePoint, orientedImageSize, readImageFlip, rotateImageFrame, unorientedImagePoint } from '../src/diagram/image-orientation.js';
@@ -1337,6 +1339,67 @@ test('keeps an existing two-row selection separate when auto-alignment would cre
   assert.deepEqual(row.slice(2), items.slice(2));
 });
 
+test('hides covered worksheet values and their clipping markers in offset drawing windows', async () => {
+  const { utils, write } = await import('xlsx');
+  const prefix = 'x'.repeat(511), anchor = prefix + '👩🏽‍🔬 complete';
+  const covered = prefix + '😀 covered', cluster = 'a' + '\u0301'.repeat(520);
+  for (const [bookType, extension, start] of [['xlsx', 'xlsx', 850001], ['biff8', 'xls', 19]]) {
+    const sheet = utils.aoa_to_sheet([]);
+    utils.sheet_add_aoa(sheet, [
+      ['Outside', 'Old'], ['Old', covered, null, anchor, covered],
+      [null, 'Keep', null, cluster, 'Old'], [], [null, null, 'After'],
+    ], { origin: 'I' + start });
+    sheet['!ref'] = 'I' + start + ':M' + (start + 4);
+    sheet['!merges'] = ['I' + start + ':J' + (start + 1), 'L' + (start + 1) + ':M' + (start + 2)].map(utils.decode_range);
+    const workbook = utils.book_new();
+    utils.book_append_sheet(workbook, sheet, 'Area');
+    const file = new File([write(workbook, { type: 'buffer', bookType, bookSST: true })], 'Area.' + extension);
+    const book = await openSheetPreview(file);
+    const client = { call: (action, query) => {
+      assert.equal(action, 'window');
+      return book.previewWindow(query.index, query);
+    } };
+    const selection = { index: 0, row: start, column: 9, rows: 16, columns: 10 };
+    const preview = await readWorksheetTableWindow(client, selection);
+    const expected = [['', '', prefix, ''], ['Keep', '', '', ''], ['', '', '', ''], ['', 'After', '', '']];
+    assert.deepEqual(preview.cells, expected);
+    assert.deepEqual(preview.clipped, [[2, prefix.length, anchor.length]]);
+    const complete = await readWorksheetTableWindow(client, { ...selection, fullText: true });
+    expected[0][2] = anchor;
+    assert.deepEqual(complete.cells, expected);
+    assert.equal(complete.clipped, undefined);
+    const raw = await book.previewWindow(0, { ...selection, fullText: true });
+    assert.equal(raw.cells[0][0], covered);
+    assert.equal(raw.cells[1][2], cluster);
+  }
+});
+
+test('preserves physical sheet coordinates when saving only the visible cells of a drawing', async () => {
+  const prefix = 'X'.repeat(511);
+  const page = { row: 17, column: 1, totalRows: 20, totalColumns: 4,
+    cells: [['redacted', 'redacted', 'redacted'], ['redacted', 'Title', 'Top'], [prefix, 'Notes', prefix]],
+    clipped: [[keyOf(2, 0), 511, 521], [keyOf(2, 2), 511, 524]], hiddenRows: [0], hiddenColumns: [0] };
+  const preview = visibleWorksheetTable(page);
+  assert.deepEqual(preview.cells, [['Title', 'Top'], ['Notes', prefix]]);
+  assert.deepEqual(preview.clipped, [[keyOf(1, 1), 511, 524]]);
+  assert.equal(page.cells[0][0], 'redacted');
+  assert.equal(visibleWorksheetTable({ ...page, hiddenRows: [0, 1, 2] }), null);
+  assert.equal(visibleWorksheetTable({ ...page, hiddenColumns: [0, 1, 2] }), null);
+  const table = { ...box(1, 0, 0), kind: 'table', asset: 'test-workbook-0001', sheet: 1, label: 'Budget', preview };
+  const save = (data) => diagramFile({ objects: [{ ...table, preview: data }] }).text();
+  const saved = await save(preview);
+  assert.ok(!saved.includes('redacted'));
+  const { objects: [item] } = parseDiagram(saved);
+  assert.deepEqual(item.preview, preview);
+  assert.equal(figureScene([item], () => 8)[0].table.title, 'Budget · C19–D20');
+  for (const sourceRows of [[1], [1, 1], [1, 3], [2, 1], [-1, 0], [0, 1.5], null]) {
+    const invalid = await save({ ...preview, sourceRows });
+    assert.throws(() => parseDiagram(invalid), /worksheet offsets/);
+  }
+  const wide = await save({ ...preview, totalColumns: 100, sourceColumns: [0, 10] });
+  assert.throws(() => parseDiagram(wide), /worksheet offsets/);
+});
+
 test('keeps inline table previews intact and restores only clipped cells from the workbook', async (context) => {
   const signal = AbortSignal.timeout(5000);
   const prefix = 'x'.repeat(511), exact = 'a'.repeat(510) + '😀';
@@ -1366,7 +1429,8 @@ test('keeps inline table previews intact and restores only clipped cells from th
     else Reflect.deleteProperty(globalThis, 'Worker');
   });
   Object.defineProperty(globalThis, 'Worker', { configurable: true, value: class {
-    postMessage({ id, action }) {
+    postMessage({ id, action, payload }) {
+      if (action === 'window') assert.equal(payload.includeMerges, true);
       const value = action === 'open' ? [] : { cells: [[row[0], row[1], 'changed', exact, row[0]]] };
       this.onmessage({ data: { id, value } });
     }

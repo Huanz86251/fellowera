@@ -115,7 +115,14 @@ function tableData(data) {
       data.cells.length < 1 || data.cells.length > tableWindow.rows ||
       data.cells.some((row) => !Array.isArray(row) || row.length < 1 || row.length > tableWindow.columns ||
         row.some((cell) => typeof cell !== 'string' || cell.length > worksheetPreviewTextLimit))) throw new Error('Invalid worksheet preview.');
-  const { layout, clipped } = data;
+  const { layout, clipped, sourceRows, sourceColumns } = data;
+  function checkOffsets(indices, length, windowSize, remaining) {
+    if (indices !== undefined && (!Array.isArray(indices) || indices.length !== length ||
+        !indices.every((offset, i) => indexValid(offset) && offset < windowSize && offset < remaining &&
+          (!i || offset > indices[i - 1])))) throw new Error('Invalid worksheet offsets.');
+  }
+  checkOffsets(sourceRows, data.cells.length, tableWindow.rows, data.totalRows - data.row);
+  checkOffsets(sourceColumns, Math.max(...data.cells.map((row) => row.length)), tableWindow.columns, data.totalColumns - data.column);
   if (clipped !== undefined) {
     const seen = new Set();
     if (!Array.isArray(clipped) || clipped.length > tableWindow.rows * tableWindow.columns) throw new Error('Invalid worksheet clipping.');
@@ -135,6 +142,7 @@ function tableData(data) {
     throw new Error('Invalid worksheet layout.');
   }
   return { row: data.row, column: data.column, totalRows: data.totalRows, totalColumns: data.totalColumns,
+    ...(sourceRows && { sourceRows: sourceRows.slice() }), ...(sourceColumns && { sourceColumns: sourceColumns.slice() }),
     cells: data.cells.map((row) => row.slice()), ...(clipped?.length && { clipped: clipped.map((entry) => entry.slice()) }),
     ...(layout && { layout: { header: layout.header, rows: layout.rows.slice(), columns: layout.columns.slice() } }) };
 }

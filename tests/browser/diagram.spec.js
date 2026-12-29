@@ -4288,6 +4288,54 @@ test('drops a picture and imports three small legacy worksheets, then reopens th
   expect(outward).toEqual([]);
 });
 
+test('imports only visible worksheet cells and restores their original text after reopening the drawing', async ({ page }) => {
+  await open(page);
+  const source = workbookUtils.book_new();
+  const append = (name, rows) => {
+    const sheet = workbookUtils.aoa_to_sheet(rows);
+    workbookUtils.book_append_sheet(source, sheet, name);
+    return sheet;
+  };
+  const long = 'X'.repeat(511) + '👩🏽‍🔬 confirmed';
+  append('Internal', [['Internal only']]);
+  const view = append('View', [['Header', 'Masked column', 'Notes'], ['Masked row', 'Other', 'Other'],
+    ['Anchor', 'Other', 'Covered'], ['Report', 'Other', long]]);
+  view['!cols'] = [{}, { hidden: true }];
+  view['!rows'] = [{}, { hidden: true }];
+  view['!merges'] = [workbookUtils.decode_range('A3:C3')];
+  append('Summary', [['Masked summary']])['!rows'] = [{ hidden: true }];
+  source.Workbook = { Sheets: [{ Hidden: 2 }, {}, {}] };
+  await importFile(page, 'Field report.xlsx', writeWorkbook(source, { type: 'buffer', bookType: 'xlsx' }));
+  const dialog = page.getByRole('dialog', { name: 'Import worksheets' });
+  await expect(dialog.getByLabel('Import Internal')).not.toBeChecked();
+  await expect(dialog.getByLabel('Import View')).toBeChecked();
+  await expect(dialog.getByRole('columnheader')).toHaveText(['#', 'A', 'C']);
+  await expect(dialog.getByRole('rowheader')).toHaveText(['1', '3', '4']);
+  await expect(dialog.getByText(/Masked|Covered/)).toHaveCount(0);
+  await button(dialog, 'Insert 2 sheets').click();
+  await expect(dialog.getByRole('alert')).toContainText('Summary · No visible cells');
+  await button(dialog, 'Summary').click();
+  await expect(dialog.getByText('No visible cells in this range. Choose a different range.', { exact: true })).toBeVisible();
+  await expect(button(dialog, 'Insert 2 sheets')).toBeDisabled();
+  await dialog.getByLabel('Import Summary').uncheck();
+  await button(dialog, 'Insert 1 sheet').click();
+  await expect(objects(page, 'table')).toHaveCount(1);
+  const saved = await download(page, 'Save editable file');
+  const portable = await openDrawingFile(new File([saved.bytes], saved.name));
+  const [drawing] = projectPages(portable.entries[0]);
+  expect(drawing.objects[0].preview).toMatchObject({ sourceRows: [0, 2, 3], sourceColumns: [0, 2],
+    cells: [['Header', 'Notes'], ['Anchor', ''], ['Report', long.slice(0, 511)]] });
+  await button(page, 'Close diagram').click();
+  await page.getByLabel('Choose a drawing, template or library file').setInputFiles({ name: saved.name, mimeType: 'application/zip', buffer: saved.bytes });
+  await expect(objects(page, 'table')).toHaveCount(1);
+  await button(page, 'Export').click();
+  const slide = await download(page, 'Download PPTX');
+  const { parts: [xml] } = await presentationParts(slide.bytes, ['ppt/slides/slide1.xml']);
+  const { cells } = await page.evaluate(worksheetSlideReadback, xml);
+  expect(cells.slice(1)).toEqual([['Header', 'Notes'], ['Anchor', ''], ['Report', long]]);
+  expect(xml).not.toMatch(/Masked|Covered|Internal only/);
+});
+
 test('exports the selected worksheet window with complete editable cells from a narrow local file import', async ({ browser, baseURL }, evidence) => {
   const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   try {

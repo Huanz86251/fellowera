@@ -5,7 +5,7 @@ import { workbookFileFormat, worksheetCsvPreviewLayout, worksheetCsvSampleBytes,
 import { ExcelBook } from './ooxml.js';
 import { worksheetIssue } from './diagnostics.js';
 import { biff8PrintBreaks } from './biff-print-breaks.js';
-import { biff8Workbook } from './biff-workbook.js';
+import { biffWorkbookDirectory } from './biff-workbook.js';
 import { readBiffWorksheetFormatting } from './biff-worksheet-formatting.js';
 import { collectWorksheetMerges, worksheetMergeRange } from './merge-ranges.js';
 import { hiddenPrintTracks, printGridIndex, printGridPosition, printGridSize, sameWorksheetPrintTitles, worksheetPrintLayout, worksheetPrintName } from './print-layout.js';
@@ -86,13 +86,13 @@ async function legacyWorkbook(file) {
   const { CFB, read, utils } = await import('xlsx');
   const bytes = await file.arrayBuffer();
   const meta = read(bytes, { bookSheets: true, bookProps: true });
-  const sheets = meta.SheetNames.map((name, i) => ({ name, hidden: Boolean(meta.Workbook?.Sheets?.[i]?.Hidden) }));
+  const directory = biffWorkbookDirectory(CFB, bytes);
+  const sheets = meta.SheetNames.map((name, i) => ({ name, hidden: Boolean(meta.Workbook?.Sheets?.[i]?.Hidden ?? directory?.hidden[i]) }));
   const readSubset = (index, options) => read(bytes, { sheets: index, dense: true, cellHTML: false, cellFormula: false, ...options });
   const text = (cell) => cell?.w ?? cell?.v;
-  let printBreaks, binaryWorkbook, formatting;
-  const binary = () => binaryWorkbook === undefined ? binaryWorkbook = biff8Workbook(CFB, bytes) : binaryWorkbook;
+  let printBreaks, formatting;
   function readFormats(index, grids, themes) {
-    if (formatting === undefined) formatting = readBiffWorksheetFormatting(binary(), themes?.themeElements?.clrScheme);
+    if (formatting === undefined) formatting = readBiffWorksheetFormatting(directory?.biff8, themes?.themeElements?.clrScheme);
     if (!formatting) return [];
     const formats = grids.map(({ rows, columns }) => worksheetFormatGrid(formatting.styles, printGridSize(rows), printGridSize(columns)));
     formatting.styleCells(index, (row, column, style) => {
@@ -133,7 +133,7 @@ async function legacyWorkbook(file) {
         if (formats) preview.formats = formats;
       }
       if (range.includePrintLayout) {
-        printBreaks ??= biff8PrintBreaks(binary());
+        printBreaks ??= biff8PrintBreaks(directory?.biff8);
         const printLayout = legacyPrintLayout(sheets[index].name, index, book.Workbook?.Names ?? [],
           printBreaks[index] ?? { rows: [], columns: [] });
         if (printLayout) preview.printLayout = printLayout;
