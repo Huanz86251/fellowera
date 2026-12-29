@@ -349,3 +349,53 @@ test('orders numeric keys by value and rejects two spellings of the same plotted
   const duplicate = [table('A', [['10.00', 1200, 200, 'items'], ['10', 1200, 200, 'items']]), input[1]];
   assert.throws(() => buildLineChart(calculate(plan(), duplicate), { xKind: 'number' }), /one result/);
 });
+
+function measuredChart(values, kind = 'number') {
+  const rows = values.map((label, id) => {
+    const { n, d } = parseDecimal(label);
+    return { id, key: [label], result: { fraction: [String(n), String(d)], unit: 'ms' } };
+  });
+  return buildLineChart({ plan: { sources: [{ keys: ['A'] }], display: { kind } }, rows },
+    { xKind: 'number', yLabel: 'Latency' });
+}
+
+test('keeps tightly spaced coordinates distinct on both chart axes', () => {
+  for (const values of [['100000', '100001'], ['-23.0000002', '-23.0000001'],
+    ['1e-80', '1.000002e-80'], ['10000000000000000', '10000000000000002']]) {
+    const chart = measuredChart(values);
+    for (const width of [280, 560]) {
+      const { xTicks, yTicks, bounds, series } = layoutLineChart(chart, width, 188);
+      assert.equal(Number(xTicks[0].label), chart.xMin);
+      assert.equal(Number(xTicks.at(-1).label), chart.xMax);
+      for (const ticks of [xTicks, yTicks]) {
+        assert.ok(ticks.length >= 2, values.join(' to '));
+        for (let i = 1; i < ticks.length; i++) assert.ok(Number(ticks[i].label) > Number(ticks[i - 1].label), values.join(' to '));
+      }
+      const [a, b] = series[0].points;
+      assert.equal(a.px, bounds.left);
+      assert.equal(b.px, bounds.right);
+      assert.ok(a.py > b.py && a.py <= bounds.bottom && b.py >= bounds.top);
+    }
+  }
+});
+
+test('plots equal intervals at a large numeric offset without shifting the middle reading', () => {
+  const values = ['1000000000000000', '1000000000000001', '1000000000000002'];
+  const plot = layoutLineChart(measuredChart(values));
+  const [a, b, c] = plot.series[0].points;
+  assert.deepEqual([a.x, b.x, c.x], values.map(Number));
+  assert.equal(b.px, (a.px + c.px) / 2);
+  assert.equal(b.py, (a.py + c.py) / 2);
+  const percent = measuredChart(['0.25000001', '0.25000002'], 'percent');
+  assert.deepEqual(percent.series[0].points.map(point => point.y), [25.000001, 25.000002]);
+});
+
+test('numeric tick labels keep their positions when adjacent readings use scientific notation', () => {
+  const plot = layoutLineChart(measuredChart(['1e-50', '1.00123e-50']));
+  const span = 1.00123e-50 - 1e-50;
+  for (const { x, label } of plot.xTicks) {
+    const fraction = (Number(label) - 1e-50) / span;
+    const distance = Math.abs(plot.bounds.left + fraction * (plot.bounds.right - plot.bounds.left) - x);
+    assert.ok(distance < 0.1, label + ' is displaced by ' + distance + ' pixels');
+  }
+});

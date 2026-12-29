@@ -18,14 +18,15 @@ function pointValue(result, percent, allowSmall = false) {
   if (!result) return null;
   const [n, d] = result.fraction;
   if (n === '0') return 0;
-  const magnitude = n.replace(/^-/, '');
-  const mantissa = (digits) => Number(digits[0] + '.' + digits.slice(1, 17));
-  const exponent = magnitude.length - d.length + (percent ? 2 : 0);
-  const absolute = mantissa(magnitude) / mantissa(d) * 10 ** exponent;
-  if (!Number.isFinite(absolute) || absolute > 1e100 || !allowSmall && absolute < 1e-100) {
+  // Scale the fraction before converting to a double. Rounding each operand
+  // separately can move the middle of three consecutive timestamps.
+  const places = Math.max(0, 21 + d.length - n.replace(/^-/, '').length);
+  const digits = BigInt(n) * 10n ** BigInt(places) / BigInt(d);
+  const value = Number(digits + 'e' + ((percent ? 2 : 0) - places));
+  if (!Number.isFinite(value) || Math.abs(value) > 1e100 || !allowSmall && Math.abs(value) < 1e-100) {
     throw new Error('A value exceeds the supported chart scale.');
   }
-  return n.startsWith('-') ? -absolute : absolute;
+  return value;
 }
 
 const axisFraction = (order) => typeof order === 'number' ? fraction(BigInt(order)) : order;
@@ -174,11 +175,30 @@ export function readChartEvidenceRecord(value) {
 }
 
 function ticks(minimum, maximum, count) {
-  return Array.from({ length: count }, (_, i) => minimum + i * (maximum - minimum) / (count - 1));
+  const values = Array.from({ length: count }, (_, i) =>
+    i === count - 1 ? maximum : minimum + i * (maximum - minimum) / (count - 1));
+  // At the limit of double precision several subdivisions can coincide.
+  return [...new Set(values)];
 }
 
-function tickText(value) {
-  return Number(value.toPrecision(5)).toString();
+function numericLabels(values) {
+  let spacing = Infinity;
+  for (let i = 1; i < values.length; i++) spacing = Math.min(spacing, values[i] - values[i - 1]);
+  const tolerance = values.length === 1 ? 0 : spacing * 1e-6;
+  return values.map(value => {
+    // Remove floating-point noise only if it is negligible on this axis.
+    let rounded = value;
+    for (let digits = 5; digits <= 16; digits++) {
+      const candidate = Number(value.toPrecision(digits));
+      if (Math.abs(value - candidate) <= tolerance) {
+        rounded = candidate;
+        break;
+      }
+    }
+    const label = String(rounded);
+    const scientific = rounded.toExponential();
+    return label.length > 10 && scientific.length < label.length ? scientific : label;
+  });
 }
 
 function spacedHorizontalTicks(ticks) {
@@ -201,7 +221,12 @@ function verticalTicks(minimum, maximum) {
   const step = magnitude * [1, 2, 2.5, 5, 10].find((multiple) => multiple >= ideal / magnitude);
   const first = Math.floor(minimum / step);
   const last = Math.ceil(maximum / step);
-  return Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step);
+  // Large offsets can round the bounds inward or repeat the same tick.
+  if (Math.max(Math.abs(first), Math.abs(last)) >= 2 ** 52) return ticks(minimum, maximum, 5);
+  const values = Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step);
+  if (values[0] > minimum) values.unshift((first - 1) * step);
+  if (values.at(-1) < maximum) values.push((last + 1) * step);
+  return values;
 }
 
 function layoutSeriesLegend(series, width, height, interpolationLabel) {
@@ -237,10 +262,6 @@ function layoutSeriesLegend(series, width, height, interpolationLabel) {
 }
 
 export function layoutLineChart(chart, width = 560, height = 310, interpolationLabel = 'Linear interpolation') {
-  const bounds = {
-    left: 94, right: width - 34,
-    top: chart.settings.title ? 49 : 28, bottom: height - 56,
-  };
   const domain = chart.series.flatMap(({ points }) => points.flatMap(({ y }) => y === null ? [] : [y]));
   const minimum = domain.length ? Math.min(...domain) : 0;
   const maximum = domain.length ? Math.max(...domain) : 1;
@@ -248,15 +269,30 @@ export function layoutLineChart(chart, width = 560, height = 310, interpolationL
   const scaleTicks = verticalTicks(minimum - padding, maximum + padding);
   const yMin = scaleTicks[0];
   const yMax = scaleTicks.at(-1);
-  const scaleX = (x) => chart.xMin === chart.xMax ? (bounds.left + bounds.right) / 2 :
-    bounds.left + (bounds.right - bounds.left) * (x - chart.xMin) / (chart.xMax - chart.xMin);
-  const scaleY = (y) => bounds.bottom - (bounds.bottom - bounds.top) * (y - yMin) / (yMax - yMin);
-  const tickCount = Math.max(2, Math.min(6, 1 + Math.floor((bounds.right - bounds.left) / 62)));
+  const yLabels = numericLabels(scaleTicks);
+  const unit = chart.unit === '%' ? '%' : '';
+  const yWidth = Math.max(...yLabels.map(label => measureFigureText(label + unit, 13)));
+  const hasAxisTitle = chart.settings.yLabel || (chart.unit && !unit);
+  const left = Math.max(94, Math.ceil(yWidth) + (hasAxisTitle ? 44 : 15));
+  const tickCount = Math.max(2, Math.min(6, 1 + Math.floor((width - left - 34) / 62)));
+  const monthly = chart.settings.xKind === 'month';
   const xDomain = chart.xMin === chart.xMax ? [chart.xMin] : ticks(chart.xMin, chart.xMax,
-    chart.settings.xKind === 'month' ? Math.min(chart.xMax - chart.xMin + 1, tickCount) : Math.min(5, tickCount));
-  const xTicks = spacedHorizontalTicks(xDomain.map((value) => chart.settings.xKind === 'month' ?
-    { x: scaleX(Math.round(value)), label: monthLabel(Math.round(value)) } : { x: scaleX(value), label: tickText(value) }));
-  const yTicks = scaleTicks.map((y) => ({ y: scaleY(y), label: tickText(y) }));
+    monthly ? Math.min(chart.xMax - chart.xMin + 1, tickCount) : Math.min(5, tickCount));
+  const xLabels = monthly ? xDomain.map(value => monthLabel(Math.round(value))) : numericLabels(xDomain);
+  // Reserve room for the endpoint labels, including on a narrow SVG viewBox.
+  const firstHalf = Math.ceil(measureFigureText(xLabels[0], 13) / 2);
+  const lastHalf = Math.ceil(measureFigureText(xLabels.at(-1), 13) / 2);
+  const leftMargin = Math.max(left, firstHalf + 5);
+  const rightMargin = Math.max(34, lastHalf + 5);
+  width = Math.max(width, leftMargin + rightMargin + Math.max(80, firstHalf + lastHalf + 12));
+  const bounds = { left: leftMargin, right: width - rightMargin, top: chart.settings.title ? 49 : 28, bottom: height - 56 };
+  const scaleX = (x) => chart.xMin === chart.xMax ? (bounds.left + bounds.right) / 2 :
+    bounds.left + (bounds.right - bounds.left) * ((x - chart.xMin) / (chart.xMax - chart.xMin));
+  const scaleY = (y) => bounds.bottom - (bounds.bottom - bounds.top) * ((y - yMin) / (yMax - yMin));
+  const xTicks = spacedHorizontalTicks(xDomain.map((value, i) => ({
+    x: scaleX(monthly ? Math.round(value) : value), label: xLabels[i],
+  })));
+  const yTicks = scaleTicks.map((y, i) => ({ y: scaleY(y), label: yLabels[i] }));
   const place = (point) => ({ ...point, px: scaleX(point.x), py: point.y === null ? null : scaleY(point.y) });
   const series = chart.series.map((entry) => {
     const segments = [];
