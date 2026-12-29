@@ -3,6 +3,7 @@ import test from 'node:test';
 import fc from 'fast-check';
 import * as Y from 'yjs';
 import { projectMaps, putProject, snapshot, sourceUndoManager } from '../../src/latex/project.js';
+import { countManuscript } from '../../src/latex/manuscript.js';
 import { findProjectMatches } from '../../src/latex/projectSearch.js';
 import { anchorSection, sectionSource } from '../../src/latex/sectionNavigation.js';
 import { restorationPlan, restoreRevision } from '../../src/latex/versionRecovery.js';
@@ -75,4 +76,17 @@ test('literal line breaks match the same ranges as a normalized editor view', ()
     const { matches } = findProjectMatches({ files: { [path]: source }, query, replacement: 'X' });
     assert.deepEqual(matches.map(({ from, to }) => [from, to]), expected);
   }), { examples: [['A\r\nB', 2], ['\n\r\r\n\n', 2]] });
+});
+
+test('caption formatting and comment line endings leave the body estimate intact', () => {
+  const title = fc.constantFrom('Daily rainfall', '測定結果', 'ملخص البيانات', 'Daily \\{rainfall\\}');
+  const format = fc.array(fc.constantFrom('textbf', 'emph', 'textit'), { maxLength: 5 });
+  fc.assert(fc.property(newline, newline, title, format, (breakA, breakB, text, wrappers) => {
+    const nested = wrappers.reduce((value, name) => '\\' + name + '{' + value + '}', text);
+    const caption = '\\caption[Brief summary]% ignore }' + breakA + '{' + nested + ' $x$}';
+    const sample = 'Rain fell.' + breakB + '\\begin{figure}[htbp]' + caption + '\\end{figure}' + breakA + 'Birds sang.';
+    const measure = source => countManuscript({ main: path, files: { [path]: source } }).count;
+    assert.deepEqual(measure(sample), { words: 4, characters: 0, formulas: 1 });
+    assert.deepEqual(measure(sample + ' Extra words.'), { words: 6, characters: 0, formulas: 1 });
+  }), { examples: [['\r', '\r\n', 'Daily rainfall', ['emph']]] });
 });

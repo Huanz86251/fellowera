@@ -998,10 +998,10 @@ function insertionPosition(source, location, main) {
   if (main && (begin === -1 || end <= begin)) throw new Error('Put \\begin{document} and \\end{document} on separate lines before inserting.');
   if (line && line > begin + 1 && (end === -1 || line <= end) && line <= rows.length) {
     const row = rows[line - 1];
-    const at = before ? row.start : row.start + row.raw.length;
-    const prefix = source.slice(0, at);
+    const at = before ? row.start : row.start + row.raw.length - Number(row.raw.endsWith('\r'));
+    const prefix = rows.slice(0, before ? line - 1 : line).map(item => item.code).join('\n');
     const open = [];
-    for (const [, kind, name] of prefix.split('\n').map(stripComment).join('\n').matchAll(/\\(begin|end)\s*\{([^{}]+)\}/g)) {
+    for (const [, kind, name] of prefix.matchAll(/\\(begin|end)\s*\{([^{}]+)\}/g)) {
       if (kind === 'begin') open.push(name);
       else if (open.at(-1) === name) open.pop();
     }
@@ -1017,9 +1017,10 @@ export function printedInsertionLocation(project, target) {
   if (target.kind !== 'paragraph') return null;
   const { path, to } = target;
   const source = project.files[path];
-  const newline = source.indexOf('\n', to);
-  const boundary = newline === -1 ? source.length : newline + 1;
-  const location = { path, line: target.line + source.slice(target.from, target.to).split('\n').length, before: true };
+  const newline = /\r\n?|\n/gu;
+  newline.lastIndex = to;
+  const boundary = newline.test(source) ? newline.lastIndex : source.length;
+  const location = { path, line: target.line + source.slice(target.from, to).split(/\r\n?|\n/u).length, before: true };
   try {
     return insertionPosition(source, location, path === project.main) === boundary ? location : null;
   } catch {
@@ -1041,8 +1042,10 @@ export function assetInsertionAt(project, path, at, snippet, neededPackage) {
   const source = project.files[path];
   if (typeof source !== 'string' || !Number.isInteger(at) || at < 0 || at > source.length)
     throw new Error('The source insertion position is no longer available.');
-  const changes = { [path]: [{ from: at, to: at, insert: '\n\n' + snippet.trim() + '\n\n' }] };
-  const line = source.slice(0, at).split('\n').length + 2;
+  // An LF immediately after a lone CR would collapse two physical breaks into one.
+  const gap = source[at - 1] === '\r' ? '\r\r' : '\n\n';
+  const changes = { [path]: [{ from: at, to: at, insert: gap + snippet.trim() + gap }] };
+  const line = sourcePoint(source, at).line + 2;
   return withPreamblePackages(project, { path, line, changes }, neededPackage);
 }
 
@@ -1278,7 +1281,7 @@ export const sectionLevels = ['part', 'chapter', 'section', 'subsection', 'subsu
 export function* headingSpans(source, code = literalSource(source)) {
   let line = 1;
   let lineStart = 0;
-  let newline = source.indexOf('\n');
+  let newline = code.indexOf('\n');
   let skip = 0;
   for (const command of sourceCommands(code)) {
     if (command.from < skip) continue;
@@ -1294,7 +1297,7 @@ export function* headingSpans(source, code = literalSource(source)) {
     while (newline !== -1 && newline < command.from) {
       line++;
       lineStart = newline + 1;
-      newline = source.indexOf('\n', lineStart);
+      newline = code.indexOf('\n', lineStart);
     }
     yield { line, column: command.from - lineStart + 1, type: command.name, title: sourceTitle(group.text), starred,
       from: command.from, to: group.to, titleFrom: group.start, titleTo: group.end };

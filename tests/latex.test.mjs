@@ -7599,3 +7599,47 @@ test('CSL numeric issue zero wins over a secondary number just like string zero'
     assert.ok(record.suffix.includes(`number = {${expected}}`), JSON.stringify(source));
   }
 });
+
+for (const breaks of [['\r'], ['\r', '\n', '\r\n'], ['\r\n'], ['\n']]) {
+  const join = lines => lines.map((line, index) => line + breaks[index % breaks.length]).join('');
+  const path = 'main.tex';
+
+  test('keeps physical heading and abstract positions for ' + JSON.stringify(breaks), () => {
+    const source = join(['% note', '\\documentclass{report}', '\\includeonly{intro}', '\\begin{document}',
+      '\\begin{abstract}', 'Summary', '\\end{abstract}', '\\section{One}', 'Paragraph',
+      '% note for Two', '\\section{Two}', '\\end{document}']);
+    const project = { main: path, files: { [path]: source } };
+    assert.equal(documentStructure(project).mainClass, 'report');
+    assert.equal(fullDocumentPlan(project).line, 3);
+    assert.deepEqual(outline(source, { positions: true }).map(({ line, column }) => [line, column]), [[8, 1], [11, 1]]);
+    assert.deepEqual(structureInsertion(project, null, { kind: 'abstract' }).existing, { path, line: 5 });
+    const from = source.indexOf('One');
+    const context = headingInsertionContext(project, { path, kind: 'heading', from, to: from + 3 });
+    assert.equal(context.target.at, source.indexOf('% note for Two'));
+    assert.equal(context.target.line, 10);
+    for (const origin of [undefined, context]) {
+      const plan = structureInsertion(project, { path, line: 8 },
+        { kind: 'heading', title: 'Test', level: 'section', context: origin });
+      const patch = plan.changes[path][0];
+      assert.equal(patch.from, source.indexOf(origin ? '% note for Two' : '\\section{Two}'));
+      const result = source.slice(0, patch.from) + patch.insert + source.slice(patch.to);
+      assert.equal(plan.line, result.slice(0, result.indexOf('\\section{Test}')).split(/\r\n?|\n/u).length);
+    }
+  });
+
+  test('places PDF blocks and new abstracts at physical boundaries for ' + JSON.stringify(breaks), () => {
+    const source = join(['\\documentclass{article}', '\\begin{document}', '\\maketitle', 'A measurement.',
+      'Another paragraph.', '% note', '\\begin{quote}', 'Inside a quotation', '\\end{quote}', '\\end{document}']);
+    const project = { main: path, files: { [path]: source } };
+    const target = (line, text) => ({ kind: 'paragraph', path, line, from: source.indexOf(text), to: source.indexOf(text) + text.length });
+    const location = printedInsertionLocation(project, target(4, 'A measurement.'));
+    assert.deepEqual(location, { path, line: 5, before: true });
+    assert.equal(assetInsertion(project, location, 'Block').changes[path][0].from, source.indexOf('Another'));
+    assert.equal(printedInsertionLocation(project, target(8, 'Inside a quotation')), null);
+    const abstract = structureInsertion(project, null, { kind: 'abstract' });
+    const patch = abstract.changes[path][0];
+    assert.equal(patch.from, source.indexOf('A measurement.'));
+    const result = source.slice(0, patch.from) + patch.insert + source.slice(patch.to);
+    assert.equal(result.split(/\r\n?|\n/u)[abstract.line - 2], '\\begin{abstract}');
+  });
+}

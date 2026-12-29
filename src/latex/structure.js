@@ -1,5 +1,5 @@
 import { assetInsertion, assetInsertionAt, assetName, atDocumentLevel, headingSpans, literalSource, outline, plainText,
-  sectionLevels, sourceCommands, sourcePoint, sourceScope, stripComment, texEscape, texGroup } from './authoring.js';
+  sectionLevels, sourceCommands, sourceLines, sourcePoint, sourceScope, texEscape, texGroup } from './authoring.js';
 import { resolveProjectPath } from './projectPaths.js';
 
 export const sections = {
@@ -14,7 +14,7 @@ const sectionInputs = ['input', 'include'];
 const abstractTitle = ['摘要', 'Abstract'];
 const withChapters = /^(?:book|report|memoir|scrbook|scrreprt|ctexbook|ctexrep)$/i;
 const withAbstract = /^(?:article|report|IEEEtran|amsart|acmart|scrartcl|scrreprt|ctexart|ctexrep)$/i;
-const rows = (source) => source.split('\n').map(stripComment);
+const rows = (source) => sourceLines(source).map(row => row.code);
 
 export function texInputPath(main, value) {
   const name = value.trim().replace(/^\.\//, '');
@@ -126,7 +126,7 @@ export function fullDocumentPlan(project, documentCode = (path) => literalSource
     for (const command of sourceCommands(code)) {
       if (command.name !== 'includeonly') continue;
       const group = texGroup(code, command.to);
-      const line = source.slice(0, command.from).split('\n').length;
+      const line = sourcePoint(source, command.from).line;
       if (!group || !preamble.has(path) || !atDocumentLevel(code, command.from)) {
         blocked.push({ path, line }); continue;
       }
@@ -153,11 +153,11 @@ export function documentIncludeOnly(project) {
   return new Set(group.text.split(',').map((name) => name.trim()));
 }
 
-function precedingComments(source, offset) {
-  let start = source.lastIndexOf('\n', offset - 1) + 1;
+function precedingComments(source, code, offset) {
+  let start = code.lastIndexOf('\n', offset - 1) + 1;
   if (source.slice(start, offset).trim()) return offset;
   while (start > 0) {
-    const previous = source.lastIndexOf('\n', start - 2) + 1;
+    const previous = code.lastIndexOf('\n', start - 2) + 1;
     if (!/^[ \t]*%/.test(source.slice(previous, start))) break;
     start = previous;
   }
@@ -236,7 +236,7 @@ function orderedSections(project) {
         continue;
       }
 
-      const local = { path, at: precedingComments(source, boundary), visible };
+      const local = { path, at: precedingComments(source, code, boundary), visible };
       const at = entry && !code.slice(0, boundary).trim() ? entry : local;
       if (name === 'endinput') {
         const end = code.indexOf('\n', to);
@@ -311,8 +311,8 @@ function abstractPlacement(project, structure) {
   if (existing) return { existing };
 
   const body = project.files[project.main];
-  const lines = body.split('\n');
-  const code = lines.map(stripComment);
+  const lines = sourceLines(body);
+  const code = lines.map(row => row.code);
   const begin = code.findIndex((line) => /^\s*\\begin\s*\{document\}\s*$/.test(line));
   const end = code.findIndex((line, index) => index > begin && /^\s*\\end\s*\{document\}\s*$/.test(line));
   if (begin < 0 || end < 0) throw new Error('Put \\begin{document} and \\end{document} on their own lines before adding an abstract.');
@@ -322,9 +322,10 @@ function abstractPlacement(project, structure) {
   const beforeTitle = /^(?:amsart|acmart)$/i.test(structure.mainClass);
   const after = beforeTitle ? (title >= 0 ? title - 1 : begin) : Math.max(begin, front, title);
   const snippet = withAbstract.test(structure.mainClass) ? '\\begin{abstract}\n\n\\end{abstract}' : '\\chapter*{Abstract}';
-  const at = lines.slice(0, after + 1).reduce((size, line) => size + line.length + 1, 0);
+  const at = lines[after + 1].start;
+  const newline = body[at - 1] === '\r' ? '\r' : '\n';
   return { path: project.main, line: after + 4, changes: {
-    [project.main]: [{ from: at, to: at, insert: '\n' + snippet + '\n\n' }],
+    [project.main]: [{ from: at, to: at, insert: newline + snippet.replaceAll('\n', newline) + newline.repeat(2) }],
   }, additions: {} };
 }
 

@@ -53,7 +53,9 @@ export function stripComment(line) {
 
 export function sourceLines(source) {
   let start = 0;
-  return source.split('\n').map((raw) => {
+  // Keep the CR of a CRLF pair in raw so joining masked rows with LF
+  // preserves every source offset. A lone CR ends a comment on its own.
+  return source.split(/\n|\r(?!\n)/u).map((raw) => {
     const row = { raw, code: stripComment(raw), start };
     start += raw.length + 1;
     return row;

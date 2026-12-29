@@ -179,3 +179,16 @@ test('keeps draft words and skips citation keys after an incomplete caption', ()
   const text = 'Start \\caption{Unfinished \\cite{hidden:key} ending.';
   assert.equal(countManuscript({ main, files: { [main]: text } }).count.words, 3);
 });
+
+test('a comment ends on a lone carriage return without shifting words and citation locations', () => {
+  const source = [
+    '\\begin{document}\rRain fell. % hidden\r', '\\caption% note }\r{Daily \\emph{rainfall} totals}\r\n',
+    'Birds sang. \\cite{missing}\n', '\\input% next line\rchapters/results\r', '\\end{document}',
+  ].join('');
+  const paper = { main, files: { [main]: source, [chapter]: 'More data.' } };
+  assert.deepEqual(countManuscript(paper), { paths: [main, chapter], count: { words: 6, characters: 0, formulas: 0 } });
+  const words = [...spellingOccurrences(source)];
+  assert.deepEqual(words.map(hit => hit.word), ['Rain', 'fell', 'Daily', 'rainfall', 'totals', 'Birds', 'sang']);
+  for (const { from, to, word } of words) assert.equal(source.slice(from, to), word);
+  assert.ok(checkManuscript(paper).issues.some(issue => issue.key === 'missing' && issue.line === 5));
+});

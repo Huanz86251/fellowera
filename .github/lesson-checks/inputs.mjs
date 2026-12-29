@@ -18,7 +18,7 @@ const files = {
     'Harbour\\\\\\input shore', '\\include{appendix}', '\\input{chapters/first}',
     '% \\input archive', '\\verb|\\input archive|', '\\end{document}',
   ].join('\r\n'),
-  'paper/chapters/first.tex': '\\section{Methods}\n\\input\n../summary\n',
+  'paper/chapters/first.tex': '% Chapter title follows.\r\\section{Methods}\r% Skip this line only.\r\\input\r../summary\r',
   'summary.tex': 'Summary of observations.',
   'paper/river.tex': 'River samples.',
   'paper/shore.tex': 'Shore samples.',
@@ -43,14 +43,16 @@ try {
   const bundle = manuscriptBundle(doc);
   assert.equal(bundle.next, null);
   assert.deepEqual(bundle.sections.map(({ path, text }) => [path, text]), opened.map(path => [path, files[path]]));
-  assert.deepEqual(documentStructure({ main, files }).files, opened);
+  const structure = documentStructure({ main, files });
+  assert.deepEqual(structure.files, opened);
+  assert.deepEqual(structure.headings.map(({ title, line }) => [title, line]), [['Methods', 2]]);
   assert.deepEqual(countManuscript({ main, files }).paths, opened);
 
   const sources = new Map(savedManuscriptFileEntries(doc).map(({ path, identity }) => [path, identity]));
   sources.delete('paper/chapters/first.tex');
   const scoped = manuscriptBundle(doc, undefined, { epoch: 2, sources });
   assert.deepEqual(scoped.sections.map(({ path }) => path), [main, ...opened.slice(3)]);
-  console.log('TeX, the outline, word counts and MCP agree on six sources. Hiding a chapter also removed its unique dependency.');
+  console.log('TeX, the outline, word counts and MCP agree on six sources across CRLF and CR files. Hiding a chapter also removed its unique dependency.');
 } finally {
   doc.destroy();
   await rm(root, { recursive: true, force: true });
