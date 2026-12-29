@@ -56,6 +56,9 @@ jobs:
         run: |
           node_modules/.bin/oxlint -c .github/quality/aria.json src
           .github/quality/node_modules/.bin/stylelint -c .github/quality/stylelint.config.mjs 'src/**/*.css' 'public/learn/**/*.css'
+      - name: Reopen edited mind maps from the Xmind generator
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/quality/xmind.mjs
       - name: Check imported process diagrams against bpmn-moddle
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/quality/bpmn.mjs
@@ -145,8 +148,10 @@ jobs:
         run: |
           git ls-files -z -- '*.py' '*.pyi' | xargs -0 -r "$RUNNER_TEMP/checks/bin/ruff" check \
             --config .github/python-checks/ruff.toml --no-cache --output-format=github --
-      - name: Exercise the reader download fallback offline
-        run: bash .github/quality/check-reader-install.sh
+      - name: Exercise the Ubuntu and Maven download fallbacks offline
+        run: |
+          bash .github/quality/check-reader-install.sh
+          bash .github/quality/check-maven-reader.sh
       - name: Run ShellCheck
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
@@ -242,7 +247,7 @@ jobs:
       - name: Compare fixed form copies in print and on screen with Ghostscript
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/format-checks/form-print.py
-      - name: Check embedded drawing labels against GdkPixbuf in plain and compressed PNGs
+      - name: Check embedded drawing labels and pixels with ImageIO and GdkPixbuf
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/drawing-checks/png-text.py
       - name: Measure connector endpoints in cropped drawing PDFs with Poppler

@@ -34,4 +34,4 @@ for (const { name, label, scene } of cases) {
   const saved = await readDrawioFile(new File([xml], 'Edited.drawio'), null, signal);
   assert.equal(saved.project?.pages[0].objects[0]?.label, label, name);
 }
-console.log(`Verified ${cases.length} PNGs against GdkPixbuf, including plain and compressed text and ordinary images.`);
+console.log(`Verified ${cases.length} PNGs against ImageIO and GdkPixbuf, including plain and compressed text and ordinary images.`);

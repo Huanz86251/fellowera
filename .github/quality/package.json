@@ -27,6 +27,7 @@
     "html-validate": "11.30.0",
     "hyperformula": "3.5.0",
     "iconv-lite": "0.7.4",
+    "jszip": "3.10.2",
     "lighthouse": "13.9.1",
     "lockfile-lint": "5.1.2",
     "markdownlint-cli2": "0.25.0",
@@ -34,6 +35,7 @@
     "pptxgenjs": "4.0.1",
     "stylelint": "18.3.0",
     "svg-pathdata": "9.0.0",
+    "xmind-generator": "1.0.1",
     "xstate": "5.33.5"
   },
   "overrides": {
