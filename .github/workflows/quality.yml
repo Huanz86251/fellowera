@@ -254,7 +254,7 @@ jobs:
           echo "5019ffd530751a741900c849c0e010332f142a3612234639bd200b82138a87db  $data" | sha256sum -c -
           node .github/data-checks/normalization.mjs "$data"
           node .github/data-checks/normalization.mjs "$data" --fallback
-      - name: Compare worksheet search, PDF labels and JSON against Unicode 17 case pairs
+      - name: Compare worksheet search, PDF labels, attachments and JSON against Unicode 17 case pairs
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           data="$RUNNER_TEMP/CaseFolding.txt"

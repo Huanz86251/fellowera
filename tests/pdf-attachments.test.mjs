@@ -25,6 +25,19 @@ test('stages safe Unicode names with deterministic collisions and bounded inputs
   assert.throws(() => stagePdfAttachments(Array(33).fill({ file: { name: 'x', size: 1 } }), [], false), /32 files/);
 });
 
+test('matches multilingual attachment names and descriptions without changing the file selected', () => {
+  const rows = [
+    { kind: 'document', name: 'Straße.txt', description: 'τέλος' },
+    { kind: 'pin', name: 'STRASSE.txt', description: 'ΤΈΛΟΣ' },
+    { kind: 'document', name: 'ıstanbul.txt' },
+  ];
+  assert.deepEqual(filterPdfAttachments(rows, 'ＳＴＲＡＳＳＥ τέλοσ', ''), rows.slice(0, 2));
+  assert.deepEqual(filterPdfAttachments(rows, 'strasse ΤΈΛΟΣ', 'document'), [rows[0]]);
+  assert.equal(rows[0].name, 'Straße.txt');
+  assert.deepEqual(filterPdfAttachments(rows, 'istanbul', ''), []);
+  assert.deepEqual(filterPdfAttachments(rows, 'τελος', ''), []);
+});
+
 test('projects native page pins through the displayed crop and filters by words and location', () => {
   const page = { ref: { kind: 'objectNumber', objectNumber: 15 }, index: 1,
     pdfCropBox: { left: 39, bottom: 75, right: 446, top: 576 } };

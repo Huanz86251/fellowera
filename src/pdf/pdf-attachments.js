@@ -1,5 +1,6 @@
 import { encodePageKey } from '@embedpdf/engine-core';
 import { annotationKey, pdfRectOf } from '@embedpdf/engine-core/public';
+import { caseFold } from '../shared/case-offset.js';
 import { pdfBase, portableFilePart, writePdfBatchZip } from './compression-archive.js';
 
 const MiB = 1024 * 1024;
@@ -75,7 +76,7 @@ export function resolveDocumentAttachmentNames(rows, documentNames, pending) {
 }
 
 export function filterPdfAttachments(rows, query, kind) {
-  const normalize = (part) => String(part ?? '').normalize('NFKC').toLocaleLowerCase();
+  const normalize = (part) => caseFold(String(part ?? '').normalize('NFKC')).normalize('NFKC');
   const terms = normalize(query).trim().split(/\s+/u).filter(Boolean);
   return rows.filter((row) => (!kind || row.kind === kind) && terms.every((term) =>
     [row.name, row.description, row.mimeType, row.page, row.relationship].some((field) => normalize(field).includes(term))));
