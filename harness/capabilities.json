@@ -7838,6 +7838,7 @@
         "src/app/saved-pdf-evidence-copy.js",
         "src/app/saved-compile-sharing-copy.js",
         "src/app/ToolDiscovery.jsx",
+        "src/app/discovery-labels.js",
         "src/app/reading-guide.css",
         "src/app/guides/json.js",
         "src/app/guides/latex.js",
@@ -9216,6 +9217,7 @@
       "files": [
         "src/latex/figureMedia.js",
         "src/latex/figureMediaCopy.js",
+        "src/latex/editor-labels.js",
         "src/latex/authoring.js",
         "src/latex/paletteSymbols.js",
         "src/latex/tableInsertion.js",
