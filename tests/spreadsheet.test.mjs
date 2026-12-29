@@ -21,6 +21,8 @@ import { validatePrintGrids, worksheetPrintLayout } from '../src/spreadsheet/pri
 import { worksheetMergedFile, worksheetMergeTitle, worksheetStyledFile, worksheetFormatTitle, worksheetConditionalFile, worksheetDataBarFile, worksheetIconSetFile, worksheetRankedFile } from './diagram-worksheet-export-fixture.mjs';
 import { worksheetFormatAt } from '../src/spreadsheet/worksheet-formatting.js';
 import { projectWorksheetDataBar } from '../src/spreadsheet/worksheet-data-bars.js';
+import { evaluateWorksheetCondition, parseWorksheetCondition, unavailableWorksheetValue, worksheetError }
+  from '../src/spreadsheet/worksheet-condition-formula.js';
 
 verifySsfCalendar();
 
@@ -419,6 +421,69 @@ test('keeps covered cell edge styles, diagonal and explicit cell borders in comp
   const [clipped] = await book.previewPrintRanges(0, [{ rows: [{ first: 0, last: 3 }], columns: [{ first: 1, last: 2 }] }], { includeFormatting: true });
   assert.deepEqual(clipped.merges, [{ top: 0, bottom: 0, left: 0, right: 0, cropped: true, anchor: false, clippedSides: ['left'] }]);
   assert.equal(worksheetFormatAt(clipped.formats, 0, 0).borders.right.color, '#17591b');
+});
+
+test('evaluates logical operands by reference and preserves pending values and errors', () => {
+  const values = [null, 'Pending', 'TRUE', 'false', 0, -2, worksheetError, unavailableWorksheetValue];
+  const check = (source, expected) => {
+    const formula = parseWorksheetCondition(source);
+    assert.ok(formula, source);
+    const result = evaluateWorksheetCondition(formula, { top: 0, left: 0 }, 0, 0, (_, col) => values[col]);
+    assert.equal(result, expected, source);
+  };
+  check('IFERROR(AND(A1,B1),"empty")', 'empty');
+  check('IFERROR(OR(C1,D1),"empty")', 'empty');
+  check('AND(TRUE,A1,B1,D1,F1)', true);
+  check('OR(FALSE,C1,E1)', false);
+  check('IFERROR(AND("pending",TRUE),9)', 9);
+  check('IFERROR(OR(TRUE,"pending"),8)', 8);
+  check('AND("TRUE",NOT("false"))', true);
+  check('NOT("2")', worksheetError);
+  check('IF("",1,2)', worksheetError);
+  check('NOT(IFERROR(1/0,""))', worksheetError);
+  check('NOT(A1)', true);
+  check('IFERROR(IF(B1,1,2),7)', 7);
+  check('IF(C1,6,H1)', 6);
+  check('IF(D1,H1,5)', 5);
+  check('IFERROR(OR(TRUE,G1),4)', 4);
+  check('IFERROR(AND(FALSE,H1),3)', unavailableWorksheetValue);
+  check('IFERROR(NOT(H1),2)', unavailableWorksheetValue);
+});
+
+test('keeps text, blanks and errors distinct in conditional fills for the grid and print preview', async () => {
+  const { utils, write } = await import('xlsx');
+  const flags = ['Pending', null, true, false, 0, -2, 'TRUE', 'false'];
+  const labels = ['Flag', 'Missing', 'Invalid', 'Approved', 'Ready', 'Eligible'];
+  const sheet = utils.aoa_to_sheet([labels, ...flags.map(flag => [flag, ...labels.slice(1)])]);
+  const book = utils.book_new();
+  utils.book_append_sheet(book, sheet, 'Approvals');
+  const parts = await entries(named(write(book, { type: 'buffer', bookType: 'xlsx' })));
+  const styles = 'xl/styles.xml';
+  const page = 'xl/worksheets/sheet1.xml';
+  parts.set(styles, parts.get(styles).replace(/<tableStyles|<\/styleSheet>/u, next =>
+    '<dxfs count="1"><dxf><fill><patternFill><bgColor rgb="FF6244AB"/></patternFill></fill></dxf></dxfs>' + next));
+  const formulas = ['NOT($A2)', 'ISERROR(IF($A2,1,2))', 'IFERROR(IF($A2,TRUE,FALSE),FALSE)',
+    'AND($A2,TRUE)', 'IFERROR(OR($A2),TRUE)'];
+  const rules = formulas.map((formula, i) => {
+    const col = String.fromCharCode(66 + i);
+    return `<conditionalFormatting sqref="${col}2:${col}9"><cfRule type="expression" dxfId="0" priority="${i + 1}">` +
+      `<formula>${formula}</formula></cfRule></conditionalFormatting>`;
+  });
+  parts.set(page, parts.get(page).replace('</sheetData>', '</sheetData>' + rules.join('')));
+  const preview = await openSheetPreview(named(await zip(parts)));
+  const grid = await preview.previewWindow(0, { row: 1, column: 1, rows: 8, columns: 5, includeFormatting: true });
+  const [print] = await preview.previewPrintRanges(0, [{ rows: [{ first: 1, last: 8 }], columns: [{ first: 1, last: 5 }] }],
+    { includeFormatting: true });
+  for (const view of [grid, print]) {
+    assert.equal(view.conditionalIncomplete, undefined);
+    const filled = flags.map((_, row) => labels.slice(1)
+      .filter((label, col) => worksheetFormatAt(view.formats, row, col)?.fill === '#6244ab'));
+    assert.deepEqual(filled, [
+      ['Invalid', 'Ready', 'Eligible'], ['Missing', 'Ready', 'Eligible'],
+      ['Approved', 'Ready', 'Eligible'], ['Missing'], ['Missing'], ['Approved', 'Ready', 'Eligible'],
+      ['Approved', 'Ready', 'Eligible'], ['Missing', 'Ready', 'Eligible'],
+    ]);
+  }
 });
 
 test('resolves scoped conditional appearances from typed values, priorities and the whole source color scale', async () => {

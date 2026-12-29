@@ -68,6 +68,9 @@ jobs:
       - name: Compare chart positions and numeric labels with D3 scales
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/quality/chart-scales.mjs
+      - name: Check conditional formatting and copied references with HyperFormula
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/quality/worksheet-conditions.mjs
       - name: Cross-check legacy CSV and TSV character sets with iconv-lite
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/quality/legacy-sheets.mjs
@@ -372,6 +375,9 @@ jobs:
           curl -fsSL --retry 2 --max-time 40 --max-filesize 2000000 https://www.w3.org/XML/Test/xmlts20130923.tar.gz -o "$archive"
           echo "9b61db9f5dbffa545f4b8d78422167083a8568c59bd1129f94138f936cf6fc1f  $archive" | sha256sum -c -
           python3 -I .github/data-checks/xml_cases.py "$archive"
+      - name: Verify searchable text alignment and unchanged page pixels with Poppler
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/format-checks/ocr-layer.py
       - name: Inspect repaired PDF table headers and associations with pdfplumber
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: bash .github/format-checks/roundtrip.sh pdf-table

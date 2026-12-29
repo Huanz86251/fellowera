@@ -97,6 +97,13 @@ export function worksheetTruth(value) {
   return value === true || typeof value === 'number' && value !== 0;
 }
 
+function logicalValue(value) {
+  if (typeof value !== 'string') return worksheetTruth(value);
+  if (/^true$/iu.test(value)) return true;
+  if (/^false$/iu.test(value)) return false;
+  return worksheetError;
+}
+
 export function compareWorksheetCondition(a, b) {
   if (typeof a === 'symbol' || typeof b === 'symbol') return undefined;
   if (a === null) a = typeof b === 'string' ? '' : typeof b === 'boolean' ? false : 0;
@@ -152,15 +159,29 @@ export function evaluateWorksheetCondition(formula, anchor, row, col, lookup) {
     if (name === 'ISTEXT') return typeof first === 'string';
     if (name === 'ISLOGICAL') return typeof first === 'boolean';
     if (first === worksheetError) return first;
-    if (name === 'IF') return worksheetTruth(first) ? visit(args[1]) : args[2] ? visit(args[2]) : false;
-    if (name === 'NOT') return !worksheetTruth(first);
+    if (name === 'IF' || name === 'NOT') {
+      const condition = logicalValue(first);
+      if (condition === worksheetError) return condition;
+      if (name === 'NOT') return !condition;
+      return condition ? visit(args[1]) : args[2] ? visit(args[2]) : false;
+    }
     if (name === 'LEN') return textValue(first).length;
     if (name === 'TRIM') return textValue(first).replace(/^ +| +$/gu, '').replace(/ {2,}/gu, ' ');
     if (name === 'AND' || name === 'OR') {
-      const values = [first, ...args.slice(1).map(visit)];
-      const error = values.find((value) => typeof value === 'symbol');
-      if (error) return error;
-      return name === 'AND' ? values.every(worksheetTruth) : values.some(worksheetTruth);
+      let found = false;
+      let result = name === 'AND';
+      for (const [index, arg] of args.entries()) {
+        const value = index === 0 ? first : visit(arg);
+        if (typeof value === 'symbol') return value;
+        // Excel skips referenced blanks and text, including text that spells TRUE or FALSE.
+        if (arg.kind === 'reference' && (value === null || typeof value === 'string')) continue;
+        const operand = logicalValue(value);
+        if (operand === worksheetError) return operand;
+        found = true;
+        // Later operands may still contain a worksheet error or an uncached formula.
+        result = name === 'AND' ? result && operand : result || operand;
+      }
+      return found ? result : worksheetError;
     }
     if (name === 'EXACT') {
       const second = visit(args[1]);
