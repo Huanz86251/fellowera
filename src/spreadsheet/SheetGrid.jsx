@@ -1,4 +1,4 @@
-import { useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { address, columnName, containsCell, worksheetWindowColumns } from './cells.js';
 import { gridWidthUnits } from './grid-display.js';
 import { columnAt, gridColumnLayout, gridMergeIndex, hiddenBefore, mergeFragments } from './worksheet-grid-layout.js';
@@ -102,8 +102,11 @@ export function SheetGrid({ client, info, selection, pick, onEdit, onQuickEdit, 
   const stickyHeight = letterBand + pinnedCount * rowSize;
   const sectionFrozen = Math.max(0, frozenCount - base);
   const sectionHeader = Number(extraHeader && headerPosition >= base && headerPosition < base + height);
-  const rowTop = (position) => stickyHeight + (position - base - sectionFrozen - Number(sectionHeader && position > headerPosition)) * rowSize;
-  const pinnedRows = (position) => position < frozenCount || extraHeader && position === headerPosition;
+  const rowTop = useCallback((position) =>
+    stickyHeight + (position - base - sectionFrozen - Number(sectionHeader && position > headerPosition)) * rowSize,
+  [stickyHeight, base, sectionFrozen, sectionHeader, headerPosition, rowSize]);
+  const pinnedRows = useCallback((position) => position < frozenCount || extraHeader && position === headerPosition,
+    [frozenCount, extraHeader, headerPosition]);
 
   const nativeColumns = grid?.frozenColumns ?? 0;
   let frozenColumns = Math.min(nativeColumns - hiddenBefore(grid?.hiddenColumns, nativeColumns), 32, columns.length);
@@ -160,12 +163,6 @@ export function SheetGrid({ client, info, selection, pick, onEdit, onQuickEdit, 
     if (!inline) refocusInline.current = null;
     else if (inline.id !== selectedId || inline.sheet !== info.index || inline.dataRevision !== info.dataRevision) setInline(null);
   }, [inline, selectedId, info.index, info.dataRevision]);
-  useLayoutEffect(() => { if (inline) input.current?.focus({ preventScroll: true }); }, [inline?.id]);
-  useLayoutEffect(() => {
-    if (!inline || refocusInline.current !== inline || !input.current) return;
-    refocusInline.current = null;
-    input.current.focus({ preventScroll: true });
-  }, [inline, activeRendered]);
   useImperativeHandle(inlineEditRef, () => ({
     commit: commitInline,
     draft() {
@@ -177,29 +174,28 @@ export function SheetGrid({ client, info, selection, pick, onEdit, onQuickEdit, 
     },
   }));
 
-  function sync() {
+  const sync = useCallback(() => {
     const box = scroller.current;
     setViewport({ x: box.scrollLeft, y: box.scrollTop, w: box.clientWidth, h: box.clientHeight });
-  }
+  }, [scroller]);
   useLayoutEffect(() => {
     const observer = new ResizeObserver(sync);
     observer.observe(scroller.current);
     sync();
     return () => observer.disconnect();
-  }, []);
-  useLayoutEffect(() => { scroller.current.scrollTop = 0; sync(); }, [segment, info.index]);
-  useLayoutEffect(() => {
-    if (!jump || segmentAt(jump.position) !== segment) return;
-    const col = positions[jump.col];
+  }, [scroller, sync]);
+  // Only a worksheet change starts at column A. Paging rows keeps the current columns.
+  useLayoutEffect(() => { scroller.current.scrollLeft = 0; }, [scroller, info.index]);
+  useLayoutEffect(() => { scroller.current.scrollTop = 0; sync(); }, [segment, info.index, scroller, sync]);
+  const revealCell = useCallback((target) => {
+    const col = positions[target.col];
     if (col < 0 || col === undefined) return;
     const box = scroller.current;
-    const y = rowTop(jump.position);
+    const y = rowTop(target.position);
     const x = edges[col];
     const columnSize = edges[col + 1] - x;
-    if (revealedJump.current === jump) return;
-    revealedJump.current = jump;
-    if (!pinnedRows(jump.position)) {
-      if (jump.centerRow) box.scrollTop = y + (rowSize - stickyHeight - box.clientHeight) / 2;
+    if (!pinnedRows(target.position)) {
+      if (target.centerRow) box.scrollTop = y + (rowSize - stickyHeight - box.clientHeight) / 2;
       else if (y < box.scrollTop + stickyHeight) box.scrollTop = y - stickyHeight;
       else if (y + rowSize > box.scrollTop + box.clientHeight) box.scrollTop = y + rowSize - box.clientHeight;
     }
@@ -208,8 +204,29 @@ export function SheetGrid({ client, info, selection, pick, onEdit, onQuickEdit, 
       else if (x + columnSize > box.scrollLeft + box.clientWidth) box.scrollLeft = x + columnSize - box.clientWidth;
     }
     sync();
-    if (jump.focus !== false) box.focus({ preventScroll: true });
-  }, [jump, segment, rowSize, edges, positions, stickyHeight, stickyWidth, frozenColumns]);
+    if (target.focus !== false) box.focus({ preventScroll: true });
+  }, [rowTop, pinnedRows, rowSize, edges, positions, stickyHeight, stickyWidth, frozenColumns, scroller, sync]);
+  useLayoutEffect(() => {
+    if (!jump || segmentAt(jump.position) !== segment || revealedJump.current === jump) return;
+    revealedJump.current = jump;
+    revealCell(jump);
+  }, [jump, segment, revealCell]);
+  useLayoutEffect(() => {
+    if (!inline || refocusInline.current !== inline || !input.current) return;
+    // A jump can replace the virtual window. Focus its editor only after the scroll settles.
+    if (scroller.current.scrollLeft !== viewport.x || scroller.current.scrollTop !== viewport.y) return;
+    refocusInline.current = null;
+    input.current.focus({ preventScroll: true });
+  }, [inline, activeRendered, viewport, scroller]);
+
+  function revealDraft(draft) {
+    // Mounted cells can still sit behind frozen rows or columns. Only change
+    // the row section if the draft is outside it and isn't pinned.
+    refocusInline.current = draft;
+    const target = { ...draft.at, focus: false };
+    if (segmentAt(target.position) === segment || pinnedRows(target.position)) revealCell(target);
+    else pick(target, true, true);
+  }
 
   function choose(at, extend = false) {
     if (busy) return;
@@ -229,11 +246,7 @@ export function SheetGrid({ client, info, selection, pick, onEdit, onQuickEdit, 
     if (draft !== inline) setInline(draft);
     const pending = onQuickEdit({ ...draft.at, sheet: draft.sheet }, text).then((updated) => {
       if (updated) setInline((current) => current === draft ? null : current);
-      else if (input.current) input.current.focus({ preventScroll: true });
-      else if (scroller.current) {
-        refocusInline.current = draft;
-        pick({ ...draft.at, focus: false }, false, true);
-      }
+      else if (scroller.current) revealDraft(draft);
       return updated || false;
     }).finally(() => { inlineCommit.current = null; });
     inlineCommit.current = pending;
@@ -272,8 +285,10 @@ export function SheetGrid({ client, info, selection, pick, onEdit, onQuickEdit, 
       const cell = visibleAnchors.get(anchorKey(selection.row, selection.col)) ?? source?.cells[columnSlots.get(positions[selection.col])];
       if (cell?.locked || cell?.formula) return;
       const text = event.key.length === 1 ? event.key : '';
-      setInline({ id: selectedId, sheet: info.index, dataRevision: info.dataRevision,
-        at: { row: selection.row, col: selection.col, position: selection.position }, text });
+      const draft = { id: selectedId, sheet: info.index, dataRevision: info.dataRevision,
+        at: { row: selection.row, col: selection.col, position: selection.position }, text };
+      setInline(draft);
+      revealDraft(draft);
       return;
     }
     const page = Math.max(1, Math.floor((viewport.h - stickyHeight) / rowSize) - 1);

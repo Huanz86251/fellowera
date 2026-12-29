@@ -1070,6 +1070,109 @@ test('keeps pending cell edits when moving by click or address and exporting a s
   expect(table.buffer.toString('utf8')).toBe('\uFEFFSite,Note\r\nBay,Verified\r\nEast,Reviewed\r\n');
 });
 
+async function openWideWorksheets(page) {
+  const sheets = ['Readings', 'Samples'].map(sheetName => ({
+    sheetName, width: 36, layout: { header: true },
+    rows: Array.from({ length: 60 }, (_, row) =>
+      Array.from({ length: 36 }, (_, col) => text(sheetName + ' ' + (row + 1) + '-' + (col + 1)))),
+  }));
+  const { blob } = await makeExcel({ sheets });
+  await open(page, 'Measurements.xlsx', Buffer.from(await blob.arrayBuffer()));
+  return page.getByRole('grid', { name: 'Worksheet cells' });
+}
+
+test('opens a wide worksheet at its first column after editing a distant cell on another tab', async ({ page }) => {
+  const grid = await openWideWorksheets(page);
+  const address = page.getByLabel('Go to cell address');
+  await address.fill('AJ60');
+  await address.press('Enter');
+  await expect(cell(page, 'AJ60')).toBeInViewport();
+  await expect(cell(page, 'AJ1')).toBeInViewport();
+  await expect(cell(page, 'A1')).not.toBeInViewport();
+  await page.keyboard.press('x');
+  await page.getByLabel('Edit cell AJ60').fill('Verified');
+  await button(page, 'Samples').click();
+  await expect(button(page, 'Samples')).toHaveAttribute('aria-current', 'true');
+  await expect(address).toHaveValue('A1');
+  expect(await grid.evaluate(box => [box.scrollLeft, box.scrollTop])).toEqual([0, 0]);
+  await expect(cell(page, 'A1')).toHaveText('Samples 1-1');
+  await expect(cell(page, 'A2')).toBeInViewport();
+  await button(page, 'Readings').click();
+  await expect(cell(page, 'A1')).toHaveText('Readings 1-1');
+  await address.fill('AJ60');
+  await address.press('Enter');
+  await expect(cell(page, 'AJ60')).toHaveText('Verified');
+});
+
+test('keeps the same columns and row section when editing a frozen header on a later page', async ({ page }) => {
+  const headers = Array.from({ length: 36 }, (_, i) => text('Sample ' + i));
+  const rows = [headers, ...Array(9999).fill([]), headers.map((_, i) => number(String(i)))];
+  const { blob } = await makeExcel({ sheets: [{ sheetName: 'Readings', rows, width: 36, layout: { header: true } }] });
+  await open(page, 'Tall and wide.xlsx', Buffer.from(await blob.arrayBuffer()));
+  const address = page.getByLabel('Go to cell address');
+  await address.fill('AJ1');
+  await address.press('Enter');
+  await expect(cell(page, 'AJ1')).toBeInViewport();
+  await button(page, 'Next 10,000 rows').click();
+  await expect(cell(page, 'AJ10001')).toBeInViewport();
+  await cell(page, 'AJ1').click();
+  await page.keyboard.press('x');
+  const editor = page.getByLabel('Edit cell AJ1');
+  await expect(editor).toBeFocused();
+  await expect(cell(page, 'AJ10001')).toBeInViewport();
+  await editor.press('Escape');
+  await expect(cell(page, 'AJ1')).toHaveText('Sample 35');
+});
+
+test('reveals the selected cell when typing behind the row labels in a wide worksheet', async ({ page }) => {
+  const grid = await openWideWorksheets(page);
+  await cell(page, 'A2').click();
+  await grid.evaluate(box => { box.scrollLeft = box.querySelector('[data-cell="A2"]').offsetWidth; });
+  await expect(cell(page, 'A2')).toBeAttached();
+  await expect(grid).toBeFocused();
+  await page.keyboard.press('x');
+  const editor = page.getByLabel('Edit cell A2');
+  await expect(editor).toHaveValue('x');
+  await expect.poll(() => grid.evaluate(box => box.scrollLeft)).toBe(0);
+  await expect(editor).toBeFocused();
+  await editor.press('Escape');
+  await expect(cell(page, 'A2')).toHaveText('Readings 2-1');
+});
+
+test('reveals an invalid draft still mounted behind the frozen rows when switching worksheets', async ({ page }) => {
+  const grid = await openWideWorksheets(page);
+  await cell(page, 'A2').click();
+  await page.keyboard.press('x');
+  const editor = page.getByLabel('Edit cell A2');
+  const invalid = 'x'.repeat(32_768);
+  await editor.fill(invalid);
+  const visible = () => editor.evaluate(input => {
+    const box = input.getBoundingClientRect();
+    return input.ownerDocument.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === input;
+  });
+  await expect.poll(visible).toBe(true);
+  await grid.evaluate(box => { box.scrollTop = box.querySelector('[data-cell="A2"]').offsetHeight; });
+  await expect.poll(visible).toBe(false);
+  await button(page, 'Samples').click();
+  await expect(page.getByRole('alert')).toContainText('A cell can hold up to 32,767 characters.');
+  await expect(button(page, 'Readings')).toHaveAttribute('aria-current', 'true');
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveValue(invalid);
+  await expect.poll(visible).toBe(true);
+  // A larger scroll unmounts the virtual column entirely.
+  await grid.evaluate(box => { box.scrollLeft = box.scrollWidth; });
+  await expect(editor).toHaveCount(0);
+  await button(page, 'Samples').click();
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveValue(invalid);
+  await expect.poll(visible).toBe(true);
+  await editor.fill('Corrected');
+  await button(page, 'Samples').click();
+  await expect(cell(page, 'A1')).toHaveText('Samples 1-1');
+  await button(page, 'Readings').click();
+  await expect(cell(page, 'A2')).toHaveText('Corrected');
+});
+
 test('blocks selection and export until an invalid inline Excel draft is corrected', async ({ page }) => {
   const { blob } = await makeExcel({ width: 1, rows: [[text('Note')], [text('Before')], [text('Other')]] });
   await open(page, 'Survey.xlsx', Buffer.from(await blob.arrayBuffer()));
