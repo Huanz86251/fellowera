@@ -127,6 +127,17 @@ test('switches JSON Schema drafts without changing the selected data', async ({ 
   }
 });
 
+test('preserves a required field when the dependency map is also referenced as a schema', async ({ page }) => {
+  await openJson(page, './json-validator-en.html', 'columns.json', '{"prefixItems":1}');
+  const dialog = panel(page);
+  const rule = { $schema: 'http://json-schema.org/draft-07/schema#', allOf: [{ $ref: '#/dependencies' }] };
+  for (const key of ['id', 'prefixItems', 'id']) {
+    await schemaInput(dialog).fill(JSON.stringify({ ...rule, dependencies: { prefixItems: [key] } }));
+    await button(dialog, 'Validate selection').click();
+    await expect(result(dialog)).toContainText(key === 'id' ? 'Schema issues (1)' : 'The content matches this schema.');
+  }
+});
+
 test('shows only actionable issues, keeps raw pointers, and locates an exact field', async ({ page }) => {
   const source = '{"bigId":12345678901234567891,"max":1e400,"nested":{"a/b~":"x"},"role":"unknown","extra":1}';
   await openJson(page, './json-validator-en.html', 'dispatch exceptions.json', source);

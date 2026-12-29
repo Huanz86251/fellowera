@@ -6,14 +6,14 @@ import { argv } from 'node:process';
 import { validateSchema } from '../../src/data/schema.js';
 
 // The suite stores multiple releases together. Apply its ordered range rules.
-function matchesDraft({ compatibility }) {
+function matchesDraft({ compatibility }, draft) {
   if (compatibility === undefined) return true;
   let matches = false;
   for (const term of compatibility.split(',')) {
     const [, op, digits] = /^(<=|=)?(\d+)$/u.exec(term);
     const version = Number(digits);
-    matches = op === '=' ? 2020 === version : op === '<=' ? 2020 <= version : 2020 >= version;
-    if (2020 <= version) break;
+    matches = op === '=' ? draft === version : op === '<=' ? draft <= version : draft >= version;
+    if (draft <= version) break;
   }
   return matches;
 }
@@ -37,8 +37,52 @@ function expectedIssue(schema) {
   return dynamic ? 'schema-dynamic-ref' : undefined;
 }
 
+const releases = [
+  [4, 'http://json-schema.org/draft-04/schema#'],
+  [7, 'http://json-schema.org/draft-07/schema#'],
+  [2019, 'https://json-schema.org/draft/2019-09/schema'],
+  [2020, 'https://json-schema.org/draft/2020-12/schema'],
+];
+
+function compare(suites, draft, uri) {
+  const counts = { verdicts: 0, annotated: 0, 'schema-reference': 0, 'schema-dynamic-ref': 0 };
+  for (const [file, suite] of suites) {
+    for (const group of suite.tests) {
+      if (!matchesDraft(group, draft) || group.externalSchemas) continue;
+      // Legacy suites omit the declaration. Boolean schemas carry no keywords.
+      const rule = typeof group.schema === 'boolean' ? group.schema : { $schema: uri, ...group.schema };
+      const schema = JSON.stringify(rule);
+      const issue = expectedIssue(group.schema);
+      // The original verdict must survive an extra example with reference-shaped data.
+      const sample = { $ref: 'invoice/127', $recursiveRef: 'item/5', $dynamicRef: '#record' };
+      const annotated = !issue && typeof group.schema === 'object' && JSON.stringify({
+        ...rule, examples: [...(group.schema.examples ?? []), sample],
+      });
+      for (const example of group.tests) {
+        if (!matchesDraft(example, draft)) continue;
+        const name = [draft, file, group.description, example.description].join(' / ');
+        const data = JSON.stringify(example.data);
+        const run = () => validateSchema(data, schema);
+        if (issue) {
+          assert.throws(run, { issue }, name);
+          counts[issue]++;
+        } else {
+          assert.equal(run().valid, example.valid, name);
+          counts.verdicts++;
+          if (annotated) {
+            assert.equal(validateSchema(data, annotated).valid, example.valid, name + ' with an annotation');
+            counts.annotated++;
+          }
+        }
+      }
+    }
+  }
+  console.log('Draft', draft, 'structural examples', counts);
+  return counts;
+}
+
 const directory = argv[2];
-const counts = { verdicts: 0, annotated: 0, 'schema-reference': 0, 'schema-dynamic-ref': 0 };
+const suites = new Map();
 for (const file of (await readdir(directory)).sort()) {
   // Format assertions vary with the selected vocabulary. This run tests structural validation.
   if (!file.endsWith('.json') || file.startsWith('format-')) continue;
@@ -46,33 +90,14 @@ for (const file of (await readdir(directory)).sort()) {
   // Preserve each original number literal, including values beyond JS integer precision.
   const suite = JSON.parse(text, (_key, value, context) =>
     typeof value === 'number' ? JSON.rawJSON(context.source) : value);
-  for (const group of suite.tests) {
-    if (!matchesDraft(group) || group.externalSchemas) continue;
-    const schema = JSON.stringify(group.schema);
-    const issue = expectedIssue(group.schema);
-    // The original verdict must survive an extra example with reference-shaped data.
-    const sample = { $ref: 'invoice/127', $recursiveRef: 'item/5', $dynamicRef: '#record' };
-    const annotated = !issue && typeof group.schema === 'object' && JSON.stringify({
-      ...group.schema, examples: [...(group.schema.examples ?? []), sample],
-    });
-    for (const example of group.tests) {
-      if (!matchesDraft(example)) continue;
-      const name = [file, group.description, example.description].join(' / ');
-      const data = JSON.stringify(example.data);
-      const run = () => validateSchema(data, schema);
-      if (issue) {
-        assert.throws(run, { issue }, name);
-        counts[issue]++;
-      } else {
-        assert.equal(run().valid, example.valid, name);
-        counts.verdicts++;
-        if (annotated) {
-          assert.equal(validateSchema(data, annotated).valid, example.valid, name + ' with an annotation');
-          counts.annotated++;
-        }
-      }
-    }
-  }
+  suites.set(file, suite);
 }
-console.log('Draft 2020-12 structural examples', counts);
-assert.deepEqual(counts, { verdicts: 1124, annotated: 1106, 'schema-reference': 77, 'schema-dynamic-ref': 8 });
+// Lock counts to the pinned upstream revision so a range or filter regression
+// cannot silently drop one of the releases.
+const expected = {
+  4: { verdicts: 601, annotated: 601, 'schema-reference': 42, 'schema-dynamic-ref': 0 },
+  7: { verdicts: 835, annotated: 817, 'schema-reference': 42, 'schema-dynamic-ref': 0 },
+  2019: { verdicts: 1134, annotated: 1116, 'schema-reference': 58, 'schema-dynamic-ref': 0 },
+  2020: { verdicts: 1124, annotated: 1106, 'schema-reference': 77, 'schema-dynamic-ref': 8 },
+};
+for (const [draft, uri] of releases) assert.deepEqual(compare(suites, draft, uri), expected[draft]);

@@ -419,7 +419,7 @@ jobs:
           path: .schema-suite
           sparse-checkout: validation/tests
           persist-credentials: false
-      - name: Compare structural validation with Draft 2020-12 examples
+      - name: Compare structural validation with four JSON Schema drafts
         if: ${{ !cancelled() && steps.schemas.outcome == 'success' }}
         run: node .github/data-checks/draft.mjs .schema-suite/validation/tests
       - name: Get the pinned JSON parsing fixtures

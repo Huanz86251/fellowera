@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import unicodedata
+from urllib.parse import quote
 from xml.etree import ElementTree
 
 
@@ -67,6 +68,13 @@ def check_gfm_table():
 | link | [`c\path\|d`](https://example.org/) |
 | slashes | `a\\\|b` |
 | literal | `a\*b` |
+| inline | [go](https://example.org/a\\|b) |
+| angle | [go](<https://example.org/a\\\|b>) |
+| automatic | <https://example.org/a\\|b> |
+| reference | [go][r\\|s] |
+| shortcut | [r\\|s] |
+
+[r\|s]: https://example.org/page
 
 Outside `a\|b`."""
 
@@ -79,14 +87,17 @@ Outside `a\|b`."""
         root = ElementTree.fromstring("<root>" + html + "</root>")
         rows = [["".join(cell.itertext()) for cell in row] for row in root.iter("tr")]
         code = ["".join(span.itertext()) for span in root.iter("code")]
-        return rows, code
+        # Pandoc can return literal pipes and backslashes for GFM and percent escapes for LaTeX.
+        targets = [quote(link.attrib["href"], safe=":/%") for link in root.iter("a")]
+        return rows, code, targets
 
     expected = read(source, "gfm")
-    assert len(expected[0]) == 7 and expected[0][1] == ["ok", "a|b"] and expected[1][-1] == r"a\|b"
+    assert len(expected[0]) == 12 and expected[0][1] == ["ok", "a|b"]
+    assert expected[1][-1] == r"a\|b" and len(expected[2]) == 6
     [latex] = paste_sources([source])
     actual = read(latex["source"], "latex")
     assert actual == expected, (expected, actual)
-    print("Pandoc verified escaped pipes in table cells and literal backslashes outside the table.")
+    print("Pandoc verified escaped table pipes, link destinations and literal backslashes outside the table.")
 
 
 def main():

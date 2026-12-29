@@ -18500,7 +18500,8 @@ test('pastes a Markdown manuscript excerpt with equations and a formatted pipe t
     '| :--- | :---: | ---: |',
     '| 0007 | | **13&percnt;** |',
     '| 0008 | north \\| south | 7% |',
-    '| 0009 | `a\\|b` | 4% |', '',
+    '| 0009 | `a\\|b` | 4% |',
+    '| 0010 | [Station](https://clipboard.invalid/a\\\\|b) | 3% |', '',
     '$$', '\\dfrac{1}{2}=0.5', '$$', '',
     '[scan]: ' + url,
   ].join('\n');
@@ -18521,6 +18522,7 @@ test('pastes a Markdown manuscript excerpt with equations and a formatted pipe t
     return action?.lookup(PDFName.of('URI'))?.decodeText() ?? [];
   }) ?? []);
   expect(destinations).toContain(url);
+  expect(destinations).toContain('https://clipboard.invalid/a%7Cb');
   await apply.click();
   const exported = await exportZip(page, 'source');
   const result = await openProjectArchive(new File([exported], 'survey-markdown-source.zip'));

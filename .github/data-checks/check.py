@@ -148,6 +148,14 @@ def check_gfm_pipes(bridge):
         latex = call(bridge, kind="markdown", source=source)["source"]
         assert expected + " & Name" in latex and "Item & " + expected in latex, (cell, expected, latex)
     print("cmarkgfm verified escaped pipes in 18 table headers and body rows.")
+    headers = ("Sample", "| Sample |", "| Sample", "Sample |")
+    rules = ("| --- |", "--- |", "| ---", ":---:", "---", "|---|---|")
+    for header, rule in product(headers, rules):
+        source = f"{header}\n{rule}\nValue"
+        html = github_flavored_markdown_to_html(source)
+        latex = call(bridge, kind="markdown", source=source)["source"]
+        assert (r"\begin{tabular}" in latex) == html.startswith("<table>"), (source, html, latex)
+    print("cmarkgfm compared 24 single-column delimiters and heading controls.")
 
 
 def check_schema_drafts(bridge):
@@ -170,6 +178,8 @@ def check_schema_drafts(bridge):
          {"definitions": {"list": {"prefixItems": [{"type": "string"}]}}, "$ref": "#/definitions/list"}, [1]),
         ("sibling", {"$ref": "#/definitions/id", "definitions": {"id": {"type": "integer"}}, "minimum": 3}, 1),
         ("field", {"properties": {"prefixItems": {"type": "string"}}}, {"prefixItems": 1}),
+        ("dependency pointer", {"dependencies": {"prefixItems": ["id"]},
+                                "definitions": {"unused": {"$ref": "#/dependencies"}}}, {"prefixItems": 1}),
         ("data", {"enum": [{"dependentRequired": 1}]}, {"dependentRequired": 2}),
         ("pointer", {"labels": {"prefixItems": {"type": "number"}}, "$ref": "#/labels/prefixItems"}, "text"),
     ]

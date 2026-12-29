@@ -234,6 +234,50 @@ test('keeps schema assertions local to their declared draft, including in child 
   assert.equal(check('1', { $schema: draft7, const: 2 }), false);
 });
 
+test('preserves literal dependency names when a reference also uses the map as a schema', () => {
+  const recent = ['dependentRequired', 'dependentSchemas', 'minContains', 'maxContains', 'unevaluatedProperties',
+    'unevaluatedItems', 'prefixItems', '$recursiveRef', '$recursiveAnchor'];
+  const older = [...recent, 'const', 'if', 'then', 'else', 'contains', 'propertyNames'];
+  const use = { $ref: '#/dependencies' };
+  for (const [version, fields] of [['04', older], ['07', recent]]) {
+    const $schema = 'http://json-schema.org/draft-' + version + '/schema#';
+    for (const field of fields) for (const ref of [{ allOf: [use] }, { definitions: { unused: use } }]) {
+      const schema = JSON.stringify({ $schema, ...ref, dependencies: { [field]: ['id'] } });
+      assert.equal(validateSchema(JSON.stringify({ [field]: 1 }), schema).valid, false, field);
+      assert.equal(validateSchema(JSON.stringify({ [field]: 1, id: 3 }), schema).valid, true, field);
+    }
+  }
+});
+
+test('uses the resource draft for reference siblings and exclusive bounds under a different parent', () => {
+  const four = 'http://json-schema.org/draft-04/schema#';
+  const seven = 'http://json-schema.org/draft-07/schema#';
+  const modern = 'https://json-schema.org/draft/2020-12/schema';
+  const check = (value, parent, inner, rule) => {
+    const id = inner === four ? 'id' : '$id';
+    const child = { [id]: 'urn:example:child', $schema: inner, ...rule };
+    return validateSchema(value, JSON.stringify({ $schema: parent, allOf: [child] })).valid;
+  };
+  const ref = { definitions: { id: { type: 'integer' } }, allOf: [{ $ref: '#/definitions/id', minimum: 2 }] };
+  for (const older of [four, seven]) {
+    assert.equal(check('1', modern, older, ref), true);
+    assert.equal(check('1', older, modern, ref), false);
+    assert.equal(check('"1"', modern, older, ref), false);
+    assert.equal(check('9007199254740993', modern, older, ref), true);
+    assert.throws(() => check('9007199254740993', older, modern, ref), { issue: 'schema-number' });
+  }
+  for (const [key, value, inside] of [['Minimum', 4, 5], ['Maximum', 6, 5]]) {
+    const bound = key.toLowerCase();
+    const exclusive = 'exclusive' + key;
+    const legacy = { [bound]: value, [exclusive]: true };
+    assert.equal(check(String(value), modern, four, legacy), false);
+    assert.equal(check(String(inside), modern, four, legacy), true);
+    assert.equal(check(String(value), four, modern, { [exclusive]: value }), false);
+    assert.equal(check(String(value), modern, four, { ...legacy, [exclusive]: false }), true);
+    assert.throws(() => check('9007199254740993', modern, four, legacy), { issue: 'schema-number' });
+  }
+});
+
 test('skips exact numeric comparisons for inactive schema assertions only', () => {
   const draft4 = 'http://json-schema.org/draft-04/schema#';
   const draft7 = 'http://json-schema.org/draft-07/schema#';

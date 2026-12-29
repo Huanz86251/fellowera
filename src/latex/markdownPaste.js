@@ -74,7 +74,11 @@ function readLinks(root, state) {
 }
 
 function urlText(node, state) {
-  return unescape(raw(node, state).replace(/^<|>$/g, ''));
+  const source = raw(node, state).replace(/^<|>$/g, '');
+  const value = tablePipeText(node, source);
+  const target = unescape(value);
+  // Preserve literal backslashes in the destination before URL parses them as path separators.
+  return value === source ? target : target.replaceAll('\\', '%5C').replaceAll('|', '%7C');
 }
 
 function destination(node, state, [open, close, paren]) {
@@ -83,15 +87,47 @@ function destination(node, state, [open, close, paren]) {
   if (paren) return '';
   const label = node.getChild('LinkLabel');
   const reference = label && raw(label, state).slice(1, -1);
-  return state.references.get(referenceKey(reference || state.markdown.slice(open.to, close.from)));
+  const key = tablePipeText(node, reference || state.markdown.slice(open.to, close.from));
+  return state.references.get(referenceKey(key));
+}
+
+// Lezer needs a pipe in the header and after the alignment marker. GFM
+// also allows a single column without those pipes. Expand only paragraphs
+// missed by the parser, leaving code blocks and setext headings untouched.
+function singleColumnTables(root, markdown) {
+  const parts = [];
+  let start = 0;
+  const cursor = root.cursor();
+  do {
+    if (cursor.name !== 'Paragraph') continue;
+    const firstBreak = markdown.indexOf('\n', cursor.from);
+    if (firstBreak < 0 || firstBreak >= cursor.to) continue;
+    const nextBreak = markdown.indexOf('\n', firstBreak + 1);
+    const end = nextBreak < 0 ? cursor.to : Math.min(nextBreak, cursor.to);
+    const rule = markdown.slice(firstBreak + 1, end).trim();
+    const alignment = /^\|?[ \t]*(:?-+:?)[ \t]*\|?$/.exec(rule)?.[1];
+    if (!alignment || !/[|:]/.test(rule)) continue;
+    const header = markdown.slice(cursor.from, firstBreak).trim().replace(/^\||(?<!\\)\|$/g, '').trim();
+    if (!header || /(?<!\\)\|/.test(header)) continue;
+    parts.push(markdown.slice(start, cursor.from), '| ', header, ' |\n| ', alignment, ' |');
+    start = end;
+  } while (cursor.next());
+  return start ? parts.join('') + markdown.slice(start) : markdown;
 }
 
 function parseMarkdown(state) {
   // GFM protects the pipe after any backslash run. Lezer treats even runs
   // as a column break. Mask just the delimiter for parsing, preserving offsets
   // so code, math and links still read their original text from state.markdown.
-  const input = state.markdown.replaceAll('\\\\|', '\\\\;');
+  const mask = (text) => text.replaceAll('\\\\|', '\\\\;');
+  let input = mask(state.markdown);
   let root = markdownParser.parse(input).topNode;
+  const expanded = singleColumnTables(root, state.markdown);
+  if (expanded !== state.markdown) {
+    state.markdown = expanded;
+    input = mask(expanded);
+    root = markdownParser.parse(input).topNode;
+  }
   if (!state.markdown.includes('[')) return root;
   readLinks(root, state);
   // Lezer treats every bracket pair as a reference, even without a definition.
@@ -150,10 +186,12 @@ function inlines(node, state, depth, inHeading = false, from = node.from, to = n
 
 function link(node, state, depth, inHeading) {
   if (node.name === 'Autolink') {
-    const value = raw(node.getChild('URL'), state);
+    const source = raw(node.getChild('URL'), state);
+    const value = tablePipeText(node, source);
     const target = !value.includes(':') && value.includes('@') ? 'mailto:' + value :
       value.startsWith('www.') ? 'https://' + value : value;
-    return clipboardLink(target.replaceAll('\\', '%5C'), clipboardText(value, state), state, inHeading);
+    const url = value === source ? target : target.replaceAll('|', '%7C');
+    return clipboardLink(url.replaceAll('\\', '%5C'), clipboardText(value, state), state, inHeading);
   }
   const marks = node.getChildren('LinkMark');
   const [open, close] = marks;
@@ -173,6 +211,11 @@ function inTableCell(node) {
     if (parent.name === 'TableCell') return true;
   }
   return false;
+}
+
+// GFM consumes one pipe escape in each table cell before parsing inline markup.
+function tablePipeText(node, content) {
+  return content.includes('\\|') && inTableCell(node) ? content.replaceAll('\\|', '|') : content;
 }
 
 function inline(node, state, depth, inHeading) {
@@ -198,8 +241,7 @@ function inline(node, state, depth, inHeading) {
     case 'InlineCode': {
       const [start, finish] = node.getChildren('CodeMark');
       const content = state.markdown.slice(start.to, finish.from).replace(/\n/g, ' ');
-      // GFM consumes the table delimiter escape even inside a code span.
-      const code = content.includes('\\|') && inTableCell(node) ? content.replaceAll('\\|', '|') : content;
+      const code = tablePipeText(node, content);
       const text = code.startsWith(' ') && code.endsWith(' ') && code.trim() ? code.slice(1, -1) : code;
       clipboardWords(text, state);
       state.formatted = true;

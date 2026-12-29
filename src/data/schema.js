@@ -1,4 +1,4 @@
-import { schemaArrayKeyword, schemaKeyword, schemaMapKeyword, Validator } from '@cfworker/json-schema';
+import { dereference, schemaArrayKeyword, schemaKeyword, schemaMapKeyword, validate } from '@cfworker/json-schema';
 import { limits, parseJson, walk } from './json.js';
 import { StructuredIssue } from './diagnostics.js';
 import { inferSchemaSamples } from './schema-inference.js';
@@ -66,15 +66,37 @@ const inactiveKeywords = {
   '2020-12': ['additionalItems', 'dependencies', '$recursiveRef', '$recursiveAnchor'],
 };
 
-function prepareSchemaRules({ schema, lookup }, draft, dialects) {
+// The underlying reader accepts one draft for the whole document. In a mixed
+// document express the two legacy rules in terms of modern validation. Pointers
+// have already been indexed, so a sibling can still be referenced separately.
+function adaptLegacyRules(node, dialect, origins) {
+  if (dialect !== '4' && dialect !== '7') return;
+  if (typeof node.$ref === 'string') {
+    for (const key of Object.keys(node)) if (key !== '$ref') delete node[key];
+    return;
+  }
+  if (dialect !== '4') return;
+  for (const [bound, exclusive] of [['minimum', 'exclusiveMinimum'], ['maximum', 'exclusiveMaximum']]) {
+    if (node[exclusive] === true && typeof node[bound] === 'number') {
+      node[exclusive] = node[bound];
+      delete node[bound];
+      const exact = origins.get(node);
+      origins.set(node, { ...exact, [exclusive]: exact[bound] });
+    } else delete node[exclusive];
+  }
+}
+
+function prepareSchemaRules({ schema, lookup }, draft, dialects, origins) {
+  let mixed = false;
   let dynamic = false;
   const pending = [schema];
-  const visited = new WeakSet();
+  const visited = new Set();
   while (pending.length) {
     const node = pending.pop();
     if (!node || typeof node !== 'object' || Array.isArray(node) || visited.has(node)) continue;
     visited.add(node);
     const dialect = dialects?.get(node) ?? draft;
+    if (dialect !== draft) mixed = true;
     if (dialect === '2020-12' && Object.hasOwn(node, '$dynamicRef')) dynamic = true;
     // Only a schema can introduce a reference. A const, enum or example
     // may contain the same keys as ordinary data.
@@ -87,10 +109,13 @@ function prepareSchemaRules({ schema, lookup }, draft, dialects) {
       const target = compiledUri(node, key === '$ref' ? '__absolute_ref__' : '__absolute_recursive_ref__');
       if (target && Object.hasOwn(lookup, target)) pending.push(lookup[target]);
     }
-    // Only edit the validator's private copy. Field names, examples and literal
-    // values may contain these same keys. Explicit pointer targets stay in lookup.
-    for (const key of inactiveKeywords[dialect]) delete node[key];
+    // A pointer can use the dependencies map itself as a schema. Keep a
+    // separate map for literal names before filtering any targeted schemas.
+    if ((dialect === '4' || dialect === '7') && node.dependencies && typeof node.dependencies === 'object') {
+      node.dependencies = { ...node.dependencies };
+    }
     for (const [keyword, value] of Object.entries(node)) {
+      if (inactiveKeywords[dialect].includes(keyword)) continue;
       if (!value || typeof value !== 'object') continue;
       if (Array.isArray(value)) {
         if (Object.hasOwn(schemaArrayKeyword, keyword)) for (const child of value) pending.push(child);
@@ -102,6 +127,12 @@ function prepareSchemaRules({ schema, lookup }, draft, dialects) {
   if (dynamic) {
     throw new StructuredIssue('schema-dynamic-ref', 'Draft 2020-12 $dynamicRef requires a validator with dynamic reference support.');
   }
+  for (const node of visited) {
+    const dialect = dialects?.get(node) ?? draft;
+    for (const key of inactiveKeywords[dialect]) delete node[key];
+    if (mixed) adaptLegacyRules(node, dialect, origins);
+  }
+  return mixed ? '2020-12' : draft;
 }
 
 function parseForSchema(text, syntaxIssue) {
@@ -129,11 +160,11 @@ export function compileSchema(schemaText) {
     }
   }
   try {
-    const draft = schemaDraft(schema);
-    const validator = new Validator(schema, draft, false);
-    const dialects = indexResources ? indexLocalAnchors(validator, draft) : undefined;
-    prepareSchemaRules(validator, draft, dialects);
-    return { draft, validator, schema, lookup: validator.lookup, origins, schemaApproximate: projected.approximate, approximateRules: projected.changed };
+    const declared = schemaDraft(schema);
+    const indexed = { schema, lookup: dereference(schema) };
+    const dialects = indexResources ? indexLocalAnchors(indexed, declared) : undefined;
+    const draft = prepareSchemaRules(indexed, declared, dialects, origins);
+    return { draft, ...indexed, origins, schemaApproximate: projected.approximate, approximateRules: projected.changed };
   } catch (error) {
     if (error instanceof StructuredIssue) throw error;
     throw new StructuredIssue('schema-rule', error.message);
@@ -146,7 +177,7 @@ function checkValue(value, compiled) {
     if (projected.changed || compiled.approximateRules) {
       checkSchemaNumbers(value, compiled.schema, { ...compiled, native: projected.value, approximate: projected.approximate });
     }
-    const { valid, errors } = compiled.validator.validate(projected.value);
+    const { valid, errors } = validate(projected.value, compiled.schema, compiled.draft, compiled.lookup, false);
     return { valid, errors: schemaIssues(errors, value, compiled) };
   } catch (error) {
     if (error instanceof StructuredIssue) throw error;

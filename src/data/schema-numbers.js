@@ -93,13 +93,13 @@ export function checkSchemaNumbers(input, schema, { native, lookup, draft, origi
     const exact = origins.get(node);
     const kind = kindOf(value);
     if (kind === 'number') for (const rule of numericRules) {
-      if (isLosslessNumber(exact?.[rule]) && (approximate.has(value) || schemaApproximate.has(exact[rule]))) reject(path, rule);
+      if (Object.hasOwn(node, rule) && isLosslessNumber(exact?.[rule]) && (approximate.has(value) || schemaApproximate.has(exact[rule]))) reject(path, rule);
     }
     for (const rule of sizeRules[kind] ?? []) {
       if (Object.hasOwn(node, rule) && schemaApproximate.has(exact?.[rule])) reject(path, rule);
     }
     const constant = Object.hasOwn(node, 'const') ? exact?.const : undefined;
-    const enumeration = exact?.enum;
+    const enumeration = Object.hasOwn(node, 'enum') ? exact?.enum : undefined;
     if (constant !== undefined) {
       const risk = equalityRisk(value, constant, approximate, schemaApproximate, path);
       if (risk) reject(risk, 'const');

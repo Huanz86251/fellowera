@@ -7161,6 +7161,28 @@ test('converts a Markdown excerpt to native text, formulas, and a rectangular ta
   assert.ok(value.source.includes('\\[\n\\begin{aligned}\ny &= \\dfrac{1}{2} \\\\'));
 });
 
+test('keeps escaped pipes in Markdown table link targets and reference labels', () => {
+  const pair = '\\'.repeat(2);
+  const key = 'a' + pair + '|b';
+  const markdown = [
+    '| Sample | Target |',
+    '| --- | --- |',
+    '| inline | [go](https://example.org/' + key + ') |',
+    '| auto | <https://example.org/' + key + '> |',
+    '| ref | [go][' + key + '] |',
+    '| blocked | [bad](javascript:' + key + ') |',
+    '', '[a\\|b]: https://example.org/page',
+    '', 'Outside `' + key + '`.',
+  ].join('\n');
+  const value = formattedClipboard({ markdown });
+  assert.ok(value.source.includes('inline & \\href{https://example.org/a\\%7Cb}{go}'));
+  assert.ok(value.source.includes('auto & \\href{https://example.org/a\\%5C\\%7Cb}{https://example.org/a\\textbackslash{}\\textbar{}b}'));
+  assert.ok(value.source.includes('ref & \\href{https://example.org/page}{go}'));
+  assert.ok(value.source.includes('blocked & bad'));
+  assert.ok(value.source.includes('Outside \\texttt{a\\textbackslash{}\\textbackslash{}\\textbar{}b}.'));
+  assert.deepEqual(value.omitted, ['links']);
+});
+
 test('keeps a pipe in one Markdown column after an even run of backslashes', () => {
   const pair = '\\'.repeat(2);
   const text = 'a' + pair + '|b';
@@ -7173,6 +7195,24 @@ test('keeps a pipe in one Markdown column after an even run of backslashes', () 
   assert.ok(value.source.includes('plain & a\\textbar{}b'));
   assert.ok(value.source.includes('Outside \\texttt{a\\textbackslash{}\\textbackslash{}\\textbar{}b}'));
   assert.ok(value.source.includes('\\href{https://example.org/}{see}'));
+});
+
+test('recognizes single-column Markdown tables without changing headings or code', () => {
+  for (const header of ['Sample', '| Sample |', 'Sample |', '| Sample']) {
+    for (const rule of ['| --- |', '--- |', '| ---', ':---:']) {
+      const { source } = formattedClipboard({ markdown: [header, rule, 'Value'].join('\n') });
+      assert.ok(source.includes('\\begin{tabular}'), header + ' / ' + rule);
+      assert.ok(source.includes('Sample') && source.includes('Value'));
+    }
+  }
+  const code = formattedClipboard({ markdown: '`a\\|b`\n| --- |\n**Value**' });
+  assert.ok(code.source.includes('\\texttt{a\\textbar{}b}'));
+  assert.ok(code.source.includes('\\textbf{Value}'));
+  for (const markdown of ['Sample\n---\nValue', '```\nSample\n| --- |\nValue\n```',
+    'Sample\n|---|---|\nValue', 'Sample | Notes\n| --- |\nValue']) {
+    const { source } = formattedClipboard({ markdown });
+    assert.ok(!source.includes('\\begin{tabular}'), markdown);
+  }
 });
 
 test('removes only GFM table pipe escapes from inline code during Markdown paste', () => {
