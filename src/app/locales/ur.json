@@ -1391,7 +1391,7 @@
     "Associated files": "متعلقہ فائلیں",
     "Edit attachments": "منسلکات میں ترمیم کریں",
     "Checking attachments and associated files…": "منسلکات اور متعلقہ فائلیں چیک ہو رہی ہیں…",
-    "Some attachment locations could not be read. Available files are listed below.": "منسلکات کے کچھ مقامات نہیں پڑھے جا سکے۔ دستیاب فائلیں نیچے درج ہیں۔",
+    "Some attachment locations could not be read. The list may be incomplete.": "منسلکات کے کچھ مقامات نہیں پڑھے جا سکے۔ فہرست نامکمل ہو سکتی ہے۔",
     "No matching attachments": "کوئی مماثل منسلکہ نہیں",
     "Try a different search or location.": "کوئی دوسری تلاش یا مقام آزمائیں۔",
     "Working with attachments…": "منسلکات پر عمل ہو رہا ہے…",

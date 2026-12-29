@@ -1406,7 +1406,7 @@
     "Associated files": "Berkas terkait",
     "Edit attachments": "Edit lampiran",
     "Checking attachments and associated files…": "Memeriksa lampiran dan berkas terkait…",
-    "Some attachment locations could not be read. Available files are listed below.": "Lampiran di beberapa lokasi tidak dapat dibaca. Berkas yang tersedia tercantum di bawah.",
+    "Some attachment locations could not be read. The list may be incomplete.": "Lampiran di beberapa lokasi tidak dapat dibaca. Daftar ini mungkin tidak lengkap.",
     "No matching attachments": "Tidak ada lampiran yang cocok",
     "Try a different search or location.": "Coba pencarian atau lokasi lain.",
     "Working with attachments…": "Memproses lampiran…",

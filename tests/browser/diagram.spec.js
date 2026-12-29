@@ -11209,7 +11209,7 @@ test('removes a subdivided anchor exactly with one undo and an editable compound
   await expect(curve).toHaveAttribute('d', restored);
 });
 
-test('previews a fitted anchor removal and applies or cancels from the first touch at 320 pixels', async ({ browser, baseURL }, evidence) => {
+test('previews a fitted anchor removal and applies or cancels from the first touch at 320 pixels', { tag: '@mobile-regression' }, async ({ browser, baseURL }, evidence) => {
   const context = await browser.newContext({ baseURL, viewport: { width: 320, height: 760 }, isMobile: true, hasTouch: true });
   try {
     const page = await context.newPage();
@@ -11229,6 +11229,7 @@ test('previews a fitted anchor removal and applies or cancels from the first tou
     const tools = page.getByRole('group', { name: '路径编辑', exact: true });
     const point = tools.getByRole('combobox', { name: '路径点', exact: true });
     const remove = button(tools, '移除锚点');
+    await expect(point).toBeInViewport({ ratio: 1 });
     await point.selectOption({ label: '锚点 2' });
     const physicalTap = async (control) => {
       const { x, y, hit } = await control.evaluate((element) => {
@@ -11259,6 +11260,7 @@ test('previews a fitted anchor removal and applies or cancels from the first tou
     await expect(remove).toHaveCount(0);
     await button(page, '撤销绘图').tap();
     await expect(curve).toHaveAttribute('d', original);
+    await expect(point).toBeInViewport({ ratio: 1 });
     await point.selectOption({ label: '锚点 1' });
     await physicalTap(remove);
     await expect(review.getByRole('status')).toContainText('缩短路径');

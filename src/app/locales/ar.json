@@ -1403,7 +1403,7 @@
     "Associated files": "الملفات المرتبطة",
     "Edit attachments": "تعديل المرفقات",
     "Checking attachments and associated files…": "جارٍ التحقق من المرفقات والملفات المرتبطة…",
-    "Some attachment locations could not be read. Available files are listed below.": "تعذّرت قراءة بعض مواقع المرفقات. تظهر الملفات المتاحة أدناه.",
+    "Some attachment locations could not be read. The list may be incomplete.": "تعذّرت قراءة بعض مواقع المرفقات. قد تكون القائمة غير مكتملة.",
     "No matching attachments": "لا توجد مرفقات مطابقة",
     "Try a different search or location.": "جرّب بحثًا أو موقعًا آخر.",
     "Working with attachments…": "جارٍ معالجة المرفقات…",

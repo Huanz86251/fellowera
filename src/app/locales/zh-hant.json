@@ -1481,7 +1481,7 @@
     "Associated files": "關聯檔案",
     "Edit attachments": "編輯附件",
     "Checking attachments and associated files…": "正在檢查附件及關聯檔案…",
-    "Some attachment locations could not be read. Available files are listed below.": "部分附件位置無法讀取。下方列出可用檔案。",
+    "Some attachment locations could not be read. The list may be incomplete.": "部分附件位置無法讀取。附件清單可能不完整。",
     "No matching attachments": "沒有符合條件的附件",
     "Try a different search or location.": "請改用其他搜尋詞或位置。",
     "Working with attachments…": "正在處理附件…",

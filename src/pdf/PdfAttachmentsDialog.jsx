@@ -140,7 +140,10 @@ function AttachmentList({ doc, pages, revision, signal, filename, currentPage, l
   const selectionComplete = !associated.pending || selected.length === inventory.filter(({ key }) => checked.has(key)).length;
   const matched = useMemo(() => filterPdfAttachments(rows, query, kind), [rows, query, kind]);
   const start = Math.min(offset, Math.max(0, Math.ceil(matched.length / pageSize) - 1) * pageSize);
-  const visible = matched.slice(start, start + pageSize);
+  // Expose native rows early only when the remaining scan can append, not insert
+  // above a tap in progress (legacy document names can be pending confirmation).
+  const pendingPrefix = native.pending || (associated.pending && rows.length !== inventory.length);
+  const visible = pendingPrefix ? [] : matched.slice(start, start + pageSize);
   const hiddenSelection = selected.length - matched.filter(({ key }) => checked.has(key)).length;
   const row = active && rows.find(({ key }) => key === active);
   const editable = canEditDocument || canEditPin;
@@ -263,11 +266,6 @@ function AttachmentList({ doc, pages, revision, signal, filename, currentPage, l
           onClick={() => { setIssue(''); setStatus(''); setMode('add'); }}>{t('添加文件', 'Add files')}</Button>}
         {onEdit && <Button icon={Pencil} disabled={Boolean(job)} onClick={onEdit}>{t('编辑附件', 'Edit attachments')}</Button>}
       </div>
-      {(native.pending || associated.pending) && <Loader>{t('正在检查附件和关联文件…', 'Checking attachments and associated files…')}</Loader>}
-      {partial && <div className="attachment-notice" role="status">
-        <span>{t('部分附件位置读取失败。已读取的文件仍可使用。', 'Some attachment locations could not be read. Available files are listed below.')}</span>
-        {scanFailed && <Button onClick={() => retry(attempt + 1)} disabled={Boolean(job) || native.pending || associated.pending}>{t('重试', 'Retry')}</Button>}
-      </div>}
       {!canRead && <p className="muted">{t('此 PDF 的权限限制下载和预览附件。', 'This PDF restricts downloading and previewing attachments.')}</p>}
       {visible.length ? <div className="attachments-content">
         <div>
@@ -309,6 +307,11 @@ function AttachmentList({ doc, pages, revision, signal, filename, currentPage, l
           onClick={downloadSelected}>{t('下载 ZIP', 'Download ZIP')}</Button>}
         {removable.length > 0 && <Button icon={Trash2} disabled={Boolean(job) || !selectionComplete}
           onClick={() => { setIssue(''); setStatus(''); setMode('remove'); }}>{t('移除所选', 'Remove selected')}</Button>}
+      </div>}
+      {(native.pending || associated.pending) && <Loader>{t('正在检查附件和关联文件…', 'Checking attachments and associated files…')}</Loader>}
+      {partial && <div className="attachment-notice" role="status">
+        <span>{t('部分附件位置读取失败，附件列表可能不完整。', 'Some attachment locations could not be read. The list may be incomplete.')}</span>
+        {scanFailed && <Button onClick={() => retry(attempt + 1)} disabled={Boolean(job) || native.pending || associated.pending}>{t('重试', 'Retry')}</Button>}
       </div>}
     </>}
     {adding && <AttachmentAdd {...{ pages, currentPage, signal, render, preview, place, canEditDocument, canEditPin }}

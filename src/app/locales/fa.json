@@ -1399,7 +1399,7 @@
     "Associated files": "فایل‌های مرتبط",
     "Edit attachments": "ویرایش پیوست‌ها",
     "Checking attachments and associated files…": "در حال بررسی پیوست‌ها و فایل‌های مرتبط…",
-    "Some attachment locations could not be read. Available files are listed below.": "برخی جایگاه‌های پیوست خوانده نشدند. فایل‌های موجود در زیر آمده‌اند.",
+    "Some attachment locations could not be read. The list may be incomplete.": "برخی جایگاه‌های پیوست خوانده نشدند. ممکن است فهرست کامل نباشد.",
     "No matching attachments": "پیوست مطابقی پیدا نشد",
     "Try a different search or location.": "عبارت یا جایگاه دیگری را امتحان کنید.",
     "Working with attachments…": "در حال پردازش پیوست‌ها…",

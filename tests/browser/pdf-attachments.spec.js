@@ -121,6 +121,38 @@ test('opens localized attachment authoring and embeds files from the direct and 
   } finally { await context.close(); }
 });
 
+test('keeps a mobile tap on the intended PDF attachment while associated files arrive', { tag: '@mobile-regression' }, async ({ browser, baseURL }, evidence) => {
+  const context = await browser.newContext({ baseURL, viewport: { width: 320, height: 740 }, isMobile: true, hasTouch: true });
+  const scan = Promise.withResolvers();
+  try {
+    const page = await context.newPage();
+    const touch = await context.newCDPSession(page);
+    await page.route('**/pdf-attachments.worker*', async (route) => {
+      const response = await route.fetch();
+      await scan.promise;
+      await route.fulfill({ response });
+    }, { times: 1 });
+    await page.goto(toolHref('extract-pdf-attachments', 'en'));
+    await page.getByLabel('Choose PDF', { exact: true }).setInputFiles(payload('Station.pdf', await attachmentFixture(), 'application/pdf'));
+    const dialog = sheet(page);
+    const pin = file(dialog, '现场备注.txt');
+    await expect(pin).toBeEnabled({ timeout: 25_000 });
+    await expect(file(dialog, '核对说明.txt')).toHaveCount(0);
+    await pin.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = await pin.boundingBox();
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + width / 2, y: y + height / 2 }] });
+    scan.resolve();
+    await expect(file(dialog, '核对说明.txt')).toBeVisible();
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(pin).toHaveAttribute('aria-pressed', 'true');
+    const copy = await save(page, button(dialog, 'Download file'), evidence.outputPath('pin.txt'));
+    expect(copy).toEqual({ name: '现场备注.txt', bytes: Buffer.from(attachmentText.pin) });
+  } finally {
+    scan.resolve();
+    await context.close();
+  }
+});
+
 test('keeps signed and fill-only PDFs out of the direct attachment authoring route', async ({ page }, evidence) => {
   const route = toolHref('attach-files-to-pdf', 'en');
   await page.goto(route);

@@ -4404,6 +4404,7 @@
         "pdf.edit.core",
         "pdf.tools.core",
         "browser.pdf-attachments-discovery",
+        "discovery.accessibility",
         "release.fellowera-origins",
         "browser.workbench",
         "release.static"

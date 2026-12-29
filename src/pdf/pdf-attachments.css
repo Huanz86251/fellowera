@@ -1,4 +1,6 @@
 .pdf-attachments{width:min(940px,calc(100vw - 32px));color:var(--ink)}
+/* Opening more rows must not recenter a dialog under a finger. */
+.pdf-attachments:has(.attachment-list){margin-block-start:5dvh}
 .pdf-attachments .dialog-body{display:grid;gap:14px}
 .pdf-attachments :where(h3,p,ul,figure,.field){margin:0}
 .pdf-attachments .dialog-heading{position:sticky;top:-20px;z-index:2;background:var(--panel);padding-block:5px}

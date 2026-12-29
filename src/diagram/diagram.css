@@ -542,6 +542,19 @@
   /* Keep save notifications above both rows of touch controls. */
   .reader-shell.diagram-active .toast { bottom: calc(132px + env(safe-area-inset-bottom, 0px)); }
   .diagram-workspace { gap: 8px; --diagram-height: clamp(355px, 62dvh, 620px); }
+  /* Leave room for the header, history toolbar and status row after Undo.
+     Let wrapped path controls take their natural height before sizing the canvas. */
+  .diagram-paper:has(> .diagram-path-tools:not(.diagram-pen-actions)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(160px, 1fr) auto;
+    height: min(100dvh - 160px, 820px);
+    min-height: min-content;
+  }
+  .diagram-path-tools:not(.diagram-pen-actions) ~ .diagram-canvas-stage > .diagram-canvas-wrap {
+    height: 100%;
+    --diagram-height: 100%;
+  }
   .diagram-titlebar { grid-row: 1; gap: 7px; }
   .diagram-body { grid-row: 2; }
   .diagram-title-icon { min-width: 34px; height: 34px; }

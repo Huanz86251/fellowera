@@ -1412,7 +1412,7 @@
     "Associated files": "연결된 파일",
     "Edit attachments": "첨부 파일 편집",
     "Checking attachments and associated files…": "첨부 파일과 연결된 파일 확인 중…",
-    "Some attachment locations could not be read. Available files are listed below.": "일부 위치의 첨부 파일을 읽을 수 없습니다. 읽을 수 있는 파일은 아래에 표시됩니다.",
+    "Some attachment locations could not be read. The list may be incomplete.": "일부 위치의 첨부 파일을 읽을 수 없습니다. 일부 첨부 파일이 목록에 표시되지 않을 수 있습니다.",
     "No matching attachments": "검색 조건에 맞는 첨부 파일 없음",
     "Try a different search or location.": "다른 검색어나 위치를 선택하세요.",
     "Working with attachments…": "첨부 파일 처리 중…",

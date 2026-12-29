@@ -1409,7 +1409,7 @@
     "Associated files": "সংশ্লিষ্ট ফাইল",
     "Edit attachments": "সংযুক্তি সম্পাদনা করুন",
     "Checking attachments and associated files…": "সংযুক্তি ও সংশ্লিষ্ট ফাইল পরীক্ষা করা হচ্ছে…",
-    "Some attachment locations could not be read. Available files are listed below.": "কয়েকটি অবস্থানের সংযুক্তি পড়া যায়নি। যে ফাইলগুলো পাওয়া গেছে তা নিচে রয়েছে।",
+    "Some attachment locations could not be read. The list may be incomplete.": "কয়েকটি অবস্থানের সংযুক্তি পড়া যায়নি। তালিকাটি অসম্পূর্ণ হতে পারে।",
     "No matching attachments": "মিলে যাওয়া সংযুক্তি নেই",
     "Try a different search or location.": "অন্য শব্দ দিয়ে খুঁজুন বা অন্য অবস্থান বেছে নিন।",
     "Working with attachments…": "সংযুক্তি প্রক্রিয়া করা হচ্ছে…",

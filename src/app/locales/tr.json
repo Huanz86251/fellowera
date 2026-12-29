@@ -1421,7 +1421,7 @@
     "Associated files": "İlişkili dosyalar",
     "Edit attachments": "Ekleri düzenle",
     "Checking attachments and associated files…": "Ekler ve ilişkili dosyalar denetleniyor…",
-    "Some attachment locations could not be read. Available files are listed below.": "Bazı konumlardaki ekler okunamadı. Erişilebilen dosyalar aşağıda listeleniyor.",
+    "Some attachment locations could not be read. The list may be incomplete.": "Bazı konumlardaki ekler okunamadı. Liste eksik olabilir.",
     "No matching attachments": "Eşleşen ek yok",
     "Try a different search or location.": "Farklı bir arama veya konum deneyin.",
     "Working with attachments…": "Ekler işleniyor…",

@@ -1387,7 +1387,7 @@
     "Associated files": "Tệp liên kết",
     "Edit attachments": "Chỉnh sửa tệp đính kèm",
     "Checking attachments and associated files…": "Đang kiểm tra tệp đính kèm và tệp liên kết…",
-    "Some attachment locations could not be read. Available files are listed below.": "Không đọc được tệp đính kèm ở một số vị trí. Các tệp đọc được nằm trong danh sách bên dưới.",
+    "Some attachment locations could not be read. The list may be incomplete.": "Không đọc được tệp đính kèm ở một số vị trí. Danh sách có thể chưa đầy đủ.",
     "No matching attachments": "Không có tệp đính kèm phù hợp",
     "Try a different search or location.": "Thử từ khóa hoặc vị trí khác.",
     "Working with attachments…": "Đang xử lý tệp đính kèm…",

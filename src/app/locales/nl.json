@@ -1460,7 +1460,7 @@
     "Associated files": "Gekoppelde bestanden",
     "Edit attachments": "Bijlagen bewerken",
     "Checking attachments and associated files…": "Bijlagen en gekoppelde bestanden worden gecontroleerd…",
-    "Some attachment locations could not be read. Available files are listed below.": "Sommige bijlagelocaties konden niet worden gelezen. Beschikbare bestanden staan hieronder.",
+    "Some attachment locations could not be read. The list may be incomplete.": "Sommige bijlagelocaties konden niet worden gelezen. De lijst is mogelijk onvolledig.",
     "No matching attachments": "Geen overeenkomende bijlagen",
     "Try a different search or location.": "Probeer een andere zoekopdracht of locatie.",
     "Working with attachments…": "Bijlagen worden verwerkt…",

@@ -1393,7 +1393,7 @@
     "Associated files": "ไฟล์ที่เชื่อมโยง",
     "Edit attachments": "แก้ไขไฟล์แนบ",
     "Checking attachments and associated files…": "กำลังตรวจสอบไฟล์แนบและไฟล์ที่เชื่อมโยง…",
-    "Some attachment locations could not be read. Available files are listed below.": "อ่านไฟล์แนบในบางตำแหน่งไม่ได้ ด้านล่างแสดงไฟล์ที่เปิดได้",
+    "Some attachment locations could not be read. The list may be incomplete.": "อ่านไฟล์แนบในบางตำแหน่งไม่ได้ รายการอาจไม่ครบถ้วน",
     "No matching attachments": "ไม่พบไฟล์แนบที่ตรงกัน",
     "Try a different search or location.": "ลองใช้คำค้นหาหรือตำแหน่งอื่น",
     "Working with attachments…": "กำลังจัดการไฟล์แนบ…",

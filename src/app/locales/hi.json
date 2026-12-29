@@ -1393,7 +1393,7 @@
     "Associated files": "संबंधित फ़ाइलें",
     "Edit attachments": "अटैचमेंट संपादित करें",
     "Checking attachments and associated files…": "अटैचमेंट और संबंधित फ़ाइलें जाँची जा रही हैं…",
-    "Some attachment locations could not be read. Available files are listed below.": "कुछ स्थानों के अटैचमेंट नहीं पढ़े जा सके। उपलब्ध फ़ाइलें नीचे हैं।",
+    "Some attachment locations could not be read. The list may be incomplete.": "कुछ स्थानों के अटैचमेंट नहीं पढ़े जा सके। सूची अधूरी हो सकती है।",
     "No matching attachments": "खोज या फ़िल्टर से कोई अटैचमेंट नहीं मिला",
     "Try a different search or location.": "कोई और खोज या स्थान चुनें।",
     "Working with attachments…": "अटैचमेंट प्रोसेस हो रहे हैं…",

@@ -1378,7 +1378,7 @@
     "Associated files": "קבצים משויכים",
     "Edit attachments": "עריכת קבצים מצורפים",
     "Checking attachments and associated files…": "בדיקת קבצים מצורפים ומשויכים…",
-    "Some attachment locations could not be read. Available files are listed below.": "לא ניתן היה לקרוא חלק מהמיקומים. הקבצים הזמינים מופיעים למטה.",
+    "Some attachment locations could not be read. The list may be incomplete.": "לא ניתן היה לקרוא חלק מהמיקומים. ייתכן שהרשימה אינה מלאה.",
     "No matching attachments": "אין קבצים מצורפים תואמים",
     "Try a different search or location.": "נסו חיפוש או מיקום אחרים.",
     "Working with attachments…": "עיבוד קבצים מצורפים…",

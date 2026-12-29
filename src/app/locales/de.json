@@ -3245,7 +3245,7 @@
     "Attachments could not open. You can retry.": "Die Anhänge konnten nicht geöffnet werden. Versuchen Sie es erneut.",
     "Reading attachments…": "Anhänge werden gelesen…",
     "Checking attachments and associated files…": "Anhänge und zugeordnete Dateien werden geprüft…",
-    "Some attachment locations could not be read. Available files are listed below.": "Anhänge konnten an einigen Positionen nicht gelesen werden. Die verfügbaren Dateien sind unten aufgeführt.",
+    "Some attachment locations could not be read. The list may be incomplete.": "Anhänge konnten an einigen Positionen nicht gelesen werden. Die Liste ist möglicherweise unvollständig.",
     "This PDF restricts attachment extraction.": "Dieses PDF beschränkt das Extrahieren von Anhängen.",
     "If the PDF allows text extraction, open “{tools}” and choose “{export}” to save its selectable text from all pages as a UTF-8 TXT file. For scans without a text layer, use “{ocr}” under “{related}” to create a searchable PDF first.": "Wenn die PDF-Datei das Extrahieren von Text erlaubt, öffnen Sie „{tools}“ und wählen Sie „{export}“. Damit speichern Sie den auswählbaren Text aller Seiten als TXT-Datei in UTF-8. Erstellen Sie bei Scans ohne Textebene zuerst über „{ocr}“ unter „{related}“ eine durchsuchbare PDF-Datei.",
     "This PDF restricts downloading and previewing attachments.": "Dieses PDF beschränkt den Download und die Vorschau von Anhängen.",

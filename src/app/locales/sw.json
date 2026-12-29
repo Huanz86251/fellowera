@@ -1377,7 +1377,7 @@
     "Associated files": "Faili zinazohusiana",
     "Edit attachments": "Hariri viambatisho",
     "Checking attachments and associated files…": "Inakagua viambatisho na faili zinazohusiana…",
-    "Some attachment locations could not be read. Available files are listed below.": "Viambatisho katika baadhi ya maeneo havikuweza kusomwa. Faili zinazopatikana zimeorodheshwa hapa chini.",
+    "Some attachment locations could not be read. The list may be incomplete.": "Viambatisho katika baadhi ya maeneo havikuweza kusomwa. Huenda orodha haijakamilika.",
     "No matching attachments": "Hakuna viambatisho vinavyolingana",
     "Try a different search or location.": "Jaribu utafutaji au eneo tofauti.",
     "Working with attachments…": "Inachakata viambatisho…",

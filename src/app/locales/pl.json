@@ -1421,7 +1421,7 @@
     "Associated files": "Powiązane pliki",
     "Edit attachments": "Edytuj załączniki",
     "Checking attachments and associated files…": "Sprawdzanie załączników i powiązanych plików…",
-    "Some attachment locations could not be read. Available files are listed below.": "Nie udało się odczytać niektórych miejsc. Dostępne pliki wymieniono poniżej.",
+    "Some attachment locations could not be read. The list may be incomplete.": "Nie udało się odczytać niektórych miejsc. Lista może być niepełna.",
     "No matching attachments": "Brak pasujących załączników",
     "Try a different search or location.": "Spróbuj zmienić wyszukiwanie lub położenie.",
     "Working with attachments…": "Przetwarzanie załączników…",

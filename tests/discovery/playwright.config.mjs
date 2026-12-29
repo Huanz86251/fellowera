@@ -7,6 +7,12 @@ const baseURL = 'http://127.0.0.1:4264';
 export default defineConfig({
   testDir: '.',
   testMatch: ['accessibility.spec.js', 'engine-colors.spec.js', 'engine-xml.spec.js', 'engine-text.spec.js', 'touch.spec.js'],
+  // Reuse the same touch regressions in the production suite and the fast push check.
+  projects: [
+    { name: 'discovery' },
+    { name: 'mobile', testDir: '../browser', testMatch: ['diagram.spec.js', 'pdf-attachments.spec.js'],
+      grep: /@mobile-regression\b/u },
+  ],
   outputDir: '../../.local/discovery-browser',
   workers: 1,
   timeout: 90_000,

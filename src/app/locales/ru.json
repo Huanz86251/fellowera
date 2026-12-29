@@ -1397,7 +1397,7 @@
     "Associated files": "Связанные файлы",
     "Edit attachments": "Изменить вложения",
     "Checking attachments and associated files…": "Проверяем вложенные и связанные файлы…",
-    "Some attachment locations could not be read. Available files are listed below.": "Не удалось прочитать вложения в некоторых разделах. Доступные файлы перечислены ниже.",
+    "Some attachment locations could not be read. The list may be incomplete.": "Не удалось прочитать вложения в некоторых разделах. Список может быть неполным.",
     "No matching attachments": "Нет подходящих вложений",
     "Try a different search or location.": "Попробуйте другой запрос или расположение.",
     "Working with attachments…": "Обрабатываем вложения…",

@@ -3345,7 +3345,7 @@
     "Attachments could not open. You can retry.": "Impossible d’ouvrir les pièces jointes. Vous pouvez réessayer.",
     "Reading attachments…": "Lecture des pièces jointes…",
     "Checking attachments and associated files…": "Vérification des pièces jointes et des fichiers associés…",
-    "Some attachment locations could not be read. Available files are listed below.": "Certains emplacements de pièces jointes n’ont pas pu être lus. Les fichiers disponibles sont listés ci-dessous.",
+    "Some attachment locations could not be read. The list may be incomplete.": "Certains emplacements de pièces jointes n’ont pas pu être lus. La liste peut être incomplète.",
     "This PDF restricts attachment extraction.": "Ce PDF limite l’extraction des pièces jointes.",
     "If the PDF allows text extraction, open “{tools}” and choose “{export}” to save its selectable text from all pages as a UTF-8 TXT file. For scans without a text layer, use “{ocr}” under “{related}” to create a searchable PDF first.": "Si le PDF autorise l’extraction du texte, ouvrez « {tools} » et choisissez « {export} » pour enregistrer le texte sélectionnable de toutes les pages dans un fichier TXT en UTF-8. Pour un document numérisé sans couche de texte, utilisez d’abord « {ocr} » dans « {related} » pour créer un PDF dans lequel vous pourrez rechercher du texte.",
     "This PDF restricts downloading and previewing attachments.": "Ce PDF limite le téléchargement et l’aperçu des pièces jointes.",

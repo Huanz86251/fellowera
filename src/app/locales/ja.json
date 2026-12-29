@@ -1591,7 +1591,7 @@
     "Associated files": "関連ファイル",
     "Edit attachments": "添付ファイルを編集",
     "Checking attachments and associated files…": "添付ファイルと関連ファイルを確認中…",
-    "Some attachment locations could not be read. Available files are listed below.": "一部の場所から添付ファイルを読み込めませんでした。利用可能なファイルを表示しています。",
+    "Some attachment locations could not be read. The list may be incomplete.": "一部の場所から添付ファイルを読み込めませんでした。一覧に表示されていない添付ファイルがある可能性があります。",
     "No matching attachments": "該当する添付ファイルがありません",
     "Try a different search or location.": "検索語や場所を変えてください。",
     "Working with attachments…": "添付ファイルを処理中…",

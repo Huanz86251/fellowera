@@ -1395,7 +1395,7 @@
     "Associated files": "Mga kaugnay na file",
     "Edit attachments": "I-edit ang mga kalakip",
     "Checking attachments and associated files…": "Sinusuri ang mga kalakip at kaugnay na file…",
-    "Some attachment locations could not be read. Available files are listed below.": "Hindi mabasa ang mga kalakip sa ilang lokasyon. Nakalista sa ibaba ang mga available na file.",
+    "Some attachment locations could not be read. The list may be incomplete.": "Hindi mabasa ang mga kalakip sa ilang lokasyon. Maaaring hindi kumpleto ang listahan.",
     "No matching attachments": "Walang katugmang kalakip",
     "Try a different search or location.": "Sumubok ng ibang paghahanap o lokasyon.",
     "Working with attachments…": "Pinoproseso ang mga kalakip…",

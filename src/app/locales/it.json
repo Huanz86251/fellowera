@@ -1374,7 +1374,7 @@
     "Associated files": "File associati",
     "Edit attachments": "Modifica allegati",
     "Checking attachments and associated files…": "Verifica degli allegati e dei file associati…",
-    "Some attachment locations could not be read. Available files are listed below.": "Impossibile leggere alcune posizioni degli allegati. Di seguito sono indicati i file disponibili.",
+    "Some attachment locations could not be read. The list may be incomplete.": "Impossibile leggere alcune posizioni degli allegati. L’elenco potrebbe essere incompleto.",
     "No matching attachments": "Nessun allegato corrispondente",
     "Try a different search or location.": "Prova con un’altra ricerca o posizione.",
     "Working with attachments…": "Elaborazione degli allegati…",

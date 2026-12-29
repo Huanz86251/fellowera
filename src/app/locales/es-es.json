@@ -1488,7 +1488,7 @@
     "Associated files": "Archivos asociados",
     "Edit attachments": "Editar adjuntos",
     "Checking attachments and associated files…": "Comprobando adjuntos y archivos asociados…",
-    "Some attachment locations could not be read. Available files are listed below.": "No se pudieron leer algunas ubicaciones de adjuntos. Los archivos disponibles aparecen abajo.",
+    "Some attachment locations could not be read. The list may be incomplete.": "No se pudieron leer algunas ubicaciones de adjuntos. La lista puede estar incompleta.",
     "No matching attachments": "No hay adjuntos que coincidan",
     "Try a different search or location.": "Prueba otra búsqueda o ubicación.",
     "Working with attachments…": "Procesando los adjuntos…",

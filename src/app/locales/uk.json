@@ -1395,7 +1395,7 @@
     "Associated files": "Пов’язані файли",
     "Edit attachments": "Редагувати вкладення",
     "Checking attachments and associated files…": "Перевіряємо вкладені та пов’язані файли…",
-    "Some attachment locations could not be read. Available files are listed below.": "Не вдалося прочитати вкладення в деяких розділах. Доступні файли наведено нижче.",
+    "Some attachment locations could not be read. The list may be incomplete.": "Не вдалося прочитати вкладення в деяких розділах. Список може бути неповним.",
     "No matching attachments": "Відповідних вкладень немає",
     "Try a different search or location.": "Спробуйте інший запит або розташування.",
     "Working with attachments…": "Опрацьовуємо вкладення…",
