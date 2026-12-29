@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowUpRight, X } from 'lucide-react';
@@ -59,7 +60,7 @@ export function NativePrintDialog({ filename, source, loadFile, close, restoreFo
       if (!notice.current?.contains(event.target)) close();
     }
     function escape(event) {
-      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || document.querySelector('dialog[open]')) return;
+      if (event.key !== 'Escape' || event.defaultPrevented || isCompositionKey(event) || document.querySelector('dialog[open]')) return;
       event.preventDefault();
       event.stopPropagation();
       dismissNotice();

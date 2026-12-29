@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { copyText, downloadBlob } from '../shared/io.js';
@@ -86,7 +87,7 @@ export function CompilerExcerpt({ log, children }) {
   }, [open, showHint]);
 
   function closeWithEscape(event) {
-    if (event.key !== 'Escape' || (!open && !event.repeat) || event.defaultPrevented || event.nativeEvent.isComposing) return;
+    if (event.key !== 'Escape' || (!open && !event.repeat) || event.defaultPrevented || isCompositionKey(event)) return;
     event.preventDefault();
     event.stopPropagation();
     setOpen(false);

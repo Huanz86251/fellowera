@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useMemo, useState } from 'react';
 import { ArrowDownToLine, BookOpen, Scan } from 'lucide-react';
@@ -55,7 +56,7 @@ function PaperMeasure({ label, value, change }) {
   }
   function step(event) {
     const delta = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : 0;
-    if (!delta || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (!delta || isCompositionKey(event) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
     update(format(Math.max(0, (finite ? value : 0) + delta)));
   }

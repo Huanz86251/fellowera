@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MessageSquareText } from 'lucide-react';
@@ -85,6 +86,7 @@ export function useEvidenceContextMenu() {
       <Button role="menuitem" ref={item} icon={MessageSquareText} onBlur={close}
         onMouseDown={(event) => event.preventDefault()}
         onKeyDown={(event) => {
+          if (isCompositionKey(event)) return;
           if (event.key !== 'Escape') return;
           event.preventDefault();
           event.stopPropagation();

@@ -1,3 +1,4 @@
+import { isCompositionKey } from './keyboard.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Braces, Check, ChevronLeft, ChevronRight, Database, FileText, PanelLeft, PanelRight, Table2, X } from 'lucide-react';
 import { useLanguage } from './locale.jsx';
@@ -269,7 +270,7 @@ export function ResizeHandle({ label, size, update, inverse, min = 210, max = 44
     }}
     onDoubleClick={onReset ? (event) => { event.preventDefault(); onReset(); } : undefined}
     onKeyDown={(event) => {
-      if (drag.current || event.defaultPrevented || event.nativeEvent.isComposing) return;
+      if (drag.current || event.defaultPrevented || isCompositionKey(event)) return;
       if (event.key === 'Enter' && onToggle) {
         event.preventDefault();
         if (!event.repeat) onToggle();

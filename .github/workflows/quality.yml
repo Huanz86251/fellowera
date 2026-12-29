@@ -35,6 +35,8 @@ jobs:
           npm run postinstall
       - name: Verify that the rules catch known mistakes in temporary examples
         run: node .github/quality/check-rules.mjs
+      - name: Check translated sample names, tools and template substitutions in every locale
+        run: node .github/data-checks/locale-dynamic.mjs
       - name: Check JavaScript logic, Node APIs, browser tests and JSON
         run: |
           .github/quality/node_modules/.bin/eslint -c .github/quality/eslint.config.mjs --max-warnings=0 \
@@ -215,6 +217,25 @@ jobs:
           curl -fsSL --retry 2 --max-time 40 --max-filesize 50000 https://registry.npmjs.org/csv-spectrum/-/csv-spectrum-2.0.0.tgz -o "$data"
           echo "002a6a938bf51ceb26af7b760f5c1b54baca4820b0e9142f135619210c93d021  $data" | sha256sum -c -
           python3 -I .github/sheet-checks/spectrum.py "$data" | node .github/sheet-checks/spectrum.mjs
+      - name: Exercise Papa Parse fixtures at every input split
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: |
+          data="$RUNNER_TEMP/papaparse.tgz"
+          curl -fsSL --retry 2 --max-time 40 --max-filesize 200000 https://registry.npmjs.org/papaparse/-/papaparse-5.7.2.tgz -o "$data"
+          echo "06fa9b00eee7d9f606dcf1e2c1b3b3def321688f590191323b7fb96e7170241f  $data" | sha256sum -c -
+          tar -xOzf "$data" package/tests/test-cases.js | node .github/sheet-checks/papaparse.mjs
+      - name: Check Excel dates and cached errors against python-calamine workbooks
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: |
+          data="$RUNNER_TEMP/python-calamine.tgz"
+          curl -fsSL --retry 2 --max-time 40 --max-filesize 400000 https://files.pythonhosted.org/packages/a3/5d/2bdcaa8ad763ae887cf9ce68dcca0c0e642af4837360c738a2e67a3985e5/python_calamine-0.12.0.tar.gz -o "$data"
+          echo "e08e660bfced641be9a49cf8c4e87f5a523b7ef8f0fad11ea7d683d6e8439ea3  $data" | sha256sum -c -
+          for file in errors.xlsx new_error_values.xlsx issue139.xlsx; do
+            tar -xOzf "$data" "python_calamine-0.12.0/tests/data/$file" > "$RUNNER_TEMP/$file"
+          done
+          node .github/sheet-checks/calamine.mjs "$RUNNER_TEMP"
       - name: Read and reopen edited OPML outlines with Pandoc
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/drawing-checks/opml.mjs

@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { RecognitionLoader } from './RecognitionLoader.jsx';
 import { useEffect, useRef, useState } from 'react';
@@ -235,7 +236,10 @@ export function PhotoPdfDialog({ initialFiles = [], active = true, close, open }
           <Button icon={FileText} onClick={() => open(new File([result.blob], result.name, { type: 'application/pdf' }))}>{outdated ? t('打开之前的 PDF', 'Open previous PDF') : t('打开 PDF', 'Open PDF')}</Button></>}
         <Button variant={busy ? '' : 'primary'} icon={busy ? undefined : Images} disabled={!busy && (!canCreate || Boolean(result && !outdated))}
           onClick={busy ? () => operation.current?.abort() : create}
-          onKeyDown={(event) => { if (event.key === 'Enter' && event.repeat) event.preventDefault(); }}>
+          onKeyDown={(event) => {
+            if (isCompositionKey(event)) return;
+            if (event.key === 'Enter' && event.repeat) event.preventDefault();
+          }}>
           {busy ? t('停止生成', 'Stop creating PDF') : result ? t('更新 PDF', 'Update PDF') : t('生成 PDF', 'Create PDF')}
         </Button>
       </div>

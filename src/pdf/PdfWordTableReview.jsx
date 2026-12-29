@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { RecognitionLoader } from './RecognitionLoader.jsx';
 import { useEffect, useMemo, useState } from 'react';
@@ -335,7 +336,10 @@ export function PdfWordTableReview({ reader, signal, page, scan, mixed, language
                 <input ref={rangeInput} value={picking.text} placeholder="A1:B2" spellCheck="false" autoComplete="off"
                   aria-invalid={invalidRange}
                   onChange={(event) => setPicking({ start: null, text: event.target.value })}
-                  onKeyDown={(event) => { if (event.key === 'Enter' && nextMerges) { event.preventDefault(); applyMerge(); } }} />
+                  onKeyDown={(event) => {
+                    if (isCompositionKey(event)) return;
+                    if (event.key === 'Enter' && nextMerges) { event.preventDefault(); applyMerge(); }
+                  }} />
               </label>
               <p className="muted">{activeSuggestion ?
                 t('核对原页高亮处，确认这些单元格属于同一格。', 'Check the highlighted original to confirm these cells belong together.') :

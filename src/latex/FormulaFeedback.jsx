@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '../shared/ui.jsx';
 import { useLanguage } from '../shared/locale.jsx';
@@ -8,7 +9,7 @@ function MacroDefinitionDisclosure({ definition }) {
   const { t } = useLanguage();
   function close(event) {
     const details = event.currentTarget;
-    if (event.key !== 'Escape' || (!details.open && !event.repeat) || event.defaultPrevented || event.nativeEvent.isComposing) return;
+    if (event.key !== 'Escape' || (!details.open && !event.repeat) || event.defaultPrevented || isCompositionKey(event)) return;
     event.preventDefault();
     event.stopPropagation();
     details.open = false;

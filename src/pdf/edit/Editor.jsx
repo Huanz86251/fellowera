@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../../shared/keyboard.js';
 import { FailureMessage } from '../../shared/FailureMessage.jsx';
 import { useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, ArrowRightLeft, ArrowUpRight, BadgeCheck, Bookmark, BookOpen, CalendarPlus, ChevronDown, Copy, CopyCheck, Crop, Droplets, Eraser, FileCheck2, FileJson, FileKey2, FilePlus2, FileSpreadsheet, FileText, GitCompareArrows, Highlighter, Image, ImagePlus, Layers, Link2, ListOrdered, LockKeyhole, MessageSquare, Minimize2, Minus,
@@ -130,6 +131,7 @@ import './redaction.css';
 
 export { signedEditPolicy } from '../signed-edits.js';
 
+const noAnnotations = Object.freeze([]);
 const initialText = { value: '', size: 18, color: '#000000', family: 'helvetica', align: 'left', watermark: false };
 const initialPen = { strokes: [], color: '#145a91', width: 2.5 };
 const initialShape = { color: '#258656', type: 'square', width: 2, transparent: true, fillColor: '#ffffff' };
@@ -435,7 +437,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
     () => doc.page(page.ref).text.layout());
   const visibleParagraphLines = useMemo(() => paragraphMode ? paragraphLines(page, textLayout.value) : [], [paragraphMode, page, textLayout.value]);
   const paragraph = useMemo(() => selectParagraph(visibleParagraphLines, textSelection), [visibleParagraphLines, textSelection]);
-  const annotations = notes.value?.annotations ?? [];
+  const annotations = notes.value?.annotations ?? noAnnotations;
   const allowedFields = useMemo(() => signedEdit && new Set(signedEdit.editableFields), [signedEdit]);
   const allowedCalculations = useMemo(() => signedEdit && new Set(signedEdit.calculatedFields ?? []), [signedEdit]);
   const formSnapshot = useMemo(() => allowedFields && form.value ? {
@@ -827,7 +829,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
   useEffect(() => {
     if (showingWorkbook) return;
     function key(event) {
-      if (event.defaultPrevented || event.isComposing || window.document.querySelector('dialog[open]')) return;
+      if (event.defaultPrevented || isCompositionKey(event) || window.document.querySelector('dialog[open]')) return;
       if (event.key === 'Escape' && toolsOpen) {
         event.preventDefault();
         setToolsOpen(false);
@@ -1536,7 +1538,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
     if (event.detail === 0) focusPageListClose();
   }
   function dismissPageList(event) {
-    if (!mobilePages || event.defaultPrevented || event.nativeEvent.isComposing || event.key !== 'Escape') return;
+    if (!mobilePages || event.defaultPrevented || isCompositionKey(event) || event.key !== 'Escape') return;
     event.preventDefault();
     closePageList();
   }
@@ -4228,7 +4230,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
           downloadRevision={canDownloadNoteRevision ? () => downloadRevision('note') : undefined}
           exchange={allowedTools['review-exchange'] ? () => openReviewExchange(true) : undefined} exchangeTrigger={reviewExchangeTrigger} />
         {menu === 'text' && <section className="pdf-tool-section" onKeyDown={(event) => {
-          if (text.dateOptions && event.key === 'Escape' && !event.nativeEvent.isComposing && !busy) {
+          if (text.dateOptions && event.key === 'Escape' && !isCompositionKey(event) && !busy) {
             event.preventDefault();
             cancelDate();
           }

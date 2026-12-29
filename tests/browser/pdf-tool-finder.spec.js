@@ -1,3 +1,4 @@
+import { expectCandidateKeys } from './composition-keys.js';
 import { expect, test } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -172,6 +173,8 @@ test('moves a tool query into the active PDF text search by shortcut or button',
     await input.fill('Original project label');
     await expect(dialog.getByRole('status')).toHaveText('No matching tools');
     await input.press('Enter');
+    await expect(input).toBeFocused();
+    await expectCandidateKeys(input, { key: 'f', ctrlKey: true });
     await expect(input).toBeFocused();
     await input.press('Control+f');
     await check('Original project label');

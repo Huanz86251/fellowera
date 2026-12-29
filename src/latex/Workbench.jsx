@@ -4868,6 +4868,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
             aria-keyshortcuts={compile.task ? undefined : latexShortcutKeys('compile').join(' ')}
             onKeyDown={(event) => {
               // A held Enter must not activate the action that replaces the one just used.
+              if (isCompositionKey(event)) return;
               if (event.key === 'Enter' && event.repeat) event.preventDefault();
             }}>
             {compile.task && !sourceCompileActive ? t('停止', 'Stop')
@@ -5070,7 +5071,10 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
             tooltip={t('停止', 'Stop')} onClick={compile.stopRequested}
             onFocus={() => { sourceStopFocused.current = true; }}
             onBlur={(event) => { if (event.currentTarget.isConnected) sourceStopFocused.current = false; }}
-            onKeyDown={(event) => { if (event.key === 'Enter' && event.repeat) event.preventDefault(); }}>
+            onKeyDown={(event) => {
+              if (isCompositionKey(event)) return;
+              if (event.key === 'Enter' && event.repeat) event.preventDefault();
+            }}>
             {t('停止', 'Stop')}
           </Button>
         </div>}

@@ -1,3 +1,4 @@
+import { expectCandidateKeys } from './composition-keys.js';
 import { documentStorage } from './document-storage.js';
 import { expect, test } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -297,6 +298,39 @@ test('reports a saved tree copy when navigation to its drawing throws', async ({
   await expect(library.locator('.diagram-project-open')).toHaveCount(1);
   await library.locator('.diagram-project-open').click();
   await expect(library.locator('g[data-figure-kind="shape"]').filter({ hasText: 'Ready to edit' })).toHaveCount(1);
+});
+
+test('keeps the first diagram selection in place between clicks and through a resize', { tag: '@input-compat' }, async ({ page }) => {
+  await open(page);
+  await file(page, 'journal.json', '{"title":"Before"}');
+  const title = card(page, 'title').locator('.node-body');
+  await title.hover();
+  const before = await title.evaluate(node => node.getBoundingClientRect().top);
+  await title.click();
+  await expect(page.locator('.reader-location')).toContainText('title');
+  await expect(title).toHaveAttribute('aria-current', 'true');
+  expect(await title.evaluate(node => node.getBoundingClientRect().top)).toBeCloseTo(before, 0);
+  // Re-paging a branch after the viewport shrinks must not detach a focused card.
+  await title.focus();
+  await page.setViewportSize({ width: 1320, height: 670 });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect(title).toBeFocused();
+});
+
+test('leaves IME candidate keys to the input method before opening search or applying a JSON edit', { tag: '@input-compat' }, async ({ page }) => {
+  await open(page);
+  await file(page, 'journal.json', '{"title":"Before"}');
+  const title = card(page, 'title').locator('.node-body');
+  await expect(title).toBeVisible();
+  await expectCandidateKeys(title, { key: 'k', ctrlKey: true }, { key: 'o', metaKey: true });
+  await title.dblclick();
+  const text = page.getByRole('textbox', { name: 'Text value' });
+  await text.fill('Revised title');
+  await expectCandidateKeys(text, { key: 'Enter', ctrlKey: true }, { key: 'Enter', metaKey: true });
+  await expect(text).toBeFocused();
+  await text.press('Control+Enter');
+  await expect(text).toBeHidden();
+  await expect(title).toContainText('Revised title');
 });
 
 test('returns from an open document to the directory and protects an unsaved edit', async ({ page, baseURL }) => {

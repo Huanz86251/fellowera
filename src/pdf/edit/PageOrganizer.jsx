@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../../shared/keyboard.js';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, ArrowUpDown, Check, Copy, CopyCheck, Ellipsis, Eye, FileArchive, FileCheck2, FilePlus2, Grid2X2, ListChecks, Plus, Redo2, RotateCcw, RotateCw, ScanSearch, Scissors, Trash2, Undo2, X } from 'lucide-react';
 import { Button, DiagnosticDetails, Dialog, IconButton, Loader, Pagination, number, scrollItemIntoView, useFocusRequest } from '../../shared/ui.jsx';
@@ -331,7 +332,7 @@ export function PageOrganizer({ doc, pages, page, revision, preview, busy, error
     aria-label={t('删除选中页', 'Delete selected')} onClick={() => setConfirm(true)}>{t('删除页面', 'Delete pages')}</Button>;
 
   function shortcut(event) {
-    if (!dialogActive || busy || event.defaultPrevented || event.nativeEvent.isComposing || event.altKey ||
+    if (!dialogActive || busy || event.defaultPrevented || isCompositionKey(event) || event.altKey ||
         event.target.closest('input, textarea, select, [contenteditable=true]')) return;
     const command = event.ctrlKey || event.metaKey;
     const key = event.key.toLowerCase();

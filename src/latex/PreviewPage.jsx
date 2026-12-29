@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -354,6 +355,7 @@ export function PreviewPage({ data, build = data.result, number, geometry, activ
     pending.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
     for (const name of ['pointerdown', 'scroll', 'contextmenu', 'blur']) window.addEventListener(name, cancel, options);
     window.addEventListener('keydown', key => {
+      if (isCompositionKey(key)) return;
       if (key.key === 'Escape' || key.key === 'Tab') cancel();
       else if (!['Shift', 'Meta', 'Control', 'Alt'].includes(key.key)) flushSync(open);
     }, options);

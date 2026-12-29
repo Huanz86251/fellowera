@@ -237,7 +237,8 @@ export function SearchProject({ project, projectFiles, draft, setDraft, dismiss,
         <label>{copy('Search text')}
           <textarea ref={startingField} rows={1} maxLength={400} value={query} spellCheck={false}
             onChange={(event) => change({ query: event.target.value })} onKeyDown={(event) => {
-              if (event.key !== 'Enter' || event.shiftKey || isCompositionKey(event) || replacing) return;
+              if (isCompositionKey(event)) return;
+              if (event.key !== 'Enter' || event.shiftKey || replacing) return;
               event.preventDefault();
               if (matches.length) visit(matches[0]);
             }} />

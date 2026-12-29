@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { projectAccessCopy } from '../app/projectAccessCopy.js';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Ban, Cloud, Ellipsis, Link2, LogIn, Mail, Plug, RefreshCw, UserPlus, Users } from 'lucide-react';
@@ -538,6 +539,7 @@ function OwnerShareDialog({ project, initialApps = false, checkpointOwner, draft
   const newMembers = access?.members.filter(member => recentlyJoined.includes(member.id)) ?? [];
   return <Dialog title={t('分享项目', 'Share project')} dismiss={dismiss} className="latex-project-invitations"
     onKeyDown={(event) => {
+      if (isCompositionKey(event)) return;
       if (event.key !== 'Escape' || event.defaultPrevented || !revocation ||
           event.target.closest('[data-invitation-id]')?.dataset.invitationId !== revocation.id ||
           revocation.acknowledged || active.current?.kind === 'revoke') return;

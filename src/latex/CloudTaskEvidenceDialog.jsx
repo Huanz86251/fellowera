@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { useEffect, useId, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { describePublicationSource } from '../evidence/publication-sources.js';
 import { useLanguage } from '../shared/locale.jsx';
@@ -503,5 +504,8 @@ export function CloudTaskEvidenceDialog({ projectId, task, owner, checkpoint, sa
     <p className="muted">{audience}</p>{content}
   </ReviewPanel>;
   return <Dialog wide dir={direction} title={heading} dismiss={close} className="latex-cloud-evidence-dialog"
-    onKeyDown={(event) => { if (event.key === 'Escape') event.stopPropagation(); }} description={audience}>{content}</Dialog>;
+    onKeyDown={(event) => {
+      if (isCompositionKey(event)) return;
+      if (event.key === 'Escape') event.stopPropagation();
+    }} description={audience}>{content}</Dialog>;
 }

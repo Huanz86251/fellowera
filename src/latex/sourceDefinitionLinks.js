@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { EditorSelection, StateEffect, StateField } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, logException, showTooltip } from '@codemirror/view';
 import { definitionTokenAt, definitionTokens } from './definitionNavigation.js';
@@ -27,8 +28,12 @@ const definitionUI = StateField.define({
   ],
 });
 
+function editorBusy(view, event) {
+  return view.compositionStarted || event?.getModifierState?.('AltGraph');
+}
+
 function blocked(view, event) {
-  return view.compositionStarted || event?.isComposing || event?.keyCode === 229 || event?.getModifierState?.('AltGraph');
+  return editorBusy(view, event) || (event && isCompositionKey(event));
 }
 
 function commandModifier(event, platform) {
@@ -109,7 +114,8 @@ function createCard(view, model, labels, { focus, activate, enter, leave, dismis
     if (!dom.contains(event.relatedTarget)) queueMicrotask(leave);
   });
   dom.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || blocked(view, event)) return;
+    if (isCompositionKey(event)) return;
+    if (event.key !== 'Escape' || editorBusy(view, event)) return;
     event.preventDefault();
     event.stopPropagation();
     dismiss(true);

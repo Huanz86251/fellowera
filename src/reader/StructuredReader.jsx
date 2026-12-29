@@ -631,7 +631,7 @@ function StructuredReading({ session, info, onInfo, report, writing, findSignal,
             {rows.map((row) => <option key={row.key} value={row.key}>{rowName(row, t, formatNumber)}</option>)}
           </select>
         </div>}
-        {(view === 'table' || target?.path.length > 0 || nav.scope || lines) && <div className="reader-location">
+        {(view === 'diagram' || view === 'table' || target?.path.length > 0 || nav.scope || lines) && <div className="reader-location">
           <span>{lines && target ? recordLabel(target.row, t, formatNumber) :
             t('整个文件', 'Entire file')}</span>
           {target?.path.map((part, index) => <span key={index}><ChevronRight size={13} />

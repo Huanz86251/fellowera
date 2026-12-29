@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { RecognitionLoader } from './RecognitionLoader.jsx';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -78,7 +79,8 @@ function AngleField({ angle, change, disabled, inputRef, reportInvalid }) {
       <input ref={inputRef} type="text" maxLength={9} inputMode="decimal" dir="ltr" value={current?.text ?? format.format(angle)} disabled={disabled}
         aria-invalid={current?.invalid || undefined} aria-describedby={current?.invalid ? note : undefined}
         onChange={(event) => edit(event.target.value)} onBlur={finish} onKeyDown={(event) => {
-          if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+          if (isCompositionKey(event)) return;
+          if (event.key !== 'Enter') return;
           event.preventDefault();
           if (!current?.invalid) finish();
         }} />

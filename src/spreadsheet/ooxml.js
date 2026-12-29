@@ -272,12 +272,33 @@ function elapsedHourDisplaySerial(format, serial, options) {
   return clock.D + (clock.H * 60 + clock.M + 1) / 1440;
 }
 
+const lastExcelDay = 2_958_465; // 9999-12-31 in Excel's 1900 date system.
+const excel1904Offset = 1462;
+
+function positiveCalendarFormat(format) {
+  // Leave conditional formats to SSF. A blank positive section may deliberately hide the value.
+  if (typeof format === 'string' && /\[[<>=]/u.test(format)) return false;
+  const section = typeof format === 'string' ? SSF._split(format)[0] : format;
+  const kind = worksheetCalendarStyle(section);
+  return kind === 'date' || kind === 'date-time';
+}
+
 function formatWorksheetNumber(cell, format, date1904) {
   if (cell.type !== 'n' || cell.raw.length > 64) return;
-  const value = Number(cell.raw);
+  let value = Number(cell.raw);
   if (!Number.isFinite(value)) return;
   const options = { date1904 };
   try {
+    const lastDay = date1904 ? lastExcelDay - excel1904Offset : lastExcelDay;
+    if (value > lastDay && positiveCalendarFormat(format)) {
+      // Out-of-range dates otherwise disappear or wrap to year 0000. Keep their raw serial.
+      if (value >= lastDay + 1) return;
+      // SSF checks the entire serial before applying its epoch offset, including the time of day.
+      if (!date1904) {
+        value -= excel1904Offset;
+        options.date1904 = true;
+      }
+    }
     cell.display = japaneseWorksheetEraDate(format, value, options) ?? frenchWorksheetDate(format, value, options) ??
       SSF.format(format, elapsedHourDisplaySerial(format, value, options), options);
     if (cell.display === '' && date1904 && value < 0) {

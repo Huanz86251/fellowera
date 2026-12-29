@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../../shared/keyboard.js';
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Bold, Italic, Replace, Search, Type } from 'lucide-react';
 import { sliceText } from '@embedpdf/engine-core';
@@ -70,7 +71,8 @@ function SourceTextFormat({ style, update, originalSize, size, invalid }) {
           aria-valuemin={6} aria-valuemax={48} aria-valuenow={invalid ? undefined : size ?? originalSize} aria-invalid={invalid}
           placeholder={originalSize ? formatNumber(originalSize) : '6–48'}
           onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing || event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+            if (isCompositionKey(event)) return;
+            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
             event.preventDefault();
             const current = Number.isFinite(size) ? size : originalSize ?? 12;
             set('size', formatNumber(Math.min(48, Math.max(6, current + (event.key === 'ArrowUp' ? 1 : -1)))));
@@ -338,7 +340,7 @@ function ReplacementSelection({ active, doc, pages, page, busy, layout, selectio
         ref={paragraphMode ? paragraphInput : replacementInput}
         readOnly={Boolean(formatStyle)} value={replacement} onChange={(event) => updateDraft({ text: event.target.value })}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) preview(event);
+          if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !isCompositionKey(event)) preview(event);
         }} /></label>
     {paragraphMode && <div className="paragraph-layout">
       <label className="field">{t('对齐', 'Alignment')}

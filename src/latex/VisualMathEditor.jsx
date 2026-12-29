@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Grid2X2, Keyboard } from 'lucide-react';
@@ -238,7 +239,7 @@ export default function VisualMathEditor({ body, inline, visible, matrixOpen, se
   }
 
   return <div className="latex-visual-math" onKeyDownCapture={(event) => {
-    if (matrixOpen || event.nativeEvent.isComposing) return;
+    if (matrixOpen || isCompositionKey(event)) return;
     const input = field.current;
     const printable = event.target === input && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
     pendingBlankInput.current = printable && input.getValue(input.selection, 'latex') === '\\placeholder{}'

@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { useMemo, useState } from 'react';
 import { ArrowDownToLine, BookOpen, Crop, ScanSearch } from 'lucide-react';
 import { saveCopy } from '../shared/io.js';
@@ -63,7 +64,7 @@ function MarginField({ label, value, commit }) {
   }
   function step(event) {
     const direction = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : 0;
-    if (!direction || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (!direction || isCompositionKey(event) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
     const current = Number.isFinite(draft?.amount) ? draft.amount : shown;
     update(String(Math.max(0, current + direction)));

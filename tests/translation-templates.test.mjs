@@ -3,6 +3,7 @@ import test from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from '@babel/parser';
+import { localizationReport } from '../tools/localization-report.mjs';
 import { createTranslator } from '../src/shared/translator.js';
 import { failureMessage } from '../src/shared/failure-message.js';
 import { webCopyWithMessages } from '../src/app/tool-copy.js';
@@ -40,6 +41,15 @@ function checkArguments(node, file, keys) {
     else if (child?.type) checkArguments(child, file, keys);
   }
 }
+
+test('reports both literal count forms while keeping data-driven example names unresolved', async () => {
+  const source = 'src/app/App.jsx';
+  const { locales } = await localizationReport('en', source);
+  const section = locales.en[source];
+  assert.ok(section.conditionalCalls >= 3);
+  assert.ok(section.conditional.some(({ keys }) => keys.includes('{count} page') && keys.includes('{count} pages')));
+  assert.ok(section.unresolved.some(({ kind }) => kind === 'computed'));
+});
 
 test('all workspace dictionaries cover UI templates and preserve named values', async () => {
   const keys = new Map();

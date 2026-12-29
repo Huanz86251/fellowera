@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../../shared/keyboard.js';
 import { FailureMessage } from '../../shared/FailureMessage.jsx';
 import { useMemo, useState } from 'react';
 import { ArrowRight, Link2, MapPin, Trash2 } from 'lucide-react';
@@ -125,7 +126,10 @@ function LinkDetails({ draft, pages, preview, render, revision, signal, busy, er
       <input ref={destinationInput} value={entry[kind]} placeholder={settings.placeholder} inputMode={settings.mode}
         spellCheck={false} autoComplete="off" maxLength={2000} disabled={busy}
         aria-invalid={Boolean(entry[kind] && !href) || undefined}
-        onKeyDown={(event) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) submit(); }}
+        onKeyDown={(event) => {
+          if (isCompositionKey(event)) return;
+          if (event.key === 'Enter') submit();
+        }}
         onChange={(event) => setEntry({ ...entry, [kind]: event.target.value })} />
       {entry[kind] && !href && <span className="error-text">{t('请输入有效的目标地址。', 'Enter a valid destination.')}</span>}
       {href && href !== entry[kind] && <span className="muted pdf-link-address">{href}</span>}

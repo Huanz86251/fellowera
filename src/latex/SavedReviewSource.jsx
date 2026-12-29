@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Loader } from '../shared/ui.jsx';
@@ -44,7 +45,7 @@ function scrollToSource(field, before, center) {
 // grapheme, word and line boundaries without making the saved manuscript editable.
 function moveSourceSelection(event) {
   const field = event.currentTarget;
-  if (event.defaultPrevented || event.isComposing || event.altKey || event.metaKey ||
+  if (event.defaultPrevented || isCompositionKey(event) || event.altKey || event.metaKey ||
       field.ownerDocument.activeElement !== field) return false;
   const { key, ctrlKey, shiftKey } = event;
   const { selectionStart, selectionEnd, selectionDirection, value } = field;

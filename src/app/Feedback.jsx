@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CircleCheck, MessageSquareText, Star, X } from 'lucide-react';
@@ -223,7 +224,7 @@ export function Feedback({ locale, tool, hidden, invite = true, inviteOnly = fal
   if (hidden || (inviteOnly && !open && !inviting)) return null;
   const panel = <section className="feedback-box" ref={box} dir={direction}
     onKeyDown={event => {
-      if (open && event.key === 'Escape' && !event.nativeEvent.isComposing) {
+      if (open && event.key === 'Escape' && !isCompositionKey(event)) {
         event.preventDefault();
         event.stopPropagation();
         dismiss();

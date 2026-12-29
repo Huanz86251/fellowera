@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { editMathSlots, insertMathChoice } from './mathPalette.js';
 
@@ -52,7 +53,7 @@ export function useMathInput(field, value, setValue, clearError, blanks) {
     return Boolean(next);
   }
   function keydown(event) {
-    if (event.key !== 'Tab' || event.ctrlKey || event.metaKey || event.altKey || event.nativeEvent.isComposing) return;
+    if (event.key !== 'Tab' || event.ctrlKey || event.metaKey || event.altKey || isCompositionKey(event)) return;
     if (step(event.shiftKey ? -1 : 1)) event.preventDefault();
   }
   return { slots, active, choose, change, select, step, keydown };

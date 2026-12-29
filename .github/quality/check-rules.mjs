@@ -19,6 +19,24 @@ assert.deepEqual(result.messages.map(message => message.ruleId), [
   'playwright/no-focused-test', 'no-restricted-syntax', 'playwright/missing-playwright-await',
 ]);
 
+const [ime] = await lint.lintText(`
+  const unguarded = <input onKeyDown={e => { if (e.key === 'Enter') submit(); }} />;
+  const partial = <input onKeyDown={e => { if (e.nativeEvent.isComposing) return; if (e.key === 'Enter') submit(); }} />;
+  const cancel = <input onKeyDown={e => { if (e.key === 'Escape') dismiss(); }} />;
+  const obsolete = <input onKeyPress={e => { log(e); }} />;
+  const guarded = <input onKeyDown={e => {
+    if (isCompositionKey(e)) return;
+    if (e.key === 'Enter') submit();
+    if (e.key === 'Escape') dismiss();
+  }} />;
+`, { filePath: 'src/example.jsx' });
+assert.deepEqual(ime.messages.map(({ line, ruleId, messageId }) => [line, ruleId, messageId]), [
+  [2, 'ime-safe-form/require-ime-safe-submit', 'requireImeSafeSubmit'],
+  [3, 'ime-safe-form/require-ime-safe-submit', 'requireKeyCode229'],
+  [4, 'ime-safe-form/require-ime-safe-key-events', 'requireImeSafeSubmit'],
+  [5, 'ime-safe-form/no-keypress-event', 'keypressDeprecated'],
+]);
+
 const [logic] = await lint.lintText(`
   import './missing-module-for-fixture.mjs';
   if (ready) start(); else if (ready) retry();
@@ -46,4 +64,4 @@ try {
 } finally {
   await rm(dir, { recursive: true, force: true });
 }
-console.log('Confirmed detection of unawaited browser actions, focused tests, missing imports and new cycles.');
+console.log('Confirmed detection of unsafe IME handlers, unawaited browser actions, focused tests, missing imports and new cycles.');

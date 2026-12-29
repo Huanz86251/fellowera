@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { useId, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -20,7 +21,10 @@ function CropNumber({ label, value, min, max, update }) {
   }
   return <label className="field">{label}<input type="number" inputMode="decimal" min={min} max={max} step="any"
     value={draft ?? show(value)} onChange={(event) => setDraft(event.target.value)} onBlur={finish}
-    onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }} /></label>;
+    onKeyDown={(event) => {
+      if (isCompositionKey(event)) return;
+      if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); }
+    }} /></label>;
 }
 
 function adjustAxis(start, length, limit, end, delta) {

@@ -2960,6 +2960,42 @@ test('keeps native ISO dates, literal text and distinct numeric tokens while cle
   assert.equal(await csv.blob.text(), `00017,${raw},${reading.raw}\r\n00018,${raw},${reading.raw}\r\n00017,${raw},${laterReading.raw}\r\n`);
 });
 
+for (const [date1904, lastDay] of [[false, 2958465], [true, 2957003]]) {
+  test(`preserves calendar overflow as a number in the ${date1904 ? 1904 : 1900} date system`, async () => {
+    const { utils, write } = await import('xlsx');
+    const samples = [
+      ['Last day', lastDay, 'yyyy-mm-dd', '9999-12-31'],
+      ['Last noon', lastDay + .5, 'yyyy-mm-dd hh:mm:ss', '9999-12-31 12:00:00'],
+      ['Next day', lastDay + 1, 'yyyy-mm-dd', String(lastDay + 1)],
+      ['Overflow', 2994626, 'm/d/yy', '2994626'],
+      ['Hidden positive', 2994626, ';yyyy-mm-dd;', ''],
+      ['Hidden zero', 0, 'yyyy-mm-dd;yyyy-mm-dd;', ''],
+      ['Conditional suppression', 2994626, '[>=2994626]"";yyyy-mm-dd', ''],
+      ['Last millisecond', lastDay + 86_399_999 / 86_400_000, 'yyyy-mm-dd hh:mm:ss.000', '9999-12-31 23:59:59.999'],
+      ['Ordinary number', 2994626, '0.00', '2994626.00'],
+    ];
+    const sheet = utils.aoa_to_sheet(samples.map(([label, serial]) => [label, serial]));
+    for (const [row, [, , format]] of samples.entries()) sheet[address(row, 1)].z = format;
+    const workbook = utils.book_new();
+    workbook.Workbook = { WBProps: { date1904 } };
+    utils.book_append_sheet(workbook, sheet, 'Dates');
+    const file = named(write(workbook, { type: 'buffer', bookType: 'xlsx' }));
+    const { book } = await Workbook.open(file);
+    const expected = samples.map((sample) => sample[3]);
+    assert.deepEqual(samples.map((_, row) => book.value({ row, col: 1 }).text), expected);
+    const preview = await openSheetPreview(file);
+    const { rows } = await preview.projectRows(0, {
+      first: 0, last: samples.length - 1, columns: [1], dateColumn: 1, includeNumbers: true, limit: samples.length,
+    });
+    assert.deepEqual(rows.map((row) => row.values[0]), expected);
+    assert.equal(rows[1].date, Date.UTC(9999, 11, 31, 12));
+    assert.equal(rows[2].date, null);
+    assert.equal(rows[2].numbers[0], lastDay + 1);
+    const csv = await book.convert({ format: 'csv', scope: 'sheet', header: false });
+    assert.ok((await csv.blob.text()).includes('Overflow,2994626\r\n'));
+  });
+}
+
 test('retains calendar serials and ordinary numbers as distinct values in cleaned XLSX copies', async () => {
   const { utils, write } = await import('xlsx');
   for (const [date1904, serial] of [[false, 46359], [true, 44897]]) {

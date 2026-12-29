@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { useEffect, useId, useLayoutEffect, useState } from 'react';
 import { ArrowDownToLine, ArrowRight, BadgeCheck, Layers, LockKeyhole, Pencil, Search, ShieldCheck, Wrench, X } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -15,7 +16,7 @@ export function usePdfToolFinder(available) {
   useLayoutEffect(() => {
     if (!available) return;
     function shortcut(event) {
-      if (event.defaultPrevented || event.isComposing || event.repeat || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+      if (event.defaultPrevented || isCompositionKey(event) || event.repeat || !(event.ctrlKey || event.metaKey) || event.altKey) return;
       // Some keyboards need Shift to type /. Keep the physical-key fallback unshifted.
       if (event.key !== '/' && (event.shiftKey || event.code !== 'Slash')) return;
       if (!open && document.querySelector('dialog[open]')) return;
@@ -91,14 +92,14 @@ export function PdfToolFinder({ actions, encrypted, filename, search, update, cl
     textSearch.run(query.trim());
   }
   function shortcut(event) {
-    if (!textSearch || event.defaultPrevented || event.nativeEvent.isComposing || event.keyCode === 229 ||
+    if (!textSearch || event.defaultPrevented || isCompositionKey(event) ||
         !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'f') return;
     event.preventDefault();
     if (!event.repeat) findInDocument();
   }
 
   function navigate(event) {
-    if (event.isComposing || event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (isCompositionKey(event)) return;
     if (event.key === 'Enter') { event.preventDefault(); run(active); return; }
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' || !enabled.length) return;
     event.preventDefault();

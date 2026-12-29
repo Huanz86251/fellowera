@@ -9,7 +9,7 @@ import { webLocales } from '../src/app/web-locales.js';
 const root = fileURLToPath(new URL('../src/', import.meta.url));
 
 function emptySection() {
-  return { messages: new Map(), unresolved: [], identicalSourceCalls: 0, nonHanSourceCalls: 0 };
+  return { messages: new Map(), conditional: [], unresolved: [], identicalSourceCalls: 0, nonHanSourceCalls: 0 };
 }
 
 async function collectSources(folder) {
@@ -20,18 +20,35 @@ async function collectSources(folder) {
   return files.flat();
 }
 
+function literalChoices(node) {
+  if (node?.type === 'StringLiteral') return [node.value];
+  if (node?.type !== 'ConditionalExpression') return;
+  const yes = literalChoices(node.consequent);
+  const no = literalChoices(node.alternate);
+  if (yes && no) return [...new Set([...yes, ...no])];
+}
+
 function collectCalls(node, file, section) {
   if (!node?.type) return;
   if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 't') {
     const [chinese, english] = node.arguments;
     const location = file + ':' + node.loc.start.line;
-    if (chinese?.type === 'StringLiteral' && english?.type === 'StringLiteral') {
-      if (chinese.value === english.value) section.identicalSourceCalls++;
-      else if (!/\p{Script=Han}/u.test(chinese.value)) section.nonHanSourceCalls++;
-      else {
-        let uses = section.messages.get(english.value);
-        if (!uses) section.messages.set(english.value, uses = []);
-        uses.push({ file: location, chinese: chinese.value });
+    const sources = literalChoices(chinese);
+    const keys = literalChoices(english);
+    // When both arguments branch, their conditions may be correlated.
+    // Leave those calls unresolved rather than inventing bilingual pairs.
+    if (sources && keys && (sources.length === 1 || keys.length === 1)) {
+      if (chinese.type === 'ConditionalExpression' || english.type === 'ConditionalExpression') {
+        section.conditional.push({ file: location, keys });
+      }
+      for (const source of sources) for (const key of keys) {
+        if (source === key) section.identicalSourceCalls++;
+        else if (!/\p{Script=Han}/u.test(source)) section.nonHanSourceCalls++;
+        else {
+          let uses = section.messages.get(key);
+          if (!uses) section.messages.set(key, uses = []);
+          uses.push({ file: location, chinese: source });
+        }
       }
     } else if (chinese?.type === 'SpreadElement' || node.arguments.length >= 2) {
       section.unresolved.push({ file: location, kind: node.arguments.some((arg) => arg.type === 'SpreadElement') ? 'spread' : 'computed' });
@@ -46,6 +63,7 @@ function collectCalls(node, file, section) {
 function combineSections(sections) {
   const total = emptySection();
   for (const section of sections.values()) {
+    total.conditional.push(...section.conditional);
     total.unresolved.push(...section.unresolved);
     total.identicalSourceCalls += section.identicalSourceCalls;
     total.nonHanSourceCalls += section.nonHanSourceCalls;
@@ -80,12 +98,13 @@ function summarize(section, effective, catalog, details) {
   return {
     literalKeys: section.messages.size,
     translated: section.messages.size - resolvedFrom.fallback,
+    conditionalCalls: section.conditional.length,
     unresolvedCalls: section.unresolved.length,
     identicalSourceCalls: section.identicalSourceCalls,
     nonHanSourceCalls: section.nonHanSourceCalls,
     resolvedFrom,
     sameAsEnglish,
-    ...(details && { missing, sameAsEnglishKeys, unresolved: section.unresolved }),
+    ...(details && { missing, sameAsEnglishKeys, conditional: section.conditional, unresolved: section.unresolved }),
   };
 }
 
@@ -123,7 +142,7 @@ export async function localizationReport(localeId, scope, { details = Boolean(lo
     totals[locale.id] = summarize(combined, copy?.messages, catalog, details && !scope);
   }
   return {
-    scope: 'Distinct inline bilingual t() keys with Han text in the Chinese source. Totals deduplicate keys across selected source areas. Coverage uses the effective runtime dictionaries. Identical dictionary values count as resolved. Dynamic calls, other literal calls, hardcoded UI and layout require separate review.',
+    scope: 'Distinct inline bilingual t() keys with Han text in the Chinese source. A conditional with literal branches can vary one side of a message pair. Totals deduplicate keys across selected source areas. Coverage uses the effective runtime dictionaries. Identical dictionary values count as resolved. Dynamic calls, other literal calls, hardcoded UI and layout require separate review.',
     totals,
     locales: result,
   };

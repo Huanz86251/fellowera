@@ -1,3 +1,4 @@
+import { expectCandidateKeys } from './composition-keys.js';
 import { expect, test } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { PDFArray, PDFDict, PDFDocument, PDFName } from 'pdf-lib';
@@ -86,6 +87,8 @@ test('draws, resizes and restores a website link and activates its region after 
   const dialog = await newArea(page);
   await dialog.getByRole('textbox', { name: /Link label/ }).fill('阀门检查');
   await address(dialog).fill('example.com/station-draft');
+  await expectCandidateKeys(address(dialog), { key: 'Enter' });
+  await expect(address(dialog)).toBeFocused();
   await expect(dialog.getByText('https://example.com/station-draft', { exact: true })).toBeVisible();
   await button(dialog, 'Save link').click();
   await expect(dialog).toBeHidden();

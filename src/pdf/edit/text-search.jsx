@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../../shared/keyboard.js';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronsDown, ChevronsUp, ChevronUp, Search, X } from 'lucide-react';
 import { IconButton } from '../../shared/ui.jsx';
@@ -128,7 +129,7 @@ export function EditFindBar({ doc, pages, layers, signal, revealLayer, input, qu
   return <form className="edit-content-find" role="search" aria-label={t('查找 PDF 正文', 'Find text in PDF')}
     onSubmit={(event) => { event.preventDefault(); void move(1); }}
     onKeyDown={(event) => {
-      if (event.nativeEvent.isComposing) return;
+      if (isCompositionKey(event)) return;
       if (event.key === 'Escape') { event.preventDefault(); close(); }
       if (!event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
           (event.key === 'PageDown' || event.key === 'PageUp')) {

@@ -52,7 +52,8 @@ const previous = new Set(git('ls-tree', '-r', '--name-only', '-z', base, '--', '
 // names so fixing one dependency cannot hide a different missing one.
 function warningKeys({ message }) {
   const hook = /^React Hook (\w+) has (?:a )?missing dependenc(?:y|ies): (.+?)\. /u.exec(message);
-  if (!hook) return [message];
+  // A moved useMemo/useEffect changes the reported line even when the dependency is unchanged.
+  if (!hook) return [message.replace(/ Hook \(at line \d+\) change on every render/u, ' Hook change on every render')];
   const names = [...hook[2].matchAll(/'([^']+)'/gu)].map(match => hook[1] + ':' + match[1]);
   return names.length ? names : [message];
 }
@@ -74,6 +75,14 @@ function newWarnings(messages, prior) {
 assert.deepEqual(newWarnings([...probe.messages, ...probe.messages], probe.messages), [probe.messages[1]]);
 const prior = [{ severity: 1, message: "React Hook useEffect has missing dependencies: 'uiLocale' and 'locale'. Either include them." }];
 assert.deepEqual(newWarnings(probe.messages, prior), []);
+const unstable = (line, hook = 'useMemo') => ({
+  severity: 1,
+  message: "The 'items' logical expression could make the dependencies of " + hook +
+    ' Hook (at line ' + line + ') change on every render.',
+});
+assert.deepEqual(newWarnings([unstable(12)], [unstable(10)]), []);
+assert.deepEqual(newWarnings([unstable(12), unstable(13)], [unstable(10)]), [unstable(13)]);
+assert.deepEqual(newWarnings([unstable(12, 'useLayoutEffect')], [unstable(10)]), [unstable(12, 'useLayoutEffect')]);
 const results = await lint.lintFiles(paths);
 let added = 0;
 let errors = 0;

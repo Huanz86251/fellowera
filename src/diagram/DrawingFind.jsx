@@ -44,7 +44,8 @@ export function DrawingFind({ pages, pageId, target, input, close, reveal, clear
         clear();
         setText(event.target.value);
       }} onKeyDown={(event) => {
-        if (event.key !== 'Enter' || isCompositionKey(event)) return;
+        if (isCompositionKey(event)) return;
+        if (event.key !== 'Enter') return;
         event.preventDefault();
         step(event.shiftKey ? -1 : 1);
       }} />

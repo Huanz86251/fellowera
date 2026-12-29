@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { useRef, useState } from 'react';
 import { useLanguage } from '../shared/locale.jsx';
 import './region-selection.css';
@@ -64,7 +65,10 @@ export function PdfRegionFields({ area, change }) {
     <div className="pdf-region-percentages">{fields.map(([key, title]) => <label key={key} className="field">{title} (%)
       <input key={region[key]} type="number" min="0" max="100" step="0.1" defaultValue={Math.round(region[key] * 1000) / 10}
         aria-label={title + ' (%)'} onBlur={(event) => apply(key, event.target.value)}
-        onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }} />
+        onKeyDown={(event) => {
+          if (isCompositionKey(event)) return;
+          if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); }
+        }} />
     </label>)}</div>
   </details>;
 }

@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { Prec, StateEffect, StateField } from '@codemirror/state';
 import { EditorView, ViewPlugin, closeHoverTooltips, keymap, showTooltip, tooltips } from '@codemirror/view';
 import { forEachDiagnostic, setDiagnostics, setDiagnosticsEffect } from '@codemirror/lint';
@@ -180,7 +181,7 @@ export function sourceCompileDiagnostics({ shortcutAllowed }) {
     constructor(view) {
       this.dom = view.dom;
       this.escape = event => {
-        if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+        if (event.key !== 'Escape' || event.defaultPrevented || isCompositionKey(event)) return;
         const cards = diagnosticCards(view);
         if (!cards.length) return;
         const onAction = cards.some(card => card.contains(this.dom.ownerDocument.activeElement));

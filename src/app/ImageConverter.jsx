@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowUpFromLine, RefreshCw } from 'lucide-react';
 import { createWorkerClient } from '../data/client.js';
@@ -144,6 +145,7 @@ export function ImageConverter({ initialFile, title, close }) {
           <Button key="convert" ref={convertButton} icon={RefreshCw} type="submit" variant="primary"
             onKeyDown={(event) => {
               // Stop restores focus here while Enter can still be held.
+              if (isCompositionKey(event)) return;
               if (event.key === 'Enter' && event.repeat) event.preventDefault();
             }}
             disabled={hasInvalidSettings}>{t('转换图片', 'Convert image')}</Button>}

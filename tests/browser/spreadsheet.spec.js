@@ -1,3 +1,4 @@
+import { expectCandidateKeys } from './composition-keys.js';
 import { expect, test } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { excelRangePdfSectionId } from '../../src/app/tool-pages.js';
@@ -92,6 +93,93 @@ for (const format of ['csv', 'xlsx']) test(`finds and filters canonical Unicode 
   expect(output.buffer.toString('utf8')).toBe(`\uFEFF${composed},A-01\r\n${decomposed},A-02\r\n`);
   const notice = messages['Download requested for {name}. Check your browser downloads.'];
   await expect(page.locator('.toast[role="status"]')).toHaveText(notice.replace('{name}', output.name));
+});
+
+async function startCandidateEdit(page) {
+  await open(page, 'survey.csv', Buffer.from('Location,Code\nPier,02\nHarbor,03\n'), 'text/csv');
+  await cell(page, 'A2').click();
+  const grid = page.getByRole('grid');
+  await expect(grid).toBeFocused();
+  return grid;
+}
+
+async function startComposition(page) {
+  const grid = await startCandidateEdit(page);
+  await expectCandidateKeys(grid, { key: 'Process' });
+  const field = page.getByRole('textbox', { name: 'Edit cell A2', exact: true });
+  await expect(field).toBeFocused();
+  return { grid, field };
+}
+
+for (const key of ['Enter', 'Escape']) test(`keeps the worksheet draft through the input method's final ${key}`, { tag: '@input-compat' }, async ({ page }) => {
+  const { grid, field } = await startComposition(page);
+  await field.fill('北港');
+  await expectCandidateKeys(field, { key });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('北港');
+  await field.press(key);
+  await expect(field).toHaveCount(0);
+  await expect(cell(page, 'A2')).toHaveText(key === 'Enter' ? '北港' : 'Pier');
+  await expect(grid).toBeFocused();
+  await expectCandidateKeys(grid, { key: 'Process' });
+  await field.press('Enter');
+  await expect(grid).toBeFocused();
+  await expect(cell(page, 'A2')).toHaveText(key === 'Enter' ? '北港' : 'Pier');
+});
+
+test('protects a live worksheet composition when key events omit their IME flags', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Uses the Chromium input method protocol.');
+  const { field } = await startComposition(page);
+  const ime = await page.context().newCDPSession(page);
+  await ime.send('Input.imeSetComposition', { text: 'みなと', selectionStart: 3, selectionEnd: 3 });
+  await expect(field).toHaveValue('みなと');
+  await field.dispatchEvent('keydown', { key: 'Escape' });
+  await field.dispatchEvent('keydown', { key: 'Enter' });
+  await expect(field).toHaveValue('みなと');
+  await ime.send('Input.insertText', { text: '港' });
+  await expect(field).toHaveValue('港');
+  await field.press('Enter');
+  await expect(cell(page, 'A2')).toHaveText('港');
+  const copy = await download(page, 'Download copy');
+  expect(copy.buffer.toString('utf8')).toContain('港,02');
+});
+
+test('preserves a worksheet cell when an input method cancels its first candidate', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Uses the Chromium input method protocol.');
+  const { grid, field } = await startComposition(page);
+  const ime = await page.context().newCDPSession(page);
+  await ime.send('Input.imeSetComposition', { text: 'みなと', selectionStart: 3, selectionEnd: 3 });
+  await expect(field).toHaveValue('みなと');
+  await ime.send('Input.imeSetComposition', { text: '', selectionStart: 0, selectionEnd: 0 });
+  await cell(page, 'A3').click();
+  await expect(cell(page, 'A3')).toHaveAttribute('aria-selected', 'true');
+  await grid.press('Delete');
+  await page.getByRole('textbox', { name: 'Edit cell A3', exact: true }).press('Enter');
+  await expect(cell(page, 'A3')).toHaveText('');
+  const copy = await download(page, 'Download copy');
+  expect(copy.buffer.toString('utf8')).toContain('Pier,02\r\n,03');
+});
+
+test('keeps input method keys from moving, opening or clearing worksheet cells', { tag: '@input-compat' }, async ({ page }) => {
+  const grid = await startCandidateEdit(page);
+  await expectCandidateKeys(grid, { key: 'ArrowDown' }, { key: 'Enter' }, { key: 'F2' }, { key: 'Delete' });
+  await expect(cell(page, 'A2')).toHaveAttribute('aria-selected', 'true');
+  await expect(grid).toBeFocused();
+  await grid.press('ArrowDown');
+  await expect(cell(page, 'A3')).toHaveAttribute('aria-selected', 'true');
+  await grid.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Cell A3' })).toBeVisible();
+});
+
+test('keeps input method arrows from resizing worksheet columns', { tag: '@input-compat' }, async ({ page }) => {
+  const grid = await startCandidateEdit(page);
+  const divider = grid.getByRole('separator', { name: 'A', exact: true });
+  await divider.focus();
+  const width = Number(await divider.getAttribute('aria-valuenow'));
+  await expectCandidateKeys(divider, { key: 'ArrowRight' });
+  await expect(divider).toHaveAttribute('aria-valuenow', String(width));
+  await divider.press('ArrowRight');
+  await expect(divider).toHaveAttribute('aria-valuenow', String(width + 8));
 });
 
 for (const language of ['en', 'ja']) test(`keeps keyboard search and results on the current ${language} worksheet query`, async ({ page }) => {

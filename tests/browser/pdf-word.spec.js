@@ -1,3 +1,4 @@
+import { expectCandidateKeys } from './composition-keys.js';
 import { expect, test } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { PDFDocument, PDFName, PDFString, StandardFonts, beginText, degrees, endText, moveText, setFontAndSize, showText } from 'pdf-lib';
@@ -994,6 +995,8 @@ test('merges and splits a borderless Word table without losing a blank cell or l
   await expect(button(review, 'Merge cells')).toBeFocused();
   await button(review, 'Merge cells').click();
   await range.fill('A2:A3');
+  await expectCandidateKeys(range, { key: 'Enter' });
+  await expect(range).toHaveValue('A2:A3');
   await range.press('Enter');
   await expect(review.getByText('Merged A2:A3', { exact: true })).toBeVisible();
   await button(review, 'Merge cells').click();

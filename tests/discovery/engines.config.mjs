@@ -6,8 +6,17 @@ export default defineConfig({
   ...config,
   outputDir: '../../.local/discovery-engines',
   reporter: 'line',
-  projects: ['firefox', 'webkit'].map(browserName => ({
-    name: browserName,
-    use: { browserName, launchOptions: { executablePath: undefined } },
-  })),
+  projects: ['firefox', 'webkit'].flatMap(browserName => {
+    const use = { browserName, launchOptions: { executablePath: undefined } };
+    return [
+      { name: browserName, use },
+      {
+        name: browserName + '-input',
+        testDir: '../browser',
+        testMatch: ['document.spec.js', 'spreadsheet.spec.js'],
+        grep: /@input-compat/u,
+        use: { ...use, viewport: { width: 1440, height: 900 } },
+      },
+    ];
+  }),
 });

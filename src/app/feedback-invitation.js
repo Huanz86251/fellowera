@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { useEffect, useState } from 'react';
 import { hasToolSuccess, successEvent } from '../shared/tool-success.js';
 
@@ -107,7 +108,8 @@ export function useFeedbackInvitation(enabled, hidden, box, undoable) {
     document.addEventListener('pointerdown', outside, { signal, capture: true });
     document.addEventListener('focusin', outside, { signal });
     document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && !event.isComposing) silenceInvitation();
+      if (isCompositionKey(event)) return;
+      if (event.key === 'Escape') silenceInvitation();
     }, { signal });
     if (!undoable) window.addEventListener('blur', close, { signal });
     window.addEventListener('pagehide', close, { signal });

@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUpFromLine, ArrowUpRight, BookOpen, FileCode2, FileText, Search, ShieldCheck, Workflow } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -35,7 +36,7 @@ export function WorkspaceHeader({ discovery, renderSearch, onDocuments, onDraw, 
     if (!discovery || !renderSearch) return;
     function shortcut(event) {
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.defaultPrevented ||
-          event.isComposing || event.key.toLowerCase() !== 'k' || document.querySelector('dialog[open]') ||
+          isCompositionKey(event) || event.key.toLowerCase() !== 'k' || document.querySelector('dialog[open]') ||
           event.target.closest?.('input:not([type=search]), textarea, [contenteditable=true]')) return;
       event.preventDefault();
       showSearch(event);

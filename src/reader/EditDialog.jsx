@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Braces, CodeXml, WandSparkles } from 'lucide-react';
 import { Button, Dialog, WaitProgress, useFocusRequest } from '../shared/ui.jsx';
@@ -133,6 +134,7 @@ export function EditDialog({ draft, session, onDraftChange, close, save, repair 
         </select> : simple && kind === 'number' ? <input {...valueProps} className="simple-value" dir="ltr" inputMode="decimal" maxLength={limits.editChars} /> :
           <textarea {...valueProps} className={'code-editor' + (simple ? ' simple-text' : '')} dir={simple ? 'auto' : 'ltr'} spellCheck={simple}
             maxLength={limits.editChars} onKeyDown={(event) => {
+            if (isCompositionKey(event)) return;
             if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); event.currentTarget.form.requestSubmit(); }
           }} />}
       </>}

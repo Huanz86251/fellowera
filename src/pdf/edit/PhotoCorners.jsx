@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../../shared/keyboard.js';
 import { useId, useMemo, useRef, useState, useEffect } from 'react';
 import { Crosshair, Maximize, RotateCcw } from 'lucide-react';
 import { useLanguage } from '../../shared/locale.jsx';
@@ -19,7 +20,7 @@ function Coordinate({ value, label, change, disabled }) {
     if (editing && draft.text !== formatted && parsed !== null && parsed / 100 !== value) change(parsed / 100);
   }
   function keyDown(event) {
-    if (event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (isCompositionKey(event) || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === 'Enter') { event.preventDefault(); commit(); return; }
     const direction = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : 0;
     if (!direction) return;

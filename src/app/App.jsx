@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { PdfCopyEntry } from '../pdf/PdfCopyEntry.jsx';
 import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { AssetActivity } from '../shared/AssetActivity.jsx';
@@ -1294,9 +1295,9 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
 
   useEffect(() => {
     const handler = (event) => {
-      if (window.document.querySelector('dialog[open]') || event.altKey) return;
+      if (isCompositionKey(event) || event.altKey || window.document.querySelector('dialog[open]')) return;
       if (!(event.ctrlKey || event.metaKey)) {
-        if (pdfShortcuts.current && event.key === '?' && !event.isComposing && !event.defaultPrevented &&
+        if (pdfShortcuts.current && event.key === '?' && !event.defaultPrevented &&
             (event.target === window.document.body || event.target.closest?.('.pdf-editor')) &&
             !event.target.isContentEditable && !event.target.closest?.('input, textarea, select')) {
           event.preventDefault();

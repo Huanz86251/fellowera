@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../../shared/keyboard.js';
 import { Fragment, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Copy, FileWarning, Hand, Highlighter, MessageSquare, MousePointer2, Replace, Strikethrough, Underline, Waves, ZoomIn, ZoomOut } from 'lucide-react';
 import { annotationKey, pageTransform } from '@embedpdf/engine';
@@ -500,7 +501,7 @@ export function Canvas({ doc, page, pages, continuous, pick, revision, frameTran
   // position, including direction changes at a page edge, instead of a list of key events.
   const duringMove = useEffectEvent((event) => {
     const operation = nudging.current;
-    if (!operation?.sent || event.defaultPrevented || event.isComposing || event.altKey ||
+    if (!operation?.sent || event.defaultPrevented || isCompositionKey(event) || event.altKey ||
         event.target !== document.body && event.target.dataset?.objectKey !== operation.key ||
         document.querySelector('dialog[open]')) return;
     if (cancelArrow(event) && !sameBox(operation.rect, operation.sent)) {
@@ -546,7 +547,7 @@ export function Canvas({ doc, page, pages, continuous, pick, revision, frameTran
     const direction = arrowDirections[event.key];
     const key = corner ? resizeKey(item, corner) : objectKey(item);
     const pending = nudging.current;
-    if (event.defaultPrevented || event.nativeEvent.isComposing || pending?.sent) return;
+    if (event.defaultPrevented || isCompositionKey(event) || pending?.sent) return;
     if (pending?.key === key && cancelArrow(event)) {
       event.preventDefault();
       pending.finish(true);
@@ -586,7 +587,7 @@ export function Canvas({ doc, page, pages, continuous, pick, revision, frameTran
     onLineChange(item, { ...points, [endpoint]: picture.transform.pixelsToPage(next) });
   }
   function aimKey(event, item, endpoint) {
-    if (event.defaultPrevented || event.nativeEvent.isComposing || busy) return;
+    if (event.defaultPrevented || isCompositionKey(event) || busy) return;
     if (event.key === 'Escape' && gesture.current?.endpoint) {
       event.preventDefault();
       gesture.current = null;

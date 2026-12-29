@@ -1,3 +1,4 @@
+import { expectCandidateKeys } from './composition-keys.js';
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { degrees, PDFDocument, PDFName, PDFString } from 'pdf-lib';
@@ -323,6 +324,9 @@ test('moves between PDF text matches with F3 and Ctrl or Command G without steal
   const field = page.getByRole('textbox', { name: 'Find PDF text', exact: true });
   const status = page.locator('.edit-content-find [role=status]');
   await field.fill('Ferry');
+  await expectCandidateKeys(field, { key: 'PageDown' }, { key: 'Enter', shiftKey: true }, { key: 'Escape' });
+  await expect(field).toBeFocused();
+  await expect(status).toBeEmpty();
   for (const [key, n] of [['F3', 1], ['Control+g', 2], ['Shift+F3', 1], ['Meta+Shift+g', 3]]) {
     await field.press(key);
     await expect(status).toHaveText(n + ' / 3');

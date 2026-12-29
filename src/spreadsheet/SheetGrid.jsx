@@ -3,6 +3,7 @@ import { address, columnName, containsCell, worksheetWindowColumns } from './cel
 import { gridWidthUnits } from './grid-display.js';
 import { columnAt, gridColumnLayout, gridMergeIndex, hiddenBefore, mergeFragments } from './worksheet-grid-layout.js';
 import { readWorksheetClipboard } from './worksheet-clipboard.js';
+import { isCompositionKey } from '../shared/keyboard.js';
 import { useRemote } from '../shared/ui.jsx';
 import { useLanguage } from '../shared/locale.jsx';
 import { worksheetBarArtwork } from './worksheet-data-bars.js';
@@ -69,13 +70,17 @@ export function SheetGrid({ client, info, selection, pick, onEdit, onQuickEdit, 
   const [manualWidths, setManualWidths] = useState({});
   const [viewport, setViewport] = useState({ x: 0, y: 0, w: 960, h: 420 });
   const [inline, setInline] = useState(null);
-  const hasDraft = Boolean(inline);
+  // Process opens an empty editor before the IME has accepted any text.
+  // Cancelling that first candidate must not turn into a Delete on blur.
+  const awaitingText = inline?.startedByIme && !inline.text;
+  const hasDraft = Boolean(inline) && !awaitingText;
   useLayoutEffect(() => {
     if (!hasDraft || !onDraftChange) return;
     onDraftChange(true);
     return () => onDraftChange(false);
   }, [hasDraft, onDraftChange]);
   const input = useRef(null);
+  const composingInput = useRef(null);
   const inlineCommit = useRef(null);
   const refocusInline = useRef(null);
   const resizing = useRef(null);
@@ -166,7 +171,7 @@ export function SheetGrid({ client, info, selection, pick, onEdit, onQuickEdit, 
   useImperativeHandle(inlineEditRef, () => ({
     commit: commitInline,
     draft() {
-      if (!inline || inline.sheet !== info.index || inline.id !== selectedId || inline.dataRevision !== info.dataRevision) return;
+      if (!hasDraft || inline.sheet !== info.index || inline.id !== selectedId || inline.dataRevision !== info.dataRevision) return;
       return { ...inline.at, sheet: inline.sheet, dataRevision: inline.dataRevision, text: input.current?.value ?? inline.text };
     },
     discard({ row, col, sheet }) {
@@ -237,7 +242,7 @@ export function SheetGrid({ client, info, selection, pick, onEdit, onQuickEdit, 
     if (inlineCommit.current) return inlineCommit.current;
     if (!inline) return;
     if (!onQuickEdit || inline.sheet !== info.index || inline.id !== selectedId) return Promise.resolve(false);
-    if (inline.dataRevision !== dataRevision) {
+    if (inline.dataRevision !== dataRevision || awaitingText) {
       setInline(null);
       return;
     }
@@ -254,8 +259,8 @@ export function SheetGrid({ client, info, selection, pick, onEdit, onQuickEdit, 
   }
   async function inlineKey(event) {
     event.stopPropagation();
-    if (event.nativeEvent.isComposing) return;
-    if (event.key === 'Escape') {
+    if (composingInput.current === event.currentTarget || isCompositionKey(event)) return;
+    if (event.key === 'Escape' || event.key === 'Enter' && awaitingText) {
       event.preventDefault();
       if (!inlineCommit.current) {
         setInline(null);
@@ -275,17 +280,20 @@ export function SheetGrid({ client, info, selection, pick, onEdit, onQuickEdit, 
     }
   }
   async function key(event) {
-    if (event.target !== event.currentTarget || event.defaultPrevented || event.nativeEvent.isComposing) return;
+    if (event.target !== event.currentTarget || event.defaultPrevented) return;
+    // The first Process key lets an input method start typing in the selected cell.
+    const startComposition = event.key === 'Process' && !event.nativeEvent.isComposing;
+    if (!startComposition && isCompositionKey(event)) return;
     if (event.ctrlKey || event.metaKey || event.altKey || busy) return;
     if (['Enter', 'F2'].includes(event.key) && selection && onEdit) { event.preventDefault(); onEdit(); return; }
     if (onQuickEdit && selection && activeRendered && !info.protectedSheet &&
-        (event.key.length === 1 || event.key === 'Delete' || event.key === 'Process')) {
-      event.preventDefault();
+        (event.key.length === 1 || event.key === 'Delete' || startComposition)) {
+      if (!startComposition) event.preventDefault();
       const source = allRows.find(({ row }) => row === selection.row);
       const cell = visibleAnchors.get(anchorKey(selection.row, selection.col)) ?? source?.cells[columnSlots.get(positions[selection.col])];
       if (cell?.locked || cell?.formula) return;
       const text = event.key.length === 1 ? event.key : '';
-      const draft = { id: selectedId, sheet: info.index, dataRevision: info.dataRevision,
+      const draft = { id: selectedId, sheet: info.index, dataRevision: info.dataRevision, startedByIme: startComposition,
         at: { row: selection.row, col: selection.col, position: selection.position }, text };
       setInline(draft);
       revealDraft(draft);
@@ -336,7 +344,7 @@ export function SheetGrid({ client, info, selection, pick, onEdit, onQuickEdit, 
       onLostPointerCapture={() => { resizing.current = null; }}
       onDoubleClick={event => { event.stopPropagation(); resizeColumn(col, undefined); }}
       onKeyDown={event => {
-        if (!['ArrowLeft', 'ArrowRight', 'Home'].includes(event.key)) return;
+        if (isCompositionKey(event) || !['ArrowLeft', 'ArrowRight', 'Home'].includes(event.key)) return;
         event.preventDefault();
         resizeColumn(col, event.key === 'Home' ? undefined : width + (event.key === 'ArrowRight' ? 8 : -8));
       }} />;
@@ -386,7 +394,16 @@ export function SheetGrid({ client, info, selection, pick, onEdit, onQuickEdit, 
         {editing ? <input className="sheet-inline-edit" aria-label={t('编辑单元格 {cell}', 'Edit cell {cell}', { cell: id })}
           ref={input} dir="auto" value={inline.text} readOnly={Boolean(inlineCommit.current)}
           onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}
-          onChange={(event) => { if (!inlineCommit.current) setInline({ ...inline, text: event.target.value }); }}
+          onChange={(event) => {
+            if (!inlineCommit.current) setInline({ ...inline, text: event.target.value,
+              startedByIme: inline.startedByIme && composingInput.current === event.currentTarget });
+          }}
+          onCompositionStart={(event) => { composingInput.current = event.currentTarget; }}
+          onCompositionEnd={(event) => {
+            composingInput.current = null;
+            if (inline.startedByIme && event.data) setInline({ ...inline, text: event.currentTarget.value, startedByIme: false });
+          }}
+          onBlur={() => { composingInput.current = null; }}
           onKeyDown={inlineKey} /> :
           primary && (bar?.showValue !== false || withoutResult) && <bdi className={'sheet-cell-text' + (withoutResult ? ' sheet-missing-result' : '')}
             dir={cell?.type === 'n' && !withoutResult ? 'ltr' : 'auto'}>

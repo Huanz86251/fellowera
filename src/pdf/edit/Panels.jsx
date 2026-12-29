@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../../shared/keyboard.js';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowDownToLine, ArrowUp, BookOpen, Crop, FilePlus2, Grid2X2, Layers, Plus, RotateCcw, RotateCw, Rows3, Scissors, Tag, Trash2 } from 'lucide-react';
 import { annotationKey, pageTransform } from '@embedpdf/engine';
@@ -146,7 +147,7 @@ export function TextAppearanceFields({ value, change, disabled, showAlign = true
     setFontDraft(null);
   }
   function stepSize(event) {
-    if (event.nativeEvent.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    if (isCompositionKey(event) || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
     if (event.key === 'Enter') {
       event.preventDefault();
       commitSize();

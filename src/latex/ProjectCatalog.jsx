@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowDownWideNarrow, Search, X } from 'lucide-react';
 import { webLocale } from '../app/web-locales.js';
@@ -103,7 +104,8 @@ export default function ProjectCatalog({ projects, recentOwner, recentRevision, 
           <input type="search" ref={search} value={query} placeholder={copy.search} aria-label={copy.search}
             autoComplete="off" aria-controls={list} onChange={event => { returnToFirstResult(); setQuery(event.target.value); }}
             onKeyDown={event => {
-              if (event.key !== 'Escape' || !query || event.nativeEvent.isComposing) return;
+              if (isCompositionKey(event)) return;
+              if (event.key !== 'Escape' || !query) return;
               event.preventDefault();
               event.stopPropagation();
               clear();

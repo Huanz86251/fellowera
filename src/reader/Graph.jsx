@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowRight, ArrowUp, ArrowUpRight, Braces, ChevronLeft, ChevronRight, CircleAlert, FileText, GripVertical, Hash, ImageDown, Layers, Link2, List, Minus, Plus, Scan, Table2, ToggleLeft, Type } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Empty, IconButton, Loader } from '../shared/ui.jsx';
@@ -71,13 +71,20 @@ function Diagram({ client, revision, root, title, refocus, selection, onInspect,
     });
   }
 
-  useEffect(() => {
+  // Read the current selection and open branches only when a new page is needed.
+  // A click or a completed load alone must not start another fetch.
+  const refreshBranches = useEffectEvent(() => {
     const scope = new Map();
     currentRequests.current = scope;
     let watching = true;
-    const previous = loaded?.rootId === rootId ? latestOpen.current : new Map();
-    setLoaded(null);
-    setOpen(new Map());
+    const sameRoot = loaded?.client === client && loaded.rootId === rootId;
+    const previous = sameRoot ? open : new Map();
+    // A resize changes page capacity. Keep the current cards mounted while fetching
+    // their new windows so keyboard focus and an in-progress double click survive.
+    if (!sameRoot || loaded.revision !== revision) {
+      setLoaded(null);
+      setOpen(new Map());
+    }
     setError('');
     const initial = async () => {
       const reveal = below(root, selection) ? selection.path[root.path.length] : undefined;
@@ -89,17 +96,20 @@ function Diagram({ client, revision, root, title, refocus, selection, onInspect,
         if (first) await load({ ...root, path: [...root.path, first.key] }).catch(() => {});
       }
       if (!watching) return;
-      setLoaded({ revision, rootId, details });
+      setLoaded({ client, revision, rootId, details });
       if (isIssue(details.node)) return;
-      for (const branch of [...previous.values()].slice(1, openLimit)) {
-        if (watching && below(root, branch.ref)) await load(branch.ref, pageOffset(branch.offset, nestedPageSize)).catch(() => {});
+      // Paging a branch moves its entry to the end. The root need not be first.
+      for (const [id, branch] of previous) {
+        if (!watching) return;
+        if (id !== rootId && below(root, branch.ref)) await load(branch.ref, pageOffset(branch.offset, nestedPageSize)).catch(() => {});
       }
     };
     initial().catch((failure) => {
       if (watching && failure.name !== 'AbortError') setError(failure.message);
     });
     return () => { watching = false; scope.clear(); };
-  }, [client, revision, rootId, rootPageSize, nestedPageSize]);
+  });
+  useEffect(() => refreshBranches(), [client, revision, rootId, rootPageSize, nestedPageSize]);
 
   useEffect(() => {
     if (!refocus || !loaded || loaded.revision !== revision || loaded.rootId !== rootId || !below(root, selection)) return;

@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -45,7 +46,8 @@ export function WorkspaceActionsDialog({ list, signal, dismiss }) {
         <input ref={filter} type="search" value={query} maxLength={120}
           onChange={(event) => reset(() => setQuery(event.target.value))}
           onKeyDown={(event) => {
-            if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+            if (isCompositionKey(event)) return;
+            if (event.key !== 'Escape') return;
             event.preventDefault();
             event.stopPropagation();
             dismiss();

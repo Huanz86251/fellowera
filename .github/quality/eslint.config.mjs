@@ -1,11 +1,23 @@
 import logicRules from './logic-rules.mjs';
 import json from '@eslint/json';
+import ime from 'eslint-plugin-ime-safe-form';
 import playwright from 'eslint-plugin-playwright';
 import promise from 'eslint-plugin-promise';
 import regexp from 'eslint-plugin-regexp';
 
+const candidateKeys = ['error', { guardFunctions: ['isCompositionKey'] }];
+
 export default [
   ...logicRules,
+  {
+    files: ['src/**/*.{js,jsx}'],
+    plugins: { 'ime-safe-form': ime },
+    rules: {
+      'ime-safe-form/no-keypress-event': 'error',
+      'ime-safe-form/require-ime-safe-submit': candidateKeys,
+      'ime-safe-form/require-ime-safe-key-events': candidateKeys,
+    },
+  },
   {
     files: ['**/*.{js,jsx,mjs,cjs}'],
     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },

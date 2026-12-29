@@ -1,3 +1,4 @@
+import { expectCandidateKeys } from './composition-keys.js';
 import { expect, test } from '@playwright/test';
 import { degrees, PDFDocument, PDFName, StandardFonts } from 'pdf-lib';
 import { rasterTextPages } from './scan-fixture.js';
@@ -90,6 +91,8 @@ test('replaces the previous reader query and returns to thumbnails with Escape',
 test('repeats a reader search in both directions and starts a fresh search after typing', async ({ page }) => {
   await load(page);
   await search(page, 'target');
+  await expect(desktopPosition(page)).toContainText('5 matches');
+  await expectCandidateKeys(input(page), { key: 'F3' }, { key: 'g', ctrlKey: true });
   await expect(desktopPosition(page)).toContainText('5 matches');
   for (const [key, n] of [['F3', 1], ['Meta+g', 2], ['Control+Shift+g', 1], ['Shift+F3', 5]]) {
     await input(page).press(key);

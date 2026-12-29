@@ -1,3 +1,4 @@
+import { isCompositionKey } from '../shared/keyboard.js';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronLeft, Copy, FileImage, Pencil, Plus, SlidersHorizontal, SquareFunction, Table2, X } from 'lucide-react';
 import { copyText } from '../shared/io.js';
@@ -71,7 +72,7 @@ export function PdfSelectionTools({ stage, read, result, desktop, busy, visible,
       frame = requestAnimationFrame(() => capture());
     }
     function escape(event) {
-      if (!editing && event.key === 'Escape' && !event.isComposing) hide(event);
+      if (!editing && event.key === 'Escape' && !isCompositionKey(event)) hide(event);
     }
     const controller = new AbortController();
     const options = { signal: controller.signal };

@@ -1314,6 +1314,7 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
       <IconButton icon={ChevronLeft} label={t('上一处匹配', 'Previous match')} aria-keyshortcuts={previousMatchKeys} onClick={() => moveHit(-1)} />
       <IconButton ref={mobileMatchNext} icon={ChevronRight} label={t('下一处匹配', 'Next match')} aria-keyshortcuts={nextMatchKeys} onClick={() => moveHit(1)}
         onKeyDown={(event) => {
+          if (isCompositionKey(event)) return;
           if (event.key !== 'Enter' || !event.shiftKey) return;
           event.preventDefault();
           moveHit(-1);
