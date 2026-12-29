@@ -68,6 +68,9 @@ jobs:
       - name: Compare chart positions and numeric labels with D3 scales
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/quality/chart-scales.mjs
+      - name: Compare imported path geometry and exported outlines with svg-pathdata
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/quality/svg-paths.mjs
       - name: Exercise concurrent edits and attachment cleanup in IndexedDB
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/quality/drawing-storage.mjs
@@ -239,6 +242,9 @@ jobs:
       - name: Read and reopen edited OPML outlines with Pandoc
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/drawing-checks/opml.mjs
+      - name: Compare TIFF page decoding with Pillow and libtiff
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/photo-checks/tiff.py
       - name: Check black-and-white PDF scans against libtiff
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/photo-checks/fax.py

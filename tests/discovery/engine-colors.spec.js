@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { fourSampleTiff } from '../pdf-copy-fixture.mjs';
 
 test('SVG imports preserve percentages, hue units and the canvas fallback colour', async ({ page }) => {
   await page.goto('/');
@@ -21,4 +22,25 @@ test('SVG imports preserve percentages, hue units and the canvas fallback colour
     fills: ['#ff8000', '#4db3e6', '#010201', '#4080bf', '#00ffff'],
     invalid: [null, null, null],
   });
+});
+
+test('a worker turns printing inks and padded RGB into opaque PNG pixels', async ({ page }) => {
+  await page.goto('/');
+  const inputs = [fourSampleTiff(), fourSampleTiff({ extra: 0, samples: [10, 50, 130, 0] })];
+  const result = await page.evaluate(async sources => {
+    const { readTiff } = await import('/src/pdf/tiff-input.js');
+    const colors = [];
+    for (const source of sources) {
+      const file = new File([new Uint8Array(source)], 'inks.tif', { type: 'image/tiff' });
+      const [png] = await readTiff(file, 1, 100_000, AbortSignal.timeout(15000));
+      const bitmap = await createImageBitmap(png);
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(bitmap, 0, 0);
+      bitmap.close();
+      colors.push([...ctx.getImageData(47, 31, 1, 1).data]);
+    }
+    return colors;
+  }, inputs.map(input => [...input]));
+  expect(result).toEqual([[0, 204, 204, 255], [10, 50, 130, 255]]);
 });

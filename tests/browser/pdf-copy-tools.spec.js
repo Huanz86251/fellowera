@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { PDFDocument, PDFName } from 'pdf-lib';
-import { numberedPdf, twoPageTiff } from '../pdf-copy-fixture.mjs';
+import { fourSampleTiff, numberedPdf, twoPageTiff } from '../pdf-copy-fixture.mjs';
 import { unexpectedPdfRequests } from './pdf-reader-tool.js';
 
 const button = (page, name) => page.getByRole('button', { name, exact: true }).last();
@@ -48,6 +48,16 @@ test('one TIFF file adds every scan with the appropriate orientation', async ({ 
   await button(page, 'Create PDF').click();
   const doc = await download(page, 'Download PDF');
   expect(doc.getPages().map(page => page.getWidth() > page.getHeight())).toEqual([true, false]);
+  expect(unexpected).toEqual([]);
+});
+
+test('CMYK TIFF print scans convert to PDF in the local worker', async ({ page, baseURL }) => {
+  test.setTimeout(70_000);
+  const unexpected = unexpectedPdfRequests(page, baseURL);
+  await open(page, 'jpg-to-pdf-en.html', fourSampleTiff(), 'print.tif', 'image/tiff');
+  await expect(page.locator('.photo-pdf-row')).toHaveCount(1);
+  await button(page, 'Create PDF').click();
+  expect((await download(page, 'Download PDF')).getPageCount()).toBe(1);
   expect(unexpected).toEqual([]);
 });
 

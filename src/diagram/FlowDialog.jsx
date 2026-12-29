@@ -5,7 +5,7 @@ import { useLanguage } from '../shared/locale.jsx';
 import { loadD2, loadDbml, loadGraphviz, loadPlantUml, loadPostgres } from './external-drawing.js';
 import { isDbmlText } from './dbml-format.js';
 import { dbmlMessages } from './dbml-messages.js';
-import { describeDatabase } from './database-summary.js';
+import { describeDatabase, describeEr } from './database-summary.js';
 import { isPostgresText, maxPostgresBytes } from './postgres-format.js';
 import { postgresMessages } from './postgres-messages.js';
 import { isD2Text } from './d2-format.js';
@@ -85,14 +85,6 @@ const messages = {
   umlSyntax: ['无法导入这行类图或状态图语句。请核对声明或连线。', 'This class or state statement could not be imported. Check the declaration or connector.'],
   unclosed: ['请检查未闭合的括号、引号或竖线。', 'Check for an unclosed bracket, quote or vertical bar.'],
 };
-
-const count = (value, one, many) => value + ' ' + (value === 1 ? one : many);
-
-function erSummary(t, { nodeCount, fieldCount, edgeCount }) {
-  return t(nodeCount + ' 个实体 · ' + fieldCount + ' 个字段 · ' + edgeCount + ' 条关系',
-    [count(nodeCount, 'entity', 'entities'), count(fieldCount, 'field', 'fields'),
-      count(edgeCount, 'relationship', 'relationships')].join(' · '));
-}
 
 export function FlowDialog({ close, add, available, fileName, initial = '' }) {
   const { t, formatNumber } = useLanguage();
@@ -256,7 +248,7 @@ export function FlowDialog({ close, add, available, fileName, initial = '' }) {
   const summary = preview && <p role="status">{database ? describeDatabase(t, preview) : d2 ? describeD2(t, preview) : outline ? [
     t('{count} 个主题', '{count} topics', { count: preview.nodeCount }, '{count} topic'),
     t('{count} 条分支', '{count} branches', { count: preview.edgeCount }, '{count} branch')
-  ].join(' · ') : sequence ? describeSequence(t, preview) : er ? erSummary(t, preview) :
+  ].join(' · ') : sequence ? describeSequence(t, preview) : er ? describeEr(t, preview) :
     [
       t('{count} 个节点', '{count} nodes', { count: preview.nodeCount }, '{count} node'),
       t('{count} 条连线', '{count} connectors', { count: preview.edgeCount }, '{count} connector')

@@ -15,7 +15,7 @@ function checkFrame(frame, length) {
   const compression = frame.t259?.[0] ?? 1;
   const rows = frame.t278?.[0] ?? height;
   if (!width || !height || width > 16384 || height > 16384 || width * height > 24_000_000 ||
-      !rows || frame.t322 || ![1, 2, 3, 4, 5, 7, 8, 32946, 32773].includes(compression) ||
+      !rows || frame.t322 || ![1, 2].includes(frame.t266?.[0] ?? 1) || ![1, 2, 3, 4, 5, 7, 8, 32946, 32773].includes(compression) ||
       (frame.t284?.[0] ?? 1) !== 1 || frame.t339?.some(n => n !== 1) ||
       ![1, 2].includes(frame.t317?.[0] ?? 1) || ![1, 4, 8, 16].includes(depth) || frame.t258?.some(n => n !== depth) ||
       (frame.t258?.length ?? 1) !== samples || ![0, 1, 2, 3, 5, 6].includes(color) ||
@@ -96,11 +96,65 @@ async function inflateStrips(buffer, { frame, height, rowBytes }) {
   return bytes.buffer;
 }
 
+// FillOrder applies to the encoded strip bytes, including compression codes.
+// UTIF already handles it inside the three fax decoders. Keep the input intact
+// because other pages may reference the same strip and imports can be retried.
+function orderedStrips(buffer, frame, compression) {
+  if (frame.t266?.[0] !== 2 || [2, 3, 4].includes(compression)) return buffer;
+  const source = new Uint8Array(buffer);
+  const bytes = source.slice();
+  let remaining = source.length;
+  for (let i = 0; i < frame.t273.length; i++) {
+    const start = frame.t273[i], count = frame.t279[i];
+    if ((remaining -= count) < 0) reject();
+    for (let j = start; j < start + count; j++) {
+      let n = source[j];
+      n = ((n & 0x55) << 1) | ((n & 0xaa) >> 1);
+      n = ((n & 0x33) << 2) | ((n & 0xcc) >> 2);
+      bytes[j] = (n << 4) | (n >> 4);
+    }
+  }
+  frame.t266 = [1];
+  return bytes.buffer;
+}
+
+// UTIF's separated-color branch looks up window.UDOC, which does not exist
+// in a worker. Use the standard device CMYK approximation for unprofiled ink.
+function inkPixels(data) {
+  const pixels = new Uint8ClampedArray(data.length);
+  for (let i = 0; i < data.length; i += 4) {
+    const light = (255 - data[i + 3]) / 255;
+    for (let c = i; c < i + 3; c++) pixels[c] = (255 - data[c]) * light;
+    pixels[i + 3] = 255;
+  }
+  return pixels;
+}
+
+// ImageData expects straight color. Recover it at the original precision so
+// a faint 16-bit mark does not become black when its channels are reduced.
+function rgbExtras(frame) {
+  const step = frame.t258[0] / 8;
+  const samples = new DataView(frame.data.buffer, frame.data.byteOffset, frame.data.byteLength);
+  const read = offset => step === 2 ? samples.getUint16(offset, true) : samples.getUint8(offset);
+  const pixels = new Uint8ClampedArray(samples.byteLength / step);
+  const associated = frame.t338[0] === 1;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const alpha = read((i + 3) * step);
+    for (let c = i; c < i + 3; c++) {
+      const channel = read(c * step);
+      pixels[c] = associated ? (alpha ? 255 * channel / alpha : 0) : channel >> (8 * (step - 1));
+    }
+    pixels[i + 3] = associated ? alpha >> (8 * (step - 1)) : 255;
+  }
+  return pixels;
+}
+
 export async function tiffPixels(buffer, page) {
   // Inflating strips changes their offsets. Keep that temporary directory
   // separate so a retry can still read the original compressed bytes.
   const frame = { ...page.frame };
-  const source = [8, 32946].includes(page.compression) ? await inflateStrips(buffer, { ...page, frame }) : buffer;
+  const ordered = orderedStrips(buffer, frame, page.compression);
+  const source = [8, 32946].includes(page.compression) ? await inflateStrips(ordered, { ...page, frame }) : ordered;
   UTIF.decodeImage(source, frame, [frame]);
   if (!frame.data?.length) reject();
   // UTIF2 only implements 4-bit grayscale expansion for WhiteIsZero. Convert
@@ -109,6 +163,9 @@ export async function tiffPixels(buffer, page) {
     for (let i = 0; i < frame.data.length; i++) frame.data[i] ^= 0xff;
     frame.t262 = [0];
   }
-  try { return new Uint8ClampedArray(UTIF.toRGBA8(frame).buffer); }
-  finally { delete frame.data; }
+  if (frame.t262[0] === 5) return inkPixels(frame.data);
+  if (frame.t262[0] === 2 && frame.t258?.length === 4 && [0, 1].includes(frame.t338?.[0])) {
+    return rgbExtras(frame);
+  }
+  return new Uint8ClampedArray(UTIF.toRGBA8(frame).buffer);
 }

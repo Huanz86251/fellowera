@@ -5410,6 +5410,21 @@ test('preserves SVG paint order for crossing connectors after saving, without re
   }
 });
 
+test('ignores empty SVG moves when sizing connectors and keeps relative moves anchored', async () => {
+  const source = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220" fill="none" stroke="green">
+    <path d="M10 10L40 50M50000 40000"/>
+    <path d="M10 10m30 40l10 15M200 100"/>
+    <path d="M20 20h30 M50000 40000 M30 80h50"/>
+  </svg>`;
+  const { project, notes } = await readSvgFile(new File([source], 'Lines.svg'), AbortSignal.timeout(3000));
+  assert.deepEqual(notes, []);
+  const [first, relative, compound] = project.pages[0].objects;
+  assert.deepEqual([first.kind, relative.kind, compound.kind], ['edge', 'edge', 'shape']);
+  assert.deepEqual([first.from.point, first.to.point], [[10, 10], [40, 50]]);
+  assert.deepEqual([relative.from.point, relative.to.point], [[40, 50], [50, 65]]);
+  assert.deepEqual(readSvgPath(shapeGeometry(compound.shape, compound)[0].d), readSvgPath('M20 20h30 M30 80h50'));
+});
+
 test('imports a single SVG pen dot without inventing ink for a butt cap or a move alone', async () => {
   const read = (marks) => readSvgFile(new File([
     `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" fill="none" stroke="#105e24" stroke-width="12">
@@ -5420,6 +5435,7 @@ test('imports a single SVG pen dot without inventing ink for a butt cap or a mov
   assert.deepEqual(mark.notes, []);
   assert.equal(mark.summary.shapeCount, 1);
   const empty = await read(`<path d="M30 60v0"/><path d="M30 60" stroke-linecap="round"/>
+    <path d="M10 10 M50 40" stroke-linecap="round"/>
     <line x1="10" y1="10" x2="10" y2="10" stroke-width="0" stroke-linecap="square"/>
     <path d="M20 20h0" fill="red" stroke-linecap="butt"/>`);
   assert.equal(empty.issue.code, 'svgEmpty');
@@ -5427,7 +5443,7 @@ test('imports a single SVG pen dot without inventing ink for a butt cap or a mov
 
 test('preserves SVG pen dot footprints under transforms, non-scaling strokes and native save', async () => {
   const source = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120" fill="none" stroke="#105e24" stroke-width="12">
-    <g stroke-linecap="round"><path d="M30 60h0" transform="scale(2 1)"/></g>
+    <g stroke-linecap="round"><path d="M20 10m10 50h0M100 100" transform="scale(2 1)"/></g>
     <line x1="80" y1="60" x2="80" y2="60" transform="skewX(45)" stroke-linecap="square" stroke="#ef4655"/>
     <polyline points="100,30 100,30 100,30" transform="scale(2)" style="stroke-linecap: square" vector-effect="non-scaling-stroke"/>
     <path d="M20 90h25" stroke-linecap="round"/>

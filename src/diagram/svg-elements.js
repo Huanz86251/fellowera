@@ -53,7 +53,12 @@ function svgRadii(name, at) {
 function svgShape(node, context) {
   const { name, attrs } = node;
   const at = (key, fallback) => coordinate(node, key, context, fallback);
-  if (name === 'path') return { commands: readSvgPath(attrs.d ?? '') };
+  if (name === 'path') {
+    // Resolve relative coordinates before discarding moves without a segment. A zero-length stroke can still paint a dot.
+    const path = readSvgPath(attrs.d ?? '');
+    const commands = path.filter(({ type }, i) => type !== 'M' || (i + 1 < path.length && path[i + 1].type !== 'M'));
+    return { commands };
+  }
   if (name === 'line') return { commands: pointCommands([at('x1'), at('y1'), at('x2'), at('y2')], false) };
   if (name === 'polyline' || name === 'polygon') return { commands: pointCommands(svgNumbers(attrs.points, (maxContourCommands - 1) * 2), name === 'polygon') };
   if (name === 'rect') {

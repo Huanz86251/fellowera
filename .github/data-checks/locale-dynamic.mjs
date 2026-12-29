@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { jsonlColumnExportStep, latexReviewGuide, pdfTextExportStep, webCopyWithMessages } from '../../src/app/tool-copy.js';
 import { webLocales } from '../../src/app/web-locales.js';
+import { describeEr } from '../../src/diagram/database-summary.js';
+import { describeSequence } from '../../src/diagram/sequence-messages.js';
 import { diagramTemplates, templateCategories } from '../../src/diagram/templates.js';
 import { pdfToolGroups, pdfToolLabel, readerEditorTools } from '../../src/pdf/tool-catalog.js';
 import { excelCsvExample, samples } from '../../src/shared/samples.js';
@@ -16,6 +18,8 @@ const labels = [
   latexReviewGuide,
 ];
 const missing = new Map();
+const counts = [0, 1, 2, 3, 5, 11, 21, 22, 1234];
+let summaries = 0;
 for (const { id, tag, base } of webLocales) {
   const url = new URL('../../src/app/locales/' + id + '.json', import.meta.url);
   const messages = id === base ? undefined : (await webCopyWithMessages(id, JSON.parse(await readFile(url, 'utf8')))).messages;
@@ -36,9 +40,33 @@ for (const { id, tag, base } of webLocales) {
 
   for (const label of labels) check(...label);
   for (const tool of readerEditorTools) pdfToolLabel(tool, check);
+  // A single translated example can hide English fallback at every other size.
+  const { format } = new Intl.NumberFormat(tag);
+  function countLabel(zh, en, values, singular) {
+    for (const key of [en, singular]) {
+      assert.ok(key?.includes('{count}'), id + ' / ' + en);
+      if (messages) assert.ok(Object.hasOwn(messages, key), id + ' / ' + key);
+    }
+    return t(zh, en, values, singular);
+  }
+  for (const [i, a] of counts.entries()) {
+    const b = counts[(i + 1) % counts.length];
+    const c = counts[(i + 2) % counts.length];
+    for (const summary of [
+      describeSequence(countLabel, { nodeCount: a, edgeCount: b, fragmentCount: c }),
+      describeEr(countLabel, { nodeCount: a, fieldCount: b, edgeCount: c }),
+    ]) {
+      assert.doesNotMatch(summary, /\{[a-z]+\}/u);
+      const parts = summary.split(' · ');
+      assert.equal(parts.length, 3, id + ' / ' + summary);
+      [a, b, c].forEach((value, index) => assert.equal(parts[index].split(format(value)).length, 2, id + ' / ' + summary));
+      summaries++;
+    }
+  }
   // Include replacement syntax and non-ASCII paths to detect dropped or reinterpreted values.
   check(...pdfTextExportStep, { tools: '$&/Tools', export: '$1/Export', ocr: 'OCR 🧪', related: 'Related…' });
   check(...jsonlColumnExportStep, { columns: 'Columns 🧪', field: 'east.東京', location: '#4/📈', pointer: '/price/$&' });
 }
 assert.deepEqual(Object.fromEntries(missing), {}, 'Missing dynamic translations');
 console.log('Checked', labels.length + readerEditorTools.length + 2, 'runtime labels and templates across', webLocales.length, 'locales.');
+console.log('Checked', summaries, 'diagram summaries with independent counts.');

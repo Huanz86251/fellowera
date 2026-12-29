@@ -9,6 +9,8 @@ import { failureMessage } from '../src/shared/failure-message.js';
 import { webCopyWithMessages } from '../src/app/tool-copy.js';
 import { worksheetSlideSummary } from '../src/diagram/worksheet-slides.js';
 import { describeD2 } from '../src/diagram/d2-messages.js';
+import { describeEr } from '../src/diagram/database-summary.js';
+import { describeSequence } from '../src/diagram/sequence-messages.js';
 
 const localeDirectory = 'src/app/locales';
 const copy = async id => webCopyWithMessages(id, JSON.parse(readFileSync(join(localeDirectory, id + '.json'), 'utf8')));
@@ -29,7 +31,8 @@ function checkArguments(node, file, keys) {
           inspect(value.alternate);
         }
         if ((value.type === 'BinaryExpression' && value.operator === '+') ||
-            (value.type === 'TemplateLiteral' && value.expressions.length)) {
+            (value.type === 'TemplateLiteral' && value.expressions.length) ||
+            (value.type === 'CallExpression' && value.callee.property?.name === 'join')) {
           assert.fail(where + ' builds a translation key at runtime. Pass a template and named values.');
         }
       }
@@ -68,6 +71,24 @@ test('all workspace dictionaries cover UI templates and preserve named values', 
     }
   }
   assert.deepEqual(missing.slice(0, 10), [], missing.length + ' missing translations');
+});
+
+test('localizes arbitrary diagram preview counts beyond the starter examples', async () => {
+  const sequence = (t, nodeCount, edgeCount, fragmentCount) => describeSequence(t, { nodeCount, edgeCount, fragmentCount });
+  const er = (t, nodeCount, fieldCount, edgeCount) => describeEr(t, { nodeCount, fieldCount, edgeCount });
+  const localized = async id => createTranslator({ locale: id, messages: (await copy(id)).messages });
+  const de = await localized('de');
+  assert.equal(er(de, 3, 9, 2), '3 Entitäten · 9 Felder · 2 Beziehungen');
+  const digits = new Intl.NumberFormat('ar').format;
+  assert.equal(er(await localized('ar'), 1, 1, 0), 'الكيانات (1) · الحقول (1) · العلاقات (0)'.replace(/\d/g, digits));
+  assert.equal(er(await localized('bn'), 1, 1, 2), '১টি এনটিটি · ১টি ফিল্ড · ২টি সম্পর্ক');
+  assert.equal(er(await localized('uk'), 1, 4, 3), '1 сутність · 4 поля · 3 зв’язки');
+  assert.equal(sequence(de, 2, 2, 0), '2 Teilnehmer · 2 Nachrichten · 0 Fragmente');
+  assert.equal(sequence(de, 3, 6, 2), '3 Teilnehmer · 6 Nachrichten · 2 Fragmente');
+  assert.equal(sequence(createTranslator(), 1, 1, 1), '1 participant · 1 message · 1 fragment');
+  assert.equal(sequence(await localized('ja'), 3, 6, 2), '参加者 3 件 · メッセージ 6 件 · フラグメント 2 件');
+  assert.equal(sequence(await localized('pl'), 2, 5, 1), '2 uczestników · 5 komunikatów · 1 fragment');
+  assert.equal(sequence(await localized('ru'), 21, 2, 5), '21 участник · 2 сообщения · 5 фрагментов');
 });
 
 test('counts worksheet slides, headings and print areas independently in the selected locale', async () => {

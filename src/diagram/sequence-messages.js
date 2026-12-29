@@ -23,10 +23,10 @@ export const plantUmlMessages = {
   plantUmlSyntax: ['这行语法暂无法导入。可先试 A -> B: 发送。', 'This line is outside the supported sequence syntax. Try a message such as A -> B: Send.'],
 };
 
-const count = (value, one, many) => value + ' ' + (value === 1 ? one : many);
-
 export function describeSequence(t, { nodeCount, edgeCount, fragmentCount }) {
-  return t(nodeCount + ' 个参与方 · ' + edgeCount + ' 条消息 · ' + fragmentCount + ' 个片段',
-    [count(nodeCount, 'participant', 'participants'), count(edgeCount, 'message', 'messages'),
-      count(fragmentCount, 'fragment', 'fragments')].join(' · '));
+  return [
+    t('{count} 个参与方', '{count} participants', { count: nodeCount }, '{count} participant'),
+    t('{count} 条消息', '{count} messages', { count: edgeCount }, '{count} message'),
+    t('{count} 个片段', '{count} fragments', { count: fragmentCount }, '{count} fragment'),
+  ].join(' · ');
 }

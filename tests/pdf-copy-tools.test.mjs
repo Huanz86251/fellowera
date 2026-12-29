@@ -8,7 +8,7 @@ import copy from '../src/pdf/pdf-copy-messages.json' with { type: 'json' };
 import { repairPdf } from '../src/pdf/pdf-repair.js';
 import { openQpdf } from '../src/pdf/qpdf-engine.js';
 import { tiffPages, tiffPixels } from '../src/pdf/tiff-pages.js';
-import { numberedPdf, twoPageTiff } from './pdf-copy-fixture.mjs';
+import { fourSampleTiff, numberedPdf, twoPageTiff } from './pdf-copy-fixture.mjs';
 
 const engine = fileURLToPath(new URL('../node_modules/@neslinesli93/qpdf-wasm/dist/qpdf.wasm', import.meta.url));
 const array = bytes => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
@@ -57,6 +57,38 @@ test('4-bit scans stay opaque across odd-width rows with either grayscale polari
       assert.deepEqual([...await tiffPixels(buffer, page)], rgba);
     }
   }
+});
+
+test('CMYK TIFF pages decode in a worker without a window and stay opaque to the last pixel', async () => {
+  const buffer = array(fourSampleTiff());
+  const [page] = tiffPages(buffer, 1);
+  const pixels = await tiffPixels(buffer, page);
+  assert.deepEqual([...pixels.slice(0, 4)], [0, 204, 204, 255]);
+  assert.deepEqual([...pixels.slice(-4)], [0, 204, 204, 255]);
+});
+
+test('TIFF extra samples distinguish padding, associated alpha and straight alpha', async () => {
+  for (const depth of [8, 16]) {
+    for (const [extra, expected] of [[0, [51, 34, 17, 255]], [1, [153, 102, 51, 85]], [2, [51, 34, 17, 85]]]) {
+      const samples = [51, 34, 17, 85].map(x => depth === 8 ? x : x * 257);
+      const buffer = array(fourSampleTiff({ extra, depth, samples }));
+      const [page] = tiffPages(buffer, 1);
+      assert.deepEqual([...(await tiffPixels(buffer, page)).slice(-4)], expected);
+    }
+  }
+  // Recover color before reducing low-opacity 16-bit data to 8 bits.
+  const buffer = array(fourSampleTiff({ extra: 1, depth: 16, samples: [128, 64, 0, 256] }));
+  assert.deepEqual([...(await tiffPixels(buffer, tiffPages(buffer, 1)[0])).slice(0, 4)], [128, 64, 0, 1]);
+});
+
+test('TIFF import rejects unknown bit order without trying to interpret pixels', () => {
+  const bytes = twoPageTiff();
+  // Replace the first orientation tag with an invalid FillOrder.
+  const offset = 8 + 2 + 6 * 12;
+  assert.equal(bytes.readUInt16LE(offset), 274);
+  bytes.writeUInt16LE(266, offset);
+  bytes.writeUInt16LE(3, offset + 8);
+  assert.throws(() => tiffPages(array(bytes), 2), /Unsupported/);
 });
 
 test('refuses partial, oversized, recursive and excess TIFF pages before decoding', () => {

@@ -38,6 +38,38 @@ export function twoPageTiff({ deflate = false, packed = false, cycle = false, ov
   return bytes;
 }
 
+// Identical 4-channel storage can mean printing inks, RGBA or RGB plus padding.
+// Use a single uncompressed strip without a browser or a TIFF writer.
+export function fourSampleTiff({ extra, depth = 8, samples = [255, 0, 0, 51] } = {}) {
+  const width = 48, height = 32;
+  const strip = Buffer.alloc(width * height * 4 * (depth / 8));
+  for (let offset = 0; offset < strip.length; offset += depth / 8) {
+    const value = samples[offset * 8 / depth % 4];
+    if (depth === 16) strip.writeUInt16LE(value, offset);
+    else strip[offset] = value;
+  }
+  const entries = [
+    [256, width], [257, height], [258, 8, 4], [259, 1], [262, extra === undefined ? 5 : 2],
+    [273, 0], [277, 4], [278, height], [279, strip.length],
+  ];
+  if (extra !== undefined) entries.push([338, extra]);
+  const start = 16 + 2 + 12 * entries.length + 4;
+  const bytes = Buffer.alloc(start);
+  bytes.write('II');
+  bytes.writeUInt16LE(42, 2);
+  bytes.writeUInt32LE(16, 4);
+  for (let pos = 8; pos < 16; pos += 2) bytes.writeUInt16LE(depth, pos);
+  bytes.writeUInt16LE(entries.length, 16);
+  entries.forEach(([tag, value, count = 1], i) => {
+    const offset = 18 + 12 * i;
+    bytes.writeUInt16LE(tag, offset);
+    bytes.writeUInt16LE(tag === 273 ? 4 : 3, offset + 2);
+    bytes.writeUInt32LE(count, offset + 4);
+    bytes.writeUInt32LE(tag === 273 ? start : value, offset + 8);
+  });
+  return Buffer.concat([bytes, strip]);
+}
+
 export async function numberedPdf({ damaged = false, signed = false } = {}) {
   const doc = await PDFDocument.create();
   for (let n = 1; n <= 4; n++) {
