@@ -4,7 +4,9 @@ const minute = 60_000;
 const hour = 60 * minute;
 const smallSteps = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000, 15_000, 30_000,
   minute, 2 * minute, 5 * minute, 10 * minute, 15 * minute, 30 * minute,
-  hour, 2 * hour, 3 * hour, 6 * hour, 12 * hour, calendarDay, 2 * calendarDay, 7 * calendarDay, 14 * calendarDay];
+  hour, 2 * hour, 3 * hour, 6 * hour, 12 * hour, calendarDay, 2 * calendarDay,
+  // Jumping straight to a week can leave a ten-day chart with just one tick.
+  3 * calendarDay, 7 * calendarDay, 14 * calendarDay];
 
 function monthNumber(value) {
   const date = new Date(value);

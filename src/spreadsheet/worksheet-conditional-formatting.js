@@ -1,7 +1,7 @@
 import { containsCell, keyOf, maxCells, maxColumns, maxRows, numeric, readRange } from './cells.js';
 import { compareWorksheetCondition, conditionalReference, evaluateWorksheetCondition, parseWorksheetCondition,
   unavailableWorksheetValue, worksheetError, worksheetTruth } from './worksheet-condition-formula.js';
-import { projectWorksheetDataBar, readWorksheetDataBar } from './worksheet-data-bars.js';
+import { projectWorksheetDataBar, readWorksheetDataBar, worksheetRangeScale } from './worksheet-data-bars.js';
 import { projectWorksheetIconSet, readWorksheetIconSet } from './worksheet-icon-sets.js';
 import { captureWorksheetPopulation, readWorksheetPopulationCondition } from './worksheet-population-conditions.js';
 
@@ -214,7 +214,9 @@ function projectedScale(colors, thresholds) {
     if (value < thresholds[0]) return colors[0];
     for (let step = 1; step < thresholds.length; step++) {
       if (value < thresholds[step]) {
-        const fraction = (value - thresholds[step - 1]) / (thresholds[step] - thresholds[step - 1]);
+        const low = thresholds[step - 1], high = thresholds[step];
+        const scale = worksheetRangeScale(low, high);
+        const fraction = (value * scale - low * scale) / (high * scale - low * scale);
         return interpolate(colors[step - 1], colors[step], fraction);
       }
     }

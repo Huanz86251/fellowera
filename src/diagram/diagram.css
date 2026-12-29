@@ -432,7 +432,7 @@
 .diagram-slide-review .page-count { display: none; }
 .diagram-slide-table { max-height: min(305px, 34dvh); overscroll-behavior: contain; }
 .diagram-slide-table table { table-layout: fixed; width: max-content; min-width: min(100%, 370px); }
-.diagram-slide-table :is(td, th) { white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top; }
+.diagram-slide-table :is(td, th) { padding-inline: 5px; white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top; }
 .diagram-slide-table th[rowspan] { vertical-align: middle; }
 .diagram-slide-table .diagram-worksheet-bordered-cell { position: relative; overflow: visible; }
 .diagram-slide-table .diagram-worksheet-art-cell { position: relative; }

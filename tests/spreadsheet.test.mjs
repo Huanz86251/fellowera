@@ -548,6 +548,36 @@ test('keeps ranked ties, percentage bounds and native average boundaries when cr
   assert.deepEqual(painted(crop, 2), [undefined, '#bdebd4', undefined]);
 });
 
+test('keeps average and standard deviation fills stable across tiny and large signed populations', () => {
+  function matches(values, options) {
+    const rule = { type: 'aboveAverage', priority: '1', dxfId: '0', ...options };
+    const groups = [{ addresses: `A1:A${values.length}`, rules: [rule] }];
+    const grid = { rows: [{ first: 0, last: values.length - 1 }], columns: [{ first: 0, last: 0 }] };
+    const conditions = prepareWorksheetConditions({ groups }, { differentials: [{ fill: '#147a28' }] }, [grid]);
+    values.forEach((n, i) => conditions.capture(i, 0, n));
+    conditions.prepare();
+    assert.equal(conditions.incomplete, false);
+    return values.map((n, i) => Boolean(conditions.resolve(i, 0, n)?.fill));
+  }
+  function check(values, options, expected) {
+    assert.deepEqual(matches(values, options), expected, String(values));
+    assert.deepEqual(matches(values.toReversed(), options), expected.toReversed(), String(values));
+  }
+  for (const n of [1, 1e-200, 1e155, 9.6e307]) {
+    // The mean is zero and the population standard deviation is n * sqrt(2/3).
+    check([-n, n, 0], {}, [false, true, false]);
+    check([-n, n, 0], { stdDev: '1' }, [false, true, false]);
+    check([-n, n, 0], { stdDev: '1', aboveAverage: '0' }, [true, false, false]);
+    check([-n, -n, n, n], { stdDev: '1' }, [false, false, true, true]);
+    check([n, n, n], {}, [false, false, false]);
+    check([n, n, n], { equalAverage: '1' }, [true, true, true]);
+  }
+  check([0, 1e-200, 2e-200], { stdDev: '1' }, [false, false, true]);
+  check([1e-200, 3, 1e155], { stdDev: '1' }, [false, false, true]);
+  check([1 - Number.EPSILON, 1, 1 + Number.EPSILON], {}, [false, false, false]);
+  check([1 - 1e-12, 1, 1 + 1e-12], {}, [false, false, true]);
+});
+
 test('reports a missing numeric cache in a ranked XLSM rule and respects its stop flag', async () => {
   const book = await openSheetPreview(named(await worksheetRankedFile('xlsm'), 'ranked.xlsm'));
   const view = await book.previewWindow(0, { row: 1, column: 9, rows: 1, columns: 1, includeFormatting: true });
@@ -583,6 +613,31 @@ test('joins Excel data bar extensions, reads full source bounds and retains the 
   assert.equal(hidden.showValue, false);
   const nonnumeric = await book.previewWindow(0, { ...options, row: 6, rows: 1 });
   assert.equal(nonnumeric.formats, undefined);
+});
+
+test('keeps worksheet fills and data bars finite when a cropped range spans more than Number.MAX_VALUE', async () => {
+  const rows = [-9.6e307, -4.8e307, 0, 4.8e307, 9e307, 9.6e307].map(n => [{ type: 'n', raw: String(n) }]);
+  const { blob } = await makeExcel({ sheetName: 'Readings', width: 1, rows });
+  const parts = await entries(blob);
+  const path = 'xl/worksheets/sheet1.xml';
+  const bounds = '<cfvo type="min"/><cfvo type="max"/>';
+  parts.set(path, parts.get(path).replace('</sheetData>', '</sheetData><conditionalFormatting sqref="A1:A6">' +
+    '<cfRule type="colorScale" priority="1"><colorScale>' + bounds +
+    '<color rgb="FF000000"/><color rgb="FFFFFFFF"/></colorScale></cfRule>' +
+    '<cfRule type="dataBar" priority="2"><dataBar minLength="0" maxLength="100">' + bounds +
+    '<color rgb="FF117567"/></dataBar></cfRule></conditionalFormatting>'));
+  const reader = await openSheetPreview(named(await zip(parts)));
+  const grid = await reader.previewWindow(0, { row: 1, column: 0, rows: 4, columns: 1, includeFormatting: true });
+  const [print] = await reader.previewPrintRanges(0, [{ rows: [{ first: 1, last: 4 }], columns: [{ first: 0, last: 0 }] }],
+    { includeFormatting: true });
+  for (const view of [grid, print]) {
+    assert.equal(view.conditionalIncomplete, undefined);
+    // Relative positions are 1/4, 1/2, 3/4 and 31/32 of the full range.
+    assert.deepEqual(view.cells.map((_, row) => {
+      const { fill, dataBar } = worksheetFormatAt(view.formats, row, 0);
+      return [fill, dataBar.start, dataBar.end];
+    }), [['#3f3f3f', 0, .25], ['#7f7f7f', 0, .5], ['#bfbfbf', 0, .75], ['#f7f7f7', 0, .9688]]);
+  }
 });
 
 test('classifies cropped icon sets with precise cuts, whole-source percentages and explicit no-icon slots', async () => {
@@ -673,6 +728,20 @@ test('scales data bars with centered, hidden and one-sided axes and preserves eq
   assert.deepEqual([paint(-40).end, paint(-10).end, paint(25).end, paint(100).end, paint(100).origin], [.075, .225, .55, .925, .35]);
   paint = projectWorksheetDataBar(style, [20, 20]);
   assert.equal(paint(20).end, .5);
+});
+
+test('scales both sides of a wide data bar range without moving its zero axis', () => {
+  const style = { minLength: 0, maxLength: 1, axis: 'automatic', positive: '#117567', negative: '#e34967' };
+  for (const axis of ['automatic', 'none', 'middle']) {
+    for (const rtl of [false, true]) {
+      const options = { ...style, axis, rtl };
+      const normal = projectWorksheetDataBar(options, [-96, 90]);
+      const wide = projectWorksheetDataBar(options, [-9.6e307, 9e307]);
+      for (const value of [-98, -96, -48, 0, 45, 90, 98]) {
+        assert.deepEqual(wide(value * 1e306), normal(value), `${axis} rtl=${rtl} value=${value}`);
+      }
+    }
+  }
 });
 
 test('previews a guarded worksheet edit, preserves another cell and shares native undo', async () => {

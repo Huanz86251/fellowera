@@ -192,12 +192,17 @@ jobs:
       - name: Compare saved SVG geometry with Firefox
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
         run: node .github/drawing-checks/viewports.mjs firefox
-      - name: Install readers for photo PDF comparisons
+      - name: Install readers for photo and worksheet comparisons
         id: readers
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
         run: |
           sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25 \
-            install -y --no-install-recommends poppler-utils python3-pil libimage-exiftool-perl icc-profiles-free
+            install -y --no-install-recommends poppler-utils python3-pil python3-openpyxl libimage-exiftool-perl icc-profiles-free
+      - name: Check worksheet graphics in Firefox and WebKit PowerPoint downloads
+        if: ${{ !cancelled() && steps.readers.outcome == 'success' }}
+        run: |
+          /usr/bin/python3 -I .github/pptx-checks/worksheet.py firefox
+          /usr/bin/python3 -I .github/pptx-checks/worksheet.py webkit
       - name: Check photo orientations in Firefox PDF downloads
         if: ${{ !cancelled() && steps.readers.outcome == 'success' }}
         run: STRATA_PHOTO_ENGINE=firefox /usr/bin/python3 -I .github/photo-checks/check.py
@@ -235,6 +240,9 @@ jobs:
       - name: Measure connector endpoints in cropped drawing PDFs with Poppler
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/format-checks/pdf-connectors.mjs
+      - name: Read worksheet chart dates across Excel epochs with openpyxl and Poppler
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/sheet-checks/calendar.py
       - name: Compare worksheet preview and print icons with openpyxl and Decimal
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/sheet-checks/thresholds.py

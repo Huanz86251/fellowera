@@ -15,10 +15,22 @@ export function captureWorksheetPopulation(sample, value) {
   sample.max = Math.max(sample.max, value);
   sample.values?.push(value);
   if (sample.moments) {
-    // Update the population moments without storing a second copy of the values.
-    const difference = value - sample.mean;
+    // Keep the running mean and sum of squared differences in the same units.
+    // Leave room to square a difference and sum it over a full worksheet.
+    const magnitude = Math.abs(value);
+    if (magnitude && (!sample.scale || magnitude > sample.scale * 1e140)) {
+      const scale = magnitude < 1e-140 || magnitude > 1e140 ? magnitude : 1;
+      if (sample.scale) {
+        const ratio = sample.scale / scale;
+        sample.mean *= ratio;
+        sample.deviations *= ratio * ratio;
+      }
+      sample.scale = scale;
+    }
+    const scaled = value / (sample.scale ?? 1);
+    const difference = scaled - sample.mean;
     sample.mean += difference / sample.count;
-    sample.deviations += difference * (value - sample.mean);
+    sample.deviations += difference * (scaled - sample.mean);
   }
 }
 
@@ -59,9 +71,9 @@ function averageCondition(rule) {
   const direction = above ? 1 : -1;
   const deviations = inclusive || rule.stdDev === undefined ? 0 : integer(rule.stdDev);
   if (!Number.isInteger(deviations) || deviations < 0 || deviations > 2_147_483_647) return null;
-  return comparePopulation('moments', ({ count, mean, deviations: total }) => {
+  return comparePopulation('moments', ({ count, mean, deviations: total, scale = 1 }) => {
     const distance = deviations ? deviations * Math.sqrt(Math.max(0, total) / count) : 0;
-    return averagePrecision(mean + direction * distance);
+    return averagePrecision((mean + direction * distance) * scale);
   }, (value, limit) => {
     // Native Excel compares at decimal precision here and includes exact deviation boundaries.
     const order = direction * (averagePrecision(value) - limit);

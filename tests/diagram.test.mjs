@@ -5854,6 +5854,12 @@ for (const [axis, first, step] of [
   });
 }
 
+test('labels both sides of a ten-day worksheet date axis across leap day', () => {
+  const { ticks } = worksheetCalendarScale(['2024-02-24', '2024-02-29', '2024-03-05'].map(Date.parse));
+  const labels = ticks.map(({ label }) => label);
+  assert.ok(labels[0] < '2024-02-29' && labels.at(-1) > '2024-02-29', labels.join(', '));
+});
+
 test('charts actual elapsed time with readable date ticks and keeps the source address of an invalid date', async () => {
   const book = await openSheetPreview(new File([calendarCsv], 'time.csv'));
   const columns = [0, 1];

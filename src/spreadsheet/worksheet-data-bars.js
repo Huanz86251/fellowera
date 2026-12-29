@@ -28,16 +28,21 @@ export function readWorksheetDataBar(rule, extension, color, rightToLeft) {
   };
 }
 
+// A range can overflow even when both endpoints are finite. Halving the
+// coordinates before subtraction keeps all relative positions unchanged.
+export const worksheetRangeScale = (low, high) => Number.isFinite(high - low) ? 1 : .5;
+
 export function projectWorksheetDataBar(style, [low, high]) {
   const { minLength, maxLength, axis, rtl } = style;
-  const span = high - low;
   const spanLength = maxLength - minLength;
   const midpoint = axis === 'middle';
+  const scale = midpoint ? 1 : worksheetRangeScale(low, high);
+  const span = high * scale - low * scale;
   const diverging = axis === 'automatic' && low < 0 && high > 0;
   const negativeOnly = axis === 'automatic' && high <= 0 && low < 0;
   const hasAxis = midpoint || diverging;
   const halfMinimum = minLength / 2;
-  const split = midpoint ? .5 : diverging ? (1 - maxLength) / 2 + halfMinimum - spanLength * (low / span) : 0;
+  const split = midpoint ? .5 : diverging ? (1 - maxLength) / 2 + halfMinimum - spanLength * (low * scale / span) : 0;
   const pivot = hasAxis ? split : negativeOnly ? 1 : 0;
   const axisColor = hasAxis ? style.axisColor : undefined;
   const origin = hasAxis ? fraction(rtl ? 1 - split : split) : undefined;
@@ -48,9 +53,9 @@ export function projectWorksheetDataBar(style, [low, high]) {
     let length;
     if (hasAxis) {
       const magnitude = Math.abs(midpoint ? clamp(value, Math.min(0, low), Math.max(0, high)) : clamp(value, low, high));
-      length = value && magnitude && extent ? halfMinimum + (midpoint ? spanLength / 2 : spanLength) * (magnitude / extent) : 0;
+      length = value && magnitude && extent ? halfMinimum + (midpoint ? spanLength / 2 : spanLength) * (magnitude * scale / extent) : 0;
     } else {
-      const proportion = span ? clamp((negativeOnly ? high - value : value - low) / span) : .5;
+      const proportion = span ? clamp((negativeOnly ? high - value : value * scale - low * scale) / span) : .5;
       length = minLength + spanLength * proportion;
     }
     const tip = clamp(pivot + (leftward ? -length : length));
