@@ -101,7 +101,7 @@ function MathParameterEditor({ entry, argument = '', initialValues, guideFocus, 
     argument: t('请补全 {command} 的参数。', 'Complete the argument for {command}.', { command }),
   };
 
-  function useFormula() {
+  function applyFormula() {
     if (draft.issue) {
       setChecked(true);
       const control = controls.current[draft.index];
@@ -122,7 +122,7 @@ function MathParameterEditor({ entry, argument = '', initialValues, guideFocus, 
       back();
     } else if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
       event.preventDefault();
-      useFormula();
+      applyFormula();
     }
   }
 
@@ -167,7 +167,7 @@ function MathParameterEditor({ entry, argument = '', initialValues, guideFocus, 
     {manualReview && <FormulaTrialDetails log={excerpt} definition={definition} />}
     {draft.source && <FormulaPreview value={draft.source} showHint={!manualReview || !excerpt} />}
     {applyIssue && <p className="error-text" role="alert">{applyIssue}</p>}
-    <Button variant="primary" onClick={useFormula}>{t('使用此公式', 'Use formula')}</Button>
+    <Button variant="primary" onClick={applyFormula}>{t('使用此公式', 'Use formula')}</Button>
   </section>;
 }
 

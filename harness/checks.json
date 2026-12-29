@@ -30,6 +30,52 @@
       "timeout_seconds": 120
     },
     {
+      "id": "discovery.generated",
+      "capabilities": [
+        "shared.browser",
+        "spreadsheet.engine",
+        "pdf.engine",
+        "latex.project",
+        "latex.workspace"
+      ],
+      "command": [
+        "node",
+        "--import",
+        "./tests/discovery/setup.mjs",
+        "--test",
+        "--test-reporter=junit",
+        "--test-reporter-destination=.local/generated-cases.xml",
+        "tests/discovery/conversions.mjs",
+        "tests/discovery/latex.mjs"
+      ],
+      "scope": "Generate delimited text, spreadsheet dates, PDF page ranges and multilingual LaTeX drafts. Check round trips, boundary conditions, undo and anchored navigation with reproducible seeds.",
+      "environment": "Node.js 24 and npm ci with the SSF calendar patch. Generated data only.",
+      "kind": "runtime",
+      "inputs": [
+        "tests/discovery/setup.mjs",
+        "tests/discovery/conversions.mjs",
+        "tests/discovery/latex.mjs",
+        "package.json",
+        "package-lock.json",
+        "tools/ssf-calendar.mjs",
+        "src/shared/tabular.js",
+        "src/pdf/delivery.js",
+        "src/spreadsheet/conversion-types.js",
+        "src/latex/authoring.js",
+        "src/latex/project.js",
+        "src/latex/sectionNavigation.js",
+        "src/latex/versionRecovery.js"
+      ],
+      "environment_inputs": [
+        "FC_SEED",
+        "FC_RUNS"
+      ],
+      "result_parser": "junit",
+      "result_path": ".local/generated-cases.xml",
+      "minimum_tests": 5,
+      "timeout_seconds": 120
+    },
+    {
       "id": "workspace.assistant-relay",
       "capabilities": [
         "workspace.assistant-connection"

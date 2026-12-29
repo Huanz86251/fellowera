@@ -404,6 +404,7 @@
         "src/shared/ui.jsx::DiagnosticDetails"
       ],
       "tests": [
+        "tests/discovery/conversions.mjs",
         "tests/wait-progress.test.mjs",
         "tests/feature-module.test.mjs",
         "tests/file-write.test.mjs",
@@ -417,6 +418,7 @@
       ],
       "depends_on": [],
       "checks": [
+        "discovery.generated",
         "browser.pdf-edit-entry-stability",
         "core.wait-progress",
         "core.feature-module",
@@ -1149,6 +1151,7 @@
         "src/pdf/engine.js::links"
       ],
       "tests": [
+        "tests/discovery/conversions.mjs",
         "tests/pdf-script-spacing.test.mjs",
         "tests/pdf-ocr-languages.test.mjs",
         "tests/browser/pdf-compatibility.spec.js",
@@ -1171,6 +1174,7 @@
         "workspace.tasks"
       ],
       "checks": [
+        "discovery.generated",
         "browser.pdf-builtin-compatibility",
         "core.data",
         "browser.workbench",
@@ -5715,6 +5719,7 @@
         "src/spreadsheet/WorkbookFeedback.jsx::WorkbookFailure"
       ],
       "tests": [
+        "tests/discovery/conversions.mjs",
         "tests/spreadsheet.test.mjs",
         "tests/workbook-preview.test.mjs",
         "tests/browser/workbook-preview.spec.js",
@@ -5728,6 +5733,7 @@
         "spreadsheet.preview"
       ],
       "checks": [
+        "discovery.generated",
         "browser.spreadsheet-capacity-handoff",
         "browser.csv-filtered-export-guide",
         "browser.workbook-cleanup-guide",
@@ -8638,6 +8644,7 @@
         "src/latex/review-evidence-archive.js::restoreReviewEvidence"
       ],
       "tests": [
+        "tests/discovery/latex.mjs",
         "tests/latex/draft-storage.spec.js",
         "tests/latex.test.mjs",
         "tests/latex/public-font.node.mjs",
@@ -8654,6 +8661,7 @@
         "spreadsheet.engine"
       ],
       "checks": [
+        "discovery.generated",
         "browser.latex-drop-boundary",
         "latex.overleaf-import",
         "browser.latex-overleaf-import",
@@ -10943,6 +10951,7 @@
         "src/latex/WorksheetColumnMapping.jsx::WorksheetColumnMapping"
       ],
       "tests": [
+        "tests/discovery/latex.mjs",
         "tests/latex/problem-report.spec.js",
         "tests/latex/help-menu.spec.js",
         "tests/latex/help-menu.node.mjs",
@@ -11025,6 +11034,7 @@
         "latex.account-preview"
       ],
       "checks": [
+        "discovery.generated",
         "browser.latex-problem-report",
         "browser.latex-template-gallery",
         "latex.help-menu",

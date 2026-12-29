@@ -15,6 +15,8 @@
     "test": "node --test --test-concurrency=2 \"tests/*.test.mjs\" \"tests/latex/*.node.mjs\"",
     "test:server": "node --test --test-concurrency=2 \"tests/latex/*.node.mjs\"",
     "test:unit": "node --test --test-concurrency=2 \"tests/*.test.mjs\"",
+    "check:logic": "oxlint --deny-warnings src scripts tools tests vite.config.js playwright.config.js playwright.webkit.config.js",
+    "test:generated": "node --import ./tests/discovery/setup.mjs --test tests/discovery/conversions.mjs tests/discovery/latex.mjs",
     "test:browser": "playwright test",
     "locale:coverage": "node tools/localization-report.mjs",
     "latex:assets": "node tools/latex-runtime.mjs",
@@ -144,6 +146,8 @@
     "@babel/parser": "7.29.14",
     "@playwright/test": "^1",
     "@vitejs/plugin-react": "^5",
+    "fast-check": "4.11.1",
+    "oxlint": "1.99.0",
     "vite": "^7"
   },
   "overrides": {

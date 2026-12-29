@@ -16,9 +16,11 @@ export function sectionSource(doc, files, anchor) {
   if (!range) return null;
   const { path, from, to, raw } = range;
   const source = files.get(path).toString();
-  const lineEnd = source.indexOf('\n', to);
+  // Match the line endings counted by sourcePoint without normalizing the anchored document.
+  const lineEnd = /\r\n?|\n/u.exec(source.slice(to));
+  const bodyFrom = lineEnd ? to + lineEnd.index + lineEnd[0].length : to;
   return { path, from, title: anchor.title, raw, ...sourcePoint(source, from),
-    body: { path, ...sourcePoint(source, lineEnd < 0 ? to : lineEnd + 1) } };
+    body: { path, ...sourcePoint(source, bodyFrom) } };
 }
 
 export function sectionHistoryEntry(manager, method) {

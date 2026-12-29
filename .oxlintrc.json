@@ -1,0 +1,59 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["oxc", "react"],
+  "categories": { "correctness": "error" },
+  "env": { "browser": true, "es2025": true },
+  "rules": {
+    "no-undef": "error",
+    "no-self-compare": "error",
+    "no-unreachable-loop": "error",
+    "no-constructor-return": "error",
+    "no-unused-expressions": ["error", { "allowTernary": true }],
+    "no-unused-vars": "off",
+    "no-control-regex": "off",
+    "no-useless-escape": "off",
+    "react/exhaustive-deps": "off",
+    "react/refs": "off",
+    "react/immutability": "off",
+    "react/purity": "off",
+    "react/preserve-manual-memoization": "off",
+    "react/set-state-in-effect": "off",
+    "react/use-memo": "off"
+  },
+  "overrides": [
+    {
+      "files": ["src/**"],
+      "globals": {
+        "__STRATA_CHINESE_TEMPLATE_COVERAGE__": "readonly",
+        "__STRATA_FELLOWERA_PUBLIC_ACCOUNT__": "readonly",
+        "__STRATA_LATEX_ACCOUNT_API_ORIGIN__": "readonly",
+        "__STRATA_LATEX_ACCOUNT_PREVIEW__": "readonly",
+        "__STRATA_PUBLIC_LATEX_WORKBENCH__": "readonly",
+        "__STRATA_PUBLIC_RELEASE__": "readonly",
+        "__STRATA_PUBLIC_SITE_NAME__": "readonly"
+      }
+    },
+    { "files": ["src/**/*.jsx"], "rules": { "react/rules-of-hooks": "error" } },
+    { "files": ["src/**/*.worker.js"], "env": { "worker": true } },
+    { "files": ["src/pdf/compact-font.js"], "globals": { "process": "readonly" } },
+    {
+      "files": ["src/pdf/pdf-word-docx.js", "src/pdf/pdf-script-fonts.js", "src/pdf/pdf-script-layout.js"],
+      "rules": { "no-misleading-character-class": "off" }
+    },
+    { "files": ["scripts/**", "tools/**", "*.config.js"], "env": { "node": true } },
+    { "files": ["tools/*worker.mjs"], "env": { "worker": true }, "globals": { "FixedLengthStream": "readonly" } },
+    { "files": ["tools/latex-private-assets-worker.mjs"], "rules": { "no-unsafe-finally": "off" } },
+    {
+      "files": ["tests/**"],
+      "env": { "node": true, "worker": true },
+      "rules": {
+        "getter-return": "off",
+        "no-setter-return": "off",
+        "no-empty-pattern": "off",
+        "no-constant-condition": "off",
+        "no-global-assign": "off",
+        "no-constructor-return": "off"
+      }
+    }
+  ]
+}

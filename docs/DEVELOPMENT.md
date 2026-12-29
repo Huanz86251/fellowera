@@ -47,6 +47,21 @@ The broader suites include browser tests, release checks and tests that need pre
 
 The [component map](PROJECT_MAP.generated.md) is generated from the engineering registry. With Python 3 installed, try `python tools/project_map.py brief JSONL`. Run `python tools/project_map.py sync` after updating that registry.
 
+## Finding bugs beyond the regression suite
+
+[Bug discovery](../.github/workflows/bug-discovery.yml) runs on pull requests, pushes to `main`, Wednesday at 05:17 UTC and manual dispatches. It uses a standard GitHub runner with read-only repository access. It needs no vendor account, application secrets or user files. The logs are public, so use synthetic inputs only.
+
+- `npm run check:logic` uses [Oxlint](https://oxc.rs/docs/guide/usage/linter) to catch mistakes such as undefined references, duplicate branches, invalid hook calls and unsafe optional chaining. It checks application code, services, tools, tests and build configuration. The rules focus on correctness. Compiler migration advice, intentional control characters in parsers and test doubles need different treatment. Run with `-- --format=default` for a local file and rule count.
+- `npm run test:generated` uses [fast-check](https://fast-check.dev/docs/introduction/) to exercise streaming CSV and TSV, Excel dates, pasted PDF page ranges, LaTeX revision recovery and section navigation. It runs 1,000 examples per property on changes and 10,000 per property on scheduled or manual runs. A passing sample does not cover all possible inputs.
+
+When a property fails, look for the seed, path and reduced counterexample in the log. The workflow uses the run number as its seed unless you supply one. A GitHub rerun keeps the same seed. To replay a failure locally, use the same commit, lockfile, seed and run count. For example, this seed exposed a section navigation error on documents with carriage returns.
+
+```sh
+FC_SEED=1448637 FC_RUNS=1000 npm run test:generated
+```
+
+After a fix, keep a small example of the failure in the tests. When adding a property, update the minimum count for `discovery.generated` in `harness/checks.json`. The machine-readable run is `python3 tools/project_map.py run-check discovery.generated`.
+
 ## Where the services run
 
 The source includes the browser application and server implementations. The default static build does not start these services. For reproducible account and MCP development, follow the isolated fixture in `tests/latex/mcp-project-write.node.mjs`. It demonstrates a local HTTPS origin, test identity, temporary project store and an MCP client without using real accounts.

@@ -149,7 +149,7 @@ export function BatchFillDialog({ initial, sessionSignal, workbookCodec, close, 
     });
   }
 
-  function useWorkbook(action, payload, update) {
+  function queryWorkbook(action, payload, update) {
     return run('workbook', async (signal) => {
       const client = workbookClient.current;
       if (!client || !workbook) return;
@@ -219,13 +219,13 @@ export function BatchFillDialog({ initial, sessionSignal, workbookCodec, close, 
           choose={loadWorkbook} disabled={busy} icon={FileSpreadsheet} />
           {workbook && <form className="batch-fill-controls" onSubmit={(event) => {
             event.preventDefault();
-            useWorkbook('readTable', { range, calendar: true }, (data) => {
+            queryWorkbook('readTable', { range, calendar: true }, (data) => {
               setTable({ ...data, range }); setMapping(autoBatchMapping(fields, worksheetColumns(data, workbookCodec.columnName)));
               setFilename(''); resetReview();
             });
           }}>
             <label className="field">{t('工作表', 'Worksheet')}<select aria-label={t('工作表', 'Worksheet')} value={workbook.info.index} disabled={busy}
-              onChange={(event) => useWorkbook('sheet', { index: Number(event.target.value) }, (info) => replaceSheet(info, workbook.file))}>
+              onChange={(event) => queryWorkbook('sheet', { index: Number(event.target.value) }, (info) => replaceSheet(info, workbook.file))}>
               {workbook.info.sheets.map(({ name, hidden }, index) => <option key={index} value={index} disabled={hidden}>{name}</option>)}
             </select></label>
             <label className="field">{t('区域（首行是列名）', 'Range (first row has column names)')}

@@ -1,0 +1,45 @@
+name: Bug discovery
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 5 * * 3'
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Optional signed 32-bit seed to replay
+        type: string
+        required: false
+
+permissions:
+  contents: read
+concurrency:
+  group: discovery-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  discovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Install locked dependencies and apply the worksheet calendar fix
+        id: install
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run postinstall
+      - name: Check JavaScript and React with Oxlint
+        run: npm run check:logic -- --format=github
+      - name: Generate and shrink test cases with fast-check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          FC_SEED: ${{ inputs.seed || github.run_number }}
+          FC_RUNS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '10000' || '1000' }}
+        run: npm run test:generated
