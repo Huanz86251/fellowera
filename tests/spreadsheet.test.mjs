@@ -1659,6 +1659,23 @@ test('keeps short quoted CSV notes together when punctuation in the heading sugg
   }
 });
 
+test('preserves literal quotes in tabular text when punctuation also forms a regular grid', async () => {
+  for (const mark of [',', ';']) {
+    const header = 'ID\tCode\tCity' + mark + 'State\n';
+    const rows = '01\tUS\tAlbany' + mark + 'NY\n';
+    const quoted = '02\tUS\tBoston' + mark + '"MA"';
+    for (const content of [header + rows + quoted, header + rows.repeat(7) + quoted + '\n03\tCA\tToronto']) {
+      const { book, info } = await Workbook.open(named(content, 'locations.csv'));
+      assert.equal(info.width, 3);
+      assert.equal(book.value({ row: content.includes('Toronto') ? 8 : 2, col: 2 }).text, 'Boston' + mark + '"MA"');
+    }
+  }
+  // A quote beyond the first eight records cannot outweigh a later inconsistent row.
+  assert.equal(quotedRecordDelimiter('ID,City\n' + '01,Albany\n'.repeat(7) + '02,"Boston"\n03'), undefined);
+  assert.equal(quotedRecordDelimiter('ID,City\n' + '01,Albany\n'.repeat(7) + '02,"Boston"'), ',');
+  assert.equal(quotedRecordDelimiter('ID,"North\tSouth"\n02,"East\tWest"'), ',');
+});
+
 test('uses complete quoted CSV records before a truncated multiline note in a 64 KiB sample', async () => {
   const heading = 'Category, group, city;Note';
   const long = 'First\r\n' + 'x'.repeat(65_536) + ' end';

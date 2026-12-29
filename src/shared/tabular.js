@@ -140,12 +140,12 @@ export function readDelimited(text, separator, consume, maxRows, options) {
   return read;
 }
 
-export function sampledRecordWidths(text, separator, complete, { includeIncompleteFirstRecord = false } = {}) {
+export function sampledRecordWidths(text, separator, complete, { includeIncompleteFirstRecord = false, maxRecords = 8 } = {}) {
   const widths = [];
   // The bounded sample can identify a delimiter even when a row is too wide for editing.
   const reader = delimitedReader(separator, (cells, _index, columns) => {
     if (columns > 1 || cells[0] !== '') widths.push(columns);
-  }, 8, { columnLimit: text.length + 1, keepFirstColumns: 1 });
+  }, maxRecords, { columnLimit: text.length + 1, keepFirstColumns: 1 });
   try {
     reader.write(text);
     if (complete) reader.close();
@@ -167,9 +167,11 @@ export function quotedRecordDelimiter(records, complete = true) {
   if (first < 0) return undefined;
   let separator;
   let confirmed;
+  let quotedTab = false;
   let quoted = false;
   for (let i = first; i < records.length; i++) {
     const char = records[i];
+    if (quoted && char === '\t') quotedTab = true;
     if (!quoted && (char === '\r' || char === '\n')) confirmed = separator;
     if (char !== '"') continue;
     if (quoted && records[i + 1] === '"') { i++; continue; }
@@ -182,9 +184,19 @@ export function quotedRecordDelimiter(records, complete = true) {
   // A partial record cannot supply evidence for the delimiter on its own.
   if (!complete) separator = confirmed;
   if (!separator || (complete && quoted)) return undefined;
-  const widths = sampledRecordWidths(records, separator, complete);
-  if (widths?.length >= 2 && widths[0] > 1 && widths.every((width) => width === widths[0])) return separator;
-  return undefined;
+  // Check the same bounded sample that supplied the quotes, including
+  // records beyond the usual eight-row separator preview.
+  const sample = { maxRecords: records.length };
+  const uniform = (widths) => widths?.length >= 2 && widths[0] > 1 && widths.every((width) => width === widths[0]);
+  const widths = sampledRecordWidths(records, separator, complete, sample);
+  if (!uniform(widths)) return undefined;
+  // A TSV cell can contain literal punctuation such as Albany,"NY".
+  // Preserve the ordinary guess when a tab grid explains the rows as well.
+  if (separator !== '\t' && !quotedTab && records.includes('\t')) {
+    const tabs = sampledRecordWidths(records, '\t', complete, sample);
+    if (uniform(tabs) && tabs[0] >= widths[0]) return undefined;
+  }
+  return separator;
 }
 
 function pairedTsvText(bytes, offset) {

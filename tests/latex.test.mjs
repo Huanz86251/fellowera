@@ -5424,6 +5424,13 @@ test('pastes quoted records into LaTeX tables and matrices despite punctuation i
   assert.deepEqual(clipboardTable({ text: 'a,b,c\td\n1,2,3\t4' }), [['a,b,c', 'd'], ['1,2,3', '4']]);
 });
 
+test('keeps tab columns and literal city quotes when pasting plain text with repeated commas', () => {
+  const rows = [['ID', 'Code', 'City,State'], ['01', 'US', 'Albany,"NY"'], ['02', 'US', 'Boston,MA']];
+  const text = rows.map((row) => row.join('\t')).join('\n');
+  assert.deepEqual(clipboardTable({ text }), rows);
+  assert.deepEqual(readMatrixClipboard({ text }, true).rows, rows);
+});
+
 test('clipboard TSV preserves quoted fields, blank cells, and rejects oversize tables', () => {
   const rows = [['Sensor', 'Reading', ''], ['Remote', '56\tlux', '100% & rising'], ['', '47 lux', '']];
   assert.deepEqual(clipboardTable({ text: clipboardTableText(rows) }), rows);
