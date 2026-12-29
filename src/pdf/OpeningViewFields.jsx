@@ -67,8 +67,11 @@ async function previewReader(file, source, checked, signal) {
   }
 }
 
-export function OpeningViewFields({ source, original, checked, current, changes, edit, currentPage, disabled, inputRef, focusEntry }) {
+export function OpeningViewFields({ source, original, checked, current, changes, edit, currentPage, disabled: busy, inputRef,
+  pendingPage, setPendingPage, focusEntry }) {
   const { t, formatNumber } = useLanguage();
+  const [pageRevision, resetPage] = useState(0);
+  const disabled = busy || pendingPage;
   const [picking, setPicking] = useState(false);
   const [whole, setWhole] = useState(false);
   const [attempt, retry] = useState(0);
@@ -117,8 +120,12 @@ export function OpeningViewFields({ source, original, checked, current, changes,
   return <div className="opening-view-settings">
     <div className="opening-view-controls">
       <div>
-        <PdfPageJump label={t('起始页', 'Starting page')} submitLabel={t('使用这页', 'Use page')} current={page} pages={current.pages}
-          index={preview.value?.labels} go={choosePage} inputRef={inputRef} disabled={disabled || preview.pending} />
+        <PdfPageJump key={pageRevision} label={t('起始页', 'Starting page')} submitLabel={t('使用这页', 'Use page')} current={page} pages={current.pages}
+          index={preview.value?.labels} go={choosePage} onDraft={setPendingPage} inputRef={inputRef} disabled={busy || preview.pending} />
+        {pendingPage && <div className="opening-view-inline">
+          <span className="muted" role="status">{t('确认页码后即可预览。', 'Confirm the typed page to preview.')}</span>
+          <button className="subtle-button" type="button" onClick={() => resetPage(pageRevision + 1)}>{t('取消', 'Cancel')}</button>
+        </div>}
         <div className="opening-view-inline">
           <button className="subtle-button" type="button" disabled={disabled || !currentPage || currentPage > current.pages || target?.page === currentPage}
             onClick={() => choosePage(currentPage)}>{t('使用正在看的页', 'Use the current page')}</button>

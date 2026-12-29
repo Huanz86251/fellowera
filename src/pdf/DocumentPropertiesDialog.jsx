@@ -62,6 +62,7 @@ export function DocumentPropertiesDialog({ filename, source, loadFile, close, en
   const [field, focus] = useFocusRequest();
   const [resultFocus, focusResult] = useFocusRequest();
   const [changes, setChanges] = useState({});
+  const [pendingPage, setPendingPage] = useState(false);
   const [section, showSection] = useState(() => focusField === 'openingTarget' ? 'opening' : 'details');
   const [result, setResult] = useState(null);
   const [phase, setPhase] = useState(null);
@@ -87,7 +88,7 @@ export function DocumentPropertiesDialog({ filename, source, loadFile, close, en
 
   async function prepare(event) {
     event.preventDefault();
-    if (phase || result || !settings || !Object.keys(settings).length) return;
+    if (phase || pendingPage || result || !settings || !Object.keys(settings).length) return;
     const { worker, signal } = request.current;
     setError('');
     setPhase('prepare');
@@ -105,7 +106,7 @@ export function DocumentPropertiesDialog({ filename, source, loadFile, close, en
   }
 
   async function download() {
-    if (!result || phase) return;
+    if (!result || phase || pendingPage) return;
     const { signal } = request.current;
     setError('');
     setDownloadNotice(null);
@@ -129,12 +130,12 @@ export function DocumentPropertiesDialog({ filename, source, loadFile, close, en
     {status && <p role="status" className="muted">{t(...status)}</p>}
     {current && <>
       <Segmented label={t('文档属性', 'Document properties')} value={section} onChange={showSection} items={[
-        { id: 'details', label: t('标题和语言', 'Title and language') },
+        { id: 'details', label: t('标题和语言', 'Title and language'), disabled: pendingPage },
         { id: 'opening', label: t('打开视图', 'Opening view') },
       ]} />
       {section === 'opening' ? <OpeningViewFields source={source} original={original} checked={result} current={current}
         changes={changes} edit={edit} currentPage={currentPage} disabled={Boolean(phase)} inputRef={field}
-        focusEntry={result ? undefined : focus} /> : <fieldset disabled={Boolean(phase)}>
+        pendingPage={pendingPage} setPendingPage={setPendingPage} focusEntry={result ? undefined : focus} /> : <fieldset disabled={Boolean(phase)}>
         <label className="document-properties-field">
           <span>{t(...names.title)}</span>
           <input ref={focusField === 'title' ? field : undefined} form={languageId + '-prepare'} dir="auto" value={changes.title ?? current.title}
@@ -178,9 +179,9 @@ export function DocumentPropertiesDialog({ filename, source, loadFile, close, en
       </p>
       <form className="dialog-actions" id={languageId + '-prepare'} onSubmit={prepare}>
         <Button type="button" onClick={close}>{t('关闭', 'Close')}</Button>
-        {result ? <Button type="button" variant="primary" icon={ArrowDownToLine} disabled={Boolean(phase)} onClick={download}>
+        {result ? <Button type="button" variant="primary" icon={ArrowDownToLine} disabled={Boolean(phase || pendingPage)} onClick={download}>
           {t('下载修改后的副本', 'Download corrected copy')}</Button> :
-          <Button type="submit" variant="primary" icon={FileText} disabled={Boolean(phase || issue) || !Object.keys(changes).length}>
+          <Button type="submit" variant="primary" icon={FileText} disabled={Boolean(phase || pendingPage || issue) || !Object.keys(changes).length}>
             {t('核对修改后的副本', 'Review corrected copy')}</Button>}
       </form>
     </>}

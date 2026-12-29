@@ -207,6 +207,38 @@ test('drops a sole GoTo opening action when deleting its page in an untagged PDF
   }
 });
 
+test('requires a pending starting page to be confirmed before reviewing or downloading PDF properties', async ({ page }) => {
+  await open(page, await openingViewFixture());
+  const dialog = await openSettings(page);
+  const start = dialog.getByRole('textbox', { name: 'Starting page' });
+  const review = button(dialog, 'Review corrected copy');
+  await dialog.getByLabel('Navigation on open').selectOption('UseThumbs');
+  await expect(review).toBeEnabled();
+  await start.fill('#2');
+  await expect(review).toBeDisabled();
+  await expect(button(dialog, 'Title and language')).toBeDisabled();
+  await start.press('Enter');
+  await expect(start).toHaveValue('Docket');
+  await review.click();
+  const download = button(dialog, 'Download corrected copy');
+  await expect(download).toBeEnabled();
+  await start.fill('#99');
+  await button(dialog, 'Use page').click();
+  await expect(start).toHaveAttribute('aria-invalid', 'true');
+  await expect(download).toBeDisabled();
+  await button(dialog, 'Cancel').click();
+  await expect(start).toHaveValue('Docket');
+  await expect(download).toBeEnabled();
+  await start.fill('A-1');
+  await button(dialog, 'Use page').click();
+  await expect(download).toBeDisabled();
+  await dialog.getByRole('button', { name: /Physical page 4/ }).click();
+  await review.click();
+  const [copy] = await Promise.all([page.waitForEvent('download'), download.click()]);
+  const properties = await inspectPdfProperties(await readFile(await copy.path()));
+  expect(properties).toMatchObject({ openingTarget: { page: 4 }, openingPanel: 'UseThumbs' });
+});
+
 test('picks a labeled page and a point, previews a facing spread and reopens the checked PDF copy', async ({ page }, evidence) => {
   const source = await openingViewFixture();
   await page.setViewportSize({ width: 1440, height: 900 });
