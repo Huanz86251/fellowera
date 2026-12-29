@@ -29,6 +29,7 @@ const drawings = {
     </svg>`,
   'physical units and transforms': `
     <rect x="1cm" y=".3in" width="5pc" height="27pt" fill="#775511"/>
+    <path d="M0 0h28v16h-28Z" transform="translate (35 102) scale (1.5)" fill="#1c783d"/>
     <g transform="translate(166,26) rotate(17,50,40) scale(1.2)">
       <rect x="15" y="20" width="96" height="65" fill="#3399cc"/>
     </g>`,

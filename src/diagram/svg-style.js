@@ -34,7 +34,7 @@ export function svgNumbers(source, limit = 16) {
 export function readSvgTransform(value) {
   if (!value || value.trim() === 'none') return identitySvg;
   let position = 0, transform = identitySvg;
-  for (const match of value.matchAll(/([a-zA-Z]+)\(([^()]*)\)/g)) {
+  for (const match of value.matchAll(/([a-zA-Z]+)[ \t\r\n]*\(([^()]*)\)/g)) {
     if (!/^[\s,]*$/.test(value.slice(position, match.index))) throw sourceIssue('svgGeometry');
     position = match.index + match[0].length;
     const [, name, args] = match;

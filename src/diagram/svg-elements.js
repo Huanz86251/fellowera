@@ -36,6 +36,20 @@ function ellipseCommands(x, y, rx, ry) {
     ...arcPathCommands([x, y], [rx, 0], [0, ry], 0, Math.PI * 2), pathCommand('Z')];
 }
 
+function svgRadii(name, at) {
+  if (name === 'circle') {
+    const r = at('r');
+    return [r, r];
+  }
+  // Missing and negative radii use the opposite axis after resolving percentages. Zero is explicit.
+  const radius = (axis) => {
+    const value = at(axis, -1);
+    return value < 0 ? null : value;
+  };
+  const rx = radius('rx'), ry = radius('ry');
+  return [rx ?? ry ?? 0, ry ?? rx ?? 0];
+}
+
 function svgShape(node, context) {
   const { name, attrs } = node;
   const at = (key, fallback) => coordinate(node, key, context, fallback);
@@ -45,7 +59,7 @@ function svgShape(node, context) {
   if (name === 'rect') {
     const x = at('x'), y = at('y'), right = x + at('width'), bottom = y + at('height');
     if (right <= x || bottom <= y) return null;
-    const xRadius = at('rx', at('ry')), yRadius = at('ry', xRadius);
+    const [xRadius, yRadius] = svgRadii(name, at);
     const rx = clamp(xRadius, 0, (right - x) / 2), ry = clamp(yRadius, 0, (bottom - y) / 2);
     if (!rx || !ry) return { standard: 'rectangle', commands: pointCommands([x, y, right, y, right, bottom, x, bottom], true) };
     const arc = (u, v) => 'A ' + rx + ' ' + ry + ' 0 0 1 ' + u + ' ' + v;
@@ -54,8 +68,7 @@ function svgShape(node, context) {
     return { shape: 'rounded', connectable: true, commands: readSvgPath(d) };
   }
   const x = at('cx'), y = at('cy');
-  const rx = name === 'circle' ? at('r') : at('rx');
-  const ry = name === 'circle' ? rx : at('ry');
+  const [rx, ry] = svgRadii(name, at);
   if (rx <= 0 || ry <= 0) return null;
   return { standard: 'ellipse', commands: ellipseCommands(x, y, rx, ry) };
 }

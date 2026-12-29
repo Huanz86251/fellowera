@@ -5293,6 +5293,88 @@ test('imports SVG colour inheritance and inline comments without losing the sour
   assert.deepEqual(result.notes, []);
 });
 
+test('accepts optional SVG whitespace before transform arguments without relaxing argument validation', async () => {
+  assert.deepEqual(readSvgTransform('translate (10 20), scale\t(2) rotate\n(90 10 5)'),
+    readSvgTransform('translate(10 20) scale(2) rotate(90 10 5)'));
+  for (const invalid of ['rota te (90)', 'scale (3 2 1)', 'translate (10px, 8)', 'matrix (1,0,0,1)']) {
+    assert.throws(() => readSvgTransform(invalid), ({ sourceIssue }) => sourceIssue.code === 'svgGeometry');
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120">
+    <g transform="translate (20,10)"><path transform="scale (2)" d="M10 20h30v20h-30Z"/></g>
+  </svg>`;
+  const { project, issue, notes } = await readSvgFile(new File([svg], 'Shift.svg'), AbortSignal.timeout(3000));
+  assert.equal(issue, undefined);
+  assert.deepEqual(notes, []);
+  const [{ x, y, width, height }] = project.pages[0].objects;
+  assert.deepEqual([x, y, width, height], [40, 50, 60, 40]);
+});
+
+test('resolves an omitted SVG ellipse radius on the specified axis while respecting explicit zero', async () => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="160">
+    <ellipse cx="50" cy="60" rx="10%"/>
+    <ellipse cx="120" cy="60" ry="10%" stroke="red"/>
+    <ellipse cx="180" cy="60" rx="14" ry="24"/>
+    <ellipse cx="220" cy="60" rx="14" ry="0"/>
+    <ellipse cx="240" cy="60" rx="0" ry="24"/>
+    <ellipse cx="270" cy="60"/>
+    <circle cx="290" cy="60" r="10"/>
+  </svg>`;
+  const { project, notes } = await readSvgFile(new File([svg], 'Radii.svg'), AbortSignal.timeout(3000));
+  assert.deepEqual(notes, []);
+  assert.deepEqual(project.pages[0].objects.map(({ x, y, width, height }) => [x, y, width, height]), [
+    [18, 28, 64, 64], [104, 44, 32, 32], [166, 36, 28, 48], [280, 50, 20, 20],
+  ]);
+});
+
+test('discards negative SVG radii before resolving the other axis without reviving empty or malformed marks', async () => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="160">
+    <ellipse cx="40" cy="40" rx="-12" ry="22"/>
+    <ellipse cx="100" cy="40" rx="14" ry="-10%"/>
+    <ellipse cx="155" cy="40" rx="-12"/>
+    <ellipse cx="200" cy="40" rx="-12" ry="-12"/>
+    <ellipse cx="250" cy="40" ry="bad"/>
+    <rect x="10" y="90" width="60" height="40" rx="-10" ry="14"/>
+    <rect x="90" y="90" width="60" height="40" rx="14" ry="-10"/>
+    <rect x="170" y="90" width="60" height="40" rx="0" ry="14"/>
+    <rect x="250" y="90" width="60" height="40" rx="-10"/>
+  </svg>`;
+  const { project, notes } = await readSvgFile(new File([svg], 'Corners.svg'), AbortSignal.timeout(3000));
+  assert.deepEqual(notes.map(({ code, count }) => [code, count]), [['svgGeometry', 1]]);
+  const [{ objects }] = project.pages;
+  assert.deepEqual(objects.map(({ shape }) => shape), ['ellipse', 'ellipse', 'rounded', 'rounded', 'rectangle', 'rectangle']);
+  assert.deepEqual(objects.slice(0, 2).map(({ width, height }) => [width, height]), [[44, 44], [28, 28]]);
+  const rounded = objects.slice(2, 4).map((item) => shapeGeometry(item.shape, { ...item, x: 0, y: 0 })[0].d);
+  assert.match(rounded[0], /^M 14 0 L 46 0 C /);
+  assert.equal(rounded[0], rounded[1]);
+});
+
+test('adds referenced SVG and symbol offsets to each use without scaling the origin or changing shared definitions', async () => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="160">
+    <defs>
+      <svg id="frame" x="16" y="8" width="20" height="20" viewBox="10 10 20 20">
+        <rect x="10" y="10" width="20" height="20"/>
+      </svg>
+      <symbol id="badge" x="10%" y="5%" viewBox="0 0 20 20">
+        <rect width="20" height="20"/>
+      </symbol>
+      <rect id="plain" x="10" y="10" width="20" height="20"/>
+    </defs>
+    <use href="#frame" x="18" y="28" width="40" height="40"/>
+    <use href="#frame" x="75" y="28"/>
+    <use href="#badge" x="110" y="30" width="50" height="50"/>
+    <use href="#plain" x="200" y="20" width="50" height="50"/>
+  </svg>`;
+  const { project, notes } = await readSvgFile(new File([svg], 'Frames.svg'), AbortSignal.timeout(3000));
+  assert.deepEqual(notes, []);
+  const packed = await packDrawingFile('project', [project], project.assets);
+  const reopened = (await openDrawingFile(new File([packed], 'Frames.strata-diagram'))).entries[0];
+  for (const [page] of [project.pages, reopened.pages]) {
+    assert.deepEqual(page.objects.map(({ x, y, width, height }) => [x, y, width, height]), [
+      [34, 36, 40, 40], [91, 36, 20, 20], [142, 38, 50, 50], [210, 30, 20, 20],
+    ]);
+  }
+});
+
 test('respects SVG visibility overrides and clips out-of-range alpha before creating editable objects', async () => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="80">
     <rect width="40" height="40" display="  NoNe  "/>

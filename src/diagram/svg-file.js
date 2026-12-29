@@ -128,8 +128,9 @@ async function makeSvgProject(root, basename, signal, labels) {
         const target = definitions.get(svgReference(node.attrs.href));
         if (!target || referenced.has(target) || referenced.size >= 16) { warn('svgReferences'); return; }
         const x = svgLength(node.attrs.x, context.width) ?? 0, y = svgLength(node.attrs.y, context.height) ?? 0;
+        // A use translates its instance. Only width and height override the referenced viewport.
         const copy = target.name === 'symbol' || target.name === 'svg' ?
-          { ...target, attrs: { ...target.attrs, x: '0', y: '0', width: node.attrs.width ?? target.attrs.width, height: node.attrs.height ?? target.attrs.height } } : target;
+          { ...target, attrs: { ...target.attrs, width: node.attrs.width ?? target.attrs.width, height: node.attrs.height ?? target.attrs.height } } : target;
         if (definitionsOnly.has(target.name) && target.name !== 'symbol') { warn('svgReferences'); return; }
         referenced.add(target);
         try { await walk(copy, { ...context, top: false, matrix: composeAffine(matrix, [1, 0, 0, 1, x, y]),
