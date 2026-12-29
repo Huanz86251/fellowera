@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { scaleLinear, scaleLog } from 'd3-scale';
+import { scaleLinear, scaleLog, scaleUtc } from 'd3-scale';
+import { worksheetCalendarScale } from '../../src/diagram/worksheet-plot-calendar.js';
 import { planWorksheetPlot } from '../../src/diagram/worksheet-plot.js';
 import { chartDrawing } from '../../src/evidence/chart-drawing.js';
 import { parseDecimal } from '../../src/evidence/decimal.js';
@@ -84,4 +85,19 @@ for (const values of samples) {
 for (const values of [[0.1, 1, 10, 100], [2, 3, 11, 97], [1e-5, 0.01, 100, 1e5]]) {
   checkWorksheet(values, 'log');
 }
-console.log('D3 verified linear and logarithmic worksheet positions, evidence axes and editable chart labels.');
+// Rebuild instants from the printed UTC ticks and any shared axis caption.
+for (const start of ['1900-02-28', '1969-12-31', '2024-02-29', '2025-12-31T23:59:59.992Z']) {
+  for (const duration of [16, 15000, 86400000, 86400000 * 180, 86400000 * 1500]) {
+    const times = [Date.parse(start), Date.parse(start) + duration];
+    const axis = worksheetCalendarScale(times);
+    const reference = scaleUtc(times, times.map(axis.at));
+    const prefix = axis.context && axis.context + (axis.context.length === 4 ? '-' : ' ');
+    assert.ok(axis.ticks.length > 1);
+    for (const { label, fraction } of axis.ticks) {
+      const full = prefix + label;
+      const time = Date.parse(full.includes(' ') ? full.replace(' ', 'T') + 'Z' : full);
+      assert.ok(Math.abs(reference(time) - fraction) < 1e-6, full);
+    }
+  }
+}
+console.log('D3 verified worksheet positions, UTC ticks, evidence axes and editable chart labels.');

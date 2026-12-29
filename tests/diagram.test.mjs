@@ -5814,6 +5814,30 @@ test('stacking a grouped worksheet keeps the series names and Y units on separat
 });
 
 
+for (const [axis, first, step] of [
+  ['date', Date.parse('2025-12-31T23:59:59.992Z'), 8],
+  ['linear', 123456789, 23],
+  ['log', 100000, 10],
+  ['category', 0, 1],
+]) {
+  test(`separates worksheet ${axis} tick labels at their actual horizontal positions`, () => {
+    const rows = [0, 1, 2].map(row => {
+      const value = first + step * row;
+      const text = axis === 'category' ? 'Measurement over time at site ' + row : String(value);
+      return { row, date: value, values: [text, String(row)], numbers: [value, row] };
+    });
+    const plot = planWorksheetPlot({ rows }, [0, 1], { x: 0, y: 1 }, { scales: { x: axis, y: 'linear' } });
+    const labels = figureScene(plot.items).flatMap(item => item.labels)
+      .filter(label => label.y > 313 && label.fontSize <= 17).sort((a, b) => a.x - b.x);
+    assert.ok(labels.length >= 2);
+    for (const [index, next] of labels.slice(1).entries()) {
+      const previous = labels[index];
+      const gap = next.x - previous.x - (previous.width + next.width) / 2;
+      assert.ok(gap >= 6, previous.value + ' and ' + next.value + ' have a ' + gap + ' px gap');
+    }
+  });
+}
+
 test('charts actual elapsed time with readable date ticks and keeps the source address of an invalid date', async () => {
   const book = await openSheetPreview(new File([calendarCsv], 'time.csv'));
   const columns = [0, 1];

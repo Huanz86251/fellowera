@@ -3,6 +3,7 @@ import { formatCalendarStamp } from '../spreadsheet/calendar.js';
 import { fitImportedContour } from './imported-geometry.js';
 import { boxItem, diagramDefaults, groupSelection, maxDiagramObjects, maxDiagramLabel } from './model.js';
 import { maxContourCommands, pathCommand } from './paths.js';
+import { measureFigureText } from './scene.js';
 import { maxPlotSeries, normalizePlotLayout, normalizePlotMapping, normalizePlotScales } from './worksheet-plot-source.js';
 import { worksheetCalendarScale } from './worksheet-plot-calendar.js';
 export { plotColumns } from './worksheet-plot-source.js';
@@ -210,8 +211,16 @@ function renderPlot(series, points, titles, mode, showLegend, scales, panelTitle
   })) : [{ title: titles.y, traces, yScale: yScale(points) }];
   const widest = (ticks) => Math.max(1, ...ticks.map(({ label }) => label.length));
   const left = Math.max(62, ...panels.map((panel) => 25 + widest(panel.yScale.ticks) * 9));
-  const right = left + Math.max(452, (widest(xScale.ticks) * 9 + 20) * Math.max(1, xScale.ticks.length - 1));
-  const horizontal = right - left;
+  // Adjacent ticks can be much closer than the overall span suggests.
+  // Size each editable box for a single line, allowing for its text inset.
+  const tickWidths = xScale.ticks.map(({ label }) => Math.max(40, Math.ceil(measureFigureText(label, 17) / .89) + 2));
+  let horizontal = 452;
+  for (let i = 1; i < xScale.ticks.length; i++) {
+    const interval = xScale.ticks[i].fraction - xScale.ticks[i - 1].fraction;
+    const room = (tickWidths[i - 1] + tickWidths[i]) / 2 + 10;
+    if (interval > 0) horizontal = Math.max(horizontal, Math.ceil(room / interval));
+  }
+  const right = left + horizontal;
   const legend = showLegend ? series.map(({ name }) => ({ width: Math.min(horizontal, Math.max(58, name.length * 8 + 46)) })) : [];
   let legendX = left;
   let legendY = 64;
@@ -267,7 +276,7 @@ function renderPlot(series, points, titles, mode, showLegend, scales, panelTitle
     }
     const yLabelRoom = Math.max(34, widest(panel.yScale.ticks) * 10);
     yTicks.forEach(({ y, label: text }) => label(text, left - 12 - yLabelRoom / 2, y, yLabelRoom, 17));
-    if (showXLabels) xTicks.forEach(({ x, label: text }) => label(text, x, bottom + 20, Math.max(40, widest(xScale.ticks) * 11), 17));
+    if (showXLabels) xTicks.forEach(({ x, label: text }, i) => label(text, x, bottom + 20, tickWidths[i], 17));
     const titleWidth = Math.min(horizontal, Math.max(80, panel.title.length * (panelTitles ? 20 : 13)));
     label(panel.title, left + titleWidth / 2, panelTitles ? top - 28 : 32, titleWidth, 21, true, panelTitles ? 48 : undefined);
     return showXLabels ? label(xTitle, left + horizontal / 2, bottom + 47, horizontal, 21, true) : null;
