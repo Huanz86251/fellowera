@@ -5,6 +5,7 @@ import { chromium, firefox } from '@playwright/test';
 import { svgFigure } from '../../src/diagram/export.js';
 import { openDrawingFile, packDrawingFile } from '../../src/diagram/project-file.js';
 import { figureBoard } from '../../src/diagram/scene.js';
+import { svgRules } from '../../src/diagram/svg-style.js';
 import { readSvgFile } from '../../src/diagram/svg-file.js';
 
 const frame = (content) => `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="160">${content}</svg>`;
@@ -15,6 +16,51 @@ const clone = (tag, x) => frame(`<defs>
     </${tag}>
   </defs>
   <use href="#badge" x="18" y="28" width="40" height="40"/>`);
+
+// Five nested groups exercise repeated ancestor classes. Let the browser decide
+// which paths satisfy each combination of child and descendant combinators.
+async function checkSelectors(page) {
+  let paths = [[]];
+  for (let depth = 0; depth < 5; depth++) {
+    paths = paths.flatMap(path => [[...path, 'a'], [...path, 'b']]);
+  }
+  let selectors = ['rect'];
+  for (let depth = 0; depth < 3; depth++) {
+    selectors = selectors.flatMap(tail => ['.a ', '.b ', '.a > ', '.b > '].map(head => head + tail));
+  }
+  paths.push(['a b'], ['a\u00a0b'], ['a\tb'], ['draft-x'], ['123'], ['draft-x a']);
+  selectors.push('g.a/**/.b rect', '.a /* label */ .b rect', '.a\t.b rect', '.a\nrect',
+    '.draft\\-x rect', '.draft\\2d x rect', '.\\31 23 rect', '.draft\\00002dx.a rect');
+  const expected = await page.evaluate(({ paths, selectors }) => {
+    const svg = name => document.createElementNS('http://www.w3.org/2000/svg', name);
+    return paths.map(path => {
+      let parent = svg('svg');
+      for (const value of path) {
+        const child = svg('g');
+        child.setAttribute('class', value);
+        parent.append(child);
+        parent = child;
+      }
+      const rect = svg('rect');
+      parent.append(rect);
+      return selectors.map(selector => rect.matches(selector));
+    });
+  }, { paths, selectors });
+  const rules = selectors.map(selector => {
+    const [rule] = svgRules([{ body: selector + ' { display: none }' }], () => assert.fail(selector));
+    return rule;
+  });
+  const node = { name: 'rect', attrs: {} };
+  const errors = [];
+  for (const [i, path] of paths.entries()) {
+    const ancestors = [{ name: 'svg', attrs: {} }, ...path.map(value => ({ name: 'g', attrs: { class: value } }))];
+    for (const [j, rule] of rules.entries()) {
+      if (rule.matches(node, ancestors) !== expected[i][j]) errors.push([path, selectors[j], expected[i][j]]);
+    }
+  }
+  assert.deepEqual(errors.slice(0, 3), [], errors.length + ' SVG selector mismatches');
+  console.log('SVG selectors matched the browser in', paths.length * selectors.length, 'cases.');
+}
 
 async function roundTrip(source) {
   const signal = AbortSignal.timeout(10_000);
@@ -56,11 +102,18 @@ const engine = { chromium, firefox }[argv[2] ?? 'chromium'];
 const browser = await engine.launch({ executablePath: env.STRATA_BROWSER });
 try {
   const page = await browser.newPage({ offline: true });
+  await checkSelectors(page);
   assert.notDeepEqual(await bounds(page, clone('svg', 16)), await bounds(page, clone('svg', 0)),
     'The browser must distinguish a missing viewport offset.');
   assert.notDeepEqual(await bounds(page, corners(-12)), await bounds(page, corners(0)),
     'A zero radius must produce a square corner, unlike a discarded negative radius.');
   for (const [name, source] of Object.entries({
+    'hidden draft in repeated groups': frame(`<style>.chart > .series
+      .draft { display:none }</style>
+      <rect x="8" y="8" width="24" height="24"/>
+      <g class="chart"><g class="series"><g class="series">
+        <rect class="draft" x="64" y="8" width="24" height="24"/>
+      </g></g></g>`),
     'nested SVG': clone('svg', 16),
     'positioned symbol': clone('symbol', '10%'),
     'nested viewport origins': frame(`<defs>

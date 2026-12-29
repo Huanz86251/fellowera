@@ -21,7 +21,7 @@ import { planContourSegmentChange, worldContourCommands } from '../src/diagram/c
 import { fitImportedContour } from '../src/diagram/imported-geometry.js';
 import { contourBounds, contourSpans, readContours, segmentPoint } from '../src/diagram/paths.js';
 import { canClosePenPath, maxPenAnchors, penAnchor, penPathCommands, penPathItem } from '../src/diagram/path-pen.js';
-import { readSvgTransform, svgViewport } from '../src/diagram/svg-style.js';
+import { readSvgTransform, svgRules, svgViewport } from '../src/diagram/svg-style.js';
 import { affinePoint } from '../src/pdf/affine.js';
 import { findDrawingText } from '../src/diagram/drawing-find.js';
 import { applyDrawingReplacement, planDrawingReplacement, selectDrawingReplacement } from '../src/diagram/drawing-replace.js';
@@ -5664,6 +5664,54 @@ test('reopens exported RTL SVG text and places styled runs using the whole line 
   const labels = styled.project.pages[0].objects;
   assert.deepEqual(labels.map(({ label: text }) => text), ['ملف', '42']);
   assert.deepEqual(labels.map(({ x, width }) => x + width / 2), [252, 222]);
+});
+
+test('distinguishes SVG selector comments from spaces without joining identifiers', () => {
+  const warnings = [];
+  const rules = svgRules([{ body: `
+    .outer/**/rect { fill: red }
+    .outer >> rect { fill: blue }
+    .outer\\2e draft { fill: pink }
+    .outer\\ffffff { fill: yellow }
+    rect/* note */.draft/**/#label { display: none }
+    .outer /* note */ .draft { fill: green }
+  ` }], code => warnings.push(code));
+  assert.deepEqual(warnings, Array(4).fill('svgCss'));
+  assert.equal(rules.length, 2);
+  const group = { name: 'g', attrs: { class: 'outer' } };
+  const label = { name: 'rect', attrs: { class: 'draft', id: 'label' } };
+  assert.deepEqual(rules.map(rule => rule.matches(label, [])), [false, true]);
+  assert.deepEqual(rules.map(rule => rule.matches(label, [group])), [true, true]);
+  label.attrs.class = 'draft\u00a0copy';
+  assert.deepEqual(rules.map(rule => rule.matches(label, [group])), [false, false]);
+});
+
+test('keeps hidden SVG drafts out of saved drawings when ancestor classes repeat', async () => {
+  for (const [selector, visible] of [
+    ['.chart > .series .draft', false],
+    ['.chart > .series .\\64 raft', false],
+    ['.chart > .series > .draft', true],
+    ['.chart > .series > .series .draft', false],
+    ['.chart > .series .series .draft', false],
+    ['.chart\t> .series\n.draft', false],
+    ['.chart > .missing .draft', true],
+  ]) {
+    const source = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="160">
+      <style>${selector} { display:none }</style>
+      <text x="12" y="23">Public</text>
+      <g class="chart"><g class="series"><g class="series">
+        <text class="draft" x="10" y="70">Draft</text>
+      </g></g></g>
+    </svg>`;
+    const signal = AbortSignal.timeout(5000);
+    const result = await readSvgFile(new File([source], 'Draft.svg'), signal);
+    assert.equal(result.issue, undefined);
+    assert.deepEqual(result.notes, [], selector);
+    const packed = await packDrawingFile('project', [result.project], result.project.assets, undefined, signal);
+    const saved = await openDrawingFile(new File([packed], 'Draft.strata-diagram'), signal);
+    const objects = saved.entries[0].pages[0].objects;
+    assert.deepEqual(objects.map(object => object.label), visible ? ['Public', 'Draft'] : ['Public'], selector);
+  }
 });
 
 test('keeps explicitly visible SVG text runs while reserving the advance of hidden text', async () => {

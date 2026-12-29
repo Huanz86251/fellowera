@@ -96,7 +96,7 @@ const localProperties = {
 };
 const properties = { ...defaults, ...localProperties };
 
-const withoutComments = (source) => source.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, ' ');
+const withoutComments = (source, separator = ' ') => source.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, separator);
 
 function declarations(source) {
   return source.split(';').flatMap((field) => {
@@ -120,24 +120,47 @@ function simpleSelector(selector) {
   const tag = match[1] && match[1] !== '*' ? match[1] : null;
   return { specificity: id.length * 1_000_000 + classes.length * 1000 + (tag ? 1 : 0), matches: (node) => {
     if (tag && node.name !== tag || id.some((value) => node.attrs.id !== value)) return false;
-    const membership = node.attrs.class?.split(/\s+/) ?? [];
+    const membership = node.attrs.class?.split(/[ \t\r\n\f]+/) ?? [];
     return classes.every((value) => membership.includes(value));
   } };
 }
 
+// Decode only characters in the supported identifier alphabet. An escaped
+// dot or combinator is part of a name, never CSS syntax for a new selector.
+function identifierEscape(token, hex, literal) {
+  const point = hex ? Number.parseInt(hex, 16) : literal.charCodeAt(0);
+  if (point > 127) return token;
+  const value = String.fromCharCode(point);
+  return /^[\w-]$/.test(value) ? value : token;
+}
+
 function selectorRule(selector) {
-  const tokens = selector.trim().replace(/\s*>\s*/g, '>').split(/([ >]+)/);
-  const parts = tokens.filter((_, i) => i % 2 === 0).map(simpleSelector);
-  if (parts.some((part) => !part) || parts.length > 16) return null;
+  const decoded = selector.replace(/\\(?:([a-f0-9]{1,6})(?:\r\n|[ \t\r\n\f])?|([g-z_-]))/gi, identifierEscape);
+  // Comments separate tokens without creating a descendant combinator.
+  // Reject split identifiers rather than reading them as a different selector.
+  if (/[\w#*-]\0+[\w*-]/.test(decoded)) return null;
+  const normalized = decoded.replaceAll('\0', '').replace(/[ \t\n\r\f]+/g, ' ').replace(/^ | $/g, '').replace(/ ?> ?/g, '>');
+  // A child chain must match as a unit. The nearest .series in
+  // ".chart > .series rect" may itself be nested inside the matching one.
+  const chains = normalized.split(' ').map(chain => chain.split('>').map(simpleSelector));
+  const parts = chains.flat();
+  if (parts.length > 16 || parts.some(part => !part)) return null;
+  const subject = chains.at(-1).pop();
   return { specificity: parts.reduce((n, part) => n + part.specificity, 0),
     matches(node, ancestors) {
-      if (!parts.at(-1).matches(node)) return false;
-      let anchor = ancestors.length - 1;
-      for (let i = parts.length - 2; i >= 0; i--) {
-        const direct = tokens[i * 2 + 1] === '>';
-        if (!direct) while (anchor >= 0 && !parts[i].matches(ancestors[anchor])) anchor--;
-        if (anchor < 0 || !parts[i].matches(ancestors[anchor])) return false;
-        anchor--;
+      if (!subject.matches(node)) return false;
+      let end = ancestors.length;
+      for (let i = chains.length - 1; i >= 0; i--) {
+        const chain = chains[i];
+        // The last chain is anchored to the subject. Earlier chains can
+        // slide upward. The closest complete match leaves the most room.
+        let start = end - chain.length;
+        while (start >= 0 && !chain.every((part, offset) => part.matches(ancestors[start + offset]))) {
+          if (i === chains.length - 1) return false;
+          start--;
+        }
+        if (start < 0) return false;
+        end = start;
       }
       return true;
     } };
@@ -146,10 +169,12 @@ function selectorRule(selector) {
 export function svgRules(styles, warn) {
   const rules = [];
   for (const style of styles) {
-    const source = withoutComments(style.body);
+    // NUL is unavailable in XML. Preserve comment locations until we know
+    // whether the text belongs to a selector or a declaration.
+    const source = withoutComments(style.body, '\0');
     if (/@/.test(source)) { warn('svgCss', style); continue; }
     for (const [, selectors, body] of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-      const fields = declarations(body);
+      const fields = declarations(body.replaceAll('\0', ' '));
       if (!fields.length) continue;
       for (const selector of selectors.split(',')) {
         const rule = selectorRule(selector);

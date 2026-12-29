@@ -10,6 +10,16 @@ const drawings = {
     <rect x="10" y="20" width="90" height="65" fill="red" style="/* sample */ fill:#1c783d /* green */"/>
     <rect x="110" y="20" width="90" height="65" class="Tile" style="fill:red"/>
     <g fill="#1c783d"><rect x="210" y="20" width="90" height="65" fill="INHERIT"/></g>`,
+  'nested series and hidden drafts': `
+    <style>
+      .chart > .series rect { fill: #1c783d }
+      .chart > .series .draft { display: none }
+      .chart > .series > rect { fill: #aa0000 }
+    </style>
+    <g class="chart"><g class="series"><g class="series">
+      <rect x="10" y="20" width="90" height="65" fill="#aa0000"/>
+      <rect x="110" y="20" width="90" height="65" class="draft"/>
+    </g></g></g>`,
   'hidden overlays': `
     <rect x="10" y="20" width="290" height="65" fill="#1c783d"/>
     <g style="display: NoNe"><rect x="10" y="20" width="50" height="65" fill="red"/></g>
