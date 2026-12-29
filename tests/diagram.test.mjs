@@ -47,7 +47,7 @@ import { graphvizRecordPorts } from '../src/diagram/graphviz-records.js';
 import { workflowDot } from './diagram-graphviz-fixture.mjs';
 import test from 'node:test';
 import { checkStoredHeaders } from './stored-zip.mjs';
-import { crc32, gzipSync, inflateRawSync } from 'node:zlib';
+import { crc32, deflateSync, gzipSync, inflateRawSync } from 'node:zlib';
 import { decodePDFRawStream, PDFDocument } from 'pdf-lib';
 import { BlobReader, BlobWriter, TextReader, TextWriter, Uint8ArrayWriter, ZipReader, ZipWriter } from '@zip.js/zip.js';
 import { SaxesParser } from 'saxes';
@@ -55,7 +55,7 @@ import { shapeCatalog, shapeGeometry } from '../src/diagram/catalog.js';
 import { drawioDocument, drawioFigure } from '../src/diagram/drawio.js';
 import { excalidrawDocument } from '../src/diagram/excalidraw-write.js';
 import { readExcalidrawFile } from '../src/diagram/excalidraw-file.js';
-import { locateDrawingImage } from '../src/diagram/embedded-drawing.js';
+import { drawingSourceLimit, locateDrawingImage } from '../src/diagram/embedded-drawing.js';
 import { excalidrawPng, excalidrawScene, excalidrawSvg } from './diagram-excalidraw-fixture.mjs';
 import { readTldrawFile } from '../src/diagram/tldraw-file.js';
 import { tldrawFixture, tldrawStrokeEncodings } from './diagram-tldraw-fixture.mjs';
@@ -73,7 +73,7 @@ import { noteAfterReview, researchOutline } from './diagram-outline-fixture.mjs'
 import { locateDrawio, readDrawioFile } from '../src/diagram/drawio-file.js';
 import { readVisioFile } from '../src/diagram/visio-file.js';
 import { visioFixture } from './diagram-visio-fixture.mjs';
-import { drawioBorderlessStations, drawioCaptionSource, drawioDirectionPaths, drawioDirections, drawioPacket, drawioPng, drawioSubmission, editableDrawioSvg } from './diagram-drawio-fixture.mjs';
+import { drawioBorderlessStations, drawioCaptionSource, drawioDirectionPaths, drawioDirections, drawioPacket, drawioPng, drawioSubmission, editableDrawioSvg, pngChunk } from './diagram-drawio-fixture.mjs';
 import { drawioPlainText } from '../src/diagram/drawio-style.js';
 import { pdfDimensions, pngDimensions } from '../src/diagram/figure-size.js';
 import { smoothPenPoints } from '../src/diagram/pen.js';
@@ -2809,6 +2809,64 @@ test('discovers editable SVG and PNG containers without treating ordinary images
   assert.deepEqual(await locateDrawio(new File([drawioPng()], 'diagram.drawio.png'), signal), { issue: { code: 'imageData' }, image: true });
 });
 
+function textPng(type, data, keyword = 'mxfile') {
+  const png = drawioPng();
+  const chunk = pngChunk(type, Buffer.concat([Buffer.from(keyword + '\0'), ...data]));
+  return new File([png.subarray(0, -12), chunk, png.subarray(-12)], 'drawing.png');
+}
+
+test('reads Latin-1 and legacy UTF-8 diagram PNG text without changing literal percent signs', async () => {
+  const signal = new AbortController().signal;
+  for (const [label, encoding] of [['Café Noël à Malmö 50% %20', 'latin1'], ['Café 東京 50% %20', 'utf8']]) {
+    const source = drawioCaptionSource([['0', label]]);
+    const bytes = Buffer.from(source, encoding);
+    for (const file of [textPng('tEXt', [bytes]), textPng('zTXt', [Buffer.of(0), deflateSync(bytes)]),
+      new File([drawioPng(source, true)], 'encoded.png')]) {
+      const opened = await readDrawioFile(file, null, signal);
+      assert.equal(opened.issue, undefined);
+      assert.equal(opened.project.pages[0].objects[0].label, label);
+    }
+  }
+});
+
+test('discovers international diagram PNG text with optional language, translated keyword and compression', async () => {
+  const signal = new AbortController().signal;
+  const label = 'Café 東京 · Δ 50% %20';
+  const source = drawioCaptionSource([['0', label]]);
+  const bytes = Buffer.from(source);
+  const translated = Buffer.from('ja-JP\0編集\0');
+  for (const file of [
+    textPng('iTXt', [Buffer.of(0, 0), translated, bytes]),
+    textPng('iTXt', [Buffer.of(1, 0), translated, deflateSync(bytes)], 'mxGraphModel'),
+    textPng('iTXt', [Buffer.of(0, 0, 0, 0), Buffer.from(encodeURIComponent(source))]),
+  ]) {
+    const located = await locateDrawio(file, signal);
+    assert.equal(located?.source, source);
+    const opened = await readDrawioFile(file, located, signal);
+    assert.equal(opened.project.pages[0].objects[0].label, label);
+  }
+  assert.equal(await locateDrawio(textPng('iTXt', [Buffer.of(0, 0), translated, bytes], 'Description'), signal), null);
+});
+
+test('rejects malformed and oversized international diagram PNG text', async () => {
+  const signal = new AbortController().signal;
+  const xml = Buffer.from(drawioCaptionSource());
+  for (const header of [
+    Buffer.of(2, 0, 0, 0), Buffer.of(0, 1, 0, 0), Buffer.of(1, 0, 0, 0),
+    Buffer.of(0, 0), Buffer.of(0, 0, 0), Buffer.of(0, 0, 255, 0, 0),
+    Buffer.of(0, 0, 0, 255, 0), Buffer.of(0, 0, 0, 0, 255), Buffer.of(0, 0, 0, 0, 0),
+  ]) {
+    const located = await locateDrawio(textPng('iTXt', [header, xml]), signal);
+    assert.equal(located?.issue?.code, 'archive', header.toString('hex'));
+  }
+  const invalid = deflateSync(Buffer.from(drawioCaptionSource([['0', 'Café']]), 'latin1'));
+  const compressed = await locateDrawio(textPng('iTXt', [Buffer.of(1, 0, 0, 0), invalid]), signal);
+  assert.equal(compressed.issue.code, 'archive');
+  const overLimit = deflateSync(Buffer.alloc(drawingSourceLimit + 1, 32));
+  const located = await locateDrawio(textPng('iTXt', [Buffer.of(1, 0, 0, 0), overLimit]), signal);
+  assert.equal(located.issue.code, 'size');
+});
+
 test('keeps source page backgrounds, free endpoints and relative nested geometry in common coordinates', async () => {
   const signal = new AbortController().signal;
   const second = [
@@ -2923,6 +2981,16 @@ test('imports equivalent editable Excalidraw scenes from JSON, trailing PNG data
   const scene = excalidrawScene({ image: false });
   const cases = [['Review.excalidraw', JSON.stringify(scene)], ['Renamed.png', excalidrawPng(scene)],
     ['Plain envelope.png', excalidrawPng(scene, false)], ['Renamed.svg', excalidrawSvg(scene)], ['Legacy.svg', excalidrawSvg(scene, true)]];
+  // An image editor can re-save the same byte-string envelope as international text.
+  const original = await locateDrawingImage(new File([excalidrawPng(scene)], 'Source.png'), signal);
+  const envelope = Buffer.from(original.source);
+  const mime = 'application/vnd.excalidraw+json';
+  for (const [name, bytes] of [['Scene', envelope], ['Unicode', Buffer.from(JSON.stringify(scene))]]) {
+    for (const flag of [0, 1]) {
+      const payload = [Buffer.of(flag, 0, 0, 0), flag ? deflateSync(bytes) : bytes];
+      cases.push([name + flag + '.png', textPng('iTXt', payload, mime)]);
+    }
+  }
   let first;
   for (const [filename, bytes] of cases) {
     const file = new File([bytes], filename);

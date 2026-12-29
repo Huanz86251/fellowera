@@ -37,9 +37,11 @@ chmod +x "$tmp/sudo" "$tmp/lsb_release" "$tmp/dpkg"
 export TRACE="$tmp/trace"
 check() {
   local status=0
+  local flags=(--update)
+  if [[ ${7-} == cached ]]; then flags=(); fi
   : > "$TRACE"
   PATH="$tmp:$PATH" UPDATE=$1 DOWNLOAD=$2 RETRY=$3 INSTALL=$4 \
-    bash .github/quality/install-readers.sh --update poppler-utils > "$tmp/details" || status=$?
+    bash .github/quality/install-readers.sh "${flags[@]}" poppler-utils > "$tmp/details" || status=$?
   [[ $status == "$5" && $(paste -sd ' ' "$TRACE") == "$6" ]] || { cat "$TRACE"; exit 1; }
 }
 check 0 0 0 0 0 'update download install'
@@ -48,4 +50,6 @@ check 0 124 0 0 0 'update download retry-update retry-download install'
 check 0 124 100 0 100 'update download retry-update'
 check 0 100 0 0 100 'update download'
 check 0 0 0 100 100 'update download install'
+check 0 0 0 0 0 'download install' cached
+check 0 124 0 0 0 'download retry-update retry-download install' cached
 echo 'Verified the Office and TeX reader download fallback and installation failures offline.'

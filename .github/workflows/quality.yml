@@ -225,7 +225,7 @@ jobs:
           package-manager-cache: false
       - name: Download document readers and install them from the local package cache
         run: |
-          bash .github/quality/install-readers.sh --update poppler-utils ghostscript jq unzip pandoc python3-openpyxl python3-odf python3-reportlab python3-lxml qpdf mupdf-tools python3-pil libimage-exiftool-perl icc-profiles-free librsvg2-bin graphviz
+          bash .github/quality/install-readers.sh --update poppler-utils ghostscript jq unzip pandoc python3-openpyxl python3-odf python3-gi gir1.2-gdkpixbuf-2.0 python3-reportlab python3-lxml qpdf mupdf-tools python3-pil libimage-exiftool-perl icc-profiles-free librsvg2-bin graphviz
       - name: Install locked document dependencies
         id: install
         run: |
@@ -242,6 +242,9 @@ jobs:
       - name: Compare fixed form copies in print and on screen with Ghostscript
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/format-checks/form-print.py
+      - name: Check embedded drawing labels against GdkPixbuf in plain and compressed PNGs
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/drawing-checks/png-text.py
       - name: Measure connector endpoints in cropped drawing PDFs with Poppler
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/format-checks/pdf-connectors.mjs
@@ -263,7 +266,7 @@ jobs:
       - name: Reopen localized review summaries and user replies with Poppler
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/format-checks/review-copy.mjs
-      - name: Read OpenDocument languages and slide counts with odfpy
+      - name: Read OpenDocument numbering, languages and slide counts with odfpy
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/format-checks/odf.py
       - name: Decode localized account and invitation messages with Python email

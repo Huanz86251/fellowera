@@ -133,7 +133,38 @@ def check_properties(node, properties):
         assert stored.getAttribute(key) == value
 
 
+def numbered(folder):
+    # Writer ignores a high restart even on a numbered paragraph outside a list.
+    # A normal continuation can cross the limit and a low start overrides a style.
+    for name, default, starts, blocked in [
+        ("restart", 1, [12, 32768], True),
+        ("default", 654321, [None], True),
+        ("continued", 1, [32767, None], False),
+        ("overridden", 654321, [9, None], False),
+    ]:
+        path = folder / ("numbered-" + name + ".odt")
+        doc = OpenDocumentText()
+        numbers = text.ListStyle(name="Numbers")
+        numbers.addElement(text.ListLevelStyleNumber(level="1", numformat="1", startvalue=str(default)))
+        doc.automaticstyles.addElement(numbers)
+        for start in starts:
+            attrs = {} if start is None else {"startvalue": str(start)}
+            para = text.NumberedParagraph(level="1", listid="Survey", stylename="Numbers", **attrs)
+            para.addElement(text.P(text="Record"))
+            doc.text.addElement(para)
+        doc.save(str(path))
+        actual = load(str(path))
+        [level] = actual.getElementsByType(text.ListLevelStyleNumber)
+        assert int(level.getAttribute("startvalue")) == default
+        items = actual.getElementsByType(text.NumberedParagraph)
+        assert [item.getAttribute("startvalue") for item in items] == [
+            str(start) if start is not None else None for start in starts
+        ]
+        yield {"name": path.name, "blocked": blocked}
+
+
 def cases(folder):
+    yield from numbered(folder)
     french = {"language": "fr", "country": "CA"}
     german = {"language": "de", "country": "AT"}
     latin = {"rfclanguagetag": "sr-Latn-RS"}
@@ -160,7 +191,9 @@ def cases(folder):
 
 if __name__ == "__main__":
     with TemporaryDirectory() as directory:
+        inputs = list(cases(Path(directory)))
+        assert len({case["name"] for case in inputs}) == len(inputs)
         subprocess.run(
             ["node", Path(__file__).with_suffix(".mjs"), directory],
-            input=json.dumps(list(cases(Path(directory)))), text=True, check=True, timeout=30,
+            input=json.dumps(inputs), text=True, check=True, timeout=30,
         )

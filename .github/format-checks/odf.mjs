@@ -11,9 +11,15 @@ globalThis.crossOriginIsolated = true;
 globalThis.fetch = () => assert.fail('OpenDocument preflight attempted a download');
 const cases = await json(stdin);
 const errors = [];
-let decks = 0;
-for (const { name, language, slides, notes } of cases) {
+let decks = 0, lists = 0;
+for (const { name, language, slides, notes, blocked } of cases) {
   const file = new File([await readFile(join(argv[2], name))], name);
+  if (blocked !== undefined) {
+    if (blocked) await assert.rejects(inspectOffice(file), { code: 'odt-list-start' }, name);
+    else assert.equal((await inspectOffice(file)).ext, 'odt', name);
+    lists++;
+    continue;
+  }
   const info = await inspectOffice(file);
   assert.equal(info.ext, name.slice(-3), name);
   assert.equal(info.slides, slides, name);
@@ -35,4 +41,4 @@ for (const { name, language, slides, notes } of cases) {
   decks++;
 }
 assert.deepEqual(errors, []);
-console.log(`odfpy verified ${cases.length} document language decisions and ${decks} slide decks with and without notes.`);
+console.log(`odfpy verified ${lists} list starts, ${cases.length - lists} document language decisions and ${decks} slide decks with and without notes.`);

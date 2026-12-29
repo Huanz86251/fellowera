@@ -369,3 +369,32 @@ test('checks the applied OpenDocument list level and explicit ordinal without bl
     }
   }
 });
+
+test('checks ODT numbered paragraphs across list IDs, restarts, nested levels and hidden text', async () => {
+  const ns = 'urn:oasis:names:tc:opendocument:xmlns:';
+  const doc = content => file('steps.odt', odf('text', {
+    'content.xml': `<o:document-content xmlns:o="${ns}office:1.0" xmlns:t="${ns}text:1.0" xmlns:s="${ns}style:1.0">
+      <o:automatic-styles><t:list-style s:name="Steps">
+        <t:list-level-style-number t:level="1" s:num-format="1" t:start-value="654321"/>
+        <t:list-level-style-number t:level="2" s:num-format="1" t:start-value="32768"/>
+        <t:list-level-style-bullet t:level="3" t:bullet-char="•"/>
+      </t:list-style></o:automatic-styles>
+      <o:body><o:text>${content}</o:text></o:body></o:document-content>`,
+  }));
+  const step = (start, level = 1, id = 'Run', style = 'Steps') =>
+    `<t:numbered-paragraph t:list-id="${id}" t:level="${level}"` +
+    (style ? ` t:style-name="${style}"` : '') + (start ? ` t:start-value="${start}"` : '') +
+    '><t:p>Step</t:p></t:numbered-paragraph>';
+  const first = step(9);
+  const nested = step(4, 2);
+  for (const body of [step(32768), step(), first + step(32768), first + step(null, 1, 'New'),
+    first + step(null, 2, 'Run', ''), first + nested + step() + step(null, 2)]) {
+    await assert.rejects(inspectOffice(await doc(body)), { code: 'odt-list-start' });
+  }
+  for (const body of [step(32767) + step(), first + nested + step(null, 2) + step(),
+    first + '<t:p>Another list follows</t:p>' + step(8, 1, 'Other') + step(),
+    step(654321, 3), step(32768, 1, 'Run', ''), '<o:annotation>' + step() + '</o:annotation>',
+    '<t:tracked-changes>' + step(32768) + '</t:tracked-changes>']) {
+    assert.equal(await officeFormat(await doc(body)), 'odt');
+  }
+});

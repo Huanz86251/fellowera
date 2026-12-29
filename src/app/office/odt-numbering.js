@@ -10,6 +10,28 @@ const high = value => Number(value) > 32767;
 export function openDocumentLists(failure) {
   const definitions = new Map();
   const active = new WeakMap();
+  const series = new Map();
+
+  // Numbered paragraphs can resume across other paragraphs or list IDs.
+  // A parent advancing restarts its children, even when the style is unchanged.
+  function numberedParagraph(tag) {
+    const level = Number(attribute(tag, 'level', text) ?? 1);
+    if (!Number.isInteger(level) || level < 1 || level > 10) return;
+    const id = attribute(tag, 'list-id', text) ?? '';
+    if (id.length > 256 || series.size >= 4096 && !series.has(id)) throw failure('large');
+    if (!series.has(id)) series.set(Array.from(id).join(''), []);
+    const levels = series.get(id);
+    const name = attribute(tag, 'style-name', text);
+    const styles = name ? definitions.get(name) : levels[level - 1];
+    const format = styles?.[level];
+    const start = ordinal(tag);
+    if (format?.numbered && (start === undefined ? !levels[level] && format.high : high(start))) {
+      throw failure('odt-list-start');
+    }
+    levels.length = level + 1;
+    levels[level] = styles;
+  }
+
   return (tag, parents, body) => {
     if (tag.uri !== text) return;
     const parent = parents.at(-1);
@@ -26,9 +48,10 @@ export function openDocumentLists(failure) {
       return;
     }
 
-    if (tag.local === 'list') {
+    if (tag.local === 'list' || tag.local === 'numbered-paragraph') {
       if (parents.some(item => item.uri === body.uri && item.local === 'annotation' ||
           item.uri === text && item.local === 'tracked-changes')) return;
+      if (tag.local === 'numbered-paragraph') return numberedParagraph(tag);
       const outer = active.get(parents.at(-2));
       const name = attribute(tag, 'style-name', text) ?? outer?.name;
       const level = (outer?.level ?? 0) + 1;

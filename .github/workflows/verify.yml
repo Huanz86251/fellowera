@@ -38,8 +38,7 @@ jobs:
       - run: npm run latex:assets
       - name: Install PDF inspection tools for native LaTeX tests
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends poppler-utils bubblewrap zbar-tools
+          bash .github/quality/install-readers.sh --update poppler-utils bubblewrap zbar-tools
       - run: npm test
       - name: Compile and read a native MCP PDF in isolated Linux processes
         shell: bash
@@ -80,7 +79,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Install the sandbox for native PDF review
         if: matrix.suite == 'preview'
-        run: sudo apt-get install -y --no-install-recommends bubblewrap
+        run: bash .github/quality/install-readers.sh bubblewrap
       - name: Exercise the matching local build
         env:
           SUITE: ${{ matrix.suite }}

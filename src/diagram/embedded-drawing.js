@@ -26,6 +26,42 @@ export function byteString(bytes) {
   return text;
 }
 
+async function pngTextBytes(type, data, signal) {
+  if (type === 'tEXt') return new Uint8Array(await data.arrayBuffer());
+  if (type === 'iTXt') {
+    const bytes = new Uint8Array(await data.arrayBuffer());
+    signal.throwIfAborted();
+    // Only the text after the language tag and translated keyword can be compressed.
+    const languageEnd = bytes.indexOf(0, 2);
+    const keywordEnd = bytes.indexOf(0, languageEnd + 1);
+    if (bytes[0] > 1 || bytes[1] !== 0 || languageEnd < 0 || keywordEnd < 0 ||
+        !/^[a-z0-9-]*$/i.test(utf8.decode(bytes.subarray(2, languageEnd)))) throw sourceIssue('archive');
+    utf8.decode(bytes.subarray(languageEnd + 1, keywordEnd));
+    if (bytes[0] === 0) return bytes.subarray(keywordEnd + 1);
+    data = data.slice(keywordEnd + 1);
+  } else {
+    const [method] = new Uint8Array(await data.slice(0, 1).arrayBuffer());
+    if (method !== 0) throw sourceIssue('archive');
+    data = data.slice(1);
+  }
+  const bytes = await inflateSource(data, 'deflate', drawingSourceLimit, signal);
+  if (!bytes) throw sourceIssue('size');
+  return bytes;
+}
+
+function pngPayload(format, type, bytes) {
+  // Legacy Excalidraw scene envelopes use one character per byte.
+  // An image editor re-saving the same envelope as iTXt encodes it as UTF-8.
+  if (format === 'excalidraw' && type !== 'iTXt') return byteString(bytes);
+  if (bytes.includes(0)) throw sourceIssue('archive');
+  // Some writers put unmarked UTF-8 in the Latin-1 tEXt and zTXt fields.
+  try { return utf8.decode(bytes); }
+  catch (error) {
+    if (type === 'iTXt') throw error;
+    return byteString(bytes);
+  }
+}
+
 async function pngSource(file, signal) {
   const read = async (at, length) => new Uint8Array(await file.slice(at, at + length).arrayBuffer());
   const signature = await read(0, 8);
@@ -37,7 +73,7 @@ async function pngSource(file, signal) {
     if (size > file.size - offset - 12) return null;
     const type = ascii.decode(header.subarray(4));
     if (type === 'IEND') break;
-    if (type === 'tEXt' || type === 'zTXt') {
+    if (type === 'tEXt' || type === 'zTXt' || type === 'iTXt') {
       const head = await read(offset + 8, Math.min(size, excalidrawMime.length + 1));
       const separator = head.indexOf(0);
       const key = separator > 0 && ascii.decode(head.subarray(0, separator));
@@ -47,13 +83,9 @@ async function pngSource(file, signal) {
           if (size > drawingSourceLimit) throw sourceIssue('size');
           const start = offset + 9 + separator;
           const end = offset + 8 + size;
-          let bytes;
-          if (type === 'zTXt') {
-            if ((await read(start, 1))[0] !== 0) throw sourceIssue('archive');
-            bytes = await inflateSource(file.slice(start + 1, end), 'deflate', drawingSourceLimit, signal);
-            if (!bytes) throw sourceIssue('size');
-          } else bytes = await read(start, end - start);
-          const source = format === 'excalidraw' ? byteString(bytes) : drawioXml(utf8.decode(bytes));
+          const bytes = await pngTextBytes(type, file.slice(start, end), signal);
+          const payload = pngPayload(format, type, bytes);
+          const source = format === 'drawio' ? drawioXml(payload) : payload;
           if (!source) throw sourceIssue('imageData');
           return { format, source, ...(format === 'excalidraw' && { carrier: 'png' }) };
         } catch (error) {
