@@ -1,4 +1,4 @@
-import { atPath, byteLength, formatJson, formatJsonlRecord, kindOf, limits, mutation, parseDraftJson, pathLabel, readPath, walk } from './json.js';
+import { atPath, byteLength, canonicalPath, formatJson, formatJsonlRecord, kindOf, limits, mutation, parseDraftJson, pathLabel, previewPrefix, readPath, walk } from './json.js';
 import { StructuredIssue } from './diagnostics.js';
 import { delimitedCell, delimitedRecord } from '../shared/tabular.js';
 
@@ -53,16 +53,20 @@ export function prepareBatchRule({ action, field, find, replacement }) {
 
 function preview(value) {
   const text = typeof value === 'string' ? value : formatJson(value);
-  return text.length <= 90 ? text : text.slice(0, 89) + '…';
+  return text.length <= 90 ? text : previewPrefix(text, 89) + '…';
 }
 
-export async function planValue(box, base, rule, guard, charge, yieldStep) {
+export async function planValue(box, base, rule, guard, charge, yieldStep, priorSamples = 0) {
   const changes = [];
   const samples = [];
   function add(path, previous, text) {
     const change = mutation(box, path, { action: 'set', text });
     charge(change.retained);
-    if (samples.length < 4) samples.push({ path: pathLabel(path), before: preview(previous), after: preview(parseDraftJson(text)) });
+    if (priorSamples + samples.length < 4) {
+      // The same pointer token can be an array index or an object key in different records.
+      const target = rule.action === 'field' ? canonicalPath(box.value, path) : path;
+      samples.push({ path: pathLabel(target), before: preview(previous), after: preview(parseDraftJson(text)) });
+    }
     changes.push(change);
   }
   if (rule.action === 'field') {

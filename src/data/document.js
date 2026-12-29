@@ -651,7 +651,7 @@ export class StructuredDocument {
         if (row.state === 'valid') {
           const box = { value: row.value };
           const result = await planValue(box, scope === 'selection' ? canonicalPath(row.value, ref.path) : [],
-            rule, check, charge, yieldToWorker);
+            rule, check, charge, yieldToWorker, summary.samples.length);
           if (result.count) {
             result.change.redo();
             await edits.add(row.id, box.value);
@@ -659,7 +659,7 @@ export class StructuredDocument {
             affectedRows.push(row.id);
             summary.records++;
             summary.changed += result.count;
-            for (const sample of result.samples.slice(0, 4 - summary.samples.length)) {
+            for (const sample of result.samples) {
               summary.samples.push({ ...sample, row: row.id });
             }
           }

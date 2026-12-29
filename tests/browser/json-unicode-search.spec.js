@@ -37,3 +37,26 @@ for (const [format, searchLabel, uploadLabel] of [
     expect(await readFile(await download.path(), 'utf8')).toBe(original);
   });
 }
+
+test('shows exact array and object paths and complete characters before changing JSONL records', async ({ page }) => {
+  const value = { 'a/b~ ': 'x'.repeat(88) + '💡z', 'a/b~': 'keep' };
+  const lines = [JSON.stringify({ items: [value] }), JSON.stringify({ items: { '0': value } })];
+  const original = Buffer.from(lines.join('\r\n') + '\n');
+  await page.goto('./jsonl-viewer-en.html');
+  await page.getByLabel('Choose JSONL/NDJSON file', { exact: true }).setInputFiles({
+    name: 'batch.jsonl', mimeType: 'text/plain', buffer: original,
+  });
+  const button = name => page.getByRole('button', { name, exact: true });
+  await button('Edit multiple values').click();
+  const dialog = page.getByRole('dialog', { name: 'Edit multiple values' });
+  await dialog.getByLabel('Operation', { exact: true }).selectOption('field');
+  await dialog.getByLabel('Field path', { exact: true }).fill('/items/0/a~1b~0 ');
+  await dialog.getByLabel('New JSON value', { exact: true }).fill(JSON.stringify('y'.repeat(88) + 'e\u0301z'));
+  await button('Preview changes').click();
+  const preview = dialog.getByRole('region', { name: 'Edit preview' });
+  await expect(preview.locator('small bdi')).toHaveText(['$.items[0]["a/b~ "]', '$.items["0"]["a/b~ "]']);
+  await expect(preview.locator('div > bdi')).toHaveText(Array(2).fill(['x'.repeat(88) + '…', 'y'.repeat(88) + '…']).flat());
+  await button('Close').click();
+  const [download] = await Promise.all([page.waitForEvent('download'), button('Download copy').click()]);
+  expect(await readFile(await download.path())).toEqual(original);
+});

@@ -64,7 +64,7 @@ function jsonLocation(text, offset) {
   return { offset, line, column: offset - lineStart + 1 };
 }
 
-function previewPrefix(text, max) {
+export function previewPrefix(text, max) {
   if (text.length <= max) return text;
   // Include one full code point beyond the cut without segmenting a large field.
   const prefix = text.slice(0, max + 2);

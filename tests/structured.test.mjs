@@ -1383,6 +1383,47 @@ test('diagram layout connects each child below its parent, separates siblings an
   assert.deepEqual(zoomTransform({ x: 10, y: 20, scale: 1 }, 2, 100, 110), { scale: 2, x: -80, y: -70 });
 });
 
+test('batch previews distinguish array indices from numeric object keys for the same JSON Pointer', async () => {
+  const value = { 'a/b~ ': 'draft', 'a/b~': 'keep' };
+  const first = { items: [value] };
+  const second = { items: { '0': value } };
+  const source = JSON.stringify(first) + '\r\n{}\n' + JSON.stringify(second);
+  const doc = await openDocument(file(source), 'lines');
+  const draft = { scope: 'file', action: 'field', field: '/items/0/a~1b~0 ', replacement: '"reviewed"' };
+  const plan = await doc.prepareBatch(draft);
+  assert.deepEqual(plan.samples, [
+    { row: 0, path: '$.items[0]["a/b~ "]', before: 'draft', after: 'reviewed' },
+    { row: 2, path: '$.items["0"]["a/b~ "]', before: 'draft', after: 'reviewed' },
+  ]);
+  assert.equal(await doc.export().text(), source);
+  doc.applyBatch({ token: plan.token });
+  assert.equal(await doc.export().text(), source.replaceAll('"draft"', '"reviewed"'));
+  doc.undo();
+  assert.equal(await doc.export().text(), source);
+
+  const json = await openDocument(file(JSON.stringify(second), 'orders.json'), 'json');
+  const nested = await json.prepareBatch({ ...draft, field: '$.items[0]["a/b~ "]' });
+  assert.equal(nested.samples[0].path, '$.items["0"]["a/b~ "]');
+});
+
+test('batch previews clip whole graphemes at 90 characters without clipping the actual changes', async () => {
+  const prefix = 'x'.repeat(88);
+  const values = ['💡z', 'e\u0301z', '\r\nz', 'x💡', 'more text'].map(tail => prefix + tail);
+  const source = values.map(label => JSON.stringify({ label })).join('\n');
+  const doc = await openDocument(file(source), 'lines');
+  const replacement = prefix + 'e\u0301x';
+  const plan = await doc.prepareBatch({ scope: 'file', action: 'field', field: '/label', replacement: JSON.stringify(replacement) });
+  assert.equal(plan.changed, 5);
+  assert.deepEqual(plan.samples.map(item => item.before), ['…', '…', '…', 'x…'].map(end => prefix + end));
+  assert.ok(plan.samples.every(item => item.after === prefix + '…'));
+  doc.applyBatch({ token: plan.token });
+  assert.equal(await doc.export().text(), values.map(() => JSON.stringify({ label: replacement })).join('\n'));
+
+  const json = await openDocument(file(JSON.stringify({ label: prefix + '💡' }), 'values.json'), 'json');
+  const exact = await json.prepareBatch({ scope: 'file', action: 'replace', find: '💡', replacement: 'e\u0301' });
+  assert.deepEqual(exact.samples, [{ path: '$.label', before: prefix + '💡', after: prefix + 'e\u0301' }]);
+});
+
 test('batch preview leaves cached JSONL values untouched and commits a single reversible change', async () => {
   const original = '{"status":"todo","name":"late"}\r\ninvalid line\r\n{"status":"done","name":"late"}\r\n';
   const doc = await openDocument(new File([original], 'task.jsonl'), 'lines');

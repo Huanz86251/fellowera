@@ -14,7 +14,7 @@ import tempfile
 from babel import Locale, numbers
 from hypothesis import example, given, settings, strategies as st
 from hypothesis.configuration import set_hypothesis_home_dir
-from jsonpointer import JsonPointer, resolve_pointer
+from jsonpointer import JsonPointer, resolve_pointer, set_pointer
 from jsonschema import Draft202012Validator
 from pybtex.database import BibliographyData, Entry, Person, parse_string
 from ruamel.yaml import YAML
@@ -92,6 +92,16 @@ def check_pointer(bridge, parts):
     assert result["path"] == parts
     assert result["encoded"] == pointer
     assert resolve_pointer(data, result["encoded"]) == result["resolved"] == "target"
+
+    # One RFC 6901 pointer can address an array index and an object key in different records.
+    records = [{"items": [data]}, {"items": {"0": data}}, {"items": []}]
+    field = "/items/0" + pointer
+    source = canonical(records[0]) + "\r\n" + canonical(records[1]) + "\n" + canonical(records[2])
+    batch = call(bridge, kind="pointer-batch", source=source, pointer=field)
+    assert batch["paths"] == [[0, ["items", 0, *parts]], [1, ["items", "0", *parts]]]
+    assert batch["before"] == batch["restored"] == source
+    expected = [set_pointer(record, field, "revised", inplace=False) for record in records[:2]]
+    assert [json.loads(line) for line in batch["edited"].split("\n")] == [*expected, records[2]]
 
 
 @cases

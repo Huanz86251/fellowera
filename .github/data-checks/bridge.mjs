@@ -2,6 +2,7 @@
 import process from 'node:process';
 import { createInterface } from 'node:readline';
 import { atPath, canonicalPath, jsonPointer, readPath } from '../../src/data/json.js';
+import { openDocument } from '../../src/data/document.js';
 import { validateSchema } from '../../src/data/schema.js';
 import { convertYamlJson } from '../../src/data/yaml-conversion.js';
 import { delimitedCell, delimitedReader, delimitedRecord } from '../../src/shared/tabular.js';
@@ -36,6 +37,17 @@ function calculations({ left, right, display }) {
   }));
 }
 
+async function pointerBatch(source, pointer) {
+  const doc = await openDocument(new File([source], 'records.jsonl'), 'lines');
+  const plan = await doc.prepareBatch({ scope: 'file', action: 'field', field: pointer, replacement: '"revised"' });
+  const paths = plan.samples.map(({ row, path }) => [row, readPath(path)]);
+  const before = await doc.export().text();
+  doc.applyBatch({ token: plan.token });
+  const edited = await doc.export().text();
+  doc.undo();
+  return { paths, before, edited, restored: await doc.export().text() };
+}
+
 function convert({ kind, source, format, rows, separator, size, data, parts, pointer, schema, locale }) {
   switch (kind) {
     case 'calculations': return calculations(data);
@@ -62,6 +74,7 @@ function convert({ kind, source, format, rows, separator, size, data, parts, poi
       const encoded = rows.map(row => delimitedRecord(row.map(cell => delimitedCell(cell, separator)), separator)).join('');
       return { parsed, encoded };
     }
+    case 'pointer-batch': return pointerBatch(source, pointer);
     case 'pointer': {
       const path = canonicalPath(data, readPath(pointer));
       return { path, resolved: atPath(data, path), encoded: jsonPointer(parts) };
@@ -73,7 +86,7 @@ function convert({ kind, source, format, rows, separator, size, data, parts, poi
 
 for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
   try {
-    console.log(JSON.stringify({ value: convert(JSON.parse(line)) }));
+    console.log(JSON.stringify({ value: await convert(JSON.parse(line)) }));
   } catch (error) {
     if (!error.issue) throw error;
     console.log(JSON.stringify({ issue: error.issue }));
