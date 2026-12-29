@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'vite';
@@ -43,8 +44,21 @@ const sources = execFileSync('git', ['ls-files', '-z', '--', '*.html'], { encodi
   .split('\0').filter(file => file && file !== 'index.html');
 for (const file of sources) await validate(file, await readFile(file, 'utf8'));
 
-const server = await createServer({ server: { host: '127.0.0.1', port: 4268, strictPort: true, hmr: false } });
+const server = await createServer({
+  server: { host: '127.0.0.1', port: 4268, strictPort: true, hmr: false, preTransformRequests: false },
+  // Only HTML is fetched. On a cold cache the background dependency build
+  // can still be running when the checker closes Vite. Both the site and
+  // the React plugin add explicit entries, so noDiscovery alone is insufficient.
+  plugins: [{
+    name: 'html-only-validation',
+    enforce: 'post',
+    config(config) {
+      config.optimizeDeps = { noDiscovery: true, include: [] };
+    },
+  }],
+});
 try {
+  assert.ok(!server.environments.client.depsOptimizer, 'HTML-only validation must not launch a dependency build');
   await server.listen();
   for (const path of paths) {
     const response = await fetch(new URL(path, 'http://127.0.0.1:4268/'), { redirect: 'error', signal: AbortSignal.timeout(15000) });
