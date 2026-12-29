@@ -751,6 +751,31 @@ test('waits for a native JSON filter and sort to confirm before opening result e
   await expect(dialog.getByLabel('Scope', { exact: true })).toHaveValue('results');
 });
 
+test('saves only the filtered JSONL field and restores the original bytes on undo', async ({ page }) => {
+  const kept = '{"score":7,\r"status":"draft","text":"field  \\u2028  day   \\u2029    two"}';
+  const skipped = '{"score":1,"status":"draft","text":"unchanged"}';
+  const original = kept + '\r\n' + skipped + '\r\n';
+  await openFile(page, 'field-notes.jsonl', original);
+  await filterByScore(page, 5);
+  await expect(rail(page).getByText('Matching records (1)', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Edit multiple values', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit multiple values', exact: true });
+  await expect(dialog.getByLabel('Scope')).toHaveValue('results');
+  await dialog.getByLabel('Operation').selectOption('field');
+  await dialog.getByLabel('Field path').fill('status');
+  await dialog.getByLabel('New JSON value').fill('["reviewed"]');
+  await dialog.getByRole('button', { name: 'Preview changes' }).click();
+  await expect(dialog.getByText('Values to update (1)', { exact: true })).toBeFocused();
+  await dialog.getByRole('button', { name: 'Apply changes' }).click();
+  await expect(dialog).toBeHidden();
+
+  const output = await downloadCopy(page);
+  expect(output.endsWith('\r\n' + skipped + '\r\n')).toBe(true);
+  expect(JSON.parse(output.split('\r\n')[0])).toEqual({ ...JSON.parse(kept), status: ['reviewed'] });
+  await page.getByRole('button', { name: 'Undo edit', exact: true }).click();
+  expect(await downloadCopy(page)).toBe(original);
+});
+
 test('tells the user a batch exceeds the edit cap without showing an apply action', async ({ page }) => {
   const original = '{"stage":"queued"}\n'.repeat(10_001);
   await openFile(page, 'batch-cap.jsonl', original);

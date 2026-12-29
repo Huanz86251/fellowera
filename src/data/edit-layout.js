@@ -128,7 +128,8 @@ export function formatEditedJson(value, layout) {
   if (!ending) return prefix + formatSingleLine(compact, colon, comma) + suffix;
   const styled = boundedText(value, formatCopyCharacters, indent || ' ');
   if (styled === null) return prefix + compact + suffix;
-  const content = indent ? styled : styled.replace(/^ +/gmu, '');
+  // Only LF starts a formatter line. U+2028 and U+2029 can occur inside JSON strings.
+  const content = indent ? styled : styled.replace(/\n +/gu, '\n');
   return prefix + (ending === '\n' ? content : content.replaceAll('\n', ending)) + suffix;
 }
 

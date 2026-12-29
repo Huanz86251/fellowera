@@ -73,6 +73,42 @@ test('announces the batch preview count without the replaced text', async ({ pag
   }
 });
 
+test('keeps keyboard review and settings reachable after a narrow batch preview', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('./jsonl-viewer-en.html');
+  await page.getByLabel('Choose JSONL/NDJSON file', { exact: true }).setInputFiles({
+    name: 'survey.jsonl', mimeType: 'text/plain', buffer: Buffer.from('{"tree":"spruce"}\n{"tree":"elm"}'),
+  });
+  await button(page.locator('.reader-workflows'), 'More').click();
+  await button(page, 'Edit multiple values').click();
+  const dialog = page.getByRole('dialog', { name: 'Edit multiple values', exact: true });
+  const apply = button(dialog, 'Apply changes');
+  for (const field of [false, true]) {
+    if (field) {
+      await dialog.getByLabel('Operation').selectOption('field');
+      await dialog.getByLabel('Field path').fill('missing');
+      await dialog.getByLabel('New JSON value').fill('"cedar"');
+    } else {
+      await dialog.getByLabel('Find text').fill('spruce');
+      await dialog.getByLabel('Replace with').fill('oak');
+    }
+    await button(dialog, 'Preview changes').press('Enter');
+    const summary = dialog.getByText(field ? 'No values to change' : 'Values to update (1)', { exact: true });
+    await expect(summary).toBeVisible();
+    await expect(summary).toBeFocused();
+    await expect(summary).toBeInViewport({ ratio: 1 });
+    await expect(apply).toBeInViewport({ ratio: 1 });
+    await expect(apply).toBeEnabled({ enabled: !field });
+    // Reviewing the preview must not apply it on a repeated Enter.
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeVisible();
+    const change = button(dialog, 'Change settings');
+    await change.press('Enter');
+    await expect(dialog.getByLabel('Scope')).toBeFocused();
+    await expect(dialog.getByLabel('Scope')).toBeInViewport({ ratio: 1 });
+  }
+});
+
 test('announces a comparison match and the changed count without reading the data', async ({ page }) => {
   await page.goto('./json-diff-en.html');
   const chooser = page.waitForEvent('filechooser');

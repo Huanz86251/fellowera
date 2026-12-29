@@ -1,10 +1,10 @@
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFStream, PDFString } from 'pdf-lib';
 import { flattenPdfLayers, verifyLayerCleanup } from './layer-cleanup.js';
 import { optionalLayerNames } from './layer-state.js';
-import { detachPdfObjects, prunePdfObjects, removePageAnnotations, walkPdfObjects } from './pdf-object-graph.js';
+import { decodePdfTextString, detachPdfObjects, prunePdfObjects, removePageAnnotations, walkPdfObjects } from './pdf-object-graph.js';
 import { embeddedFileStreams, isEmbeddedFile, removeAlternateXfa, removePdfAttachments } from './privacy-structure.js';
 import { inspectDocumentText, removeDocumentText } from './privacy-text.js';
-import { loadRewritablePdf, saveRewritablePdf } from './rewritable-pdf.js';
+import { loadRewritablePdf, pdfVersion, saveRewritablePdf } from './rewritable-pdf.js';
 
 const name = PDFName.of;
 const categoryKeys = ['properties', 'attachments', 'actions', 'notes', 'hiddenAnnotations', 'applicationData', 'thumbnails', 'xfa', 'tags', 'layers', 'bookmarks', 'links', 'forms'];
@@ -23,8 +23,8 @@ function textValue(value) {
     ? value.decodeText() : '';
 }
 
-function pdfText(value) {
-  return textValue(value).replace(/[\p{Cc}\p{Bidi_Control}]/gu, ' ').trim().slice(0, 180);
+function sampleText(value) {
+  return value.replace(/[\p{Cc}\p{Bidi_Control}]/gu, ' ').trim().slice(0, 180);
 }
 
 function isReviewNote(dictionary) {
@@ -62,7 +62,7 @@ function collectFileIndicators(object, files, activeActions) {
   }
 }
 
-function collectTagDescriptions(pdf) {
+function collectTagDescriptions(pdf, pdfText) {
   const { context, catalog } = pdf;
   const root = context.lookup(catalog.get(name('StructTreeRoot')));
   const pointers = [root];
@@ -85,6 +85,8 @@ function collectTagDescriptions(pdf) {
 }
 
 function collectPrivacy(pdf) {
+  const utf8 = pdfVersion(pdf) >= 2;
+  const pdfText = value => sampleText(decodePdfTextString(value, utf8) ?? '');
   const { context, catalog } = pdf;
   const rows = Object.fromEntries(categoryKeys.map((key) => [key, { count: 0, examples: [] }]));
   const example = (key, item) => {
@@ -136,7 +138,7 @@ function collectPrivacy(pdf) {
     if (object.has(name('AF')) || object.has(name('EF')) || object.has(name('RF')) ||
       subtype === name('FileAttachment') || object.get(name('S')) === name('GoToE')) fileSpecs.add(object);
     if (object.has(name('EF')) || object.has(name('RF'))) {
-      example('attachments', pdfText(object.lookup(name('UF'))) || pdfText(object.lookup(name('F'))));
+      example('attachments', pdfText(object.lookup(name('UF'))) || sampleText(textValue(object.lookup(name('F')))));
     }
     if (object.has(name('AA'))) actionSlots.push([object, name('AA')]);
     if (object === catalog && object.lookup(name('OpenAction')) instanceof PDFDict) actionSlots.push([object, name('OpenAction')]);
@@ -175,9 +177,9 @@ function collectPrivacy(pdf) {
     const kind = action.lookup(name('S'));
     if (activeKinds.has(kind) || kind === name('URI')) example('actions', kind.decodeText());
   }
-  const tags = collectTagDescriptions(pdf);
+  const tags = collectTagDescriptions(pdf, pdfText);
   for (const [, , value] of tags) add('tags', value);
-  for (const label of optionalLayerNames(pdf)) add('layers', label.slice(0, 180));
+  for (const label of optionalLayerNames(pdf)) add('layers', sampleText(label));
   const documentText = inspectDocumentText(pdf);
   for (const { category, sample } of documentText.items) {
     add(category, sample?.replace(/[\p{Cc}\p{Bidi_Control}]/gu, ' ').trim().slice(0, 180));

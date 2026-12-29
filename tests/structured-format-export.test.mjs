@@ -328,6 +328,42 @@ test('an original-format JSON edit preserves mixed inline layout, CRLF, BOM and 
   assert.match(await exactText(doc.export()), /^\uFEFF\{\r\n  "version": \[\r\n    4,\r\n    5\r\n  \],/u);
 });
 
+test('unindented JSON edits preserve spaces around Unicode separators in keys and values', async () => {
+  const label = 'Coast  \u2028   survey \u2029  notes';
+  const key = 'zone \u2028  east';
+  const record = { status: 'draft', [key]: label, 'zone \u2028east': 'other' };
+  for (const ending of ['\n', '\r\n', '\r']) {
+    const source = JSON.stringify(record, null, 1).replace(/\n +/gu, '\n').replaceAll('\n', ending) + ending;
+    const doc = await openDocument(file(source, 'survey.json'), 'json');
+    const status = { reviewed: true };
+    await doc.edit({ ref: { path: ['status'] }, edit: { action: 'set', text: JSON.stringify(status) } });
+    const edited = await exactText(doc.export());
+    assert.deepEqual(JSON.parse(edited), { ...record, status });
+    assert.ok(edited.startsWith('{' + ending + '"status": {' + ending + '"reviewed": true'));
+    doc.undo();
+    assert.equal(await exactText(doc.export()), source);
+    doc.redo();
+    assert.equal(await exactText(doc.export()), edited);
+  }
+});
+
+test('filtered JSONL field edits preserve Unicode separator spacing across a structural change', async () => {
+  // A bare CR between tokens is JSON whitespace inside one physical JSONL record.
+  const first = '{"group":"keep",\r"status":"draft","text":"one  \\u2028  two   \\u2029    three"}';
+  const last = '{"group":"skip","status":"draft"}';
+  const source = first + '\r\n' + last + '\r\n';
+  const doc = await openDocument(file(source, 'notes.jsonl'), 'lines');
+  await doc.scan({ ...recordQuery, rules: [{ path: 'group', op: 'equals', value: 'keep' }] });
+  const plan = await doc.prepareBatch({ scope: 'results', action: 'field', field: 'status', replacement: '["checked"]' });
+  assert.deepEqual([plan.changed, plan.records], [1, 1]);
+  doc.applyBatch({ token: plan.token });
+  const edited = await exactText(doc.export());
+  assert.ok(edited.endsWith('\r\n' + last + '\r\n'));
+  assert.deepEqual(JSON.parse(edited.split('\n')[0]), { ...JSON.parse(first), status: ['checked'] });
+  doc.undo();
+  assert.equal(await exactText(doc.export()), source);
+});
+
 test('batch edit retains each JSONL record spacing and original row terminators', async () => {
   const source = '\uFEFF{"item": "before", "n": 9007199254740993125}\r\n' +
     '{"item":"before","n":-0e+77}\n { "item" : "before" , "n": 4 }  \r\n{"item":"other"}';

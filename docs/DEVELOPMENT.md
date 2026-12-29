@@ -80,7 +80,9 @@ Run `npm run test:accessibility -- --project=mobile` to replay the two 320-pixel
 
 Run `npm run test:accessibility -- announcements.spec.js text-spacing.spec.js` with Chromium. The reader checks follow a message from its visible text into the [accessibility tree](https://chromedevtools.github.io/devtools-protocol/tot/Accessibility/). The same live region must be present before the action. This catches silent results and ignores unrelated notifications. It cannot verify what a particular screen reader will speak.
 
-The touch tests apply the [WCAG text spacing overrides](https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html) at 320 CSS pixels in English and German. They check whether a reader can see the complete label, reach it by scrolling and select a project template. A clipped or missing label must fail even when the button itself fits. In Chromium’s forced colors mode, move focus off a selected template and a category. Both selections must retain a visible marker.
+In the JSONL viewer, use the keyboard to preview a replacement. Focus should move to the count. Pressing Enter again must leave the file untouched. Change settings should return focus to Scope. Try a field update that matches no rows and confirm that Apply changes stays disabled.
+
+The touch tests apply the [WCAG text spacing overrides](https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html) at 320 CSS pixels in English and German. Weekly and manual runs use `DISCOVERY_ALL_LOCALES=1` to repeat template selection and validation in all 30 interface languages. They check whether a reader can see the complete label, reach it by scrolling and select a project template. A clipped or missing label must fail even when the button itself fits. In Chromium’s forced colors mode, move focus off a selected template and a category. Both selections must retain a visible marker.
 
 The development server scans both HTML entry points and the worker scripts for dependencies. To reproduce the first-use check with a fresh Vite cache, start the server with `--force` and validate a JSON file against a schema. The result must remain on screen without a page reload. Repeat with a YAML conversion. The production build bundles these imports separately from Vite’s development cache.
 
@@ -142,6 +144,8 @@ The [Independent checks workflow](../.github/workflows/quality.yml) runs on pull
 - OpenType Sanitizer checks the shipped fonts. FontTools checks representative characters in the PDF editor's Unicode maps. Pillow decodes image assets. WABT validates the WebAssembly engines. FFmpeg decodes the MCP video and FFprobe checks the English caption times. The archive check verifies compressed streams, ZIP members and lesson entry files.
 - Lighthouse runs mobile audits on the home page, LaTeX workbench, English CSV converter and Japanese PDF editor in local Chrome. Parse5 checks the initial HTML title, language and canonical link. A temporary page with missing metadata and a noindex directive must fail. These checks do not measure search rankings or gate on noisy performance scores.
 - The MCP conformance CLI checks initialization, ping and tool discovery against the local Streamable HTTP handler. Ajv compiles the input schemas and checks representative valid and invalid arguments. Synthetic handlers exercise a read and a templates-only catalogue. External OAuth and the other tool implementations need separate tests.
+- [Poppler](https://poppler.freedesktop.org/) extracts PDF attachments with `pdfdetach`. Read each item by number to separate files with matching names. Check both the filename and the bytes before and after renaming a pin, renaming a document attachment and removing the document entries. Swapping two equal-length payloads must fail. The separate Node suite also checks files linked only through `/AF`, which this reader can omit.
+- [jq](https://jqlang.org/) reads synthetic JSON Lines one physical line at a time. Compare filtered replacements, stable numeric ordering, full and filtered downloads, undo and redo. Changing a field from a string to an object must preserve spaces inside unrelated strings and field names, including after Unicode line and paragraph separators. The fixture uses small integer scores so the comparison does not depend on jq’s numeric precision.
 - [Apache PDFBox](https://pdfbox.apache.org/) reads synthetic XFDF form fields and checks five annotation types, including highlight coordinates and two ink strokes. FellowEra reopens a field edited with PDFBox. PDFBox 3.0.8 retains only the last value of a multi-select field on XFDF import, so a separate XML reader checks the sequence of values and FellowEra checks the selected row numbers. Run `bash .github/format-checks/xfdf.sh` with JDK 17 or later, curl and sha256sum.
 - veraPDF checks PDF/A-2b exports with vector text, an image and a mix of the two. Removing the XMP metadata from a copy must fail validation. The script needs Java, curl and unzip, and verifies the CLI installer checksum before running it.
 - [ezdxf](https://ezdxf.readthedocs.io/) audits R2000 and R2010 files before and after editing a grouped label. The test checks layer settings, units and both measured and custom dimensions. Removing one link back to a group must trigger a repair. Run `bash .github/format-checks/roundtrip.sh dxf`.
@@ -194,6 +198,8 @@ bash .github/quality/locks.sh
 bash .github/quality/mutate.sh
 bash .github/quality/docs.sh
 node .github/format-checks/check.mjs
+node .github/format-checks/pdf-attachments.mjs
+node .github/data-checks/jq.mjs
 python3 .github/format-checks/assets.py
 node node_modules/@playwright/test/cli.js install firefox webkit
 node node_modules/@playwright/test/cli.js test -c tests/discovery/engines.config.mjs

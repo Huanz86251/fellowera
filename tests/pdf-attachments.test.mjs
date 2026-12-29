@@ -10,6 +10,7 @@ import { attachmentFixture, attachmentText } from './pdf-attachments-fixture.mjs
 
 const name = PDFName.of;
 const text = (dictionary, key) => dictionary.lookup(name(key)).decodeText();
+const utf8 = (value) => PDFHexString.of(Buffer.from('\ufeff' + value).toString('hex'));
 
 test('stages safe Unicode names with deterministic collisions and bounded inputs', () => {
   assert.equal(attachmentName('../C:/field/drawing.pdf'), 'drawing.pdf');
@@ -141,6 +142,71 @@ test('reads a shared associated file once and caps decoded output', async () => 
   assert.deepEqual(rows, items.map(({ row }) => row));
   const { bytes } = await attachmentObjectTask('read', { file: document, target: rows[0] });
   assert.equal(new TextDecoder().decode(bytes), attachmentText.associated);
+});
+
+test('lists associated filenames and descriptions in PDF 2.0 UTF-8 and spaced hexadecimal strings', async () => {
+  const pdf = await PDFDocument.load(await attachmentFixture(), { updateMetadata: false });
+  const spec = pdf.catalog.lookup(name('AF')).lookup(1);
+  spec.set(name('UF'), utf8('Café 東京.txt'));
+  spec.set(name('Desc'), PDFHexString.of('FEFF 0052 00E9 0073 0075 006D 00E9'));
+  const list = async () => {
+    const file = new Blob([await pdf.save({ useObjectStreams: false })]);
+    const { rows } = await attachmentObjectTask('list', { file });
+    return rows.map(({ name, description }) => [name, description]);
+  };
+  pdf.catalog.set(name('Version'), name('2.0'));
+  assert.deepEqual(await list(), [['Café 東京.txt', 'Résumé']]);
+  spec.set(name('UF'), PDFHexString.of('efbbbfc328'));
+  spec.set(name('Desc'), utf8('Café'));
+  assert.deepEqual(await list(), [['ï»¿Ã(', 'Café']]);
+  pdf.catalog.delete(name('Version'));
+  assert.deepEqual(await list(), [['ï»¿Ã(', 'ï»¿CafÃ©']]);
+});
+
+test('edits PDF 2.0 UTF-8 document and pin names returned by the native reader', async () => {
+  const pdf = await PDFDocument.load(await attachmentFixture(), { updateMetadata: false });
+  pdf.catalog.set(name('Version'), name('2.0'));
+  const entries = pdf.catalog.lookup(name('Names')).lookup(name('EmbeddedFiles')).lookup(name('Names'));
+  entries.set(0, utf8('gauge–Å'));
+  entries.lookup(1).set(name('UF'), utf8('Łódź 記録.txt'));
+  // This writer put the same UTF-8 name in the name tree and the older byte-string field.
+  entries.set(2, utf8('résumé.csv'));
+  entries.lookup(3).delete(name('UF'));
+  entries.lookup(3).set(name('F'), utf8('résumé.csv'));
+  const unresolved = { kind: 'document', name: 'ï»¿rÃ©sumÃ©.csv', ref: { key: 'résumé.csv' } };
+  assert.throws(() => setAttachmentMetadata(pdf, unresolved, { name: 'wrong.csv' }), /changed/);
+  const pin = pdf.getPage(1).node.Annots().lookup(0);
+  pin.set(name('NM'), utf8('north–Δ'));
+  pin.lookup(name('FS')).set(name('UF'), utf8('Málaga 檢查.txt'));
+  const engine = localEngine({ defaultFallbackFonts: false, runtime: { prefer: 'wasm' } });
+  async function read(bytes) {
+    const doc = await engine.open({ kind: 'bytes', bytes });
+    try {
+      const { attachments } = await doc.attachments.list();
+      const { annotations } = await doc.annotations.list();
+      const { pages } = await doc.pages.list();
+      const { documentNames } = await attachmentObjectTask('list', { file: new Blob([bytes]) });
+      return resolveDocumentAttachmentNames(projectPdfAttachments(attachments, annotations, pages), documentNames, false);
+    } finally { await doc.close(); }
+  }
+  try {
+    let bytes = await pdf.save({ useObjectStreams: false });
+    for (const [kind, name, renamed] of [
+      ['document', 'Łódź 記録.txt', 'Readings.txt'], ['pin', 'Málaga 檢查.txt', 'Inspection.txt'],
+      ['document', 'résumé.csv', 'Pressure.csv'],
+    ]) {
+      const target = (await read(bytes)).find(row => row.kind === kind && row.name === name);
+      assert.ok(target);
+      const changes = { name: renamed, description: 'Checked' };
+      const saved = await attachmentObjectTask('metadata', { file: new Blob([bytes]), target, changes });
+      bytes = saved.bytes;
+      await assert.rejects(attachmentObjectTask('metadata', { file: new Blob([bytes]), target, changes }), /changed/);
+    }
+    const rows = await read(bytes);
+    assert.equal(rows.find(row => row.ref.key === 'gauge–Å').name, 'Readings.txt');
+    assert.equal(rows.find(row => row.ref.key === 'résumé.csv').name, 'Pressure.csv');
+    assert.equal(rows.find(row => row.annotationName === 'north–Δ').name, 'Inspection.txt');
+  } finally { await engine.destroy(); }
 });
 
 test('clears an empty embedded-file index while keeping named destinations and other attachment owners', async () => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowRight, Check, Replace } from 'lucide-react';
 import { saveCopy } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
@@ -24,6 +24,9 @@ export function FileTools({ initial, client, info, target, recordRef, filtered, 
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState(null);
   const active = useRef(null);
+  const scopeControl = useRef(null);
+  const previewSummary = useRef(null);
+  const reviewing = useRef(false);
   const title = batch ? t('批量修改', 'Edit multiple values') : t('下载其他格式', 'Download another format');
   const selected = target && (lines || target.path.length);
   const progressLabel = busy === 'plan' ? t('正在准备预览…', 'Preparing preview…') : busy === 'apply' ?
@@ -34,6 +37,21 @@ export function FileTools({ initial, client, info, target, recordRef, filtered, 
     active.current?.abort();
     active.current = null;
   }, []);
+  // The submit button disappears after planning. Keep Enter away from Apply
+  // and preserve focus if the user moved to another control while waiting.
+  useLayoutEffect(() => {
+    if (preview) {
+      reviewing.current = true;
+      const summary = previewSummary.current;
+      if (document.activeElement !== document.body && document.activeElement !== summary.closest('dialog')) return;
+      summary.focus({ preventScroll: true });
+      summary.scrollIntoView({ block: 'start' });
+    } else if (reviewing.current) {
+      reviewing.current = false;
+      scopeControl.current.focus();
+    }
+  }, [preview]);
+
   function abortOperation() {
     active.current?.abort();
     active.current = null;
@@ -113,7 +131,7 @@ export function FileTools({ initial, client, info, target, recordRef, filtered, 
     <form className="file-tools" onSubmit={batch ? plan : download}>
       <fieldset disabled={Boolean(busy || preview)} className="file-tool-fields">
         <label className="field">{t('处理范围', 'Scope')}
-          <select aria-label={t('处理范围', 'Scope')} value={scope} onChange={(event) => changeScope(event.target.value)}>
+          <select ref={scopeControl} aria-label={t('处理范围', 'Scope')} value={scope} onChange={(event) => changeScope(event.target.value)}>
             <option value="file">{t('整个文件', 'Entire file')}</option>
             {canUseResults && <option value="results">{t('当前筛选结果', 'Current results')}</option>}
             {selected && <option value="selection">{t('当前选中的内容', 'Current selection')}</option>}
@@ -161,7 +179,7 @@ export function FileTools({ initial, client, info, target, recordRef, filtered, 
         </>}
       </fieldset>
       {batch && <section className={preview ? 'batch-preview' : 'sr-only'} aria-label={preview ? t('修改预览', 'Edit preview') : undefined}>
-        <strong aria-live="polite" aria-atomic="true">{preview && (preview.changed ? t('待更新内容（{count} 处）', 'Values to update ({count})', { count: formatNumber(preview.changed) }) :
+        <strong ref={previewSummary} tabIndex={-1} aria-live="polite" aria-atomic="true">{preview && (preview.changed ? t('待更新内容（{count} 处）', 'Values to update ({count})', { count: formatNumber(preview.changed) }) :
           t('没有需要修改的内容', 'No values to change'))}</strong>
         {preview && preview.records > 0 && <p>{t('涉及记录（{count} 条）', 'Affected records ({count})', { count: formatNumber(preview.records) })}</p>}
         {preview?.samples.map(({ path, row, before, after }) => <div key={String(row) + path}>

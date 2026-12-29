@@ -1,10 +1,44 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFString, decodePDFRawStream } from 'pdf-lib';
 import { cleanPdfPrivacy, inspectPrivacy } from '../src/pdf/privacy.js';
 import { layeredPdf } from './pdf-layers-fixture.mjs';
 
 const name = PDFName.of;
+
+test('reads PDF 2.0 layer names and privacy samples before and after selective cleanup', async () => {
+  const pdf = await PDFDocument.create({ updateMetadata: false });
+  const { catalog, context } = pdf;
+  const text = value => PDFHexString.of(Buffer.from('\ufeff' + value).toString('hex'));
+  const page = pdf.addPage();
+  const layer = context.register(context.obj({ Type: 'OCG', Name: text('Projet Été') }));
+  catalog.set(name('OCProperties'), context.obj({ OCGs: [layer], D: { Order: [layer] } }));
+  context.trailerInfo.Info = context.register(context.obj({ Title: text('Łódź – survey') }));
+  const note = context.register(context.obj({
+    Type: 'Annot', Subtype: 'Text', Rect: [5, 8, 15, 18], F: 2, Contents: text('草稿\n私用'),
+  }));
+  page.node.set(name('Annots'), context.obj([note]));
+  const file = context.register(context.flateStream('sample', { Type: 'EmbeddedFile' }));
+  const spec = context.register(context.obj({
+    Type: 'Filespec', UF: text('Café 記録.txt'), F: PDFString.of('notes.txt'), EF: { F: file }, AFRelationship: 'Data',
+  }));
+  catalog.set(name('AF'), context.obj([spec]));
+  catalog.set(name('StructTreeRoot'), context.obj({
+    Type: 'StructTreeRoot', K: [{ Type: 'StructElem', S: 'Figure', Alt: text('Map of Málaga') }],
+  }));
+  // PDF 1.7 interprets these bytes as legacy text.
+  assert.notDeepEqual(inspectPrivacy(pdf).layers.examples, ['Projet Été']);
+  catalog.set(name('Version'), name('2.0'));
+  const bytes = await pdf.save({ useObjectStreams: false });
+  const { before, after } = await cleanPdfPrivacy(bytes, ['properties', 'notes']);
+  const expected = {
+    layers: ['Projet Été'], properties: ['Łódź – survey'], attachments: ['Café 記録.txt'],
+    hiddenAnnotations: ['草稿 私用'], notes: ['草稿 私用'], tags: ['Map of Málaga'],
+  };
+  assert.deepEqual(Object.fromEntries(Object.keys(expected).map(key => [key, before[key].examples])), expected);
+  for (const key of ['properties', 'notes', 'hiddenAnnotations']) assert.equal(after[key].count, 0);
+  for (const key of ['layers', 'attachments', 'tags']) assert.deepEqual(after[key], before[key]);
+});
 
 test('native layer cleanup discards hidden operators and resources while retaining the editable PDF', async () => {
   const source = await layeredPdf();

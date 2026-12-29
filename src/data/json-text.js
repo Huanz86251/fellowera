@@ -48,8 +48,9 @@ export async function looksLikeMultilineJson(file, encoding = 'auto') {
   const text = await textPrefix(file, encoding);
   const start = jsonWhitespace.exec(text)[0].length;
   if (text[start] !== '[' && text[start] !== '{') return false;
-  const end = text.slice(start).search(/[\r\n]/u);
+  // Match the JSONL byte index. A bare CR is legal whitespace between tokens.
+  const end = text.indexOf('\n', start);
   if (end < 0) return false;
-  try { parseDocumentJson(text.slice(start, start + end)); return false; }
+  try { parseDocumentJson(text.slice(start, end)); return false; }
   catch { return true; }
 }

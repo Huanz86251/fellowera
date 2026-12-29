@@ -1,4 +1,6 @@
-import { PDFArray, PDFDict, PDFHexString, PDFName, PDFString } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFName } from 'pdf-lib';
+import { decodePdfTextString } from './pdf-object-graph.js';
+import { pdfVersion } from './rewritable-pdf.js';
 
 const name = PDFName.of;
 const ocg = name('OCG');
@@ -20,10 +22,11 @@ export function optionalLayerNames(pdf) {
   if (!(properties instanceof PDFDict)) return [];
   const groups = properties.lookup(name('OCGs'));
   if (!(groups instanceof PDFArray)) return [];
+  const utf8 = pdfVersion(pdf) >= 2;
   return groups.asArray().map((reference) => {
     const group = pdf.context.lookup(reference);
     const label = group instanceof PDFDict && group.lookup(name('Name'));
-    return label instanceof PDFString || label instanceof PDFHexString ? label.decodeText() : '';
+    return decodePdfTextString(label, utf8) ?? '';
   });
 }
 

@@ -69,7 +69,7 @@ export function resolveDocumentAttachmentNames(rows, documentNames, pending) {
     }
   }
   return rows.flatMap((row) => {
-    if (row.kind !== 'document' || !row.name.startsWith('\u00fe\u00ff') || row.name === row.ref.key) return [row];
+    if (row.kind !== 'document' || row.name === row.ref.key || !/^(?:\u00fe\u00ff|\u00ef\u00bb\u00bf)/u.test(row.name)) return [row];
     if (pending) return [];
     return [confirmed.get(row.ref.key) === row.name ? { ...row, name: row.ref.key } : row];
   });

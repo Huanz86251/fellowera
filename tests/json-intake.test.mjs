@@ -71,6 +71,28 @@ test('recognizes complete multiline JSON without treating a valid JSONL first li
   assert.equal((await openDocument(input('{broken\n{"id":2}\n'), 'lines')).info.total, 2);
 });
 
+test('uses LF record boundaries when distinguishing JSON Lines from multiline JSON', async () => {
+  const record = '{"id":1,\r"label":"survey"}';
+  for (const ending of ['', '\n', '\r\n']) {
+    const source = record + ending;
+    const file = input(source, 'survey.jsonl');
+    assert.equal(await looksLikeMultilineJson(file), false);
+    for (const mode of ['auto', 'lines']) {
+      const doc = await openDocument(file, mode);
+      assert.equal(doc.mode, 'lines');
+      assert.equal(doc.info.total, 1);
+      const { blob } = await doc.convert({ scope: 'file', format: 'json' });
+      assert.deepEqual(JSON.parse(await blob.text()), [{ id: 1, label: 'survey' }]);
+    }
+    assert.equal((await openDocument(input(source), 'auto')).mode, 'json');
+  }
+  const multiline = input(record.replace('\r', '\r\n'), 'survey.jsonl');
+  await assert.rejects(openDocument(multiline, 'auto'), { issue: 'json-intake-expected-lines' });
+  const joined = await openDocument(input('{"id":1}\r{"id":2}', 'survey.jsonl'), 'auto');
+  assert.equal(joined.info.total, 1);
+  assert.equal((await joined.describe({ ref: { row: 0, path: [] } })).issue, 'record-syntax');
+});
+
 test('locates syntax failures using original line and column across CRLF and UTF-16 code units', async () => {
   const source = '\ufeff[\r\n {"😀": 24 "missing": 7}\r\n]';
   let failure;

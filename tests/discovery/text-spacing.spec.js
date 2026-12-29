@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { toolHref } from '../../src/app/web-locales.js';
+import { toolHref, webLocales } from '../../src/app/web-locales.js';
 
 test.use({ viewport: { width: 320, height: 568 }, hasTouch: true });
 
@@ -117,12 +117,14 @@ test('forced colors keep the chosen template and category marked after keyboard 
   expect(await marked(categories.first())).toBe(false);
 });
 
-for (const language of ['en', 'de']) {
+const locales = process.env.DISCOVERY_ALL_LOCALES === '1' ? webLocales :
+  webLocales.filter(({ id }) => id === 'en' || id === 'de');
+for (const { id: language, tag } of locales) {
   test('LaTeX project choices and import actions with text spacing in ' + language, async ({ page }) => {
     await page.goto('./latex/?lang=' + language);
     const dialog = page.locator('dialog.latex-template-dialog');
     await expect(dialog).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('lang', language);
+    await expect(page.locator('html')).toHaveAttribute('lang', tag);
     await increaseSpacing(page);
     const actions = dialog.locator('.latex-template-categories button, .latex-template-actions button, .latex-link-button');
     await expect(dialog.locator('.latex-link-button')).toBeVisible();
@@ -139,7 +141,7 @@ for (const language of ['en', 'de']) {
   test('JSON validator actions with text spacing in ' + language, async ({ page }) => {
     await page.goto(toolHref('json-validator', language));
     await expect(page.locator('.public-discovery:not(.static-tool-shell) h1')).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('lang', language);
+    await expect(page.locator('html')).toHaveAttribute('lang', tag);
     await increaseSpacing(page);
     const actions = page.locator('.tool-page-actions button');
     await expect(actions.first()).toBeVisible();

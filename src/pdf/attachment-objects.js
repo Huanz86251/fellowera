@@ -6,9 +6,10 @@ import { embeddedFileStreams } from './privacy-structure.js';
 import { loadRewritablePdf, pdfVersion, saveRewritablePdf } from './rewritable-pdf.js';
 
 const name = PDFName.of;
-const text = (value) => value instanceof PDFString || value instanceof PDFHexString || value instanceof PDFName ? value.decodeText() : '';
-const getText = (dictionary, key) => text(dictionary.lookup(name(key)));
+const text = (value, utf8) => value instanceof PDFName ? value.decodeText() : decodePdfTextString(value, utf8) ?? '';
+const getText = (dictionary, key, utf8) => text(dictionary.lookup(name(key)), utf8);
 const legacyFilenameDecoder = new TextDecoder('utf-16be', { fatal: true });
+const utf8FilenameDecoder = new TextDecoder('utf-8', { fatal: true });
 const legacyFilenameSourceLimit = 4096;
 const alternativeFileNames = ['UF', 'Unix', 'Mac', 'DOS', 'FS'].map(name);
 const boundedText = (value) => (value instanceof PDFString || value instanceof PDFHexString) &&
@@ -17,6 +18,14 @@ const boundedText = (value) => (value instanceof PDFString || value instanceof P
 function nameSlots(pdf) {
   const names = pdf.catalog.lookup(name('Names'));
   return pdfTreePairs(names instanceof PDFDict ? names.lookup(name('EmbeddedFiles')) : null, 'Names', 24_000);
+}
+
+function fileSpecName(spec, utf8, key) {
+  const unicode = getText(spec, 'UF', utf8);
+  if (unicode) return unicode;
+  // /F is a byte string. Only treat it as UTF-8 when the index independently confirms the name.
+  const fallback = spec.lookup(name('F'));
+  return utf8 && key && text(fallback, true) === key ? key : text(fallback);
 }
 
 function documentNameRecovery(pdf, slots) {
@@ -39,10 +48,12 @@ function documentNameRecovery(pdf, slots) {
     const string = raw instanceof PDFHexString ? pdfHexString(raw.asString()) : raw;
     if (string instanceof PDFHexString && !/^(?:[0-9a-f]{2})+$/iu.test(string.asString())) continue;
     const bytes = string.asBytes();
-    if (bytes.length < 4 || bytes.length % 2 || bytes[0] !== 0xfe || bytes[1] !== 0xff) continue;
+    const utf8 = allowUtf8 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+    if (!utf8 && (bytes.length < 4 || bytes.length % 2 || bytes[0] !== 0xfe || bytes[1] !== 0xff)) continue;
     try {
       // The author stored the same name as a PDF text string and as the native index key.
-      if (legacyFilenameDecoder.decode(bytes) !== key || /[\x00-\x1f\x7f]/u.test(key)) continue;
+      const decoder = utf8 ? utf8FilenameDecoder : legacyFilenameDecoder;
+      if (decoder.decode(bytes) !== key || /[\x00-\x1f\x7f]/u.test(key)) continue;
     } catch { continue; }
     const resources = spec.lookup(name('EF'));
     const embedded = resources instanceof PDFDict && resources.lookup(name('F'));
@@ -143,6 +154,7 @@ function embeddedResource(spec) {
 }
 
 export function associatedAttachmentObjects(pdf, slots = nameSlots(pdf)) {
+  const utf8 = pdfVersion(pdf) >= 2;
   const registered = new Set(slots.map(([, raw]) => pdf.context.lookup(raw)));
   const ownersToPage = new Map();
   for (const page of pageSlots(pdf)) {
@@ -173,8 +185,8 @@ export function associatedAttachmentObjects(pdf, slots = nameSlots(pdf)) {
           stream, contexts: new Set(), row: {
             key: 'associated:' + (raw instanceof PDFRef ? raw.tag : 'direct:' + indexed.size),
             kind: 'associated', relationship: getText(spec, 'AFRelationship'),
-            name: getText(spec, 'UF') || getText(spec, 'F') || 'Associated attachment',
-            description: getText(spec, 'Desc'), mimeType: getText(stream.dict, 'Subtype'),
+            name: fileSpecName(spec, utf8) || 'Associated attachment',
+            description: getText(spec, 'Desc', utf8), mimeType: getText(stream.dict, 'Subtype'),
             sizeBytes: length instanceof PDFNumber ? length.asNumber() : null,
           },
         };
@@ -190,20 +202,21 @@ export function associatedAttachmentObjects(pdf, slots = nameSlots(pdf)) {
 }
 
 export function setAttachmentMetadata(pdf, target, changes) {
+  const utf8 = pdfVersion(pdf) >= 2;
   let spec;
   if (target.kind === 'document') {
-    const matching = nameSlots(pdf).filter(([key]) => text(key) === target.ref.key);
+    const matching = nameSlots(pdf).filter(([key]) => text(key, utf8) === target.ref.key);
     if (matching.length === 1) spec = pdf.context.lookup(matching[0][1]);
   } else if (target.kind === 'pin') {
     const entries = (pageSlots(pdf)[target.page - 1]?.annotations ?? [])
       .filter(({ dictionary }) => dictionary.get(name('Subtype')) === name('FileAttachment'));
-    const named = target.annotationName && entries.filter(({ dictionary }) => getText(dictionary, 'NM') === target.annotationName);
+    const named = target.annotationName && entries.filter(({ dictionary }) => getText(dictionary, 'NM', utf8) === target.annotationName);
     const location = named?.length === 1 ? named[0] : entries.find(({ raw }) =>
       raw instanceof PDFRef && raw.objectNumber === target.ref.objectNumber);
     spec = location?.dictionary.lookup(name('FS'));
   }
   if (!(spec instanceof PDFDict) || !embeddedResource(spec) ||
-      (getText(spec, 'UF') || getText(spec, 'F')) !== target.name) {
+      fileSpecName(spec, utf8, target.kind === 'document' ? target.ref.key : undefined) !== target.name) {
     throw new Error('The attachment changed. Reopen the list before editing its details.');
   }
   if (changes.name !== target.name) {
@@ -262,7 +275,8 @@ export async function attachmentObjectTask(action, { file, target, changes }) {
   }
   if (action === 'read-evidence') {
     if (!isEvidenceArchiveName(target)) throw new Error('The PDF has no FellowEra evidence archive name.');
-    const matches = nameSlots(pdf).filter(([key]) => text(key) === target);
+    const utf8 = pdfVersion(pdf) >= 2;
+    const matches = nameSlots(pdf).filter(([key]) => text(key, utf8) === target);
     const spec = matches.length === 1 && pdf.context.lookup(matches[0][1]);
     const stream = spec instanceof PDFDict && embeddedResource(spec);
     if (!stream) throw new Error('The evidence attachment is missing or ambiguous.');
