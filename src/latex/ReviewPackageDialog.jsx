@@ -1,13 +1,12 @@
 import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Archive, Download } from 'lucide-react';
-import { webLocale } from '../app/web-locales.js';
 import { Button, Dialog, Loader } from '../shared/ui.jsx';
 import { useLanguage } from '../shared/locale.jsx';
 import { downloadBlob } from '../shared/io.js';
 import { makeReviewRequest, makeReviewResponse } from './archive.js';
 import { exportReviews, snapshot } from './project.js';
-import compileControlsCopy from './compile-controls-copy.json' with { type: 'json' };
+import { compileLabels } from './editor-labels.js';
 
 export function ReviewPackageDialog({ session, request, mode, name, filename, report, dismiss, materializeProject }) {
   const { locale, t } = useLanguage();
@@ -79,7 +78,7 @@ export function ReviewPackageDialog({ session, request, mode, name, filename, re
         <input value={reviewer} disabled={busy} maxLength={80} onChange={(event) => setReviewer(event.target.value)} /></label>}
       {error && <p role="alert" className="error-text"><FailureMessage failure={error} /></p>}
       {progress && <Loader {...progress}>{progress.phase === 'font-assets'
-        ? (compileControlsCopy[webLocale(locale).id] ?? compileControlsCopy.en).fontAssets
+        ? compileLabels(locale).fontAssets
         : t('正在打包项目…', 'Preparing project ZIP…')}</Loader>}
       <div className="dialog-actions">
         <Button onClick={close}>{t('取消', 'Cancel')}</Button>

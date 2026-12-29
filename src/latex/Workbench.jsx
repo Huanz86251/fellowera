@@ -101,7 +101,7 @@ import { SourceEditor, TrialSourceFontSize } from './SourceEditor.jsx';
 import { ProjectSyncStatus, SourceStatusBar } from './SourceStatusBar.jsx';
 import { LiveSyntaxStatus, liveSyntaxIssueLabel } from './LiveSyntaxStatus.jsx';
 import { sourceCompileDuration, sourceStatusText } from './sourceStatusCopy.js';
-import compileControlsCopy from './compile-controls-copy.json' with { type: 'json' };
+import { compileLabels, definitionCopy } from './editor-labels.js';
 import { compilePackageSourceSwitchLabel, compileRuntimeDownloadLabel } from './compileFailureLabel.js';
 import { sourceImageText, SourceImageDropHint, SourceImageNotice, SourceImageRenameDialog } from './SourceImageNotice.jsx';
 import { prepareSourceImages, sourceImageGraphicx, sourceImagePlan } from './sourceImageIntake.js';
@@ -136,7 +136,6 @@ import { privateRoomDraft } from './accountLocalDrafts.js';
 import { rememberPaletteItem } from './commandPalette.js';
 import { referenceAtCaret } from './referenceTools.js';
 import { definitionTargets } from './definitionNavigation.js';
-import definitionCopy from './definition-navigation-copy.json' with { type: 'json' };
 import { formattedReferenceIssue } from './referenceFormatBuild.js';
 import { ReferenceFormatReview } from './ReferenceFormatReview.jsx';
 import { bibliographyEntryLocation, linkedBibliographies, reviewBibliographyLink } from './bibtexLink.js';
@@ -4554,7 +4553,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
   };
   const stageTask = compile.task || compile.backgroundTask;
   const detail = stageTask?.detail;
-  const compileCopy = compileControlsCopy[webLocale(locale).id] ?? compileControlsCopy.en;
+  const compileCopy = compileLabels(locale);
   const compileProgress = { phase: stageTask?.phase, value: stageTask?.value, max: stageTask?.max };
   const templateFontBytes = stageTask?.stage === 'font-assets' && detail?.name?.startsWith(chineseTemplateFontSubsetReference) && detail.max;
   const packageName = useActivityName(stageTask?.stage === 'packages' && !detail?.catalogIndex && !detail?.switchingSource

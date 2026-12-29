@@ -11,7 +11,7 @@ import { batchCompressionLimits, compressionLimitFromLocation } from '../pdf/com
 import { ocrLanguageNames, ocrLanguages } from '../pdf/ocr-languages.js';
 import { worksheetPdfLimits } from '../spreadsheet/format.js';
 import { pdfToolLabel, batchCompressionTitle, batchFillTitle, batchNumberingTitle, mergePdfTitle, formResponsesTitle, photoPdfTitle } from '../pdf/tool-catalog.js';
-import workbenchLabels from './home-workbench-copy.json' with { type: 'json' };
+import { workbenchLabels } from './discovery-labels.js';
 import { morePdfTools, pdfTaskLabel, popularPdfTools } from './navigation-tools.js';
 import { HomeHero } from './HomeDiscovery.jsx';
 import { WorkspaceHeader } from './WorkspaceHeader.jsx';

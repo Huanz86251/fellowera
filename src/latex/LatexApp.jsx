@@ -1,5 +1,5 @@
 import { FailureMessage } from '../shared/FailureMessage.jsx';
-import learnLabels from '../app/learn-labels.json' with { type: 'json' };
+import { learnLabels } from '../app/discovery-labels.js';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { mcpGuideLabel, mcpGuidePath, privacyPolicyLabel, privacyPolicyPath, publicInfoLabels } from '../app/privacy-policy.js';
 import { WorkspaceAccount } from '../app/WorkspaceAccount.jsx';

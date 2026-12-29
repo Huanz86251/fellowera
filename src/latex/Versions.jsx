@@ -1,7 +1,6 @@
 import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, Clock3, Copy, Download, FileDiff, Plus, Trash2 } from 'lucide-react';
-import { webLocale } from '../app/web-locales.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, IconButton, Loader, useFocusRequest } from '../shared/ui.jsx';
 import { downloadBlob } from '../shared/io.js';
@@ -12,7 +11,7 @@ import { roomOverlapRemains } from './versionRecovery.js';
 import { versionEvidenceFields } from './local-version-evidence.js';
 import { VersionComparison } from './VersionComparison.jsx';
 import { captureWorksheetBindings } from './worksheetBindings.js';
-import compileControlsCopy from './compile-controls-copy.json' with { type: 'json' };
+import { compileLabels } from './editor-labels.js';
 
 export function Versions({ session, dismiss, openCopy, restore, latestBuild, recovery, roomVersion, room, initialComparison, resolved, planEvidence, materializeProject }) {
   const { locale, t, formatNumber } = useLanguage();
@@ -169,7 +168,7 @@ export function Versions({ session, dismiss, openCopy, restore, latestBuild, rec
     dismiss={() => { operation.current?.abort(); dismiss(); }}>
     {archiveProgress && <div className="latex-account-project-actions">
       <Loader {...archiveProgress}>{archiveProgress.phase === 'font-assets'
-        ? (compileControlsCopy[webLocale(locale).id] ?? compileControlsCopy.en).fontAssets
+        ? compileLabels(locale).fontAssets
         : t('正在打包项目…', 'Preparing project ZIP…')}</Loader>
       <Button onClick={() => { operation.current?.abort(); setArchiveProgress(null); }}>{t('取消', 'Cancel')}</Button>
     </div>}

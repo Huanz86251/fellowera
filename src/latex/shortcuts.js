@@ -1,7 +1,7 @@
 import { isCompositionKey } from '../shared/keyboard.js';
 import { webLocale } from '../app/web-locales.js';
 import shortcutCopy from './shortcuts-copy.json' with { type: 'json' };
-import definitionCopy from './definition-navigation-copy.json' with { type: 'json' };
+import { definitionCopy } from './editor-labels.js';
 
 export const latexShortcutGroups = {
   common: ['常用', 'Common'],

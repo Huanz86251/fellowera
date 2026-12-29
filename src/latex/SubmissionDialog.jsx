@@ -2,11 +2,10 @@ import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FileArchive, Play } from 'lucide-react';
 import { Button, Dialog, Loader, Segmented } from '../shared/ui.jsx';
-import { webLocale } from '../app/web-locales.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { exportSubmissionZip, submissionPlan } from './archive.js';
 import { BibliographyRecoveryDetails } from './BibliographyRecovery.jsx';
-import compileControlsCopy from './compile-controls-copy.json' with { type: 'json' };
+import { compileLabels } from './editor-labels.js';
 
 export function SubmissionDialog({ project, engine, build, task, stage, compileProgress, failed, recovery, compile, rebuild, review, complete, dismiss, materializeProject }) {
   const { locale, t, formatNumber } = useLanguage();
@@ -94,7 +93,7 @@ export function SubmissionDialog({ project, engine, build, task, stage, compileP
       <div className="latex-submission-footer">
         {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
         {writing && <Loader {...writing}>{writing.phase === 'font-assets'
-          ? (compileControlsCopy[webLocale(locale).id] ?? compileControlsCopy.en).fontAssets
+          ? compileLabels(locale).fontAssets
           : t('正在打包项目…', 'Preparing project ZIP…')}</Loader>}
         <div className="dialog-actions">
           {writing ? <Button onClick={() => { pending.current?.abort(); setWriting(null); }}>{t('取消', 'Cancel')}</Button>

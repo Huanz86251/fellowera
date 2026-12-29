@@ -1,6 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Archive, Download } from 'lucide-react';
-import { webLocale } from '../app/web-locales.js';
 import { downloadBlob } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button } from '../shared/ui.jsx';
@@ -9,13 +8,13 @@ import { BrandWait } from '../shared/BrandWait.jsx';
 import { prepareSavedVersionPdf, prepareSavedVersionZip, prepareWorkingDraftZip, readAccountSavedVersions } from './accountSavedVersions.js';
 import { accountQuotaMessage } from './accountStorageQuota.js';
 import { compileFailureLabel } from './compileFailureLabel.js';
-import compileControlsCopy from './compile-controls-copy.json' with { type: 'json' };
+import { compileLabels } from './editor-labels.js';
 
 export function SavedVersionActivity({ working, problem, downloaded, cancel, className }) {
   const { t, formatNumber, locale } = useLanguage();
   if (!working && !problem && !downloaded) return null;
 
-  const compileCopy = compileControlsCopy[webLocale(locale).id] ?? compileControlsCopy.en;
+  const compileCopy = compileLabels(locale);
   const compileLabel = working?.stage === 'font-assets' ? compileCopy.fontAssets
     : working?.stage === 'runtime-download' ? t('正在下载编译器运行时…', 'Downloading compiler runtime…')
     : working?.pass ? compileCopy.compiling + ' · ' + compileCopy.enginePass.replace('{pass}', formatNumber(working.pass))

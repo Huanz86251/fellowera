@@ -1,5 +1,4 @@
-import learnLabels from './learn-labels.json' with { type: 'json' };
-import workbenchLabels from './home-workbench-copy.json' with { type: 'json' };
+import { learnLabels, workbenchLabels } from './discovery-labels.js';
 import ratingLabels from './ratings-copy.json' with { type: 'json' };
 import { validRating } from '../../tools/rating-policy.mjs';
 import React, { useState } from 'react';
