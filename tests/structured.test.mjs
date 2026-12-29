@@ -1365,6 +1365,33 @@ test('compound record filters support array roles and whole-result order preserv
   assert.equal(await doc.export().text(), source);
 });
 
+test('keeps whole characters at the limits for transcript titles, roles, message parts and tool calls', () => {
+  for (const mark of ['👩🏾‍🔬', '🇳🇿', 'e\u0301', 'क्\u200dष', 'は\u3099', 'ن\u0651']) {
+    const title = 'x'.repeat(94);
+    assert.equal(readingSummary({ title: title + mark + 'xx' }).title, title + '…');
+    assert.equal(readingSummary({ title: title + 'a'.repeat(2) }).title, title + 'aa');
+    const cut = n => 'a'.repeat(n - 1) + mark;
+    const call = { id: cut(160), function: { name: cut(160), arguments: cut(4000) } };
+    const feed = [
+      { role: cut(60), content: cut(12000), tool_calls: [call] },
+      { role: 'tool', tool_call_id: call.id, content: 'Found' },
+      { role: 'user', content: [{ text: 'a'.repeat(11998) }, { text: mark }, { text: 'X' }] },
+    ];
+    const { rows } = transcriptPage(feed, 0, 3);
+    assert.equal(rows[0].role, 'a'.repeat(59));
+    assert.equal(rows[0].text, 'a'.repeat(11999));
+    assert.equal(rows[0].truncated, true);
+    const [tool] = rows[0].tools;
+    assert.equal(tool.args, 'a'.repeat(3999));
+    assert.equal(tool.name, 'a'.repeat(159));
+    assert.equal(tool.id, 'a'.repeat(159));
+    assert.deepEqual(rows[1].result, { id: tool.id, name: tool.name });
+    assert.equal(rows[2].text, 'a'.repeat(11998));
+    assert.equal(rows[2].truncated, true);
+    assert.equal(feed[0].content, cut(12000));
+  }
+});
+
 test('record reading labels and conversation pages use human text and filter roles', () => {
   const value = parseJson('{"messages":[{"role":"system","content":"Context"},{"role":"user","content":[{"type":"text","text":"Hello"}]},{"role":"assistant","content":"Answer"}]}');
   assert.deepEqual(readingSummary(value), { title: 'Hello', details: [], messages: 3 });

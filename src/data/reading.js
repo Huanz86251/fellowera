@@ -1,4 +1,4 @@
-import { atPath, boundedText, kindOf, members } from './json.js';
+import { atPath, boundedText, kindOf, members, previewPrefix } from './json.js';
 
 const titleNames = ['title', 'name', 'label', 'subject', 'question', 'prompt', 'summary', 'city', 'service', 'description', 'text', 'message', 'id',
   '标题', '名称', '主题', '问题', '行程名称', '地点', '城市'];
@@ -12,9 +12,9 @@ const chatRoles = new Set(['system', 'developer', 'user', 'assistant', 'tool', '
 function headline(value) {
   if (kindOf(value) === 'number') return String(value).slice(0, 96);
   if (typeof value !== 'string') return '';
-  const text = value.slice(0, 180).trim().replace(/\s+/g, ' ');
+  const text = previewPrefix(value, 180).trim().replace(/\s+/g, ' ');
   if (!text || /^\s*[<[{]/.test(text)) return '';
-  return text.length > 96 ? text.slice(0, 95) + '…' : text;
+  return text.length > 96 ? previewPrefix(text, 95) + '…' : text;
 }
 
 function partType(part) {
@@ -29,10 +29,11 @@ function partText(part, type) {
 }
 
 function projectContent(content, limit) {
-  if (typeof content === 'string') return { text: content.slice(0, limit), truncated: content.length > limit };
+  if (typeof content === 'string') return { text: previewPrefix(content, limit), truncated: content.length > limit };
   if (!Array.isArray(content)) return { text: '', truncated: false };
   let text = '';
   let truncated = content.length > partLimit;
+  let textFull = false;
   const parts = [];
   for (const part of content.slice(0, partLimit)) {
     const type = partType(part);
@@ -45,8 +46,12 @@ function projectContent(content, limit) {
     const separator = text ? '\n' : '';
     const room = limit - text.length - separator.length;
     if (value.length > room) truncated = true;
-    if (room <= 0) continue;
-    const preview = value.slice(0, room);
+    // A partial character can leave spare units. Never fill them from a
+    // later text part or insert a separator for a part that did not fit.
+    if (textFull || room <= 0) continue;
+    textFull = value.length > room;
+    const preview = previewPrefix(value, room);
+    if (!preview) continue;
     text += separator + preview;
     const previous = parts.at(-1);
     if (previous?.text !== undefined) previous.text += '\n' + preview;
@@ -62,7 +67,7 @@ function message(value) {
   const candidate = typeof wrappedRole === 'string' ? envelope : value;
   const role = atPath(candidate, ['role']) ?? atPath(candidate, ['from']);
   if (typeof role !== 'string' || !role.trim()) return null;
-  return { role: role.slice(0, 60), candidate,
+  return { role: previewPrefix(role, 60) || '…', candidate,
     content: atPath(candidate, ['content']) ?? atPath(candidate, ['value']) };
 }
 
@@ -106,7 +111,7 @@ export function readingSummary(value) {
 }
 
 function stringPreview(value) {
-  return typeof value === 'string' && value ? value.slice(0, 160) : undefined;
+  return typeof value === 'string' && value ? previewPrefix(value, 160) : undefined;
 }
 
 function toolCalls(candidate) {
@@ -121,7 +126,7 @@ function toolFunction(call) {
 function toolPreview(call) {
   const fn = toolFunction(call);
   const input = atPath(fn, ['arguments']) ?? atPath(fn, ['input']);
-  const args = typeof input === 'string' ? input.slice(0, argumentLimit) :
+  const args = typeof input === 'string' ? previewPrefix(input, argumentLimit) :
     input === undefined ? undefined : boundedText(input, argumentLimit, 2);
   return { id: stringPreview(atPath(call, ['id'])), name: stringPreview(atPath(fn, ['name'])), args,
     truncated: args === null || typeof input === 'string' && input.length > argumentLimit };

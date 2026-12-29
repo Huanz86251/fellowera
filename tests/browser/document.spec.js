@@ -724,6 +724,23 @@ test('a JSONL table header orders the full filtered record set', async ({ page }
   await expect(rail(page).locator('.rail-item').first()).toContainText('Note 59');
 });
 
+test('clips long message and tool previews at complete characters and preserves the original', async ({ page }) => {
+  await open(page);
+  const mark = '👩🏾‍🔬';
+  const text = 'a'.repeat(11998);
+  const args = 'b'.repeat(3999);
+  const line = JSON.stringify({ title: 'Observations', messages: [
+    { role: 'assistant', content: text + mark, tool_calls: [{ function: { name: 'measure', arguments: args + mark } }] },
+  ] });
+  await file(page, 'survey.jsonl', line + '\n');
+  await page.getByRole('button', { name: 'Read as chat', exact: true }).click();
+  const message = page.locator('.message-card');
+  await expect(message.locator('.message-limit')).toBeVisible();
+  expect((await message.locator('.message-content').textContent()).slice(-8)).toBe('aaaaaaaa');
+  expect((await message.locator('.message-tool pre').textContent()).slice(-8)).toBe('bbbbbbbb');
+  expect(await download(page)).toBe(line + '\n');
+});
+
 test('uses ChatML-style conversation cards, role filters and message field selectors', async ({ page }) => {
   await open(page);
   await example(page, 'Conversations');
