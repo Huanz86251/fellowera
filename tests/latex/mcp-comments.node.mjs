@@ -439,6 +439,32 @@ test('signed standard-only Account preserves approved file, task, project and pe
   assert.equal(comment.discussion[0].body, ownerBody);
 });
 
+test('reports comment-only search arguments and keeps Unicode offsets on the real review route', async t => {
+  const f = await fixture(t);
+  const comments = await f.client(f.pat(f.viewer, ['review', 'review:read-comments']));
+  const source = await f.client(f.pat(f.viewer, ['source']));
+  const schema = async client => (await client.tools()).find(tool => tool.name === 'search').inputSchema;
+  const discussion = await schema(comments);
+  const files = await schema(source);
+  assert.ok(discussion.required.includes('in'));
+  assert.deepEqual(discussion.properties.in.enum, ['comments']);
+  assert.ok(!files.required.includes('in'));
+  assert.deepEqual(files.properties.in.enum, ['source']);
+  assert.ok(!comments.sdk.getInstructions().includes('get_overview'));
+  assert.ok(source.sdk.getInstructions().includes('get_overview'));
+  const query = '𝛼\n'.repeat(128);
+  const original = 'Header\r\n' + '𝛼\r\n'.repeat(128) + 'Footer';
+  const event = f.addReply(f.editor, f.thread, original);
+  const result = await comments.call('search', { projectId, in: 'comments', query });
+  assert.equal(result.structuredContent.matches.length, 1);
+  const [match] = result.structuredContent.matches;
+  assert.deepEqual([match.eventId, match.from, match.to], [event.id, 8, 520]);
+  assert.equal(original.slice(match.from, match.to).replaceAll('\r\n', '\n'), query);
+  await error(comments, 'search', { projectId, query }, 'access-denied');
+  assert.equal(discussion.properties.cursor.type, 'string');
+  assert.equal(files.properties.cursor.type, 'object');
+});
+
 test('searches authorized root comments and public replies with raw message offsets and scoped continuation', async t => {
   const f = await fixture(t);
   const oauth = await f.client(f.oauth({ allowComments: true }));

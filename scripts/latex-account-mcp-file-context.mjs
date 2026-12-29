@@ -18,6 +18,7 @@ const bundleFiles = 16;
 const searchScanUnits = 256 * 1024;
 const searchFiles = 16;
 const searchExcerptUnits = 768;
+export const mcpSearchQueryPoints = 256;
 const labelLookupLocations = 20;
 const labelLookupLocationBytes = 4_500;
 export const mcpSearchResponseBytes = 16_000;
@@ -344,7 +345,9 @@ function searchExcerpt(source, from, to, context) {
 }
 
 export function validMcpSearchOptions({ query, caseSensitive, limit, context }) {
-  return typeof query === 'string' && query.length >= 1 && query.length <= 256 && query.isWellFormed() &&
+  // JSON Schema maxLength counts code points. Bound the UTF-16 input before expanding it.
+  return typeof query === 'string' && query.length >= 1 && query.length <= 2 * mcpSearchQueryPoints &&
+    query.isWellFormed() && [...query].length <= mcpSearchQueryPoints &&
     typeof caseSensitive === 'boolean' && Number.isInteger(limit) && limit >= 1 && limit <= 100 &&
     Number.isInteger(context) && context >= 0 && context <= 5;
 }

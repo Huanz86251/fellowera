@@ -92,9 +92,21 @@ jobs:
       - name: Validate HTML sources and locally rendered pages
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: STRATA_SITE_URL=https://fellowera.com/ STRATA_PUBLIC_RELEASE=0 node .github/quality/html.mjs
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        with:
+          python-version: '3.12'
       - name: Exercise the MCP protocol, tool schemas and scoped discovery on loopback
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: node .github/quality/mcp.mjs
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            python3 -m venv "$RUNNER_TEMP/mcp-client"
+            export STRATA_MCP_PYTHON="$RUNNER_TEMP/mcp-client/bin/python"
+            "$STRATA_MCP_PYTHON" -I -m pip install --disable-pip-version-check \
+              --only-binary=:all: --no-deps --require-hashes -r .github/mcp-checks/requirements.txt
+            "$STRATA_MCP_PYTHON" -I -m pip check
+          fi
+          node .github/quality/mcp.mjs
       - name: Verify every modeled YAML and JSON converter transition in Chrome
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |

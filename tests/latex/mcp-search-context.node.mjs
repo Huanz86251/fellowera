@@ -122,6 +122,17 @@ test('matches one logical line break per token and preserves Unicode and physica
   assert.deepEqual(collect(overlapping, { query: 'aaa', limit: 1 }).map(({ from }) => from), [0, 3]);
 });
 
+test('allows 256 Unicode code points per search and reports UTF-16 source offsets', t => {
+  const query = '🌳'.repeat(256);
+  const raw = 'Study\r\n' + query + ' weather';
+  const doc = project(t, { 'main.tex': raw });
+  const { matches } = manuscriptSearch(doc, { query });
+  assert.equal(matches.length, 1);
+  assert.deepEqual([matches[0].from, matches[0].to], [7, 519]);
+  assert.equal(raw.slice(matches[0].from, matches[0].to), query);
+  assert.throws(() => manuscriptSearch(doc, { query: query + 'a' }), { code: 'manuscript-search-input' });
+});
+
 test('continues through empty scan pages, boundary matches, CRLF and surrogate pairs', t => {
   const units = 256 * 1024;
   const literal = 'Claim\r\nmeasured';

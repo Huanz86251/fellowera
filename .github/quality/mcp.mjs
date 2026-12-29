@@ -11,7 +11,10 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
 import { serveLatexMcpConnection } from '../../scripts/latex-account-mcp.mjs';
-import { manuscriptPage } from '../../scripts/latex-account-mcp-file-context.mjs';
+import { verifyProfiles } from './mcp-profiles.mjs';
+import * as Y from 'yjs';
+import { putProject } from '../../src/latex/project.js';
+import { manuscriptPage, manuscriptSearch } from '../../scripts/latex-account-mcp-file-context.mjs';
 
 const protocol = '2025-11-25';
 const features = [
@@ -27,15 +30,17 @@ const handlers = Object.fromEntries(features.map(name => [name, () => {
   calls.push(name);
   throw new Error('Unexpected fixture operation ' + name);
 }]));
+handlers.search = { source: true, comments: true, read: handlers.search };
 handlers.listProjects = () => {
   calls.push('listProjects');
   return { projects: [] };
 };
 
+const routes = new Map([['/mcp', handlers], ['/templates', { listTemplates: handlers.listTemplates }]]);
 const app = createServer((req, res) => {
-  if (!['/mcp', '/templates'].includes(req.url)) return res.writeHead(404).end();
+  const allowed = routes.get(req.url);
+  if (!allowed) return res.writeHead(404).end();
   if (req.method !== 'POST') return res.writeHead(405).end();
-  const allowed = req.url === '/templates' ? { listTemplates: handlers.listTemplates } : handlers;
   void json(req).then(body => serveLatexMcpConnection(req, res, body, allowed))
     .catch(() => res.writeHead(500).end());
 });
@@ -99,6 +104,38 @@ async function verifyPages(client) {
   console.log(output.trim());
 }
 
+async function verifySearch(url) {
+  const doc = new Y.Doc();
+  try {
+    const files = { 'math.tex': 'Study\r\n' + '𝛼'.repeat(256), 'tree.tex': 'Study\r\n' + '🌳'.repeat(256) };
+    putProject(doc, { title: 'Orchard', main: 'math.tex', files });
+    routes.set('/unicode', { ...routes.get('/profiles/source'), search: {
+      source: true, comments: false,
+      read(selection) {
+        const { matches, next } = manuscriptSearch(doc, selection);
+        return { projectId: 'sample', revision: 7, matches, nextCursor: next };
+      },
+    } });
+    const client = await connect(new URL('/unicode', url));
+    for (const count of [128, 129, 255, 256, 257]) {
+      const args = { query: '𝛼'.repeat(count) };
+      const reply = await client.callTool({ name: 'search', arguments: args });
+      assert.equal(!reply.isError, count <= 256);
+      if (!reply.isError) {
+        const [{ path, from, to }] = reply.structuredContent.matches;
+        assert.equal(files[path].slice(from, to), args.query);
+      }
+    }
+    if (env.STRATA_MCP_PYTHON) {
+      const { stdout } = await promisify(execFile)(env.STRATA_MCP_PYTHON,
+        ['-I', '.github/mcp-checks/client.py', url.port], { timeout: 60000 });
+      console.log(stdout.trim());
+    }
+  } finally {
+    doc.destroy();
+  }
+}
+
 app.listen(0, '127.0.0.1');
 await once(app, 'listening');
 try {
@@ -120,6 +157,24 @@ try {
   assert(!validators.get('read')({ path: 'main.tex', fromLine: 0 }));
   assert(!validators.get('edit_project_files')({}));
   assert(!validators.get('list_projects')({ after: 9 }));
+  for (const [name, cursor] of [
+    ['list_files', { after: 'main.tex', key: 'a'.repeat(64) }],
+    ['search', 'abc'],
+    ['get_manuscript', { path: 'main.tex', offset: 1 }],
+  ]) {
+    const args = { cursor, ...(name === 'search' && { query: 'draft' }) };
+    assert(validators.get(name)({ ...args, expectedRevision: 1 }), name);
+    assert.equal(validators.get(name)(args), false, name + ' needs a revision for a cursor');
+    assert.equal((await client.callTool({ name, arguments: args })).isError, true);
+  }
+  for (const name of ['read', 'read_working_draft']) {
+    const selection = { projectId: 'sample', path: 'main.tex' };
+    assert(validators.get(name)({ ...selection, fromLine: 1 }));
+    assert(validators.get(name)({ ...selection, offset: 0 }));
+    const args = { ...selection, offset: 0, fromLine: 1 };
+    assert.equal(validators.get(name)(args), false, name + ' needs one starting position');
+    assert.equal((await client.callTool({ name, arguments: args })).isError, true);
+  }
   const response = await client.callTool({ name: 'list_projects', arguments: {} });
   assert.deepEqual(response.structuredContent, { projects: [] });
   assert.deepEqual(JSON.parse(response.content[0].text), response.structuredContent);
@@ -128,6 +183,12 @@ try {
 
   const limited = await connect(new URL('/templates', url));
   assert.deepEqual((await limited.listTools()).tools.map(tool => tool.name), ['list_templates']);
+  await verifyProfiles((profile, operations) => {
+    const path = '/profiles/' + profile;
+    routes.set(path, operations);
+    return connect(new URL(path, url));
+  }, ajv);
+  await verifySearch(url);
   await verifyPages(client);
   assert.deepEqual(calls, ['listProjects']);
   console.log('Validated ' + validators.size + ' input schemas, a restricted catalogue and a project listing.');
