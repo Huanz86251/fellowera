@@ -1,13 +1,77 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { PDFDocument, setTextRenderingMode, StandardFonts, TextRenderingMode } from 'pdf-lib';
 import { projectSavedPdfExcerpt } from '../../scripts/latex-saved-pdf-excerpt.mjs';
+import { trustedPdfAppFiles } from '../../scripts/latex-trusted-pdf-runner.mjs';
+import { pagePins } from '../../scripts/latex-trusted-pdf-contract.mjs';
 
 const quote = 'Harbor observation 17';
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const rejection = code => ({ code: 'pdf-excerpt-' + code });
+
+// Load from the runner's application tree without a checkout or a compiler installation.
+// Preserve package links so transitive imports also resolve against the staged tree.
+async function stageApp(t, kind) {
+  const directory = await mkdtemp(join(tmpdir(), 'fellowera-' + kind + '-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  for (const [source, path] of trustedPdfAppFiles(kind)) {
+    const destination = join(directory, path);
+    await mkdir(dirname(destination), { recursive: true });
+    if (path.startsWith('node_modules/')) await symlink(source, destination, 'dir');
+    else await copyFile(source, destination);
+  }
+  return directory;
+}
+
+async function checkApp(directory, script) {
+  await writeFile(join(directory, 'check.mjs'), script);
+  execFileSync(process.execPath, ['--preserve-symlinks', '--no-global-search-paths', 'check.mjs'], {
+    cwd: directory, env: { DISABLE_SYSTEM_FONTS_LOAD: '1' }, stdio: 'pipe', timeout: 20_000,
+  });
+}
+
+test('the compiler profile can prepare approved source with only its packaged files', async t => {
+  const directory = await stageApp(t, 'compile');
+  await checkApp(directory, `
+    import assert from 'node:assert/strict';
+    import { prepareEvidenceCompile } from './scripts/latex-evidence-compile-profile.mjs';
+    import { digest } from './scripts/latex-trusted-pdf-contract.mjs';
+    const bytes = Buffer.from('Hello.');
+    const main = 'main.tex';
+    const file = { path: main, approved: true, bytes, sha256: digest(bytes) };
+    const prepare = () => prepareEvidenceCompile({ engine: 'pdflatex', main, files: [file] });
+    assert.deepEqual(prepare().inputs, [{ path: main, sha256: file.sha256, bytes: bytes.length }]);
+    file.approved = false;
+    assert.throws(prepare, { code: 'evidence-source-approval' });
+  `);
+});
+
+test('the trusted page reader can inspect and render a native PDF using only its packaged files', {
+  skip: process.platform !== 'linux' || process.arch !== 'x64',
+}, async t => {
+  const directory = await stageApp(t, 'page');
+  for (const [name, pin] of Object.entries(pagePins)) {
+    assert.equal(sha256(await readFile(join(directory, 'node_modules', name))), pin, name);
+  }
+  await copyFile(new URL('./fixtures/saved-pdf-cmr10.pdf', import.meta.url), join(directory, 'paper.pdf'));
+  await checkApp(directory, `
+    import assert from 'node:assert/strict';
+    import { readFile } from 'node:fs/promises';
+    import { inspectTrustedPdf, projectTrustedPage } from './scripts/latex-trusted-pdf-page.mjs';
+    const paper = await readFile('paper.pdf');
+    assert.equal(await inspectTrustedPdf(paper), 1);
+    const page = await projectTrustedPage(paper, 1);
+    assert.deepEqual(page.runs.map(run => run.text), ['Saved native manuscript line is visible.']);
+    assert.ok(page.runs[0].box.width > 0 && page.runs[0].box.height > 0);
+    assert.equal(Buffer.from(page.png).subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+    await assert.rejects(async () => projectTrustedPage(paper, 2), /outside the supported evidence profile/);
+  `);
+});
 
 async function document() {
   const pdf = await PDFDocument.create();

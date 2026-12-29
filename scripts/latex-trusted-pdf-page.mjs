@@ -1,8 +1,7 @@
 import { createCanvas } from '@napi-rs/canvas';
 import { maxSavedPdfEvidencePage, isSavedPdfExcerptQuote } from '../src/latex/savedPdfEvidence.js';
-import { printedTextBox } from '../src/latex/printedText.js';
 import { encodeEmbeddedPng } from '../src/pdf/embedded-image-png.js';
-import { normalizedViewportBox } from '../src/pdf/viewport.js';
+import { normalizedViewportBox, printedTextBox } from '../src/pdf/viewport.js';
 import { validateSavedImagePng } from './latex-saved-image-png.mjs';
 import { admitSavedPdfContainer } from './latex-saved-pdf-container.mjs';
 import { projectSavedPdfExcerpt } from './latex-saved-pdf-excerpt.mjs';

@@ -22,6 +22,19 @@ export function pdfTopLeftPoint(viewport, x, y) {
   return { x: (x - viewport.viewBox[0]) * unit, y: (viewport.viewBox[3] - y) * unit };
 }
 
+export function printedTextBox(item, view, style) {
+  const [a, b, c, d, x, y] = item.transform;
+  const scale = Math.hypot(a, b);
+  if (item.dir === 'ttb' || scale <= 0 || item.width <= 0) return null;
+  const advance = item.width / scale;
+  const ascent = style?.ascent ?? 0.82, descent = style?.descent ?? -0.18;
+  const bounds = [[0, descent], [0, ascent], [advance, descent], [advance, ascent]].map(([along, height]) =>
+    pdfTopLeftPoint(view, x + along * a + height * c, y + along * b + height * d));
+  if (!bounds.every((point) => Number.isFinite(point.x + point.y))) return null;
+  return { left: Math.min(...bounds.map((point) => point.x)), top: Math.min(...bounds.map((point) => point.y)),
+    right: Math.max(...bounds.map((point) => point.x)), bottom: Math.max(...bounds.map((point) => point.y)) };
+}
+
 export function normalizedPageBounds(coordinates) {
   if (!coordinates?.every(Number.isFinite)) return null;
   const [x, y, right, bottom] = coordinates.map((value) => Math.max(0, Math.min(1, value)));

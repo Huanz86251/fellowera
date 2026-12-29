@@ -38,16 +38,26 @@ const pageFiles = [
   'scripts/latex-trusted-pdf-page.mjs', 'scripts/latex-saved-image-png.mjs',
   'scripts/latex-saved-pdf-excerpt.mjs', 'scripts/latex-saved-pdf-container.mjs', 'scripts/latex-saved-pdf-type1.mjs',
   'scripts/latex-saved-pdf-cmr10.json', 'scripts/latex-saved-pdf-cmmi10.json', 'scripts/latex-saved-pdf-cmbx10.json',
-  'src/latex/printedText.js', 'src/latex/savedImageEvidence.js',
+  'src/latex/savedImageEvidence.js',
   'src/pdf/embedded-image-png.js', 'src/pdf/compression-images.js', 'src/pdf/compression-detail.js',
   'src/pdf/compression-palette.js', 'src/pdf/compression-jpeg.js', 'src/pdf/stream-predictors.js',
-  'src/pdf/content-stream.js', 'src/pdf/layout.js', 'src/pdf/viewport.js', 'src/pdf/affine.js',
-  'src/pdf/ocr.js', 'src/pdf/ocr-languages.js', 'src/shared/case-offset.js',
+  'src/pdf/content-stream.js', 'src/pdf/viewport.js',
 ];
 const pagePackages = [
   'pdfjs-dist', '@napi-rs/canvas', '@napi-rs/canvas-linux-x64-gnu',
   'pdf-lib', '@pdf-lib/standard-fonts', '@pdf-lib/upng', 'pako', 'tslib',
 ];
+
+// The launcher and the packaging test must agree on the exact files visible under /app.
+export function trustedPdfAppFiles(kind, dependencyDirectory = join(root, 'node_modules')) {
+  requireValue(kind === 'compile' || kind === 'page');
+  const files = [...childFiles, ...(kind === 'compile' ? compileFiles : pageFiles)];
+  const entries = files.map(path => [join(root, path), path]);
+  if (kind === 'page') {
+    for (const name of pagePackages) entries.push([join(dependencyDirectory, name), 'node_modules/' + name]);
+  }
+  return entries;
+}
 
 function failure(reason = 'unavailable') {
   return Object.assign(new Error(messages[reason]), { code: 'trusted-pdf-' + reason });
@@ -184,12 +194,10 @@ export function createTrustedPdfRunner({
     ];
     const bind = (host, path) => sandbox.push('--ro-bind', host, path);
     for (const library of systemLibraries) bind(library, library);
-    for (const path of [...childFiles, ...(kind === 'compile' ? compileFiles : pageFiles)]) bind(join(root, path), '/app/' + path);
+    for (const [host, path] of trustedPdfAppFiles(kind, dependencyDirectory)) bind(host, '/app/' + path);
     if (kind === 'compile') {
       for (const path of runtimePaths) bind(join(runtimeDirectory, path), '/runtime/' + path);
       bind(compilerWorkerPath, '/runtime/' + compilerWorkerName);
-    } else {
-      for (const name of pagePackages) bind(join(dependencyDirectory, name), '/app/node_modules/' + name);
     }
     const command = [
       '/usr/bin/prlimit', '--core=0:0', '--nofile=64:64', '--cpu=' + budget.cpu + ':' + budget.cpu,

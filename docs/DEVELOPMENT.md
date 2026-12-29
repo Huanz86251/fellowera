@@ -25,6 +25,8 @@ node --test tests/json-intake.test.mjs tests/latex-new-project-file.test.mjs
 node --test tests/latex/mcp-personal.node.mjs tests/latex/mcp-suggest.node.mjs
 ```
 
+Run `node --test tests/latex/saved-pdf-excerpt.node.mjs` after changing the trusted PDF reader, compiler profile or their imports. The tests stage only the files selected by the launcher. They check source approval and, on Linux x64, verify pinned PDF dependencies, render a synthetic pdfTeX page and reject a missing page. These tests cover application packaging. Full process isolation still needs the pinned compiler runtime and the Linux sandbox.
+
 The end-to-end protocol fixture spins up a local account service and test client with temporary data. Run it when changing permissions or saved project behavior.
 
 ```sh

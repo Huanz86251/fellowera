@@ -949,6 +949,7 @@
         "src/pdf/page-content-transform.js::transformPageContents",
         "src/pdf/page-crop.js::setPageCrop",
         "src/pdf/viewport.js::pdfTopLeftPoint",
+        "src/pdf/viewport.js::printedTextBox",
         "src/pdf/viewport.js::pdfAreaRectangle",
         "src/pdf/region-selection.jsx::usePdfRegionGesture",
         "src/pdf/region-selection.jsx::PdfRegionFields"
@@ -8944,7 +8945,6 @@
         "src/latex/bibliographyControl.js::bibtexSourcesAvailable",
         "src/latex/printedText.js::printedTextRuns",
         "src/latex/printedText.js::printedTextSlices",
-        "src/latex/printedText.js::printedTextBox",
         "src/latex/figureMapping.js::instrumentFigureProject",
         "src/latex/figureMapping.js::figureDestinationManifest",
         "src/latex/figureMapping.js::resolveFigureDestinations",
