@@ -11557,6 +11557,7 @@
     "Choose one DOCX, XLSX or PPTX file.": "ஒரு DOCX, XLSX அல்லது PPTX கோப்பைத் தேர்வுசெய்யுங்கள்.",
     "Choose one PDF file.": "ஒரு PDF கோப்பைத் தேர்வுசெய்யுங்கள்.",
     "This file is too large for local conversion. Try a smaller file.": "இந்தச் சாதனத்தில் மாற்ற முடியாத அளவுக்குக் கோப்பு பெரிதாக உள்ளது. சிறிய கோப்பை முயற்சிக்கவும்.",
+    "A list starts above {limit}. To preserve the numbering, convert the list numbers to text in a copy of your {format} document and try again.": "ஒரு பட்டியலின் தொடக்க எண் {limit} ஐ விட அதிகம். எண்களைத் தக்கவைக்க, {format} ஆவணத்தின் நகலில் பட்டியல் எண்களை உரையாக மாற்றி மீண்டும் முயலவும்.",
     "This file is protected. Open an unprotected copy you have permission to convert.": "இந்தக் கோப்பு பாதுகாக்கப்பட்டுள்ளது. மாற்ற உங்களுக்கு அனுமதியுள்ள பாதுகாப்பற்ற நகலைத் திறக்கவும்.",
     "This document could not be converted. Check that it opens correctly and try saving a new copy.": "ஆவணத்தை மாற்ற முடியவில்லை. அது சரியாகத் திறக்கிறதா எனச் சரிபார்த்து, புதிய நகலைச் சேமிக்க முயற்சிக்கவும்.",
     "The local converter could not load. Check your connection and try again.": "உள்ளூர் மாற்றியை ஏற்ற முடியவில்லை. இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.",

@@ -11554,6 +11554,7 @@
     "Choose one DOCX, XLSX or PPTX file.": "Chagua faili moja la DOCX, XLSX au PPTX.",
     "Choose one PDF file.": "Chagua faili moja la PDF.",
     "This file is too large for local conversion. Try a smaller file.": "Faili hili ni kubwa mno kugeuzwa kwenye kifaa hiki. Jaribu faili dogo zaidi.",
+    "A list starts above {limit}. To preserve the numbering, convert the list numbers to text in a copy of your {format} document and try again.": "Orodha inaanza na nambari kubwa kuliko {limit}. Ili kuhifadhi nambari, badilisha nambari za orodha ziwe maandishi katika nakala ya hati ya {format}, kisha ujaribu tena.",
     "This file is protected. Open an unprotected copy you have permission to convert.": "Faili hili limelindwa. Fungua nakala isiyolindwa ambayo una ruhusa ya kuigeuza.",
     "This document could not be converted. Check that it opens correctly and try saving a new copy.": "Imeshindikana kugeuza hati hii. Hakikisha inafunguka vizuri kisha ujaribu kuhifadhi nakala mpya.",
     "The local converter could not load. Check your connection and try again.": "Imeshindikana kupakia zana ya kugeuza faili kwenye kifaa hiki. Kagua muunganisho wako na ujaribu tena.",

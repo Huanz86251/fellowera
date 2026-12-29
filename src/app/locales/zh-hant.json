@@ -11585,6 +11585,7 @@
     "Choose one DOCX, XLSX or PPTX file.": "請選擇一個 DOCX、XLSX 或 PPTX 檔案。",
     "Choose one PDF file.": "請選擇一個 PDF 檔案。",
     "This file is too large for local conversion. Try a smaller file.": "檔案太大，無法在此裝置上轉換。請改用較小的檔案。",
+    "A list starts above {limit}. To preserve the numbering, convert the list numbers to text in a copy of your {format} document and try again.": "有一份清單的起始編號大於 {limit}。為保留正確的編號，請在 {format} 文件的副本中將清單編號轉為文字後再試一次。",
     "This file is protected. Open an unprotected copy you have permission to convert.": "此檔案受保護。請開啟您有權轉換且未受保護的副本。",
     "This document could not be converted. Check that it opens correctly and try saving a new copy.": "無法轉換此文件。請先確認文件能正常開啟，再嘗試另存新檔。",
     "The local converter could not load. Check your connection and try again.": "無法載入本機轉換工具。請檢查網路連線後再試一次。",

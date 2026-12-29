@@ -1330,6 +1330,23 @@ test('protects commas and standalone and in individual CSL and RIS names when ge
   assert.ok(survey.suffix.includes('author = {{Field and Water}, José and 王, 明},'));
 });
 
+test('keeps CSL name particles separate from braced family and given names in BibTeX', () => {
+  const row = { type: 'book', id: 'compound', title: 'Shoreline survey', author: [
+    { family: 'López and Smith', 'non-dropping-particle': 'de', given: 'María' },
+    { family: 'Rao', given: 'Maya' },
+  ], editor: [
+    { family: 'Cruz, East', 'non-dropping-particle': 'de la', given: 'João', suffix: 'III' },
+    { family: 'Silva', given: 'Ana and Bea', 'dropping-particle': 'da' },
+  ] };
+  const [book] = parseBibliographyInput('names.json', new TextEncoder().encode(JSON.stringify(row))).entries;
+  assert.ok(book.suffix.includes('author = {de {López and Smith}, María and Rao, Maya},'));
+  assert.ok(book.suffix.includes('editor = {de la {Cruz, East}, III, João and Silva, {Ana and Bea} da},'));
+  const source = book.prefix + book.key + book.suffix;
+  const [reopened] = parseBibliographyInput('names.bib', new TextEncoder().encode(source)).entries;
+  assert.equal(reopened.details.author, book.details.author);
+  assert.equal(reopened.suffix, book.suffix);
+});
+
 test('keeps suffixes with family-only names without a trailing BibTeX comma or an empty initial', () => {
   const row = { type: 'book', id: 'names', title: 'Family records', author: [
     { family: 'Nguyễn', suffix: 'Jr.', 'comma-suffix': true }, { family: 'Cruz', 'non-dropping-particle': 'de la', suffix: 'III' },

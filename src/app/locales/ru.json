@@ -11585,6 +11585,7 @@
     "Choose one DOCX, XLSX or PPTX file.": "Выберите один файл DOCX, XLSX или PPTX.",
     "Choose one PDF file.": "Выберите один файл PDF.",
     "This file is too large for local conversion. Try a smaller file.": "Файл слишком велик для преобразования на этом устройстве. Попробуйте файл меньшего размера.",
+    "A list starts above {limit}. To preserve the numbering, convert the list numbers to text in a copy of your {format} document and try again.": "Начальный номер списка больше {limit}. Чтобы сохранить нумерацию, преобразуйте номера списка в текст в копии документа {format} и повторите попытку.",
     "This file is protected. Open an unprotected copy you have permission to convert.": "Файл защищён. Откройте незащищённую копию, которую вам разрешено преобразовывать.",
     "This document could not be converted. Check that it opens correctly and try saving a new copy.": "Не удалось преобразовать документ. Убедитесь, что он открывается корректно, и попробуйте сохранить новую копию.",
     "The local converter could not load. Check your connection and try again.": "Не удалось загрузить локальный конвертер. Проверьте подключение и повторите попытку.",

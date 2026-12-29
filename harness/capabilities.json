@@ -8151,11 +8151,13 @@
         "src/app/office/batch.js",
         "src/app/office/convert-office.js",
         "src/app/office/formats.js",
+        "src/app/office/odt-numbering.js",
         "src/app/office/office-fonts.js",
         "src/app/office/office-input.js",
         "src/app/office/office-language.js",
         "src/app/office/runtime.js",
         "src/app/office/slide-tags.js",
+        "src/app/office/word-numbering.js",
         "src/app/pdf-converter.css"
       ],
       "entrypoints": [

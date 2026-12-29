@@ -11572,6 +11572,7 @@
     "Choose one DOCX, XLSX or PPTX file.": "Pumili ng isang DOCX, XLSX o PPTX file.",
     "Choose one PDF file.": "Pumili ng isang PDF file.",
     "This file is too large for local conversion. Try a smaller file.": "Masyadong malaki ang file para i-convert sa device na ito. Sumubok ng mas maliit na file.",
+    "A list starts above {limit}. To preserve the numbering, convert the list numbers to text in a copy of your {format} document and try again.": "May listahang nagsisimula sa numerong mas mataas sa {limit}. Para mapanatili ang pagnunumero, gawing teksto ang mga numero ng listahan sa kopya ng dokumento sa {format} at subukang muli.",
     "This file is protected. Open an unprotected copy you have permission to convert.": "Protektado ang file na ito. Magbukas ng kopyang walang proteksyon na may pahintulot kang i-convert.",
     "This document could not be converted. Check that it opens correctly and try saving a new copy.": "Hindi ma-convert ang dokumento. Tiyaking nabubuksan ito nang maayos at subukang mag-save ng bagong kopya.",
     "The local converter could not load. Check your connection and try again.": "Hindi ma-load ang lokal na converter. Suriin ang koneksyon at subukang muli.",

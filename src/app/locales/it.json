@@ -11576,6 +11576,7 @@
     "Choose one DOCX, XLSX or PPTX file.": "Scegli un solo file DOCX, XLSX o PPTX.",
     "Choose one PDF file.": "Scegli un solo file PDF.",
     "This file is too large for local conversion. Try a smaller file.": "Il file è troppo grande per la conversione locale. Prova con un file più piccolo.",
+    "A list starts above {limit}. To preserve the numbering, convert the list numbers to text in a copy of your {format} document and try again.": "Una lista inizia con un numero superiore a {limit}. Per conservare la numerazione, converti i numeri della lista in testo in una copia del documento {format} e riprova.",
     "This file is protected. Open an unprotected copy you have permission to convert.": "Il file è protetto. Apri una copia non protetta che hai il permesso di convertire.",
     "This document could not be converted. Check that it opens correctly and try saving a new copy.": "Impossibile convertire il documento. Verifica che si apra correttamente e prova a salvarne una nuova copia.",
     "The local converter could not load. Check your connection and try again.": "Impossibile caricare il convertitore locale. Controlla la connessione e riprova.",

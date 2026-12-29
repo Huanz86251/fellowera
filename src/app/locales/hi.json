@@ -11570,6 +11570,7 @@
     "Choose one DOCX, XLSX or PPTX file.": "एक DOCX, XLSX या PPTX फ़ाइल चुनें।",
     "Choose one PDF file.": "एक PDF फ़ाइल चुनें।",
     "This file is too large for local conversion. Try a smaller file.": "फ़ाइल इतनी बड़ी है कि इस डिवाइस पर कन्वर्ट नहीं हो सकती। छोटी फ़ाइल आज़माएँ।",
+    "A list starts above {limit}. To preserve the numbering, convert the list numbers to text in a copy of your {format} document and try again.": "एक सूची की शुरुआती संख्या {limit} से ज़्यादा है। क्रमांक सही रखने के लिए {format} दस्तावेज़ की एक कॉपी में सूची के क्रमांकों को टेक्स्ट में बदलें और फिर कोशिश करें।",
     "This file is protected. Open an unprotected copy you have permission to convert.": "यह फ़ाइल सुरक्षित है। ऐसी कॉपी खोलें जिस पर सुरक्षा न लगी हो और जिसे कन्वर्ट करने की अनुमति आपके पास हो।",
     "This document could not be converted. Check that it opens correctly and try saving a new copy.": "दस्तावेज़ कन्वर्ट नहीं हो सका। जाँचें कि यह सही तरह से खुलता है और नई कॉपी सेव करके देखें।",
     "The local converter could not load. Check your connection and try again.": "स्थानीय कन्वर्टर लोड नहीं हो सका। अपना कनेक्शन जाँचें और फिर से कोशिश करें।",

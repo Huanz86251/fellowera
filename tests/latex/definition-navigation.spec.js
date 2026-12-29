@@ -212,12 +212,26 @@ test('waits for the reference hover and opens the verified physical PDF page aft
   expect(await status.innerText(), (await page.locator('.latex-issues').allInnerTexts()).join('\n')).toMatch(/Compiled ·/u);
   await placeReferenceCaret(page);
   const point = await tokenCenter(page, referenceLine, 'tab:rt');
-  const hoveredAt = performance.now();
+  // A busy renderer can answer a visibility probe after the 600 ms timer has already fired.
+  // Measure both ends in the page so a slow Playwright round trip cannot hide an early preview.
+  await expect(peek(page)).toHaveCount(0);
+  const timing = await editor(page).evaluateHandle(source => {
+    const sample = { dwellMs: null };
+    source.addEventListener('pointermove', () => {
+      const start = performance.now();
+      const observer = new MutationObserver(() => {
+        if (!document.querySelector('.latex-definition-peek')) return;
+        sample.dwellMs = Math.round(performance.now() - start);
+        observer.disconnect();
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    }, { capture: true, once: true });
+    return sample;
+  });
   await page.mouse.move(point.x, point.y);
-  await page.waitForTimeout(300);
-  await expect(peek(page)).toBeHidden({ timeout: 100 });
   await expect(peek(page)).toBeVisible();
-  const dwellMs = Math.round(performance.now() - hoveredAt);
+  const { dwellMs } = await timing.jsonValue();
+  await timing.dispose();
   expect(dwellMs).toBeGreaterThanOrEqual(550);
   await expect(peek(page)).toContainText('Radiation table');
   await expect(peek(page)).toContainText('sections/results.tex');

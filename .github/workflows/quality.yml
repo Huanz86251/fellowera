@@ -145,6 +145,8 @@ jobs:
         run: |
           git ls-files -z -- '*.py' '*.pyi' | xargs -0 -r "$RUNNER_TEMP/checks/bin/ruff" check \
             --config .github/python-checks/ruff.toml --no-cache --output-format=github --
+      - name: Exercise the reader download fallback offline
+        run: bash .github/quality/check-reader-install.sh
       - name: Run ShellCheck
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
@@ -160,9 +162,7 @@ jobs:
           persist-credentials: false
       - name: Install asset readers
         run: |
-          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25 update
-          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25 \
-            install -y --no-install-recommends opentype-sanitizer python3-fonttools python3-pil wabt ffmpeg
+          bash .github/quality/install-readers.sh --update opentype-sanitizer python3-fonttools python3-pil wabt ffmpeg
       - name: Decode the tracked public resources
         run: /usr/bin/python3 .github/format-checks/assets.py
 
@@ -196,8 +196,7 @@ jobs:
         id: readers
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
         run: |
-          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25 \
-            install -y --no-install-recommends poppler-utils python3-pil python3-openpyxl libimage-exiftool-perl icc-profiles-free
+          bash .github/quality/install-readers.sh poppler-utils python3-pil python3-openpyxl libimage-exiftool-perl icc-profiles-free
       - name: Check worksheet graphics in Firefox and WebKit PowerPoint downloads
         if: ${{ !cancelled() && steps.readers.outcome == 'success' }}
         run: |
@@ -224,12 +223,12 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - name: Install independent readers and locked project dependencies
+      - name: Download document readers and install them from the local package cache
+        run: |
+          bash .github/quality/install-readers.sh --update poppler-utils ghostscript jq unzip pandoc python3-openpyxl python3-odf python3-reportlab python3-lxml qpdf mupdf-tools python3-pil libimage-exiftool-perl icc-profiles-free librsvg2-bin graphviz
+      - name: Install locked document dependencies
         id: install
         run: |
-          sudo apt-get update
-          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25 \
-            install -y --no-install-recommends poppler-utils ghostscript jq unzip pandoc python3-openpyxl python3-odf python3-reportlab python3-lxml qpdf mupdf-tools python3-pil libimage-exiftool-perl icc-profiles-free librsvg2-bin graphviz
           npm ci --ignore-scripts --no-fund --no-audit
           npm run postinstall
       - name: Check exported files from synthetic inputs
@@ -300,6 +299,10 @@ jobs:
       - name: Compare imported CSL and generated BibTeX with Pandoc citeproc
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/format-checks/bibliography.mjs
+      - name: Check Word list starts with Pandoc, local Writer and Poppler
+        timeout-minutes: 3
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/format-checks/word-numbering.mjs
       - name: Read and reopen edited OPML outlines with Pandoc
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/drawing-checks/opml.mjs
@@ -319,7 +322,7 @@ jobs:
         env:
           STRATA_BROWSER: /usr/bin/google-chrome
         run: |
-          sudo apt-get install -y --no-install-recommends imagemagick
+          bash .github/quality/install-readers.sh imagemagick
           node .github/photo-checks/page-images.mjs
       - name: Compare saved SVG geometry with Chrome
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -330,8 +333,7 @@ jobs:
         id: office_readers
         if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.install.outcome == 'success' }}
         run: |
-          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25 \
-            install -y --no-install-recommends libreoffice-calc libreoffice-writer libreoffice-impress fonts-liberation inkscape
+          bash .github/quality/install-readers.sh libreoffice-calc libreoffice-writer libreoffice-impress fonts-liberation inkscape
       - name: Check editable SVG stroke caps with Inkscape and Chrome
         if: ${{ !cancelled() && steps.office_readers.outcome == 'success' }}
         env:
@@ -367,8 +369,7 @@ jobs:
         env:
           STRATA_BROWSER: /usr/bin/google-chrome
         run: |
-          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25 \
-            install -y --no-install-recommends tesseract-ocr fontconfig fonts-dejavu-core fonts-noto-core fonts-noto-cjk
+          bash .github/quality/install-readers.sh tesseract-ocr fontconfig fonts-dejavu-core fonts-noto-core fonts-noto-cjk
           bash .github/format-checks/roundtrip.sh scan
       - name: Compare native and fallback grapheme boundaries with Unicode 17
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -498,9 +499,7 @@ jobs:
       - name: Install TeX, ChkTeX and PDF readers
         id: tex
         run: |
-          sudo apt-get update
-          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25 \
-            install -y --no-install-recommends texlive-latex-base texlive-latex-recommended poppler-utils chktex python3-pil
+          bash .github/quality/install-readers.sh --update texlive-latex-base texlive-latex-recommended poppler-utils chktex python3-pil
       - name: Check sources, compile with shell escape disabled and compare the published examples
         run: /usr/bin/python3 .github/lesson-checks/check.py
       - name: Check source and PDF navigation with the TeX recorder and native SyncTeX

@@ -1,6 +1,8 @@
+import { openDocumentLists } from './odt-numbering.js';
 import { BlobReader, TextWriter, ZipReader } from '@zip.js/zip.js';
 import { SaxesParser } from 'saxes';
 import { attribute, officeLanguage, openDocumentLanguages, relationships, slideTarget } from './office-language.js';
+import { checkWordNumbering } from './word-numbering.js';
 
 export { officeLanguage };
 
@@ -11,7 +13,7 @@ const failure = (code) => Object.assign(new Error('Office conversion failed'), {
 
 // Read XML in bounded chunks. No DOM copy of a large workbook and no entity
 // declarations, linked data or active content in an OpenDocument package.
-async function inspectXml(entry, signal, inspect) {
+async function inspectXml(entry, signal, inspect, close) {
   const xml = new SaxesParser({ xmlns: true });
   const parents = []; // References to open tags only, bounded by the XML depth limit.
   let bytes = 0;
@@ -37,6 +39,7 @@ async function inspectXml(entry, signal, inspect) {
     parents.push(tag);
   });
   xml.on('closetag', () => {
+    close?.(parents.at(-1));
     parents.pop();
     const reader = readers.pop();
     if (!!reader !== !!readers.at(-1)) listen(readers.at(-1));
@@ -128,16 +131,18 @@ async function inspectOpenDocument(entries, ext, signal) {
   let matches = false;
   let slides = 0;
   const languages = openDocumentLanguages();
+  const lists = kind === 'text' ? openDocumentLists(failure) : null;
+  let body;
   const office = 'urn:oasis:names:tc:opendocument:xmlns:office:1.0';
   const inspect = (tag, parents) => {
     if (['script', 'event-listener', 'object-ole', 'dde-connection', 'applet', 'plugin'].includes(tag.local)) {
       throw failure('unsupported');
     }
     languages.inspect(tag, parents);
+    lists?.(tag, parents, body);
   };
   const styles = entries.get('styles.xml');
   if (styles) await inspectXml(styles, signal, inspect);
-  let body;
   await inspectXml(content, signal, (tag, parents) => {
     inspect(tag, parents);
     if (tag.local === kind && tag.uri === office &&
@@ -219,6 +224,7 @@ export async function inspectOffice(file, signal) {
       ({ slides, language: fallback } = await inspectOpenDocument(entries, ext, signal));
     } else {
       if (!entries.has('[content_types].xml') || !entries.has(documentParts[ext])) throw failure('unsupported');
+      if (ext === 'docx') await checkWordNumbering(entries, signal, inspectXml, failure);
       if (ext === 'pptx') await inspectXml(entries.get(documentParts[ext]), signal, (tag, parents) => {
         // PowerPoint sections repeat slide IDs in extension lists. Count
         // only the main list, regardless of namespace prefix or OOXML edition.
@@ -242,7 +248,7 @@ export async function inspectOffice(file, signal) {
     return { ext, language: language ?? fallback, slides };
   } catch (error) {
     signal?.throwIfAborted();
-    if (['protected', 'unsupported', 'large'].includes(error.code)) throw error;
+    if (['protected', 'unsupported', 'large', 'list-start', 'odt-list-start'].includes(error.code)) throw error;
     throw failure('unsupported');
   } finally { await zip.close(); }
 }

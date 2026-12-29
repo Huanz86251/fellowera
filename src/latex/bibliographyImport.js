@@ -114,12 +114,13 @@ function names(people) {
       const label = texLiteral(person.literal || person.given);
       return label ? '{' + label + '}' : '';
     }
-    const last = [texLiteral(person['non-dropping-particle']), family].filter(Boolean).join(' ');
-    const given = [texLiteral(person.given), texLiteral(person['dropping-particle'])].filter(Boolean).join(' ');
+    const last = [texLiteral(person['non-dropping-particle']), family].filter(Boolean);
+    const given = [texLiteral(person.given), texLiteral(person['dropping-particle'])].filter(Boolean);
     const suffix = texLiteral(person.suffix);
     // An empty given name after a suffix is a trailing comma in BibTeX.
-    if (!given) return '{' + [last, suffix].filter(Boolean).join(person['comma-suffix'] ? ', ' : ' ') + '}';
-    return [last, suffix, given].filter(Boolean).map(namePart).join(', ');
+    if (!given.length) return '{' + [last.join(' '), suffix].filter(Boolean).join(person['comma-suffix'] ? ', ' : ' ') + '}';
+    // Keep particles outside protected words so styles can use both initials in labels.
+    return [last.map(namePart).join(' '), namePart(suffix), given.map(namePart).join(' ')].filter(Boolean).join(', ');
   }).filter(Boolean).join(' and ');
 }
 

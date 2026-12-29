@@ -11578,6 +11578,7 @@
     "Choose one DOCX, XLSX or PPTX file.": "یک فایل DOCX، XLSX یا PPTX انتخاب کنید.",
     "Choose one PDF file.": "یک فایل PDF انتخاب کنید.",
     "This file is too large for local conversion. Try a smaller file.": "این فایل برای تبدیل روی دستگاه بیش از حد بزرگ است. فایل کوچک‌تری را امتحان کنید.",
+    "A list starts above {limit}. To preserve the numbering, convert the list numbers to text in a copy of your {format} document and try again.": "شمارهٔ آغازین یک فهرست بیشتر از {limit} است. برای حفظ شماره‌گذاری، در یک کپی از سند {format} شماره‌های فهرست را به متن تبدیل کنید و دوباره امتحان کنید.",
     "This file is protected. Open an unprotected copy you have permission to convert.": "این فایل محافظت شده است. نسخه‌ای بدون محافظت را باز کنید که اجازهٔ تبدیل آن را دارید.",
     "This document could not be converted. Check that it opens correctly and try saving a new copy.": "تبدیل سند انجام نشد. مطمئن شوید که سند درست باز می‌شود و سعی کنید نسخه‌ای جدید ذخیره کنید.",
     "The local converter could not load. Check your connection and try again.": "بارگذاری مبدل محلی انجام نشد. اتصال خود را بررسی و دوباره تلاش کنید.",

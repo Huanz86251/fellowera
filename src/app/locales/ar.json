@@ -11575,6 +11575,7 @@
     "Choose one DOCX, XLSX or PPTX file.": "اختر ملفًا واحدًا بصيغة DOCX أو XLSX أو PPTX.",
     "Choose one PDF file.": "اختر ملف PDF واحدًا.",
     "This file is too large for local conversion. Try a smaller file.": "حجم الملف أكبر من أن يُحوّل على هذا الجهاز. جرّب ملفًا أصغر.",
+    "A list starts above {limit}. To preserve the numbering, convert the list numbers to text in a copy of your {format} document and try again.": "يبدأ ترقيم إحدى القوائم بعدد أكبر من {limit}. للحفاظ على الترقيم، حوّل أرقام القائمة إلى نص في نسخة من مستند {format} ثم أعد المحاولة.",
     "This file is protected. Open an unprotected copy you have permission to convert.": "الملف محمي. افتح نسخة غير محمية لديك إذن بتحويلها.",
     "This document could not be converted. Check that it opens correctly and try saving a new copy.": "تعذّر تحويل المستند. تأكّد من أنه يفتح بشكل صحيح وجرّب حفظ نسخة جديدة.",
     "The local converter could not load. Check your connection and try again.": "تعذّر تحميل أداة التحويل المحلية. تحقّق من اتصالك وأعِد المحاولة.",

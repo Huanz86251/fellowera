@@ -1,8 +1,8 @@
 import { guardLocalConversions } from './converter-requests.js';
 import { expect, test } from '@playwright/test';
-import { BlobReader, ZipReader } from '@zip.js/zip.js';
+import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter } from '@zip.js/zip.js';
 import { readFile } from 'node:fs/promises';
-import { Document, ExternalHyperlink, Packer, Paragraph, TextRun } from 'docx';
+import { Document, ExternalHyperlink, LevelFormat, Packer, Paragraph, TextRun } from 'docx';
 import { PDFDocument, PDFName } from 'pdf-lib';
 import { readNativePageBookmarks } from '../../src/pdf/page-extract-outline.js';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -375,6 +375,49 @@ test('catches reversed slide ranges before the batch starts and accepts local di
     await range.fill(valid);
     await expect(convert).toBeEnabled();
   }
+  expect(downloads).toEqual([]);
+  expect(unexpected).toEqual([]);
+});
+
+test('stops before downloading Writer if it would wrap a Word list start', async ({ page, baseURL }) => {
+  const { pane, downloads, unexpected } = await openOffice(page, baseURL);
+  const reference = 'census';
+  const doc = new Document({
+    numbering: { config: [{ reference, levels: [{ level: 0, format: LevelFormat.DECIMAL, text: '%1.', start: 65536 }] }] },
+    sections: [{ children: [new Paragraph({ text: 'Census row', numbering: { reference, level: 0 } })] }],
+  });
+  await choose(page, pane, { name: 'private-census.docx', mimeType: officeMime + 'wordprocessingml.document',
+    buffer: await Packer.toBuffer(doc) });
+  await button(pane, 'Convert to PDF').click();
+  await expect(pane.getByText(/A list starts above 65,535.*convert the list numbers to text/u)).toBeVisible();
+  await expect(button(pane, 'Download PDF')).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await button(pane, 'Remove file').click();
+  await expect(button(pane, 'Choose an Office file')).toBeVisible();
+  expect(downloads).toEqual([]);
+  expect(unexpected).toEqual([]);
+});
+
+test('identifies the ODT list start limit on a narrow screen before loading Writer', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const { pane, downloads, unexpected } = await openOffice(page, baseURL);
+  const mimeType = 'application/vnd.oasis.opendocument.text';
+  const ns = 'urn:oasis:names:tc:opendocument:xmlns:';
+  const writer = new ZipWriter(new BlobWriter(), { useWebWorkers: false });
+  await writer.add('mimetype', new TextReader(mimeType), { level: 0 });
+  await writer.add('META-INF/manifest.xml', new TextReader(`<manifest xmlns="${ns}manifest:1.0"/>`));
+  await writer.add('content.xml', new TextReader(`<o:document-content xmlns:o="${ns}office:1.0"
+    xmlns:t="${ns}text:1.0" xmlns:s="${ns}style:1.0"><o:automatic-styles>
+    <t:list-style s:name="Numbers"><t:list-level-style-number t:level="1" s:num-format="1"
+      t:start-value="32768"/></t:list-style></o:automatic-styles>
+    <o:body><o:text><t:list t:style-name="Numbers"><t:list-item><t:p>Entry</t:p></t:list-item>
+    </t:list></o:text></o:body></o:document-content>`));
+  await choose(page, pane, { name: 'private-notes.odt', mimeType, buffer: Buffer.from(await (await writer.close()).arrayBuffer()) });
+  await button(pane, 'Convert to PDF').click();
+  const message = pane.getByRole('alert');
+  await expect(message).toContainText(/A list starts above 32,767.*your ODT document/u);
+  await expect(message).toBeInViewport();
+  expect(await message.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
   expect(downloads).toEqual([]);
   expect(unexpected).toEqual([]);
 });

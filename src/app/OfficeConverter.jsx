@@ -193,7 +193,7 @@ export default function OfficeConverter() {
           completed++;
         } catch (error) {
           if (signal.aborted) break;
-          commit({ error: issueText(error.code, true, t) });
+          commit({ error: issueText(error.code, true, t, formatNumber) });
           if (error.code === 'load' || error.code === 'isolation') break;
         }
       }

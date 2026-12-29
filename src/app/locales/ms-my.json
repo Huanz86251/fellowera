@@ -11577,6 +11577,7 @@
     "Choose one DOCX, XLSX or PPTX file.": "Pilih satu fail DOCX, XLSX atau PPTX.",
     "Choose one PDF file.": "Pilih satu fail PDF.",
     "This file is too large for local conversion. Try a smaller file.": "Fail terlalu besar untuk ditukar pada peranti ini. Cuba fail yang lebih kecil.",
+    "A list starts above {limit}. To preserve the numbering, convert the list numbers to text in a copy of your {format} document and try again.": "Satu senarai bermula dengan nombor melebihi {limit}. Untuk mengekalkan penomboran, tukar nombor senarai kepada teks dalam salinan dokumen {format} dan cuba lagi.",
     "This file is protected. Open an unprotected copy you have permission to convert.": "Fail ini dilindungi. Buka salinan tanpa perlindungan yang anda dibenarkan untuk tukar.",
     "This document could not be converted. Check that it opens correctly and try saving a new copy.": "Dokumen tidak dapat ditukar. Pastikan dokumen boleh dibuka dengan betul dan cuba simpan salinan baharu.",
     "The local converter could not load. Check your connection and try again.": "Penukar setempat tidak dapat dimuatkan. Semak sambungan anda dan cuba lagi.",

@@ -11570,6 +11570,7 @@
     "Choose one DOCX, XLSX or PPTX file.": "เลือกไฟล์ DOCX, XLSX หรือ PPTX หนึ่งไฟล์",
     "Choose one PDF file.": "เลือกไฟล์ PDF หนึ่งไฟล์",
     "This file is too large for local conversion. Try a smaller file.": "ไฟล์มีขนาดใหญ่เกินกว่าจะแปลงบนอุปกรณ์นี้ได้ ลองใช้ไฟล์ที่เล็กลง",
+    "A list starts above {limit}. To preserve the numbering, convert the list numbers to text in a copy of your {format} document and try again.": "รายการหนึ่งเริ่มด้วยหมายเลขที่มากกว่า {limit} หากต้องการคงหมายเลขเดิมไว้ ให้แปลงหมายเลขรายการเป็นข้อความในสำเนาเอกสาร {format} แล้วลองอีกครั้ง",
     "This file is protected. Open an unprotected copy you have permission to convert.": "ไฟล์นี้มีการป้องกัน โปรดเปิดสำเนาที่ไม่มีการป้องกันและคุณมีสิทธิ์แปลง",
     "This document could not be converted. Check that it opens correctly and try saving a new copy.": "แปลงเอกสารนี้ไม่ได้ ตรวจสอบว่าเปิดเอกสารได้ตามปกติแล้วลองบันทึกสำเนาใหม่",
     "The local converter could not load. Check your connection and try again.": "โหลดเครื่องมือแปลงในอุปกรณ์ไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",

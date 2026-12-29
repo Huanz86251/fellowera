@@ -11583,6 +11583,7 @@
     "Choose one DOCX, XLSX or PPTX file.": "Kies één DOCX-, XLSX- of PPTX-bestand.",
     "Choose one PDF file.": "Kies één PDF-bestand.",
     "This file is too large for local conversion. Try a smaller file.": "Dit bestand is te groot om lokaal om te zetten. Probeer een kleiner bestand.",
+    "A list starts above {limit}. To preserve the numbering, convert the list numbers to text in a copy of your {format} document and try again.": "Een lijst begint met een nummer hoger dan {limit}. Zet de lijstnummers in een kopie van het {format}-document om in tekst om de nummering te behouden en probeer het opnieuw.",
     "This file is protected. Open an unprotected copy you have permission to convert.": "Dit bestand is beveiligd. Open een onbeveiligde kopie die je mag omzetten.",
     "This document could not be converted. Check that it opens correctly and try saving a new copy.": "Het omzetten van dit document is mislukt. Controleer of het goed opent en probeer een nieuwe kopie op te slaan.",
     "The local converter could not load. Check your connection and try again.": "De lokale converter kan niet worden geladen. Controleer je verbinding en probeer het opnieuw.",

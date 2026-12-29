@@ -11560,6 +11560,7 @@
     "Choose one DOCX, XLSX or PPTX file.": "יש לבחור קובץ DOCX, XLSX או PPTX אחד.",
     "Choose one PDF file.": "יש לבחור קובץ PDF אחד.",
     "This file is too large for local conversion. Try a smaller file.": "הקובץ גדול מדי להמרה מקומית. כדאי לנסות קובץ קטן יותר.",
+    "A list starts above {limit}. To preserve the numbering, convert the list numbers to text in a copy of your {format} document and try again.": "המספר הראשון באחת הרשימות גדול מ־{limit}. כדי לשמור על המספור, יש להמיר את מספרי הרשימה לטקסט בעותק של מסמך {format} ולנסות שוב.",
     "This file is protected. Open an unprotected copy you have permission to convert.": "הקובץ מוגן. יש לפתוח עותק לא מוגן שיש לך הרשאה להמיר.",
     "This document could not be converted. Check that it opens correctly and try saving a new copy.": "לא ניתן להמיר את המסמך. יש לבדוק שהוא נפתח כראוי ולנסות לשמור עותק חדש.",
     "The local converter could not load. Check your connection and try again.": "לא ניתן לטעון את הממיר המקומי. יש לבדוק את החיבור ולנסות שוב.",

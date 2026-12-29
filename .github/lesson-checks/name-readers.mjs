@@ -13,6 +13,10 @@ const books = [
   { id: 'given', author: [{ family: 'Dupont', given: 'Marie, Louise' }] },
   { id: 'editor', editor: [{ family: 'Studio, East', given: 'Lin', suffix: 'II' }] },
   { id: 'particle', author: [{ family: 'Silva', given: 'María', 'non-dropping-particle': 'da' }] },
+  { id: 'compound', author: [
+    { family: 'López and Smith', given: 'María', 'non-dropping-particle': 'de' },
+    { family: 'Rao', given: 'Maya' },
+  ] },
   { id: 'literal', author: [{ literal: 'Arts and Sciences, West' }] },
 ].map(book => ({ ...book, type: 'book', title: '海岸の測定', publisher: 'Ocean Press', issued: { 'date-parts': [[2026]] } }));
 const ris = ['TY  - BOOK', 'ID  - survey', 'TI  - Étude des rivières', 'AU  - Field and Water, José',
@@ -53,8 +57,13 @@ async function read(styleName, library = source) {
 
 try {
   await writeFile(join(cwd, 'parts.bst'), style);
+  const labels = await read('alpha');
+  assert.match(labels, /\\bibitem\[dLR26\]\{compound\}/u, 'Citation label includes the particle and both family initials');
+  const merged = source.replace('de {López and Smith}', '{de López and Smith}');
+  assert.match(await read('alpha', merged), /\\bibitem\[dR26\]\{compound\}/u, 'Bracing the particle hides the family initial');
   const names = await read('parts');
   assert.deepEqual(names.trim().split(/\r?\n/u).sort(), [
+    'compound|2|María|de|{López and Smith}|',
     'editor|1|Lin||{Studio, East}|II',
     'family|1|||{Nguyễn, Jr.}|',
     'given|1|{Marie, Louise}||Dupont|',
@@ -72,7 +81,7 @@ try {
   }
   const unprotected = await read('parts', source.replace('{Ana and Bea}', 'Ana and Bea'));
   assert.match(unprotected, /^joined\|2\|/mu, 'An unprotected conjunction must create an extra author');
-  console.log('upBibTeX verified CSL and RIS names, editors, suffixes and Unicode titles in full and abbreviated styles.');
+  console.log('upBibTeX verified CSL and RIS names, editors, suffixes, Unicode titles and citation labels in three styles.');
 } finally {
   await rm(cwd, { recursive: true, force: true });
 }

@@ -11582,6 +11582,7 @@
     "Choose one DOCX, XLSX or PPTX file.": "Tek bir DOCX, XLSX veya PPTX dosyası seçin.",
     "Choose one PDF file.": "Tek bir PDF dosyası seçin.",
     "This file is too large for local conversion. Try a smaller file.": "Dosya, bu cihazda dönüştürmek için çok büyük. Daha küçük bir dosya deneyin.",
+    "A list starts above {limit}. To preserve the numbering, convert the list numbers to text in a copy of your {format} document and try again.": "Bir liste {limit}’ten büyük bir sayıyla başlıyor. Numaralandırmayı korumak için {format} belgesinin bir kopyasında liste numaralarını metne dönüştürüp yeniden deneyin.",
     "This file is protected. Open an unprotected copy you have permission to convert.": "Bu dosya korumalı. Dönüştürme izniniz olan korumasız bir kopyayı açın.",
     "This document could not be converted. Check that it opens correctly and try saving a new copy.": "Belge dönüştürülemedi. Düzgün açıldığından emin olun ve yeni bir kopya kaydetmeyi deneyin.",
     "The local converter could not load. Check your connection and try again.": "Yerel dönüştürücü yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.",

@@ -11586,6 +11586,7 @@
     "Choose one DOCX, XLSX or PPTX file.": "একটি DOCX, XLSX বা PPTX ফাইল বেছে নিন।",
     "Choose one PDF file.": "একটি PDF ফাইল বেছে নিন।",
     "This file is too large for local conversion. Try a smaller file.": "ফাইলটি এত বড় যে এই ডিভাইসে রূপান্তর করা যাচ্ছে না। ছোট কোনো ফাইল ব্যবহার করে দেখুন।",
+    "A list starts above {limit}. To preserve the numbering, convert the list numbers to text in a copy of your {format} document and try again.": "একটি তালিকার শুরুর নম্বর {limit}-এর বেশি। নম্বর ঠিক রাখতে {format} নথির একটি কপিতে তালিকার নম্বরগুলোকে টেক্সটে রূপান্তর করে আবার চেষ্টা করুন।",
     "This file is protected. Open an unprotected copy you have permission to convert.": "এই ফাইলটি সুরক্ষিত। এমন একটি সুরক্ষাহীন কপি খুলুন যা রূপান্তর করার অনুমতি আপনার আছে।",
     "This document could not be converted. Check that it opens correctly and try saving a new copy.": "নথিটি রূপান্তর করা যায়নি। এটি ঠিকমতো খোলে কি না দেখে নতুন একটি কপি সেভ করার চেষ্টা করুন।",
     "The local converter could not load. Check your connection and try again.": "স্থানীয় রূপান্তরকারী লোড করা যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",

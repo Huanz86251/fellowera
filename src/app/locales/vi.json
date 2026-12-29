@@ -11564,6 +11564,7 @@
     "Choose one DOCX, XLSX or PPTX file.": "Chọn một tệp DOCX, XLSX hoặc PPTX.",
     "Choose one PDF file.": "Chọn một tệp PDF.",
     "This file is too large for local conversion. Try a smaller file.": "Tệp này quá lớn để chuyển đổi trên thiết bị này. Hãy thử một tệp nhỏ hơn.",
+    "A list starts above {limit}. To preserve the numbering, convert the list numbers to text in a copy of your {format} document and try again.": "Một danh sách có số bắt đầu lớn hơn {limit}. Để giữ đúng số thứ tự, hãy chuyển các số của danh sách thành văn bản trong bản sao tài liệu {format} rồi thử lại.",
     "This file is protected. Open an unprotected copy you have permission to convert.": "Tệp này được bảo vệ. Hãy mở một bản sao không được bảo vệ mà bạn có quyền chuyển đổi.",
     "This document could not be converted. Check that it opens correctly and try saving a new copy.": "Không thể chuyển đổi tài liệu này. Hãy kiểm tra xem tài liệu có mở bình thường không rồi thử lưu một bản sao mới.",
     "The local converter could not load. Check your connection and try again.": "Không thể tải công cụ chuyển đổi cục bộ. Hãy kiểm tra kết nối và thử lại.",
