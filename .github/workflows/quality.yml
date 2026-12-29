@@ -34,7 +34,7 @@ jobs:
           npm run postinstall
       - name: Verify that the rules catch known mistakes in temporary examples
         run: node .github/quality/check-rules.mjs
-      - name: Check promises, regular expressions, browser tests and JSON
+      - name: Check JavaScript logic, Node APIs, browser tests and JSON
         run: |
           .github/quality/node_modules/.bin/eslint -c .github/quality/eslint.config.mjs --max-warnings=0 \
             src scripts tests tools '*.config.js' harness '.github/quality/*.{cjs,mjs,json}' \
@@ -66,13 +66,22 @@ jobs:
           bash .github/quality/docs.sh
 
   scripts:
-    name: Python and shell scripts
+    name: Python, shell, workflows and manifests
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Check YAML and validate workflow and npm schemas
+        run: |
+          python3 -m venv "$RUNNER_TEMP/metadata"
+          "$RUNNER_TEMP/metadata/bin/python" -m pip install --disable-pip-version-check \
+            --only-binary=:all: --no-deps --require-hashes -r .github/metadata-checks/requirements.txt
+          "$RUNNER_TEMP/metadata/bin/python" .github/metadata-checks/check.py
       - name: Install hash-checked wheels
         id: install
         run: |
@@ -86,6 +95,41 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           git ls-files -z -- '*.sh' '*.bash' | xargs -0 -r "$RUNNER_TEMP/checks/bin/shellcheck" --severity=info --
+
+  resources:
+    name: Fonts, images, downloads, WebAssembly and captioned video
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install asset readers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends opentype-sanitizer python3-fonttools python3-pil wabt ffmpeg
+      - name: Decode the tracked public resources
+        run: /usr/bin/python3 .github/format-checks/assets.py
+
+  engines:
+    name: Firefox and WebKit compatibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Install locked project dependencies and Playwright browsers
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm run postinstall
+          node node_modules/@playwright/test/cli.js install --with-deps firefox webkit
+      - name: Check pages, keyboard use, accessibility and SVG imports across engines
+        run: node node_modules/@playwright/test/cli.js test -c tests/discovery/engines.config.mjs
 
   formats:
     name: Open PDF, XLSX and DOCX exports in independent readers
@@ -102,7 +146,7 @@ jobs:
       - name: Install independent readers and locked project dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends poppler-utils unzip pandoc python3-openpyxl
+          sudo apt-get install -y --no-install-recommends poppler-utils unzip pandoc python3-openpyxl qpdf mupdf-tools python3-pil
           npm ci --ignore-scripts --no-fund --no-audit
           npm run postinstall
       - name: Check exported files from synthetic inputs

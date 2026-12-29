@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FellowEra application and CI package manifests",
+  "type": "object",
+  "required": ["name", "private"],
+  "properties": {
+    "name": { "$ref": "#/$defs/nonblank" },
+    "private": { "const": true },
+    "type": { "enum": ["module", "commonjs"] },
+    "version": { "$ref": "#/$defs/nonblank" },
+    "engines": { "$ref": "#/$defs/stringMap" },
+    "dependencies": { "$ref": "#/$defs/stringMap" },
+    "devDependencies": { "$ref": "#/$defs/stringMap" },
+    "optionalDependencies": { "$ref": "#/$defs/stringMap" },
+    "peerDependencies": { "$ref": "#/$defs/stringMap" },
+    "scripts": { "$ref": "#/$defs/stringMap" }
+  },
+  "$defs": {
+    "nonblank": { "type": "string", "pattern": "\\S" },
+    "stringMap": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/nonblank" },
+      "additionalProperties": { "$ref": "#/$defs/nonblank" }
+    }
+  }
+}

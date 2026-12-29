@@ -7364,6 +7364,7 @@
       ],
       "tests": [
         "tests/discovery/accessibility.spec.js",
+        "tests/discovery/engine-colors.spec.js",
         "tests/diagram-capacity.test.mjs",
         "tests/diagram-mermaid-uml.test.mjs",
         "tests/browser/diagram-gestures.spec.js",

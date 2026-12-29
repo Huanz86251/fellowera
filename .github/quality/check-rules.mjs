@@ -19,6 +19,17 @@ assert.deepEqual(result.messages.map(message => message.ruleId), [
   'playwright/no-focused-test', 'no-restricted-syntax', 'playwright/missing-playwright-await',
 ]);
 
+const [logic] = await lint.lintText(`
+  import './missing-module-for-fixture.mjs';
+  if (ready) start(); else if (ready) retry();
+  const list = [2, 1].sort((a, b) => a > b);
+  await Promise.all([await request()]);
+`, { filePath: 'tools/fixture.mjs' });
+assert.deepEqual(logic.messages.map(message => message.ruleId), [
+  'n/no-missing-import', 'sonarjs/no-identical-conditions',
+  'unicorn/no-boolean-sort-comparator', 'unicorn/no-await-in-promise-methods',
+]);
+
 // Keep relative paths so the probe uses the same path matching as project imports.
 const dir = await mkdtemp('import-probe-');
 try {

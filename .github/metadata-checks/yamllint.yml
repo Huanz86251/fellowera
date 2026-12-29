@@ -1,0 +1,10 @@
+---
+# Avoid stylistic limits on shell blocks and inline action version comments.
+rules:
+  anchors: enable
+  indentation: enable
+  key-duplicates: enable
+  octal-values: enable
+  # GitHub's 'on' key is valid. Flag ambiguous boolean values such as yes or off.
+  truthy:
+    check-keys: false

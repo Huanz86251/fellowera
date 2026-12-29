@@ -1,9 +1,11 @@
+import logicRules from './logic-rules.mjs';
 import json from '@eslint/json';
 import playwright from 'eslint-plugin-playwright';
 import promise from 'eslint-plugin-promise';
 import regexp from 'eslint-plugin-regexp';
 
 export default [
+  ...logicRules,
   {
     files: ['**/*.{js,jsx,mjs,cjs}'],
     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },

@@ -2,7 +2,7 @@
 
 ## Start with a browser workspace
 
-Use Node.js 24 LTS, npm, and a recent browser. Install with `npm ci` in the repository root. The install script applies a pinned worksheet calendar patch. Run `npm run dev` and open the local URL printed by Vite. Use a small, invented document for the first run.
+Use a current Node.js 24 LTS release, npm and a recent browser. The full test suite uses TLS and worker APIs available in Node 24.5 and later in the 24.x series. Install with `npm ci` in the repository root. The install script applies a pinned worksheet calendar patch. Run `npm run dev` and open the local URL printed by Vite. Use a small, invented document for the first run.
 
 To compile LaTeX, install curl and tar and run `npm run latex:assets`. Allow time and disk space for the pinned browser engines, fonts and packages. Restart the dev process after preparing assets. See [the workbench notes](LATEX_WORKBENCH.md) for a first example.
 
@@ -78,13 +78,16 @@ After a fix, keep a small example of the failure in the tests. When adding a pro
 
 The [Independent checks workflow](../.github/workflows/quality.yml) runs on pull requests, pushes to main, Mondays and manual dispatch. It needs only a read-only checkout. It uses synthetic files, a local Vite server and no production services. A short self-test checks that deliberately broken imports and browser tests trigger the expected rules. The additional npm tools live in their own lockfile under `.github/quality`.
 
-- ESLint checks promises, regular expressions, Playwright tests and JSON. Oxlint checks accessible JSX. Stylelint detects CSS mistakes such as a shorthand overriding a line height. HTML-Validate checks tracked HTML and the markup that Vite serves for each localized home page, English tools and key information pages.
+- ESLint checks promises, regular expressions, Playwright tests and JSON. SonarJS and Unicorn catch issues such as repeated conditions and boolean sort comparators. The Node plugin checks imports, deprecated APIs and compatibility with Node 24. Oxlint checks accessible JSX. Stylelint detects CSS mistakes such as a shorthand overriding a line height. HTML-Validate checks tracked HTML and the markup that Vite serves for each localized home page, English tools and key information pages.
 - Dependency-cruiser checks import boundaries, unresolved local imports and new cycles. The original 43 cycle paths are recorded in `existing-cycles.json`. Inspect any new path and remove obsolete entries when fixing a cycle. Lockfile-lint verifies package names, source URLs and integrity metadata. The root lockfile allows a single pinned SheetJS URL in addition to npm.
 - Stryker makes temporary changes to PDF page selection, paste handling and localized number parsing. The tests in `ranges.mjs` must detect at least 95% of the scored mutations. Inspect surviving changes before altering that threshold. This score applies only to these helpers.
-- Ruff and ShellCheck inspect tracked Python and shell files. Markdownlint checks documentation structure. Lychee checks local links and fragments offline. Typos checks handwritten English documentation and skips the generated map of code identifiers.
+- Ruff and ShellCheck inspect tracked Python and shell files. Yamllint rejects duplicate keys. Check-jsonschema verifies GitHub workflows, job timeouts and the private npm manifests against offline schemas. Markdownlint checks documentation structure. Lychee checks local links and fragments offline. Typos checks handwritten English documentation and skips the generated map of code identifiers.
 - Openpyxl reads an exported workbook, Poppler extracts and renders each PDF page, and Pandoc reads the DOCX writer's paragraphs and table. Unzip checks the integrity of both Office files. The Word fixture starts with extracted blocks, so changes to PDF extraction still need their own tests.
+- qpdf checks booklet structure. MuPDF renders the input and both binding orders. Pillow compares every pixel with an independently assembled sheet to catch shifted crops, wrong rotations, reversed pages and misplaced blanks.
+- OpenType Sanitizer checks the shipped fonts. FontTools checks representative characters in the PDF editor's Unicode maps. Pillow decodes image assets. WABT validates the WebAssembly engines. FFmpeg decodes the MCP video and FFprobe checks the English caption times. The archive check verifies compressed streams, ZIP members and lesson entry files.
+- Firefox and WebKit exercise the same browser scenarios as the standard Chromium run, including keyboard navigation, accessibility and actual SVG color imports. The separate compatibility report leaves the local Chromium results intact. These engines do not replace testing on physical devices.
 
-For a local run, first install the project dependencies as described above. On Linux x86-64, use the commands below from the repository root. The export check needs Poppler utilities, Pandoc, unzip and a Python interpreter with openpyxl. Set `PYTHON` to select that interpreter. The documentation script downloads two checksum-verified tools. See the workflow for individual lint commands and pinned Python tools.
+For a local run, first install the project dependencies as described above. On Linux x86-64, use the commands below from the repository root. The export check needs Poppler utilities, Pandoc, unzip, qpdf, MuPDF tools and a Python interpreter with openpyxl and Pillow. Set `PYTHON` to select that interpreter. The resources step lists the Ubuntu packages for the asset check. The workflow also shows the isolated Python 3.12 environment for metadata checks. The documentation script downloads two checksum-verified tools. See the workflow for individual lint commands and pinned Python tools.
 
 ```sh
 npm ci --prefix .github/quality --ignore-scripts --no-audit --no-fund
@@ -93,6 +96,9 @@ bash .github/quality/locks.sh
 bash .github/quality/mutate.sh
 bash .github/quality/docs.sh
 node .github/format-checks/check.mjs
+python3 .github/format-checks/assets.py
+node node_modules/@playwright/test/cli.js install firefox webkit
+node node_modules/@playwright/test/cli.js test -c tests/discovery/engines.config.mjs
 ```
 
 ## Where the services run

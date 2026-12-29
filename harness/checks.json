@@ -100,14 +100,18 @@
         "test",
         "--config",
         "tests/discovery/playwright.config.mjs",
-        "tests/discovery/accessibility.spec.js"
+        "tests/discovery/accessibility.spec.js",
+        "tests/discovery/engine-colors.spec.js"
       ],
-      "scope": "Check rendered directory, search, tools, LaTeX chooser and new drawing controls with axe-core and keyboard assertions across five languages. Optional compact drawing checks cover all locales.",
+      "scope": "Check rendered directory, search, tools, LaTeX chooser and new drawing controls with axe-core and keyboard assertions across five languages. Check SVG imports against expected colors. Optional compact drawing checks cover all locales.",
       "environment": "Node.js 24, npm ci and Chromium. Starts a local Vite server on port 4264.",
       "kind": "runtime",
       "inputs": [
         "tests/discovery/playwright.config.mjs",
         "tests/discovery/accessibility.spec.js",
+        "tests/discovery/engine-colors.spec.js",
+        "src/diagram/svg-style.js",
+        "src/diagram/svg-file.js",
         "package.json",
         "package-lock.json",
         "vite.config.js",
@@ -127,7 +131,7 @@
       ],
       "result_parser": "junit",
       "result_path": ".local/discovery-browser.xml",
-      "minimum_tests": 16,
+      "minimum_tests": 17,
       "timeout_seconds": 600
     },
     {

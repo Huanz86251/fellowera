@@ -4968,7 +4968,8 @@ for (const locale of webLocales) {
     });
     const panel = panelOf(tr);
     const find = findOf(panel, tr);
-    await expect(panel).toHaveAttribute('dir', locale.dir);
+    // A cold load downloads the PDF engine before opening the editor.
+    await expect(panel).toHaveAttribute('dir', locale.dir, { timeout: 25_000 });
     await find.fill('No result 412963');
     await button(panel, tr('Find', '查找')).click();
     await expect(panel.getByText(tr('This group of pages had no matches.', '这一批页面没有匹配。'), { exact: true })).toBeVisible();
@@ -5033,7 +5034,7 @@ for (const locale of webLocales) {
     ]);
     const path = testInfo.outputPath('revised.pdf');
     await download.saveAs(path);
-    const [before, after] = await Promise.all([PDFDocument.load(original), PDFDocument.load(await readFile(path))]);
+    const [before, after] = await Promise.all([PDFDocument.load(original), readFile(path).then(bytes => PDFDocument.load(bytes))]);
     expect(after.getPageCount()).toBe(before.getPageCount());
     expect(after.getPage(1).getCropBox()).toEqual(before.getPage(1).getCropBox());
     expect(after.getPage(1).getRotation()).toEqual(before.getPage(1).getRotation());
@@ -5063,7 +5064,8 @@ for (const locale of webLocales) {
     });
     const work = dialog(page, title);
     await expect(work).toBeVisible({ timeout: 15_000 });
-    await expect(work).toHaveAttribute('dir', locale.dir);
+    // A cold load downloads the PDF engine before opening the editor.
+    await expect(work).toHaveAttribute('dir', locale.dir, { timeout: 25_000 });
     await work.getByRole('textbox', { name: tr('Find original text', '查找原有文字'), exact: true }).fill(pdfCode);
     const replacement = work.getByRole('textbox', { name: tr('Replace with', '替换为'), exact: true });
     await replacement.fill(revisedCode);
@@ -5120,7 +5122,7 @@ for (const locale of webLocales) {
     ]);
     const path = testInfo.outputPath('localized-batch.pdf');
     await download.saveAs(path);
-    const [before, after] = await Promise.all([PDFDocument.load(source), PDFDocument.load(await readFile(path))]);
+    const [before, after] = await Promise.all([PDFDocument.load(source), readFile(path).then(bytes => PDFDocument.load(bytes))]);
     expect(after.getPageCount()).toBe(before.getPageCount());
     expect(after.getPage(1).getCropBox()).toEqual(before.getPage(1).getCropBox());
     expect(after.getPage(1).getRotation()).toEqual(before.getPage(1).getRotation());
@@ -5916,8 +5918,9 @@ test('downloads selectable text from every page on the localized PDF to TXT entr
   await page.goto(route);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(copies.get(locale).tools['pdf-to-text'][0]);
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button(page, tr('Export PDF text', '导出全文')).press('Enter')]);
+  const buffer = Buffer.from(await pdf.save());
   const [download] = await Promise.all([page.waitForEvent('download'), chooser.setFiles({
-    name: 'source-text.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()),
+    name: 'source-text.pdf', mimeType: 'application/pdf', buffer,
   })]);
   expect(download.suggestedFilename()).toBe('source-text.txt');
   const bytes = await readFile(await download.path());

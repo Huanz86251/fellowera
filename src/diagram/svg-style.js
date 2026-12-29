@@ -187,6 +187,15 @@ export const svgPaintReference = (value) => /^url\(\s*['"]?#([^\s'"#)]+)['"]?\s*
 const hex = (numbers) => '#' + numbers.map((n) => Math.round(clamp(n, 0, 255)).toString(16).padStart(2, '0')).join('');
 const namedColors = { black: '#000000', white: '#ffffff', red: '#ff0000', green: '#008000', blue: '#0000ff', gray: '#808080',
   yellow: '#ffff00', orange: '#ffa500', purple: '#800080', navy: '#000080', teal: '#008080', cyan: '#00ffff' };
+function colorChannel(value, scale) {
+  const parts = lengthPart.exec(value);
+  if (!parts || (parts[2] && parts[2] !== '%')) return undefined;
+  // Multiplying first keeps exact half-channel values such as 50% at 127.5.
+  const number = Number(parts[1]);
+  const result = parts[2] === '%' ? number * scale / 100 : number;
+  return bounded(result) ? result : undefined;
+}
+
 let colorCanvas;
 export function svgColor(value, current) {
   const raw = value.trim().toLowerCase();
@@ -201,16 +210,21 @@ export function svgColor(value, current) {
   }
   const rgb = /^rgba?\(([^)]+)\)$/.exec(raw)?.[1]?.split(/[\s,/]+/).filter(Boolean);
   if (rgb && (rgb.length === 3 || rgb.length === 4)) {
-    const channels = rgb.slice(0, 3).map((amount) => svgLength(amount, 255));
-    const alpha = rgb[3] === undefined ? 1 : svgFraction(rgb[3]);
+    const channels = rgb.slice(0, 3).map((amount) => colorChannel(amount, 255));
+    const alpha = rgb[3] === undefined ? 1 : colorChannel(rgb[3], 1);
     return alpha === 0 ? 'none' : alpha === 1 && channels.every(Number.isFinite) ? hex(channels) : undefined;
   }
   if (Object.hasOwn(namedColors, raw)) return namedColors[raw];
-  if (typeof document !== 'undefined' && (/^[a-z]+$/.test(raw) || /^hsla?\([\d.%, /+-]+\)$/.test(raw))) {
+  if (typeof document !== 'undefined' && (/^[a-z]+$/.test(raw) || /^hsla?\((?:[\d.%, /+-]|deg|grad|rad|turn)+\)$/.test(raw))) {
     colorCanvas ??= document.createElement('canvas').getContext('2d');
-    colorCanvas.fillStyle = '#010201';
-    colorCanvas.fillStyle = raw;
-    if (colorCanvas.fillStyle !== '#010201' && colorCanvas.fillStyle !== raw) return svgColor(colorCanvas.fillStyle, current);
+    if (!colorCanvas) return undefined;
+    // Invalid CSS leaves fillStyle unchanged. A valid colour can match one marker.
+    for (const marker of ['#010201', '#fefdfc']) {
+      colorCanvas.fillStyle = marker;
+      colorCanvas.fillStyle = raw;
+      const parsed = colorCanvas.fillStyle;
+      if (parsed !== marker) return parsed === raw ? undefined : svgColor(parsed, current);
+    }
   }
   return undefined;
 }

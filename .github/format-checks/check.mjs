@@ -5,13 +5,17 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { PDFDocument, degrees, rgb } from 'pdf-lib';
+import { buildBookletPdf } from '../../src/pdf/booklet.js';
 import { Workbook } from '../../src/spreadsheet/book.js';
 import { workbookPdf } from '../../src/pdf/edit/workbook-pdf.js';
 import { createPdfWordDocument } from '../../src/pdf/pdf-word-docx.js';
 
 const local = resolve('.local');
 await mkdir(local, { recursive: true });
-const folder = await mkdtemp(join(local, 'format-'));
+const workspace = await mkdtemp(join(local, 'format-'));
+// Some portable Poppler builds use ../../var/cache for font discovery.
+const folder = join(workspace, 'readers', 'files');
 
 function run(program, ...args) {
   return execFileSync(program, args, {
@@ -40,6 +44,7 @@ async function checkPdf() {
   const context = await book.convert({ format: 'pdf', scope: 'sheet', header: true });
   const { blob } = await workbookPdf(context, new AbortController().signal);
   await writeFile(join(folder, 'sample.pdf'), new Uint8Array(await blob.arrayBuffer()));
+  run('qpdf', '--check', 'sample.pdf');
   const pages = run('pdftotext', '-layout', 'sample.pdf', '-').toString().trim().split('\f');
   assert.equal(pages.length, 3);
   const actual = pages.flatMap((page, index) => {
@@ -57,6 +62,36 @@ async function checkPdf() {
   });
   assert.deepEqual(actual, rows.slice(1));
   console.log('PDF passed (Poppler) — 3 rendered pages, repeated headers, all 60 rows in order.');
+}
+
+async function checkBooklet() {
+  // A Letter sheet has two 378 × 576 pt slots. Use integer coordinates so
+  // each source can be compared pixel for pixel, with no resampling.
+  const source = await PDFDocument.create();
+  for (const [index, angle] of [0, 90, 180, 270, 0, 90].entries()) {
+    const [width, height] = angle % 180 ? [576, 378] : [378, 576];
+    const page = source.addPage([width + 40, height + 30]);
+    page.setCropBox(17, 9, width, height);
+    page.setRotation(degrees(angle));
+    // A distinct background and off-centre mark reveal swaps and rotations.
+    page.drawRectangle({ x: 0, y: 0, width: width + 40, height: height + 30, color: rgb(0, 0, 0) });
+    page.drawRectangle({ x: 17, y: 9, width, height, color: rgb(0.1 * (index + 1), 0.4, 0.8) });
+    page.drawRectangle({ x: 23, y: 24, width: 70, height: 14, color: rgb(1, 1, 1) });
+  }
+  const input = await source.save();
+  await writeFile(join(folder, 'original.pdf'), input);
+  const render = label => run('mutool', 'draw', '-N', '-q', '-r', '72', '-o', label + '-%d.png', label + '.pdf');
+  render('original');
+  for (const binding of ['left', 'right']) {
+    const result = await buildBookletPdf(input, { indices: [1, 2, 3, 4, 5, 6], paper: 'letter', binding });
+    assert.equal(result.status, 'ready');
+    await writeFile(join(folder, binding + '.pdf'), result.bytes);
+    run('qpdf', '--check', binding + '.pdf');
+    assert.equal(run('qpdf', '--show-npages', binding + '.pdf').toString().trim(), '4');
+    render(binding);
+  }
+  run(process.env.PYTHON || 'python3', '-I', fileURLToPath(new URL('./check-booklet.py', import.meta.url)));
+  console.log('Booklet passed (qpdf, MuPDF, Pillow) — 8 sheet sides, both bindings, rotations, crop boxes and blank slots.');
 }
 
 async function checkWord() {
@@ -85,9 +120,11 @@ async function checkWord() {
 }
 
 try {
+  await mkdir(folder, { recursive: true });
   await checkWorkbook();
   await checkPdf();
+  await checkBooklet();
   await checkWord();
 } finally {
-  await rm(folder, { recursive: true, force: true });
+  await rm(workspace, { recursive: true, force: true });
 }
