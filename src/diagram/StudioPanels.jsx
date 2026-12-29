@@ -225,10 +225,11 @@ export function StrokePicker({ value, select, selection }) {
     event.stopPropagation();
     close();
   }}>
-    <summary className="button" ref={summary} aria-label={name} title={name + ' · ' + t(zh, en)}>
+    <summary className="button" ref={summary} aria-label={name} aria-description={t(zh, en)} title={name + ' · ' + t(zh, en)}>
       <svg viewBox="0 0 30 14" width="26" height="14" aria-hidden="true">{(value === 'double' ? [4, 10] : [7]).map((y) =>
         <path key={y} d={`M 2 ${y} H 28`} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeDasharray={dashPattern(value, 1.6)?.join(' ')} />)}</svg>
-      <span>{selection ? t('描边', 'Stroke') : t('线型', 'Pattern')} <span className="diagram-stroke-value">· {t(zh, en)}</span></span><ChevronDown size={12} />
+      <span>{name}<span className="diagram-stroke-value" aria-hidden="true"> · {t(zh, en)}</span></span>
+      <ChevronDown size={12} />
     </summary>
     <div className="diagram-stroke-menu"><LinePatterns labeled value={value} advance={(_, next) => { select(next); close(); }} /></div>
   </details>;

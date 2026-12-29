@@ -790,9 +790,9 @@ export function ToolLanding({ id, locale, copy, actions, controls, latexWorkbenc
             : copy.tools[related][0];
           const summaryId = id === 'excel-viewer' || id === 'json-viewer' ? 'related-' + related : undefined;
           return <li key={related}><a href={toolHref(related, locale.id) + (fragment ? '#' + fragment : '')}
-            aria-label={summaryId && copy.tools[related][0]} aria-describedby={summaryId}>
+            aria-describedby={summaryId}>
             <span>{label}{summaryId &&
-              <small id={summaryId} className="tool-related-summary">{copy.tools[related][1]}</small>}</span>
+              <small id={summaryId} aria-hidden="true" className="tool-related-summary">{copy.tools[related][1]}</small>}</span>
             <ArrowRight size={14} aria-hidden="true" />
           </a></li>;
         })}</ul>

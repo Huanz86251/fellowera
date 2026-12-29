@@ -16,7 +16,8 @@
     "test:server": "node --test --test-concurrency=2 \"tests/latex/*.node.mjs\"",
     "test:unit": "node --test --test-concurrency=2 \"tests/*.test.mjs\"",
     "check:logic": "oxlint --deny-warnings src scripts tools tests vite.config.js playwright.config.js playwright.webkit.config.js",
-    "test:generated": "node --import ./tests/discovery/setup.mjs --test tests/discovery/conversions.mjs tests/discovery/latex.mjs",
+    "test:generated": "node --import ./tests/discovery/setup.mjs --test tests/discovery/conversions.mjs tests/discovery/data.mjs tests/discovery/diagram.mjs tests/discovery/latex.mjs",
+    "test:accessibility": "playwright test --config tests/discovery/playwright.config.mjs",
     "test:browser": "playwright test",
     "locale:coverage": "node tools/localization-report.mjs",
     "latex:assets": "node tools/latex-runtime.mjs",
@@ -143,6 +144,7 @@
     "utif2": "4.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@babel/parser": "7.29.14",
     "@playwright/test": "^1",
     "@vitejs/plugin-react": "^5",

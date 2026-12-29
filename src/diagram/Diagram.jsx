@@ -76,7 +76,7 @@ const brushes = [
   ['select', MousePointer2, '选择与移动', 'Select and move', 'V', '选择', 'Select'],
   ['smart', Sparkles, '智能画', 'Smart draw', 'A', '智能画', 'Smart'],
   ['pen', Pencil, '普通笔', 'Plain pen', 'B', '普通笔', 'Pen'],
-  ['polish', Paintbrush, '润色笔', 'Polished pen', 'P', '润色笔', 'Smooth'],
+  ['polish', Paintbrush, '润色笔', 'Polished pen', 'P'],
   [pathPenTool, PenTool, '钢笔', 'Pen path', 'N', '钢笔', 'Path'],
 ];
 const lineTools = [
@@ -89,6 +89,12 @@ const emptySelection = new Set();
 const drawingClipboardType = 'application/x-strata-drawing-block';
 const emptyPenDraft = { anchors: [], redo: [] };
 let gestureHintDismissed = false;
+
+// Voice control needs the visible words in the accessible name. A translated
+// abbreviation can use a different word or inflection from the full command.
+function compactCaption(name, short) {
+  return (' ' + name.toLowerCase() + ' ').includes(' ' + short.toLowerCase() + ' ') ? short : name;
+}
 
 function writableLayer(layers, requested) {
   const current = layers.find(({ id }) => id === requested);
@@ -2100,13 +2106,17 @@ export default function Diagram({ session, onSnapshot, onClose, report, storageS
     libraryTrigger.current?.focus({ preventScroll: true });
   }
 
+  const closeLabel = t('关闭绘图', 'Close diagram');
+  const saveLabel = t('保存可编辑文件', 'Save editable file');
+
   function drawingTool([mode, icon, zh, en, key, shortZh = zh, shortEn = en]) {
+    const name = t(zh, en);
     return <Button key={mode} icon={icon} className={tool === mode ? 'active-tool' : ''}
-      title={descriptions[mode] + ' (' + key + ')'} aria-label={t(zh, en)} aria-keyshortcuts={key}
+      title={descriptions[mode] + ' (' + key + ')'} aria-label={name} aria-keyshortcuts={key}
       aria-pressed={tool === mode} onClick={() => {
         selectTool(mode);
         if (mode === pathPenTool) requestCanvasFocus();
-      }}>{t(shortZh, shortEn)}</Button>;
+      }}>{compactCaption(name, t(shortZh, shortEn))}</Button>;
   }
 
   function openPictures(event) {
@@ -2128,14 +2138,14 @@ export default function Diagram({ session, onSnapshot, onClose, report, storageS
           {savedText && <span className={'diagram-save-status ' + (storageState === 'saved' ? 'saved' : '')} role="status">{savedText}</span>}</div>
       </div>
       <div className="diagram-main-actions">
-        <Button icon={FolderOpen} aria-label={t('关闭绘图', 'Close diagram')} title={t('返回本地项目', 'Back to local projects')}
-          onClick={onClose}>{t('项目', 'Projects')}</Button>
+        <Button icon={FolderOpen} aria-label={closeLabel} title={t('返回本地项目', 'Back to local projects')}
+          onClick={onClose}>{compactCaption(closeLabel, t('关闭', 'Close'))}</Button>
         <Button icon={Import} onClick={() => fileInput.current?.click()} disabled={importing || intakeBusy}>{importing || intakeBusy ? t('正在导入…', 'Importing…') : t('导入', 'Import')}</Button>
         <Button icon={LayoutTemplate} className="diagram-template-button" onClick={() => setDialog({ type: 'templates' })}>{t('模板', 'Templates')}</Button>
-        <Button icon={Save} className="diagram-save-button" onClick={saveProject} aria-label={t('保存可编辑文件', 'Save editable file')}
-          title={t('保存可编辑文件', 'Save editable file') + ' · ' + modifier + '+S'}>
-          <span className="diagram-save-label">{t('保存可编辑文件', 'Save editable file')}</span>
-          <span className="diagram-save-compact" aria-hidden="true">{t('保存', 'Save')}</span></Button>
+        <Button icon={Save} className="diagram-save-button" onClick={saveProject} aria-label={saveLabel}
+          title={saveLabel + ' · ' + modifier + '+S'}>
+          <span className="diagram-save-label">{saveLabel}</span>
+          <span className="diagram-save-compact">{compactCaption(saveLabel, t('保存', 'Save'))}</span></Button>
         <Button icon={ArrowDownToLine} variant="primary" onClick={() => openExport()}
           disabled={!hasArtwork && pages.length < 2 && !inlineText?.creating}>
           {t('导出', 'Export')}</Button>
@@ -2152,7 +2162,7 @@ export default function Diagram({ session, onSnapshot, onClose, report, storageS
           <Button icon={Shapes} aria-label={t('图形库', 'Shapes')} aria-controls={libraryId}
             onClick={(event) => showShapeGroup('common', event.currentTarget)}>{t('图形', 'Shapes')}</Button>
           <Button icon={Frame} aria-label={t('边框图形', 'Frame shapes')} aria-controls={libraryId}
-            onClick={(event) => showShapeGroup('frames', event.currentTarget)}>{t('边框', 'Frames')}</Button>
+            onClick={(event) => showShapeGroup('frames', event.currentTarget)}>{t('边框图形', 'Frame shapes')}</Button>
           <Button icon={ImagePlus} aria-label={t('插入图片', 'Insert image')} disabled={importing || intakeBusy}
             onClick={() => pictureInput.current?.click()}>{t('图片', 'Image')}</Button>
           {drawingTool(textTool)}

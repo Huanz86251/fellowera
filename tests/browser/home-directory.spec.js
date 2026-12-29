@@ -64,12 +64,14 @@ for (const javaScriptEnabled of [false, true]) {
       for (const id of Object.keys(officePages)) {
         const shortcut = hero.locator('a[href="' + officeHref(id, 'en') + '"]');
         await expect(shortcut).toBeVisible();
-        await expect(shortcut).toHaveAccessibleName(officePages[id][0]);
+        await expect(shortcut).toHaveAccessibleName(await shortcut.innerText());
+        await expect(shortcut).toHaveAccessibleDescription(officePages[id][0]);
       }
       for (const id of ['pdf-to-word', 'csv-to-excel', 'pdf-to-pdfa', 'yaml-json']) {
         const shortcut = hero.locator('a[href="' + toolHref(id, 'en') + '"]');
         await expect(shortcut).toBeVisible();
-        await expect(shortcut).toHaveAccessibleName(toolPages[id].title[1]);
+        await expect(shortcut).toHaveAccessibleName(await shortcut.innerText());
+        await expect(shortcut).toHaveAccessibleDescription(toolPages[id].title[1]);
       }
       const directory = page.locator('.tool-directory');
       await expect(directory.locator('.home-featured-tools a')).toHaveCount(featured.length);
@@ -137,7 +139,8 @@ test('keeps the conversion shortcuts readable and in the selected language on sm
     }
     const labels = shortcuts.locator('bdi[dir="ltr"]');
     await expect(labels).toHaveText(['Word → PDF', 'Excel → PDF', 'PowerPoint → PDF', 'PDF → PDF/A', 'PDF → Word', 'CSV → Excel', 'YAML ↔ JSON']);
-    await expect(shortcuts.locator('a').first()).toHaveAccessibleName(id === 'ar' ? /Word إلى PDF/u : /Word ファイルを PDF に変換/u);
+    await expect(shortcuts.locator('a').first()).toHaveAccessibleName('Word → PDF');
+    await expect(shortcuts.locator('a').first()).toHaveAccessibleDescription(id === 'ar' ? /Word إلى PDF/u : /Word ファイルを PDF に変換/u);
     expect(await shortcuts.evaluate(root => [root, ...root.children].every(el => el.scrollWidth <= el.clientWidth + 1))).toBe(true);
     await shortcuts.locator('a').first().click();
     await expect(page.locator('.office-converter')).toBeVisible();

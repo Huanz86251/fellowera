@@ -36,7 +36,9 @@
         "spreadsheet.engine",
         "pdf.engine",
         "latex.project",
-        "latex.workspace"
+        "latex.workspace",
+        "data.json",
+        "diagram.geometry"
       ],
       "command": [
         "node",
@@ -46,14 +48,18 @@
         "--test-reporter=junit",
         "--test-reporter-destination=.local/generated-cases.xml",
         "tests/discovery/conversions.mjs",
+        "tests/discovery/data.mjs",
+        "tests/discovery/diagram.mjs",
         "tests/discovery/latex.mjs"
       ],
-      "scope": "Generate delimited text, spreadsheet dates, PDF page ranges and multilingual LaTeX drafts. Check round trips, boundary conditions, undo and anchored navigation with reproducible seeds.",
+      "scope": "Check generated CSV, Excel dates, PDF ranges, LaTeX history and navigation, JSON paths, YAML round trips, SVG curve bounds and copied connectors with reproducible seeds.",
       "environment": "Node.js 24 and npm ci with the SSF calendar patch. Generated data only.",
       "kind": "runtime",
       "inputs": [
         "tests/discovery/setup.mjs",
         "tests/discovery/conversions.mjs",
+        "tests/discovery/data.mjs",
+        "tests/discovery/diagram.mjs",
         "tests/discovery/latex.mjs",
         "package.json",
         "package-lock.json",
@@ -64,7 +70,13 @@
         "src/latex/authoring.js",
         "src/latex/project.js",
         "src/latex/sectionNavigation.js",
-        "src/latex/versionRecovery.js"
+        "src/latex/versionRecovery.js",
+        "src/data/yaml-conversion.js",
+        "src/data/json.js",
+        "src/diagram/model.js",
+        "src/diagram/paths.js",
+        "src/diagram/svg-path.js",
+        "src/diagram/svg-style.js"
       ],
       "environment_inputs": [
         "FC_SEED",
@@ -72,8 +84,51 @@
       ],
       "result_parser": "junit",
       "result_path": ".local/generated-cases.xml",
-      "minimum_tests": 5,
+      "minimum_tests": 9,
       "timeout_seconds": 120
+    },
+    {
+      "id": "discovery.accessibility",
+      "capabilities": [
+        "workspace.discovery",
+        "latex.workspace",
+        "diagram.workspace"
+      ],
+      "command": [
+        "node",
+        "node_modules/@playwright/test/cli.js",
+        "test",
+        "--config",
+        "tests/discovery/playwright.config.mjs",
+        "tests/discovery/accessibility.spec.js"
+      ],
+      "scope": "Check rendered directory, search, tools, LaTeX chooser and new drawing controls with axe-core and keyboard assertions across five languages. Optional compact drawing checks cover all locales.",
+      "environment": "Node.js 24, npm ci and Chromium. Starts a local Vite server on port 4264.",
+      "kind": "runtime",
+      "inputs": [
+        "tests/discovery/playwright.config.mjs",
+        "tests/discovery/accessibility.spec.js",
+        "package.json",
+        "package-lock.json",
+        "vite.config.js",
+        "src/app/web-locales.js",
+        "src/app/ToolDiscovery.jsx",
+        "src/app/HomeDiscovery.jsx",
+        "src/app/App.jsx",
+        "src/diagram/*.jsx",
+        "src/diagram/*.css",
+        "src/latex/LatexApp.jsx",
+        "src/app/*.css"
+      ],
+      "environment_inputs": [
+        "DISCOVERY_ALL_LOCALES",
+        "STRATA_BROWSER",
+        "PLAYWRIGHT_BROWSERS_PATH"
+      ],
+      "result_parser": "junit",
+      "result_path": ".local/discovery-browser.xml",
+      "minimum_tests": 16,
+      "timeout_seconds": 600
     },
     {
       "id": "workspace.assistant-relay",

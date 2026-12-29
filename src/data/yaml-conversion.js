@@ -190,10 +190,20 @@ const exactNumber = {
   stringify: (node) => node.value.toString(),
 };
 
+function exportTags(tags) {
+  // Escape controls before the YAML writer measures each key. Expanding a
+  // character afterwards can invalidate a key at the 1024-character boundary.
+  return tags.map(tag => tag.tag !== yamlNamespace + 'str' ? tag : {
+    ...tag,
+    stringify: (...args) => tag.stringify(...args).replace(/[\u007F-\u009F\u2028\u2029\uFFFE\uFFFF]/gu, char =>
+      '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0')),
+  }).concat(exactNumber);
+}
+
 export function yamlFromValue(value) {
   checkExpansion(value);
   if (boundedText(value, outputBytes, 2) === null) tooLarge();
-  const document = new Document(value, { customTags: [exactNumber], aliasDuplicateObjects: false });
+  const document = new Document(value, { customTags: exportTags, aliasDuplicateObjects: false });
   // Keep common field names readable. Quote ambiguous keys and string
   // values, including identifiers like "0001", dates, "yes" and "null".
   visit(document, { Pair(_, pair) {
@@ -202,10 +212,7 @@ export function yamlFromValue(value) {
       pair.key.type = Scalar.PLAIN;
     }
   } });
-  const output = document.toString({ lineWidth: 0, defaultStringType: Scalar.QUOTE_DOUBLE, doubleQuotedAsJSON: true })
-    // JSON allows raw C1 controls. Escape them inside our quoted YAML strings.
-    .replace(/[\u007F-\u009F\u2028\u2029\uFFFE\uFFFF]/gu, (char) =>
-      '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'));
+  const output = document.toString({ lineWidth: 0, defaultStringType: Scalar.QUOTE_DOUBLE, doubleQuotedAsJSON: true });
   if (byteLength(output) > outputBytes) tooLarge();
   return output;
 }

@@ -42,10 +42,10 @@ function HomeWorkbenches({ language, latexWorkbench }) {
   ];
   return <ul className="home-task-actions">
     {entries.map(([id, href, label, Icon]) => <li key={id}>
-      <a href={href} data-workbench={id} aria-label={id === 'diagram' ? label : undefined}
+      <a href={href} data-workbench={id}
         aria-describedby={id === 'diagram' ? 'home-diagram-formats' : undefined} rel={id === 'diagram' ? 'nofollow' : undefined}>
         <Icon size={22} aria-hidden="true" /><span>{label}
-          {id === 'diagram' && <small id="home-diagram-formats"><bdi dir="ltr">Visio · draw.io · XMind</bdi></small>}
+          {id === 'diagram' && <small id="home-diagram-formats" aria-hidden="true"><bdi dir="ltr">Visio · draw.io · XMind</bdi></small>}
         </span>
       </a>
     </li>)}
@@ -85,7 +85,7 @@ function ConversionShortcuts({ copy }) {
       const edition = Object.hasOwn(officePages, id);
       const title = edition ? copy.tools['office-to-pdf'][0].replace('Office', from) : copy.tools[id][0];
       const href = edition ? officeHref(id, language) : toolHref(id, language);
-      return <a key={id} href={href} aria-label={title} title={title}>
+      return <a key={id} href={href} title={title}>
         <Icon aria-hidden="true" size={18} data-format={from} />
         <bdi dir="ltr">{from} <span>{id === 'yaml-json' ? '↔' : '→'}</span> {to}</bdi>
       </a>;

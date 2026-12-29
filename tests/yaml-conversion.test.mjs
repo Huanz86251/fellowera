@@ -27,7 +27,8 @@ test('numbers never pass through a rounded JS value, even in scientific notation
 test('YAML output keeps tricky keys and values as text without invoking special JS properties', () => {
   const obj = { ['__proto__']: { id: 1 }, isLosslessNumber: true, value: '2', constructor: 'test',
     yes: 'off', '12': '000', false: 'true', '<<': 'merge', null: 'null', '\n': 'empty', '': '', nested: [{}],
-    'odd:#': '\u0000\t\r\n\u007f\u0085\u009f\u2028\u2029\ufffe\uffff', ['x'.repeat(1040)]: '🦉' };
+    'odd:#': '\u0000\t\r\n\u007f\u0085\u009f\u2028\u2029\ufffe\uffff', ['x'.repeat(1040)]: '🦉',
+    ['a'.repeat(1017) + '\u2028']: 'escaped key longer than 1024' };
   const generated = yaml(JSON.stringify(obj));
   assert.doesNotMatch(generated, /[\u007f-\u009f\ufffe\uffff]/u);
   assert.deepEqual(readYaml(generated), obj);

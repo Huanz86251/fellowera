@@ -1,0 +1,35 @@
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from '@playwright/test';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const baseURL = 'http://127.0.0.1:4264';
+
+export default defineConfig({
+  testDir: '.',
+  testMatch: 'accessibility.spec.js',
+  outputDir: '../../.local/discovery-browser',
+  workers: 1,
+  timeout: 90_000,
+  expect: { timeout: 25_000 },
+  reporter: [['line'], ['junit', { outputFile: '../../.local/discovery-browser.xml' }]],
+  use: {
+    baseURL,
+    browserName: 'chromium',
+    launchOptions: { executablePath: process.env.STRATA_BROWSER || undefined },
+    serviceWorkers: 'block',
+    viewport: { width: 1280, height: 860 },
+  },
+  webServer: {
+    cwd: root,
+    command: 'node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 4264 --strictPort',
+    url: baseURL,
+    timeout: 60_000,
+    reuseExistingServer: false,
+    env: {
+      STRATA_SITE_URL: 'https://fellowera.com/',
+      STRATA_PUBLIC_RELEASE: '0',
+      FELLOWERA_PUBLIC_ACCOUNT: '0',
+      STRATA_LATEX_ACCOUNT_PREVIEW: '0',
+    },
+  },
+});

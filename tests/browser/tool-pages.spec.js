@@ -1113,8 +1113,9 @@ test.describe('public tool discovery without JavaScript', () => {
       const directory = page.locator('.tool-directory');
       const shortcuts = page.locator('.home-conversion-shortcuts');
       for (const id of ['pdf-to-word', 'csv-to-excel']) {
-        await expect(shortcuts.getByRole('link', { name: copy.tools[id][0], exact: true }))
-          .toHaveAttribute('href', toolUrl(id, locale.id));
+        const shortcut = shortcuts.getByRole('link', { name: id === 'pdf-to-word' ? 'PDF → Word' : 'CSV → Excel', exact: true });
+        await expect(shortcut).toHaveAttribute('href', toolUrl(id, locale.id));
+        await expect(shortcut).toHaveAccessibleDescription(copy.tools[id][0]);
       }
       await expect(page.locator('.home-task-actions a[href="' + toolUrl('diagram-editor', locale.id) + '?tool=diagram&view=projects"]'))
         .toHaveAccessibleName(textFor(locale.id)('Draw a diagram', '绘制示意图'));

@@ -376,7 +376,7 @@
 .diagram-canvas text, .diagram-label-input { font-synthesis: weight style; }
 .diagram-shape-shelf { position: relative; min-width: 0; }
 .diagram-shape-shelf .diagram-shape-tile { width: 100%; height: 100%; }
-.diagram-tile-star { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; min-width: 21px; min-height: 21px; padding: 2px;
+.diagram-tile-star { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; min-width: 24px; min-height: 24px; padding: 2px;
   color: #566e62; border: 1px solid transparent; border-radius: 5px; background: transparent; }
 .diagram-tile-star:hover { border-color: #c7d9ce; background: #f0f6f2; }
 .diagram-tile-star[aria-pressed=true] { color: #845825; }
@@ -552,7 +552,7 @@
   .diagram-main-actions .button { font-size: 12px; padding-inline: 5px; gap: 4px; }
   .diagram-toolbars { grid-row: 3; position: sticky; z-index: 4; bottom: 0; align-items: center; flex-wrap: nowrap;
     gap: 4px; max-width: 100%; overflow-x: auto; scrollbar-width: thin; padding: 4px 6px; box-shadow: 0 -3px 10px #264f3a13; }
-  .diagram-tool-group { flex: none; }
+  .diagram-tool-group { flex: none; max-width: none; }
   .diagram-tool-group + .diagram-tool-group { padding-inline-start: 4px; }
   .diagram-tool-heading { display: none; }
   .diagram-tool-items { flex-wrap: nowrap; }

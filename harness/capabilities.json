@@ -473,6 +473,7 @@
         "src/data/json.js::jsonSyntaxLocation"
       ],
       "tests": [
+        "tests/discovery/data.mjs",
         "tests/structured.test.mjs",
         "tests/browser/document.spec.js",
         "tests/json-intake.test.mjs",
@@ -480,6 +481,7 @@
       ],
       "depends_on": [],
       "checks": [
+        "discovery.generated",
         "browser.structured-languages",
         "core.data",
         "browser.workbench",
@@ -6728,6 +6730,7 @@
         "src/diagram/dxf-export.js::exportDxf"
       ],
       "tests": [
+        "tests/discovery/diagram.mjs",
         "tests/diagram.test.mjs",
         "tests/diagram-plot-fixture.mjs",
         "tests/diagram-graphviz-fixture.mjs",
@@ -6754,6 +6757,7 @@
         "pdf.geometry"
       ],
       "checks": [
+        "discovery.generated",
         "diagram.core",
         "browser.diagram-smart-arcs"
       ],
@@ -7359,6 +7363,7 @@
         "src/diagram/drawio-worksheet.js::drawioWorksheetWorkbook"
       ],
       "tests": [
+        "tests/discovery/accessibility.spec.js",
         "tests/diagram-capacity.test.mjs",
         "tests/diagram-mermaid-uml.test.mjs",
         "tests/browser/diagram-gestures.spec.js",
@@ -7400,6 +7405,7 @@
         "data.worker"
       ],
       "checks": [
+        "discovery.accessibility",
         "browser.diagram-audit",
         "browser.latex-only-assistant",
         "diagram.core",
@@ -7889,6 +7895,7 @@
         "src/app/workspaceAccount.js::workspaceSignInOptions"
       ],
       "tests": [
+        "tests/discovery/accessibility.spec.js",
         "tests/image-guide-links.test.mjs",
         "tests/browser/pdf-original-text-discovery.spec.js",
         "tests/browser/pdf-page-tool-reopening.spec.js",
@@ -7923,6 +7930,7 @@
         "engineering.ratings"
       ],
       "checks": [
+        "discovery.accessibility",
         "browser.localized-public-entry",
         "browser.pdf-original-text",
         "browser.pdf-ocr-discovery",
@@ -10951,6 +10959,7 @@
         "src/latex/WorksheetColumnMapping.jsx::WorksheetColumnMapping"
       ],
       "tests": [
+        "tests/discovery/accessibility.spec.js",
         "tests/discovery/latex.mjs",
         "tests/latex/problem-report.spec.js",
         "tests/latex/help-menu.spec.js",
@@ -11034,6 +11043,7 @@
         "latex.account-preview"
       ],
       "checks": [
+        "discovery.accessibility",
         "discovery.generated",
         "browser.latex-problem-report",
         "browser.latex-template-gallery",
