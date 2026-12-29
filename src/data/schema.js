@@ -55,17 +55,26 @@ function indexLocalAnchors(validator, draft) {
   return dialects;
 }
 
-function usesDynamicReference({ schema, lookup }, dialects) {
+function checkSchemaReferences({ schema, lookup }, dialects) {
+  let dynamic = false;
   const pending = [schema];
   const visited = new WeakSet();
   while (pending.length) {
     const node = pending.pop();
     if (!node || typeof node !== 'object' || Array.isArray(node) || visited.has(node)) continue;
     visited.add(node);
-    if (dialects.get(node) === '2020-12' && Object.hasOwn(node, '$dynamicRef')) return true;
-    // Reuse the compiler's local reference resolution, including names and encoded pointers.
-    const target = typeof node.$ref === 'string' && node.$ref.startsWith('#') ? compiledUri(node, '__absolute_ref__') : undefined;
-    if (target && Object.hasOwn(lookup, target)) pending.push(lookup[target]);
+    if (dialects?.get(node) === '2020-12' && Object.hasOwn(node, '$dynamicRef')) dynamic = true;
+    // Only a schema can introduce a reference. A const, enum or example
+    // may contain the same keys as ordinary data.
+    for (const key of ['$ref', '$recursiveRef']) {
+      if (typeof node[key] !== 'string') continue;
+      if (!node[key].startsWith('#')) {
+        throw new StructuredIssue('schema-reference', 'This reader uses schemas in the current file. Include referenced definitions under $defs.');
+      }
+      // Follow local pointers and anchors even when they target extension keywords.
+      const target = compiledUri(node, key === '$ref' ? '__absolute_ref__' : '__absolute_recursive_ref__');
+      if (target && Object.hasOwn(lookup, target)) pending.push(lookup[target]);
+    }
     for (const [keyword, value] of Object.entries(node)) {
       if (!value || typeof value !== 'object') continue;
       if (Array.isArray(value)) {
@@ -75,7 +84,9 @@ function usesDynamicReference({ schema, lookup }, dialects) {
       } else if (Object.hasOwn(schemaKeyword, keyword)) pending.push(value);
     }
   }
-  return false;
+  if (dynamic) {
+    throw new StructuredIssue('schema-dynamic-ref', 'Draft 2020-12 $dynamicRef requires a validator with dynamic reference support.');
+  }
 }
 
 function parseForSchema(text, syntaxIssue) {
@@ -95,22 +106,17 @@ export function compileSchema(schemaText) {
   if (typeof schema !== 'boolean' && (schema === null || typeof schema !== 'object' || Array.isArray(schema))) {
     throw new StructuredIssue('schema-type', 'A JSON Schema must be an object or a boolean.');
   }
-  let hasDynamicKey = false;
+  let hasReference = false;
   let hasAnchor = false;
-  for (const { key, value } of walk(schema, false)) {
-    if (key === '$anchor' || key === '$dynamicAnchor') hasAnchor = true;
-    if (key === '$dynamicRef') hasDynamicKey = true;
-    if ((key === '$ref' || key === '$recursiveRef') && typeof value === 'string' && !value.startsWith('#')) {
-      throw new StructuredIssue('schema-reference', 'This reader uses schemas in the current file. Include referenced definitions under $defs.');
-    }
+  for (const { key } of walk(schema, false)) {
+    if (key === '$anchor' || key === '$dynamicAnchor' || key === '$dynamicRef') hasAnchor = true;
+    if (key === '$ref' || key === '$recursiveRef' || key === '$dynamicRef') hasReference = true;
   }
   try {
     const draft = schemaDraft(schema);
     const validator = new Validator(schema, draft, false);
-    const dialects = hasAnchor || hasDynamicKey ? indexLocalAnchors(validator, draft) : undefined;
-    if (hasDynamicKey && usesDynamicReference(validator, dialects)) {
-      throw new StructuredIssue('schema-dynamic-ref', 'Draft 2020-12 $dynamicRef requires a validator with dynamic reference support.');
-    }
+    const dialects = hasAnchor ? indexLocalAnchors(validator, draft) : undefined;
+    if (hasReference) checkSchemaReferences(validator, dialects);
     return { draft, validator, schema, lookup: validator.lookup, origins, schemaApproximate: projected.approximate, approximateRules: projected.changed };
   } catch (error) {
     if (error instanceof StructuredIssue) throw error;

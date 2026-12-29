@@ -1337,6 +1337,25 @@ test('generates and checks JSON Schema in the local worker', async ({ page }) =>
   if (await page.locator('script[type=module][src*="/assets/"]').count()) expect(bundledWorker).toBe(true);
 });
 
+test('matches a literal reference field in JSON data using the local schema worker', async ({ page }) => {
+  await open(page);
+  await file(page, 'invoice.json', '{"$ref":"invoice/127"}');
+  await mode(page, 'Check against a schema');
+  const schema = page.getByRole('textbox', { name: 'JSON Schema' });
+  const validate = page.getByRole('button', { name: 'Validate selection' });
+  const results = page.getByRole('region', { name: 'Schema check results' });
+  await schema.fill('{"const":{"$ref":"invoice/127"}}');
+  await validate.click();
+  await expect(results).toContainText('The content matches this schema.');
+  await schema.fill('{"const":{"$ref":"invoice/128"}}');
+  await validate.click();
+  await expect(results).toContainText('Schema issues (1)');
+  await schema.fill('{"$ref":"invoice/127"}');
+  await validate.click();
+  await expect(schema).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByText('Put referenced definitions in $defs in this schema.')).toBeVisible();
+});
+
 test('seeks late JSONL records without rendering the whole file', async ({ page }) => {
   await open(page);
   const text = Array.from({ length: 20000 }, (_, index) => '{"name":"Note ' + (index + 1) + '","count":' + index + '}').join('\n');

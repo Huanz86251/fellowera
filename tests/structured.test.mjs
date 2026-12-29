@@ -2056,6 +2056,37 @@ test('schema checks use local references, and infer a schema for mixed input', (
   assert.equal(validateSchema('[null]', inferSchema(mixed)).valid, false);
 });
 
+for (const key of ['$ref', '$recursiveRef']) {
+  test('treats ' + key + ' in JSON Schema samples and literal values as data', () => {
+    const sample = { [key]: 'invoice/127' };
+    for (const schema of [
+      { const: sample },
+      { enum: [sample] },
+      { type: 'object', default: sample, examples: [sample], 'x-note': sample },
+      { $defs: { record: { const: sample } }, $ref: '#/$defs/record' },
+      { type: 'object', properties: { [key]: { const: sample[key] } } },
+    ]) {
+      const text = JSON.stringify(schema);
+      assert.equal(validateSchema(JSON.stringify(sample), text).valid, true);
+      assert.equal(validateSchema('42', text).valid, false);
+    }
+  });
+
+  test('rejects external ' + key + ' at declared and locally referenced schema targets', () => {
+    const external = { [key]: 'invoice/127' };
+    for (const schema of [
+      external,
+      { properties: { unused: external } },
+      { allOf: [{ items: external }] },
+      { $defs: { record: external }, $ref: '#/$defs/record' },
+      { 'x-rules': { 'record/a%': external }, $ref: '#/x-rules/record~1a%25' },
+      { contentSchema: { $anchor: 'packet', ...external }, $ref: '#packet' },
+    ]) {
+      assert.throws(() => validateSchema('{}', JSON.stringify(schema)), { issue: 'schema-reference', message: /current file/ });
+    }
+  });
+}
+
 test('reports unsupported dynamic references at declared and resolved local schema targets', () => {
   const draft = 'https://json-schema.org/draft/2020-12/schema';
   const types = { record: { $dynamicAnchor: 'record', type: 'object', properties: { label: { type: 'string' } } } };
