@@ -212,3 +212,35 @@ test('rejects ambiguous anchors within a resource and preserves pointer location
   assert.equal(validateSchema('5', JSON.stringify(schema)).valid, true);
   assert.equal(validateSchema('0', JSON.stringify(schema)).valid, false);
 });
+
+test('keeps schema assertions local to their declared draft, including in child resources', () => {
+  const draft4 = 'http://json-schema.org/draft-04/schema#';
+  const draft7 = 'http://json-schema.org/draft-07/schema#';
+  const modern = 'https://json-schema.org/draft/2020-12/schema';
+  const arrayRule = { prefixItems: [{ type: 'string' }] };
+  const check = (data, rule) => validateSchema(data, JSON.stringify(rule)).valid;
+  for (const [$schema, child, expected] of [[draft7, modern, false], [modern, draft7, true]]) {
+    const embedded = { $id: 'urn:example:part', $schema: child, ...arrayRule };
+    assert.equal(check('[1]', { $schema, allOf: [embedded] }), expected);
+    assert.equal(check('[1]', { $schema, definitions: { part: embedded }, $ref: '#/definitions/part' }), expected);
+  }
+  assert.equal(check('[1]', { $schema: draft7, allOf: [arrayRule] }), true);
+  assert.equal(check('[1]', { $schema: modern, allOf: [arrayRule] }), false);
+  assert.equal(check('{"name":"Sam"}', { $schema: draft7, dependencies: { name: ['id'] } }), false);
+  assert.equal(check('{"name":"Sam"}', { $schema: modern, dependencies: { name: ['id'] } }), true);
+  assert.equal(check('{"const":5}', { $schema: draft4, properties: { const: { type: 'string' } } }), false);
+  assert.equal(check('1', { $schema: draft7, ...arrayRule, $ref: '#/prefixItems/0' }), false);
+  assert.equal(check('1', { $schema: draft4, const: 2 }), true);
+  assert.equal(check('1', { $schema: draft7, const: 2 }), false);
+});
+
+test('skips exact numeric comparisons for inactive schema assertions only', () => {
+  const draft4 = 'http://json-schema.org/draft-04/schema#';
+  const draft7 = 'http://json-schema.org/draft-07/schema#';
+  const exact = '9007199254740993';
+  const literal = (draft) => `{"$schema":"${draft}","const":${exact}}`;
+  assert.equal(validateSchema(exact, literal(draft4)).valid, true);
+  assert.throws(() => validateSchema(exact, literal(draft7)), { issue: 'schema-number' });
+  const list = `{"$schema":"${draft7}","contains":{"type":"number"},"minContains":${exact},"prefixItems":[{"maximum":1}]}`;
+  assert.equal(validateSchema('[' + exact + ']', list).valid, true);
+});

@@ -7161,6 +7161,48 @@ test('converts a Markdown excerpt to native text, formulas, and a rectangular ta
   assert.ok(value.source.includes('\\[\n\\begin{aligned}\ny &= \\dfrac{1}{2} \\\\'));
 });
 
+test('keeps a pipe in one Markdown column after an even run of backslashes', () => {
+  const pair = '\\'.repeat(2);
+  const text = 'a' + pair + '|b';
+  const code = '`' + text + '`';
+  const markdown = ['| ' + code + ' | Note |', '| --- | --- |', '| plain | ' + text + ' |', '',
+    'Outside ' + code + '.', '', '[see][ref]', '', '[ref]: https://example.org'].join('\n');
+  const value = formattedClipboard({ markdown });
+  assert.equal(value.lead, 'a\\|b');
+  assert.ok(value.source.includes('\\texttt{a\\textbackslash{}\\textbar{}b} & Note'));
+  assert.ok(value.source.includes('plain & a\\textbar{}b'));
+  assert.ok(value.source.includes('Outside \\texttt{a\\textbackslash{}\\textbackslash{}\\textbar{}b}'));
+  assert.ok(value.source.includes('\\href{https://example.org/}{see}'));
+});
+
+test('removes only GFM table pipe escapes from inline code during Markdown paste', () => {
+  const markdown = [
+    '| `A\\|B` | Sample |',
+    '| --- | --- |',
+    '| ok | `a\\|b` |',
+    '| plain | a\\|b |',
+    '| bold | **`a\\|b\\|c`** |',
+    '| link | [`c\\path\\|d`](https://example.org/) |',
+    '| literal | `a\\*b` |',
+    '| math | $a\\|b$ |',
+    '', 'Outside `a\\|b`.', '', '```', 'a\\|b', '```',
+  ].join('\r\n');
+  for (const value of [formattedClipboard({ markdown }), formattedClipboard({ text: markdown }),
+    formattedClipboard({ text: markdown }, { mode: 'markdown' })]) {
+    assert.equal(value.format, 'markdown');
+    assert.equal(value.lead, 'A|B');
+    assert.ok(value.source.includes('\\texttt{A\\textbar{}B} & Sample'));
+    assert.ok(value.source.includes('ok & \\texttt{a\\textbar{}b}'));
+    assert.ok(value.source.includes('plain & a\\textbar{}b'));
+    assert.ok(value.source.includes('bold & \\textbf{\\texttt{a\\textbar{}b\\textbar{}c}}'));
+    assert.ok(value.source.includes('link & \\href{https://example.org/}{\\texttt{c\\textbackslash{}path\\textbar{}d}}'));
+    assert.ok(value.source.includes('literal & \\texttt{a\\textbackslash{}*b}'));
+    assert.ok(value.source.includes('math & \\(a\\|b\\)'));
+    assert.ok(value.source.includes('Outside \\texttt{a\\textbackslash{}\\textbar{}b}.'));
+    assert.ok(value.source.includes('\\ttfamily\na\\textbackslash{}\\textbar{}b\n'));
+  }
+});
+
 test('keeps ordinary TeX, clipboard tables and plain-text interpretation available', () => {
   assert.equal(formattedClipboard({ text: '\\section{Original}\n**literal code**' }), null);
   assert.equal(formattedClipboard({ text: '\\(x+y\\)' }), null);

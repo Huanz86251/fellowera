@@ -10,12 +10,14 @@ from pathlib import Path
 from select import select
 import subprocess
 import tempfile
+from xml.etree import ElementTree
 
 from babel import Locale, numbers
+from cmarkgfm import github_flavored_markdown_to_html
 from hypothesis import example, given, settings, strategies as st
 from hypothesis.configuration import set_hypothesis_home_dir
 from jsonpointer import JsonPointer, resolve_pointer, set_pointer
-from jsonschema import Draft202012Validator
+from jsonschema import Draft4Validator, Draft7Validator, Draft201909Validator, Draft202012Validator
 from pybtex.database import BibliographyData, Entry, Person, parse_string
 import rispy
 from ruamel.yaml import YAML
@@ -128,6 +130,61 @@ def check_schema(bridge, key, value, limit):
     reference = Draft202012Validator(schema)
     for data in [{key: value}, {key: ""}, {key: True}, {}]:
         assert call(bridge, kind="schema", schema=schema, data=data) == reference.is_valid(data)
+
+
+def check_gfm_pipes(bridge):
+    # Compare the rendered header and body to GitHub's parser. The final backslash
+    # protects the pipe even when it follows another backslash.
+    for count, mark in product(range(1, 7), ("", "`", "``")):
+        cell = mark + "p" + "\\" * count + "|q" + mark
+        source = f"| {cell} | Name |\n| --- | --- |\n| Item | {cell} |"
+        table = ElementTree.fromstring(github_flavored_markdown_to_html(source))
+        [header, body] = table.findall(".//tr")
+        assert len(header) == len(body) == 2
+        [first, last] = ["".join(node.itertext()) for node in (header[0], body[1])]
+        assert first == last and "|" in first
+        text = first.replace("\\", r"\textbackslash{}").replace("|", r"\textbar{}")
+        expected = r"\texttt{" + text + "}" if mark else text
+        latex = call(bridge, kind="markdown", source=source)["source"]
+        assert expected + " & Name" in latex and "Item & " + expected in latex, (cell, expected, latex)
+    print("cmarkgfm verified escaped pipes in 18 table headers and body rows.")
+
+
+def check_schema_drafts(bridge):
+    # Only the declared dialect changes. Explicit pointers, literals and field names remain significant.
+    one = {"name": "One"}
+    samples = [
+        ("#/const", {"const": "C"}, "A"),
+        ("#/if + #/then", {"if": {"type": "number"}, "then": {"minimum": 2}}, 1),
+        ("#/contains", {"contains": {"type": "integer"}}, ["a"]),
+        ("#/propertyNames", {"propertyNames": {"maxLength": 2}}, one),
+        ("#/dependentRequired", {"dependentRequired": {"name": ["id"]}}, one),
+        ("#/dependentSchemas", {"dependentSchemas": {"name": {"required": ["id"]}}}, one),
+        ("#/unevaluatedProperties", {"unevaluatedProperties": False}, one),
+        ("#/unevaluatedItems", {"unevaluatedItems": False}, [1]),
+        ("#/prefixItems", {"prefixItems": [{"type": "string"}]}, [1]),
+        ("#/minContains", {"contains": {"type": "number"}, "minContains": 2}, [1]),
+        ("#/maxContains", {"contains": {"type": "number"}, "maxContains": 0}, [1]),
+        ("#/dependencies", {"dependencies": {"name": ["id"]}}, one),
+        ("#/definitions/list/prefixItems",
+         {"definitions": {"list": {"prefixItems": [{"type": "string"}]}}, "$ref": "#/definitions/list"}, [1]),
+        ("sibling", {"$ref": "#/definitions/id", "definitions": {"id": {"type": "integer"}}, "minimum": 3}, 1),
+        ("field", {"properties": {"prefixItems": {"type": "string"}}}, {"prefixItems": 1}),
+        ("data", {"enum": [{"dependentRequired": 1}]}, {"dependentRequired": 2}),
+        ("pointer", {"labels": {"prefixItems": {"type": "number"}}, "$ref": "#/labels/prefixItems"}, "text"),
+    ]
+    differences = []
+    readers = (Draft4Validator, Draft7Validator, Draft201909Validator, Draft202012Validator)
+    for reader in readers:
+        uri = reader.META_SCHEMA.get("$id", reader.META_SCHEMA.get("id"))
+        for label, rule, data in samples:
+            schema = {"$schema": uri, **rule}
+            reader.check_schema(schema)
+            expected = reader(schema).is_valid(data)
+            if call(bridge, kind="schema", schema=schema, data=data) != expected:
+                differences.append((reader.__name__, label, expected))
+    assert not differences, differences
+    print(f"Compared {len(readers) * len(samples)} validation results across four JSON Schema drafts.")
 
 
 # Restrict the generated inputs to exact results well within the workbook digit limit.
@@ -249,6 +306,8 @@ def main():
                 check_bibliography(bridge)
                 check_ris(bridge)
                 check_locales(bridge)
+                check_schema_drafts(bridge)
+                check_gfm_pipes(bridge)
                 for check in [check_yaml, check_csv, check_table_clipboard, check_pointer, check_schema, check_calculations]:
                     check(bridge)
                     print(f"{check.__name__} passed ({cases.max_examples} generated cases plus explicit examples).", flush=True)

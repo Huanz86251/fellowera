@@ -87,7 +87,11 @@ function destination(node, state, [open, close, paren]) {
 }
 
 function parseMarkdown(state) {
-  let root = markdownParser.parse(state.markdown).topNode;
+  // GFM protects the pipe after any backslash run. Lezer treats even runs
+  // as a column break. Mask just the delimiter for parsing, preserving offsets
+  // so code, math and links still read their original text from state.markdown.
+  const input = state.markdown.replaceAll('\\\\|', '\\\\;');
+  let root = markdownParser.parse(input).topNode;
   if (!state.markdown.includes('[')) return root;
   readLinks(root, state);
   // Lezer treats every bracket pair as a reference, even without a definition.
@@ -113,7 +117,7 @@ function parseMarkdown(state) {
         if (!literal.has(start)) return -1;
         return start + (next === 33 ? 2 : 1);
       },
-    }] }).parse(state.markdown).topNode;
+    }] }).parse(input).topNode;
   }
   return root;
 }
@@ -164,6 +168,13 @@ function link(node, state, depth, inHeading) {
   return clipboardLink(url, text, state, inHeading);
 }
 
+function inTableCell(node) {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (parent.name === 'TableCell') return true;
+  }
+  return false;
+}
+
 function inline(node, state, depth, inHeading) {
   const value = raw(node, state);
   switch (node.name) {
@@ -171,6 +182,9 @@ function inline(node, state, depth, inHeading) {
     case 'QuoteMark':
     case 'EmphasisMark': return '';
     case 'Escape':
+      // In plain cell text the remaining backslash escapes the pipe again.
+      if (value === '\\\\' && state.markdown[node.to] === '|' && inTableCell(node)) return '';
+      return clipboardText(unescape(value), state);
     case 'Entity': return clipboardText(unescape(value), state);
     case 'HardBreak':
       clipboardWords(' ', state);
@@ -183,7 +197,9 @@ function inline(node, state, depth, inHeading) {
     case 'InlineMath': return mathSource(value, state, false);
     case 'InlineCode': {
       const [start, finish] = node.getChildren('CodeMark');
-      const code = state.markdown.slice(start.to, finish.from).replace(/\n/g, ' ');
+      const content = state.markdown.slice(start.to, finish.from).replace(/\n/g, ' ');
+      // GFM consumes the table delimiter escape even inside a code span.
+      const code = content.includes('\\|') && inTableCell(node) ? content.replaceAll('\\|', '|') : content;
       const text = code.startsWith(' ') && code.endsWith(' ') && code.trim() ? code.slice(1, -1) : code;
       clipboardWords(text, state);
       state.formatted = true;

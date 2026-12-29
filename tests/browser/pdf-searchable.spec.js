@@ -12,6 +12,9 @@ import { editorPdfTool, readerPdfTool } from './pdf-reader-tool.js';
 const button = (root, name) => root.getByRole('button', { name, exact: true });
 const dialog = (page) => page.getByRole('dialog', { name: 'Make PDF searchable', exact: true });
 const evidence = process.env.STRATA_OCR_EVIDENCE;
+// A cold OCR worker loads its language models before processing each scan.
+// Only the first result needs a longer wait than an ordinary UI change.
+const recognitionWait = { timeout: 35_000 };
 
 async function capture(page, name) {
   if (evidence) await page.screenshot({ path: join(evidence, name), animations: 'disabled' });
@@ -179,7 +182,7 @@ for (const [locale, query, width] of [
   await scope.selectOption('all');
   await language.selectOption('eng');
   await recognize.click();
-  await expect(panel.locator('pre')).toContainText('Evidence code 5274', { timeout: 35_000 });
+  await expect(panel.locator('pre')).toContainText('Evidence code 5274', recognitionWait);
   const summary = t('Text added to {count} page', '已给 {count} 页添加文字').replace('{count}', number(1));
   await expect(panel.locator('.searchable-counts').getByText(summary, { exact: true })).toBeVisible();
   const wordPosition = t('Word {current} of {total}', '第 {current} / {total} 个词')
@@ -233,7 +236,7 @@ test('keeps the downloaded English scan punctuation searchable in a bilingual re
   const panel = dialog(page);
   await panel.getByLabel('Recognition language', { exact: true }).selectOption('chi_sim+eng');
   await button(panel, 'Recognize scanned text').click();
-  await expect(panel.locator('pre')).toContainText('Dear customer,', { timeout: 35_000 });
+  await expect(panel.locator('pre')).toContainText('Dear customer,', recognitionWait);
   const bytes = await save(page);
   const text = await readText(bytes, 1);
   expect(text).toContain('Dear customer,');
@@ -246,6 +249,7 @@ test('keeps the downloaded English scan punctuation searchable in a bilingual re
 });
 
 test('makes mixed scans searchable and preserves the rotations, form value and other pages', async ({ page }) => {
+  test.setTimeout(70_000);
   const requests = [];
   page.on('request', (request) => { if (/^https?:/.test(request.url())) requests.push([request.url(), request.method()]); });
   await page.goto('./?lang=en');
@@ -255,7 +259,7 @@ test('makes mixed scans searchable and preserves the rotations, form value and o
   const panel = dialog(page);
   await panel.getByLabel('Recognition language', { exact: true }).selectOption('chi_sim+eng');
   await button(panel, 'Recognize scanned text').click();
-  await expect(panel.getByText('Text added to 2 pages', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Text added to 2 pages', { exact: true })).toBeVisible(recognitionWait);
   await expect(panel.getByRole('button', { name: 'Page 1 Already searchable' })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Page 3 No text found' })).toBeVisible();
   await expect(panel.locator('pre')).toContainText('Harbor clearance report');
@@ -293,7 +297,7 @@ test('makes mixed scans searchable and preserves the rotations, form value and o
   await (await readerPdfTool(page, 'Make PDF searchable')).click();
   await panel.getByLabel('Pages to recognize').selectOption('current');
   await button(panel, 'Recognize scanned text').click();
-  await expect(panel.getByRole('button', { name: 'Page 2 Already searchable' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Page 2 Already searchable' })).toBeVisible(recognitionWait);
   await expect(button(panel, 'Download searchable PDF')).toHaveCount(0);
   await button(panel, 'Close').click();
   await button(page, 'Close file').click();
@@ -303,6 +307,7 @@ test('makes mixed scans searchable and preserves the rotations, form value and o
 });
 
 test('cancel releases OCR and retry exports only the chosen scan with the current PDF edits', async ({ page }) => {
+  test.setTimeout(70_000);
   await page.goto('./?lang=en');
   await load(page, await scannedDocument(page));
   await button(page, 'Edit PDF').click();
@@ -341,7 +346,7 @@ test('cancel releases OCR and retry exports only the chosen scan with the curren
     await page.unroute(pattern);
   }
   await button(panel, 'Recognize scanned text').click();
-  await expect(panel.getByRole('button', { name: 'Page 2 Text added' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Page 2 Text added' })).toBeVisible(recognitionWait);
   await expect(panel.getByRole('button', { name: /Page 4/ })).toHaveCount(0);
   const bytes = await save(page);
   const pdf = await PDFDocument.load(bytes);
@@ -363,11 +368,11 @@ test('adds missing scan wording beside selectable headers on normal and rotated 
   await include.uncheck();
   await panel.getByLabel('Recognition language', { exact: true }).selectOption('chi_sim+eng');
   await button(panel, 'Recognize scanned text').click();
-  await expect(panel.getByText('Text added to 0 pages', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Text added to 0 pages', { exact: true })).toBeVisible(recognitionWait);
   await expect(button(panel, 'Download searchable PDF')).toHaveCount(0);
   await include.check();
   await button(panel, 'Recognize scanned text').click();
-  await expect(panel.getByText('Text added to 2 pages', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Text added to 2 pages', { exact: true })).toBeVisible(recognitionWait);
   await expect(panel.getByRole('button', { name: 'Page 2 Scan text added' })).toBeVisible();
   await expect(panel.locator('pre')).toContainText('Harbor clearance report');
   await expect(panel.locator('pre')).not.toContainText('Electronic reference');
@@ -394,7 +399,7 @@ test('adds missing scan wording beside selectable headers on normal and rotated 
   await (await readerPdfTool(page, 'Make PDF searchable')).click();
   await panel.getByLabel('Recognition language', { exact: true }).selectOption('chi_sim+eng');
   await button(panel, 'Recognize scanned text').click();
-  await expect(panel.getByText('Text added to 0 pages', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Text added to 0 pages', { exact: true })).toBeVisible(recognitionWait);
   await expect(panel.getByRole('button', { name: 'Page 2 Already searchable' })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Page 4 Already searchable' })).toBeVisible();
   await expect(button(panel, 'Download searchable PDF')).toHaveCount(0);
@@ -404,6 +409,7 @@ test('adds missing scan wording beside selectable headers on normal and rotated 
 });
 
 test('recognizes two separate scan areas and masks the selectable stamp inside a scan', async ({ page }) => {
+  test.setTimeout(70_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./?lang=en');
   const pictures = await rasterTextPages(page, [
@@ -420,7 +426,7 @@ test('recognizes two separate scan areas and masks the selectable stamp inside a
   await (await readerPdfTool(page, 'Make PDF searchable')).click();
   const panel = dialog(page);
   await button(panel, 'Recognize scanned text').click();
-  await expect(panel.getByText('Recognized 2 scan areas.', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Recognized 2 scan areas.', { exact: true })).toBeVisible(recognitionWait);
   await expect(panel.locator('pre')).toContainText('Dock inspection note');
   await expect(panel.locator('pre')).toContainText('Port supply register');
   await expect(panel.locator('pre')).not.toContainText('Native docket');
@@ -640,6 +646,7 @@ test.describe('narrow reading and protected inputs', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
   test('keeps signed PDFs intact and keeps the download visible on a phone', async ({ page }) => {
+    test.setTimeout(70_000);
     await page.goto('./?lang=en');
     const source = await PDFDocument.create();
     source.addPage([340, 530]);
@@ -660,7 +667,7 @@ test.describe('narrow reading and protected inputs', () => {
     await (await readerPdfTool(page, 'Make PDF searchable', { touch: true })).tap();
     await panel.getByLabel('Recognition language', { exact: true }).selectOption('chi_sim+eng');
     await button(panel, 'Recognize scanned text').tap();
-    await expect(panel.getByText('Text added to 2 pages', { exact: true })).toBeVisible();
+    await expect(panel.getByText('Text added to 2 pages', { exact: true })).toBeVisible(recognitionWait);
     await panel.getByRole('button', { name: 'Page 4 Text added' }).tap();
     const download = button(panel, 'Download searchable PDF');
     expect(await download.evaluate((element) => element.getBoundingClientRect().bottom <=
@@ -688,11 +695,11 @@ test('loads only chosen OCR models and reuses Japanese for a bilingual scan', as
   await panel.getByLabel('Recognition language', { exact: true }).selectOption('jpn');
   expect(models).toEqual([]);
   await button(panel, 'Recognize scanned text').click();
-  await expect(panel.locator('pre')).toContainText('日本語', { timeout: 35_000 });
+  await expect(panel.locator('pre')).toContainText('日本語', recognitionWait);
   expect(models).toEqual(['jpn.traineddata.gz']);
   await panel.getByLabel('Additional language', { exact: true }).selectOption('eng');
   await button(panel, 'Recognize scanned text').click();
-  await expect(panel.locator('pre')).toContainText('Office report', { timeout: 35_000 });
+  await expect(panel.locator('pre')).toContainText('Office report', recognitionWait);
   expect(models).toEqual(['jpn.traineddata.gz', 'eng.traineddata.gz']);
   const downloaded = await readText(await save(page), 1);
   expect(downloaded.replace(/\s+/gu, '')).toContain('日本語');

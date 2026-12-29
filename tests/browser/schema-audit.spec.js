@@ -115,6 +115,18 @@ test('generates a merged schema for the large source and validates the same file
   await expect(result(validator)).toContainText('The content matches this schema.');
 });
 
+test('switches JSON Schema drafts without changing the selected data', async ({ page }) => {
+  await openJson(page, './json-validator-en.html', 'columns.json', '[1]');
+  const dialog = panel(page);
+  const legacy = 'http://json-schema.org/draft-07/schema#';
+  const modern = 'https://json-schema.org/draft/2020-12/schema';
+  for (const draft of [legacy, modern, legacy]) {
+    await schemaInput(dialog).fill(JSON.stringify({ $schema: draft, prefixItems: [{ type: 'string' }] }));
+    await button(dialog, 'Validate selection').click();
+    await expect(result(dialog)).toContainText(draft === modern ? 'Schema issues (1)' : 'The content matches this schema.');
+  }
+});
+
 test('shows only actionable issues, keeps raw pointers, and locates an exact field', async ({ page }) => {
   const source = '{"bigId":12345678901234567891,"max":1e400,"nested":{"a/b~":"x"},"role":"unknown","extra":1}';
   await openJson(page, './json-validator-en.html', 'dispatch exceptions.json', source);

@@ -18499,7 +18499,8 @@ test('pastes a Markdown manuscript excerpt with equations and a formatted pipe t
     '| Sample | Note | Rate |',
     '| :--- | :---: | ---: |',
     '| 0007 | | **13&percnt;** |',
-    '| 0008 | north \\| south | 7% |', '',
+    '| 0008 | north \\| south | 7% |',
+    '| 0009 | `a\\|b` | 4% |', '',
     '$$', '\\dfrac{1}{2}=0.5', '$$', '',
     '[scan]: ' + url,
   ].join('\n');
@@ -18529,6 +18530,7 @@ test('pastes a Markdown manuscript excerpt with equations and a formatted pipe t
   expect(result.files[chapter]).toContain('\\setcounter{enumi}{2}');
   expect(result.files[chapter]).toContain('0007 &  & \\textbf{13\\%} \\\\');
   expect(result.files[chapter]).toContain('0008 & north \\textbar{} south & 7\\% \\\\');
+  expect(result.files[chapter]).toContain('0009 & \\texttt{a\\textbar{}b} & 4\\%');
   expect(result.files[chapter]).toContain('\\[\n\\dfrac{1}{2}=0.5\n\\]');
   expect(result.files[chapter]).toContain('Retain the calibration note.');
   expect(await binaryDownload(page, () => page.getByRole('button', { name: 'Download PDF', exact: true }).click())).toEqual(pdf);

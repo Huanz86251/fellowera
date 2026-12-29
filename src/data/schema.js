@@ -55,7 +55,18 @@ function indexLocalAnchors(validator, draft) {
   return dialects;
 }
 
-function checkSchemaReferences({ schema, lookup }, dialects) {
+// The validator reads some assertions from every dialect. Limit them to the
+// vocabulary of the containing schema resource, after it has indexed local pointers.
+const recentAssertions = ['dependentRequired', 'dependentSchemas', 'minContains', 'maxContains',
+  'unevaluatedProperties', 'unevaluatedItems', 'prefixItems', '$recursiveRef', '$recursiveAnchor'];
+const inactiveKeywords = {
+  '4': [...recentAssertions, 'const', 'if', 'then', 'else', 'contains', 'propertyNames'],
+  '7': recentAssertions,
+  '2019-09': ['prefixItems', 'dependencies'],
+  '2020-12': ['additionalItems', 'dependencies', '$recursiveRef', '$recursiveAnchor'],
+};
+
+function prepareSchemaRules({ schema, lookup }, draft, dialects) {
   let dynamic = false;
   const pending = [schema];
   const visited = new WeakSet();
@@ -63,7 +74,8 @@ function checkSchemaReferences({ schema, lookup }, dialects) {
     const node = pending.pop();
     if (!node || typeof node !== 'object' || Array.isArray(node) || visited.has(node)) continue;
     visited.add(node);
-    if (dialects?.get(node) === '2020-12' && Object.hasOwn(node, '$dynamicRef')) dynamic = true;
+    const dialect = dialects?.get(node) ?? draft;
+    if (dialect === '2020-12' && Object.hasOwn(node, '$dynamicRef')) dynamic = true;
     // Only a schema can introduce a reference. A const, enum or example
     // may contain the same keys as ordinary data.
     for (const key of ['$ref', '$recursiveRef']) {
@@ -75,6 +87,9 @@ function checkSchemaReferences({ schema, lookup }, dialects) {
       const target = compiledUri(node, key === '$ref' ? '__absolute_ref__' : '__absolute_recursive_ref__');
       if (target && Object.hasOwn(lookup, target)) pending.push(lookup[target]);
     }
+    // Only edit the validator's private copy. Field names, examples and literal
+    // values may contain these same keys. Explicit pointer targets stay in lookup.
+    for (const key of inactiveKeywords[dialect]) delete node[key];
     for (const [keyword, value] of Object.entries(node)) {
       if (!value || typeof value !== 'object') continue;
       if (Array.isArray(value)) {
@@ -106,17 +121,18 @@ export function compileSchema(schemaText) {
   if (typeof schema !== 'boolean' && (schema === null || typeof schema !== 'object' || Array.isArray(schema))) {
     throw new StructuredIssue('schema-type', 'A JSON Schema must be an object or a boolean.');
   }
-  let hasReference = false;
-  let hasAnchor = false;
-  for (const { key } of walk(schema, false)) {
-    if (key === '$anchor' || key === '$dynamicAnchor' || key === '$dynamicRef') hasAnchor = true;
-    if (key === '$ref' || key === '$recursiveRef' || key === '$dynamicRef') hasReference = true;
+  let indexResources = false;
+  for (const { key, path } of walk(schema, false)) {
+    if (key === '$anchor' || key === '$dynamicAnchor' || key === '$dynamicRef' || (key === '$schema' && path.length > 1)) {
+      indexResources = true;
+      break;
+    }
   }
   try {
     const draft = schemaDraft(schema);
     const validator = new Validator(schema, draft, false);
-    const dialects = hasAnchor ? indexLocalAnchors(validator, draft) : undefined;
-    if (hasReference) checkSchemaReferences(validator, dialects);
+    const dialects = indexResources ? indexLocalAnchors(validator, draft) : undefined;
+    prepareSchemaRules(validator, draft, dialects);
     return { draft, validator, schema, lookup: validator.lookup, origins, schemaApproximate: projected.approximate, approximateRules: projected.changed };
   } catch (error) {
     if (error instanceof StructuredIssue) throw error;
