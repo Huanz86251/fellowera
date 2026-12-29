@@ -151,7 +151,7 @@ export function summarize(value, max = 108) {
     length: text.length,
     truncated: text.length > max,
     link: kind === 'string' && text.length <= 4096 ? webLink(text) : undefined,
-    xml: kind === 'string' && /^\s*<(?:\?|!--|[A-Za-z_:][\w:.-]*(?:\s|\/?>))/.test(text),
+    xml: kind === 'string' && /^\s*<(?:\?|!--|!DOCTYPE\s|[\p{L}\p{Nl}_:][\p{L}\p{Nl}\p{M}\p{Nd}_:.·-]*(?:\s|\/?>))/u.test(text),
   };
 }
 

@@ -6,7 +6,7 @@ const baseURL = 'http://127.0.0.1:4264';
 
 export default defineConfig({
   testDir: '.',
-  testMatch: ['accessibility.spec.js', 'engine-colors.spec.js'],
+  testMatch: ['accessibility.spec.js', 'engine-colors.spec.js', 'engine-xml.spec.js'],
   outputDir: '../../.local/discovery-browser',
   workers: 1,
   timeout: 90_000,

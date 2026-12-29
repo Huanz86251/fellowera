@@ -8,6 +8,7 @@ import { delimitedCell, delimitedReader, delimitedRecord } from '../../src/share
 import { webLocales } from '../../src/app/web-locales.js';
 import { parseBibliographyInput } from '../../src/latex/bibliographyImport.js';
 import { readBibliography } from '../../src/latex/bibliographyMetadata.js';
+import { xmlPreview } from '../../src/reader/xml.js';
 import { normalizeDecimal } from '../../src/shared/locale-number.js';
 
 function convert({ kind, source, format, rows, separator, size, data, parts, pointer, schema, locale }) {
@@ -20,6 +21,10 @@ function convert({ kind, source, format, rows, separator, size, data, parts, poi
       const { details } = readBibliography({ 'library.bib': bib });
       return { bib, preview: entries.map(entry => entry.details.author),
         reopened: entries.map(entry => details.get('library.bib').get(entry.key).author) };
+    }
+    case 'xml': {
+      const formatted = xmlPreview(source);
+      return [formatted, xmlPreview(formatted)];
     }
     case 'yaml': return convertYamlJson(source, format);
     case 'csv': {

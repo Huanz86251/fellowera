@@ -1022,6 +1022,70 @@ for (const language of ['en', 'ja']) test(`keeps an active Excel cell draft when
   await expect(cell(reopened, 'B2')).toHaveText('0014');
 });
 
+test('keeps pending cell edits when moving by click or address and exporting a sorted worksheet', async ({ page }) => {
+  await open(page, 'Survey.csv', Buffer.from('Site,Note\nWest,Pending\nEast,Complete\n'), 'text/csv');
+  async function edit(at, value) {
+    await cell(page, at).click();
+    await page.keyboard.press('x');
+    await page.getByRole('textbox', { name: 'Edit cell ' + at, exact: true }).fill(value);
+  }
+
+  await edit('B2', 'Checked');
+  await cell(page, 'A3').click();
+  await expect(cell(page, 'A3')).toHaveAttribute('aria-selected', 'true');
+  await expect(cell(page, 'B2')).toHaveText('Checked');
+
+  await edit('B3', 'Reviewed');
+  const address = page.getByLabel('Go to cell address');
+  await address.fill('A2');
+  await address.press('Enter');
+  await expect(cell(page, 'A2')).toHaveAttribute('aria-selected', 'true');
+  await expect(cell(page, 'B3')).toHaveText('Reviewed');
+
+  const header = page.getByLabel('First row is a header');
+  await header.click();
+  await expect(header).toBeChecked();
+  await edit('A2', 'South');
+  await button(page, 'Sort column A').click();
+  await expect(cell(page, 'A2')).toHaveText('South');
+  await expect(page.locator('[data-cell="A3"], [data-cell="A2"]')).toHaveText(['East', 'South']);
+  await edit('A2', 'Bay');
+  await cell(page, 'A3').dblclick();
+  const dialog = page.getByRole('dialog', { name: 'Cell A3', exact: true });
+  await expect(dialog.getByLabel('Cell value')).toHaveValue('East');
+  await button(dialog, 'Cancel').click();
+  await expect(page.locator('[data-cell="A3"], [data-cell="A2"]')).toHaveText(['Bay', 'East']);
+  await edit('B2', 'Verified');
+  await button(page, 'Export table').click();
+  await page.getByLabel('Output format').selectOption('csv');
+  const table = await download(page, 'Download export');
+  expect(table.buffer.toString('utf8')).toBe('\uFEFFSite,Note\r\nBay,Verified\r\nEast,Reviewed\r\n');
+});
+
+test('blocks selection and export until an invalid inline Excel draft is corrected', async ({ page }) => {
+  const { blob } = await makeExcel({ width: 1, rows: [[text('Note')], [text('Before')], [text('Other')]] });
+  await open(page, 'Survey.xlsx', Buffer.from(await blob.arrayBuffer()));
+  await cell(page, 'A2').click();
+  await page.keyboard.press('x');
+  const editor = page.getByRole('textbox', { name: 'Edit cell A2', exact: true });
+  const invalid = 'x'.repeat(32_768);
+  await editor.fill(invalid);
+  for (const target of [cell(page, 'A3'), button(page, 'Export table')]) {
+    await target.click();
+    await expect(page.getByRole('alert')).toContainText('A cell can hold up to 32,767 characters.');
+    await expect(editor).toHaveValue(invalid);
+    await expect(editor).toBeFocused();
+    await expect(cell(page, 'A2')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+  await editor.fill('Corrected');
+  await cell(page, 'A3').click();
+  await expect(cell(page, 'A3')).toHaveAttribute('aria-selected', 'true');
+  await expect(cell(page, 'A2')).toHaveText('Corrected');
+  await button(page, 'Undo edit').click();
+  await expect(cell(page, 'A2')).toHaveText('Before');
+});
+
 test('keeps an invalid inline Excel cell available to correct before downloading', async ({ page }, proof) => {
   const { blob } = await makeExcel({ width: 1, rows: [[text('Note')], [text('Before')]] });
   await open(page, 'Retry.xlsx', Buffer.from(await blob.arrayBuffer()));

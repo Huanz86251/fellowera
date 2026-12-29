@@ -40,7 +40,7 @@ jobs:
           .github/quality/node_modules/.bin/eslint -c .github/quality/eslint.config.mjs --max-warnings=0 \
             src scripts tests tools '*.config.js' harness '.github/quality/*.{cjs,mjs,json}' \
             '.github/format-checks/*.mjs' '.github/data-checks/*.mjs' '.github/sheet-checks/*.mjs' \
-            '.github/drawing-checks/*.mjs' package*.json .oxlintrc.json .github/workerd/package*.json
+            '.github/drawing-checks/*.mjs' '.github/docx-checks/*.mjs' package*.json .oxlintrc.json .github/workerd/package*.json
       - name: Check hook placement and compare dependency warnings with the first parent
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/quality/hooks.mjs
@@ -176,7 +176,21 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         with:
           python-version: '3.12'
-      - name: Cross-check YAML, delimited data, JSON Pointer and JSON Schema
+      - name: Check XML formatting against W3C XML and namespace cases
+        if: ${{ !cancelled() && steps.python.outcome == 'success' }}
+        run: |
+          archive="$RUNNER_TEMP/xmlts.tar.gz"
+          curl -fsSL --retry 2 --max-time 40 --max-filesize 2000000 https://www.w3.org/XML/Test/xmlts20130923.tar.gz -o "$archive"
+          echo "9b61db9f5dbffa545f4b8d78422167083a8568c59bd1129f94138f936cf6fc1f  $archive" | sha256sum -c -
+          python3 -I .github/data-checks/xml_cases.py "$archive"
+      - name: Edit and reopen exported Word documents with python-docx
+        if: ${{ !cancelled() && steps.python.outcome == 'success' }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/docx"
+          "$RUNNER_TEMP/docx/bin/python" -m pip install --disable-pip-version-check \
+            --only-binary=:all: --no-deps --require-hashes -r .github/docx-checks/requirements.txt
+          "$RUNNER_TEMP/docx/bin/python" -I .github/docx-checks/check.py
+      - name: Cross-check structured data, bibliography imports and localized numbers
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: |
           python3 -m venv "$RUNNER_TEMP/data"

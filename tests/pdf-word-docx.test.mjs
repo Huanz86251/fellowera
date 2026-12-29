@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { TextWriter, Uint8ArrayReader, ZipReader } from '@zip.js/zip.js';
 import { PDFDocument } from 'pdf-lib';
 import { createPdfWordDocument } from '../src/pdf/pdf-word-docx.js';
+import { makeWordList } from '../src/pdf/pdf-word-lists.js';
 import { readingLayout } from '../src/pdf/layout.js';
 import { joinLayoutWordListPages, recoverLayoutWordLists } from '../src/pdf/pdf-word-list-layout.js';
 import { refineScanParagraphs, scanWordLayout } from '../src/pdf/pdf-word-scan-layout.js';
@@ -24,9 +25,25 @@ async function contents(model) {
     const part = (name) => entries.find(({ filename }) => filename === name).getData(new TextWriter());
     assert.match(await part('docProps/core.xml'), /<dc:creator>FellowEra<\/dc:creator>/);
     return { document: await part('word/document.xml'), links: await part('word/_rels/document.xml.rels'),
+      styles: await part('word/styles.xml'), numbering: await part('word/numbering.xml'),
       files: entries.map(({ filename }) => filename) };
   } finally { await reader.close(); }
 }
+
+test('preserves literal list placeholders without disabling native Word numbering', async () => {
+  const literal = 'CURRENT {source-list-1-0} {{default-bullet-numbering-0}} {value}';
+  const list = makeWordList('terms', [
+    { label: '5.', body: [{ kind: 'paragraph', text: literal }] },
+    { label: '6.', body: [{ kind: 'paragraph', text: 'CURRENT' }] },
+  ], 'Decimal');
+  const { document, numbering } = await contents({ pages: [{ number: 1, blocks: [
+    list, { kind: 'table', columns: [0, 1], rows: [[literal]] },
+  ] }] });
+  const text = [...document.matchAll(/<w:t [^>]*>([^<]*)<\/w:t>/gu)].map(([, value]) => value).join('');
+  assert.equal(text, literal + 'CURRENT' + literal);
+  assert.equal(document.match(/<w:numId w:val="\d+"\/>/gu)?.length, 2);
+  assert.match(numbering, /<w:startOverride w:val="5"\/>/u);
+});
 
 test('writes editable titles, multiline CJK cells, local bookmarks and safe links', async () => {
   const { document, links } = await contents({ pages: [{ number: 1, mode: 'native', blocks: [
@@ -385,7 +402,7 @@ test('keeps connected scripts, decimal order and language metadata in both Word 
     { text: 'الكتاب', x: 60, baseline: 10, height: 12, width: 30 },
   ], { width: 160, height: 50 }, 1);
   assert.equal(scanned.blocks[0].text, 'حالة الكتاب');
-  const { document } = await contents({ pages: [{ number: 1, mode: 'native', blocks: [
+  const { document, styles } = await contents({ pages: [{ number: 1, mode: 'native', blocks: [
     ...layout.blocks, ...scanned.blocks,
     { kind: 'paragraph', parts: [{ text: 'रा' }, { text: 'जस्व' }] },
     { kind: 'paragraph', parts: [{ text: '收' }, { text: '入' }] },
@@ -396,6 +413,9 @@ test('keeps connected scripts, decimal order and language metadata in both Word 
   assert.match(document, /w:bidi="fa-IR"/u);
   assert.match(document, /w:val="hi-IN"/u);
   assert.match(document, /w:eastAsia="zh"/u);
+  const defaults = styles.match(/<w:docDefaults>.*?<\/w:docDefaults>/u)[0];
+  assert.match(defaults, /w:ascii="Arial"/u);
+  assert.match(defaults, /w:eastAsia="Microsoft YaHei"/u);
   assert.match(document, /收入/u);
   assert.match(document, /राजस्व/u);
   assert.match(document, /<w:tc>[\s\S]*?<w:bidi\/>[\s\S]*?مكتب /u);

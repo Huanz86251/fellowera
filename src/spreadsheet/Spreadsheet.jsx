@@ -50,6 +50,7 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
   const [working, setWorking] = useState(null);
   const task = useRef(false);
   const inlineEdit = useRef(null);
+  const pendingPick = useRef(null);
   const lastMutation = useRef(null);
   const searchId = useId();
   const [searchInput, focusSearch] = useFocusRequest();
@@ -117,9 +118,30 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
   function latestInfo() {
     return lastMutation.current?.revision > info.revision ? lastMutation.current : info;
   }
+  function commitDraft() {
+    return inlineEdit.current?.commit(latestInfo().dataRevision);
+  }
+  function pickCell(next, extend, jumpToCell) {
+    // A failed edit can also request a jump back to its own virtual row.
+    const moving = selection && (next.row !== selection.row || next.col !== selection.col);
+    const commit = moving && commitDraft();
+    if (!commit) {
+      choose(next, extend, jumpToCell);
+      return true;
+    }
+    const done = commit.then((updated) => {
+      if (!updated) return false;
+      // The edit may have moved the destination in the current view.
+      if (view.sort || filterCount) return run(t('正在定位…', 'Finding cell…'), () => reveal(next, { extend }));
+      choose(next, extend, jumpToCell);
+      return true;
+    }).finally(() => { if (pendingPick.current?.done === done) pendingPick.current = null; });
+    pendingPick.current = { next, done };
+    return done;
+  }
   async function switchSheet(index) {
     if (index === info.index) return;
-    const commit = inlineEdit.current?.commit(latestInfo().dataRevision);
+    const commit = commitDraft();
     if (commit && !await commit) return;
     await run(t('正在打开工作表…', 'Opening worksheet…'), async (progress) => {
       const next = await client.call('sheet', { index }, progress);
@@ -128,6 +150,8 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
     });
   }
   async function applyView(next) {
+    const commit = commitDraft();
+    if (commit && !await commit) return;
     await run(t('正在整理工作表…', 'Updating worksheet view…'), async (progress) => {
       onInfo(await client.call('query', next, progress));
       setView(next); resetGrid(); setDialog(null);
@@ -137,7 +161,7 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
     const current = view.sort;
     return applyView({ ...view, sort: current?.col === col ? current.desc ? null : { col, desc: true } : { col, desc: false } });
   }
-  async function reveal(next, { allowReset = false, focus, isCurrent } = {}) {
+  async function reveal(next, { allowReset = false, focus, isCurrent, extend = false } = {}) {
     let { position } = await client.call('locate', next);
     if (isCurrent && !isCurrent()) return false;
     if (position < 0 && allowReset && filterCount > 0) {
@@ -148,16 +172,18 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
     }
     if (isCurrent && !isCurrent()) return false;
     if (position < 0) throw worksheetIssue('sheet-filter-hidden', 'This cell is hidden in the current view.');
-    choose({ ...next, position, focus }, false, true);
+    choose({ ...next, position, focus }, extend, true);
     return true;
   }
-  function go(event) {
+  async function go(event) {
     event.preventDefault();
     const next = coordinates(normalizeDigits(addressInput));
     if (!next || next.row >= info.height || next.col >= info.width) {
       report(t('请输入本工作表中的地址，例如 A1。', 'Enter a cell address in the sheet, such as A1.'), true);
       return;
     }
+    const commit = commitDraft();
+    if (commit && !await commit) return;
     void run(t('正在定位…', 'Finding cell…'), () => reveal(next));
   }
   function updateQuery(value) {
@@ -204,9 +230,13 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
     event.preventDefault();
     void runSearch(event.shiftKey ? -1 : 1);
   }
-  function openEdit(next = selection) {
-    if (!next || busy || info.preview) return;
-    if (next !== selection) choose(next);
+  async function openEdit(next = selection) {
+    if (!next || info.preview) return;
+    // A double-click can arrive while its first click is committing the previous cell.
+    const pending = pendingPick.current;
+    if (pending) {
+      if (pending.next.row !== next.row || pending.next.col !== next.col || !await pending.done) return;
+    } else if (busy || next !== selection && !await pickCell(next)) return;
     return run(t('正在读取单元格…', 'Reading cell…'), async () => {
       const value = await client.call('value', next);
       setDialog({ type: 'cell', at: next, value });
@@ -282,7 +312,9 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
       onOpenCopy(blob, name);
     });
   }
-  function show(type) {
+  async function show(type) {
+    const commit = commitDraft();
+    if (commit && !await commit) return;
     setDialogError(null);
     setDialog({ type });
   }
@@ -379,7 +411,7 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
         <Pencil size={15} aria-hidden="true" />
       </button>
     </div>
-    <SheetGrid client={client} info={info} selection={selection} pick={choose} onEdit={openEdit} onCopy={copyCurrent}
+    <SheetGrid client={client} info={info} selection={selection} pick={pickCell} onEdit={openEdit} onCopy={copyCurrent}
       onPaste={readOnly ? undefined : ({ text, singleCell }) => {
         const target = { row: selection.row, col: selection.col, text, locale };
         return singleCell ? mutate('edit', { ...target, type: 'auto' }) : mutate('paste', target);

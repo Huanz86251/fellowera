@@ -4915,6 +4915,7 @@ test('keeps literal XML available in the localized original text view', async ({
   const tr = textFor(id);
   const xml = {
     valid: '<note><word>Revisión</word></note>',
+    article: '<article xmlns="http://www.w3.org/1999/xhtml"><p>Revisión&#13;2</p></article>',
     malformed: '<note><word></note>',
     declaration: '<?xml version="1.0"?><!DOCTYPE note><note>Origen</note>',
   };
@@ -4940,6 +4941,19 @@ test('keeps literal XML available in the localized original text view', async ({
   const formats = reader.getByRole('group', { name: tr('Text format', '文本格式'), exact: true });
   await button(formats, 'JSON').click();
   await expect(source.locator('pre')).toHaveText(JSON.stringify(xml.valid));
+  await button(reader, tr('Tree diagram', '树状图')).click();
+
+  await open('article');
+  await button(reader, tr('Edit XML', '编辑 XML')).click();
+  const edit = dialog(page, tr('Edit XML', '编辑 XML'));
+  const expected = '<article xmlns="http://www.w3.org/1999/xhtml">\n  <p>Revisión&#13;2</p>\n</article>';
+  await button(edit, tr('Format', '排版')).click();
+  await expect(edit.getByRole('textbox')).toHaveValue(expected);
+  await button(edit, tr('Apply edit', '应用修改')).click();
+  await expect(edit).toBeHidden();
+  await expect(source.locator('pre')).toHaveText(expected);
+  await button(formats, 'JSON').click();
+  await expect(source.locator('pre')).toHaveText(JSON.stringify(expected));
   await button(reader, tr('Tree diagram', '树状图')).click();
 
   await open('malformed');

@@ -92,7 +92,8 @@
       "capabilities": [
         "workspace.discovery",
         "latex.workspace",
-        "diagram.workspace"
+        "diagram.workspace",
+        "reader.workspace"
       ],
       "command": [
         "node",
@@ -101,15 +102,20 @@
         "--config",
         "tests/discovery/playwright.config.mjs",
         "tests/discovery/accessibility.spec.js",
-        "tests/discovery/engine-colors.spec.js"
+        "tests/discovery/engine-colors.spec.js",
+        "tests/discovery/engine-xml.spec.js"
       ],
-      "scope": "Check rendered directory, search, tools, LaTeX chooser and new drawing controls with axe-core and keyboard assertions across five languages. Check SVG imports against expected colors. Optional compact drawing checks cover all locales.",
+      "scope": "Check rendered directory, search, tools, LaTeX chooser and new drawing controls with axe-core and keyboard assertions across five languages. Check SVG imports against expected colors and XML formatting against parsed namespaces and text. Optional compact drawing checks cover all locales.",
       "environment": "Node.js 24, npm ci and Chromium. Starts a local Vite server on port 4264.",
       "kind": "runtime",
       "inputs": [
         "tests/discovery/playwright.config.mjs",
         "tests/discovery/accessibility.spec.js",
         "tests/discovery/engine-colors.spec.js",
+        "tests/discovery/engine-xml.spec.js",
+        "src/reader/xml.js",
+        "src/data/diagnostics.js",
+        "src/data/json.js",
         "src/diagram/svg-style.js",
         "src/diagram/svg-file.js",
         "package.json",
@@ -131,7 +137,7 @@
       ],
       "result_parser": "junit",
       "result_path": ".local/discovery-browser.xml",
-      "minimum_tests": 17,
+      "minimum_tests": 18,
       "timeout_seconds": 600
     },
     {
@@ -515,7 +521,8 @@
         "data.worker",
         "data.schema",
         "reader.layout",
-        "pdf.engine"
+        "pdf.engine",
+        "reader.workspace"
       ],
       "command": [
         "node",
@@ -552,7 +559,8 @@
         "tests/structured-compare.test.mjs",
         "tests/structured-format-export.test.mjs",
         "tests/schema-audit.test.mjs",
-        "src/data/*.js"
+        "src/data/*.js",
+        "src/reader/xml.js"
       ],
       "result_parser": "junit",
       "result_path": ".local/core.xml",

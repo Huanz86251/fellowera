@@ -4,7 +4,8 @@ import { pdfLinkHref } from './pdf-link-url.js';
 import { wordTableHeaderRows, wordTableRows, wordTableWidths } from './pdf-word-table-model.js';
 
 const contentWidth = 9360;
-const font = { name: 'Arial', ascii: 'Arial', hAnsi: 'Arial', eastAsia: 'Microsoft YaHei', cs: 'Arial' };
+// A single font name would override the font for every script in docx.
+const font = { ascii: 'Arial', hAnsi: 'Arial', eastAsia: 'Microsoft YaHei', cs: 'Arial' };
 const edge = { style: BorderStyle.SINGLE, size: 4, color: 'D9D9D9' };
 const borders = { top: edge, bottom: edge, left: edge, right: edge, insideHorizontal: edge, insideVertical: edge };
 const anchor = (page) => 'source_page_' + page;
@@ -33,10 +34,18 @@ function rtlParagraph(block) {
   return rightToLeft.test(text.match(/\p{L}/u)?.[0] ?? '') || block.rtl;
 }
 
+function literalText(text) {
+  // The docx packer substitutes {key} tokens even in user text. Keep each
+  // opening brace in a separate text node from its key within the same run.
+  if (!text.includes('{')) return { text };
+  const children = text.split(/(?<=\{)(?=[^{}]+\})/u);
+  return children.length > 1 ? { children } : { text };
+}
+
 function textRuns(text, options = {}) {
   return clean(text).split(/\r\n?|\n/u).flatMap((line, i) => {
     const segments = rightToLeft.test(line) ? line.split(rtlWords).filter(Boolean) : [line];
-    return segments.map((segment, j) => new TextRun({ text: segment, ...(i && !j && { break: 1 }),
+    return segments.map((segment, j) => new TextRun({ ...literalText(segment), ...(i && !j && { break: 1 }),
       ...(rightToLeft.test(segment) && { rightToLeft: true }), ...scriptProperties(segment), ...options }));
   });
 }

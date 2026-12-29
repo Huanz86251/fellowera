@@ -861,6 +861,8 @@
         "src/reader/SourceCode.jsx::SourceCode"
       ],
       "tests": [
+        "tests/discovery/engine-xml.spec.js",
+        "tests/structured.test.mjs",
         "tests/browser/latex-only-assistant.spec.js",
         "tests/browser/document.spec.js",
         "tests/browser/tool-pages.spec.js",
@@ -879,6 +881,8 @@
         "shared.browser"
       ],
       "checks": [
+        "discovery.accessibility",
+        "core.data",
         "browser.latex-only-assistant",
         "browser.document-refresh",
         "browser.workbench",

@@ -4,6 +4,7 @@ import { inferSchema, validateSchema } from '../src/data/schema.js';
 import { EditHistory, atPath, boundedEditText, boundedText, formatJson, jsonPointer, limits, mutation, parseJson, pathLabel, readableJsonPointerFragment, readPath, webLink } from '../src/data/json.js';
 import { openDocument, openPastedDocument } from '../src/data/document.js';
 import { LinesDocument, indexLines, readChunkBytes } from '../src/data/lines.js';
+import { xmlPreview } from '../src/reader/xml.js';
 import { normalizeSearchNumbers, prepareSearch } from '../src/data/search.js';
 import { readPrintedPage, printedTextStream } from '../src/pdf/text-accents.js';
 import { findPageOccurrence, searchTextProjection } from '../src/pdf/reader-find.js';
@@ -18,6 +19,27 @@ const file = (data, filename = 'data.jsonl') => new File([data], filename);
 const row = (id, path = []) => ({ row: id, path });
 const root = { path: [] };
 const query = { term: '', scope: 'all', path: '', op: 'exists', issue: 'any', caseSensitive: false, value: '' };
+
+test('XML formatting preserves mixed text, declarations, spaces and inline code', () => {
+  for (const value of [
+    '<p><b><i/></b> after</p>',
+    '<p>before <b><i/></b></p>',
+    '<p><i/>&#32;<i/></p>',
+    '<p xml:space="preserve"><a><b/></a><c/></p>',
+    '<p><a><b/></a><![CDATA[<!DOCTYPE text>]]></p>',
+    '<p a="&#10;">line&#13;break</p>',
+  ]) assert.equal(xmlPreview(value), value);
+  const doc = '<?xml version="1.0"?>\r\n<!-- <!DOCTYPE example> --><?two < ? > ?><n:r xmlns:n="urn:n"><n:i a=">"/></n:r>';
+  const formatted = '<?xml version="1.0"?>\n<!-- <!DOCTYPE example> -->\n<?two < ? > ?>\n<n:r xmlns:n="urn:n">\n  <n:i a=">"/>\n</n:r>';
+  assert.equal(xmlPreview(doc), formatted);
+  assert.equal(xmlPreview(formatted), formatted);
+  assert.throws(() => xmlPreview('<!DOCTYPE note><note/>'), { issue: 'xml-doctype' });
+  assert.throws(() => xmlPreview('<note><n:x/></note>'), { issue: 'xml-syntax' });
+  assert.throws(() => xmlPreview('<note>ok</note><extra/>'), { issue: 'xml-syntax' });
+  const large = '<r><child/><!--' + 'x'.repeat(limits.editChars - 23) + '--></r>';
+  assert.ok(large.length < limits.editChars);
+  assert.equal(xmlPreview(large), large);
+});
 
 test('preserves JSON numeric tokens and treats reserved object keys as data', () => {
   const source = '{"__proto__":{"nested":9007199254740997},"number":-0.00e+77,"array":[1]}';
