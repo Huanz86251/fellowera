@@ -200,6 +200,9 @@ jobs:
       - name: Read and reopen edited OPML outlines with Pandoc
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/drawing-checks/opml.mjs
+      - name: Check black-and-white PDF scans against libtiff
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/photo-checks/fax.py
       - name: Check rotations and mirrors in photo PDFs against Pillow and Poppler
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
