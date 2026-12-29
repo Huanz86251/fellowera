@@ -211,14 +211,16 @@ export function quotedRecordDelimiter(records, complete = true) {
   // Check the same bounded sample that supplied the quotes, including
   // records beyond the usual eight-row separator preview.
   const sample = { maxRecords: records.length };
-  const uniform = (widths) => widths?.length >= 2 && widths[0] > 1 && widths.every((width) => width === widths[0]);
+  // A single copied record can have explicit quote boundaries on both
+  // sides of a separator, even when the next row exceeds the sample.
+  const uniform = (widths) => widths?.length >= 1 && widths[0] > 1 && widths.every((width) => width === widths[0]);
   const widths = sampledRecordWidths(records, separator, complete, sample);
   if (!uniform(widths)) return undefined;
   // A TSV cell can contain literal punctuation such as Albany,"NY".
-  // Preserve the ordinary guess when a tab grid explains the rows as well.
+  // With just one row, a plausible tab grid is enough to keep the usual guess.
   if (separator !== '\t' && !quotedTab && records.includes('\t')) {
     const tabs = sampledRecordWidths(records, '\t', complete, sample);
-    if (uniform(tabs) && tabs[0] >= widths[0]) return undefined;
+    if (uniform(tabs) && (widths.length === 1 || tabs[0] >= widths[0])) return undefined;
   }
   return separator;
 }

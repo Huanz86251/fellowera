@@ -291,6 +291,15 @@ jobs:
           curl -fsSL --retry 2 --max-time 40 --max-filesize 50000 https://registry.npmjs.org/csv-spectrum/-/csv-spectrum-2.0.0.tgz -o "$data"
           echo "002a6a938bf51ceb26af7b760f5c1b54baca4820b0e9142f135619210c93d021  $data" | sha256sum -c -
           python3 -I .github/sheet-checks/spectrum.py "$data" | node .github/sheet-checks/spectrum.mjs
+      - name: Reopen W3C CSVW selections with quoted coordinates and inspection notes
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: |
+          data="$RUNNER_TEMP/tree-ops-ext.csv"
+          target="tests/test036/tree-ops-ext.csv"
+          curl -fsSL --retry 1 --max-time 20 --max-filesize 4096 "https://w3c.github.io/csvw/$target" -o "$data" ||
+            curl -fsSL --retry 1 --max-time 20 --max-filesize 4096 "https://raw.githubusercontent.com/w3c/csvw/gh-pages/$target" -o "$data"
+          python3 -I .github/sheet-checks/csvw.py "$data" | node .github/sheet-checks/spectrum.mjs --csvw
       - name: Exercise Papa Parse fixtures at every input split
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         shell: bash

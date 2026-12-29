@@ -1892,6 +1892,29 @@ test('keeps short quoted CSV notes together when punctuation in the heading sugg
   }
 });
 
+test('keeps a single quoted CSV record intact despite competing punctuation in another cell', async () => {
+  const tail = 'Z'.repeat(65_536);
+  for (const [text, separator, rows] of [
+    ['"A,B",a;b;c\r\n', ',', [['A,B', 'a;b;c']]],
+    ['a;b;c,"A,B"', ',', [['a;b;c', 'A,B']]],
+    ['"A;B";a,b,c', ';', [['A;B', 'a,b,c']]],
+    ['"A\tB"\ta,b,c', '\t', [['A\tB', 'a,b,c']]],
+    ['"A, ""B""\nC",a;b;c\r\n"D,E",' + tail, ',', [['A, "B"\nC', 'a;b;c'], ['D,E', tail]]],
+  ]) {
+    assert.equal(quotedRecordDelimiter(text), separator);
+    const input = named(text, 'record.csv');
+    const { book, info } = await Workbook.open(input);
+    assert.deepEqual([info.height, info.width], [rows.length, 2]);
+    const preview = await openSheetPreview(input);
+    const window = await preview.previewWindow(0, { row: 0, column: 0, rows: 3, columns: 4, fullText: true });
+    assert.deepEqual(window.cells, rows);
+    assert.equal(book.value({ row: 0, col: 1 }).text, rows[0][1]);
+  }
+  assert.equal(quotedRecordDelimiter('"A,B",a;b;c', false), undefined);
+  assert.equal(quotedRecordDelimiter('"A,B",a;b;"unfinished'), undefined);
+  assert.equal(quotedRecordDelimiter('ID\tAlbany,"NY",Boston,"MA"'), undefined);
+});
+
 test('preserves literal quotes in tabular text when punctuation also forms a regular grid', async () => {
   for (const mark of [',', ';']) {
     const header = 'ID\tCode\tCity' + mark + 'State\n';

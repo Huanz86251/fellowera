@@ -5503,6 +5503,14 @@ test('pastes quoted records into LaTeX tables and matrices despite punctuation i
     assert.deepEqual(clipboardTable({ text }, true), expected);
     assert.deepEqual(readMatrixClipboard({ text }, true).rows, expected);
   }
+  for (const [text, expected] of [
+    ['a;b;c,"A,B"', [['a;b;c', 'A,B']]],
+    ['"A;B";a,b,c', [['A;B', 'a,b,c']]],
+    ['ID\tAlbany,"NY",Boston,"MA"', [['ID', 'Albany,"NY",Boston,"MA"']]],
+  ]) {
+    assert.deepEqual(clipboardTable({ text }, true), expected);
+    assert.deepEqual(readMatrixClipboard({ text }, true).rows, expected);
+  }
   assert.equal(clipboardTable({ text: 'Office,Note\n0017,"North\nSouth"' }), null);
   assert.deepEqual(clipboardTable({ text: 'a,b,c\td\n1,2,3\t4' }), [['a,b,c', 'd'], ['1,2,3', '4']]);
 });

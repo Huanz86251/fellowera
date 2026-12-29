@@ -266,6 +266,9 @@ test('keeps a quoted multiline cell when a pasted CSV heading contains extra pun
   }
   await paste('ID\tCode\tCity,State\n01\tUS\tAlbany,"NY"\n02\tUS\tBoston,MA');
   await expect(cell(dialog, 2, 3)).toHaveValue('Albany,"NY"');
+  await paste('"North, East",a;b;c');
+  await expect(cell(dialog, 1, 1)).toHaveValue('North, East');
+  await expect(cell(dialog, 1, 2)).toHaveValue('a;b;c');
   await paste('Office; city; district,Note\r\n0017,"North\nSouth"');
   await expect(cell(dialog, 2, 2)).toHaveValue('North\nSouth');
   await expect(dialog.getByRole('textbox', { name: /^Row [0-9]+ column [0-9]+$/ })).toHaveCount(4);
