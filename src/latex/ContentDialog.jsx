@@ -396,7 +396,7 @@ export function ContentDialog({ kind, location, project: opened, dismiss, insert
   }
 
   function matrixUndoKeys(event) {
-    if (matrixOpen || event.altKey || isCompositionKey(event) || !(event.ctrlKey || event.metaKey)) return;
+    if (matrixOpen || event.target === reference.current || event.altKey || isCompositionKey(event) || !(event.ctrlKey || event.metaKey)) return;
     const key = event.key.toLowerCase();
     const redo = key === 'y' || key === 'z' && event.shiftKey;
     if ((!redo && key !== 'z') || !(redo ? canRedoMatrix : canUndoMatrix)) return;
@@ -543,7 +543,12 @@ export function ContentDialog({ kind, location, project: opened, dismiss, insert
   </div> : <Loader>{t('正在加载公式工具…', 'Loading equation tools…')}</Loader>;
 
   return <Dialog wide title={title} initialFocus={library ? undefined : field} dismiss={dismiss} onKeyDown={handleDialogKey} className="latex-writing-dialog latex-content-dialog">
-    <form className="latex-dialog-form latex-content-form" onSubmit={submit}>
+    <form className="latex-dialog-form latex-content-form" onSubmit={submit}
+      onClickCapture={(event) => {
+        // MathLive posts input asynchronously. Commit a pending edit before a
+        // button can unmount the field, change placement or submit an old draft.
+        if (event.target.closest('button')) visualEditor.current?.flushPending();
+      }}>
       <div className="latex-content-fields" inert={checking || undefined}>
         {library && (MathPalette ? <MathPalette choose={choose} back={closeLibrary} parameterArgument={parameterArgument} initialQuery={patternQuery}
           resume={library === 'parameters' ? resumableParameters : undefined}

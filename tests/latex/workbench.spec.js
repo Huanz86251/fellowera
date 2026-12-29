@@ -7947,6 +7947,64 @@ test('keeps project-only macros byte-exact when visual mode cannot represent the
   expect(await (await inspectZip(await exportZip(page, 'source'))).get('main.tex').text()).toBe(model.replace('\\placeholder{r}', '\\placeholder{37}'));
 });
 
+async function openVisualFormulaSelection(page, baseURL, replacement) {
+  const model = '\\documentclass{article}\n\\begin{document}\nSignal $x=1$ ends here.\n\\end{document}\n';
+  await openProjectSearchFixture(page, baseURL, { 'main.tex': model });
+  await selectFormulaSource(page, 'Signal', 10);
+  await source(page).press('Alt+m');
+  const dialog = page.getByRole('dialog', { name: 'Edit formula', exact: true });
+  const raw = dialog.getByRole('textbox', { name: 'Formula LaTeX', exact: true });
+  const field = dialog.locator('math-field');
+  const visual = dialog.getByRole('button', { name: 'Visual editor', exact: true });
+  if (replacement) await raw.fill(replacement);
+  await visual.click();
+  await field.press('Control+a');
+  return { dialog, raw, field, visual };
+}
+
+function applyPatternThen(pattern, action) {
+  // Activate both controls in the same task, before MathLive posts its input event.
+  return action.evaluate((button, label) => {
+    const form = button.closest('form');
+    form.querySelector('button[aria-label="' + label + '"]').click();
+    const text = form.querySelector('math-field').getValue('latex');
+    button.click();
+    return text;
+  }, pattern);
+}
+
+test('blocks a stale formula submission while a new fraction has an empty denominator', async ({ page, baseURL }) => {
+  const { dialog, field } = await openVisualFormulaSelection(page, baseURL, '$x=2$');
+  const apply = dialog.getByRole('button', { name: 'Apply and recompile' });
+  await expect(apply).toBeEnabled();
+  expect(await applyPatternThen('Fraction', apply)).toBe('\\frac{x=2}{\\placeholder{}}');
+  await expect(apply).toBeDisabled();
+  await expect(source(page)).toContainText('Signal $x=1$ ends here.');
+  await field.press('3');
+  await expect(apply).toBeEnabled();
+  await field.press('Control+a');
+  const draft = await applyPatternThen('Square root', apply);
+  expect(draft).toBe('\\sqrt{\\frac{x=2}{3}}');
+  await expect(source(page)).toContainText('Signal $' + draft + '$ ends here.');
+});
+
+test('retains the last visual formula edit when switching to source before MathLive notifies the dialog', async ({ page, baseURL }) => {
+  const { dialog, raw, field, visual } = await openVisualFormulaSelection(page, baseURL);
+  const sourceMode = dialog.getByRole('button', { name: 'LaTeX source', exact: true });
+  expect(await applyPatternThen('Fraction', sourceMode)).toBe('\\frac{x=1}{\\placeholder{}}');
+  await expect(raw).toBeFocused();
+  await expect(raw).toHaveValue('$\\frac{x=1}{\\placeholder{#?}}$');
+  expect(await raw.evaluate(input => input.value.slice(input.selectionStart, input.selectionEnd))).toBe('\\placeholder{#?}');
+  await expect(dialog.getByRole('button', { name: 'Apply and recompile' })).toBeDisabled();
+  await page.keyboard.insertText('3');
+  await visual.click();
+  await expect(field).toBeFocused();
+  await sourceMode.click();
+  await expect(raw).toHaveValue('$\\frac{x=1}{3}$');
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(source(page)).toContainText('Signal $x=1$ ends here.');
+});
+
 test('keeps generated math blanks separate from native commands through both modes and undo', async ({ page, baseURL }) => {
   const oldFormula = '$x_2=5$';
   const unfinished = '\\frac{9}{\\placeholder{}}';
@@ -8805,6 +8863,38 @@ test('recovers workbook intake from an offline first use and reopens it from a C
     await expect(paper).not.toContainText('12.4%', { timeout: 85_000 });
     await expect(paper).toContainText('83');
   } finally { await context.close(); }
+});
+
+test('keeps reference key undo and redo separate from matrix draft history', async ({ page, baseURL }) => {
+  const main = '\\documentclass{article}\n\\begin{document}\nMatrix observations.\n\\end{document}\n';
+  await openProjectSearchFixture(page, baseURL, { 'main.tex': main });
+  await selectFormulaSource(page, 'Matrix observations.', 0);
+  await source(page).press('End');
+  await source(page).press('Alt+m');
+  const dialog = page.getByRole('dialog', { name: 'Insert formula', exact: true });
+  const raw = dialog.getByRole('textbox', { name: 'Formula LaTeX', exact: true });
+  await dialog.getByRole('button', { name: 'Display', exact: true }).click();
+  await pasteClipboard(raw, '24\t18');
+  await dialog.getByRole('button', { name: 'Insert matrix in draft' }).click();
+  const matrix = '\\begin{pmatrix}\n  24 & 18\n\\end{pmatrix}';
+  await expect(raw).toHaveValue(matrix);
+  await dialog.getByLabel('Number the equation').check();
+  const key = dialog.getByLabel('Reference key (optional)');
+  await key.pressSequentially('eq:sample');
+  await expect(key).toHaveValue('eq:sample');
+  await key.press('Control+z');
+  await expect(raw).toHaveValue(matrix);
+  await expect(key).toBeFocused();
+  await expect(key).toHaveValue('');
+
+  await raw.press('Control+z');
+  await expect(raw).toHaveValue('');
+  await key.press('Control+y');
+  await expect(key).toHaveValue('eq:sample');
+  await expect(raw).toHaveValue('');
+  await raw.press('Control+Shift+z');
+  await expect(raw).toHaveValue(matrix);
+  await expect(key).toHaveValue('eq:sample');
 });
 
 test('builds and numbers a new bracketed matrix from a local worksheet in an included source file', async ({ page, baseURL }, evidence) => {

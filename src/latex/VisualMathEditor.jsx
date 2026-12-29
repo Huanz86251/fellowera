@@ -1,4 +1,5 @@
 import { useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Grid2X2, Keyboard } from 'lucide-react';
 import { MathfieldElement, validateLatex } from 'mathlive';
 import 'katex/dist/katex.min.css';
@@ -79,6 +80,10 @@ export default function VisualMathEditor({ body, inline, visible, matrixOpen, se
   }
   useImperativeHandle(editorRef, () => ({
     insert, closeMatrix,
+    flushPending() {
+      const input = field.current;
+      if (input.getValue('latex') !== body) flushSync(() => syncDraft(input));
+    },
     selected: () => field.current.getValue(field.current.selection, 'latex'),
     sourceParts() {
       const input = field.current;
