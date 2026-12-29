@@ -88,6 +88,8 @@ function inspectJpeg(bytes, channels, width, height, standalone, parts) {
     const markerStart = offset;
     if (bytes[offset++] !== 255) return false;
     while (bytes[offset] === 255) offset++;
+    // Marker fill bytes may have consumed the entire remaining header.
+    if (offset + 3 > bytes.length) return false;
     const marker = bytes[offset++];
     if (marker === 218) {
       const scanLength = bytes[offset] * 256 + bytes[offset + 1];
@@ -114,7 +116,7 @@ function inspectJpeg(bytes, channels, width, height, standalone, parts) {
     offset += length;
   }
   if (parts) parts.push(bytes.subarray(start));
-  return (!standalone || hasScan && hasQuantization) && dims?.bits === 8 && dims.width === width && dims.height === height && dims.channels === channels;
+  return hasScan && (!standalone || hasQuantization) && dims?.bits === 8 && dims.width === width && dims.height === height && dims.channels === channels;
 }
 
 const pdfWhitespace = (byte) => byte === 0 || byte === 9 || byte === 10 || byte === 12 || byte === 13 || byte === 32;

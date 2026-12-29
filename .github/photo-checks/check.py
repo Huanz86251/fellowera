@@ -1,6 +1,7 @@
 """Check photo PDF pages, embedded drawing images and LaTeX figures against Pillow."""
 
 from pathlib import Path
+from random import Random
 import subprocess
 from tempfile import TemporaryDirectory
 
@@ -28,6 +29,24 @@ def reference(folder):
         exif[274] = orientation
         frame.resize((800, 560)).save(folder / f"embedded-{orientation}.jpg", quality=95, exif=exif.tobytes())
     return expected
+
+
+def gray_scan(folder):
+    gray = Image.new("L", (800, 560))
+    for index, level in enumerate([16, 88, 164, 240]):
+        x, y = index % 2 * 400, index // 2 * 280
+        gray.paste(level, (x, y, x + 400, y + 280))
+    # A repeatable strip of scanner noise keeps the wrapped image large
+    # enough to exercise resampling without disturbing the corner samples.
+    gray.paste(Image.frombytes("L", (800, 16), Random(6).randbytes(800 * 16)), (0, 272))
+    exif = Image.Exif()
+    exif[274] = 6
+    path = folder / "scan.jpg"
+    gray.save(path, quality=95, progressive=True, exif=exif.tobytes())
+    with Image.open(path) as stored:
+        assert stored.mode == "L" and stored.info["progressive"] and stored.getexif()[274] == 6
+    # Apply the clockwise PDF page rotation once and ignore the camera tag.
+    return signature(gray.transpose(Image.Transpose.ROTATE_270).resize((140, 200)))
 
 
 def signature(image):
@@ -58,7 +77,7 @@ def rendered_pages(folder, name):
     for path in sorted(folder.glob(f"{name}-*.ppm")):
         with Image.open(path) as image:
             pages.append(signature(image))
-    assert len(pages) == 8, (name, len(pages))
+    assert len(pages) == 9, (name, len(pages))
     return pages
 
 
@@ -66,6 +85,7 @@ def main():
     with TemporaryDirectory() as directory:
         folder = Path(directory)
         expected = reference(folder)
+        expected_scan = gray_scan(folder)
         # Verify the fixture distinguishes all flips, including mirrors with equal dimensions.
         orientations = list(expected.values())[:8]
         for i, current in enumerate(orientations):
@@ -96,10 +116,12 @@ def main():
         assert not failures, f"Wrong orientation in {failures}"
         original = rendered_pages(folder, "original")
         compressed = rendered_pages(folder, "compressed")
-        assert len(set(original)) == 4, "Expected four distinct page rotations"
-        for tag, (before, after) in enumerate(zip(original, compressed, strict=True), 1):
+        assert len(set(original[:8])) == 4, "Expected four distinct page rotations"
+        for tag, (before, after) in enumerate(zip(original[:8], compressed[:8], strict=True), 1):
             assert matches(after, before), f"EXIF {tag} changed page appearance: {before} -> {after}"
-    print("Poppler verified eight embedded JPEG orientations across four page rotations after compression.")
+        for label, pages in [("original", original), ("compressed", compressed)]:
+            assert matches(pages[8], expected_scan), f"Wrong grayscale scan in {label}: {pages[8]}"
+    print("Poppler verified eight JPEG orientations across four rotations and a wrapped progressive grayscale scan.")
     print("Pillow verified 24 embedded drawing images and 8 WebP conversions for LaTeX.")
     print(f"Pillow and Poppler verified dimensions and four corners on {len(expected)} photo PDF pages.")
 

@@ -51,6 +51,16 @@ test('omits JPEG APP1 from temporary PDF decodes without changing original DCT b
   assert.deepEqual(Buffer.from(copy.context.lookup(ref).getContents()), original);
 });
 
+test('rejects truncated JPEG markers after a valid frame and accepts fill bytes before a complete marker', async () => {
+  const frame = Buffer.from('ffd8ffc0000b080007000901011100', 'hex');
+  for (const suffix of ['ffffe100', 'ffffffff', 'ffe10002', 'ffffda00', 'ffda0008010100003f00ffd9']) {
+    const partial = Buffer.concat([frame, Buffer.from(suffix, 'hex')]);
+    assert.equal(pdfJpegSource(partial, 1, 9, 7), null, suffix);
+  }
+  const withFill = Buffer.concat([tinyJpeg.subarray(0, 2), Buffer.from('ffffffe10004abcd', 'hex'), tinyJpeg.subarray(2)]);
+  assert.deepEqual(Buffer.from(await pdfJpegSource(withFill, 3, 9, 7).arrayBuffer()), tinyJpeg);
+});
+
 test('unwraps ordinary ASCII-encoded JPEGs without changing DCT bytes or rewriting an invalid stream', async () => {
   const pdf = await PDFDocument.create();
   pdf.addPage();
