@@ -217,17 +217,18 @@ jobs:
           STRATA_BROWSER: /usr/bin/google-chrome
         run: node .github/drawing-checks/viewports.mjs
       - name: Install Office readers and Inkscape for weekly and manual runs
-        if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.install.outcome == 'success' }}
+        id: office_readers
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.install.outcome == 'success' }}
         run: sudo apt-get install -y --no-install-recommends libreoffice-calc libreoffice-writer libreoffice-impress fonts-liberation inkscape
       - name: Check editable SVG stroke caps with Inkscape and Chrome
-        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.office_readers.outcome == 'success' }}
         env:
           STRATA_BROWSER: /usr/bin/google-chrome
         run: node .github/drawing-checks/pen-dots.mjs
       - name: Check Office XML schemas and sequential ZIP reading
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
-          STRATA_OFFICE_RENDER: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '0' }}
+          STRATA_OFFICE_RENDER: ${{ steps.office_readers.outcome == 'success' && '1' || '0' }}
         run: bash .github/format-checks/office.sh
       - name: Compare the original SVG with an editable round trip using librsvg
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -247,7 +248,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Read compressed scan labels and barcodes with Tesseract and ZXing
-        if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.python.outcome == 'success' }}
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.python.outcome == 'success' }}
         env:
           STRATA_BROWSER: /usr/bin/google-chrome
         run: |
@@ -316,7 +317,7 @@ jobs:
       - name: Verify XLSX edits, print layout and validation with independent readers
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         env:
-          STRATA_OFFICE_RENDER: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '0' }}
+          STRATA_OFFICE_RENDER: ${{ steps.office_readers.outcome == 'success' && '1' || '0' }}
         run: bash .github/format-checks/roundtrip.sh sheet
       - name: Fetch pinned JSON Schema test data
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}

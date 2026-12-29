@@ -66,9 +66,10 @@ for separator, punctuation in [(",", ";"), (";", ","), ("\t", ",")]:
         record = ["17", "42"]
         record[column] = f"North{punctuation} East\r\nSouth{punctuation} West"
         rows = [[f"Category{punctuation} office{punctuation} city", "Note"], record]
-        sample = encode(rows, separator, "utf-8").decode()
-        dialect = csv.Sniffer().sniff(sample, delimiters=",;\t")
-        assert dialect.delimiter == separator
-        assert list(csv.reader(io.StringIO(sample, newline=""), dialect, strict=True)) == rows
+        # The writer knows the dialect. Python's Sniffer can disagree on
+        # short, multiline records across versions. Only the app must infer it.
         for codec in ("utf-8", "utf-16le", "utf-16be"):
-            emit(f"multiline {separator!r} {column} {codec}", encode(rows, separator, codec), rows)
+            data = encode(rows, separator, codec)
+            sample = data.decode(codec).removeprefix("\ufeff")
+            assert list(csv.reader(io.StringIO(sample, newline=""), delimiter=separator, strict=True)) == rows
+            emit(f"multiline {separator!r} {column} {codec}", data, rows)
