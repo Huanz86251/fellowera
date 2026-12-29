@@ -427,6 +427,7 @@ function engineAssets() {
         fflate: 'fflate/LICENSE',
         restructure: 'restructure/LICENSE',
         'Unicode Properties': 'unicode-properties/LICENSE',
+        'Unicode Segmenter': 'unicode-segmenter/LICENSE',
         'Unicode Trie': 'unicode-trie/LICENSE',
         'base64-js': 'base64-js/LICENSE',
         pako: 'pako/LICENSE',
@@ -514,6 +515,7 @@ function engineAssets() {
       }
       const markdownLicense = await readFile(sourceFor('@lezer/markdown/LICENSE'), 'utf-8');
       await writeFile(path.join(output, '../licenses/lezer-markdown-1.8.1.txt'), markdownLicense);
+      notices.push(await readFile(path.join(root, 'public/licenses/unicode-3.0.txt'), 'utf-8'));
       notices.push('Lezer Markdown\n\n' + markdownLicense);
       notices.push('Strata Figure Sans (subset of DejaVu Sans 2.35)\n\n' +
         await readFile(path.join(root, 'public/licenses/StrataFigureSans-DejaVu.txt'), 'utf-8'));

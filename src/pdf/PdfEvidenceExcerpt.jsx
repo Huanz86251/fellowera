@@ -1,3 +1,4 @@
+import { graphemeSegments } from '../shared/text-segments.js';
 import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { RecognitionLoader } from './RecognitionLoader.jsx';
 import { useEffect, useRef, useState } from 'react';
@@ -25,7 +26,6 @@ import '../evidence/evidence.css';
 
 const excerptLimit = 9000;
 const compactScript = /[\p{Ideographic}\p{Script=Hiragana}\p{Script=Katakana}]/u;
-let graphemeSegmenter;
 
 function displayCrop(view, rectangle, padding = 0) {
   if (!rectangle) return { x: 0, y: 0, width: view.width, height: view.height };
@@ -185,23 +185,10 @@ export async function previewArchivedPdfArea(file, location, signal) {
   } finally { original.close(); }
 }
 
-function* compactCharacters(text) {
-  if (typeof Intl.Segmenter === 'function') {
-    graphemeSegmenter ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-    yield* graphemeSegmenter.segment(text);
-    return;
-  }
-  let index = 0;
-  for (const segment of text) {
-    yield { segment, index };
-    index += segment.length;
-  }
-}
-
 function clippedPdfRun(node, range, contains, budget) {
   const words = [];
   for (const word of node.data.matchAll(/\S+/gu)) {
-    const pieces = compactScript.test(word[0]) ? compactCharacters(word[0]) : [{ segment: word[0], index: 0 }];
+    const pieces = compactScript.test(word[0]) ? graphemeSegments(word[0]) : [{ segment: word[0], index: 0 }];
     let text = '';
     let previousEnd = 0;
     for (const { segment, index } of pieces) {

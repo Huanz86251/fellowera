@@ -1195,6 +1195,17 @@ test('keeps cloud review source and receipts separate from local review and catc
   await expect(review.getByText('Legacy review note.', { exact: true })).toBeVisible();
   await expect(review.getByText('Checked from the other room tab.', { exact: true })).toHaveCount(0);
   await expect(button(review, 'Ask AI')).toHaveCount(0);
+  await button(review, 'Reply').click();
+  const local = review.getByPlaceholder('Write a comment…');
+  await local.fill('Private reply about the local source.');
+  await button(review, 'Cloud review').click();
+  await expect(textarea).toHaveValue('A separate unsent reply.');
+  await button(review, 'Local review').click();
+  await expect(local).toHaveValue('Private reply about the local source.');
+  await expect(local).toHaveAccessibleDescription(/Legacy review note/);
+  await button(review, 'Cancel reply').click();
+  await button(review, 'Reply').click();
+  await expect(local).toHaveValue('');
   expect(writes.length).toBe(2);
 });
 

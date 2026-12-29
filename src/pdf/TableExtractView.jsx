@@ -19,22 +19,25 @@ export function TableSourcePreview({ picture, loading, previewError, number, box
   const [zoom, setZoom] = useState(false);
   const selection = draft ?? box;
   const zoomed = Boolean(zoom && grid && box);
-  const zoomBox = zoomed ? box : null;
-  const revealBox = revealCell ?? (revealSelection ? box : null);
-  function alignPreview() {
-    if (!pane.current || !paper.current || (!zoomed && !revealBox)) return;
-    const viewport = pane.current.getBoundingClientRect();
-    const page = paper.current.getBoundingClientRect();
-    const target = revealCell ?? box;
-    const top = page.top + target.y * page.height - viewport.top;
-    if (zoomed) pane.current.scrollTo({ left: pane.current.scrollLeft + page.left - viewport.left + target.x * page.width - 10,
-      top: pane.current.scrollTop + top - 10 });
-    else if (top < 0 || top + target.height * page.height > viewport.height) pane.current.scrollTo({ top: pane.current.scrollTop + top - 10 });
-  }
+  const target = revealCell ?? (zoomed || revealSelection ? box : null);
   useLayoutEffect(() => {
-    if (zoomed || revealBox) alignPreview();
-    else pane.current?.scrollTo(0, 0);
-  }, [zoomBox, revealBox, url]);
+    const stage = pane.current;
+    const sheet = paper.current;
+    if (!target) { stage.scrollTo(0, 0); return; }
+    if (!sheet) return;
+    function alignPreview() {
+      const viewport = stage.getBoundingClientRect();
+      const page = sheet.getBoundingClientRect();
+      const top = page.top + target.y * page.height - viewport.top;
+      if (zoomed) stage.scrollBy(page.left - viewport.left + target.x * page.width - 10, top - 10);
+      else if (top < 0 || top + target.height * page.height > viewport.height) stage.scrollBy(0, top - 10);
+    }
+    alignPreview();
+    const observer = new ResizeObserver(alignPreview);
+    observer.observe(stage);
+    observer.observe(sheet);
+    return () => observer.disconnect();
+  }, [target, zoomed, url]);
   return <>
     {grid && box && <div className="table-source-tools"><Button icon={ZoomIn} aria-pressed={Boolean(zoomed)} onClick={() => setZoom(!zoom)}>
       {zoomed ? t('查看整页', 'Show full page') : t('放大表格区域', 'Zoom to table')}</Button></div>}
@@ -43,7 +46,7 @@ export function TableSourcePreview({ picture, loading, previewError, number, box
     {loading && <Loader>{t('正在打开原页…', 'Opening the PDF page…')}</Loader>}
     {url && <div ref={paper} className={'table-source-paper' + (onDraw ? ' can-draw' : '') + (zoomed ? ' is-zoomed' : '')}
       style={zoomed ? { width: Math.min(6, Math.max(1.6, 1 / box.width)) * 100 + '%' } : undefined} {...handlers}>
-      <img src={url} draggable={false} onLoad={alignPreview}
+      <img src={url} draggable={false}
         alt={t('PDF 第 {page} 页，供框选和核对', 'PDF page {page} for selection and review', { page: number })} />
       {areas.map(({ id, box: area, table, suggested }) => area && id !== activeArea && <div key={id}
         className={'table-selection table-selection-neighbor' + (suggested ? ' table-selection-suggestion' : '')}

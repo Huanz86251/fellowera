@@ -1,7 +1,6 @@
+import { graphemeSegments } from '../shared/text-segments.js';
 import { pageTextLimit } from '../pdf/layout.js';
 import { pdfTopLeftPoint } from '../pdf/viewport.js';
-
-const graphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 
 function normalizedPrintedText(text) {
   return text.normalize('NFKC').toLowerCase().replace(/[‘’]/gu, "'").replace(/[“”]/gu, '"')
@@ -74,10 +73,9 @@ export function printedTextRuns(items, title, { joinHyphens = false, wholeItems 
 }
 
 function originalBoundary({ item, offset }, end) {
-  if (!graphemes) return null;
   let key = '';
   let boundary = null;
-  for (const { segment, index } of graphemes.segment(item.str)) {
+  for (const { segment, index } of graphemeSegments(item.str)) {
     const part = printedTextKey(segment);
     if (!part) continue;
     if (end ? key.length + part.length === offset : key.length === offset) {

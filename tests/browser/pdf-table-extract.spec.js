@@ -187,6 +187,17 @@ test('keeps a shaded invoice header separate and exports all 16 rows with safe n
   await expect(cell(panel, 'E16')).toHaveValue('187.50');
   await cell(panel, 'E16').focus();
   await expect(cell(panel, 'E16')).toBeFocused();
+  await action(panel, 'Zoom to table').click();
+  const checkPreview = () => expect.poll(() => panel.locator('.table-active-cell').evaluate((highlight) => {
+    const bounds = highlight.closest('.table-source-scroll').getBoundingClientRect();
+    const rect = highlight.getBoundingClientRect();
+    return rect.left >= bounds.left && rect.right <= bounds.right && rect.top >= bounds.top && rect.bottom <= bounds.bottom;
+  })).toBe(true);
+  await checkPreview();
+  await page.setViewportSize({ width: 700, height: 320 });
+  await checkPreview();
+  await page.setViewportSize({ width: 320, height: 700 });
+  await checkPreview();
   const number = (column) => panel.getByLabel('Export column ' + column + ' as numbers');
   await expect(number('A')).not.toBeChecked();
   for (const column of ['C', 'D', 'E']) await expect(number(column)).toBeChecked();

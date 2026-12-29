@@ -1,3 +1,4 @@
+import { graphemeSegments } from '../shared/text-segments.js';
 import { canvasPng, fitSuggestedFilename } from '../shared/io.js';
 import { staticArrowLight } from './appearance.js';
 import { embedCjkFont, embedPdfSubset } from '../pdf/font.js';
@@ -330,10 +331,8 @@ async function addPdfFigure({ scene, box, regions }, options, signal, pictures, 
 const labelCodes = (value) => [...value].map((character) => character.codePointAt(0));
 
 function mixedFigureLabelRuns(value, unicode, symbols, covered, symbolCodes) {
-  if (typeof Intl.Segmenter !== 'function') return null;
   const runs = [];
-  const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-  for (const { segment } of graphemes.segment(value)) {
+  for (const { segment } of graphemeSegments(value)) {
     const codes = labelCodes(segment);
     const font = codes.every((code) => covered.has(code)) ? unicode :
       codes.every((code) => symbolCodes.has(code)) ? symbols : null;

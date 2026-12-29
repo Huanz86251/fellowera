@@ -20,7 +20,7 @@ import { CompileActivity } from './CompileActivity.jsx';
 import { isReviewEventId, journalAudienceId } from './cloudReviewAudience.js';
 import { DiscussionReply, discussionChoices, discussionPreview } from './CloudDiscussion.jsx';
 import { MyAiMarks } from './MyAiMarks.jsx';
-import { LocalReview } from './Review.jsx';
+import { LocalReview, useLocalReviewDrafts } from './Review.jsx';
 import SavedReviewSource from './SavedReviewSource.jsx';
 import { proposalSourceContext } from './SourceChangePreview.jsx';
 import { maxAiTaskThreads } from './accountAiTasks.js';
@@ -779,6 +779,11 @@ function ProjectReview({ active, project, connection, checkpoint, saver, settled
     if (read.error && accessChanged(read.error)) onAccessLost?.();
   }, [read.error, onAccessLost]);
   const sessionMismatch = sessionChanged || read.error?.code === 'review-session-changed' || write.error?.code === 'review-session-changed';
+  // A transient disconnect clears the capability, not the author of local notes.
+  const [lastOwner, setLastOwner] = useState(checkpointOwner);
+  const localOwner = sessionMismatch ? null : checkpointOwner ?? lastOwner;
+  if (localOwner !== lastOwner) setLastOwner(localOwner);
+  const localReviewDrafts = useLocalReviewDrafts(doc, author, localOwner);
   const verifiedOwner = !sessionMismatch && read.status === 'ready' && read.projectId === project.id && read.capability === settled && read.connection === connection &&
     read.checkpointOwner === checkpointOwner ? checkpointOwner : null;
   const openedSavedReview = useRef(false);
@@ -1765,7 +1770,7 @@ function ProjectReview({ active, project, connection, checkpoint, saver, settled
       </div>}
     {active && (mode === 'local' ? <>
       <p className="muted">{t('本机审阅包含工作台和审阅 ZIP 的批注。', 'Local review includes workbench and Review ZIP comments.')}</p>
-      <LocalReview doc={doc} selection={selection} author={author} select={select} dismiss={dismiss} />
+      <LocalReview doc={doc} drafts={localReviewDrafts} selection={selection} author={author} select={select} dismiss={dismiss} />
     </> : mode === 'activity' && showActivity ? <CompileActivity
       key={`${project.id}:${verifiedOwner}:${showCompileActivity}:${showReadActivity}:${showMcpActivity}:${showSummaryActivity}`}
       projectId={project.id} checkpointOwner={verifiedOwner} compileEnabled={showCompileActivity} readEnabled={showReadActivity}

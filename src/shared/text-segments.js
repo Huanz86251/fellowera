@@ -1,36 +1,31 @@
-import { findClusterBreak } from '@codemirror/state';
+import { graphemeSegments as fallbackSegments } from 'unicode-segmenter/grapheme';
 
 const nativeGraphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 
-export function* graphemeSegments(text) {
-  if (nativeGraphemes) {
-    yield* nativeGraphemes.segment(text);
-    return;
-  }
-  for (let index = 0; index < text.length;) {
-    const next = findClusterBreak(text, index);
-    yield { segment: text.slice(index, next), index };
-    index = next;
-  }
+export function graphemeSegments(text) {
+  return nativeGraphemes?.segment(text) ?? fallbackSegments(text);
 }
 
-// Reuse the segmentation of the current line or file for a scan. Never keep
-// project text in a global cache, or split a base character from its marks.
+// Keep one scan of the current line or file, never a global cache of project text.
 export function graphemeBoundaryTest() {
-  let previous, segments, cursor = 0;
+  let previous, segments, iterator, start = 0, end = 0;
   return (text, offset) => {
     if (offset === 0 || offset === text.length) return true;
     if (text.charCodeAt(offset - 1) < 128 && text.charCodeAt(offset) < 128) {
       return text[offset - 1] !== '\r' || text[offset] !== '\n';
     }
-    if (previous !== text) {
+    if (previous !== text || (!nativeGraphemes && offset < start)) {
       previous = text;
       segments = nativeGraphemes?.segment(text);
-      cursor = 0;
+      if (!segments) iterator = fallbackSegments(text);
+      start = end = 0;
     }
     if (segments) return segments.containing(offset).index === offset;
-    if (cursor > offset) cursor = 0;
-    while (cursor < offset) cursor = findClusterBreak(text, cursor);
-    return cursor === offset;
+    // Several matches may fall inside one conjunct. Only rewind before its start.
+    while (end < offset) {
+      start = end;
+      end += iterator.next().value.segment.length;
+    }
+    return offset === start || offset === end;
   };
 }

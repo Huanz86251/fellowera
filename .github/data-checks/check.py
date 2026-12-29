@@ -1,6 +1,8 @@
 """Cross-check FellowEra's converters with independent readers and writers."""
 
 import csv
+from decimal import Decimal, ROUND_HALF_UP, localcontext
+from fractions import Fraction
 import io
 from itertools import product
 import json
@@ -103,6 +105,38 @@ def check_schema(bridge, key, value, limit):
         assert call(bridge, kind="schema", schema=schema, data=data) == reference.is_valid(data)
 
 
+# Restrict the generated inputs to exact results well within the workbook digit limit.
+operands = st.one_of(st.sampled_from(["-0", "1.005", "1e-100", "1e+100", ".005", "9007199254740993"]),
+                     st.decimals(min_value="-1e25", max_value="1e25", places=14).map(str))
+
+
+@cases
+@example(left="-1.005", right="0", percent=False, places=2)
+@given(left=operands, right=operands, percent=st.booleans(), places=st.integers(0, 12))
+def check_calculations(bridge, left, right, percent, places):
+    display = {"kind": "percent" if percent else "number", "places": places}
+    results = call(bridge, kind="calculations", data={"left": left, "right": right, "display": display})
+    a, b = Fraction(left), Fraction(right)
+    expected = {"add": a + b, "subtract": a - b, "multiply": a * b, "sum": a + b,
+                "mean": (a + b) / 2, "min": min(a, b), "max": max(a, b)}
+    if b:
+        expected["divide"] = a / b
+    else:
+        assert results.pop("divide") == ["zero-denominator"]
+    assert results.keys() == expected.keys()
+    with localcontext() as ctx:
+        ctx.prec = 512
+        for op, value in expected.items():
+            result = results[op]
+            assert result["fraction"] == [str(value.numerator), str(value.denominator)], (op, result)
+            assert Fraction(result["exact"]) == value, (op, result)
+            scaled = value * (100 if percent else 1)
+            decimal = Decimal(scaled.numerator) / Decimal(scaled.denominator)
+            rounded = decimal.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+            text = format(rounded if rounded else abs(rounded), "f") + ("%" if percent else "")
+            assert result["display"] == text and result["replay"] == "matched", (op, text, result)
+
+
 def author_labels(source):
     def label(person):
         words = person.first_names + person.middle_names + person.prelast_names + person.last_names + person.lineage_names
@@ -168,7 +202,7 @@ def main():
                 print("Rejected duplicate YAML keys, incomplete JSON and an invalid JSON Pointer escape.")
                 check_bibliography(bridge)
                 check_locales(bridge)
-                for check in [check_yaml, check_csv, check_pointer, check_schema]:
+                for check in [check_yaml, check_csv, check_pointer, check_schema, check_calculations]:
                     check(bridge)
                     print(f"{check.__name__} passed ({cases.max_examples} generated cases and one explicit example).", flush=True)
             finally:

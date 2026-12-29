@@ -112,7 +112,7 @@ import { SourceSpellingReview, SourceSpellingStatus } from './SourceSpelling.jsx
 import { spellingCorrection, vocabularyLimit, vocabularyWord } from './spelling.js';
 import { addSpellingWord, useSpellingProfile } from './spellingProfile.js';
 import { useSourceSpelling } from './useSourceSpelling.js';
-import { Review } from './Review.jsx';
+import { Review, useLocalReviewDrafts } from './Review.jsx';
 import { exportIndexArchive, exportLocalDraft, exportProject, formatProjectEncodingError, localFilePath, localFiles, projectFolderDrop, sourceZipExcludesWorkbooks } from './archive.js';
 import { canReplacePrivateAsset, materializeAccountPrivateAssets, needsPrivateAsset, replaceAccountPrivateAsset, stageAccountPrivateAssets } from './accountPrivateAssets.js';
 import { isPrivateAssetReference, samePrivateAssetReference } from './privateAssetReference.js';
@@ -658,6 +658,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
   const [roomVersion, setRoomVersion] = useState(0);
   const [roomOverlap, setRoomOverlap] = useState(null);
   const [name, setName] = useState(initialRoom?.name || '');
+  const localReviewDrafts = useLocalReviewDrafts(doc, name, session.localDraftAccess?.accountDraftOwner);
   const relay = useRef(null);
   const upload = useRef(null);
   const uploadChoice = useRef(null);
@@ -5537,7 +5538,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
     {modal?.type === 'mcp-file-visibility' && accountRoom?.project.id === modal.projectId &&
       <AccountMcpFileVisibility key={modal.projectId} projectId={modal.projectId} checkpointOwner={fileVisibilityOwner} path={modal.path}
         dismiss={() => { closeModal(); focusFileActions(); }} />}
-    {modal?.type === 'review' && <Review doc={doc} selection={selection} commentAnchor={modal.commentAnchor}
+    {modal?.type === 'review' && <Review doc={doc} drafts={localReviewDrafts} selection={selection} commentAnchor={modal.commentAnchor}
       author={name} select={selected} dismiss={closeModal} />}
     {modal?.type === 'assistant-review' && <AssistantReview dismiss={closeModal}
       openProjects={accountProjectsEnabled && !openingProject && (!canShareProject || disconnectedProject)

@@ -3043,7 +3043,10 @@ test('keeps the original review anchor detached until its verified file version 
   await review.getByPlaceholder('Write a comment…').fill(comment);
   await button(review, 'Add comment').click();
   await expect(button(review, path + ':2')).toBeVisible();
-  await page.keyboard.press('Escape');
+  const unsent = 'Draft for the original file only.';
+  await review.getByPlaceholder('Write a comment…').fill(unsent);
+  await button(review, path + ':2').click();
+  await expect(review).toBeHidden();
   await saveReviewVersion(page, 'Original covariates');
 
   await page.getByLabel('File actions', { exact: true }).click();
@@ -3060,6 +3063,10 @@ test('keeps the original review anchor detached until its verified file version 
   await source(page).press('Control+Home');
   await source(page).press('ArrowDown');
   await (await sourceToolbarAction(page, 'review', 'Review comments')).click();
+  await expect(review.getByPlaceholder('Write a comment…')).toHaveValue(unsent);
+  await expect(button(review, 'Add comment')).toBeDisabled();
+  await button(review, 'Discard draft').click();
+  await expect(review.getByPlaceholder('Write a comment…')).toHaveValue('');
   await button(review, 'Reply').click();
   await review.getByPlaceholder('Write a comment…').fill(reply);
   await button(review, 'Add reply').click();
@@ -20722,6 +20729,11 @@ test('local review preserves the new comment and each unfinished reply when chan
   await expect(composer).toHaveAccessibleDescription(new RegExp('wind record'));
   await reply(one).click();
   await expect(composer).toHaveValue('Wind station 04');
+  await article(two).getByRole('button', { name: /main\.tex:\d+/ }).click();
+  await expect(review).toBeHidden();
+  await (await sourceToolbarAction(page, 'review', 'Review comments')).click();
+  await expect(composer).toHaveValue('Wind station 04');
+  await expect(composer).toHaveAccessibleDescription(/wind record/);
   await review.getByRole('button', { name: 'Add reply' }).click();
   await expect(composer).toHaveValue('Unsent general note');
   await expect(article(one)).toContainText('Wind station 04');
@@ -20738,4 +20750,16 @@ test('local review preserves the new comment and each unfinished reply when chan
   expect(copy.comments.find(item => item.body === one).replies.map(item => item.body)).toEqual(['Wind station 04']);
   expect(copy.comments.find(item => item.body === two).replies).toEqual([]);
   expect(JSON.stringify(copy.comments)).not.toContain('Unsent general note');
+  await source(page).press('Control+Home');
+  await source(page).press('Enter');
+  await (await sourceToolbarAction(page, 'review', 'Review comments')).click();
+  await expect(composer).toHaveValue('Unsent general note');
+  await expect(composer).toHaveAccessibleName('main.tex:2');
+  await page.keyboard.press('Escape');
+  await source(page).press('Control+Home');
+  await source(page).press('ArrowDown');
+  await page.keyboard.insertText('% replaced ');
+  await (await sourceToolbarAction(page, 'review', 'Review comments')).click();
+  await expect(composer).toHaveValue('Unsent general note');
+  await expect(review.getByRole('button', { name: 'Add comment' })).toBeDisabled();
 });

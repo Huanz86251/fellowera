@@ -9,6 +9,7 @@ The [root license](LICENSE) covers original FellowEra code. Bundled components, 
 | PDF, conversion, diagram, data and compression components | [Licenses and notices](public/licenses/), including the CCITT Group 4 code, qpdf, Pandoc and Graphviz |
 | Office to PDF | [LibreOffice WASM and local adaptations](public/licenses/office-NOTICE.txt), [LibreOffice license and notices](public/licenses/libreoffice-24.8-LICENSE.txt), [build adapter](tools/office-bindings.mjs) (MPL-2.0) |
 | PDF/A-2b visual copies | [sRGB-v2-magic.icc from Compact ICC Profiles](https://github.com/saucecontrol/Compact-ICC-Profiles/blob/bdd84663061bc4ae95ca70decff54f581e27f702/profiles/sRGB-v2-magic.icc), CC0-1.0, embedded unmodified |
+| Text selection, wrapping and search | [Unicode Segmenter](https://github.com/cometkim/unicode-segmenter) (MIT) and [Unicode data](public/licenses/unicode-3.0.txt). The browser build includes both notices. |
 | YAML and JSON | [YAML](https://github.com/eemeli/yaml) (ISC), license included in the browser distribution |
 | PDF editing and signature fonts | [PDF editor fonts](public/engines/pdf-edit/) and [signature fonts](public/engines/pdf-signature/). Keep web fonts with their notices and observe the permitted uses of converted fonts. |
 | Template fonts | [Subset fonts and licenses](public/engines/latex/fonts/chinese-template-subset-v1/) |

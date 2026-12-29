@@ -8,11 +8,36 @@ import { delimitedCell, delimitedReader, delimitedRecord } from '../../src/share
 import { webLocales } from '../../src/app/web-locales.js';
 import { parseBibliographyInput } from '../../src/latex/bibliographyImport.js';
 import { readBibliography } from '../../src/latex/bibliographyMetadata.js';
+import { calculate, calculationOperations, replayCarriedCalculation } from '../../src/evidence/calculation.js';
+import { publicationSource } from '../../src/evidence/publication-sources.js';
 import { xmlPreview } from '../../src/reader/xml.js';
 import { normalizeDecimal } from '../../src/shared/locale-number.js';
 
+function calculations({ left, right, display }) {
+  const table = {
+    id: 'T', documentId: 'sample', name: 'sample.xlsx', revision: 'one',
+    sheet: { name: 'Sheet1', index: 0 }, range: 'A1:C2', left: 0,
+    rows: [['Key', 'Left', 'Right'], ['item', left, right]].map((values, row) => ({
+      row, cells: values.map((raw, col) => ({ raw, text: raw, type: row && col ? 'n' : 's' })),
+    })),
+  };
+  return Object.fromEntries(calculationOperations.map(op => {
+    const plan = {
+      version: 1, sources: [{ id: 'T', keys: ['A'] }],
+      inputs: ['B', 'C'].map(column => ({ id: column, source: 'T', column })),
+      steps: [{ id: 'result', op, args: ['B', 'C'] }], output: 'result', display,
+    };
+    const [row] = calculate(plan, [table]).rows;
+    if (!row.result) return [op, row.issues.map(issue => issue.code)];
+    const record = publicationSource({ row }, null, (_zh, en) => en);
+    const replay = replayCarriedCalculation(record);
+    return [op, { ...row.result, replay: replay.status }];
+  }));
+}
+
 function convert({ kind, source, format, rows, separator, size, data, parts, pointer, schema, locale }) {
   switch (kind) {
+    case 'calculations': return calculations(data);
     case 'locales': return webLocales.map(({ tag, dir }) => ({ tag, dir }));
     case 'decimal': return normalizeDecimal(source, locale);
     case 'bibliography': {

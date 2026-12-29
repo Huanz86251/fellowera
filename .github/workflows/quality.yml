@@ -176,6 +176,14 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         with:
           python-version: '3.12'
+      - name: Compare native and fallback grapheme boundaries with Unicode 17
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          data="$RUNNER_TEMP/GraphemeBreakTest.txt"
+          curl -fsSL --retry 2 --max-time 40 --max-filesize 500000 https://www.unicode.org/Public/17.0.0/ucd/auxiliary/GraphemeBreakTest.txt -o "$data"
+          echo "e2d134d2c52919bace503ebb6a551c1855fe1a1faec18478c78fff254a1793ec  $data" | sha256sum -c -
+          node .github/data-checks/graphemes.mjs "$data"
+          node .github/data-checks/graphemes.mjs "$data" --fallback
       - name: Check XML formatting against W3C XML and namespace cases
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: |
@@ -190,7 +198,7 @@ jobs:
           "$RUNNER_TEMP/docx/bin/python" -m pip install --disable-pip-version-check \
             --only-binary=:all: --no-deps --require-hashes -r .github/docx-checks/requirements.txt
           "$RUNNER_TEMP/docx/bin/python" -I .github/docx-checks/check.py
-      - name: Cross-check structured data, bibliography imports and localized numbers
+      - name: Cross-check structured data, bibliography imports, localized numbers and worksheet calculations
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: |
           python3 -m venv "$RUNNER_TEMP/data"

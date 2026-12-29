@@ -111,7 +111,9 @@ test('opens the selected local comment draft from the source chord and the tool 
   await review.getByRole('button', { name: 'Add comment', exact: true }).click();
   const commented = review.locator('article').filter({ hasText: 'Check the document class here.' });
   await expect(commented.getByRole('button', { name: 'main.tex:1', exact: true })).toBeVisible();
-  await page.keyboard.press('Escape');
+  await composer.fill('Another note about the document class.');
+  await commented.getByRole('button', { name: 'main.tex:1', exact: true }).click();
+  await expect(review).toBeHidden();
 
   await editor.press('Control+Home');
   await editor.press('ArrowDown');
@@ -124,6 +126,11 @@ test('opens the selected local comment draft from the source chord and the tool 
   await expect(command).toHaveAttribute('aria-keyshortcuts', 'Control+Shift+C');
   await command.click();
   await expect(composer).toBeFocused();
+  await expect(composer).toHaveValue('Another note about the document class.');
+  await expect(composer).toHaveAccessibleName('main.tex:1');
+  await review.getByRole('button', { name: 'Discard draft' }).click();
+  await expect(composer).toHaveAccessibleName('main.tex:2');
+  await expect(composer).toHaveValue('');
   const marginNote = 'راجع خيارات الهوامش.';
   await composer.fill(marginNote);
   await expect(composer).toHaveCSS('direction', 'rtl');

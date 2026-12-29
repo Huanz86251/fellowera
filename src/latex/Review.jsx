@@ -1,9 +1,10 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { Check, CornerDownRight, MessageSquare, RotateCcw } from 'lucide-react';
 import * as Y from 'yjs';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, IconButton } from '../shared/ui.jsx';
 import { anchorComment, commentLocation, newId, projectMaps, reviewThreadLimit } from './project.js';
+import { sourceSpanForLines } from './sourceSyntax.js';
 import { liveRoomsEnabled } from './library.js';
 
 export function Review({ dismiss, commentAnchor, ...props }) {
@@ -17,14 +18,31 @@ export function Review({ dismiss, commentAnchor, ...props }) {
   </Dialog>;
 }
 
-export function LocalReview({ doc, selection, commentAnchor, composer, author, select, dismiss }) {
+// Keep these notes in the owning editor, outside the shared Y.Doc and all
+// persistent storage. Moving to source or hiding the review pane unmounts the
+// composer, but a different document or author must get a fresh set of notes.
+export function useLocalReviewDrafts(doc, author, owner) {
+  return useMemo(() => ({ doc, author, owner, notes: new Map(), reply: null }), [doc, author, owner]);
+}
+
+function currentDraft(drafts, reply = drafts.notes.has(drafts.reply) ? drafts.reply : null) {
+  return { drafts, reply, body: drafts.notes.get(reply)?.body ?? '', origin: drafts.notes.get(null)?.origin };
+}
+
+function sourceLine(file, line) {
+  const text = file.toString();
+  const span = sourceSpanForLines(text, line, line);
+  return span && text.slice(span.from, span.to);
+}
+
+export function LocalReview({ doc, selection, commentAnchor, composer, author, select, dismiss, drafts }) {
   const { t } = useLanguage();
   const localComposer = useRef(null);
   const input = composer ?? localComposer;
   const contextId = useId();
-  const parked = useRef(new Map());
-  const [body, setBody] = useState('');
-  const [reply, setReply] = useState(null);
+  const [draft, setDraft] = useState(() => currentDraft(drafts));
+  if (draft.drafts !== drafts) setDraft(currentDraft(drafts));
+  const { body, reply, origin } = draft;
   const { comments, files, commentReplies } = projectMaps(doc);
   const threads = [...comments];
   const replyingTo = reply && comments.get(reply);
@@ -33,19 +51,31 @@ export function LocalReview({ doc, selection, commentAnchor, composer, author, s
     if (!repliesByThread.has(entry.thread)) repliesByThread.set(entry.thread, []);
     repliesByThread.get(entry.thread).push(entry);
   }
-  // Unsent text belongs to this open composer only. Never sync it to the
-  // document or move it to a different thread when the reply target changes.
+  // Follow a moved line, but do not attach the draft to replacement text or
+  // a different file selected while the note was parked.
+  function currentTarget() {
+    const anchor = origin?.anchor ?? commentAnchor;
+    const location = anchor ? commentLocation(doc, anchor) : selection;
+    const file = location && !location.sourceUnavailable && files.get(location.path);
+    if (!(file instanceof Y.Text) || (origin && sourceLine(file, location.line) !== origin.quote)) return null;
+    return location;
+  }
+  const target = currentTarget();
+  function changeBody(value) {
+    if (!value) drafts.notes.delete(reply);
+    else if (reply) drafts.notes.set(reply, { body: value });
+    else drafts.notes.set(null, { body: value, origin: origin ?? {
+      anchor: commentAnchor ?? anchorComment(doc, target.path, target.line),
+      quote: sourceLine(files.get(target.path), target.line),
+    } });
+    setDraft(currentDraft(drafts, reply));
+  }
   function switchComposer(id, discardCurrent = false) {
-    if (id !== reply) {
-      if (!discardCurrent && body) parked.current.set(reply, body);
-      setBody(parked.current.get(id) ?? '');
-      parked.current.delete(id);
-      setReply(id);
-    }
+    if (discardCurrent) drafts.notes.delete(reply);
+    drafts.reply = id;
+    setDraft(currentDraft(drafts, id));
     requestAnimationFrame(() => input.current?.focus());
   }
-  const target = commentAnchor ? commentLocation(doc, commentAnchor) : selection;
-  const canAdd = target && !target.sourceUnavailable && files.get(target.path) instanceof Y.Text;
   function openSource(id) {
     const item = comments.get(id);
     if (!item) return;
@@ -57,15 +87,15 @@ export function LocalReview({ doc, selection, commentAnchor, composer, author, s
   function submit(event) {
     event.preventDefault();
     const message = body.trim();
-    if (!message || (reply ? commentReplies.size >= 2000 : !canAdd || comments.size >= reviewThreadLimit)) return;
+    if (!message || (reply ? commentReplies.size >= 2000 : comments.size >= reviewThreadLimit)) return;
     if (reply) {
-      if (!replyingTo) return;
+      if (!comments.has(reply)) return;
       commentReplies.set(newId(), { thread: reply, author, body: message });
       switchComposer(null, true);
     } else {
-      if (commentAnchor && commentLocation(doc, commentAnchor).sourceUnavailable) return;
-      comments.set(newId(), { ...(commentAnchor ?? anchorComment(doc, target.path, target.line)), body: message, author, resolved: false });
-      setBody('');
+      if (!origin || !currentTarget()) return;
+      comments.set(newId(), { ...origin.anchor, body: message, author, resolved: false });
+      changeBody('');
     }
   }
   return <>
@@ -91,17 +121,19 @@ export function LocalReview({ doc, selection, commentAnchor, composer, author, s
       {!threads.length && <div className="latex-empty-comments"><MessageSquare size={18} />{t('还没有批注', 'No comments yet')}</div>}
     </div>
     <form className="latex-dialog-form" onSubmit={submit}>
-      <label>{reply ? t('回复批注', 'Reply to comment') : canAdd ? target.path + ':' + target.line : t('先选择一行源码', 'Select a source line')}
+      <label>{reply ? t('回复批注', 'Reply to comment') : target ? target.path + ':' + target.line :
+        origin ? t('原批注位置不可用', 'Original comment location unavailable') : t('先选择一行源码', 'Select a source line')}
         {replyingTo && <span className="latex-reply-context" id={contextId}>
           <bdi>{replyingTo.author || t('本机作者', 'Local author')}</bdi>
           <bdi>{replyingTo.body}</bdi>
         </span>}
         <textarea dir="auto" ref={input} rows={2} aria-label={reply ? t('回复批注', 'Reply to comment') : undefined}
-          aria-describedby={replyingTo ? contextId : undefined} value={body} maxLength={4000} onChange={(event) => setBody(event.target.value)}
-          placeholder={t('写一条批注…', 'Write a comment…')} disabled={!canAdd && !reply} /></label>
+          aria-describedby={replyingTo ? contextId : undefined} value={body} maxLength={4000} onChange={(event) => changeBody(event.target.value)}
+          placeholder={t('写一条批注…', 'Write a comment…')} disabled={!target && !reply && !origin} /></label>
       <div className="dialog-actions">
+        {!reply && origin && <Button type="button" onClick={() => switchComposer(null, true)}>{t('丢弃草稿', 'Discard draft')}</Button>}
         {reply && <Button type="button" onClick={() => switchComposer(null, true)}>{t('取消回复', 'Cancel reply')}</Button>}
-        <Button type="submit" variant="primary" disabled={!body.trim() || (!reply && (!canAdd || comments.size >= reviewThreadLimit)) || (reply && (!replyingTo || commentReplies.size >= 2000))}>
+        <Button type="submit" variant="primary" disabled={!body.trim() || (!reply && (!target || comments.size >= reviewThreadLimit)) || (reply && (!replyingTo || commentReplies.size >= 2000))}>
           {reply ? t('发送回复', 'Add reply') : t('添加批注', 'Add comment')}</Button>
       </div>
     </form>

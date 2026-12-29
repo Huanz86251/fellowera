@@ -1,3 +1,4 @@
+import { graphemeSegments } from '../shared/text-segments.js';
 import { wordApostrophes } from '../shared/case-offset.js';
 import { bookFormat } from '../spreadsheet/format.js';
 import { bibliographyKeys } from './bibtexEntries.js';
@@ -361,17 +362,12 @@ export function printedLineKey(text) {
   return wordApostrophes(matchText(text));
 }
 
-let caretSegmenter;
-
 function caretBoundaries(text) {
   const points = [];
   let keyOffset = 0;
   for (const word of text.matchAll(/\S+/gu)) {
     if (points.length) keyOffset++;
-    const parts = typeof Intl.Segmenter === 'function'
-      ? (caretSegmenter ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' })).segment(word[0])
-      : Array.from(word[0].matchAll(/./gu), (match) => ({ segment: match[0], index: match.index }));
-    for (const { segment, index } of parts) {
+    for (const { segment, index } of graphemeSegments(word[0])) {
       points.push({ raw: word.index + index, key: keyOffset });
       keyOffset += segment.normalize('NFKC').length;
     }
