@@ -119,8 +119,8 @@ function anchorStyle(end, nodes, name) {
   if (!node) return '';
   const frame = unrotatedImageFrame(node);
   const [x, y] = unorientedImagePoint(node, resolveEnd(end, nodes));
-  // Normalized sites on tall custom contours need more precision than positions in drawing units.
-  const roundSite = node.contours ? (value) => Number(value.toFixed(7)) : round;
+  // A small rounding error in a normalized site can move an endpoint by pixels on a large shape.
+  const roundSite = (value) => Number(value.toFixed(7));
   return `${name}X=${roundSite((x - frame.x) / frame.width)};${name}Y=${roundSite((y - frame.y) / frame.height)};${name}Perimeter=0;`;
 }
 

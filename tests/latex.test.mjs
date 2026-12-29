@@ -7407,3 +7407,14 @@ Text.
     [path]: complete.replace('{../styles/preamble}', '{../styles/missing}'),
   }, path), 'pdflatex');
 });
+
+test('CSL numeric issue zero wins over a secondary number just like string zero', () => {
+  for (const [issue, number, expected] of [
+    [0, undefined, '0'], [0, 42, '0'], ['0', 42, '0'], [7, 42, '7'],
+    ['', 42, '42'], ['  ', 42, '42'], [undefined, 0, '0'], [null, 42, '42'],
+  ]) {
+    const source = { id: 'coast', title: 'Coastal Letters', type: 'article-journal', issue, number };
+    const [record] = parseBibliographyInput('references.json', new TextEncoder().encode(JSON.stringify(source))).entries;
+    assert.ok(record.suffix.includes(`number = {${expected}}`), JSON.stringify(source));
+  }
+});

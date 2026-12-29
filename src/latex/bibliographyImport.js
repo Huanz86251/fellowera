@@ -147,7 +147,7 @@ function mappedRecord(entry, format) {
     howpublished: thesis && type === 'misc' ? [genre || 'Thesis', institution].filter(Boolean).join(', ') : '',
     institution: type === 'techreport' ? institution : '',
     address: texLiteral(entry['publisher-place'] || entry['event-place']),
-    volume: texLiteral(entry.volume), number: texLiteral(entry.issue || entry.number), edition: texLiteral(entry.edition),
+    volume: texLiteral(entry.volume), number: texLiteral(entry.issue) || texLiteral(entry.number), edition: texLiteral(entry.edition),
     pages: texLiteral(entry.page).replace(/(\d)[–-](?=\d)/g, '$1--'),
     doi: /^[^\s{}\\]+$/.test(doiValue(entry.DOI)) ? doiValue(entry.DOI) : '',
     url, isbn: literals(entry.ISBN), issn: literals(entry.ISSN),

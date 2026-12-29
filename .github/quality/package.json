@@ -5,6 +5,7 @@
   "dependencies": {
     "@electric-sql/pglite": "0.6.4",
     "@eslint/json": "2.1.2",
+    "@maxgraph/core": "0.25.3",
     "@modelcontextprotocol/conformance": "0.2.0",
     "@stryker-mutator/core": "10.3.0",
     "ajv": "8.21.0",

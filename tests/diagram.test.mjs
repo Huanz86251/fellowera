@@ -6265,3 +6265,44 @@ test('reads BPMN views in source order and reports missing drawing geometry', as
   assert.equal((await prepare(approvalBpmn.replace(view, ''))).issue.code, 'bpmnViews');
   assert.equal((await prepare(approvalBpmn.replace('width="760"', 'width="unknown"'))).issue.code, 'bpmnBounds');
 });
+
+test('draw.io straight connectors cross the rectangle perimeter along the line between centers', async () => {
+  const source = `<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+    <mxCell id="a" value="Left" vertex="1" parent="1" style="shape=rectangle;">
+      <mxGeometry x="40" y="30" width="120" height="80" as="geometry"/></mxCell>
+    <mxCell id="b" value="Right" vertex="1" parent="1" style="shape=rectangle;">
+      <mxGeometry x="300" y="130" width="120" height="80" as="geometry"/></mxCell>
+    <mxCell id="link" edge="1" parent="1" source="a" target="b" style="edgeStyle=none;">
+      <mxGeometry relative="1" as="geometry"/></mxCell>
+  </root></mxGraphModel>`;
+  const document = await readDrawioFile(new File([source], 'Two boxes.drawio'), null, AbortSignal.timeout(5000));
+  const edge = document.project.pages[0].objects.find(item => item.kind === 'edge');
+  assert.equal(edge.from.port.side, 'right');
+  assert.equal(edge.to.port.side, 'left');
+  const offset = 60 * (100 / 260) / 80;
+  assert.ok(Math.abs(edge.from.port.ratio - (.5 + offset)) < 1e-6);
+  assert.ok(Math.abs(edge.to.port.ratio - (.5 - offset)) < 1e-6);
+});
+
+test('a fixed interior draw.io site stays attached across native save, move and resize', async () => {
+  const xml = `<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+    <mxCell id="a" value="Left" vertex="1" parent="1" style="shape=rectangle;">
+      <mxGeometry x="40" y="30" width="120" height="80" as="geometry"/></mxCell>
+    <mxCell id="b" value="Right" vertex="1" parent="1" style="shape=rectangle;">
+      <mxGeometry x="300" y="130" width="120" height="80" as="geometry"/></mxCell>
+    <mxCell id="link" edge="1" parent="1" source="a" target="b" style="exitX=0.75;exitY=0.375;exitPerimeter=0;edgeStyle=none;">
+      <mxGeometry relative="1" as="geometry"/></mxCell>
+  </root></mxGraphModel>`;
+  const input = await readDrawioFile(new File([xml], 'Interior.drawio'), null, AbortSignal.timeout(5000));
+  const page = input.project.pages[0];
+  const native = parseDiagram(await diagramFile(page).text());
+  const edge = native.objects.find(item => item.kind === 'edge');
+  const source = native.objects.find(item => item.id === edge.from.port.id);
+  const start = () => figureBoard(native).find(item => item.id === edge.id).points[0];
+  assert.deepEqual(start(), [source.x + 90, source.y + 30]);
+  Object.assign(source, { x: 60, y: 50, width: 240, height: 160 });
+  assert.deepEqual(start(), [240, 110]);
+  edge.from.port.fixed = [1.1, .25];
+  assert.throws(() => parseDiagram(JSON.stringify({ format: 'strata-diagram', version: 1, objects: native.objects })),
+    /Invalid diagram port/);
+});

@@ -137,6 +137,11 @@ function normalizeEnd(endpoint) {
   if (port) {
     if (!idValid(port.id) || !sides.includes(port.side) || !number(port.ratio, 0, 1)) throw new Error('Invalid diagram port.');
     result.port = { id: port.id, side: port.side, ratio: port.ratio };
+    if (port.fixed !== undefined) {
+      if (!Array.isArray(port.fixed) || port.fixed.length !== 2 ||
+          !number(port.fixed[0], 0, 1) || !number(port.fixed[1], 0, 1)) throw new Error('Invalid diagram port.');
+      result.port.fixed = port.fixed.slice();
+    }
   }
   return result;
 }
@@ -387,7 +392,10 @@ export function nearestPort(objects, point, limit, ignore, { outlineRatios = fal
 
 export function resolveEnd(endpoint, nodes) {
   const node = endpoint.port && nodes.get(endpoint.port.id);
-  return node ? portPoint(node, endpoint.port.side, endpoint.port.ratio) : endpoint.point;
+  if (!node) return endpoint.point;
+  // Fixed interior sites move and scale with their owner. Keep the side for routing.
+  const { fixed, side, ratio } = endpoint.port;
+  return fixed ? [node.x + fixed[0] * node.width, node.y + fixed[1] * node.height] : portPoint(node, side, ratio);
 }
 
 export function resolveDimensionEnd(item, endpoint, nodes) {

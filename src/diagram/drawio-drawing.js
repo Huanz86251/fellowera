@@ -227,6 +227,20 @@ function connectorPoints(cell, area) {
   return points.map((entry) => plus(area.outer, point(entry)));
 }
 
+const explicitAnchor = (style, anchor) => style[anchor + 'x'] !== undefined && style[anchor + 'y'] !== undefined;
+
+const straightConnector = style => (!style.edgestyle || style.edgestyle === 'none') && style.orthogonal !== '1';
+
+function rectanglePort(node, [x, y]) {
+  // mxGraph intersects a ray from the centre with the box, even when the next bend is off-axis.
+  const dx = (x - node.x) / node.width - .5;
+  const dy = (y - node.y) / node.height - .5;
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    return throughPort(node, dx < 0 ? 'left' : 'right', dx ? .5 + dy / (2 * Math.abs(dx)) : .5);
+  }
+  return throughPort(node, dy < 0 ? 'top' : 'bottom', .5 + dx / (2 * Math.abs(dy)));
+}
+
 function connectorEnd(cell, spec, nodes, cells, locate, warn) {
   const { field, anchor, adjacent } = spec;
   const area = locate(cell);
@@ -246,16 +260,32 @@ function connectorEnd(cell, spec, nodes, cells, locate, warn) {
     throw sourceIssue('endpoints', cell.line);
   }
   const style = cell.style;
-  const explicit = style[anchor + 'x'] !== undefined && style[anchor + 'y'] !== undefined;
-  const frame = unrotatedImageFrame(node);
-  // The anchor direction can be disabled independently of the picture's direction.
-  const targetRotation = node.kind === 'image' && terminal.style.anchorpointdirection === '0' ?
-    drawioImageOrientation(terminal.style).angle : node.imageRotation;
+  const explicit = explicitAnchor(style, anchor);
+  const rectangle = node.kind === 'shape' && node.shape === 'rectangle' && !node.contours && node.width > 0 && node.height > 0;
+  // An explicit site rotates with the shape unless anchorPointDirection is off.
+  let targetRotation = node.imageRotation;
+  if (node.kind === 'image' && terminal.style.anchorpointdirection === '0') {
+    targetRotation = drawioImageOrientation(terminal.style).angle;
+  } else if (explicit && rectangle && terminal.style.direction && terminal.style.anchorpointdirection !== '0') {
+    targetRotation = drawioImageOrientation({ direction: terminal.style.direction }).rotation;
+  }
+  const frame = unrotatedImageFrame(rectangle ? { ...node, imageRotation: targetRotation } : node);
   const position = explicit ?
     orientedImagePoint({ ...node, imageRotation: targetRotation },
       [frame.x + frame.width * sourceNumber(style[anchor + 'x'], .5) + sourceNumber(style[anchor + 'dx']),
         frame.y + frame.height * sourceNumber(style[anchor + 'y'], .5) + sourceNumber(style[anchor + 'dy'])]) :
     terminalPoint && fromPort ? plus(terminalPoint.origin, [terminalPoint.width / 2, terminalPoint.height / 2]) : adjacent;
+  if (!fromPort && rectangle) {
+    if (explicit && style[anchor + 'perimeter'] === '0') {
+      const u = (position[0] - node.x) / node.width;
+      const v = (position[1] - node.y) / node.height;
+      if (u > 0 && u < 1 && v > 0 && v < 1) {
+        const { port } = rectanglePort(node, position);
+        return { point: position, port: { ...port, fixed: [u, v] } };
+      }
+    } else if ((!terminal.style.perimeter || terminal.style.perimeter === 'rectanglePerimeter') &&
+               (explicit || straightConnector(style))) return rectanglePort(node, position);
+  }
   // An explicit lateral tip also lies on the top and bottom contour projections.
   if (explicit && node.shape === 'triangle' && node.contours && position[1] === frame.y + frame.height / 2) {
     const side = position[0] === frame.x ? 'left' : position[0] === frame.x + frame.width ? 'right' : null;
@@ -278,10 +308,14 @@ function buildConnector(cell, nodes, cells, locate, separateLabel, warn) {
     }
     return plus(area.outer, point(child(cell.geometry, 'mxPoint', side + 'Point')));
   };
-  const from = connectorEnd(cell, { field: 'source', anchor: 'exit', adjacent: waypoints[0] ?? midpoint(cell.target, 'target') },
-    nodes, cells, locate, warn);
-  const to = connectorEnd(cell, { field: 'target', anchor: 'entry', adjacent: waypoints.at(-1) ?? midpoint(cell.source, 'source') },
-    nodes, cells, locate, warn);
+  // Resolve a fixed anchor before projecting the other end of a straight connector.
+  const endpoint = (field, anchor, adjacent) => connectorEnd(cell, { field, anchor, adjacent }, nodes, cells, locate, warn);
+  const straight = !waypoints.length && straightConnector(cell.style);
+  const fixedEntry = straight && explicitAnchor(cell.style, 'entry') && !explicitAnchor(cell.style, 'exit');
+  const entry = fixedEntry ? endpoint('target', 'entry') : null;
+  const from = endpoint('source', 'exit', waypoints[0] ?? entry?.point ?? midpoint(cell.target, 'target'));
+  const to = entry ?? endpoint('target', 'entry', waypoints.at(-1) ??
+    (straight && explicitAnchor(cell.style, 'exit') ? from.point : midpoint(cell.source, 'source')));
   const appearance = drawioAppearance(cell.style, warn);
   const labelSource = separateLabel && !cell.value?.trim() ? separateLabel : cell;
   const text = labelSource === cell ? appearance : drawioAppearance(labelSource.style, warn);
