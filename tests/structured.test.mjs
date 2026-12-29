@@ -903,6 +903,8 @@ test('filter preflight identifies the offending global field or rule control', (
 test('localized inequalities still require a valid exact JSON number', () => {
   for (const [locale, op, value, expected] of [
     ['ar-EG', 'gte', ' −٩٠٠٧١٩٩٢٥٤٧٤٠٩٩٣٫٥٠e+٠ ', '-9007199254740993.50e+0'],
+    ['ar-EG', 'gt', '\u061c-١٢٫٥', '-12.5'],
+    ['fa', 'gte', '\u200e−۹۰۰۷۱۹۹۲۵۴۷۴۰۹۹۳٫۵۰', '-9007199254740993.50'],
     ['fr-FR', 'lt', '12,50', '12.50'],
     ['ja-JP', 'lte', '－１２．５', '-12.5'],
     ['de-DE', 'gt', '1.234', '1.234'],
@@ -920,6 +922,8 @@ test('localized inequalities still require a valid exact JSON number', () => {
   });
   for (const [locale, value] of [
     ['ar-EG', '١٢٬٥٠٠'], ['ar-EG', '\u061c−١٢٫٥'], ['fr-FR', '12\u202f500,5'], ['de-DE', '1.234,5'],
+    ['en', '\u200e-12'], ['he', '\u200e\u200e-12'], ['he', '\u202e-12'], ['he', '-1\u200e2'],
+    ['fa', '\u200e-۱۲٫۵'], ['fa', '\u200e−①'], ['fa', '\u200e−۱۲٫۵\u200e'],
     ['de-DE', '1²,3'], ['en-US', '①'], ['en-US', '1e⁻²'], ['en-US', '1ⓔ2'],
     ['en-US', '+12'], ['en-US', '01'], ['en-US', '.5'], ['en-US', '12,5'],
   ]) {

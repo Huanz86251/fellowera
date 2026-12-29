@@ -6,7 +6,8 @@ import { normalizeDecimal } from '../shared/locale-number.js';
 const hasText = (value) => ['string', 'number', 'boolean', 'null'].includes(kindOf(value));
 const numericComparisons = new Set(['gt', 'lt', 'gte', 'lte']);
 // Keep compatibility folding limited to decimal digits and number punctuation.
-const numericInput = /^[\p{Decimal_Number}eEｅＥ.,．，٫+＋−－-]+$/u;
+// normalizeDecimal only removes a leading mark paired with the locale's minus.
+const numericInput = /^\p{Bidi_Control}?[\p{Decimal_Number}eEｅＥ.,．，٫+＋−－-]+$/u;
 export const hasQuery = (query) => Boolean(query.term.trim() || query.path.trim() || query.rules?.length || query.issue !== 'any');
 
 function normalizeComparison(comparison, locale) {

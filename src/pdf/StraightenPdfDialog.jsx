@@ -63,7 +63,7 @@ function AngleField({ angle, change, disabled, inputRef, reportInvalid }) {
   const [draft, setDraft] = useState(null);
   const current = draft?.angle === angle ? draft : null;
   function edit(text) {
-    const normalized = normalizeDecimal(text.replace(/\p{Bidi_Control}/gu, ''), locale);
+    const normalized = normalizeDecimal(text, locale);
     const value = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/u.test(normalized) ? Number(normalized) : NaN;
     const valid = Math.abs(value) <= scanAngleLimit;
     const original = current?.original ?? angle;

@@ -4679,9 +4679,14 @@ for (const locale of webLocales) {
     await button(edit, tr('Apply edit', '应用修改')).click();
     await expect(edit.getByRole('alert')).toHaveText(tr('Enter a valid number.', '请输入有效的数字。'));
     await expect(number).toHaveAttribute('aria-invalid', 'true');
+    const raw = edit.getByRole('textbox', { name: tr('JSON value', 'JSON 内容'), exact: true });
+    const negative = await page.evaluate(tag => new Intl.NumberFormat(tag, { useGrouping: false }).format(-12.5), locale.tag);
+    await number.fill(negative);
+    await button(edit, tr('Edit as JSON', '直接编辑 JSON')).click();
+    await expect(raw).toHaveValue('-12.5');
+    await button(edit, tr('Simple input', '简易输入')).click();
     await number.fill(typedNumber);
     await button(edit, tr('Edit as JSON', '直接编辑 JSON')).click();
-    const raw = edit.getByRole('textbox', { name: tr('JSON value', 'JSON 内容'), exact: true });
     await expect(raw).toBeFocused();
     await expect(raw).toHaveValue(editedNumber);
     await raw.fill('{"unterminated":');

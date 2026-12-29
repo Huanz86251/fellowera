@@ -131,6 +131,8 @@ for (const width of [1440, 1920]) {
     expect(await frame()).toEqual(start);
     expect(await angle.boundingBox()).toEqual(angleBefore);
     await expect(close).toBeFocused();
+    await angle.fill('-1\u200e2');
+    await expect(angle).toHaveAttribute('aria-invalid', 'true');
     await angle.fill('-12');
     await button(panel, 'Review straightened copy').press('Enter');
     const save = button(panel, 'Download straightened PDF');

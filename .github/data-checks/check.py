@@ -8,6 +8,7 @@ from select import select
 import subprocess
 import tempfile
 
+from babel import Locale, numbers
 from hypothesis import example, given, settings, strategies as st
 from hypothesis.configuration import set_hypothesis_home_dir
 from jsonpointer import JsonPointer, resolve_pointer
@@ -100,6 +101,23 @@ def check_schema(bridge, key, value, limit):
         assert call(bridge, kind="schema", schema=schema, data=data) == reference.is_valid(data)
 
 
+def check_locales(bridge):
+    locales = call(bridge, kind="locales")
+    assert len({item["tag"] for item in locales}) == len(locales) >= 30
+    for item in locales:
+        locale = Locale.parse(item["tag"], sep="-")
+        assert locale.character_order == {"ltr": "left-to-right", "rtl": "right-to-left"}[item["dir"]], item
+        # Use the CLDR sign symbol directly. Babel's default decimal pattern uses ASCII "-".
+        minus = numbers.get_minus_sign_symbol(locale, numbering_system="default")
+        dot = numbers.get_decimal_symbol(locale, numbering_system="default")
+        for digits in ["0123456789", "٠١٢٣٤٥٦٧٨٩", "۰۱۲۳۴۵۶۷۸۹", "০১২৩৪৫৬৭৮৯"]:
+            for token in ["0.25", "-0.00", "-9007199254740993123.50"]:
+                source = token.translate(str.maketrans("0123456789", digits)).replace(".", dot).replace("-", minus)
+                actual = call(bridge, kind="decimal", source=source, locale=item["tag"])
+                assert actual == token, (item["tag"], ascii(source), ascii(actual), token)
+    print(f"Checked CLDR direction, decimal and negative signs in {len(locales)} locales across four digit sets.")
+
+
 def main():
     with tempfile.TemporaryDirectory() as work:
         set_hypothesis_home_dir(Path(work))
@@ -112,6 +130,7 @@ def main():
                 call(bridge, kind="yaml", source='{"x":', format="json", issue="json-syntax")
                 call(bridge, kind="pointer", pointer="/~9", data={}, parts=[], issue="path-pointer")
                 print("Rejected duplicate YAML keys, incomplete JSON and an invalid JSON Pointer escape.")
+                check_locales(bridge)
                 for check in [check_yaml, check_csv, check_pointer, check_schema]:
                     check(bridge)
                     print(f"{check.__name__} passed ({cases.max_examples} generated cases and one explicit example).", flush=True)

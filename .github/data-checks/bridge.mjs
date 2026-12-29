@@ -4,9 +4,13 @@ import { atPath, canonicalPath, jsonPointer, readPath } from '../../src/data/jso
 import { validateSchema } from '../../src/data/schema.js';
 import { convertYamlJson } from '../../src/data/yaml-conversion.js';
 import { delimitedCell, delimitedReader, delimitedRecord } from '../../src/shared/tabular.js';
+import { webLocales } from '../../src/app/web-locales.js';
+import { normalizeDecimal } from '../../src/shared/locale-number.js';
 
-function convert({ kind, source, format, rows, separator, size, data, parts, pointer, schema }) {
+function convert({ kind, source, format, rows, separator, size, data, parts, pointer, schema, locale }) {
   switch (kind) {
+    case 'locales': return webLocales.map(({ tag, dir }) => ({ tag, dir }));
+    case 'decimal': return normalizeDecimal(source, locale);
     case 'yaml': return convertYamlJson(source, format);
     case 'csv': {
       const parsed = [];

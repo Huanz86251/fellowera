@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { pageRangeFromCells, pageSelection, pastePageRange } from '../../src/pdf/delivery.js';
-import { normalizeDecimal, normalizeDigits } from '../../src/shared/locale-number.js';
+import { normalizeDecimal, normalizeDecimalText, normalizeDigits } from '../../src/shared/locale-number.js';
 
 // Include every supported decimal digit, not just the first character of a field.
 for (const zero of ['0', '０', '٠', '۰', '०', '০', '௦', '๐']) {
@@ -10,7 +10,20 @@ for (const zero of ['0', '０', '٠', '۰', '०', '০', '௦', '๐']) {
 assert.equal(normalizeDecimal(' −１２,３ ', 'fr'), '-12.3');
 assert.equal(normalizeDecimal('−٢٫٣', 'en'), '-2.3');
 assert.equal(normalizeDecimal('4.50', 'en'), '4.50');
+assert.equal(normalizeDecimalText(' 4,50 ', ','), '4.50');
+assert.equal(normalizeDecimalText('\u200e-2', '.'), '\u200e-2');
+assert.equal(normalizeDecimal('\u200e-\u200e-1', 'he'), '\u200e-\u200e-1');
 assert.equal(normalizeDecimal('٠٫٧', 'ar'), '0.7');
+assert.equal(normalizeDecimal('  \u200e−۱۲٫۵ ', 'fa'), '-12.5');
+assert.equal(normalizeDecimal('\u061c-٩٫٥', 'ar-EG'), '-9.5');
+assert.equal(normalizeDecimal('\u200e-1', 'he'), '-1');
+assert.equal(normalizeDecimal('\u200e-1', 'en'), '\u200e-1');
+assert.equal(normalizeDecimal('\u200e-1', 'fa'), '\u200e-1');
+assert.equal(normalizeDecimal('\u200e-.5', 'he'), '\u200e-.5');
+assert.equal(normalizeDecimal('\u200e-\u200e1', 'he'), '\u200e-\u200e1');
+assert.equal(normalizeDecimal('\u200e\u200e-1', 'he'), '\u200e\u200e-1');
+assert.equal(normalizeDecimal('1\u200e2', 'he'), '1\u200e2');
+assert.equal(normalizeDecimal('\u202e-1', 'he'), '\u202e-1');
 
 assert.deepEqual(pageSelection(' ۴ ، １– ３、2, 6- ', 7), [4, 1, 2, 3, 6, 7]);
 assert.deepEqual(pageSelection('3, 2—4,2− 4', 4, 3), [3, 2, 4]);
