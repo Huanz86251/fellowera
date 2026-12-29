@@ -91,14 +91,15 @@ function stroke(part, units, pattern, endings) {
 }
 
 function runProperties(line, units, hideText) {
-  const { value, direction, fontSize, bold, italic, underline, color, fontFace, strike } = line;
+  // Direction belongs to the paragraph. A text run's proofing language is unknown.
+  const { value, fontSize, bold, italic, underline, color, fontFace, strike } = line;
   const eastAsian = /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(value) ? 'Yu Gothic' :
     /\p{Script=Hangul}/u.test(value) ? 'Malgun Gothic' : 'Microsoft YaHei';
   const complex = /\p{Script=Devanagari}/u.test(value) ? 'Nirmala UI' : 'Arial';
   const underscoring = underline === 'double' ? 'dbl' : underline ? 'sng' : 'none';
   const face = fontFace && xmlText(fontFace);
   const textFill = hideText ? '<a:solidFill><a:srgbClr val="' + color.slice(1).toUpperCase() + '"><a:alpha val="0"/></a:srgbClr></a:solidFill>' : fill(color);
-  return `sz="${points(fontSize, units.scale)}" b="${bold ? 1 : 0}" i="${italic ? 1 : 0}" u="${underscoring}"${strike ? ' strike="sngStrike"' : ''}${direction === 'rtl' ? ' lang="ar-SA"' : ''}>${textFill}
+  return `sz="${points(fontSize, units.scale)}" b="${bold ? 1 : 0}" i="${italic ? 1 : 0}" u="${underscoring}"${strike ? ' strike="sngStrike"' : ''}>${textFill}
     <a:latin typeface="${face || 'Arial'}"/><a:ea typeface="${face || eastAsian}"/><a:cs typeface="${face || complex}"/>`;
 }
 
@@ -591,7 +592,7 @@ export function exportWorksheetPresentation({ title, count, box, rangeAt, slideA
     return { name: rangeAt(index), images, links: [],
       objects() {
         const { heading, table } = slideAt(index, keepFormatting);
-        const body = textBody(heading.lines, units, { align: 'l', wrap: 'square' });
+        const body = textBody(heading.lines, units, { align: 'auto', wrap: 'square' });
         return shape(2, 'Worksheet range', heading, units, geometry('rect'), fill('none') + '<a:ln><a:noFill/></a:ln>', body, { textBox: true }) +
           worksheetSlideTable(table, units, cellImage);
       },

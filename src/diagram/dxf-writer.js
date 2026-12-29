@@ -47,12 +47,13 @@ export function createDxfDrawing({ layers, coordinate, precision, unit, version,
   const paper = layoutBlock('*Paper_Space', 'Layout1', 1);
   const entities = [];
   const groups = [];
+  const reactorSlots = new Map();
 
-  function append(target, record) {
+  function serialize(record) {
     const serialized = pairs(record);
     charBytes += modern ? text.encode(serialized).byteLength : serialized.length;
     if (charBytes > maxDxfBytes) throw new Error('This DXF exceeds 8 MiB. Export a smaller drawing or omit hidden layers.');
-    target.push(serialized);
+    return serialized;
   }
 
   function paint(color) {
@@ -90,8 +91,15 @@ export function createDxfDrawing({ layers, coordinate, precision, unit, version,
 
   function entity(type, layer, style, record, block) {
     const entry = handle();
-    append(block?.rows ?? entities, [[0, type], [5, entry], [330, block?.owner ?? model.owner],
-      [100, 'AcDbEntity'], [8, encode(knownLayers.get(layer)?.name ?? '0')], ...pen(style), ...record]);
+    const rows = block?.rows ?? entities;
+    rows.push(serialize([[0, type], [5, entry]]));
+    // Group membership is known only after all pieces of the shape are drawn.
+    if (!block) {
+      reactorSlots.set(entry, rows.length);
+      rows.push('');
+    }
+    rows.push(serialize([[330, block?.owner ?? model.owner], [100, 'AcDbEntity'],
+      [8, encode(knownLayers.get(layer)?.name ?? '0')], ...pen(style), ...record]));
     return entry;
   }
 
@@ -125,7 +133,12 @@ export function createDxfDrawing({ layers, coordinate, precision, unit, version,
   }
 
   function group(members) {
-    if (members.length > 1) groups.push({ id: handle(), members });
+    if (members.length < 2) return;
+    const id = handle();
+    groups.push({ id, members });
+    for (const member of members) {
+      entities[reactorSlots.get(member)] = serialize([[102, '{ACAD_REACTORS'], [330, id], [102, '}']]);
+    }
   }
 
   function finish() {

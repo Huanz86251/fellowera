@@ -1,0 +1,6 @@
+# Python 3.12, Linux x86-64. Include all transitive wheels for the isolated reader.
+ezdxf==1.4.5 --hash=sha256:0b2b1bd330a4919433434585a363dc981e0d62833f3bde3582b40bedc0b31425
+fonttools==4.69.1 --hash=sha256:b5d90b9fac1989a85661c3e4b2a9d482f98b62b7fdc817178f117a26e7329118
+numpy==2.6.0 --hash=sha256:9c1737987e8ec612b39a357447e3a6a4d5dbb385b05aa234ea913b2dacd3ecf4
+pyparsing==3.3.4 --hash=sha256:908d480b884e4c8418067f47abf4c4a90ac920b2b4e9436d6ca18080337b2dac
+typing_extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8

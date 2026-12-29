@@ -43,7 +43,7 @@ export function measureFigureText(value, size, emphasis) {
   return measuring.measureText(value).width;
 }
 
-function textDirection(value) {
+export function textDirection(value) {
   const first = [...value].find((character) => /\p{L}/u.test(character));
   return first && /[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(first) ? 'rtl' : 'ltr';
 }

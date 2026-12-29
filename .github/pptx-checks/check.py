@@ -1,0 +1,83 @@
+"""Read real drawing and worksheet exports in python-pptx, then edit, save and reopen the drawing."""
+
+from io import BytesIO
+from pathlib import Path
+import sys
+
+from pptx import Presentation
+from pptx.enum.lang import MSO_LANGUAGE_ID
+from pptx.enum.shapes import MSO_AUTO_SHAPE_TYPE, MSO_SHAPE_TYPE
+
+
+def cells(table):
+    return [[cell.text for cell in row.cells] for row in table.rows]
+
+
+def verify_diagram(deck, status):
+    assert deck.core_properties.title == "Sales & 図"
+    assert deck.core_properties.author == "FellowEra"
+    overview, details = deck.slides
+    assert [overview.name, details.name] == ["Overview", "詳細"]
+    for slide in deck.slides:
+        assert slide.slide_layout.slide_master is deck.slide_master
+        assert len({shape.shape_id for shape in slide.shapes}) == len(slide.shapes)
+        assert not any(rel.is_external for rel in slide.part.rels.values())
+
+    edge, start, end, photo, grid = overview.shapes
+    back, literal = details.shapes
+    assert edge.shape_type == MSO_SHAPE_TYPE.LINE and edge.line.width > 0
+    assert start.auto_shape_type == MSO_AUTO_SHAPE_TYPE.RECTANGLE
+    assert end.auto_shape_type == MSO_AUTO_SHAPE_TYPE.OVAL
+    assert 0 <= start.left < start.left + start.width < end.left < deck.slide_width
+    assert " ".join(start.text.splitlines()) == "Review & sign"
+    for paragraph in start.text_frame.paragraphs:
+        font = paragraph.runs[0].font
+        assert font.bold and font.italic and font.underline
+    assert end.text == "שלום"
+    assert end.text_frame.paragraphs[0].runs[0].font.language_id == MSO_LANGUAGE_ID.NONE
+    assert literal.text == "=20/4"
+
+    assert photo.image.size == (6, 6) and photo.image.blob == back.image.blob
+    assert start.click_action.target_slide is details
+    assert photo.click_action.target_slide is details
+    assert back.click_action.target_slide is overview
+    table = grid.table
+    assert cells(table) == [
+        ["Survey <data> · A1–C3", "", ""], [status, "", "A"],
+        ["", "", "B"], ["درود", "نتائج", "002"],
+    ]
+    assert table.cell(0, 0).span_width == 3
+    origin = table.cell(1, 0)
+    assert origin.is_merge_origin and origin.span_width == origin.span_height == 2
+    assert all(table.cell(r, c).is_spanned for r, c in [(1, 1), (2, 0), (2, 1)])
+    return origin
+
+
+def verify_worksheet(deck):
+    assert deck.core_properties.title == "Résumé"
+    assert [slide.name for slide in deck.slides] == ["B4:D6", "B7:D7"]
+    bands = [
+        [["East", "02", "12"], ["West", "05", "30"]],
+        [["North", "01", "6"]],
+    ]
+    for slide, rows in zip(deck.slides, bands, strict=True):
+        heading, grid = slide.shapes
+        assert heading.text == f"Résumé · {slide.name}"
+        assert cells(grid.table) == [["Region", "Units", "Total"], *rows]
+        assert 0 <= grid.top < grid.top + grid.height <= deck.slide_height
+
+
+def main(folder):
+    deck = Presentation(folder / "diagram.pptx")
+    merged = verify_diagram(deck, "Approval")
+    merged.text = "Signed"
+    edited = BytesIO()
+    deck.save(edited)
+    edited.seek(0)
+    verify_diagram(Presentation(edited), "Signed")
+    verify_worksheet(Presentation(folder / "worksheet.pptx"))
+    print("python-pptx verified editable shapes, links, images, merged cells, text and repeated worksheet headings.")
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]))

@@ -40,7 +40,8 @@ jobs:
           .github/quality/node_modules/.bin/eslint -c .github/quality/eslint.config.mjs --max-warnings=0 \
             src scripts tests tools '*.config.js' harness '.github/quality/*.{cjs,mjs,json}' \
             '.github/format-checks/*.mjs' '.github/data-checks/*.mjs' '.github/sheet-checks/*.mjs' \
-            '.github/drawing-checks/*.mjs' '.github/docx-checks/*.mjs' package*.json .oxlintrc.json .github/workerd/package*.json
+            '.github/drawing-checks/*.mjs' '.github/docx-checks/*.mjs' \
+            '.github/dxf-checks/*.mjs' '.github/pptx-checks/*.mjs' package*.json .oxlintrc.json .github/workerd/package*.json
       - name: Check hook placement and compare dependency warnings with the first parent
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/quality/hooks.mjs
@@ -127,7 +128,7 @@ jobs:
   engines:
     name: Firefox and WebKit compatibility
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -136,12 +137,15 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - name: Install locked project dependencies and Playwright browsers
+      - name: Install locked project dependencies
         run: |
           npm ci --ignore-scripts --no-fund --no-audit
           npm run postinstall
-          node node_modules/@playwright/test/cli.js install --with-deps firefox webkit
-      - name: Check pages, keyboard use, accessibility and SVG imports across engines
+      - name: Install Firefox and WebKit system libraries
+        run: node node_modules/@playwright/test/cli.js install-deps firefox webkit
+      - name: Install the pinned browser builds
+        run: node node_modules/@playwright/test/cli.js install firefox webkit
+      - name: Check keyboard use, accessibility, XML, text and SVG imports across engines
         run: node node_modules/@playwright/test/cli.js test -c tests/discovery/engines.config.mjs
 
   formats:
@@ -191,6 +195,12 @@ jobs:
           curl -fsSL --retry 2 --max-time 40 --max-filesize 2000000 https://www.w3.org/XML/Test/xmlts20130923.tar.gz -o "$archive"
           echo "9b61db9f5dbffa545f4b8d78422167083a8568c59bd1129f94138f936cf6fc1f  $archive" | sha256sum -c -
           python3 -I .github/data-checks/xml_cases.py "$archive"
+      - name: Verify DXF groups, layers, measurements and text with ezdxf
+        if: ${{ !cancelled() && steps.python.outcome == 'success' }}
+        run: bash .github/format-checks/roundtrip.sh dxf
+      - name: Verify editable drawing and worksheet slides with python-pptx
+        if: ${{ !cancelled() && steps.python.outcome == 'success' }}
+        run: bash .github/format-checks/roundtrip.sh pptx
       - name: Edit and reopen exported Word documents with python-docx
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: |

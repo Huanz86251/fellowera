@@ -131,14 +131,20 @@ function drawingPaths(doc, drawing, item, project, factor, layer, block) {
 }
 
 function mtext(value) {
-  return value.replace(/[\\{}]/gu, '\\$&').replace(/\r\n|[\r\n]/gu, '\\P').replace(/[\x00-\x1f\x7f]/gu, ' ');
+  // DXF escapes a literal caret with a space. An empty formatting group
+  // separates adjacent percent signs so CAD readers do not expand %%d etc.
+  return value.replace(/[\\{}]/gu, '\\$&').replace(/\r\n|[\r\n]/gu, '\\P').replace(/[\x00-\x1f\x7f]/gu, ' ')
+    .replace(/\^/gu, '^ ').replace(/%(?=%)/gu, '%{}');
 }
 
 function labelChunks(value) {
   const characters = Array.from(value);
   const result = [];
-  for (let i = 0; i < characters.length; i += 60) {
-    result.push([i + 60 < characters.length ? 3 : 1, characters.slice(i, i + 60).join('')]);
+  for (let i = 0; i < characters.length;) {
+    let end = Math.min(i + 60, characters.length);
+    if (end < characters.length && characters[end - 1] === '^') end--;
+    result.push([end < characters.length ? 3 : 1, characters.slice(i, end).join('')]);
+    i = end;
   }
   return result;
 }
@@ -170,7 +176,7 @@ function linearDimension(doc, drawing, item, nodes, project, factor, layer) {
   const first = project(resolveEnd(item.from, nodes)), second = project(resolveEnd(item.to, nodes));
   return doc.entity('DIMENSION', layer, { color: item.color, width: item.weight }, [[100, 'AcDbDimension'],
     [2, block.name], ...dxfPosition(10, project(dimension.points[1])), ...dxfPosition(11, project([label.x, label.y - label.fontSize * capRatio / 2])),
-    [70, mode === 'aligned' ? 33 : 32], [1, doc.encode(text || '<>')], [3, name],
+    [70, mode === 'aligned' ? 33 : 32], [1, doc.encode(text ? mtext(text) : '<>')], [3, name],
     [100, 'AcDbAlignedDimension'], ...dxfPosition(13, first), ...dxfPosition(14, second),
     ...(mode === 'aligned' ? [] : [[50, mode === 'vertical' ? 90 : 0], [100, 'AcDbRotatedDimension']]), ...overrides]);
 }

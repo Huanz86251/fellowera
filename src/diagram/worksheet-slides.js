@@ -3,7 +3,7 @@ import { columnName, coordinates } from '../spreadsheet/cells.js';
 import { printGridPosition } from '../spreadsheet/print-layout.js';
 import { indexWorksheetMerges, projectWorksheetMerge } from '../spreadsheet/merge-ranges.js';
 import { worksheetFormatAt } from '../spreadsheet/worksheet-formatting.js';
-import { measureFigureText, worksheetRowHeight } from './scene.js';
+import { measureFigureText, textDirection, worksheetRowHeight } from './scene.js';
 import { worksheetRangeText } from './worksheet-range.js';
 import { planWorksheetBorders, worksheetSourceBorders } from './worksheet-borders.js';
 
@@ -170,7 +170,7 @@ export async function planWorksheetSlides({ cells, merges, formats, conditionalI
     const range = rangeAt(index);
     const caption = `${name} · ${range}`;
     const heading = { x: margin, y: 27, width: tableWidth, height: 30, lines: [{ value: caption, fontSize: 22,
-      color: '#233d35', bold: true }] };
+      direction: textDirection(caption), color: '#233d35', bold: true }] };
     const table = { id: 1, x: margin, y: tableTop, width: x.extent, height: y.extent, fontSize, weight: .6,
       color: '#42675a', textColor: '#203c35', headingRows: repeatRows, headingColumns: repeatColumns, bodyAnchor: 't', preview: {
         cells: values, ...(spans.length && { merges: spans }),

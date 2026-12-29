@@ -208,7 +208,7 @@ function plainDxfText(text, paragraph) {
     if (fraction !== undefined) return fraction.replace(/[\^#]/g, '/').replace(/\\\\|\\[{}P~]|[{}]/gu, (part) => mtextEscapes[part] ?? '');
     return mtextEscapes[token] ?? '';
   });
-  return label.trim();
+  return label.replace(/\^ /gu, '^').trim();
 }
 
 function textGeometry(record) {

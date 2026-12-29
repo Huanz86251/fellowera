@@ -76,7 +76,7 @@ import { drawioBorderlessStations, drawioCaptionSource, drawioDirectionPaths, dr
 import { drawioPlainText } from '../src/diagram/drawio-style.js';
 import { pdfDimensions, pngDimensions } from '../src/diagram/figure-size.js';
 import { smoothPenPoints } from '../src/diagram/pen.js';
-import { exportPresentation } from '../src/diagram/presentation.js';
+import { exportPresentation, exportWorksheetPresentation } from '../src/diagram/presentation.js';
 import { planWorksheetSlides, worksheetSlideSettings } from '../src/diagram/worksheet-slides.js';
 import { worksheetBarArtwork, worksheetCellAppearance } from '../src/diagram/worksheet-cell-artwork.js';
 import { projectWorksheetIconSet, readWorksheetIconSet } from '../src/spreadsheet/worksheet-icon-sets.js';
@@ -220,6 +220,17 @@ test('round-trips a single straight DXF solid hatch with color, calibrated bound
     assert.equal(paths.length, 1);
     assert.equal(paths[0].fill, fill);
     assert.equal(paths[0].stroke, 'none');
+  }
+});
+
+test('round-trips literal DXF labels containing caret and percent control sequences', async () => {
+  const signal = AbortSignal.timeout(5000);
+  const label = 'A^2 ^J %%d %%P %%c %%% {plate} 45°';
+  const item = boxItem(1, 'shape', 'rectangle', { x: 10, y: 20, width: 800, height: 70 }, diagramDefaults, label);
+  for (const dxfVersion of ['r2000', 'r2010']) {
+    const file = exportDxf({ objects: [item] }, [], { dxfVersion }, signal);
+    const result = await readDxfFile(new File([file], 'literal.dxf'), signal);
+    assert.equal(result.project.pages[0].objects.find((object) => object.label)?.label, label);
   }
 });
 
@@ -1802,6 +1813,25 @@ test('packs editable presentation geometry, Unicode, tables, connected ports and
     assert.ok(Math.abs(Number(width) / Number(height) - bounds.width / bounds.height) < 1e-5);
   } finally { await archive.close(); }
 });
+
+test('exports worksheet heading and cell direction without guessing the proofing language', async () => {
+  const signal = AbortSignal.timeout(5000);
+  const plan = await planWorksheetSlides({ row: 0, column: 0, cells: [['Report', 'שלום', 'درود']] },
+    { name: 'نتائج', repeatRows: 0, repeatColumns: 0 }, signal);
+  const zip = new ZipReader(new BlobReader(await exportWorksheetPresentation(plan, signal)));
+  try {
+    const slide = (await zip.getEntries()).find(({ filename }) => filename === 'ppt/slides/slide1.xml');
+    const xml = await slide.getData(new TextWriter());
+    const paragraphs = [...xml.matchAll(/<a:p>(.*?)<\/a:p>/gs)].map(([, body]) => [
+      body.match(/<a:t>(.*?)<\/a:t>/)?.[1], body.match(/algn="(.*?)"/)?.[1], body.match(/rtl="(.*?)"/)?.[1],
+    ]);
+    assert.deepEqual(paragraphs, [
+      ['نتائج · A1:C1', 'r', '1'], ['Report', 'l', '0'], ['שלום', 'r', '1'], ['درود', 'r', '1'],
+    ]);
+    assert.doesNotMatch(xml, /<a:(?:rPr|endParaRPr)\b[^>]*\blang=/);
+  } finally { await zip.close(); }
+});
+
 test('lays out selected worksheet bands without repeats and keeps a one-cell heading', async () => {
   const signal = new AbortController().signal;
   const one = await planWorksheetSlides({ row: 41, column: 28, cells: [['Heading only']] },
