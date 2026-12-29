@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, Check, ClipboardPaste, FileUp, Search } from 'lucide-react';
@@ -34,7 +35,7 @@ function ShownValue({ value }) {
   if (value === null || value === '' || Array.isArray(value) && !value.length) return <span className="muted">{t('空值', 'Empty')}</span>;
   if (typeof value === 'boolean') return value ? t('已勾选', 'Checked') : t('未勾选', 'Unchecked');
   const text = Array.isArray(value) ? value.join('\n') : value;
-  const snippet = text.length > 180 ? text.slice(0, 180) + '…' : text;
+  const snippet = text.length > 180 ? previewPrefix(text, 180) + '…' : text;
   return text.length > 180 ? <details><summary>{snippet}</summary><bdi dir="auto">{text}</bdi></details> : <bdi dir="auto">{text}</bdi>;
 }
 

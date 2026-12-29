@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { alignRevisionPages, attachRevisionText, normalizeRevisionOcrText, normalizeRevisionText, orderRevisionPairs, revisionTextChanges } from '../src/pdf/revision-diff.js';
+import { alignRevisionPages, attachRevisionText, normalizeRevisionOcrText, normalizeRevisionText, orderRevisionPairs, revisionTextChanges, revisionTokenChanges } from '../src/pdf/revision-diff.js';
 import { reportFindings, revisionMatches, revisionNeedsReview } from '../src/pdf/revision-findings.js';
 
 const pages = (text) => text.map((line, index) => ({ number: index + 1, text: normalizeRevisionText(line) }));
@@ -96,8 +96,27 @@ test('preserves grapheme boundaries and supports non-English revision text witho
     const { tokenizeRevisionText, revisionTextChanges } = await import(${JSON.stringify(new URL('../src/pdf/revision-diff.js', import.meta.url).href)});
     const compound = 'e\\u0301👩‍🔬🇨🇳';
     assert.deepEqual([...graphemeSegments(compound)].map(part => part.segment), ['e\\u0301', '👩‍🔬', '🇨🇳']);
+    const change = revisionTextChanges('Team 👩‍🔬 confirmed', 'Team 👩‍💻 confirmed').changes[0];
+    assert.equal(change.before, '👩‍🔬');
+    assert.equal(change.after, '👩‍💻');
     assert.equal(tokenizeRevisionText('Révision 中文 20 نوفمبر').join(''), 'Révision 中文 20 نوفمبر');
     assert.equal(revisionTextChanges('送货截止 22 novembre', '送货截止 23 novembre').total, 1);
   `], { encoding: 'utf8' });
   assert.equal(probe.status, 0, probe.stderr);
+});
+
+test('keeps complete characters in PDF change excerpts and both context edges without moving token ranges', () => {
+  const left = 'l'.repeat(149);
+  const right = 'r'.repeat(149);
+  const old = 'a'.repeat(447);
+  const next = 'b'.repeat(446);
+  const earlier = ['📎' + left, old + '😀notes', right + 'e\u0301'];
+  const revised = [earlier[0], next + '👩🏾‍🔬notes', earlier[2]];
+  assert.deepEqual(revisionTokenChanges(earlier, revised, { includeRanges: true }).changes, [{
+    before: old + '…', after: next + '…', lead: left, tail: right, earlierRange: [1, 2], revisedRange: [1, 2],
+  }]);
+  const fits = 'a'.repeat(448) + '📎';
+  assert.equal(revisionTokenChanges([fits], ['new']).changes[0].before, fits);
+  const context = 'A'.repeat(148) + '📎';
+  assert.equal(revisionTokenChanges([context, 'old'], [context, 'new']).changes[0].lead, context);
 });

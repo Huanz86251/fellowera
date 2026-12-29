@@ -1,4 +1,4 @@
-import { clamp } from './model.js';
+import { clamp, importedCaption } from './model.js';
 import { sourceIssue } from './source-xml.js';
 
 const colors = new Map([
@@ -62,9 +62,8 @@ export function tldrawLabel(props, warn) {
 
 function limitedLabel(text, warn) {
   const plain = text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim();
-  if (plain.length <= 160) return plain;
-  warn('labels');
-  return plain.slice(0, 159).replace(/[\ud800-\udbff]$/, '') + '…';
+  if (plain.length > 160) warn('labels');
+  return importedCaption(plain);
 }
 
 export function tldrawStyle(source, emphasis, warn) {

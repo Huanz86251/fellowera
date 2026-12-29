@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, ClipboardPaste, FileUp, MessageSquare, RotateCcw } from 'lucide-react';
@@ -55,7 +56,7 @@ function ReviewPlacement({ doc, page, box, revision, preview, render, signal }) 
 function ExchangeRow({ item, type, importing, active, checked, enabled, pick, toggle }) {
   const { t } = useLanguage();
   const text = item.text?.trim() || type;
-  const caption = text.length > 135 ? text.slice(0, 135) + '…' : text;
+  const caption = text.length > 135 ? previewPrefix(text, 135) + '…' : text;
   return <li className="exchange-row" data-active={active}>
     <input type="checkbox" checked={checked} disabled={!enabled} onChange={toggle}
       aria-label={t('选择 {caption}', 'Select {caption}', { caption })} />

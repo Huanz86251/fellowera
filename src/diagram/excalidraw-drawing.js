@@ -3,7 +3,7 @@ import { nativeImageRotation, readImageFlip, rotateImageFrame } from './image-or
 import { affinePoint } from '../pdf/affine.js';
 import { boxCorners, fitImportedContour, importedBox, importedOutline, sampleDrawingPath } from './imported-geometry.js';
 import { embeddedRasterAssets } from './imported-raster.js';
-import { boxItem, clamp, imageBoxLimit, inkItem, isNode, maxDiagramObjects, maxEdgeWaypoints, maxStrokePoints, nearestPort } from './model.js';
+import { boxItem, clamp, imageBoxLimit, importedCaption, inkItem, isNode, maxDiagramObjects, maxEdgeWaypoints, maxStrokePoints, nearestPort } from './model.js';
 import { makePage } from './pages.js';
 import { maxFigurePanels, maxPanelName } from './panels.js';
 import { importedLayers, importedProject } from './project-import.js';
@@ -46,9 +46,8 @@ function readLabel(element, warn) {
   const source = element?.originalText ?? element?.text;
   if (typeof source !== 'string') return '';
   const plain = source.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim();
-  if (plain.length <= 160) return plain;
-  warn('labels');
-  return plain.slice(0, 159).replace(/[\ud800-\udbff]$/, '') + '…';
+  if (plain.length > 160) warn('labels');
+  return importedCaption(plain);
 }
 
 function rotation(box, angle) {

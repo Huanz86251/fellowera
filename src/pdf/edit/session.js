@@ -176,7 +176,7 @@ export function createFormValueWriter(engine, signal) {
     const language = cjk ? cjkLanguage(text) : file === 'NotoEmoji.ttf' ? 'emoji' : undefined;
     // Distinct fields can use different regional glyphs for the same code
     // point. A fallback may only be reused for the matching character set.
-    const sample = cjk ? [...new Set(text.normalize('NFC') + ' ')].sort().join('') : '';
+    const sample = cjk ? [...new Set(text + text.normalize('NFC') + ' ')].sort().join('') : '';
     const key = cjk ? 'strata-cjk-' + language + '-' + bytesToHex(sha256(new TextEncoder().encode(sample))) :
       'strata-' + file.split('.')[0];
     if (!registered.has(key)) {
@@ -197,7 +197,8 @@ export function createFormValueWriter(engine, signal) {
   // With the same fallback chain active for resolution, fitting and writing,
   // PDFium can shape each run and keep its logical /ActualText.
   async function withFormFont(doc, text, action) {
-    const { files, missing } = pdfFontPlan(text);
+    // PDFium shapes the original field value before replacing its visible text with NFC.
+    const { files, missing } = pdfFontPlan(text, { includeSource: true });
     if (missing.length) throw new FreeTextFitError('glyphs', missing.slice(0, 8).join(' '));
     if (!files.length) return cancellable(action(), signal);
     const registrations = await Promise.all(files.map((file) => register(file, text)));

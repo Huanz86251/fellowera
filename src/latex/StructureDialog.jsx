@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useId, useMemo, useRef, useState } from 'react';
 import { ListPlus } from 'lucide-react';
@@ -86,7 +87,7 @@ export function StructureDialog({ project, location, context, stale, submit, sel
           <label>{t('标题级别', 'Heading level')}<select value={level} onChange={(event) => setLevel(event.target.value)}>
             {model.levels.map((key) => {
               const example = model.headings.find(({ type }) => type === key);
-              return <option key={key} value={key}>{levels[key]}{example ? ' · ' + example.title.slice(0, 52) : ''}</option>;
+              return <option key={key} value={key}>{levels[key]}{example ? ' · ' + previewPrefix(example.title, 52) : ''}</option>;
             })}
           </select></label>
         </div>}

@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Download, FileArchive, LocateFixed, Search } from 'lucide-react';
@@ -157,7 +158,7 @@ export function EvidencePdfDelivery({ source, target, notes, current, signal, di
             <p className={historical ? 'evidence-issue' : 'muted'}>
               {historical ? t(...(transferIssues[transferIssue] ?? transferIssues.location)) : page}</p>
             {origin ? <blockquote>{selection.quote}</blockquote> : quote && <p className="evidence-delivery-passage">
-              {quote.length > 180 ? quote.slice(0, 180) + '…' : quote}</p>}
+              {quote.length > 180 ? previewPrefix(quote, 180) + '…' : quote}</p>}
           </div>
           {wording && <div className="evidence-delivery-note-location evidence-actions">
             <Button icon={Search} ref={findingNote === id ? findAction : undefined} onClick={() => {

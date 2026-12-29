@@ -415,3 +415,25 @@ test('keeps saved responses on surviving pages through a native delete, download
     await writeFile(evidence.outputPath('page-form-undo.pdf'), restored);
   }
 });
+
+test('keeps whole characters in response previews and the complete field in Excel', async ({ page }, evidence) => {
+  const prefix = 'field '.repeat(19) + 'Site ';
+  const note = prefix + '📎 notes';
+  const exact = 'r'.repeat(118) + '📎';
+  await start(page);
+  const panel = dialog(page);
+  await filePicker(panel).setInputFiles(dataFile('Notes.json', JSON.stringify({ Field: note, Exact: exact })));
+  await button(panel, 'Read responses').click();
+  await button(panel, 'Preview workbook').click();
+  const table = panel.getByRole('table');
+  const summary = table.locator('summary');
+  await expect(summary).toHaveText(prefix + '…');
+  await expect(table.getByText(exact, { exact: true })).toBeVisible();
+  await summary.click();
+  await expect(table.getByText(note, { exact: true })).toBeVisible();
+  const path = evidence.outputPath('notes.xlsx');
+  await save(page, panel, path);
+  const [sheet] = await worksheets(path);
+  expect(sheet).toContain(note);
+  expect(sheet).toContain(exact);
+});

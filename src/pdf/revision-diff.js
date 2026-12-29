@@ -1,3 +1,4 @@
+import { graphemeBoundaryTest, graphemeClipper, previewPrefix } from '../shared/text-segments.js';
 import { removeRecognizedCjkSpacing } from './ocr.js';
 
 const maxTerms = 180;
@@ -191,7 +192,15 @@ export function alignRevisionPages(earlier, revised) {
 export function tokenizeRevisionText(text) {
   if (/[^\u0000-\u007f]/u.test(text)) {
     if (segmenter) return Array.from(segmenter.segment(text), ({ segment }) => segment);
-    return text.match(/\p{Script=Han}|[\p{Alphabetic}\p{Mark}\p{Number}_]+|\s+|[^\s]/gu) ?? [];
+    // A word boundary inside a grapheme can make two different symbols
+    // look like a shared prefix followed by an unrelated change.
+    const boundary = graphemeBoundaryTest();
+    const tokens = [];
+    for (const { 0: part, index } of text.matchAll(/\p{Script=Han}|[\p{Alphabetic}\p{Mark}\p{Number}_]+|\s+|[^\s]/gu)) {
+      if (boundary(text, index)) tokens.push(part);
+      else tokens[tokens.length - 1] += part;
+    }
+    return tokens;
   }
   return text.match(/[A-Za-z0-9_]+|[^\s]| +/g) ?? [];
 }
@@ -235,10 +244,15 @@ function backtrack(trace, a, b) {
   return edits.reverse();
 }
 
+export function revisionContext(lead, tail) {
+  const start = lead.length > 150 ? graphemeClipper()(lead, lead.length - 150, 'right') : 0;
+  return { lead: lead.slice(start), tail: previewPrefix(tail, 150) };
+}
+
 function context(before, after, lead, tail) {
-  const excerpt = (value) => value.length > 450 ? value.slice(0, 448) + '…' : value;
+  const excerpt = (value) => value.length > 450 ? previewPrefix(value, 448) + '…' : value;
   return { before: excerpt(before.join('')), after: excerpt(after.join('')),
-    lead: lead.slice(-20).join('').slice(-150), tail: tail.slice(0, 20).join('').slice(0, 150) };
+    ...revisionContext(lead.slice(-20).join(''), tail.slice(0, 20).join('')) };
 }
 
 export function revisionTextChanges(earlier, revised) {

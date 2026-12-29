@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { useState } from 'react';
 import { BookMarked, FileCode2 } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -129,7 +130,7 @@ export function createLatexEvidence(picked, { documentId, lifetime, readPrintedI
       await ready(signal);
       const reading = await pdf.text(page);
       signal.throwIfAborted();
-      return { text: reading.text.slice(0, 420), status: reading.text ? 'direct' : 'insufficient' };
+      return { text: previewPrefix(reading.text, 420), status: reading.text ? 'direct' : 'insufficient' };
     },
     openPage(page, signal, { quote, lazyPreview } = {}) {
       return proofFor({ page, requestedQuote: quote }, signal, lazyPreview);

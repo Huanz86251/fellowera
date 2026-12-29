@@ -1,4 +1,4 @@
-import { normalizeRevisionOcrText, revisionTextReadable, revisionTokenChanges, tokenizeRevisionText } from './revision-diff.js';
+import { normalizeRevisionOcrText, revisionContext, revisionTextReadable, revisionTokenChanges, tokenizeRevisionText } from './revision-diff.js';
 
 const characterLimit = 2_500_000;
 const findingLimit = 1600;
@@ -140,8 +140,8 @@ function sourceContext(source, start, end) {
   const blockedAfter = source.gaps.find((gap) => gap >= end && gap < last);
   if (blockedBefore !== undefined) first = blockedBefore + 1;
   if (blockedAfter !== undefined) last = blockedAfter;
-  return [source.text.slice(source.offsets[first], source.offsets[start]).slice(-150),
-    source.text.slice(source.offsets[end], source.offsets[last]).slice(0, 150)];
+  return revisionContext(source.text.slice(source.offsets[first], source.offsets[start]),
+    source.text.slice(source.offsets[end], source.offsets[last]));
 }
 
 export function compareContinuousWording(earlierPages, revisedPages) {
@@ -182,8 +182,8 @@ export function compareContinuousWording(earlierPages, revisedPages) {
           recognition: { earlier: notes(beforePages), revised: notes(afterPages) }, text: { changes: [], total: 0 } });
       }
       const row = groups.get(key);
-      const [lead, tail] = sourceContext(earlier, aFirst, aLast);
-      const [revisedLead, revisedTail] = sourceContext(revised, bFirst, bLast);
+      const { lead, tail } = sourceContext(earlier, aFirst, aLast);
+      const { lead: revisedLead, tail: revisedTail } = sourceContext(revised, bFirst, bLast);
       row.text.changes.push({ lead, before, after, tail, revisedLead, revisedTail });
       row.text.total++;
       if (diff.coarse) row.text.coarse = true;

@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { useLayoutEffect, useState } from 'react';
 import { Button, Segmented, useFocusRequest } from '../shared/ui.jsx';
 import { useLanguage } from '../shared/locale.jsx';
@@ -82,7 +83,7 @@ export function MatrixDraftEditor({ value, matrices, initialIndex, cursor, intak
         <option value={-1} disabled>{t('选择要调整的矩阵', 'Choose the matrix to edit')}</option>
         {matrices.map((target, position) => {
           const sample = copy(target.rows[0].cells[0]).replace(/\s+/g, ' ');
-          const preview = sample ? ' · ' + sample.slice(0, 25) + (sample.length > 25 ? '…' : '') : '';
+          const preview = sample ? ' · ' + previewPrefix(sample, 25) + (sample.length > 25 ? '…' : '') : '';
           return <option key={target.from} value={position}>{t('矩阵 ', 'Matrix ')}{position + 1} · {sizeLabel(target)}{preview}</option>;
         })}
       </select>

@@ -385,3 +385,25 @@ test('uses draft and worksheet list rows with shared export codes in each PDF co
     expect.soft(field.getSelected()).toEqual(expected.map((index) => codes[index]));
   }
 });
+
+test('keeps whole characters in batch fill previews and the worksheet value in the PDF', async ({ page }, evidence) => {
+  test.setTimeout(75_000);
+  const prefix = 'field '.repeat(19) + 'A Caf';
+  const value = prefix + 'e\u0301 visit';
+  await welcome(page);
+  const dialog = panel(page);
+  await choosePdf(dialog, file('Visits.pdf', await batchFillTemplatePdf()));
+  await chooseTable(dialog, file('Visits.csv', 'Applicant,Visit notes\r\nRobin,' + value + '\r\n', 'text/csv'));
+  await button(dialog, 'Read range').click();
+  await button(dialog, 'Review copies').click();
+  const summary = dialog.locator('.batch-fill-row-detail summary').first();
+  await expect(summary).toHaveText(prefix + '…');
+  await summary.click();
+  await expect(summary.locator('..').locator('bdi')).toHaveText(value);
+  await button(dialog, 'Preview this PDF').click();
+  await expect(button(dialog, 'Download this PDF')).toBeEnabled({ timeout: 18_000 });
+  const path = evidence.outputPath('visit.pdf');
+  await save(page, dialog, 'Download this PDF', path);
+  const pdf = await PDFDocument.load(await readFile(path), { updateMetadata: false });
+  expect(pdf.getForm().getTextField('Visit notes').getText()).toBe(value);
+});

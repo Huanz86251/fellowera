@@ -1,5 +1,6 @@
 import { topicDisplayLabel } from './mind-map.js';
 import { inkStroke, linePath, pointBounds } from '../shared/ink.js';
+import { graphemeClipper, graphemeSegments } from '../shared/text-segments.js';
 import { columnName } from '../spreadsheet/cells.js';
 import { shapeBounds, shapeGeometry, shapesById } from './catalog.js';
 import { angularLayout, angularMode, arcLengthKind, dimensionEnds, dimensionLabel, dimensionLayout, dimensionSeriesLayout, dimensionSpan,
@@ -65,7 +66,7 @@ export function wrapFigureText(value, maxWidth, size, measure) {
       if (measure(token, size) <= maxWidth) {
         line += token;
       } else {
-        for (const character of token) {
+        for (const { segment: character } of graphemeSegments(token)) {
           if (line && measure(line + character, size) > maxWidth) {
             rows.push(line.trimEnd());
             line = '';
@@ -398,15 +399,18 @@ function tableScene(item, measure) {
     const plain = labelMeasure(measure, emphasis);
     let shown = value;
     if (plain(shown, size) > maxWidth) {
-      const chars = Array.from(value);
+      // Probe only whole characters. Measuring a partial glyph can return a
+      // different width, and fully segmenting every wide cell is expensive.
+      const cut = graphemeClipper();
       let low = 0;
-      let high = chars.length;
+      let high = value.length;
       while (low < high) {
-        const index = Math.ceil((low + high) / 2);
-        if (plain(chars.slice(0, index).join('') + '…', size) <= maxWidth) low = index;
-        else high = index - 1;
+        const middle = Math.ceil((low + high) / 2);
+        const end = cut(value, middle, 'right');
+        if (end <= high && plain(value.slice(0, end) + '…', size) <= maxWidth) low = end;
+        else high = middle - 1;
       }
-      shown = chars.slice(0, low).join('') + '…';
+      shown = value.slice(0, low) + '…';
     }
     return { x: left, y: baseline, value: shown, fontSize: size, width: plain(shown, size), ...labelStyle(emphasis),
       direction: textDirection(shown), anchor: 'start' };

@@ -1,7 +1,7 @@
 import { readSourceXml } from './source-xml.js';
 import { shapesById } from './catalog.js';
 import { graphmlMarker, graphmlNamespace, graphmlPattern, graphmlShapes, maxGraphmlBytes, yEdMarkers, yEdPatterns, yEdShapes } from './graphml-format.js';
-import { diagramObjectCapacity, maxDiagramObjects, maxEdgeWaypoints } from './model.js';
+import { diagramObjectCapacity, importedCaption, maxDiagramObjects, maxEdgeWaypoints } from './model.js';
 import { validMarker, validStrokeStyle } from './styles.js';
 
 const graphTag = (entry, name) => entry?.name === name && (!entry.namespace || entry.namespace === graphmlNamespace);
@@ -60,11 +60,8 @@ function labelText(value, line, notice) {
     text = text.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '');
     notice('labels', line);
   }
-  if (text.length > 160) {
-    notice('labels', line);
-    text = text.slice(0, 159).replace(/[\ud800-\udbff]$/, '') + '…';
-  }
-  return text;
+  if (text.length > 160) notice('labels', line);
+  return importedCaption(text);
 }
 
 function labelFrom(visual, kind, value, line, notice, resources) {

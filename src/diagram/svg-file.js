@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { affineBounds, composeAffine } from '../pdf/affine.js';
 import { embeddedRasterAssets } from './imported-raster.js';
 import { boxItem, diagramDefaults, maxDiagramNote, maxDiagramObjects, nearestPort } from './model.js';
@@ -159,7 +160,7 @@ async function makeSvgProject(root, basename, signal, labels) {
         if (shape) {
           const { item } = shape;
           const description = node.children.find(({ name }) => name === 'desc') ?? node.children.find(({ name }) => name === 'title');
-          if (description?.body.trim() && item.kind === 'shape') item.note = description.body.trim().slice(0, maxDiagramNote);
+          if (description?.body.trim() && item.kind === 'shape') item.note = previewPrefix(description.body.trim(), maxDiagramNote);
           const [lx, ty, rx, by] = shape.extent;
           if (context.clips.some(([x, y, right, bottom]) => rx < x || lx > right || by < y || ty > bottom)) return;
           if (context.clips.some(([x, y, right, bottom]) => lx < x - .05 || ty < y - .05 || rx > right + .05 ||

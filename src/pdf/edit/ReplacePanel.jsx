@@ -1,3 +1,4 @@
+import { previewPrefix } from '../../shared/text-segments.js';
 import { isCompositionKey } from '../../shared/keyboard.js';
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Bold, Italic, Replace, Search, Type } from 'lucide-react';
@@ -183,7 +184,7 @@ function PendingTextDelivery({ delivery, changes, pages, canResume, seen, setPar
       const pageLabel = t('第 {page} 页', 'Page {page}', { page: formatNumber(item.index + 1) });
       return <div className="pdf-form-field" key={key}>
         <strong>{pageLabel}</strong>
-        <p>{t('原文', 'Original text')} · <bdi dir="auto">{item.old.slice(0, 90)}{item.old.length > 90 && '…'}</bdi></p>
+        <p>{t('原文', 'Original text')} · <bdi dir="auto">{previewPrefix(item.old, 90)}{item.old.length > 90 && '…'}</bdi></p>
         {item.formatStyle ? <p>{t('文字与字体', 'Text and typeface')} · <FormatSummary style={item.formatStyle} /></p> :
           <label className="field">{t('替换后的文字', 'Replacement text')}
             <textarea ref={!target && index === 0 ? first : undefined} dir="auto" rows={2} readOnly value={item.text} /></label>}
@@ -280,15 +281,15 @@ function ReplacementSelection({ active, doc, pages, page, busy, layout, selectio
   const pendingTitle = parked && t('原文修改待确认', 'Text edit pending') + ' · ' + t('第 {page} 页', 'Page {page}', { page: formatNumber(parked.index + 1) });
   const resume = parked?.detached ? <section className="pdf-tool-section">
     <p role="status">{t('所选文字已改变。请重新选择。', 'The text selection changed. Select it again.')}</p>
-    <p>{t('原文', 'Original text')} · <bdi dir="auto">{parked.old.slice(0, 90)}{parked.old.length > 90 && '…'}</bdi></p>
+    <p>{t('原文', 'Original text')} · <bdi dir="auto">{previewPrefix(parked.old, 90)}{parked.old.length > 90 && '…'}</bdi></p>
     {parked.formatStyle ? <p>{pendingTitle} · <FormatSummary style={parked.formatStyle} /></p> :
       <label className="field">{pendingTitle}
         <textarea readOnly rows={2} dir="auto" value={parked.text} />
       </label>}
     <Button disabled={busy} onClick={() => discard(waiting[0])}>{t('丢弃改动', 'Discard changes')}</Button>
   </section> : parked && <section className="pdf-tool-section">
-    <p role="status">{pendingTitle} · <bdi dir="auto">{parked.old.slice(0, 38)}</bdi> → {parked.formatStyle ?
-      <FormatSummary style={parked.formatStyle} /> : <bdi dir="auto">{parked.text.slice(0, 38)}</bdi>}</p>
+    <p role="status">{pendingTitle} · <bdi dir="auto">{previewPrefix(parked.old, 38)}</bdi> → {parked.formatStyle ?
+      <FormatSummary style={parked.formatStyle} /> : <bdi dir="auto">{previewPrefix(parked.text, 38)}</bdi>}</p>
     <Button icon={Replace} disabled={busy || !canResume} onClick={() => {
       setParagraphMode(parked.paragraphMode);
       seen(pages[parked.index], { ...parked.selection, fromToolbar: true });

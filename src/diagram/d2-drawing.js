@@ -1,6 +1,6 @@
 import { d2LifelinePieces, d2SequenceBoxPieces, d2SequenceLayout, d2SequencePort } from './d2-sequence.js';
 import { entityRowBoxes } from './entity-rows.js';
-import { maxDiagramObjects, maxEdgeWaypoints } from './model.js';
+import { importedCaption, maxDiagramObjects, maxEdgeWaypoints } from './model.js';
 import { assembleGraphDrawing, cubicPoint } from './positioned-graph.js';
 
 const shapeIds = {
@@ -30,9 +30,8 @@ function tableTitleColor(fill) {
 
 function caption(value, warn) {
   const text = (value ?? '').replace(/\r\n?/g, '\n').trim();
-  if (text.length <= 160) return text;
-  warn('d2Label');
-  return text.slice(0, 159).replace(/[\ud800-\udbff]$/, '') + '…';
+  if (text.length > 160) warn('d2Label');
+  return importedCaption(text);
 }
 
 function paint(raw, palette, warn) {

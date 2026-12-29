@@ -1,6 +1,6 @@
 import { decodeHTMLStrict } from 'entities/decode';
 import { shapesById } from './catalog.js';
-import { clamp } from './model.js';
+import { clamp, importedCaption } from './model.js';
 import { nativeImageRotation, readImageFlip, swapImageFlipAxes, wrapImageRotation } from './image-orientation.js';
 import { markers } from './styles.js';
 
@@ -144,7 +144,6 @@ export function drawioLabel(value, style, warn) {
 }
 
 function boundedLabel(text, warn) {
-  if (text.length <= 160) return text;
-  warn('labels');
-  return text.slice(0, 159).replace(/[\ud800-\udbff]$/, '') + '…';
+  if (text.length > 160) warn('labels');
+  return importedCaption(text);
 }

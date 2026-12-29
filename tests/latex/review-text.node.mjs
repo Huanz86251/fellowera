@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { reviewText } from '../../src/latex/reviewText.js';
+import { repairExcerpt, reviewText, threadChoiceQuote, versionExcerpt } from '../../src/latex/reviewText.js';
 
 test('review prose keeps punctuation, code, mathematical powers and line boundaries intact', () => {
   const render = text => renderToStaticMarkup(reviewText(text));
@@ -20,4 +20,24 @@ test('a pair of unquoted powers stays literal before genuine emphasis in a revie
   assert.equal(render('x**2 and **another term**'), 'x**2 and <strong>another term</strong>');
   assert.equal(render('Check ** x ** and **valid**.'), 'Check ** x ** and <strong>valid</strong>.');
   assert.equal(render('请**复核**结果。再看`x**2`。'), '请<strong>复核</strong>结果。再看<code>x**2</code>。');
+});
+
+test('thread and version labels respect their code point budgets without cutting a grapheme', () => {
+  const scientist = '👩🏾‍🔬';
+  const quote = '𐐀'.repeat(78);
+  assert.equal(threadChoiceQuote('  ' + quote + scientist), quote + '…');
+  assert.equal(threadChoiceQuote(quote + ' e'), quote + ' e');
+  assert.equal(threadChoiceQuote('First\n  line'), 'First line');
+  const version = '𐐀'.repeat(107);
+  assert.equal(versionExcerpt(version + scientist), version + '…');
+  assert.equal(versionExcerpt(version + '😀'), version + '😀');
+  assert.equal(versionExcerpt(' \t\r\n', true), '·⇥↵');
+  assert.equal(versionExcerpt(' ' + version + 'e\u0301 original '), version + '…');
+});
+
+test('a repair preview stops before a split character and keeps a complete one at the edge', () => {
+  const prefix = 'a'.repeat(359);
+  assert.equal(repairExcerpt(prefix + '😀'), prefix + '…');
+  assert.equal(repairExcerpt(prefix + 'e\u0301'), prefix + '…');
+  assert.equal(repairExcerpt('a'.repeat(358) + '😀'), 'a'.repeat(358) + '😀');
 });

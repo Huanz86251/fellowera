@@ -1,4 +1,5 @@
 import { createElement } from 'react';
+import { previewPointPrefix, previewPrefix } from '../shared/text-segments.js';
 
 // An exponent attached to a variable or a closing bracket is not a bold
 // opener. Keep emphasis next to words in text written without spaces.
@@ -25,4 +26,19 @@ export function reviewText(value) {
   if (!start) return value;
   if (start < value.length) pieces.push(value.slice(start));
   return pieces;
+}
+
+export function threadChoiceQuote(quote) {
+  const text = quote?.trim().replace(/\s+/gu, ' ') ?? '';
+  return previewPointPrefix(text, 80) === text ? text : previewPointPrefix(text, 79) + '…';
+}
+
+export function versionExcerpt(value, showWhitespace) {
+  const readable = showWhitespace ? value.replace(/\r\n|\r|\n/g, '↵').replaceAll('\t', '⇥').replaceAll(' ', '·') : value.trim();
+  const prefix = previewPointPrefix(readable, 108);
+  return prefix === readable ? readable : prefix + '…';
+}
+
+export function repairExcerpt(value) {
+  return value.length > 360 ? previewPrefix(value, 360) + '…' : value;
 }

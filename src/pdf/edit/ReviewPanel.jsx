@@ -1,3 +1,4 @@
+import { previewPrefix } from '../../shared/text-segments.js';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft, FileCheck2, Highlighter, MessageSquare, MessagesSquare, Plus, Replace, Search, Trash2 } from 'lucide-react';
 import { annotationKey, buildCommentThreads } from '@embedpdf/engine';
@@ -268,7 +269,7 @@ function ReviewTextTools({ initialStyle, doc, page, busy, layout, selection, cho
       </select></label>
       <label className="field">{t('颜色', 'Color')}<input type="color" value={color} onChange={(event) => setColor(event.target.value)} /></label>
     </div>
-    {quote.value && <blockquote className="review-quote">{quote.value.length > 260 ? quote.value.slice(0, 260) + '…' : quote.value}</blockquote>}
+    {quote.value && <blockquote className="review-quote">{quote.value.length > 260 ? previewPrefix(quote.value, 260) + '…' : quote.value}</blockquote>}
     <Button icon={Highlighter} variant="primary" disabled={busy || !selection} onClick={() => mark(kind, color)}>
       {t('应用文字标记', 'Apply text mark')}</Button>
     {suggest && selection && <Button icon={Replace} aria-expanded={composing && canSuggest} disabled={busy || !canSuggest}

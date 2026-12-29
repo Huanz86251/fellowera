@@ -8405,6 +8405,33 @@ test('adjusts a numbered PDF matrix on Chinese touch and fills the inserted colu
   } finally { await context.close(); }
 });
 
+test('keeps whole characters in matrix and heading choices', async ({ page, baseURL }) => {
+  const heading = 'A'.repeat(51);
+  const equation = '\\begin{equation}\nH =\n\\begin{pmatrix}11\\end{pmatrix}+\\begin{pmatrix}22\\end{pmatrix}\n\\end{equation}';
+  const main = '\\documentclass{article}\n\\usepackage{amsmath}\n\\DeclareUnicodeCharacter{0301}{}\n\\begin{document}\n' +
+    '\\section{' + heading + 'e\u0301x}\n' + equation + '\n\\end{document}\n';
+  await openProjectSearchFixture(page, baseURL, { 'main.tex': main });
+  await (await sourceToolbarAction(page, 'insert', 'Insert section')).click();
+  const section = page.getByRole('dialog', { name: 'Insert section', exact: true });
+  const level = section.getByLabel('Heading level').locator('option[value=section]');
+  await expect(level).toHaveText('Section · ' + heading);
+  await page.keyboard.press('Escape');
+  await selectFormulaSource(page, 'H =', 1);
+  await source(page).press('Alt+m');
+  const dialog = page.getByRole('dialog', { name: 'Edit formula', exact: true });
+  const raw = dialog.getByRole('textbox', { name: 'Formula LaTeX', exact: true });
+  const prefix = 'x'.repeat(24);
+  const exact = 'x'.repeat(23) + '😀';
+  const draft = equation.replace('11', prefix + '👩🏾‍🔬').replace('22', exact);
+  await raw.fill(draft);
+  await dialog.getByRole('button', { name: 'Edit matrix', exact: true }).click();
+  const choices = dialog.getByRole('combobox', { name: 'Choose matrix' });
+  await expect(choices.locator('option[value="0"]')).toHaveText('Matrix 1 · 1 × 1 · ' + prefix + '…');
+  await expect(choices.locator('option[value="1"]')).toHaveText('Matrix 2 · 1 × 1 · ' + exact);
+  await page.keyboard.press('Escape');
+  await expect(raw).toHaveValue(draft);
+});
+
 test('changes an explicit nested matrix and its neighbour without reserializing project macros', async ({ page, baseURL }, evidence) => {
   const inner = '\\begin{pmatrix}\n29 & 31 \\\\[5pt]\n37 & 41\n\\end{pmatrix}';
   const neighbour = '\\begin{vmatrix}61 & 67 \\\\ 71 & 73\\end{vmatrix}';

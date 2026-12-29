@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { maxDiagramLabel, maxDiagramObjects, maxEdgeWaypoints } from './model.js';
 import { readSourceXml, sourceIssue } from './source-xml.js';
 
@@ -116,7 +117,7 @@ function namedItem(element, warn) {
   const { node } = element;
   const name = (node.name === 'textAnnotation' ? children(node, modelNs, 'text')[0]?.body : node.attrs.name)?.trim() ?? '';
   if (name.length > maxDiagramLabel) warn('bpmnLabels', node.line);
-  return name.slice(0, maxDiagramLabel).replace(/[\ud800-\udbff]$/, '');
+  return previewPrefix(name, maxDiagramLabel);
 }
 
 function captionBox(box, label, type, original, container) {

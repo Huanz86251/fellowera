@@ -1,3 +1,4 @@
+import { previewPointPrefix, previewPrefix } from '../shared/text-segments.js';
 import { affinePoint, composeAffine } from '../pdf/affine.js';
 import { dimensionLayout, dimensionOffsetLimit } from './dimensions.js';
 import { dxfIndexedColor, dxfUnits, maxDxfBytes, unpackDxfUnicode } from './dxf-conventions.js';
@@ -177,7 +178,7 @@ function shapeItem(id, primitive, transform, warn) {
 function textItem(id, text, transform, style, warn) {
   const [x, y] = affinePoint(transform, text.point);
   const size = dxfLabelSize(text.height, transform[0]);
-  const label = Array.from(text.label).slice(0, maxDiagramLabel).join('');
+  const label = previewPointPrefix(text.label, maxDiagramLabel);
   if (label !== text.label || text.rotated) warn('dxfText');
   const rows = label.split('\n');
   const preferred = { ...style, fontSize: size };
@@ -185,7 +186,7 @@ function textItem(id, text, transform, style, warn) {
   const height = clamp(rows.length * size * 1.25 + 3, 16, 1600);
   const box = { x: x - width * text.horizontal / 2, y: y - height * text.vertical / 2, width, height };
   const item = boxItem(id, 'text', null, box, preferred, label);
-  return label !== text.label ? { ...item, note: text.label.slice(0, maxDiagramNote) } : item;
+  return label !== text.label ? { ...item, note: previewPrefix(text.label, maxDiagramNote) } : item;
 }
 
 function composeDxf(source, file, signal, labels) {

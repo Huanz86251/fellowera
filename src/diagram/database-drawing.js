@@ -1,10 +1,9 @@
 import { entityBox } from './entity-rows.js';
 import { layoutMermaidDrawing } from './mermaid-flow.js';
-import { maxDiagramNote, maxDiagramObjects } from './model.js';
+import { importedCaption, maxDiagramNote, maxDiagramObjects } from './model.js';
 
 export const databaseTableKey = (schema, name) => JSON.stringify([schema ?? 'public', name]);
 const qualified = (schema, name) => schema ? schema + '.' + name : name;
-const cut = (text, limit) => text.length > limit ? text.slice(0, limit - 1).replace(/[\ud800-\udbff]$/, '') + '…' : text;
 
 function columnSets(tables, references) {
   const columns = new Map(tables.map((table) => {
@@ -74,7 +73,7 @@ export function planDatabaseDrawing({ tables, refs, notes = [] }, available, mes
   let shortened = false;
   const note = (value, limit = maxDiagramNote) => {
     if (value.length > limit) shortened = true;
-    return cut(value, limit);
+    return importedCaption(value, limit);
   };
   const columns = columnSets(tables, refs);
   const nodes = tables.map((table, i) => tableNode(table, columns, table.line ?? i + 1, note));

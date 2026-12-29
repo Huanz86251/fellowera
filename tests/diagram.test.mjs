@@ -3,7 +3,7 @@ import { worksheetCalendarScale } from '../src/diagram/worksheet-plot-calendar.j
 import { measurementCsv, plotMapping, preciseMeasurements, wideMeasurementsCsv, logarithmicMeasurementsCsv, panelMeasurementsCsv, panelPlotMapping, categoryColumnCsv } from './diagram-plot-fixture.mjs';
 import { planWorksheetPlot, plotColumns } from '../src/diagram/worksheet-plot.js';
 import { structuredTreeProject } from '../src/diagram/project-import.js';
-import { maxDiagramLabel, maxDiagramObjects } from '../src/diagram/model.js';
+import { maxDiagramLabel, maxDiagramNote, maxDiagramObjects } from '../src/diagram/model.js';
 import { editableTreeSnapshot } from '../src/reader/graph-export.js';
 import { layoutTree } from '../src/reader/graph-layout.js';
 import { openSheetPreview } from '../src/spreadsheet/sheet-preview.js';
@@ -74,6 +74,9 @@ import { locateDrawio, readDrawioFile } from '../src/diagram/drawio-file.js';
 import { readVisioFile } from '../src/diagram/visio-file.js';
 import { visioFixture } from './diagram-visio-fixture.mjs';
 import { drawioBorderlessStations, drawioCaptionSource, drawioDirectionPaths, drawioDirections, drawioPacket, drawioPng, drawioSubmission, editableDrawioSvg, pngChunk } from './diagram-drawio-fixture.mjs';
+import { tldrawLabel } from '../src/diagram/tldraw-style.js';
+import { shapeText } from '../src/diagram/visio-sheets.js';
+import { mapCaption } from '../src/diagram/mind-map-text.js';
 import { drawioPlainText } from '../src/diagram/drawio-style.js';
 import { pdfDimensions, pngDimensions } from '../src/diagram/figure-size.js';
 import { smoothPenPoints } from '../src/diagram/pen.js';
@@ -126,9 +129,114 @@ import {
   captureDiagramBlock, cloneDiagramItems, connectDiagramBlocks, coordinateDimensionFor, dimensionBetween, dimensionSeriesAxis, duplicateSelection, edgeItem, edgePath, expandGroups, groupSelection, inkItem, parseDiagram, removeItems,
   placeSelectionInLane, refreshSwimlaneMembership, reshapeSwimlanePool, resizeItem, reverseDimensionSeries, shapeMap, swimlaneBandMinimum, throughPort, translateItem, translateSelection, ungroupSelection,
 } from '../src/diagram/model.js';
-import { figureBoard, figureBounds, figureDelivery, figureHierarchy, figureScene } from '../src/diagram/scene.js';
+import { figureBoard, figureBounds, figureDelivery, figureHierarchy, figureScene, wrapFigureText } from '../src/diagram/scene.js';
 import { exportDrawingPages, exportFigure, svgFigure } from '../src/diagram/export.js';
 import { editableDiagramIds, layerOf, mergeDiagramLayers, putOnLayer, visibleDiagramObjects } from '../src/diagram/layers.js';
+
+test('keeps complete characters at imported drawing label limits and preserves original notes', async () => {
+  const viz = await graphvizInstance();
+  const signal = AbortSignal.timeout(10_000);
+  const ignored = () => {};
+  const styles = { characterStyles: () => new Map() };
+  const scientist = '👩🏾‍🔬';
+  for (const [start, symbol, tail, suffix] of [
+    [157, scientist, '', '…'], [158, 'e\u0301', '!', '…'], [158, '😀', '!', '…'],
+    [159 - scientist.length, scientist, '!!', scientist + '…'], [160 - scientist.length, scientist, '', scientist],
+  ]) {
+    const prefix = 'a'.repeat(start);
+    const text = prefix + symbol + tail;
+    const scene = excalidrawScene({ image: false });
+    scene.elements.find(({ id }) => id === 'topic').originalText = text;
+    const excalidraw = await readExcalidrawFile(new File([JSON.stringify(scene)], 'Note.excalidraw'), null, signal);
+    const drawio = await readDrawioFile(new File([drawioCaptionSource([['0', text]])], 'Note.drawio'), null, signal);
+    const graphml = `<graphml><key id="label" for="node" attr.name="label" attr.type="string"/>
+      <graph edgedefault="directed"><node id="n"><data key="label">${text}</data></node></graph></graphml>`;
+    const dbml = planDbmlDrawing(`Table "${text}" {\n "${text}" int\n}`);
+    const map = mapCaption(text, [], ignored, 1);
+    if (text.length > 160) {
+      assert.equal(map.notes[0], text);
+      assert.equal(dbml.objects[0].note, text);
+      assert.ok(dbml.objects[1].note.startsWith(text));
+    }
+    const labels = {
+      drawio: drawio.project.pages[0].objects[0].label,
+      excalidraw: excalidraw.project.pages[0].objects[0].label,
+      tldraw: tldrawLabel({ text }, ignored).label,
+      visio: shapeText(null, { children: [{ name: 'Text', body: text, children: [] }] }, new Map(), styles, ignored).label,
+      d2: planD2Drawing({ shapes: [
+        { id: 'n', type: 'rectangle', label: text, pos: { x: 0, y: 0 }, width: 80, height: 60 },
+      ] }).objects[0].label,
+      graphviz: planGraphvizDrawing(viz.renderJSON(`digraph { n [label="${text}"] }`)).objects[0].label,
+      graphml: planGraphmlDrawing(graphml).objects[0].label,
+      mindMap: map.label,
+      database: dbml.objects[0].label,
+    };
+    if (text.length > 160) labels.column = dbml.objects[1].label;
+    for (const [format, label] of Object.entries(labels)) {
+      assert.equal(label, prefix + suffix, `${format} · ${symbol} at offset ${start}`);
+    }
+  }
+});
+
+test('keeps DXF and BPMN labels intact at code point and UTF-16 limits', async () => {
+  const prefix = 'a'.repeat(maxDiagramLabel - 1);
+  const text = prefix + 'e\u0301x';
+  const dxf = await readDxfFile(new File([plateDxf.replace('Mounting plate', text)], 'Plate.dxf'), AbortSignal.timeout(5000));
+  const item = dxf.project.pages[0].objects.find(({ label }) => label.startsWith(prefix));
+  const source = approvalBpmn.replace('核对资料', text);
+  const bpmn = await readBpmnFile(new File([source], 'Approval.bpmn'), undefined, { drawing: 'Drawing', page: String });
+  const task = bpmn.project.pages[0].objects.find(({ label }) => label.startsWith(prefix));
+  assert.equal(item.label, prefix);
+  assert.equal(task.label, prefix);
+});
+
+test('retains the original DXF text in a bounded note through save, reopen and draw.io', async () => {
+  const signal = AbortSignal.timeout(5000);
+  const prefix = 'a'.repeat(maxDiagramLabel - 1) + '😀';
+  const text = prefix + ' tail';
+  const { project } = await readDxfFile(new File([plateDxf.replace('Mounting plate', text)], 'Plate.dxf'), signal);
+  const saved = parseDiagram(await diagramFile(project.pages[0]).text());
+  const item = saved.objects.find(({ label }) => label === prefix);
+  assert.equal(item.note, text);
+  for (const note of ['X'.repeat(maxDiagramNote + 1), 123]) {
+    assert.throws(() => parseDiagram(JSON.stringify({ format: 'strata-diagram', version: 1, objects: [{ ...item, note }] })), /note/);
+  }
+  const file = new File([await drawioDocument(project.pages, signal)], 'Plate.drawio');
+  const copy = await readDrawioFile(file, null, signal);
+  assert.ok(copy.project.pages[0].objects.some(({ note }) => note === text));
+});
+
+test('avoids partial characters in SVG notes, draw.io tooltips and mind map notes', async () => {
+  const signal = AbortSignal.timeout(5000);
+  const prefix = 'x'.repeat(maxDiagramNote - 2);
+  const text = prefix + 'e\u0301x';
+  const xml = drawioCaptionSource([['0', 'A']])
+    .replace('<mxCell id="caption-0"', `<UserObject id="caption-0" tooltip="${text}"><mxCell`)
+    .replace('</mxCell></root>', '</mxCell></UserObject></root>');
+  const drawing = await readDrawioFile(new File([xml], 'Note.drawio'), null, signal);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
+    <rect width="100" height="100"><desc>${prefix}👩🏾‍🔬</desc></rect></svg>`;
+  const shape = await readSvgFile(new File([svg], 'Box.svg'), signal);
+  const map = mapCaption('Box', [prefix + '👩🏾‍🔬'], () => {}, 1);
+  assert.equal(drawing.project.pages[0].objects[0].note, prefix + '…');
+  assert.equal(shape.project.pages[0].objects[0].note, prefix);
+  assert.equal(map.notes[0], prefix);
+});
+
+test('shortens category ticks and titles without splitting the final character or changing the source', async () => {
+  const prefix = 'a'.repeat(30);
+  const name = prefix + '👩🏾‍🔬';
+  const workbook = await openSheetPreview(new File([categoryColumnCsv.replace('001', name)], 'balances.csv'));
+  const columns = [0, 1, 2];
+  const data = await workbook.projectRows(0, { first: 1, last: 3, columns, includeNumbers: true, limit: 12 });
+  const mapping = { x: 0, traces: [{ y: 1, name: 'Baseline' }, { y: 2, name: 'Change' }] };
+  const title = 'b'.repeat(maxDiagramLabel - 1);
+  const plan = planWorksheetPlot(data, columns, mapping, { mode: 'column', scales: { x: 'category' },
+    titles: { x: title + '😀', y: 'Count' } });
+  assert.equal(plan.unitPoints[0].xText, name);
+  assert.ok(plan.items.some(({ label }) => label === title));
+  assert.equal(plan.items.find(({ label }) => label?.startsWith(prefix)).label, prefix + '…');
+});
 
 test('copies projected JSON cards and connectors within the drawing page object capacity', () => {
   const leaf = (id) => ({ id, node: 'value ' + id, label: 'key ' + id, children: [] });
@@ -294,6 +402,24 @@ test('keeps authored DXF dimension text and mirrored blocks while reporting excl
 const withPressure = (points) => points.map(([x, y]) => [x, y, .5]);
 const box = (id, x, y, shape = 'rectangle', label = '') => boxItem(id, 'shape', shape, { x, y, width: 120, height: 80 }, diagramDefaults, label);
 const measure = (text, size) => Array.from(text).length * size * .64;
+
+test('wraps long drawing words without separating a combining mark, vowel or emoji', () => {
+  const width = (text) => Array.from(text).length * 10;
+  for (const character of ['e\u0301', 'سَ', '👩🏾‍🔬']) {
+    assert.deepEqual(wrapFigureText('A' + character + 'Z', 20, 10, width), ['A', character, 'Z']);
+  }
+  assert.deepEqual(wrapFigureText('AB CD\nXYZ', 20, 10, width), ['AB', 'CD', 'XY', 'Z']);
+});
+
+test('shortens worksheet labels at the last complete character in both reading directions', () => {
+  const values = ['A👩🏾‍🔬123', 'Ae\u0301BCD', 'مسَاء', 'ABCD', 'Ae\u0301'];
+  const table = { ...box(1, 0, 0), kind: 'table', width: 44, height: 180, fontSize: 10, label: 'Measures',
+    preview: { row: 0, column: 0, totalRows: values.length, totalColumns: 1, cells: values.map(value => [value]) } };
+  const [{ table: { rows } }] = figureScene([table], text => Array.from(text).length * 10);
+  assert.deepEqual(rows.map(([line]) => line.value), ['A…', 'A…', 'م…', 'AB…', 'Ae\u0301']);
+  assert.equal(rows[2][0].direction, 'rtl');
+  assert.deepEqual(table.preview.cells.flat(), values);
+});
 
 test('measures the swept arc and its selected span through resize, trimming and recovery', async () => {
   const arc = boxItem(1, 'shape', 'rectangle', { x: 100, y: 100, width: 200, height: 200 }, { ...diagramDefaults, fill: 'none' });

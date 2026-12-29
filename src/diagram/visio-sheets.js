@@ -1,4 +1,4 @@
-import { clamp } from './model.js';
+import { clamp, importedCaption } from './model.js';
 import { cellValue, numberCell, visioNumber, visioPixels } from './visio-geometry.js';
 
 export const parts = (node, name) => node?.children.filter((entry) => entry.name === name) ?? [];
@@ -145,10 +145,9 @@ export function shapeText(base, local, info, styles, warn) {
   const first = runs[0]?.attrs.ix ?? '0';
   const cells = styles.characterStyles(base, local, first);
   if (visioNumber(hidden) || hidden?.toLowerCase() === 'true') return { label: '', cells };
-  let label = textData(field);
+  const label = textData(field);
   if (runs.some(({ attrs }) => attrs.ix !== first) || label.length > 160) warn('labels');
-  if (label.length > 160) label = label.slice(0, 159).replace(/[\ud800-\udbff]$/, '') + '…';
-  return { label, cells };
+  return { label: importedCaption(label), cells };
 }
 
 export function visioLayers(pageSheet, warn) {

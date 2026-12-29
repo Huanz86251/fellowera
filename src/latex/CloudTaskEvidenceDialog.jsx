@@ -1,3 +1,4 @@
+import { threadChoiceQuote } from './reviewText.js';
 import { isCompositionKey } from '../shared/keyboard.js';
 import { useEffect, useId, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { describePublicationSource } from '../evidence/publication-sources.js';
@@ -24,12 +25,6 @@ const scopeLost = (error) => error.status === 401 || error.status === 403 || err
   error.method === 'GET' && error.status === 404 && error.code === 'not-found';
 const savedSourceChanged = (error) => ['revision-conflict', 'cloud-evidence-source-changed', 'review-source-unavailable'].includes(error.code);
 const evidenceError = (code) => Object.assign(new Error(code), { code });
-
-function threadChoiceQuote(quote) {
-  const text = quote?.trim().replace(/\s+/gu, ' ') ?? '';
-  const characters = [...text];
-  return characters.length > 80 ? characters.slice(0, 79).join('') + '…' : text;
-}
 
 function ChartEvidenceFields({ source }) {
   const { t } = useLanguage();

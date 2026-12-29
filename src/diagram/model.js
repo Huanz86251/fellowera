@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { mapDatabaseBinding, pruneDatabaseBindings, readDatabaseBinding, validDatabaseBinding } from './database-links.js';
 import { outlinePort, shapesById } from './catalog.js';
 import { surfaceFields } from './appearance.js';
@@ -52,6 +53,12 @@ export const attachmentId = (value) => typeof value === 'string' && /^[a-z0-9-]{
 export const isNode = (item) => !item?.lanePool && ['shape', 'image', 'table'].includes(item?.kind);
 export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 export const boundPoint = ([x, y]) => [clamp(x, -coordinateLimit, coordinateLimit), clamp(y, -coordinateLimit, coordinateLimit)];
+
+// Imported captions reserve one UTF-16 unit for the ellipsis.
+export function importedCaption(text, limit = 160) {
+  return text.length > limit ? previewPrefix(text, limit - 1) + '…' : text;
+}
+
 export function nextDiagramId(objects) {
   const next = 1 + Math.max(0, ...objects.map(({ id }) => id));
   if (next <= maxItemId) return next;
@@ -226,6 +233,11 @@ function normalizeObject(item) {
     if (!pointValid([item.x, item.y]) || !number(item.width, 16, limit.width) || !number(item.height, 16, limit.height) ||
         !number(item.fontSize, 10, 72) || !labelValid(item.label)) throw new Error('Invalid diagram label or box.');
     const box = { ...base, ...textStyle(item), x: item.x, y: item.y, width: item.width, height: item.height, fontSize: item.fontSize, label: item.label };
+    const { note } = item;
+    if ((item.kind === 'text' || item.kind === 'shape') && note !== undefined) {
+      if (typeof note !== 'string' || note.length > maxDiagramNote) throw new Error('Invalid drawing note.');
+      box.note = note;
+    }
     if (item.kind === 'text') return { ...box, ...readPlotSource(item, attachmentId) };
     if (item.kind === 'image' || item.kind === 'table') {
       if (!attachmentId(item.asset)) throw new Error('Invalid diagram attachment.');
@@ -240,13 +252,12 @@ function normalizeObject(item) {
     }
     if (!shapesById.has(item.shape) || !(item.fill === 'none' || colorValid(item.fill))) throw new Error('Invalid diagram shape.');
     if (item.groupFrame !== undefined && typeof item.groupFrame !== 'boolean') throw new Error('Invalid group frame.');
-    const { note, topic, folded, completed } = item;
-    if (note !== undefined && (typeof note !== 'string' || note.length > maxDiagramNote)) throw new Error('Invalid shape note.');
+    const { topic, folded, completed } = item;
     if (topic !== undefined && (!mindMapLayouts.includes(topic) || pool.lanePool ||
         (folded !== undefined && typeof folded !== 'boolean') ||
         (completed !== undefined && typeof completed !== 'boolean'))) throw new Error('Invalid mind map topic.');
     const contours = readContours(item.contours);
-    return { ...box, ...outlineStyle(item), ...surfaceFields({ ...item, contours }), ...pool, shape: item.shape, fill: item.fill, ...(note !== undefined && { note }),
+    return { ...box, ...outlineStyle(item), ...surfaceFields({ ...item, contours }), ...pool, shape: item.shape, fill: item.fill,
       ...(topic && { topic, note: note ?? '', ...(folded && { folded: true }), ...(completed !== undefined && { completed }) }),
       ...(contours && { contours }), ...(item.groupFrame && { groupFrame: true }) };
   }

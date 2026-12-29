@@ -411,7 +411,12 @@ jobs:
           echo "e2d134d2c52919bace503ebb6a551c1855fe1a1faec18478c78fff254a1793ec  $data" | sha256sum -c -
           node .github/data-checks/graphemes.mjs "$data"
           node .github/data-checks/graphemes.mjs "$data" --fallback
-      - name: Check record and conversation previews against Unicode emoji sequences
+      - name: Compare PDF revision excerpts with Perl grapheme boundaries
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          node .github/data-checks/revision-context.mjs
+          node .github/data-checks/revision-context.mjs --fallback
+      - name: Check record, conversation, drawing and LaTeX previews against Unicode emoji sequences
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           data="$RUNNER_TEMP/emoji-test.txt"

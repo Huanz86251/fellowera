@@ -1,4 +1,4 @@
-import { boxItem, diagramDefaults } from './model.js';
+import { boxItem, diagramDefaults, importedCaption } from './model.js';
 
 export function entityRowBoxes({ x, y, width }, header, height, fields) {
   return fields.map((field, index) => ({ ...field, x, y: y + header + index * height, width, height }));
@@ -10,7 +10,7 @@ const fieldStyle = { ...diagramDefaults, color: '#aab8ce', fill: '#ffffff', text
 
 function fieldText({ type, name, keys, comment }) {
   const text = [name, type, keys.length ? '[' + keys.join(', ') + ']' : '', comment].filter(Boolean).join('  ·  ');
-  return text.length > 160 ? { label: text.slice(0, 159).replace(/[\ud800-\udbff]$/, '') + '…', note: text } :
+  return text.length > 160 ? { label: importedCaption(text), note: text } :
     { label: text, ...(comment && { note: comment }) };
 }
 

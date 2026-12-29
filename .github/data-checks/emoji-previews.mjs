@@ -8,9 +8,19 @@ const fallback = process.argv.includes('--fallback');
 if (fallback) delete Intl.Segmenter;
 else assert.equal(typeof Intl.Segmenter, 'function');
 const { readingSummary, transcriptPage } = await import('../../src/data/reading.js');
+const { mapCaption } = await import('../../src/diagram/mind-map-text.js');
+const { repairExcerpt, threadChoiceQuote, versionExcerpt } = await import('../../src/latex/reviewText.js');
 const data = await readFile(process.argv[2], 'utf8');
 let checked = 0;
 let cuts = 0;
+let reviewCuts = 0;
+function checkCaption(text, expected, code) {
+  const warnings = [];
+  const { label, notes } = mapCaption(text, [], kind => warnings.push(kind), 1);
+  assert.equal(label, expected, code);
+  assert.equal(notes[0], text.length > 160 ? text : '', code);
+  assert.deepEqual(warnings, text.length > 160 ? ['mmLongLabels'] : [], code);
+}
 for (const line of data.split('\n')) {
   if (!/; fully-qualified\s*#/u.test(line)) continue;
   const code = line.split(';', 1)[0].trim();
@@ -23,6 +33,28 @@ for (const line of data.split('\n')) {
     const prefix = 'c'.repeat(95 - inside);
     assert.equal(readingSummary({ title: prefix + symbol + 'zz' }).title, prefix + '…', code);
     cuts++;
+  }
+  // A mind map retains the full label in a note only when it was shortened.
+  const fit = 'a'.repeat(160 - symbol.length) + symbol;
+  checkCaption(fit, fit, code);
+  const fitsWithEllipsis = 'b'.repeat(159 - symbol.length) + symbol;
+  checkCaption(fitsWithEllipsis + 'xx', fitsWithEllipsis + '…', code);
+  for (let inside = 1; inside < symbol.length; inside++) {
+    const prefix = 'b'.repeat(159 - inside);
+    checkCaption(prefix + symbol + 'xx', prefix + '…', code);
+  }
+  // The repair pane budgets UTF-16 units. Versions and discussions count
+  // code points, so an astral symbol occupies one slot in those labels.
+  const points = [...symbol].length;
+  for (const [limit, width, display] of [[360, symbol.length, repairExcerpt], [108, points, versionExcerpt], [79, points, threadChoiceQuote]]) {
+    const full = 'x'.repeat(limit - width) + symbol;
+    assert.equal(display(full), full, code);
+    assert.equal(display(full + 'xx'), full + '…', code);
+    for (let i = 1; i < width; i++) {
+      const lead = 'x'.repeat(limit - i);
+      assert.equal(display(lead + symbol + 'xx'), lead + '…', code);
+      reviewCuts++;
+    }
   }
   // The two call IDs look the same after shortening. Use the original
   // identifiers to link each result back to the right tool.
@@ -41,4 +73,6 @@ for (const line of data.split('\n')) {
 }
 assert.equal(checked, 3944);
 assert.equal(cuts, 16120);
+assert.equal(reviewCuts, 32992);
+console.log('Verified', reviewCuts, 'LaTeX review boundaries and', cuts, 'mind map boundaries with original notes.');
 console.log('Verified', checked, 'Unicode 17 emoji and', cuts, 'interior title boundaries using', fallback ? 'fallback' : 'native', 'segmentation.');

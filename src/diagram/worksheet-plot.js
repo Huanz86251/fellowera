@@ -1,3 +1,4 @@
+import { previewPointPrefix, previewPrefix } from '../shared/text-segments.js';
 import { projectionRowLimit } from '../spreadsheet/cells.js';
 import { formatCalendarStamp } from '../spreadsheet/calendar.js';
 import { fitImportedContour } from './imported-geometry.js';
@@ -183,7 +184,7 @@ function categoryScale(labels) {
   const ticks = labels.flatMap((label, index) => {
     if (index % stride) return [];
     const characters = [...label];
-    return [{ fraction: at(index), label: characters.length > 32 ? characters.slice(0, 31).join('') + '…' : label }];
+    return [{ fraction: at(index), label: characters.length > 32 ? previewPointPrefix(label, 31) + '…' : label }];
   });
   return { at, ticks };
 }
@@ -202,7 +203,7 @@ function renderPlot(series, points, titles, mode, showLegend, scales, panelTitle
   const yScale = (values) => scale[scales.y](values.flatMap(({ y, lower, upper }) => lower === null ? [y] : [lower, y, upper])
     .concat(columns ? [0] : []));
   const context = xScale.context ? ' · ' + xScale.context : '';
-  const xTitle = titles.x.slice(0, maxDiagramLabel - context.length) + context;
+  const xTitle = previewPrefix(titles.x, maxDiagramLabel - context.length) + context;
   const traces = series.map((entry, index) => ({
     ...entry, index, measured: entry.samples.filter(({ y }) => y !== null),
   }));
@@ -418,7 +419,7 @@ export function planWorksheetPlot(projection, columns, mapping, {
   if (stacked && data.length < 2) return { issues: [...diagnostics, { code: 'panelCount' }] };
   const title = (value, axis) => {
     const suffix = { log: ' (log10)', date: ' (UTC)' }[scales[axis]] ?? '';
-    return (value.trim().slice(0, maxDiagramLabel - suffix.length) || axis.toUpperCase()) + suffix;
+    return (previewPrefix(value.trim(), maxDiagramLabel - suffix.length) || axis.toUpperCase()) + suffix;
   };
   const showLegend = !stacked && (wide || Number.isInteger(configured.series));
   const panelTitles = stacked ? data.map(({ name }) => title(wide ? name : name + ' · ' + titles.y, 'y')) : null;

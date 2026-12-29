@@ -1,6 +1,6 @@
 import { shapesById } from './catalog.js';
 import { graphvizRecordFields, recordShape } from './graphviz-records.js';
-import { maxDiagramObjects, maxEdgeWaypoints } from './model.js';
+import { importedCaption, maxDiagramObjects, maxEdgeWaypoints } from './model.js';
 import { maxContourCommands, maxContourParts, readContours } from './paths.js';
 import { assembleGraphDrawing, cubicPoint } from './positioned-graph.js';
 
@@ -83,9 +83,8 @@ function polygonContours(raw, point, box) {
 function caption(commands, warn) {
   const label = commands.map(({ text }) => text).join('\n').trim();
   if (commands.some(({ align }) => align !== 'c')) warn('dotLabels');
-  if (label.length <= 160) return label;
-  warn('dotLabels');
-  return label.slice(0, 159).replace(/[\ud800-\udbff]$/, '') + '…';
+  if (label.length > 160) warn('dotLabels');
+  return importedCaption(label);
 }
 
 function textCommands(item) {

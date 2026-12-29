@@ -20,18 +20,22 @@ function covers(file, char) {
   return coverage.get(file).test(char);
 }
 
-export function pdfFontPlan(value, { embedded = false, preferSerif = false } = {}) {
+export function pdfFontPlan(value, { embedded = false, preferSerif = false, includeSource = false } = {}) {
   const selected = new Set(), missing = [];
   const text = value.normalize('NFC');
+  const required = new Set(text);
+  // Prefer coverage for raw form values too. Some compatibility characters can
+  // only be drawn in NFC, so keep the preflight errors tied to the appearance.
+  const characters = includeSource && value !== text ? new Set(text + value) : required;
   const primary = preferSerif ? serif : sans;
-  for (const char of new Set(text)) {
+  for (const char of characters) {
     if (formatting.test(char) || !embedded && standard.test(char)) continue;
     const file = files.find((file) => covers(file, char));
     if (file && !/\p{Cc}/u.test(char)) selected.add(file === sans ? primary : file);
-    else missing.push(char);
+    else if (required.has(char)) missing.push(char);
   }
   // A single CJK face can also paint many Latin, Greek and Cyrillic strings.
-  if (selected.has(cjk) && selected.has(primary) && [...text].every((char) => !covers(primary, char) || covers(cjk, char))) {
+  if (selected.has(cjk) && selected.has(primary) && [...characters].every((char) => !covers(primary, char) || covers(cjk, char))) {
     selected.delete(primary);
   }
   return { files: [...selected], missing };

@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowDownToLine, ArrowUp, FileSpreadsheet, FileUp, LockKeyhole, RotateCcw, Search, X } from 'lucide-react';
 import { saveCopy } from '../shared/io.js';
@@ -110,7 +111,7 @@ function PreviewValue({ cell }) {
   if (cell.state !== 'filled') return <span className={'response-cell-state ' + cell.state}>{t(...cellStates[cell.state])}</span>;
   if (typeof cell.content === 'boolean') return cell.content ? t('已勾选', 'Checked') : t('未勾选', 'Unchecked');
   const value = Array.isArray(cell.content) ? cell.content.join(' · ') : cell.content;
-  return value.length > 120 ? <details><summary>{value.slice(0, 120)}…</summary><bdi>{value}</bdi></details> : <bdi>{value}</bdi>;
+  return value.length > 120 ? <details><summary>{previewPrefix(value, 120)}…</summary><bdi>{value}</bdi></details> : <bdi>{value}</bdi>;
 }
 
 function ResponsePreview({ rows, fields, omitted, choose, busy, includeStatus, setIncludeStatus }) {

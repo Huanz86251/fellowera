@@ -39,6 +39,27 @@ export function graphemeClipper() {
   };
 }
 
+// Respect UTF-16 limits without splitting user-visible characters.
+export function previewPrefix(text, max) {
+  if (text.length <= max) return text;
+  // Include one full code point beyond the cut without segmenting a large field.
+  const prefix = text.slice(0, max + 2);
+  const cut = graphemeClipper();
+  return prefix.slice(0, cut(prefix, max, 'left')).replace(/[\ud800-\udbff]$/, '');
+}
+
+// Some importers count Unicode code points, so astral characters consume
+// one slot. Stop as soon as we have the offset for the existing budget.
+export function previewPointPrefix(text, maxPoints) {
+  if (text.length <= maxPoints) return text;
+  let offset = 0;
+  for (const point of text) {
+    if (maxPoints-- <= 0) break;
+    offset += point.length;
+  }
+  return previewPrefix(text, offset);
+}
+
 // A textarea exposes LF for each CRLF in the file. Diagnostics still refer
 // to raw UTF-16 offsets. A caret at the end of input must stay collapsed.
 export function textareaDiagnosticRange(source, value, offset) {

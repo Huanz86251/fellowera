@@ -554,3 +554,25 @@ test('shows both list labels in the default review and restores both rows in the
   expect(field.lookup(PDFName.of('I'), PDFArray).asArray().map((index) => index.asNumber())).toEqual([0, 2]);
   expect(field.lookup(PDFName.of('V'), PDFArray).asArray().map((code) => code.decodeText())).toEqual(['B-17', 'B-17']);
 });
+
+test('keeps whole characters in form data previews and the original text on export', async ({ page }, evidence) => {
+  await page.setViewportSize({ width: 360, height: 790 });
+  const prefix = 'field '.repeat(29) + 'Lab ';
+  const note = prefix + '👩🏾‍🔬 visit';
+  await load(page, await exchangeFormPdf());
+  await openViaFinder(page);
+  const dialog = modal(page);
+  await loadXfdf(dialog, '<xfdf xmlns="http://ns.adobe.com/xfdf/"><fields>' +
+    '<field name="Visit notes"><value>' + note + '</value></field></fields></xfdf>');
+  const field = row(dialog, 'Visit notes');
+  const summary = field.locator('summary').first();
+  await expect(summary).toHaveText(prefix + '…');
+  await summary.click();
+  await expect(summary.locator('..').locator('bdi')).toHaveText(note);
+  await button(dialog, 'Apply selected values').click();
+  await expect(dialog).toHaveCount(0);
+  await openViaFinder(page);
+  await button(dialog, 'Export values').click();
+  const exported = await collect(page, button(dialog, 'Download JSON'), evidence.outputPath('notes.json'));
+  expect(JSON.parse(exported)['Visit notes']).toBe(note);
+});

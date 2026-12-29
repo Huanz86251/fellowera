@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { useState } from 'react';
 import { Search } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
@@ -120,5 +121,5 @@ export function BatchFillRows({ rows, defaults, excluded, toggle, inspected, pic
 }
 
 function ReviewedValue({ value }) {
-  return value.length > 120 ? <details><summary>{value.slice(0, 120)}…</summary><bdi>{value}</bdi></details> : <bdi>{value}</bdi>;
+  return value.length > 120 ? <details><summary>{previewPrefix(value, 120)}…</summary><bdi>{value}</bdi></details> : <bdi>{value}</bdi>;
 }

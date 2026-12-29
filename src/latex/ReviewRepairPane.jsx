@@ -1,11 +1,10 @@
+import { repairExcerpt } from './reviewText.js';
 import { useMemo } from 'react';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button } from '../shared/ui.jsx';
 import { diagnosticGuidance } from './diagnosticRepairs.js';
 import { RepairEdits, RepairHint } from './DiagnosticRepairDialog.jsx';
 import { keepReviewDefinition, replaceReviewChoice, reviewRepairScope } from './reviewTrialRepairs.js';
-
-const excerpt = (value) => value.length > 360 ? value.slice(0, 360) + '…' : value;
 
 function RepairScope({ scope }) {
   const { t } = useLanguage();
@@ -39,8 +38,8 @@ function ReviewRepairOptions({ plan, topic, revise }) {
           'This change removes a definition from your current draft. Keep the original text and check the new trial.')}</p>
       <code className="latex-repair-path">{keep.path}{keep.line ? ':' + keep.line : ''}</code>
       {keep.restored && <div className="latex-repair-preview">
-        {keep.prior && <div><span>{t('试稿', 'Trial')}</span><code><del>{excerpt(keep.prior)}</del></code></div>}
-        <div><span>{t('保留', 'Keep')}</span><code><ins>{excerpt(keep.restored)}</ins></code></div>
+        {keep.prior && <div><span>{t('试稿', 'Trial')}</span><code><del>{repairExcerpt(keep.prior)}</del></code></div>}
+        <div><span>{t('保留', 'Keep')}</span><code><ins>{repairExcerpt(keep.restored)}</ins></code></div>
       </div>}
       <RepairScope scope={keep.scope} />
       <Button variant="primary" onClick={() => revise(keep)}>{topic.type === 'database'

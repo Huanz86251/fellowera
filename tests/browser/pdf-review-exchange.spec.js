@@ -345,3 +345,15 @@ test('keeps replies on the matching PDF drawing marks during XFDF exchange', asy
   await expect(row('Second gauge clearance').getByText('2 discussion items', { exact: true })).toBeVisible();
   await expect(row('Upper flange clearance').getByText('2 discussion items', { exact: true })).toHaveCount(0);
 });
+
+test('keeps whole characters in comment previews and selects by the visible caption', async ({ page }) => {
+  const prefix = 'draft '.repeat(22) + 'A';
+  const full = prefix + '👩‍🔬 notes';
+  await open(page, await reviewExchangePdf(), 'Review.pdf');
+  await button(page, 'Fill form').click();
+  const dialog = await openExchange(editor(page), page);
+  await choose(dialog, continuedReview.replace('核对原文', full));
+  await dialog.getByRole('searchbox', { name: 'Search comments' }).fill(full);
+  await expect(dialog.getByRole('checkbox', { name: 'Select ' + prefix + '…', exact: true })).toBeVisible();
+  await expect(dialog.locator('.exchange-row-top strong')).toHaveText(prefix + '…');
+});

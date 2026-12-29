@@ -29,6 +29,10 @@ test('checks coverage locally, including decomposed input, and wraps on grapheme
     'İstanbul Zażółć Příliš Țară Straße œ ✅ 🚀 € ₹ ½ √ ①'];
   for (const value of matrix) assert.deepEqual(unsupportedPdfGlyphs(value), []);
   assert.deepEqual(pdfFontPlan('Simple text').files, []);
+  assert.deepEqual(pdfFontPlan('Cafe\u0301').files, []);
+  assert.deepEqual(pdfFontPlan('Cafe\u0301', { includeSource: true }).files, ['NotoSans-Regular.ttf']);
+  assert.deepEqual(pdfFontPlan('\ufa70', { includeSource: true }), pdfFontPlan('並'));
+  assert.deepEqual(pdfFontPlan('Cafe\u0301\u{10ffff}', { includeSource: true }).missing, ['\u{10ffff}']);
   assert.deepEqual(pdfFontPlan('Łódź έσοδα Ґанок ₹').files, ['NotoSans-Regular.ttf']);
   assert.deepEqual(pdfFontPlan('收入').files, ['NotoSansCJKsc-Regular.otf']);
   assert.deepEqual(unsupportedPdfGlyphs('ไทย \u{10ffff} \u{10ffff}'), ['\u{10ffff}']);

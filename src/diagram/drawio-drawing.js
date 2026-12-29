@@ -7,8 +7,8 @@ import { drawioAppearance, drawioColor, drawioImageOrientation, drawioLabel, dra
 import { drawioWorksheetPreview, drawioWorksheetTables, drawioWorksheetWorkbook } from './drawio-worksheet.js';
 import { maxDiagramLayers, maxLayerName } from './layers.js';
 import { localId, prepareImage } from './media.js';
-import { boxItem, clamp, compactDiagramGroups, diagramObjectCapacity, imageBoxLimit, isNode, maxDiagramNote, maxDiagramObjects, maxEdgeWaypoints, nearestPort, throughPort,
-  validConnectorPoint } from './model.js';
+import { boxItem, clamp, compactDiagramGroups, diagramObjectCapacity, imageBoxLimit, importedCaption, isNode, maxDiagramNote, maxDiagramObjects, maxEdgeWaypoints, nearestPort,
+  throughPort, validConnectorPoint } from './model.js';
 import { canUsePageBackground, cleanPageName } from './pages.js';
 import { pathCommand, readContours } from './paths.js';
 import { displayName, storageBudget } from './project-file.js';
@@ -486,10 +486,10 @@ async function buildPage(model, pageId, context) {
       const [outline] = shapesById.get('rectangle').parts;
       object.contours = readContours([{ ...outline, role: 'fill' }]);
     }
-    if (kind === 'shape' && typeof cell.tooltip === 'string') {
+    if ((kind === 'shape' || kind === 'text') && typeof cell.tooltip === 'string') {
       const note = drawioPlainText(cell.tooltip, true);
       if (note.length > maxDiagramNote) warn('labels');
-      object.note = note.length <= maxDiagramNote ? note : note.slice(0, maxDiagramNote - 1).replace(/[\ud800-\udbff]$/, '') + '…';
+      object.note = importedCaption(note, maxDiagramNote);
     }
     if (picture) {
       object.asset = picture.id;

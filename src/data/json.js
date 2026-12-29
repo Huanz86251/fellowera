@@ -1,6 +1,8 @@
 import { compareLosslessNumber, isLosslessNumber, parse, stringify } from 'lossless-json';
 import { StructuredIssue } from './diagnostics.js';
-import { graphemeClipper } from '../shared/text-segments.js';
+import { previewPrefix } from '../shared/text-segments.js';
+
+export { previewPrefix };
 
 export const limits = Object.freeze({
   jsonBytes: 48 * 1024 * 1024,
@@ -62,14 +64,6 @@ function jsonLocation(text, offset) {
     lineStart = index + 1;
   }
   return { offset, line, column: offset - lineStart + 1 };
-}
-
-export function previewPrefix(text, max) {
-  if (text.length <= max) return text;
-  // Include one full code point beyond the cut without segmenting a large field.
-  const prefix = text.slice(0, max + 2);
-  const cut = graphemeClipper();
-  return prefix.slice(0, cut(prefix, max, 'left'));
 }
 
 export function parseDocumentJson(text) {

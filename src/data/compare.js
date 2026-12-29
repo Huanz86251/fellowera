@@ -1,3 +1,4 @@
+import { graphemeClipper, previewPointPrefix } from '../shared/text-segments.js';
 import { boundedText, compareScalar, kindOf, members, pathLabel, summarize } from './json.js';
 import { sequenceIndex, sequencePairs } from './array-alignment.js';
 
@@ -57,10 +58,16 @@ function quoteVisibleString(text) {
 function stringExcerpt(text, difference) {
   // Reserve space for quotes, two gaps and up to six escaped characters per code unit.
   const radius = Math.floor((snippetLimit - 4) / 12);
-  let start = Math.max(0, difference - radius);
-  let end = Math.min(text.length, difference + radius);
-  if (text.codePointAt(start - 1) > 0xffff) start++;
-  if (text.codePointAt(end - 1) > 0xffff) end--;
+  const cut = graphemeClipper();
+  const start = cut(text, difference - radius, 'right');
+  const end = cut(text, difference + radius, 'left');
+  if (start > difference || (end <= difference && difference < text.length)) {
+    // A single cluster can span thousands of marks. Identify the change
+    // without copying an unbounded cluster or showing a detached mark.
+    const offset = text.codePointAt(difference - 1) > 0xffff ? difference - 1 : difference;
+    const point = text.codePointAt(offset);
+    return '…U+' + point.toString(16).toUpperCase().padStart(4, '0') + '…';
+  }
   return (start ? '…' : '') + quoteVisibleString(text.slice(start, end)) + (end < text.length ? '…' : '');
 }
 
@@ -72,7 +79,9 @@ function comparedSnippets(left, right) {
     const first = String(left);
     const second = String(right);
     const end = Math.min(first.length, second.length);
-    let difference = snippetLimit;
+    // Both previews can stop before the nominal limit, even when the
+    // first differing code units fall inside that limit.
+    let difference = 0;
     while (difference < end && first[difference] === second[difference]) difference++;
     const excerpt = before.kind === 'number' ? numberExcerpt : stringExcerpt;
     before.text = excerpt(first, difference);
@@ -132,8 +141,8 @@ function shortIdentity(value) {
     const text = String(value);
     return text.length > 48 ? numberExcerpt(text, 12) : text;
   }
-  const points = Array.from(value);
-  return quoteVisibleString(points.slice(0, 42).join('')) + (points.length > 42 ? '…' : '');
+  const prefix = previewPointPrefix(value, 42);
+  return quoteVisibleString(prefix) + (prefix.length < value.length ? '…' : '');
 }
 
 function comparedOrder({ before, after }) {

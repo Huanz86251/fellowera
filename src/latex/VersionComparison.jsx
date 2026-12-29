@@ -1,3 +1,4 @@
+import { versionExcerpt } from './reviewText.js';
 import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, ChevronRight, ChevronUp, FileDiff } from 'lucide-react';
@@ -125,7 +126,7 @@ function FileChanges({ file, groups, fragments, selection, choose, disabled, his
             const choice = { path: file.path, group: part };
             const key = choiceId(choice);
             const labelGroup = versionNumbers ? numberContext(part, file.after) : part;
-            const detail = excerpt(labelGroup.current || labelGroup.saved, true);
+            const detail = versionExcerpt(labelGroup.current || labelGroup.saved, true);
             const description = versionNumbers && fragmentId + '-' + part.from;
             return <div key={key} className="latex-version-fragment">
               <label className="latex-version-check">
@@ -172,12 +173,6 @@ export function RevisionAsset({ data, path, label }) {
   </figure>;
 }
 
-function excerpt(value, showWhitespace) {
-  const readable = showWhitespace ? value.replace(/\r\n|\r|\n/g, '↵').replaceAll('\t', '⇥').replaceAll(' ', '·') : value.trim();
-  const chars = Array.from(readable);
-  return chars.length > 108 ? chars.slice(0, 108).join('') + '…' : chars.join('');
-}
-
 // A one-digit edit in 11 and another in 21 can both read "1 to 0".
 // Expand only the label. The patch must keep its exact original offsets.
 function numberContext(group, text) {
@@ -191,7 +186,7 @@ function numberContext(group, text) {
 function GroupExcerpt({ group, inlineId }) {
   const { t } = useLanguage();
   const showWhitespace = group.current.trim() === group.saved.trim();
-  const display = (value) => excerpt(value, showWhitespace) || t('（空白）', '(empty)');
+  const display = (value) => versionExcerpt(value, showWhitespace) || t('（空白）', '(empty)');
   if (inlineId) return <span id={inlineId} className="latex-restore-pair">
     <span>{t('当前稿', 'Current draft')} <code dir="auto">{display(group.current)}</code></span>
     <ChevronRight size={15} aria-hidden="true" />

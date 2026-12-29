@@ -166,3 +166,29 @@ test('keys JSONL rows independent of physical order and includes the complete ch
   assert.deepEqual(aligned.byType.changed.map(({ leftLine, rightLine, leftRow }) => [leftLine, rightLine, leftRow]), [[1, 2, 0]]);
   assert.deepEqual(aligned.unchecked, { before: 0, after: 0 });
 });
+
+test('finds a hidden JSON change before the nominal excerpt limit and keeps whole record IDs', async () => {
+  const label = 'c'.repeat(41);
+  const id = label + 'e\u0301 notes';
+  const prefix = 'p'.repeat(148);
+  const side = (symbol) => JSON.stringify([{ id, text: prefix + symbol + ' same ending'.repeat(20) }]);
+  const { byType } = await compare(side('👩‍🔬'), side('👨‍🔬'));
+  const row = byType.changed[0];
+  assert.notEqual(row.before.text, row.after.text);
+  assert.ok(row.before.text.includes('👩\\u200d🔬'));
+  assert.ok(row.after.text.includes('👨\\u200d🔬'));
+  assert.equal(row.match.text, '"' + label + '"…');
+});
+
+test('keeps a changed JSON character distinct when either context boundary falls inside a cluster', async () => {
+  const lead = 'n'.repeat(180);
+  const side = (change) => JSON.stringify(lead + 'e\u0301' + 'x'.repeat(11) + change + 'z'.repeat(10) + 'e\u0301 remainder');
+  const { byType } = await compare(side('A'), side('B'));
+  assert.equal(byType.changed[0].before.text, '…"' + 'x'.repeat(11) + 'A' + 'z'.repeat(10) + '"…');
+  const huge = (mark) => JSON.stringify(lead + 'a' + '\u0300'.repeat(10000) + mark + '\u0300'.repeat(10000));
+  const result = await compare(huge('\u0301'), huge('\u0302'));
+  const { before, after } = result.byType.changed[0];
+  assert.notEqual(before.text, after.text);
+  assert.ok(before.text.length <= 150 && after.text.length <= 150);
+  assert.match(before.text, /U\+0301/u);
+});

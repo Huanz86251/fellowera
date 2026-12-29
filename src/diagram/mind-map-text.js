@@ -1,10 +1,11 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { drawioPlainText } from './drawio-style.js';
-import { maxDiagramNote } from './model.js';
+import { importedCaption, maxDiagramNote } from './model.js';
 
 const blockTags = new Set(['body', 'div', 'p', 'ul', 'ol', 'li', 'tr', 'blockquote', 'pre', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
 const ignoredTags = new Set(['head', 'script', 'style', 'object', 'iframe', 'svg', 'audio', 'video', 'form']);
 
-export const clipMapText = (text, limit) => text.slice(0, limit).replace(/[\ud800-\udbff]$/, '');
+export { previewPrefix as clipMapText };
 
 export function mapRichText(entry, warn) {
   if (!entry.children.length && /^\s*<html(?:\s|>)/i.test(entry.body)) {
@@ -35,5 +36,5 @@ export function mapCaption(label, notes, warn, line) {
   if (long) warn('mmLongLabels', line);
   const note = [long ? label : '', ...notes].filter(Boolean).join('\n\n');
   if (note.length > maxDiagramNote) warn('mmLongNotes', line);
-  return { label: long ? clipMapText(label, 159) + '…' : label, notes: [clipMapText(note, maxDiagramNote)] };
+  return { label: importedCaption(label), notes: [previewPrefix(note, maxDiagramNote)] };
 }

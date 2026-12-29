@@ -66,3 +66,14 @@ test('aligns widely distributed edits in a long report and exposes the local tex
   assert.deepEqual(result.rows.at(-1).sources, { earlier: [358], revised: [358] });
   assert.equal(compareContinuousWording(pages(...Array(130).fill('aa '.repeat(6666))), revised).limited, true);
 });
+
+test('retains complete context on both sides of a change across a page break', () => {
+  const lead = 'l'.repeat(148);
+  const tail = 'r'.repeat(148);
+  const text = (word) => pages('Page 📎' + lead, word + ' ' + tail + '👩‍🔬.');
+  const { rows } = compareContinuousWording(text('draft'), text('final'));
+  assert.deepEqual(rows[0].sources, { earlier: [2], revised: [2] });
+  assert.deepEqual(rows[0].text.changes, [{
+    lead: lead + ' ', revisedLead: lead + ' ', before: 'draft', after: 'final', tail: ' ' + tail, revisedTail: ' ' + tail,
+  }]);
+});

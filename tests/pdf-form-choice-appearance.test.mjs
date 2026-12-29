@@ -293,7 +293,10 @@ test('writes Ukrainian and extended Latin form answers without loading CJK for t
       return fonts.entries().map(([, ref]) => String(copy.context.lookup(ref).lookup(name('BaseFont')))).join(' ');
     };
     await fill('Jane Patel');
+    await fill('Café');
     assert.deepEqual(requests, []);
+    await fill('Cafe\u0301');
+    assert.deepEqual(requests, ['NotoSans-Regular.ttf']);
     const ukrainian = await fill('Ірина Коваль');
     assert.match(ukrainian, /NotoSans-Regular/u);
     assert.doesNotMatch(ukrainian, /LastResort/u);
