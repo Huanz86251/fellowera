@@ -177,3 +177,38 @@ test('stops an idle schema source when the document cancels the operation', asyn
   await stream.return();
   assert.equal(document.info.total, 500);
 });
+
+test('resolves local anchors in their own schema resource regardless of declaration order', () => {
+  const outer = { $anchor: 'limit', maximum: 10 };
+  const inner = { $id: 'other.json', $defs: { rule: { $anchor: 'limit', maximum: 2 } }, $ref: '#limit' };
+  for (const $defs of [{ outer, inner }, { inner, outer }]) {
+    const schema = { $id: 'https://example.org/root', $defs, $ref: '#limit' };
+    assert.equal(validateSchema('5', JSON.stringify(schema)).valid, true);
+    assert.equal(validateSchema('11', JSON.stringify(schema)).valid, false);
+    assert.equal(validateSchema('5', JSON.stringify({ ...schema, $ref: '#/$defs/inner' })).valid, false);
+    assert.equal(validateSchema('2', JSON.stringify({ ...schema, $ref: '#/$defs/inner' })).valid, true);
+  }
+  assert.throws(() => validateSchema('2', JSON.stringify({ $defs: { inner }, $ref: '#limit' })), { issue: 'schema-rule' });
+});
+
+test('allows a static reference to a local 2020-12 dynamic anchor without enabling dynamic lookup', () => {
+  const schema = { type: 'array', items: { $ref: '#entry' }, $defs: { rule: { $dynamicAnchor: 'entry', type: 'string' } } };
+  assert.equal(validateSchema('["one"]', JSON.stringify(schema)).valid, true);
+  const invalid = validateSchema('["one", 2]', JSON.stringify(schema));
+  assert.equal(invalid.valid, false);
+  assert.deepEqual(invalid.errors[0].path, [1]);
+  const legacy = { ...schema, $schema: 'http://json-schema.org/draft-07/schema#' };
+  assert.throws(() => validateSchema('[2]', JSON.stringify(legacy)), { issue: 'schema-rule' });
+  assert.throws(() => validateSchema('[]', JSON.stringify({ ...schema, items: { $dynamicRef: '#entry' } })),
+    { issue: 'schema-dynamic-ref' });
+});
+
+test('rejects ambiguous anchors within a resource and preserves pointer locations', () => {
+  const duplicate = { $defs: { a: { $anchor: 'price' }, b: { $anchor: 'price' } }, $ref: '#price' };
+  assert.throws(() => compileSchema(JSON.stringify(duplicate)), { issue: 'schema-rule', message: /Duplicate schema anchor/ });
+  const schema = { $ref: '#/$defs/price', $defs: {
+    price: { minimum: 2 }, sample: { $dynamicAnchor: '/$defs/price', maximum: 0 },
+  } };
+  assert.equal(validateSchema('5', JSON.stringify(schema)).valid, true);
+  assert.equal(validateSchema('0', JSON.stringify(schema)).valid, false);
+});

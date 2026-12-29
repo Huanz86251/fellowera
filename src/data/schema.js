@@ -19,21 +19,43 @@ function compiledUri(schema, key) {
   return field?.enumerable === false && typeof field.value === 'string' ? field.value : undefined;
 }
 
-function usesDynamicReference(validator, draft) {
+function indexLocalAnchors(validator, draft) {
   const { schema, lookup } = validator;
   const dialects = new WeakMap();
   const depthDrafts = [];
+  // The compiler also visits nested resources through their parent JSON Pointer.
+  // Only a resource's own anchors may be used by its fragment-only references.
+  for (const [uri, node] of Object.entries(lookup)) {
+    if (typeof node.$anchor !== 'string' || !uri.endsWith('#' + node.$anchor)) continue;
+    const ownUri = compiledUri(node, '__absolute_uri__');
+    if (ownUri && uri.split('#', 1)[0] !== ownUri.split('#', 1)[0]) delete lookup[uri];
+  }
   // Resources keep their declared dialect when a different resource refers to them.
   for (const { value, path: { length } } of walk(schema, false)) {
     if (!value || typeof value !== 'object') continue;
     const inherited = depthDrafts[length - 1] ?? draft;
-    const uri = typeof value.$schema === 'string' ? compiledUri(value, '__absolute_uri__') : undefined;
+    const uri = compiledUri(value, '__absolute_uri__');
     const resource = uri?.split('#', 1)[0];
-    const current = resource && lookup[resource] === value ? schemaDraft(value, inherited) : inherited;
+    const declaresDraft = typeof value.$schema === 'string' && resource && lookup[resource] === value;
+    const current = declaresDraft ? schemaDraft(value, inherited) : inherited;
     depthDrafts[length] = current;
     dialects.set(value, current);
+    if (!resource) continue;
+    // A plain $ref can target a 2020-12 dynamic anchor without using dynamic scope.
+    const names = current === '2020-12' ? [value.$anchor, value.$dynamicAnchor] : [value.$anchor];
+    for (const name of names) {
+      if (typeof name !== 'string' || !/^[A-Za-z_][-A-Za-z0-9._:]*$/u.test(name)) continue;
+      const key = resource + '#' + name;
+      if (Object.hasOwn(lookup, key) && lookup[key] !== value) {
+        throw new StructuredIssue('schema-rule', 'Duplicate schema anchor #' + name);
+      }
+      lookup[key] = value;
+    }
   }
+  return dialects;
+}
 
+function usesDynamicReference({ schema, lookup }, dialects) {
   const pending = [schema];
   const visited = new WeakSet();
   while (pending.length) {
@@ -74,7 +96,9 @@ export function compileSchema(schemaText) {
     throw new StructuredIssue('schema-type', 'A JSON Schema must be an object or a boolean.');
   }
   let hasDynamicKey = false;
+  let hasAnchor = false;
   for (const { key, value } of walk(schema, false)) {
+    if (key === '$anchor' || key === '$dynamicAnchor') hasAnchor = true;
     if (key === '$dynamicRef') hasDynamicKey = true;
     if ((key === '$ref' || key === '$recursiveRef') && typeof value === 'string' && !value.startsWith('#')) {
       throw new StructuredIssue('schema-reference', 'This reader uses schemas in the current file. Include referenced definitions under $defs.');
@@ -83,7 +107,8 @@ export function compileSchema(schemaText) {
   try {
     const draft = schemaDraft(schema);
     const validator = new Validator(schema, draft, false);
-    if (hasDynamicKey && usesDynamicReference(validator, draft)) {
+    const dialects = hasAnchor || hasDynamicKey ? indexLocalAnchors(validator, draft) : undefined;
+    if (hasDynamicKey && usesDynamicReference(validator, dialects)) {
       throw new StructuredIssue('schema-dynamic-ref', 'Draft 2020-12 $dynamicRef requires a validator with dynamic reference support.');
     }
     return { draft, validator, schema, lookup: validator.lookup, origins, schemaApproximate: projected.approximate, approximateRules: projected.changed };

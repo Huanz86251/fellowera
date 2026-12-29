@@ -175,6 +175,19 @@ jobs:
           "$RUNNER_TEMP/data/bin/python" -m pip install --disable-pip-version-check \
             --only-binary=:all: --no-deps --require-hashes -r .github/data-checks/requirements.txt
           "$RUNNER_TEMP/data/bin/python" -I .github/data-checks/check.py
+      - name: Fetch pinned JSON Schema test data
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        id: schemas
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: json-schema-org/JSON-Schema-Test-Suite
+          ref: 5010d028b8ad1ae1cce4ee85e495730cd38f374a
+          path: .schema-suite
+          sparse-checkout: validation/tests
+          persist-credentials: false
+      - name: Compare structural validation with Draft 2020-12 examples
+        if: ${{ !cancelled() && steps.schemas.outcome == 'success' }}
+        run: node .github/data-checks/draft.mjs .schema-suite/validation/tests
 
   lessons:
     name: Rebuild the LaTeX lessons from their downloadable archives
