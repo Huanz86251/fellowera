@@ -2,7 +2,7 @@
 # Use a fresh reader and a private directory for each synthetic export.
 set -euo pipefail
 case "${1-}" in
-  dxf|pptx|graphml|pdf-nav|docx|sheet|scan) checks=".github/$1-checks" ;;
+  dxf|pptx|graphml|pdf-nav|pdf-table|docx|sheet|scan) checks=".github/$1-checks" ;;
   *) echo 'Unknown document check.' >&2; exit 2 ;;
 esac
 work=$(mktemp -d)

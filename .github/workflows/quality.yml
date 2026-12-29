@@ -205,7 +205,9 @@ jobs:
   formats:
     name: Check document exports and structured data with independent readers
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Manual and scheduled checks also install LibreOffice, Inkscape and OCR data.
+    # A slow mirror can use most of the standard job budget before any tests run.
+    timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 35 || 15 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -292,7 +294,9 @@ jobs:
       - name: Install Office readers and Inkscape for weekly and manual runs
         id: office_readers
         if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.install.outcome == 'success' }}
-        run: sudo apt-get install -y --no-install-recommends libreoffice-calc libreoffice-writer libreoffice-impress fonts-liberation inkscape
+        run: |
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25 \
+            install -y --no-install-recommends libreoffice-calc libreoffice-writer libreoffice-impress fonts-liberation inkscape
       - name: Check editable SVG stroke caps with Inkscape and Chrome
         if: ${{ !cancelled() && steps.office_readers.outcome == 'success' }}
         env:
@@ -328,7 +332,8 @@ jobs:
         env:
           STRATA_BROWSER: /usr/bin/google-chrome
         run: |
-          sudo apt-get install -y --no-install-recommends tesseract-ocr fontconfig fonts-dejavu-core fonts-noto-core fonts-noto-cjk
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25 \
+            install -y --no-install-recommends tesseract-ocr fontconfig fonts-dejavu-core fonts-noto-core fonts-noto-cjk
           bash .github/format-checks/roundtrip.sh scan
       - name: Compare native and fallback grapheme boundaries with Unicode 17
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -367,6 +372,9 @@ jobs:
           curl -fsSL --retry 2 --max-time 40 --max-filesize 2000000 https://www.w3.org/XML/Test/xmlts20130923.tar.gz -o "$archive"
           echo "9b61db9f5dbffa545f4b8d78422167083a8568c59bd1129f94138f936cf6fc1f  $archive" | sha256sum -c -
           python3 -I .github/data-checks/xml_cases.py "$archive"
+      - name: Inspect repaired PDF table headers and associations with pdfplumber
+        if: ${{ !cancelled() && steps.python.outcome == 'success' }}
+        run: bash .github/format-checks/roundtrip.sh pdf-table
       - name: Verify PDF labels and bookmark destinations after reordering pages with pypdf
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: bash .github/format-checks/roundtrip.sh pdf-nav
