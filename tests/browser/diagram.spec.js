@@ -4541,6 +4541,7 @@ test('omits hidden rows and columns from editable worksheet slides and declines 
   await range.fill('A1:C4');
   await preview.click();
   await expect(dialog.getByText('Hidden rows and columns are omitted from slides.', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('1 slide · 1 row group × 1 column group', { exact: true })).toBeVisible();
   const [file] = await Promise.all([page.waitForEvent('download'), button(dialog, 'Download PowerPoint').click()]);
   const { parts: [xml] } = await presentationParts(await readFile(await file.path()), ['ppt/slides/slide1.xml']);
   expect(xml).not.toMatch(/HiddenRow|Internal|Private/u);

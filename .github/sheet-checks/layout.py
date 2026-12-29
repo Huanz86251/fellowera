@@ -105,11 +105,20 @@ def legacy(path):
 def desktop(work, edited):
     output = work / "calc"
     output.mkdir()
-    for extension in ("fods", "pdf", "xlsx", "xls"):
+
+    def convert(source, extension):
         subprocess.run([
             "soffice", "-env:UserInstallation=" + (work / "profile").as_uri(), "--headless", "--norestore",
-            "--convert-to", extension, "--outdir", output, edited,
+            "--convert-to", extension, "--outdir", output, source,
         ], check=True, timeout=90)
+
+    def printed_pages(path):
+        text = subprocess.check_output(["pdftotext", "-layout", path, "-"], timeout=15).decode()
+        assert not any(word in text for word in EXCLUDED), text
+        return [" ".join(page.split()) for page in text.split("\f") if page.strip()]
+
+    for extension in ("fods", "pdf", "xlsx", "xls"):
+        convert(edited, extension)
     # Inspect Calc's interpretation, including the cells bound to the rule.
     table = "{urn:oasis:names:tc:opendocument:xmlns:table:1.0}"
     office = "{urn:oasis:names:tc:opendocument:xmlns:office:1.0}"
@@ -120,15 +129,20 @@ def desktop(work, edited):
     assigned = [cell for cell in doc.iter(table + "table-cell")
                 if cell.get(table + "content-validation-name") == rule.attrib[table + "name"]]
     assert assigned[0].get(office + "value") == "32"
-    text = subprocess.check_output(["pdftotext", "-layout", output / "edited.pdf", "-"], timeout=15).decode()
-    pages = [" ".join(page.split()) for page in text.split("\f") if page.strip()]
+    pages = printed_pages(output / "edited.pdf")
     assert len(pages) == 2 and all("Station" in page for page in pages), pages
     assert "North" in pages[0] and "32" in pages[0] and "64" in pages[0] and "Baseline" in pages[0], pages
     assert "South" in pages[1] and "EndMarker" in pages[1] and "North" not in pages[1], pages
-    assert not any(word in text for word in EXCLUDED), pages
     subprocess.run(["node", ".github/sheet-checks/layout.mjs", output / "edited.xlsx"], check=True, timeout=30)
     slides(output / "edited.xlsx")
     legacy(output / "edited.xls")
+    # Impress adds a sheet/range caption above each table. Compare the visible
+    # table content to Calc's own printout, including order and page boundaries.
+    convert(output / "edited.xls.pptx", "pdf")
+    rendered = printed_pages(output / "edited.xls.pdf")
+    for original, slide in zip(pages, rendered, strict=True):
+        assert slide.endswith(original), (original, slide)
+    print("Impress verified both rendered slide tables against the original Calc printout.")
     print("Calc verified the input rule, both recalculated formulas, repeated titles and two printed pages.")
 
 

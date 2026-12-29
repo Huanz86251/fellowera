@@ -28,6 +28,17 @@ export class WorksheetSlideLayoutError extends Error {
   }
 }
 
+export function worksheetSlideSummary(t, plan) {
+  const slides = t('{count} 张幻灯片', '{count} slides', { count: plan.count }, '{count} slide');
+  if (plan.saved) {
+    const areas = t('{count} 个打印区域', '{count} saved print areas', { count: plan.sections }, '{count} saved print area');
+    return slides + ' · ' + areas;
+  }
+  const rows = t('{count} 组行', '{count} row groups', { count: plan.vertical }, '{count} row group');
+  const columns = t('{count} 组列', '{count} column groups', { count: plan.horizontal }, '{count} column group');
+  return slides + ' · ' + rows + ' × ' + columns;
+}
+
 export function worksheetSlideSettings({ top, left, bottom, right }, draft) {
   function heading(field, length) {
     const input = draft[field].trim();

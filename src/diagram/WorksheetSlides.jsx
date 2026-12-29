@@ -9,7 +9,7 @@ import { useLanguage } from '../shared/locale.jsx';
 import { Button, Loader, number, Pagination, useFocusRequest } from '../shared/ui.jsx';
 import { exportName } from './project-file.js';
 import { figureFontFamily, worksheetExportText } from './scene.js';
-import { planWorksheetSlides, WorksheetSlideLayoutError, worksheetSlideSettings } from './worksheet-slides.js';
+import { planWorksheetSlides, WorksheetSlideLayoutError, worksheetSlideSettings, worksheetSlideSummary } from './worksheet-slides.js';
 import { worksheetRangeText } from './worksheet-range.js';
 import { planSavedWorksheetSlides, savedWorksheetSlideGrids, savedWorksheetSlideSections, worksheetPrintAreas } from './worksheet-print-slides.js';
 import { worksheetBorderAppearance } from './worksheet-borders.js';
@@ -399,12 +399,7 @@ export function WorksheetSlides({ asset, page, sheet, printLayout, onBack }) {
     {error && <p className="error-text" role="alert"><FailureMessage failure={error} /></p>}
     {slide && <>
       <div className="diagram-slide-review">
-        <p role="status">{plan.saved ? t('{slides} 张幻灯片 · {count} 个打印区域',
-          '{slides} slides · {count} saved print areas',
-          { slides: number(plan.count), count: plan.sections }, '{slides} slides · {count} saved print area') :
-          t('{slides} 张幻灯片 · {rows} 组行 × {columns} 组列',
-            '{slides} slides · {rows} row groups × {columns} column groups',
-            { slides: number(plan.count), rows: number(plan.vertical), columns: number(plan.horizontal) })}</p>
+        <p role="status">{worksheetSlideSummary(t, plan)}</p>
         <Pagination offset={offset} total={plan.count} size={1} onChange={setOffset} countLabel={t('张', 'slides')} />
       </div>
       <div aria-live="polite">

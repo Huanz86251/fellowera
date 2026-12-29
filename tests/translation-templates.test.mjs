@@ -6,6 +6,7 @@ import { parse } from '@babel/parser';
 import { createTranslator } from '../src/shared/translator.js';
 import { failureMessage } from '../src/shared/failure-message.js';
 import { webCopyWithMessages } from '../src/app/tool-copy.js';
+import { worksheetSlideSummary } from '../src/diagram/worksheet-slides.js';
 import { describeD2 } from '../src/diagram/d2-messages.js';
 
 const localeDirectory = 'src/app/locales';
@@ -57,6 +58,22 @@ test('all workspace dictionaries cover UI templates and preserve named values', 
     }
   }
   assert.deepEqual(missing.slice(0, 10), [], missing.length + ' missing translations');
+});
+
+test('counts worksheet slides, headings and print areas independently in the selected locale', async () => {
+  const status = (t, count, vertical, horizontal) => worksheetSlideSummary(t, { count, vertical, horizontal });
+  const saved = (t, count, sections) => worksheetSlideSummary(t, { saved: true, count, sections });
+  const en = createTranslator();
+  assert.equal(status(en, 1, 1, 1), '1 slide · 1 row group × 1 column group');
+  assert.equal(status(en, 4, 4, 1), '4 slides · 4 row groups × 1 column group');
+  assert.equal(status(en, 4, 1, 4), '4 slides · 1 row group × 4 column groups');
+  assert.equal(saved(en, 1, 1), '1 slide · 1 saved print area');
+  assert.equal(saved(en, 2, 1), '2 slides · 1 saved print area');
+  const localized = async id => createTranslator({ locale: id, messages: (await copy(id)).messages });
+  assert.equal(status(await localized('de'), 2, 2, 1), '2 Folien · 2 Zeilengruppen × 1 Spaltengruppe');
+  assert.equal(status(await localized('pl'), 6, 2, 3), '6 slajdów · 2 grupy wierszy × 3 grupy kolumn');
+  assert.equal(saved(await localized('vi'), 4, 2), '4 trang chiếu · 2 vùng in đã lưu');
+  assert.equal(saved(await localized('ru'), 21, 5), '21 слайд · 5 сохранённых областей печати');
 });
 
 test('selects plural categories from raw counts and formats numbers without mutating values', () => {
