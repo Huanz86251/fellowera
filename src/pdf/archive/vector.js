@@ -127,6 +127,14 @@ export async function vectorSource(file, count, signal) {
   } catch { signal.throwIfAborted(); }
 }
 
+// A link-only save in PDF-lib wraps the original page in two short graphics
+// streams. Discard only that exact pair around a self-contained text stream.
+function textStream(streams) {
+  if (streams?.length === 1 && simpleStream(streams[0])) return streams[0];
+  if (streams?.length !== 3 || !streams.every(simpleStream)) return;
+  if (contentText([streams[0]], 2) === 'q\n' && contentText([streams[2]], 2) === 'Q\n') return streams[1];
+}
+
 export function vectorAppender(pdf, source) {
   const links = archiveLinks(source, pdf);
   const copier = PDFObjectCopier.for(source.context, pdf.context);
@@ -138,13 +146,17 @@ export function vectorAppender(pdf, source) {
       if (box.x !== 0 || box.y !== 0 || Math.abs(box.width - width) > .00001 || Math.abs(box.height - height) > .00001) return;
     }
     const resources = page.node.Resources();
-    if (!only(resources, ['Font', 'ProcSet', 'ExtGState'])) return;
+    if (!only(resources, ['Font', 'ProcSet', 'ExtGState', 'XObject']) ||
+      resources.has(key('XObject')) && !only(resources.lookup(key('XObject')), [])) return;
     const fonts = resources.lookup(key('Font'));
     const streams = pageContentStreams(page);
-    if (!(fonts instanceof PDFDict) || streams?.length !== 1 || !simpleStream(streams[0])) return;
-    const used = knownContent(contentText(streams, 4 * 1024 * 1024), fonts, resources.lookup(key('ExtGState')));
+    const stream = textStream(streams);
+    if (!(fonts instanceof PDFDict) || !stream) return;
+    const text = contentText([stream], 4 * 1024 * 1024);
+    if (streams.length > 1 && !text.endsWith('\n')) return;
+    const used = knownContent(text, fonts, resources.lookup(key('ExtGState')));
     const annotations = used && links.plan(page);
-    if (annotations) return { ...used, stream: streams[0], annotations };
+    if (annotations) return { ...used, stream, annotations };
   }
 
   function append(index, geometry) {

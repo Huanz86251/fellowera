@@ -6,6 +6,7 @@ import { affineBounds, composeAffine, displayedPageFrame, inverseAffine } from '
 import { contentOperations, contentText, contentTokens } from '../content-stream.js';
 import { contentReferences, ownedPageObjects, pdfRectangle } from '../page-objects.js';
 import { taggedPageObjects } from '../tagged-page-objects.js';
+import { decodePdfTextString } from '../pdf-object-graph.js';
 import { overlapArea } from '../viewport.js';
 import { tableSpec } from './table-spec.js';
 
@@ -21,7 +22,7 @@ export function tableDesign(form) {
   const privateData = form.dict.lookup(pieceInfo)?.lookup?.(tableMarker)?.lookup?.(name('Private'));
   if (!(privateData instanceof PDFHexString)) return null;
   try {
-    const text = privateData.decodeText();
+    const text = decodePdfTextString(privateData);
     if (text.length > 32_768) return null;
     const { version, artwork, design } = JSON.parse(text);
     return version === 1 && artwork === artDigest(form) ? tableSpec(design) : null;

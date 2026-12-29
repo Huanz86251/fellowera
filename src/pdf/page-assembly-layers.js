@@ -1,8 +1,9 @@
-import { PDFArray, PDFBool, PDFDict, PDFName, PDFRawStream, PDFRef } from 'pdf-lib';
+import { PDFArray, PDFBool, PDFDict, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFString } from 'pdf-lib';
 import { contentText, pageContentStreams } from './content-stream.js';
 import { contentOperations } from './layer-content.js';
 import { defaultLayerVisibility, isOptionalLayer } from './layer-state.js';
-import { decodePdfTextString, walkPdfObjects } from './pdf-object-graph.js';
+import { decodePdfTextString, pdfStringBytes, walkPdfObjects } from './pdf-object-graph.js';
+import { pdfVersion } from './rewritable-pdf.js';
 import { annotationEntries, matchPageAnnotations, tagValue } from './tagged-page-objects.js';
 
 const name = PDFName.of;
@@ -58,7 +59,29 @@ function layerModel(pdf) {
 }
 
 const pageProperties = (page) => layerDictionary(page.node.Resources(), 'Properties');
-const layerLabel = (group) => decodePdfTextString(tagValue(group, 'Name'));
+const utf8Text = new TextDecoder('utf-8', { fatal: true });
+
+function utf8MarkedBytes(value) {
+  if (!(value instanceof PDFString || value instanceof PDFHexString)) return;
+  const bytes = pdfStringBytes(value);
+  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return bytes;
+}
+
+function layerLabel(group, utf8) {
+  const text = tagValue(group, 'Name');
+  const bytes = utf8 && utf8MarkedBytes(text);
+  // A malformed PDF 2.0 label cannot verify the identity of a copied layer.
+  return bytes ? utf8Text.decode(bytes) : decodePdfTextString(text);
+}
+
+// Adding reading tags alone can require PDF 2.0, even without any incoming layers.
+export function verifyLayerNameVersion(receiver, version) {
+  if ((pdfVersion(receiver) >= 2) === (version >= 2)) return;
+  const groups = layerArray(layerDictionary(receiver.catalog, 'OCProperties'), 'OCGs');
+  for (const ref of groups?.asArray() ?? []) {
+    if (utf8MarkedBytes(tagValue(receiver.context.lookup(ref), 'Name'))) unverified();
+  }
+}
 
 function checkLayerMarks(content, bindings) {
   for (const { value, operands } of contentOperations(content)) {
@@ -70,13 +93,13 @@ function checkLayerMarks(content, bindings) {
   }
 }
 
-function pageLayerBindings(page, isLayer = isOptionalLayer) {
+function pageLayerBindings(page, utf8, isLayer = isOptionalLayer) {
   const properties = pageProperties(page);
   const bindings = new Map();
   for (const [key, ref] of properties?.entries() ?? []) {
     const group = properties.context.lookup(ref);
     if (!isLayer(group)) continue;
-    const label = layerLabel(group);
+    const label = layerLabel(group, utf8);
     if (!(ref instanceof PDFRef) || group.lookup(type) !== ocg || label === undefined) unverified();
     bindings.set(key, { ref, group, label });
   }
@@ -110,7 +133,7 @@ export function preparePageLayerSource(source) {
   const model = layerModel(source);
   if (!model?.states.size) return null;
   checkLayerScope(source, model, { checkDrawing: true });
-  return { pages: source.getPages(), states: model.states };
+  return { pages: source.getPages(), states: model.states, utf8: pdfVersion(source) >= 2 };
 }
 
 export function hasSelectedPageLayers(pdf, numbers, isLayer = isOptionalLayer) {
@@ -289,6 +312,7 @@ export function retainSameDocumentPageLayers(source, output, mapping) {
   });
   if (!selected.length) return;
   verifyRetainedLayerControls(source, output);
+  const utf8 = pdfVersion(source) >= 2;
   const registered = new Set(layerArray(layerDictionary(source.catalog, 'OCProperties'), 'OCGs')?.asArray());
   if (!registered.size) unverified();
   const retainedPages = new Set(sourcePages.map(({ ref }) => ref));
@@ -297,9 +321,9 @@ export function retainSameDocumentPageLayers(source, output, mapping) {
   const sourceOwners = linkCopies && layerLinkOwners(sourcePages), copiedOwners = linkCopies && layerLinkOwners(copies);
   function rebind(original, copied) {
     const before = source.context.lookup(original), after = output.context.lookup(copied);
-    const label = layerLabel(before);
+    const label = layerLabel(before, utf8);
     if (!registered.has(original) || tagValue(before, 'Type') !== ocg || tagValue(after, 'Type') !== ocg ||
-        label === undefined || layerLabel(after) !== label) unverified();
+        label === undefined || layerLabel(after, utf8) !== label) unverified();
     if (copied !== original && (registered.has(copied) || (rebound.has(copied) && rebound.get(copied) !== original))) unverified();
     rebound.set(copied, original);
     return original;
@@ -308,7 +332,7 @@ export function retainSameDocumentPageLayers(source, output, mapping) {
     if (!copy || retainedPages.has(copy.ref)) unverified();
     verifyPageLevelLayers(original);
     verifyPageLevelLayers(copy);
-    const before = pageLayerBindings(original, resolvedOptionalLayer), after = pageLayerBindings(copy, resolvedOptionalLayer);
+    const before = pageLayerBindings(original, utf8, resolvedOptionalLayer), after = pageLayerBindings(copy, utf8, resolvedOptionalLayer);
     if ((!before.bindings.size && !actions.size) || before.bindings.size !== after.bindings.size || before.content !== after.content) unverified();
     const substitutions = [];
     for (const [key, binding] of before.bindings) {
@@ -327,17 +351,16 @@ export function retainSameDocumentPageLayers(source, output, mapping) {
   }
 }
 
-function extendLayerConfig(output, retained, records) {
+function extendLayerConfig(output, retained, records, utf8) {
   const { properties, config, groups, states } = retained;
   if (config.lookup(name('BaseState')) === name('OFF')) {
     // Some readers apply default-off configurations to one group per display name.
     const visibleByName = new Map();
     for (const [group, visible] of states) {
-      const label = layerLabel(group);
+      const label = layerLabel(group, utf8);
       if (label !== undefined) visibleByName.set(label, visible || visibleByName.get(label) === true);
     }
-    for (const { ref, visible } of records) {
-      const label = layerLabel(output.context.lookup(ref));
+    for (const { label, visible } of records) {
       if (visibleByName.has(label) && (visible || visibleByName.get(label))) {
         throw new Error('A visible layer would share its name with another layer in the default-off PDF.');
       }
@@ -379,8 +402,9 @@ export function createPageLayerAssembly(output, receiver) {
     layered = true;
     const registered = new Map();
     for (const { from, to } of mapping) {
-      const original = pageLayerBindings(source.pages[from - 1]);
-      const copied = pageLayerBindings(pages[to]);
+      // A detached page can have a temporary 1.7 header while retaining PDF 2.0 strings.
+      const original = pageLayerBindings(source.pages[from - 1], source.utf8);
+      const copied = pageLayerBindings(pages[to], source.utf8);
       if (original.bindings.size !== copied.bindings.size ||
           original.bindings.size && original.content !== copied.content) unverified();
       for (const [key, binding] of original.bindings) {
@@ -388,7 +412,7 @@ export function createPageLayerAssembly(output, receiver) {
         if (target?.label !== binding.label || !source.states.has(binding.group) || target.group.has(name('Usage'))) unverified();
         let record = registered.get(binding.group);
         if (!record) {
-          record = { ref: target.ref, visible: source.states.get(binding.group) };
+          record = { ref: target.ref, visible: source.states.get(binding.group), label: binding.label, utf8: source.utf8 };
           registered.set(binding.group, record);
         }
         const owner = owners.get(target.group);
@@ -403,11 +427,22 @@ export function createPageLayerAssembly(output, receiver) {
     }
   }
 
-  function finish() {
+  function finish(minimumVersion = 0) {
     if (!layered) return false;
     for (const { properties, key, ref } of replacements) properties.set(key, ref);
+    const version = Math.max(pdfVersion(output), minimumVersion);
+    const utf8 = version >= 2;
+    if (retained) verifyLayerNameVersion(receiver, version);
+    // Only imported names whose interpretation would change need a UTF-16 spelling.
+    for (const record of records) {
+      if (record.utf8 === utf8) continue;
+      const group = output.context.lookup(record.ref);
+      if (!utf8MarkedBytes(tagValue(group, 'Name'))) continue;
+      if (!record.utf8 && record.label.includes('\ufffd')) unverified();
+      group.set(name('Name'), PDFHexString.fromText(record.label));
+    }
     if (retained?.config) {
-      if (records.length) extendLayerConfig(output, retained, records);
+      if (records.length) extendLayerConfig(output, retained, records, utf8);
       checkLayerScope(output, layerModel(output));
       return Boolean(records.length);
     }

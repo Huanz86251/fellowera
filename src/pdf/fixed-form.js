@@ -1,6 +1,6 @@
 import {
   PDFAcroTerminal, PDFArray, PDFBool, PDFCheckBox, PDFDict, PDFDropdown, PDFHexString, PDFName, PDFNumber, PDFOptionList,
-  PDFRadioGroup, PDFRef, PDFTextField, PDFWidgetAnnotation, StandardFonts, TextAlignment,
+  PDFRadioGroup, PDFRef, PDFString, PDFTextField, PDFWidgetAnnotation, StandardFonts, TextAlignment,
   adjustDimsForRotation, componentsToColor, defaultDropdownAppearanceProvider, drawOptionList, layoutMultilineText,
   reduceRotation, rgb, rotateInPlace,
 } from 'pdf-lib';
@@ -25,15 +25,15 @@ const richTextField = 1 << 25;
 const fieldAction = name('AA');
 const fontCommand = /\/([^\s/()[\]<>]+)\s+([-+.\d]+)\s+Tf\b/g;
 
-function textOf(object) {
+function textOf(object, utf8 = false) {
   if (object instanceof PDFName) return object.decodeText();
-  if (object instanceof PDFArray) return object.asArray().map((value) => textOf(object.context.lookup(value))).join(', ');
-  return decodePdfTextString(object) ?? '';
+  if (object instanceof PDFArray) return object.asArray().map((value) => textOf(object.context.lookup(value), utf8)).join(', ');
+  return decodePdfTextString(object, utf8) ?? '';
 }
 
-function fieldName(model) {
+function fieldName(model, utf8) {
   const parts = [];
-  model.ascend((node) => parts.push(decodePdfTextString(node.T())));
+  model.ascend((node) => parts.push(decodePdfTextString(node.T(), utf8)));
   return parts.reverse().join('.');
 }
 
@@ -41,11 +41,11 @@ function valueOf(model) {
   return model.dict.context.lookup(model.getInheritableAttribute(name('V')));
 }
 
-function listChoices(field, value) {
+function listChoices(field, value, utf8) {
   const model = field.acroField;
   const { context } = model.dict;
   const attribute = (key) => context.lookup(model.getInheritableAttribute(name(key)));
-  const string = (object) => decodePdfTextString(object) ?? null;
+  const string = (object) => decodePdfTextString(object, utf8) ?? null;
   const native = attribute('Opt');
   if (native !== undefined && !(native instanceof PDFArray)) return null;
   const options = [];
@@ -90,41 +90,42 @@ function listTopIndex(model, widget, list) {
     list.selected.every((selected) => selected >= index) ? index : null;
 }
 
-function choiceLabels(field) {
+function choiceLabels(field, utf8) {
   const dropdown = field instanceof PDFDropdown;
   const options = new Map();
   for (const { value, display } of field.acroField.getOptions()) {
-    const code = textOf(value);
-    const label = textOf(display);
+    const code = textOf(value, utf8);
+    const label = textOf(display, utf8);
     const previous = options.get(code);
     options.set(code, dropdown && previous !== undefined && previous !== label ? null : label);
   }
   return field.acroField.getValues().map((value) => {
-    const selected = textOf(value);
+    const selected = textOf(value, utf8);
     const label = options.get(selected);
     return dropdown ? label ?? selected : label || selected;
   });
 }
 
-function shownValue(field, value, list) {
+function shownValue(field, value, list, utf8) {
   if (value === off) return '';
   if (field instanceof PDFRadioGroup) {
     if (!(value instanceof PDFName)) return '';
     const model = field.acroField;
     const option = model.getExportValues()?.[model.getOnValues().indexOf(value)];
-    return textOf(option ?? value);
+    return textOf(option ?? value, utf8);
   }
-  if (field instanceof PDFDropdown) return choiceLabels(field).join(', ');
+  if (field instanceof PDFDropdown) return choiceLabels(field, utf8).join(', ');
   if (field instanceof PDFOptionList) {
     if (list) return list.selected.map((index) => list.labels[index]).join(', ');
     // An existing appearance can still be kept when metadata is unusable for reconstruction.
-    try { return choiceLabels(field).join(', '); }
-    catch { return textOf(value); }
+    try { return choiceLabels(field, utf8).join(', '); }
+    catch { return textOf(value, utf8); }
   }
-  return textOf(value);
+  return textOf(value, utf8);
 }
 
 function formInventory(pdf) {
+  const utf8 = pdfVersion(pdf) >= 2;
   const { tracked: widgets, pages, tags } = annotationInventory(pdf, (dict) => dict.lookup(name('Subtype')) === widget);
   const acro = pdf.catalog.lookup(name('AcroForm'));
   if (!(acro instanceof PDFDict)) return { status: 'ready', fields: [], pages, unlinked: widgets.size };
@@ -143,7 +144,7 @@ function formInventory(pdf) {
     const flagsValue = model.getFlags();
     const password = kind === name('Tx') && Boolean(flagsValue & passwordField);
     const listField = field instanceof PDFOptionList;
-    const list = listField ? listChoices(field, value) : null;
+    const list = listField ? listChoices(field, value, utf8) : null;
     const richText = field instanceof PDFTextField && Boolean(flagsValue & richTextField);
     const repairable = field instanceof PDFTextField && !richText ||
       field instanceof PDFDropdown || listField;
@@ -176,11 +177,11 @@ function formInventory(pdf) {
       fieldWidgets.some((entry) => !entry.hidden) && !fieldWidgets.some((entry) => entry.appearance?.state === value || entry.hidden);
     const reason = !(ref instanceof PDFRef) || !field ? 'type' : password ? 'password' : !fieldWidgets.length ? 'placement' :
       (fieldWidgets.find((entry) => entry.reason)?.reason ?? (buttonStateMismatch ? 'appearance' : undefined));
-    const qualified = fieldName(model);
-    const display = password || kind === name('Sig') ? '' : shownValue(field, value, list);
-    const filled = Boolean(display) || Boolean(list?.selected.length) || field instanceof PDFDropdown && model.getValues().some(textOf);
+    const qualified = fieldName(model, utf8);
+    const display = password || kind === name('Sig') ? '' : shownValue(field, value, list, utf8);
+    const filled = Boolean(display) || Boolean(list?.selected.length) || field instanceof PDFDropdown && model.getValues().some((item) => textOf(item, utf8));
     return { model, field, value, list, widgets: fieldWidgets, data: {
-      id: String(ref), label: textOf(model.dict.lookup(name('TU'))) || qualified,
+      id: String(ref), label: textOf(model.dict.lookup(name('TU')), utf8) || qualified,
       name: qualified, value: display, filled, checkbox: field instanceof PDFCheckBox,
       pages: [...new Set(fieldWidgets.map(({ number }) => number).filter(Boolean))],
       hidden: fieldWidgets.filter((entry) => entry.hidden).length, screenOnly: fieldWidgets.filter((entry) => entry.screenOnly).length,
@@ -346,6 +347,7 @@ function rebuildListAppearance(model, entry, list, font, acro) {
 }
 
 async function repairSelectedAppearances(pdf, acro, fields, signal, base) {
+  const utf8 = pdfVersion(pdf) >= 2;
   const fonts = new Map();
   const characterSets = new Map();
   let cjk;
@@ -361,8 +363,11 @@ async function repairSelectedAppearances(pdf, acro, fields, signal, base) {
     const keep = widgets.filter(({ repair }) => !repair).map(({ dict }) => [dict, dict.get(name('AP')), dict.get(name('DA'))]);
     // PDF-lib reads the stored strings again when generating an appearance.
     // Normalize only the selected field and its repaired widgets, never a shared parent.
-    if (field instanceof PDFTextField && entry.value instanceof PDFHexString) {
-      model.setValue(pdfHexString(entry.value.asString()));
+    if (field instanceof PDFTextField && (entry.value instanceof PDFHexString || entry.value instanceof PDFString)) {
+      const value = entry.value instanceof PDFHexString ? pdfHexString(entry.value.asString()) : entry.value;
+      // The appearance provider understands UTF-16 but treats a UTF-8 BOM as visible characters.
+      if (utf8 && value.decodeText() !== entry.data.value) model.setValue(PDFHexString.fromText(entry.data.value));
+      else if (value !== entry.value) model.setValue(value);
     }
     for (const dict of [model.dict, ...widgets.filter(({ repair }) => repair).map(({ dict }) => dict)]) {
       const appearance = dict.lookup(name('DA'));
@@ -373,7 +378,7 @@ async function repairSelectedAppearances(pdf, acro, fields, signal, base) {
     let font = fonts.get(family);
     const dropdown = field instanceof PDFDropdown;
     const values = list ? list.labels.join('') : dropdown ?
-      choiceLabels(field)[0] ?? '' : entry.data.value;
+      choiceLabels(field, utf8)[0] ?? '' : entry.data.value;
     const needs = [...values].map((character) => character.codePointAt(0)).filter((code) => code >= 32 && code !== 127);
     if (!supports(font, needs)) {
       cjk ??= await embedCjkFont(pdf, signal, base);

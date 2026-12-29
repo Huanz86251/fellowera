@@ -5,7 +5,7 @@ import { hasPageFormCalculation, hasPageNamedReset, repairCopiedFormCalculations
 import { affineBounds } from './affine.js';
 import { annotationEntries, createPageTagBindings, discardTagReferences, resolvedTagRole, structureParentEntries, tagDictionary,
   taggedPageObjects, tagEntries, tagList, tagValue, writeStructureParents } from './tagged-page-objects.js';
-import { createPageLayerAssembly, hasSelectedPageLayers, preparePageLayerSource, retainSameDocumentPageLayers } from './page-assembly-layers.js';
+import { createPageLayerAssembly, hasSelectedPageLayers, preparePageLayerSource, retainSameDocumentPageLayers, verifyLayerNameVersion } from './page-assembly-layers.js';
 import { installProtectedLayerCatalog, verifyProtectedLayerGraph } from './protected-extract-layers.js';
 import { loadRewritablePdf, pdfVersion, saveRewritablePdf } from './rewritable-pdf.js';
 import { decodePdfTextString as pdfText, pdfStringBytes, pdfTreePairs, prunePdfObjects, walkPdfObjects, writePdfTree } from './pdf-object-graph.js';
@@ -997,9 +997,12 @@ async function transferPageObjects(bytes, sources, assembly, layerReceiver) {
   }
   writer.attach();
   const details = { taggedPages: writer.tagged.size };
-  if (keepInsertedLayers) {
-    try { layers.finish(); }
-    catch (error) { throw new DOMException(error.message, 'PageInsertionLayerError'); }
+  minimumVersion = Math.max(minimumVersion, writer.minimumVersion);
+  if (!assembly) {
+    try {
+      if (keepInsertedLayers) layers.finish(minimumVersion);
+      else if (minimumVersion >= 2) verifyLayerNameVersion(output, minimumVersion);
+    } catch (error) { throw new DOMException(error.message, 'PageInsertionLayerError'); }
   }
   if (assembly) {
     output.catalog.delete(name('Outlines'));
@@ -1008,11 +1011,11 @@ async function transferPageObjects(bytes, sources, assembly, layerReceiver) {
     Object.assign(details, { skippedLinks, skippedOutlines, skippedLabels, openingPage });
     if (pdfText(primaryLanguage) && !output.catalog.has(name('Lang'))) output.catalog.set(name('Lang'), primaryLanguage.clone(output.context));
     clearUnboundTabOrder(writer);
-    try { layers.finish(); }
+    try { layers.finish(minimumVersion); }
     catch { throw new DOMException('', 'PageAssemblyLayerError'); }
     prunePdfObjects(output.context);
   }
-  return { bytes: await saveRewritablePdf(output, { minimumVersion: Math.max(minimumVersion, writer.minimumVersion) }), ...details };
+  return { bytes: await saveRewritablePdf(output, { minimumVersion }), ...details };
 }
 
 export function transferPageTags(bytes, sources, layerReceiver) {
@@ -1143,11 +1146,12 @@ async function finishPageExtraction(bytes, indices, source, keepTags, keepBookma
   if (keepTags && source.catalog.has(name('StructTreeRoot'))) writer.add(source, mapping);
   writer.attach();
   let changed = links.changed || writer.cleared || removedStructure || removedMarking || removedOutline || bookmarks > 0 || writer.parts.length > 0;
+  const minimumVersion = source ? pdfVersion(source) : 0;
   if (sourceLayers) {
     try {
       const layers = createPageLayerAssembly(pdf);
       layers.add(sourceLayers, mapping);
-      changed = layers.finish() || changed;
+      changed = layers.finish(minimumVersion) || changed;
     } catch { throw extractLayersError(); }
   }
   changed = clearUnboundTabOrder(writer) || changed;
@@ -1172,7 +1176,6 @@ async function finishPageExtraction(bytes, indices, source, keepTags, keepBookma
     else catalog.set(name('URI'), pdf.context.obj({ Base: base }));
     changed = true;
   }
-  const minimumVersion = source ? pdfVersion(source) : 0;
   const result = { taggedPages: writer.tagged.size, skippedLinks: links.skippedLinks, bookmarks };
   if (!changed && minimumVersion <= pdfVersion(pdf)) return { bytes, ...result };
   prunePdfObjects(pdf.context);

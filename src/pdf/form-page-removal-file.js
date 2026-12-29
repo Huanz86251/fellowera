@@ -1,5 +1,6 @@
 import { PDFArray, PDFBool, PDFDict, PDFName, PDFRef } from 'pdf-lib';
 import { decodePdfTextString, walkPdfObjects } from './pdf-object-graph.js';
+import { pdfVersion } from './rewritable-pdf.js';
 import { tagValue } from './tagged-page-objects.js';
 
 const key = PDFName.of;
@@ -8,12 +9,12 @@ const advancedFormKeys = ['A', 'AA', 'StructParent', 'StructParents', 'RV', 'Loc
 const simpleFormDictionary = (object) => object instanceof PDFDict && !advancedFormKeys.some((name) => object.has(name));
 const generationZeroRef = (ref) => ref instanceof PDFRef && ref.generationNumber === 0;
 
-function simpleFieldName(field) {
-  const name = decodePdfTextString(tagValue(field, 'T'));
+function simpleFieldName(field, utf8) {
+  const name = decodePdfTextString(tagValue(field, 'T'), utf8);
   return name && !name.includes('.') ? name : null;
 }
 
-function readParentField(context, ref, cache) {
+function readParentField(context, ref, cache, utf8) {
   if (cache.has(ref)) return cache.get(ref);
   cache.set(ref, null);
   if (!generationZeroRef(ref)) return null;
@@ -28,7 +29,7 @@ function readParentField(context, ref, cache) {
   for (const childRef of kids.asArray()) {
     if (!generationZeroRef(childRef) || children.has(childRef)) return null;
     const child = context.lookup(childRef);
-    const partial = simpleFieldName(child);
+    const partial = simpleFieldName(child, utf8);
     const subtype = tagValue(child, 'Subtype');
     if (!simpleFormDictionary(child) || child.get(key('Parent')) !== ref || !partial || names.has(partial) ||
         (subtype !== undefined && subtype !== key('Widget'))) return null;
@@ -40,23 +41,23 @@ function readParentField(context, ref, cache) {
   return parent;
 }
 
-function verifiedFieldPath(context, fieldRef, field, candidate, roots, parents) {
+function verifiedFieldPath(context, fieldRef, field, candidate, { roots, parents, utf8 }) {
   if (!field.has(key('Parent'))) {
     return roots.get(fieldRef.objectNumber) === fieldRef && tagValue(field, 'FT') === key('Tx') &&
-      decodePdfTextString(tagValue(field, 'T')) === candidate.name ? [] : null;
+      decodePdfTextString(tagValue(field, 'T'), utf8) === candidate.name ? [] : null;
   }
   const names = [];
   const incoming = [];
   const seen = new Set([fieldRef]);
   let ref = fieldRef, dict = field, type = tagValue(field, 'FT');
   while (true) {
-    const partial = simpleFieldName(dict);
+    const partial = simpleFieldName(dict, utf8);
     if (!partial) return null;
     names.push(partial);
     if (!dict.has(key('Parent'))) break;
     const parentRef = dict.get(key('Parent'));
     if (seen.has(parentRef)) return null;
-    const parent = readParentField(context, parentRef, parents);
+    const parent = readParentField(context, parentRef, parents, utf8);
     if (!parent?.children.has(ref)) return null;
     // Each parent is owned once from above and once by each child's backlink.
     incoming.push([parentRef, 1 + parent.children.size]);
@@ -91,11 +92,11 @@ function widgetOwners(pdf, wanted) {
   return owners;
 }
 
-function verifiedFormReferences(pdf, fieldRef, candidate, owners, roots, parents) {
+function verifiedFormReferences(pdf, fieldRef, candidate, owners, tree) {
   if (!generationZeroRef(fieldRef)) return;
   const field = pdf.context.lookup(fieldRef);
   if (!simpleFormDictionary(field)) return;
-  const ancestors = verifiedFieldPath(pdf.context, fieldRef, field, candidate, roots, parents);
+  const ancestors = verifiedFieldPath(pdf.context, fieldRef, field, candidate, tree);
   if (!ancestors) return;
   const merged = tagValue(field, 'Subtype') === key('Widget');
   if (merged ? field.has(key('Kids')) : field.has(key('Subtype'))) return;
@@ -131,11 +132,11 @@ export function inspectPageFormRemovals(pdf, candidates) {
     topLevel.set(ref.objectNumber, topLevel.has(ref.objectNumber) ? null : ref);
   }
   const owners = widgetOwners(pdf, new Set(candidates.flatMap(({ widgets }) => widgets.map(({ objectNumber }) => objectNumber))));
-  const parents = new Map();
+  const tree = { roots: topLevel, parents: new Map(), utf8: pdfVersion(pdf) >= 2 };
   const checked = candidates.flatMap((candidate) => {
     const id = candidate.field.objectNumber;
     if (!Number.isSafeInteger(id) || id <= 0) return [];
-    const refs = verifiedFormReferences(pdf, PDFRef.of(id, 0), candidate, owners, topLevel, parents);
+    const refs = verifiedFormReferences(pdf, PDFRef.of(id, 0), candidate, owners, tree);
     return refs ? [{ id, refs }] : [];
   });
   if (!checked.length) return [];

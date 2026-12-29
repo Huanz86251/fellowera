@@ -328,15 +328,16 @@ test('leaves document protection and signed inputs under the existing native per
   } finally { await assemblyOnly.close(); await permitted.close(); await engine.destroy(); }
 });
 
-test('matches line-wrapped hexadecimal names to native fields without admitting ambiguous siblings', async () => {
+async function checkEncodedNames(wrapped, modern) {
   const engine = engineForTest();
-  const wrapped = (value) => PDFHexString.of(PDFHexString.fromText(value).asString().replace(/.{7}/gu, '$&\n'));
   try {
     for (const nested of [false, true]) {
       const pdf = await load(await (nested ? nestedPageDeletionFormPdf() : pageDeletionFormPdf()));
       const removed = pdf.getForm().getTextField(nested ? 'Dispatch.Site.removed' : 'removed').acroField;
       removed.dict.set(key('T'), wrapped('removed item'));
       if (nested) removed.getParent().dict.set(key('T'), wrapped('Site'));
+      const legacy = modern && await save(pdf);
+      if (modern) pdf.catalog.set(key('Version'), key('2.0'));
       const bytes = await save(pdf);
       const doc = await engine.open({ kind: 'bytes', bytes });
       try {
@@ -345,6 +346,10 @@ test('matches line-wrapped hexadecimal names to native fields without admitting 
         assert.deepEqual(fields.map(field => field.name), nested ?
           ['Dispatch.Site.removed item', 'Dispatch.Site.shared'] : ['removed item', 'shared']);
         assert.deepEqual((await inspect(blob(bytes), fields)).fieldIds, fields.map(({ field }) => field.objectNumber));
+        if (legacy) {
+          const expected = nested ? [] : [fields[1].field.objectNumber];
+          assert.deepEqual((await inspect(blob(legacy), fields)).fieldIds, expected);
+        }
         if (nested) {
           removed.getParent().Kids().lookup(0).set(key('T'), PDFString.of('removed item'));
           assert.deepEqual((await inspect(blob(await save(pdf)), fields)).fieldIds, []);
@@ -352,4 +357,10 @@ test('matches line-wrapped hexadecimal names to native fields without admitting 
       } finally { await doc.close(); }
     }
   } finally { await engine.destroy(); }
-});
+}
+
+test('matches line-wrapped hexadecimal names to native fields without admitting ambiguous siblings', () =>
+  checkEncodedNames(value => PDFHexString.of(PDFHexString.fromText(value).asString().replace(/.{7}/gu, '$&\n')), false));
+
+test('matches UTF-8 field names only in PDF 2.0 and rejects duplicate legacy sibling names', () =>
+  checkEncodedNames(value => PDFHexString.of(Buffer.from('\uFEFF' + value).toString('hex')), true));

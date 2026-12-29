@@ -213,3 +213,24 @@ test('keeps the surviving native header links and drops the deleted header from 
   assert.deepEqual(pairs.map((entry) => entry.toString()), [keptId.toString(), kept.ref.toString()]);
   assert.equal(changed.object.spec.rows[1][0], '00052');
 });
+
+test('reopens wrapped table design strings without accepting stale artwork', async () => {
+  const table = await task(await pageTablePdf(), { action: 'place', rect: frame, design: draft('Keep  27') });
+  const input = await PDFDocument.load(table.bytes);
+  const [{ form }] = records(input);
+  const name = PDFName.of;
+  const info = form.dict.lookup(name('PieceInfo')).lookup(name('StrataTable'));
+  const key = name('Private');
+  const original = info.lookup(key);
+  info.set(key, PDFHexString.of(original.asString().replace(/.{39}/gu, '$&\r\n\t')));
+  const bytes = await input.save({ updateFieldAppearances: false });
+  assert.deepEqual((await task(bytes)).tables.map(({ id }) => id), [table.selected]);
+  const before = await PDFDocument.load(bytes);
+  assert.equal(records(before)[0].spec.rows[1][0], 'Keep  27');
+  const edited = await task(bytes, { action: 'edit', id: table.selected, design: draft('Changed 27') });
+  assert.equal(records(await PDFDocument.load(edited.bytes))[0].spec.rows[1][0], 'Changed 27');
+
+  const stale = { ...JSON.parse(original.decodeText()), artwork: '0'.repeat(64) };
+  info.set(key, PDFHexString.fromText(JSON.stringify(stale)));
+  assert.deepEqual(records(input), []);
+});

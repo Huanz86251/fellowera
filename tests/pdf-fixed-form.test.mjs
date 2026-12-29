@@ -492,27 +492,68 @@ test('keeps a calculation input with a line-wrapped field name editable', async 
   assert.equal(result.status, 'calculation-dependency');
 });
 
-test('matches wrapped choice codes without removing spaces from their values or labels', async () => {
+const utf8Text = (value) => PDFHexString.of(Buffer.from('\uFEFF' + value).toString('hex').replace(/.{7}/gu, '$&\n'));
+
+test('decodes UTF-8 field text only in PDF 2.0 and rebuilds the same appearance as UTF-16', async () => {
+  const source = await open(await staleFormAppearancePdf({ alignment: 'parent' }));
+  const model = source.getForm().getTextField('Group.Dispatch code').acroField;
+  const retained = source.getForm().getTextField('Retained ID').acroField;
+  const render = async (bytes) => open((await fixFormFields(bytes, [String(model.ref)])).bytes);
+  model.dict.set(name('V'), PDFHexString.fromText('Café 417'));
+  const control = await render(await save(source));
+  model.getParent().dict.set(name('T'), utf8Text('Group'));
+  model.dict.set(name('T'), utf8Text('Dispatch code'));
+  model.dict.set(name('TU'), utf8Text('Référence'));
+  model.dict.set(name('V'), PDFString.of('\\357\\273\\277Caf\\303\\251 417'));
+  retained.dict.set(name('V'), utf8Text('Editable'));
+  const preview = async (bytes) => (await inspectFixedForm(bytes)).fields.find(({ id }) => id === String(model.ref));
+  assert.equal((await preview(await save(source))).value, 'ï»¿CafÃ© 417');
+  source.catalog.set(name('Version'), name('2.0'));
+  const bytes = await save(source);
+  const field = await preview(bytes);
+  assert.deepEqual([field.name, field.label, field.value], ['Group.Dispatch code', 'Référence', 'Café 417']);
+  const fixed = await render(bytes);
+  assert.deepEqual(fixedAppearance(fixed.getPage(0)), fixedAppearance(control.getPage(0)));
+  assert.equal(fixed.getForm().getTextField('Retained ID').acroField.V().asString(), retained.V().asString());
+});
+
+test('protects a calculation input named in UTF-8 in a PDF 2.0 header document', async () => {
+  const source = await open(await calculatedFormPdf({ order: 'absent' }));
+  const units = source.getForm().getTextField('Units').acroField;
+  units.dict.set(name('T'), utf8Text('Units'));
+  const bytes = await save(source);
+  bytes.set(Buffer.from('%PDF-2.0'));
+  const result = await fixFormFields(bytes, [String(units.ref)]);
+  assert.equal(result.status, 'calculation-dependency');
+  assert.equal((await inspectFixedForm(bytes)).calculationDependencies.length, 2);
+});
+
+async function checkChoiceText(text, version) {
   const source = await open(await fillableWorkOrderPdf());
+  source.catalog.set(name('Version'), name(version));
   const form = source.getForm();
   const dropdown = form.getDropdown('Processing').acroField;
   dropdown.setOptions([{ value: PDFString.of('REF7'), display: PDFString.of('Hold') },
-    { value: PDFString.of('REF 7'), display: wrappedText('Ready to ship') }]);
-  dropdown.dict.set(name('V'), wrappedText('REF 7'));
-  form.getRadioGroup('Site access').acroField.Opt().set(0, wrappedText('Public'));
+    { value: PDFString.of('REF 7'), display: text('Ready to ship') }]);
+  dropdown.dict.set(name('V'), text('REF 7'));
+  form.getRadioGroup('Site access').acroField.Opt().set(0, text('Public'));
   const scan = await inspectFixedForm(await save(source));
   assert.equal(scan.fields.find(({ name }) => name === 'Processing').value, 'Ready to ship');
   assert.equal(scan.fields.find(({ name }) => name === 'Site access').value, 'Public');
 
   const labels = ['Review', 'Ready to ship'];
   const list = await open(await fixedListPdf(labels, { selected: [1], codes: ['REF7', 'REF 7'] }));
+  list.catalog.set(name('Version'), name(version));
   const model = list.getForm().getOptionList('Approved operations').acroField;
-  model.dict.set(name('V'), wrappedText('REF 7'));
-  model.Opt().lookup(1).set(1, wrappedText(labels[1]));
+  model.dict.set(name('V'), text('REF 7'));
+  model.Opt().lookup(1).set(1, text(labels[1]));
   const bytes = await save(list);
   const [field] = (await inspectFixedForm(bytes)).fields;
   assert.equal(field.reason, undefined);
   assert.equal(field.value, labels[1]);
   const fixed = await fixFormFields(bytes, [field.id]);
   assert.deepEqual(listRows((await open(fixed.bytes)).getPage(0)), { labels, selected: [1] });
-});
+}
+
+test('matches wrapped choice codes without removing spaces from their values or labels', () => checkChoiceText(wrappedText, '1.7'));
+test('matches PDF 2.0 UTF-8 choice codes to legacy exports and labels', () => checkChoiceText(utf8Text, '2.0'));

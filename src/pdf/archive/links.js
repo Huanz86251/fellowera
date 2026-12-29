@@ -1,7 +1,7 @@
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNull, PDFNumber, PDFString } from 'pdf-lib';
 import { webLink } from '../../data/json.js';
 import { validOpeningTarget } from '../bookmarks.js';
-import { pdfStringBytes, pdfTreePairs } from '../pdf-object-graph.js';
+import { decodePdfTextString, pdfStringBytes, pdfTreePairs } from '../pdf-object-graph.js';
 
 const key = PDFName.of;
 const string = value => value instanceof PDFString || value instanceof PDFHexString;
@@ -65,7 +65,7 @@ function readLink(link, resolve) {
   const kind = action?.get(key('S'));
   if (kind === key('URI')) {
     const operand = action.lookup(key('URI'));
-    const uri = string(operand) && operand.decodeText();
+    const uri = decodePdfTextString(operand);
     if (!uri || uri.length > 4096 || !/^[!-~]+$/u.test(uri) || uri.includes('\\') || !webLink(uri)) return;
     return { rect, rgb, border, uri };
   }

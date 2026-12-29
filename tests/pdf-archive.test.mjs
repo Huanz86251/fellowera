@@ -317,3 +317,53 @@ test('unsupported, malformed and referenced marked-content properties still requ
   }
   await assert.rejects(writer.finish(signal), { code: 'unsupported' });
 });
+
+test('keeps a wrapped web address in the vector archive and still checks the decoded URI', async () => {
+  const input = await readFile(new URL('../public/latex/sample.pdf', import.meta.url));
+  const source = await vectorSource(new Blob([input]), 1, signal);
+  const page = source.getPage(0);
+  const writer = await archiveWriter(source);
+  const append = (url) => {
+    const URI = PDFHexString.of(Buffer.from(url).toString('hex').replace(/.{9}/gu, '$&\n '));
+    page.node.set(key('Annots'), source.context.obj([{ Type: 'Annot', Subtype: 'Link', Rect: [5, 20, 76, 30],
+      A: { S: 'URI', URI } }]));
+    return writer.appendVector(0, page.getSize());
+  };
+  assert.equal(append('file:///local/notes'), false);
+  assert.equal(append('https://example.org/cover sheet'), false);
+  const url = 'https://example.org/cover%20sheet?q=42#notes';
+  assert.equal(append(url), true);
+  const pdf = await PDFDocument.load(await (await writer.finish(signal)).arrayBuffer());
+  assert.equal(pdf.getPage(0).node.Annots().lookup(0).lookup(key('A')).lookup(key('URI')).decodeText(), url);
+});
+
+test('retains searchable text inside a saved graphics wrapper only when the wrapper does nothing else', async () => {
+  const bytes = await readFile(new URL('../public/latex/sample.pdf', import.meta.url));
+  const input = await PDFDocument.load(bytes, { updateMetadata: false });
+  const { context } = input;
+  const page = input.getPage(0);
+  const link = context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [8, 20, 61, 30],
+    A: { S: 'URI', URI: PDFString.of('https://example.org/notes') } });
+  const original = contentText(pageContentStreams(page));
+  page.node.addAnnot(context.register(link));
+  const saved = await input.save();
+  const source = await vectorSource(new Blob([saved]), 1, signal);
+  const edited = source.getPage(0);
+  const geometry = edited.getSize();
+  const writer = await archiveWriter(source);
+  const objects = edited.node.Resources().lookup(key('XObject'));
+  objects.set(key('Extra'), source.context.obj({}));
+  assert.equal(writer.appendVector(0, geometry), false);
+  objects.delete(key('Extra'));
+  const streams = edited.node.Contents();
+  const first = streams.get(0), last = streams.get(2);
+  for (const [index, commands] of [[0, 'q\n1 0 0 1 1 0 cm\n'], [2, '0 0 4 4 re f\nQ\n'], [2, 'q\n']]) {
+    streams.set(index, source.context.register(source.context.flateStream(commands)));
+    assert.equal(writer.appendVector(0, geometry), false);
+    streams.set(index, index === 0 ? first : last);
+  }
+  assert.equal(writer.appendVector(0, geometry), true);
+  const result = await PDFDocument.load(await (await writer.finish(signal)).arrayBuffer());
+  assert.equal(contentText(pageContentStreams(result.getPage(0))), original);
+  assert.equal(result.getPage(0).node.Annots().size(), 1);
+});

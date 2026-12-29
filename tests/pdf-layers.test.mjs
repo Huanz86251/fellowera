@@ -4,9 +4,11 @@ import { localEngine } from '@embedpdf/engine';
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFString, decodePDFRawStream } from 'pdf-lib';
 import { defaultLayerVisibility, optionalLayerNames } from '../src/pdf/layer-state.js';
 import { cleanPdfPrivacy, inspectPrivacy } from '../src/pdf/privacy.js';
-import { preparePageExtraction, prepareProtectedPageExtraction, prepareSameDocumentPageCopies, transferPageTags } from '../src/pdf/tagged-pages.js';
+import { pdfVersion } from '../src/pdf/rewritable-pdf.js';
+import { preparePageExtraction, preparePdfAssembly, prepareProtectedPageExtraction, prepareSameDocumentPageCopies, transferPageTags } from '../src/pdf/tagged-pages.js';
 import { layeredPdf } from './pdf-layers-fixture.mjs';
 import { layeredExtractionPdf } from './pdf-page-extract-layer-fixture.mjs';
+import { taggedPagesPdf } from './pdf-tagged-pages-fixture.mjs';
 
 const name = PDFName.of;
 const bindings = page => page.node.Resources().lookup(name('Properties'));
@@ -58,19 +60,6 @@ test('rebinds a copied layer with the same name but refuses a changed space in t
   assert.equal(bindings(saved.getPage(3)).get(name('Operating')), bindings(saved.getPage(1)).get(name('Operating')));
 });
 
-test('detects visible name collisions in default-off PDFs across literal and spaced hexadecimal labels', async () => {
-  const receiver = await PDFDocument.load(await layeredExtractionPdf());
-  receiver.catalog.lookup(name('OCProperties')).lookup(name('D')).set(name('BaseState'), name('OFF'));
-  const original = await receiver.save();
-  const donor = await PDFDocument.load(await layeredExtractionPdf());
-  bindings(donor.getPage(1)).lookup(name('Operating')).set(name('Name'), operatingName());
-  const file = new File([await donor.save()], 'Dispatch.pdf');
-  receiver.addPage((await receiver.copyPages(donor, [1]))[0]);
-  const sources = [{ file, mapping: [{ from: 2, to: 3 }], keepLayers: true }];
-  await assert.rejects(transferPageTags(await receiver.save(), sources, original),
-    { name: 'PageInsertionLayerError', message: /visible layer would share its name/ });
-});
-
 test('matches a detached hexadecimal layer name against the verified source label', async () => {
   const detached = await PDFDocument.create();
   const page = detached.addPage([100, 100]);
@@ -91,6 +80,133 @@ test('matches a detached hexadecimal layer name against the verified source labe
   assert.equal(defaultLayerVisibility(saved)(bindings(saved.getPage(0)).get(name('Operating'))), false);
   group.set(name('Name'), PDFString.of('Operating  layer'));
   await assert.rejects(prepareProtectedPageExtraction(await detached.save(), null, snapshot, [1]), { name: 'ExtractLayersError' });
+});
+
+const projectLabel = 'Projet Été 東京';
+const utf8LayerName = () => PDFHexString.of(Buffer.from('\ufeff' + projectLabel).toString('hex').match(/../gu).join(' '));
+
+async function namedLayers(label, version) {
+  const pdf = await PDFDocument.load(await layeredExtractionPdf());
+  bindings(pdf.getPage(1)).lookup(name('Operating')).set(name('Name'), label);
+  if (version === 2) pdf.catalog.set(name('Version'), name('2.0'));
+  return pdf;
+}
+
+test('compares rewritten UTF-16 layer names under the source PDF version during extraction', async () => {
+  for (const version of [2, 1.7]) {
+    const input = await namedLayers(utf8LayerName(), version);
+    const detached = await PDFDocument.create();
+    const [page] = await detached.copyPages(input, [1]);
+    detached.addPage(page);
+    const options = { source: new Blob([await input.save()]), indices: [2], keepTags: false, keepBookmarks: false };
+    const extract = async () => preparePageExtraction(await detached.save(), options);
+    const original = await PDFDocument.load((await extract()).bytes);
+    assert.equal(pdfVersion(original), version);
+    assert.deepEqual(optionalLayerNames(original), optionalLayerNames(input));
+    const group = bindings(page).lookup(name('Operating'));
+    group.set(name('Name'), PDFHexString.fromText(projectLabel));
+    if (version === 2) {
+      const rewritten = await PDFDocument.load((await extract()).bytes);
+      assert.equal(optionalLayerNames(rewritten)[0], projectLabel);
+    } else await assert.rejects(extract(), { name: 'ExtractLayersError' });
+    group.set(name('Name'), PDFHexString.fromText('Projet  Été 東京'));
+    await assert.rejects(extract(), { name: 'ExtractLayersError' });
+  }
+});
+
+async function insertNamedLayers(host, donor, keepTags = false) {
+  host.catalog.lookup(name('OCProperties')).lookup(name('D')).set(name('BaseState'), name('OFF'));
+  const original = await host.save();
+  const file = new File([await donor.save()], 'Project.pdf');
+  host.addPage((await host.copyPages(donor, [1]))[0]);
+  const result = await transferPageTags(await host.save(), [{ file, mapping: [{ from: 2, to: 3 }], keepLayers: true, keepTags }], original);
+  return PDFDocument.load(result.bytes);
+}
+
+test('detects visible name collisions in default-off PDFs across literal and spaced hexadecimal labels', async () => {
+  const receiver = await namedLayers(PDFString.of('Operating layer'), 1.7);
+  await assert.rejects(insertNamedLayers(receiver, await namedLayers(operatingName(), 1.7)),
+    { name: 'PageInsertionLayerError', message: /visible layer would share its name/ });
+});
+
+test('preserves transferred layer names across PDF versions without promoting the receiving document', async () => {
+  const donor = await namedLayers(utf8LayerName(), 2);
+  const receiver = await namedLayers(PDFString.of('Equipment'), 1.7);
+  const saved = await insertNamedLayers(receiver, donor);
+  assert.equal(pdfVersion(saved), 1.7);
+  assert.equal(optionalLayerNames(saved)[2], projectLabel);
+  const legacy = await namedLayers(utf8LayerName(), 1.7);
+  const result = await insertNamedLayers(await namedLayers(PDFHexString.fromText(projectLabel), 2), legacy);
+  assert.notEqual(optionalLayerNames(legacy)[0], projectLabel);
+  assert.equal(optionalLayerNames(result)[2], optionalLayerNames(legacy)[0]);
+});
+
+test('rejects visible name collisions across UTF-8 and UTF-16 layer names in either direction', async () => {
+  const utf16 = () => PDFHexString.fromText(projectLabel);
+  for (const [host, donor] of [[utf16(), utf8LayerName()], [utf8LayerName(), utf16()]]) {
+    await assert.rejects(insertNamedLayers(await namedLayers(host, 2), await namedLayers(donor, 2)),
+      { name: 'PageInsertionLayerError', message: /visible layer would share its name/ });
+  }
+});
+
+test('keeps legacy layer names when an unlayered PDF 2.0 source sets the assembly version', async () => {
+  const source = await namedLayers(utf8LayerName(), 1.7);
+  const plain = await PDFDocument.create();
+  plain.addPage([240, 300]);
+  plain.catalog.set(name('Version'), name('2.0'));
+  const detached = await PDFDocument.create();
+  detached.addPage((await detached.copyPages(source, [1]))[0]);
+  detached.addPage((await detached.copyPages(plain, [0]))[0]);
+  const result = await preparePdfAssembly(await detached.save(), [
+    { file: new File([await source.save()], 'Legacy.pdf'), mapping: [{ from: 2, to: 0 }] },
+    { file: new File([await plain.save()], 'Blank.pdf'), mapping: [{ from: 1, to: 1 }] },
+  ], { bookmarkMode: 'none', keepOpening: false });
+  const output = await PDFDocument.load(result.bytes);
+  assert.equal(pdfVersion(output), 2);
+  assert.deepEqual(optionalLayerNames(output), optionalLayerNames(source));
+});
+
+test('declines malformed UTF-8 and undefined legacy bytes when a transferred label must be verified', async () => {
+  const invalidUtf8 = await namedLayers(PDFHexString.of('ef bb bf c3 20'), 2);
+  const invalidLegacy = await namedLayers(PDFHexString.of('ef bb bf 9f'), 1.7);
+  for (const [version, donor] of [[1.7, invalidUtf8], [2, invalidLegacy]]) {
+    const receiver = await namedLayers(PDFString.of('Equipment'), version);
+    await assert.rejects(insertNamedLayers(receiver, donor), { name: 'PageInsertionLayerError' });
+  }
+});
+
+test('declines a tag-driven version change that would reinterpret an existing legacy layer name', async () => {
+  const donor = await PDFDocument.load(await taggedPagesPdf('Project', { interactive: false }));
+  const { context, catalog } = donor;
+  const layer = context.register(context.obj({ Type: 'OCG', Name: PDFString.of('New notes') }));
+  catalog.set(name('Version'), name('2.0'));
+  catalog.set(name('OCProperties'), context.obj({ OCGs: [layer], D: { Order: [layer] } }));
+  const page = donor.getPage(1);
+  page.node.Resources().set(name('Properties'), context.obj({ Notes: layer }));
+  page.node.addContentStream(context.register(context.flateStream('/OC /Notes BDC 10 10 30 40 re f EMC')));
+  const receiver = () => namedLayers(utf8LayerName(), 1.7);
+  const host = await receiver();
+  const originalNames = optionalLayerNames(host);
+  const output = await insertNamedLayers(host, donor);
+  assert.equal(pdfVersion(output), 1.7);
+  assert.deepEqual(optionalLayerNames(output), [...originalNames, 'New notes']);
+  await assert.rejects(insertNamedLayers(await receiver(), donor, true), { name: 'PageInsertionLayerError' });
+});
+
+test('checks existing layer names when only incoming reading tags require PDF 2.0', async () => {
+  const donor = await PDFDocument.load(await taggedPagesPdf('Project', { interactive: false }));
+  donor.catalog.set(name('Version'), name('2.0'));
+  const file = new File([await donor.save()], 'Reading.pdf');
+  const insert = async label => {
+    const host = await namedLayers(label, 1.7);
+    host.addPage((await host.copyPages(donor, [1]))[0]);
+    return transferPageTags(await host.save(), [{ file, mapping: [{ from: 2, to: 3 }], keepTags: true }]);
+  };
+  const { bytes } = await insert(PDFHexString.fromText(projectLabel));
+  const saved = await PDFDocument.load(bytes);
+  assert.equal(pdfVersion(saved), 2);
+  assert.deepEqual(optionalLayerNames(saved), [projectLabel, 'Alternate layout']);
+  await assert.rejects(insert(utf8LayerName()), { name: 'PageInsertionLayerError' });
 });
 
 test('reads PDF 2.0 layer names and privacy samples before and after selective cleanup', async () => {
