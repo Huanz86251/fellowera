@@ -241,6 +241,9 @@ jobs:
       - name: Compare filtered JSONL edits and exports with jq
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/data-checks/jq.mjs
+      - name: Verify exact numeric filters and stable JSON and JSONL exports with Decimal
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/data-checks/precision.py
       - name: Reopen localized review summaries and user replies with Poppler
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/format-checks/review-copy.mjs
@@ -393,7 +396,7 @@ jobs:
       - name: Inspect repaired PDF table headers and associations with pdfplumber
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: bash .github/format-checks/roundtrip.sh pdf-table
-      - name: Verify PDF labels and bookmark destinations after reordering pages with pypdf
+      - name: Verify PDF navigation and associated files with pypdf
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: bash .github/format-checks/roundtrip.sh pdf-nav
       - name: Reopen editable GraphML and check edge directions and labels with NetworkX

@@ -19,6 +19,10 @@ case "$1" in
     node "$checks/export.mjs" "$work/files"
     "$python" -I "$checks/check.py" "$work/files"
     ;;
+  pdf-nav)
+    "$python" -I "$checks/check.py"
+    node .github/format-checks/pdf-attachments.mjs "$python"
+    ;;
   sheet)
     "$python" -I "$checks/check.py"
     "$python" -I "$checks/layout.py"
