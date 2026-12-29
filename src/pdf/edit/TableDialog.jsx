@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ClipboardPaste, Plus, Table2, X } from 'lucide-react';
 import { Button, Dialog, IconButton, Loader } from '../../shared/ui.jsx';
 import { useLanguage } from '../../shared/locale.jsx';
-import { readDelimited, sniffDelimiter } from '../../shared/tabular.js';
+import { quotedRecordDelimiter, readDelimited, sniffDelimiter } from '../../shared/tabular.js';
 import { tableCellLimit, tableColumnsLimit, tableFontSizes, tableRowsLimit, tableSpec } from './table-spec.js';
 
 const emptyRow = (width) => Array.from({ length: width }, () => '');
@@ -39,7 +39,7 @@ export function TableDialog({ initial, editing, browse, close, place, working, p
     event.preventDefault();
     try {
       const result = [];
-      readDelimited(text, sniffDelimiter(text), (row) => {
+      readDelimited(text, quotedRecordDelimiter(text) ?? sniffDelimiter(text), (row) => {
         if (result.length >= tableRowsLimit || row.length > tableColumnsLimit || row.some((item) => item.length > tableCellLimit)) {
           throw new Error(t('每次可加入 12 行、8 列，单元格最多 160 字。', 'Use up to 12 rows, 8 columns and 160 characters per cell.'));
         }

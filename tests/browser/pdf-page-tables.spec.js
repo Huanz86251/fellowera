@@ -249,3 +249,25 @@ test('pastes a multiline table and saves it through touch targets at 390 pixels'
     expect(managed(await PDFDocument.load(output))[0].spec.rows).toEqual([['物品', '数量'], ['直送\n第二行', '00038']]);
   } finally { await page.close(); }
 });
+
+test('keeps a quoted multiline cell when a pasted CSV heading contains extra punctuation', async ({ page }, evidence) => {
+  test.setTimeout(65_000);
+  await open(page, await pageTablePdf({ tagged: true }), true);
+  await pageTwo(page);
+  await (await editorPdfTool(page, 'Add table')).click();
+  const dialog = page.getByRole('dialog', { name: 'Insert a table in PDF', exact: true });
+  await button(dialog, 'Paste table').click();
+  await dialog.getByRole('textbox', { name: 'Paste cells here' }).evaluate((control) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', 'Office; city; district,Note\r\n0017,"North\nSouth"');
+    control.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  });
+  await expect(cell(dialog, 2, 2)).toHaveValue('North\nSouth');
+  await expect(dialog.getByRole('textbox', { name: /^Row [0-9]+ column [0-9]+$/ })).toHaveCount(4);
+  await button(dialog, 'Place table').click();
+  await place(page);
+  const output = await save(page, evidence.outputPath('pasted.pdf'));
+  expect(managed(await PDFDocument.load(output))[0].spec.rows).toEqual([
+    ['Office; city; district', 'Note'], ['0017', 'North\nSouth'],
+  ]);
+});

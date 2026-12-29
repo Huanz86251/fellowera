@@ -8,7 +8,7 @@ import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } 
 import { exportRecords } from '../src/data/operations.js';
 import { openDocument } from '../src/data/document.js';
 import { limits, parseJson } from '../src/data/json.js';
-import { delimitedCell, delimitedReader, readDelimited } from '../src/shared/tabular.js';
+import { delimitedCell, delimitedReader, quotedRecordDelimiter, readDelimited } from '../src/shared/tabular.js';
 import { Workbook } from '../src/spreadsheet/book.js';
 import { copyWorksheetCell, readWorksheetClipboard, worksheetCellClipboardType } from '../src/spreadsheet/worksheet-clipboard.js';
 import { address, coordinates, keyOf, maxColumns, maxText } from '../src/spreadsheet/cells.js';
@@ -1636,6 +1636,50 @@ test('keeps long Unicode prose and JSON lines outside Unicode Text workbook inta
   }
 });
 
+test('keeps short quoted CSV notes together when punctuation in the heading suggests the wrong separator', async () => {
+  const note = 'North "A"\r\nSouth 🧪';
+  const mixed = 'North, East\nSouth, West';
+  for (const [text, expected] of [
+    ['Notes; station; bay,Count\r\n2,"North ""A""\r\nSouth 🧪"\r\n', [['Notes; station; bay', 'Count'], ['2', note]]],
+    ['Count, site, floor;Note\r\n2;"' + mixed + '"', [['Count, site, floor', 'Note'], ['2', mixed]]],
+    ['Site, floor, bay;Count\r\n"North\rSouth";2\r\n', [['Site, floor, bay', 'Count'], ['North\rSouth', '2']]],
+    ['Site,a\tb\tc,"North; East\rSouth; West"\r\n17,"a,b,c","North; East\rSouth; West"\r\n',
+      [['Site', 'a\tb\tc', 'North; East\rSouth; West'], ['17', 'a,b,c', 'North; East\rSouth; West']]],
+  ]) {
+    const input = named('\uFEFF' + text, 'stations.csv');
+    const { book, info } = await Workbook.open(input);
+    assert.deepEqual([info.height, info.width], [expected.length, expected[0].length]);
+    const preview = await openSheetPreview(input);
+    const range = { row: 0, column: 0, rows: 3, columns: 3, fullText: true };
+    assert.deepEqual((await preview.previewWindow(0, range)).cells, expected);
+    assert.equal(await book.save(), input);
+    const { blob } = await book.convert({ scope: 'sheet', format: 'xlsx' });
+    const copy = await openSheetPreview(named(blob));
+    assert.deepEqual((await copy.previewWindow(0, range)).cells, expected);
+  }
+});
+
+test('uses complete quoted CSV records before a truncated multiline note in a 64 KiB sample', async () => {
+  const heading = 'Category, group, city;Note';
+  const long = 'First\r\n' + 'x'.repeat(65_536) + ' end';
+  const content = heading + '\r\n0017;"North, East\r\nSouth, West"\r\n0023;"' + long + '"';
+  assert.equal(quotedRecordDelimiter(content), ';');
+  assert.equal(quotedRecordDelimiter(content.slice(0, 65_536), false), ';');
+  assert.equal(quotedRecordDelimiter('Site;Note\r\n1;North\r\n2;"partial', false), undefined);
+  assert.equal(quotedRecordDelimiter('Site;Note\r\n1;"North"\r\n2;"missing end'), undefined);
+  assert.equal(quotedRecordDelimiter('\uFEFF"Item, city"\tNote\r1\t"North\rSouth"'), '\t');
+  assert.equal(quotedRecordDelimiter('Site;Note\n1;"North";"East",dock'), undefined);
+  const input = named(content, 'notes.csv');
+  const { book, info } = await Workbook.open(input);
+  assert.deepEqual([info.height, info.width], [3, 2]);
+  assert.equal(book.value({ row: 2, col: 1 }).text, long);
+  const preview = await openSheetPreview(input);
+  const range = { row: 0, column: 0, rows: 3, columns: 2, fullText: true };
+  const window = await preview.previewWindow(0, range);
+  assert.deepEqual([window.totalRows, window.totalColumns], [3, 2]);
+  assert.deepEqual(window.cells[1], ['0017', 'North, East\r\nSouth, West']);
+});
+
 test('keeps plausible, ambiguous and incomplete CSV separator guesses', () => {
   const detect = (text, unread = 0) => {
     const bytes = new TextEncoder().encode(text);
@@ -1647,6 +1691,11 @@ test('keeps plausible, ambiguous and incomplete CSV separator guesses', () => {
   assert.equal(detect('Part, supplier, depot;Store\tShelf\n0017;A\tW\n0042;B\tE'), ',');
   assert.equal(detect('Order,Zone,Ticket;slot\n0017,Hill,Gate;1\n0032,East;2\n0053,West,Gate;3'), ',');
   assert.equal(detect('Route; note,Code,Parcel\nNorth; quay,0017\nWest; pier,0099\nSouth; basin,0042'), ',');
+  assert.equal(detect('Name, city, country;Count\n2;"North\nSouth"', 1), ',');
+  assert.equal(detect('Name, city, country;Count\n2;North\nSouth\n'), ',');
+  assert.equal(detect('Name, city, country;Count\n2,"fault"extra;North\n'), ',');
+  assert.equal(detect('Name, city, country;Count\n2;"North, East, Dock\nSouth, West, Bay"\n'), ';');
+  assert.equal(detect('Name, city, country;Count\n2;"North";"East",dock\n'), ',');
   const declared = '"sep=;"\nOrder;Qty\n0017;4';
   assert.equal(detect(declared), ';');
   assert.equal(detect(declared, 1), ',');

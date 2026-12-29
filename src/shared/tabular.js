@@ -155,6 +155,38 @@ export function sampledRecordWidths(text, separator, complete, { includeIncomple
   return widths;
 }
 
+// A heading can contain more punctuation than separators. Check the characters
+// just outside quoted fields, ignoring doubled quotes and embedded line breaks.
+export function quotedRecordDelimiter(records, complete = true) {
+  if (records.length > delimitedSampleBytes) {
+    records = records.slice(0, delimitedSampleBytes);
+    complete = false;
+  }
+  if (records.startsWith('\uFEFF')) records = records.slice(1);
+  const first = records.indexOf('"');
+  if (first < 0) return undefined;
+  let separator;
+  let confirmed;
+  let quoted = false;
+  for (let i = first; i < records.length; i++) {
+    const char = records[i];
+    if (!quoted && (char === '\r' || char === '\n')) confirmed = separator;
+    if (char !== '"') continue;
+    if (quoted && records[i + 1] === '"') { i++; continue; }
+    const boundary = records[quoted ? i + 1 : i - 1];
+    quoted = !quoted;
+    if (boundary === undefined || boundary === '\r' || boundary === '\n') continue;
+    if (!'\t,;'.includes(boundary) || (separator && separator !== boundary)) return undefined;
+    separator = boundary;
+  }
+  // A partial record cannot supply evidence for the delimiter on its own.
+  if (!complete) separator = confirmed;
+  if (!separator || (complete && quoted)) return undefined;
+  const widths = sampledRecordWidths(records, separator, complete);
+  if (widths?.length >= 2 && widths[0] > 1 && widths.every((width) => width === widths[0])) return separator;
+  return undefined;
+}
+
 function pairedTsvText(bytes, offset) {
   let units = 0;
   let tabs = 0;

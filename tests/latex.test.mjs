@@ -5412,6 +5412,18 @@ test('binds a printed section to its exact source row with repeated text on a ph
   assert.equal(await printedSection(build, heading, reader, signal), null);
 });
 
+test('pastes quoted records into LaTeX tables and matrices despite punctuation in the heading', () => {
+  for (const [delimiter, punctuation] of [[',', ';'], [';', ','], ['\t', ',']]) {
+    const heading = ['Office', 'city', 'district'].join(punctuation);
+    const text = heading + delimiter + 'Note\r\n0017' + delimiter + '"North\t""Bay""\nSouth"';
+    const expected = [[heading, 'Note'], ['0017', 'North\t"Bay"\nSouth']];
+    assert.deepEqual(clipboardTable({ text }, true), expected);
+    assert.deepEqual(readMatrixClipboard({ text }, true).rows, expected);
+  }
+  assert.equal(clipboardTable({ text: 'Office,Note\n0017,"North\nSouth"' }), null);
+  assert.deepEqual(clipboardTable({ text: 'a,b,c\td\n1,2,3\t4' }), [['a,b,c', 'd'], ['1,2,3', '4']]);
+});
+
 test('clipboard TSV preserves quoted fields, blank cells, and rejects oversize tables', () => {
   const rows = [['Sensor', 'Reading', ''], ['Remote', '56\tlux', '100% & rising'], ['', '47 lux', '']];
   assert.deepEqual(clipboardTable({ text: clipboardTableText(rows) }), rows);

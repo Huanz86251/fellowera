@@ -1,4 +1,4 @@
-import { bomlessTsvEncoding, delimitedCellTextLimit, delimitedSampleBytes, sampledRecordWidths, sniffDelimiter } from '../shared/tabular.js';
+import { bomlessTsvEncoding, delimitedCellTextLimit, delimitedSampleBytes, quotedRecordDelimiter, sampledRecordWidths, sniffDelimiter } from '../shared/tabular.js';
 import { legacyWorksheetEncodings } from './legacy-encoding.js';
 import { worksheetIssue } from './diagnostics.js';
 
@@ -135,6 +135,8 @@ function inferredCsvSeparator(sample, complete, decoded) {
   const first = sniffDelimiter(sample, null, csvSniffOptions);
   const guess = first ?? ',';
   const records = sample.replace(/^\uFEFF?[\r\n]+/u, '');
+  const quoted = quotedRecordDelimiter(records, complete);
+  if (quoted) return quoted;
   const original = sampledRecordWidths(records, guess, complete);
   if (!complete && !first && original?.length === 0) return undefined;
   const previous = !complete && decoded !== undefined ? sniffDelimiter(decoded, ',', csvSniffOptions) : guess;

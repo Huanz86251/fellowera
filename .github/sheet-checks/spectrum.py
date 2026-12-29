@@ -58,3 +58,17 @@ for separator in ",;\t":
     rows = [["SeP=", ""], ["one", "two"], ["three", "four"]]
     header = f'"SeP="{separator}\r\n'.encode("ascii")
     emit(f"literal header {separator!r}", header + encode(rows[1:], separator, "utf-8"), rows)
+
+# More punctuation in the heading than actual delimiters. A quoted note
+# spanning two physical lines still forms a single logical record.
+for separator, punctuation in [(",", ";"), (";", ","), ("\t", ",")]:
+    for column in [0, 1]:
+        record = ["17", "42"]
+        record[column] = f"North{punctuation} East\r\nSouth{punctuation} West"
+        rows = [[f"Category{punctuation} office{punctuation} city", "Note"], record]
+        sample = encode(rows, separator, "utf-8").decode()
+        dialect = csv.Sniffer().sniff(sample, delimiters=",;\t")
+        assert dialect.delimiter == separator
+        assert list(csv.reader(io.StringIO(sample, newline=""), dialect, strict=True)) == rows
+        for codec in ("utf-8", "utf-16le", "utf-16be"):
+            emit(f"multiline {separator!r} {column} {codec}", encode(rows, separator, codec), rows)

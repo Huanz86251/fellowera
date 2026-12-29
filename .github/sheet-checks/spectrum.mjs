@@ -30,5 +30,5 @@ for await (const line of createInterface({ input: process.stdin })) {
   await check(new File([await book.save()], file.name), 'edited save');
   checked++;
 }
-assert.equal(checked, 266);
-console.log('CSV Spectrum, encoded variants and literal headers', checked);
+assert.equal(checked, 284);
+console.log('CSV Spectrum, encoded variants, literal headers and quoted notes', checked);
