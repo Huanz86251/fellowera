@@ -9716,7 +9716,8 @@ test('reviews an offline RIS bibliography on a narrow screen and shares its appe
   await page.keyboard.press('ArrowLeft');
   const ris = [
     'TY  - JOUR', 'ID  - seed', 'TI  - Duplicate seed', 'AU  - Lane, Alex', 'DO  - https://doi.org/10.1200/SEED', 'ER  -',
-    'TY  - JOUR', 'ID  - seed', 'TI  - Ocean mixing experiment at 10<sup>3</sup> Hz', 'AU  - Ng, Mei', 'PY  - 2026', 'JO  - Ocean Data Notes', 'ER  -',
+    'TY  - JOUR', 'ID  - seed', 'TI  - Ocean mixing experiment at 10<sup>3</sup> Hz', 'AU  - Ng, Mei', 'PY  - 2026', 'JO  - Ocean Data Notes',
+    'N1  - June survey', 'UR  - https://example.org/paper', 'N1  - July review', 'UR  - https://example.org/data', 'ER  -',
   ].join('\r\n');
   let dialog = await openBibliographyIntake(page);
   await intakeFile(dialog, 'ocean.ris', ris);
@@ -9759,6 +9760,8 @@ test('reviews an offline RIS bibliography on a narrow screen and shares its appe
   const modified = await files.get('seed.bib').text();
   expect(modified.startsWith(seed)).toBe(true);
   expect(modified).toContain('@article{mixing2026');
+  expect(modified).toContain('url = {https://example.org/paper}');
+  expect(modified).toContain('note = {June survey; July review; https://example.org/data}');
   expect(modified).toContain('\\textsuperscript{3}');
   expect(modified).not.toContain('Duplicate seed');
   await writeFile(evidence.outputPath('ris-source.zip'), portable);

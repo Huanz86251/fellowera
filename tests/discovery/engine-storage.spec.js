@@ -52,6 +52,29 @@ test('reads a local transfer after consuming its single-use key', async ({ page 
   expect(content).toEqual(['example.yaml', 'name: Example', false]);
 });
 
+test('a late activation cannot replace the last drawing with a deleted one', async ({ page }) => {
+  const resumed = await page.evaluate(async () => {
+    const { openDrawingStore, saveLocalDrawings, loadLocalDrawing, removeLocalDrawing, changePreferences, listLocalDrawings } =
+      await import('/src/diagram/local-store.js');
+    const db = await openDrawingStore();
+    const other = await openDrawingStore();
+    try {
+      const projects = ['keep', 'remove'].map(id => ({ id, kind: 'project', name: id, objects: [] }));
+      const { headers } = await saveLocalDrawings(db, projects, new Map(), { last: true });
+      const opening = loadLocalDrawing(db, 'remove');
+      const deleting = removeLocalDrawing(other, 'remove', headers[1].revision);
+      const opened = await opening;
+      await Promise.all([deleting, changePreferences(db, { lastProject: opened.id })]);
+      const { records, preferences } = await listLocalDrawings(other);
+      return [records.map(item => item.id), preferences.lastProject];
+    } finally {
+      db.close();
+      other.close();
+    }
+  });
+  expect(resumed).toEqual([['keep'], 'keep']);
+});
+
 test('keeps drawing attachments available across a local save and reopen', async ({ page }) => {
   await page.evaluate(async () => {
     const { openDrawingStore, saveLocalDrawings } = await import('/src/diagram/local-store.js');

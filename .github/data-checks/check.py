@@ -17,6 +17,7 @@ from hypothesis.configuration import set_hypothesis_home_dir
 from jsonpointer import JsonPointer, resolve_pointer, set_pointer
 from jsonschema import Draft202012Validator
 from pybtex.database import BibliographyData, Entry, Person, parse_string
+import rispy
 from ruamel.yaml import YAML
 
 
@@ -195,6 +196,27 @@ def check_bibliography(bridge):
     print("Checked BibTeX and CSL author previews and reopened libraries against Pybtex.")
 
 
+def check_ris(bridge):
+    source = "\r\n".join([
+        "TY  - JOUR", "ID  - atlas", "TI  - Bird atlas", "AU  - Gale, Alex", "AU  - Wu, Jane",
+        "N1  - Collected in June", "UR  - https://example.org/article", "KW  - Birds",
+        "N1  - Reviewed in July", "UR  - https://example.org/data", "KW  - Fieldwork", "ER  -",
+        "TY  - BOOK", "ID  - guide", "TI  - Field guide", "AU  - Lee, Chris",
+        "N1  - First edition", "UR  - https://example.org/guide", "KW  - Woodland", "ER  -", "",
+    ])
+    records = rispy.loads(source)
+    result = call(bridge, kind="bibliography", format="ris", source=source)
+    entries = parse_string(result["bib"], "bibtex").entries
+    assert len(entries) == len(records) == 2
+    for record in records:
+        entry = entries[record["id"]]
+        assert [str(person) for person in entry.persons["author"]] == record["authors"]
+        assert entry.fields["keywords"].split(",") == record["keywords"]
+        assert entry.fields["url"] == record["urls"][0]
+        assert entry.fields["note"] == "; ".join(record["notes"] + record["urls"][1:])
+    print("Checked repeated RIS fields and saved BibTeX with rispy and Pybtex.")
+
+
 def check_locales(bridge):
     locales = call(bridge, kind="locales")
     assert len({item["tag"] for item in locales}) == len(locales) >= 30
@@ -225,6 +247,7 @@ def main():
                 call(bridge, kind="pointer", pointer="/~9", data={}, parts=[], issue="path-pointer")
                 print("Rejected duplicate YAML keys, incomplete JSON and an invalid JSON Pointer escape.")
                 check_bibliography(bridge)
+                check_ris(bridge)
                 check_locales(bridge)
                 for check in [check_yaml, check_csv, check_table_clipboard, check_pointer, check_schema, check_calculations]:
                     check(bridge)

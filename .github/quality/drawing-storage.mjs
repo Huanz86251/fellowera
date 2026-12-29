@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
 import {
-  listLocalDrawings, loadLocalDrawing, openDrawingStore, removeLocalDrawing, saveLocalDrawings,
+  changePreferences, listLocalDrawings, loadLocalDrawing, openDrawingStore, removeLocalDrawing, saveLocalDrawings,
 } from '../../src/diagram/local-store.js';
 
 function drawing(id) {
@@ -55,7 +55,37 @@ try {
   assert.equal(listed.records.length, 0);
   assert.equal(listed.bytes, 0);
   for (const table of ['drawings', 'attachments']) assert.equal(await storedCount(other, table), 0, table);
-  console.log('Two IndexedDB connections verified revision conflicts, atomic saves and shared attachment cleanup.');
+  // Activation in the first tab finishes after deletion in the second.
+  await saveLocalDrawings(db, [first, second], assets, { last: true });
+  assert.equal((await changePreferences(other, { lastProject: second.id })).lastProject, second.id);
+  await changePreferences(db, { lastProject: first.id });
+  const opening = loadLocalDrawing(db, second.id);
+  const removing = removeLocalDrawing(other, second.id, 1);
+  const opened = await opening;
+  const [, prefs] = await Promise.all([removing, changePreferences(db, {
+    lastProject: opened.id, favorites: ['ellipse'],
+  })]);
+  assert.deepEqual(prefs, { lastProject: first.id, favorites: ['ellipse'] });
+  assert.deepEqual((await listLocalDrawings(other)).preferences, prefs);
+  await assert.rejects(saveLocalDrawings(db, [opened], opened.assets, { last: true }), { name: 'VersionError' });
+
+  // Share the synthetic bytes rather than allocating five independent scans.
+  const unit = new Blob([new Uint8Array(1024 * 1024)]);
+  const blob = new Blob(Array(40).fill(unit));
+  const scans = new Map(Array.from({ length: 5 }, (_, index) => {
+    const id = 'scan' + index;
+    return [id, { id, blob }];
+  }));
+  const large = { ...drawing('large'), objects: [...scans.keys()].map((asset, id) => ({ id: id + 1, asset })) };
+  const prior = await listLocalDrawings(other);
+  await assert.rejects(saveLocalDrawings(db, [large], scans, { last: true }), { name: 'QuotaExceededError' });
+  assert.deepEqual(await listLocalDrawings(other), prior);
+  for (const table of ['drawings', 'attachments']) assert.equal(await storedCount(other, table), 1, table);
+
+  await removeLocalDrawing(other, first.id, 1);
+  const ignored = await changePreferences(db, previous => ({ ...previous, lastProject: first.id }));
+  assert.deepEqual(ignored, { favorites: ['ellipse'] });
+  console.log('Two IndexedDB connections verified revision conflicts, atomic saves, quota rollback, attachment cleanup and resume after deletion.');
 } finally {
   db.close();
   other.close();

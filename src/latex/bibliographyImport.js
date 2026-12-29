@@ -124,7 +124,7 @@ function urlField(value) {
   return url.replace(/[{}\\]/g, (char) => '%' + char.charCodeAt(0).toString(16).toUpperCase());
 }
 
-function mappedRecord(entry) {
+function mappedRecord(entry, format) {
   const thesis = entry.type === 'thesis';
   const genre = texLiteral(entry.genre);
   const type = thesis ? thesisType(text(entry.genre)) : Object.hasOwn(bibtexTypes, entry.type) ? bibtexTypes[entry.type] : 'misc';
@@ -132,6 +132,11 @@ function mappedRecord(entry) {
   const institution = texLiteral(entry.publisher);
   const year = details.year;
   const title = texLiteral(entry.title);
+  // Citation.js keeps some repeated RIS tags as arrays. Escape each item separately.
+  const values = (value) => format === 'ris' && Array.isArray(value) ? value : [value];
+  const literals = (value) => values(value).map(texLiteral).filter(Boolean).join('; ');
+  // BibTeX has one URL field. Preserve other links as literal text in the note.
+  const [url, ...otherUrls] = new Set(values(entry.URL).map(urlField).filter(Boolean));
   const fields = {
     title: title && '{' + title + '}',
     author: names(entry.author), editor: names(entry.editor), year: /^\d{1,4}$/.test(year) ? year : '',
@@ -145,9 +150,9 @@ function mappedRecord(entry) {
     volume: texLiteral(entry.volume), number: texLiteral(entry.issue || entry.number), edition: texLiteral(entry.edition),
     pages: texLiteral(entry.page).replace(/(\d)[–-](?=\d)/g, '$1--'),
     doi: /^[^\s{}\\]+$/.test(doiValue(entry.DOI)) ? doiValue(entry.DOI) : '',
-    url: urlField(entry.URL), isbn: texLiteral(entry.ISBN), issn: texLiteral(entry.ISSN),
-    abstract: texLiteral(entry.abstract), keywords: texLiteral(entry.keyword),
-    note: texLiteral(entry.note),
+    url, isbn: literals(entry.ISBN), issn: literals(entry.ISSN),
+    abstract: literals(entry.abstract), keywords: texLiteral(entry.keyword),
+    note: [literals(entry.note), ...otherUrls.map(texEscape)].filter(Boolean).join('; '),
   };
   return { key: plain(entry['citation-key'] || entry.id), suggestedKey: abbreviate(entry).slice(0, 70),
     details, prefix: '@' + type + '{',
@@ -195,7 +200,7 @@ export function parseBibliographyInput(name, bytes) {
   const format = sourceFormat(name);
   const source = readSource(bytes);
   const blocks = format === 'bibtex' ? nativeRecords(source)
-    : (format === 'ris' ? risRecords(source) : cslRecords(source)).map((entry, index) => ({ ...mappedRecord(entry), index }));
+    : (format === 'ris' ? risRecords(source) : cslRecords(source)).map((entry, index) => ({ ...mappedRecord(entry, format), index }));
   const entries = blocks.filter(({ index }) => index !== undefined);
   if (!entries.length) throw new Error('No bibliography entries were found.');
   if (entries.length > bibliographyEntryLimit) throw new Error('Import at most 1,000 records at a time.');

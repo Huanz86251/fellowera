@@ -1305,6 +1305,22 @@ test('reviews local RIS and CSL JSON as native bibliography entries with UTF-8 t
   assert.match(chapter.suffix, /url = \{https:\/\/example\.org\/path\?q=soil_data%20\}/);
 });
 
+test('keeps repeated RIS notes and distinct safe URLs without treating URL text as markup', () => {
+  const ris = [
+    'TY  - JOUR', 'TI  - Sample', 'ID  - sample',
+    'N1  - Reviewed 75%', 'N1  - <i>Draft</i> & corrections',
+    'UR  - file:///private', 'UR  - https://example.org/main', 'UR  - https://example.org/main',
+    'UR  - https://example.org/data_set?q=a&part=2#results', 'UR  - javascript:alert(1)',
+    'AB  - First part', 'AB  - Second part', 'SN  - 0048-9697', 'SN  - 0005-4567', 'ER  -',
+  ].join('\n');
+  const [entry] = parseBibliographyInput('study.ris', new TextEncoder().encode(ris)).entries;
+  assert.ok(entry.suffix.includes('url = {https://example.org/main},'));
+  assert.ok(entry.suffix.includes('note = {Reviewed 75\\%; \\emph{Draft} \\& corrections; https://example.org/data\\_set?q=a\\&part=2\\#results},'));
+  assert.doesNotMatch(entry.suffix, /file:|javascript:/);
+  assert.ok(entry.suffix.includes('abstract = {First part; Second part},'));
+  assert.ok(entry.suffix.includes('issn = {0048-9697; 0005-4567},'));
+});
+
 test('keeps CSL and RIS thesis degrees and scientific typography through generated BibTeX', () => {
   const encode = (source) => new TextEncoder().encode(source);
   const title = 'Tracer counts at 10<sup>3</sup> grains, H<sub>2</sub>O &amp; pH &lt; 7';

@@ -56,9 +56,15 @@ export function listLocalDrawings(db) {
 }
 
 export function changePreferences(db, change) {
-  return transaction(db, 'readwrite', async ({ preferences }) => {
+  return transaction(db, 'readwrite', async ({ directory, preferences }) => {
     const prior = (await request(preferences.get('workspace'))) ?? {};
-    const next = { ...prior, ...(typeof change === 'function' ? change(prior) : change) };
+    const patch = { ...(typeof change === 'function' ? change(prior) : change) };
+    // Activation follows a separate read. Another tab may have deleted the project
+    // since then. Validate in this write transaction and preserve unrelated changes.
+    if (patch.lastProject != null && (await request(directory.get(patch.lastProject)))?.kind !== 'project') {
+      delete patch.lastProject;
+    }
+    const next = { ...prior, ...patch };
     preferences.put(next, 'workspace');
     return next;
   });
