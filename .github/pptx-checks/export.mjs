@@ -23,7 +23,7 @@ function page(id, name, objects) {
 
 const first = 'a'.repeat(32);
 const second = 'b'.repeat(32);
-const start = { ...box(1, 10, 10, 'rectangle', 'Review & sign'), bold: true, italic: true, underline: true, targetPageId: second };
+const start = { ...box(1, 10, 10, 'rectangle', 'R&D\u2028OK'), bold: true, italic: true, underline: true, targetPageId: second };
 const end = box(2, 295, 10, 'ellipse', 'שלום');
 const edge = { ...edgeItem(3, [[200, 54], [295, 54]], diagramDefaults, [start, end], 12, true, 'vertical'),
   from: throughPort(start, 'right'), to: throughPort(end, 'left') };
@@ -31,7 +31,7 @@ const photo = { ...box(4, 15, 190), kind: 'image', asset: 'sample', targetPageId
 const pictures = new Map([['sample', new Blob([replacementPng], { type: 'image/png' })]]);
 const table = { ...box(5, 225, 158), width: 360, height: 170, kind: 'table', label: 'Survey <data>',
   preview: { row: 0, column: 0, totalRows: 3, totalColumns: 3,
-    cells: [['Approval', '', 'A'], ['', '', 'B'], ['درود', 'نتائج', '002']],
+    cells: [['Approval', '', 'A'], ['', '', 'B\vC'], ['درود', 'نتائج', '002']],
     merges: [{ top: 0, bottom: 1, left: 0, right: 1 }] } };
 const pages = [
   page(first, 'Overview', [start, end, edge, photo, table]),
@@ -42,7 +42,7 @@ await writeFile(join(folder, 'diagram.pptx'), new Uint8Array(await deck.arrayBuf
 
 // Print a second band with the first row repeated, keeping the sheet cells editable.
 const plan = await planWorksheetSlides({ row: 3, column: 1, cells: [
-  ['Region', 'Units', 'Total'], ['East', '02', '12'], ['West', '05', '30'], ['North', '01', '6'],
+  ['Region', 'Units', 'Total'], ['East', '02\u202903', '12'], ['West', '05', '30'], ['North', '01', '6'],
 ] }, { name: 'Résumé', repeatRows: 1, repeatColumns: 0, rowBreaks: [3] }, signal);
 const sheet = await exportWorksheetPresentation(plan, signal);
 await writeFile(join(folder, 'worksheet.pptx'), new Uint8Array(await sheet.arrayBuffer()));

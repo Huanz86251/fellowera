@@ -1,9 +1,3 @@
-// Keep mandatory breaks in pasted text before XML cleaning strips control
-// characters. A break inside a cell or hyperlink should not split the object.
-export function wordDisplayText(text) {
-  return text.replace(/\r\n?|[\v\f\u0085\u2028\u2029]/gu, '\n');
-}
-
 // Both the preview and the DOCX writer consume the same anchored cells.
 export function wordTableRows(block) {
   return block.cells ?? block.rows.map((row, index) => row.map((text, column) => ({

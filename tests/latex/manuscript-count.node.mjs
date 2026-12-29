@@ -44,6 +44,7 @@ test('counts accented words across scripts without changing source text or infla
     ['naïve élève l’été co‑author', 4, 0],
     ['हिन्दी عَرَبِيّ שָׁלוֹם می‌نویسم', 4, 0],
     ['カレー。が 한글 〆', 0, 7],
+    ['micro\u00adscope ab\u200bcd a\u200eb x\u{e0001}y', 5, 0],
     ['́ ̈ study 2026 $x + y$ Ⅲ', 3, 0],
   ]) {
     for (const form of ['NFC', 'NFD']) {

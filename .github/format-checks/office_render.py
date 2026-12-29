@@ -37,6 +37,15 @@ def main(folder):
             for index, markers in enumerate(expected):
                 for marker in markers:
                     assert marker in pages[index], f"{name} page {index + 1}: missing {marker!r}"
+            if name in ("diagram.pptx", "worksheet.pptx"):
+                # The label and the editable table may both look correct in
+                # XML while the presentation reader still joins their lines.
+                pairs = [("R&D", "OK"), ("B", "C")] if name == "diagram.pptx" else [("02", "03")]
+                lines = [line.split() for line in pages[0].splitlines()]
+                for first, second in pairs:
+                    positions = [i for i, words in enumerate(lines) if first in words or second in words]
+                    assert len(positions) == 2, (name, first, second, lines)
+                    assert first in lines[positions[0]] and second in lines[positions[1]], name
             if name == "report.docx":
                 # Writer joins raw Unicode separators even if the DOCX XML retains them.
                 batches = [line.strip() for line in pages[2].split("\n") if "Batch" in line]

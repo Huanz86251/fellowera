@@ -1,3 +1,4 @@
+import { normalizeLineBreaks } from '../shared/text-segments.js';
 import { drawioImageCrop } from './image-crop.js';
 import { swapImageFlipAxes, unorientedImagePoint, unrotatedImageFrame } from './image-orientation.js';
 import { drawioImageDirections } from './drawio-style.js';
@@ -125,7 +126,8 @@ function anchorStyle(end, nodes, name) {
   return `${name}X=${roundSite((x - frame.x) / frame.width)};${name}Y=${roundSite((y - frame.y) / frame.height)};${name}Perimeter=0;`;
 }
 
-const tooltipAttribute = (note) => note ? ' tooltip="' + xmlAttribute(xmlText(note).replace(/\r\n?|\n/g, '<br>')) + '"' : '';
+const labelAttribute = (text) => xmlAttribute(normalizeLineBreaks(String(text)));
+const tooltipAttribute = (note) => note ? ' tooltip="' + xmlAttribute(xmlText(normalizeLineBreaks(String(note))).replace(/\n/g, '<br>')) + '"' : '';
 
 function databaseAttribute(item, nodes) {
   if (!validDatabaseBinding(item, nodes)) return '';
@@ -160,7 +162,7 @@ async function dimensionCell(item, drawing, nodes, parent, [dx, dy]) {
     unavailable: basis.unavailable }), ...geometry, ...(series && { between: item.dimension.between.map(endpoint) }),
     ...(label && !item.label && { measured: label.value }) };
   const id = cellId(item.id);
-  const body = `<UserObject id="${id}" label="${xmlAttribute(label?.value ?? '')}" strataDimension="${xmlAttribute(JSON.stringify(data))}">` +
+  const body = `<UserObject id="${id}" label="${labelAttribute(label?.value ?? '')}" strataDimension="${xmlAttribute(JSON.stringify(data))}">` +
     `<mxCell style="${xmlAttribute(style)}" vertex="1" connectable="0" parent="${parent}">` +
     `<mxGeometry x="${round(x + dx)}" y="${round(y + dy)}" width="${round(box.width)}" height="${round(box.height)}" as="geometry"/></mxCell></UserObject>`;
   if (!series) return body;
@@ -193,7 +195,7 @@ function connector(item, points, nodes, parent, [dx, dy]) {
   const geometry = free('from', 'source', points[0]) + free('to', 'target', points.at(-1)) + bends;
   const body = `style="${xmlAttribute(style)}" edge="1" parent="${parent}"${terminal('from', 'source')}${terminal('to', 'target')}>` +
     `<mxGeometry relative="1" as="geometry">${geometry}</mxGeometry></mxCell>`;
-  const id = cellId(item.id), label = xmlAttribute(item.label);
+  const id = cellId(item.id), label = labelAttribute(item.label);
   const database = databaseAttribute(item, nodes);
   if (!database) return `<mxCell id="${id}" value="${label}" ${body}`;
   const tooltip = tooltipAttribute(databaseRelationText(item, nodes));
@@ -223,7 +225,7 @@ function worksheetTableCells(item, { table, paths }) {
 }
 
 function drawioCell(id, value, style, box, parent, dx = 0, dy = 0) {
-  return `<mxCell id="${id}" value="${xmlAttribute(value)}" style="${xmlAttribute(style)}" vertex="1" connectable="0" parent="${parent}">` +
+  return `<mxCell id="${id}" value="${labelAttribute(value)}" style="${xmlAttribute(style)}" vertex="1" connectable="0" parent="${parent}">` +
     `<mxGeometry x="${round(box.x + dx)}" y="${round(box.y + dy)}" width="${round(box.width)}" height="${round(box.height)}" as="geometry"/></mxCell>`;
 }
 
@@ -320,7 +322,7 @@ async function drawioPage({ id, name, objects, layers, scene, frame, dimensionSc
         continue;
       }
       const { style, box } = await vertex(item, drawing, pictures);
-      const label = xmlAttribute(topicDisplayLabel(item) ?? '');
+      const label = labelAttribute(topicDisplayLabel(item) ?? '');
       const itemId = cellId(item.id);
       const body = `style="${xmlAttribute(style)}" vertex="1" parent="${parent}">` +
         `<mxGeometry x="${round(box.x + offsetX)}" y="${round(box.y + offsetY)}" width="${round(box.width)}" height="${round(box.height)}" as="geometry"/></mxCell>`;

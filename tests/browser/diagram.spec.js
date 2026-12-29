@@ -4299,7 +4299,7 @@ test('imports only visible worksheet cells and restores their original text afte
   const long = 'X'.repeat(511) + '👩🏽‍🔬 confirmed';
   append('Internal', [['Internal only']]);
   const view = append('View', [['Header', 'Masked column', 'Notes'], ['Masked row', 'Other', 'Other'],
-    ['Anchor', 'Other', 'Covered'], ['Report', 'Other', long]]);
+    ['Anchor', 'Other', 'Covered'], ['Report\u2028B', 'Other', long]]);
   view['!cols'] = [{}, { hidden: true }];
   view['!rows'] = [{}, { hidden: true }];
   view['!merges'] = [workbookUtils.decode_range('A3:C3')];
@@ -4324,7 +4324,7 @@ test('imports only visible worksheet cells and restores their original text afte
   const portable = await openDrawingFile(new File([saved.bytes], saved.name));
   const [drawing] = projectPages(portable.entries[0]);
   expect(drawing.objects[0].preview).toMatchObject({ sourceRows: [0, 2, 3], sourceColumns: [0, 2],
-    cells: [['Header', 'Notes'], ['Anchor', ''], ['Report', long.slice(0, 511)]] });
+    cells: [['Header', 'Notes'], ['Anchor', ''], ['Report\u2028B', long.slice(0, 511)]] });
   await button(page, 'Close diagram').click();
   await page.getByLabel('Choose a drawing, template or library file').setInputFiles({ name: saved.name, mimeType: 'application/zip', buffer: saved.bytes });
   await expect(objects(page, 'table')).toHaveCount(1);
@@ -4332,7 +4332,7 @@ test('imports only visible worksheet cells and restores their original text afte
   const slide = await download(page, 'Download PPTX');
   const { parts: [xml] } = await presentationParts(slide.bytes, ['ppt/slides/slide1.xml']);
   const { cells } = await page.evaluate(worksheetSlideReadback, xml);
-  expect(cells.slice(1)).toEqual([['Header', 'Notes'], ['Anchor', ''], ['Report', long]]);
+  expect(cells.slice(1)).toEqual([['Header', 'Notes'], ['Anchor', ''], ['Report\nB', long]]);
   expect(xml).not.toMatch(/Masked|Covered|Internal only/);
 });
 

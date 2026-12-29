@@ -499,6 +499,28 @@ test('wraps long drawing words without separating a combining mark, vowel or emo
   assert.deepEqual(wrapFigureText('AB CD\nXYZ', 20, 10, width), ['AB', 'CD', 'XY', 'Z']);
 });
 
+test('keeps authored line breaks in drawing labels, worksheet slide layouts and editable tables', async () => {
+  const signal = AbortSignal.timeout(5000);
+  const text = 'Lot1\u2028Lot2\u2029Lot3\vLot4\nLot5';
+  const lines = ['Lot1', 'Lot2', 'Lot3', 'Lot4', 'Lot5'];
+  const expected = lines.join('\n');
+  const source = await openSheetPreview(new File(['Name,Data\r\nA,"' + text + '"'], 'Notes.csv'));
+  const preview = await source.previewWindow(0, { row: 0, column: 0, rows: 2, columns: 2 });
+  const shape = { ...box(1, 0, 0, 'rectangle', text), width: 400, height: 160 };
+  const table = { ...box(2, 0, 180), kind: 'table', label: 'Notes', width: 300, height: 320, preview };
+  assert.deepEqual(figureScene([shape])[0].labels.map(line => line.value), lines);
+  const slide = async input => (await planWorksheetSlides(input,
+    { name: 'Notes', repeatRows: 1, repeatColumns: 0 }, signal)).slideAt(0).table.preview;
+  const control = { ...preview, cells: [['Name', 'Data'], ['A', expected]] };
+  assert.deepEqual(await slide(preview), await slide(control));
+  const drawing = await drawioFigure([shape, table], 'Lots', signal);
+  const { project } = await readDrawioFile(new File([drawing], 'Lots.drawio'), null, signal);
+  const [label, grid] = project.pages[0].objects;
+  assert.equal(label.label, expected);
+  assert.deepEqual(grid.preview.cells, control.cells);
+  assert.equal(preview.cells[1][1], text);
+});
+
 test('shortens worksheet labels at the last complete character in both reading directions', () => {
   const values = ['A👩🏾‍🔬123', 'Ae\u0301BCD', 'مسَاء', 'ABCD', 'Ae\u0301'];
   const table = { ...box(1, 0, 0), kind: 'table', width: 44, height: 180, fontSize: 10, label: 'Measures',

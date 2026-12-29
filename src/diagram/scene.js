@@ -1,6 +1,6 @@
 import { topicDisplayLabel } from './mind-map.js';
 import { inkStroke, linePath, pointBounds } from '../shared/ink.js';
-import { graphemeClipper, graphemeSegments } from '../shared/text-segments.js';
+import { graphemeClipper, graphemeSegments, normalizeLineBreaks } from '../shared/text-segments.js';
 import { columnName } from '../spreadsheet/cells.js';
 import { shapeBounds, shapeGeometry, shapesById } from './catalog.js';
 import { angularLayout, angularMode, arcLengthKind, dimensionEnds, dimensionLabel, dimensionLayout, dimensionSeriesLayout, dimensionSpan,
@@ -51,7 +51,7 @@ export function textDirection(value) {
 
 export function wrapFigureText(value, maxWidth, size, measure) {
   const rows = [];
-  for (const paragraph of value.split(/\r?\n/)) {
+  for (const paragraph of normalizeLineBreaks(value).split('\n')) {
     let line = '';
     const tokens = paragraph.match(/\S+|\s+/g) ?? [];
     for (const token of tokens) {
@@ -129,7 +129,7 @@ export function worksheetRowHeight(input, width, fontSize, emphasis) {
 }
 
 export function worksheetExportText(item, input, width, height, heading = false, format, inset = 0) {
-  const value = input.replace(/\r\n?/g, '\n');
+  const value = normalizeLineBreaks(input);
   const style = { ...item, ...(heading && { bold: true }), ...format, textColor: format?.color ?? item.textColor ?? item.color };
   const measure = labelMeasure(measureFigureText, style);
   const { margin, contentWidth } = worksheetTextSpace(width, inset);

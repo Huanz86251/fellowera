@@ -34,3 +34,32 @@ for (const line of data.split('\n')) {
 }
 assert.deepEqual([cases, checks, interior], [133, 168, 40]);
 console.log('Verified', cases, 'Unicode word counts,', checks, 'whole-word PDF queries and', interior, 'partial-word exclusions.');
+
+// UAX #29 WB4 ignores format and join controls in the middle of a word.
+// Use both the UCD assignments and the host ICU word iterator. Keep U+200B
+// as a separate control because it is an intentional break in running text.
+const properties = await readFile(process.argv[3], 'utf8');
+const segmenter = new Intl.Segmenter('en', { granularity: 'word' });
+let controls = 0;
+for (const line of properties.split('\n')) {
+  const match = /^([0-9A-F]+)(?:\.\.([0-9A-F]+))?\s*; (?:Format|ZWJ|Extend) # Cf /u.exec(line);
+  if (!match) continue;
+  const [, from, to = from] = match;
+  for (let cp = Number.parseInt(from, 16); cp <= Number.parseInt(to, 16); cp++) {
+    const word = 'a' + String.fromCodePoint(cp) + 'b';
+    assert.deepEqual([...segmenter.segment(word)].map(item => item.segment), [word], line);
+    assert.equal(countManuscript({ main: 'main.tex', files: { 'main.tex': word } }).count.words, 1, line);
+    for (const source of [word, word + ' ß']) for (const ignoreWhitespace of [true, false]) {
+      const options = { wholeWord: true, ignoreWhitespace };
+      assert.deepEqual([...textMatches(source, 'a', options)], [], line);
+      assert.deepEqual([...textMatches(source, 'b', options)], [], line);
+      assert.deepEqual([...textMatches(source, 'ab', options)], [{ start: 0, end: word.length }], line);
+    }
+    controls++;
+  }
+}
+assert.equal(controls, 156);
+const spaced = 'a\u200bb';
+assert.equal(countManuscript({ main: 'main.tex', files: { 'main.tex': spaced } }).count.words, 2);
+assert.deepEqual([...textMatches(spaced + ' ß', 'b', { wholeWord: true })], [{ start: 2, end: 3 }]);
+console.log('Verified', controls, 'Unicode word-internal controls against ICU and one explicit zero-width break.');

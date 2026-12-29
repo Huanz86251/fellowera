@@ -32,7 +32,7 @@ def verify_diagram(deck, status):
     assert start.auto_shape_type == MSO_AUTO_SHAPE_TYPE.RECTANGLE
     assert end.auto_shape_type == MSO_AUTO_SHAPE_TYPE.OVAL
     assert 0 <= start.left < start.left + start.width < end.left < deck.slide_width
-    assert " ".join(start.text.splitlines()) == "Review & sign"
+    assert start.text == "R&D\nOK"
     for paragraph in start.text_frame.paragraphs:
         font = paragraph.runs[0].font
         assert font.bold and font.italic and font.underline
@@ -47,7 +47,7 @@ def verify_diagram(deck, status):
     table = grid.table
     assert cells(table) == [
         ["Survey <data> · A1–C3", "", ""], [status, "", "A"],
-        ["", "", "B"], ["درود", "نتائج", "002"],
+        ["", "", "B\nC"], ["درود", "نتائج", "002"],
     ]
     assert table.cell(0, 0).span_width == 3
     origin = table.cell(1, 0)
@@ -60,7 +60,7 @@ def verify_worksheet(deck):
     assert deck.core_properties.title == "Résumé"
     assert [slide.name for slide in deck.slides] == ["B4:D6", "B7:D7"]
     bands = [
-        [["East", "02", "12"], ["West", "05", "30"]],
+        [["East", "02\n03", "12"], ["West", "05", "30"]],
         [["North", "01", "6"]],
     ]
     for slide, rows in zip(deck.slides, bands, strict=True):

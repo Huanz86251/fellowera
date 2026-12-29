@@ -110,12 +110,14 @@ function approximateCount(source, original) {
     .replace(uses, ' ')
     .replace(/\\(?:begin|end|label|url|bibliography|bibliographystyle|addbibresource)\*?(?:\s*\[[^\]\n]*\])?\s*\{[^{}\n]*}/g, ' ')
     .replace(/\\(?:newline|textbackslash|textasciicircum|textasciitilde)\{\}|\\[a-zA-Z@]+\*?|[{}&#_$%^~\\]/g, ' ')
-    .normalize('NFC');
+    .normalize('NFC')
+    // Formatting controls do not divide a word. U+200B is a word separator.
+    .replace(/(?!\u200b)\p{Cf}/gu, '');
   // Count shared kana letters (including the prolonged sound mark) with the
   // surrounding CJK text. Shared punctuation and combining marks do not count.
   const cjk = /(?=[\p{L}\p{N}])[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}]/gu;
   const characters = prose.match(cjk)?.length || 0;
-  const word = /[\p{L}\p{N}][\p{L}\p{M}\p{N}\p{Join_Control}]*(?:[’'‐‑-][\p{L}\p{N}][\p{L}\p{M}\p{N}\p{Join_Control}]*)*/gu;
+  const word = /[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:[’'‐‑-][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*/gu;
   const words = prose.replace(cjk, ' ').match(word)?.length || 0;
   return { words, characters, formulas };
 }

@@ -317,19 +317,30 @@ export function readingLineContent(runs) {
 
 // A single wrap can split one word. Preserve paragraph boundaries.
 const compactGap = String.raw`(?:[^\S\r\n]+|[^\S\r\n]*\r?\n[^\S\r\n]*)`;
-const findWhitespace = new RegExp('(' + recognizedCjkSpacing(compactGap) + ')|\\s+', 'gu');
+// JavaScript whitespace includes the zero-width no-break space (FEFF)
+// but excludes the actual zero-width word separator (200B).
+const searchSpaces = String.raw`(?:[^\S\ufeff]|\u200b)+`;
+const findWhitespace = new RegExp('(' + recognizedCjkSpacing(compactGap) + ')|' + searchSpaces, 'gu');
+const termSpaces = new RegExp(searchSpaces, 'gu');
 
 const markAt = (text, at) => at < text.length && /\p{M}/u.test(String.fromCodePoint(text.codePointAt(at)));
 
-// A combining mark does not separate a word from the letter before it.
-// Only cross marks, so an actual space or a symbol still ends the word.
+// Look across marks and formatting controls, but stop at an intentional
+// zero-width space. Keep the original UTF-16 coordinates for highlights.
+const extensionAt = (text, at) => at < text.length && text[at] !== '\u200b' &&
+  /[\p{M}\p{Cf}]/u.test(String.fromCodePoint(text.codePointAt(at)));
 function continuesWord(text, at) {
   while (at > 0) {
     const previous = at - (at >= 2 && text.codePointAt(at - 2) > 0xffff ? 2 : 1);
-    if (!markAt(text, previous)) break;
+    if (!extensionAt(text, previous)) break;
     at = previous;
   }
   return wordBefore(text, at);
+}
+
+function wordFollows(text, at) {
+  while (extensionAt(text, at)) at += text.codePointAt(at) > 0xffff ? 2 : 1;
+  return wordAt(text, at);
 }
 
 // The final visible letter can have separately encoded combining marks.
@@ -383,7 +394,7 @@ function findSpacedText(text, term, { matchCase, wholeWord, ignoreAccents, searc
       if (markAt(mapped.folded, after)) continue;
       // Several folded letters can belong to the same printed glyph (ﬁ, ß).
       if (wholeWord && (mapped.map[at - 1] === mapped.map[at] || mapped.map[after - 1] === mapped.map[after] ||
-          continuesWord(text, start) || wordAt(text, end))) continue;
+          continuesWord(text, start) || wordFollows(text, end))) continue;
       return at;
     }
     return -1;
@@ -413,10 +424,10 @@ function findText(text, term, options = {}, adjustments) {
   });
   if (columnBreaks) recordColumns(text.length);
   const searchable = foldSearchLetters(wordApostrophes(clean), matchCase, ignoreAccents);
-  const phrase = foldSearchLetters(wordApostrophes(removeSearchSpacing(term.trim().replace(/\s+/g, ' '))), matchCase, ignoreAccents);
+  const phrase = foldSearchLetters(wordApostrophes(removeSearchSpacing(term.replace(termSpaces, ' ').trim())), matchCase, ignoreAccents);
   // Keep the ordinary fast path. Separate marks and ligatures need the
   // same source map as accent-insensitive matches.
-  const needsMap = /[Σςσßẞำຳ\ufb00-\ufb06\ufb50-\ufeff\uff01-\uff5e\p{M}]/u;
+  const needsMap = /[Σςσßẞำຳ\ufb00-\ufb06\ufb50-\ufeff\uff01-\uff5e\p{M}\p{Cf}]/u;
   const expand = ignoreAccents || needsMap.test(clean) || needsMap.test(phrase);
   const flags = { keepCase: matchCase, keepMarks: !ignoreAccents };
   const mapped = expand && foldText(searchable, flags);
@@ -427,7 +438,7 @@ function findText(text, term, options = {}, adjustments) {
     if (!needle) return -1;
     for (let match = folded.indexOf(needle, from); match >= 0; match = folded.indexOf(needle, match + 1)) {
       if (mapped && markAt(folded, match + needle.length)) continue;
-      if (wholeWord && (continuesWord(folded, match) || wordAt(folded, match + needle.length))) continue;
+      if (wholeWord && (continuesWord(folded, match) || wordFollows(folded, match + needle.length))) continue;
       if (column < boundaries.length) {
         const { start, end } = range(match);
         while (boundaries[column] <= start) column++;

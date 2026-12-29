@@ -160,10 +160,14 @@ ${freeTextRecord.replace('\n\t\tintent,', '\n\t\t...(appearanceBinding && { appe
       if (/\/calibrate-[^/]+\.js$/.test(file)) {
         const fold = 'if (!options.keepCase) piece = piece.toUpperCase().toLowerCase();';
         const version = 'const SEARCH_FOLD_VERSION = 2;';
-        if (source.split(fold).length !== 2 || source.split(version).length !== 2) {
+        const units = 'for (const cp of original) {';
+        if (source.split(fold).length !== 2 || source.split(version).length !== 2 || source.split(units).length !== 2) {
           throw new Error('Recheck the EmbedPDF search index compatibility patch.');
         }
-        return source.replace(version, 'const SEARCH_FOLD_VERSION = 2001;')
+        // Treat zero-width spaces as word boundaries before the engine drops
+        // Unicode format controls. This substitution preserves every offset.
+        return source.replace(version, 'const SEARCH_FOLD_VERSION = 2002;')
+          .replace(units, 'for (const cp of original.replaceAll("\\u200b", " ")) {')
           .replace(fold, 'if (!options.keepCase) piece = piece === "ẞ" ? "ss" : piece.toUpperCase().toLowerCase();');
       }
       if (/\/regex-[^/]+\.js$/.test(file)) {
@@ -178,9 +182,10 @@ ${freeTextRecord.replace('\n\t\tintent,', '\n\t\t...(appearanceBinding && { appe
         if (source.split(append).length !== 2 || source.split(boundaries).length !== 2) {
           throw new Error('Recheck the EmbedPDF literal hit compatibility patch.');
         }
-        // A combining mark is not a word separator. Dropping whitespace
+        // Marks and join controls do not split words. Dropping whitespace
         // must not create whole words within one folded glyph (ﬁ, ß).
         return source.replace(boundaries, [
+          'const extension = /(?!\\u200b)[\\p{M}\\p{Cf}]/u;',
           'let text = haystack.folded, left = at, right = at + needleLength;',
           'if (query.matchDiacritics && right < text.length && MARK.test(String.fromCodePoint(text.codePointAt(right)))) return false;',
           'if (query.ignoreWhitespace) {',
@@ -190,13 +195,13 @@ ${freeTextRecord.replace('\n\t\tintent,', '\n\t\t...(appearanceBinding && { appe
           '  text = haystack.original;',
           '  left = start;',
           '  right = start + count;',
-          '  while (right < text.length && MARK.test(String.fromCodePoint(text.codePointAt(right)))) {',
+          '  while (right < text.length && extension.test(String.fromCodePoint(text.codePointAt(right)))) {',
           '    right += text.codePointAt(right) > 0xffff ? 2 : 1;',
           '  }',
           '}',
           'while (left > 0) {',
           '  const previous = left - (left >= 2 && text.codePointAt(left - 2) > 0xffff ? 2 : 1);',
-          '  if (!MARK.test(String.fromCodePoint(text.codePointAt(previous)))) break;',
+          '  if (!extension.test(String.fromCodePoint(text.codePointAt(previous)))) break;',
           '  left = previous;',
           '}',
           'return !wordBefore(text, left) && !wordAt(text, right);',

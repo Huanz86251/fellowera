@@ -202,12 +202,12 @@ test('keeps the next keyboard target when leaving save details before the next f
 test('counts decomposed accents and multilingual words in the manuscript footer', async ({ page, context, baseURL }) => {
   const traffic = await localTraffic(context, baseURL);
   const files = {
-    'main.tex': ['\\documentclass{article}', '\\begin{document}', 'Field study: nai\u0308ve e\u0301le\u0300ve',
+    'main.tex': ['\\documentclass{article}', '\\begin{document}', 'Field study: micro\u00adscope می\u200cروم nai\u0308ve e\u0301le\u0300ve',
       '\\input{chapters/part}', '\\end{document}'].join('\n'),
     [part]: 'हिन्दी عَرَبِيّ שָׁלוֹם カレー。' + '한글'.normalize('NFD'),
   };
   await open(page, baseURL, files, 'status-words');
-  await readCount(page, 7, 5);
+  await readCount(page, 9, 5);
   expect(traffic).toEqual({ blocked: [], writes: [] });
 });
 

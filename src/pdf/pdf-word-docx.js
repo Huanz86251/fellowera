@@ -1,7 +1,8 @@
 import { AlignmentType, Bookmark, BorderStyle, Document, ExternalHyperlink, HeadingLevel, ImageRun,
   InternalHyperlink, Packer, PageBreak, Paragraph, Table, TableCell, TableLayoutType, TableRow, TextRun, VerticalAlign, WidthType } from 'docx';
 import { pdfLinkHref } from './pdf-link-url.js';
-import { wordDisplayText, wordTableHeaderRows, wordTableRows, wordTableWidths } from './pdf-word-table-model.js';
+import { normalizeLineBreaks } from '../shared/text-segments.js';
+import { wordTableHeaderRows, wordTableRows, wordTableWidths } from './pdf-word-table-model.js';
 
 const contentWidth = 9360;
 // A single font name would override the font for every script in docx.
@@ -43,7 +44,7 @@ function literalText(text) {
 }
 
 function textRuns(text, options = {}) {
-  return clean(wordDisplayText(text)).split('\n').flatMap((line, i) => {
+  return clean(normalizeLineBreaks(text)).split('\n').flatMap((line, i) => {
     const segments = rightToLeft.test(line) ? line.split(rtlWords).filter(Boolean) : [line];
     return segments.map((segment, j) => new TextRun({ ...literalText(segment), ...(i && !j && { break: 1 }),
       ...(rightToLeft.test(segment) && { rightToLeft: true }), ...scriptProperties(segment), ...options }));

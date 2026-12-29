@@ -2,6 +2,12 @@ import { graphemeSegments as fallbackSegments } from 'unicode-segmenter/grapheme
 
 const nativeGraphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 
+// Keep mandatory breaks in pasted text before XML cleaning strips control
+// characters. A break inside a cell or hyperlink should not split the object.
+export function normalizeLineBreaks(text) {
+  return text.replace(/\r\n?|[\v\f\u0085\u2028\u2029]/gu, '\n');
+}
+
 export function graphemeSegments(text) {
   return nativeGraphemes?.segment(text) ?? fallbackSegments(text);
 }

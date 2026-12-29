@@ -1,3 +1,4 @@
+import { normalizeLineBreaks } from '../shared/text-segments.js';
 import { bandIndices, tableBands } from '../shared/table-pagination.js';
 import { columnName, coordinates } from '../spreadsheet/cells.js';
 import { printGridPosition } from '../spreadsheet/print-layout.js';
@@ -179,7 +180,7 @@ export async function planWorksheetSlides({ cells, merges, formats, conditionalI
       const format = formatAt(r, c);
       const size = format?.fontSize ?? fontSize;
       const emphasis = format ?? base;
-      for (const line of value.slice(0, 256).split(/\r\n?|\n/u)) {
+      for (const line of normalizeLineBreaks(value.slice(0, 256)).split('\n')) {
         widths[c] = Math.min(maximumColumn, Math.max(widths[c], Math.ceil(measureFigureText(line, size, emphasis) / .92 + 16)));
       }
     }
@@ -211,7 +212,7 @@ export async function planWorksheetSlides({ cells, merges, formats, conditionalI
       const end = merge ? Math.min(merge.right + 1, columnEnds[c]) : c + 1;
       const width = offsets[end] - offsets[c];
       const format = formatAt(r, c);
-      required = Math.max(required, worksheetRowHeight(value.replace(/\r\n?/gu, '\n'), width, format?.fontSize ?? fontSize, format ?? base));
+      required = Math.max(required, worksheetRowHeight(value, width, format?.fontSize ?? fontSize, format ?? base));
       if (required >= limit) break;
     }
     reduced ||= required >= limit;
@@ -247,7 +248,7 @@ export async function planWorksheetSlides({ cells, merges, formats, conditionalI
     const values = rows.map((r) => columns.map((c) => {
       const merge = mergeAt?.(r, c);
       if (merge) sources.add(merge);
-      return cells[sourceRow(r)][sourceColumn(c)];
+      return normalizeLineBreaks(cells[sourceRow(r)][sourceColumn(c)]);
     }));
     const bands = { rows: bandRuns(y), columns: bandRuns(x) };
     const spans = [...sources].flatMap((merge) => projectWorksheetMerge(merge, bands, { includePerimeter: Boolean(sourceBorders) }));

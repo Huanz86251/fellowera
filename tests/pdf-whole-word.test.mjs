@@ -72,3 +72,30 @@ test('page counts, text layers and reading highlights agree on the surviving who
     }
   }
 });
+
+test('formatting controls do not split words or let unrelated letters change PDF search results', () => {
+  const joined = [
+    ['می', '\u200c', 'روم'], ['کتاب', '\u200c', 'ها'], ['র্', '\u200d', 'যাব'],
+    ['micro', '\u00ad', 'scope'], ['a', '\u200e', 'b'], ['a', '\u{e0001}', 'b'], ['a', '\ufeff', 'b'],
+  ];
+  for (const ignoreWhitespace of [true, false]) for (const ignoreAccents of [true, false]) {
+    const options = { wholeWord: true, ignoreWhitespace, ignoreAccents };
+    for (const [left, control, right] of joined) {
+      const word = left + control + right;
+      const range = [{ start: 0, end: word.length }];
+      for (const source of [word, word + ' ß']) {
+        checkWord(source, left, options, []);
+        checkWord(source, right, options, []);
+        checkWord(source, left + right, options, range);
+        checkWord(source, word, options, range);
+        checkWord(source, right, { ...options, wholeWord: false }, [{ start: left.length + control.length, end: word.length }]);
+      }
+      checkWord(left + control + ' ' + right, right, options, [{ start: left.length + control.length + 1, end: word.length + 1 }]);
+    }
+    for (const source of ['a\u200bb', 'a\u200bb ß']) {
+      checkWord(source, 'a', options, [{ start: 0, end: 1 }]);
+      checkWord(source, 'b', options, [{ start: 2, end: 3 }]);
+      checkWord(source, 'ab', options, ignoreWhitespace ? [{ start: 0, end: 3 }] : []);
+    }
+  }
+});

@@ -261,6 +261,8 @@ test('the bundled editor and its worker agree on original PDF glyph ranges and s
   for (const [source, partial, full] of [
     ['école', 'cole', 'école'], ['e\u0301cole', 'cole', 'école'], ['e\u0301\u0327cole', 'cole', 'e\u0301\u0327cole'],
     ['विज्ञान', 'ज्ञान', 'विज्ञान'], ['a\u{1D165}b', 'b', 'a\u{1D165}b'], ['a\u0301b', 'a', 'a\u0301b'],
+    ['می\u200cروم', 'روم', 'میروم'], ['می\u200cروم', 'می', 'میروم'], ['র্\u200dযাব', 'যাব', 'র্যাব'],
+    ['rain\u00adfall', 'rain', 'rainfall'], ['a\u{e0001}b', 'b', 'ab'], ['a\ufeffb', 'a', 'ab'],
     ['ﬁsh', 'ish', 'fish'], ['oﬃ', 'of', 'offi'], ['Maß', 'mas', 'mass'], ['ß', 's', 'ss'],
   ]) {
     for (const ignoreWhitespace of [false, true]) for (const matchDiacritics of [false, true]) {
@@ -274,7 +276,9 @@ test('the bundled editor and its worker agree on original PDF glyph ranges and s
       assert.deepEqual(find(source + ' ' + partial, partial), [{ start: source.length + 1, count: partial.length }]);
     }
   }
-  assert.notEqual(SEARCH_FOLD_VERSION, 2, 'old folded indexes must be rebuilt');
+  assert.deepEqual(match('a\u200bb', 'ab'), []);
+  assert.deepEqual(match('a\u200bb', 'a b'), [{ start: 0, count: 3 }]);
+  assert.ok(SEARCH_FOLD_VERSION > 2001, 'old folded indexes must be rebuilt');
 });
 
 test('PDF excerpts keep whole characters around a folded match and respect column breaks', () => {
