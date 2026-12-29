@@ -1,4 +1,4 @@
-import { worksheetPreviewTextLimit } from '../spreadsheet/cells.js';
+import { keyOf, worksheetPreviewTextLimit } from '../spreadsheet/cells.js';
 import { withSheetPreview } from '../spreadsheet/sheet-preview-client.js';
 
 export async function readWorksheetExportCells(pages, assets, signal) {
@@ -6,7 +6,7 @@ export async function readWorksheetExportCells(pages, assets, signal) {
   for (const { objects } of pages) {
     for (const item of objects) {
       if (item.kind !== 'table' || !assets.has(item.asset) ||
-          !item.preview.cells.some((row) => row.some((cell) => cell.length >= worksheetPreviewTextLimit))) continue;
+          !item.preview.clipped?.length && !item.preview.cells.some((row) => row.some((cell) => cell.length >= worksheetPreviewTextLimit))) continue;
       if (!bySource.has(item.asset)) bySource.set(item.asset, new Set());
       bySource.get(item.asset).add(item);
     }
@@ -22,10 +22,13 @@ export async function readWorksheetExportCells(pages, assets, signal) {
         const expanded = await workbook.call('window', { index: item.sheet, row, column,
           rows: cells.length, columns: Math.max(...cells.map((values) => values.length)), fullText: true });
         signal.throwIfAborted();
+        const clipped = new Map(item.preview.clipped?.map(([key, length, total]) => [key, { length, total }]));
         const exportCells = cells.map((values, r) => values.map((text, c) => {
           const original = expanded.cells[r]?.[c];
           // Preserve captured values when the source was replaced or the selected window was shortened.
-          return text.length >= worksheetPreviewTextLimit && original?.startsWith(text) ? original : text;
+          const saved = clipped.get(keyOf(r, c));
+          const expand = saved ? saved.length === text.length && saved.total === original?.length : text.length >= worksheetPreviewTextLimit;
+          return expand && original?.startsWith(text) ? original : text;
         }));
         complete.set(item, { ...item, exportCells });
       }

@@ -496,6 +496,9 @@ jobs:
         env:
           STRATA_OFFICE_RENDER: ${{ steps.office_readers.outcome == 'success' && '1' || '0' }}
         run: bash .github/format-checks/roundtrip.sh sheet
+      - name: Open exported drawing tables with the pinned ExcelJS reader
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bash .github/sheet-checks/exceljs.sh
       - name: Fetch pinned JSON Schema test data
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         id: schemas

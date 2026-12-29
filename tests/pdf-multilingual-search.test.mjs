@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { decodePDFRawStream, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
 import { locateText, readingLayout, textOccurrence } from '../src/pdf/layout.js';
+import { recognitionPreviewLimit } from '../src/pdf/ocr.js';
+import { originalOcrLayer, retainOcrText, reviewedPagePreview } from '../src/pdf/ocr-review.js';
 import { appendTextLayer } from '../src/pdf/searchable-layer.js';
 import { cleanScriptSpacing, overprintedClusters } from '../src/pdf/script-spacing.js';
 import { finishPrebaseCluster, joinClusterSegments, retainedGlyphsEqual, visualMatches } from '../src/pdf/edit/visual-text.js';
@@ -86,6 +88,52 @@ test('keeps mixed-script Word punctuation in the same order in paragraphs and li
   for (const block of blocks) assert.equal(block.parts.map(({ text }) => text).join(''), block.text);
 });
 
+test('keeps unedited paragraph breaks and the truncation notice when reviewing another OCR region', () => {
+  const first = 'A'.repeat(1250), second = 'B'.repeat(1249);
+  const original = first + '\n\n' + second;
+  const region = { id: 0, ...retainOcrText(original), words: [{ text: first, line: 0 }, { text: second, line: 1 }] };
+  const entry = { page: 1, review: [region] };
+  const expected = { preview: original.slice(0, recognitionPreviewLimit), truncated: true };
+  assert.deepEqual(reviewedPagePreview(entry, new Map()), expected);
+  entry.review.push({ id: 1, ...retainOcrText('later'), words: [{ text: 'later', line: 2 }] });
+  const edits = new Map([['1:1:0', 'revised']]);
+  assert.deepEqual(reviewedPagePreview(entry, edits), expected);
+  edits.set('1:0:0', 'short');
+  assert.deepEqual(reviewedPagePreview(entry, edits), { preview: 'short\n' + second + '\n\nrevised', truncated: false });
+  edits.delete('1:0:0');
+  assert.deepEqual(reviewedPagePreview(entry, edits), expected);
+});
+
+test('uses the saved spelling of a correction when computing the OCR preview length', () => {
+  const prefix = 'a'.repeat(recognitionPreviewLimit - 2);
+  const entry = { page: 2, review: [{ ...retainOcrText(prefix + ' b'), id: 1, words: [{ text: prefix }, { text: 'b' }] }] };
+  for (const [input, expected] of [[' b ', 'b'], [' e\u0301 ', 'é']]) {
+    const edits = new Map([['2:1:1', input]]);
+    assert.deepEqual(reviewedPagePreview(entry, edits), { preview: prefix + ' ' + expected, truncated: false });
+  }
+});
+
+test('recomputes OCR excerpts after edits without filling a clipped gap from the next region', async () => {
+  const prefix = 'x'.repeat(recognitionPreviewLimit - 1);
+  const text = prefix + '👩🏽‍🔬 notes';
+  const first = { id: 1, ...retainOcrText(text), layer: new Blob([new Uint8Array([42])]) };
+  const entry = { page: 2, review: [first, retainOcrText('later')] };
+  const edits = new Map();
+  assert.deepEqual(reviewedPagePreview(entry, edits), { preview: prefix, truncated: true });
+  const replay = await originalOcrLayer(2, first);
+  assert.deepEqual(replay.layer, new Uint8Array([42]));
+  assert.equal(replay.prose, text);
+  first.words = [{ text }];
+  edits.set('2:1:0', 'short');
+  assert.deepEqual(reviewedPagePreview(entry, edits), { preview: 'short\n\nlater', truncated: false });
+  entry.review[0] = { id: 1, ...retainOcrText('OK'), words: [{ text: 'OK' }] };
+  const exact = 'x'.repeat(recognitionPreviewLimit - 6) + '📎';
+  entry.review[1] = retainOcrText(exact);
+  assert.deepEqual(reviewedPagePreview(entry, new Map()), { preview: 'OK\n\n' + exact, truncated: false });
+  entry.review[1] = retainOcrText('y'.repeat(recognitionPreviewLimit - 5) + 'e\u0301');
+  assert.deepEqual(reviewedPagePreview(entry, new Map()), { preview: 'OK\n\n' + 'y'.repeat(recognitionPreviewLimit - 5), truncated: true });
+});
+
 test('removes only synthetic OCR spaces between neighbours and keeps distant columns', async () => {
   const pdf = await PDFDocument.create();
   const page = pdf.addPage([200, 100]);
@@ -95,10 +143,10 @@ test('removes only synthetic OCR spaces between neighbours and keeps distant col
   const content = 'BT 3 Tr /f-0-0 12 Tf 160 Tz [ <957F0020> ] TJ 10 0 Td 160 Tz [ <671F0020> ] TJ 80 0 Td 160 Tz [ <54080020> ] TJ ET';
   page.node.set(PDFName.of('Contents'), context.register(context.flateStream(content)));
   const layer = await pdf.save();
-  async function written(prose) {
+  async function written(prose, source = layer) {
     const copy = await PDFDocument.create();
     copy.addPage([200, 100]);
-    await appendTextLayer(copy, 1, layer, [[0, 0], [200, 0], [0, 100]], prose);
+    await appendTextLayer(copy, 1, source, [[0, 0], [200, 0], [0, 100]], prose);
     const result = await PDFDocument.load(await copy.save());
     const form = result.context.enumerateIndirectObjects().map(([, entry]) => entry).find((entry) =>
       entry instanceof PDFRawStream && entry.dict.get(PDFName.of('Subtype'))?.toString() === '/Form');
@@ -106,6 +154,18 @@ test('removes only synthetic OCR spaces between neighbours and keeps distant col
   }
   assert.match(await written('长期合'), /<957F>.*<671F0020>.*<54080020>/u);
   assert.match(await written('长 期合'), /<957F0020>.*<671F0020>.*<54080020>/u);
+  // A correction elsewhere reuses this layer. Beyond the preview, the first
+  // space is still authorial, while the second comes from OCR word padding.
+  const prefix = 'a'.repeat(recognitionPreviewLimit);
+  const long = content.replace('160 Tz', '160 Tz [ <' + '0061'.repeat(prefix.length) +
+    '0020> ] TJ 5000 0 Td 160 Tz').replace('80 0 Td', '10 0 Td');
+  page.node.set(PDFName.of('Contents'), context.register(context.flateStream(long)));
+  const bytes = await pdf.save();
+  const prose = prefix + '长 期合';
+  const replay = await originalOcrLayer(1, { ...retainOcrText(prose), layer: new Blob([bytes]) });
+  const actual = await written(replay.prose, replay.layer);
+  assert.match(actual, /<957F0020>.*<671F>.*<54080020>/u);
+  assert.equal(actual, await written(prose, bytes));
 });
 
 test('normalises mirrored punctuation only at a changed bidi boundary with unchanged geometry', () => {

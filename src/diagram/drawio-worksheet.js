@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { maxText, stringCell, worksheetWindowText } from '../spreadsheet/cells.js';
 import { makeExcel } from '../spreadsheet/ooxml.js';
 import { drawioPlainText } from './drawio-style.js';
@@ -51,20 +52,37 @@ export function drawioWorksheetTables(cells, terminals) {
 
 export function drawioWorksheetPreview({ values, layout }) {
   const totalRows = values.length, totalColumns = values[0].length;
-  return { row: 0, column: 0, totalRows, totalColumns, ...(layout && { layout }),
-    cells: values.slice(0, tableWindow.rows).map((row) => row.slice(0, tableWindow.columns).map((text) => worksheetWindowText(text))) };
+  const clipped = [];
+  const cells = values.slice(0, tableWindow.rows).map((row, r) =>
+    row.slice(0, tableWindow.columns).map((text, c) => worksheetWindowText(text, false, clipped, r, c)));
+  return { row: 0, column: 0, totalRows, totalColumns, cells, ...(layout && { layout }), ...(clipped.length && { clipped }) };
+}
+
+const tabKey = (name) => name.normalize().toLowerCase().toUpperCase();
+
+function tableSheetName(label, index, used) {
+  // XML readers fold literal line breaks and tabs into spaces in name attributes.
+  // A literal _xHHHH_ also expands to 13 characters in workbook XML.
+  const clean = label.replace(/[\\/:*?\[\]\r\n\t]|_(?=x[\da-f]{4}_)/gi, ' ').replace(/^[\s']+/u, '');
+  const fallback = 'Table ' + (index + 1);
+  const base = previewPrefix(clean, 31).replace(/[\s']+$/u, '') || fallback;
+  const key = tabKey(base);
+  for (let next = used.get(key) ?? 1; ; next++) {
+    const suffix = next === 1 ? '' : ' (' + next + ')';
+    const name = (previewPrefix(base, 31 - suffix.length).trimEnd() || fallback) + suffix;
+    const candidate = tabKey(name);
+    if (used.has(candidate)) continue;
+    used.set(candidate, 2);
+    used.set(key, next + 1);
+    return name;
+  }
 }
 
 export async function drawioWorksheetWorkbook(name, tables, signal) {
-  const used = new Set();
+  // Excel reserves History for change tracking.
+  const used = new Map([['HISTORY', 2]]);
   const sheets = tables.map(({ label, values }, index) => {
-    const base = label.replace(/[\\/:*?\[\]]/g, ' ').trim().replace(/^'+|'+$/g, '').trim();
-    let sheetName = base.slice(0, 31) || 'Table ' + (index + 1);
-    for (let next = 2; used.has(sheetName.toLowerCase()); next++) {
-      const suffix = ' (' + next + ')';
-      sheetName = base.slice(0, 31 - suffix.length) + suffix;
-    }
-    used.add(sheetName.toLowerCase());
+    const sheetName = tableSheetName(label, index, used);
     return { sheetName, width: values[0].length,
       rows: (function* () {
         for (const row of values) {

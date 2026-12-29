@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { normalizeDigits } from '../shared/locale-number.js';
 import { delimitedCellTextLimit, delimitedColumnLimit, excelCellTextLimit, needsDelimitedLiteralProtection, spreadsheetNumber } from '../shared/tabular.js';
 import { readCalendarText, worksheetDateSerial } from './calendar.js';
@@ -47,9 +48,14 @@ export function readRange(input) {
 
 export const containsCell = (area, row, col) => row >= area.top && row <= area.bottom && col >= area.left && col <= area.right;
 
-export function worksheetWindowText(value, fullText = false) {
+export function worksheetWindowText(value, fullText = false, clipped, row, column) {
   const text = String(value ?? '');
-  return fullText ? text : text.slice(0, worksheetPreviewTextLimit);
+  if (fullText || text.length <= worksheetPreviewTextLimit) return text;
+  const prefix = previewPrefix(text, worksheetPreviewTextLimit);
+  // A different browser may use older Unicode boundaries when it reopens a drawing.
+  // Save the two lengths only when the cut falls inside a character.
+  if (prefix.length < worksheetPreviewTextLimit) clipped?.push([keyOf(row, column), prefix.length, text.length]);
+  return prefix;
 }
 
 export function stringCell(text) {

@@ -6,6 +6,7 @@ import { structuredTreeProject } from '../src/diagram/project-import.js';
 import { maxDiagramLabel, maxDiagramNote, maxDiagramObjects } from '../src/diagram/model.js';
 import { editableTreeSnapshot } from '../src/reader/graph-export.js';
 import { layoutTree } from '../src/reader/graph-layout.js';
+import { readWorksheetExportCells } from '../src/diagram/worksheet-export.js';
 import { openSheetPreview } from '../src/spreadsheet/sheet-preview.js';
 import { drawioImageCrop, fullImageCrop, imageCropForFrame, imageCropFromPixels, imageCropPixels, imageSourceFrame, orientedImageCrop, readDrawioImageCrop, readExcalidrawImageCrop, unorientImageCrop } from '../src/diagram/image-crop.js';
 import { imageOrientationMatrix, orientedImagePoint, orientedImageSize, readImageFlip, rotateImageFrame, unorientedImagePoint } from '../src/diagram/image-orientation.js';
@@ -1334,6 +1335,83 @@ test('keeps an existing two-row selection separate when auto-alignment would cre
   const row = arrangeSelection(items, new Set([1, 2]), 'auto');
   assert.equal(row[0].y, row[1].y);
   assert.deepEqual(row.slice(2), items.slice(2));
+});
+
+test('keeps inline table previews intact and restores only clipped cells from the workbook', async (context) => {
+  const signal = AbortSignal.timeout(5000);
+  const prefix = 'x'.repeat(511), exact = 'a'.repeat(510) + '😀';
+  const row = [prefix + '😀end', prefix + 'e\u0301end', 'c'.repeat(507) + '👩🏽‍🔬end', exact, prefix];
+  const expected = [[prefix, prefix, 'c'.repeat(507), exact, prefix]];
+  const table = { ...box(1, 30, 40), kind: 'table', label: 'Data', exportCells: [row],
+    preview: { row: 0, column: 0, totalRows: 1, totalColumns: row.length, cells: expected } };
+  const drawing = await drawioFigure([table], 'Table', signal);
+  const { project } = await readDrawioFile(new File([drawing], 'Table.drawio'), null, signal);
+  const { objects: [item] } = parseDiagram(await diagramFile(project.pages[0]).text());
+  assert.deepEqual(item.preview.cells, expected);
+  assert.deepEqual(item.preview.clipped, row.slice(0, 3).map((value, i) => [i, expected[0][i].length, value.length]));
+  const { name, blob } = project.assets.get(item.asset);
+  for (const file of [new File([blob], name), new File([row.join(',')], 'test.csv')]) {
+    const book = await openSheetPreview(file);
+    const range = { row: 0, column: 0, rows: 1, columns: row.length };
+    const preview = await book.previewWindow(0, range);
+    assert.deepEqual(preview.cells, expected);
+    assert.deepEqual(preview.clipped, item.preview.clipped);
+    const full = await book.previewWindow(0, { ...range, fullText: true });
+    assert.deepEqual(full.cells, [row]);
+    assert.equal(full.clipped, undefined);
+  }
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
+  context.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'Worker', previous);
+    else Reflect.deleteProperty(globalThis, 'Worker');
+  });
+  Object.defineProperty(globalThis, 'Worker', { configurable: true, value: class {
+    postMessage({ id, action }) {
+      const value = action === 'open' ? [] : { cells: [[row[0], row[1], 'changed', exact, row[0]]] };
+      this.onmessage({ data: { id, value } });
+    }
+    terminate() {}
+  } });
+  // No cell reaches the old 512-unit threshold. Do not expand a matching short literal.
+  item.preview.cells[0][3] = 'short';
+  const [page] = await readWorksheetExportCells([{ objects: [item] }], project.assets, signal);
+  assert.deepEqual(page.objects[0].exportCells, [[row[0], row[1], expected[0][2], 'short', prefix]]);
+  // Reopening with a different segmentation version must use the saved cut.
+  const foreign = { ...item, preview: { ...item.preview, cells: [[prefix.slice(0, -1)]], clipped: [[0, 510, row[0].length]] } };
+  const read = async () => (await readWorksheetExportCells([{ objects: [foreign] }], project.assets, signal))[0].objects[0].exportCells;
+  assert.deepEqual(await read(), [[row[0]]]);
+  foreign.preview.clipped[0][2]++;
+  assert.deepEqual(await read(), foreign.preview.cells);
+  foreign.preview.clipped[0][2]--;
+  foreign.preview.cells[0][0] = 'x'.repeat(499);
+  assert.deepEqual(await read(), foreign.preview.cells);
+  const cut = [0, 511, 516];
+  for (const clipped of [[[20, 511, 516]], [[-1, 511, 516]], [['0', 511, 516]], [cut, cut], [[3, 512, 518]], [[0, 511, 512]], [0]]) {
+    const invalid = { ...item, preview: { ...item.preview, cells: expected, clipped } };
+    const source = await diagramFile({ objects: [invalid] }).text();
+    assert.throws(() => parseDiagram(source), /worksheet clipping/, JSON.stringify(clipped));
+  }
+});
+
+test('gives draw.io tables distinct Excel tab names after clipping, escaping and adding suffixes', async () => {
+  const signal = AbortSignal.timeout(5000);
+  const first = 'x'.repeat(30), duplicate = 't'.repeat(26), exact = 'e'.repeat(29) + '😀';
+  const labels = [first + "'more", " ' 'Sales' ' ", 'Table 4', '', first + '😀', first + 'e\u0301', exact,
+    duplicate + '😀abc', duplicate + '😀abc', duplicate + '😀abc', 'North\nWest', 'North West', 'café', 'CAFE\u0301',
+    "O'Brien", 'History', '[]?:*/\\', 'A' + '\u0301'.repeat(32), 'HISTORY', 'z'.repeat(24) + '_x0041_'];
+  const tables = labels.map((label, index) => ({ ...box(index + 1, 80, 80 + 100 * index), kind: 'table', label,
+    preview: { row: 0, column: 0, totalRows: 1, totalColumns: 1, cells: [['value ' + index]] } }));
+  const drawing = await drawioFigure(tables, 'Tabs', signal);
+  const { project } = await readDrawioFile(new File([drawing], 'Tabs.drawio'), null, signal);
+  const { blob, name } = project.assets.get(project.pages[0].objects[0].asset);
+  const workbook = await openSheetPreview(new File([blob], name));
+  assert.deepEqual(workbook.sheets.map(({ name }) => name), [first, 'Sales', 'Table 4', 'Table 4 (2)',
+    first.slice(0, 27) + ' (2)', first.slice(0, 27) + ' (3)', exact, duplicate + '😀abc', duplicate + ' (2)',
+    duplicate + ' (3)', 'North West', 'North West (2)', 'café', 'CAFE\u0301 (2)', "O'Brien", 'History (2)', 'Table 17', 'Table 18', 'HISTORY (3)', 'z'.repeat(24) + ' x0041_']);
+  for (const item of project.pages[0].objects) {
+    const copy = await workbook.previewWindow(item.sheet, { row: 0, column: 0, rows: 1, columns: 1 });
+    assert.deepEqual(copy.cells, item.preview.cells);
+  }
 });
 
 test('exports an editable nested group with a worksheet and cross-group connections', async () => {

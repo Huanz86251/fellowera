@@ -790,6 +790,7 @@ export class ExcelBook {
     planned?.prepare();
     const formatting = planned?.active ? [...appearance.styles] : appearance?.styles;
     const matrices = grids.map(({ rows, columns }) => Array.from({ length: printGridSize(rows) }, () => Array(printGridSize(columns)).fill('')));
+    const clipped = matrices.map(() => []);
     const styles = formatting && matrices.map((cells) => worksheetFormatGrid(formatting, cells.length, cells[0].length));
     if (planned?.active) {
       const byAddress = new Map(selected.map((entry) => [keyOf(entry.row, entry.col), entry]));
@@ -804,18 +805,18 @@ export class ExcelBook {
             const index = Number(entry?.attrs.s ?? 0);
             const patch = planned.resolve(physicalRow, physicalColumn, entry ? worksheetConditionValue(entry, strings) : null);
             const { numberFormat, ...visual } = patch ?? {};
-            if (entry) row[c] = worksheetWindowText(value(entry, numberFormat), fullText);
+            if (entry) row[c] = worksheetWindowText(value(entry, numberFormat), fullText, clipped[position], r, c);
             styles[position].add(r, c, Object.keys(visual).length ? composeWorksheetStyle(formatting, appearance.base, styleCache, index, visual) : index);
           }
         }
       });
     } else {
       for (const entry of selected) {
-        const text = worksheetWindowText(value(entry), fullText);
+        const text = value(entry);
         grids.forEach(({ rows, columns }, index) => {
           const r = printGridIndex(rows, entry.row), c = printGridIndex(columns, entry.col);
           if (r >= 0 && c >= 0) {
-            matrices[index][r][c] = text;
+            matrices[index][r][c] = worksheetWindowText(text, fullText, clipped[index], r, c);
             styles?.[index].add(r, c, Number(entry.attrs.s ?? 0));
           }
         });
@@ -824,7 +825,7 @@ export class ExcelBook {
     const snapshots = matrices.map((cells, position) => {
       const formats = styles?.[position].snapshot();
       return { ...(merges ? merges.snapshot(cells, position) : { cells }), ...(formats && { formats }),
-        ...visibility?.hiddenTracks(grids[position]),
+        ...(clipped[position].length && { clipped: clipped[position] }), ...visibility?.hiddenTracks(grids[position]),
         ...(planned?.incomplete && { conditionalIncomplete: true }) };
     });
     return { snapshots, totalRows, totalColumns };

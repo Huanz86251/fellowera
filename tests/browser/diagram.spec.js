@@ -4322,6 +4322,7 @@ test('exports the selected worksheet window with complete editable cells from a 
     const [drawing] = projectPages(portable.entries[0]);
     expect(drawing.objects[0].preview).toMatchObject({ row: 17, column: 1 });
     expect(drawing.objects[0].preview.cells[4][1]).toBe(worksheetLongMemo.slice(0, 512));
+    expect(drawing.objects[0].preview.cells[5][1]).toBe('Check '.repeat(85) + 'A');
     expect(Buffer.from(await [...portable.assets.values()][0].blob.arrayBuffer()).equals(source)).toBe(true);
     if (process.env.STRATA_SAVE_EVIDENCE) await page.screenshot({ path: evidence.outputPath('worksheet-first-touch.png') });
     await page.setViewportSize({ width: 1360, height: 900 });

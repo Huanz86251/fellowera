@@ -5,7 +5,7 @@ import { Button, IconButton, Loader, Pagination, number, useBlobUrl, useFocusReq
 import { comparisonScale } from './comparison-preview.js';
 import { pagePng } from './engine.js';
 import { usePdfExtractionSource } from './usePdfExtractionSource.js';
-import { ocrCorrectionLength, ocrLowConfidence, ocrWordKey, ocrWordText, reviewedRegionText } from './ocr-review.js';
+import { ocrCorrectionLength, ocrLowConfidence, ocrWordKey, ocrWordText, reviewedPagePreview } from './ocr-review.js';
 import './searchable-pdf.css';
 
 const pagesPerWindow = 8;
@@ -179,8 +179,7 @@ export function RecognitionReview({ result, source, reader, edits = none, update
   const labels = { added: t('已添加文字', 'Text added'), existing: t('已有可选文字', 'Already searchable'),
     empty: t('未识别到文字', 'No text found'), unreadable: t('无法读取', 'Could not read') };
   const title = (item) => item.mixed ? t('已补充扫描文字', 'Scan text added') : labels[item.status];
-  const text = entry.review?.length ? entry.review.map((item) =>
-    item.words ? reviewedRegionText(selected, item, edits) : item.preview).join('\n\n').slice(0, 2500) : entry.preview;
+  const { preview: text, truncated } = reviewedPagePreview(entry, edits);
   return <section className="searchable-review" aria-label={t('识别结果', 'Recognition results')}>
     <div className="searchable-counts" role="status">
       <strong>{t('已给 {count} 页添加文字', result.summary.added === 1 ? 'Text added to {count} page' : 'Text added to {count} pages',
@@ -226,7 +225,7 @@ export function RecognitionReview({ result, source, reader, edits = none, update
           {region && <small>{t('本次结果中的可编辑词数已达上限，或没有可用的词语位置。可继续下载识别结果。',
             'Word editing reached its limit or word locations are unavailable. The recognized PDF is available to download.')}</small>}
         </> : <p>{title(entry)}</p>}
-        {entry.truncated && <small>{t('全文预览显示开头，完整识别内容会写入 PDF。', 'The text preview shows the beginning. The PDF contains the full recognized text.')}</small>}
+        {truncated && <small>{t('全文预览显示开头，完整识别内容会写入 PDF。', 'The text preview shows the beginning. The PDF contains the full recognized text.')}</small>}
       </div>
     </div>
   </section>;

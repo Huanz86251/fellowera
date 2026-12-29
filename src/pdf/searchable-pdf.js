@@ -1,10 +1,10 @@
 import { AnnotationMode, OPS } from 'pdfjs-dist';
 import { createWorkerClient } from '../data/client.js';
 import { canvasPng, paintPage, recognitionRaster, startPdf } from './engine.js';
-import { openRecognition, recognitionAssets, recognitionPreviewLimit as previewLimit, recognizeTextLayer } from './ocr.js';
+import { openRecognition, recognitionAssets, recognizeTextLayer } from './ocr.js';
 import { completeSearchableGrids, improvesSearchableGrid } from './searchable-grid-ocr.js';
 import { detectableScanAreas, hideSelectableText, readSelectableText } from './searchable-regions.js';
-import { englishOcrCommaWords, ocrReviewWords, ocrReviewWordLimit } from './ocr-review.js';
+import { englishOcrCommaWords, ocrReviewWords, ocrReviewWordLimit, retainOcrText, reviewedPagePreview } from './ocr-review.js';
 import { clearRulingInk, openPdfTableDetection } from './table-source.js';
 import { intersectArea, viewportBox } from './viewport.js';
 
@@ -108,7 +108,6 @@ export async function makeSearchablePdf({ file, reader, selected, language, tota
         }
         signal.throwIfAborted();
         if (plan.status) return { page, status: plan.status, limited: plan.limited };
-        const parts = [];
         const review = [];
         let confidence = 100;
         let failed = false;
@@ -154,16 +153,14 @@ export async function makeSearchablePdf({ file, reader, selected, language, tota
             } catch { signal.throwIfAborted(); }
           }
           retainedWords += words?.length ?? 0;
-          review.push({ id: index, words, width, height, area, corners: input.corners, preview: content.slice(0, previewLimit),
+          review.push({ id: index, words, width, height, area, corners: input.corners, ...retainOcrText(content),
             layer: new Blob([layer], { type: 'application/pdf' }) });
           await writer.call('append', { page, layer, corners: input.corners, prose: content }, undefined, [layer.buffer]);
-          parts.push(content.slice(0, previewLimit + 1));
           confidence = Math.min(confidence, result.confidence);
         }
-        const summary = parts.join('\n\n');
         const limited = plan.limited || failed;
-        if (parts.length) return { page, status: 'added', mixed: plan.mixed, regions: parts.length, limited, confidence, review,
-          preview: summary.slice(0, previewLimit), truncated: summary.length > previewLimit };
+        if (review.length) return { page, status: 'added', mixed: plan.mixed, regions: review.length, limited, confidence, review,
+          ...reviewedPagePreview({ page, review }) };
         return { page, status: failed ? 'unreadable' : plan.mixed ? 'existing' : 'empty', limited };
       } finally { source?.cleanup(); }
     }

@@ -1,4 +1,4 @@
-import { removeRecognizedCjkSpacing, scanWords } from './ocr.js';
+import { recognitionPreview, removeRecognizedCjkSpacing, scanWords } from './ocr.js';
 
 export const ocrReviewWordLimit = 200_000;
 export const ocrCorrectionLength = 1024;
@@ -6,11 +6,18 @@ export const ocrLowConfidence = 75;
 export const ocrWordKey = (page, region, index) => page + ':' + region + ':' + index;
 export const ocrWordText = (page, region, index, word, edits) => edits.get(ocrWordKey(page, region, index)) ?? word.text;
 
+const correctionText = (value) => value.trim().normalize('NFC');
+
+function previewWord(page, region, index, word, edits) {
+  const value = edits.get(ocrWordKey(page, region, index));
+  return value === undefined ? word.text : correctionText(value);
+}
+
 export function checkedOcrCorrection(value) {
   if (typeof value !== 'string' || value.length > ocrCorrectionLength || /[\u0000-\u001F\u007F]/u.test(value)) {
     throw new Error('A corrected word must be one line of up to 1,024 characters.');
   }
-  return value.trim().normalize('NFC');
+  return correctionText(value);
 }
 
 export function ocrReviewWords(blocks, width, height, remaining) {
@@ -62,13 +69,40 @@ export function joinRecognizedCjkWords(words) {
 export function reviewedRegionText(page, region, edits) {
   const values = [];
   for (const [index, word] of (region.words ?? []).entries()) {
-    const text = ocrWordText(page, region.id, index, word, edits);
+    const text = previewWord(page, region.id, index, word, edits);
     if (!text.trim()) continue;
     const previous = values.at(-1);
     const gap = previous ? word.line === previous.line ? ' ' : '\n' : '';
     values.push({ line: word.line, text: gap + text });
   }
   return removeRecognizedCjkSpacing(values.map(({ text }) => text).join(''));
+}
+
+// Rebuilding a different region replays this layer too. Its original whitespace
+// distinguishes real word breaks from padding inserted by the OCR engine.
+export function retainOcrText(text) {
+  const excerpt = recognitionPreview(text);
+  return excerpt.truncated ? { ...excerpt, fullText: new Blob([text]) } : excerpt;
+}
+
+export async function originalOcrLayer(page, region) {
+  const layer = new Uint8Array(await region.layer.arrayBuffer());
+  const prose = region.fullText ? await region.fullText.text() : region.preview;
+  return { page, layer, corners: region.corners, prose };
+}
+
+export function reviewedPagePreview(entry, edits) {
+  if (!entry.review?.length) return { preview: entry.preview, truncated: entry.truncated };
+  let text = '';
+  for (const [index, region] of entry.review.entries()) {
+    if (index) text += '\n\n';
+    // Positioned words can omit paragraph breaks. Replay the original unless this region changes.
+    const changed = edits?.size && region.words?.some((word, i) => previewWord(entry.page, region.id, i, word, edits) !== word.text);
+    text += changed ? reviewedRegionText(entry.page, region, edits) : region.preview;
+    const result = recognitionPreview(text);
+    if (result.truncated || (!changed && region.truncated)) return { preview: result.preview, truncated: true };
+  }
+  return { preview: text, truncated: false };
 }
 
 export function changedOcrRegions(result, edits) {

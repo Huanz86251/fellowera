@@ -9,7 +9,7 @@ export const worksheetDeliveryRows = [
   ['000018', 'Vérifier le montant, la devise, la date et la pièce justificative originale.', 'Paris'],
   ['000019', '正文 <literal> & facture\n\n第二行  保留空格', '=1+2'],
   ['000020', worksheetLongMemo, '0007'],
-  ['000021', '尾行', ''],
+  ['000021', 'Check '.repeat(85) + 'A👩🏽‍🔬 sign-off', ''],
 ];
 
 export function worksheetDeliveryFile() {

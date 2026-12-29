@@ -1,5 +1,5 @@
 import { createWorkerClient } from '../data/client.js';
-import { changedOcrRegions } from './ocr-review.js';
+import { changedOcrRegions, originalOcrLayer } from './ocr-review.js';
 
 export async function correctedSearchablePdf(result, edits, signal, progress = () => {}) {
   signal.throwIfAborted();
@@ -24,9 +24,9 @@ export async function correctedSearchablePdf(result, edits, signal, progress = (
         await worker.call('review', { page: page.page, region: { corners: region.corners,
           width: region.width, height: region.height, words: revised.words } });
       } else {
-        const layer = new Uint8Array(await region.layer.arrayBuffer());
+        const originalLayer = await originalOcrLayer(page.page, region);
         signal.throwIfAborted();
-        await worker.call('append', { page: page.page, layer, corners: region.corners, prose: region.preview }, undefined, [layer.buffer]);
+        await worker.call('append', originalLayer, undefined, [originalLayer.layer.buffer]);
       }
       progress(++written, total);
     }

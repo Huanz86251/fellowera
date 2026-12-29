@@ -15,7 +15,7 @@ import { readContours } from './paths.js';
 import { canLinkToDrawingPage, validDrawingPageId, withoutDrawingPageLinks } from './page-links.js';
 import { validMarker, validStrokeEnds, validStrokeStyle } from './styles.js';
 import { readWorksheetOrigin, withoutWorksheetOrigin } from './worksheet-origin.js';
-import { worksheetPreviewTextLimit } from '../spreadsheet/cells.js';
+import { spot, worksheetPreviewTextLimit } from '../spreadsheet/cells.js';
 import { readPlotSource } from './worksheet-plot-source.js';
 import { canBelongToLane, fitSwimlaneMembers, laneCenter, laneContains, laneKey, laneMemberBounds, partitionSwimlaneFigures, readSwimlanePool, sizeSwimlanePool, swimlaneBandAxis, swimlaneCell, swimlaneLayout, withoutLane } from './swimlanes.js';
 
@@ -115,7 +115,19 @@ function tableData(data) {
       data.cells.length < 1 || data.cells.length > tableWindow.rows ||
       data.cells.some((row) => !Array.isArray(row) || row.length < 1 || row.length > tableWindow.columns ||
         row.some((cell) => typeof cell !== 'string' || cell.length > worksheetPreviewTextLimit))) throw new Error('Invalid worksheet preview.');
-  const { layout } = data;
+  const { layout, clipped } = data;
+  if (clipped !== undefined) {
+    const seen = new Set();
+    if (!Array.isArray(clipped) || clipped.length > tableWindow.rows * tableWindow.columns) throw new Error('Invalid worksheet clipping.');
+    for (const entry of clipped) {
+      if (!Array.isArray(entry) || entry.length !== 3 || !entry.every(Number.isSafeInteger)) throw new Error('Invalid worksheet clipping.');
+      const [key, length, total] = entry;
+      const at = spot(key);
+      if (seen.has(key) || data.cells[at.row]?.[at.col] === undefined || length < 0 ||
+          length >= worksheetPreviewTextLimit || total <= worksheetPreviewTextLimit) throw new Error('Invalid worksheet clipping.');
+      seen.add(key);
+    }
+  }
   const weights = (values, length) => Array.isArray(values) && values.length === length &&
     values.every((value) => number(value, 0, 1) && value > 0);
   if (layout !== undefined && (!layout || !number(layout.header, 0, 1) || layout.header === 1 ||
@@ -123,7 +135,7 @@ function tableData(data) {
     throw new Error('Invalid worksheet layout.');
   }
   return { row: data.row, column: data.column, totalRows: data.totalRows, totalColumns: data.totalColumns,
-    cells: data.cells.map((row) => row.slice()),
+    cells: data.cells.map((row) => row.slice()), ...(clipped?.length && { clipped: clipped.map((entry) => entry.slice()) }),
     ...(layout && { layout: { header: layout.header, rows: layout.rows.slice(), columns: layout.columns.slice() } }) };
 }
 

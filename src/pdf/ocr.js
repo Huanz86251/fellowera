@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { createTransfer } from '../shared/download-progress.js';
 import { ocrSelection } from './ocr-languages.js';
 import { ocrModelBytes } from './ocr-model-sizes.js';
@@ -5,6 +6,9 @@ import { ocrModelBytes } from './ocr-model-sizes.js';
 export const recognitionAssets = (base = document.baseURI) => new URL('engines/ocr/', base).href;
 export const recognitionRasterLimits = Object.freeze({ pixels: 6_000_000, edge: 4096 });
 export const recognitionPreviewLimit = 2500;
+export function recognitionPreview(text) {
+  return { preview: previewPrefix(text, recognitionPreviewLimit), truncated: text.length > recognitionPreviewLimit };
+}
 
 const recognizedCjkCharacters = String.raw`[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー，。；：！？、（）「」《》]`;
 // OCR can emit each glyph or syllable as a word. Restrict joining to

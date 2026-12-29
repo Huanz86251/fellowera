@@ -75,6 +75,14 @@ test('reports a numbered link and an unlinked marker separately in one selection
   assert.deepEqual(result.entries.map(({ key, page, basis, reference }) => ({ key, page, basis, reference })),
     [{ key: '[7]', page: 2, basis: 'printed-number', reference: '[7] The source entry.' }]);
 
+  const prefix = '[7] ' + 'a'.repeat(314);
+  for (const [text, preview] of [['e\u0301.', '…'], ['👩🏽‍🔬.', '…'], ['é.1', 'é…'], ['📎', '📎']]) {
+    items[1] = item(prefix + text, 132, 12, 220);
+    const [linked] = (await readCitationLinks(reader, target, signal, async () => markers)).entries;
+    assert.equal(linked.reference, prefix + preview);
+  }
+  items[1] = item('[7] The source entry.', 132, 12, 122);
+
   reader.links = async () => [{ dest: direct, areas: [[9, 4, 53, 16]] }];
   const ambiguous = await readCitationLinks(reader, target, signal, async () => markers);
   assert.equal(ambiguous.status, 'unresolved');

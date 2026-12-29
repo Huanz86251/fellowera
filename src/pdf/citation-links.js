@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { numberedCitationLimit, numberedCitationParts, numberedCitationPattern } from './citation-marker.js';
 import { citationStreamText } from './citation-passages.js';
 import { readingLayout, readingProjection } from './layout.js';
@@ -59,7 +60,7 @@ function readingAtDestination({ view, lines, bodySize }, destination) {
     excerpt.push(line.text);
   }
   const reference = excerpt.join(' ');
-  return { number, reference: reference.length > 320 ? reference.slice(0, 319).trimEnd() + '\u2026' : reference };
+  return { number, reference: reference.length > 320 ? previewPrefix(reference, 319).trimEnd() + '\u2026' : reference };
 }
 
 async function readBibliographyPage(pdf, number, signal) {

@@ -3,7 +3,7 @@ import { photoPdfLimits } from './photo-pdf-layout.js';
 import { photoInputBytes } from './edit/photo-input.js';
 import { openPhotoProcessor } from './edit/photo-processor.js';
 import { photoRecognitionRanges, photoSplitGeometry, photoSplitKey, photoSplitRanges } from './photo-pagination.js';
-import { openRecognition, recognitionAssets, recognitionPreviewLimit, recognizeTextLayer } from './ocr.js';
+import { openRecognition, recognitionAssets, recognitionPreview, recognizeTextLayer } from './ocr.js';
 import { joinRecognizedCjkWords, ocrReviewWords, ocrReviewWordLimit } from './ocr-review.js';
 
 async function writePhotoDocuments(batches, options, signal, progress, receive) {
@@ -45,7 +45,7 @@ async function writePhotoDocuments(batches, options, signal, progress, receive) 
             const words = cjk && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(result.text) ? ocrReviewWords(result.blocks, width, height, ocrReviewWordLimit) : null;
             layer = { bytes: result.pdf, prose: result.text, width, height, words: words && joinRecognizedCjkWords(words) };
           }
-          recognized.push(result.text.slice(0, recognitionPreviewLimit + 1));
+          recognized.push(result.text ? recognitionPreview(result.text) : null);
         } catch (cause) {
           signal.throwIfAborted();
           const failure = new Error('Text recognition could not finish.', { cause });

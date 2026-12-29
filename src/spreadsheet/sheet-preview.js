@@ -12,8 +12,10 @@ import { hiddenPrintTracks, printGridIndex, printGridPosition, printGridSize, sa
 import { worksheetFormatGrid } from './worksheet-formatting.js';
 
 export function previewCells({ row, column, rows, columns, fullText }, totalRows, totalColumns, value) {
-  return { row, column, totalRows, totalColumns, cells: Array.from({ length: Math.max(1, Math.min(rows, totalRows - row)) }, (_, r) =>
-    Array.from({ length: Math.max(1, Math.min(columns, totalColumns - column)) }, (_, c) => worksheetWindowText(value(r, c), fullText))) };
+  const clipped = [];
+  const cells = Array.from({ length: Math.max(1, Math.min(rows, totalRows - row)) }, (_, r) =>
+    Array.from({ length: Math.max(1, Math.min(columns, totalColumns - column)) }, (_, c) => worksheetWindowText(value(r, c), fullText, clipped, r, c)));
+  return { row, column, totalRows, totalColumns, cells, ...(clipped.length && { clipped }) };
 }
 
 async function scanDelimited(file, encoding, { separator, contentOffset }, consume) {
