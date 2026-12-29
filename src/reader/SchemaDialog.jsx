@@ -65,7 +65,7 @@ function SchemaIssue({ issue, prefix, go }) {
     {go && <Button onClick={() => go(ref, keyword === 'unreadable' ? 'text' : 'list')}>{t('定位', 'Locate')}</Button>}
     <StructuredDiagnostic message={error} rulePath={keywordLocation}>
       <div>{t('位置', 'Location')} <IconButton icon={Copy} label={t('复制这个位置', 'Copy selected path')} onClick={copyLocation} />
-        {copyStatus && <p role="status">{copyStatus}</p>}
+        <p role="status" className={copyStatus ? undefined : 'sr-only'}>{copyStatus}</p>
         <div><bdi dir="ltr"><code>{instanceLocation}</code></bdi></div>
       </div>
     </StructuredDiagnostic>
@@ -239,17 +239,17 @@ export function SchemaDialog({ client, target, lines = false, go, close, generat
       {error.message && (!error.issue || ['schema-syntax', 'schema-rule', 'schema-number', 'schema-source'].includes(error.issue)) &&
         <StructuredDiagnostic message={error.message} />}
     </div>}
-    {result && <section className="batch-preview" aria-label={t('结构检查结果', 'Schema check results')}>
-      {lines && <p>{t('记录', 'Records')} <bdi>{formatNumber(result.checked + result.unreadable)}</bdi> · {' '}
+    <section className={result ? 'batch-preview' : 'sr-only'} aria-label={result ? t('结构检查结果', 'Schema check results') : undefined}>
+      {lines && result && <p>{t('记录', 'Records')} <bdi>{formatNumber(result.checked + result.unreadable)}</bdi> · {' '}
         {t('有问题的记录', 'Records with issues')} <bdi>{formatNumber(result.failed + result.unreadable)}</bdi>
         {result.unreadable > 0 && <> · {t('格式有误（{count}）', 'Invalid ({count})', { count: formatNumber(result.unreadable) })}</>}
       </p>}
-      <strong>{noRecords ? t('没有记录', 'No records') : result.valid ? t('内容符合当前规则。', 'The content matches this schema.') :
-        t('规则问题（{count}）', 'Schema issues ({count})', { count: formatNumber(result.total) })}</strong>
-      {result.errors.length > 0 && <SchemaErrors errors={result.errors} prefix={prefix} go={go} />}
-      {result.total > result.errors.length && <small>{t('显示前 {count} 个问题。', 'Showing the first {count} issues.',
+      <strong aria-live="polite" aria-atomic="true">{result && (noRecords ? t('没有记录', 'No records') : result.valid ? t('内容符合当前规则。', 'The content matches this schema.') :
+        t('规则问题（{count}）', 'Schema issues ({count})', { count: formatNumber(result.total) }))}</strong>
+      {result && result.errors.length > 0 && <SchemaErrors errors={result.errors} prefix={prefix} go={go} />}
+      {result && result.total > result.errors.length && <small>{t('显示前 {count} 个问题。', 'Showing the first {count} issues.',
         { count: formatNumber(result.errors.length) })}</small>}
-    </section>}
+    </section>
     <div className="muted" role="status" style={{ minBlockSize: '1lh' }}>{copiedSchema === schema && t('已复制规则。', 'Schema copied.')}</div>
     <div className="dialog-actions">
       <Button onClick={close}>{running ? t('停止', 'Stop') : t('关闭', 'Close')}</Button>

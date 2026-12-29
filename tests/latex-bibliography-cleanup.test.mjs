@@ -33,3 +33,25 @@ test('withholds candidates when a wildcard or a computed bibliography relationsh
   assert.deepEqual(bibliographyCleanupCandidates({ ...project, files: { ...project.files,
     'refs.bib': library.replace('crossref={parent2026}', 'crossref=dynamicKey') } }), []);
 });
+
+test('withholds removals for wildcard arguments split by comments or grouped in nocite', () => {
+  const [entry] = bibliographyCleanupCandidates(project);
+  for (const argument of [' % Include every {dataset}.\r\n  {*}', ' '.repeat(125) + '{*}', '*', '{{*}}', '{{used2026},*}']) {
+    const source = main.replace('\\cite{used2026}', '\\nocite' + argument);
+    const revised = { ...project, files: { ...project.files, 'main.tex': source } };
+    assert.deepEqual(bibliographyCleanupCandidates(revised).map(({ key }) => key), [], argument);
+    assert.throws(() => unusedBibliographyFiles(revised, [entry]), /current bibliography audit/);
+  }
+  const ordinary = main.replace('\\cite{used2026}', '\\nocite{{used2026}} $x*y$');
+  const files = { ...project.files, 'main.tex': ordinary };
+  assert.deepEqual(bibliographyCleanupCandidates({ ...project, files }).map(({ key }) => key), ['unused2026']);
+});
+
+test('protects citation keys continued after comments without dropping raw source matches', () => {
+  const source = main.replace('\\cite{used2026}', '\\verb|%| \\cite{us% wrapped key\n   ed% another break\r\n  2026}');
+  const revised = { ...project, files: { ...project.files, 'main.tex': source } };
+  assert.deepEqual(bibliographyCleanupCandidates(revised).map(({ key }) => key), ['unused2026']);
+  assert.throws(() => unusedBibliographyFiles(revised, [{ path: 'refs.bib', key: 'used2026' }]), /current bibliography audit/);
+  const annotated = { ...revised.files, 'notes.tex': '% Review unused2026\n' };
+  assert.deepEqual(bibliographyCleanupCandidates({ ...project, files: annotated }), []);
+});

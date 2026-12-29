@@ -78,6 +78,10 @@ After `npm ci`, install the Chromium shell once with `npx playwright install --w
 
 Run `npm run test:accessibility -- --project=mobile` to replay the two 320-pixel touch regressions. One checks whether the path controls still receive taps after Undo. The other pauses a PDF worker, touches an attachment and releases the worker before lifting the finger. The selected file and its downloaded bytes must match. The same tests run against the production build in the full browser suite. The Firefox and WebKit compatibility runs exclude these Chromium-specific cases.
 
+Run `npm run test:accessibility -- announcements.spec.js text-spacing.spec.js` with Chromium. The reader checks follow a message from its visible text into the [accessibility tree](https://chromedevtools.github.io/devtools-protocol/tot/Accessibility/). The same live region must be present before the action. This catches silent results and ignores unrelated notifications. It cannot verify what a particular screen reader will speak.
+
+The touch tests apply the [WCAG text spacing overrides](https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html) at 320 CSS pixels in English and German. They check whether a reader can see the complete label, reach it by scrolling and select a project template. A clipped label must fail even when the button itself fits.
+
 When a property fails, look for the seed, path and reduced counterexample in the log. The workflow uses the run number as its seed unless you supply one. A GitHub rerun keeps the same seed. To replay a failure locally, use the same commit, lockfile, seed and run count. For example, this seed exposed a section navigation error on documents with carriage returns.
 
 ```sh
@@ -165,6 +169,8 @@ The [Independent checks workflow](../.github/workflows/quality.yml) runs on pull
 - The [JSON Schema Test Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite/tree/5010d028b8ad1ae1cce4ee85e495730cd38f374a) supplies structural examples for Draft 4, Draft 7, 2019-09 and 2020-12. The job compares 601, 835, 1,134 and 1,124 verdicts respectively. It checks diagnostics for 227 unsupported references across the four drafts. It also repeats 3,640 cases after adding an example that contains fields named `$ref`, `$recursiveRef` and `$dynamicRef`. These example values must leave each verdict unchanged. It excludes external schema registries, optional suites and format assertions. For a local run, pass the pinned checkout's `validation/tests` directory to `node .github/data-checks/draft.mjs`.
 - [JSONTestSuite](https://github.com/nst/JSONTestSuite/tree/1ef36fa01286573e846ac449e8683f8833c5b26a/test_parsing) covers file intake and export for 95 valid files and rejection of 188 invalid ones. It leaves implementation-defined inputs out of the pass count. The [YAML Test Suite](https://github.com/yaml/yaml-test-suite/tree/6ad3d2c62885d82fc349026c136ef560838fdf3d) checks 402 cases. The report distinguishes converted values, malformed or empty input, unsupported tags or directives and keys that cannot be represented in JSON. Run `node .github/data-checks/parsers.mjs .json-suite/test_parsing .yaml-suite` with the two pinned data checkouts from the workflow.
 - Repeat the YAML cases with 1,143 alternate line endings and reopen 302 JSON-to-YAML exports with [ruamel.yaml](https://yaml.dev/doc/ruamel.yaml/). Use the Python environment from the structured data check and run `python -I .github/data-checks/yaml_roundtrip.py .yaml-suite`. The comparison checks document counts and distinguishes booleans from numbers.
+- [OpenDetex](https://ctan.org/pkg/detex) extracts English prose from five synthetic passages. Compare its words to the spelling ranges and manuscript count, including framed text, margin notes and hidden index entries.
+- [BibTeXu](https://ctan.org/pkg/bibtexu) and pdfLaTeX rebuild a synthetic bibliography before and after cleanup. The generated bibliography must match byte for byte. Removing a required parent is a negative control. Include comment-split citation keys and wildcard citations. This check covers literal references, with no general macro expansion.
 - ChkTeX checks each downloadable LaTeX lesson before pdfLaTeX and BibTeX rebuild it. The job checks source freshness, references, extracted PDF text and the chart image. Install the Ubuntu packages listed in the lessons job.
 - Firefox and WebKit exercise the same browser scenarios as the standard Chromium run, including keyboard navigation, accessibility and actual SVG color imports. The separate compatibility report leaves the local Chromium results intact. These engines do not replace testing on physical devices.
 
@@ -178,6 +184,8 @@ node .github/quality/mcp.mjs
 bash .github/format-checks/pdfa.sh
 python3 -I .github/data-checks/check.py
 /usr/bin/python3 .github/lesson-checks/check.py
+node .github/lesson-checks/detex.mjs
+node .github/lesson-checks/bibtexu.mjs
 bash .github/quality/locks.sh
 bash .github/quality/mutate.sh
 bash .github/quality/docs.sh

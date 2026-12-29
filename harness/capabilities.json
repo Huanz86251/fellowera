@@ -868,6 +868,8 @@
         "src/reader/SourceCode.jsx::SourceCode"
       ],
       "tests": [
+        "tests/discovery/announcements.spec.js",
+        "tests/discovery/text-spacing.spec.js",
         "tests/discovery/engine-xml.spec.js",
         "tests/structured.test.mjs",
         "tests/browser/latex-only-assistant.spec.js",
@@ -10986,6 +10988,7 @@
       ],
       "tests": [
         "tests/discovery/accessibility.spec.js",
+        "tests/discovery/text-spacing.spec.js",
         "tests/discovery/touch.spec.js",
         "tests/discovery/latex.mjs",
         "tests/discovery/engine-text.spec.js",

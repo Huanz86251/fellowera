@@ -3221,8 +3221,10 @@ dialog.latex-report-dialog { width: min(552px, calc(100% - 28px)); }
 @media (max-width: 590px) {
   .latex-template-dialog.wide { max-height: calc(100dvh - 20px); }
   .latex-template-dialog .dialog-body { max-height: calc(100dvh - 22px); padding: 12px; }
+  /* Let longer instructions scroll without collapsing the template list or hiding the actions. */
+  .latex-template-form { grid-template-rows: auto minmax(10rem, 1fr) auto; overflow: auto; }
   .latex-template-toolbar:has(.latex-template-search:not(:placeholder-shown)) > .latex-help { display: none; }
-  .latex-template-options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .latex-template-options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; overscroll-behavior: auto; }
   .latex-template-categories { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .latex-template-categories .button { padding-inline: 5px; justify-content: center; text-align: center; font-size: 12px; line-height: 1.15; }
   .latex-template-grid { grid-template-columns: minmax(0, 1fr); }

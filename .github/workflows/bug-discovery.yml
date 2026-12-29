@@ -43,7 +43,7 @@ jobs:
           FC_SEED: ${{ inputs.seed || github.run_number }}
           FC_RUNS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '10000' || '1000' }}
         run: npm run test:generated
-      - name: Check rendered screens and keyboard navigation with axe-core
+      - name: Check keyboard navigation, accessibility trees and mobile text spacing
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
           DISCOVERY_ALL_LOCALES: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '0' }}

@@ -1,0 +1,121 @@
+import { expect, test } from '@playwright/test';
+import { toolHref } from '../../src/app/web-locales.js';
+
+test.use({ viewport: { width: 320, height: 568 }, hasTouch: true });
+
+// Apply all four WCAG 1.4.12 overrides together, including in dialogs opened later.
+async function increaseSpacing(page) {
+  await page.addStyleTag({ content: `
+    * { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; }
+    p { margin-bottom: 2em !important; }
+  ` });
+}
+
+async function clippedLabels(controls) {
+  const result = await controls.evaluateAll(async elements => {
+    await document.fonts.ready;
+    // Measure each line separately. A multi-line label can be read in a
+    // short scrollport, but scrollIntoView would also move overflow:hidden.
+    function clippedBy(range, index) {
+      for (let el = range.startContainer.parentElement; el; el = el.parentElement) {
+        const { overflowX, overflowY } = getComputedStyle(el);
+        const box = el.getBoundingClientRect();
+        const left = box.left + el.clientLeft;
+        const top = box.top + el.clientTop;
+        let line = range.getClientRects()[index];
+        if (/^(auto|scroll)$/u.test(overflowY) && el.scrollHeight > el.clientHeight) {
+          el.scrollTop += line.top + line.height / 2 - top - el.clientHeight / 2;
+          line = range.getClientRects()[index];
+        }
+        if (/^(auto|scroll)$/u.test(overflowX) && el.scrollWidth > el.clientWidth) {
+          el.scrollLeft += line.left + line.width / 2 - left - el.clientWidth / 2;
+          line = range.getClientRects()[index];
+        }
+        if (overflowX !== 'visible' && (line.left < left - 1 || line.right > left + el.clientWidth + 1)) return el;
+        if (overflowY !== 'visible' && (line.top < top - 1 || line.bottom > top + el.clientHeight + 1)) return el;
+        if (el.matches(':modal')) break;
+      }
+    }
+
+    const clipped = [];
+    let measured = 0;
+    for (const control of elements) {
+      const nodes = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
+        if (!node.data.trim() || !node.parentElement.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+        range.selectNodeContents(node);
+        for (const [index, line] of [...range.getClientRects()].entries()) {
+          if (!line.width) continue;
+          measured++;
+          const el = clippedBy(range, index);
+          if (el) {
+            clipped.push({ label: node.data.trim(), container: el.className || el.tagName });
+            break;
+          }
+        }
+      }
+    }
+    return { measured, clipped };
+  });
+  expect(result.measured, 'expected at least one rendered line of text').toBeGreaterThan(0);
+  return result.clipped;
+}
+
+test('detects a cut-off label and permits wrapping inside a scrollable panel', async ({ page }) => {
+  await page.setContent(`
+    <style>
+      button { font: 16px monospace; width: 19ch; height: 28px; padding: 0; overflow: hidden; }
+      main { height: 28px; overflow: auto; }
+    </style>
+    <main><div style="height:100px"></div><button>Validate selection</button></main>`);
+  const button = page.locator('button');
+  expect(await clippedLabels(button)).toEqual([]);
+  await increaseSpacing(page);
+  expect(await clippedLabels(button)).toEqual([{ label: 'Validate selection', container: 'BUTTON' }]);
+  await page.addStyleTag({ content: 'button { height: auto }' });
+  expect(await clippedLabels(button)).toEqual([]);
+  await page.addStyleTag({ content: 'button { white-space: nowrap }' });
+  expect(await clippedLabels(button)).toEqual([{ label: 'Validate selection', container: 'BUTTON' }]);
+});
+
+for (const language of ['en', 'de']) {
+  test('LaTeX project choices and import actions with text spacing in ' + language, async ({ page }) => {
+    await page.goto('./latex/?lang=' + language);
+    const dialog = page.locator('dialog.latex-template-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
+    await increaseSpacing(page);
+    const actions = dialog.locator('.latex-template-categories button, .latex-template-actions button, .latex-link-button');
+    await expect(dialog.locator('.latex-link-button')).toBeVisible();
+    expect(await clippedLabels(actions)).toEqual([]);
+    const template = dialog.locator('.latex-template-card:has(input[value=sample])');
+    await expect(template.getByRole('radio')).not.toBeChecked();
+    await template.tap();
+    await expect(template.getByRole('radio')).toBeChecked();
+    await dialog.locator('.latex-template-sources summary').tap();
+    await expect(dialog.locator('.latex-template-sources button')).toBeVisible();
+    expect(await clippedLabels(actions.or(dialog.locator('.latex-template-sources button')))).toEqual([]);
+  });
+
+  test('JSON validator actions with text spacing in ' + language, async ({ page }) => {
+    await page.goto(toolHref('json-validator', language));
+    await expect(page.locator('.public-discovery:not(.static-tool-shell) h1')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
+    await increaseSpacing(page);
+    const actions = page.locator('.tool-page-actions button');
+    await expect(actions.first()).toBeVisible();
+    expect(await clippedLabels(actions)).toEqual([]);
+    await page.locator('input[type=file][accept*="json"]').setInputFiles({
+      name: 'readings.json', mimeType: 'application/json', buffer: Buffer.from('[1]'),
+    });
+    const dialog = page.getByRole('dialog');
+    await dialog.locator('#schema-input').fill('{"type":"object"}');
+    await dialog.locator('.dialog-actions button.primary').tap();
+    const locate = dialog.locator('.schema-errors button.button');
+    await expect(locate).toBeVisible();
+    expect(await clippedLabels(dialog.locator('button.button'))).toEqual([]);
+    await locate.tap();
+    await expect(dialog).toBeHidden();
+  });
+}

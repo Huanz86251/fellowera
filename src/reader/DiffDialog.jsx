@@ -213,7 +213,7 @@ export function DiffDialog({ client, selected, rows, lines = false, fileName, cl
       <p>{comparisonError(error.issue, t, formatNumber, source?.time)}</p>
       {error.message && (!error.issue || error.issue === 'diff-syntax') && <StructuredDiagnostic message={error.message} />}
     </div>}
-    {resource && <section className="diff-results" aria-label={t('比较结果', 'Comparison')}>
+    <section className="diff-results" aria-label={resource ? t('比较结果', 'Comparison') : undefined}>
       {duplicateKeys && [
         ['before', t('原始内容', 'Original'), leftTitle],
         ['after', t('对照内容', 'Comparison'), rightTitle],
@@ -223,7 +223,7 @@ export function DiffDialog({ client, selected, rows, lines = false, fileName, cl
           <DuplicateKeyDetails duplicates={duplicateKeys[side]} />
         </div>)}
       {matchField && <p className="muted">{t('对齐方式', 'Align by')} · <bdi dir="ltr">{matchField}</bdi></p>}
-      {resource.fallback && <p className="muted">{resource.fallback === 'size' ?
+      {resource?.fallback && <p className="muted">{resource.fallback === 'size' ?
         t('记录数超过唯一字段对齐上限，已改按行号比较。', 'There are too many records for key matching. Compared by line number.') :
         t('未找到可用于两份文件的唯一字段，已按行号比较。', 'No shared unique record field was available. Compared by line number.')}</p>}
       {arrayFallback && <p role="status" className="diff-unreadable">{arrayFallback.count === 1 ?
@@ -254,8 +254,13 @@ export function DiffDialog({ client, selected, rows, lines = false, fileName, cl
               <td role="cell">{description(item.before, item.after)}</td><td role="cell">{description(item.after, item.before)}</td>
             </tr>)}</tbody></table>
         </div>}
-      </> : !partial && <Empty icon={GitCompareArrows} title={t('内容相同', 'The values match')} />}
-    </section>}
+      </> : null}
+      <div aria-live="polite" aria-atomic="true">
+        {resource && !total && !partial && <Empty icon={GitCompareArrows} title={t('内容相同', 'The values match')} />}
+        {total > 0 && <span className="sr-only">{Object.keys(labels).filter((key) => resource.totals[key])
+          .map((key) => labels[key] + ' ' + formatNumber(resource.totals[key])).join(' · ')}</span>}
+      </div>
+    </section>
     <p role="status" className={noMatches ? 'muted' : 'sr-only'}>{noMatches && t('没有匹配', 'No matches')}</p>
     <div className="dialog-actions"><Button onClick={close}>{t('关闭', 'Close')}</Button></div>
   </Dialog>;

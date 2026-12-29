@@ -2,14 +2,43 @@ import { linkedBibliographies } from './bibtexLink.js';
 import { bibtexBlocks, bibtexKeyList } from './bibtexEntries.js';
 import { validReferenceKey } from './citationSyntax.js';
 import { applySourcePatches } from './project.js';
+import { literalSource, texGroup } from './sourceSyntax.js';
 
 const dependentFields = new Set(['crossref', 'xref', 'xdata', 'related', 'entryset']);
+
+// A TeX comment suppresses the line break and the next line's indentation.
+// Search both forms so a continued key is protected without losing raw matches.
+function searchText(source) {
+  if (!source.includes('%') || !source.includes('\n')) return source;
+  const pieces = [];
+  let cursor = 0;
+  literalSource(source, (from, to) => {
+    if (from < cursor || source[from] !== '%' || source[to - 1] !== '\n') return;
+    pieces.push(source.slice(cursor, from));
+    cursor = to;
+    while (source[cursor] === ' ' || source[cursor] === '\t') cursor++;
+  });
+  return pieces.length ? source + '\n' + pieces.join('') + source.slice(cursor) : source;
+}
+
+function citesAll(source) {
+  if (!source.includes('*')) return false;
+  // TeX also accepts one unbraced token. Keep the conservative check for
+  // intervening options, but allow arbitrary whitespace before the argument.
+  for (const match of source.matchAll(/\\nocite\b(?:\s*|[^{}]{0,100})[{*]/gu)) {
+    const start = match.index + match[0].length - 1;
+    if (source[start] === '*') return true;
+    const keys = texGroup(source, start);
+    if (!keys || keys.text.includes('*')) return true;
+  }
+  return false;
+}
 
 export function bibliographyCleanupCandidates(project) {
   const active = linkedBibliographies(project);
   const files = Object.entries(project.files).filter(([, value]) => typeof value === 'string');
-  const authored = files.filter(([path]) => !/\.bib$/iu.test(path)).map(([, value]) => value);
-  if (authored.some((source) => /\\nocite\b[^{}]{0,100}\{[^{}]*\*/u.test(source))) return [];
+  const authored = files.filter(([path]) => !/\.bib$/iu.test(path)).map(([, value]) => searchText(value));
+  if (authored.some(citesAll)) return [];
   const records = files.filter(([path]) => /\.bib$/iu.test(path)).flatMap(([path, value]) =>
     bibtexBlocks(value).filter(({ key }) => key).map((record) => ({ ...record, path })));
   const referenced = new Set();

@@ -160,11 +160,11 @@ export function FileTools({ initial, client, info, target, recordRef, filtered, 
           {lines && <p className="muted">{t('转换会跳过空白或无法读取的记录。原格式下载会保留这些记录。', 'Conversion skips blank and unreadable records. Download a copy to preserve those records.')}</p>}
         </>}
       </fieldset>
-      {preview && <section className="batch-preview" aria-label={t('修改预览', 'Edit preview')}>
-        <strong>{preview.changed ? t('待更新内容（{count} 处）', 'Values to update ({count})', { count: formatNumber(preview.changed) }) :
-          t('没有需要修改的内容', 'No values to change')}</strong>
-        {preview.records > 0 && <p>{t('涉及记录（{count} 条）', 'Affected records ({count})', { count: formatNumber(preview.records) })}</p>}
-        {preview.samples.map(({ path, row, before, after }) => <div key={String(row) + path}>
+      {batch && <section className={preview ? 'batch-preview' : 'sr-only'} aria-label={preview ? t('修改预览', 'Edit preview') : undefined}>
+        <strong aria-live="polite" aria-atomic="true">{preview && (preview.changed ? t('待更新内容（{count} 处）', 'Values to update ({count})', { count: formatNumber(preview.changed) }) :
+          t('没有需要修改的内容', 'No values to change'))}</strong>
+        {preview && preview.records > 0 && <p>{t('涉及记录（{count} 条）', 'Affected records ({count})', { count: formatNumber(preview.records) })}</p>}
+        {preview?.samples.map(({ path, row, before, after }) => <div key={String(row) + path}>
           <small>{row !== undefined && <>{recordLabel(row, t, formatNumber)} · </>}<bdi dir="ltr">{path}</bdi></small>
           <bdi>{before}</bdi><ArrowRight className="batch-direction" size={15} aria-hidden="true" /><bdi>{after}</bdi>
         </div>)}

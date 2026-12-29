@@ -4,12 +4,15 @@ import { defineConfig } from '@playwright/test';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const baseURL = 'http://127.0.0.1:4264';
 
+const sharedChecks = ['accessibility.spec.js', 'engine-colors.spec.js', 'engine-storage.spec.js', 'engine-xml.spec.js', 'engine-text.spec.js', 'touch.spec.js'];
+
 export default defineConfig({
   testDir: '.',
-  testMatch: ['accessibility.spec.js', 'engine-colors.spec.js', 'engine-storage.spec.js', 'engine-xml.spec.js', 'engine-text.spec.js', 'touch.spec.js'],
+  testMatch: sharedChecks,
   // Reuse the same touch regressions in the production suite and the fast push check.
   projects: [
-    { name: 'discovery' },
+    // The browser accessibility tree uses CDP. Text geometry is calibrated in Chromium.
+    { name: 'discovery', testMatch: [...sharedChecks, 'announcements.spec.js', 'text-spacing.spec.js'] },
     { name: 'mobile', testDir: '../browser', testMatch: ['diagram.spec.js', 'pdf-attachments.spec.js'],
       grep: /@mobile-regression\b/u },
   ],

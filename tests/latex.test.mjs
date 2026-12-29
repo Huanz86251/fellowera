@@ -786,6 +786,13 @@ test('finds spelling ranges in grouped LaTeX prose without exposing markup, form
   }
 });
 
+test('checks printed prose inside margin notes and framed boxes without checking markup or keys', () => {
+  const source = '\\marginpar{Check \\emph{these} tides.} \\fbox{Survey \\cite{hidden} results}';
+  const hits = [...spellingOccurrences(source)];
+  assert.deepEqual(hits.map(({ word }) => word), ['Check', 'these', 'tides', 'Survey', 'results']);
+  for (const { from, to, word } of hits) assert.equal(source.slice(from, to), word);
+});
+
 test('skips explicitly selected non-English passages and resumes English spelling checks', () => {
   const tex = [
     '\\documentclass{article}',
@@ -1764,6 +1771,17 @@ test('checks literal project references and exact repair ranges while skipping v
   }
 });
 
+
+test('manuscript estimates exclude complete index entries and keep adjacent body text', () => {
+  const source = [
+    'Weather \\index{wind!northern} reports.',
+    '\\index[terms]{coast@{\\emph{海岸}}|see{shore}}',
+    'Visible $x$ \\index{notation@$y$} text.',
+    '\\index{unfinished',
+  ].join('\n');
+  const { files } = checkManuscript({ main: 'main.tex', files: { 'main.tex': source } });
+  assert.deepEqual(files, [{ path: 'main.tex', words: 5, characters: 0, formulas: 1 }]);
+});
 
 test('plain prose and pasted formulas keep their boundaries in a source insertion', () => {
   assert.equal(paragraphSource('\n  Two spaces  here\nNext line\n\nAnother 100%.\n'),

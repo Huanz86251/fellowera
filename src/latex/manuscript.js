@@ -1,4 +1,4 @@
-import { literalSource, referenceDefinitions, sourceCommands, sourceLines } from './authoring.js';
+import { indexEntryRanges, literalSource, referenceDefinitions, sourceCommands, sourceLines } from './authoring.js';
 import { citationCommand, literalCitation, validReferenceKey } from './citationSyntax.js';
 import { mathBlocks } from './mathEditing.js';
 import { standaloneAuxiliarySources } from './project.js';
@@ -32,7 +32,21 @@ function body(source, main) {
   }).join('\n');
 }
 
+function withoutRanges(source, ranges) {
+  const pieces = [];
+  let end = 0;
+  for (const { from, to } of ranges) {
+    if (from < end) { end = Math.max(end, to); continue; }
+    pieces.push(source.slice(end, from));
+    end = to;
+  }
+  pieces.push(source.slice(end));
+  return pieces.join(' ');
+}
+
 function approximateCount(source) {
+  // Index sort keys and display entries can contain their own math and formatting.
+  if (source.includes('\\index')) source = withoutRanges(source, indexEntryRanges(source));
   const span = mathBlocks(source);
   const formulas = span.length;
   for (const command of sourceCommands(source)) {
@@ -41,15 +55,7 @@ function approximateCount(source) {
     if (citation) span.push(citation);
   }
   span.sort((a, b) => a.from - b.from);
-  const pieces = [];
-  let end = 0;
-  for (const { from, to } of span) {
-    if (from < end) { end = Math.max(end, to); continue; }
-    pieces.push(source.slice(end, from));
-    end = to;
-  }
-  pieces.push(source.slice(end));
-  const prose = pieces.join(' ')
+  const prose = withoutRanges(source, span)
     .replace(uses, ' ')
     .replace(/\\(?:begin|end|label|caption|includegraphics|url|bibliography|bibliographystyle|addbibresource)\*?(?:\s*\[[^\]\n]*\])?\s*\{[^{}\n]*}/g, ' ')
     .replace(/\\(?:newline|textbackslash|textasciicircum|textasciitilde)\{\}|\\[a-zA-Z@]+\*?|[{}&#_$%^~\\]/g, ' ');

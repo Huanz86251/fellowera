@@ -23,7 +23,7 @@ const visible = new Set([
   'title', 'subtitle', 'part', 'chapter', 'section', 'subsection', 'subsubsection', 'paragraph', 'subparagraph',
   'caption', 'footnote', 'footnotetext', 'endnote', 'emph', 'textbf', 'textit', 'textsl', 'textsc', 'textup',
   'textmd', 'textrm', 'textsf', 'underline', 'mbox', 'textnormal', 'enquote', 'MakeUppercase', 'MakeLowercase',
-  'shortstack', 'thanks',
+  'shortstack', 'thanks', 'marginpar', 'fbox',
 ]);
 const sourceDeclarations = new Set(['def', 'gdef', 'xdef', 'edef']);
 const withoutArguments = new Set([
