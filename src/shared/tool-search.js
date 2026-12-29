@@ -1,4 +1,6 @@
-const normalize = (value) => value.normalize('NFKD').toLowerCase()
+import { caseFold } from './case-offset.js';
+
+const normalize = (value) => caseFold(value.normalize('NFKD'))
   .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').trim();
 const compact = (value) => value.replaceAll(' ', '');
 

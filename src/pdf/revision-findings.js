@@ -1,3 +1,4 @@
+import { caseFold } from '../shared/case-offset.js';
 import { normalizeDigits } from '../shared/locale-number.js';
 import { normalizeRevisionOcrText } from './revision-diff.js';
 
@@ -20,11 +21,11 @@ function matchingEditIndices(row, query) {
   const pageQuery = normalizeDigits(query);
   if (['earlier', 'revised'].some((side) => revisionSourcePages(row, side).some((number) => String(number) === pageQuery))) return null;
   const normalizeSpacing = row.sources || revisionOcrNotes(row).some(({ status }) => status === 'recognized' || status === 'low');
-  const needle = normalizeSpacing ? normalizeRevisionOcrText(query) : query;
+  const needle = caseFold(normalizeSpacing ? normalizeRevisionOcrText(query) : query);
   const indices = [];
   row.text?.changes.forEach(({ lead, before, after, tail, revisedLead, revisedTail }, index) => {
     const excerpts = [lead + before + tail, (revisedLead ?? lead) + after + (revisedTail ?? tail)];
-    if (excerpts.some((excerpt) => excerpt.toLowerCase().includes(needle))) indices.push(index);
+    if (excerpts.some((excerpt) => caseFold(excerpt).includes(needle))) indices.push(index);
   });
   return indices;
 }
@@ -54,7 +55,7 @@ export function reviewItems(row, filter, query = '') {
 export function reportFindings(pairs, { scope, filter, query, textAllowed }) {
   const kind = scope === 'all' ? 'all' : filter;
   const includesReview = kind === 'all' || kind === 'pages' || kind === 'review';
-  const search = scope === 'filtered' ? query.trim().toLowerCase() : '';
+  const search = scope === 'filtered' ? query.trim() : '';
   return pairs.flatMap((pair) => {
     if (pair.sources && (!textAllowed || kind === 'pages')) return [];
     const matching = matchingEditIndices(pair, search);

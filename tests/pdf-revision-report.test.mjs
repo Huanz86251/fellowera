@@ -192,3 +192,12 @@ test('reports keep their selected language when fonts change within a line', asy
     } finally { await reading.destroy(); }
   }
 });
+
+test('revision filtering and exported findings match folded queries without rewriting the text', () => {
+  const street = { lead: 'Die ', before: 'Straße', after: 'Allee', tail: '.' };
+  const row = { earlier: 1, revised: 1, text: { total: 2, changes: [street, ...wording.changes] } };
+  assert.deepEqual(reviewItems(row, 'text', 'strasse'), [{ kind: 'text', index: 0 }]);
+  const report = reportFindings([row], { scope: 'filtered', filter: 'text', query: 'STRASSE', textAllowed: true });
+  assert.deepEqual(report.map(({ text }) => text.changes), [[street]]);
+  assert.deepEqual(reviewItems(row, 'text', 'unrelated'), []);
+});

@@ -1,3 +1,4 @@
+import { caseFold } from '../shared/case-offset.js';
 import { normalizeDigits } from '../shared/locale-number.js';
 
 function labelKey(value) { return value.trim().normalize('NFC'); }
@@ -14,14 +15,14 @@ export function indexPageLabels(labels) {
     const key = typeof label === 'string' && labelKey(label);
     if (!key) continue;
     addMatch(exact, key, index + 1);
-    addMatch(folded, key.toLowerCase(), index + 1);
+    addMatch(folded, caseFold(key), index + 1);
   }
   return { labels, exact, folded };
 }
 
 export function matchingPdfPageLabels(input, index) {
   const query = labelKey(input);
-  return index?.exact.get(query) ?? index?.folded.get(query.toLowerCase());
+  return index?.exact.get(query) ?? index?.folded.get(caseFold(query));
 }
 
 export function resolvePdfPageTarget(input, index, pages) {

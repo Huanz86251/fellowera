@@ -302,3 +302,10 @@ test('print and review phrases do not collide with page numbering or manuscript 
   assert.equal(first('LaTeX review'), 'latex-workbench');
   assert.equal(first('print booklet'), 'create-pdf-booklet');
 });
+
+test('typed uppercase and decomposed tool names match the displayed mixed-case title', () => {
+  const names = ['Seitengröße', 'Μέγεθος', 'Résumé'];
+  assert.equal(findToolNameInPhrase('SEITENGRÖSSE anpassen', names), names[0]);
+  assert.equal(findToolNameInPhrase('μέγεθοσ', names), names[1]);
+  assert.equal(findToolNameInPhrase('Re\u0301sume\u0301', names), names[2]);
+});

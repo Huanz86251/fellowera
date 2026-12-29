@@ -155,6 +155,28 @@ ${freeTextRecord.replace('\n\t\tintent,', '\n\t\t...(appearanceBinding && { appe
         return allowListSelectionIndices(allowRadioWidgetReference(guardFreeTextOwner(handlePdfSnapshotLimit(source)), file), file);
       }
       if (!file.includes('/node_modules/@embedpdf/engine-core/dist/')) return;
+      // The pinned engine folds ß to ss but stops at ß for capital ẞ.
+      // Change the index version with the fold so cached search text is rebuilt.
+      if (/\/calibrate-[^/]+\.js$/.test(file)) {
+        const fold = 'if (!options.keepCase) piece = piece.toUpperCase().toLowerCase();';
+        const version = 'const SEARCH_FOLD_VERSION = 2;';
+        if (source.split(fold).length !== 2 || source.split(version).length !== 2) {
+          throw new Error('Recheck the EmbedPDF search index compatibility patch.');
+        }
+        return source.replace(version, 'const SEARCH_FOLD_VERSION = 2001;')
+          .replace(fold, 'if (!options.keepCase) piece = piece === "ẞ" ? "ss" : piece.toUpperCase().toLowerCase();');
+      }
+      if (/\/regex-[^/]+\.js$/.test(file)) {
+        // The engine may find several code units in one printed character.
+        // Store each original range only once before computing continuation cursors.
+        const append = 'out.push(toOriginalRange(haystack, at, needle.length));';
+        if (source.split(append).length !== 2) throw new Error('Recheck the EmbedPDF literal hit compatibility patch.');
+        return source.replace(append, [
+          'const hit = toOriginalRange(haystack, at, needle.length);',
+          'const last = out[out.length - 1];',
+          'if (!last || last.start !== hit.start || last.count !== hit.count) out.push(hit);',
+        ].join('\n'));
+      }
       const radioSource = allowRadioWidgetReference(source, file);
       const formSource = allowListSelectionIndices(radioSource ?? source, file) ?? radioSource;
       source = formSource ?? source;

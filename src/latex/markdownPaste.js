@@ -1,3 +1,4 @@
+import { caseFold } from '../shared/case-offset.js';
 import { Autolink, Table, parser } from '@lezer/markdown';
 import { decodeHTMLStrict } from 'entities/decode';
 import { literalReplacement, tableColumnLimit, tableColumns, tableRowLimit, tabularLines } from './authoring.js';
@@ -53,8 +54,7 @@ const markdownParser = parser.configure([Table, Autolink, inlineMath, references
 
 const raw = (node, state) => state.markdown.slice(node.from, node.to);
 function referenceKey(value) {
-  // Full case folding expands ß and ẞ to SS, but dotless ı stays distinct from I.
-  return value.trim().replace(/\s+/g, ' ').toLowerCase().replace(/[^\u0131]+/gu, run => run.toUpperCase());
+  return caseFold(value.trim().replace(/\s+/g, ' '));
 }
 
 function unescape(value) {

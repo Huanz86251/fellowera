@@ -104,6 +104,7 @@ export function foldSearchI(text, matchCase) {
 const strokes = { Đ: 'D', đ: 'd', Ł: 'L', ł: 'l', Ø: 'O', ø: 'o', Ħ: 'H', ħ: 'h' };
 export function foldSearchLetters(text, matchCase, ignoreAccents) {
   text = foldSearchI(text, matchCase);
+  if (!matchCase) text = text.replaceAll('ẞ', 'ß');
   if (ignoreAccents) text = text.replace(/[ĐđŁłØøĦħ]/gu, (letter) => strokes[letter]);
   // The Arabic and Persian keyboards commonly produce different letters
   // for the same search term. Keep original spellings in displayed text.

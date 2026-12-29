@@ -122,7 +122,7 @@ export function RevisionResults({ findings, wording, earlier, revised, signal, n
     review: findings.filter(needsReview).length, pages: findings.filter((row) => !row.sources).length,
   }), [findings, wording]);
   const rows = useMemo(() => {
-    const search = query.trim().toLowerCase();
+    const search = query.trim();
     return findings.map((row) => ({ row, key: revisionKey(row), items: reviewItems(row, filter, search) }))
       .filter(({ items }) => items.length);
   }, [findings, filter, query]);

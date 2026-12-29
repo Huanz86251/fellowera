@@ -331,6 +331,22 @@ function foldedRange(mapped, at, length) {
   return { start, end };
 }
 
+// Expansion can yield several identical hits for one printed glyph (ß or ﬃ).
+// Deduplicate before counting and skipping so Find Next uses the same indices.
+function distinctHits(mapped, next, length) {
+  if (!mapped) return next;
+  let previous = -1;
+  return (from) => {
+    for (let at = next(from); at >= 0; at = next(at + length)) {
+      if (previous >= 0 && mapped.map[previous] === mapped.map[at] &&
+          mapped.map[previous + length - 1] === mapped.map[at + length - 1]) continue;
+      previous = at;
+      return at;
+    }
+    return -1;
+  };
+}
+
 // Offsets always refer to the original text. In particular a whole-word
 // boundary can be a space which is absent from the folded matching string.
 function findSpacedText(text, term, { matchCase, wholeWord, ignoreAccents, searchBreaks = [], columnBreaks = [] }) {
@@ -354,7 +370,7 @@ function findSpacedText(text, term, { matchCase, wholeWord, ignoreAccents, searc
     }
     return -1;
   }
-  return { clean: text, next, length: needle.length, range };
+  return { clean: text, next: distinctHits(mapped, next, needle.length), length: needle.length, range };
 }
 
 function findText(text, term, options = {}, adjustments) {
@@ -382,7 +398,7 @@ function findText(text, term, options = {}, adjustments) {
   const phrase = foldSearchLetters(wordApostrophes(removeSearchSpacing(term.trim().replace(/\s+/g, ' '))), matchCase, ignoreAccents);
   // Keep the ordinary fast path. Separate marks and ligatures need the
   // same source map as accent-insensitive matches.
-  const needsMap = /[ßำຳ\ufb00-\ufb06\ufb50-\ufeff\uff01-\uff5e\p{M}]/u;
+  const needsMap = /[Σςσßẞำຳ\ufb00-\ufb06\ufb50-\ufeff\uff01-\uff5e\p{M}]/u;
   const expand = ignoreAccents || needsMap.test(clean) || needsMap.test(phrase);
   const flags = { keepCase: matchCase, keepMarks: !ignoreAccents };
   const mapped = expand && foldText(searchable, flags);
@@ -410,7 +426,7 @@ function findText(text, term, options = {}, adjustments) {
       end: sourceLowercaseOffset(clean, folded, match + needle.length, false),
     };
   }
-  return { clean, next, length: needle.length, range, boundaries };
+  return { clean, next: distinctHits(mapped, next, needle.length), length: needle.length, range, boundaries };
 }
 
 export function locateText(text, term, options) {

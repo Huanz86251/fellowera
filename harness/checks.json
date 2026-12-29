@@ -106,7 +106,7 @@
         "tests/discovery/engine-text.spec.js",
         "tests/discovery/engine-xml.spec.js"
       ],
-      "scope": "Check rendered directory, search, tools, LaTeX chooser and new drawing controls with axe-core and keyboard assertions across five languages. Check SVG imports against expected colors and XML formatting against parsed namespaces and text. Exercise replacement and printed text with and without native grapheme segmentation. Optional compact drawing checks cover all locales.",
+      "scope": "Check rendered directory, search, tools, LaTeX chooser and new drawing controls with axe-core and keyboard assertions across five languages. Check SVG imports against expected colors and XML formatting against parsed namespaces and text. Exercise replacement and printed text with and without native grapheme segmentation. Compare PDF reader, editor and label search on Unicode case expansions. Optional compact drawing checks cover all locales.",
       "environment": "Node.js 24, npm ci and Chromium. Starts a local Vite server on port 4264.",
       "kind": "runtime",
       "inputs": [
@@ -115,6 +115,10 @@
         "tests/discovery/engine-colors.spec.js",
         "tests/discovery/engine-text.spec.js",
         "src/shared/text-segments.js",
+        "src/shared/case-offset.js",
+        "src/pdf/layout.js",
+        "src/pdf/script-spacing.js",
+        "src/pdf/page-label-navigation.js",
         "src/latex/printedText.js",
         "src/latex/authoring.js",
         "src/latex/projectSearch.js",
@@ -145,7 +149,7 @@
       ],
       "result_parser": "junit",
       "result_path": ".local/discovery-browser.xml",
-      "minimum_tests": 20,
+      "minimum_tests": 21,
       "timeout_seconds": 600
     },
     {

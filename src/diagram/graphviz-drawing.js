@@ -1,6 +1,7 @@
+import { shapesById } from './catalog.js';
 import { graphvizRecordFields, recordShape } from './graphviz-records.js';
 import { maxDiagramObjects, maxEdgeWaypoints } from './model.js';
-import { maxContourCommands, maxContourParts } from './paths.js';
+import { maxContourCommands, maxContourParts, readContours } from './paths.js';
 import { assembleGraphDrawing, cubicPoint } from './positioned-graph.js';
 
 const pointScale = 4 / 3;
@@ -37,21 +38,25 @@ function checkResources(item, warn) {
       /<IMG\b/i.test(item.label ?? '')) warn('dotResources');
 }
 
-function appearance(item, warn) {
+const transparentPaint = (part) => /^#[\da-f]{6}00$/i.test(part?.color ?? '');
+
+function appearance(item, warn, { shape = false } = {}) {
   const paint = item._draw_ ?? [];
   const captions = item._ldraw_ ?? [];
   const flags = stylesOf(item);
   const stroke = paint.find(({ op }) => op === 'c');
   const brushed = paint.find(({ op }) => op === 'C');
   const ink = captions.find(({ op }) => op === 'c');
-  const color = layoutColor(stroke?.color, '#000000');
-  if ([stroke, brushed, ink].some((part) => part && (part.grad !== 'none' || /^#[\da-f]{8}$/i.test(part.color ?? '')))) warn('dotAppearance');
+  const borderless = shape && (transparentPaint(stroke) || paint.some((part) => part.op === 'S' && part.style === 'setlinewidth(0)'));
+  const fill = transparentPaint(brushed) ? 'none' : layoutColor(brushed?.color, brushed ? '#ffffff' : 'none');
+  const visible = [!borderless && stroke, fill !== 'none' && brushed, ink];
+  if (visible.some((part) => part && (part.grad !== 'none' || /^#[\da-f]{8}$/i.test(part.color ?? '')))) warn('dotAppearance');
   checkResources(item, warn);
-  const fill = layoutColor(brushed?.color, brushed ? '#ffffff' : 'none');
   const font = captions.find(({ op }) => op === 'F');
   const face = font?.face ?? '';
   return {
-    color: color === 'none' ? '#000000' : color, fill, textColor: layoutColor(ink?.color, '#000000'),
+    color: layoutColor(stroke?.color, '#000000'), fill, textColor: layoutColor(ink?.color, '#000000'),
+    ...(borderless && { borderless }),
     weight: (Number(item.penwidth) || (flags.includes('bold') ? 2 : 1)) * pointScale,
     fontSize: (font?.size || Number(item.fontsize) || 14) * pointScale,
     ...(flags.includes('dashed') ? { strokeStyle: 'dash' } : flags.includes('dotted') ? { strokeStyle: 'dot' } : {}),
@@ -166,6 +171,12 @@ export function planGraphvizDrawing(layout, available = maxDiagramObjects) {
   const byKey = new Map();
   function add(key, parents, record) {
     const node = { id: nodes.length + 1, key, parents, ports: new Map(), ...record };
+    // The native stroke width is always positive. A fill-only contour keeps the
+    // label and attachment sites editable without adding a visible outline.
+    if (node.style.borderless) {
+      const parts = node.contours ?? shapesById.get(node.shape).parts;
+      node.contours = readContours(parts.filter(({ role }) => role !== 'detail').map((part) => ({ ...part, role: 'fill' })));
+    }
     nodes.push(node);
     byKey.set(key, node);
     return node;
@@ -175,7 +186,7 @@ export function planGraphvizDrawing(layout, available = maxDiagramObjects) {
     const parent = groupsByKey.get(parentOf.get(group._gvid));
     const outer = parent ? addGroup(parent) : null;
     const parents = outer ? [...outer.parents, outer.id] : [];
-    const style = appearance(group, warn);
+    const style = appearance(group, warn, { shape: true });
     const node = add(group._gvid, parents, { ...toBox(bounds(group.bb)), grouped: true,
       shape: stylesOf(group).includes('rounded') ? 'rounded' : 'rectangle',
       style, frameFill: style.fill, label: caption(textCommands(group), warn) });
@@ -204,7 +215,7 @@ export function planGraphvizDrawing(layout, available = maxDiagramObjects) {
     const height = Number(raw.height) * 72;
     if (![px, py, width, height].every(Number.isFinite) || width < 0 || height < 0) return issue('bounds');
     const box = toBox({ left: px - width / 2, right: px + width / 2, top: py + height / 2, bottom: py - height / 2 });
-    const style = appearance(raw, warn);
+    const style = appearance(raw, warn, { shape: true });
     const fieldList = recordShape(raw) ? graphvizRecordFields(raw, bounds) : [];
     const transparent = ['none', 'plain', 'plaintext'].includes(raw.shape);
     if (invisible(raw) || transparent && boundNodes.has(key) || raw.shape === 'point') warn('dotAppearance');

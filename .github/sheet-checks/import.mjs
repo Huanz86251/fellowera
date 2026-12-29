@@ -26,3 +26,13 @@ for (let row = 1; row < 7; row++) {
 }
 assert.equal(reopened.get(8, 0).calendarStyle, undefined);
 assert.equal(reopened.get(8, 0).raw, book.get(8, 0).raw);
+
+// Change types in the cell editor, then paste over those same cells before saving.
+book.edit({ row: 1, col: 3, type: 's', text: 'Reference' });
+book.edit({ row: 1, col: 4, type: 'n', text: '14' });
+book.edit({ row: 1, col: 5, type: 's', text: 'Label' });
+book.paste({ row: 1, col: 3, text: '20.75\t25.5\tTRUE' });
+book.edit({ row: 1, col: 1, type: 'auto', text: '2028-02-29' });
+book.edit({ row: 2, col: 4, type: 's', text: '=D2+1' });
+book.edit({ row: 3, col: 4, type: 's', text: '_x0041_\r\nCafé & 東京 🧪' });
+await writeFile(path.replace(/\.xlsx$/u, '.edited.xlsx'), new Uint8Array(await (await book.save()).arrayBuffer()));

@@ -2047,3 +2047,21 @@ test('numeric bracket paths never round a long identifier into a neighbouring ke
   assert.equal(atPath(['first'], readPath(path)), undefined);
   assert.deepEqual(readPath('$[0]'), [0]);
 });
+
+test('JSON and JSONL search fold expanded characters and preserve the surrounding source offsets', async () => {
+  const lead = 'ß'.repeat(208);
+  const item = lead + '|STRAẞE|End';
+  const json = JSON.stringify({ [item]: 'Straße', note: item });
+  for (const mode of ['json', 'lines']) {
+    const original = mode === 'lines' ? json + '\n' : json;
+    const doc = await openDocument(file(original), mode);
+    for (const scope of ['keys', 'values']) {
+      assert.equal((await doc.scan({ ...query, term: 'strasse|', scope })).total, 1);
+      const [match] = await doc.results({ offset: 0, limit: 1 });
+      assert.equal(match.hit, '…' + 'ß'.repeat(21) + '|STRAẞE|End');
+    }
+    assert.equal((await doc.scan({ ...query, scope: 'values', op: 'equals', value: 'strasse' })).total, 1);
+    assert.equal((await doc.scan({ ...query, term: 'strasse', caseSensitive: true })).total, 0);
+    assert.equal(await doc.export().text(), original);
+  }
+});

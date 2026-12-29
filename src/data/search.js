@@ -1,6 +1,6 @@
 import { anyIndex, atPath, canonicalPath, compareScalar, kindOf, parseJson, readPath, summarize, walk } from './json.js';
 import { StructuredIssue } from './diagnostics.js';
-import { sourceLowercaseOffset } from '../shared/case-offset.js';
+import { caseFold, sourceLowercaseOffset } from '../shared/case-offset.js';
 import { normalizeDecimal } from '../shared/locale-number.js';
 
 const hasText = (value) => ['string', 'number', 'boolean', 'null'].includes(kindOf(value));
@@ -46,7 +46,7 @@ function filterPath(path, ruleIndex) {
 }
 
 function predicate({ op, value = '' }, caseSensitive, ruleIndex) {
-  const fold = (text) => caseSensitive ? text : text.toLowerCase();
+  const fold = (text) => caseSensitive ? text : caseFold(text);
   const numeric = numericComparisons.has(op);
   let expected;
   if (numeric || op === 'equals' || op === 'notEquals') {
@@ -80,15 +80,15 @@ function predicate({ op, value = '' }, caseSensitive, ruleIndex) {
 export function prepareSearch(query) {
   const path = filterPath(query.path);
   const term = query.term.trim();
-  const fold = (text) => query.caseSensitive ? text : text.toLowerCase();
+  const fold = (text) => query.caseSensitive ? text : caseFold(text);
   const needle = fold(term);
   function matchingExcerpt(text, fullLength = 0) {
     const folded = fold(text);
     const index = folded.indexOf(needle);
     if (index < 0) return null;
     if (text.length <= fullLength) return text;
-    const start = Math.max(0, sourceLowercaseOffset(text, folded, index, true) - 22);
-    const end = Math.min(text.length, sourceLowercaseOffset(text, folded, index + needle.length, false) + 36);
+    const start = Math.max(0, sourceLowercaseOffset(text, folded, index, true, caseFold) - 22);
+    const end = Math.min(text.length, sourceLowercaseOffset(text, folded, index + needle.length, false, caseFold) + 36);
     return (start ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : '');
   }
   const qualifies = predicate(query, query.caseSensitive);

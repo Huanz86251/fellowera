@@ -40,7 +40,7 @@ jobs:
           .github/quality/node_modules/.bin/eslint -c .github/quality/eslint.config.mjs --max-warnings=0 \
             src scripts tests tools '*.config.js' harness '.github/quality/*.{cjs,mjs,json}' \
             '.github/format-checks/*.mjs' '.github/data-checks/*.mjs' '.github/sheet-checks/*.mjs' \
-            '.github/drawing-checks/*.mjs' '.github/docx-checks/*.mjs' '.github/graphml-checks/*.mjs' \
+            '.github/drawing-checks/*.mjs' '.github/docx-checks/*.mjs' '.github/graphml-checks/*.mjs' '.github/pdf-nav-checks/*.mjs' \
             '.github/dxf-checks/*.mjs' '.github/pptx-checks/*.mjs' package*.json .oxlintrc.json .github/workerd/package*.json
       - name: Check hook placement and compare dependency warnings with the first parent
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -164,7 +164,7 @@ jobs:
         id: install
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends poppler-utils unzip pandoc python3-openpyxl qpdf mupdf-tools python3-pil librsvg2-bin
+          sudo apt-get install -y --no-install-recommends poppler-utils unzip pandoc python3-openpyxl qpdf mupdf-tools python3-pil librsvg2-bin graphviz
           npm ci --ignore-scripts --no-fund --no-audit
           npm run postinstall
       - name: Check exported files from synthetic inputs
@@ -172,6 +172,9 @@ jobs:
       - name: Compare the original SVG with an editable round trip using librsvg
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 .github/drawing-checks/check.py
+      - name: Check editable fill and stroke colors against native Graphviz SVG
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/drawing-checks/graphviz.py
       - name: Validate real archive writer output against PDF/A-2b
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bash .github/format-checks/pdfa.sh
@@ -202,13 +205,12 @@ jobs:
           curl -fsSL --retry 2 --max-time 40 --max-filesize 2000000 https://www.w3.org/XML/Test/xmlts20130923.tar.gz -o "$archive"
           echo "9b61db9f5dbffa545f4b8d78422167083a8568c59bd1129f94138f936cf6fc1f  $archive" | sha256sum -c -
           python3 -I .github/data-checks/xml_cases.py "$archive"
+      - name: Verify PDF labels and bookmark destinations after reordering pages with pypdf
+        if: ${{ !cancelled() && steps.python.outcome == 'success' }}
+        run: bash .github/format-checks/roundtrip.sh pdf-nav
       - name: Reopen editable GraphML and check edge directions and labels with NetworkX
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
-        run: |
-          python3 -m venv "$RUNNER_TEMP/graphml"
-          "$RUNNER_TEMP/graphml/bin/python" -m pip install --disable-pip-version-check \
-            --only-binary=:all: --no-deps --require-hashes -r .github/graphml-checks/requirements.txt
-          "$RUNNER_TEMP/graphml/bin/python" -I .github/graphml-checks/check.py
+        run: bash .github/format-checks/roundtrip.sh graphml
       - name: Verify DXF groups, layers, measurements and text with ezdxf
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: bash .github/format-checks/roundtrip.sh dxf
@@ -217,11 +219,7 @@ jobs:
         run: bash .github/format-checks/roundtrip.sh pptx
       - name: Edit and reopen exported Word documents with python-docx
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
-        run: |
-          python3 -m venv "$RUNNER_TEMP/docx"
-          "$RUNNER_TEMP/docx/bin/python" -m pip install --disable-pip-version-check \
-            --only-binary=:all: --no-deps --require-hashes -r .github/docx-checks/requirements.txt
-          "$RUNNER_TEMP/docx/bin/python" -I .github/docx-checks/check.py
+        run: bash .github/format-checks/roundtrip.sh docx
       - name: Cross-check structured data, bibliography imports, localized numbers and worksheet calculations
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: |
@@ -229,13 +227,9 @@ jobs:
           "$RUNNER_TEMP/data/bin/python" -m pip install --disable-pip-version-check \
             --only-binary=:all: --no-deps --require-hashes -r .github/data-checks/requirements.txt
           "$RUNNER_TEMP/data/bin/python" -I .github/data-checks/check.py
-      - name: Exercise workbook import and export with XlsxWriter
+      - name: Exercise workbook import and edited saves with XlsxWriter and Calamine
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
-        run: |
-          python3 -m venv "$RUNNER_TEMP/sheet"
-          "$RUNNER_TEMP/sheet/bin/python" -m pip install --disable-pip-version-check \
-            --only-binary=:all: --no-deps --require-hashes -r .github/sheet-checks/requirements.txt
-          "$RUNNER_TEMP/sheet/bin/python" -I .github/sheet-checks/check.py
+        run: bash .github/format-checks/roundtrip.sh sheet
       - name: Fetch pinned JSON Schema test data
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         id: schemas

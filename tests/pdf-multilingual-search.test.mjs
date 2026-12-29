@@ -1,3 +1,6 @@
+import { loadConfigFromFile } from 'vite';
+import { fileURLToPath } from 'node:url';
+import { readFile, readdir } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { decodePDFRawStream, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
@@ -149,4 +152,51 @@ test('keeps the other syllable outside an interleaved Khmer coeng selection', ()
   const offsets = [];
   assert.equal(cleanScriptSpacing(snapshot, layout, undefined, offsets), 'ចាំត្រីមាស');
   assert.equal(offsets[3], 10);
+});
+
+test('PDF search keeps one hit per original glyph across case and ligature expansions', () => {
+  for (const ignoreWhitespace of [false, true]) {
+    const options = { ignoreWhitespace };
+    const text = 'Straße STRAẞE ΟΣ ﬃ';
+    assert.equal(locateText(text, 'strasse', options)?.count, 2);
+    assert.deepEqual(textOccurrence(text, 'strasse', 1, options), { start: 7, end: 13 });
+    assert.deepEqual(textOccurrence(text, 'οσ', 0, options), { start: 14, end: 16 });
+    assert.equal(locateText(text, 's', options)?.count, 4);
+    assert.equal(locateText(text, 'f', options)?.count, 1);
+    assert.deepEqual(textOccurrence(text, 'f', 0, options), { start: 17, end: 18 });
+    assert.equal(textOccurrence(text, 'f', 1, options), null);
+    assert.equal(locateText('sss', 's', options).count, 3);
+    assert.equal(locateText(text, 'strasse', { ...options, matchCase: true }), null);
+    assert.equal(locateText('Straße', 's', { ...options, wholeWord: true }), null);
+  }
+});
+
+test('the bundled editor and its worker agree on original PDF glyph ranges and search index versions', async () => {
+  const path = fileURLToPath(new URL('../vite.config.js', import.meta.url));
+  const { config } = await loadConfigFromFile({ command: 'build', mode: 'production' }, path);
+  const folder = new URL('.', import.meta.resolve('@embedpdf/engine-core'));
+  const files = await readdir(folder);
+  async function bundled(prefix, exports, imports = {}) {
+    const chunks = files.filter(name => name.startsWith(prefix + '-') && name.endsWith('.js'));
+    assert.equal(chunks.length, 1);
+    const url = new URL(chunks[0], folder);
+    const source = await readFile(url, 'utf8');
+    const transformed = plugins => plugins.find(plugin => plugin.name === 'embedpdf-compatibility')
+      .transform(source, fileURLToPath(url)) ?? source;
+    const code = transformed(config.plugins);
+    assert.equal(code, transformed(config.worker.plugins()));
+    const resolved = code.replace(/"(\.\/[^"\n]+)"/gu, (_, name) =>
+      JSON.stringify(imports[name.split('-')[0]] ?? new URL(name, url).href));
+    return 'data:text/javascript,' + encodeURIComponent(resolved + '\nexport { ' + exports + ' };');
+  }
+  const fold = await bundled('calibrate', 'foldText, SEARCH_FOLD_VERSION');
+  const { foldText, SEARCH_FOLD_VERSION } = await import(fold);
+  const { matchLiteral } = await import(await bundled('regex', 'matchLiteral', { './calibrate': fold }));
+  const match = (input, text) => matchLiteral(foldText(input), { text });
+  assert.deepEqual(match('STRAẞE', 'strasse'), [{ start: 0, count: 6 }]);
+  assert.deepEqual(match('Straße', 'STRAẞE'), [{ start: 0, count: 6 }]);
+  assert.deepEqual(match('ßss', 's'), [{ start: 0, count: 1 }, { start: 1, count: 1 }, { start: 2, count: 1 }]);
+  assert.deepEqual(match('oﬃce', 'f'), [{ start: 1, count: 1 }]);
+  assert.deepEqual(matchLiteral(foldText('ẞ', { keepCase: true }), { text: 'ß', matchCase: true }), []);
+  assert.notEqual(SEARCH_FOLD_VERSION, 2, 'old folded indexes must be rebuilt');
 });

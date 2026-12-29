@@ -1,13 +1,16 @@
-"""Build real workbooks independently, then read the app's JSON, JSONL and CSV exports."""
+"""Build real workbooks independently, then read the app's JSON, JSONL, CSV and edited XLSX outputs."""
 
 import csv
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 import json
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
+from xml.etree import ElementTree
+from zipfile import ZipFile
 
 import xlsxwriter
+from python_calamine import CalamineWorkbook, SheetVisibleEnum
 
 
 def workbook(path, epoch, inline):
@@ -18,6 +21,8 @@ def workbook(path, epoch, inline):
     with xlsxwriter.Workbook(path, {"date_1904": epoch, "constant_memory": inline}) as output:
         hidden = output.add_worksheet("Notes")
         hidden.write_string(0, 0, "Hidden worksheet")
+        hidden.write_formula(0, 1, "='Orders & 比較'!D2*2", None, 2470.5)
+        hidden.write_string(0, 2, "Keep")
         sheet = output.add_worksheet("Orders & 比較")
         sheet.activate()
         hidden.hide()
@@ -50,6 +55,38 @@ def workbook(path, epoch, inline):
     return expected, display
 
 
+def read_native(path):
+    with CalamineWorkbook.from_path(str(path)) as book:
+        assert [(s.name, s.visible) for s in book.sheets_metadata] == [
+            ("Notes", SheetVisibleEnum.Hidden), ("Orders & 比較", SheetVisibleEnum.Visible),
+        ]
+        orders = book.get_sheet_by_index(1)
+        assert orders.merged_cell_ranges == [((7, 0), (7, 2))]
+        return orders.to_python(), book.get_sheet_by_index(0).to_python()
+
+
+def check_edits(path):
+    expected, notes = read_native(path)
+    copy = path.with_suffix(".edited.xlsx")
+    edited, updated_notes = read_native(copy)
+    assert notes == [["Hidden worksheet", 2470.5, "Keep"]]
+    assert expected[1][1] == date(2024, 2, 29)
+    assert expected[1][6] == 2470.5
+    # Calamine reads saved values only. Verify formulas survive even when caches are empty.
+    with ZipFile(copy) as archive:
+        for index, formulas in enumerate([["'Orders & 比較'!D2*2"], [f"D{i}*2" for i in range(2, 8)]], 1):
+            xml = ElementTree.fromstring(archive.read(f"xl/worksheets/sheet{index}.xml"))
+            assert [node.text for node in xml.findall(".//{*}f")] == formulas
+    assert updated_notes == [["Hidden worksheet", "", "Keep"]]
+    for row in expected[1:7]:
+        row[6] = ""
+    expected[1][1] = date(2028, 2, 29)
+    expected[1][3:6] = ["20.75", 25.5, "TRUE"]
+    expected[2][4] = "=D2+1"
+    expected[3][4] = "_x0041_\r\nCafé & 東京 🧪"
+    assert edited == expected, edited
+
+
 def main():
     with TemporaryDirectory() as folder:
         path = Path(folder) / "orders.xlsx"
@@ -64,7 +101,8 @@ def main():
                     assert all(type(row[5]) is bool for row in actual[1:-2])
                 with path.with_suffix(".csv").open(encoding="utf-8-sig", newline="") as source:
                     assert list(csv.reader(source, strict=True)) == display
-                print(f"XLSX import passed ({1904 if epoch else 1900}, {'inline' if inline else 'shared'} strings)")
+                check_edits(path)
+                print(f"XLSX import and edited copy passed ({1904 if epoch else 1900}, {'inline' if inline else 'shared'} strings)")
 
 
 if __name__ == "__main__":

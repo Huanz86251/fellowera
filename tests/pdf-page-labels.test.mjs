@@ -175,3 +175,14 @@ test('blocks a signature-bearing original and a malformed section before seriali
   assert.deepEqual(await preparePageLabelFile({ file, original, signal, sections: standardPageLabels }), { status: 'signed' });
   await assert.rejects(() => preparePageLabelFile({ file, signal, sections: [{ ...standardPageLabels[0], firstPage: 1 }] }), /numbering limits/u);
 });
+
+test('matches case variants of PDF folios without losing exact matches or merging dotless i', () => {
+  const labels = ['Straße-1', 'STRASSE-1', 'ΟΣ-2', 'İ-3', 'ı-3', 'I-3', 'Büro-4'];
+  const index = indexPageLabels(labels);
+  assert.deepEqual(resolvePdfPageTarget('Straße-1', index, 7), [1]);
+  assert.deepEqual(resolvePdfPageTarget('strasse-1', index, 7), [1, 2]);
+  assert.deepEqual(resolvePdfPageTarget('οσ-2', index, 7), [3]);
+  assert.deepEqual(resolvePdfPageTarget('i-3', index, 7), [6]);
+  assert.deepEqual(resolvePdfPageTarget('bu\u0308ro-4', index, 7), [7]);
+  assert.deepEqual(resolvePdfPageTarget('#2', index, 7), [2]);
+});

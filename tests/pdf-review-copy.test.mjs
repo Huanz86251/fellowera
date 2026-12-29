@@ -1,3 +1,4 @@
+import { reviewSearchText } from '../src/pdf/review-search.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
@@ -236,4 +237,12 @@ test('retains the entire review group when a companion is visible only in print'
   for (const index of [1, 2]) {
     assert.deepEqual(annotationState(delivered, index), annotationState(original, index).slice(2));
   }
+});
+
+test('review filters match Unicode case variants while keeping Turkish distinctions', () => {
+  assert.equal(reviewSearchText('Straße\r\nΟΣ', 'de'), reviewSearchText('STRASSE οσ', 'de'));
+  assert.equal(reviewSearchText('I', 'tr'), reviewSearchText('ı', 'tr'));
+  assert.notEqual(reviewSearchText('I', 'tr'), reviewSearchText('i', 'tr'));
+  assert.equal(reviewSearchText('İ', 'tr'), reviewSearchText('i', 'tr'));
+  assert.equal(reviewSearchText('Ｒｅｖｉｅｗ', 'en'), 'review');
 });

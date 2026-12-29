@@ -1836,3 +1836,28 @@ test('resizes from the chosen annotation corner with the opposite corner fixed a
   expect(small[2] - small[0]).toBeCloseTo(12, 1);
   expect(small[3] - small[1]).toBeCloseTo(12, 1);
 });
+
+test('reader and editor visit each expanded German glyph once on Find Next', async ({ page }) => {
+  const pdf = await PDFDocument.create();
+  pdf.addPage([540, 720]).drawText('Straße  ß', { x: 35, y: 620, size: 16 });
+  await open(page, await pdf.save(), 'en', false);
+  for (const editor of [false, true]) {
+    if (editor) {
+      await button(page, 'Edit PDF').click();
+      await expect(paper(page)).toBeVisible({ timeout: 20000 });
+    }
+    await page.keyboard.press('Control+f');
+    const bar = page.locator(editor ? '.edit-content-find' : '.search-form');
+    const field = bar.getByRole('textbox', { name: 'Find PDF text' });
+    const status = page.locator(editor ? '.edit-content-find [role=status]' : '.pdf-find-position');
+    await field.fill('STRAẞE');
+    await field.press('F3');
+    await expect(status).toHaveText(editor ? '1 / 1' : 'Match 1 of 1');
+    await field.fill('s');
+    for (const index of [1, 2, 3, 1]) {
+      await field.press('F3');
+      await expect(status).toHaveText(editor ? index + ' / 3' : 'Match ' + index + ' of 3');
+    }
+    if (!editor) await button(bar, 'Reset').click();
+  }
+});

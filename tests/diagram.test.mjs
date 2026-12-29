@@ -3386,6 +3386,34 @@ test('uses Graphviz geometry for cluster membership, editable record cells and s
   assert.match(output, /value="Validé"[^>]+source="[^"]+"[^>]+target="[^"]+"/);
 });
 
+test('preserves transparent Graphviz fills and hidden outlines through editable saves', async () => {
+  const viz = await graphvizInstance();
+  const plan = planGraphvizDrawing(viz.renderJSON(`digraph {
+    node [style=filled, shape=box, fillcolor="#297154"]
+    clear [fillcolor=transparent]
+    empty [fillcolor=none]
+    alpha [fillcolor="#2180f000"]
+    plain [color=transparent, shape=ellipse]
+    zero [penwidth=0]
+    solid [color="#203040"]
+    plain -> zero
+  }`));
+  const saved = parseDiagram(await diagramFile(plan).text());
+  const scene = figureBoard(saved).filter(({ kind }) => kind === 'shape');
+  assert.deepEqual(Object.fromEntries(scene.map(({ labels, paths }) =>
+    [labels[0].value, [paths[0].fill, paths[0].stroke]])), {
+    clear: ['none', '#000000'], empty: ['none', '#000000'], alpha: ['none', '#000000'],
+    plain: ['#297154', 'none'], zero: ['#297154', 'none'], solid: ['#297154', '#203040'],
+  });
+  assert.deepEqual(plan.notes, []);
+  const [edge] = saved.objects.filter(({ kind }) => kind === 'edge');
+  assert.equal(edge.from.port.id, saved.objects.find(({ label }) => label === 'plain').id);
+  assert.equal(edge.to.port.id, saved.objects.find(({ label }) => label === 'zero').id);
+  const partial = planGraphvizDrawing(viz.renderJSON('graph { a [style=filled, fillcolor="#29715480"] }'));
+  assert.equal(partial.objects[0].fill, '#297154');
+  assert.deepEqual(partial.notes, [{ code: 'dotAppearance', count: 1 }]);
+});
+
 test('distinguishes DOT source, preserves undirected edges and reports capacity before insertion', async () => {
   assert.equal(isGraphvizText('/* sample */\nstrict graph { a -- b }'), true);
   assert.equal(isGraphvizText('graph LR\n a --> b'), false);

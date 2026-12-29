@@ -1710,6 +1710,33 @@ test('preserves ISO date and time types in XLSX table copies without coercing te
   assert.equal(await csv.blob.text(), [...dates, dates[2]].join(',') + '\r\n');
 });
 
+test('uses the current Excel value types for paste and quick edit, including after undo and reopen', async () => {
+  const { blob } = await makeExcel({ width: 3, rows: [[{ type: 'n', raw: '4' }, string('Code'), { type: 'b', raw: '0' }]] });
+  const { book } = await Workbook.open(named(blob));
+  const values = (source) => [0, 1, 2].map((col) => source.get(0, col));
+  const initial = values(book);
+  book.edit({ row: 0, col: 0, type: 's', text: 'Reference' });
+  book.edit({ row: 0, col: 1, type: 'n', text: '14' });
+  book.edit({ row: 0, col: 2, type: 's', text: 'Label' });
+  const converted = values(book);
+  const { book: reopened } = await Workbook.open(named(await book.save()));
+  const paste = { row: 0, col: 0, text: '20.75\t25.5\tTRUE' };
+  for (const current of [book, reopened]) {
+    current.paste(paste);
+    assert.deepEqual(values(current), [string('20.75'), { type: 'n', raw: '25.5' }, string('TRUE')]);
+    current.moveHistory(false);
+    assert.deepEqual(values(current), converted);
+    current.edit({ row: 0, col: 0, type: 'auto', text: '2028-02-29' });
+    assert.equal(current.value({ row: 0, col: 0 }).isoDate, undefined);
+    current.edit({ row: 0, col: 1, type: 'auto', text: '7.5' });
+    assert.deepEqual(current.get(0, 1), { type: 'n', raw: '7.5' });
+  }
+  while (book.info().canUndo) book.moveHistory(false);
+  assert.deepEqual(values(book), initial);
+  book.paste(paste);
+  assert.deepEqual(values(book), [{ type: 'n', raw: '20.75' }, string('25.5'), { type: 'b', raw: '1' }]);
+});
+
 test('keeps ISO calendar types through automatic edits, paste and deliberate text conversion', async () => {
   const original = ['2027-01-08', '06:40:24.125', '2027-01-08T06:40:24.1250001'];
   const updated = ['2028-02-29', '16:20:30.750', '2028-02-29T16:20:30.750'];

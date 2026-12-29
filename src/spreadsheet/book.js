@@ -4,7 +4,7 @@ import { fitSuggestedFilename, readBlobBytes } from '../shared/io.js';
 import { normalizeDecimalText } from '../shared/locale-number.js';
 import { bomlessTsvEncoding, delimitedCell, delimitedCellTextLimit, DelimitedColumnLimitError, delimitedReader, delimitedRecord,
   needsDelimitedLiteralProtection, readDelimited, spreadsheetNumber, spreadsheetNumberLiteral } from '../shared/tabular.js';
-import { address, cellText, columnName, containsCell, editedCell, isoDateCell, keyOf, maxCells, maxColumns, maxExportRangeCells, maxRows, numeric,
+import { address, cellText, columnName, containsCell, editedCell, keyOf, maxCells, maxColumns, maxExportRangeCells, maxRows, numeric,
   pastedWorkbookCell, readRange, spot, stringCell, worksheetCellTextIssue, worksheetCellTextLimit, worksheetCellType, worksheetDecimal, worksheetWindowColumns } from './cells.js';
 import { emptyFormulaCache, emptyLiteralString, ExcelBook, lockedRegion, makeExcel, missingFormulaCache } from './ooxml.js';
 import { readCalendarText, worksheetCalendar } from './calendar.js';
@@ -639,18 +639,12 @@ export class Workbook {
   }
 
   editedValue(row, col, text, type = 's', decimal = '.') {
-    const base = this.source ? this.base(row, col) : null;
     const current = this.source ? this.get(row, col) : null;
-    const currentType = worksheetCellType(current);
-    if (currentType === 'd' && (type === 'auto' || type === 'd') && current.raw === text) return current;
-    const dateEdit = current?.[isoDateCell] !== undefined || currentType === 'd' || worksheetCellType(base) === 'd';
-    const value = this.source && type === 'auto' ? pastedWorkbookCell(text, dateEdit ? current : base, decimal, this.source.date1904) :
+    if (worksheetCellType(current) === 'd' && (type === 'auto' || type === 'd') && current.raw === text) return current;
+    // A type change must affect the next paste or quick edit just as it would after reopening.
+    const value = this.source && type === 'auto' ? pastedWorkbookCell(text, current, decimal, this.source.date1904) :
       editedCell(text, this.source ? type : 's', decimal, worksheetCellTextLimit(this.format, text));
-    if (this.source && value) {
-      // Keep text chosen for a date cell through later automatic edits in this session.
-      if (dateEdit && worksheetCellType(value) === 's') value[isoDateCell] = false;
-      this.source.formatEditedCell(value, this.current, row, col);
-    }
+    if (this.source && value) this.source.formatEditedCell(value, this.current, row, col);
     return value;
   }
 
