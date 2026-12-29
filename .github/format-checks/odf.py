@@ -1,0 +1,166 @@
+"""Generate and reopen local OpenDocument inputs for the Office preflight.
+
+Run with /usr/bin/python3 -I so the script name cannot shadow the odf package.
+"""
+
+from io import BytesIO
+import json
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
+from odf import dc, draw, presentation, style, table, text
+from odf.opendocument import OpenDocumentPresentation, OpenDocumentSpreadsheet, OpenDocumentText, load
+
+
+def add_style(parent, name, properties, family="paragraph"):
+    item = style.Style(name=name, family=family) if name else style.DefaultStyle(family=family)
+    item.addElement(style.TextProperties(**properties))
+    parent.addElement(item)
+
+
+def text_box(parent, paragraph):
+    frame = draw.Frame(width="9cm", height="2cm", x="3cm", y="1cm")
+    box = draw.TextBox()
+    box.addElement(paragraph)
+    frame.addElement(box)
+    parent.addElement(frame)
+
+
+def body(doc, ext, attrs, slides, notes, placement):
+    if ext == "odt":
+        if placement == "empty":
+            doc.text.addElement(text.P(stylename="Earlier"))
+        if placement == "span":
+            paragraph = text.P()
+            paragraph.addElement(text.Span(text="Observation", **attrs))
+            doc.text.addElement(paragraph)
+        else:
+            doc.text.addElement(text.P(text="Observation", **attrs))
+        if placement == "order":
+            doc.text.addElement(text.P(text="Beobachtung", stylename="Earlier"))
+    elif ext == "ods":
+        sheet = table.Table(name="Measurements")
+        row = table.TableRow()
+        cell = table.TableCell(valuetype="string", **(attrs if placement == "cell" else {}))
+        cell.addElement(text.P(text="Observation", **({} if placement == "cell" else attrs)))
+        row.addElement(cell)
+        sheet.addElement(row)
+        doc.spreadsheet.addElement(sheet)
+    else:
+        layout = style.PageLayout(name="Slide")
+        layout.addElement(style.PageLayoutProperties(pagewidth="28cm", pageheight="21cm", printorientation="landscape"))
+        doc.automaticstyles.addElement(layout)
+        doc.masterstyles.addElement(style.MasterPage(name="Basic", pagelayoutname="Slide"))
+        for i in range(1, slides + 1):
+            page = draw.Page(name=f"Observation {i}", masterpagename="Basic")
+            doc.presentation.addElement(page)
+            text_box(page, text.P(text=f"Observation {i}", **attrs))
+            if notes:
+                note = presentation.Notes()
+                note.addElement(draw.PageThumbnail(pagenumber=i))
+                text_box(note, text.P(text=f"Presenter note {i}"))
+                page.addElement(note)
+
+
+def declare_odf13(path):
+    # odfpy writes 1.2. Use the same text properties under the 1.3 version
+    # declarations as well, preserving entry order and the stored mimetype.
+    with ZipFile(BytesIO(path.read_bytes())) as source, ZipFile(path, "w") as target:
+        for item in source.infolist():
+            data = source.read(item)
+            if item.filename == "META-INF/manifest.xml":
+                data = data.replace(b"<manifest:manifest ", b'<manifest:manifest manifest:version="1.3" ', 1)
+            elif item.filename.endswith(".xml"):
+                assert b'office:version="1.2"' in data
+                data = data.replace(b'office:version="1.2"', b'office:version="1.3"', 1)
+            target.writestr(item, data)
+
+
+def sample(path, language, *, applied=None, default=None, named=False, unused=False,
+           metadata=None, slides=0, notes=False, newer=False, placement="paragraph"):
+    ext = path.suffix[1:]
+    doc = {"odt": OpenDocumentText, "ods": OpenDocumentSpreadsheet, "odp": OpenDocumentPresentation}[ext]()
+    if metadata:
+        doc.meta.addElement(dc.Language(text=metadata))
+    if unused:
+        add_style(doc.styles, "Unused", {"language": "sv", "country": "SE"})
+    if default:
+        add_style(doc.styles, None, default)
+    if placement in ("empty", "order"):
+        add_style(doc.styles, "Earlier", {"language": "de", "country": "AT"})
+    if applied:
+        family = {"span": "text", "cell": "table-cell"}.get(placement, "paragraph")
+        add_style(doc.styles if named else doc.automaticstyles, "Body", applied, family)
+    if placement == "inherited":
+        doc.automaticstyles.addElement(style.Style(name="Child", family="paragraph", parentstylename="Body"))
+    reference = "Child" if placement == "inherited" else "Body"
+    body(doc, ext, {"stylename": reference} if applied else {}, slides, notes, placement)
+    doc.save(str(path))
+    if newer:
+        declare_odf13(path)
+
+    # Verify the independent writer actually persisted the relevant inputs.
+    parsed = load(str(path))
+    pages = parsed.getElementsByType(draw.Page)
+    assert len(pages) == slides
+    assert len(parsed.getElementsByType(presentation.Notes)) == (slides if notes else 0)
+    assert len(parsed.getElementsByType(draw.PageThumbnail)) == (slides if notes else 0)
+    assert [str(node) for node in parsed.getElementsByType(dc.Language)] == ([metadata] if metadata else [])
+    target = {"span": text.Span, "cell": table.TableCell}.get(placement, text.P)
+    nodes = parsed.getElementsByType(target)
+    if placement == "empty":
+        assert not str(nodes[0]) and nodes[0].getAttribute("stylename") == "Earlier"
+    if placement == "order":
+        assert str(nodes[1]) and nodes[1].getAttribute("stylename") == "Earlier"
+    assert nodes[1 if placement == "empty" else 0].getAttribute("stylename") == (reference if applied else None)
+    styles = {node.getAttribute("name"): node for node in parsed.getElementsByType(style.Style)}
+    assert ("Unused" in styles) == unused
+    if placement == "inherited":
+        assert styles["Child"].getAttribute("parentstylename") == "Body"
+    if applied:
+        assert styles["Body"].parentNode.tagName == ("office:styles" if named else "office:automatic-styles")
+        check_properties(styles["Body"], applied)
+    if default:
+        check_properties(parsed.getElementsByType(style.DefaultStyle)[0], default)
+    return {"name": path.name, "language": language, "slides": len(pages), "notes": notes}
+
+
+def check_properties(node, properties):
+    [stored] = node.getElementsByType(style.TextProperties)
+    for key, value in properties.items():
+        assert stored.getAttribute(key) == value
+
+
+def cases(folder):
+    french = {"language": "fr", "country": "CA"}
+    german = {"language": "de", "country": "AT"}
+    latin = {"rfclanguagetag": "sr-Latn-RS"}
+    yield sample(folder / "automatic.odt", "fr-CA", applied=french)
+    yield sample(folder / "automatic.ods", "fr-CA", applied=french)
+    yield sample(folder / "cell.ods", "fr-CA", applied=french, placement="cell")
+    yield sample(folder / "span.odt", "fr-CA", applied=french, placement="span")
+    yield sample(folder / "inherited.odt", "fr-CA", applied=french, named=True, unused=True, placement="inherited")
+    yield sample(folder / "empty.odt", "fr-CA", applied=french, named=True, placement="empty")
+    yield sample(folder / "named-order.odt", "fr-CA", applied=french, named=True, placement="order")
+    yield sample(folder / "named.odt", "fr-CA", applied=french, named=True, unused=True)
+    yield sample(folder / "override.odt", "fr-CA", applied=french, default=german, unused=True)
+    yield sample(folder / "default.odt", "de-AT", default=german, unused=True)
+    yield sample(folder / "unused.odt", None, unused=True)
+    yield sample(folder / "unspecified.ods", None, metadata="und", default={"language": "none"})
+    yield sample(folder / "script.ods", "sr-Latn-RS", default={"language": "sr", "script": "Latn", "country": "RS"})
+    yield sample(folder / "rfc12.odt", "sr-Latn-RS", default=latin)
+    yield sample(folder / "rfc13.odt", "sr-Latn-RS", applied=latin, newer=True)
+    for notes in (False, True):
+        yield sample(folder / f"single-{notes}.odp", "fr-CA", applied=french, slides=1, notes=notes)
+        yield sample(folder / f"deck-{notes}.odp", "en-AU", applied=french, default=german,
+                     metadata="en-AU", slides=3, notes=notes)
+
+
+if __name__ == "__main__":
+    with TemporaryDirectory() as directory:
+        subprocess.run(
+            ["node", Path(__file__).with_suffix(".mjs"), directory],
+            input=json.dumps(list(cases(Path(directory)))), text=True, check=True, timeout=30,
+        )

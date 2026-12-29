@@ -2,10 +2,13 @@
 
 from io import BytesIO
 from pathlib import Path
+import subprocess
 import sys
+from zipfile import ZipFile
 
 from pptx import Presentation
 from pptx.enum.lang import MSO_LANGUAGE_ID
+from pptx.util import Inches
 from pptx.enum.shapes import MSO_AUTO_SHAPE_TYPE, MSO_SHAPE_TYPE
 
 
@@ -86,7 +89,31 @@ def verify_ranked(deck):
         assert highlighted == expected, (column, highlighted)
 
 
+def verify_reordered(folder):
+    deck = Presentation()
+    for city, language in [("London", MSO_LANGUAGE_ID.ENGLISH_US), ("Paris", MSO_LANGUAGE_ID.FRENCH)]:
+        slide = deck.slides.add_slide(deck.slide_layouts[6])
+        box = slide.shapes.add_textbox(Inches(1), Inches(1), Inches(4), Inches(1))
+        run = box.text_frame.paragraphs[0].add_run()
+        run.text = city
+        run.font.language_id = language
+
+    # Move the slide in the main list while leaving the ZIP part names alone.
+    ids = deck.slides._sldIdLst
+    ids.insert(0, ids[1])
+    path = folder / "reordered.pptx"
+    deck.save(path)
+    reopened = Presentation(path)
+    assert [slide.shapes[0].text for slide in reopened.slides] == ["Paris", "London"]
+    assert reopened.slides[0].shapes[0].text_frame.paragraphs[0].runs[0].font.language_id == MSO_LANGUAGE_ID.FRENCH
+    with ZipFile(path) as package:
+        assert b"London" in package.read("ppt/slides/slide1.xml")
+        assert b"Paris" in package.read("ppt/slides/slide2.xml")
+    subprocess.run(["node", Path(__file__).with_name("preflight.mjs"), path], check=True)
+
+
 def main(folder):
+    verify_reordered(folder)
     deck = Presentation(folder / "diagram.pptx")
     merged = verify_diagram(deck, "Approval")
     merged.text = "Signed"

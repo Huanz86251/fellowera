@@ -1,18 +1,13 @@
 import { BlobReader, TextWriter, ZipReader } from '@zip.js/zip.js';
 import { SaxesParser } from 'saxes';
+import { attribute, officeLanguage, openDocumentLanguages, relationships, slideTarget } from './office-language.js';
+
+export { officeLanguage };
 
 const documentParts = { docx: 'word/document.xml', xlsx: 'xl/workbook.xml', pptx: 'ppt/presentation.xml' };
 const openDocument = { odt: 'text', ods: 'spreadsheet', odp: 'presentation' };
 const MiB = 1024 * 1024;
 const failure = (code) => Object.assign(new Error('Office conversion failed'), { code });
-
-export function officeLanguage(value) {
-  if (!value || value.length > 50) return;
-  try {
-    const tag = new Intl.Locale(value.trim().replaceAll('_', '-'));
-    if (tag.language && !['zxx', 'mul', 'und'].includes(tag.language)) return tag.baseName;
-  } catch { /* A metadata field may contain a language name rather than a tag. */ }
-}
 
 // Read XML in bounded chunks. No DOM copy of a large workbook and no entity
 // declarations, linked data or active content in an OpenDocument package.
@@ -20,20 +15,32 @@ async function inspectXml(entry, signal, inspect) {
   const xml = new SaxesParser({ xmlns: true });
   const parents = []; // References to open tags only, bounded by the XML depth limit.
   let bytes = 0;
-  let language;
-  let inLanguage = false;
-  let value = '';
+  // Saxes accumulates complete text nodes when a listener is installed.
+  // Subscribe only inside relevant elements, skipping embedded binary data.
+  const readers = [];
+  const read = text => readers.at(-1)(text, parents);
+  function listen(active) {
+    if (active) {
+      xml.on('text', read);
+      xml.on('cdata', read);
+    } else {
+      xml.off('text');
+      xml.off('cdata');
+    }
+  }
   xml.on('doctype', () => { throw failure('unsupported'); });
   xml.on('opentag', tag => {
     if (parents.length >= 512) throw failure('large');
-    inLanguage = tag.local === 'language' && tag.uri === 'http://purl.org/dc/elements/1.1/';
-    inspect?.(tag, parents);
+    const reader = inspect(tag, parents);
+    if (!!reader !== !!readers.at(-1)) listen(reader);
+    readers.push(reader);
     parents.push(tag);
-    if (tag.local === 'lang') language ??= officeLanguage(attribute(tag, 'val'));
-    if (tag.local === 'rPr') language ??= officeLanguage(attribute(tag, 'lang'));
   });
-  xml.on('text', text => { if (inLanguage && value.length < 50) value += text; });
-  xml.on('closetag', () => { parents.pop(); inLanguage = false; });
+  xml.on('closetag', () => {
+    parents.pop();
+    const reader = readers.pop();
+    if (!!reader !== !!readers.at(-1)) listen(readers.at(-1));
+  });
   let decoder;
   let parseError;
   await entry.getData(new WritableStream({ write(chunk) {
@@ -53,10 +60,58 @@ async function inspectXml(entry, signal, inspect) {
   if (parseError) throw parseError;
   if (decoder) xml.write(decoder.decode());
   xml.close();
-  return officeLanguage(value) ?? language;
 }
 
-const attribute = (tag, name) => Object.values(tag.attributes).find(a => a.local === name)?.value;
+async function declaredLanguage(entry, signal) {
+  if (!entry || entry.uncompressedSize > 2 * MiB) return;
+  let value;
+  let language;
+  await inspectXml(entry, signal, tag => {
+    if (tag.local !== 'language' || tag.uri !== 'http://purl.org/dc/elements/1.1/') return;
+    language ??= officeLanguage(value);
+    if (language) return;
+    value = '';
+    return text => { if (value.length <= 50) value += text.slice(0, 51); };
+  });
+  language ??= officeLanguage(value);
+  return language;
+}
+
+async function wordLanguage(entry, signal) {
+  if (!entry || entry.uncompressedSize > 2 * MiB) return;
+  let language;
+  let normal;
+  await inspectXml(entry, signal, (tag, parents) => {
+    if (tag.local !== 'lang') return;
+    const style = parents[1];
+    if (style?.local === 'docDefaults') language ??= officeLanguage(attribute(tag, 'val'));
+    if (style?.local === 'style' && attribute(style, 'type') === 'paragraph' &&
+        ['1', 'true', 'on'].includes(attribute(style, 'default'))) normal ??= officeLanguage(attribute(tag, 'val'));
+  });
+  return language ?? normal;
+}
+
+async function slideLanguage(entries, id, signal) {
+  let path = 'ppt/slides/slide1.xml';
+  if (id !== undefined) {
+    const rels = entries.get('ppt/_rels/presentation.xml.rels');
+    if (!rels || rels.uncompressedSize > 2 * MiB) return;
+    let matches = 0;
+    await inspectXml(rels, signal, (tag, parents) => {
+      if (parents.length !== 1 || tag.local !== 'Relationship' || attribute(tag, 'Id') !== id) return;
+      matches++;
+      path = slideTarget(tag);
+    });
+    if (matches !== 1 || !path) return;
+  }
+  const entry = entries.get(path);
+  if (!entry || entry.uncompressedSize > 2 * MiB) return;
+  let language;
+  await inspectXml(entry, signal, tag => {
+    if (tag.local === 'rPr') language ??= officeLanguage(attribute(tag, 'lang'));
+  });
+  return language;
+}
 
 async function inspectOpenDocument(entries, ext, signal) {
   const mime = entries.get('mimetype');
@@ -72,26 +127,30 @@ async function inspectOpenDocument(entries, ext, signal) {
   });
   let matches = false;
   let slides = 0;
-  const inspect = tag => {
-    if (tag.local === 'page' && tag.uri.endsWith(':drawing:1.0')) slides++;
-    if (tag.local === kind && tag.uri === 'urn:oasis:names:tc:opendocument:xmlns:office:1.0') matches = true;
+  const languages = openDocumentLanguages();
+  const office = 'urn:oasis:names:tc:opendocument:xmlns:office:1.0';
+  const inspect = (tag, parents) => {
     if (['script', 'event-listener', 'object-ole', 'dde-connection', 'applet', 'plugin'].includes(tag.local)) {
       throw failure('unsupported');
     }
+    languages.inspect(tag, parents);
   };
-  await inspectXml(content, signal, inspect);
-  if (!matches) throw failure('unsupported');
   const styles = entries.get('styles.xml');
-  let language;
-  if (styles) await inspectXml(styles, signal, tag => {
-    inspect(tag);
-    if (tag.local === 'text-properties') {
-      const code = attribute(tag, 'language');
-      const country = attribute(tag, 'country');
-      if (code && code !== 'none') language ??= officeLanguage(country && country !== 'none' ? code + '-' + country : code);
+  if (styles) await inspectXml(styles, signal, inspect);
+  let body;
+  await inspectXml(content, signal, (tag, parents) => {
+    inspect(tag, parents);
+    if (tag.local === kind && tag.uri === office &&
+        (!parents.length || (parents.at(-1).local === 'body' && parents.at(-1).uri === office))) {
+      matches = true;
+      body = tag;
     }
+    if (kind === 'presentation' && body && parents.at(-1) === body && tag.local === 'page' &&
+        tag.uri === 'urn:oasis:names:tc:opendocument:xmlns:drawing:1.0') slides++;
+    if (body && (parents[2] === body || parents[0] === body)) return languages.visibleText(tag, parents);
   });
-  return { slides, language };
+  if (!matches) throw failure('unsupported');
+  return { slides, language: languages.result() };
 }
 
 async function inspectRtf(file, signal) {
@@ -155,6 +214,7 @@ export async function inspectOffice(file, signal) {
     }
     let slides = 0;
     let fallback;
+    let firstSlideId;
     if (odf) {
       ({ slides, language: fallback } = await inspectOpenDocument(entries, ext, signal));
     } else {
@@ -167,22 +227,19 @@ export async function inspectOffice(file, signal) {
         if (list?.local !== 'sldIdLst' || list.uri !== tag.uri) return;
         const root = parents[0];
         const mainList = parents.length === 2 && root.local === 'presentation' && root.uri === list.uri;
-        if (mainList || (parents.length === 1 && !list.uri)) slides++;
+        if (mainList || (parents.length === 1 && !list.uri)) {
+          if (!slides) firstSlideId = relationships.map(uri => attribute(tag, 'id', uri)).find(Boolean);
+          slides++;
+        }
       });
     }
 
     // Lead with the document's declared language. If absent, consider the
     // default Word text style or first slide, then use the interface locale.
-    const candidates = odf ? ['meta.xml'] : ['docprops/core.xml'];
-    if (ext === 'docx') candidates.push('word/styles.xml');
-    if (ext === 'pptx') candidates.push('ppt/slides/slide1.xml');
-    for (const name of candidates) {
-      const entry = entries.get(name);
-      if (!entry || entry.uncompressedSize > 2 * MiB) continue;
-      const language = await inspectXml(entry, signal);
-      if (language) return { ext, language, slides };
-    }
-    return { ext, language: fallback, slides };
+    let language = await declaredLanguage(entries.get(odf ? 'meta.xml' : 'docprops/core.xml'), signal);
+    if (ext === 'docx') language ??= await wordLanguage(entries.get('word/styles.xml'), signal);
+    if (ext === 'pptx') language ??= await slideLanguage(entries, firstSlideId, signal);
+    return { ext, language: language ?? fallback, slides };
   } catch (error) {
     signal?.throwIfAborted();
     if (['protected', 'unsupported', 'large'].includes(error.code)) throw error;

@@ -190,6 +190,14 @@ function mimeHeader(value, encodeAll = false) {
   return words.join('\r\n ');
 }
 
+function recipientHeader(address) {
+  // Some MIME readers decode a leading encoded word even in an addr-spec.
+  // Protect the literal equals sign with an RFC 5322 quoted pair in To only.
+  if (!/^=\?[^?]+\?[bq]\?[^?]+\?=/u.test(address)) return address;
+  const [local, domain] = address.split('@');
+  return '"' + local.replaceAll('=?', '\\=?') + '"@' + domain;
+}
+
 function base64Part(type, body) {
   const encoded = Buffer.from(body, 'utf8').toString('base64').match(/.{1,76}/gu) ?? [];
   return ['Content-Type: ' + type + '; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', ...encoded];
@@ -233,7 +241,7 @@ export function formatLatexPostfixMessage(to, { subject, text, html, fromName, m
     : fromName ? mimeHeader(fromName, true) + '\r\n <' + sender + '>' : invitationFrom;
   const headers = [
     'From: ' + from, ...(smtp ? ['Reply-To: ' + smtp.replyTo] : []),
-    'To: ' + to, 'Subject: ' + mimeHeader(subject), 'Date: ' + date,
+    'To: ' + recipientHeader(to), 'Subject: ' + mimeHeader(subject), 'Date: ' + date,
     'Message-ID: <' + messageId + '@fellowera.com>', 'MIME-Version: 1.0',
     'Auto-Submitted: auto-generated',
   ];

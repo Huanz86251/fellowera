@@ -125,3 +125,89 @@ test('counts only the main presentation slide list across PowerPoint namespaces'
     assert.equal((await inspectOffice(fileWithSections)).slides, 2);
   }
 });
+
+test('follows the first PowerPoint relationship after reordering, never an external or ambiguous target', async () => {
+  for (const rel of ['http://schemas.openxmlformats.org/officeDocument/2006/relationships',
+    'http://purl.oclc.org/ooxml/officeDocument/relationships']) {
+    const read = async (links, metadata = '') => inspectOffice(await file('reordered.pptx', {
+      '[Content_Types].xml': '<Types/>',
+      'ppt/presentation.xml': `<presentation xmlns:r="${rel}"><sldIdLst><sldId id="256" r:id="rId8"/>
+        <sldId id="257" r:id="rId7"/></sldIdLst></presentation>`,
+      'ppt/_rels/presentation.xml.rels': `<Relationships>
+        <Relationship Id="rId7" Type="${rel}/slide" Target="slides/slide1.xml"/>
+        ${links.map(link => `<Relationship Id="rId8" Type="${rel}/slide" ${link}/>`).join('')}</Relationships>`,
+      'ppt/slides/slide1.xml': '<rPr lang="en-US"/>',
+      'ppt/slides/slide2.xml': '<rPr lang="fr-FR"/>',
+      'docProps/core.xml': `<props xmlns:dc="http://purl.org/dc/elements/1.1/">${metadata}</props>`,
+    }));
+    const relative = 'Target="slides/slide2.xml"';
+    for (const link of [relative, 'Target="/ppt/slides/slide2.xml"']) {
+      assert.deepEqual(await read([link]), { ext: 'pptx', slides: 2, language: 'fr-FR' });
+    }
+    for (const links of [[], [relative, relative], [relative + ' TargetMode="External"'],
+      ['Target="https://outside.invalid/ppt/slides/slide2.xml"'], ['Target="slides/missing.xml"']]) {
+      assert.equal((await read(links)).language, undefined);
+    }
+    assert.equal((await read([relative], '<dc:language><![CDATA[de-AT]]></dc:language>')).language, 'de-AT');
+  }
+});
+
+test('Word defaults take precedence over unused styles and malformed metadata', async () => {
+  const word = {
+    '[Content_Types].xml': '<Types/>',
+    'word/document.xml': '<document/>',
+    'word/styles.xml': '<styles><style><lang val="fr-FR"/></style><docDefaults><lang val="es-AR"/></docDefaults></styles>',
+    'docProps/core.xml': '<props xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:language>not valid</dc:language>' +
+      '<dc:language><![CDATA[zh_Hant_TW]]></dc:language><dc:language>de</dc:language></props>',
+  };
+  assert.equal((await inspectOffice(await file('notes.docx', word))).language, 'zh-Hant-TW');
+  delete word['docProps/core.xml'];
+  assert.equal((await inspectOffice(await file('notes.docx', word))).language, 'es-AR');
+  word['word/styles.xml'] = '<styles><style><lang val="fr-FR"/></style></styles>';
+  assert.equal((await inspectOffice(await file('notes.docx', word))).language, undefined);
+});
+
+test('OpenDocument uses the first styled body text and resolves inheritance without looping', async () => {
+  const ns = 'urn:oasis:names:tc:opendocument:xmlns:';
+  const parts = odf('text', {
+    'content.xml': `<office:document-content xmlns:office="${ns}office:1.0" xmlns:text="${ns}text:1.0"
+      xmlns:style="${ns}style:1.0" xmlns:fo="${ns}xsl-fo-compatible:1.0">
+      <office:automatic-styles>
+        <style:style style:name="Loop" style:family="paragraph" style:parent-style-name="Loop"/>
+        <style:style style:name="Other" style:family="paragraph"><style:text-properties fo:language="nl"/></style:style>
+        <style:style style:name="Body" style:family="paragraph"><style:text-properties fo:language="fr" fo:country="CA"/></style:style>
+        <style:style style:name="Child" style:family="paragraph" style:parent-style-name="Body"/>
+      </office:automatic-styles>
+      <office:body><office:text><text:p text:style-name="Other"> </text:p><text:p text:style-name="Loop">Intro</text:p>
+        <text:p text:style-name="Child">Bonjour</text:p><text:p text:style-name="Other">Hallo</text:p>
+      </office:text></office:body></office:document-content>`,
+  });
+  assert.equal((await inspectOffice(await file('notes.odt', parts))).language, 'fr-CA');
+});
+
+test('language names and placeholders are not PDF language codes', () => {
+  for (const label of ['English', 'French', 'unknown', 'default', 'none', 'und', 'zxx', 'mul']) {
+    assert.equal(officeLanguage(label), undefined, label);
+  }
+  assert.equal(officeLanguage('fil_PH'), 'fil-PH');
+  assert.equal(officeLanguage('sr-Latn-RS'), 'sr-Latn-RS');
+});
+
+test('review comments and deleted paragraphs cannot set the language of the visible text', async () => {
+  const ns = 'urn:oasis:names:tc:opendocument:xmlns:';
+  const hidden = '<text:p text:style-name="Note">Notiz</text:p>';
+  for (const review of [`<office:annotation>${hidden}</office:annotation>`,
+    `<text:tracked-changes><text:changed-region><text:deletion>${hidden}</text:deletion></text:changed-region></text:tracked-changes>`]) {
+    const doc = odf('text', {
+      'content.xml': `<office:document-content xmlns:office="${ns}office:1.0" xmlns:text="${ns}text:1.0"
+        xmlns:style="${ns}style:1.0" xmlns:fo="${ns}xsl-fo-compatible:1.0">
+        <office:automatic-styles>
+          <style:style style:name="Note" style:family="paragraph"><style:text-properties fo:language="de"/></style:style>
+          <style:style style:name="Body" style:family="paragraph"><style:text-properties fo:language="fr"/></style:style>
+        </office:automatic-styles>
+        <office:body><office:text>${review}<text:p text:style-name="Body">Bonjour</text:p></office:text></office:body>
+      </office:document-content>`,
+    });
+    assert.equal((await inspectOffice(await file('review.odt', doc))).language, 'fr');
+  }
+});
