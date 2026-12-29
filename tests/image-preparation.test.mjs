@@ -39,3 +39,38 @@ test('inline SVG sizes take precedence before raster decoding', async (t) => {
   const icon = new Blob(['<svg width="40000" height="40000" style="width:1in; height: /* icon */ 48px;"></svg>']);
   assert.deepEqual(await imageDeclaredSize(icon, true), { width: 96, height: 48 });
 });
+
+test('reports oriented source and output sizes when reducing a sideways WebP', async (t) => {
+  // Synthetic 4097 × 300 lossless WebP with EXIF orientation 6. Simulate a decoder that ignores the tag.
+  const bytes = Buffer.from('UklGRowAAABXRUJQVlA4WAoAAAAIAAAAABAAKwEAVlA4TEsAAAAvANBKAAfQ//73v/8BAUnS//9kRP8z/vOf//znP//5z3/+85///Oc/' +
+    '//nPf/7zn//85z//+c9//vOf//znP//5z3/+85///Of/TwEARVhJRhoAAABNTQAqAAAACAABARIAAwAAAAEABgAAAAAAAA==', 'base64');
+  const file = new File([bytes], 'portrait.webp', { type: 'image/webp' });
+  const previousImage = globalThis.Image, previousDocument = globalThis.document;
+  t.after(() => {
+    if (previousImage === undefined) delete globalThis.Image;
+    else globalThis.Image = previousImage;
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+  });
+  const controller = new AbortController();
+  let cancel = false;
+  globalThis.Image = class {
+    naturalWidth = 4097;
+    naturalHeight = 300;
+    async decode() { if (cancel) controller.abort(); }
+  };
+  const encoded = [];
+  globalThis.document = { createElement: () => ({
+    getContext: () => ({ setTransform() {}, drawImage() {} }),
+    toBlob(resolve, type) {
+      encoded.push([this.width, this.height]);
+      resolve(new Blob([], { type }));
+    },
+  }) };
+  const image = await prepareRasterImage(file, controller.signal);
+  assert.deepEqual(image.sourceSize, { width: 300, height: 4097 });
+  assert.deepEqual([image.width, image.height], [300, 4096]);
+  cancel = true;
+  await assert.rejects(prepareRasterImage(file, controller.signal), { name: 'AbortError' });
+  assert.deepEqual(encoded, [[300, 4096]]);
+});

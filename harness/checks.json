@@ -6189,6 +6189,7 @@
       "inputs": [
         "src/latex/sourceImageIntake.js", "src/latex/sourceImageRename.js", "src/latex/sourceImageHistory.js",
         "src/latex/figures.js", "src/latex/project.js", "src/latex/projectTreeOperations.js", "src/latex/projectFiles.js",
+        "src/shared/image-exif.js",
         "src/shared/image-preparation.js",
         "tests/latex/source-image-intake.node.mjs", "tests/latex/source-image-history.node.mjs",
         "tests/latex/source-image-rename.node.mjs"
@@ -6213,6 +6214,7 @@
         "src/latex/Workbench.jsx", "src/latex/SourceEditor.jsx", "src/latex/SourceImageNotice.jsx",
         "src/latex/sourceImageNotice.css", "src/latex/source-image-intake-copy.json", "src/latex/FigureDialog.jsx",
         "src/latex/sourceImageIntake.js", "src/latex/sourceImageRename.js", "src/latex/sourceImageHistory.js",
+        "src/shared/image-exif.js",
         "src/shared/image-preparation.js",
         "tests/latex/playwright.config.js", "tests/latex/source-image-intake.spec.js", "tests/latex/source-image-fixtures.js"
       ],

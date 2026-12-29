@@ -320,6 +320,7 @@
         "public/site-recovery-cache.js",
         "public/site-recovery-clear.txt",
         "src/shared/io.js",
+        "src/shared/image-exif.js",
         "src/shared/image-preparation.js",
         "src/shared/wait-progress.js",
         "src/shared/samples.js",

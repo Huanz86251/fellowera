@@ -1,3 +1,4 @@
+import { drawOrientedImage, photoTransform } from './image-exif.js';
 import { imageDeclaredSize } from './image-dimensions.js';
 import { canvasPng } from './io.js';
 
@@ -18,10 +19,10 @@ function checkDimensions(width, height) {
   }
 }
 
-async function rasterImage(image, file, signal) {
+async function rasterImage(image, file, signal, orientation) {
   signal.throwIfAborted();
-  const w = image.naturalWidth;
-  const h = image.naturalHeight;
+  const w = orientation >= 5 ? image.naturalHeight : image.naturalWidth;
+  const h = orientation >= 5 ? image.naturalWidth : image.naturalHeight;
   checkDimensions(w, h);
   const reduction = Math.min(1, 4096 / Math.max(w, h), Math.sqrt(12_000_000 / (w * h)));
   const width = Math.max(1, Math.round(w * reduction));
@@ -30,7 +31,7 @@ async function rasterImage(image, file, signal) {
   canvas.width = width;
   canvas.height = height;
   try {
-    canvas.getContext('2d').drawImage(image, 0, 0, width, height);
+    drawOrientedImage(canvas.getContext('2d'), image, orientation, width, height);
     const jpeg = /\.jpe?g$/i.test(file.name) || file.type === 'image/jpeg';
     const blob = jpeg ? await new Promise((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error('The image could not be encoded.')), 'image/jpeg', .93)) : await canvasPng(canvas);
     signal.throwIfAborted();
@@ -44,10 +45,12 @@ export async function prepareRasterImage(file, signal) {
   const size = await imageDeclaredSize(file, svg);
   signal.throwIfAborted();
   if (size) checkDimensions(size.width, size.height);
-  const source = svg ? new Blob([file], { type: 'image/svg+xml' }) : file;
+  const transform = svg ? undefined : await photoTransform(file, signal);
+  signal.throwIfAborted();
+  const source = svg ? new Blob([file], { type: 'image/svg+xml' }) : transform?.source ?? file;
   const url = URL.createObjectURL(source);
   try {
-    return await rasterImage(await loadImage(url), file, signal);
+    return await rasterImage(await loadImage(url), file, signal, transform?.orientation);
   } catch (error) {
     signal.throwIfAborted();
     if (!svg || error.name !== 'SecurityError') throw error;

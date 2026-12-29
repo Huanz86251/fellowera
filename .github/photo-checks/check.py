@@ -1,4 +1,4 @@
-"""Compare a browser-exported photo PDF with Pillow's EXIF transforms using Poppler."""
+"""Check photo PDF pages, embedded drawing images and LaTeX figures against Pillow."""
 
 from pathlib import Path
 import subprocess
@@ -67,6 +67,17 @@ def main():
             with Image.open(page) as rendered:
                 actual = signature(rendered)
             assert matches(actual, sample), f"{name}: expected {sample}, got {actual}"
+        failures = []
+        for name, sample in expected.items():
+            for kind in ("drawing", "figure"):
+                if kind == "figure" and not name.endswith(".webp"):
+                    continue
+                with Image.open(folder / f"{kind}-{name}") as stored:
+                    actual = signature(stored)
+                if not matches(actual, sample):
+                    failures.append(f"{kind} {name}")
+        assert not failures, f"Wrong orientation in {failures}"
+    print("Pillow verified 24 embedded drawing images and 8 WebP conversions for LaTeX.")
     print(f"Pillow and Poppler verified dimensions and four corners on {len(expected)} photo PDF pages.")
 
 

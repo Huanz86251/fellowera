@@ -1,4 +1,5 @@
-import { openPhotoBitmap, photoDeclaredSize, readExifOrientation, webpChunkSize } from '../pdf/edit/photo-input.js';
+import { readExifOrientation } from '../shared/image-exif.js';
+import { openPhotoBitmap, photoDeclaredSize, webpChunkSize } from '../pdf/edit/photo-input.js';
 import { normalizeDigits } from '../shared/locale-number.js';
 
 export const imageConversionFormats = Object.freeze({ png: { mime: 'image/png', extension: 'png', label: 'PNG' },

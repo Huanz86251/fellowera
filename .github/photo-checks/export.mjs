@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { argv, env } from 'node:process';
 import { chromium, firefox, webkit } from 'playwright';
@@ -35,6 +36,45 @@ try {
   const download = page.waitForEvent('download');
   await dialog.getByRole('button', { name: 'Download PDF', exact: true }).click();
   await (await download).saveAs(join(folder, 'photos.pdf'));
+  // Exercise the drawing and figure importers with the same untouched files.
+  // Inspect the actual embedded SVG payload and the bytes produced for LaTeX.
+  const input = await page.evaluateHandle(() => {
+    const control = document.createElement('input');
+    control.type = 'file';
+    control.multiple = true;
+    return control;
+  });
+  await input.setInputFiles(files.map((file) => join(folder, file)));
+  const outputs = await input.evaluate(async (control) => {
+    const { imageItem, prepareImage, assetDataUrl } = await import('/src/diagram/media.js');
+    const { diagramDefaults } = await import('/src/diagram/model.js');
+    const { drawingPagePreview } = await import('/src/diagram/export.js');
+    const { figurePng } = await import('/src/latex/figureMedia.js');
+    const { signal } = new AbortController();
+    const results = [];
+    for (const file of control.files) {
+      const asset = await prepareImage(file, signal);
+      const item = imageItem('photo', asset, [200, 200], diagramDefaults);
+      const project = {
+        pages: [{ id: 'page', name: 'Example', objects: [item] }],
+        assets: new Map([[asset.id, asset]]),
+      };
+      const svg = await drawingPagePreview(project, 'page', signal);
+      const xml = new DOMParser().parseFromString(await svg.text(), 'image/svg+xml');
+      const drawing = xml.querySelector('image').getAttribute('href');
+      const figure = file.name.endsWith('.webp') ? await assetDataUrl(await figurePng(file, signal)) : null;
+      results.push({ drawing, figure });
+    }
+    return results;
+  });
+  assert.equal(outputs.length, files.length);
+  for (const [index, { drawing, figure }] of outputs.entries()) {
+    for (const [kind, url] of [['drawing', drawing], ['figure', figure]]) {
+      if (kind === 'figure' && !files[index].endsWith('.webp')) continue;
+      assert.match(url, /^data:image\/(?:png|jpeg);base64,/);
+      await writeFile(join(folder, kind + '-' + files[index]), Buffer.from(url.split(',')[1], 'base64'));
+    }
+  }
   assert.deepEqual(unexpected, []);
 } finally {
   await browser?.close();
