@@ -110,7 +110,8 @@ export function drawioPlainText(value, html, onMarkup, { preserveWhitespace = fa
     text = text.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
       .replace(/(<(div|p)\b[^<>]*>)<br\b[^<>]*>(<\/\2>)/gi, '$1$3')
       .replace(/<br\b[^>]*>|<\/(?:div|p|li|tr)>/gi, '\n')
-      .replace(/<(?!div\b|p\b)[^>]*>/gi, '')
+      // A comparison such as "p < 0.05 and n > 30" is text, even next to an HTML tag.
+      .replace(/<(?=\/?[a-z]|[!?])(?!div\b|p\b)[^>]*>/gi, '')
       .replace(/(^[ \t]*|[\r\n][ \t]*)?(?:<(?:div|p)\b[^<>]*>)+/gi, (_, boundary, offset) => boundary ?? (offset === 0 ? '' : '\n'))
       .replace(/&(#(?:x[\da-f]+|\d+)|[a-z][a-z0-9]*);/gi, labelEntity);
     if (!preserveWhitespace) text = text.trim();
@@ -122,12 +123,12 @@ function boldHtmlLabel(value) {
   const source = value?.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '') ?? '';
   let depth = 0;
   let words = false;
-  for (const [fragment] of source.matchAll(/<[^>]*>|[^<]+|</g)) {
+  for (const [fragment] of source.matchAll(/<(?=\/?[a-z]|[!?])[^>]*>|[^<]+|</gi)) {
     const tag = /^<(\/?)(?:b|strong)\s*>$/i.exec(fragment);
     if (tag) {
       depth += tag[1] ? -1 : 1;
       if (depth < 0) return false;
-    } else if (!fragment.startsWith('<') && drawioPlainText(fragment, true)) {
+    } else if (fragment === '<' || (!fragment.startsWith('<') && drawioPlainText(fragment, true))) {
       if (depth === 0) return false;
       words = true;
     }

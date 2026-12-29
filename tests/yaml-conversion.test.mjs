@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parse as readYaml } from 'yaml';
 import { openDocument } from '../src/data/document.js';
+import { readStructuredText } from '../src/data/json-text.js';
 import { convertYamlJson } from '../src/data/yaml-conversion.js';
 
 const yaml = (json) => convertYamlJson(json, 'json');
@@ -86,6 +87,19 @@ test('Kubernetes documents keep their order and independent anchor scopes', () =
   assert.deepEqual([...notes], ['documents']);
   assert.deepEqual(JSON.parse(json('---\n---\nfalse\n---\n42')), [null, false, 42]);
   assert.equal(JSON.parse(json('---\n42\n...')), 42);
+});
+
+test('CR-only YAML files keep document boundaries, literal lines and escaped carriage returns', async () => {
+  const source = '---\rnote: |\r  first\r  second\rescaped: "a\\rb"\r...\r---\r"0001"\r';
+  const { text } = await readStructuredText(new File([source], 'notes.yml'));
+  assert.deepEqual(JSON.parse(json(text)), [{ note: 'first\nsecond\n', escaped: 'a\rb' }, '0001']);
+  assert.equal(JSON.parse(json('first\rsecond\r')), 'first second');
+});
+
+test('mixed YAML line endings preserve the location of a duplicate key', () => {
+  const source = 'city: Paris\r\nnotes: ok\rdate: today\ncity: Lyon\r';
+  assert.throws(() => json(source), error => error.issue === 'yaml-key' &&
+    error.details.line === 4 && error.details.column === 1 && error.details.offset === source.lastIndexOf('city'));
 });
 
 test('custom tags remain data across scalar, sequence, mapping and nested CloudFormation references', () => {

@@ -1,3 +1,4 @@
+import { graphemeClipper } from '../shared/text-segments.js';
 import { databaseRelationText } from './database-links.js';
 import { visibleDiagramObjects } from './layers.js';
 import { shapeMap } from './model.js';
@@ -36,8 +37,12 @@ function matchExcerpt(text, needle, locale) {
   const start = lengthChanged ? sourceOffset(value, at, locale) : at;
   const foldedEnd = at + needle.length;
   const matchEnd = lengthChanged ? sourceOffset(value, foldedEnd, locale) : foldedEnd;
-  const from = Math.max(0, start - 28);
-  const end = Math.min(value.length, matchEnd + 54);
+  const cut = graphemeClipper();
+  let from = cut(value, start - 28, 'right');
+  let end = cut(value, matchEnd + 54, 'left');
+  // If one character exceeds the context budget, keep the match visible.
+  if (from > start) from = cut(value, start, 'left');
+  if (end < matchEnd) end = cut(value, matchEnd, 'right');
   return (from ? '…' : '') + value.slice(from, end) + (end < value.length ? '…' : '');
 }
 

@@ -189,6 +189,17 @@ jobs:
           npm run postinstall
       - name: Check exported files from synthetic inputs
         run: PYTHON=/usr/bin/python3 node .github/format-checks/check.mjs
+      - name: Check spreadsheet previews and edited saves against CSV Spectrum
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: |
+          data="$RUNNER_TEMP/csv-spectrum.tgz"
+          curl -fsSL --retry 2 --max-time 40 --max-filesize 50000 https://registry.npmjs.org/csv-spectrum/-/csv-spectrum-2.0.0.tgz -o "$data"
+          echo "002a6a938bf51ceb26af7b760f5c1b54baca4820b0e9142f135619210c93d021  $data" | sha256sum -c -
+          python3 -I .github/sheet-checks/spectrum.py "$data" | node .github/sheet-checks/spectrum.mjs
+      - name: Read and reopen edited OPML outlines with Pandoc
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/drawing-checks/opml.mjs
       - name: Check rotations and mirrors in photo PDFs against Pillow and Poppler
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
@@ -227,6 +238,14 @@ jobs:
           echo "e2d134d2c52919bace503ebb6a551c1855fe1a1faec18478c78fff254a1793ec  $data" | sha256sum -c -
           node .github/data-checks/graphemes.mjs "$data"
           node .github/data-checks/graphemes.mjs "$data" --fallback
+      - name: Verify drawing replacements and PDF source offsets against Unicode 17
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          data="$RUNNER_TEMP/NormalizationTest.txt"
+          curl -fsSL --retry 2 --max-time 40 --max-filesize 3000000 https://www.unicode.org/Public/17.0.0/ucd/NormalizationTest.txt -o "$data"
+          echo "5019ffd530751a741900c849c0e010332f142a3612234639bd200b82138a87db  $data" | sha256sum -c -
+          node .github/data-checks/normalization.mjs "$data"
+          node .github/data-checks/normalization.mjs "$data" --fallback
       - name: Compare Markdown paste with CommonMark, HTML5 names and Unicode case folding
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: |
@@ -257,6 +276,7 @@ jobs:
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: bash .github/format-checks/roundtrip.sh docx
       - name: Cross-check structured data, bibliography imports, localized numbers and worksheet calculations
+        id: data_checks
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: |
           python3 -m venv "$RUNNER_TEMP/data"
@@ -301,6 +321,10 @@ jobs:
       - name: Check JSON file handling and YAML conversion
         if: ${{ !cancelled() && steps.json_cases.outcome == 'success' && steps.yaml_cases.outcome == 'success' }}
         run: node .github/data-checks/parsers.mjs .json-suite/test_parsing .yaml-suite
+      - name: Compare YAML line endings and read JSON exports with ruamel.yaml
+        if: ${{ !cancelled() && steps.data_checks.outcome == 'success' && steps.yaml_cases.outcome == 'success' }}
+        run: |
+          "$RUNNER_TEMP/data/bin/python" -I .github/data-checks/yaml_roundtrip.py .yaml-suite
 
   lessons:
     name: Rebuild the LaTeX lessons from their downloadable archives

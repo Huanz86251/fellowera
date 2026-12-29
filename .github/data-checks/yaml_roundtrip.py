@@ -1,0 +1,69 @@
+"""Check YAML line break equivalence and independently read exported YAML."""
+
+from collections import Counter
+from itertools import cycle
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+from ruamel.yaml import YAML
+
+
+def convert(inputs):
+    requests = "".join(json.dumps({"kind": "yaml", "format": fmt, "source": source}) + "\n"
+                       for fmt, source in inputs)
+    output = subprocess.run(
+        ["node", Path(__file__).with_name("bridge.mjs")], input=requests,
+        stdout=subprocess.PIPE, encoding="utf-8", check=True, timeout=45,
+    ).stdout
+    return map(json.loads, output.rstrip("\n").split("\n"))
+
+
+def check_breaks(examples):
+    # parsers.mjs checks each original against its reference or expected issue.
+    # A physical line break change must preserve the entire response, including
+    # the exact digits of numbers and the rejection of malformed documents.
+    inputs = {}
+    counts = Counter()
+    for name, case in examples.items():
+        source = case["yaml"]
+        seen = {source}
+        inputs[name, "original"] = ("yaml", source)
+        endings = cycle(["\r", "\r\n", "\n"])
+        for label, replacement in [("CR", "\r"), ("CRLF", "\r\n"), ("mixed", lambda _, seq=endings: next(seq))]:
+            variant = re.sub(r"\r?\n", replacement, source)
+            if variant not in seen:
+                seen.add(variant)
+                inputs[name, label] = ("yaml", variant)
+                counts[label] += 1
+    assert counts == {"CR": 397, "CRLF": 397, "mixed": 349}, counts
+    replies = dict(zip(inputs, convert(inputs.values()), strict=True))
+    for (name, label), reply in replies.items():
+        assert reply == replies[name, "original"], (name, label, reply, replies[name, "original"])
+    print("YAML Test Suite line break variants", dict(counts))
+
+
+def check_exports(examples):
+    # A stream may supply multiple JSON documents. Export each independently
+    # and verify that one input still produces exactly one typed document.
+    documents = [(name, doc) for name, case in examples.items() if not case["error"]
+                 for doc in case["expected"] or []]
+    assert len(documents) == 302, len(documents)
+    replies = convert(("json", json.dumps(doc)) for _, doc in documents)
+    reader = YAML(typ="safe", pure=True)
+    for (name, expected), reply in zip(documents, replies, strict=True):
+        assert "value" in reply, (name, reply)
+        actual = list(reader.load_all(reply["value"]))
+        # Plain Python equality would accept True for 1 and False for 0.
+        assert json.dumps(actual, sort_keys=True) == json.dumps([expected], sort_keys=True), (name, expected, actual)
+    print(f"ruamel.yaml verified {len(documents)} JSON-to-YAML exports from the YAML Test Suite.")
+
+
+if __name__ == "__main__":
+    fixtures = json.loads(subprocess.check_output(
+        [sys.executable, "-I", Path(__file__).with_name("yaml_examples.py"), sys.argv[1]], timeout=20,
+    ))
+    check_exports(fixtures)
+    check_breaks(fixtures)

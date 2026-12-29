@@ -204,3 +204,26 @@ for (const { language, label, direction } of [
     await writeFile(info.outputPath('locale.json'), JSON.stringify({ language, labels, layout }, null, 2) + '\n');
   });
 }
+
+test('project previews clip whole characters and replace only an intact flag', async ({ page, baseURL }) => {
+  const prefix = 'p'.repeat(47);
+  const suffix = 's'.repeat(71);
+  const text = '🇦🇧' + prefix + 'Goal' + suffix + '👩‍🔬\n🇦🇧🇧🇧';
+  await open(page, baseURL, 'en', text);
+  const field = editor(page);
+  await field.press('Control+Shift+h');
+  const search = page.locator('.latex-rail').getByRole('region', { name: 'Find in project', exact: true });
+  const term = search.getByRole('textbox', { name: 'Search text', exact: true });
+  await term.fill('Goal');
+  const hit = search.locator('.latex-search-excerpt:not(.replacement)');
+  await expect(hit).toHaveText('…' + prefix + 'Goal' + suffix + '…');
+  await term.fill('🇧🇧');
+  await search.getByRole('textbox', { name: 'Replace with' }).fill('X');
+  await expect(hit.locator('mark')).toHaveText('🇧🇧');
+  await search.getByRole('checkbox', { name: 'Compile after replacing' }).uncheck();
+  await search.getByRole('checkbox', { name: 'Select main.tex, line 2, column 5', exact: true }).check();
+  await button(search, 'Replace selected').click();
+  await expect(field).toContainText('🇦🇧X');
+  await field.press('Control+z');
+  expect(await field.innerText()).toBe(text);
+});

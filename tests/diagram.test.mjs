@@ -747,13 +747,16 @@ test('keeps editable draw.io caption line boundaries after leading inline text',
     ['1', 'Heading<p>First</p><p><br /></p><p>Last</p>', 'Heading\nFirst\n\nLast'],
     ['1', '<span>Caf&eacute;</span><div><b>R&eacute;union</b></div>', 'Café\nRéunion'],
     ['0', 'Intake<div>Literal</div>', 'Intake<div>Literal</div>'],
+    ['1', '<strong>p < 0.05</strong>', 'p < 0.05'],
   ];
   const open = (bytes) => readDrawioFile(new File([bytes], 'Station captions.drawio'), null, signal);
   const { project, notes } = await open(drawioCaptionSource(forms));
   assert.deepEqual(project.pages[0].objects.map(({ label }) => label), forms.map(([, , expected]) => expected));
+  assert.equal(project.pages[0].objects.at(-1).bold, true);
   assert.deepEqual(notes, [{ code: 'labels', count: 1 }]);
   const reopened = await open(await drawioDocument(project.pages, signal));
   assert.deepEqual(reopened.project.pages[0].objects.map(({ label }) => label), forms.map(([, , expected]) => expected));
+  assert.equal(reopened.project.pages[0].objects.at(-1).bold, true);
   const worksheetText = drawioPlainText('  <div>North</div><div>South</div>', true, undefined, { preserveWhitespace: true });
   assert.equal(worksheetText, '  North\nSouth\n');
 });
@@ -3299,6 +3302,43 @@ test('round-trips Markdown notes and linked shapes in draw.io and writes PowerPo
   } finally { await zip.close(); }
 });
 
+test('keeps comparisons alongside real HTML in OPML, FreeMind and XMind topics', async () => {
+  const signal = new AbortController().signal;
+  const xml = '<opml version="2.0"><body><outline text="p &lt; 0.05 and n &gt; 30" ' +
+    '_note="x &lt; 2 &lt;b&gt;and&lt;/b&gt; y &gt; 3"/></body></opml>';
+  const rich = 'x < 2 <b>and</b> y > 3';
+  const mm = '<map version="1.0.1"><node TEXT="Check"><richcontent TYPE="NOTE">' +
+    '<![CDATA[<html><body>' + rich + '</body></html>]]></richcontent></node></map>';
+  const rootTopic = { id: 'root', title: 'Check', notes: { html: { content: rich } } };
+  const archive = await xmindArchive({ json: [{ id: 'one', title: 'Study', rootTopic }] });
+  const topics = [];
+  for (const [read, source, name] of [
+    [readOpmlFile, xml, 'Test.opml'], [readMindMapFile, mm, 'Test.mm'], [readXmindFile, archive, 'Test.xmind'],
+  ]) {
+    const { project } = await read(new File([source], name), signal);
+    const { label, note } = project.pages[0].objects.find(({ kind }) => kind === 'shape');
+    topics.push([label, note]);
+  }
+  const note = 'x < 2 and y > 3';
+  assert.deepEqual(topics, [['p < 0.05 and n > 30', note], ['Check', note], ['Check', note]]);
+});
+
+test('writes comparisons as XML text and protects literal HTML and entities in OPML', async () => {
+  const signal = new AbortController().signal;
+  const source = '<opml version="2.0"><body><outline text="&lt;b&gt;Draft&lt;/b&gt; &amp;lt;" _textFormat="plain" ' +
+    '_note="p \\&lt; 0.05 and n \\&gt; 30" _noteFormat="markdown"/></body></opml>';
+  const open = (xml) => readOpmlFile(new File([xml], 'Draft.opml'), signal);
+  const { project } = await open(source);
+  const { objects, layers } = project.pages[0];
+  const output = await exportFigure(objects, { format: 'opml', title: project.name, layers }, signal);
+  const xml = await output.text();
+  assert.ok(xml.includes('_note="p \\&lt; 0.05 and n \\&gt; 30"'));
+  assert.ok(xml.includes('&amp;lt;b&amp;gt;Draft&amp;lt;/b&amp;gt; &amp;amp;lt;'));
+  const { outline } = await open(xml);
+  assert.equal(outline.label, '<b>Draft</b> &lt;');
+  assert.equal(outline.notes[0], 'p \\< 0.05 and n \\> 30');
+});
+
 test('keeps OPML roots, branch order, mixed-language notes, completion and display folds through local round trips', async () => {
   const signal = new AbortController().signal;
   const source = new File([opmlReview], 'Review.OPML');
@@ -4044,6 +4084,17 @@ test('condenses same-structure PostgreSQL partitions and retains separately desc
   assert.equal(edges[1].databaseRelation.pairs.length, 2);
   assert.deepEqual(plan.notes.find(({ code }) => code === 'postgresPartitions'),
     { code: 'postgresPartitions', line: 3, count: 2 });
+});
+
+test('drawing result excerpts never cut a flag or a joined emoji in half', () => {
+  const excerpt = label => findDrawingText([{ id: 'p', objects: [{ id: 1, kind: 'shape', label }] }], 'goal')[0].excerpt;
+  const prefix = 'p'.repeat(27);
+  const suffix = 's'.repeat(53);
+  assert.equal(excerpt('🇦🇧' + prefix + 'goal' + suffix + '👩‍🔬'), '…' + prefix + 'goal' + suffix + '…');
+  assert.equal(excerpt('X🇦🇧' + prefix.slice(3) + 'goal'), '…🇦🇧' + prefix.slice(3) + 'goal');
+  assert.equal(excerpt('A İ goal'), 'A İ goal');
+  const joined = 'goal' + '\u0300'.repeat(60);
+  assert.equal(excerpt(joined), joined);
 });
 
 test('finds one visible source object per page across Unicode labels, notes, worksheet cells, and relation metadata', async () => {

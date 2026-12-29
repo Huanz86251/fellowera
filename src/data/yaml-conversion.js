@@ -250,7 +250,9 @@ export function convertYamlJson(text, from, notices = new Set()) {
     if (/[\0-\x08\x0b\x0c\x0e-\x1f\x7f-\x84\x86-\x9f\ufffe\uffff]/u.test(text)) {
       throw new StructuredIssue('yaml-syntax', 'Escape non-printable characters inside YAML strings.');
     }
-    const value = readYaml(text, notices);
+    // YAML permits a bare CR as a line break. The lexer recognizes LF and
+    // CRLF, so replace only lone CRs to preserve the original source offsets.
+    const value = readYaml(text.replace(/\r(?!\n)/gu, '\n'), notices);
     checkExpansion(value);
     const output = boundedText(value, outputBytes, 2);
     if (output === null || byteLength(output) >= outputBytes) tooLarge();

@@ -2,10 +2,11 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, RefreshCw, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Button, IconButton, Loader, Pagination, Segmented } from '../shared/ui.jsx';
 import { webLocale } from '../app/web-locales.js';
+import { graphemeClipper } from '../shared/text-segments.js';
 import { isCompositionKey } from '../shared/keyboard.js';
 import { fillMessage, useLanguage } from '../shared/locale.jsx';
 import { sameTypesetting } from './project.js';
-import { selectedProjectReplacements } from './projectSearch.js';
+import { projectMatchContexts, selectedProjectReplacements } from './projectSearch.js';
 import { scanProjectSearch } from './projectSearchClient.js';
 import projectSearchCopy from './project-search-copy.json';
 
@@ -41,20 +42,19 @@ function useSearchResult(request) {
 
 function snippet(text) {
   if (text.length <= 240) return text;
-  return text.slice(0, 176) + '…' + text.slice(-56);
+  const cut = graphemeClipper();
+  return text.slice(0, cut(text, 176, 'left')) + '…' + text.slice(cut(text, text.length - 56, 'right'));
 }
 
-function MatchExcerpt({ source, hit, replacement = false }) {
+function MatchExcerpt({ source, hit, context, replacement = false }) {
   const { locale } = useLanguage();
   const { from, to, insert } = hit;
-  const before = source.slice(Math.max(0, from - 49), from).split(/\r\n?|\n/).at(-1) ?? '';
-  const after = source.slice(to, to + 73).split(/\r\n?|\n/, 1)[0];
   const matched = replacement ? insert : source.slice(from, to);
   const empty = projectSearchPhrase(locale, replacement && to > from ? 'Delete' : 'Insertion point');
   return <code className={'latex-search-excerpt' + (replacement ? ' replacement' : '')}>
-    {before.length > 48 ? '…' + before.slice(-48) : before}
+    {context.before}
     <mark>{matched ? snippet(matched) : <em>{empty}</em>}</mark>
-    {after.length > 72 ? after.slice(0, 72) + '…' : after}
+    {context.after}
   </code>;
 }
 
@@ -72,7 +72,9 @@ function SearchResults({ matches, offset, replacing, picked, toggle, visit, file
   const { t, locale, formatNumber } = useLanguage();
   const copy = (key, values) => projectSearchPhrase(locale, key, values);
   const id = useId();
-  const pageGroups = groupHits(matches.slice(offset, offset + pageSize));
+  const visible = useMemo(() => matches.slice(offset, offset + pageSize), [matches, offset]);
+  const contexts = useMemo(() => projectMatchContexts(files, visible), [files, visible]);
+  const pageGroups = groupHits(visible);
   const groups = groupHits(matches);
   return [...pageGroups].map(([path, hits]) => {
     const fileMatches = groups.get(path);
@@ -91,7 +93,8 @@ function SearchResults({ matches, offset, replacing, picked, toggle, visit, file
       </header>
       {hits.map((hit) => {
         const location = { file: path, line: formatNumber(hit.line), column: formatNumber(hit.column) };
-        const code = <MatchExcerpt source={files[path]} hit={hit} />;
+        const context = contexts.get(hit.id);
+        const code = <MatchExcerpt source={files[path]} hit={hit} context={context} />;
         return replacing ? <div key={hit.id} className="latex-search-row">
           <label className="latex-search-choice">
             <input type="checkbox" checked={picked.has(hit.id)} disabled={!hit.changes}
@@ -101,7 +104,7 @@ function SearchResults({ matches, offset, replacing, picked, toggle, visit, file
               <small>{hit.line}:{hit.column}{!hit.changes && ' · ' + copy('No change')}</small>
               {hit.changes ? <>
                 <span className="latex-search-diff"><span>{t('原文', 'Before')}</span>{code}</span>
-                <span className="latex-search-diff"><span>{copy('After')}</span><MatchExcerpt source={files[path]} hit={hit} replacement /></span>
+                <span className="latex-search-diff"><span>{copy('After')}</span><MatchExcerpt source={files[path]} hit={hit} context={context} replacement /></span>
               </> : code}
             </span>
           </label>

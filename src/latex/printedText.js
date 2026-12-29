@@ -3,7 +3,9 @@ import { pageTextLimit } from '../pdf/layout.js';
 export { printedTextBox } from '../pdf/viewport.js';
 
 function normalizedPrintedText(text) {
-  return text.normalize('NFKC').toLowerCase().replace(/[‘’]/gu, "'").replace(/[“”]/gu, '"')
+  // A word-final capital sigma lowercases differently in a complete PDF
+  // run and in an isolated glyph. Keep both offset calculations aligned.
+  return text.normalize('NFKC').toLowerCase().replaceAll('ς', 'σ').replace(/[‘’]/gu, "'").replace(/[“”]/gu, '"')
     .replace(/—/gu, '---').replace(/–/gu, '--').replace(/\u00ad/gu, '');
 }
 

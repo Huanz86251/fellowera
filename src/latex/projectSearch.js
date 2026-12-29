@@ -1,4 +1,4 @@
-import { graphemeBoundaryTest } from '../shared/text-segments.js';
+import { graphemeBoundaryTest, graphemeClipper } from '../shared/text-segments.js';
 
 const maximumMatches = 3000;
 const replacementBudget = 8 * 1024 * 1024;
@@ -55,6 +55,21 @@ function positions(source) {
   };
 }
 
+// A rejected substring can overlap the next intact match. Resume one
+// code point later in that case, and consume accepted matches as usual.
+function* literalMatches(source, pattern) {
+  // Starts and ends advance independently when matches overlap.
+  const startBoundary = graphemeBoundaryTest();
+  const endBoundary = graphemeBoundaryTest();
+  pattern.lastIndex = 0;
+  let match;
+  while ((match = pattern.exec(source))) {
+    const start = match.index;
+    if (startBoundary(source, start) && endBoundary(source, pattern.lastIndex)) yield match;
+    else pattern.lastIndex = start + (source.codePointAt(start) > 0xffff ? 2 : 1);
+  }
+}
+
 export function findProjectMatches({ files, query, regex, caseSensitive, wholeWord, replacement = null }) {
   const matches = [];
   if (!query) return { matches, capped: false };
@@ -65,14 +80,12 @@ export function findProjectMatches({ files, query, regex, caseSensitive, wholeWo
     const position = positions(source);
     const lineBreak = source.match(/\r\n?|\n/)?.[0] ?? '\n';
     const template = replacement?.replace(/\r\n?|\n/g, lineBreak) ?? null;
-    const boundary = graphemeBoundaryTest();
-    const validOffset = regex
-      ? offset => source[offset - 1] !== '\r' || source[offset] !== '\n'
-      : offset => boundary(source, offset);
-    for (const match of source.matchAll(pattern)) {
+    const insideBreak = offset => source[offset - 1] === '\r' && source[offset] === '\n';
+    const occurrences = regex ? source.matchAll(pattern) : literalMatches(source, pattern);
+    for (const match of occurrences) {
       const from = match.index;
       const to = from + match[0].length;
-      if (!validOffset(from) || !validOffset(to)) continue;
+      if (regex && (insideBreak(from) || insideBreak(to))) continue;
       if (matches.length === maximumMatches) return { matches, capped: true };
       const start = position(from);
       const end = position(to);
@@ -88,6 +101,24 @@ export function findProjectMatches({ files, query, regex, caseSensitive, wholeWo
     }
   }
   return { matches, capped: false };
+}
+
+// Clip each side once for the visible rows. Replacement previews share
+// the same context, and adjacent hits can reuse the two segment iterators.
+export function projectMatchContexts(files, hits) {
+  const clipBefore = graphemeClipper();
+  const clipAfter = graphemeClipper();
+  const contexts = new Map();
+  for (const { id, path, from, to } of hits) {
+    const source = files[path];
+    const before = source.slice(Math.max(0, from - 49), from).split(/\r\n?|\n/).at(-1);
+    const after = source.slice(to, to + 73).split(/\r\n?|\n/, 1)[0];
+    contexts.set(id, {
+      before: before.length > 48 ? '…' + source.slice(clipBefore(source, from - 48, 'right'), from) : before,
+      after: after.length > 72 ? source.slice(to, clipAfter(source, to + 72, 'left')) + '…' : after,
+    });
+  }
+  return contexts;
 }
 
 export function selectedProjectReplacements(matches, picked) {

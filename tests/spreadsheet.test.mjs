@@ -1384,6 +1384,33 @@ test('uses a confirmed quoted CSV separator and keeps its first field through do
   }
 });
 
+test('saving an unrelated edit keeps a literal sep= and blank second cell as worksheet data', async () => {
+  for (const separator of [',', ';', '\t']) {
+    const source = '"SeP="' + separator + '\r\none' + separator + 'two\r\nthree' + separator + 'four';
+    const { book, info } = await Workbook.open(named(source, 'orders.csv'));
+    assert.equal(info.height, 3);
+    book.edit({ row: 1, col: 1, text: 'updated' });
+    const copy = named(await book.save(), 'edited.csv');
+    const reopened = await Workbook.open(copy);
+    assert.equal(reopened.info.height, 3);
+    assert.equal(reopened.book.value({ row: 0, col: 0 }).text, 'SeP=');
+    const preview = await openSheetPreview(copy);
+    const range = { row: 0, column: 0, rows: 3, columns: 2 };
+    assert.deepEqual((await preview.previewWindow(0, range)).cells, [['SeP=', ''], ['one', 'updated'], ['three', 'four']]);
+  }
+});
+
+test('CSV range exports distinguish a literal sep= cell from a quoted separator and a nonempty second field', async () => {
+  for (const [line, first, second] of [['sep=,', 'sep=', ''], ['"sep=,"', 'sep=,', ''], ['sep=,extra', 'sep=', 'extra']]) {
+    const { book } = await Workbook.open(named('Key,Value\n' + line + '\none,two\nthree,four', 'orders.csv'));
+    const { blob } = await book.convert({ scope: 'range', range: 'A2:B4', format: 'csv' });
+    const copy = await Workbook.open(named(blob, 'selected.csv'));
+    assert.equal(copy.info.height, 3);
+    assert.equal(copy.book.value({ row: 0, col: 0 }).text, first);
+    assert.equal(copy.book.value({ row: 0, col: 1 }).text, second);
+  }
+});
+
 test('uses an unquoted Excel separator directive outside the worksheet data and preserves it in an edited copy', async () => {
   const text = 'sep=;\r\nDatum;Artikel;Preis\r\n02.12.2026;Kaffee;1.234,50\r\n03.12.2026;Tee;9,90';
   for (const encoding of ['utf-8', 'utf-16le', 'utf-16be']) {

@@ -370,6 +370,21 @@ test('maps normalized printed matches back to whole glyph boundaries in the orig
   assert.equal(find('f'), null);
 });
 
+test('maps PDF results through final sigma and split runs without introducing partial letter matches', () => {
+  const find = (parts, phrase) => {
+    const items = parts.map(str => ({ str }));
+    const [match] = printedTextRuns(items, printedTextKey(phrase), { withOffsets: true });
+    assert.ok(match);
+    return printedTextSlices(items, match.start, match.end)?.map(({ text, from, to }) => text.slice(from, to)) ?? null;
+  };
+  assert.deepEqual(find(['ΟΣ 82.1'], '82.1'), ['82.1']);
+  assert.deepEqual(find(['Ο', 'Σ'], 'ος'), ['Ο', 'Σ']);
+  assert.deepEqual(find(['Straße 19'], 'STRAẞE'), ['Straße']);
+  assert.deepEqual(printedTextRuns([{ str: 'Straße' }], 'stras'), []);
+  assert.equal(printedTextRuns([{ str: 'Maßstab' }], printedTextKey('ß')).length, 1);
+  assert.deepEqual(find(['Straße 19'], '19'), ['19']);
+});
+
 test('checks numerical boundaries within the printed line even when a page number follows the final period', () => {
   const items = [{ str: '83.2 and 83.' }, { str: '2.', hasEOL: true }, { str: '1' }];
   const find = (input) => printedTextRuns(input, '83.2', { number: true, withOffsets: true });
@@ -964,6 +979,18 @@ test('literal project search keeps marks, joiners and flag pairs with their base
   }
   assert.equal(search('\u0301').length, 0);
   assert.deepEqual(ranges(search('\\p{M}', { regex: true })), [[5, 6], [19, 20]]);
+});
+
+test('project search retries a valid overlap when part of a character was rejected', () => {
+  const search = (value, query, extra) => findProjectMatches({
+    files: { 'main.tex': value }, query, replacement: 'X', ...extra,
+  }).matches.map(({ from, to }) => [from, to]);
+  // The first candidate straddles two flags. The next candidate is one intact flag.
+  assert.deepEqual(search('🇦🇧🇧🇧', '🇧🇧'), [[4, 8]]);
+  assert.deepEqual(search('\u0600aaa', 'aa'), [[2, 4]]);
+  assert.deepEqual(search('aaaaa', 'aa'), [[0, 2], [2, 4]]);
+  assert.deepEqual(search('🇦🇧🇧🇧', '🇧🇧', { regex: true }), [[2, 6]]);
+  assert.deepEqual(search('🇦🇧🇧🇧', '(?=🇧)', { regex: true }), [[2, 2], [4, 4], [6, 6]]);
 });
 
 test('project search uses exact UTF-16 occurrence ranges, word boundaries and literal TeX syntax', () => {

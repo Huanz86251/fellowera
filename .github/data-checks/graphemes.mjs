@@ -7,8 +7,9 @@ import process from 'node:process';
 const fallback = process.argv.includes('--fallback');
 if (fallback) delete Intl.Segmenter;
 else assert.equal(typeof Intl.Segmenter, 'function');
-const { graphemeBoundaryTest, graphemeSegments } = await import('../../src/shared/text-segments.js');
+const { graphemeBoundaryTest, graphemeClipper, graphemeSegments } = await import('../../src/shared/text-segments.js');
 const boundary = graphemeBoundaryTest();
+const graphemeCut = graphemeClipper();
 const lines = (await readFile(process.argv[2], 'utf8')).split('\n');
 let checked = 0;
 for (const line of lines) {
@@ -27,7 +28,30 @@ for (const line of lines) {
   // Scan forwards and then backwards, including inside surrogate pairs.
   for (let i = 0; i <= text.length; i++) assert.equal(boundary(text, i), offsets.has(i), input);
   for (let i = text.length; i >= 0; i--) assert.equal(boundary(text, i), offsets.has(i), input);
+  for (const [start, segment] of expected) {
+    const end = start + segment.length;
+    for (let i = start; i <= end; i++) {
+      assert.equal(graphemeCut(text, i, 'left'), i === end ? end : start, input);
+      assert.equal(graphemeCut(text, i, 'right'), i === start ? start : end, input);
+    }
+  }
   checked++;
 }
 assert.equal(checked, 766);
 console.log('Unicode 17 grapheme breaks', fallback ? 'compatibility' : 'native', checked);
+
+// Exercise a complete results page. Each side crosses a character at a
+// different offset, and the two cursors must reset when the file changes.
+const { findProjectMatches, projectMatchContexts } = await import('../../src/latex/projectSearch.js');
+const prefix = '文'.repeat(47);
+const suffix = '字'.repeat(71);
+const row = '🇦🇧' + prefix + 'Goal' + suffix + '👩‍🔬\r\n';
+const files = { 'main.tex': ('東'.repeat(99) + '\n').repeat(1000) + row.repeat(30), 'a.tex': row + 'Goal' };
+const { matches } = findProjectMatches({ files, query: 'Goal' });
+const contexts = projectMatchContexts(files, matches);
+assert.equal(contexts.size, 32);
+for (let i = 0; i < 31; i++) {
+  assert.deepEqual(contexts.get(i), { before: '…' + prefix, after: suffix + '…' });
+}
+assert.deepEqual(contexts.get(31), { before: '', after: '' });
+assert.deepEqual(findProjectMatches({ files: { flags: '🇧'.repeat(8000) }, query: '🇧🇧🇧' }).matches, []);

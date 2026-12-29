@@ -59,6 +59,11 @@ export function delimitedCell(value, separator = ',', protect = false, options) 
 }
 
 export function delimitedRecord(fields, separator = ',') {
+  // A selected range can start on any row. Keep two literal cells from
+  // turning into an Excel separator directive when written as the first row.
+  if (fields.length === 2 && fields[1] === '' && /^sep=$/iu.test(fields[0])) {
+    return '"' + fields[0] + '"' + separator + '\r\n';
+  }
   // Quote a single empty field so readers retain its record.
   return (fields.join(separator) || '""') + '\r\n';
 }

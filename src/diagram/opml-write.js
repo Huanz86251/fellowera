@@ -2,8 +2,9 @@ import { mindMapTopology } from './mind-map.js';
 import { xmlAttribute, xmlText } from './xml.js';
 
 function outlineAttribute(value) {
-  // OPML consumers can decode the attribute as inline HTML after decoding XML.
-  const literal = /[<>]|&(?:#[0-9]+|#x[\da-f]+|[a-z][a-z\d]*);/i.test(value);
+  // Protect tag openers and entities from a second HTML decode. Comparisons need only
+  // XML escaping, or Markdown readers can display the extra entity names literally.
+  const literal = /<[a-z/!?]|&(?:#[0-9]+|#x[\da-f]+|[a-z][a-z\d]*);/i.test(value);
   return xmlAttribute(literal ? '<span>' + xmlText(value) + '</span>' : value);
 }
 
