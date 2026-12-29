@@ -20,6 +20,17 @@ async function open(page, name, buffer, mimeType = mime, lang = 'en') {
   await expect(cell(page, 'A1')).toBeVisible();
 }
 
+test('counts single rows and columns independently on imported sheets', async ({ page }) => {
+  for (const [csv, size] of [
+    ['"Port, OR",A;B;C', '1 row · 2 columns'],
+    ['Port\r\nSalem', '2 rows · 1 column'],
+    ['Port', '1 row · 1 column'],
+  ]) {
+    await open(page, 'locations.csv', Buffer.from(csv + '\r\n'), 'text/csv');
+    await expect(page.locator('.sheet-status')).toContainText(size);
+  }
+});
+
 async function download(page, name) {
   const [event] = await Promise.all([page.waitForEvent('download'), button(page, name).click()]);
   return { name: event.suggestedFilename(), buffer: await readFile(await event.path()) };
@@ -1842,6 +1853,7 @@ test('keeps filtered CSV export scope distinct from a physical range and the who
   await page.getByLabel('Match value').fill('keep');
   await page.getByLabel('Keep a header row').check();
   await button(page, 'Apply filter').click();
+  await expect(button(page, 'Clear filter')).toHaveText('1 filter condition');
   await expect(cell(page, 'A1')).toHaveText('Code');
   await expect(cell(page, 'A3')).toHaveCount(0);
   await expect(cell(page, 'A' + rows.length)).toHaveCount(0);

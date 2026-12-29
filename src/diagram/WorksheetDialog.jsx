@@ -1,8 +1,9 @@
 import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ChartLine, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Presentation, Table2, Workflow } from 'lucide-react';
-import { Button, Dialog, IconButton, Loader, number, sizeLabel, useFocusRequest } from '../shared/ui.jsx';
+import { Button, Dialog, IconButton, Loader, sizeLabel, useFocusRequest } from '../shared/ui.jsx';
 import { useLanguage } from '../shared/locale.jsx';
+import { tableSize } from '../shared/table-summary.js';
 import { columnName, coordinates } from '../spreadsheet/cells.js';
 import { createSheetPreviewClient } from '../spreadsheet/sheet-preview-client.js';
 import { tableWindow } from './model.js';
@@ -130,7 +131,7 @@ export function WorksheetDialog({ asset, item, refresh, source, close, apply, bu
               onClick={() => setPosition({ row, column: column + tableWindow.columns })} />
           </form>
           {page ? <>
-            <p className="diagram-sheet-size" role="status">{t('{rows} 行 × {columns} 列', '{rows} rows × {columns} columns', { rows: number(page.totalRows), columns: number(page.totalColumns) })}
+            <p className="diagram-sheet-size" role="status">{tableSize(t, page.totalRows, page.totalColumns)}
               {large && t(' · 画布显示当前窗口，原表完整保留', ' · The canvas shows this window. The workbook is kept in full.')}</p>
             <div className="diagram-sheet-preview" tabIndex={0}>
               <table><thead><tr><th scope="col">#</th>{page.cells[0].map((_, c) => <th key={c} scope="col">{columnName(column + c)}</th>)}</tr></thead>

@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from '@babel/parser';
 import { localizationReport } from '../tools/localization-report.mjs';
+import { tableSize, tableStatus } from '../src/shared/table-summary.js';
 import { createTranslator } from '../src/shared/translator.js';
 import { failureMessage } from '../src/shared/failure-message.js';
 import { webCopyWithMessages } from '../src/app/tool-copy.js';
@@ -105,6 +106,21 @@ test('counts worksheet slides, headings and print areas independently in the sel
   assert.equal(status(await localized('pl'), 6, 2, 3), '6 slajdów · 2 grupy wierszy × 3 grupy kolumn');
   assert.equal(saved(await localized('vi'), 4, 2), '4 trang chiếu · 2 vùng in đã lưu');
   assert.equal(saved(await localized('ru'), 21, 5), '21 слайд · 5 сохранённых областей печати');
+});
+
+test('keeps row and column counts independent through filters, previews and sheet selection', async () => {
+  const language = { locale: 'en-US', t: createTranslator(), formatNumber: new Intl.NumberFormat('en').format };
+  assert.equal(tableStatus(language, 1, 2), '1 row · 2 columns');
+  assert.equal(tableStatus(language, 1, 1, 1234), '1 / 1,234 rows · 1 column');
+  assert.equal(tableStatus(language, 0, 1, 1), '0 / 1 row · 1 column');
+  const localized = async id => createTranslator({ locale: id, messages: (await copy(id)).messages });
+  assert.equal(tableSize(await localized('de'), 1, 1), '1 Zeile × 1 Spalte');
+  assert.equal(tableSize(await localized('zh-hant'), 2, 1), '2 列 × 1 欄');
+  assert.equal(tableSize(await localized('hi'), 1, 2), '1 पंक्ति × 2 कॉलम');
+  const insert = (t, count) => t('放入画布 · {count} 张', 'Insert {count} sheets', { count }, 'Insert {count} sheet');
+  assert.equal(insert(await localized('fr'), 2), 'Insérer 2 feuilles');
+  assert.equal(insert(await localized('pl'), 22), 'Wstaw 22 arkusze');
+  assert.equal(insert(await localized('uk'), 25), 'Вставити 25 аркушів');
 });
 
 test('selects plural categories from raw counts and formats numbers without mutating values', () => {

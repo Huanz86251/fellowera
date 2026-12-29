@@ -287,9 +287,22 @@ def check_ris(bridge):
 def check_locales(bridge):
     locales = call(bridge, kind="locales")
     assert len({item["tag"] for item in locales}) == len(locales) >= 30
+    cldr = call(bridge, kind="cldrVersion")
+    counts = [0, 1, 2, 3, 4, 5, 6, 10, 11, 12, 19, 20, 21, 22, 24, 25, 100, 101, 102, 111, 1234]
+    pairs = [[n, counts[(i + 1) % len(counts)]] for i, n in enumerate(counts)]
     for item in locales:
         locale = Locale.parse(item["tag"], sep="-")
         assert locale.character_order == {"ltr": "left-to-right", "rtl": "right-to-left"}[item["dir"]], item
+        forms = call(bridge, kind="tableForms", locale=item["tag"], data=pairs)
+        assert len(forms) == len(pairs)
+        # CLDR 49 added a Vietnamese "one" category for 0 and 1. Node with
+        # CLDR 48 uses only "other" (unicode-org/cldr, supplemental/plurals.xml).
+        rule = locale.plural_form
+        if item["tag"] == "vi" and cldr < 49:
+            rule = Locale.parse("root").plural_form
+        for (rows, columns), actual in zip(pairs, forms):
+            expected = f"{rule(rows)} × {rule(columns)}"
+            assert actual == expected, (item["tag"], rows, columns, expected, actual)
         # Use the CLDR sign symbol directly. Babel's default decimal pattern uses ASCII "-".
         minus = numbers.get_minus_sign_symbol(locale, numbering_system="default")
         dot = numbers.get_decimal_symbol(locale, numbering_system="default")
@@ -298,6 +311,7 @@ def check_locales(bridge):
                 source = token.translate(str.maketrans("0123456789", digits)).replace(".", dot).replace("-", minus)
                 actual = call(bridge, kind="decimal", source=source, locale=item["tag"])
                 assert actual == token, (item["tag"], ascii(source), ascii(actual), token)
+    print(f"Checked {len(pairs) * len(locales)} independent row and column plural forms against Babel CLDR.")
     print(f"Checked CLDR direction, decimal and negative signs in {len(locales)} locales across four digit sets.")
 
 

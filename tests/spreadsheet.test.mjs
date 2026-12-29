@@ -1607,6 +1607,25 @@ test('round-trips semicolon CSV columns after a leading empty record through XLS
   assert.deepEqual(expected.map((row, index) => row.map((_, col) => copy.value({ row: index, col }).text)), expected);
 });
 
+test('reports truncated columns only when the wide record is in the selected preview', async () => {
+  const wide = 'a' + ','.repeat(maxColumns) + 'b\r\n';
+  for (const line of [1000, 1001]) {
+    const file = named('a,b\r\n'.repeat(line - 1) + wide, 'boundary.csv');
+    let source;
+    await assert.rejects(Workbook.open(file), error => {
+      assert.equal(error.issue, 'workbook-column-limit');
+      source = error.details.previewSource;
+      return true;
+    });
+    const preview = await readDelimitedPreview(file, 1000, source);
+    assert.equal(preview.height, 1000);
+    assert.equal(preview.width, line === 1000 ? maxColumns : 2);
+    assert.equal(preview.previewColumns, line === 1000 ? maxColumns : undefined);
+    const expanded = await readDelimitedPreview(file, 10000, source);
+    assert.equal(expanded.previewColumns, maxColumns);
+  }
+});
+
 test('keeps a wide CSV delimiter and offers a bounded preview instead of changing the rows', async () => {
   const rows = Array.from({ length: 3 }, (_, index) => {
     const fields = Array(maxColumns + 1).fill('');

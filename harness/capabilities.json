@@ -332,6 +332,7 @@
         "src/shared/textarea-text.js",
         "src/shared/text-segments.js",
         "src/shared/table-pagination.js",
+        "src/shared/table-summary.js",
         "src/shared/package-path.js",
         "src/shared/use-abort-action.js",
         "src/shared/file-size.js",

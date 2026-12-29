@@ -7,7 +7,7 @@ const chunkBytes = 128 * 1024;
 
 export async function readDelimitedPreview(file, requestedRows, source, progress) {
   if (!delimitedPreviewRows.includes(requestedRows)) throw new RangeError('Choose one of the supported row counts.');
-  const { separator, encoding, writeBom, contentOffset = 0, wide = false } = source;
+  const { separator, encoding, writeBom, contentOffset = 0 } = source;
   if (!['\t', ',', ';'].includes(separator) || !Number.isSafeInteger(contentOffset) || contentOffset < 0) {
     throw worksheetIssue('workbook-source-encoding', 'The original file’s delimited format is unavailable.');
   }
@@ -15,18 +15,19 @@ export async function readDelimitedPreview(file, requestedRows, source, progress
   const rows = new Map();
   let height = 0;
   let width = 0;
-  let clippedColumns = wide;
+  let clippedColumns = false;
   let populated = 0;
   let skip = contentOffset;
   const full = Symbol('Preview cell limit');
   const reader = delimitedReader(separator, (row, index, columns) => {
-    if (columns > maxColumns) clippedColumns = true;
     const cells = [];
     for (let col = 0; col < row.length; col++) {
       if (row[col] === '') continue;
       if (++populated > maxCells) throw full;
       cells[col] = stringCell(row[col]);
     }
+    // A later wide record may be outside this preview or exceed the cell budget.
+    if (columns > maxColumns) clippedColumns = true;
     if (cells.length) rows.set(index, cells);
     height = index + 1;
     width = Math.max(width, row.length);

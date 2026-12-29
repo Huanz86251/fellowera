@@ -2,6 +2,7 @@ import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useMemo, useRef, useState } from 'react';
 import { Table2, Upload } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
+import { tableSize } from '../shared/table-summary.js';
 import { Button, Dialog, useFocusRequest } from '../shared/ui.jsx';
 import { assetInsertion, assetName, longtableRowLimit, tableRowLimit, tableSource } from './authoring.js';
 import { clipboardTable, clipboardTableText, tableClipboard } from './clipboardTable.js';
@@ -163,7 +164,7 @@ export function AssetDialog({ file: initialFile, clipboard, grid, existing, loca
       <div className="latex-native-trial-context latex-multipage-context" role="group" aria-label={t('表格插入位置', 'Table insertion location')}>
         <Table2 size={18} aria-hidden="true" />
         <div className="latex-native-trial-cell">
-          <strong>{t('{rows} 行 × {columns} 列', '{rows} rows × {columns} columns', { rows: rows.length, columns: rows[0].length })}</strong>
+          <strong>{tableSize(t, rows.length, rows[0].length)}</strong>
           {pageList && <span>{t('PDF 第 {pagelist} 页', 'PDF pages {pagelist}', { pagelist: pageList })}</span>}
         </div>
         <code title={plan.path + ':' + plan.line}><span>{plan.path}</span>:{plan.line}</code>

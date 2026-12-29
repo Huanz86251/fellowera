@@ -3,6 +3,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FileSpreadsheet, Rows3, Table2, Trash2 } from 'lucide-react';
 import { Button, Dialog, useFocusRequest } from '../shared/ui.jsx';
 import { useLanguage } from '../shared/locale.jsx';
+import { tableSize } from '../shared/table-summary.js';
 import { cellText, literalReplacement, tableRowLimit } from './authoring.js';
 import { tableClipboard, tableClipboardRange } from './clipboardTable.js';
 import { nativeTablePlan, nativeTableRow, pasteNativeTableRange } from './nativeTables.js';
@@ -207,7 +208,7 @@ export function NativeTableDialog({ table, initialIntake, original, project, bin
     <div className="latex-asset-heading"><strong>{intake.file?.name ?? t('剪贴板选区', 'Copied range')}</strong>
       {pasteTarget && <code>{t('粘贴到第 {row} 行、第 {column} 列', 'Paste to row {row}, column {column}', { row: pasteRow, column: pasteTarget[1] + 1 })}</code>}</div>
     {intake.file ? <WorksheetRangeFields state={worksheet} />
-      : <p className="latex-help">{t('{rows} 行 × {columns} 列', '{rows} rows × {columns} columns', { rows: pasteValues.length, columns: pasteValues[0].length })}</p>}
+      : <p className="latex-help">{tableSize(t, pasteValues.length, pasteValues[0].length)}</p>}
     <div className="latex-grid-tools">
       <Button onClick={closeIntake}>{intake.file ? t('关闭工作簿', 'Close workbook') : t('取消粘贴', 'Cancel paste')}</Button>
       {intake.file && refreshWorksheet}

@@ -14,6 +14,8 @@ import { publicationSource } from '../../src/evidence/publication-sources.js';
 import { clipboardTable, clipboardTableText } from '../../src/latex/clipboardTable.js';
 import { markdownClipboard } from '../../src/latex/markdownPaste.js';
 import { xmlPreview } from '../../src/reader/xml.js';
+import { tableSize } from '../../src/shared/table-summary.js';
+import { createTranslator } from '../../src/shared/translator.js';
 import { normalizeDecimal } from '../../src/shared/locale-number.js';
 
 function calculations({ left, right, display }) {
@@ -49,9 +51,23 @@ async function pointerBatch(source, pointer) {
   return { paths, before, edited, restored: await doc.export().text() };
 }
 
+function tableForms(locale, counts) {
+  // A test catalogue exposes the actual selected categories without parsing translated words.
+  const messages = {};
+  for (const noun of ['rows', 'columns']) {
+    for (const form of ['zero', 'one', 'two', 'few', 'many', 'other']) {
+      messages['{count} ' + noun + ' [' + form + ']'] = form;
+    }
+  }
+  const t = createTranslator({ locale, messages });
+  return counts.map(([rows, columns]) => tableSize(t, rows, columns));
+}
+
 function convert({ kind, source, format, rows, separator, size, data, parts, pointer, schema, locale }) {
   switch (kind) {
     case 'calculations': return calculations(data);
+    case 'cldrVersion': return Number.parseInt(process.versions.cldr, 10);
+    case 'tableForms': return tableForms(locale, data);
     case 'locales': return webLocales.map(({ tag, dir }) => ({ tag, dir }));
     case 'decimal': return normalizeDecimal(source, locale);
     case 'bibliography': {

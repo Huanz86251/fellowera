@@ -4,6 +4,7 @@ import { Button, Dialog, DownloadCopyNotice, IconButton, Loader, Pagination, use
 import { copyText, downloadBlob } from '../shared/io.js';
 import { isCompositionKey } from '../shared/keyboard.js';
 import { useLanguage } from '../shared/locale.jsx';
+import { tableStatus } from '../shared/table-summary.js';
 import { normalizeDecimal, normalizeDigits } from '../shared/locale-number.js';
 import { preserveTextBreaks, textareaText } from '../shared/textarea-text.js';
 import { address, bounds, cellText, columnName, coordinates, keyOf, readRange, worksheetCellTextIssue, worksheetCellTextLimit, worksheetDecimal } from './cells.js';
@@ -32,7 +33,8 @@ function stepSearchHit(results, previous, delta) {
 
 export default function Spreadsheet({ session, info, onInfo, onDraftChange, report, font, findSignal, writing,
   isDocumentWriting, downloadRef, onOpenCopy, allowEncodingCopy }) {
-  const { t, direction, formatNumber, locale } = useLanguage();
+  const i18n = useLanguage();
+  const { t, direction, formatNumber, locale } = i18n;
   const { client } = session;
   const exportPreset = workbookExportPresets.get(session.initialAction);
   const [selection, setSelection] = useState(null);
@@ -252,7 +254,7 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
       lastMutation.current = updated;
       onCommitted?.();
       onInfo(updated);
-      if (action === 'replace') report(t('已替换 {count} 个单元格。', 'Updated {count} cells.', { count: formatNumber(result.count) }));
+      if (action === 'replace') report(t('已替换 {count} 个单元格。', 'Updated {count} cells.', { count: result.count }, 'Updated {count} cell.'));
       setDialog(null);
       return updated;
     });
@@ -378,8 +380,8 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
     {info.readOnly && !info.preview && <div className="sheet-results" role="status">{t('只读', 'Read only')}</div>}
     {info.preview && <div className="sheet-results" role="status">
       {info.preview.columns ? t('只读预览 · {rows} 行，前 {columns} 列', 'Read-only preview · {rows} rows and first {columns} columns', {
-        rows: formatNumber(info.preview.rows), columns: formatNumber(info.preview.columns),
-      }) : t('只读预览 · 已打开前 {count} 行', 'Read-only preview · First {count} rows opened', { count: formatNumber(info.preview.rows) })}
+        rows: info.preview.rows, columns: info.preview.columns,
+      }, 'Read-only preview · {rows} row and first {columns} columns', info.preview.rows) : t('只读预览 · 已打开前 {count} 行', 'Read-only preview · First {count} rows opened', { count: formatNumber(info.preview.rows) })}
     </div>}
     {(info.grid?.charts > 0 || info.grid?.images > 0) && <div className="sheet-results">
       <span>{t('工作表含 {charts} 个图表和 {images} 张图片。可在工作簿副本中查看。',
@@ -405,7 +407,7 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
       </>}
       {filterCount > 0 && <Button icon={X} aria-label={t('清除筛选', 'Clear filter')}
         onClick={() => applyView({ ...view, filter: null, filters: [] })} disabled={busy}>
-        {t('{count} 个筛选条件', '{count} filter conditions', { count: formatNumber(filterCount) })}</Button>}
+        {t('{count} 个筛选条件', '{count} filter conditions', { count: filterCount }, '{count} filter condition')}</Button>}
       {view.sort && <Button icon={X} aria-label={t('清除排序', 'Clear sort')} onClick={() => applyView({ ...view, sort: null })} disabled={busy}>
         {t('按 {name} 列排序', 'Sorted by column {name}', { name: columnName(view.sort.col) })} <span aria-hidden="true">{view.sort.desc ? '↓' : '↑'}</span></Button>}
     </div>}
@@ -439,9 +441,7 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
           <Table2 size={14} /><bdi>{sheet.name}</bdi>{sheet.hidden && <small>{t('隐藏', 'Hidden')}</small>}</button>)}
       </div>
       <div className="sheet-status">
-        {working ? <WorkbookWait progress={working} /> : <span>{t('{rows} 行 · {columns} 列', '{rows} rows · {columns} columns', {
-          rows: formatNumber(info.visible) + (info.visible !== info.height ? ' / ' + formatNumber(info.height) : ''), columns: formatNumber(info.width),
-        })}</span>}
+        {working ? <WorkbookWait progress={working} /> : <span>{tableStatus(i18n, info.visible, info.width, info.height)}</span>}
         <span role="status" aria-atomic="true" className={changedSheet ? undefined : 'sr-only'}>
           {changedSheet && <span key={info.revision}>{changeBefore}<bdi>{changedSheet.name}</bdi>{changeAfter}</span>}
         </span>

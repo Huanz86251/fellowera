@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, ArrowRight, FileSpreadsheet, Plus, ShieldCheck } from 'lucide-react';
 import { saveCopy } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
+import { tableStatus } from '../shared/table-summary.js';
 import { Button, Dialog, Loader, WaitProgress, number, useFocusRequest } from '../shared/ui.jsx';
 import { pageSelection, pastePageRange } from './delivery.js';
 import { OcrLanguage } from './OcrLanguage.jsx';
@@ -15,7 +16,8 @@ import { usePdfExtractionSource } from './usePdfExtractionSource.js';
 import './table-extract.css';
 
 export function TableExtractDialog({ filename, page, pages, source, reader, loadFile, close, report, ocrLanguage, tableWorkbookCodec, tableWorkspace }) {
-  const { t, language, locale } = useLanguage();
+  const i18n = useLanguage();
+  const { t, language, locale } = i18n;
   const { opened, locked, sourceError, sourceProgress, lifetime } = usePdfExtractionSource({ source, reader, loadFile });
   const [range, setRange] = useState(String(page));
   const [preview, setPreview] = useState(page);
@@ -290,11 +292,8 @@ export function TableExtractDialog({ filename, page, pages, source, reader, load
   const previewLabel = t('预览页', 'Preview page');
   const heading = review ? t('核对要导出的数据', 'Review the extracted cells') : t('选择页码和表格区域', 'Choose pages and table area');
   const checkedRows = tables.reduce((sum, table) => sum + table.cells.length, 0);
-  const rowTotal = { count: number(checkedRows) };
-  const sheetTotal = { count: tables.length };
-  const rowLabel = checkedRows === 1 ? t('{count} 行', '{count} row', rowTotal) : t('{count} 行', '{count} rows', rowTotal);
-  const sheetLabel = tables.length === 1 ? t('{count} 张工作表', '{count} sheet', sheetTotal) :
-    t('{count} 张工作表', '{count} sheets', sheetTotal);
+  const rowLabel = t('{count} 行', '{count} rows', { count: checkedRows }, '{count} row');
+  const sheetLabel = t('{count} 张工作表', '{count} sheets', { count: tables.length }, '{count} sheet');
   const sourceType = grid && (grid.kind === 'ruled' ? t('按表格线分格', 'Grid lines detected') : record.suggested ?
     t('根据文字对齐建议的范围', 'Area suggested from text alignment') : t('按文字位置分格', 'Aligned by text position'));
   return <Dialog wide active={!showingWorkbook} className="table-extract-dialog" title={title} dismiss={close}>
@@ -396,9 +395,7 @@ export function TableExtractDialog({ filename, page, pages, source, reader, load
           <TableScanCheck count={pending.length} next={nextCellToCheck} disabled={saving} cell={activeValue} decide={decideCell}
             showSource={activeCell && (activeValue?.unread || activeValue?.low) ? focusSource : undefined} />
           {grid ? <>
-            <div className="table-result-info"><strong>{t('{rows} 行 · {columns} 列', '{rows} rows · {columns} columns', {
-              rows: number(grid.cells.length), columns: grid.columns.length + 1,
-            })}</strong>
+            <div className="table-result-info"><strong>{tableStatus(i18n, grid.cells.length, grid.columns.length + 1)}</strong>
               <span>{sourceType} · {record.recognized ? t('扫描识别', 'Scanned text') : t('PDF 文字', 'PDF text')}</span></div>
             {record.suggested && <p className="muted table-field-note">
               {t('核对标出的范围。需要其他文字时，可以调整选区或关闭表格建议。',
