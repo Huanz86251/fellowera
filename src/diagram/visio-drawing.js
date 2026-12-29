@@ -65,7 +65,7 @@ function pageShapes(source, context, connected) {
       const own = sheetCells(entry);
       const local = placement(info, sheetCells(base), outer, parentScale, [own.has('pinx'), own.has('piny')]);
       const rows = sheetSections(base, entry, 'geometry');
-      const text = shapeText(base, entry, styles, warn);
+      const text = shapeText(base, entry, info, styles, warn);
       const paint = visioPaint(info, text.cells, styles, warn);
       const nested = masterChildren(entry, base);
       const id = records.length + 1;

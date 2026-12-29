@@ -230,7 +230,7 @@ jobs:
           package-manager-cache: false
       - name: Download document readers and install them from the local package cache
         run: |
-          bash .github/quality/install-readers.sh --update poppler-utils ghostscript jq unzip pandoc python3-openpyxl python3-odf python3-gi gir1.2-gdkpixbuf-2.0 python3-reportlab python3-lxml qpdf mupdf-tools python3-pil libimage-exiftool-perl icc-profiles-free librsvg2-bin graphviz
+          bash .github/quality/install-readers.sh --update poppler-utils ghostscript jq unzip pandoc python3-openpyxl python3-odf python3-gi gir1.2-gdkpixbuf-2.0 python3-reportlab python3-lxml qpdf mupdf-tools python3-pil libimage-exiftool-perl icc-profiles-free librsvg2-bin graphviz libvisio-tools
       - name: Install locked document dependencies
         id: install
         run: |
@@ -253,6 +253,9 @@ jobs:
       - name: Check embedded drawing labels and pixels with ImageIO and GdkPixbuf
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/drawing-checks/png-text.py
+      - name: Compare visible Visio labels with libvisio after saving and reopening
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/drawing-checks/visio.mjs
       - name: Measure connector endpoints in cropped drawing PDFs with Poppler
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/format-checks/pdf-connectors.mjs
@@ -271,6 +274,9 @@ jobs:
       - name: Compare filtered JSONL edits and exports with jq
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/data-checks/jq.mjs
+      - name: Check JSON encodings across chunk boundaries with GNU iconv
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/data-checks/iconv.mjs
       - name: Verify exact numeric filters and stable JSON and JSONL exports with Decimal
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/data-checks/precision.py

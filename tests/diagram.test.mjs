@@ -2981,6 +2981,33 @@ test('imports editable Visio pages, inherited colors and routes through package 
   assert.deepEqual(notes, [{ code: 'externalLinks', count: 1 }]);
 });
 
+test('keeps Visio HideText out of saved labels and exports while retaining shapes, routes and explicit overrides', async () => {
+  const signal = new AbortController().signal;
+  for (const showStart of [false, true]) {
+    const file = new File([await visioFixture({ image: false, hideLabels: true, showStart })], 'Review.vsdx');
+    const { project } = await readVisioFile(file, signal);
+    const saved = await packDrawingFile('project', [project], project.assets, null, signal);
+    const { entries: [reopened] } = await openDrawingFile(new File([saved], 'Review.strata-diagram'), signal);
+    const { objects, layers } = reopened.pages[1];
+    const [start, decision, route, curved] = objects;
+    assert.deepEqual([start.label, decision.label, route.label, curved.label],
+      [showStart ? 'Start 审核' : '', 'Review decision', '', '']);
+    assert.equal(curved.contours[0].commands[1].type, 'C');
+    assert.deepEqual([start.bold, start.textColor], [true, '#ffffff']);
+    assert.deepEqual([route.from.port.id, route.to.port.id], [start.id, decision.id]);
+    const scene = figureScene(objects, measure, layers);
+    const deck = await exportPresentation(objects, scene, figureBounds(scene), { title: project.name, slideSize: 'drawing' }, new Map(), signal);
+    const reader = new ZipReader(new BlobReader(deck));
+    try {
+      const part = (await reader.getEntries()).find(({ filename }) => filename === 'ppt/slides/slide1.xml');
+      const slide = await part.getData(new TextWriter());
+      assert.match(slide, /Review decision/);
+      assert.doesNotMatch(slide, /approved|Stencil draft/);
+      assert.equal(slide.includes('Start 审核'), showStart);
+    } finally { await reader.close(); }
+  }
+});
+
 test('keeps imported Visio contours editable in FellowEra files, vector output and PPTX', async () => {
   const signal = new AbortController().signal;
   const input = new File([await visioFixture({ image: false })], 'Process.vsdx');

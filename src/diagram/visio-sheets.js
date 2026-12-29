@@ -136,14 +136,18 @@ function textData(entry) {
   return entry.body.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim();
 }
 
-export function shapeText(base, local, styles, warn) {
+export function shapeText(base, local, info, styles, warn) {
+  // HideText applies to the label alone, including text inherited from a master.
+  // Use the cached result of formulas without evaluating the source expression.
+  const hidden = cellValue(info, 'hidetext')?.trim();
   const field = part(local, 'Text') ?? part(base, 'Text');
   const runs = parts(field, 'cp');
   const first = runs[0]?.attrs.ix ?? '0';
+  const cells = styles.characterStyles(base, local, first);
+  if (visioNumber(hidden) || hidden?.toLowerCase() === 'true') return { label: '', cells };
   let label = textData(field);
   if (runs.some(({ attrs }) => attrs.ix !== first) || label.length > 160) warn('labels');
   if (label.length > 160) label = label.slice(0, 159).replace(/[\ud800-\udbff]$/, '') + '…';
-  const cells = styles.characterStyles(base, local, first);
   return { label, cells };
 }
 

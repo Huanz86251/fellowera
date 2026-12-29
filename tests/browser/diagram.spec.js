@@ -6806,7 +6806,7 @@ test('opens Visio drawings locally, follows links from locked groups and exports
     const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
     drop.items.add(new File([bytes], 'Visio workflow.vsdx', { type: 'application/vnd.ms-visio.drawing' }));
     return drop;
-  }, (await visioFixture()).toString('base64'));
+  }, (await visioFixture({ hideLabels: true, showStart: true })).toString('base64'));
   await canvas(page).dispatchEvent('drop', { dataTransfer: data });
   await data.dispose();
   const preview = page.getByRole('dialog', { name: 'Open Visio drawing' });
@@ -6836,6 +6836,7 @@ test('opens Visio drawings locally, follows links from locked groups and exports
   await expect(original).toHaveCount(0);
   await expect(objects(page, 'edge')).toHaveCount(1);
   await expect(objects(page, 'image').locator('image')).toHaveAttribute('href', /^blob:/);
+  await expect(canvas(page).getByText(/approved|Stencil draft/)).toHaveCount(0);
   await expect(canvas(page).getByText('Hidden draft', { exact: true })).toHaveCount(0);
   await expect(canvas(page).getByText('Shared header', { exact: true })).toBeVisible();
   await expect(page.getByText('Saved on this device', { exact: true })).toBeVisible();
@@ -6869,6 +6870,7 @@ test('opens Visio drawings locally, follows links from locked groups and exports
   const deck = await download(page, 'Download PPTX');
   const { parts: [slide] } = await presentationParts(deck.bytes, ['ppt/slides/slide2.xml']);
   expect(slide).toContain('Reviewed 审核');
+  expect(slide).not.toMatch(/approved|Stencil draft/);
   expect(slide).toContain('<a:cubicBezTo>');
   await page.goto('./?lang=en&tool=diagram');
   await expect(canvas(page).getByText('Reviewed 审核', { exact: true })).toBeVisible();
