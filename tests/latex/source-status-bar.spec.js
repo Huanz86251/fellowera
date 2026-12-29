@@ -17,7 +17,7 @@ const bilingual = {
     '\\begin{document}', 'Rain falls. 速度', '$x_{formula}=21$',
     '% Comments add no words. コメント', '\\input{chapters/part}', '\\input{chapters/part}',
     '\\end{document}', 'Postamble words stay outside.', ''].join('\n'),
-  [part]: 'Wind blows. 温度\n% This line is a comment.\n',
+  [part]: 'Wind blows. 温度\n% This line is a comment.\n\\begin{figure}[htbp]\\caption[Weather]{Daily \\emph{rainfall} totals 気温}\\end{figure}\n',
   'unused.tex': 'Many unrelated manuscript words must stay outside the model.\n',
   'ledger.csv': 'label,value\nForeign data,42\n',
   'reference.bib': '@book{other,title={Long bibliography title}}\n',

@@ -532,6 +532,9 @@ jobs:
       - name: Compare prose selection with OpenDetex
         if: ${{ !cancelled() && steps.manuscript.outcome == 'success' }}
         run: node .github/lesson-checks/detex.mjs
+      - name: Verify manuscript word and formula counts with TeXcount
+        if: ${{ !cancelled() && steps.manuscript.outcome == 'success' }}
+        run: bash .github/lesson-checks/texcount.sh
       - name: Check bibliography cleanup with BibTeXu
         if: ${{ !cancelled() && steps.manuscript.outcome == 'success' }}
         run: node .github/lesson-checks/bibtexu.mjs

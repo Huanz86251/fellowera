@@ -1,4 +1,4 @@
-import { indexEntryRanges, literalSource, referenceDefinitions, sourceCommands, sourceLines } from './authoring.js';
+import { indexEntryRanges, literalSource, referenceDefinitions, sourceCommands, sourceLines, texGroup } from './authoring.js';
 import { citationCommand, literalCitation, validReferenceKey } from './citationSyntax.js';
 import { mathBlocks } from './mathEditing.js';
 import { standaloneAuxiliarySources } from './project.js';
@@ -44,6 +44,54 @@ function withoutRanges(source, ranges) {
   return pieces.join(' ');
 }
 
+const nonBodyArguments = new Set(['caption', 'captionof', 'subcaption', 'includegraphics', 'href']);
+
+function skipSpace(source, offset) {
+  while (offset < source.length && /\s/.test(source[offset])) offset++;
+  return offset;
+}
+
+// Captions remain visible to spelling and reference checks. Exclude only their
+// prose from the estimate, after counting any math inside them.
+function* proseExclusions(source) {
+  const placement = /\s*\{(?:figure|table)\*?\}\s*\[[!htbpH\s]*\]/y;
+  let end = 0;
+  for (const command of sourceCommands(source)) {
+    const { name, from, to } = command;
+    if (citationCommand(name)) {
+      const citation = literalCitation(source, command);
+      if (citation) yield citation;
+      continue;
+    }
+    if (from < end) continue;
+    if (name === 'begin') {
+      placement.lastIndex = to;
+      if (placement.test(source)) yield { from, to: placement.lastIndex };
+      continue;
+    }
+    if (!nonBodyArguments.has(name)) continue;
+    let cursor = skipSpace(source, source[to] === '*' ? to + 1 : to);
+    // Leave an unfinished argument visible. Do not scan its entire tail
+    // again for each nested command while the user is typing.
+    if (name === 'captionof') {
+      if (source[cursor] !== '{') continue;
+      const type = texGroup(source, cursor);
+      if (!type) { end = source.length; continue; }
+      cursor = skipSpace(source, type.to);
+    }
+    if (source[cursor] === '[') {
+      const option = texGroup(source, cursor, '[', ']');
+      if (!option) { end = source.length; continue; }
+      cursor = skipSpace(source, option.to);
+    }
+    // For href only the target is metadata. The link text is ordinary prose.
+    if (source[cursor] !== '{') continue;
+    const group = texGroup(source, cursor);
+    end = group?.to ?? source.length;
+    if (group) yield { from, to: end };
+  }
+}
+
 function approximateCount(source, original) {
   // Index sort keys and display entries can contain their own math and formatting.
   const hidden = source.includes('\\index') ? [...indexEntryRanges(source)] : [];
@@ -56,15 +104,11 @@ function approximateCount(source, original) {
   if (hidden.length) source = withoutRanges(source, hidden.sort((a, b) => a.from - b.from));
   const span = mathBlocks(source);
   const formulas = span.length;
-  for (const command of sourceCommands(source)) {
-    if (!citationCommand(command.name)) continue;
-    const citation = literalCitation(source, command);
-    if (citation) span.push(citation);
-  }
+  for (const range of proseExclusions(source)) span.push(range);
   span.sort((a, b) => a.from - b.from);
   const prose = withoutRanges(source, span)
     .replace(uses, ' ')
-    .replace(/\\(?:begin|end|label|caption|includegraphics|url|bibliography|bibliographystyle|addbibresource)\*?(?:\s*\[[^\]\n]*\])?\s*\{[^{}\n]*}/g, ' ')
+    .replace(/\\(?:begin|end|label|url|bibliography|bibliographystyle|addbibresource)\*?(?:\s*\[[^\]\n]*\])?\s*\{[^{}\n]*}/g, ' ')
     .replace(/\\(?:newline|textbackslash|textasciicircum|textasciitilde)\{\}|\\[a-zA-Z@]+\*?|[{}&#_$%^~\\]/g, ' ');
   const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu;
   const characters = prose.match(cjk)?.length || 0;

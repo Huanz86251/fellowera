@@ -125,3 +125,57 @@ test('checks bare input chapters while excluding filenames from the word and spe
   assert.deepEqual([...spellingOccurrences(source)].map(item => item.word), ['Foreword', 'Afterword']);
   assert.deepEqual(checkManuscript(paper).issues, [{ type: 'include', key: 'omitted', path: main, line: 5 }]);
 });
+
+test('caption formatting and float placement do not inflate the body count or hide references', () => {
+  const source = [
+    '\\begin{document}', 'Results match. \\begin{figure*}[!htbp]',
+    '\\includegraphics[width={0.6\\linewidth},', '  height=40mm]{sample.pdf}',
+    '\\caption[Short {]} title]{Daily % ignored }',
+    '  \\textbf{\\emph{rainfall}} totals 東京 $x$ \\cite{study}\\label{fig:soil}}',
+    '\\end{figure*} Data agree. \\ref{fig:soil}', '\\end{document}',
+  ].join('\r\n');
+  const paper = { main, files: { [main]: source } };
+  assert.deepEqual(countManuscript(paper).count, { words: 4, characters: 0, formulas: 1 });
+  const checked = checkManuscript(paper);
+  assert.equal(checked.files[0].words, 4);
+  assert.ok(checked.issues.some(issue => issue.key === 'study'));
+  assert.ok(!checked.issues.some(issue => issue.key === 'fig:soil'));
+  assert.ok([...spellingOccurrences(source)].some(hit => hit.word === 'rainfall'));
+});
+
+test('counts visible words around table captions, short captions and linked text', () => {
+  for (const caption of [
+    '\\begin{table}[p]\\caption{Daily \\{rainfall\\} totals}\\end{table}',
+    '\\caption*{Daily \\emph{rainfall} totals}',
+    '\\captionof{figure}[Short title]{Daily \\textbf{rainfall} totals}',
+    '\\captionof*{table}{\\emph{Daily} rainfall totals}',
+    '\\caption[Short\nname]{Daily rainfall\n totals}',
+  ]) {
+    const source = 'Start ' + caption + ' \\href{https://example.org/report}{Daily \\emph{rainfall}} End.';
+    assert.deepEqual(countManuscript({ main, files: { [main]: source } }).count,
+      { words: 4, characters: 0, formulas: 0 }, caption);
+  }
+});
+
+test('retains literal text, ordinary brackets and unfinished captions while typing', () => {
+  for (const text of [
+    '\\\\caption{Literal text}', '\\caption{unfinished text', '\\caption[unfinished text',
+    '\\begin{quote}[Literal text]\\end{quote}', '\\emph{Visible words}',
+  ]) {
+    const paper = { main, files: { [main]: 'Start ' + text + ' End.' } };
+    assert.equal(countManuscript(paper).count.words, 4, text);
+  }
+  const partial = '\\caption{'.repeat(4000) + 'Draft prose.';
+  assert.equal(countManuscript({ main, files: { [main]: partial } }).count.words, 2);
+});
+
+test('proofreads subcaptions without adding them to the body estimate', () => {
+  const text = 'Start \\subcaption[Short]{Daily \\textit{rainfall} totals} End.';
+  assert.deepEqual([...spellingOccurrences(text)].map(hit => hit.word), ['Start', 'Daily', 'rainfall', 'totals', 'End']);
+  assert.equal(countManuscript({ main, files: { [main]: text } }).count.words, 2);
+});
+
+test('keeps draft words and skips citation keys after an incomplete caption', () => {
+  const text = 'Start \\caption{Unfinished \\cite{hidden:key} ending.';
+  assert.equal(countManuscript({ main, files: { [main]: text } }).count.words, 3);
+});

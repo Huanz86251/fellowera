@@ -21,7 +21,7 @@ export const vocabularyLimit = 500;
 
 const visible = new Set([
   'title', 'subtitle', 'part', 'chapter', 'section', 'subsection', 'subsubsection', 'paragraph', 'subparagraph',
-  'caption', 'footnote', 'footnotetext', 'endnote', 'emph', 'textbf', 'textit', 'textsl', 'textsc', 'textup',
+  'caption', 'subcaption', 'footnote', 'footnotetext', 'endnote', 'emph', 'textbf', 'textit', 'textsl', 'textsc', 'textup',
   'textmd', 'textrm', 'textsf', 'underline', 'mbox', 'textnormal', 'enquote', 'MakeUppercase', 'MakeLowercase',
   'shortstack', 'thanks', 'marginpar', 'fbox',
 ]);
