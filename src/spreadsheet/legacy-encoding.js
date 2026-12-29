@@ -60,12 +60,16 @@ function score(bytes, stream, encoding) {
   try { text = new TextDecoder(encoding, { fatal: true }).decode(bytes, { stream }); }
   catch { return -1; }
   const expected = scripts[encoding] ?? /\p{Script=Latin}/u;
+  const eastAsian = ['shift_jis', 'gb18030', 'big5', 'euc-kr'].includes(encoding);
   let letters = 0;
   let total = 0;
   for (const c of text) {
     if (c.codePointAt(0) <= 127) continue;
-    total++;
+    // Full-width punctuation, currency and digits are common in East Asian
+    // labels. Ignoring them avoids rewarding a competing all-Han misread.
     if (expected.test(c)) letters++;
+    else if (eastAsian && /[\u3000-\u303f\u30fb\u30fc\uff01-\uff65\uff70\uffe0-\uffe6]/u.test(c)) continue;
+    total++;
   }
   return total ? letters / total : 0;
 }

@@ -68,6 +68,9 @@ jobs:
       - name: Compare chart positions and numeric labels with D3 scales
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/quality/chart-scales.mjs
+      - name: Cross-check legacy CSV and TSV character sets with iconv-lite
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/quality/legacy-sheets.mjs
       - name: Check sectioned Office presentations with PptxGenJS
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/quality/office-slides.mjs

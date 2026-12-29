@@ -3760,6 +3760,10 @@ test('projects the same calendar times from both Excel epochs, legacy workbooks 
 
 test('uses local Excel code pages consistently for grid, worksheet previews and explicit UTF-8 copies', async () => {
   const fixtures = [
+    ['ja', 'shift_jis', '東京（本社）', 'k4yLnoFplnuO0IFq'],
+    ['ja', 'shift_jis', '予算（円）', 'l1yOWoFpiX6Bag=='],
+    ['ja', 'shift_jis', '東京、京都、大阪。', 'k4yLnoFBi56Tc4FBkeWN44FC'],
+    ['ja', 'shift_jis', '売上：￥５００', 'lISP44FGgY+CVIJPgk8='],
     ['ja', 'shift_jis', '山田太郎', 'jlKTY5G+mFk='],
     ['ko-KR', 'euc-kr', '홍길동', 'yKux5rW/'],
     ['zh-Hant', 'big5', '職員編號', 'wr6t+71zuLk='],

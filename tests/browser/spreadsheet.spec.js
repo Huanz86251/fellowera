@@ -2332,6 +2332,16 @@ test('explains the worksheet PDF cell limit in German and retries without changi
   expect(copy.buffer).toEqual(original);
 });
 
+test('full-width punctuation does not turn a Japanese branch name into unrelated characters', async ({ page }) => {
+  await page.goto('./csv-to-excel-ja.html');
+  await page.getByLabel('CSV または TSV を選択', { exact: true }).setInputFiles({
+    name: 'branches.csv', mimeType: 'text/csv', buffer: Buffer.from('aWQsZGF0YQ0KMDAwMSyTjIuegWmWe47QgWo=', 'base64'),
+  });
+  await expect(page.getByRole('dialog', { name: '表をエクスポート' })).toContainText('Shift_JIS');
+  await expect(cell(page, 'A2')).toHaveText('0001');
+  await expect(cell(page, 'B2')).toHaveText('東京（本社）');
+});
+
 test('opens Japanese Excel CSV in Shift_JIS and previews alternate encodings before export', async ({ page }) => {
   await page.goto('./csv-to-excel-ja.html');
   await page.getByLabel('CSV または TSV を選択', { exact: true }).setInputFiles({

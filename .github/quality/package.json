@@ -25,6 +25,7 @@
     "eslint-plugin-unicorn": "81.0.2",
     "fake-indexeddb": "6.2.9",
     "html-validate": "11.30.0",
+    "iconv-lite": "0.7.4",
     "lighthouse": "13.9.1",
     "lockfile-lint": "5.1.2",
     "markdownlint-cli2": "0.25.0",
