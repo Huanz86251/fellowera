@@ -1,4 +1,5 @@
 import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFString } from 'pdf-lib';
+import { effectivePageCrop } from '../affine.js';
 import { contentText, contentTokens, isContentOperator, pageContentStreams, writePageContentEdits } from '../content-stream.js';
 import { setPageCrop } from '../page-crop.js';
 import { contentReferences, ownedPageObjects } from '../page-objects.js';
@@ -138,7 +139,7 @@ export async function editStructure(bytes, command, pageIndex, box) {
   const page = pages[pageIndex];
   if (!page) throw new Error('The selected page is no longer available.');
   if (command === 'crop') {
-    const current = page.getCropBox();
+    const current = effectivePageCrop(page);
     setPageCrop(page, { x: current.x + box.x, y: current.y + current.height - box.y - box.height,
       width: box.width, height: box.height }, current);
     return { bytes: await document.save({ updateFieldAppearances: false }), changed: 1 };

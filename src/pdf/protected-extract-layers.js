@@ -27,8 +27,11 @@ function equal(left, right) {
 }
 
 function layoutBox(value) {
-  verify(Array.isArray(value) && value.length === 4 && value.every(Number.isFinite) && value[2] > value[0] && value[3] > value[1]);
-  return [value[0], value[1], value[2] - value[0], value[3] - value[1]];
+  verify(Array.isArray(value) && value.length === 4 && value.every(Number.isFinite));
+  // Preserve the original corner order for the exact geometry check after extraction.
+  const width = value[2] - value[0], height = value[3] - value[1];
+  verify(Number.isFinite(width) && Number.isFinite(height) && width !== 0 && height !== 0);
+  return [value[0], value[1], width, height];
 }
 
 function resourceBindings(resources) {

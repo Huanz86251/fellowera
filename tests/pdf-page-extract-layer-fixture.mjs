@@ -1,6 +1,6 @@
 import { degrees, PDFDocument, PDFName, PDFString, StandardFonts } from 'pdf-lib';
 
-export async function layeredExtractionPdf({ unsupported = false } = {}) {
+export async function layeredExtractionPdf({ unsupported = false, reversed = false } = {}) {
   const pdf = await PDFDocument.create({ updateMetadata: false });
   const { catalog, context } = pdf;
   const name = PDFName.of;
@@ -17,7 +17,8 @@ export async function layeredExtractionPdf({ unsupported = false } = {}) {
   const first = pdf.addPage([420, 560]);
   first.drawText('Equipment sheet 1', { x: 45, y: 460, size: 18, font });
   const turned = pdf.addPage([500, 620]);
-  turned.setCropBox(17, 28, 445, 540);
+  if (reversed) turned.node.set(name('CropBox'), context.obj([462, 568, 17, 28]));
+  else turned.setCropBox(17, 28, 445, 540);
   turned.setRotation(degrees(90));
   const continuation = pdf.addPage([420, 560]);
   for (const [index, page] of [turned, continuation].entries()) {

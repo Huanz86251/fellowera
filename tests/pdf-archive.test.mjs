@@ -130,6 +130,27 @@ test('keeps embedded font programs and text only for plain pages with matching b
   }
 });
 
+test('archives selectable text with reversed page corners while rejecting offsets and real crops', async () => {
+  const bytes = await readFile(new URL('../public/latex/sample.pdf', import.meta.url));
+  const source = await vectorSource(new Blob([bytes]), 1, signal);
+  const page = source.getPage(0);
+  const size = page.getSize();
+  const { width, height } = size;
+  const writer = await archiveWriter(source);
+  page.node.set(key('MediaBox'), source.context.obj([width + 10, 0, 10, height]));
+  page.node.set(key('CropBox'), source.context.obj([0, height, width, 0]));
+  assert.equal(writer.appendVector(0, size), false);
+  page.node.set(key('MediaBox'), source.context.obj([width, 0, 0, height]));
+  page.node.set(key('CropBox'), source.context.obj([0, height, width - 10, 0]));
+  assert.equal(writer.appendVector(0, size), false);
+  page.node.set(key('CropBox'), source.context.obj([0, height, width, 0]));
+  assert.equal(writer.appendVector(0, size), true);
+  const output = await PDFDocument.load(await (await writer.finish(signal)).arrayBuffer());
+  const copy = output.getPage(0);
+  assert.deepEqual(copy.getSize(), size);
+  assert.equal(contentText(pageContentStreams(copy)), contentText(pageContentStreams(page)));
+});
+
 test('falls back for annotations, external font dependencies, optional layers and parser disagreement', async () => {
   const bytes = await readFile(new URL('../public/latex/sample.pdf', import.meta.url));
   const source = await vectorSource(new Blob([bytes]), 1, signal);

@@ -1,6 +1,7 @@
 import { PDFArray, PDFBool, PDFDict, PDFHexString, PDFName, PDFNull, PDFNumber, PDFString } from 'pdf-lib';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { webLink } from '../data/json.js';
+import { effectivePageCrop } from './affine.js';
 import { explicitDestinationOperands } from './bookmarks.js';
 import { pdfTreePairs, walkPdfObjects } from './pdf-object-graph.js';
 import { annotationEntries, matchPageAnnotations, tagValue } from './tagged-page-objects.js';
@@ -347,9 +348,10 @@ function copiedNamedLink(dict) {
 function sameExtractedGeometry(pdf, navigation) {
   return pdf.getPageCount() === navigation.length && pdf.getPages().every((page, index) => {
     const { box, rotation } = navigation[index];
-    const { x, y, width, height } = page.getCropBox();
-    return box && box.left === x && box.bottom === y && box.right === x + width && box.top === y + height &&
-      page.getRotation().angle === rotation;
+    // The native snapshot uses the visible crop even when the copy retains reversed corners.
+    const { x, y, width, height } = effectivePageCrop(page);
+    return box && width > 0 && height > 0 && box.left === x && box.bottom === y &&
+      box.right === x + width && box.top === y + height && page.getRotation().angle === rotation;
   });
 }
 

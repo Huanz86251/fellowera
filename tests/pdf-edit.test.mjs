@@ -1032,6 +1032,24 @@ test('removes watermark paint while preserving text and graphics state', () => {
     '/Watermark BMC BT 4 Tr (Clip) Tj ET EMC']) assert.equal(watermarkEdits(unsafe).count, 0);
 });
 
+test('crops from the visible top left when PDF page corners are reversed', async () => {
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage();
+  page.node.set(PDFName.of('MediaBox'), pdf.context.obj([325, 19, 37, 235]));
+  const selection = { x: 12, y: 14, width: 100, height: 70 };
+  for (const bounds of [[325, 235, 37, 19], [10, 255, 400, 3], [10, 3, 400, 255]]) {
+    page.node.set(PDFName.of('CropBox'), pdf.context.obj(bounds));
+    const result = await editStructure(await pdf.save(), 'crop', 0, selection);
+    const copy = (await PDFDocument.load(result.bytes)).getPage(0);
+    assert.deepEqual(copy.getCropBox(), { x: 49, y: 151, width: 100, height: 70 });
+    assert.deepEqual(copy.getMediaBox(), page.getMediaBox());
+  }
+  for (const bounds of [[37, 19, 37, 235], [450, 235, 350, 19]]) {
+    page.node.set(PDFName.of('CropBox'), pdf.context.obj(bounds));
+    await assert.rejects(editStructure(await pdf.save(), 'crop', 0, selection), /larger crop rectangle/);
+  }
+});
+
 test('cropping and removing named watermark content preserve page count and AcroForm state', async () => {
   const source = await PDFDocument.load(await editablePdf());
   const comment = source.context.obj({ Type: PDFName.of('Annot'), Subtype: PDFName.of('Text'), Rect: [10, 28, 20, 40],

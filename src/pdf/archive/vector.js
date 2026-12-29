@@ -1,4 +1,5 @@
 import { PDFDict, PDFDocument, PDFName, PDFNumber, PDFObjectCopier } from 'pdf-lib';
+import { normalizedPageBox } from '../affine.js';
 import { contentOperations, contentText, pageContentStreams } from '../content-stream.js';
 import { only, simpleStream, supportedFont } from './fonts.js';
 import { archiveLinks } from './links.js';
@@ -133,7 +134,7 @@ export function vectorAppender(pdf, source) {
     const page = source.getPage(index);
     if (page.getRotation().angle || page.node.has(key('Group')) ||
       page.node.has(key('UserUnit')) || page.node.has(key('AA'))) return;
-    for (const box of [page.getMediaBox(), page.getCropBox()]) {
+    for (const box of [normalizedPageBox(page.getMediaBox()), normalizedPageBox(page.getCropBox())]) {
       if (box.x !== 0 || box.y !== 0 || Math.abs(box.width - width) > .00001 || Math.abs(box.height - height) > .00001) return;
     }
     const resources = page.node.Resources();

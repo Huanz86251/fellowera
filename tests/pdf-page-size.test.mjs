@@ -25,6 +25,29 @@ test('plans physical paper dimensions with orientation, units and shrink-only fi
   assert.equal(pageSizePlacement({ width: 576, height: 720, canonical: true }, parsePageSize({ ...draft, margin: 0, orientation: 'portrait' })).changed, false);
 });
 
+test('recognizes matching paper with reversed corners but still rebases a negative page origin', async () => {
+  const pdf = await PDFDocument.create();
+  const add = (media, crop) => {
+    const page = pdf.addPage([288, 216]);
+    page.node.set(name('MediaBox'), pdf.context.obj(media));
+    if (crop) page.node.set(name('CropBox'), pdf.context.obj(crop));
+  };
+  add([288, 216, 0, 0]);
+  add([0, 0, 288, 216], [288, 0, 0, 216]);
+  add([0, 0, -288, -216]);
+  const source = await pdf.save();
+  const { pages } = await inspectPageSizes(source);
+  assert.deepEqual(pages.map(({ width, height, canonical }) => [width, height, canonical]),
+    [[288, 216, true], [288, 216, true], [288, 216, false]]);
+  const layout = { ...defaultPageSize, paper: 'custom', unit: 'in', width: 4, height: 3, margin: 0, orientation: 'landscape' };
+  assert.deepEqual(await resizePdfPages(source, { pages: [1, 2], layout }), { status: 'same' });
+  const result = await resizePdfPages(source, { pages: [1, 2, 3], layout });
+  assert.deepEqual(result.changed, [3]);
+  const output = (await readPDF(result.bytes)).getPage(2);
+  assert.deepEqual(output.getMediaBox(), { x: 0, y: 0, width: 288, height: 216 });
+  assert.deepEqual(output.getCropBox(), output.getMediaBox());
+});
+
 test('reports measured page work before writing a resized copy', async () => {
   const document = await PDFDocument.create();
   const pages = Array.from({ length: 9 }, (_, index) => {

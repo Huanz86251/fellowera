@@ -1,11 +1,13 @@
 import { PDFDict, PDFName, PDFNumber } from 'pdf-lib';
+import { normalizedPageBox } from './affine.js';
 import { readerImagePixelLimit } from './engine-limits.js';
 import { openPageReview, pageRemovalProtection } from './page-removal-safety.js';
 import { walkPdfObjects } from './pdf-object-graph.js';
 import { tagValue } from './tagged-page-objects.js';
 
 function pageGeometry(page) {
-  const boxes = [page.getMediaBox(), page.getCropBox(), page.getBleedBox(), page.getTrimBox(), page.getArtBox()];
+  const boxes = [page.getMediaBox(), page.getCropBox(), page.getBleedBox(), page.getTrimBox(), page.getArtBox()]
+    .map(normalizedPageBox);
   const boundaries = boxes.flatMap(({ x, y, width, height }) => [x, y, width, height]);
   const unit = tagValue(page.node, 'UserUnit');
   const userUnit = unit instanceof PDFNumber ? unit.asNumber() : 1;

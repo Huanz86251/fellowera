@@ -4,7 +4,7 @@ import { contentText, contentTokens, isContentOperator, pageContentStreams, rewr
 import { removeUnusedPageObjectNames } from '../page-objects.js';
 import { prunePdfObjects } from '../pdf-object-graph.js';
 import { loadRewritablePdf, saveRewritablePdf } from '../rewritable-pdf.js';
-import { composeAffine as compose, inverseAffine as inverse } from '../affine.js';
+import { composeAffine as compose, effectivePageCrop, inverseAffine as inverse } from '../affine.js';
 
 const pageImageLimit = 64 * 1024 * 1024;
 const maxImages = 160;
@@ -115,20 +115,11 @@ function inspectContent(text, xObjects, crop) {
   return { images, skipped };
 }
 
-function bounds(page) {
-  const media = page.getMediaBox();
-  const crop = page.getCropBox();
-  const x = Math.max(media.x, crop.x);
-  const y = Math.max(media.y, crop.y);
-  return { x, y, width: Math.min(media.x + media.width, crop.x + crop.width) - x,
-    height: Math.min(media.y + media.height, crop.y + crop.height) - y };
-}
-
 const pageImageObjects = (page) => page.node.Resources()?.lookupMaybe(name('XObject'), PDFDict);
 
 function inspectPageImages(page, pageSize, separator) {
   if (!page) throw new Error('page');
-  const crop = bounds(page);
+  const crop = effectivePageCrop(page);
   if (crop.width <= 0 || crop.height <= 0 || pageSize &&
       (Math.abs(crop.width - pageSize.width) > .1 || Math.abs(crop.height - pageSize.height) > .1)) throw new Error('page');
   const text = contentText(pageContentStreams(page), undefined, separator);

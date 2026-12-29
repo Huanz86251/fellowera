@@ -15,8 +15,8 @@ async function unlayeredPdf() {
   return pdf.save({ useObjectStreams: false });
 }
 
-export async function protectedLayeredExtractionPdf({ layered = true, copy = true, unsupported = false } = {}) {
-  const bytes = layered ? await layeredExtractionPdf({ unsupported }) : await unlayeredPdf();
+export async function protectedLayeredExtractionPdf({ layered = true, copy = true, unsupported = false, reversed = false } = {}) {
+  const bytes = layered ? await layeredExtractionPdf({ unsupported, reversed }) : await unlayeredPdf();
   const wasm = fileURLToPath(new URL('../node_modules/@neslinesli93/qpdf-wasm/dist/qpdf.wasm', import.meta.url));
   const qpdf = await openQpdf(wasm);
   const source = '/layer-test.pdf';

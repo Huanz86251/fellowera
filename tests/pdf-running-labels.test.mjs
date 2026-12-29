@@ -211,3 +211,28 @@ test('stops adjacent footer labels only where their saved artwork overlaps on a 
   assert.equal(reversed.status, 'position-occupied');
   assert.equal(reversed.page, 2);
 });
+
+test('accepts opposite PDF rectangle corners in either order but rejects empty crop intersections', async () => {
+  const pdf = await PDFDocument.create();
+  for (const [media, crop] of [
+    [[390, 330, 10, 5], [325, 19, 37, 235]],
+    [[10, 330, 390, 5], [37, 235, 325, 19]],
+    [[390, 5, 10, 330], [325, 235, 37, 19]],
+    [[0, 0, 400, 300], [520, 180, 410, 20]],
+    [[0, 0, 400, 300], [320, 180, 320, 20]],
+  ]) {
+    const page = pdf.addPage();
+    page.node.set(name('MediaBox'), pdf.context.obj(media));
+    page.node.set(name('CropBox'), pdf.context.obj(crop));
+  }
+  const file = asFile(await pdf.save());
+  const updated = await prepare(file, { selected: [1, 2, 3], settings: defaultRunningLabels });
+  assert.equal(updated.status, 'ready');
+  assert.deepEqual(updated.changed, [1, 2, 3]);
+  const original = await PDFDocument.load(updated.bytes);
+  const box = original.getPage(0).node.lookup(name('CropBox'));
+  assert.deepEqual(box.asArray().map(n => n.asNumber()), [325, 19, 37, 235]);
+  for (const invalid of [4, 5]) {
+    await assert.rejects(prepare(file, { selected: [invalid], settings: defaultRunningLabels }), /unreadable crop box/u);
+  }
+});

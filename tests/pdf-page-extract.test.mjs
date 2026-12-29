@@ -184,6 +184,38 @@ test('uses exact protected link metadata on the detached copy and reports unknow
     { bytes, skippedLinks: 0, unverifiedLinks: false });
 });
 
+test('repairs protected links on reversed page boxes only when the visible geometry matches exactly', async () => {
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([360, 250]);
+  const rect = [124, 64, 40, 40];
+  page.node.addAnnot(pdf.context.register(pdf.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: rect,
+    A: { S: 'GoTo', D: PDFString.of('detached chapter') } })));
+  const link = { rect, spelling: 'action', destination: { page: 1, type: 'Fit', values: [] } };
+  for (const [bounds, box] of [
+    [[325, 235, 37, 19], { left: 37, bottom: 19, right: 325, top: 235 }],
+    [[380, -20, -50, 260], { left: 0, bottom: 0, right: 360, top: 250 }],
+  ]) {
+    page.node.set(name('CropBox'), pdf.context.obj(bounds));
+    const bytes = await pdf.save();
+    const source = { box, rotation: 0, links: [link] };
+    const result = await prepareProtectedPageExtraction(bytes, [source]);
+    assert.equal(result.unverifiedLinks, false);
+    const copy = await PDFDocument.load(result.bytes);
+    const [{ dict }] = annotationEntries(copy.getPage(0));
+    assert.deepEqual(tagValue(dict, 'Dest').asArray(), [copy.getPage(0).ref, name('Fit')]);
+    assert.deepEqual(tagValue(dict, 'Rect').asArray().map(n => n.asNumber()), rect);
+    for (const mismatch of [{ rotation: 90 }, { box: { ...box, right: box.right - 1 } },
+      { links: [{ ...link, rect: [40, 40, 124, 64] }] }]) {
+      const unchanged = await prepareProtectedPageExtraction(bytes, [{ ...source, ...mismatch }]);
+      assert.deepEqual(unchanged, { bytes, skippedLinks: 0, unverifiedLinks: true });
+    }
+  }
+  page.node.set(name('CropBox'), pdf.context.obj([37, 19, 37, 235]));
+  const bytes = await pdf.save();
+  const empty = { box: { left: 37, bottom: 19, right: 37, top: 235 }, rotation: 0, links: [link] };
+  assert.deepEqual(await prepareProtectedPageExtraction(bytes, [empty]), { bytes, skippedLinks: 0, unverifiedLinks: true });
+});
+
 test('verifies the native protected copy even when its source inventory does not include an inserted layer', async () => {
   const bytes = await protectedLayeredExtractionPdf({ layered: false });
   const engine = localEngine({ defaultFallbackFonts: false, runtime: { prefer: 'wasm' } });
@@ -218,8 +250,9 @@ test('fails closed for unverifiable detached files and reachable optional member
   }
 });
 
-test('verifies paired protected layer resources in one PDF regardless of the selected page order', async () => {
-  const bytes = await protectedLayeredExtractionPdf();
+for (const reversed of [false, true]) test('verifies paired protected layer resources in any page order with ' +
+  (reversed ? 'reversed' : 'ordinary') + ' crop corners', async () => {
+  const bytes = await protectedLayeredExtractionPdf({ reversed });
   const password = protectedLayerExtractionPassword;
   const qpdf = await openQpdf(fileURLToPath(new URL('../node_modules/@neslinesli93/qpdf-wasm/dist/qpdf.wasm', import.meta.url)));
   const engine = localEngine({ defaultFallbackFonts: false, runtime: { prefer: 'wasm' } });

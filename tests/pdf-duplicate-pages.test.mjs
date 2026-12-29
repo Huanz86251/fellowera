@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, PDFName } from 'pdf-lib';
 import { inspectRepeatedPages } from '../src/pdf/duplicate-pages-file.js';
 import { duplicateCandidates, keepPageCopy, repeatedPageGroups, suggestDuplicateRemovals } from '../src/pdf/duplicate-pages.js';
 import { repeatedInspectionPdf } from './pdf-duplicate-pages-fixture.mjs';
@@ -45,4 +45,17 @@ test('keeps pages whose native image is too large for the comparison renderer', 
   const { rows } = await inspectRepeatedPages(await pdf.save());
   assert.equal(rows[0].geometry, null);
   assert.ok(rows[1].geometry);
+});
+
+test('recognizes the same page bounds regardless of which PDF corner comes first', async () => {
+  const pdf = await PDFDocument.create();
+  for (const box of [[10, 30, 380, 480], [380, 480, 10, 30], [379, 480, 10, 30], [380, 480, 380, 30]]) {
+    const page = pdf.addPage([400, 500]);
+    page.node.set(PDFName.of('CropBox'), pdf.context.obj(box));
+  }
+  const { rows } = await inspectRepeatedPages(await pdf.save());
+  assert.ok(rows[0].geometry);
+  assert.equal(rows[1].geometry, rows[0].geometry);
+  assert.notEqual(rows[2].geometry, rows[0].geometry);
+  assert.equal(rows[3].geometry, null);
 });

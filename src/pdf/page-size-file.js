@@ -1,6 +1,6 @@
 import { PDFDict, PDFHexString, PDFName, PDFNumber, PDFString, toHexString } from 'pdf-lib';
 import { SaxesParser } from 'saxes';
-import { affineBounds, composeAffine, displayedPageFrame, effectivePageCrop, inverseAffine } from './affine.js';
+import { affineBounds, composeAffine, displayedPageFrame, effectivePageCrop, inverseAffine, normalizedPageBox } from './affine.js';
 import { annotationInventory } from './annotation-appearance.js';
 import { contentOperations } from './layer-content.js';
 import { projectAnnotationPoints, scaleAnnotationBorder, writeAnnotationPoints } from './page-annotation-geometry.js';
@@ -37,8 +37,8 @@ function nativePageFrame(page) {
     throw new Error('page-geometry');
   }
   const crop = effectivePageCrop(page);
-  const media = page.getMediaBox();
-  const full = page.getCropBox();
+  const media = normalizedPageBox(page.getMediaBox());
+  const full = normalizedPageBox(page.getCropBox());
   const canonical = unit === 1 && media.x === 0 && media.y === 0 && full.x === 0 && full.y === 0 &&
     full.width === media.width && full.height === media.height;
   return { frame, crop, unit, width: frame.width * unit, height: frame.height * unit, canonical };

@@ -116,6 +116,30 @@ test('moves, turns and replaces one invocation while keeping the repeated XObjec
   assert.equal(removed.skipped, true);
 });
 
+test('edits a rotated image relative to the visible crop with reversed page corners', async () => {
+  const pdf = await PDFDocument.load(await pageImageFixture());
+  const page = pdf.getPage(1);
+  page.node.set(name('MediaBox'), pdf.context.obj([540, 0, 0, 720]));
+  page.node.set(name('CropBox'), pdf.context.obj([506, 671, 38, 57]));
+  const source = await pdf.save();
+  const request = { file: new Blob([source]), pageIndex: 1, pageSize: { width: 468, height: 614 } };
+  const { images: [image] } = await editPageImages(request);
+  assert.deepEqual(image.rect, { x: 108, y: 166, width: 232, height: 116 });
+  const rect = { ...image.rect, x: 60, y: 90 };
+  const moved = await editPageImages({ ...request, change: { action: 'frame', image, rect } });
+  const { images: [saved] } = await inspect(moved.bytes, 1);
+  assert.deepEqual(saved.rect, rect);
+  assert.deepEqual(saved.matrix, [232, 0, 0, 116, 98, 465]);
+  const copy = (await PDFDocument.load(moved.bytes)).getPage(1);
+  assert.deepEqual(copy.getCropBox(), page.getCropBox());
+  assert.deepEqual(copy.getMediaBox(), page.getMediaBox());
+  assert.equal(copy.getRotation().angle, 90);
+  await assert.rejects(editPageImages({ ...request, pageSize: { width: 470, height: 614 } }), /page/);
+  await assert.rejects(inspect(source, 1, { action: 'frame', image, rect: { ...rect, x: 250 } }), /bounds/);
+  page.node.set(name('CropBox'), pdf.context.obj([640, 671, 550, 57]));
+  await assert.rejects(inspect(await pdf.save(), 1), /page/);
+});
+
 test('bounds rotated crop-relative positions and rejects a stale source or a signature marker', async () => {
   const source = await pageImageFixture();
   const { images: [image] } = await inspect(source, 1);
