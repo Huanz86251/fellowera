@@ -184,7 +184,7 @@ jobs:
         id: install
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends poppler-utils unzip pandoc python3-openpyxl qpdf mupdf-tools python3-pil librsvg2-bin graphviz
+          sudo apt-get install -y --no-install-recommends poppler-utils unzip pandoc python3-openpyxl python3-lxml qpdf mupdf-tools python3-pil librsvg2-bin graphviz
           npm ci --ignore-scripts --no-fund --no-audit
           npm run postinstall
       - name: Check exported files from synthetic inputs
@@ -194,6 +194,9 @@ jobs:
         env:
           STRATA_BROWSER: /usr/bin/google-chrome
         run: /usr/bin/python3 -I .github/photo-checks/check.py
+      - name: Verify XLSX, DOCX and PPTX structure against Apache POI schemas
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bash .github/format-checks/office.sh
       - name: Compare the original SVG with an editable round trip using librsvg
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 .github/drawing-checks/check.py

@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import process from 'node:process';
+import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } from '@zip.js/zip.js';
+import { Workbook } from '../../src/spreadsheet/book.js';
+import { stringCell } from '../../src/spreadsheet/cells.js';
+import { makeExcel } from '../../src/spreadsheet/ooxml.js';
+
+const folder = process.argv[2];
+const { blob } = await makeExcel({
+  sheets: [{
+    sheetName: 'Readings', width: 2, wrapMultiline: true,
+    layout: { header: true, columnWidths: [26, 18] },
+    rows: [['Station', 'Lux'], [' North & West ', '057'], ['A\nB', '120']].map((row) => row.map(stringCell)),
+  }],
+});
+await writeFile(join(folder, 'readings.xlsx'), new Uint8Array(await blob.arrayBuffer()));
+
+// A producer can end workbook.xml with an extension list and omit calcPr.
+// Exercise a save which must insert the recalculation settings before it.
+const reader = new ZipReader(new BlobReader(blob));
+const writer = new ZipWriter(new BlobWriter(blob.type));
+for (const entry of await reader.getEntries()) {
+  let source = await entry.getData(new TextWriter());
+  if (entry.filename === 'xl/workbook.xml') {
+    assert.doesNotMatch(source, /<calcPr\b/u);
+    source = source.replace('</workbook>', '<extLst/></workbook>');
+  }
+  await writer.add(entry.filename, new TextReader(source));
+}
+await reader.close();
+const { book } = await Workbook.open(new File([await writer.close()], 'stations.xlsx'));
+book.edit({ row: 1, col: 1, type: 'n', text: '63' });
+book.edit({ row: 2, col: 0, type: 's', text: ' East ' });
+await writeFile(join(folder, 'edited.xlsx'), new Uint8Array(await (await book.save()).arrayBuffer()));
