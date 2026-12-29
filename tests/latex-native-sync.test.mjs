@@ -95,6 +95,32 @@ test('virtual source keys resolve relative to the entry and never fall back to t
   assert.equal(mapProjectPath('/glyphtex-vfs/missing/data.tex', paths, main), undefined);
 });
 
+test('BusyTeX navigation follows the real input across parent folders and never borrows another source', () => {
+  const main = 'guide/issue/main.tex';
+  const parent = 'guide/stops.tex';
+  const local = 'guide/issue/stops.tex';
+  const paths = [main, parent, local, 'stops.tex', 'article.cls', 'guide/cafe\u0301.tex'];
+  const files = Object.fromEntries(paths.map(path => [path, 'Same line.']));
+  const inputs = [
+    ['/guide/issue/./stops.tex', local],
+    ['/guide/issue/../stops.tex', parent],
+    ['../stops.tex', parent],
+    ['./stops.tex', local],
+    ['/guide/issue/../café.tex', paths[5]],
+    ['/texlive/texmf-dist/tex/latex/base/article.cls', undefined],
+    ['/guide/issue/../../../stops.tex', undefined],
+    ['../missing/stops.tex', undefined],
+    ['/stops.tex', 'stops.tex'],
+  ];
+  for (const engine of ['pdflatex', 'lualatex']) {
+    for (const [path, expected] of inputs) {
+      const raw = ['Input:1:' + path, '{1', 'h1,1:6578176,13156352:6578176,657817,0', '}1'].join('\n');
+      const map = parseSyncTeX(raw, files, main, null, null, 0, new Set(), engine);
+      assert.deepEqual([...map.lines.keys()], expected ? [expected] : [], engine + ' ' + path);
+    }
+  }
+});
+
 test('a generated TeX input cannot acquire the identity of a shadowed project file', async () => {
   const compiled = await localTexCompiler();
   const files = { 'main.tex': [

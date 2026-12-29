@@ -3,10 +3,17 @@ import { compilerSourcePath, glyphtexInputPath, glyphtexVirtualRoot, resolveProj
 import { indexPath } from './indexSyntax.js';
 
 const nodePattern = /^([(\[hvxkg$])(\d+),(\d+)(?:,(-?\d+))?:(-?\d+),(-?\d+)(?::(-?\d+)(?:,(-?\d+),(-?\d+))?)?/;
-export function mapProjectPath(input, paths, main) {
-  if (input.startsWith(glyphtexVirtualRoot)) {
-    const path = glyphtexInputPath(main, input);
-    return compilerSourcePath(path, paths);
+function inputPath(input, main) {
+  if (input.startsWith(glyphtexVirtualRoot)) return glyphtexInputPath(main, input);
+  return input.startsWith('/') ? indexPath(input, '/')?.slice(1) : resolveProjectPath(main, input);
+}
+
+export function mapProjectPath(input, paths, main, engine) {
+  // Explicit working-directory and parent segments are meaningful even
+  // when another file at the project root has exactly the same name.
+  if (input.startsWith(glyphtexVirtualRoot) || (engine && input.startsWith('/')) ||
+      input.startsWith('./') || input.split('/').includes('..')) {
+    return compilerSourcePath(inputPath(input, main), paths);
   }
   const clean = input.replaceAll('\\', '/').replace(/\/\.\//g, '/').replace(/^(?:\.\/|\/)+/, '');
   if (paths.includes(clean)) return clean;
@@ -211,11 +218,14 @@ export function parseSyncTeX(source, files, main, layoutAnchors, figureAnchors, 
       const [, id, path] = /^Input:(\d+):(.+)$/.exec(line) || [];
       if (id) {
         const virtual = path.startsWith(glyphtexVirtualRoot);
-        const generated = virtual ? glyphtexInputPath(main, path)
-          : path.startsWith('/') ? indexPath(path, '/')?.slice(1) : resolveProjectPath(main, path);
-        if (generatedPaths.has(generated)) {
-          ids.set(id, generated);
+        const resolved = inputPath(path, main);
+        if (generatedPaths.has(resolved)) {
+          ids.set(id, resolved);
           generatedIds.add(id);
+        } else if (virtual || engine === 'pdflatex' || engine === 'lualatex') {
+          // The worker mounts the project at /. A missing or system input
+          // must never link a PDF edit to a different same-named source.
+          ids.set(id, compilerSourcePath(resolved, paths));
         } else ids.set(id, mapProjectPath(path, paths, main));
         if (virtual) virtualIds.add(id);
       }

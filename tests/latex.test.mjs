@@ -4944,6 +4944,20 @@ test('Lua diagnostics keep the resumed ordinary error in the nested compiler wor
   assert.deepEqual(issues[2].commandLocation, { command: error, offset: 5 });
 });
 
+test('reference and error locations honour explicit compiler paths before matching same-named files', () => {
+  const main = 'guide/issue/main.tex';
+  const local = 'guide/issue/stops.tex';
+  const parent = 'guide/stops.tex';
+  const project = { main, engine: 'pdflatex', files: { [main]: '', [local]: '', [parent]: '', 'stops.tex': '' } };
+  for (const [file, expected] of [['/guide/issue/../stops.tex', parent], ['./stops.tex', local], ['../lost/stops.tex', undefined], ['/texlive/tex/stops.tex', undefined]]) {
+    const [issue] = diagnostics({ success: false, diagnostics: [{ file, line: 1, severity: 'error', message: 'Undefined control sequence.' }] }, project);
+    assert.equal(issue.path, expected, file);
+    const aux = '\\StrataCompileReference{port}{section}{1}{1}{' + file + '}{1}{Port}{current}\n\\newlabel{port}{{1}{1}}';
+    const result = compiledReferences({ epoch: 'current', main: 'main.aux', files: { 'main.aux': aux } }, 'StrataCompileReference', project);
+    assert.equal(result.rows[0].path, expected ?? null, file);
+  }
+});
+
 test('BusyTeX diagnostics resolve native errors from the compiler working directory', () => {
   const main = 'atlas/atlas.tex';
   const files = { [main]: '\n\n\n\n\n\\ProcedureUnavailable',

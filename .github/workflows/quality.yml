@@ -39,7 +39,7 @@ jobs:
         run: |
           .github/quality/node_modules/.bin/eslint -c .github/quality/eslint.config.mjs --max-warnings=0 \
             src scripts tests tools '*.config.js' harness '.github/quality/*.{cjs,mjs,json}' \
-            '.github/format-checks/*.mjs' '.github/lesson-checks/*.mjs' '.github/data-checks/*.mjs' '.github/sheet-checks/*.mjs' \
+            '.github/format-checks/*.mjs' '.github/photo-checks/*.mjs' '.github/lesson-checks/*.mjs' '.github/data-checks/*.mjs' '.github/sheet-checks/*.mjs' \
             '.github/drawing-checks/*.mjs' '.github/docx-checks/*.mjs' '.github/graphml-checks/*.mjs' '.github/pdf-nav-checks/*.mjs' \
             '.github/dxf-checks/*.mjs' '.github/pptx-checks/*.mjs' package*.json .oxlintrc.json .github/workerd/package*.json
       - name: Check hook placement and compare dependency warnings with the first parent
@@ -53,6 +53,9 @@ jobs:
       - name: Check imported process diagrams against bpmn-moddle
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/quality/bpmn.mjs
+      - name: Compare DBML and SQL diagrams with an in-memory SQLite database
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/quality/database.mjs
       - name: Validate HTML sources and locally rendered pages
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: STRATA_SITE_URL=https://fellowera.com/ STRATA_PUBLIC_RELEASE=0 node .github/quality/html.mjs
@@ -172,6 +175,11 @@ jobs:
           npm run postinstall
       - name: Check exported files from synthetic inputs
         run: PYTHON=/usr/bin/python3 node .github/format-checks/check.mjs
+      - name: Check rotations and mirrors in photo PDFs against Pillow and Poppler
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          STRATA_BROWSER: /usr/bin/google-chrome
+        run: /usr/bin/python3 -I .github/photo-checks/check.py
       - name: Compare the original SVG with an editable round trip using librsvg
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 .github/drawing-checks/check.py
@@ -291,6 +299,6 @@ jobs:
           sudo apt-get install -y --no-install-recommends texlive-latex-base texlive-latex-recommended poppler-utils chktex python3-pil
       - name: Check sources, compile with shell escape disabled and compare the published examples
         run: /usr/bin/python3 .github/lesson-checks/check.py
-      - name: Check source and PDF navigation with native SyncTeX
+      - name: Check source and PDF navigation with the TeX recorder and native SyncTeX
         if: ${{ !cancelled() && steps.tex.outcome == 'success' }}
         run: node .github/lesson-checks/synctex.mjs

@@ -3,6 +3,7 @@ import test from 'node:test';
 import { fullPhotoCorners, photoProjection, photoQuadIssue, projectPhotoPoint, rectifiedPhotoSize, rectifyPhoto } from '../src/pdf/edit/image-perspective.js';
 import { findPaperCorners } from '../src/pdf/edit/paper-corners.js';
 import { openPhotoBitmap, photoDeclaredSize } from '../src/pdf/edit/photo-input.js';
+import { mirroredWebp, unturnedWebp } from './image-conversion-fixture.mjs';
 
 const close = (a, b, tolerance = 1e-8) => assert.ok(Math.abs(a - b) <= tolerance, a + ' != ' + b);
 const quad = [[.17, .08], [.82, .04], [.95, .92], [.06, .97]];
@@ -122,4 +123,43 @@ test('photo intake checks all three WebP size headers before decoding', async ()
     assert.deepEqual(await openPhotoBitmap(small, decode), { width: 640, height: 480 });
   }
   assert.equal(decodes, 3);
+});
+
+test('WebP orientation is neutralized before decoding, without changing the original photo', async () => {
+  const stop = new Error('Stop before canvas rendering');
+  const file = new File([mirroredWebp.buffer], 'mirror.webp', { type: 'image/webp' });
+  await assert.rejects(openPhotoBitmap(file, async (input) => {
+    assert.deepEqual(Buffer.from(await input.arrayBuffer()), unturnedWebp.buffer);
+    throw stop;
+  }), stop);
+  assert.deepEqual(Buffer.from(await file.arrayBuffer()), mirroredWebp.buffer);
+  const neutral = new Blob([unturnedWebp.buffer]);
+  await openPhotoBitmap(neutral, async (input) => {
+    assert.equal(input, neutral);
+    return { width: 56, height: 32 };
+  });
+});
+
+test('WebP orientation handles the little-endian Exif prefix and never edits incomplete metadata', async () => {
+  const prefix = mirroredWebp.buffer.subarray(0, mirroredWebp.buffer.indexOf('EXIF') + 4);
+  const exif = Buffer.from('45786966000049492a0008000000010012010300010000000600000000000000', 'hex');
+  function webp(data) {
+    const bytes = Buffer.concat([prefix, Buffer.alloc(4), data]);
+    bytes.writeUInt32LE(data.length, prefix.length);
+    bytes.writeUInt32LE(bytes.length - 8, 4);
+    return new Blob([bytes], { type: 'image/webp' });
+  }
+  const file = webp(exif);
+  const expected = Buffer.from(await file.arrayBuffer());
+  expected.writeUInt16LE(1, prefix.length + 4 + 24);
+  const stop = new Error('Stop before canvas rendering');
+  await assert.rejects(openPhotoBitmap(file, async (input) => {
+    assert.deepEqual(Buffer.from(await input.arrayBuffer()), expected);
+    throw stop;
+  }), stop);
+  const truncated = webp(exif.subarray(0, 24));
+  await openPhotoBitmap(truncated, async (input) => {
+    assert.equal(input, truncated);
+    return { width: 56, height: 32 };
+  });
 });

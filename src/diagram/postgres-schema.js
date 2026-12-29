@@ -49,6 +49,16 @@ function tableLookup(tables, relation, scope) {
   return choices(relation, scope).map((id) => tables.get(id)).find(Boolean);
 }
 
+function indexLookup({ tables, scope }, { schemaname, relname }) {
+  for (const schema of schemaname ? [schemaname] : scope) {
+    for (const table of tables.values()) {
+      if (table.schemaName !== schema) continue;
+      const index = table.constraints.find((item) => item.index && item.name === relname);
+      if (index) return { table, index };
+    }
+  }
+}
+
 function pathNames(values) {
   return values.map((value) => value.trim()).filter((value) => value && value !== '$user');
 }
@@ -86,8 +96,10 @@ function addConstraint(table, source, columns, line, context) {
   }
   const kind = { CONSTR_PRIMARY: 'primary', CONSTR_UNIQUE: 'unique', CONSTR_NOTNULL: 'required' }[contype];
   if (kind) {
-    const existingIndex = source.indexname && table.constraints.find((item) => item.index && item.name === source.indexname);
-    table.constraints.push({ kind, name: conname, columns: columns ?? existingIndex?.columns ?? stringNames(source.keys),
+    const existingIndex = source.indexname && table.constraints.find((item) => item.index && item.kind === 'unique' && item.name === source.indexname);
+    // USING INDEX transfers ownership. Dropping the constraint drops the index too.
+    if (existingIndex) table.constraints.splice(table.constraints.indexOf(existingIndex), 1);
+    table.constraints.push({ kind, name: conname ?? existingIndex?.name, columns: columns ?? existingIndex?.columns ?? stringNames(source.keys),
       line: origin });
   } else if (contype !== 'CONSTR_NULL' && !contype.startsWith('CONSTR_ATTR_')) report('postgresDetails', origin);
 }
@@ -147,7 +159,7 @@ function alterTable(table, operations, line, context) {
         else context.report('postgresBinding', line);
         break;
       case 'AT_DropConstraint':
-        table.constraints = table.constraints.filter(({ name }) => name !== change.name);
+        table.constraints = table.constraints.filter(({ name, index }) => index || name !== change.name);
         break;
       case 'AT_DropColumn': {
         if (!table.fields.delete(change.name)) {
@@ -174,7 +186,7 @@ function readComment(statement, context, line) {
   const name = type !== 'OBJECT_TABLE' && parts.pop();
   const table = tableLookup(tables, qualifiedName(parts), scope);
   const item = type === 'OBJECT_COLUMN' ? table?.fields.get(name) :
-    type === 'OBJECT_TABCONSTRAINT' ? table?.constraints.find((entry) => entry.name === name) : table;
+    type === 'OBJECT_TABCONSTRAINT' ? table?.constraints.find((entry) => !entry.index && entry.name === name) : table;
   if (item) item.note = statement.comment == null ? undefined : { value: statement.comment };
   else report('postgresDetails', line);
 }
@@ -199,7 +211,7 @@ function rename(statement, table, context, line) {
       }
     }
   } else if (renameType === 'OBJECT_TABCONSTRAINT') {
-    const constraint = table.constraints.find(({ name }) => name === subname);
+    const constraint = table.constraints.find(({ name, index }) => !index && name === subname);
     if (constraint) constraint.name = newname;
     else report('postgresBinding', line);
   } else report('postgresDetails', line);
@@ -233,6 +245,16 @@ function readStatements(records, context) {
       }
     } else if (kind === 'CommentStmt') {
       readComment(node, context, line);
+    } else if (kind === 'RenameStmt' && node.renameType === 'OBJECT_INDEX') {
+      const match = indexLookup(context, node.relation);
+      if (match) match.index.name = node.newname;
+      else if (!node.missing_ok) report('postgresDetails', line);
+    } else if (kind === 'DropStmt' && node.removeType === 'OBJECT_INDEX') {
+      for (const entry of node.objects) {
+        const match = indexLookup(context, qualifiedName(stringNames(entry.List.items)));
+        if (match) match.table.constraints = match.table.constraints.filter((item) => item !== match.index);
+        else if (!node.missing_ok) report('postgresDetails', line);
+      }
     } else if (['AlterTableStmt', 'IndexStmt', 'RenameStmt'].includes(kind) && node.relation) {
       const table = tableLookup(tables, node.relation, context.scope);
       if (!table) {
@@ -245,10 +267,15 @@ function readStatements(records, context) {
       }
       if (kind === 'AlterTableStmt') alterTable(table, node.cmds, line, context);
       else if (kind === 'RenameStmt') rename(node, table, context, line);
-      else if (node.unique && !node.whereClause && node.indexParams.every(({ IndexElem }) => IndexElem.name))
-        table.constraints.push({ kind: 'unique', columns: node.indexParams.map(({ IndexElem }) => IndexElem.name),
+      else {
+        if (node.if_not_exists && node.idxname && indexLookup(context, { schemaname: table.schemaName, relname: node.idxname })) continue;
+        const columns = node.indexParams.map(({ IndexElem }) => IndexElem.name);
+        const unique = node.unique && !node.whereClause && columns.every(Boolean);
+        if (!unique) report('postgresDetails', line);
+        // Even an ordinary index can shadow a unique index later in the search path.
+        if (unique || node.idxname) table.constraints.push({ kind: unique ? 'unique' : 'index', columns,
           name: node.idxname, index: true, line });
-      else report('postgresDetails', line);
+      }
     } else if (kind === 'DropStmt' && node.removeType === 'OBJECT_TABLE') {
       for (const entry of node.objects) {
         const table = tableLookup(tables, qualifiedName(stringNames(entry.List.items)), context.scope);
@@ -271,7 +298,7 @@ const validColumns = (table, names) => names.length > 0 && new Set(names).size =
 function tableKeys(table, report) {
   const keys = [];
   for (const item of table.constraints) {
-    if (item.kind === 'foreign') continue;
+    if (item.kind === 'foreign' || item.kind === 'index') continue;
     if (!validColumns(table, item.columns)) { report('postgresBinding', item.line); continue; }
     if (item.kind === 'required') {
       for (const name of item.columns) table.fields.get(name).not_null = true;

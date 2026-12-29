@@ -179,7 +179,7 @@ export function compiledReferences(context, record, project, issues = [], extern
       // values are native, but its source location was not executed this run.
       const [name, counter, number, page, input, line, title] = fields.map((group) => group.text);
       const relative = input && resolveProjectPath(project.main, input);
-      const file = input ? relative && Object.hasOwn(project.files, relative) ? relative : mapProjectPath(input, Object.keys(project.files), project.main) : project.main;
+      const file = input ? relative && Object.hasOwn(project.files, relative) ? relative : mapProjectPath(input, Object.keys(project.files), project.main, project.engine) : project.main;
       const row = { name, counter, number, page, path: file || null,
         line: /^\d+$/.test(line) ? Number(line) : null, title: sourceTitle(title), auxiliary: path, auxiliaryLine };
       const key = pairKey(visitId, name, number, page);

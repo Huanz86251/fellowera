@@ -3808,6 +3808,60 @@ test('infers PostgreSQL inline, grouped and unique relationships after table and
   assert.ok(!plan.objects.some(({ label }) => label.includes('unused')));
 });
 
+test('updates PostgreSQL cardinality after renaming and dropping schema-local unique indexes', async () => {
+  const source = [
+    'CREATE TABLE company (id integer PRIMARY KEY);',
+    ...['west', 'east'].flatMap((schema) => [
+      `CREATE TABLE ${schema}.office (company_id integer NOT NULL REFERENCES company);`,
+      `CREATE UNIQUE INDEX "One office" ON ${schema}.office (company_id);`,
+    ]),
+    'SET search_path TO east, west, public;',
+    'ALTER INDEX "One office" RENAME TO "Former office";',
+    'DROP INDEX IF EXISTS missing, east."Former office";',
+  ].join('\n');
+  const plan = await planPostgresDrawing(source);
+  const nodes = shapeMap(plan.objects);
+  const links = plan.objects.filter(({ databaseRelation }) => databaseRelation);
+  assert.deepEqual(links.map((edge) => [
+    nodes.get(edge.from.port.id).label, edge.startMarker, nodes.get(edge.databaseRelation.pairs[0][0]).label,
+  ]), [
+    ['west.office', 'er-zero-one', 'company_id  ·  integer  ·  [FK, UK]'],
+    ['east.office', 'er-zero-many', 'company_id  ·  integer  ·  [FK]'],
+  ]);
+  assert.deepEqual(plan.notes, []);
+});
+
+test('transfers a PostgreSQL index to its owning constraint without leaving duplicate keys', async () => {
+  const source = [
+    'CREATE TABLE company (id integer PRIMARY KEY);',
+    'CREATE TABLE office (owner integer REFERENCES company);',
+    'CREATE UNIQUE INDEX by_owner ON office (owner);',
+    'ALTER TABLE office ADD CONSTRAINT owner_key UNIQUE USING INDEX by_owner;',
+    'ALTER TABLE office DROP CONSTRAINT owner_key;',
+  ].join('\n');
+  const plan = await planPostgresDrawing(source);
+  assert.deepEqual(plan.notes, []);
+  assert.equal(plan.objects.find(({ databaseRelation }) => databaseRelation).startMarker, 'er-zero-many');
+  assert.equal(plan.objects.find(({ label }) => label.startsWith('owner ')).label, 'owner  ·  integer  ·  [FK, NULL]');
+});
+
+test('resolves index names separately from foreign keys and honours the first matching schema', async () => {
+  const source = [
+    'CREATE TABLE company (id integer PRIMARY KEY);',
+    'CREATE TABLE west.office (owner integer REFERENCES company, deputy integer CONSTRAINT assignment REFERENCES company);',
+    'CREATE TABLE east.office (id integer);',
+    'CREATE UNIQUE INDEX assignment ON west.office (owner);',
+    'CREATE UNIQUE INDEX IF NOT EXISTS assignment ON west.office (deputy);',
+    'CREATE INDEX assignment ON east.office (id);',
+    'SET search_path TO east, west, public;',
+    'DROP INDEX assignment;',
+    'ALTER TABLE west.office DROP CONSTRAINT assignment;',
+  ].join('\n');
+  const plan = await planPostgresDrawing(source);
+  assert.deepEqual(plan.objects.filter(({ databaseRelation }) => databaseRelation).map((edge) => edge.startMarker), ['er-zero-one']);
+  assert.equal(plan.objects.find(({ label }) => label.startsWith('deputy ')).label, 'deputy  ·  integer  ·  [NULL]');
+});
+
 test('keeps PostgreSQL types and MATCH FULL cardinality and reports skipped source data', async () => {
   const source = [
     'CREATE TABLE ledger.accounts (tenant text, id integer, PRIMARY KEY (tenant, id));',

@@ -1,4 +1,4 @@
-import { openPhotoBitmap, photoDeclaredSize, webpChunkSize } from '../pdf/edit/photo-input.js';
+import { openPhotoBitmap, photoDeclaredSize, readExifOrientation, webpChunkSize } from '../pdf/edit/photo-input.js';
 import { normalizeDigits } from '../shared/locale-number.js';
 
 export const imageConversionFormats = Object.freeze({ png: { mime: 'image/png', extension: 'png', label: 'PNG' },
@@ -42,22 +42,9 @@ function checkDimensions(size) {
 const sameSize = (a, b) => a.width === b.width && a.height === b.height;
 
 async function checkExifOrientation(metadata) {
-  const prefix = await read(metadata, 0, 14);
-  const start = tag(prefix, 0) === 'Exif' && prefix[4] === 0 && prefix[5] === 0 ? 6 : 0;
-  const little = prefix[start] === 73 && prefix[start + 1] === 73;
-  const big = prefix[start] === 77 && prefix[start + 1] === 77;
-  if (prefix.length < start + 8 || (!little && !big)) issue('input');
-  const offset = start + view(prefix).getUint32(start + 4, little);
-  if (view(prefix).getUint16(start + 2, little) !== 42 || offset < start + 8 || offset + 2 > metadata.size) issue('input');
-  const count = view(await read(metadata, offset, offset + 2)).getUint16(0, little);
-  const length = count * 12;
-  if (offset + 2 + length > metadata.size) issue('input');
-  const fields = view(await read(metadata, offset + 2, offset + 2 + length));
-  for (let index = 0; index < length; index += 12) {
-    if (fields.getUint16(index, little) !== 0x0112) continue;
-    if (fields.getUint16(index + 2, little) !== 3 || fields.getUint32(index + 4, little) !== 1) issue('input');
-    if (fields.getUint16(index + 8, little) !== 1) issue('orientation');
-  }
+  const orientation = await readExifOrientation(metadata);
+  if (!orientation) issue('input');
+  if (orientation.value !== 1) issue('orientation');
 }
 
 async function inspectPng(file) {

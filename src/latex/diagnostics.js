@@ -524,7 +524,7 @@ function compilerDiagnosticPaths(project) {
   const paths = Object.keys(project.files);
   function sourcePath(name) {
     if (!name) return undefined;
-    if (project.engine !== 'xelatex') return mapProjectPath(name, paths, project.main);
+    if (project.engine !== 'xelatex') return mapProjectPath(name, paths, project.main, project.engine);
     // GlyphTeX logs the file key from the main document's virtual working directory.
     const path = resolveProjectPath(project.main, name);
     return compilerSourcePath(path, paths);
