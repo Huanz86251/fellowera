@@ -180,8 +180,7 @@ export async function assembleExcalidrawDrawing(filename, scene, signal, names =
     if (source.link) warn('externalLinks');
     if (source.type === 'frame' || source.type === 'magicframe') {
       if (panels.length >= maxFigurePanels) throw sourceIssue('capacity');
-      const name = typeof source.name === 'string' && source.name.trim() ? source.name.trim().slice(0, maxPanelName) :
-        names.frame?.(panels.length + 1) ?? 'Frame ' + (panels.length + 1);
+      const name = displayName(source.name, names.frame?.(panels.length + 1) ?? 'Frame ' + (panels.length + 1), maxPanelName);
       warn('sceneFrames');
       panels.push({ id: panels.length + 1, name, label: '', ...importedBox(boxCorners(source), warn, [24_000, 24_000]) });
       continue;

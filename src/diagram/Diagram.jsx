@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { isCompositionKey } from '../shared/keyboard.js';
 import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
@@ -1192,8 +1193,8 @@ export default function Diagram({ session, onSnapshot, onClose, report, storageS
   function selectedBlock() {
     const picked = captureDiagramBlock(objects, selection, ({ id }) => editableIds.has(id));
     if (!picked.length) return null;
-    const name = (selected?.label || picked.find(({ groupFrame, label }) => groupFrame && label)?.label ||
-      t('未命名图块', 'Untitled block')).slice(0, 80);
+    const label = selected?.label || picked.find((item) => item.groupFrame && item.label)?.label;
+    const name = previewPrefix(label || '', 80) || t('未命名图块', 'Untitled block');
     return { objects: picked, name, dimensionScale,
       assets: new Map([...referencedAssets(picked)].map((key) => [key, assets.get(key)])) };
   }

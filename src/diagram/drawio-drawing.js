@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { readDrawioImageCrop } from './image-crop.js';
 import { orientedImagePoint, rotateImageFrame, unrotatedImageFrame } from './image-orientation.js';
 import { mapDatabaseBinding, pruneDatabaseBindings, readDatabaseBinding } from './database-links.js';
@@ -72,7 +73,7 @@ function restoreDatabaseBindings(cells, objects, warn) {
 function readLayers(cells, root) {
   const sources = [...cells.values()].filter(({ vertex, edge, parent }) => !vertex && !edge && parent === root.key);
   if (sources.length > maxDiagramLayers) throw sourceIssue('layerCapacity', undefined, { limit: maxDiagramLayers });
-  const layers = sources.map((cell, id) => ({ id, name: cell.value?.trim().slice(0, maxLayerName) || null,
+  const layers = sources.map((cell, id) => ({ id, name: previewPrefix(cell.value?.trim() ?? '', maxLayerName) || null,
     ...(!cell.visible && { hidden: true }), ...(locked(cell.style) && { locked: true }) }));
   return { layers: layers.length ? layers : [{ id: 0, name: null }],
     byCell: new Map(sources.map((cell, i) => [cell.key, layers[i]])) };

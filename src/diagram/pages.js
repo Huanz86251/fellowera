@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { localId, referencedAssets } from './media.js';
 import { firstPageId, validDrawingPageId } from './page-links.js';
 
@@ -9,7 +10,7 @@ export const boardContent = ({ objects, layers, panels, settings, dimensionScale
   ({ objects, layers, panels, settings: settings ?? {}, ...(dimensionScale !== undefined && { dimensionScale }) });
 export const documentBoards = (record) => record.pages ?? [record];
 export const documentAssets = (record) => referencedAssets(...documentBoards(record).map(({ objects }) => objects));
-export const cleanPageName = (value) => value.trim().slice(0, maxPageName);
+export const cleanPageName = (value) => previewPrefix(value.trim(), maxPageName);
 
 export function makePage(name, board = { objects: [], settings: { hintDismissed: true } }) {
   return { id: localId(), name, ...boardContent(board),

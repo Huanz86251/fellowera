@@ -73,7 +73,7 @@ function pageArtwork(page, children, visited, names, warn) {
         const number = panels.length + 1;
         const box = importedBox(affineBounds(matrix, boxCorners(dimensions(source))), warn, [24_000, 24_000]);
         if (typeof props.name === 'string' && props.name.trim().length > maxPanelName) warn('labels');
-        panels.push({ ...box, id: number, name: displayName(props.name, names.frame?.(number) ?? 'Frame ' + number).slice(0, maxPanelName), label: '' });
+        panels.push({ ...box, id: number, name: displayName(props.name, names.frame?.(number) ?? 'Frame ' + number, maxPanelName), label: '' });
         warn('sceneFrames');
       } else if (artworkTypes.has(type)) {
         if (artwork.length === maxDiagramObjects) throw sourceIssue('capacity');

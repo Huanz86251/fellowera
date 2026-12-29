@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, Lock, Pencil, Plus, Trash2, Unlock } from 'lucide-react';
 import { Button, Dialog, IconButton, useFocusRequest } from '../shared/ui.jsx';
@@ -21,7 +22,7 @@ export function LayersDialog({ layers, objects, activeId, editableIds, selection
 
   function start(kind) {
     const name = kind === 'new' ? '' : kind === 'rename' ? nameOf(picked) :
-      nameOf(picked).slice(0, maxLayerName - 10) + t(' 副本', ' copy');
+      previewPrefix(nameOf(picked), maxLayerName - 10) + t(' 副本', ' copy');
     setDraft({ kind, name });
     requestNameFocus();
   }

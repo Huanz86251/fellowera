@@ -385,9 +385,11 @@ jobs:
       - name: Validate real archive writer output against PDF/A-2b
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bash .github/format-checks/pdfa.sh
-      - name: Check JSON and XFDF responses against a ReportLab form
+      - name: Verify JSON, XFDF and PDF refill with ReportLab and pdftk-java
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: /usr/bin/python3 -I .github/format-checks/pdf-fields.py
+        run: |
+          bash .github/quality/install-readers.sh pdftk-java
+          /usr/bin/python3 -I .github/format-checks/pdf-fields.py --refill
       - name: Cross-check form fields and review annotations with Apache PDFBox
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bash .github/format-checks/xfdf.sh
@@ -468,9 +470,11 @@ jobs:
       - name: Reopen editable GraphML and check edge directions and labels with NetworkX
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: bash .github/format-checks/roundtrip.sh graphml
-      - name: Verify DXF groups, layers, measurements and text with ezdxf
+      - name: Verify DXF groups, layers, measurements, text and visibility with ezdxf and GDAL
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
-        run: bash .github/format-checks/roundtrip.sh dxf
+        run: |
+          bash .github/quality/install-readers.sh gdal-bin
+          bash .github/format-checks/roundtrip.sh dxf
       - name: Verify editable drawing and worksheet slides with python-pptx
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: bash .github/format-checks/roundtrip.sh pptx

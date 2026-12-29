@@ -1,3 +1,5 @@
+import { previewPrefix } from '../shared/text-segments.js';
+import { maxLayerName } from './layers.js';
 import { clamp, importedCaption } from './model.js';
 import { cellValue, numberCell, visioNumber, visioPixels } from './visio-geometry.js';
 
@@ -152,7 +154,7 @@ export function shapeText(base, local, info, styles, warn) {
 
 export function visioLayers(pageSheet, warn) {
   const rows = sheetSections(null, pageSheet, 'layer').flatMap(({ rows }) => [...rows]);
-  const byIndex = new Map(rows.map(([index, { cells }], i) => [index, { id: i + 1, name: cellValue(cells, 'name')?.trim().slice(0, 80) || null,
+  const byIndex = new Map(rows.map(([index, { cells }], i) => [index, { id: i + 1, name: previewPrefix(cellValue(cells, 'name')?.trim() ?? '', maxLayerName) || null,
     ...(numberCell(cells, 'visible', 1) === 0 && { hidden: true }), ...(numberCell(cells, 'lock') && { locked: true }) }]));
   function layer(cells) {
     const membership = cellValue(cells, 'layermember')?.split(';').map((id) => id.trim()) ?? [];

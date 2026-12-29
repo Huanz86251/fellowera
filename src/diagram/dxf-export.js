@@ -1,9 +1,10 @@
+import { previewPointPrefix, previewPrefix } from '../shared/text-segments.js';
 import { withBackgroundLayers } from './background.js';
 import { shapesById } from './catalog.js';
 import { worldContourCommands } from './contour-topology.js';
 import { defaultDimensionScale, dimensionModes } from './dimensions.js';
 import { createDxfDrawing, dxfPosition } from './dxf-writer.js';
-import { layerOf } from './layers.js';
+import { layerOf, maxLayerName } from './layers.js';
 import { resolveEnd, shapeMap } from './model.js';
 import { contourSpans, interpolatePoint, pathCommands } from './paths.js';
 import { figureBoard } from './scene.js';
@@ -15,10 +16,13 @@ const capRatio = 1 / 1.45;
 function layerNames(layers) {
   const taken = new Set(['DEFPOINTS']);
   return layers.map((layer) => {
-    const preferred = layer.name?.replace(/[<>/\\":;?*|=\x00-\x1f\x7f]/gu, '_').trim() || (layer.id === 0 ? '0' : 'Layer ' + layer.id);
-    const base = Array.from(preferred).slice(0, 75).join('');
+    const preferred = layer.name?.replace(/[<>/\\":;?*|=\x00-\x1f\x7f]/gu, '_').trim() ?? '';
+    const base = previewPointPrefix(preferred, 75).trimEnd() || (layer.id === 0 ? '0' : 'Layer ' + layer.id);
     let name = base;
-    for (let copy = 2; taken.has(name.toUpperCase()); copy++) name = base + '-' + copy;
+    for (let copy = 2; taken.has(name.toUpperCase()); copy++) {
+      const suffix = '-' + copy;
+      name = previewPrefix(base, maxLayerName - suffix.length).trimEnd() + suffix;
+    }
     taken.add(name.toUpperCase());
     return { ...layer, name };
   });

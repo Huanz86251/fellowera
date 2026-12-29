@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, Archive, FolderOpen, HardDrive, LayoutTemplate, Plus, Trash2, Workflow } from 'lucide-react';
@@ -341,7 +342,7 @@ export default function DrawingHub({ session, onDirty, report, intakeRef, projec
     } else if (action.type === 'duplicate') {
       const page = context.pages.find(({ id }) => id === activeId);
       const suffix = t(' 副本', ' copy');
-      action = { ...action, name: cleanPageName(page.name.slice(0, maxPageName - suffix.length) + suffix) };
+      action = { ...action, name: cleanPageName(previewPrefix(page.name, maxPageName - suffix.length) + suffix) };
     }
     const { type } = action;
     if (type === 'follow' || type === 'back') {

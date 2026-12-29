@@ -40,7 +40,7 @@ import { tldrawFixture } from '../diagram-tldraw-fixture.mjs';
 import { visioFixture } from '../diagram-visio-fixture.mjs';
 import { drawioBorderlessStations, drawioCaptionSource, drawioDirectionPaths, drawioDirections, drawioPacket, drawioPng, drawioSubmission, editableDrawioSvg } from '../diagram-drawio-fixture.mjs';
 import { approvalBpmn } from '../diagram-bpmn-fixture.mjs';
-import { plateDxf } from '../diagram-dxf-fixture.mjs';
+import { plateDxf, visibilityDxf } from '../diagram-dxf-fixture.mjs';
 import { printWorksheetTitle, savedPrintAreas, worksheetDeliveryFile, worksheetDeliveryRows, worksheetLongMemo, worksheetSavedPrintFile,
   worksheetMergedFile, worksheetMergeTitle, worksheetSlideRows, worksheetSlidesFile, worksheetTitle,
   worksheetStyledFile, worksheetFormatTitle, worksheetConditionalFile, worksheetDataBarFile, worksheetIconSetFile, worksheetRankedFile } from '../diagram-worksheet-export-fixture.mjs';
@@ -6260,6 +6260,27 @@ test('selects an unsupported PlantUML line and inserts a sequence with a first t
     await button(page, '撤销绘图').tap();
     await expect(objects(page, 'edge')).toHaveCount(0);
   } finally { await context.close(); }
+});
+
+test('keeps hidden DXF artwork out of the canvas and default downloads', async ({ page }, evidence) => {
+  await page.goto('./?lang=en');
+  await page.getByLabel('Choose a local file', { exact: true }).setInputFiles({
+    name: 'Plate.dxf', buffer: Buffer.from(visibilityDxf()), mimeType: 'application/dxf',
+  });
+  const review = page.getByRole('dialog', { name: 'Open DXF drawing' });
+  await button(review, 'Open as new drawing').click();
+  await expect(canvas(page).getByText('TITLE', { exact: true })).toBeVisible();
+  await expect(canvas(page).getByText('DRAFT', { exact: true })).toHaveCount(0);
+  for (const format of ['SVG', 'DXF']) {
+    await button(page, 'Export').click();
+    await button(page, format).click();
+    const file = await download(page, format === 'SVG' ? 'Download figure' : 'Download DXF');
+    const text = file.bytes.toString('utf8');
+    expect(text).toContain('TITLE');
+    expect(text).not.toContain('DRAFT');
+    expect(text).not.toContain('NOTE');
+    if (process.env.STRATA_SAVE_EVIDENCE) await writeFile(evidence.outputPath(file.name), file.bytes);
+  }
 });
 
 test('opens a calibrated DXF engineering drawing on first touch and saves its editable geometry', async ({ browser, baseURL }, evidence) => {

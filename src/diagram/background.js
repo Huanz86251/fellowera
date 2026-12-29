@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { defaultDiagramLayers, layerOf, maxLayerName, nextLayerId, putOnLayer, visibleDiagramObjects } from './layers.js';
 import { cloneDiagramItems, compactDiagramGroups } from './model.js';
 import { withoutDrawingPageLinks } from './page-links.js';
@@ -28,7 +29,7 @@ export function withBackgroundLayers(board, backgrounds, defaultName = 'Backgrou
       if (!usedLayers.has(layer.id)) continue;
       const id = nextLayerId(claimed);
       const label = layer.name ? page.name + ' · ' + layer.name : page.name;
-      const copy = { id, name: (label || defaultName).slice(0, maxLayerName), locked: true };
+      const copy = { id, name: previewPrefix(label || defaultName, maxLayerName) || null, locked: true };
       underlays.push(copy);
       claimed.push(copy);
       ids.set(layer.id, id);

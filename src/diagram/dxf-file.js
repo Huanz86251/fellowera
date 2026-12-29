@@ -205,23 +205,32 @@ function composeDxf(source, file, signal, labels) {
     let raw = original.toUpperCase();
     if (raw === '0' && context.layer) raw = context.layer;
     const found = tables.layers.get(raw) ?? { name: original };
-    const forcedHidden = context.hidden && !found.hidden;
+    const invisible = dxfNumber(record, 60, 0) !== 0 || record.name === 'ATTRIB' && Boolean(dxfNumber(record, 70, 0) & 1);
+    const forcedHidden = (context.hidden || invisible) && !found.hidden;
     const forcedLocked = context.locked && !found.locked;
     const key = JSON.stringify([raw, Boolean(forcedHidden), Boolean(forcedLocked)]);
     if (!layers.has(key)) {
       if (layers.size >= maxDiagramLayers) throw sourceIssue('layerCapacity', record.line, { limit: maxDiagramLayers });
       const suffix = forcedHidden ? ' · ' + (labels?.hidden?.() ?? 'Hidden artwork') : forcedLocked ? ' · ' + (labels?.locked?.() ?? 'Locked artwork') : '';
-      const name = (found.name.slice(0, Math.max(1, maxLayerName - suffix.length)) + suffix).slice(0, maxLayerName);
+      const base = previewPrefix(found.name, Math.max(0, maxLayerName - suffix.length));
+      const name = (base + previewPrefix(suffix, maxLayerName)).trim() || null;
       layers.set(key, { id: layers.size, name, ...(found.hidden || forcedHidden ? { hidden: true } : {}),
         ...(found.locked || forcedLocked ? { locked: true } : {}) });
     }
     return { key: raw, source: found, layer: layers.get(key) };
   }
   function visit(records, options) {
+    let attributeContext;
     for (let i = 0; i < records.length; i++) {
       const record = records[i];
       signal.throwIfAborted();
       if (++visits > 8_000) throw sourceIssue('dxfComplex', record.line);
+      if (record.name !== 'ATTRIB') attributeContext = undefined;
+      if (attributeContext?.skip) continue;
+      const context = attributeContext ?? options;
+      const isInsert = record.name === 'INSERT';
+      // ATTRIBs follow their INSERT in the parent coordinate system. Skip them if the INSERT is excluded.
+      if (isInsert && dxfNumber(record, 66, 0) === 1) attributeContext = { skip: true };
       if (!options.path.length && (dxfNumber(record, 67, 0) === 1 || dxfString(record, 410, 'Model').toUpperCase() !== 'MODEL')) {
         note('dxfPaper', record);
         continue;
@@ -233,8 +242,15 @@ function composeDxf(source, file, signal, labels) {
           record.name === 'LINE' && !relative(dxfNumber(record, 30, 0), dxfNumber(record, 31, 0))) {
         note('dxfPlane', record); continue;
       }
+      const vertices = [];
+      if (record.name === 'POLYLINE') {
+        while (records[i + 1]?.name === 'VERTEX') vertices.push(records[++i]);
+        if (records[i + 1]?.name === 'SEQEND') i++;
+      }
+      const sourceGeometry = !isInsert && dxfGeometry(record, vertices);
+      if (!isInsert && !sourceGeometry) { note('dxfEntities', record); continue; }
       const matrix = ez < 0 && entityAxes.has(record.name) ? composeAffine(options.matrix, oppositeOCS) : options.matrix;
-      const { key, source: layerSource, layer } = layerFor(record, options);
+      const { key, source: layerSource, layer } = layerFor(record, context);
       const style = styleFor(record, layerSource, options.style, tables.lines);
       function blockReference(block, transform) {
         if (!block || block.external || activeBlocks.has(block) || options.path.length >= 5) {
@@ -245,7 +261,8 @@ function composeDxf(source, file, signal, labels) {
         try { visit(block.children, { path: [...options.path, ++group], layer: key, hidden: layer.hidden, locked: layer.locked, style, matrix: transform }); }
         finally { activeBlocks.delete(block); }
       }
-      if (record.name === 'INSERT') {
+      if (isInsert) {
+        if (attributeContext) attributeContext = { layer: key, hidden: layer.hidden, locked: layer.locked };
         const block = blocks.get(dxfString(record, 2).toUpperCase());
         if (!block) { note('dxfReferences', record); continue; }
         const columns = Math.max(1, dxfNumber(record, 70, 1)), rows = Math.max(1, dxfNumber(record, 71, 1));
@@ -255,13 +272,6 @@ function composeDxf(source, file, signal, labels) {
         }
         continue;
       }
-      const vertices = [];
-      if (record.name === 'POLYLINE') {
-        while (records[i + 1]?.name === 'VERTEX') vertices.push(records[++i]);
-        if (records[i + 1]?.name === 'SEQEND') i++;
-      }
-      const sourceGeometry = dxfGeometry(record, vertices);
-      if (!sourceGeometry) { note('dxfEntities', record); continue; }
       const { dimension, text, commands } = sourceGeometry;
       let primitive, extent;
       if (dimension) {

@@ -56,6 +56,46 @@ function drawing({ legacy = false, complex = false } = {}) {
 export const plateDxf = format(drawing());
 export const complexDxf = format(drawing({ complex: true }));
 
+export function visibilityDxf(allHidden = false) {
+  return format([
+    ...section('ENTITIES', [
+      [0, 'TEXT'], [60, 1], [1, 'DRAFT'], [10, 0], [20, 15], [40, 5],
+      ...line('0', 0, 0, 90, 10), [60, 1],
+      [0, 'MTEXT'], [60, 1], [1, 'NOTE'], [10, 20], [20, 30], [40, 5],
+      [0, 'TEXT'], [60, Number(allHidden)], [1, 'TITLE'], [10, 0], [20, 40], [40, 5],
+      [0, 'LWPOLYLINE'], [60, Number(allHidden)], [90, 3], [70, 1], [10, 0], [20, 0], [10, 80], [20, 0], [10, 80], [20, 30],
+    ]),
+    [0, 'EOF'],
+  ]);
+}
+
+const attribute = (tag, flags = 0, name = 'Notes') =>
+  [[0, 'ATTRIB'], [8, name], [1, tag], [2, tag], [70, flags], [10, 10], [20, 20], [40, 5]];
+
+export const attributeDxf = format([
+  ...section('TABLES', [[0, 'TABLE'], [2, 'LAYER'], ...layer('Notes', 7), ...layer('Archive', -1), [0, 'ENDTAB']]),
+  ...section('BLOCKS', [
+    ...block('PART', [[0, 'TEXT'], [8, '0'], [1, 'PART'], [10, 0], [20, 0], [40, 5]]),
+    ...block('ASSEMBLY', [
+      ...insert('PART', 10, 5, [[66, 1]]), ...attribute('INNER'), [0, 'SEQEND'],
+      ...insert('PART', 20, 5, [[60, 1], [66, 1]]), ...attribute('HIDDEN'), [0, 'SEQEND'],
+    ]),
+  ]),
+  ...section('ENTITIES', [
+    ...insert('ASSEMBLY', 0, 0, [[60, 1], [66, 1]]), ...attribute('FIRST'), ...attribute('SECOND', 2, '0'), [0, 'SEQEND'],
+    ...attribute('AFTER'),
+    ...insert('ASSEMBLY', 50, 0, [[66, 1]]), ...attribute('ON'), ...attribute('OFF', 1), ...attribute('CONST', 2),
+    ...attribute('BOTH', 3), ...attribute('MASKED'), [60, 1], [0, 'SEQEND'],
+    [0, 'INSERT'], [8, 'Archive'], [2, 'PART'], [10, 70], [20, 0], [66, 1], ...attribute('ARCHIVED'),
+    // A missing SEQEND must not extend the attachment to a later record.
+    [0, 'TEXT'], [1, 'NEXT'], [10, 110], [20, 5], [40, 5], ...attribute('DETACHED'),
+    ...insert('PART', 100, 0, [[66, 1], [67, 1]]), ...attribute('PAPER'), [0, 'SEQEND'],
+    ...insert('PART', 110, 0, [[66, 1], [210, 1]]), ...attribute('TILTED'), [0, 'SEQEND'],
+    ...insert('PART', 120, 0, [[60, 1]]), ...attribute('FREE'),
+  ]),
+  [0, 'EOF'],
+]);
+
 function hatchPath(points, { flags = 2, closed = 1, bulges = 0 } = {}) {
   return [[92, flags], [72, bulges], [73, closed], [93, points.length],
     ...points.flatMap(([x, y, bulge]) => [[10, x], [20, y], ...(bulge ? [[42, bulge]] : [])]), [97, 0]];

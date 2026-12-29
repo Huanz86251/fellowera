@@ -114,7 +114,7 @@ import { readBpmnFile } from '../src/diagram/bpmn-file.js';
 import { approvalBpmn } from './diagram-bpmn-fixture.mjs';
 import { readDxfFile } from '../src/diagram/dxf-file.js';
 import { exportDxf } from '../src/diagram/dxf-export.js';
-import { binaryPlateDxf, complexDxf, legacyPlateDxf, plateDxf, solidHatchLimitsDxf } from './diagram-dxf-fixture.mjs';
+import { attributeDxf, binaryPlateDxf, complexDxf, legacyPlateDxf, plateDxf, solidHatchLimitsDxf, visibilityDxf } from './diagram-dxf-fixture.mjs';
 import { readGraphmlFile } from '../src/diagram/graphml-file.js';
 import { graphmlSelection, maxGraphmlBytes } from '../src/diagram/graphml-format.js';
 import { angularJunction, arcLengthKind, circularGeometry, dimensionEnds, dimensionLayout, dimensionSpan, ordinateLayout, ordinateSpan, radialLayout, radialSpan } from '../src/diagram/dimensions.js';
@@ -306,6 +306,90 @@ test('round-trips editable DXF model space with the physical unit, hidden layer 
   }
 });
 
+test('keeps page and layer names intact at the drawing name limit', async () => {
+  const signal = AbortSignal.timeout(5000);
+  const prefix = 'a'.repeat(79);
+  for (const [name, expected] of [[prefix + '👩🏽‍🔬', prefix], [prefix + 'e\u0301', prefix], ['a'.repeat(78) + '😀', 'a'.repeat(78) + '😀']]) {
+    const xml = drawioCaptionSource([['0', 'A']]).replace('Station captions', name)
+      .replace('id="1" parent="0"', 'id="1" parent="0" value="' + name + '"');
+    const drawing = await readDrawioFile(new File([xml], 'Copy.drawio'), null, signal);
+    const page = drawing.project.pages[0];
+    assert.equal(page.name, expected);
+    assert.equal(page.layers[0].name, expected);
+    const dxf = plateDxf.replaceAll('Profile', name);
+    const result = await readDxfFile(new File([dxf], name + '.dxf'), signal);
+    assert.equal(result.project.pages[0].name, expected);
+    assert.ok(result.project.pages[0].layers.some(layer => layer.name === expected));
+  }
+});
+
+test('shortens DXF layer names before a whole character, including duplicate suffixes', async () => {
+  const prefix = 'a'.repeat(74);
+  const full = '😀'.repeat(40);
+  const signal = AbortSignal.timeout(5000);
+  for (const [name, first, second] of [[prefix + 'e\u0301', prefix, prefix + '-2'], [full, full, '😀'.repeat(39) + '-2']]) {
+    const layers = [{ id: 0, name }, { id: 1, name }];
+    const objects = layers.map(({ id }) => putOnLayer(boxItem(id + 1, 'shape', 'rectangle',
+      { x: id * 120, y: 30, width: 80, height: 40 }, diagramDefaults, 'P' + id), id));
+    const file = await exportFigure(objects, { format: 'dxf', title: 'Study', layers, dxfVersion: 'r2010' }, signal);
+    const { project } = await readDxfFile(new File([file], 'study.dxf'), signal);
+    assert.deepEqual(project.pages[0].layers.map(layer => layer.name), [first, second]);
+  }
+});
+
+test('does not leave partial symbols in project names or imported frame names', async () => {
+  const signal = AbortSignal.timeout(5000);
+  const prefix = 'p'.repeat(79);
+  const name = prefix + '👩🏽‍🔬';
+  const title = 'b'.repeat(159);
+  const scene = excalidrawScene({ image: false });
+  scene.elements.find(({ type }) => type === 'frame').name = name;
+  const file = new File([JSON.stringify(scene)], title + 'e\u0301.excalidraw');
+  const { project } = await readExcalidrawFile(file, null, signal);
+  assert.equal(project.name, title);
+  assert.equal(project.pages[0].panels[0].name, prefix);
+  const tldraw = JSON.stringify(tldrawFixture()).replace('手稿区域', name);
+  const copy = await readTldrawFile(new File([tldraw], 'Mixed.tldr'), signal);
+  assert.equal(copy.project.pages[0].panels[0].name, prefix);
+});
+
+test('keeps hidden DXF entities editable without including them in a default export', async () => {
+  const signal = AbortSignal.timeout(5000);
+  const open = async (data) => (await readDxfFile(new File([data], 'visibility.dxf'), signal)).project.pages[0];
+  const page = await open(visibilityDxf());
+  const saved = parseDiagram(await diagramFile(page).text());
+  const check = ({ objects, layers }, count) => {
+    assert.equal(objects.length, count);
+    const visible = visibleDiagramObjects(objects, layers);
+    assert.deepEqual(visible.map(({ label }) => label).sort(), ['', 'TITLE']);
+    assert.equal(visible.find(({ label }) => !label).contours[0].commands.at(-1).type, 'Z');
+  };
+  check(saved, 5);
+  const options = { format: 'dxf', title: 'Visibility', layers: saved.layers, dimensionScale: saved.dimensionScale };
+  check(await open(await exportFigure(saved.objects, options, signal)), 2);
+  check(await open(await exportFigure(saved.objects, { ...options, includeHidden: true }, signal)), 5);
+});
+
+test('applies DXF attribute visibility within each INSERT sequence and across nested blocks', async () => {
+  const { project, notes } = await readDxfFile(new File([attributeDxf], 'assembly.dxf'), AbortSignal.timeout(5000));
+  assert.deepEqual(notes.map(({ code, count }) => [code, count]), [['dxfPaper', 1], ['dxfPlane', 1]]);
+  const { objects, layers } = project.pages[0];
+  const visible = visibleDiagramObjects(objects, layers);
+  assert.deepEqual(visible.map(({ label }) => label), ['AFTER', 'PART', 'INNER', 'ON', 'CONST', 'NEXT', 'DETACHED', 'FREE']);
+  assert.equal(objects.length, 22);
+});
+
+test('requires explicit inclusion to export an entirely hidden DXF drawing', async () => {
+  const signal = AbortSignal.timeout(5000);
+  const open = async (data) => (await readDxfFile(new File([data], 'hidden.dxf'), signal)).project.pages[0];
+  const { objects, layers } = await open(visibilityDxf(true));
+  const options = { format: 'dxf', title: 'Hidden', layers };
+  await assert.rejects(exportFigure(objects, options, signal), /Show a layer/);
+  const copy = await open(await exportFigure(objects, { ...options, includeHidden: true }, signal));
+  assert.equal(copy.objects.length, 5);
+  assert.deepEqual(visibleDiagramObjects(copy.objects, copy.layers), []);
+});
+
 test('round-trips a single straight DXF solid hatch with color, calibrated bounds, and no added stroke', async () => {
   const signal = AbortSignal.timeout(5000);
   for (const [dxfVersion, fill] of [['r2010', '#208863'], ['r2000', '#00ff00']]) {
@@ -350,6 +434,7 @@ test('skips unsupported DXF hatch boundaries and planes without filling holes or
   const [page] = result.project.pages;
   assert.equal(page.objects.length, 2);
   assert.equal(page.objects[0].kind, 'edge');
+  assert.equal(page.layers.length, 1);
   assert.equal(page.objects[1].fill, '#208863');
   assert.equal(page.objects[1].contours[0].commands.length, 98);
 });

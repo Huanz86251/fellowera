@@ -18,6 +18,7 @@ case "$1" in
   dxf|pptx)
     node "$checks/export.mjs" "$work/files"
     "$python" -I "$checks/check.py" "$work/files"
+    if [[ $1 == dxf ]]; then "$python" -I "$checks/delivery.py"; fi
     ;;
   drawing)
     "$python" -I "$checks/legacy-xmind.py"
