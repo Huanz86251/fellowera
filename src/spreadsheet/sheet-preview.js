@@ -8,7 +8,7 @@ import { biff8PrintBreaks } from './biff-print-breaks.js';
 import { biff8Workbook } from './biff-workbook.js';
 import { readBiffWorksheetFormatting } from './biff-worksheet-formatting.js';
 import { collectWorksheetMerges, worksheetMergeRange } from './merge-ranges.js';
-import { printGridIndex, printGridPosition, printGridSize, worksheetPrintLayout, worksheetPrintName } from './print-layout.js';
+import { hiddenPrintTracks, printGridIndex, printGridPosition, printGridSize, sameWorksheetPrintTitles, worksheetPrintLayout, worksheetPrintName } from './print-layout.js';
 import { worksheetFormatGrid } from './worksheet-formatting.js';
 
 export function previewCells({ row, column, rows, columns, fullText }, totalRows, totalColumns, value) {
@@ -59,6 +59,27 @@ async function delimitedProjection(file, range, encoding, separator) {
   return projection.finish();
 }
 
+export function legacyPrintLayout(sheet, index, names, breaks) {
+  const definitions = {};
+  for (const { Name, Ref, Sheet } of names) {
+    const key = worksheetPrintName(Name);
+    if (Sheet !== index || !key) continue;
+    // SheetJS wraps BIFF union references in parentheses. Calc may also retain
+    // both a built-in name and an equivalent copy imported from an XLSX file.
+    const text = typeof Ref === 'string' ? Ref.trim() : '';
+    const reference = text.startsWith('(') && text.endsWith(')') ? text.slice(1, -1) : text;
+    if (!Object.hasOwn(definitions, key)) definitions[key] = reference;
+    else if (definitions[key] !== reference && !(key === 'titles' && sameWorksheetPrintTitles(sheet, definitions[key], reference))) {
+      definitions[key] = null;
+    }
+  }
+  return worksheetPrintLayout(sheet, definitions, breaks, 65_536, 256);
+}
+
+function legacyHiddenTracks(sheet, grid) {
+  return hiddenPrintTracks(grid, row => sheet?.['!rows']?.[row]?.hidden, column => sheet?.['!cols']?.[column]?.hidden);
+}
+
 async function legacyWorkbook(file) {
   const { CFB, read, utils } = await import('xlsx');
   const bytes = await file.arrayBuffer();
@@ -83,7 +104,8 @@ async function legacyWorkbook(file) {
   return {
     sheets,
     previewWindow(index, range) {
-      const book = readSubset(index, { cellStyles: range.includeFormatting });
+      // SheetJS needs cellStyles to expose hidden columns even on plain slide imports.
+      const book = readSubset(index, { cellStyles: range.includeMerges || range.includeFormatting });
       const sheet = book.Sheets[sheets[index].name];
       const extent = sheet?.['!ref'] ? utils.decode_range(sheet['!ref']).e : { r: -1, c: -1 };
       const rows = sheet?.['!data'];
@@ -99,28 +121,25 @@ async function legacyWorkbook(file) {
         merges?.add(merge);
       }
       const preview = previewCells(range, extent.r + 1, extent.c + 1, (r, c) => text(rows?.[range.row + r]?.[range.column + c]));
-      if (merges) Object.assign(preview, merges.snapshot(preview.cells));
+      const grid = {
+        rows: [{ first: range.row, last: range.row + preview.cells.length - 1 }],
+        columns: [{ first: range.column, last: range.column + preview.cells[0].length - 1 }],
+      };
+      if (merges) Object.assign(preview, merges.snapshot(preview.cells), legacyHiddenTracks(sheet, grid));
       if (range.includeFormatting) {
-        const [formats] = readFormats(index, [{
-          rows: [{ first: range.row, last: range.row + preview.cells.length - 1 }],
-          columns: [{ first: range.column, last: range.column + preview.cells[0].length - 1 }],
-        }], book.Themes);
+        const [formats] = readFormats(index, [grid], book.Themes);
         if (formats) preview.formats = formats;
       }
       if (range.includePrintLayout) {
-        const definitions = {};
-        for (const { Name, Ref, Sheet } of book.Workbook?.Names ?? []) {
-          const key = worksheetPrintName(Name);
-          if (Sheet === index && key) definitions[key] = Object.hasOwn(definitions, key) ? null : Ref;
-        }
         printBreaks ??= biff8PrintBreaks(binary());
-        const printLayout = worksheetPrintLayout(sheets[index].name, definitions, printBreaks[index] ?? { rows: [], columns: [] }, 65_536, 256);
+        const printLayout = legacyPrintLayout(sheets[index].name, index, book.Workbook?.Names ?? [],
+          printBreaks[index] ?? { rows: [], columns: [] });
         if (printLayout) preview.printLayout = printLayout;
       }
       return preview;
     },
     previewPrintRanges(index, grids, { includeFormatting } = {}) {
-      const book = readSubset(index, { cellStyles: includeFormatting });
+      const book = readSubset(index, { cellStyles: true });
       const sheet = book.Sheets[sheets[index].name];
       const data = sheet?.['!data'];
       const merges = collectWorksheetMerges(grids, { includePerimeter: includeFormatting });
@@ -135,7 +154,8 @@ async function legacyWorkbook(file) {
           const values = data?.[printGridPosition(rows, offset)];
           return positions.map((column) => worksheetWindowText(text(values?.[column]), true));
         });
-        return { ...merges.snapshot(cells, position), ...(formats[position] && { formats: formats[position] }) };
+        return { ...merges.snapshot(cells, position), ...legacyHiddenTracks(sheet, grids[position]),
+          ...(formats[position] && { formats: formats[position] }) };
       });
     },
     projectRows(index, range) {

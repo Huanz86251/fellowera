@@ -667,14 +667,15 @@ export class ExcelBook {
     return this.visibleStyles;
   }
 
-  async scanPreviewCells(index, select, dateColumn, { printBreaks, merges, formatting, conditions } = {}) {
+  async scanPreviewCells(index, select, dateColumn, { printBreaks, merges, formatting, conditions, visibility } = {}) {
     const sheet = this.sheets[index];
     if (!sheet) throw worksheetIssue('sheet-missing', 'Choose an existing worksheet.');
     const wanted = new Set();
     const extent = this.projectedExtents[index];
     let totalRows = extent?.height ?? 0;
     let totalColumns = extent?.width ?? 0;
-    await scanXmlEntry(this.entries.get(sheet.path), cellHandlers({ conditions, merge(ref) {
+    const rowOpen = visibility && (({ row, tag }) => visibility.row(row, tag.attributes));
+    await scanXmlEntry(this.entries.get(sheet.path), cellHandlers({ conditions, column: visibility?.column, rowOpen, merge(ref) {
       const range = worksheetMergeRange(ref);
       if (!range) return;
       totalRows = Math.max(totalRows, range.bottom + 1);
@@ -750,9 +751,10 @@ export class ExcelBook {
     const appearance = includeFormatting ? await this.worksheetFormatting() : undefined;
     const conditions = appearance && collectWorksheetConditions();
     const merges = includeMerges ? collectWorksheetMerges(grids, { includePerimeter: includeFormatting }) : null;
+    const visibility = includeMerges ? collectWorksheetGrid() : null;
     const { value, strings, totalRows, totalColumns } = await this.scanPreviewCells(index, (entry) => grids.some(({ rows, columns }) =>
       printGridIndex(rows, entry.row) >= 0 && printGridIndex(columns, entry.col) >= 0) && selected.push(entry), undefined,
-    { printBreaks, merges, formatting: appearance?.styles, conditions });
+    { printBreaks, merges, formatting: appearance?.styles, conditions, visibility });
     if (clipWindow) {
       const fit = ([{ first, last }], extent) => [{ first, last: Math.max(first, Math.min(last, extent - 1)) }];
       grids = [{ rows: fit(grids[0].rows, totalRows), columns: fit(grids[0].columns, totalColumns) }];
@@ -796,6 +798,7 @@ export class ExcelBook {
     const snapshots = matrices.map((cells, position) => {
       const formats = styles?.[position].snapshot();
       return { ...(merges ? merges.snapshot(cells, position) : { cells }), ...(formats && { formats }),
+        ...visibility?.hiddenTracks(grids[position]),
         ...(planned?.incomplete && { conditionalIncomplete: true }) };
     });
     return { snapshots, totalRows, totalColumns };

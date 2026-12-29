@@ -9701,6 +9701,8 @@
     "Enter a cell range such as A1:D20.": "A1:D20과 같은 셀 범위를 입력하세요.",
     "Choose up to 1.5 million cells at a time.": "한 번에 최대 150만 개의 셀을 선택할 수 있습니다.",
     "Choose a range inside the worksheet.": "워크시트 안에 있는 범위를 선택하세요.",
+    "Hidden rows and columns are omitted from slides.": "숨겨진 행과 열은 슬라이드에서 제외됩니다.",
+    "No visible cells in this range. Choose a different range.": "이 범위에 표시되는 셀이 없습니다. 다른 범위를 선택하세요.",
     "The saved selection is invalid or exceeds 1.5 million cells. Choose one print area or a smaller custom range.": "저장된 선택 범위가 올바르지 않거나 150만 셀을 초과합니다. 인쇄 영역 하나를 선택하거나 더 작은 범위를 지정하세요.",
     "Start a new page at rows": "새 페이지를 시작할 행",
     "Start a new page at columns": "새 페이지를 시작할 열",

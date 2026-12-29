@@ -1,3 +1,4 @@
 # Python 3.12, Linux x86-64. Calamine reads the native edited copy independently.
 python-calamine==0.11.0 --hash=sha256:8ae9ff4f627f67918b261951f1ff10feec8af42778f02abc5a3826bd8b91f6f8
 xlsxwriter==3.2.9 --hash=sha256:9a5db42bc5dff014806c58a20b9eae7322a134abb6fce3c92c181bfb275ec5b3
+xlrd==2.0.2 --hash=sha256:ea762c3d29f4cca48d82df517b6d89fbce4db3107f9d78713e48cd321d5c9aa9

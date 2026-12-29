@@ -9786,6 +9786,8 @@
     "Enter a cell range such as A1:D20.": "Introduce un intervalo de celdas como A1:D20.",
     "Choose up to 1.5 million cells at a time.": "Elige hasta 1,5 millones de celdas cada vez.",
     "Choose a range inside the worksheet.": "Elige un intervalo dentro de la hoja de cálculo.",
+    "Hidden rows and columns are omitted from slides.": "Las filas y columnas ocultas se omiten en las diapositivas.",
+    "No visible cells in this range. Choose a different range.": "No hay celdas visibles en este rango. Elige otro rango.",
     "The saved selection is invalid or exceeds 1.5 million cells. Choose one print area or a smaller custom range.": "La selección guardada no es válida o supera 1,5 millones de celdas. Elige un área de impresión o un intervalo personalizado menor.",
     "Start a new page at rows": "Iniciar una página nueva en estas filas",
     "Start a new page at columns": "Iniciar una página nueva en estas columnas",

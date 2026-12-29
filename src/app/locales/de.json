@@ -9859,6 +9859,8 @@
     "Enter a cell range such as A1:D20.": "Geben Sie einen Zellbereich wie A1:D20 ein.",
     "Choose up to 1.5 million cells at a time.": "Wählen Sie bis zu 1,5 Millionen Zellen auf einmal aus.",
     "Choose a range inside the worksheet.": "Wählen Sie einen Bereich innerhalb des Arbeitsblatts.",
+    "Hidden rows and columns are omitted from slides.": "Ausgeblendete Zeilen und Spalten werden auf den Folien ausgelassen.",
+    "No visible cells in this range. Choose a different range.": "Dieser Bereich enthält keine sichtbaren Zellen. Wählen Sie einen anderen Bereich.",
     "The saved selection is invalid or exceeds 1.5 million cells. Choose one print area or a smaller custom range.": "Die gespeicherte Auswahl ist ungültig oder größer als 1,5 Millionen Zellen. Wählen Sie einen Druckbereich oder einen kleineren benutzerdefinierten Bereich.",
     "Start a new page at rows": "Neue Seite an diesen Zeilen beginnen",
     "Start a new page at columns": "Neue Seite an diesen Spalten beginnen",

@@ -9676,6 +9676,8 @@
     "Enter a cell range such as A1:D20.": "Nhập phạm vi ô, chẳng hạn A1:D20.",
     "Choose up to 1.5 million cells at a time.": "Chọn tối đa 1,5 triệu ô mỗi lần.",
     "Choose a range inside the worksheet.": "Chọn phạm vi nằm trong trang tính.",
+    "Hidden rows and columns are omitted from slides.": "Các hàng và cột bị ẩn sẽ không được đưa vào trang chiếu.",
+    "No visible cells in this range. Choose a different range.": "Không có ô nào hiển thị trong vùng này. Hãy chọn vùng khác.",
     "The saved selection is invalid or exceeds 1.5 million cells. Choose one print area or a smaller custom range.": "Vùng chọn đã lưu không hợp lệ hoặc vượt quá 1,5 triệu ô. Chọn một vùng in hoặc một phạm vi tùy chỉnh nhỏ hơn.",
     "Start a new page at rows": "Bắt đầu trang mới tại các hàng",
     "Start a new page at columns": "Bắt đầu trang mới tại các cột",

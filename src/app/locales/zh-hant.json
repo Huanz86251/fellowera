@@ -9738,6 +9738,8 @@
     "Enter a cell range such as A1:D20.": "請輸入儲存格範圍，例如 A1:D20。",
     "Choose up to 1.5 million cells at a time.": "每次最多可選取 150 萬個儲存格。",
     "Choose a range inside the worksheet.": "請選擇工作表內的範圍。",
+    "Hidden rows and columns are omitted from slides.": "投影片會略過隱藏的列和欄。",
+    "No visible cells in this range. Choose a different range.": "此範圍內沒有可見的儲存格。請選擇其他範圍。",
     "The saved selection is invalid or exceeds 1.5 million cells. Choose one print area or a smaller custom range.": "已儲存的選取範圍無效或超過 150 萬個儲存格。請選擇單一列印範圍或縮小自訂範圍。",
     "Start a new page at rows": "從這些列開始新頁",
     "Start a new page at columns": "從這些欄開始新頁",

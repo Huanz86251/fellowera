@@ -4519,6 +4519,35 @@ test('applies manual worksheet page breaks on both axes and repeats two heading 
   } finally { await context.close(); }
 });
 
+test('omits hidden rows and columns from editable worksheet slides and declines an entirely hidden range', async ({ page }) => {
+  const source = workbookUtils.book_new();
+  const sheet = workbookUtils.aoa_to_sheet([
+    ['Site', 'Internal', 'Units'], ['North', 'Private', 32], ['HiddenRow', 'Internal', 27], ['South', 'Private', 18],
+  ]);
+  sheet['!rows'] = [{}, {}, { hidden: true }];
+  sheet['!cols'] = [{}, { hidden: true }, {}];
+  workbookUtils.book_append_sheet(source, sheet, 'Counts');
+  await open(page);
+  await importFile(page, 'counts.xlsx', writeWorkbook(source, { bookType: 'xlsx', type: 'buffer', cellStyles: true }));
+  await button(page.getByRole('dialog', { name: 'Import worksheets' }), 'Turn into slides').click();
+  const dialog = page.getByRole('dialog', { name: 'Worksheet to slides' });
+  const range = dialog.getByLabel('Worksheet range');
+  const preview = button(dialog, 'Preview slides');
+  await expect(range).toHaveValue('A1:C4');
+  await range.fill('B1:B4');
+  await preview.click();
+  await expect(dialog.getByRole('alert')).toHaveText('No visible cells in this range. Choose a different range.');
+  await expect(button(dialog, 'Download PowerPoint')).toHaveCount(0);
+  await range.fill('A1:C4');
+  await preview.click();
+  await expect(dialog.getByText('Hidden rows and columns are omitted from slides.', { exact: true })).toBeVisible();
+  const [file] = await Promise.all([page.waitForEvent('download'), button(dialog, 'Download PowerPoint').click()]);
+  const { parts: [xml] } = await presentationParts(await readFile(await file.path()), ['ppt/slides/slide1.xml']);
+  expect(xml).not.toMatch(/HiddenRow|Internal|Private/u);
+  const { cells } = await page.evaluate(worksheetSlideReadback, xml);
+  expect(cells).toEqual([['Site', 'Units'], ['North', '32'], ['South', '18']]);
+});
+
 test('uses saved Excel print areas, external titles and manual breaks in editable slides', async ({ browser, baseURL }, evidence) => {
   test.setTimeout(60_000);
   const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

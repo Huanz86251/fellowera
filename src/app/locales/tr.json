@@ -9694,6 +9694,8 @@
     "Enter a cell range such as A1:D20.": "A1:D20 gibi bir hücre aralığı girin.",
     "Choose up to 1.5 million cells at a time.": "Tek seferde en fazla 1,5 milyon hücre seçin.",
     "Choose a range inside the worksheet.": "Çalışma sayfası içinde bir aralık seçin.",
+    "Hidden rows and columns are omitted from slides.": "Gizli satırlar ve sütunlar slaytlara dahil edilmez.",
+    "No visible cells in this range. Choose a different range.": "Bu aralıkta görünür hücre yok. Başka bir aralık seçin.",
     "The saved selection is invalid or exceeds 1.5 million cells. Choose one print area or a smaller custom range.": "Kayıtlı seçim geçersiz veya 1,5 milyon hücreyi aşıyor. Tek bir yazdırma alanı ya da daha küçük bir özel aralık seçin.",
     "Start a new page at rows": "Yeni sayfa başlatılacak satırlar",
     "Start a new page at columns": "Yeni sayfa başlatılacak sütunlar",

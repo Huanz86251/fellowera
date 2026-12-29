@@ -7,8 +7,12 @@ from tempfile import TemporaryDirectory
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
+import xlrd
 import xlsxwriter
 from python_calamine import CalamineWorkbook
+
+
+EXCLUDED = ("HiddenRow", "HiddenSheet", "HiddenColumn", "OutsideArea", "ExtraColumn")
 
 
 def create(path):
@@ -25,10 +29,12 @@ def create(path):
         sheet.write_row("A5", ["South", 18, True])
         sheet.write("A8", "EndMarker")
         sheet.write("A9", "OutsideArea")
-        sheet.write("E1", "ExtraColumn")
+        sheet.set_column("E:E", 16, None, {"hidden": True})
+        sheet.write("E1", "HiddenColumn")
+        sheet.write("F1", "ExtraColumn")
         sheet.data_validation("B2:B8", {"validate": "integer", "criteria": "between", "minimum": 0, "maximum": 100})
         sheet.freeze_panes(1, 1)
-        sheet.print_area("A1:D8")
+        sheet.print_area("A1:E8")
         sheet.repeat_rows(0)
         sheet.repeat_columns(0)
         sheet.set_h_pagebreaks([4])
@@ -51,10 +57,55 @@ def rules(path):
     assert workbook.find(".//{*}definedName[@name='Factor']").text == "2"
 
 
+def slides(workbook):
+    with ZipFile(str(workbook) + ".pptx") as deck:
+        parts = [path for path in deck.namelist() if path.startswith("ppt/slides/slide") and path.endswith(".xml")]
+        assert len(parts) == 2, parts
+        tables = [ElementTree.fromstring(deck.read(path)).find(".//{*}tbl") for path in sorted(parts)]
+        pages = [[cell.text for cell in table.iterfind(".//{*}t")] for table in tables]
+        assert all("Station" in page for page in pages), pages
+        assert "North" in pages[0] and "Baseline" in pages[0] and "South" not in pages[0], pages
+        assert "South" in pages[1] and "EndMarker" in pages[1] and "North" not in pages[1], pages
+        for part in deck.namelist():
+            if part.endswith(".xml"):
+                data = deck.read(part)
+                assert not any(word.encode() in data for word in EXCLUDED), (part, pages)
+        return [[["".join(item.text or "" for item in cell.iterfind(".//{*}t")) for cell in row.findall("{*}tc")]
+                 for row in table.findall("{*}tr")] for table in tables]
+
+
+def legacy(path):
+    # Calc writes BIFF8 row/column flags independently of the SheetJS reader.
+    with xlrd.open_workbook(path, formatting_info=True) as book:
+        sheet = book.sheet_by_index(0)
+        rows = [r for r in range(8) if not getattr(sheet.rowinfo_map.get(r), "hidden", False)]
+        columns = [c for c in range(5) if not getattr(sheet.colinfo_map.get(c), "hidden", False)]
+        assert rows == [0, 1, 3, 4, 5, 6, 7] and columns == [0, 1, 2, 3]
+
+        def text(row, column):
+            cell = sheet.cell(row, column)
+            if cell.ctype == xlrd.XL_CELL_BOOLEAN:
+                return "TRUE" if cell.value else "FALSE"
+            if cell.ctype == xlrd.XL_CELL_NUMBER:
+                # Calc may write a numeric result with literal positive, negative and zero labels.
+                fmt = book.format_map[book.xf_list[cell.xf_index].format_key].format_str
+                if fmt == '"TRUE";"TRUE";"FALSE"':
+                    return "TRUE" if cell.value else "FALSE"
+                assert cell.value.is_integer()
+                return str(int(cell.value))
+            return cell.value
+
+        expected = [[text(row, column) for column in columns] for row in rows]
+    subprocess.run(["node", ".github/sheet-checks/layout.mjs", path], check=True, timeout=30)
+    actual = slides(path)
+    assert actual == [expected[:3], [expected[0], *expected[3:]]], (actual, expected)
+    print("xlrd verified every visible cell, order and repeated header on two slides from an Excel 97 file.")
+
+
 def desktop(work, edited):
     output = work / "calc"
     output.mkdir()
-    for extension in ("fods", "pdf", "xlsx"):
+    for extension in ("fods", "pdf", "xlsx", "xls"):
         subprocess.run([
             "soffice", "-env:UserInstallation=" + (work / "profile").as_uri(), "--headless", "--norestore",
             "--convert-to", extension, "--outdir", output, edited,
@@ -74,8 +125,10 @@ def desktop(work, edited):
     assert len(pages) == 2 and all("Station" in page for page in pages), pages
     assert "North" in pages[0] and "32" in pages[0] and "64" in pages[0] and "Baseline" in pages[0], pages
     assert "South" in pages[1] and "EndMarker" in pages[1] and "North" not in pages[1], pages
-    assert not any(word in text for word in ("HiddenRow", "HiddenSheet", "OutsideArea", "ExtraColumn")), pages
+    assert not any(word in text for word in EXCLUDED), pages
     subprocess.run(["node", ".github/sheet-checks/layout.mjs", output / "edited.xlsx"], check=True, timeout=30)
+    slides(output / "edited.xlsx")
+    legacy(output / "edited.xls")
     print("Calc verified the input rule, both recalculated formulas, repeated titles and two printed pages.")
 
 
@@ -88,6 +141,8 @@ def main():
         rules(source)
         subprocess.run(["node", ".github/sheet-checks/layout.mjs", source, edited], check=True, timeout=30)
         rules(edited)
+        slides(source)
+        slides(edited)
         with CalamineWorkbook.from_path(edited) as book:
             rows = book.get_sheet_by_index(0).to_python()
             assert rows[1][:4] == ["North", 32, "", ""], rows[1]

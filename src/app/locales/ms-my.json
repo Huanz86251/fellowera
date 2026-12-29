@@ -9690,6 +9690,8 @@
     "Enter a cell range such as A1:D20.": "Masukkan julat sel, contohnya A1:D20.",
     "Choose up to 1.5 million cells at a time.": "Pilih sehingga 1.5 juta sel pada satu masa.",
     "Choose a range inside the worksheet.": "Pilih julat di dalam lembaran kerja.",
+    "Hidden rows and columns are omitted from slides.": "Baris dan lajur tersembunyi tidak disertakan dalam slaid.",
+    "No visible cells in this range. Choose a different range.": "Tiada sel yang kelihatan dalam julat ini. Pilih julat lain.",
     "The saved selection is invalid or exceeds 1.5 million cells. Choose one print area or a smaller custom range.": "Pilihan yang disimpan tidak sah atau melebihi 1.5 juta sel. Pilih satu kawasan cetak atau julat tersuai yang lebih kecil.",
     "Start a new page at rows": "Mulakan halaman baharu pada baris",
     "Start a new page at columns": "Mulakan halaman baharu pada lajur",

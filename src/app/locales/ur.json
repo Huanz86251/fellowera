@@ -9685,6 +9685,8 @@
     "Enter a cell range such as A1:D20.": "خانوں کی حد درج کریں، مثلاً ⁦A1:D20⁩۔",
     "Choose up to 1.5 million cells at a time.": "ایک بار میں 15 لاکھ تک خانے منتخب کریں۔",
     "Choose a range inside the worksheet.": "ورک شیٹ کے اندر کوئی حد منتخب کریں۔",
+    "Hidden rows and columns are omitted from slides.": "پوشیدہ قطاریں اور کالم سلائیڈوں میں شامل نہیں ہوتے۔",
+    "No visible cells in this range. Choose a different range.": "اس حد میں کوئی سیل نظر نہیں آ رہا۔ کوئی دوسری حد منتخب کریں۔",
     "The saved selection is invalid or exceeds 1.5 million cells. Choose one print area or a smaller custom range.": "محفوظ انتخاب درست نہیں یا 15 لاکھ خانوں سے زیادہ ہے۔ ایک پرنٹ ایریا یا اپنی چھوٹی حد منتخب کریں۔",
     "Start a new page at rows": "قطاروں پر نیا صفحہ شروع کریں",
     "Start a new page at columns": "کالموں پر نیا صفحہ شروع کریں",

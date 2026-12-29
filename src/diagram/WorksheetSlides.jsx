@@ -221,7 +221,11 @@ export function WorksheetSlides({ asset, page, sheet, printLayout, onBack }) {
     catch (failure) {
       if (!controller.signal.aborted) {
         setPhase('');
-        if (failure instanceof WorksheetSlideLayoutError && nextPhase === 'saved') {
+        if (failure instanceof WorksheetSlideLayoutError && failure.issue === 'noVisibleCells') {
+          setError(t('此范围内没有可见单元格。请选择其他范围。', 'No visible cells in this range. Choose a different range.'));
+          if (nextPhase === 'saved') focusSaved();
+          else focusRange();
+        } else if (failure instanceof WorksheetSlideLayoutError && nextPhase === 'saved') {
           savedDetails.current.open = true;
           setError(t('保存的重复标题放不进幻灯片。可以返回手动设置，减少重复标题。',
             'The saved headings do not fit on a slide. Use a custom range with fewer repeated headings.'));
@@ -420,6 +424,7 @@ export function WorksheetSlides({ asset, page, sheet, printLayout, onBack }) {
       {slide.croppedMerges && <p className="diagram-sheet-size">{t('跨页或超出选区的合并单元格按本页范围显示，文字随原格显示。',
         'Merged cells crossing a page or selection edge show the visible span. Text stays with its original cell.')}</p>}
       {plan.reduced && <p className="diagram-sheet-size">{t('部分长内容会在幻灯片中缩小字号。', 'Some long cells use a smaller font on the slides.')}</p>}
+      {plan.hiddenTracks && <p className="diagram-sheet-size">{t('幻灯片已省略隐藏的行和列。', 'Hidden rows and columns are omitted from slides.')}</p>}
       {plan.saved && printLayout?.issues.length > 0 && <p className="diagram-sheet-size">{t('预览采用可读取的打印设置。可打开保存的打印设置核对范围。',
         'The preview uses the readable print settings. Open the saved print settings to review the included ranges.')}</p>}
       {plan.omitted && <p className="diagram-sheet-size">{t('仅覆盖部分区域或标题内的断点由幻灯片自动处理。',

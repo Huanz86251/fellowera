@@ -1,16 +1,9 @@
-import { maxColumns, maxRows } from '../spreadsheet/cells.js';
 import { printGridIndex, printGridSize, validatePrintGrids } from '../spreadsheet/print-layout.js';
 import { planWorksheetSlides } from './worksheet-slides.js';
 import { worksheetRangeText } from './worksheet-range.js';
 
 export function worksheetPrintAreas(layout, used) {
-  // Some writers expand B:D to B1:D1048576. Clip only axes that span the
-  // entire sheet, preserving deliberate blank space in bounded rectangles.
-  return (layout.areas ?? [used]).map((area) => ({
-    ...area,
-    bottom: area.top === 0 && area.bottom === maxRows - 1 ? used.bottom : area.bottom ?? used.bottom,
-    right: area.left === 0 && area.right === maxColumns - 1 ? used.right : area.right ?? used.right,
-  }));
+  return (layout.areas ?? [used]).map((area) => ({ ...area, bottom: area.bottom ?? used.bottom, right: area.right ?? used.right }));
 }
 
 function axisRuns(first, last, repeat) {
@@ -73,6 +66,7 @@ export async function planSavedWorksheetSlides(sections, snapshots, name, signal
   return {
     title: name, saved: true, count, sections: plans.length, reduced, omitted: sections.some((section) => section.omitted), box: plans[0].plan.box,
     hasFormatting: plans.some(({ plan }) => plan.hasFormatting),
+    hiddenTracks: plans.some(({ plan }) => plan.hiddenTracks),
     conditionalIncomplete: plans.some(({ plan }) => plan.conditionalIncomplete),
     rangeAt(index) {
       const { first, plan } = page(index);

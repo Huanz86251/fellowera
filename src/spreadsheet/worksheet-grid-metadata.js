@@ -1,5 +1,6 @@
 import { webLink } from '../data/json.js';
 import { containsCell, coordinates, keyOf, maxColumns, maxRows, readRange } from './cells.js';
+import { hiddenPrintTracks } from './print-layout.js';
 
 const on = (value) => /^(?:1|true)$/u.test(value);
 const relationId = (attributes) => Object.entries(attributes).find(([name]) => name.endsWith(':id'))?.[1];
@@ -62,6 +63,9 @@ export function collectWorksheetGrid() {
     row(row, { hidden, ht }) {
       if (on(hidden) || Number(ht) === 0) hiddenRows.add(row);
       else hiddenRows.delete(row);
+    },
+    hiddenTracks(grid) {
+      return hiddenPrintTracks(grid, (row) => hiddenRows.has(row), (col) => hiddenColumns[col] === 1);
     },
     merge(range) {
       if (range.top !== range.bottom || range.left !== range.right) merges.push(range);

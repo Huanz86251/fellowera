@@ -9686,6 +9686,8 @@
     "Enter a cell range such as A1:D20.": "Введіть діапазон клітинок, наприклад A1:D20.",
     "Choose up to 1.5 million cells at a time.": "Вибирайте до 1,5 млн клітинок за раз.",
     "Choose a range inside the worksheet.": "Виберіть діапазон у межах аркуша.",
+    "Hidden rows and columns are omitted from slides.": "Приховані рядки та стовпці не додаються до слайдів.",
+    "No visible cells in this range. Choose a different range.": "У цьому діапазоні немає видимих клітинок. Виберіть інший діапазон.",
     "The saved selection is invalid or exceeds 1.5 million cells. Choose one print area or a smaller custom range.": "Збережене виділення недопустиме або містить понад 1,5 млн клітинок. Виберіть одну область друку або задайте менший власний діапазон.",
     "Start a new page at rows": "Починати нову сторінку з указаних рядків",
     "Start a new page at columns": "Починати нову сторінку з указаних стовпців",

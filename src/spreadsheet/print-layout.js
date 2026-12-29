@@ -62,6 +62,13 @@ export function worksheetPrintLayout(sheet, definitions, breaks, rowLimit = maxR
   if (Object.hasOwn(definitions, 'areas')) {
     const refs = printReferences(definitions.areas, sheet) ?? [];
     areas = refs.map((ref) => literalArea(ref, rowLimit, columnLimit)).filter(Boolean);
+    // Writers expand B:D to B1:D65536 in BIFF8 or B1:D1048576 in OOXML.
+    // Resolve full axes here, where the file's limits are still known. Keep
+    // partially bounded rectangles and explicit print titles unchanged.
+    for (const area of areas) {
+      if (area.top === 0 && area.bottom === rowLimit - 1) area.bottom = null;
+      if (area.left === 0 && area.right === columnLimit - 1) area.right = null;
+    }
     if (!areas.length || areas.length !== refs.length) issues.push('areas');
   }
   const titles = {};
@@ -115,6 +122,23 @@ export function printGridPosition(runs, offset) {
     offset -= last - first + 1;
   }
   return -1;
+}
+
+// Local indices follow the selected grid, including detached print titles.
+export function hiddenPrintTracks({ rows, columns }, rowHidden, columnHidden) {
+  function collect(runs, hidden) {
+    const indices = [];
+    let offset = 0;
+    for (const { first, last } of runs) {
+      for (let index = first; index <= last; index++, offset++) {
+        if (hidden(index)) indices.push(offset);
+      }
+    }
+    return indices;
+  }
+  const hiddenRows = collect(rows, rowHidden);
+  const hiddenColumns = collect(columns, columnHidden);
+  return { ...(hiddenRows.length && { hiddenRows }), ...(hiddenColumns.length && { hiddenColumns }) };
 }
 
 export function validatePrintGrids(grids) {

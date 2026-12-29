@@ -9666,6 +9666,8 @@
     "Enter a cell range such as A1:D20.": "Weka masafa ya visanduku, kwa mfano A1:D20.",
     "Choose up to 1.5 million cells at a time.": "Chagua hadi visanduku milioni 1.5 kwa wakati mmoja.",
     "Choose a range inside the worksheet.": "Chagua masafa yaliyo ndani ya laha ya kazi.",
+    "Hidden rows and columns are omitted from slides.": "Safu mlalo na safu wima zilizofichwa hazijumuishwi kwenye slaidi.",
+    "No visible cells in this range. Choose a different range.": "Hakuna visanduku vinavyoonekana katika fungu hili. Chagua fungu lingine.",
     "The saved selection is invalid or exceeds 1.5 million cells. Choose one print area or a smaller custom range.": "Uteuzi uliohifadhiwa si halali au unazidi visanduku milioni 1.5. Chagua eneo moja la kuchapisha au masafa maalum yaliyo madogo zaidi.",
     "Start a new page at rows": "Anza ukurasa mpya kwenye safu mlalo",
     "Start a new page at columns": "Anza ukurasa mpya kwenye safu wima",

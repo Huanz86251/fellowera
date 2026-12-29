@@ -9687,6 +9687,8 @@
     "Enter a cell range such as A1:D20.": "أدخل نطاق خلايا مثل A1:D20.",
     "Choose up to 1.5 million cells at a time.": "اختر ما يصل إلى 1.5 مليون خلية في كل مرة.",
     "Choose a range inside the worksheet.": "اختر نطاقًا داخل ورقة العمل.",
+    "Hidden rows and columns are omitted from slides.": "لا تُدرج الصفوف والأعمدة المخفية في الشرائح.",
+    "No visible cells in this range. Choose a different range.": "لا توجد خلايا ظاهرة في هذا النطاق. اختر نطاقًا آخر.",
     "The saved selection is invalid or exceeds 1.5 million cells. Choose one print area or a smaller custom range.": "التحديد المحفوظ غير صالح أو يتجاوز 1.5 مليون خلية. اختر منطقة طباعة واحدة أو نطاقًا مخصصًا أصغر.",
     "Start a new page at rows": "بدء صفحة جديدة عند الصفوف",
     "Start a new page at columns": "بدء صفحة جديدة عند الأعمدة",

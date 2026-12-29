@@ -1963,6 +1963,79 @@ test('validates physical worksheet breaks, repeated heading counts and slide cap
     { field: 'columnHeadings', issue: 'headingCapacity' });
 });
 
+test('omits hidden worksheet tracks from saved and custom PowerPoint ranges without changing source cells', async () => {
+  const { utils, write } = await import('xlsx');
+  const workbook = utils.book_new();
+  const values = [
+    ['ID', 'Hidden column', 'Region'], ['Hidden row', 'Hidden both', 'Hidden detail'],
+    ['A', 'Hidden A', 'North'], ['B', 'Hidden B', 'West'],
+  ];
+  const sheet = utils.aoa_to_sheet(values);
+  sheet['!rows'] = [{}, { hidden: true }];
+  sheet['!cols'] = [{}, { hidden: true }];
+  utils.book_append_sheet(workbook, sheet, 'Regions');
+  workbook.Workbook = { Names: [
+    { Sheet: 0, Name: '_xlnm.Print_Area', Ref: 'Regions!$C$3:$C$4' },
+    { Sheet: 0, Name: '_xlnm.Print_Titles', Ref: 'Regions!$A:$B,Regions!$1:$2' },
+  ] };
+  const file = new File([write(workbook, { bookType: 'xlsx', type: 'buffer' })], 'Regions.xlsx');
+  const book = await openSheetPreview(file);
+  const signal = AbortSignal.timeout(5000);
+  const custom = await book.previewWindow(0, { row: 0, column: 0, rows: 4, columns: 3, fullText: true,
+    includePrintLayout: true, includeFormatting: true, includeMerges: true });
+  const sections = savedWorksheetSlideSections(custom.printLayout.areas, custom.printLayout);
+  const snapshots = await book.previewPrintRanges(0, savedWorksheetSlideGrids(sections), { includeFormatting: true });
+  for (const plan of [
+    await planSavedWorksheetSlides(sections, snapshots, 'Regions', signal),
+    await planWorksheetSlides(custom, { name: 'Regions', repeatRows: 2, repeatColumns: 2 }, signal),
+  ]) {
+    const zip = new ZipReader(new BlobReader(await exportWorksheetPresentation(plan, signal)));
+    try {
+      const slide = (await zip.getEntries()).find(({ filename }) => filename === 'ppt/slides/slide1.xml');
+      const xml = await slide.getData(new TextWriter());
+      assert.doesNotMatch(xml, /Hidden/);
+      assert.match(xml, /<a:t>North<\/a:t>/);
+    } finally { await zip.close(); }
+    const { table } = plan.slideAt(0);
+    assert.deepEqual(table.preview.cells, [['ID', 'Region'], ['A', 'North'], ['B', 'West']]);
+    assert.deepEqual([table.headingRows, table.headingColumns], [1, 1]);
+    assert.equal(plan.hiddenTracks, true);
+  }
+  assert.deepEqual(custom.cells, values);
+  // A visible external header is not itself a visible cell in the selected print area.
+  const hiddenBody = [{ ...snapshots[0], hiddenRows: [1, 2, 3] }];
+  await assert.rejects(planSavedWorksheetSlides(sections, hiddenBody, 'Regions', signal), { issue: 'noVisibleCells' });
+});
+
+test('retains visible formats, merge anchors and physical breaks while omitting hidden tracks from slides', async () => {
+  const signal = AbortSignal.timeout(5000);
+  const paint = worksheetFormatGrid([{ color: '#123456' }], 5, 5);
+  paint.add(4, 4, 0);
+  const input = { row: 0, column: 0, hiddenRows: [1], hiddenColumns: [1], formats: paint.snapshot(),
+    cells: [
+      ['Public', '', '', 'D', 'E'],
+      ['Hidden row', '', '', '', ''],
+      ['A3', 'Hidden anchor', '', 'D3', 'E3'],
+      ['A4', '', 'C4', 'D4', 'E4'],
+      ['A5', '', 'C5', 'D5', 'E5'],
+    ],
+    merges: [{ top: 0, bottom: 0, left: 0, right: 2 }, { top: 2, bottom: 2, left: 1, right: 2 }] };
+  const options = { name: 'Study', repeatRows: 1, repeatColumns: 1, rowBreaks: [3], columnBreaks: [3] };
+  const plan = await planWorksheetSlides(input, options, signal);
+  assert.deepEqual(Array.from({ length: plan.count }, (_, i) => plan.rangeAt(i)), ['A1:C3', 'D1:E3', 'A4:C5', 'D4:E5']);
+  const first = plan.slideAt(0);
+  assert.deepEqual(first.table.preview.cells, [['Public', ''], ['A3', '']]);
+  assert.equal(first.table.preview.merges[0].right, 1);
+  assert.equal(first.croppedMerges, true);
+  const last = plan.slideAt(3);
+  assert.equal(last.manualRow, 4);
+  assert.equal(last.manualColumn, 'D');
+  assert.equal(last.table.preview.formats[2][2].color, '#123456');
+  assert.deepEqual(last.table.preview.cells[2], ['A5', 'D5', 'E5']);
+  await assert.rejects(planWorksheetSlides({ ...input, hiddenRows: [0, 1, 2, 3, 4] }, options, signal),
+    { issue: 'noVisibleCells' });
+});
+
 test('keeps equivalent LibreOffice print titles in either order and rejects conflicting names', async () => {
   const { utils, write } = await import('xlsx');
   const name = "Été, An's 1", ref = "'Été, An''s 1'!";
@@ -2009,6 +2082,13 @@ test('limits full-axis worksheet print areas to the same used extent in short an
   assert.deepEqual(areas, worksheetPrintAreas(short, used));
   assert.deepEqual(areas, [{ top: 0, bottom: 5, left: 1, right: 3 }, { top: 1, bottom: 3, left: 0, right: 4 }]);
   assert.equal(savedWorksheetSlideGrids(savedWorksheetSlideSections(areas, expanded)).length, 2);
+  const legacy = worksheetPrintLayout('Sheet', { areas: 'Sheet!$B$1:$D$65536,Sheet!$A$2:$IV$4' },
+    { rows: [], columns: [] }, 65536, 256);
+  assert.deepEqual(worksheetPrintAreas(legacy, used), areas);
+  const bounded = layout('Sheet!$B$1:$D$65536,Sheet!$A$2:$IV$4');
+  assert.deepEqual(worksheetPrintAreas(bounded, used), [
+    { top: 0, bottom: 65535, left: 1, right: 3 }, { top: 1, bottom: 3, left: 0, right: 255 },
+  ]);
   const partial = layout('Sheet!$A$1:$H$10,Sheet!$B$2:$D$1048576');
   const fixed = worksheetPrintAreas(partial, used);
   assert.deepEqual(fixed, [{ top: 0, bottom: 9, left: 0, right: 7 }, { top: 1, bottom: 1048575, left: 1, right: 3 }]);

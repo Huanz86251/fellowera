@@ -9679,6 +9679,8 @@
     "Enter a cell range such as A1:D20.": "A1:D20 जैसी सेल रेंज दर्ज करें।",
     "Choose up to 1.5 million cells at a time.": "एक बार में 15 लाख सेल तक चुनें।",
     "Choose a range inside the worksheet.": "वर्कशीट के अंदर की रेंज चुनें।",
+    "Hidden rows and columns are omitted from slides.": "छिपी हुई पंक्तियाँ और कॉलम स्लाइड में शामिल नहीं होते हैं।",
+    "No visible cells in this range. Choose a different range.": "इस रेंज में कोई सेल दिखाई नहीं दे रहा है। कोई दूसरी रेंज चुनें।",
     "The saved selection is invalid or exceeds 1.5 million cells. Choose one print area or a smaller custom range.": "सहेजा गया चुनाव अमान्य है या 15 लाख सेल से बड़ा है। एक प्रिंट क्षेत्र या अपनी छोटी रेंज चुनें।",
     "Start a new page at rows": "इन पंक्तियों से नया पेज शुरू करें",
     "Start a new page at columns": "इन कॉलम से नया पेज शुरू करें",

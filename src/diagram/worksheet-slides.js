@@ -55,9 +55,15 @@ export function worksheetSlideSettings({ top, left, bottom, right }, draft) {
   return { repeatRows, repeatColumns, rowBreaks, columnBreaks };
 }
 
-function bandLabel(start, count, label) {
-  if (!count) return '';
-  return count === 1 ? String(label(start)) : `${label(start)}–${label(start + count - 1)}`;
+function bandLabel(position, count, label) {
+  const labels = [];
+  for (let i = 0; i < count; i++) {
+    const start = position(i);
+    while (i + 1 < count && position(i + 1) === position(i) + 1) i++;
+    const end = position(i);
+    labels.push(start === end ? label(start) : `${label(start)}–${label(end)}`);
+  }
+  return labels.join(', ');
 }
 
 function bandRuns({ first, end, repeated }) {
@@ -65,10 +71,75 @@ function bandRuns({ first, end, repeated }) {
   return repeated ? [{ first: 0, last: repeated - 1 }, body] : [body];
 }
 
-export async function planWorksheetSlides({ cells, merges, formats, conditionalIncomplete, row, column, grid, area }, { name, repeatRows, repeatColumns, rowBreaks, columnBreaks }, signal) {
+// Index both directions once. Breaks sit between tracks and move to the
+// next visible track, while a cell still refers to its physical address.
+function slideAxis(length, hidden, repeat = 0, breaks = []) {
+  const identity = (i) => i;
+  if (!hidden?.length) return { length, repeat, breaks, source: identity, offset: identity };
+  const offsets = new Uint32Array(length + 1);
+  const visible = new Uint32Array(length - hidden.length);
+  if (!visible.length) throw new WorksheetSlideLayoutError('range', 'noVisibleCells');
+  let next = 0, skipped = 0;
+  for (let i = 0; i < length; i++) {
+    offsets[i] = next;
+    if (hidden[skipped] === i) skipped++;
+    else visible[next++] = i;
+  }
+  offsets[length] = next;
+  const cuts = breaks.map((i) => offsets[i]).filter((i) => i > 0 && i < next);
+  return { length: next, repeat: offsets[repeat], breaks: [...new Set(cuts)], source: (i) => visible[i], offset: (i) => offsets[i] };
+}
+
+function onlyExternalTitles(axis, runs, first, last) {
+  if (axis.repeat < axis.length) return false;
+  for (let i = 0; i < axis.length; i++) {
+    const position = printGridPosition(runs, axis.source(i));
+    if (position >= first && position <= last) return false;
+  }
+  return true;
+}
+
+function visibleMerges(merges, rows, columns) {
+  const result = [];
+  for (const merge of merges) {
+    const top = rows.offset(merge.top), bottom = rows.offset(merge.bottom + 1) - 1;
+    const left = columns.offset(merge.left), right = columns.offset(merge.right + 1) - 1;
+    if (top > bottom || left > right) continue;
+    // Never move a hidden anchor's contents to a visible cell.
+    const clipped = rows.source(top) !== merge.top || columns.source(left) !== merge.left;
+    result.push({ ...merge, top, bottom, left, right, ...(clipped && { anchor: false, cropped: true }) });
+  }
+  return result;
+}
+
+export async function planWorksheetSlides({ cells, merges, formats, conditionalIncomplete, row, column, grid, area, hiddenRows, hiddenColumns },
+  { name, repeatRows, repeatColumns, rowBreaks, columnBreaks }, signal) {
   signal.throwIfAborted();
-  const widths = Array(cells[0].length).fill(minimumColumn);
-  const mergeAt = indexWorksheetMerges(merges, cells.length, widths.length);
+  const verticalTracks = slideAxis(cells.length, hiddenRows, repeatRows, rowBreaks);
+  const horizontalTracks = slideAxis(cells[0].length, hiddenColumns, repeatColumns, columnBreaks);
+  const hiddenTracks = Boolean(hiddenRows?.length || hiddenColumns?.length);
+  const sourceRow = verticalTracks.source, sourceColumn = horizontalTracks.source;
+  const widths = Array(horizontalTracks.length).fill(minimumColumn);
+  if (hiddenTracks) {
+    if (area && (onlyExternalTitles(verticalTracks, grid.rows, area.top, area.bottom) ||
+        onlyExternalTitles(horizontalTracks, grid.columns, area.left, area.right))) {
+      throw new WorksheetSlideLayoutError('range', 'noVisibleCells');
+    }
+    repeatRows = verticalTracks.repeat;
+    repeatColumns = horizontalTracks.repeat;
+    rowBreaks = verticalTracks.breaks;
+    columnBreaks = horizontalTracks.breaks;
+    if (merges) merges = visibleMerges(merges, verticalTracks, horizontalTracks);
+    if (formats) {
+      const indices = new Uint32Array(verticalTracks.length * widths.length);
+      for (let r = 0; r < verticalTracks.length; r++) {
+        const start = sourceRow(r) * formats.columns;
+        for (let c = 0; c < widths.length; c++) indices[r * widths.length + c] = formats.indices[start + sourceColumn(c)];
+      }
+      formats = { ...formats, indices, columns: widths.length };
+    }
+  }
+  const mergeAt = indexWorksheetMerges(merges, verticalTracks.length, widths.length);
   const sourceBorders = worksheetSourceBorders(formats, mergeAt);
   function formatAt(rowIndex, columnIndex) {
     if (!formats) return undefined;
@@ -85,17 +156,19 @@ export async function planWorksheetSlides({ cells, merges, formats, conditionalI
     signal.throwIfAborted();
     lastYield = performance.now();
   }
-  for (const [r, values] of cells.entries()) {
+  for (let r = 0; r < verticalTracks.length; r++) {
+    const values = cells[sourceRow(r)];
     const bold = r < repeatRows;
     const base = { bold };
-    for (let c = 0; c < values.length; c++) {
-      if (widths[c] >= maximumColumn || !values[c]) continue;
+    for (let c = 0; c < widths.length; c++) {
+      const value = values[sourceColumn(c)];
+      if (widths[c] >= maximumColumn || !value) continue;
       const merge = mergeAt?.(r, c);
       if (merge && merge.right > merge.left) continue;
       const format = formatAt(r, c);
       const size = format?.fontSize ?? fontSize;
       const emphasis = format ?? base;
-      for (const line of values[c].slice(0, 256).split(/\r\n?|\n/u)) {
+      for (const line of value.slice(0, 256).split(/\r\n?|\n/u)) {
         widths[c] = Math.min(maximumColumn, Math.max(widths[c], Math.ceil(measureFigureText(line, size, emphasis) / .92 + 16)));
       }
     }
@@ -114,18 +187,20 @@ export async function planWorksheetSlides({ cells, merges, formats, conditionalI
   const heights = [];
   let repeatedHeight = 0;
   let reduced = false;
-  for (const [r, values] of cells.entries()) {
+  for (let r = 0; r < verticalTracks.length; r++) {
+    const values = cells[sourceRow(r)];
     const bold = r < repeatRows;
     const base = { bold };
     const limit = bold ? Math.floor(tableHeight / 4) : tableHeight - repeatedHeight;
     let required = minimumRow;
-    for (let c = 0; c < values.length; c++) {
-      if (!values[c]) continue;
+    for (let c = 0; c < widths.length; c++) {
+      const value = values[sourceColumn(c)];
+      if (!value) continue;
       const merge = mergeAt?.(r, c);
       const end = merge ? Math.min(merge.right + 1, columnEnds[c]) : c + 1;
       const width = offsets[end] - offsets[c];
       const format = formatAt(r, c);
-      required = Math.max(required, worksheetRowHeight(values[c].replace(/\r\n?/gu, '\n'), width, format?.fontSize ?? fontSize, format ?? base));
+      required = Math.max(required, worksheetRowHeight(value.replace(/\r\n?/gu, '\n'), width, format?.fontSize ?? fontSize, format ?? base));
       if (required >= limit) break;
     }
     reduced ||= required >= limit;
@@ -133,7 +208,7 @@ export async function planWorksheetSlides({ cells, merges, formats, conditionalI
     heights.push(height);
     if (bold) {
       repeatedHeight += height;
-      const body = repeatRows < cells.length ? minimumRow : 0;
+      const body = repeatRows < verticalTracks.length ? minimumRow : 0;
       if (repeatedHeight + body > tableHeight) throw new WorksheetSlideLayoutError('rowHeadings', 'headingCapacity');
     }
     if (shouldYield()) await pause();
@@ -142,10 +217,10 @@ export async function planWorksheetSlides({ cells, merges, formats, conditionalI
   const vertical = [...tableBands(heights, tableHeight, { repeat: repeatRows, breaks: rowBreaks })];
   const rowBandAt = (index) => vertical[Math.floor(index / horizontal.length)];
   const columnBandAt = (index) => horizontal[index % horizontal.length];
-  const rowAt = (index) => grid ? printGridPosition(grid.rows, index) : row + index;
-  const columnAt = (index) => grid ? printGridPosition(grid.columns, index) : column + index;
+  const rowAt = (index) => grid ? printGridPosition(grid.rows, sourceRow(index)) : row + sourceRow(index);
+  const columnAt = (index) => grid ? printGridPosition(grid.columns, sourceColumn(index)) : column + sourceColumn(index);
   function rangeAxis(band, position, start, end = Infinity) {
-    const first = band.first ? position(band.first) : start;
+    const first = band.first || !grid ? position(band.first) : start;
     return [first, Math.min(end, Math.max(first, position(band.end - 1)))];
   }
   function rangeAt(index) {
@@ -161,7 +236,7 @@ export async function planWorksheetSlides({ cells, merges, formats, conditionalI
     const values = rows.map((r) => columns.map((c) => {
       const merge = mergeAt?.(r, c);
       if (merge) sources.add(merge);
-      return cells[r][c];
+      return cells[sourceRow(r)][sourceColumn(c)];
     }));
     const bands = { rows: bandRuns(y), columns: bandRuns(x) };
     const spans = [...sources].flatMap((merge) => projectWorksheetMerge(merge, bands, { includePerimeter: Boolean(sourceBorders) }));
@@ -181,10 +256,10 @@ export async function planWorksheetSlides({ cells, merges, formats, conditionalI
     const detachedRows = area && repeatRows && (rowAt(0) !== area.top || rowAt(repeatRows - 1) > area.bottom);
     const detachedColumns = area && repeatColumns && (columnAt(0) !== area.left || columnAt(repeatColumns - 1) > area.right);
     return { range, table, heading, croppedMerges: spans.some((merge) => merge.cropped),
-      repeatedRows: bandLabel(rowAt(0), detachedRows ? repeatRows : y.repeated, (index) => index + 1),
-      repeatedColumns: bandLabel(columnAt(0), detachedColumns ? repeatColumns : x.repeated, columnName),
+      repeatedRows: bandLabel(rowAt, detachedRows ? repeatRows : y.repeated, (index) => index + 1),
+      repeatedColumns: bandLabel(columnAt, detachedColumns ? repeatColumns : x.repeated, columnName),
       manualRow: y.manual ? rowAt(y.first) + 1 : null, manualColumn: x.manual ? columnName(columnAt(x.first)) : '' };
   }
   return { title: name, count: vertical.length * horizontal.length, horizontal: horizontal.length,
-    vertical: vertical.length, reduced, hasFormatting: Boolean(formats), conditionalIncomplete, box, rangeAt, slideAt };
+    vertical: vertical.length, reduced, hiddenTracks, hasFormatting: Boolean(formats), conditionalIncomplete, box, rangeAt, slideAt };
 }

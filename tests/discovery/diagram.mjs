@@ -4,6 +4,7 @@ import fc from 'fast-check';
 import { boxItem, diagramDefaults, duplicateSelection, edgeItem, throughPort } from '../../src/diagram/model.js';
 import { contourBounds, projectPathCommands } from '../../src/diagram/paths.js';
 import { readSvgPath } from '../../src/diagram/svg-path.js';
+import { planWorksheetSlides, WorksheetSlideLayoutError } from '../../src/diagram/worksheet-slides.js';
 import { readSvgTransform } from '../../src/diagram/svg-style.js';
 
 const position = fc.integer({ min: -500, max: 500 });
@@ -47,5 +48,29 @@ test('duplicated connectors follow copied shapes and detach at the current posit
       assert.ok(Math.abs(endpoint.point[0] - (x + dx + gap)) < 1e-8);
       assert.ok(Math.abs(endpoint.point[1] - (y + dy + gap)) < 1e-8);
     }
+  }));
+});
+
+test('worksheet pagination includes every visible cell and never reintroduces a hidden heading or body cell', async () => {
+  const indices = [0, 1, 2, 3, 4, 5];
+  const cells = indices.map(r => indices.map(c => r + '-' + c));
+  const hidden = fc.subarray(indices);
+  const repeat = fc.integer({ min: 0, max: 2 });
+  const signal = new AbortController().signal;
+  await fc.assert(fc.asyncProperty(hidden, hidden, repeat, repeat, async (hiddenRows, hiddenColumns, repeatRows, repeatColumns) => {
+    const snapshot = { cells, row: 4, column: 6, hiddenRows, hiddenColumns };
+    const options = { name: 'Survey', repeatRows, repeatColumns, rowBreaks: [3, 4], columnBreaks: [3, 4] };
+    const visible = cells.filter((_, r) => !hiddenRows.includes(r)).flatMap(row => row.filter((_, c) => !hiddenColumns.includes(c)));
+    if (!visible.length) {
+      await assert.rejects(planWorksheetSlides(snapshot, options, signal),
+        error => error instanceof WorksheetSlideLayoutError && error.issue === 'noVisibleCells');
+      return;
+    }
+    const plan = await planWorksheetSlides(snapshot, options, signal);
+    const values = new Set();
+    for (let i = 0; i < plan.count; i++) {
+      for (const cell of plan.slideAt(i).table.preview.cells.flat()) values.add(cell);
+    }
+    assert.deepEqual(values, new Set(visible));
   }));
 });

@@ -16,7 +16,7 @@ import { readDelimitedPreview } from '../src/spreadsheet/delimited-preview.js';
 import { workbookFileFormat, worksheetCsvLayout, worksheetCsvSeparator } from '../src/spreadsheet/format.js';
 import { ExcelBook, makeExcel, replaceCells } from '../src/spreadsheet/ooxml.js';
 import { worksheetCalendar, worksheetCalendarStyle } from '../src/spreadsheet/calendar.js';
-import { openSheetPreview } from '../src/spreadsheet/sheet-preview.js';
+import { legacyPrintLayout, openSheetPreview } from '../src/spreadsheet/sheet-preview.js';
 import { validatePrintGrids, worksheetPrintLayout } from '../src/spreadsheet/print-layout.js';
 import { worksheetMergedFile, worksheetMergeTitle, worksheetStyledFile, worksheetFormatTitle, worksheetConditionalFile, worksheetDataBarFile, worksheetIconSetFile, worksheetRankedFile } from './diagram-worksheet-export-fixture.mjs';
 import { worksheetFormatAt } from '../src/spreadsheet/worksheet-formatting.js';
@@ -1937,6 +1937,69 @@ test('reads scoped print names and manual worksheet breaks with disjoint full-te
   assert.throws(() => validatePrintGrids([{ rows: [{ first: 0, last: 1_048_575 }], columns }]), /1\.5 million/);
   assert.deepEqual(worksheetPrintLayout(title, { areas: '[Remote.xlsx]One!A1:C6', titles: 'OFFSET($A$1,1,2,3,4)' }, { rows: [], columns: [] }),
     { areas: [], titles: {}, breaks: { rows: [], columns: [] }, issues: ['areas', 'titles'] });
+});
+
+test('accepts equivalent legacy Calc print names and rejects conflicts and nonliteral definitions', () => {
+  const sheet = "Tests, O'Brien", name = "'Tests, O''Brien'!";
+  const area = { Sheet: 1, Name: '_xlnm.Print_Area', Ref: name + '$C$3:$F$6' };
+  const columns = name + '$A$1:$B$65536', rows = name + '$1:$2';
+  const titles = { Sheet: 1, Name: '_xlnm.Print_Titles', Ref: '(' + columns + ',' + rows + ')' };
+  const breaks = { rows: [], columns: [] };
+  const read = extra => legacyPrintLayout(sheet, 1, [area, titles, ...extra], breaks);
+  assert.deepEqual(read([area, titles, { ...titles, Sheet: 0, Ref: 'Cover!$1:$3' }, { ...titles, Ref: rows + ',' + columns }]), {
+    areas: [{ top: 2, bottom: 5, left: 2, right: 5 }],
+    titles: { rows: { first: 0, last: 1 }, columns: { first: 0, last: 1 } }, breaks, issues: [],
+  });
+  assert.deepEqual(read([{ ...titles, Ref: name + '$1:$3' }, titles]).issues, ['titles']);
+  assert.deepEqual(read([{ ...area, Ref: name + '$C$3:$F$7' }]).issues, ['areas']);
+  for (const Ref of ['(Cover!$1:$2)', 'OFFSET(A1,1,0)', '(' + rows + ')+(' + columns + ')']) {
+    assert.deepEqual(legacyPrintLayout(sheet, 1, [{ ...titles, Ref }], breaks).issues, ['titles']);
+  }
+});
+
+test('projects hidden BIFF8 rows and columns onto selected and disjoint slide ranges without requiring styled slides', async () => {
+  const { CFB, utils, write } = await import('xlsx');
+  const { biff8Workbook, biffWorksheetRecords } = await import('../src/spreadsheet/biff-workbook.js');
+  const sheet = utils.aoa_to_sheet(Array.from({ length: 6 }, (_, row) => Array.from({ length: 6 }, (_, col) => address(row, col))));
+  sheet['!cols'] = [{ width: 11, level: 1 }, { hidden: true }, { width: 15 }, { hidden: true }];
+  const workbook = utils.book_new();
+  utils.book_append_sheet(workbook, sheet, 'Orders');
+  const bytes = write(workbook, { bookType: 'biff8', type: 'buffer' });
+  // SheetJS writes COLINFO but not ROW. Insert two BIFF8 ROW records just after DIMENSIONS.
+  const binary = biff8Workbook(CFB, bytes);
+  const dimensions = Array.from(biffWorksheetRecords(binary, 0)).find(record => record.type === 0x0200);
+  const offset = dimensions.data + dimensions.length;
+  const hiddenRow = row => {
+    const record = Buffer.alloc(20);
+    const words = [0x0208, 16, row, 0, 6, 255, 0, 0, 0x0120, 0];
+    words.forEach((word, index) => record.writeUInt16LE(word, index * 2));
+    return record;
+  };
+  const container = CFB.read(bytes, { type: 'buffer' });
+  const stream = CFB.find(container, 'Workbook');
+  stream.content = Buffer.concat([stream.content.subarray(0, offset), hiddenRow(1), hiddenRow(4), stream.content.subarray(offset)]);
+  stream.size = stream.content.length;
+  const book = await openSheetPreview(named(CFB.write(container, { type: 'buffer' }), 'orders.xls'));
+  const range = { row: 1, column: 1, rows: 5, columns: 5 };
+  const raw = await book.previewWindow(0, range);
+  assert.equal(raw.hiddenRows, undefined);
+  assert.equal(raw.hiddenColumns, undefined);
+  assert.equal(raw.cells[0][0], 'B2');
+  for (const includeFormatting of [false, true]) {
+    const selected = await book.previewWindow(0, { ...range, includeMerges: true, includeFormatting });
+    assert.deepEqual(selected.cells, raw.cells);
+    assert.deepEqual(selected.hiddenRows, [0, 3]);
+    assert.deepEqual(selected.hiddenColumns, [0, 2]);
+    const [print, visible] = await book.previewPrintRanges(0, [
+      { rows: [{ first: 0, last: 0 }, { first: 3, last: 5 }], columns: [{ first: 0, last: 1 }, { first: 3, last: 5 }] },
+      { rows: [{ first: 2, last: 3 }], columns: [{ first: 4, last: 5 }] },
+    ], { includeFormatting });
+    assert.equal(print.cells[2][2], 'D5');
+    assert.deepEqual(print.hiddenRows, [2]);
+    assert.deepEqual(print.hiddenColumns, [1, 2]);
+    assert.equal(visible.hiddenRows, undefined);
+    assert.equal(visible.hiddenColumns, undefined);
+  }
 });
 
 test('projects XLSX and BIFF8 merges without exposing covered cells or crossing skipped worksheet tracks', async () => {

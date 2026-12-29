@@ -52,7 +52,7 @@
         "tests/discovery/diagram.mjs",
         "tests/discovery/latex.mjs"
       ],
-      "scope": "Check generated CSV, Excel dates, PDF ranges, LaTeX history, navigation and literal newline ranges, JSON paths, YAML round trips, SVG curve bounds and copied connectors with reproducible seeds.",
+      "scope": "Check generated CSV, Excel dates, worksheet slide visibility, PDF ranges, LaTeX history, navigation and literal newline ranges, JSON paths, YAML round trips, SVG curve bounds and copied connectors with reproducible seeds.",
       "environment": "Node.js 24 and npm ci with the SSF calendar patch. Generated data only.",
       "kind": "runtime",
       "inputs": [
@@ -78,7 +78,9 @@
         "src/diagram/model.js",
         "src/diagram/paths.js",
         "src/diagram/svg-path.js",
-        "src/diagram/svg-style.js"
+        "src/diagram/svg-style.js",
+        "src/diagram/worksheet-slides.js",
+        "src/shared/table-pagination.js"
       ],
       "environment_inputs": [
         "FC_SEED",
@@ -86,7 +88,7 @@
       ],
       "result_parser": "junit",
       "result_path": ".local/generated-cases.xml",
-      "minimum_tests": 10,
+      "minimum_tests": 11,
       "timeout_seconds": 120
     },
     {
