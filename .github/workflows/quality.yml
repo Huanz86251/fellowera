@@ -246,6 +246,13 @@ jobs:
           echo "5019ffd530751a741900c849c0e010332f142a3612234639bd200b82138a87db  $data" | sha256sum -c -
           node .github/data-checks/normalization.mjs "$data"
           node .github/data-checks/normalization.mjs "$data" --fallback
+      - name: Compare worksheet search, PDF labels and JSON against Unicode 17 case pairs
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          data="$RUNNER_TEMP/CaseFolding.txt"
+          curl -fsSL --retry 2 --max-time 40 --max-filesize 130000 https://www.unicode.org/Public/17.0.0/ucd/CaseFolding.txt -o "$data"
+          echo "ff8d8fefbf123574205085d6714c36149eb946d717a0c585c27f0f4ef58c4183  $data" | sha256sum -c -
+          node .github/data-checks/case-folding.mjs "$data"
       - name: Compare Markdown paste with CommonMark, HTML5 names and Unicode case folding
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: |
@@ -283,8 +290,10 @@ jobs:
           "$RUNNER_TEMP/data/bin/python" -m pip install --disable-pip-version-check \
             --only-binary=:all: --no-deps --require-hashes -r .github/data-checks/requirements.txt
           "$RUNNER_TEMP/data/bin/python" -I .github/data-checks/check.py
-      - name: Exercise workbook import and edited saves with XlsxWriter and Calamine
+      - name: Verify XLSX edits, print layout and validation with independent readers
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
+        env:
+          STRATA_OFFICE_RENDER: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '0' }}
         run: bash .github/format-checks/roundtrip.sh sheet
       - name: Fetch pinned JSON Schema test data
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}

@@ -137,7 +137,8 @@ export function pastedWorkbookCell(raw, target, decimal, date1904) {
   return { type: 'n', raw: String(result) };
 }
 
-export const cellText = (cell) => cell?.display ?? (cell?.type === 'b' ? (cell.raw === '1' ? 'TRUE' : 'FALSE') : cell?.raw ?? '');
+// A Boolean formula can retain t="b" without a cached result after a workbook edit.
+export const cellText = (cell) => cell?.display ?? (cell?.type === 'b' && cell.raw !== '' ? (cell.raw === '1' ? 'TRUE' : 'FALSE') : cell?.raw ?? '');
 
 export const projectionRowLimit = 512;
 export const projectionTextLimit = 4096;

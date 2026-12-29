@@ -22,6 +22,16 @@ function printReferences(text, sheet) {
   return null;
 }
 
+// LibreOffice can save the same title rows and columns twice in reverse order.
+// Resolve the sheet qualifier first, since quoted sheet names can contain commas.
+export function sameWorksheetPrintTitles(sheet, previous, next) {
+  if (!sheet || !previous || !next) return false;
+  const a = printReferences(previous, sheet);
+  const b = printReferences(next, sheet);
+  if (!a || !b || a.length !== b.length || a.length > 2) return false;
+  return a.sort().join(',') === b.sort().join(',');
+}
+
 function axisReference(reference, rowLimit, columnLimit) {
   const [from, to = from] = reference.split(':');
   if (/^\$?\d+(?::\$?\d+)?$/u.test(reference)) {

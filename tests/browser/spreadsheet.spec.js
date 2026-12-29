@@ -48,7 +48,7 @@ for (const format of ['csv', 'xlsx']) test(`finds and filters canonical Unicode 
   const { messages } = JSON.parse(await readFile(new URL('../../src/app/locales/de.json', import.meta.url), 'utf8'));
   const composed = 'Café';
   const decomposed = 'Cafe\u0301';
-  const rows = [[composed, 'A-01'], [decomposed, 'A-02'], ['Cafe', 'A-03'], ['Ｃａｆé', 'A-04']];
+  const rows = [[composed, 'A-01'], [decomposed, 'A-02'], ['Cafe', 'A-03'], ['Ｃａｆé', 'A-04'], ['Straße', 'A-05'], ['ΑΘΗΝΑΣ', 'A-06']];
   const excel = format === 'xlsx';
   let buffer = Buffer.from(rows.map(row => row.join(',')).join('\n'));
   if (excel) {
@@ -61,6 +61,12 @@ for (const format of ['csv', 'xlsx']) test(`finds and filters canonical Unicode 
   await expect(cell(page, 'A1')).toHaveText(composed);
 
   const search = page.getByRole('searchbox', { name: messages['Find in this sheet'], exact: true });
+  for (const [query, address, original] of [['STRASSE', 'A5', 'Straße'], ['Σ', 'A6', 'ΑΘΗΝΑΣ']]) {
+    await search.fill(query);
+    await search.press('Enter');
+    await expect(cell(page, address)).toHaveAttribute('aria-selected', 'true');
+    await expect(cell(page, address)).toHaveText(original);
+  }
   await search.fill('CAFE\u0301');
   await search.press('Enter');
   await expect(cell(page, 'A1')).toHaveAttribute('aria-selected', 'true');

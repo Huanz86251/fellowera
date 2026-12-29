@@ -1,5 +1,7 @@
 import { LosslessNumber } from 'lossless-json';
 import { byteLength, compareScalar, limits } from '../data/json.js';
+import { caseFold } from '../shared/case-offset.js';
+import { graphemeClipper } from '../shared/text-segments.js';
 import { fitSuggestedFilename, readBlobBytes } from '../shared/io.js';
 import { normalizeDecimalText } from '../shared/locale-number.js';
 import { bomlessTsvEncoding, delimitedCell, delimitedCellTextLimit, DelimitedColumnLimitError, delimitedReader, delimitedRecord,
@@ -61,7 +63,7 @@ function displayedCellText(cell, excel) {
 
 function worksheetMatchText(text) {
   // Case conversion can depend on context and can produce combining marks.
-  return text.normalize('NFC').toLowerCase().normalize('NFC');
+  return caseFold(text.normalize('NFC')).normalize('NFC');
 }
 
 function delimitedField(cell, separator, options, copyOptions) {
@@ -617,7 +619,10 @@ export class Workbook {
         const visibleMatch = worksheetMatchText(displayed).includes(needle);
         if (visibleMatch || (displayed !== value && worksheetMatchText(value).includes(needle)) ||
             (cell?.formula && worksheetMatchText(cell.formula).includes(needle))) {
-          if (matches.length < 500) matches.push({ row, col, text: (visibleMatch ? displayed : value).slice(0, 140) });
+          if (matches.length < 500) {
+            const text = visibleMatch ? displayed : value;
+            matches.push({ row, col, text: text.length > 140 ? text.slice(0, graphemeClipper()(text, 140, 'left')) : text });
+          }
           total++;
         }
       }

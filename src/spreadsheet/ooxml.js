@@ -5,7 +5,7 @@ import { SaxesParser } from 'saxes';
 import SSF from 'ssf';
 import { packageTarget } from '../shared/package-path.js';
 import { address, cellText, columnName, containsCell, coordinates, createSheetProjection, excelText, isoDateCell, keyOf, maxCells, maxColumns, maxExportRangeCells, maxRows, maxText, readRange, spot, worksheetCellType, worksheetWindowText, xmlText } from './cells.js';
-import { printGridIndex, printGridPosition, printGridSize, worksheetPrintLayout, worksheetPrintName, xmlWorksheetBreak } from './print-layout.js';
+import { printGridIndex, printGridPosition, printGridSize, sameWorksheetPrintTitles, worksheetPrintLayout, worksheetPrintName, xmlWorksheetBreak } from './print-layout.js';
 import { collectWorksheetMerges, worksheetMergeRange } from './merge-ranges.js';
 import { worksheetFormatGrid } from './worksheet-formatting.js';
 import { readXlsxWorksheetFormatting } from './xlsx-worksheet-formatting.js';
@@ -349,8 +349,11 @@ function cellHandlers(handlers) {
         cell = { ...entry, ...at, raw: '', inline: '', formula: '', attrs: a };
       }
       if (stack.length === 4 && cell) {
-        if (kind === 'f') { cell.typed = true; cell.formulaRange = a.ref; cell.formulaRangeKind = a.t; }
-        else if (kind === 'v') cell.cached = true;
+        if (kind === 'f') {
+          cell.typed = true;
+          cell.formulaRange = a.ref;
+          cell.calculated = a.t === 'array' || a.t === 'dataTable';
+        } else if (kind === 'v') cell.cached = true;
         else if (kind !== 'is') cell.malformed = true;
       }
       if (kind === 't' && cell?.attrs.t === 'inlineStr' && stack[4]?.kind === 'is' &&
@@ -453,7 +456,10 @@ export class ExcelBook {
       const { slot, key, text } = scopedName;
       if (!definitions.has(slot)) definitions.set(slot, {});
       const names = definitions.get(slot);
-      names[key] = Object.hasOwn(names, key) ? null : text;
+      if (!Object.hasOwn(names, key)) names[key] = text;
+      else if (key !== 'titles' || !sameWorksheetPrintTitles(book.sheets[book.printSlots.indexOf(slot)]?.name, names[key], text)) {
+        names[key] = null;
+      }
       scopedName = null;
     } });
     book.printDefinitions = definitions;
@@ -528,8 +534,15 @@ export class ExcelBook {
       },
       cell: (entry) => {
         if (++count > maxCells) throw new Error('This worksheet exceeds 1.5 million stored cells.');
-        if (entry.formulaRange) regions.push({ ...readRange(entry.formulaRange), entire: true,
-          calculated: ['array', 'dataTable'].includes(entry.formulaRangeKind) });
+        if (entry.formulaRange) {
+          const area = readRange(entry.formulaRange);
+          regions.push({ ...area, entire: true, calculated: entry.calculated });
+          // Only the anchor carries the formula. Saving an edit clears the other cells' caches.
+          if (entry.calculated) {
+            height = Math.max(height, area.bottom + 1);
+            width = Math.max(width, area.right + 1);
+          }
+        }
         const style = Number(entry.attrs.s ?? 0);
         const visualStyle = appearance && styleIndex(entry.attrs.s);
         const hasNumberStyle = style !== 0 && this.styles[style] !== defaultFormat;
@@ -673,6 +686,13 @@ export class ExcelBook {
       const boundary = xmlWorksheetBreak(axis, attributes);
       if (boundary) printBreaks[axis].push(boundary);
     }, cell(entry) {
+      if (entry.calculated && entry.formulaRange) {
+        try {
+          const area = readRange(entry.formulaRange);
+          totalRows = Math.max(totalRows, area.bottom + 1);
+          totalColumns = Math.max(totalColumns, area.right + 1);
+        } catch { /* Ignore invalid output ranges in a read-only preview. */ }
+      }
       const hasValue = hasWorksheetValue(entry);
       const styled = Number(entry.attrs.s) > 0;
       if (!hasValue && !((printBreaks || formatting) && styled)) return;
@@ -825,7 +845,7 @@ function withoutFormulaCaches(xml) {
   if (!xml.includes('<f') && !xml.includes(':f')) return xml;
   const ranges = [];
   cellsIn(xml, { cell(entry) {
-    if (entry.formulaRange && ['array', 'dataTable'].includes(entry.formulaRangeKind)) ranges.push(readRange(entry.formulaRange));
+    if (entry.calculated && entry.formulaRange) ranges.push(readRange(entry.formulaRange));
   } });
   const patches = [];
   let values = [];

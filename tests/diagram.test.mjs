@@ -82,9 +82,9 @@ import { planWorksheetSlides, worksheetSlideSettings } from '../src/diagram/work
 import { worksheetBarArtwork, worksheetCellAppearance } from '../src/diagram/worksheet-cell-artwork.js';
 import { projectWorksheetIconSet, readWorksheetIconSet } from '../src/spreadsheet/worksheet-icon-sets.js';
 import { worksheetFormatGrid } from '../src/spreadsheet/worksheet-formatting.js';
-import { planSavedWorksheetSlides, savedWorksheetSlideSections } from '../src/diagram/worksheet-print-slides.js';
+import { planSavedWorksheetSlides, savedWorksheetSlideGrids, savedWorksheetSlideSections, worksheetPrintAreas } from '../src/diagram/worksheet-print-slides.js';
 import { bandIndices, tableBands } from '../src/shared/table-pagination.js';
-import { printGridPosition, printGridSize } from '../src/spreadsheet/print-layout.js';
+import { printGridPosition, printGridSize, worksheetPrintLayout } from '../src/spreadsheet/print-layout.js';
 import { openDrawingFile, packDrawingFile } from '../src/diagram/project-file.js';
 import { changeDiagramPages, makePage, pageBackgroundGroups, pageBackgrounds, projectPages } from '../src/diagram/pages.js';
 import { drawingBackgroundScene, withBackgroundLayers } from '../src/diagram/background.js';
@@ -1961,6 +1961,58 @@ test('validates physical worksheet breaks, repeated heading counts and slide cap
     { field: 'rowHeadings', issue: 'headingCapacity' });
   await assert.rejects(planWorksheetSlides(input, { name: 'Too wide', repeatRows: 1, repeatColumns: 15 }, signal),
     { field: 'columnHeadings', issue: 'headingCapacity' });
+});
+
+test('keeps equivalent LibreOffice print titles in either order and rejects conflicting names', async () => {
+  const { utils, write } = await import('xlsx');
+  const name = "Été, An's 1", ref = "'Été, An''s 1'!";
+  const values = [['ID', 'Region'], ['A', 'North'], ['B', 'West']];
+  async function preview(duplicate) {
+    const workbook = utils.book_new();
+    utils.book_append_sheet(workbook, utils.aoa_to_sheet([['Draft']]), 'Draft');
+    utils.book_append_sheet(workbook, utils.aoa_to_sheet(values), name);
+    workbook.Workbook = { Sheets: [{ Hidden: 2 }, { Hidden: 0 }], Names: [
+      { Sheet: 0, Name: '_xlnm.Print_Titles', Ref: 'Draft!$2:$2' },
+      { Sheet: 1, Name: '_xlnm.Print_Area', Ref: ref + '$B$2:$B$3' },
+      { Sheet: 1, Name: '_xlnm.Print_Titles', Ref: ref + '$A:$A,' + ref + '$1:$1' },
+      { Sheet: 1, Name: '_xlnm.Print_Titles', Ref: duplicate },
+    ] };
+    const file = new File([write(workbook, { bookType: 'xlsx', type: 'buffer' })], 'Regions.xlsx');
+    const book = await openSheetPreview(file);
+    const { printLayout } = await book.previewWindow(1, { row: 0, column: 0, rows: 3, columns: 2, includePrintLayout: true });
+    return { book, printLayout };
+  }
+  for (const duplicate of [ref + '$2:$2,' + ref + '$A:$A', 'Draft!$1:$1,' + ref + '$A:$A']) {
+    const { printLayout } = await preview(duplicate);
+    assert.deepEqual(printLayout.issues, ['titles']);
+    assert.deepEqual(printLayout.titles, {});
+  }
+  const { book, printLayout } = await preview(ref + '$1:$1,' + ref + '$A:$A');
+  assert.equal(book.sheets[0].hidden, true);
+  assert.deepEqual(printLayout.issues, []);
+  const sections = savedWorksheetSlideSections(printLayout.areas, printLayout);
+  const snapshots = await book.previewPrintRanges(1, sections.map(({ grid }) => grid));
+  const plan = await planSavedWorksheetSlides(sections, snapshots, name, AbortSignal.timeout(5000));
+  const slide = plan.slideAt(0);
+  assert.equal(slide.range, 'B2:B3');
+  assert.equal(slide.repeatedRows, '1');
+  assert.equal(slide.repeatedColumns, 'A');
+  assert.deepEqual(slide.table.preview.cells, values);
+});
+
+test('limits full-axis worksheet print areas to the same used extent in short and expanded Excel notation', () => {
+  const used = { top: 0, bottom: 5, left: 0, right: 4 };
+  const layout = (areas) => worksheetPrintLayout('Sheet', { areas }, { rows: [], columns: [] });
+  const expanded = layout('Sheet!$B$1:$D$1048576,Sheet!$A$2:$XFD$4');
+  const short = layout('Sheet!$B:$D,Sheet!$2:$4');
+  const areas = worksheetPrintAreas(expanded, used);
+  assert.deepEqual(areas, worksheetPrintAreas(short, used));
+  assert.deepEqual(areas, [{ top: 0, bottom: 5, left: 1, right: 3 }, { top: 1, bottom: 3, left: 0, right: 4 }]);
+  assert.equal(savedWorksheetSlideGrids(savedWorksheetSlideSections(areas, expanded)).length, 2);
+  const partial = layout('Sheet!$A$1:$H$10,Sheet!$B$2:$D$1048576');
+  const fixed = worksheetPrintAreas(partial, used);
+  assert.deepEqual(fixed, [{ top: 0, bottom: 9, left: 0, right: 7 }, { top: 1, bottom: 1048575, left: 1, right: 3 }]);
+  assert.throws(() => savedWorksheetSlideGrids(savedWorksheetSlideSections(fixed, partial)), /1\.5 million/);
 });
 
 test('keeps a saved print section exact with external titles and combined or partial break spans', async () => {

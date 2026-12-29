@@ -19,5 +19,9 @@ case "$1" in
     node "$checks/export.mjs" "$work/files"
     "$python" -I "$checks/check.py" "$work/files"
     ;;
+  sheet)
+    "$python" -I "$checks/check.py"
+    "$python" -I "$checks/layout.py"
+    ;;
   *) "$python" -I "$checks/check.py" ;;
 esac

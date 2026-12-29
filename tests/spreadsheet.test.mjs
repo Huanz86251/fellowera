@@ -172,6 +172,52 @@ test('keeps formulas and clears dependent native caches across sheets after an i
   assert.equal(saved.get(archive), parts.get(archive).replace('<v>4</v>', ''));
 });
 
+test('keeps uncached Boolean formulas blank after reopening an edited workbook without hiding genuine FALSE values', async () => {
+  const { blob } = await makeExcel({ rows: [[string('Amount')]], width: 5 });
+  const parts = await entries(blob);
+  parts.set('xl/worksheets/sheet1.xml', '<worksheet><sheetData><row r="1">' +
+    '<c r="A1"><v>25</v></c><c r="B1" t="b"><f>A1&gt;=25</f><v>1</v></c>' +
+    '<c r="C1" t="b"><f>A1&lt;20</f><v>0</v></c><c r="D1" t="b"><v>0</v></c><c r="E1" t="b"><v>1</v></c>' +
+    '</row></sheetData></worksheet>');
+  const { book } = await Workbook.open(named(await zip(parts)));
+  const csv = async workbook => (await workbook.convert({ format: 'csv', scope: 'sheet' })).blob.text();
+  assert.equal(await csv(book), '25,TRUE,FALSE,FALSE,TRUE\r\n');
+  book.edit({ row: 0, col: 0, type: 'n', text: '28' });
+  assert.equal(await csv(book), '28,,,FALSE,TRUE\r\n');
+  const saved = named(await book.save());
+  const { book: reopened } = await Workbook.open(saved);
+  assert.equal(await csv(reopened), '28,,,FALSE,TRUE\r\n');
+  assert.deepEqual(reopened.find({ query: 'FALSE' }).matches, [{ row: 0, col: 3, text: 'FALSE' }]);
+  const row = reopened.readTable({ range: 'B1:C1', detailed: true, header: false }).rows[0];
+  assert.deepEqual(row.cells.map(cell => [cell.text, cell.formula, cell.issue]), [['', 'A1>=25', true], ['', 'A1<20', true]]);
+  const preview = await ExcelBook.open(saved, { windowed: true });
+  const window = await preview.previewWindow(0, { row: 0, column: 0, rows: 1, columns: 5 });
+  assert.deepEqual(window.cells[0], ['28', '', '', 'FALSE', 'TRUE']);
+});
+
+test('keeps the full array and data table output range when saving removes cached edge values', async () => {
+  const { blob } = await makeExcel({ rows: [[string('Amount')]], width: 1 });
+  const parts = await entries(blob);
+  for (const formula of ['<f t="array" ref="B1:C2">{1,2;3,4}*A1</f>', '<f t="dataTable" ref="B1:C2" r1="A1"/>']) {
+    parts.set('xl/worksheets/sheet1.xml', '<worksheet><sheetData>' +
+      '<row r="1"><c r="A1"><v>5</v></c><c r="B1">' + formula + '<v>5</v></c><c r="C1"><v>10</v></c></row>' +
+      '<row r="2"><c r="B2"><v>15</v></c><c r="C2"><v>20</v></c></row>' +
+      '</sheetData></worksheet>');
+    const { book } = await Workbook.open(named(await zip(parts)));
+    book.edit({ row: 0, col: 0, type: 'n', text: '10' });
+    const saved = named(await book.save());
+    const { book: reopened } = await Workbook.open(saved);
+    assert.deepEqual(reopened.extent(), { height: 2, width: 3 });
+    assert.throws(() => reopened.edit({ row: 1, col: 2, type: 'n', text: '7' }), /formula/u);
+    const csv = await reopened.convert({ format: 'csv', scope: 'sheet' });
+    assert.equal(await csv.blob.text(), '10,,\r\n,,\r\n');
+    const preview = await ExcelBook.open(saved, { windowed: true });
+    const window = await preview.previewWindow(0, { row: 0, column: 0, rows: 4, columns: 4 });
+    assert.deepEqual([window.totalRows, window.totalColumns], [2, 3]);
+    assert.deepEqual(window.cells, [['10', '', ''], ['', '', '']]);
+  }
+});
+
 test('projects a chosen header and combined filters without reordering leading or physical rows', async () => {
   const file = named('Quarter 4,,\nLocation,Units,Status\nNorth,12,Ready\nSouth,8,Ready\nEast,18,Hold\nWest,20,Ready\n', 'routes.csv');
   const { book } = await Workbook.open(file);
@@ -1070,6 +1116,37 @@ test('finds displayed formula results alongside formula text and stored values',
   assert.deepEqual(book.find({ query: '礁堤-007' }), { total: 1, matches: [{ row: 1, col: 0, text: '礁堤-007' }] });
   assert.deepEqual(book.find({ query: raw }), { total: 0, matches: [] });
   assert.deepEqual(book.find({ query: '2/7' }), { total: 1, matches: [{ row: 1, col: 1, text: '' }] });
+});
+
+test('finds and filters case variants across word boundaries without changing worksheet text', async (t) => {
+  const values = ['ΑΘΗΝΑΣ', 'κόσμος', 'Straße', 'STRASSE', 'I', 'ı', 'Ｉ', 'Cafe', 'Café'];
+  const { blob } = await makeExcel({ width: 1, rows: values.map(value => [string(value)]) });
+  for (const source of [named(values.join('\n'), 'labels.csv'), named(blob, 'labels.xlsx')]) await t.test(source.name, async () => {
+    const { book } = await Workbook.open(source);
+    const find = query => book.find({ query }).matches.map(({ text }) => text);
+    assert.deepEqual(find('Σ'), values.slice(0, 2));
+    assert.deepEqual(find('strasse'), values.slice(2, 4));
+    assert.deepEqual(find('i'), ['I']);
+    assert.deepEqual(find('cafe'), ['Cafe']);
+    const rows = (kind, value) => {
+      book.query({ filter: { col: 0, kind, value } });
+      return book.window({ offset: 0, count: values.length, left: 0, columns: 1 }).rows.map(({ row }) => row);
+    };
+    assert.deepEqual(rows('contains', 'σ'), [0, 1]);
+    assert.deepEqual(rows('starts', 'straß'), [2, 3]);
+    assert.deepEqual(rows('contains', 'SS'), [2, 3]);
+    assert.deepEqual(rows('not-equals', 'straße'), [0, 1, 4, 5, 6, 7, 8]);
+    assert.deepEqual(rows('equals', 'straße'), [2, 3]);
+    const csv = await book.convert({ format: 'csv', scope: 'view' });
+    assert.equal(await csv.blob.text(), 'Straße\r\nSTRASSE\r\n');
+    assert.equal(await book.save(), source);
+  });
+});
+
+test('keeps whole characters at the worksheet search preview boundary', async () => {
+  const prefix = 'x'.repeat(139);
+  const { book } = await Workbook.open(named([prefix + '👩‍🔬', prefix + 'a\u0301'].join('\n'), 'long.csv'));
+  assert.deepEqual(book.find({ query: 'x' }).matches.map(({ text }) => text), [prefix, prefix]);
 });
 
 test('matches canonically equivalent worksheet text and keeps the original cell text', async (t) => {

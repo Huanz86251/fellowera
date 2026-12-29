@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import { readFile, writeFile } from 'node:fs/promises';
+import process from 'node:process';
+import { Workbook } from '../../src/spreadsheet/book.js';
+import { ExcelBook } from '../../src/spreadsheet/ooxml.js';
+
+async function checkLayout(path) {
+  const file = new File([await readFile(path)], 'print.xlsx');
+  const reader = await ExcelBook.open(file, { windowed: true });
+  const { printLayout } = await reader.previewWindow(0, { row: 0, column: 0, rows: 8, columns: 4, includePrintLayout: true });
+  assert.deepEqual(printLayout.issues, []);
+  assert.deepEqual(printLayout.areas, [{ top: 0, bottom: 7, left: 0, right: 3 }]);
+  assert.deepEqual(printLayout.titles, { columns: { first: 0, last: 0 }, rows: { first: 0, last: 0 } });
+  assert.deepEqual(printLayout.breaks.rows.map(entry => entry.position), [4]);
+  return (await Workbook.open(file)).book;
+}
+
+const [, , input, output] = process.argv;
+const book = await checkLayout(input);
+if (output) {
+  assert.equal(book.find({ query: 'FALSE' }).total, 2);
+  book.edit({ row: 1, col: 1, type: 'n', text: '32' });
+  await writeFile(output, new Uint8Array(await (await book.save()).arrayBuffer()));
+  const reopened = await checkLayout(output);
+  assert.deepEqual(reopened.find({ query: 'FALSE' }).matches, [{ row: 3, col: 2, text: 'FALSE' }]);
+  assert.equal(reopened.get(1, 2).formula, 'B2>=30');
+  assert.equal(reopened.get(1, 3).formula, 'B2*Factor');
+} else {
+  // LibreOffice recalculates both formulas when it resaves the edited file.
+  assert.equal(book.get(1, 2).raw, '1');
+  assert.equal(book.get(1, 3).raw, '64');
+}
