@@ -1,5 +1,5 @@
 import { worksheetIssue } from './diagnostics.js';
-import { worksheetCalendarStyle, worksheetDate } from './calendar.js';
+import { worksheetCalendarStyle, worksheetClockCarry, worksheetDate } from './calendar.js';
 import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter, configure } from '@zip.js/zip.js';
 import { SaxesParser } from 'saxes';
 import SSF from 'ssf';
@@ -295,12 +295,27 @@ function positiveCalendarFormat(format) {
   return kind === 'date' || kind === 'date-time';
 }
 
-function formatWorksheetNumber(cell, format, date1904) {
+// The legacy reader also chooses AM/PM and the date epoch before the carry.
+export function legacyClockDisplay(cell, date1904) {
+  if (cell?.t !== 'n' || !Number.isFinite(cell.v)) return;
+  const carry = worksheetClockCarry(cell.z, cell.v);
+  if (!carry) return;
+  const rounded = { type: 'n', raw: String(cell.v) };
+  formatWorksheetNumber(rounded, cell.z, date1904, carry);
+  return rounded.display ?? String(cell.v);
+}
+
+function formatWorksheetNumber(cell, format, date1904, clock) {
   if (cell.type !== 'n' || cell.raw.length > 64) return;
   let value = Number(cell.raw);
   if (!Number.isFinite(value)) return;
   const options = { date1904 };
   try {
+    const carry = clock ?? worksheetClockCarry(format, value);
+    if (carry) {
+      value = carry.serial;
+      format = carry.format;
+    }
     const lastDay = date1904 ? lastExcelDay - excel1904Offset : lastExcelDay;
     if (value > lastDay && positiveCalendarFormat(format)) {
       // Out-of-range dates otherwise disappear or wrap to year 0000. Keep their raw serial.

@@ -1001,6 +1001,58 @@ test('keeps authored French calendar names in display and CSV while retaining ra
   }
 });
 
+test('carries rounded worksheet clocks through noon, midnight and leap day in XLSX and BIFF8', async () => {
+  const { utils, write } = await import('xlsx');
+  for (const [date1904, day] of [[false, 45351], [true, 43889]]) {
+    const overflow = (date1904 ? 2957003 : 2958465) + 86399.6 / 86400;
+    const samples = [
+      [59.6 / 86400, 'hh:mm:ss', '00:01:00'],
+      [59.5 / 86400, 'hh:mm:ss', '00:01:00'],
+      [day + 59.5 / 86400, 'hh:mm:ss', '00:01:00'],
+      [day + 59.4999 / 86400, 'hh:mm:ss', '00:00:59'],
+      [day + 59.9995 / 86400, 'hh:mm:ss.000', '00:01:00.000'],
+      [day + 59.6 / 86400, 'hh:mm:ss;[Red]0;0;@', '00:01:00'],
+      [day + 86399.6 / 86400, 'yyyy-mm-dd hh:mm:ss;@', '2024-03-01 00:00:00'],
+      [day + 86399.6 / 86400, 'yyyy-mm-dd;hh:mm:ss', '2024-02-29'],
+      [day + 43199.6 / 86400, '[<=0]0.00;h:mm:ss AM/PM', '12:00:00 PM'],
+      [day + 86399.6 / 86400, '[<' + (day + 1) + ']yyyy-mm-dd hh:mm:ss;"Late"', '2024-03-01 00:00:00'],
+      [day + 86399.6 / 86400, '[<' + (day + 1) + ']"On time";hh:mm:ss', 'On time'],
+      [day + 86399.96 / 86400, '[<0]0;[>50000]0;hh:mm:ss.0', '00:00:00.0'],
+      [day + 59.6 / 86400, 'hh:mm:ss" [<1]"', '00:01:00 [<1]'],
+      [43199.88 / 86400, 'h:mm:ss AM/PM', '12:00:00 PM'],
+      [day + 86399.6 / 86400, 'yyyy-mm-dd hh:mm:ss', '2024-03-01 00:00:00'],
+      [day + 86399.9998 / 86400, 'yyyy-mm-dd hh:mm:ss.000', '2024-03-01 00:00:00.000'],
+      [59.9993 / 86400, 'hh:mm:ss.000', '00:00:59.999'],
+      [day + 86399.6 / 86400, 'yyyy-mm-dd', '2024-02-29'],
+      [59.6 / 86400, '0.0000" s"', '0.0007 s'],
+      [day + 86399.6 / 86400, 'yyyy-mm-dd" s"', '2024-02-29 s'],
+      [day + 86399.6 / 86400, '[$-40C]dddd d mmmm yyyy hh:mm:ss', 'vendredi 1 mars 2024 00:00:00'],
+      [1 + 59.6 / 86400, '[h]:mm:ss', '24:01:00'],
+      [overflow, 'yyyy-mm-dd hh:mm:ss', String(overflow)],
+    ];
+    const sheet = utils.aoa_to_sheet(samples.map(([serial]) => [serial]));
+    samples.forEach(([, format], row) => { sheet[address(row, 0)].z = format; });
+    const source = utils.book_new();
+    utils.book_append_sheet(source, sheet, 'Events');
+    source.Workbook = { WBProps: { date1904 } };
+    const expected = samples.map(([, , text]) => [text]);
+    for (const bookType of ['xlsx', 'biff8']) {
+      const file = named(write(source, { type: 'buffer', bookType }), bookType === 'xlsx' ? 'ticks.xlsx' : 'ticks.xls');
+      const preview = await openSheetPreview(file);
+      const range = { row: 0, column: 0, rows: samples.length, columns: 1 };
+      assert.deepEqual((await preview.previewWindow(0, range)).cells, expected);
+      if (bookType === 'xlsx') {
+        const { book } = await Workbook.open(file);
+        assert.deepEqual(samples.map((_, row) => [book.value({ row, col: 0 }).text]), expected);
+        assert.deepEqual(samples.map((_, row) => Number(book.get(row, 0).raw)), samples.map(([serial]) => serial));
+        const { blob } = await book.convert({ format: 'csv', scope: 'range', range: 'A1:A' + samples.length });
+        assert.equal(await blob.text(), expected.flat().join('\r\n') + '\r\n');
+        assert.equal(await book.save(), file);
+      }
+    }
+  }
+});
+
 test('formats negative elapsed times in 1904 worksheet displays and keeps their raw numbers', async () => {
   const { utils, write } = await import('xlsx');
   const cases = [

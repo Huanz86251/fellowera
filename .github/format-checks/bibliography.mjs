@@ -59,3 +59,30 @@ for (const tag of ['CSL', 'Y1', 'DA', 'PY']) {
   assert.deepEqual(actual, expected, tag + ' must retain publication date precision');
 }
 console.log('Pandoc matched CSL and RIS publication dates at year, month and day precision.');
+
+// Use Pandoc's RIS reader directly. The independently parsed chapter must
+// survive both the import and a second read of the generated BibTeX.
+const chapter = ['TY  - CHAP', 'ID  - river', 'TI  - Rainfall measurement', 'AU  - Smith, Alice',
+  'BT  - River studies', 'ED  - Green, Ana', 'ED  - García, Eva', 'PB  - Water Press',
+  'SP  - 7', 'EP  - 21', 'PY  - 2024', 'ER  -', ''].join('\n');
+const [original] = JSON.parse(pandoc(chapter, 'ris', 'csljson'));
+assert.equal(original['container-title'], 'River studies');
+assert.deepEqual(original.editor, [{ family: 'Green', given: 'Ana' }, { family: 'García', given: 'Eva' }]);
+function importedChapter(input) {
+  const [entry] = parseBibliographyInput('river.ris', new TextEncoder().encode(input)).entries;
+  return entry.prefix + entry.key + entry.suffix;
+}
+for (const source of [chapter, chapter.replace('CHAP', 'ECHAP').replace('TI  -', 'T1  -')]) {
+  const records = JSON.parse(pandoc(importedChapter(source), 'bibtex', 'csljson'));
+  assert.equal(records.length, 1);
+  for (const key of ['title', 'container-title', 'author', 'editor', 'publisher', 'type', 'page', 'issued']) {
+    assert.deepEqual(records[0][key], original[key], 'RIS chapter ' + key);
+  }
+}
+// A supplied editor list takes priority. BT alone may instead name a book.
+const preferred = chapter.replaceAll('ED  -', 'A2  -');
+assert.equal(importedChapter(preferred.replace('ER  -', 'ED  - Other, Jan\nER  -')), importedChapter(preferred));
+const book = importedChapter(chapter.replace('CHAP', 'BOOK').replace('TI  - Rainfall measurement\n', ''));
+assert.match(book, /title = \{\{River studies\}\}/u);
+assert.doesNotMatch(book, /booktitle =/u);
+console.log('Pandoc matched a RIS parent volume and both editors with the converted BibTeX chapter.');

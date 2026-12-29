@@ -79,9 +79,15 @@ try {
     assert.equal(output.match(/海岸の測定/gu)?.length, books.length, 'Japanese book titles in ' + format);
     assert.ok(output.includes('Étude des rivières'), 'Accented RIS title in ' + format);
   }
+  const chapter = bibliography('winter.ris', [
+    'TY  - ECHAP', 'ID  - winter', 'T1  - Ice thickness', 'AU  - Lee, Jane',
+    'BT  - Winter surveys', 'ED  - Green, Ana', 'ED  - García, Eva', 'PB  - Lake Press', 'PY  - 2025', 'ER  -',
+  ].join('\n'));
+  const citation = (await read('plain', chapter)).replace(/\s+/gu, ' ');
+  assert.ok(citation.includes('In Ana Green and Eva García, editors, {\\em Winter surveys}'), citation);
   const unprotected = await read('parts', source.replace('{Ana and Bea}', 'Ana and Bea'));
   assert.match(unprotected, /^joined\|2\|/mu, 'An unprotected conjunction must create an extra author');
-  console.log('upBibTeX verified CSL and RIS names, editors, suffixes, Unicode titles and citation labels in three styles.');
+  console.log('upBibTeX verified CSL and RIS names, chapter editors, parent titles, suffixes and citation labels in three styles.');
 } finally {
   await rm(cwd, { recursive: true, force: true });
 }

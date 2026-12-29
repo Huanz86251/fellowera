@@ -49,7 +49,41 @@ function dateFormatTraits(format) {
   const tokens = code.replace(/"[^"]*"|\\.|_.|\*.|\[[^\]]*\]/gu, '');
   const clock = /[hs:]|am\/pm|a\/p/iu.test(tokens);
   const duration = /\[[hms]+\]/iu.test(code);
-  return { clock, duration, date: /[yd]/iu.test(tokens) || !clock && !duration && /m/iu.test(tokens) };
+  return { tokens, clock, duration, date: /[yd]/iu.test(tokens) || !clock && !duration && /m/iu.test(tokens) };
+}
+
+// Let SSF choose the section using the original serial. Replacing its
+// display tokens with a section index keeps the same condition precedence
+// even when a carry would cross a threshold and select a different label.
+function clockSection(format, serial) {
+  if (typeof format !== 'string') return format;
+  try {
+    const parts = SSF._split(format);
+    if (!/\[[<>=]/u.test(format)) return parts[0];
+    // A quoted suffix such as " [<1]" is part of the displayed label.
+    const conditions = parts.map(part => part.match(/^(?:\[[^\]]*\])+/u)?.[0].match(/\[[<>=][^\]]*\]/u)?.[0] ?? '');
+    if (!conditions.some(Boolean)) return parts[0];
+    const selector = parts.map((part, index) =>
+      conditions[index] + '"' + index + '"' + (part.includes('@') ? '@' : '')).join(';');
+    const index = SSF.format(selector, serial);
+    return parts[index]?.replace(conditions[index], '');
+  } catch { return undefined; }
+}
+
+// SSF can print 59.6 seconds as 00 without advancing the minute. Compare
+// serials at the authored precision, without subtracting two nearly equal
+// dates or changing the raw value used by plots and numeric exports.
+export function worksheetClockCarry(format, serial) {
+  const minute = Math.floor(serial * 1440) + 1;
+  if (serial < 0 || serial < (minute * 60 - 0.5) / 86400) return;
+  format = clockSection(format, serial);
+  const traits = dateFormatTraits(format);
+  if (!traits?.clock || traits.duration || !/[hs]/iu.test(traits.tokens)) return;
+  const places = /s\.(0+)/iu.exec(traits.tokens)?.[1].length ?? 0;
+  if (places > 3) return;
+  const scale = 10 ** places;
+  const threshold = (minute * 60 * scale - 0.5) / (86400 * scale);
+  if (serial >= threshold) return { format, serial: minute / 1440 };
 }
 
 export function worksheetCalendarStyle(format) {

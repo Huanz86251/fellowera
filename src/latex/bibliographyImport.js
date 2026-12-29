@@ -59,8 +59,15 @@ function risRecords(source) {
     } else if (field?.[1] === 'ER') {
       if (!record) throw problem('Expected a TY field before ER.');
       const input = Object.fromEntries(Object.entries(record).map(([key, values]) => [key, values.length === 1 ? values[0] : values]));
+      // Some chapter exports use ED for editors and BT for the parent book.
+      // BT can also supply the chapter title when neither TI nor T1 is present.
+      const chapter = input.TY === 'CHAP' || input.TY === 'ECHAP';
+      if (chapter && !input.A2 && input.ED) input.A2 = input.ED;
       const [entry] = new Cite(input, { forceType: '@ris/record', generateGraph: false }).data;
       if (!entry || !(entry.title || entry.author?.length || entry.DOI)) throw problem('Expected a title, author or DOI in this record.');
+      if (chapter && (input.TI || input.T1) && record.BT && !entry['container-title']) {
+        entry['container-title'] = record.BT[0];
+      }
       records.push({ ...entry, issued: risPublication(record, entry.issued), id: record.ID?.[0] || '' });
       if (records.length > bibliographyEntryLimit) throw problem('Import at most 1,000 records at a time.');
       record = null;

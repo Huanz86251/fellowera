@@ -277,7 +277,7 @@ jobs:
       - name: Read worksheet chart dates across Excel epochs with openpyxl and Poppler
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/sheet-checks/calendar.py
-      - name: Compare XLSX elapsed times and CSV exports with C++20 chrono
+      - name: Compare XLSX durations and clocks with C++20 chrono and Python datetime
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/sheet-checks/elapsed.py
       - name: Compare worksheet preview and print icons with openpyxl and Decimal
@@ -337,7 +337,7 @@ jobs:
             tar -xOzf "$data" "python_calamine-0.12.0/tests/data/$file" > "$RUNNER_TEMP/$file"
           done
           node .github/sheet-checks/calamine.mjs "$RUNNER_TEMP"
-      - name: Compare imported CSL and generated BibTeX with Pandoc citeproc
+      - name: Compare imported CSL and RIS with Pandoc and the generated BibTeX
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/format-checks/bibliography.mjs
       - name: Check Word list starts with Pandoc, local Writer and Poppler

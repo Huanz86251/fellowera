@@ -2,7 +2,7 @@ import { readCalendarText, worksheetDate } from './calendar.js';
 import { delimitedReader } from '../shared/tabular.js';
 import { createSheetProjection, numeric, worksheetWindowText } from './cells.js';
 import { workbookFileFormat, worksheetCsvPreviewLayout, worksheetCsvSampleBytes, worksheetDelimitedEncoding } from './format.js';
-import { ExcelBook } from './ooxml.js';
+import { ExcelBook, legacyClockDisplay } from './ooxml.js';
 import { worksheetIssue } from './diagnostics.js';
 import { biff8PrintBreaks } from './biff-print-breaks.js';
 import { biffWorkbookDirectory } from './biff-workbook.js';
@@ -88,8 +88,9 @@ async function legacyWorkbook(file) {
   const meta = read(bytes, { bookSheets: true, bookProps: true });
   const directory = biffWorkbookDirectory(CFB, bytes);
   const sheets = meta.SheetNames.map((name, i) => ({ name, hidden: Boolean(meta.Workbook?.Sheets?.[i]?.Hidden ?? directory?.hidden[i]) }));
-  const readSubset = (index, options) => read(bytes, { sheets: index, dense: true, cellHTML: false, cellFormula: false, ...options });
-  const text = (cell) => cell?.w ?? cell?.v;
+  const readSubset = (index, options) => read(bytes, { sheets: index, dense: true, cellHTML: false, cellFormula: false, cellNF: true, ...options });
+  const epoch1904 = Boolean(meta.Workbook?.WBProps?.date1904);
+  const text = (cell) => legacyClockDisplay(cell, epoch1904) ?? cell?.w ?? cell?.v;
   let printBreaks, formatting;
   function readFormats(index, grids, themes) {
     if (formatting === undefined) formatting = readBiffWorksheetFormatting(directory?.biff8, themes?.themeElements?.clrScheme);
@@ -161,7 +162,7 @@ async function legacyWorkbook(file) {
       });
     },
     projectRows(index, range) {
-      const workbook = readSubset(index, { cellNF: range.dateColumn !== undefined });
+      const workbook = readSubset(index);
       const rows = workbook.Sheets[sheets[index].name]?.['!data'] ?? [];
       const date1904 = Boolean(workbook.Workbook?.WBProps?.date1904);
       const projection = createSheetProjection(range);

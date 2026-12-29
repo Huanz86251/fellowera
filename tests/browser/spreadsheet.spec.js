@@ -289,6 +289,36 @@ test.describe('table export when the browser declines saving', () => {
   });
 });
 
+test('carries the last second of leap day in a worksheet display and its CSV download', async ({ page }, proof) => {
+  const { utils, write } = await import('xlsx');
+  const sheet = utils.aoa_to_sheet([['Time'], [43889 + 86399.6 / 86400], [43889 + 86399.4 / 86400]]);
+  sheet.A2.z = sheet.A3.z = 'yyyy-mm-dd hh:mm:ss;@';
+  const workbook = utils.book_new();
+  utils.book_append_sheet(workbook, sheet, 'Readings');
+  workbook.Workbook = { WBProps: { date1904: true } };
+  const input = write(workbook, { type: 'buffer', bookType: 'xlsx' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'Readings.xlsx', input);
+  const labels = ['2024-03-01 00:00:00', '2024-02-29 23:59:59'];
+  await expect(cell(page, 'A2')).toHaveText(labels[0]);
+  await expect(cell(page, 'A3')).toHaveText(labels[1]);
+  const dialog = page.getByRole('dialog', { name: 'Export table', exact: true });
+  async function exportTimes(mode) {
+    await button(page, 'Export table').click();
+    await dialog.getByLabel('Output format').selectOption('csv');
+    await dialog.getByLabel('Cell values').selectOption(mode);
+    const { buffer } = await download(page, 'Download export');
+    await expect(dialog).toBeHidden();
+    return buffer;
+  }
+  const displayed = await exportTimes('display');
+  expect(displayed.toString('utf8')).toBe('\uFEFFTime\r\n' + labels.join('\r\n') + '\r\n');
+  const raw = await exportTimes('raw');
+  expect(raw.toString('utf8')).toBe('\uFEFFTime\r\n' + sheet.A2.v + '\r\n' + sheet.A3.v + '\r\n');
+  await writeFile(proof.outputPath('readings.xlsx'), input);
+  await writeFile(proof.outputPath('readings.csv'), displayed);
+});
+
 test('exports only visible Excel columns from Current view and keeps physical scopes', async ({ page }, proof) => {
   test.setTimeout(65_000);
   const input = await worksheetWithHiddenColumns();

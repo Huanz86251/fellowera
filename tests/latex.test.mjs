@@ -1405,6 +1405,31 @@ test('keeps suffixes with family-only names without a trailing BibTeX comma or a
   assert.ok(notes.suffix.includes('author = {{Li Jr.}},'));
 });
 
+test('RIS chapter imports retain the parent book and repeated editors under alternate tags', () => {
+  const chapter = ['TY  - CHAP', 'ID  - river', 'TI  - Rainfall measurement', 'AU  - Smith, Alice',
+    'BT  - River studies', 'ED  - Green, Ana', 'ED  - García, Eva', 'ER  -'].join('\n');
+  const parse = (text) => parseBibliographyInput('chapter.ris', new TextEncoder().encode(text)).entries[0];
+  const modern = chapter.replace('BT  -', 'T2  -').replaceAll('ED  -', 'A2  -');
+  for (const type of ['CHAP', 'ECHAP']) for (const tag of ['TI', 'T1']) {
+    const entry = parse(chapter.replace('CHAP', type).replace('TI  -', tag + '  -'));
+    assert.equal(entry.details.title, 'Rainfall measurement');
+    assert.equal(entry.details.journal, 'River studies');
+    assert.match(entry.suffix, /editor = \{Green, Ana and García, Eva\}/u);
+    assert.match(entry.suffix, /booktitle = \{River studies\}/u);
+    const library = readBibliography({ 'refs.bib': entry.prefix + entry.key + entry.suffix });
+    assert.equal(library.details.get('refs.bib').get('river').journal, 'River studies');
+  }
+  for (const tag of ['T2', 'JF', 'JO', 'J1']) {
+    const mixed = modern.replace('T2  -', tag + '  -').replace('ER  -', 'BT  - Other book\nED  - Other, Jan\nER  -');
+    assert.equal(parse(mixed).suffix, parse(modern).suffix);
+  }
+  for (const type of ['CHAP', 'BOOK']) {
+    const entry = parse(chapter.replace('CHAP', type).replace('TI  - Rainfall measurement\n', ''));
+    assert.equal(entry.details.title, 'River studies');
+    assert.doesNotMatch(entry.suffix, /booktitle =/u);
+  }
+});
+
 test('keeps repeated RIS notes and distinct safe URLs without treating URL text as markup', () => {
   const ris = [
     'TY  - JOUR', 'TI  - Sample', 'ID  - sample',
