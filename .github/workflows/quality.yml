@@ -38,7 +38,7 @@ jobs:
         run: |
           .github/quality/node_modules/.bin/eslint -c .github/quality/eslint.config.mjs --max-warnings=0 \
             src scripts tests tools '*.config.js' harness '.github/quality/*.{cjs,mjs,json}' \
-            '.github/format-checks/*.mjs' package*.json .oxlintrc.json .github/workerd/package*.json
+            '.github/format-checks/*.mjs' '.github/data-checks/*.mjs' package*.json .oxlintrc.json .github/workerd/package*.json
       - name: Check accessible JSX and CSS declarations
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
@@ -47,6 +47,14 @@ jobs:
       - name: Validate HTML sources and locally rendered pages
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: STRATA_SITE_URL=https://fellowera.com/ STRATA_PUBLIC_RELEASE=0 node .github/quality/html.mjs
+      - name: Exercise the MCP protocol, tool schemas and scoped discovery on loopback
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/quality/mcp.mjs
+      - name: Audit representative mobile pages in Chrome
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          CHROME_PATH="$(command -v google-chrome)" STRATA_SITE_URL=https://fellowera.com/ STRATA_PUBLIC_RELEASE=0 \
+            node .github/quality/lighthouse.mjs
       - name: Check dependency boundaries and new cycles
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
@@ -132,7 +140,7 @@ jobs:
         run: node node_modules/@playwright/test/cli.js test -c tests/discovery/engines.config.mjs
 
   formats:
-    name: Open PDF, XLSX and DOCX exports in independent readers
+    name: Check document exports and structured data with independent readers
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -144,6 +152,7 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - name: Install independent readers and locked project dependencies
+        id: install
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends poppler-utils unzip pandoc python3-openpyxl qpdf mupdf-tools python3-pil
@@ -151,3 +160,33 @@ jobs:
           npm run postinstall
       - name: Check exported files from synthetic inputs
         run: PYTHON=/usr/bin/python3 node .github/format-checks/check.mjs
+      - name: Validate real archive writer output against PDF/A-2b
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bash .github/format-checks/pdfa.sh
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        with:
+          python-version: '3.12'
+      - name: Cross-check YAML, delimited data, JSON Pointer and JSON Schema
+        if: ${{ !cancelled() && steps.python.outcome == 'success' }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/data"
+          "$RUNNER_TEMP/data/bin/python" -m pip install --disable-pip-version-check \
+            --only-binary=:all: --no-deps --require-hashes -r .github/data-checks/requirements.txt
+          "$RUNNER_TEMP/data/bin/python" -I .github/data-checks/check.py
+
+  lessons:
+    name: Rebuild the LaTeX lessons from their downloadable archives
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install TeX, ChkTeX and PDF readers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends texlive-latex-base texlive-latex-recommended poppler-utils chktex python3-pil
+      - name: Check sources, compile with shell escape disabled and compare the published examples
+        run: /usr/bin/python3 .github/lesson-checks/check.py

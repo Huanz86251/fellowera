@@ -1,0 +1,126 @@
+"""Cross-check FellowEra's converters with independent readers and writers."""
+
+import csv
+import io
+import json
+from pathlib import Path
+from select import select
+import subprocess
+import tempfile
+
+from hypothesis import example, given, settings, strategies as st
+from hypothesis.configuration import set_hypothesis_home_dir
+from jsonpointer import JsonPointer, resolve_pointer
+from jsonschema import Draft202012Validator
+from ruamel.yaml import YAML
+
+
+# Fixed generation under the pinned wheels. Hypothesis shrinks any disagreement.
+cases = settings(max_examples=100, derandomize=True, database=None, deadline=None)
+fields = st.one_of(st.sampled_from([
+    "", " ", "001", "1", "🧪", "e\u0301", "غيوم", "東京", "\ufeff", "\t", "\r\n",
+    "\x85", "\u2028", "\u2029", "\x00", "null", "NO", "2024-03-01", "true",
+    "<<", "~", "/", "~1", "-", "a/b ~0", "a,\tb;", '"note"', "#", "constructor", "__proto__",
+]), st.text(max_size=12))
+
+
+def canonical(data):
+    # Python's direct equality treats True as equal to 1.
+    return json.dumps(data, sort_keys=True, allow_nan=False)
+
+
+def call(bridge, *, issue=None, **request):
+    print(json.dumps(request), file=bridge.stdin, flush=True)
+    if not select([bridge.stdout], [], [], 15)[0]:
+        bridge.kill()
+        raise TimeoutError(f"Timed out waiting for the {request['kind']} conversion")
+    line = bridge.stdout.readline()
+    if not line:
+        raise RuntimeError(f"Node closed the bridge during {request['kind']} conversion")
+    reply = json.loads(line)
+    if issue:
+        assert reply == {"issue": issue}, reply
+    else:
+        assert "value" in reply, reply
+        return reply["value"]
+
+
+@cases
+@example(key="<<", text="\u0085\u2028", number=10**30)
+@given(key=fields, text=fields, number=st.integers(-(10**30), 10**30))
+def check_yaml(bridge, key, text, number):
+    value = {key: [text, number, None, False, True, {"id": "001"}]}
+    yaml = YAML(typ="safe", pure=True)
+    emitted = call(bridge, kind="yaml", source=canonical(value), format="json")
+    assert canonical(yaml.load(emitted)) == canonical(value)
+
+    # Escapes avoid relying on a reader's treatment of literal line separators.
+    yaml.allow_unicode = False
+    stream = io.StringIO()
+    yaml.dump(value, stream)
+    imported = call(bridge, kind="yaml", source=stream.getvalue(), format="yaml")
+    assert canonical(json.loads(imported)) == canonical(value)
+
+
+@cases
+@example(rows=[['\ufeffID', 'a,"b"'], ['\r\nx🧪', '']], separator=',', size=1, quote_all=False)
+@given(rows=st.lists(st.lists(fields, min_size=1, max_size=5), min_size=1, max_size=5),
+       separator=st.sampled_from([",", ";", "\t"]), size=st.integers(1, 10), quote_all=st.booleans())
+def check_csv(bridge, rows, separator, size, quote_all):
+    stream = io.StringIO(newline="")
+    quoting = csv.QUOTE_ALL if quote_all else csv.QUOTE_MINIMAL
+    csv.writer(stream, delimiter=separator, quoting=quoting).writerows(rows)
+    result = call(bridge, kind="csv", source="\ufeff" + stream.getvalue(), rows=rows, separator=separator, size=size)
+    assert result["parsed"] == rows
+    assert list(csv.reader(io.StringIO(result["encoded"], newline=""), delimiter=separator, strict=True)) == rows
+
+
+@cases
+@example(parts=["~1", "a/b", 1, "0", " "])
+@given(parts=st.lists(st.one_of(fields, st.integers(0, 3)), max_size=7))
+def check_pointer(bridge, parts):
+    data = "target"
+    for segment in reversed(parts):
+        data = {segment: data} if isinstance(segment, str) else [None] * segment + [data]
+    pointer = JsonPointer.from_parts(parts).path
+    result = call(bridge, kind="pointer", pointer=pointer, data=data, parts=parts)
+    assert result["path"] == parts
+    assert result["encoded"] == pointer
+    assert resolve_pointer(data, result["encoded"]) == result["resolved"] == "target"
+
+
+@cases
+@example(key="x/y~", value="🧪", limit=1)
+@given(key=fields, value=fields, limit=st.integers(0, 8))
+def check_schema(bridge, key, value, limit):
+    schema = {"type": "object", "required": [key], "additionalProperties": False,
+              "properties": {key: {"type": "string", "maxLength": limit}}}
+    reference = Draft202012Validator(schema)
+    for data in [{key: value}, {key: ""}, {key: True}, {}]:
+        assert call(bridge, kind="schema", schema=schema, data=data) == reference.is_valid(data)
+
+
+def main():
+    with tempfile.TemporaryDirectory() as work:
+        set_hypothesis_home_dir(Path(work))
+        with subprocess.Popen(
+            ["node", Path(__file__).with_name("bridge.mjs")],
+            cwd=work, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
+        ) as bridge:
+            try:
+                call(bridge, kind="yaml", source="x: 1\nx: 2", format="yaml", issue="yaml-key")
+                call(bridge, kind="yaml", source='{"x":', format="json", issue="json-syntax")
+                call(bridge, kind="pointer", pointer="/~9", data={}, parts=[], issue="path-pointer")
+                print("Rejected duplicate YAML keys, incomplete JSON and an invalid JSON Pointer escape.")
+                for check in [check_yaml, check_csv, check_pointer, check_schema]:
+                    check(bridge)
+                    print(f"{check.__name__} passed ({cases.max_examples} generated cases and one explicit example).", flush=True)
+            finally:
+                bridge.stdin.close()
+                bridge.wait(timeout=10)
+            if bridge.returncode:
+                raise SystemExit(bridge.returncode)
+
+
+if __name__ == "__main__":
+    main()

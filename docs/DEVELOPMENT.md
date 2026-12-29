@@ -85,6 +85,11 @@ The [Independent checks workflow](../.github/workflows/quality.yml) runs on pull
 - Openpyxl reads an exported workbook, Poppler extracts and renders each PDF page, and Pandoc reads the DOCX writer's paragraphs and table. Unzip checks the integrity of both Office files. The Word fixture starts with extracted blocks, so changes to PDF extraction still need their own tests.
 - qpdf checks booklet structure. MuPDF renders the input and both binding orders. Pillow compares every pixel with an independently assembled sheet to catch shifted crops, wrong rotations, reversed pages and misplaced blanks.
 - OpenType Sanitizer checks the shipped fonts. FontTools checks representative characters in the PDF editor's Unicode maps. Pillow decodes image assets. WABT validates the WebAssembly engines. FFmpeg decodes the MCP video and FFprobe checks the English caption times. The archive check verifies compressed streams, ZIP members and lesson entry files.
+- Lighthouse runs mobile audits on the home page, LaTeX workbench, English CSV converter and Japanese PDF editor in local Chrome. Parse5 checks the initial HTML title, language and canonical link. A temporary page with missing metadata and a noindex directive must fail. These checks do not measure search rankings or gate on noisy performance scores.
+- The MCP conformance CLI checks initialization, ping and tool discovery against the local Streamable HTTP handler. Ajv compiles the input schemas and checks representative valid and invalid arguments. Synthetic handlers exercise a read and a templates-only catalogue. External OAuth and the other tool implementations need separate tests.
+- veraPDF checks PDF/A-2b exports with vector text, an image and a mix of the two. Removing the XMP metadata from a copy must fail validation. The script needs Java, curl and unzip, and verifies the CLI installer checksum before running it.
+- Hypothesis generates 100 cases per converter family plus explicit examples. The Python side uses ruamel.yaml, csv, jsonpointer and jsonschema to check the JavaScript converters. Use the isolated Python 3.12 environment in the formats job for these tests.
+- ChkTeX checks each downloadable LaTeX lesson before pdfLaTeX and BibTeX rebuild it. The job checks source freshness, references, extracted PDF text and the chart image. Install the Ubuntu packages listed in the lessons job.
 - Firefox and WebKit exercise the same browser scenarios as the standard Chromium run, including keyboard navigation, accessibility and actual SVG color imports. The separate compatibility report leaves the local Chromium results intact. These engines do not replace testing on physical devices.
 
 For a local run, first install the project dependencies as described above. On Linux x86-64, use the commands below from the repository root. The export check needs Poppler utilities, Pandoc, unzip, qpdf, MuPDF tools and a Python interpreter with openpyxl and Pillow. Set `PYTHON` to select that interpreter. The resources step lists the Ubuntu packages for the asset check. The workflow also shows the isolated Python 3.12 environment for metadata checks. The documentation script downloads two checksum-verified tools. See the workflow for individual lint commands and pinned Python tools.
@@ -92,6 +97,11 @@ For a local run, first install the project dependencies as described above. On L
 ```sh
 npm ci --prefix .github/quality --ignore-scripts --no-audit --no-fund
 STRATA_SITE_URL=https://fellowera.com/ STRATA_PUBLIC_RELEASE=0 node .github/quality/html.mjs
+CHROME_PATH="$(command -v google-chrome)" STRATA_SITE_URL=https://fellowera.com/ STRATA_PUBLIC_RELEASE=0 node .github/quality/lighthouse.mjs
+node .github/quality/mcp.mjs
+bash .github/format-checks/pdfa.sh
+python3 -I .github/data-checks/check.py
+/usr/bin/python3 .github/lesson-checks/check.py
 bash .github/quality/locks.sh
 bash .github/quality/mutate.sh
 bash .github/quality/docs.sh

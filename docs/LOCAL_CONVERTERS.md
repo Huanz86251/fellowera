@@ -80,4 +80,4 @@ node --test tests/pdf-copy-tools.test.mjs tests/office-converter.test.mjs tests/
 npx playwright test tests/browser/pdf-copy-tools.spec.js tests/browser/office-converter.spec.js tests/browser/pdf-archive.spec.js tests/browser/yaml-converter.spec.js
 ```
 
-The browser tests check local processing, output contents and mobile controls. For a standards check, run `verapdf -f 2b --format text file.pdf` on the downloaded samples. The application does not include a conformance validator.
+The browser tests check local processing, output contents and mobile controls. The [automated PDF/A check](../.github/format-checks/pdfa.sh) runs veraPDF on three archive fixtures and a deliberately damaged copy. To validate a specific download, run `verapdf -f 2b --format text file.pdf`. The application does not include a conformance validator.
