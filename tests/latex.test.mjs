@@ -23,7 +23,7 @@ import { createWorksheetLink, readWorksheetLink, reviewWorksheetChanges, workshe
 import { worksheetDisplayRows, worksheetDraftCell, worksheetDraftRows } from '../src/latex/worksheetDisplay.js';
 import { worksheetColumnAlignment } from '../src/latex/worksheetColumns.js';
 import { formattedClipboard, formattedPastePlan } from '../src/latex/formattedPaste.js';
-import { clipboardTable, clipboardTableText, readMatrixClipboard, tableClipboardRange } from '../src/latex/clipboardTable.js';
+import { clipboardTable, clipboardTableText, htmlTableRows, readMatrixClipboard, tableClipboardRange } from '../src/latex/clipboardTable.js';
 import { nativeTable, nativeTableAtPrinted, nativeTableCell, nativeTablePlan, nativeTableRow, nativeTableSelection, pasteNativeTableRange } from '../src/latex/nativeTables.js';
 import { columnFitPlan, columnLayoutAnchors, columnLayoutSource, generatedColumnLayout } from '../src/latex/columnLayout.js';
 import { convertFormulaMode, fillMathParameters, formulaBody, formulaDraftSlots, formulaEditIssue, formulaEditPlan, formulaParameterCorrection, matchingMacroSource, formulaPreviewBody, formulaSource,
@@ -5429,6 +5429,37 @@ test('keeps tab columns and literal city quotes when pasting plain text with rep
   const text = rows.map((row) => row.join('\t')).join('\n');
   assert.deepEqual(clipboardTable({ text }), rows);
   assert.deepEqual(readMatrixClipboard({ text }, true).rows, rows);
+});
+
+test('reopens a single table or matrix column without guessing separators or dropping the last row', () => {
+  for (const rows of [
+    [['Last, First'], ['Fox, Grey']],
+    [['SKU; code'], ['B; 42']],
+    [['Amount'], [''], ['']],
+    [[''], ['"section"'], ['A\tB'], ['two\nlines'], ['']],
+  ]) {
+    const text = clipboardTableText(rows);
+    assert.deepEqual(clipboardTable({ text }, true), rows);
+    assert.deepEqual(readMatrixClipboard({ text }, true).rows, rows);
+  }
+  assert.deepEqual(clipboardTable({ text: clipboardTableText([['']]) }, true, { preserveBlanks: true }), [['']]);
+  assert.equal(clipboardTableText([['Last, First', 'City; region']]), 'Last, First\tCity; region');
+  assert.equal(clipboardTableText([]), '');
+});
+
+test('limits pasted HTML row spans to their own row group', () => {
+  const cell = (text, rowSpan = 1) => ({ text, rowSpan, colSpan: 1 });
+  const head = {}, first = {}, last = {};
+  for (const span of [0, 99]) {
+    const rows = [
+      { parentElement: head, cells: [cell('Name', span), cell('Value')] },
+      { parentElement: first, cells: [cell('Tea', span), cell('2')] },
+      { parentElement: first, cells: [cell('3')] },
+      { parentElement: last, cells: [cell('Coffee'), cell('4')] },
+    ];
+    assert.deepEqual(htmlTableRows({ rows }, item => item.text),
+      [['Name', 'Value'], ['Tea', '2'], ['', '3'], ['Coffee', '4']]);
+  }
 });
 
 test('clipboard TSV preserves quoted fields, blank cells, and rejects oversize tables', () => {

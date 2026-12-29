@@ -5384,7 +5384,9 @@ test('pastes spreadsheet HTML into the preview and emits an escaped table with w
   await open(page, baseURL);
   const requests = [];
   page.on('request', (request) => requests.push(request.url()));
-  const table = '<table><tr><td>Sensor</td><td>Result</td></tr><tr><td>Control &amp; test</td><td>85%<img src="/clipboard-probe.png"></td></tr></table>';
+  const table = '<table><thead><tr><th rowspan="5">Sensor</th><th>Result</th></tr></thead>' +
+    '<tbody><tr><td rowspan="0">Control &amp; test</td><td>85%<img src="/clipboard-probe.png"></td></tr>' +
+    '<tr><td>78%</td></tr></tbody><tbody><tr><td>Baseline</td><td>62%</td></tr></tbody></table>';
   await stage(page).evaluate((preview, html) => {
     preview.focus();
     const data = new DataTransfer();
@@ -5393,6 +5395,10 @@ test('pastes spreadsheet HTML into the preview and emits an escaped table with w
   }, table);
   const dialog = page.getByRole('dialog', { name: 'Paste table' });
   await expect(dialog.getByRole('textbox', { name: 'Row 2, column 1' })).toHaveValue('Control & test');
+  await expect(dialog.getByRole('textbox', { name: 'Row 3, column 1' })).toHaveValue('');
+  await expect(dialog.getByRole('textbox', { name: 'Row 3, column 2' })).toHaveValue('78%');
+  await expect(dialog.getByRole('textbox', { name: 'Row 4, column 1' })).toHaveValue('Baseline');
+  await expect(dialog.getByRole('textbox', { name: 'Row 4, column 2' })).toHaveValue('62%');
   await dialog.getByRole('textbox', { name: 'Row 2, column 2' }).fill('92%');
   await expect(dialog.getByRole('checkbox', { name: 'Wrap cells to fit the text width' })).toBeChecked();
   await dialog.getByLabel('Caption (optional)').fill('Copied measurements');
@@ -5402,6 +5408,7 @@ test('pastes spreadsheet HTML into the preview and emits an escaped table with w
   const portable = await inspectZip(await exportZip(page, 'source'));
   const main = await portable.get('main.tex').text();
   expect(main).toContain('Control \\& test & 92\\%');
+  expect(main).toContain('Baseline & 62\\%');
   expect(main).toContain('\\label{tab:clipboard}');
   expect(main).toContain('p{\\dimexpr\\linewidth/2-2\\tabcolsep\\relax}');
   await pdfContains(page, 'Copied measurements');
@@ -18335,8 +18342,9 @@ test('keeps headings and list boundaries inside a Google Docs clipboard wrapper'
     '<p><strong style="font-weight:400;">The value is </strong><span style="font-weight:700;">13%</span>' +
     ' <span style="font-style:italic;font-weight:400;">on review</span>.</p>' +
     '<ol><li><p>Verify the station log.</p></li></ol>' +
-    '<table><tr><th>Station</th><th>Count</th></tr><tr><td rowspan="2"><p>South</p><p>Pier</p></td><td>14</td></tr>' +
-    '<tr><td><strong>18</strong></td></tr><tr><td colspan="2">[Estimate] 50% &amp; $10</td></tr></table>' +
+    '<table><thead><tr><th rowspan="0">Station</th><th>Count</th></tr></thead>' +
+    '<tbody><tr><td rowspan="2"><p>South</p><p>Pier</p></td><td>14</td></tr>' +
+    '<tr><td><strong>18</strong></td></tr></tbody><tfoot><tr><td colspan="2">[Estimate] 50% &amp; $10</td></tr></tfoot></table>' +
     '<h3>Follow-up</h3></b><br class="Apple-interchange-newline">';
   await pasteClipboard(editor, 'Field evidence\nThe value is 13% on review.\n1. Verify the station log.\nFollow-up', html);
 

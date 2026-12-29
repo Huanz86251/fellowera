@@ -11,6 +11,7 @@ import { parseBibliographyInput } from '../../src/latex/bibliographyImport.js';
 import { readBibliography } from '../../src/latex/bibliographyMetadata.js';
 import { calculate, calculationOperations, replayCarriedCalculation } from '../../src/evidence/calculation.js';
 import { publicationSource } from '../../src/evidence/publication-sources.js';
+import { clipboardTable, clipboardTableText } from '../../src/latex/clipboardTable.js';
 import { markdownClipboard } from '../../src/latex/markdownPaste.js';
 import { xmlPreview } from '../../src/reader/xml.js';
 import { normalizeDecimal } from '../../src/shared/locale-number.js';
@@ -66,6 +67,10 @@ function convert({ kind, source, format, rows, separator, size, data, parts, poi
       return [formatted, xmlPreview(formatted)];
     }
     case 'yaml': return convertYamlJson(source, format);
+    case 'table-clipboard': {
+      const text = clipboardTableText(rows);
+      return { text, parsed: clipboardTable({ text }, true, { preserveBlanks: true }) };
+    }
     case 'csv': {
       const parsed = [];
       const reader = delimitedReader(separator, cells => parsed.push(cells));

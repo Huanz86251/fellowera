@@ -81,6 +81,20 @@ def check_csv(bridge, rows, separator, size, quote_all):
 
 
 @cases
+@example(rows=[["Last, First"], ["Fox, Grey"]])
+@example(rows=[["A;B"], ["C;D"]])
+@example(rows=[["Count"], [""]])
+@given(rows=st.integers(1, 5).flatmap(
+    lambda width: st.lists(st.lists(fields, min_size=width, max_size=width), min_size=1, max_size=5)))
+def check_table_clipboard(bridge, rows):
+    result = call(bridge, kind="table-clipboard", rows=rows)
+    # An independent TSV reader and the editor must recover the same rectangle.
+    text = io.StringIO(result["text"], newline="")
+    assert list(csv.reader(text, delimiter="\t", strict=True)) == rows
+    assert result["parsed"] == rows
+
+
+@cases
 @example(parts=["~1", "a/b", 1, "0", " "])
 @given(parts=st.lists(st.one_of(fields, st.integers(0, 3)), max_size=7))
 def check_pointer(bridge, parts):
@@ -212,9 +226,9 @@ def main():
                 print("Rejected duplicate YAML keys, incomplete JSON and an invalid JSON Pointer escape.")
                 check_bibliography(bridge)
                 check_locales(bridge)
-                for check in [check_yaml, check_csv, check_pointer, check_schema, check_calculations]:
+                for check in [check_yaml, check_csv, check_table_clipboard, check_pointer, check_schema, check_calculations]:
                     check(bridge)
-                    print(f"{check.__name__} passed ({cases.max_examples} generated cases and one explicit example).", flush=True)
+                    print(f"{check.__name__} passed ({cases.max_examples} generated cases plus explicit examples).", flush=True)
             finally:
                 bridge.stdin.close()
                 bridge.wait(timeout=10)

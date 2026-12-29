@@ -22,14 +22,18 @@ function fromHtml(html, breakText, rowLimit) {
 export function htmlTableRows(table, readCell, rowLimit = tableRowLimit) {
   if (!table?.rows.length) return null;
   if (table.rows.length > rowLimit) throw tableError(rowLimit);
-  const output = Array.from(table.rows, () => []);
-  Array.from(table.rows).forEach((row, index) => {
+  const rows = Array.from(table.rows);
+  const output = rows.map(() => []);
+  let groupEnd = 0;
+  rows.forEach((row, index) => {
+    // Even rowspan="0" ends at the current thead, tbody or tfoot boundary.
+    while (groupEnd < rows.length && rows[groupEnd].parentElement === row.parentElement) groupEnd++;
     let column = 0;
     for (const cell of row.cells) {
       while (output[index][column] !== undefined) column++;
       const right = column + cell.colSpan;
       if (right > tableColumnLimit) throw tableError(rowLimit);
-      const bottom = Math.min(output.length, index + (cell.rowSpan || output.length));
+      const bottom = cell.rowSpan ? Math.min(groupEnd, index + cell.rowSpan) : groupEnd;
       for (let r = index; r < bottom; r++) {
         for (let c = column; c < right; c++) {
           output[r][c] ??= r === index && c === column ? readCell(cell) : '';
@@ -58,7 +62,11 @@ export function clipboardTable({ text = '', html = '' }, allowPlain = false, {
 }
 
 export function clipboardTableText(rows) {
-  return rows.map((row) => row.map((cell) => delimitedCell(cell, '\t')).join('\t')).join('\n');
+  return rows.map((row) => {
+    // With no separating tabs, a lone column can look like CSV on the next paste.
+    const options = { quoteCsvDelimiters: row.length === 1 };
+    return row.map((cell) => delimitedCell(cell, '\t', false, options)).join('\t') || '""';
+  }).join('\n');
 }
 
 export function tableClipboardRange(data) {
