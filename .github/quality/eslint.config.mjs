@@ -1,0 +1,54 @@
+import json from '@eslint/json';
+import playwright from 'eslint-plugin-playwright';
+import promise from 'eslint-plugin-promise';
+import regexp from 'eslint-plugin-regexp';
+
+export default [
+  {
+    files: ['**/*.{js,jsx,mjs,cjs}'],
+    languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+    plugins: { promise, regexp },
+    rules: {
+      'promise/no-new-statics': 'error',
+      'promise/no-return-in-finally': 'error',
+      'promise/valid-params': 'error',
+      'promise/no-multiple-resolved': 'error',
+      'regexp/confusing-quantifier': 'error',
+      'regexp/no-empty-group': 'error',
+      'regexp/no-empty-capturing-group': 'error',
+      'regexp/no-empty-character-class': 'error',
+      'regexp/no-potentially-useless-backreference': 'error',
+      'regexp/no-trivially-nested-assertion': 'error',
+      'regexp/no-useless-dollar-replacements': 'error',
+      'regexp/no-zero-quantifier': 'error',
+      'regexp/no-invalid-regexp': 'error',
+      'regexp/no-missing-g-flag': 'error',
+      'regexp/no-useless-backreference': 'error',
+      'regexp/no-optional-assertion': 'error',
+    },
+  },
+  {
+    files: ['tests/**/*.spec.js'],
+    plugins: { playwright },
+    rules: {
+      'playwright/missing-playwright-await': 'error',
+      // Browser callbacks use synchronous DOM methods with the same names.
+      // Match dropped actions on page and its locators, not arbitrary elements.
+      'no-restricted-syntax': ['error', {
+        selector: 'ExpressionStatement > CallExpression:matches([callee.object.name="page"], [callee.object.callee.object.name="page"])[callee.property.name=/^(click|dblclick|fill|type|press|selectOption|check|uncheck|hover|goto|goBack|goForward|reload|setInputFiles|setContent|evaluate|waitForSelector|waitForURL|waitForLoadState)$/]',
+        message: 'Await the Playwright action or explicitly handle its promise.',
+      }],
+      'playwright/no-duplicate-hooks': 'error',
+      'playwright/no-focused-test': 'error',
+      'playwright/no-identical-title': 'error',
+      'playwright/no-page-pause': 'error',
+      'playwright/no-unused-locators': 'error',
+    },
+  },
+  {
+    files: ['**/*.json'],
+    plugins: { json },
+    language: 'json/json',
+    rules: { 'json/no-duplicate-keys': 'error', 'json/no-unsafe-values': 'error' },
+  },
+];

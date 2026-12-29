@@ -139,14 +139,16 @@ test('reloads the confirmed PDF and its saved text draft after an edit stops rep
 
   async function requestReload(accept) {
     const prompted = page.waitForEvent('dialog');
-    const navigation = accept && page.waitForEvent('domcontentloaded');
     const click = recover.click();
     const prompt = await prompted;
     expect(prompt.type()).toBe('beforeunload');
-    if (accept) await prompt.accept();
-    else await prompt.dismiss();
-    await click;
-    if (navigation) await navigation;
+    if (accept) {
+      // The beforeunload prompt holds navigation until the user accepts.
+      await Promise.all([page.waitForEvent('domcontentloaded'), prompt.accept(), click]);
+    } else {
+      await prompt.dismiss();
+      await click;
+    }
   }
 
   await requestReload(false);

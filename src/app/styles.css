@@ -459,7 +459,7 @@ dialog::backdrop { background: #090b10be; backdrop-filter: blur(3px); }
 .dialog-body .segmented { display: inline-flex; margin-bottom: 8px; }
 .edit-toolbar { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; color: var(--muted); font-size: 11px; }
 .edit-toolbar .button { min-height: 28px; }
-.code-editor { width: 100%; min-height: 220px; height: min(38dvh,380px); resize: vertical; margin: 4px 0 0; line-height: 1.55; font: 400 var(--reading-font) var(--mono); tab-size: 2; padding: 10px; color: #daeee1; }
+.code-editor { width: 100%; min-height: 220px; height: min(38dvh,380px); resize: vertical; margin: 4px 0 0; font: 400 var(--reading-font) var(--mono); line-height: 1.55; tab-size: 2; padding: 10px; color: #daeee1; }
 .code-editor:not(.simple-text) { direction: ltr; }
 .column-list { max-height: min(45vh,390px); overflow: auto; display: grid; gap: 3px; margin-top: 8px; }
 .column-list > label { display: grid; grid-template-columns: 17px minmax(0,1fr) auto; align-items: center; gap: 7px; padding: 5px; border-radius: 5px; min-height: 31px; background: #191c23; }

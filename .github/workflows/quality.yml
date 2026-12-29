@@ -1,0 +1,109 @@
+name: Independent checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '31 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  source:
+    name: Source, rendered pages and documentation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Install isolated tools and locked project dependencies
+        id: install
+        run: |
+          npm ci --prefix .github/quality --ignore-scripts --no-fund --no-audit
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm run postinstall
+      - name: Verify that the rules catch known mistakes in temporary examples
+        run: node .github/quality/check-rules.mjs
+      - name: Check promises, regular expressions, browser tests and JSON
+        run: |
+          .github/quality/node_modules/.bin/eslint -c .github/quality/eslint.config.mjs --max-warnings=0 \
+            src scripts tests tools '*.config.js' harness '.github/quality/*.{cjs,mjs,json}' \
+            '.github/format-checks/*.mjs' package*.json .oxlintrc.json .github/workerd/package*.json
+      - name: Check accessible JSX and CSS declarations
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          node_modules/.bin/oxlint -c .github/quality/aria.json src
+          .github/quality/node_modules/.bin/stylelint -c .github/quality/stylelint.config.mjs 'src/**/*.css' 'public/learn/**/*.css'
+      - name: Validate HTML sources and locally rendered pages
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: STRATA_SITE_URL=https://fellowera.com/ STRATA_PUBLIC_RELEASE=0 node .github/quality/html.mjs
+      - name: Check dependency boundaries and new cycles
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          .github/quality/node_modules/.bin/depcruise -c .github/quality/dependency-cruiser.cjs \
+            --ignore-known .github/quality/existing-cycles.json src scripts tools tests
+      - name: Verify package names, sources and integrity metadata
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bash .github/quality/locks.sh
+      - name: Test how well the page range and locale tests detect mutations
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bash .github/quality/mutate.sh
+      - name: Check Markdown, internal links, fragments and spelling
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          .github/quality/node_modules/.bin/markdownlint-cli2 --config .github/quality/.markdownlint-cli2.jsonc \
+            '*.md' 'docs/*.md' '.github/*.md' '.github/ISSUE_TEMPLATE/*.md'
+          bash .github/quality/docs.sh
+
+  scripts:
+    name: Python and shell scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install hash-checked wheels
+        id: install
+        run: |
+          python3 -m pip install --disable-pip-version-check --only-binary=:all: --no-deps --require-hashes \
+            --target "$RUNNER_TEMP/checks" -r .github/python-checks/requirements.txt
+      - name: Run Ruff
+        run: |
+          git ls-files -z -- '*.py' '*.pyi' | xargs -0 -r "$RUNNER_TEMP/checks/bin/ruff" check \
+            --config .github/python-checks/ruff.toml --no-cache --output-format=github --
+      - name: Run ShellCheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          git ls-files -z -- '*.sh' '*.bash' | xargs -0 -r "$RUNNER_TEMP/checks/bin/shellcheck" --severity=info --
+
+  formats:
+    name: Open PDF, XLSX and DOCX exports in independent readers
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Install independent readers and locked project dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils unzip pandoc python3-openpyxl
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm run postinstall
+      - name: Check exported files from synthetic inputs
+        run: PYTHON=/usr/bin/python3 node .github/format-checks/check.mjs

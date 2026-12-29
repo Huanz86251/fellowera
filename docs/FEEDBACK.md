@@ -6,7 +6,6 @@ The invitation needs both a successful task and at least 20 seconds in a visible
 
 The browser remembers only a completion flag and timer for this tab. Showing the prompt pauses new invitations for 30 days across tabs regardless of how the prompt closes. A successful submission extends this to 90 days. On narrow screens the manual feedback button follows the page content.
 
-
 Give feedback remains available in the bottom bar and in LaTeX Help. In the manual form, select a rating, optionally write a comment, then press Send feedback. After a quick rating, use this same control in the same tab within 24 hours to add one private comment without voting again.
 
 ## Set up the production Worker

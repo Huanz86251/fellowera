@@ -1,0 +1,13 @@
+target-version = "py312"
+
+[lint]
+select = [
+    # Syntax, undefined names, invalid calls and other likely runtime errors.
+    "E9", "F", "PLE", "B0", "B904",
+    # Ineffective loops and assertions, invalid exception handling and NaN comparisons.
+    "PLW012", "PLW0133", "PLW0177", "PLW0711",
+    # Shared mutable defaults, repeated dictionary keys and broken branches.
+    "RUF008", "RUF011", "RUF016", "RUF024", "RUF034", "RUF060",
+    # Lost tasks and asynchronous blocking calls.
+    "RUF006", "ASYNC",
+]

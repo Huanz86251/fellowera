@@ -8,11 +8,11 @@ The Node.js 24 account service sends email codes for sign-up, sign-in, email lin
 2. For FellowEra, use Alibaba Cloud DirectMail in US East (Virginia). The adapter verifies the endpoint, sender and reply address shown in the example. Port 465 uses implicit TLS with certificate and hostname verification. The sender and reply address must already be verified. A different operator must configure their own verified sender and update the adapter's identity checks.
 3. Supply the SMTP credential through exactly one of `SMTP_PASSWORD_FILE` (an absolute path) or `SMTP_PASSWORD` (a secret injected at runtime). Keep secrets outside the checkout, web assets, service arguments and logs. For systemd, store the single-line password in a root-only file and use a drop-in such as the following.
 
-```ini
-[Service]
-LoadCredential=fellowera-smtp:/etc/fellowera/directmail.secret
-Environment=SMTP_PASSWORD_FILE=%d/fellowera-smtp
-```
+   ```ini
+   [Service]
+   LoadCredential=fellowera-smtp:/etc/fellowera/directmail.secret
+   Environment=SMTP_PASSWORD_FILE=%d/fellowera-smtp
+   ```
 
 4. Enable `FELLOWERA_LATEX_AUTH_TRUST_CLOUDFLARE_IP=1` only on an isolated loopback listener behind a trusted Cloudflare tunnel that supplies the real visitor IP. Otherwise the service counts by socket address, which can group visitors behind a proxy. Never trust a client-supplied forwarding header.
 5. Restart the account service and verify the `production-mail` startup event. Check the sender, reply address, localized message and resend timer with a controlled mailbox. Test a new account and a project invitation. SMTP acceptance does not guarantee inbox placement.

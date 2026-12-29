@@ -1,6 +1,6 @@
 # Document tools
 
-### Canonical task and query map
+## Canonical task and query map
 
 This index lists the English entry points for the public document tools. The routing tests compare these links with the tool registry. The accompanying TSV contains multilingual example searches, not usage logs.
 

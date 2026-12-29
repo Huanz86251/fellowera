@@ -307,7 +307,7 @@ mark{background:#b2e3bc;color:#152d1c;border-radius:2px;padding:0 1px}
 .pdf-file-notices [role=status] { color: #764512; }
 .pdf-file-notices .button { min-height: 30px; white-space: normal; }
 .file-meta .confirm-pdf-download {
-  border: 0; padding: 0 3px; line-height: 1.25; font: inherit; color: #18533a;
+  border: 0; padding: 0 3px; font: inherit; line-height: 1.25; color: #18533a;
   cursor: pointer; background: transparent; text-decoration: underline; text-underline-offset: 2px;
 }
 @media (pointer: coarse) {

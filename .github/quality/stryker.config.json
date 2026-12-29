@@ -1,0 +1,11 @@
+{
+  "mutate": ["src/pdf/delivery.js", "src/shared/locale-number.js"],
+  "testRunner": "command",
+  "commandRunner": { "command": "node --max-old-space-size=128 .github/quality/ranges.mjs" },
+  "concurrency": 2,
+  "timeoutMS": 2000,
+  "coverageAnalysis": "off",
+  "symlinkNodeModules": false,
+  "reporters": ["clear-text"],
+  "thresholds": { "high": 95, "low": 90, "break": 95 }
+}

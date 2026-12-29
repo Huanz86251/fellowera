@@ -358,7 +358,7 @@ test('finds the reviewed localized public search aliases', async () => {
 
 test('keeps the English public task map current and each translated heading searchable', async () => {
   const guide = await readFile(new URL('../docs/ORGANIC_DISCOVERY.md', import.meta.url), 'utf8');
-  const section = guide.split('### Canonical task and query map')[1]?.split(/^### /mu)[0] ?? '';
+  const section = guide.split('## Canonical task and query map')[1]?.split(/^## /mu)[0] ?? '';
   const mapped = [...section.matchAll(/^\| \[[^\]]+\]\((https:\/\/fellowera\.com\/[-a-z0-9]+-en\.html)\)/gmu)]
     .map(([, target]) => target);
   const expected = Object.keys(toolPages).map(id => new URL(canonicalToolHref(id, 'en'), apex).href);

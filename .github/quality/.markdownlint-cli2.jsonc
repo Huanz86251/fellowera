@@ -1,0 +1,21 @@
+{
+  "config": {
+    "default": false,
+    "MD001": true,
+    "MD011": true,
+    "MD012": true,
+    "MD018": true,
+    "MD019": true,
+    "MD023": true,
+    "MD029": true,
+    "MD038": true,
+    "MD042": true,
+    "MD045": true,
+    "MD051": true,
+    "MD052": true,
+    "MD053": true,
+    "MD054": { "shortcut": false },
+    "MD056": true,
+    "MD059": true
+  }
+}
