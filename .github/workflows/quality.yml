@@ -547,6 +547,9 @@ jobs:
       - name: Check bibliography cleanup with BibTeXu
         if: ${{ !cancelled() && steps.manuscript.outcome == 'success' }}
         run: node .github/lesson-checks/bibtexu.mjs
+      - name: Print imported publication dates with BibTeX8 and plain.bst
+        if: ${{ !cancelled() && steps.manuscript.outcome == 'success' }}
+        run: node .github/lesson-checks/publication-dates.mjs
       - name: Verify imported names and bibliography styles with upBibTeX
         if: ${{ !cancelled() && steps.manuscript.outcome == 'success' }}
         run: node .github/lesson-checks/name-readers.mjs

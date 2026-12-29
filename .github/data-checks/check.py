@@ -1,5 +1,6 @@
 """Cross-check FellowEra's converters with independent readers and writers."""
 
+from calendar import isleap
 import csv
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 from fractions import Fraction
@@ -284,6 +285,25 @@ def check_ris(bridge):
     print("Checked repeated RIS fields and saved BibTeX with rispy and Pybtex.")
 
 
+def check_publication_years(bridge):
+    # One full Gregorian cycle includes the century exceptions and 97 leap days.
+    source = "".join(
+        f"TY  - JOUR\nID  - coast{year}\nTI  - Survey\nY1  - {year}/02/29/\nY2  - 2025/06/03/\nER  - \n"
+        for year in range(1800, 2200)
+    )
+    records = rispy.loads(source)
+    result = call(bridge, kind="bibliography", format="ris", source=source)
+    entries = parse_string(result["bib"], "bibtex").entries
+    assert len(entries) == len(records) == 400
+    for record in records:
+        fields = entries[record["id"]].fields
+        year = record["publication_year"].split("/")[0]
+        assert fields["year"] == year, (record["id"], fields)
+        expected = f"{year}-02-29" if isleap(int(year)) else None
+        assert fields.get("date") == expected, (record["id"], fields)
+    print("Checked 400 RIS publication years against rispy, Pybtex and the Gregorian calendar.")
+
+
 def check_locales(bridge):
     locales = call(bridge, kind="locales")
     assert len({item["tag"] for item in locales}) == len(locales) >= 30
@@ -329,6 +349,7 @@ def main():
                 print("Rejected duplicate YAML keys, incomplete JSON and an invalid JSON Pointer escape.")
                 check_bibliography(bridge)
                 check_ris(bridge)
+                check_publication_years(bridge)
                 check_locales(bridge)
                 check_schema_drafts(bridge)
                 check_gfm_pipes(bridge)

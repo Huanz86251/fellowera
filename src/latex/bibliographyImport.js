@@ -30,6 +30,20 @@ function readSource(bytes) {
   return source;
 }
 
+// RIS uses YYYY/MM/DD/other with empty components. Some exporters use
+// Y1 instead of PY. Do not let a missing month turn a day into a month.
+function risPublication(record, fallback) {
+  const raw = record.DA?.[0] || record.PY?.[0] || record.Y1?.[0];
+  const match = /^(\d{4})\/(\d{0,2})(?:\/(\d{0,2})(?:\/.*)?)?$/.exec(raw ?? '')
+    ?? /^(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?$/.exec(raw ?? '');
+  if (!match) return fallback;
+  const [year, month, day] = match.slice(1).map(Number);
+  const parts = [year];
+  if (month) parts.push(month);
+  if (month && day) parts.push(day);
+  return { 'date-parts': [parts] };
+}
+
 function risRecords(source) {
   const records = [];
   let record, tag, lineNo = 0;
@@ -47,7 +61,7 @@ function risRecords(source) {
       const input = Object.fromEntries(Object.entries(record).map(([key, values]) => [key, values.length === 1 ? values[0] : values]));
       const [entry] = new Cite(input, { forceType: '@ris/record', generateGraph: false }).data;
       if (!entry || !(entry.title || entry.author?.length || entry.DOI)) throw problem('Expected a title, author or DOI in this record.');
-      records.push({ ...entry, id: record.ID?.[0] || '' });
+      records.push({ ...entry, issued: risPublication(record, entry.issued), id: record.ID?.[0] || '' });
       if (records.length > bibliographyEntryLimit) throw problem('Import at most 1,000 records at a time.');
       record = null;
     } else if (!record) throw problem('Expected TY to begin a record.');
@@ -130,6 +144,20 @@ function urlField(value) {
   return url.replace(/[{}\\]/g, (char) => '%' + char.charCodeAt(0).toString(16).toUpperCase());
 }
 
+const monthNames = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+function publicationFields(entry, details) {
+  // Only emit a single calendar date. Do not collapse a range to its first day.
+  if (entry.issued?.['date-parts']?.length !== 1) return {};
+  const parts = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(details.date);
+  if (!parts) return {};
+  const year = Number(parts[1]), month = Number(parts[2]), day = Number(parts[3] ?? 1);
+  const check = new Date(0);
+  check.setUTCFullYear(year, month - 1, day);
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return {};
+  return { month: monthNames[month - 1], date: details.date };
+}
+
 function mappedRecord(entry, format) {
   const thesis = entry.type === 'thesis';
   const genre = texLiteral(entry.genre);
@@ -137,6 +165,8 @@ function mappedRecord(entry, format) {
   const details = citationDetails(entry);
   const institution = texLiteral(entry.publisher);
   const year = details.year;
+  const publication = publicationFields(entry, details);
+  details.date = publication.date ?? '';
   const title = texLiteral(entry.title);
   // Citation.js keeps some repeated RIS tags as arrays. Escape each item separately.
   const values = (value) => format === 'ris' && Array.isArray(value) ? value : [value];
@@ -146,6 +176,7 @@ function mappedRecord(entry, format) {
   const fields = {
     title: title && '{' + title + '}',
     author: names(entry.author), editor: names(entry.editor), year: /^\d{1,4}$/.test(year) ? year : '',
+    ...publication,
     [type === 'article' ? 'journal' : 'booktitle']: texLiteral(entry['container-title']),
     publisher: thesis || type === 'techreport' ? '' : institution,
     school: thesis && type !== 'misc' ? institution : '',
@@ -163,7 +194,8 @@ function mappedRecord(entry, format) {
   return { key: plain(entry['citation-key'] || entry.id), suggestedKey: abbreviate(entry).slice(0, 70),
     details, prefix: '@' + type + '{',
     suffix: ',\n' + Object.entries(fields).filter(([, value]) => value)
-      .map(([field, value]) => '  ' + field + ' = {' + value + '},\n').join('') + '}' };
+      // Only the fixed BibTeX month macros are bare. All source text remains braced.
+      .map(([field, value]) => '  ' + field + ' = ' + (field === 'month' ? value : '{' + value + '}') + ',\n').join('') + '}' };
 }
 
 function literalReferences(record) {

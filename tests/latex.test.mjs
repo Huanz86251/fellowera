@@ -1312,6 +1312,50 @@ test('reviews local RIS and CSL JSON as native bibliography entries with UTF-8 t
   assert.match(chapter.suffix, /url = \{https:\/\/example\.org\/path\?q=soil_data%20\}/);
 });
 
+test('retains publication date precision in RIS, CSL and reopened citation search', () => {
+  const encode = value => new TextEncoder().encode(value);
+  const rows = [
+    ['legacy', 'Y1  - 2024/02/29/\nY2  - 2025/01/01/'],
+    ['annual', 'Y1  - 2024///'],
+    ['modern', 'PY  - 2024/02//'],
+    ['explicit', 'DA  - 2024/02/29/\nY1  - 2023'],
+    ['access', 'Y2  - 2025/05/05/'],
+    ['priority', 'PY  - 2023\nY1  - 2024/02/29/'],
+  ];
+  const ris = rows.map(([id, dates]) => ['TY  - JOUR', 'ID  - ' + id, 'TI  - Tide chart', dates, 'ER  -', ''].join('\n')).join('\n');
+  const entries = parseBibliographyInput('tides.ris', encode(ris)).entries;
+  const csl = { id: 'daily', type: 'article-journal', title: 'Gauge', issued: { 'date-parts': [[2024, 2, 29]] } };
+  entries.push(...parseBibliographyInput('gauge.json', encode(JSON.stringify(csl))).entries);
+  const expected = [['2024', '2024-02-29'], ['2024', ''], ['2024', '2024-02'], ['2024', '2024-02-29'],
+    ['', ''], ['2023', ''], ['2024', '2024-02-29']];
+  assert.deepEqual(entries.map(({ details }) => [details.year, details.date]), expected);
+  const files = { 'tides.bib': entries.map(({ prefix, key, suffix }) => prefix + key + suffix).join('\n') };
+  const { details } = readBibliography(files);
+  const library = createBibliographyReader().forFiles(files);
+  const found = citationMatches(library.keys, details, new Set(['tides.bib']), '2024-02-29', []);
+  assert.deepEqual(found.map(({ name }) => name).sort(), ['daily', 'explicit', 'legacy']);
+  assert.match(entries[0].suffix, /month = feb,/u);
+  assert.doesNotMatch(entries[1].suffix, /date =|month =/u);
+  assert.doesNotMatch(entries[4].suffix, /year =|date =|month =/u);
+});
+
+test('does not shift missing months or emit invalid calendar dates as publication dates', () => {
+  const encode = value => new TextEncoder().encode(value);
+  for (const date of ['2024//05/', '2024/13/03/', '2023/02/29/', '1900/02/29/']) {
+    const ris = 'TY  - JOUR\nTI  - Weather\nDA  - ' + date + '\nER  -\n';
+    const [record] = parseBibliographyInput('weather.ris', encode(ris)).entries;
+    assert.equal(record.details.year, date.slice(0, 4));
+    assert.equal(record.details.date, '', date);
+    assert.doesNotMatch(record.suffix, /date =|month =/u);
+  }
+  for (const parts of [[[2024, 4, 31]], [[2024, 0, 2]], [[2024, 2, 1], [2024, 3, 1]], [[2024, '1}']]]) {
+    const csl = { id: 'weather', type: 'book', title: 'Weather', issued: { 'date-parts': parts } };
+    const [record] = parseBibliographyInput('weather.json', encode(JSON.stringify(csl))).entries;
+    assert.doesNotMatch(record.suffix, /date =|month =/u);
+    assert.match(record.suffix, /year = \{2024\}/u);
+  }
+});
+
 test('protects commas and standalone and in individual CSL and RIS names when generating BibTeX', () => {
   const encode = value => new TextEncoder().encode(value);
   const row = { type: 'book', id: 'coast', title: '海岸の測定', author: [

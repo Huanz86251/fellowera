@@ -9716,7 +9716,7 @@ test('reviews an offline RIS bibliography on a narrow screen and shares its appe
   await page.keyboard.press('ArrowLeft');
   const ris = [
     'TY  - JOUR', 'ID  - seed', 'TI  - Duplicate seed', 'AU  - Lane, Alex', 'DO  - https://doi.org/10.1200/SEED', 'ER  -',
-    'TY  - JOUR', 'ID  - seed', 'TI  - Ocean mixing experiment at 10<sup>3</sup> Hz', 'AU  - Ng, Mei', 'PY  - 2026', 'JO  - Ocean Data Notes',
+    'TY  - JOUR', 'ID  - seed', 'TI  - Ocean mixing experiment at 10<sup>3</sup> Hz', 'AU  - Ng, Mei', 'Y1  - 2026/06/05/', 'JO  - Ocean Data Notes',
     'N1  - June survey', 'UR  - https://example.org/paper', 'N1  - July review', 'UR  - https://example.org/data', 'ER  -',
   ].join('\r\n');
   let dialog = await openBibliographyIntake(page);
@@ -9747,7 +9747,7 @@ test('reviews an offline RIS bibliography on a narrow screen and shares its appe
   await add.click();
   await expect(dialog.getByRole('searchbox', { name: 'Search references or labels' })).toBeFocused();
   await expect(dialog.getByText(/Added 1 to/)).toBeVisible();
-  await dialog.getByRole('searchbox').fill('ng 2026 ocean');
+  await dialog.getByRole('searchbox').fill('ng 2026-06-05 ocean');
   await dialog.getByRole('checkbox', { name: /Ocean mixing experiment/ }).check();
   await dialog.getByRole('button', { name: 'Insert and compile', exact: true }).click();
   await expect(source(page)).toContainText('Ocean measurements~\\cite{mixing2026}.');
@@ -9760,6 +9760,8 @@ test('reviews an offline RIS bibliography on a narrow screen and shares its appe
   const modified = await files.get('seed.bib').text();
   expect(modified.startsWith(seed)).toBe(true);
   expect(modified).toContain('@article{mixing2026');
+  expect(modified).toContain('date = {2026-06-05}');
+  expect(modified).toContain('month = jun,');
   expect(modified).toContain('url = {https://example.org/paper}');
   expect(modified).toContain('note = {June survey; July review; https://example.org/data}');
   expect(modified).toContain('\\textsuperscript{3}');
