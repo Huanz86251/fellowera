@@ -67,6 +67,25 @@ def verify_worksheet(deck):
         assert 0 <= grid.top < grid.top + grid.height <= deck.slide_height
 
 
+def verify_ranked(deck):
+    slide, = deck.slides
+    assert slide.name == "A1:E12"
+    table = slide.shapes[1].table
+    rows = cells(table)
+    tickets = [f"EX-{i:03}" for i in range(2, 10)]
+    assert [row[0] for row in rows] == ["Ticket", *tickets, "Pending", "Unavailable"]
+    assert [row[1] for row in rows[1:4]] == ["90", "90", "999"]
+    # Compare the complete set of highlighted tickets, including the tie.
+    for column, color, expected in [
+        (1, "DEC0FF", ["EX-002", "EX-003"]),
+        (2, "FFE6AA", ["EX-008", "EX-009"]),
+        (3, "BDEBD4", ["EX-003", "EX-004", "EX-005"]),
+        (4, "A8DCED", ["EX-004", "EX-005"]),
+    ]:
+        highlighted = [row[0] for i, row in enumerate(rows) if str(table.cell(i, column).fill.fore_color.rgb) == color]
+        assert highlighted == expected, (column, highlighted)
+
+
 def main(folder):
     deck = Presentation(folder / "diagram.pptx")
     merged = verify_diagram(deck, "Approval")
@@ -76,7 +95,8 @@ def main(folder):
     edited.seek(0)
     verify_diagram(Presentation(edited), "Signed")
     verify_worksheet(Presentation(folder / "worksheet.pptx"))
-    print("python-pptx verified editable shapes, links, images, merged cells, text and repeated worksheet headings.")
+    verify_ranked(Presentation(folder / "ranked.pptx"))
+    print("python-pptx verified hidden rows, ranked highlights, editable shapes, links, images, merged cells, text and repeated worksheet headings.")
 
 
 if __name__ == "__main__":

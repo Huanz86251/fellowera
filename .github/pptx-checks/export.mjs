@@ -5,6 +5,9 @@ import { boxItem, diagramDefaults, edgeItem, throughPort } from '../../src/diagr
 import { exportPresentationDeck, exportWorksheetPresentation } from '../../src/diagram/presentation.js';
 import { figureBounds, figureScene } from '../../src/diagram/scene.js';
 import { planWorksheetSlides } from '../../src/diagram/worksheet-slides.js';
+import { planSavedWorksheetSlides, savedWorksheetSlideGrids, savedWorksheetSlideSections } from '../../src/diagram/worksheet-print-slides.js';
+import { openSheetPreview } from '../../src/spreadsheet/sheet-preview.js';
+import { worksheetRankedFile } from '../../tests/diagram-worksheet-export-fixture.mjs';
 import { replacementPng } from '../../tests/pdf-image-edit-fixture.mjs';
 
 const signal = AbortSignal.timeout(15000);
@@ -43,3 +46,12 @@ const plan = await planWorksheetSlides({ row: 3, column: 1, cells: [
 ] }, { name: 'Résumé', repeatRows: 1, repeatColumns: 0, rowBreaks: [3] }, signal);
 const sheet = await exportWorksheetPresentation(plan, signal);
 await writeFile(join(folder, 'worksheet.pptx'), new Uint8Array(await sheet.arrayBuffer()));
+
+// Use the same hidden ranking row as the mobile worksheet preview.
+const reader = await openSheetPreview(new File([await worksheetRankedFile()], 'ranked.xlsx'));
+const { printLayout } = await reader.previewWindow(0, { row: 0, column: 0, rows: 12, columns: 5, includePrintLayout: true });
+const sections = savedWorksheetSlideSections(printLayout.areas, printLayout);
+const snapshots = await reader.previewPrintRanges(0, savedWorksheetSlideGrids(sections), { includeFormatting: true });
+const ranking = await planSavedWorksheetSlides(sections, snapshots, reader.sheets[0].name, signal);
+const ranked = await exportWorksheetPresentation(ranking, signal);
+await writeFile(join(folder, 'ranked.pptx'), new Uint8Array(await ranked.arrayBuffer()));

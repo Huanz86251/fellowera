@@ -4910,21 +4910,34 @@ test('exports native ranked and average highlights using the full worksheet rule
     const cell = (row, column) => region.locator('tr').nth(row).locator('td, th').nth(column);
     await dialog.getByText('Saved Excel print settings', { exact: true }).tap();
     await button(dialog, 'Use saved print layout').tap();
-    await expect(cell(3, 1)).toHaveText('90');
-    for (const row of [1, 2, 3]) await expect(cell(row, 1)).toHaveCSS('background-color', 'rgb(222, 192, 255)');
-    await expect(cell(8, 2)).toHaveCSS('background-color', 'rgb(255, 230, 170)');
-    await expect(cell(9, 2)).toHaveCSS('background-color', 'rgb(255, 230, 170)');
-    await expect(cell(3, 3)).toHaveCSS('background-color', 'rgb(189, 235, 212)');
-    await expect(cell(4, 4)).toHaveCSS('background-color', 'rgb(168, 220, 237)');
+    // EX-001 contributes to the ranking, but Excel hides its row from the slide.
+    const tickets = ['Ticket', 'EX-002', 'EX-003', 'EX-004', 'EX-005', 'EX-006',
+      'EX-007', 'EX-008', 'EX-009', 'Pending', 'Unavailable'];
+    const byTicket = (ticket, column) => region.locator('tr').filter({ hasText: ticket }).locator('td, th').nth(column);
+    await expect(region.locator('tr > :first-child')).toHaveText(tickets);
+    for (const ticket of ['EX-002', 'EX-003']) {
+      await expect(byTicket(ticket, 1)).toHaveText('90');
+      await expect(byTicket(ticket, 1)).toHaveCSS('background-color', 'rgb(222, 192, 255)');
+    }
+    await expect(byTicket('EX-004', 1)).toHaveText('999');
+    await expect(byTicket('EX-004', 1)).not.toHaveCSS('background-color', 'rgb(222, 192, 255)');
+    for (const ticket of ['EX-008', 'EX-009']) {
+      await expect(byTicket(ticket, 2)).toHaveCSS('background-color', 'rgb(255, 230, 170)');
+    }
+    await expect(byTicket('EX-003', 3)).toHaveCSS('background-color', 'rgb(189, 235, 212)');
+    await expect(byTicket('EX-004', 4)).toHaveCSS('background-color', 'rgb(168, 220, 237)');
     await expect(dialog.getByText(/Some Excel conditional rules could not be rendered locally/)).toHaveCount(0);
     const styled = await download(page, 'Download PowerPoint');
     const keep = dialog.getByRole('checkbox', { name: 'Keep Excel formatting' });
     await keep.uncheck();
-    await expect(cell(3, 1)).not.toHaveCSS('background-color', 'rgb(222, 192, 255)');
+    await expect(byTicket('EX-003', 1)).not.toHaveCSS('background-color', 'rgb(222, 192, 255)');
     const plain = await download(page, 'Download PowerPoint');
     const files = ['ppt/slides/slide1.xml'];
     const [source, theme] = await Promise.all([styled, plain].map((file) => presentationParts(file.bytes, files).then(({ parts }) => parts[0])));
-    expect(await page.evaluate(worksheetSlideReadback, source)).toEqual(await page.evaluate(worksheetSlideReadback, theme));
+    const exported = await page.evaluate(worksheetSlideReadback, source);
+    expect(exported).toEqual(await page.evaluate(worksheetSlideReadback, theme));
+    expect(exported.cells.map(row => row[0])).toEqual(tickets);
+    expect(exported.cells.slice(1, 4).map(row => row[1])).toEqual(['90', '90', '999']);
     for (const color of ['DEC0FF', 'FFE6AA', 'BDEBD4', 'A8DCED']) {
       expect(source).toContain('val="' + color + '"');
       expect(theme).not.toContain('val="' + color + '"');
