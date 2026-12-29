@@ -58,7 +58,7 @@ function groupVisual(item, labels) {
     '</y:GroupNode></y:Realizers></y:ProxyAutoBoundsNode></data>';
 }
 
-function edgeXml(item, nodes, ids, labels) {
+function edgeXml(item, nodes, ids, labels, edgeDefault) {
   const source = nodes.get(item.from.port.id);
   const target = nodes.get(item.to.port.id);
   const points = edgePath(item, nodes).filter((point, index, all) => !index ||
@@ -73,7 +73,7 @@ function edgeXml(item, nodes, ids, labels) {
   const stamp = (key, marker) => yEdMarkers[marker] === 'standard' && marker !== 'triangle' ||
     ['double-open', 'cross'].includes(marker) ? data(key, marker) : '';
   return '<edge id="e' + item.id + '" source="' + ids.get(source.id) + '" target="' + ids.get(target.id) + '"' +
-    (from === 'none' && to === 'none' ? ' directed="false"' : '') + '>' +
+    (edgeDefault === 'directed' && from === 'none' && to === 'none' ? ' directed="false"' : '') + '>' +
     (item.strokeStyle === 'double' ? data('edgeStroke', item.strokeStyle) : '') + stamp('startMarker', from) + stamp('endMarker', to) +
     '<data key="edgeGraphics"><y:PolyLineEdge><y:Path sx="' + sx + '" sy="' + sy + '" tx="' + tx + '" ty="' + ty + '">' +
     bends + '</y:Path><y:LineStyle color="' + item.color + '" type="' + (yEdPatterns[item.strokeStyle] ?? 'line') + '" width="' + round(item.weight) +
@@ -94,6 +94,9 @@ export function graphmlDocument(objects, title, signal, allowEmpty = false) {
   signal?.throwIfAborted();
   const selection = graphmlSelection(objects);
   if (!allowEmpty && !selection.nodes.length) throw new Error('GraphML needs at least one visible shape or text box.');
+  // Readers without mixed-graph support reject undirected edges in a directed graph.
+  const edgeDefault = selection.edges.length && selection.edges.every((edge) => edgeMarkers(edge).every((marker) => marker === 'none'))
+    ? 'undirected' : 'directed';
   const nativeNodes = shapeMap(selection.nodes);
   const labels = new Map(figureScene([...selection.nodes, ...selection.edges]).map((item) => [item.id, item.labels]));
   const frames = new Map();
@@ -129,9 +132,9 @@ export function graphmlDocument(objects, title, signal, allowEmpty = false) {
       return '<node id="' + groupKey(entry.groupId) + '" yfiles.foldertype="group">' + groupVisual(groupBox, labels.get(groupBox.id)) +
         graph(entry.children, entry.groupId) + '</node>';
     });
-    for (const edge of edges.get(group) ?? []) content.push(edgeXml(edge, nativeNodes, ids, labels.get(edge.id)));
+    for (const edge of edges.get(group) ?? []) content.push(edgeXml(edge, nativeNodes, ids, labels.get(edge.id), edgeDefault));
     const name = group === undefined ? 'G' : 'G-' + group;
-    return '<graph id="' + name + '" edgedefault="directed">\n' + (group === undefined ? data('title', title) + '\n' : '') +
+    return '<graph id="' + name + '" edgedefault="' + edgeDefault + '">\n' + (group === undefined ? data('title', title) + '\n' : '') +
       content.join('\n') + '\n</graph>\n';
   }
   return '<?xml version="1.0" encoding="UTF-8"?>\n<graphml xmlns="' + graphmlNamespace + '" xmlns:y="' + yEdNamespace + '">\n' +

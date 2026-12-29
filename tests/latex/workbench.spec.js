@@ -18397,7 +18397,7 @@ test('pastes a Markdown manuscript excerpt with equations and a formatted pipe t
     '   - Retain its *original value*.', '',
     '| Sample | Note | Rate |',
     '| :--- | :---: | ---: |',
-    '| 0007 | | **13%** |',
+    '| 0007 | | **13&percnt;** |',
     '| 0008 | north \\| south | 7% |', '',
     '$$', '\\dfrac{1}{2}=0.5', '$$', '',
     '[scan]: ' + url,

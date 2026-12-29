@@ -10,6 +10,7 @@ import { openDocument } from '../src/data/document.js';
 import { limits, parseJson } from '../src/data/json.js';
 import { delimitedCell, delimitedReader, readDelimited } from '../src/shared/tabular.js';
 import { Workbook } from '../src/spreadsheet/book.js';
+import { copyWorksheetCell, readWorksheetClipboard, worksheetCellClipboardType } from '../src/spreadsheet/worksheet-clipboard.js';
 import { address, coordinates, keyOf, maxColumns, maxText } from '../src/spreadsheet/cells.js';
 import { readDelimitedPreview } from '../src/spreadsheet/delimited-preview.js';
 import { workbookFileFormat, worksheetCsvLayout, worksheetCsvSeparator } from '../src/spreadsheet/format.js';
@@ -58,6 +59,44 @@ test('recognizes likely delimited headers while retaining physical rows and raw 
   for (const text of ['Oslo,12\nParis,24\nRome,17', 'City,Country\nOslo,Norway\nParis,France', 'Label,Label\nOslo,2\nLille,4']) {
     assert.equal((await Workbook.open(named(text, 'uncertain.csv'))).info.header, false);
   }
+});
+
+test('distinguishes a copied blank from a missing clipboard and protects single-cell formula literals', () => {
+  const values = new Map();
+  const clipboard = { setData: (type, value) => values.set(type, value), getData: (type) => values.get(type) ?? '' };
+  assert.equal(readWorksheetClipboard(clipboard), null);
+  for (const text of ['=1+2', '+SUM(B3:B4)', '@cost', ' -A1', '=x\ty', '']) {
+    copyWorksheetCell(clipboard, text);
+    const plain = values.get('text/plain');
+    assert.equal(plain, text ? delimitedCell(text, '\t', true) : '""');
+    assert.deepEqual(readWorksheetClipboard(clipboard), { text, singleCell: true });
+    values.delete(worksheetCellClipboardType);
+    assert.deepEqual(readWorksheetClipboard(clipboard), { text: plain, singleCell: false });
+  }
+  copyWorksheetCell(clipboard, '-10', false);
+  assert.equal(values.get('text/plain'), '-10');
+  values.clear();
+  values.set(worksheetCellClipboardType, 'null');
+  assert.equal(readWorksheetClipboard(clipboard), null);
+});
+
+test('projects only the matching draft into clipboard TSV without changing stored worksheet cells', async () => {
+  const { book, info } = await Workbook.open(named('Site,Note,ID\nWest,Before,002\nEast,Other,003\n', 'notes.csv'));
+  const draft = { row: 1, col: 1, sheet: info.index, dataRevision: info.dataRevision, text: 'Line "1"\r\nSecond\trow' };
+  const copied = async (change = {}, options = {}) => (await book.convert({ format: 'tsv', scope: 'range', range: 'B2:C2',
+    copyToClipboard: true, clipboardDraft: { ...draft, ...change }, ...options })).blob.text();
+  assert.equal(await copied(), '"Line ""1""\r\nSecond\trow"\t002\r\n');
+  assert.equal(await copied({ text: '=SUM(A1:A2)' }), "'=SUM(A1:A2)\t002\r\n");
+  assert.equal(await copied({ text: '' }), '\t002\r\n');
+  assert.equal(await copied({ sheet: 1 }), 'Before\t002\r\n');
+  assert.equal(await copied({ dataRevision: 1 }), 'Before\t002\r\n');
+  assert.equal(await copied({ col: 0 }), 'Before\t002\r\n');
+  assert.equal(await copied({}, { copyToClipboard: false }), 'Before\t002\r\n');
+  assert.equal(book.info().canUndo, false);
+  assert.equal(book.value(draft).text, 'Before');
+  book.paste({ row: 2, col: 1, text: await copied() });
+  assert.equal(book.value({ row: 2, col: 1 }).text, draft.text);
+  assert.equal(book.value({ row: 2, col: 2 }).text, '002');
 });
 
 test('keeps comma paste in one cell and writes deliberate numeric, date and literal clipboard values', async () => {

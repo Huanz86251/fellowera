@@ -239,7 +239,10 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
     } else if (busy || next !== selection && !await pickCell(next)) return;
     return run(t('正在读取单元格…', 'Reading cell…'), async () => {
       const value = await client.call('value', next);
-      setDialog({ type: 'cell', at: next, value });
+      const draft = inlineEdit.current?.draft();
+      const pendingText = draft?.row === next.row && draft.col === next.col && !value.locked && value.cell?.type !== 'e'
+        ? draft.text : undefined;
+      setDialog({ type: 'cell', at: next, value, pendingText });
     });
   }
   function mutate(action, payload, onCommitted) {
@@ -256,12 +259,24 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
   }
   function copyCurrent(event) {
     const area = selection?.area;
+    const draft = inlineEdit.current?.draft();
     if (area && (area.top !== area.bottom || area.left !== area.right)) {
-      void convert({ format: 'tsv', scope: 'range', range: asRange(area), displayValues: true }, 'copy');
+      void convert({ format: 'tsv', scope: 'range', range: asRange(area), displayValues: true, clipboardDraft: draft }, 'copy');
       return true;
     }
+    if (draft) return copyWorksheetCell(event.clipboardData, draft.text);
     if (state.pending || !state.value) return false;
-    return copyWorksheetCell(event.clipboardData, state.value.text);
+    const { cell, text } = state.value;
+    // An unavailable calculation is not an instruction to erase the destination.
+    if (!text && (cell?.formula !== undefined || cell?.staleResult)) return false;
+    return copyWorksheetCell(event.clipboardData, text, cell?.type === 's');
+  }
+  async function pasteCurrent({ text, singleCell }) {
+    const target = { row: selection.row, col: selection.col, text, locale };
+    // Treat the pending edit and its replacement as two independently undoable actions.
+    const commit = commitDraft();
+    if (commit && !await commit) return;
+    return singleCell ? mutate('edit', { ...target, type: 'auto' }) : mutate('paste', target);
   }
   async function convert(options, action = 'download') {
     const delivered = await run(t('正在生成表格副本…', 'Preparing the table copy…'), async (progress) => {
@@ -412,10 +427,7 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
       </button>
     </div>
     <SheetGrid client={client} info={info} selection={selection} pick={pickCell} onEdit={openEdit} onCopy={copyCurrent}
-      onPaste={readOnly ? undefined : ({ text, singleCell }) => {
-        const target = { row: selection.row, col: selection.col, text, locale };
-        return singleCell ? mutate('edit', { ...target, type: 'auto' }) : mutate('paste', target);
-      }}
+      onPaste={readOnly ? undefined : pasteCurrent}
       onQuickEdit={readOnly ? undefined : ({ row, col, sheet }, text) => mutate('edit', { row, col, sheet, text, locale, type: 'auto' })}
       onDraftChange={setHasInlineDraft} segment={segment} jump={jump}
       sort={{ ...view.sort, change: (col) => { if (!busy) void sortColumn(col); } }} header={view.header} headerRow={headerRow} busy={busy} font={font}
@@ -500,7 +512,7 @@ function CellDialog({ data, format, close, busy, error, onDraftChange, commit })
   const originalType = isoDate ? 'd' : cell?.type;
   const initialType = originalError || ['d', 'n', 'b'].includes(originalType) ? originalType : 's';
   const [type, setType] = useState(initialType);
-  const [text, setText] = useState(cell?.type === 'b' ? cellText(cell) : cell?.raw ?? '');
+  const [text, setText] = useState(data.pendingText ?? (cell?.type === 'b' ? cellText(cell) : cell?.raw ?? ''));
   const initialText = useRef(text);
   const field = useRef(null);
   const errorId = useId();

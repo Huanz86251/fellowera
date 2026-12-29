@@ -86,3 +86,41 @@ test('Word and Markdown can split quoted prose across styles without changing co
   const plan = wordManuscriptPlan(project, wordDestinations(project)[0], sections, { media: {} }, false, sections, wordReview(rows));
   assert.ok(plan.draft.files[project.main].includes(expected + ' ' + literal));
 });
+
+test('Markdown references decode once in prose and destinations, never in literal code or plain text', () => {
+  const markdown = '**Caf&eacute; 50&percnt;** &frac12; &CounterClockwiseContourIntegral; &#X1f34e; ' +
+    '\\&copy; &amp;copy; ' + '\x60&copy;\x60' + ' &#87654321; &#x0000041; &bogus; [site](https://example.org/a&sol;b)';
+  const result = formattedClipboard({ markdown });
+  assert.equal(result.text, 'Café 50% ½ ∳ 🍎 &copy; &copy; &copy; &#87654321; &#x0000041; &bogus; site');
+  assert.ok(result.source.startsWith('\\textbf{Café 50\\%}'));
+  assert.ok(result.source.includes('\\texttt{\\&copy;}'));
+  assert.ok(result.source.endsWith('\\href{https://example.org/a/b}{site}'));
+  assert.equal(formattedClipboard({ text: 'Caf&eacute;' }, { mode: 'plain' }).text, 'Caf&eacute;');
+  assert.equal(formattedClipboard({ text: '\\section{Caf&eacute;}' }), null);
+  assert.deepEqual(formattedClipboard({ markdown: '[blocked](javascript&colon;noop)' }).omitted, ['links']);
+});
+
+test('Markdown keeps autolinks literal and empty links preserve just the visible text', () => {
+  const result = formattedClipboard({ markdown: '<https://example.org/path\\*?x=&copy;> [label]() [other]\n\n[other]: <>\n[label]: https://example.org/unused' });
+  assert.equal(result.text, 'https://example.org/path\\*?x=&copy; label other');
+  assert.ok(result.source.includes('\\href{https://example.org/path\\%5C*?x=&copy;}'));
+  assert.ok(!result.source.includes('unused'));
+  assert.deepEqual(result.omitted, ['links']);
+});
+
+test('unresolved brackets keep their contents without stealing surrounding Markdown links or emphasis', () => {
+  const markdown = '[Data [part [1]]][record] *foo [bar* baz] [ẞ] [bar][foo\\!] [foo][bar][baz]\n\n' +
+    '[record]: https://example.org/paper\n[SS]: https://example.org/a\n[foo!]: https://example.org/b\n[baz]: https://example.org/c';
+  const result = formattedClipboard({ markdown });
+  assert.equal(result.text, 'Data [part [1]] foo [bar baz] ẞ [bar][foo!] [foo]bar');
+  assert.ok(result.source.includes('\\href{https://example.org/paper}{Data [part [1]]}'));
+  assert.ok(result.source.includes('\\emph{foo [bar} baz]'));
+  assert.ok(result.source.includes('\\href{https://example.org/a}{ẞ}'));
+  assert.ok(!result.source.includes('example.org/b'));
+  assert.ok(result.source.endsWith('[foo]\\href{https://example.org/c}{bar}'));
+});
+
+test('Markdown references preserve dotless i as a distinct link key', () => {
+  const result = formattedClipboard({ markdown: '[item][ı] [item][i]\n\n[ı]: https://example.org/one\n[i]: https://example.org/two' });
+  assert.equal(result.source, '\\href{https://example.org/one}{item} \\href{https://example.org/two}{item}');
+});

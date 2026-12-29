@@ -2412,6 +2412,40 @@ test('reads modern yEd shared colors, Unicode label properties, ports and stored
   assert.deepEqual(edgePath(edge, shapeMap(plan.objects)).slice(1, -1), [[140, 48], [185, 140], [240, 64]]);
 });
 
+test('reads GraphML named keys independently for nodes and edges in either declaration order', () => {
+  for (const scopes of [['node', 'edge'], ['edge', 'node']]) {
+    const keys = scopes.map((scope) => `<key id="label" for="${scope}" attr.name="label" attr.type="string"/>`);
+    const source = `<graphml xmlns="http://graphml.graphdrawing.org/xmlns">
+      ${keys.join('\n')}
+      <graph edgedefault="directed">
+        <node id="a"><data key="label">Gate</data></node>
+        <node id="b"><data key="label">Quai</data></node>
+        <edge source="a" target="b"><data key="label">Express</data></edge>
+      </graph>
+    </graphml>`;
+    assert.deepEqual(planGraphmlDrawing(source).objects.map((item) => item.label), ['Gate', 'Quai', 'Express']);
+  }
+});
+
+test('exports undirected GraphML without mixed-edge overrides and keeps real mixed directions', () => {
+  const source = `<graphml xmlns="http://graphml.graphdrawing.org/xmlns">
+    <graph edgedefault="undirected">
+      <node id="gate"/><node id="quay"/>
+      <edge source="gate" target="quay"/>
+      <edge source="gate" target="quay"/>
+    </graph>
+  </graphml>`;
+  const { objects } = planGraphmlDrawing(source);
+  const xml = graphmlDocument(objects, 'Parallel routes');
+  assert.match(xml, /<graph id="G" edgedefault="undirected">/u);
+  assert.doesNotMatch(xml, /<edge [^>]* directed=/u);
+  const [gate, quay, first, second] = objects;
+  const mixed = graphmlDocument([gate, quay, first, { ...second, arrow: true, endMarker: 'triangle' }], 'Mixed routes');
+  assert.match(mixed, /<graph id="G" edgedefault="directed">/u);
+  assert.equal(mixed.match(/ directed="false"/gu)?.length, 1);
+  assert.deepEqual(planGraphmlDrawing(mixed).objects.slice(2).map((edge) => edge.endMarker), ['none', 'triangle']);
+});
+
 test('lays out plain GraphML nested groups and carries current group connections through editable exchange', async () => {
   const plan = planGraphmlDrawing(groupedGraphml);
   assert.equal(plan.issue, undefined);

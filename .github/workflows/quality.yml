@@ -40,7 +40,7 @@ jobs:
           .github/quality/node_modules/.bin/eslint -c .github/quality/eslint.config.mjs --max-warnings=0 \
             src scripts tests tools '*.config.js' harness '.github/quality/*.{cjs,mjs,json}' \
             '.github/format-checks/*.mjs' '.github/data-checks/*.mjs' '.github/sheet-checks/*.mjs' \
-            '.github/drawing-checks/*.mjs' '.github/docx-checks/*.mjs' \
+            '.github/drawing-checks/*.mjs' '.github/docx-checks/*.mjs' '.github/graphml-checks/*.mjs' \
             '.github/dxf-checks/*.mjs' '.github/pptx-checks/*.mjs' package*.json .oxlintrc.json .github/workerd/package*.json
       - name: Check hook placement and compare dependency warnings with the first parent
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -188,6 +188,13 @@ jobs:
           echo "e2d134d2c52919bace503ebb6a551c1855fe1a1faec18478c78fff254a1793ec  $data" | sha256sum -c -
           node .github/data-checks/graphemes.mjs "$data"
           node .github/data-checks/graphemes.mjs "$data" --fallback
+      - name: Compare Markdown paste with CommonMark, HTML5 names and Unicode case folding
+        if: ${{ !cancelled() && steps.python.outcome == 'success' }}
+        run: |
+          data="$RUNNER_TEMP/commonmark.json"
+          curl -fsSL --retry 2 --max-time 40 --max-filesize 300000 https://spec.commonmark.org/0.31.2/spec.json -o "$data"
+          echo "d431b29d97b6f73e69d547109cf5081578fac931e72afe95639ebe766c1b2a20  $data" | sha256sum -c -
+          python3 -I .github/data-checks/markdown.py "$data"
       - name: Check XML formatting against W3C XML and namespace cases
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: |
@@ -195,6 +202,13 @@ jobs:
           curl -fsSL --retry 2 --max-time 40 --max-filesize 2000000 https://www.w3.org/XML/Test/xmlts20130923.tar.gz -o "$archive"
           echo "9b61db9f5dbffa545f4b8d78422167083a8568c59bd1129f94138f936cf6fc1f  $archive" | sha256sum -c -
           python3 -I .github/data-checks/xml_cases.py "$archive"
+      - name: Reopen editable GraphML and check edge directions and labels with NetworkX
+        if: ${{ !cancelled() && steps.python.outcome == 'success' }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/graphml"
+          "$RUNNER_TEMP/graphml/bin/python" -m pip install --disable-pip-version-check \
+            --only-binary=:all: --no-deps --require-hashes -r .github/graphml-checks/requirements.txt
+          "$RUNNER_TEMP/graphml/bin/python" -I .github/graphml-checks/check.py
       - name: Verify DXF groups, layers, measurements and text with ezdxf
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: bash .github/format-checks/roundtrip.sh dxf

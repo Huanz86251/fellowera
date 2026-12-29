@@ -168,6 +168,10 @@ export function SheetGrid({ client, info, selection, pick, onEdit, onQuickEdit, 
   }, [inline, activeRendered]);
   useImperativeHandle(inlineEditRef, () => ({
     commit: commitInline,
+    draft() {
+      if (!inline || inline.sheet !== info.index || inline.id !== selectedId || inline.dataRevision !== info.dataRevision) return;
+      return { ...inline.at, sheet: inline.sheet, dataRevision: inline.dataRevision, text: input.current?.value ?? inline.text };
+    },
     discard({ row, col, sheet }) {
       setInline((current) => current?.sheet === sheet && current.at.row === row && current.at.col === col ? null : current);
     },

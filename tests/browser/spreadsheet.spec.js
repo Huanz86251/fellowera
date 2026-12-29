@@ -1842,6 +1842,115 @@ test('copies the entire selected worksheet range with the keyboard and pastes it
   await destination.close();
 });
 
+async function gridClipboard(page, action, values = {}) {
+  return page.getByRole('grid').evaluate((grid, { action, values, type }) => {
+    grid.focus();
+    const data = new DataTransfer();
+    for (const [key, value] of Object.entries(values)) data.setData(key, value);
+    const event = new ClipboardEvent(action, { clipboardData: data, bubbles: true, cancelable: true });
+    grid.dispatchEvent(event);
+    return { handled: event.defaultPrevented, plain: data.getData('text/plain'), cell: data.getData(type) };
+  }, { action, values, type: worksheetCellClipboardType });
+}
+
+test('pastes explicit blanks and formula-like worksheet text without affecting neighbors or creating formulas', async ({ page }) => {
+  const { blob } = await makeExcel({ width: 3, rows: [
+    [text('Source'), text('Target'), text('Keep')], [text('=1+2'), text('Before'), number('-7')],
+    [null, text('Erase me'), text('Keep me')],
+  ] });
+  await open(page, 'notes.xlsx', Buffer.from(await blob.arrayBuffer()));
+  const formula = page.locator('.cell-formula-value bdi').first();
+  await cell(page, 'A2').click();
+  await expect(formula).toHaveText('=1+2');
+  const literal = await gridClipboard(page, 'copy');
+  expect(literal.plain).toBe("'=1+2");
+  await cell(page, 'B2').click();
+  await gridClipboard(page, 'paste', { 'text/plain': literal.plain, [worksheetCellClipboardType]: literal.cell });
+  await expect(cell(page, 'B2')).toHaveText('=1+2');
+  await cell(page, 'C2').click();
+  await expect(formula).toHaveText('-7');
+  expect((await gridClipboard(page, 'copy')).plain).toBe('-7');
+  await cell(page, 'A3').click();
+  await expect(page.locator('.cell-formula')).toHaveAttribute('title', '');
+  await expect(formula).toHaveText('Empty cell');
+  const blank = await gridClipboard(page, 'copy');
+  expect(blank.plain).toBe('""');
+  await cell(page, 'B3').click();
+  expect((await gridClipboard(page, 'paste')).handled).toBe(false);
+  await gridClipboard(page, 'paste', { 'text/plain': blank.plain });
+  await expect(cell(page, 'B3')).toHaveText('');
+  const saved = await download(page, 'Download copy');
+  const { book } = await Workbook.open(new File([saved.buffer], saved.name));
+  expect(book.get(1, 1)).toEqual(text('=1+2'));
+  expect(book.get(2, 1)).toBeNull();
+  expect(book.get(2, 2)).toEqual(text('Keep me'));
+});
+
+test('keeps a live worksheet draft through grid copy, expanded editing, paste and undo', async ({ page }) => {
+  await open(page, 'survey.csv', Buffer.from('Place,Code\nBefore,0004\nOther,0005\n'), 'text/csv');
+  await cell(page, 'A2').click();
+  await expect(page.locator('.cell-formula-value bdi').first()).toHaveText('Before');
+  await page.keyboard.press('x');
+  const edit = page.getByRole('textbox', { name: 'Edit cell A2', exact: true });
+  const draft = 'New "harbor"';
+  await edit.fill(draft);
+  const copied = await gridClipboard(page, 'copy');
+  expect(copied).toEqual({ handled: true, plain: draft, cell: JSON.stringify(draft) });
+  await page.locator('.cell-formula').click();
+  const dialog = page.getByRole('dialog', { name: 'Cell A2', exact: true });
+  await expect(dialog.getByLabel('Cell value')).toHaveValue(draft);
+  await button(dialog, 'Cancel').click();
+  await expect(edit).toHaveValue(draft);
+  await expect(button(page, 'Undo edit')).toBeDisabled();
+
+  await gridClipboard(page, 'paste', { 'text/plain': '"First\nSecond"\t0050\r\n' });
+  await expect(cell(page, 'A2')).toHaveText('First\nSecond');
+  await expect(cell(page, 'B2')).toHaveText('0050');
+  await button(page, 'Undo edit').click();
+  await expect(cell(page, 'A2')).toHaveText(draft);
+  await expect(cell(page, 'B2')).toHaveText('0004');
+  await button(page, 'Undo edit').click();
+  await expect(cell(page, 'A2')).toHaveText('Before');
+});
+
+test('copies a pending worksheet range as TSV without committing or losing the draft', async ({ page }) => {
+  await open(page, 'survey.csv', Buffer.from('Place,Code\n"Pier, West",0004\nOther,0005\n'), 'text/csv');
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: {
+      writeText: async text => { window.copiedTsv = text; },
+    } });
+  });
+  await cell(page, 'A2').click();
+  await cell(page, 'B2').click({ modifiers: ['Shift'] });
+  await page.keyboard.press('x');
+  const edit = page.getByRole('textbox', { name: 'Edit cell B2', exact: true });
+  await edit.fill('New "label"');
+  await gridClipboard(page, 'copy');
+  await expect.poll(() => page.evaluate(() => window.copiedTsv)).toBe('Pier, West\t"New ""label"""\r\n');
+  await expect(edit).toHaveValue('New "label"');
+  await edit.press('Escape');
+  await expect(cell(page, 'B2')).toHaveText('0004');
+  await expect(button(page, 'Undo edit')).toBeDisabled();
+});
+
+test('stops grid paste at an invalid worksheet draft and preserves the clipboard destination', async ({ page }) => {
+  const { blob } = await makeExcel({ width: 2, rows: [[text('Note'), text('Code')], [text('Before'), text('004')]] });
+  await open(page, 'Survey.xlsx', Buffer.from(await blob.arrayBuffer()));
+  await cell(page, 'A2').click();
+  await page.keyboard.press('x');
+  const edit = page.getByRole('textbox', { name: 'Edit cell A2', exact: true });
+  const invalid = 'x'.repeat(32_768);
+  await edit.fill(invalid);
+  await gridClipboard(page, 'paste', { 'text/plain': 'New\tChanged' });
+  await expect(page.getByRole('alert')).toContainText('A cell can hold up to 32,767 characters.');
+  await expect(edit).toHaveValue(invalid);
+  await expect(edit).toBeFocused();
+  await expect(cell(page, 'B2')).toHaveText('004');
+  await edit.press('Escape');
+  await expect(cell(page, 'A2')).toHaveText('Before');
+  await expect(button(page, 'Undo edit')).toBeDisabled();
+});
+
 test('copies a single multiline worksheet cell without pasting over its neighbors', async ({ page, context, baseURL }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(baseURL).origin });
   const note = 'Line "one"\nLine two\tfrom a notebook';

@@ -212,10 +212,12 @@ export function parseGraphmlSource(source, available = maxDiagramObjects) {
     if (!graphTag(root, 'graphml')) fail('type', root?.line);
     const top = children(root, 'graph');
     if (top.length !== 1) fail('graphs', root.line);
-    const definitions = new Map(children(root, 'key').map((entry) => [
+    // NetworkX named keys can reuse "label" for nodes and edges. Keep both
+    // definitions until diagramData selects the scope of the current element.
+    const definitions = children(root, 'key').map((entry) => [
       attr(entry, 'id'), { name: keyName(attr(entry, 'attr.name')), scope: attr(entry, 'for') ?? 'all',
         defaultValue: children(entry, 'default')[0]?.body.trim() },
-    ]).filter(([, key]) => drawingKeys.has(key.name)));
+    ]).filter(([, key]) => drawingKeys.has(key.name));
     const resources = new Map(descendants(children(root, 'data').flatMap((entry) => entry.children))
       .filter((entry) => yTag(entry) && ['Color', 'SolidColorFill', 'Font'].includes(entry.name) && attr(entry, 'Key'))
       .map((entry) => [attr(entry, 'Key'), entry]));

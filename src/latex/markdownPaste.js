@@ -1,4 +1,5 @@
 import { Autolink, Table, parser } from '@lezer/markdown';
+import { decodeHTMLStrict } from 'entities/decode';
 import { literalReplacement, tableColumnLimit, tableColumns, tableRowLimit, tabularLines } from './authoring.js';
 import { formulaSource, inlineFormulaSource } from './compose.js';
 import { checkDepth, clipboardLink, clipboardState, clipboardText, clipboardWords, mark,
@@ -7,7 +8,20 @@ import { checkDepth, clipboardLink, clipboardState, clipboardText, clipboardWord
 const maximumFormula = 2_000;
 const ordinaryTex = /^\s*\\(?:documentclass|usepackage|input|include|newcommand|renewcommand|begin|end|section|subsection)(?=[{[*\s])/;
 const markdownSignal = /[#*_\x60|~>$\\\[<&]|(?:^|\n) {0,3}(?:[+-][ \t]|\d{1,9}[.)][ \t]|[=-]{2,}[ \t]*(?:\n|$))| {2}\n/;
-const namedEntity = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
+// Include the longest HTML name and enforce CommonMark's numeric digit limits.
+const entity = /&(?:#[xX][\dA-Fa-f]{1,6}|#\d{1,7}|[A-Za-z][A-Za-z0-9]{1,31});/;
+const leadingEntity = new RegExp('^' + entity.source);
+const escapes = new RegExp(/\\([\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e])/.source + '|' + entity.source, 'g');
+const references = {
+  parseInline: [{
+    name: 'Entity',
+    parse(context, next, start) {
+      if (next !== 38) return -1;
+      const match = leadingEntity.exec(context.slice(start, start + 34));
+      return match ? context.addElement(context.elt('Entity', start, start + match[0].length)) : -1;
+    },
+  }],
+};
 
 const inlineMath = {
   defineNodes: ['InlineMath'],
@@ -35,19 +49,16 @@ const inlineMath = {
     },
   }],
 };
-const markdownParser = parser.configure([Table, Autolink, inlineMath]);
+const markdownParser = parser.configure([Table, Autolink, inlineMath, references]);
 
 const raw = (node, state) => state.markdown.slice(node.from, node.to);
-const referenceKey = (value) => value.trim().replace(/\s+/g, ' ').toLowerCase();
+function referenceKey(value) {
+  // Full case folding expands ß and ẞ to SS, but dotless ı stays distinct from I.
+  return value.trim().replace(/\s+/g, ' ').toLowerCase().replace(/[^\u0131]+/gu, run => run.toUpperCase());
+}
 
 function unescape(value) {
-  return value.replace(/\\([\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e])|&(#(?:x[0-9a-f]+|\d+)|[a-z]+);/gi, (match, escaped, entity) => {
-    if (escaped) return escaped;
-    if (!entity.startsWith('#')) return Object.hasOwn(namedEntity, entity) ? namedEntity[entity] : match;
-    const hex = entity[1].toLowerCase() === 'x';
-    const code = Number.parseInt(entity.slice(hex ? 2 : 1), hex ? 16 : 10);
-    return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : '\ufffd';
-  });
+  return value.replace(escapes, (match, escaped) => escaped ?? decodeHTMLStrict(match));
 }
 
 function readLinks(root, state) {
@@ -57,13 +68,54 @@ function readLinks(root, state) {
     const label = iterator.node.getChild('LinkLabel');
     const url = iterator.node.getChild('URL');
     if (!label || !url) continue;
-    const key = referenceKey(unescape(raw(label, state).slice(1, -1)));
+    const key = referenceKey(raw(label, state).slice(1, -1));
     if (!state.references.has(key)) state.references.set(key, urlText(url, state));
   } while (iterator.next());
 }
 
 function urlText(node, state) {
   return unescape(raw(node, state).replace(/^<|>$/g, ''));
+}
+
+function destination(node, state, [open, close, paren]) {
+  const anchor = node.getChild('URL');
+  if (anchor) return urlText(anchor, state);
+  if (paren) return '';
+  const label = node.getChild('LinkLabel');
+  const reference = label && raw(label, state).slice(1, -1);
+  return state.references.get(referenceKey(reference || state.markdown.slice(open.to, close.from)));
+}
+
+function parseMarkdown(state) {
+  let root = markdownParser.parse(state.markdown).topNode;
+  if (!state.markdown.includes('[')) return root;
+  readLinks(root, state);
+  // Lezer treats every bracket pair as a reference, even without a definition.
+  // Restore literal delimiters so they cannot suppress an enclosing link or
+  // emphasis. Bound the work for deeply nested or malformed clipboard input.
+  const literal = new Set();
+  for (let pass = 0; pass < 3; pass++) {
+    const count = literal.size;
+    const cursor = root.cursor();
+    do {
+      if (cursor.name !== 'Link' && cursor.name !== 'Image') continue;
+      const node = cursor.node;
+      const marks = node.getChildren('LinkMark');
+      if (marks.length !== 2 || node.getChild('URL') || destination(node, state, marks) !== undefined) continue;
+      literal.add(marks[0].from);
+      literal.add(marks[1].from);
+    } while (cursor.next());
+    if (literal.size === count) break;
+    root = markdownParser.configure({ parseInline: [{
+      name: 'LiteralBrackets',
+      before: 'Link',
+      parse(context, next, start) {
+        if (!literal.has(start)) return -1;
+        return start + (next === 33 ? 2 : 1);
+      },
+    }] }).parse(state.markdown).topNode;
+  }
+  return root;
 }
 
 function mathSource(value, state, display) {
@@ -93,25 +145,23 @@ function inlines(node, state, depth, inHeading = false, from = node.from, to = n
 }
 
 function link(node, state, depth, inHeading) {
-  const [open, close] = node.getChildren('LinkMark');
-  const anchor = node.getChild('URL');
-  const label = node.getChild('LinkLabel');
-  if (node.name === 'Autolink' && anchor) {
-    const value = urlText(anchor, state);
+  if (node.name === 'Autolink') {
+    const value = raw(node.getChild('URL'), state);
     const target = !value.includes(':') && value.includes('@') ? 'mailto:' + value :
       value.startsWith('www.') ? 'https://' + value : value;
-    return clipboardLink(target, clipboardText(value, state), state, inHeading);
+    return clipboardLink(target.replaceAll('\\', '%5C'), clipboardText(value, state), state, inHeading);
   }
+  const marks = node.getChildren('LinkMark');
+  const [open, close] = marks;
   if (!open || !close) return clipboardText(raw(node, state), state);
-  const value = state.markdown.slice(open.to, close.from);
+  const url = destination(node, state, marks);
+  if (url === undefined) return clipboardText(raw(node, state), state);
+  const text = inlines(node, state, depth, inHeading, open.to, close.from);
   if (node.name === 'Image') {
     state.omitted.add('media');
-    return inlines(node, state, depth, inHeading, open.to, close.from);
+    return text;
   }
-  const reference = label ? raw(label, state).slice(1, -1) : value;
-  const destination = anchor ? urlText(anchor, state) : state.references.get(referenceKey(unescape(reference || value)));
-  if (!destination && !anchor) return clipboardText(raw(node, state), state);
-  return clipboardLink(destination, inlines(node, state, depth, inHeading, open.to, close.from), state, inHeading);
+  return clipboardLink(url, text, state, inHeading);
 }
 
 function inline(node, state, depth, inHeading) {
@@ -230,8 +280,7 @@ export function markdownClipboard(input, explicit = false) {
   if (input.length > maximumClipboardMarkup) throw new Error('Paste a smaller excerpt.');
   const markdown = input.replace(/\r\n?/g, '\n');
   const state = { ...clipboardState(), markdown, references: new Map() };
-  const root = markdownParser.parse(markdown).topNode;
-  readLinks(root, state);
+  const root = parseMarkdown(state);
   const parts = blocks(root, state);
   return parts.length && (explicit || state.formatted || state.omitted.size) ? renderClipboard(parts, state, 'markdown') : null;
 }

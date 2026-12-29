@@ -10,6 +10,7 @@ import { parseBibliographyInput } from '../../src/latex/bibliographyImport.js';
 import { readBibliography } from '../../src/latex/bibliographyMetadata.js';
 import { calculate, calculationOperations, replayCarriedCalculation } from '../../src/evidence/calculation.js';
 import { publicationSource } from '../../src/evidence/publication-sources.js';
+import { markdownClipboard } from '../../src/latex/markdownPaste.js';
 import { xmlPreview } from '../../src/reader/xml.js';
 import { normalizeDecimal } from '../../src/shared/locale-number.js';
 
@@ -47,6 +48,7 @@ function convert({ kind, source, format, rows, separator, size, data, parts, poi
       return { bib, preview: entries.map(entry => entry.details.author),
         reopened: entries.map(entry => details.get('library.bib').get(entry.key).author) };
     }
+    case 'markdown': return markdownClipboard(source, true);
     case 'xml': {
       const formatted = xmlPreview(source);
       return [formatted, xmlPreview(formatted)];

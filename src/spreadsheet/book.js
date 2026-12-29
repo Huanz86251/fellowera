@@ -889,7 +889,7 @@ export class Workbook {
   }
 
   async convert({ format, scope, range, header, numberColumns = [], columnTypes, decimal, clean = {}, displayValues = true,
-    openInReader = false, copyToClipboard = false }, progress) {
+    openInReader = false, copyToClipboard = false, clipboardDraft }, progress) {
     const { area, width, viewRows, count, projection } = this.exportScope(scope, range);
     if (projection && !width) throw worksheetIssue('sheet-view-no-columns', 'No columns are visible. Choose a different export scope.');
     const columns = projection?.columns;
@@ -920,10 +920,14 @@ export class Workbook {
     }
     const serialize = delimited ? (row) => delimitedRow(row, separator, quoteDelimiters, copyOptions) : undefined;
     const name = worksheetExportName(this.file.name, this.sheets[this.index].name, format, !this.source);
+    // A keyboard copy can see the active inline editor without committing it.
+    const draft = copyToClipboard && format === 'tsv' && scope === 'range' && clipboardDraft?.sheet === this.index &&
+      clipboardDraft.dataRevision === this.cursor && containsCell(area, clipboardDraft.row, clipboardDraft.col) ? clipboardDraft : null;
     const tracked = function* (rows) {
       let scanned = 0;
       progress?.({ scanned, total: count, phase: 'worksheet-export-rows' });
       for (const row of rows) {
+        if (draft && indices[scanned] === draft.row) row[draft.col - area.left] = stringCell(draft.text);
         yield row;
         if (++scanned % 256 === 0) progress?.({ scanned, total: count, phase: 'worksheet-export-rows' });
       }
