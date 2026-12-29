@@ -187,3 +187,14 @@ test('bounds encoded response copies and keeps context and cursor fragments vali
     assert.throws(() => manuscriptSearch(doc, { ...options, cursor }), { code: 'manuscript-search-cursor' });
   }
 });
+
+test('bare input paths cannot be inferred from partial tokens or masked code', t => {
+  const source = [
+    '\\input% comment', '  survey', 'Done\\\\\\input river.tex', '\\input notes\\relax', '\\input hidden%joined',
+    'suffix', '\\input', '', 'hidden', '\\include hidden', '\\input \\verb|token| hidden', '\\input hidden\\macro',
+    '\\input ../../hidden', '\\\\input hidden', '\\input hidden+other', '\\input hidden{other}', '\\input hidden#1',
+  ].join('\r');
+  const doc = project(t, { 'main.tex': source, 'hidden.tex': 'No', 'river.tex': 'B', 'survey.tex': 'A', 'notes.tex': 'C' });
+  projectMaps(doc).settings.set('main', 'main.tex');
+  assert.deepEqual(manuscriptBundle(doc).sections.map(({ path }) => path), ['main.tex', 'survey.tex', 'river.tex', 'notes.tex']);
+});

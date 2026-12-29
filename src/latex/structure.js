@@ -22,13 +22,37 @@ export function texInputPath(main, value) {
   return resolveProjectPath(main, name + (/\.[\w]+$/.test(name) ? '' : '.tex'));
 }
 
+// A TeX primitive input also accepts a filename without braces. Read only
+// complete literal names. Offsets must still point into the unmasked source.
+const bareFilename = /[ \t\r\n]+([\p{L}\p{M}\p{N}._/-]+)(?=[ \t\r\n]|\\relax(?![A-Za-z@])|$)/uy;
+
+export function bareInput(code, { name, to }, source = code) {
+  if (name !== 'input') return null;
+  bareFilename.lastIndex = to;
+  const match = bareFilename.exec(code);
+  if (!match) return null;
+  const text = match[1], end = bareFilename.lastIndex, start = end - text.length;
+  // A trailing percent joins the next line to the name. A masked verb or a
+  // paragraph break before the name is not a separator either.
+  if (source[end] && source[end] !== code[end] && !/[\r\n]/u.test(source[end])) return null;
+  if (source.slice(start, end) !== text) return null;
+  const lines = source.slice(to, start).split(/\r\n?|\n/u);
+  if (!/^[ \t]*$/u.test(lines.pop()) || lines.some((line, i) =>
+    !(i ? /^[ \t]*%/u : /^[ \t]*(?:%|$)/u).test(line))) return null;
+  return { text, from: start, start, end, to: end };
+}
+
+export function inputArgument(code, command, source) {
+  return texGroup(code, command.to) ?? bareInput(code, command, source);
+}
+
 function collectDocumentFiles(project, documentCode, collected, path, onInput) {
   if (collected.has(path) || typeof project.files[path] !== 'string') return;
   collected.add(path);
   const code = documentCode(path);
   for (const command of sourceCommands(code)) {
     if (!sectionInputs.includes(command.name)) continue;
-    const group = texGroup(code, command.to);
+    const group = inputArgument(code, command, project.files[path]);
     if (!group || /[{}\n]/.test(group.text)) continue;
     const name = texInputPath(project.main, group.text);
     if (!name || typeof project.files[name] !== 'string') continue;
@@ -88,7 +112,8 @@ export function fullDocumentPlan(project, documentCode = (path) => literalSource
     preamble.add(path);
     const code = documentCode(path);
     for (const command of sourceCommands(code)) {
-      const group = texGroup(code, command.to);
+      if (command.name !== 'begin' && command.name !== 'input') continue;
+      const group = inputArgument(code, command, project.files[path]);
       if (command.name === 'begin' && group?.text === 'document' && atDocumentLevel(code, command.from)) break;
       if (command.name !== 'input' || !group || !atDocumentLevel(code, command.from)) continue;
       const input = texInputPath(project.main, group.text);
@@ -193,7 +218,7 @@ function orderedSections(project) {
       const heading = headings.get(from), headingCommand = sectionLevels.includes(name);
       const input = sectionInputs.includes(name), stop = sectionStops.includes(name);
       if (!headingCommand && !input && !stop && !['begin', 'end', 'endinput'].includes(name)) continue;
-      const argument = name === 'begin' || name === 'end' || input ? texGroup(code, to) : null;
+      const argument = input ? inputArgument(code, command, source) : name === 'begin' || name === 'end' ? texGroup(code, to) : null;
       const document = argument?.text === 'document', bibliography = argument?.text === 'thebibliography';
       if (!headingCommand && !input && !stop && name !== 'endinput' && !document && !bibliography) continue;
       const scope = sourceScope(code, from);

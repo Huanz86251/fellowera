@@ -516,6 +516,12 @@ jobs:
       - name: Check bibliography cleanup with BibTeXu
         if: ${{ !cancelled() && steps.manuscript.outcome == 'success' }}
         run: node .github/lesson-checks/bibtexu.mjs
+      - name: Verify imported names and bibliography styles with upBibTeX
+        if: ${{ !cancelled() && steps.manuscript.outcome == 'success' }}
+        run: node .github/lesson-checks/name-readers.mjs
+      - name: Compare the editor and MCP manuscript with files opened by pdfLaTeX
+        if: ${{ !cancelled() && steps.manuscript.outcome == 'success' }}
+        run: node .github/lesson-checks/inputs.mjs
       - name: Verify printed index navigation with MakeIndex and upmendex
         if: ${{ !cancelled() && steps.manuscript.outcome == 'success' }}
         run: node .github/lesson-checks/index-readers.mjs

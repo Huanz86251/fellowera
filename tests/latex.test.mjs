@@ -1312,6 +1312,38 @@ test('reviews local RIS and CSL JSON as native bibliography entries with UTF-8 t
   assert.match(chapter.suffix, /url = \{https:\/\/example\.org\/path\?q=soil_data%20\}/);
 });
 
+test('protects commas and standalone and in individual CSL and RIS names when generating BibTeX', () => {
+  const encode = value => new TextEncoder().encode(value);
+  const row = { type: 'book', id: 'coast', title: '海岸の測定', author: [
+    { family: 'O’Connor', given: 'Ana and Bea' }, { family: 'Dupont', given: 'Marie, Louise' },
+    { family: 'Sánchez', suffix: 'Jr., MD', given: 'Alex' }, { family: 'Andersen', given: 'André' },
+  ], editor: [{ family: 'Studio, East', given: 'Lin' }, { family: 'Research AND Development', given: '東京' }] };
+  const [book] = parseBibliographyInput('names.json', encode(JSON.stringify(row))).entries;
+  assert.ok(book.suffix.includes('author = {O’Connor, {Ana and Bea} and Dupont, {Marie, Louise} and Sánchez, {Jr., MD}, Alex and Andersen, André},'));
+  assert.ok(book.suffix.includes('editor = {{Studio, East}, Lin and {Research AND Development}, 東京},'));
+  const source = book.prefix + book.key + book.suffix;
+  const details = readBibliography({ 'names.bib': source }).details.get('names.bib').get('coast');
+  assert.equal(details.author, book.details.author);
+  assert.equal(details.title, row.title);
+  const ris = 'TY  - BOOK\nAU  - Field and Water, José\nAU  - 王, 明\nTI  - Survey\nER  -\n';
+  const [survey] = parseBibliographyInput('survey.ris', encode(ris)).entries;
+  assert.ok(survey.suffix.includes('author = {{Field and Water}, José and 王, 明},'));
+});
+
+test('keeps suffixes with family-only names without a trailing BibTeX comma or an empty initial', () => {
+  const row = { type: 'book', id: 'names', title: 'Family records', author: [
+    { family: 'Nguyễn', suffix: 'Jr.', 'comma-suffix': true }, { family: 'Cruz', 'non-dropping-particle': 'de la', suffix: 'III' },
+    { family: 'Álvarez', given: 'Ana', suffix: 'III' }, { literal: 'Arts and Sciences, West' },
+  ] };
+  const [book] = parseBibliographyInput('names.json', new TextEncoder().encode(JSON.stringify(row))).entries;
+  assert.ok(book.suffix.includes('author = {{Nguyễn, Jr.} and {de la Cruz III} and Álvarez, III, Ana and {Arts and Sciences, West}},'));
+  const source = book.prefix + book.key + book.suffix;
+  assert.equal(readBibliography({ 'names.bib': source }).details.get('names.bib').get('names').author, book.details.author);
+  const ris = 'TY  - BOOK\nAU  - Li,, Jr.\nTI  - Notes\nER  -\n';
+  const [notes] = parseBibliographyInput('notes.ris', new TextEncoder().encode(ris)).entries;
+  assert.ok(notes.suffix.includes('author = {{Li Jr.}},'));
+});
+
 test('keeps repeated RIS notes and distinct safe URLs without treating URL text as markup', () => {
   const ris = [
     'TY  - JOUR', 'TI  - Sample', 'ID  - sample',

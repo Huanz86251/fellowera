@@ -2,7 +2,7 @@ import { atDocumentLevel, literalSource, sourceCommands, sourceLines, sourcePoin
 import { bibliographyKeyBindings } from './bibtexEntries.js';
 import { relativeProjectPath, resolveProjectPath } from './projectPaths.js';
 import { usesSiglum } from './project.js';
-import { documentFiles, fullDocumentPlan, texInputPath } from './structure.js';
+import { documentFiles, fullDocumentPlan, inputArgument, texInputPath } from './structure.js';
 
 const library = /\\(bibliography|addbibresource)(?![A-Za-z@])(?:\s*\[([^\]\n]*)\])?\s*\{([^{}\n]+)\}/g;
 const style = /\\bibliographystyle(?![A-Za-z@])\s*\{([\w./-]+)\}/g;
@@ -88,7 +88,7 @@ function inspect(project) {
     const begin = parsed.find(({ name, from, to }) => name === 'begin' && texGroup(code, to)?.text === 'document' && atDocumentLevel(code, from));
     const end = path === project.main && parsed.find(({ name, from, to }) => name === 'end' && texGroup(code, to)?.text === 'document' &&
       atDocumentLevel(code, from, 'document'));
-    sources.set(path, { rows, code, reachable: codes.get(path).reachable, begin: begin?.from ?? Infinity, end: end?.from ?? Infinity });
+    sources.set(path, { rows, code, original: source, reachable: codes.get(path).reachable, begin: begin?.from ?? Infinity, end: end?.from ?? Infinity });
     manual ||= /\\(?:newrefsection|newrefsegment|bibliographyunit)\b|\\begin\s*\{(?:thebibliography|refsection|refsegment|bibunit)\}/i.test(code);
     printing ||= /\\printbibliography(?![A-Za-z@])/.test(code);
     restrictedChapters ||= parsed.some(({ name }) => name === 'includeonly');
@@ -165,7 +165,7 @@ function includesAtLevel(main, sources, target, environment, { before = Infinity
       if (command.from >= boundary) break;
       if (command.name !== 'input' && command.name !== 'include') continue;
       if (!environment && command.name === 'include') continue;
-      const group = texGroup(source.code, command.to);
+      const group = inputArgument(source.code, command, source.original);
       if (command.name === 'include' && included && !included.has(group?.text.trim())) continue;
       if (group && !/[{}\n]/.test(group.text) && atDocumentLevel(source.code, command.from, path === main ? environment : undefined)
         && visit(texInputPath(main, group.text))) return true;

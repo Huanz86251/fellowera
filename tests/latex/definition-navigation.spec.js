@@ -361,3 +361,22 @@ test('follows the same return caret after a peer prepends a line through the liv
     await collaborator.close();
   }
 });
+
+test('opens nested bare inputs from the source and returns without changing the files', async ({ page, baseURL }) => {
+  const first = '\\input sections/results';
+  const second = '\\input sections/helper.tex';
+  await open(page, baseURL, { ...manuscript, 'main.tex': main.replace(inputLine, first),
+    'sections/results.tex': results.replace(nestedInput, second) });
+  const before = await sourceFiles(page);
+  expect(before['main.tex']).toContain(first);
+  await goToLine(page, 26);
+  await controlClick(page, first, 'sections/results');
+  await expect(editor(page)).toHaveAttribute('aria-label', 'sections/results.tex');
+  await controlClick(page, second, 'sections/helper.tex');
+  await expect(editor(page)).toHaveAttribute('aria-label', 'sections/helper.tex');
+  await expect(editor(page)).toContainText('The reachable optics helper.');
+  await back(page).click();
+  await expect(editor(page)).toHaveAttribute('aria-label', 'sections/results.tex');
+  await expect(back(page)).toBeHidden();
+  expect(await sourceFiles(page)).toEqual(before);
+});

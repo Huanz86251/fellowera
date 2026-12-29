@@ -188,6 +188,8 @@ The [Independent checks workflow](../.github/workflows/quality.yml) runs on pull
 - Repeat the YAML cases with 1,143 alternate line endings and reopen 302 JSON-to-YAML exports with [ruamel.yaml](https://yaml.dev/doc/ruamel.yaml/). Use the Python environment from the structured data check and run `python -I .github/data-checks/yaml_roundtrip.py .yaml-suite`. The comparison checks document counts and distinguishes booleans from numbers.
 - [OpenDetex](https://ctan.org/pkg/detex) extracts English prose from five synthetic passages. Compare its words to the spelling ranges and manuscript count, including framed text, margin notes and hidden index entries.
 - [BibTeXu](https://ctan.org/pkg/bibtexu) and pdfLaTeX rebuild a synthetic bibliography before and after cleanup. The generated bibliography must match byte for byte. Removing a required parent is a negative control. Include comment-split citation keys and wildcard citations. This check covers literal references, with no general macro expansion.
+- [upBibTeX](https://ctan.org/pkg/uptex) parses CSL and RIS imports with a name inspection style, then renders them with the full and abbreviated bibliography styles. Check author counts, name order, suffixes and Unicode titles. Removing the braces around a given name containing “and” must split the author.
+- Run pdfLaTeX with its file recorder on a multi-file paper. Compare the ordered project files with the outline, word counts and original MCP sections, including nested unbraced `\input` commands. Withhold a parent chapter and verify that the MCP bundle omits its unique child as well.
 - [MakeIndex](https://ctan.org/pkg/makeindex) and [upmendex](https://ctan.org/pkg/upmendex) independently process an index written by pdfLaTeX. Look up each term under its own parent and compare page numbers, including ranges. The two programs can sort the same terms differently. A comma in a longer label must not turn the rest of the label into a page number.
 - ChkTeX checks each downloadable LaTeX lesson before pdfLaTeX and BibTeX rebuild it. The job checks source freshness, references, extracted PDF text and the chart image. Install the Ubuntu packages listed in the lessons job.
 - Firefox and WebKit exercise the same browser scenarios as the standard Chromium run, including keyboard navigation, accessibility and actual SVG color imports. The separate compatibility report leaves the local Chromium results intact. These engines do not replace testing on physical devices.
@@ -204,6 +206,8 @@ python3 -I .github/data-checks/check.py
 /usr/bin/python3 .github/lesson-checks/check.py
 node .github/lesson-checks/detex.mjs
 node .github/lesson-checks/bibtexu.mjs
+node .github/lesson-checks/name-readers.mjs
+node .github/lesson-checks/inputs.mjs
 node .github/lesson-checks/index-readers.mjs
 bash .github/quality/locks.sh
 bash .github/quality/mutate.sh

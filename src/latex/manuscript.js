@@ -2,7 +2,7 @@ import { indexEntryRanges, literalSource, referenceDefinitions, sourceCommands, 
 import { citationCommand, literalCitation, validReferenceKey } from './citationSyntax.js';
 import { mathBlocks } from './mathEditing.js';
 import { standaloneAuxiliarySources } from './project.js';
-import { documentFiles, externalDocumentDeclarations, texInputPath } from './structure.js';
+import { bareInput, documentFiles, externalDocumentDeclarations, texInputPath } from './structure.js';
 
 const crossReferenceNames = ['ref', 'pageref', 'eqref', 'autoref', 'nameref', 'vref', 'vpageref', 'cref', 'cpageref',
   'crefrange', 'cpagerefrange', 'vrefrange', 'vpagerefrange', 'labelcref', 'labelcpageref', 'namecref', 'namecrefs', 'lcnamecref', 'lcnamecrefs'];
@@ -44,9 +44,16 @@ function withoutRanges(source, ranges) {
   return pieces.join(' ');
 }
 
-function approximateCount(source) {
+function approximateCount(source, original) {
   // Index sort keys and display entries can contain their own math and formatting.
-  if (source.includes('\\index')) source = withoutRanges(source, indexEntryRanges(source));
+  const hidden = source.includes('\\index') ? [...indexEntryRanges(source)] : [];
+  if (source.includes('\\input')) {
+    for (const command of sourceCommands(source)) {
+      const input = bareInput(source, command, original);
+      if (input) hidden.push({ from: command.from, to: input.to });
+    }
+  }
+  if (hidden.length) source = withoutRanges(source, hidden.sort((a, b) => a.from - b.from));
   const span = mathBlocks(source);
   const formulas = span.length;
   for (const command of sourceCommands(source)) {
@@ -87,14 +94,14 @@ function manuscriptSources(project, measure = (path, source) => [path, source]) 
   const values = new Map();
   const paths = documentFiles(project, (path) => {
     const source = body(project.files[path], path === project.main);
-    values.set(path, measure(path, source));
+    values.set(path, measure(path, source, project.files[path]));
     return source;
   });
   return paths.map((path) => values.get(path));
 }
 
-function fileCount(path, source) {
-  return { path, ...approximateCount(source) };
+function fileCount(path, source, original) {
+  return { path, ...approximateCount(source, original) };
 }
 
 export function countManuscript(project) {
@@ -138,7 +145,7 @@ export function* manuscriptCountBatches(files, limit) {
   if (batch.length) yield batch;
 }
 
-function* sourceUses(path, source, lines = sourceLines(source)) {
+function* sourceUses(path, source, lines = sourceLines(source), original = source) {
   let index = 0;
   for (const command of sourceCommands(source)) {
     if (citationCommand(command.name)) {
@@ -152,6 +159,12 @@ function* sourceUses(path, source, lines = sourceLines(source)) {
     }
     const isReference = crossReferences.test(command.name);
     if (!isReference && !/^(?:input|include)$/i.test(command.name)) continue;
+    const input = bareInput(source, command, original);
+    if (input) {
+      while (lines[index + 1]?.start <= command.from) index++;
+      yield { kind: 'include', path, key: input.text, line: index + 1 };
+      continue;
+    }
     useAt.lastIndex = command.from;
     const match = useAt.exec(source);
     if (!match) continue;
@@ -262,9 +275,9 @@ export function checkManuscript(project) {
     [...keys].filter((key) => !duplicate[kind].has(key))]));
   const files = [];
   for (const [path, source] of sources) {
-    files.push(fileCount(path, source));
+    files.push(fileCount(path, source, project.files[path]));
     const checkedKeys = new Map();
-    for (const { kind, key, line, from, to } of sourceUses(path, source)) {
+    for (const { kind, key, line, from, to } of sourceUses(path, source, undefined, project.files[path])) {
       if (kind === 'include') {
         const filename = texInputPath(project.main, key);
         if (filename && !Object.hasOwn(project.files, filename)) issues.push({ type: 'include', key, path, line });

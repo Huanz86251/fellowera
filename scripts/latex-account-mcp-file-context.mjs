@@ -227,11 +227,7 @@ function sourcePageEnd(source, from, units) {
 }
 
 function bundleInputCode(source) {
-  const code = literalSource(parserSource(source), undefined, { keepFencePrefix: true });
-  // TeX also permits a whitespace-delimited filename after \input. Adapt
-  // only complete literal tokens for the shared braced dependency walker.
-  // Never use this projection for page offsets or the returned manuscript.
-  return code.replace(/(?<!\\)\\input[ \t]+([\p{L}\p{M}\p{N}._/-]+)(?=\s|$)/gu, '\\input{$1}');
+  return literalSource(parserSource(source), undefined, { keepFencePrefix: true });
 }
 
 export function manuscriptBundle(doc, cursor, mcpFileVisibility) {

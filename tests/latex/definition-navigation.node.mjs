@@ -174,3 +174,18 @@ test('provides all 13 definition messages in the 30 workbench locales', () => {
   }
   for (const key of keys) assert.equal(copy.en[key], key);
 });
+
+test('bare input navigation keeps original offsets and rejects stale names and incomplete arguments', () => {
+  const main = 'paper/main.tex';
+  const source = ['🎯', '\\input% Notes', '  chapters/field.tex', '\\input hidden\\macro', '\\input hidden%joined',
+    'part', '\\input', '', 'hidden', '\\include hidden', '\\verb|\\input hidden|', '\\\\input hidden'].join('\r\n');
+  const chapter = 'paper/chapters/field.tex';
+  const project = { main, files: { [main]: source, [chapter]: 'Page', 'paper/hidden.tex': 'Not included' } };
+  const tokens = definitionTokens(source);
+  assert.deepEqual(tokens.map(token => source.slice(token.from, token.to)), ['chapters/field.tex']);
+  assert.deepEqual(definitionTargets(project, main, tokens[0]), [{ path: chapter, line: 1, column: 1 }]);
+  for (const next of ['chapters/field.texx', 'chapters/field.tex\\suffix']) {
+    const updated = { ...project, files: { ...project.files, [main]: source.replace('chapters/field.tex', next) } };
+    assert.deepEqual(definitionTargets(updated, main, tokens[0]), []);
+  }
+});

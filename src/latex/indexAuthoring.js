@@ -3,7 +3,7 @@ import { headingSpans, indexEntryRanges, inlineFormat, literalSource, plainText,
 import { indexInputSyntax, indexPrintStyle, makeIndexOptions } from './indexSyntax.js';
 import { mathBlocks } from './mathEditing.js';
 import { resolveProjectPath } from './projectPaths.js';
-import { documentIncludeOnly, texInputPath } from './structure.js';
+import { documentIncludeOnly, inputArgument, texInputPath } from './structure.js';
 
 const inputs = new Set(['input', 'include']);
 const packageCommands = new Set(['usepackage', 'RequirePackage']);
@@ -80,7 +80,7 @@ function readIndexDocument(project) {
         continue;
       }
       if (inputs.has(name)) {
-        const group = texGroup(code, to);
+        const group = inputArgument(code, { name, to }, source);
         if (name === 'include' && includeOnly && group && !includeOnly.has(group.text.trim())) continue;
         const child = group && texInputPath(project.main, group.text);
         if (!child || !inScope(scope, root, body, body)) { uncertain = true; break; }

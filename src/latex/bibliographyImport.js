@@ -102,6 +102,9 @@ function thesisType(genre) {
   return 'misc';
 }
 
+// BibTeX uses commas to separate name parts and a standalone "and" to start a new person.
+const namePart = (value) => /,|(?:^|\s)and(?:\s|$)/iu.test(value) ? '{' + value + '}' : value;
+
 function names(people) {
   if (!Array.isArray(people)) return '';
   return people.map((person) => {
@@ -114,7 +117,9 @@ function names(people) {
     const last = [texLiteral(person['non-dropping-particle']), family].filter(Boolean).join(' ');
     const given = [texLiteral(person.given), texLiteral(person['dropping-particle'])].filter(Boolean).join(' ');
     const suffix = texLiteral(person.suffix);
-    return suffix ? [last, suffix, given].join(', ') : given ? last + ', ' + given : '{' + last + '}';
+    // An empty given name after a suffix is a trailing comma in BibTeX.
+    if (!given) return '{' + [last, suffix].filter(Boolean).join(person['comma-suffix'] ? ', ' : ' ') + '}';
+    return [last, suffix, given].filter(Boolean).map(namePart).join(', ');
   }).filter(Boolean).join(' and ');
 }
 

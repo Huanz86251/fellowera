@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Worker } from 'node:worker_threads';
+import { spellingOccurrences } from '../../src/latex/spelling.js';
 import {
   checkManuscript, countManuscript, manuscriptCountBatches, manuscriptCountInput, sameManuscriptCountInput,
 } from '../../src/latex/manuscript.js';
@@ -110,4 +111,17 @@ test('the real worker module counts a whole input or a sequence of text batches'
   assert.deepEqual(await send('count', input), expected);
   for (const batch of manuscriptCountBatches(input.files, 100)) assert.equal(await send('append', batch), true);
   assert.deepEqual(await send('count', { main }), expected);
+});
+
+test('checks bare input chapters while excluding filenames from the word and spelling counts', () => {
+  const source = [
+    '\\begin{document}', 'Foreword.\\index{Hidden entry}', '\\input% continued', '  chapters/results.tex',
+    '\\input omitted', '\\input bare\\relax', 'Afterword.', '\\end{document}',
+  ].join('\r\n');
+  const paper = { main, files: { [main]: source, [chapter]: 'Measurement outcomes.', 'paper/bare.tex': 'Notes.' } };
+  assert.deepEqual(countManuscript(paper), {
+    count: { words: 5, characters: 0, formulas: 0 }, paths: [main, chapter, 'paper/bare.tex'],
+  });
+  assert.deepEqual([...spellingOccurrences(source)].map(item => item.word), ['Foreword', 'Afterword']);
+  assert.deepEqual(checkManuscript(paper).issues, [{ type: 'include', key: 'omitted', path: main, line: 5 }]);
 });

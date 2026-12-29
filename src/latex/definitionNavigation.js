@@ -4,7 +4,7 @@ import { linkedBibliographies } from './bibtexLink.js';
 import { citationCommand, hasCitationPrefix, literalCitation, validReferenceKey } from './citationSyntax.js';
 import { labelReferenceDetails } from './labelReferences.js';
 import { literalSource, sourceCommands, texGroup } from './sourceSyntax.js';
-import { documentFiles, texInputPath } from './structure.js';
+import { bareInput, documentFiles, texInputPath } from './structure.js';
 
 const references = new Set(['ref', 'eqref', 'autoref', 'nameref', 'cref', 'Cref', 'pageref']);
 const inputs = new Set(['input', 'include']);
@@ -34,6 +34,11 @@ export function definitionTokens(source) {
     }
     const input = inputs.has(name);
     if (!input && !references.has(name)) continue;
+    const bare = bareInput(code, command, source);
+    if (bare) {
+      if (staticInput.test(bare.text)) tokens.push(sourceToken('input', command, bare.to, { key: bare.text, from: bare.start, to: bare.end }));
+      continue;
+    }
     // Reference names and input paths are flat literal arguments. Stop at a
     // nested group or macro without scanning for its matching closing brace.
     flatArgument.lastIndex = to + Number(!input && code[to] === '*');
@@ -188,10 +193,15 @@ function citationTargets(project, index, path, token) {
 export function definitionTargets(project, path, token) {
   const source = project?.files?.[path];
   if (typeof source !== 'string' || typeof project.main !== 'string' || typeof project.files[project.main] !== 'string' || !token ||
-      source.slice(token.from, token.to) !== token.name || source[token.commandTo - 1] !== '}' ||
+      source.slice(token.from, token.to) !== token.name ||
       !source.startsWith('\\' + token.command, token.commandFrom)) return [];
   const index = projectIndex(project);
   if (!index.paths.has(path)) return [];
+  if (token.kind === 'input' && token.commandTo === token.to) {
+    const command = { name: token.command, to: token.commandFrom + token.command.length + 1 };
+    const bare = bareInput(index.maskedSource(path), command, source);
+    if (!bare || bare.start !== token.from || bare.end !== token.to) return [];
+  } else if (source[token.commandTo - 1] !== '}') return [];
   if (token.kind === 'reference') return labelTargets(project, index, token.name);
   if (token.kind === 'citation') return citationTargets(project, index, path, token);
   if (token.kind !== 'input') return [];

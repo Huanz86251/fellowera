@@ -6,7 +6,7 @@ import { figureSnippet } from './figures.js';
 import { applySourcePatches, fileByteLimit, fileSize, projectByteLimit, projectDocuments, projectFileLimit, projectPath, texFile, textByteLimit, textFile, validateFiles } from './project.js';
 import { resolveProjectPath } from './projectPaths.js';
 import { splitsSurrogatePair } from './sourceSyntax.js';
-import { texInputPath } from './structure.js';
+import { inputArgument, texInputPath } from './structure.js';
 
 const extensions = new Set(Object.keys(figureTypes));
 const mimeFormats = new Map(Object.entries(figureTypes).map(([ext, mime]) => [mime, ext]));
@@ -136,7 +136,7 @@ function preamble(project) {
       if (name === 'endinput') break;
       const packageCommand = name === 'usepackage' || name === 'RequirePackage';
       const option = packageCommand && texGroup(code, to, '[', ']');
-      const group = texGroup(code, option?.to ?? to);
+      const group = name === 'input' ? inputArgument(code, { name, to }, source) : texGroup(code, option?.to ?? to);
       if (name === 'begin' && group?.text === 'document') break;
       if (name === 'input' && group && /^[^{}"\r\n]+$/u.test(group.text)) {
         const child = texInputPath(project.main, group.text);

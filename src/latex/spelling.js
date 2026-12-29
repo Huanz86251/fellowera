@@ -1,6 +1,6 @@
 import { literalSource, sourceCommands, sourceLines, texGroup } from './authoring.js';
 import { mathBlocks } from './mathEditing.js';
-import { documentFiles } from './structure.js';
+import { bareInput, documentFiles } from './structure.js';
 
 const latin = '[\\p{Script=Latin}\\p{M}]';
 const latinWord = '\\p{Script=Latin}' + latin + '*(?:[’\\x27]\\p{Script=Latin}' + latin + '*)*';
@@ -137,7 +137,7 @@ function documentBounds(code) {
   return { start: start ?? 0, end: code.length };
 }
 
-function spellingRegions(code, matches) {
+function spellingRegions(code, matches, source) {
   const { start, end } = documentBounds(code);
   const allowed = [];
   const excluded = mathBlocks(code, { includeUnclosed: true }).map(({ from, to }) => ({ from, to }));
@@ -183,6 +183,8 @@ function spellingRegions(code, matches) {
         ? name === 'end' ? environment.to
           : language || proseEnvironments.has(type) ? skipOptions(code, environment.to) : skipArguments(code, environment.to)
         : following);
+    } else if (name === 'input') {
+      hiddenUntil = bareInput(code, command, source)?.to ?? skipArguments(code, following);
     } else if (visible.has(name)) {
       hiddenUntil = following;
       if (from < start && (name === 'title' || name === 'subtitle')) {
@@ -265,7 +267,7 @@ function manuscriptSpelling(project, matches) {
   });
   const enabled = new Set([project.main]);
   for (const [path, locations] of inputs) {
-    const check = languageAt(spellingRegions(literalSource(project.files[path]), matches).runs);
+    const check = languageAt(spellingRegions(literalSource(project.files[path]), matches, project.files[path]).runs);
     const inherit = [];
     for (const { child, from } of locations) {
       const explicit = check(from);
@@ -287,7 +289,7 @@ function dictionaryLanguage(language) {
 export function* spellingOccurrences(source, language = 'en-US', inherited = true) {
   const code = literalSource(source);
   const words = language.split('-')[0] === 'ru' ? cyrillicWords : latinWords;
-  const { allowed, excluded, runs } = spellingRegions(code, dictionaryLanguage(language));
+  const { allowed, excluded, runs } = spellingRegions(code, dictionaryLanguage(language), source);
   const check = languageAt(runs);
   const lines = sourceLines(source);
   let region = 0, hidden = 0, row = 0;
