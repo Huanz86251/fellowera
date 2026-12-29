@@ -410,7 +410,7 @@ test('identifies the ODT list start limit on a narrow screen before loading Writ
     xmlns:t="${ns}text:1.0" xmlns:s="${ns}style:1.0"><o:automatic-styles>
     <t:list-style s:name="Numbers"><t:list-level-style-number t:level="1" s:num-format="1"
       t:start-value="32768"/></t:list-style></o:automatic-styles>
-    <o:body><o:text><t:list t:style-name="Numbers"><t:list-item><t:p>Entry</t:p></t:list-item>
+    <o:body><o:text><t:list t:style-name="Numbers" t:continue-numbering="true"><t:list-item><t:p>Entry</t:p></t:list-item>
     </t:list></o:text></o:body></o:document-content>`));
   await choose(page, pane, { name: 'private-notes.odt', mimeType, buffer: Buffer.from(await (await writer.close()).arrayBuffer()) });
   await button(pane, 'Convert to PDF').click();

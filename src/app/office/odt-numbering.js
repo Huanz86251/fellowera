@@ -11,6 +11,9 @@ export function openDocumentLists(failure) {
   const definitions = new Map();
   const active = new WeakMap();
   const series = new Map();
+  const named = new Set();
+  const root = {};
+  let hasHighStart = false;
 
   // Numbered paragraphs can resume across other paragraphs or list IDs.
   // A parent advancing restarts its children, even when the style is unchanged.
@@ -25,11 +28,30 @@ export function openDocumentLists(failure) {
     const styles = name ? definitions.get(name) : levels[level - 1];
     const format = styles?.[level];
     const start = ordinal(tag);
-    if (format?.numbered && (start === undefined ? !levels[level] && format.high : high(start))) {
+    if (format?.numbered && (start === undefined ? !Object.hasOwn(levels, level) && format.high : high(start))) {
       throw failure('odt-list-start');
     }
     levels.length = level + 1;
+    // Even an unstyled bullet advances the counter for this list ID.
     levels[level] = styles;
+  }
+
+  // Writer resumes the last top-level list only if its style matches.
+  // Nested counters belong to the current parent item. An explicit ID can
+  // instead refer to a previous list across intervening lists and styles.
+  function beginList(tag, outer) {
+    const context = outer ?? root;
+    const name = attribute(tag, 'style-name', text) ?? outer?.name;
+    const level = (outer?.level ?? 0) + 1;
+    const format = definitions.get(name)?.[level];
+    const reference = attribute(tag, 'continue-list', text);
+    const previous = context.previous;
+    const continued = reference ? named.has(reference) :
+      attribute(tag, 'continue-numbering', text) === 'true' && previous && (outer || previous.format === format);
+    context.previous = undefined;
+    // List IDs cannot affect an explicit item start.
+    const id = hasHighStart && attribute(tag, 'id', 'http://www.w3.org/XML/1998/namespace');
+    active.set(tag, { context, name, level, format, id, first: format?.high && !continued });
   }
 
   return (tag, parents, body) => {
@@ -44,7 +66,9 @@ export function openDocumentLists(failure) {
       if (name.length > 256 || definitions.size >= 4096 && !definitions.has(name)) throw failure('large');
       if (!definitions.has(name)) definitions.set(Array.from(name).join(''), []);
       const numbered = tag.local === 'list-level-style-number' && attribute(tag, 'num-format', style) !== '';
-      definitions.get(name)[level] = { numbered, high: numbered && high(ordinal(tag)) };
+      const format = { numbered, high: numbered && high(ordinal(tag)) };
+      if (format.high) hasHighStart = true;
+      definitions.get(name)[level] = format;
       return;
     }
 
@@ -52,15 +76,18 @@ export function openDocumentLists(failure) {
       if (parents.some(item => item.uri === body.uri && item.local === 'annotation' ||
           item.uri === text && item.local === 'tracked-changes')) return;
       if (tag.local === 'numbered-paragraph') return numberedParagraph(tag);
-      const outer = active.get(parents.at(-2));
-      const name = attribute(tag, 'style-name', text) ?? outer?.name;
-      const level = (outer?.level ?? 0) + 1;
-      const format = definitions.get(name)?.[level];
-      const continued = attribute(tag, 'continue-list', text) || ['true', '1'].includes(attribute(tag, 'continue-numbering', text));
-      active.set(tag, { name, level, numbered: format?.numbered, first: format?.high && !continued });
+      beginList(tag, active.get(parents.at(-2)));
     } else if (tag.local === 'list-item') {
       const list = active.get(parent);
-      if (!list || list.numbered === false) return;
+      if (!list) return;
+      list.previous = undefined;
+      list.context.previous ??= { format: list.format };
+      if (list.id) {
+        if (list.id.length > 256 || named.size >= 4096 && !named.has(list.id)) throw failure('large');
+        named.add(Array.from(list.id).join(''));
+        list.id = undefined;
+      }
+      if (!list.name || list.format?.numbered === false) return;
       const start = ordinal(tag);
       if (start === undefined ? list.first : high(start)) throw failure('odt-list-start');
       list.first = false;

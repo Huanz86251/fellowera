@@ -1074,6 +1074,52 @@ test('carries rounded fractional seconds into authored elapsed hours in previews
   }
 });
 
+test('rounds signed elapsed seconds once before splitting totals into hours, minutes and fractions', async () => {
+  const { utils, write } = await import('xlsx');
+  const cases = [
+    ['[h]:mm:ss', 59.4998, '0:00:59'],
+    ['[h]:mm:ss', 59.5002, '0:01:00'],
+    ['[hh]:mm:ss.0', 3599.96, '01:00:00.0'],
+    ['[h]:mm:ss.000', 97259.9998, '27:01:00.000'],
+    ['[mm]:ss.000', 59.9993, '00:59.999'],
+    ['[mm]:ss.000', 59.9998, '01:00.000'],
+    ['[m]:ss.00', 100799.9998, '1680:00.00'],
+    ['[m]:ss', 3599.8, '60:00'],
+    ['[ss].000', 42.4998, '42.500'],
+    ['[ss].000', 42.5002, '42.500'],
+    ['[s].000', 42.875, '42.875'],
+    ['[ss].0', 3.99, '04.0'],
+    ['[s].00', 97259.9312, '97259.93'],
+    ['[s].000', .0002, '0.000', '0.000'],
+    ['[h]:mm:ss.000', .000499, '0:00:00.000', '0:00:00.000'],
+    ['[h]:mm:ss.000', .000501, '0:00:00.001'],
+  ];
+  const values = cases.map(([, seconds]) => seconds / 86400);
+  const labels = cases.map(([, , label]) => label);
+  const sheet = utils.aoa_to_sheet([cases.map(([format]) => format), values, values.map(value => -value)]);
+  cases.forEach(([format], col) => {
+    for (const row of [1, 2]) sheet[address(row, col)].z = format;
+  });
+  const input = utils.book_new();
+  utils.book_append_sheet(input, sheet, 'Dispatch');
+  for (const date1904 of [false, true]) {
+    input.Workbook = { WBProps: { date1904 } };
+    const source = named(write(input, { type: 'buffer', bookType: 'xlsx' }), 'dispatch.xlsx');
+    const { book } = await Workbook.open(source);
+    const expected = [labels, cases.map(([, , label, negative = '-' + label]) => date1904 ? negative : '')];
+    const preview = await openSheetPreview(source);
+    const window = await preview.previewWindow(0, { row: 1, column: 0, rows: 2, columns: labels.length });
+    assert.deepEqual(window.cells, expected);
+    for (const row of [1, 2]) assert.deepEqual(labels.map((_, col) => book.value({ row, col }).text), expected[row - 1]);
+    const range = { scope: 'range', range: 'A2:' + address(2, labels.length - 1) };
+    const csv = await book.convert({ ...range, format: 'csv' });
+    assert.equal(await csv.blob.text(), expected.map(row => row.join(',') + '\r\n').join(''));
+    const jsonl = await book.convert({ ...range, format: 'jsonl' });
+    assert.deepEqual((await jsonl.blob.text()).trim().split('\n').map(row => JSON.parse(row)), [values, values.map(value => -value)]);
+    assert.equal(await book.save(), source);
+  }
+});
+
 test('keeps detailed evidence aligned with the worksheet data revision and physical grid', async () => {
   const { blob } = await makeExcel({ sheetName: 'Measurements', width: 2, rows: [[string('Key'), string('Value')]] });
   const parts = await entries(blob);

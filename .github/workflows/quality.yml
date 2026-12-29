@@ -259,6 +259,9 @@ jobs:
       - name: Read worksheet chart dates across Excel epochs with openpyxl and Poppler
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/sheet-checks/calendar.py
+      - name: Compare XLSX elapsed times and CSV exports with C++20 chrono
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/sheet-checks/elapsed.py
       - name: Compare worksheet preview and print icons with openpyxl and Decimal
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/sheet-checks/thresholds.py
@@ -342,6 +345,9 @@ jobs:
         if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.install.outcome == 'success' }}
         run: |
           bash .github/quality/install-readers.sh libreoffice-calc libreoffice-writer libreoffice-impress fonts-liberation inkscape
+      - name: Reopen editable diagrams saved as plain and regular SVGs by Inkscape
+        if: ${{ !cancelled() && steps.office_readers.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/drawing-checks/svg-source.py
       - name: Check editable SVG stroke caps with Inkscape and Chrome
         if: ${{ !cancelled() && steps.office_readers.outcome == 'success' }}
         env:

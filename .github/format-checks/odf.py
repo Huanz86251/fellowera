@@ -163,8 +163,50 @@ def numbered(folder):
         yield {"name": path.name, "blocked": blocked}
 
 
+def continued_lists(folder):
+    # Writer resumes the previous list by style, or a named list across styles.
+    for name, previous, by_id, blocked in [
+        ("first", None, False, True),
+        ("different", "Low", False, True),
+        ("same", "High", False, False),
+        ("explicit", "Low", True, False),
+    ]:
+        path = folder / ("continued-" + name + ".odt")
+        doc = OpenDocumentText()
+        for label, start in [("Low", "9"), ("High", "654321")]:
+            numbers = text.ListStyle(name=label)
+            numbers.addElement(text.ListLevelStyleNumber(level="1", numformat="1", startvalue=start))
+            doc.styles.addElement(numbers)
+        if previous:
+            first = text.List(stylename=previous, id="Initial")
+            item = text.ListItem(startvalue="7")
+            item.addElement(text.P(text="Initial record"))
+            first.addElement(item)
+            doc.text.addElement(first)
+        attrs = {"continuelist": "Initial"} if by_id else {"continuenumbering": "true"}
+        last = text.List(stylename="High", **attrs)
+        item = text.ListItem()
+        item.addElement(text.P(text="Next record"))
+        last.addElement(item)
+        doc.text.addElement(last)
+        doc.save(str(path))
+        actual = load(str(path))
+        levels = actual.getElementsByType(text.ListLevelStyleNumber)
+        assert {level.parentNode.getAttribute("name"): level.getAttribute("startvalue") for level in levels} == {
+            "Low": "9", "High": "654321",
+        }
+        lists = actual.getElementsByType(text.List)
+        assert [node.getAttribute("stylename") for node in lists] == ([previous] if previous else []) + ["High"]
+        assert all(lists[-1].getAttribute(key) == value for key, value in attrs.items())
+        if previous:
+            assert lists[0].getAttribute("id") == "Initial"
+            assert lists[0].getElementsByType(text.ListItem)[0].getAttribute("startvalue") == "7"
+        yield {"name": path.name, "blocked": blocked}
+
+
 def cases(folder):
     yield from numbered(folder)
+    yield from continued_lists(folder)
     french = {"language": "fr", "country": "CA"}
     german = {"language": "de", "country": "AT"}
     latin = {"rfclanguagetag": "sr-Latn-RS"}

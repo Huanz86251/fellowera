@@ -241,8 +241,8 @@ function frenchWorksheetDate(format, serial, options) {
   } catch { return undefined; }
 }
 
-const simpleElapsedTime = /^(?:\[h{1,2}\](?::mm(?::ss(?:\.0{1,3})?)?)?|\[m{1,2}\](?::ss(?:\.0{1,3})?)?|\[s{1,2}\](?:\.0{1,3})?)$/iu;
-const elapsedHourFraction = /^\[h{1,2}\]:mm:ss\.(0{2,3})$/iu;
+const elapsedTimeWithSeconds = /^(?:\[(h{1,2})\]:mm:ss|\[(m{1,2})\]:ss|\[(s{1,2})\])(?:\.(0{1,3}))?$/iu;
+const elapsedTimeWithoutSeconds = /^(?:\[h{1,2}\](?::mm)?|\[m{1,2}\])$/iu;
 const japaneseEraDateCode = /^\[\$-0{0,5}411\]ggge"年"m"月"d"日"$/iu;
 const japaneseEras = [
   [20190501, '令和'], [19890108, '平成'], [19261225, '昭和'], [19120730, '大正'], [18680125, '明治'],
@@ -262,18 +262,30 @@ function japaneseWorksheetEraDate(format, serial, options) {
   return name + year + '年' + date.m + '月' + date.d + '日';
 }
 
-function elapsedHourDisplaySerial(format, serial, options) {
-  const match = typeof format === 'string' && elapsedHourFraction.exec(format);
-  if (!match || serial < 0) return serial;
-  const clock = SSF.parse_date_code(serial, options);
-  const ticksPerSecond = 10 ** match[1].length;
-  if (clock?.S !== 59 || Math.round((clock.S + clock.u) * ticksPerSecond) < 60 * ticksPerSecond) return serial;
-  // SSF rounds the seconds to zero without carrying that increment into the elapsed minutes.
-  return clock.D + (clock.H * 60 + clock.M + 1) / 1440;
-}
-
 const lastExcelDay = 2_958_465; // 9999-12-31 in Excel's 1900 date system.
 const excel1904Offset = 1462;
+
+function worksheetElapsedTime(format, serial, options) {
+  if ((serial < 0 && !options.date1904) || Math.abs(serial) > lastExcelDay) return;
+  const code = typeof format === 'number' ? SSF.get_table()[format] : format;
+  const match = elapsedTimeWithSeconds.exec(code ?? '');
+  if (!match) {
+    if (serial < 0 && elapsedTimeWithoutSeconds.test(code ?? '')) return '-' + SSF.format(format, -serial, options);
+    return;
+  }
+  // SSF rounds total seconds and their fraction separately and can lose the carry into minutes.
+  const [, hours, minutes, seconds, fraction = ''] = match;
+  const scale = 10 ** fraction.length;
+  const ticks = Math.round(Math.abs(serial) * (86400 * scale));
+  const totalSeconds = Math.floor(ticks / scale);
+  const totalMinutes = Math.floor(totalSeconds / 60);
+  const total = hours ? Math.floor(totalMinutes / 60) : minutes ? totalMinutes : totalSeconds;
+  let display = String(total).padStart((hours || minutes || seconds).length, '0');
+  if (hours) display += ':' + String(totalMinutes % 60).padStart(2, '0');
+  if (!seconds) display += ':' + String(totalSeconds % 60).padStart(2, '0');
+  if (fraction) display += '.' + String(ticks % scale).padStart(fraction.length, '0');
+  return serial < 0 && ticks > 0 ? '-' + display : display;
+}
 
 function positiveCalendarFormat(format) {
   // Leave conditional formats to SSF. A blank positive section may deliberately hide the value.
@@ -300,14 +312,7 @@ function formatWorksheetNumber(cell, format, date1904) {
       }
     }
     cell.display = japaneseWorksheetEraDate(format, value, options) ?? frenchWorksheetDate(format, value, options) ??
-      SSF.format(format, elapsedHourDisplaySerial(format, value, options), options);
-    if (cell.display === '' && date1904 && value < 0) {
-      const code = typeof format === 'number' ? SSF.get_table()[format] : format;
-      if (simpleElapsedTime.test(code ?? '')) {
-        const magnitude = SSF.format(format, -value, options);
-        if (magnitude) cell.display = '-' + magnitude;
-      }
-    }
+      worksheetElapsedTime(format, value, options) ?? SSF.format(format, value, options);
     if (cell.display !== undefined) return;
   } catch { /* Try the dotted date fallback. */ }
   if (typeof format !== 'string') return;

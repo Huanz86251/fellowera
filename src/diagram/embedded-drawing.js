@@ -1,3 +1,4 @@
+import { SaxesParser } from 'saxes';
 import { drawingImageType, excalidrawMime } from './external-drawing.js';
 import { decodeSourceBase64, decodeSourceXml, inflateSource, readSourceXml, sourceIssue } from './source-xml.js';
 
@@ -5,16 +6,15 @@ export const drawingSourceLimit = 20 * 1024 * 1024;
 const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
 const ascii = new TextDecoder();
 const utf8 = new TextDecoder('utf-8', { fatal: true });
-const drawioStart = /^(?:<\?xml[\s\S]*?\?>\s*)?<(?:mxfile|mxGraphModel)(?=[\s/>])/;
-const svgStart = '<!-- payload-start -->';
-const svgEnd = '<!-- payload-end -->';
 
 function drawioXml(payload) {
   if (!payload?.trim()) return null;
   let text = payload.trim();
   if (text.startsWith('%')) text = decodeURIComponent(text);
   else if (!text.startsWith('<') && /^[a-z0-9+/=\s]+$/i.test(text)) text = utf8.decode(decodeSourceBase64(text));
-  return drawioStart.test(text.trim()) ? text : null;
+  if (!text.trimStart().startsWith('<')) return null;
+  const root = readSourceXml(text.trim(), { limit: drawingSourceLimit, headerOnly: true });
+  return root && !root.namespace && ['mxfile', 'mxGraphModel'].includes(root.name) ? text : null;
 }
 
 export function byteString(bytes) {
@@ -100,28 +100,64 @@ async function pngSource(file, signal) {
   return null;
 }
 
+// Read XML comments only inside the SVG root or its metadata. Literal examples
+// in descriptions, scripts and CDATA are ordinary image content.
+function svgDrawing(head, truncated) {
+  const hasScene = head.includes('payload-type:' + excalidrawMime);
+  if (!hasScene && !head.includes('content')) return null;
+  const parser = new SaxesParser({ xmlns: true });
+  const stop = {};
+  let result = null;
+  let depth = 0;
+  let count = 0;
+  let metadata = false;
+  let marked = false;
+  let carrier = 'legacySvg';
+  let payload = null;
+  parser.on('opentag', (tag) => {
+    if (++depth > 64 || ++count > 50_000 || marked) throw stop;
+    const svg = !tag.uri || tag.uri === 'http://www.w3.org/2000/svg';
+    if (depth === 1) {
+      if (!svg || tag.local !== 'svg') throw stop;
+      try {
+        const source = drawioXml(tag.attributes.content?.value);
+        if (source) result = { format: 'drawio', source };
+      } catch { /* Ordinary SVGs can have unrelated content attributes. */ }
+      if (result || !hasScene) throw stop;
+    } else if (depth === 2) metadata = svg && tag.local === 'metadata';
+  });
+  parser.on('closetag', () => {
+    if (marked) throw stop;
+    if (depth-- === 2) metadata = false;
+  });
+  parser.on('comment', (comment) => {
+    if (depth !== 1 && !(depth === 2 && metadata)) return;
+    const value = comment.trim();
+    if (value === 'payload-type:' + excalidrawMime) marked = true;
+    else if (!marked) return;
+    else if (value === 'payload-version:2' && payload === null) carrier = 'svg';
+    else if (value === 'payload-start' && payload === null) payload = '';
+    else if (value === 'payload-end' && payload !== null) {
+      result = { format: 'excalidraw', carrier, source: payload.trim() };
+      throw stop;
+    }
+  });
+  const append = (text) => { if (payload !== null) payload += text; };
+  parser.on('text', append);
+  parser.on('cdata', append);
+  try { parser.write(head).close(); }
+  catch (error) { if (error !== stop && !marked) return null; }
+  if (!result && marked) return { format: 'excalidraw', issue: { code: truncated ? 'size' : 'imageData' } };
+  return result;
+}
+
 async function svgSource(file, signal) {
   const bytes = new Uint8Array(await file.slice(0, drawingSourceLimit).arrayBuffer());
   signal.throwIfAborted();
-  let head, root;
-  try {
-    head = decodeSourceXml(bytes);
-    root = readSourceXml(head, { limit: drawingSourceLimit, headerOnly: true });
-  } catch { return null; }
-  if (root?.name !== 'svg') return null;
-  if (root.attrs.content) {
-    try {
-      const source = drawioXml(root.attrs.content);
-      if (source) return { format: 'drawio', source };
-    } catch { /* An ordinary SVG can have an unrelated content attribute. */ }
-  }
-  const marker = head.indexOf('<!-- payload-type:' + excalidrawMime + ' -->');
-  if (marker < 0) return null;
-  const start = head.indexOf(svgStart, marker);
-  const end = start < 0 ? -1 : head.indexOf(svgEnd, start + svgStart.length);
-  if (end < 0) return { format: 'excalidraw', issue: { code: file.size > drawingSourceLimit ? 'size' : 'imageData' } };
-  const carrier = /<!--\s*payload-version:2\s*-->/.test(head.slice(marker, start)) ? 'svg' : 'legacySvg';
-  return { format: 'excalidraw', carrier, source: head.slice(start + svgStart.length, end).trim() };
+  let head;
+  try { head = decodeSourceXml(bytes); }
+  catch { return null; }
+  return svgDrawing(head, file.size > drawingSourceLimit);
 }
 
 export async function locateDrawingImage(file, signal, expected) {

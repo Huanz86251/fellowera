@@ -2809,6 +2809,49 @@ test('discovers editable SVG and PNG containers without treating ordinary images
   assert.deepEqual(await locateDrawio(new File([drawioPng()], 'diagram.drawio.png'), signal), { issue: { code: 'imageData' }, image: true });
 });
 
+test('locates diagrams.net XML after document comments in both SVG and PNG', async () => {
+  const signal = AbortSignal.timeout(6000);
+  const source = '<?xml version="1.0"?><?review stage="2"?><!-- Saved revision -->' + drawioPacket({ compressed: true });
+  const original = await readDrawioFile(new File([source], 'Review.drawio'), null, signal);
+  assert.equal(original.project.pages.length, 3);
+  for (const [name, data] of [['notes.svg', editableDrawioSvg(source)], ['base.svg', editableDrawioSvg(source, true)],
+    ['notes.png', drawioPng(source)], ['compressed.png', drawioPng(source, true)]]) {
+    const file = new File([data], name);
+    const located = await locateDrawio(file, signal);
+    assert.equal(located?.source, source, name);
+    const reopened = await readDrawioFile(file, located, signal);
+    assert.deepEqual(reopened.project.pages.map((page) => page.name), ['Submission', 'Audit', 'Blank']);
+  }
+});
+
+test('opens Excalidraw SVGs with reformatted XML comments and wrapped scene data', async () => {
+  const signal = AbortSignal.timeout(6000);
+  for (const legacy of [true, false]) {
+    const data = excalidrawSvg(excalidrawScene({ image: false }), legacy)
+      .replaceAll('<!-- ', '<!--').replaceAll(' -->', '-->')
+      .replace('<!--payload-start-->', '<!--\n payload-start\n-->\n')
+      .replace(/(<!--\n payload-start\n-->\n.{64})/, '$1\n');
+    const file = new File([data], 'Editable.svg');
+    const located = await locateDrawingImage(file, signal);
+    assert.equal(located?.carrier, legacy ? 'legacySvg' : 'svg');
+    const { project } = await readExcalidrawFile(file, located, signal);
+    assert.equal(project.pages[0].objects.find((object) => object.kind === 'edge').label, 'Route');
+  }
+});
+
+test('keeps SVGs with documentation examples and unrelated metadata as ordinary images', async () => {
+  const signal = AbortSignal.timeout(6000);
+  const example = excalidrawSvg().split('<metadata>')[1].split('</metadata>')[0];
+  for (const body of ['<desc><![CDATA[' + example + ']]></desc>', '<metadata><![CDATA[' + example + ']]></metadata>',
+    '<desc>' + example + '</desc>', '<metadata xmlns="urn:notes">' + example + '</metadata>']) {
+    const image = new File(['<svg xmlns="http://www.w3.org/2000/svg">' + body + '</svg>'], 'Notes.svg');
+    assert.equal(await locateDrawingImage(image, signal), null, body.slice(0, 30));
+    assert.equal((await locateDrawingImage(image, signal, 'excalidraw')).issue.code, 'imageData');
+  }
+  const foreign = editableDrawioSvg(drawioPacket()).replace(' content=', ' xmlns:doc="urn:notes" doc:content=');
+  assert.equal(await locateDrawingImage(new File([foreign], 'Notes.svg'), signal), null);
+});
+
 function textPng(type, data, keyword = 'mxfile') {
   const png = drawioPng();
   const chunk = pngChunk(type, Buffer.concat([Buffer.from(keyword + '\0'), ...data]));

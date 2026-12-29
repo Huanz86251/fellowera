@@ -6757,7 +6757,7 @@ test('opens embedded diagrams.net SVG from Documents with local picture attachme
   const dialog = page.getByRole('dialog', { name: 'Open draw.io drawing' });
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: /^Choose a file/u }).click()]);
   await chooser.setFiles({ name: 'Pictures.drawio.svg', mimeType: 'image/svg+xml',
-    buffer: Buffer.from(editableDrawioSvg(drawioPacket({ first, compressed: true }))) });
+    buffer: Buffer.from(editableDrawioSvg('<!-- Field sketch -->' + drawioPacket({ first, compressed: true }))) });
   const figure = dialog.getByRole('img');
   await expect(figure).toHaveAttribute('src', /^blob:/);
   expect(await figure.evaluate(async (image) => {
@@ -6992,7 +6992,7 @@ test('recognizes renamed Excalidraw images from Documents and keeps an image opt
     await expect(review.getByRole('alert')).toContainText('缺少可读取的 Excalidraw 画布数据');
     await button(review, '取消').tap();
     await expect(objects(page, 'image')).toHaveCount(1);
-    await input.setInputFiles({ name: '图像.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(excalidrawSvg()) });
+    await input.setInputFiles({ name: '图像.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(excalidrawSvg().replaceAll('<!-- ', '<!--')) });
     await expect(review.getByRole('img')).toHaveAttribute('src', /^blob:/);
     await open.tap();
     await expect(objects(page, 'ink')).toHaveCount(1);

@@ -370,6 +370,38 @@ test('checks the applied OpenDocument list level and explicit ordinal without bl
   }
 });
 
+test('ODT list continuation needs a previous counter in the right context', async () => {
+  const ns = 'urn:oasis:names:tc:opendocument:xmlns:';
+  const doc = content => file('continue.odt', odf('text', {
+    'content.xml': `<o:document-content xmlns:o="${ns}office:1.0" xmlns:t="${ns}text:1.0" xmlns:s="${ns}style:1.0">
+      <o:automatic-styles>
+        <t:list-style s:name="High">
+          <t:list-level-style-number t:level="1" s:num-format="1" t:start-value="654321"/>
+          <t:list-level-style-number t:level="2" s:num-format="1" t:start-value="32768"/>
+        </t:list-style>
+        <t:list-style s:name="Low"><t:list-level-style-number t:level="1" s:num-format="1"/></t:list-style>
+      </o:automatic-styles>
+      <o:body><o:text>${content}</o:text></o:body></o:document-content>`,
+  }));
+  const item = (start, child = '') => `<t:list-item${start ? ' t:start-value="' + start + '"' : ''}>` +
+    `<t:p>Step</t:p>${child}</t:list-item>`;
+  const list = (body, attrs = '') => `<t:list t:style-name="High" ${attrs}>${body}</t:list>`;
+  const first = list(item(7));
+  const other = `<t:list t:style-name="Low" xml:id="other">${item(9)}</t:list>`;
+  const resume = list(item(), 't:continue-numbering="true"');
+  for (const body of [resume, other + resume, first + other + resume,
+    first + list(item(), 't:continue-numbering="1"'), first + list(item(), 't:continue-list="missing"'),
+    list(item(7, first) + item(null, resume)), `<o:annotation>${first}</o:annotation>` + resume]) {
+    await assert.rejects(inspectOffice(await doc(body)), { code: 'odt-list-start' }, body);
+  }
+  for (const body of [first + resume, first + '<t:p>Interlude</t:p>' + resume,
+    other + list(item(), 't:continue-list="other"'), list(item(7, first + resume)),
+    `<t:list>${item(654321)}</t:list>`,
+    list(item(32767), 't:continue-numbering="true"') + resume]) {
+    assert.equal(await officeFormat(await doc(body)), 'odt', body);
+  }
+});
+
 test('checks ODT numbered paragraphs across list IDs, restarts, nested levels and hidden text', async () => {
   const ns = 'urn:oasis:names:tc:opendocument:xmlns:';
   const doc = content => file('steps.odt', odf('text', {
@@ -391,7 +423,7 @@ test('checks ODT numbered paragraphs across list IDs, restarts, nested levels an
     first + step(null, 2, 'Run', ''), first + nested + step() + step(null, 2)]) {
     await assert.rejects(inspectOffice(await doc(body)), { code: 'odt-list-start' });
   }
-  for (const body of [step(32767) + step(), first + nested + step(null, 2) + step(),
+  for (const body of [step(32767) + step(), first + nested + step(null, 2) + step(), first + step(null, 1, 'Run', '') + step(),
     first + '<t:p>Another list follows</t:p>' + step(8, 1, 'Other') + step(),
     step(654321, 3), step(32768, 1, 'Run', ''), '<o:annotation>' + step() + '</o:annotation>',
     '<t:tracked-changes>' + step(32768) + '</t:tracked-changes>']) {
