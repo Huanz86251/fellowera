@@ -3,7 +3,7 @@ import test from 'node:test';
 import { deflateSync } from 'node:zlib';
 import { BlobReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js';
 import { PDFDocument, PDFHexString, PDFName, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
-import { inflateBounded, readRaster, recodeImage } from '../src/pdf/compression-images.js';
+import { inflateBounded, pdfJpegSource, readRaster, recodeImage } from '../src/pdf/compression-images.js';
 import { optimizePdf } from '../src/pdf/compression.js';
 import { compressionLimitFromLocation, compressionTarget } from '../src/pdf/compression-target.js';
 import { pdfBatchEntries, writePdfBatchZip } from '../src/pdf/compression-archive.js';
@@ -23,6 +23,33 @@ const tinyJpeg = Buffer.from(
   'Z2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq' +
   '8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDUt5OlXPMooreUVcWGS5D/2Q==',
   'base64');
+
+test('omits JPEG APP1 from temporary PDF decodes without changing original DCT bytes, colour markers or scan data', async () => {
+  const exif = Buffer.from('ffe100224578696600004d4d002a00000008000101120003000000010003000000000000', 'hex');
+  // The APP2 payload contains marker-like bytes. Its declared length must win.
+  const icc = Buffer.from('ffe2000800ffe10000ff', 'hex');
+  const source = Buffer.concat([tinyJpeg.subarray(0, 2), exif, icc, exif, tinyJpeg.subarray(2)]);
+  const expected = Buffer.concat([tinyJpeg.subarray(0, 2), icc, tinyJpeg.subarray(2)]);
+  const original = Buffer.from(source);
+  const blob = pdfJpegSource(source, 3, 9, 7);
+  assert.equal(blob.type, 'image/jpeg');
+  assert.deepEqual(Buffer.from(await blob.arrayBuffer()), expected);
+  assert.deepEqual(source, original);
+  assert.deepEqual(Buffer.from(await pdfJpegSource(tinyJpeg, 3, 9, 7).arrayBuffer()), tinyJpeg);
+  assert.equal(pdfJpegSource(source, 3, 7, 9), null);
+  assert.equal(pdfJpegSource(source.subarray(0, 20), 3, 9, 7), null);
+
+  const pdf = await PDFDocument.create();
+  const ref = pdf.context.register(pdf.context.stream(' '.repeat(300) + ascii85(source), {
+    Type: 'XObject', Subtype: 'Image', ColorSpace: 'DeviceRGB', Width: 9, Height: 7, BitsPerComponent: 8,
+    Filter: ['ASCII85Decode', 'DCTDecode'],
+  }));
+  pdf.addPage().node.newXObject('Camera', ref);
+  const result = await optimizePdf(await pdf.save(), { quality: 0 });
+  assert.equal(result.status, 'smaller');
+  const copy = await PDFDocument.load(result.bytes);
+  assert.deepEqual(Buffer.from(copy.context.lookup(ref).getContents()), original);
+});
 
 test('unwraps ordinary ASCII-encoded JPEGs without changing DCT bytes or rewriting an invalid stream', async () => {
   const pdf = await PDFDocument.create();

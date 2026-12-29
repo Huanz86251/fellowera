@@ -68,12 +68,24 @@ function unpackCanvas(context, width, height, channels) {
 }
 
 export function jpegGeometry(bytes, channels, width, height, standalone = false) {
+  return inspectJpeg(bytes, channels, width, height, standalone);
+}
+
+export function pdfJpegSource(bytes, channels, width, height) {
+  const parts = [];
+  if (!inspectJpeg(bytes, channels, width, height, false, parts)) return null;
+  return new Blob(parts, { type: 'image/jpeg' });
+}
+
+function inspectJpeg(bytes, channels, width, height, standalone, parts) {
   if (bytes[0] !== 255 || bytes[1] !== 216) return false;
+  let start = 0;
   let dims = null;
   let hasScan = false;
   let hasQuantization = false;
   let offset = 2;
   while (offset + 3 < bytes.length) {
+    const markerStart = offset;
     if (bytes[offset++] !== 255) return false;
     while (bytes[offset] === 255) offset++;
     const marker = bytes[offset++];
@@ -86,6 +98,14 @@ export function jpegGeometry(bytes, channels, width, height, standalone = false)
     }
     const length = bytes[offset] * 256 + bytes[offset + 1];
     if (length < 2 || offset + length > bytes.length) return false;
+    // Some browsers apply EXIF even with imageOrientation set to "none".
+    // PDF operators place the stored samples. Omit APP1 (EXIF/XMP) only
+    // from the decoder's input, leaving colour data and original bytes intact.
+    if (parts && marker === 0xe1) {
+      if (parts.length >= 64) return false;
+      parts.push(bytes.subarray(start, markerStart));
+      start = offset + length;
+    }
     if (standalone && marker === 219 && length >= 67) hasQuantization = true;
     if ([192, 193, 194].includes(marker) && length >= 8) dims = {
       bits: bytes[offset + 2], height: bytes[offset + 3] * 256 + bytes[offset + 4],
@@ -93,6 +113,7 @@ export function jpegGeometry(bytes, channels, width, height, standalone = false)
     };
     offset += length;
   }
+  if (parts) parts.push(bytes.subarray(start));
   return (!standalone || hasScan && hasQuantization) && dims?.bits === 8 && dims.width === width && dims.height === height && dims.channels === channels;
 }
 
@@ -210,12 +231,13 @@ export async function recodeImage(image, settings, signal) {
   try {
     if (filter === 'jpeg') {
       const jpeg = wrapped ? await inflateBounded(bytes, Math.min(64 * 1024 * 1024, bytes.length + width * height * channels), false) : bytes;
-      if (!jpegGeometry(jpeg, channels, width, height)) return null;
       if (channels === 1 && !resized) return null;
+      const raster = pdfJpegSource(jpeg, channels, width, height);
+      if (!raster) return null;
       // The PDF image dictionary supplies the device color space and geometry.
-      const options = { imageOrientation: 'none', colorSpaceConversion: 'none' };
+      const options = { colorSpaceConversion: 'none' };
       if (large) Object.assign(options, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' });
-      bitmap = await createImageBitmap(new Blob([jpeg], { type: 'image/jpeg' }), options);
+      bitmap = await createImageBitmap(raster, options);
       if (bitmap.width !== (large ? w : width) || bitmap.height !== (large ? h : height)) return null;
     } else {
       const decoded = await readRaster(bytes, width, height, channels, predictor, filter === 'flate');

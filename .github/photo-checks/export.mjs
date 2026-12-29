@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { argv, env } from 'node:process';
 import { chromium, firefox, webkit } from 'playwright';
 import { createServer } from 'vite';
+import { checkEmbeddedPhotos } from './compress.mjs';
 
 const [, , folder, ...files] = argv;
 const engines = { chromium, firefox, webkit };
@@ -75,6 +77,7 @@ try {
       await writeFile(join(folder, kind + '-' + files[index]), Buffer.from(url.split(',')[1], 'base64'));
     }
   }
+  await checkEmbeddedPhotos(page, folder);
   assert.deepEqual(unexpected, []);
 } finally {
   await browser?.close();

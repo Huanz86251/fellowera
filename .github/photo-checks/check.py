@@ -23,6 +23,10 @@ def reference(folder):
                 image.load()
                 assert image.getexif().get(274) == orientation, f"Missing EXIF tag in {path.name}"
                 expected[path.name] = signature(ImageOps.exif_transpose(image))
+    for orientation in range(1, 9):
+        exif = Image.Exif()
+        exif[274] = orientation
+        frame.resize((800, 560)).save(folder / f"embedded-{orientation}.jpg", quality=95, exif=exif.tobytes())
     return expected
 
 
@@ -43,6 +47,19 @@ def matches(actual, expected):
         for a, b in zip(colors, samples, strict=True)
         for x, y in zip(a, b, strict=True)
     )
+
+
+def rendered_pages(folder, name):
+    subprocess.run(
+        ["pdftoppm", "-r", "18", folder / f"{name}.pdf", folder / name],
+        check=True, timeout=20,
+    )
+    pages = []
+    for path in sorted(folder.glob(f"{name}-*.ppm")):
+        with Image.open(path) as image:
+            pages.append(signature(image))
+    assert len(pages) == 8, (name, len(pages))
+    return pages
 
 
 def main():
@@ -77,6 +94,12 @@ def main():
                 if not matches(actual, sample):
                     failures.append(f"{kind} {name}")
         assert not failures, f"Wrong orientation in {failures}"
+        original = rendered_pages(folder, "original")
+        compressed = rendered_pages(folder, "compressed")
+        assert len(set(original)) == 4, "Expected four distinct page rotations"
+        for tag, (before, after) in enumerate(zip(original, compressed, strict=True), 1):
+            assert matches(after, before), f"EXIF {tag} changed page appearance: {before} -> {after}"
+    print("Poppler verified eight embedded JPEG orientations across four page rotations after compression.")
     print("Pillow verified 24 embedded drawing images and 8 WebP conversions for LaTeX.")
     print(f"Pillow and Poppler verified dimensions and four corners on {len(expected)} photo PDF pages.")
 
