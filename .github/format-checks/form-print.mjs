@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { argv } from 'node:process';
-import { PDFDocument, degrees } from 'pdf-lib';
+import { PDFDocument, PDFHexString, PDFName, degrees } from 'pdf-lib';
 import { fixFormFields, inspectFixedForm } from '../../src/pdf/fixed-form.js';
 
 const pdf = await PDFDocument.create();
@@ -22,10 +23,18 @@ for (const angle of [0, 90, 180, 270]) {
 }
 const bytes = await pdf.save();
 await writeFile(join(argv[2], 'original.pdf'), bytes);
-const scan = await inspectFixedForm(bytes);
+// Rebuild the first shipment widget from the same strings with legal line wrapping.
+const wrap = hex => PDFHexString.of(hex.replace(/.{7}/gu, '$& \n'));
+const model = shipment.acroField;
+model.getWidgets()[0].dict.delete(PDFName.of('AP'));
+model.dict.set(PDFName.of('V'), wrap(model.V().asString()));
+model.dict.set(PDFName.of('DA'), wrap(Buffer.from(model.getDefaultAppearance()).toString('hex')));
+const pending = await pdf.save({ updateFieldAppearances: false });
+const scan = await inspectFixedForm(pending);
+assert.equal(scan.fields.find(field => field.name === 'Shipment').regenerate, true);
 // Use the same default selection as the dialog. An unchanged input should not pass.
 const choice = scan.fields.filter(field => field.filled && !field.reason).map(field => field.id);
-const fixed = await fixFormFields(bytes, choice);
+const fixed = await fixFormFields(pending, choice);
 assert.equal(fixed.status, 'ready');
 assert.equal(fixed.painted, 4);
 const copy = await PDFDocument.load(fixed.bytes);

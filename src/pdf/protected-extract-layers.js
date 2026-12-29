@@ -1,6 +1,6 @@
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFString } from 'pdf-lib';
 import { isOptionalLayer } from './layer-state.js';
-import { walkPdfObjects } from './pdf-object-graph.js';
+import { decodePdfTextString, walkPdfObjects } from './pdf-object-graph.js';
 import { qpdfObjectEdits, qpdfObjectKey } from './qpdf-json.js';
 
 const name = PDFName.of;
@@ -182,7 +182,7 @@ export function installProtectedLayerCatalog(pdf, source, indices) {
         }
         const label = value.lookup(name('Name'));
         verify(value.get(name('Type')) === name('OCG') && value.keys().length === 2 &&
-          (label instanceof PDFString || label instanceof PDFHexString) && label.decodeText() === source.groups.get(originalRef).label &&
+          (label instanceof PDFString || label instanceof PDFHexString) && decodePdfTextString(label) === source.groups.get(originalRef).label &&
           (!mapped.has(originalRef) || mapped.get(originalRef) === ref) && (!reverse.has(ref) || reverse.get(ref) === originalRef));
         mapped.set(originalRef, ref);
         reverse.set(ref, originalRef);

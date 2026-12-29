@@ -8,3 +8,5 @@ bash .github/format-checks/maven-reader.sh \
 node .github/format-checks/xfdf.mjs "$work"
 timeout 45 java -Xmx192m -Djava.awt.headless=true -Duser.home="$work" -cp "$work/pdfbox.jar" .github/format-checks/CheckXfdf.java "$work"
 node .github/format-checks/xfdf.mjs "$work" reopen
+node .github/format-checks/review-pdf.mjs "$work"
+timeout 45 java -Xmx192m -Djava.awt.headless=true -Duser.home="$work" -cp "$work/pdfbox.jar" .github/format-checks/CheckReview.java "$work"

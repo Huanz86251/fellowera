@@ -1,13 +1,13 @@
 import { annotationKey, buildCommentThreads } from '@embedpdf/engine-core/public';
-import { PDFDict, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString } from 'pdf-lib';
+import { PDFDict, PDFHexString, PDFName, PDFNumber, PDFRef } from 'pdf-lib';
 import { annotationAppearance, annotationFlags, annotationInventory, annotationPrintFlag, appearanceViewFlags,
   assertAnnotationOrder, isPrintOnlyAnnotation, pageFingerprint, paintAnnotation, placementForAppearance } from './annotation-appearance.js';
 import { appendPageObjects } from './page-objects.js';
 import { defaultLayerVisibility } from './layer-state.js';
-import { prunePdfObjects, removePageAnnotations } from './pdf-object-graph.js';
+import { decodePdfTextString, pdfHexString, prunePdfObjects, removePageAnnotations } from './pdf-object-graph.js';
 import { rebuildReviewAppearance, materializeReviewAppearance } from './review-appearance.js';
 import { appendReviewSummary, prepareReviewSummary } from './review-summary.js';
-import { loadRewritablePdf, saveRewritablePdf } from './rewritable-pdf.js';
+import { loadRewritablePdf, pdfVersion, saveRewritablePdf } from './rewritable-pdf.js';
 
 const name = PDFName.of;
 const marks = new Set(['Highlight', 'Underline', 'StrikeOut', 'Squiggly', 'FreeText', 'Ink', 'Stamp', 'Square',
@@ -15,16 +15,17 @@ const marks = new Set(['Highlight', 'Underline', 'StrikeOut', 'Squiggly', 'FreeT
 const commentKind = new Set([...marks, 'Text']);
 const ignored = new Set(['Widget', 'Link', 'Popup']);
 const kindOf = (dict) => dict.lookup(name('Subtype'))?.decodeText?.() ?? '';
-const plain = (value) => value instanceof PDFString || value instanceof PDFHexString ? value.decodeText() : '';
 const decodedName = (value) => value instanceof PDFName ? value.decodeText().toLowerCase() : '';
 
 function timestamp(dict, key) {
   const value = dict.lookup(name(key));
-  try { return value?.decodeDate?.().toISOString() ?? null; }
+  const date = value instanceof PDFHexString ? pdfHexString(value.asString()) : value;
+  try { return date?.decodeDate?.().toISOString() ?? null; }
   catch { return null; }
 }
 
-function annotationNode(entry) {
+function annotationNode(entry, utf8) {
+  const plain = (value) => decodePdfTextString(value, utf8) ?? '';
   const { dict, ref, page } = entry;
   const kind = kindOf(dict);
   const pageRef = { kind: 'objectNumber', objectNumber: page.ref.objectNumber };
@@ -74,6 +75,7 @@ function reviewInventory(pdf) {
   const inventory = annotationInventory(pdf, (dict) => !ignored.has(kindOf(dict)));
   if (inventory.tracked.size > 30_000) return { status: 'too-large' };
   const nodes = new Map();
+  const utf8 = pdfVersion(pdf) >= 2;
   let visibility;
   const visibleLayer = (dict) => {
     const layer = dict.get(name('OC'));
@@ -84,7 +86,7 @@ function reviewInventory(pdf) {
     } catch { return false; }
   };
   for (const entry of inventory.tracked.values()) {
-    if (entry?.ref instanceof PDFRef) nodes.set(entry.dict, { ...annotationNode(entry), layerVisible: visibleLayer(entry.dict) });
+    if (entry?.ref instanceof PDFRef) nodes.set(entry.dict, { ...annotationNode(entry, utf8), layerVisible: visibleLayer(entry.dict) });
   }
   const byKey = new Map([...nodes.values()].map((node) => [annotationKey(node.ref), node]));
   for (const node of nodes.values()) {

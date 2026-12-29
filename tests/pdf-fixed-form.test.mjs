@@ -463,3 +463,56 @@ test('does not move fixed fields behind earlier print-only annotations', async (
     else assert.equal((await fixed).status, 'ready');
   }
 });
+
+const wrappedText = (value) => PDFHexString.of(PDFHexString.fromText(value).asString().replace(/.{7}/gu, '$& \n'));
+
+test('reads spaced hexadecimal field names and rebuilds the same text, size and color as compact strings', async () => {
+  const bytes = await staleFormAppearancePdf({ alignment: 'parent' });
+  const source = await open(bytes);
+  const model = source.getForm().getTextField('Group.Dispatch code').acroField;
+  model.getParent().dict.set(name('T'), wrappedText('Group'));
+  model.dict.set(name('T'), wrappedText('Dispatch code'));
+  model.dict.set(name('TU'), wrappedText('Référence'));
+  model.dict.set(name('V'), wrappedText('APPROVED-042'));
+  const style = Buffer.from(model.getDefaultAppearance()).toString('hex');
+  model.dict.set(name('DA'), PDFHexString.of(style.replace(/.{5}/gu, '$&\t')));
+  const spaced = await save(source);
+  const scan = await inspectFixedForm(spaced);
+  const field = scan.fields.find(({ id }) => id === String(model.ref));
+  assert.deepEqual([field.name, field.label, field.value], ['Group.Dispatch code', 'Référence', 'APPROVED-042']);
+  const render = async (input) => fixedAppearance((await open((await fixFormFields(input, [field.id])).bytes)).getPage(0));
+  assert.deepEqual(await render(spaced), await render(bytes));
+});
+
+test('keeps a calculation input with a line-wrapped field name editable', async () => {
+  const source = await open(await calculatedFormPdf({ order: 'absent' }));
+  const units = source.getForm().getTextField('Units').acroField;
+  units.dict.set(name('T'), wrappedText('Units'));
+  const result = await fixFormFields(await save(source), [String(units.ref)]);
+  assert.equal(result.status, 'calculation-dependency');
+});
+
+test('matches wrapped choice codes without removing spaces from their values or labels', async () => {
+  const source = await open(await fillableWorkOrderPdf());
+  const form = source.getForm();
+  const dropdown = form.getDropdown('Processing').acroField;
+  dropdown.setOptions([{ value: PDFString.of('REF7'), display: PDFString.of('Hold') },
+    { value: PDFString.of('REF 7'), display: wrappedText('Ready to ship') }]);
+  dropdown.dict.set(name('V'), wrappedText('REF 7'));
+  form.getRadioGroup('Site access').acroField.Opt().set(0, wrappedText('Public'));
+  const scan = await inspectFixedForm(await save(source));
+  assert.equal(scan.fields.find(({ name }) => name === 'Processing').value, 'Ready to ship');
+  assert.equal(scan.fields.find(({ name }) => name === 'Site access').value, 'Public');
+
+  const labels = ['Review', 'Ready to ship'];
+  const list = await open(await fixedListPdf(labels, { selected: [1], codes: ['REF7', 'REF 7'] }));
+  const model = list.getForm().getOptionList('Approved operations').acroField;
+  model.dict.set(name('V'), wrappedText('REF 7'));
+  model.Opt().lookup(1).set(1, wrappedText(labels[1]));
+  const bytes = await save(list);
+  const [field] = (await inspectFixedForm(bytes)).fields;
+  assert.equal(field.reason, undefined);
+  assert.equal(field.value, labels[1]);
+  const fixed = await fixFormFields(bytes, [field.id]);
+  assert.deepEqual(listRows((await open(fixed.bytes)).getPage(0)), { labels, selected: [1] });
+});

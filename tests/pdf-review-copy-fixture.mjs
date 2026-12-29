@@ -92,3 +92,24 @@ export async function reviewPrintGroupPdf() {
   }
   return pdf.save({ useObjectStreams: false, updateFieldAppearances: false });
 }
+
+// Legal whitespace can occur even between the two digits of one byte.
+export async function wrappedDiscussionPdf() {
+  const pdf = await PDFDocument.load(await reviewHandoffPdf(), { updateMetadata: false });
+  const annotations = pdf.getPage(0).node.Annots().asArray().map((ref) => pdf.context.lookup(ref));
+  const root = annotations.find((dict) => dict.get(name('Subtype')) === name('Highlight'));
+  const reply = annotations.find((dict) => dict.get(name('Subtype')) === name('Text') && !dict.has(name('State')));
+  const state = annotations.find((dict) => dict.has(name('State')));
+  const wrap = (hex) => PDFHexString.of(hex.replace(/.{5}/gu, '$&\r\n\t '));
+  const bytes = (text) => wrap(Buffer.from(text).toString('hex'));
+  const text = (value) => wrap(PDFHexString.fromText(value).asString());
+  root.set(name('T'), text('Renée Li'));
+  root.set(name('Contents'), text('Leave 12 mm clear.'));
+  root.set(name('Subj'), bytes('Page proof'));
+  root.set(name('CreationDate'), bytes('D:20261221140200Z'));
+  reply.set(name('Contents'), bytes('Margin confirmed.'));
+  reply.set(name('M'), bytes('D:20261222170500Z'));
+  state.set(name('State'), bytes('Completed'));
+  state.set(name('StateModel'), bytes('Review'));
+  return pdf.save({ updateFieldAppearances: false });
+}

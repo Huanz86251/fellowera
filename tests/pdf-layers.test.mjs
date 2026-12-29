@@ -1,10 +1,97 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { localEngine } from '@embedpdf/engine';
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFString, decodePDFRawStream } from 'pdf-lib';
+import { defaultLayerVisibility, optionalLayerNames } from '../src/pdf/layer-state.js';
 import { cleanPdfPrivacy, inspectPrivacy } from '../src/pdf/privacy.js';
+import { preparePageExtraction, prepareProtectedPageExtraction, prepareSameDocumentPageCopies, transferPageTags } from '../src/pdf/tagged-pages.js';
 import { layeredPdf } from './pdf-layers-fixture.mjs';
+import { layeredExtractionPdf } from './pdf-page-extract-layer-fixture.mjs';
 
 const name = PDFName.of;
+const bindings = page => page.node.Resources().lookup(name('Properties'));
+const operatingName = () => PDFHexString.of('4f 70 65 72 61 74 69 6e 67\t20 6c 61 79 65 72');
+
+test('accepts compacted layer names after native PDF extraction without losing shared visibility', async () => {
+  const source = await PDFDocument.load(await layeredExtractionPdf());
+  const groups = bindings(source.getPage(1));
+  groups.lookup(name('Operating')).set(name('Name'), operatingName());
+  groups.lookup(name('Alternate')).set(name('Name'), PDFHexString.of('feff 0043 0061 0066 00e9\r\n0020 6771 4eac'));
+  const bytes = await source.save({ useObjectStreams: false });
+  const engine = localEngine({ defaultFallbackFonts: false, runtime: { prefer: 'wasm' } });
+  try {
+    const doc = await engine.open({ kind: 'bytes', bytes });
+    try {
+      const { pages } = await doc.pages.list();
+      const indices = [3, 2];
+      const detached = await doc.pages.extract(indices.map(page => pages[page - 1].ref));
+      const options = { source: new Blob([bytes]), indices, keepTags: false, keepBookmarks: false };
+      const result = await preparePageExtraction(detached, options);
+      const output = await PDFDocument.load(result.bytes);
+      assert.deepEqual(optionalLayerNames(output), ['Operating layer', 'Café 東京']);
+      const visible = defaultLayerVisibility(output);
+      for (const key of ['Operating', 'Alternate']) {
+        const ref = bindings(output.getPage(0)).get(name(key));
+        assert.equal(bindings(output.getPage(1)).get(name(key)), ref);
+        assert.equal(visible(ref), key === 'Operating');
+      }
+      const changed = await PDFDocument.load(detached);
+      bindings(changed.getPage(0)).lookup(name('Alternate')).set(name('Name'), PDFHexString.fromText('Café  東京'));
+      await assert.rejects(preparePageExtraction(await changed.save(), options), { name: 'ExtractLayersError' });
+    } finally { await doc.close(); }
+  } finally { await engine.destroy(); }
+});
+
+test('rebinds a copied layer with the same name but refuses a changed space in the name', async () => {
+  const bytes = await layeredExtractionPdf();
+  const source = await PDFDocument.load(bytes);
+  const output = await PDFDocument.load(bytes);
+  const [copy] = await output.copyPages(source, [1]);
+  output.addPage(copy);
+  const operating = bindings(copy).lookup(name('Operating'));
+  const repair = async label => {
+    operating.set(name('Name'), label);
+    return prepareSameDocumentPageCopies(await output.save(), new Blob([bytes]), [{ from: 2, to: 3 }]);
+  };
+  await assert.rejects(repair(PDFString.of('Operating  layer')), { name: 'PageCopyLayerError' });
+  const saved = await PDFDocument.load((await repair(operatingName())).bytes);
+  assert.equal(bindings(saved.getPage(3)).get(name('Operating')), bindings(saved.getPage(1)).get(name('Operating')));
+});
+
+test('detects visible name collisions in default-off PDFs across literal and spaced hexadecimal labels', async () => {
+  const receiver = await PDFDocument.load(await layeredExtractionPdf());
+  receiver.catalog.lookup(name('OCProperties')).lookup(name('D')).set(name('BaseState'), name('OFF'));
+  const original = await receiver.save();
+  const donor = await PDFDocument.load(await layeredExtractionPdf());
+  bindings(donor.getPage(1)).lookup(name('Operating')).set(name('Name'), operatingName());
+  const file = new File([await donor.save()], 'Dispatch.pdf');
+  receiver.addPage((await receiver.copyPages(donor, [1]))[0]);
+  const sources = [{ file, mapping: [{ from: 2, to: 3 }], keepLayers: true }];
+  await assert.rejects(transferPageTags(await receiver.save(), sources, original),
+    { name: 'PageInsertionLayerError', message: /visible layer would share its name/ });
+});
+
+test('matches a detached hexadecimal layer name against the verified source label', async () => {
+  const detached = await PDFDocument.create();
+  const page = detached.addPage([100, 100]);
+  const { context } = detached;
+  const group = context.obj({ Type: 'OCG', Name: operatingName() });
+  page.node.Resources().set(name('Properties'), context.obj({ Operating: context.register(group) }));
+  const bytes = new TextEncoder().encode('/OC /Operating BDC 10 10 20 20 re f EMC');
+  page.node.addContentStream(context.register(context.stream(bytes)));
+  const snapshot = {
+    members: new Map([[1, { media: [0, 0, 100, 100], crop: [0, 0, 100, 100], rotation: 0, unit: 1,
+      layers: { '/Operating': '7 0 R' }, fonts: {}, stream: '8 0 R' }]]),
+    groups: new Map([['7 0 R', { label: 'Operating layer', visible: false }]]),
+    streams: new Map([['8 0 R', { bytes }]]),
+  };
+  const result = await prepareProtectedPageExtraction(await detached.save(), null, snapshot, [1]);
+  const saved = await PDFDocument.load(result.bytes);
+  assert.deepEqual(optionalLayerNames(saved), ['Operating layer']);
+  assert.equal(defaultLayerVisibility(saved)(bindings(saved.getPage(0)).get(name('Operating'))), false);
+  group.set(name('Name'), PDFString.of('Operating  layer'));
+  await assert.rejects(prepareProtectedPageExtraction(await detached.save(), null, snapshot, [1]), { name: 'ExtractLayersError' });
+});
 
 test('reads PDF 2.0 layer names and privacy samples before and after selective cleanup', async () => {
   const pdf = await PDFDocument.create({ updateMetadata: false });

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { createTextLayout } from '@embedpdf/engine-core';
-import { PDFDict, PDFDocument, PDFName, PDFRawStream, PDFString, StandardFonts, decodePDFRawStream } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFString, StandardFonts, decodePDFRawStream } from 'pdf-lib';
 import { bookmarkMove, bookmarkTree, bookmarkView, readBookmarks, selectSourceBookmarks, sourceBookmarks, visibleBookmarks } from '../src/pdf/bookmarks.js';
 import { pageRangeFromCells, pageSelection } from '../src/pdf/delivery.js';
 import { cleanPdfPrivacy, inspectPrivacy, pdfFileIndicators } from '../src/pdf/privacy.js';
@@ -1169,4 +1169,50 @@ test('reviews a repeated list default using each matching row only once', () => 
   assert.equal(formResetReview([{ ...list, multiSelect: false }], new Map())[0].issue, 'default');
   const excess = { ...list, defaultValueEntry: { kind: 'array', values: ['B', 'B', 'B'] } };
   assert.equal(formResetReview([excess], new Map())[0].issue, 'default');
+});
+
+test('recognizes wrapped watermark labels and leaves other stamps, annotations and artwork alone', async () => {
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage();
+  const { context } = pdf;
+  const label = (value) => PDFHexString.of(PDFHexString.fromText(value).asString().replace(/.{7}/gu, '$&\t\n'));
+  const layer = context.register(context.obj({ Type: 'OCG', Name: label('Proof watermark') }));
+  pdf.catalog.set(PDFName.of('OCProperties'), context.obj({ OCGs: [layer], D: { Order: [layer] } }));
+  page.node.set(PDFName.of('Resources'), context.obj({ Properties: { Proof: layer } }));
+  page.node.set(PDFName.of('Contents'), context.register(context.flateStream(
+    '/OC /Proof BDC\n0 0 60 60 re f\nEMC\n10 10 30 30 re f\n')));
+  for (const [Subtype, subject] of [['Stamp', 'Watermark'], ['FreeText', 'Marca de agua'], ['Text', 'Watermark'], ['Stamp', 'Water mark']]) {
+    page.node.addAnnot(context.register(context.obj({ Type: 'Annot', Subtype, Subj: label(subject), Rect: [0, 0, 30, 30] })));
+  }
+  const cleaned = await editStructure(await pdf.save(), 'marks', 0);
+  assert.equal(cleaned.changed, 3);
+  const output = await PDFDocument.load(cleaned.bytes);
+  const node = output.getPage(0).node;
+  assert.deepEqual(node.Annots().asArray().map((ref) => output.context.lookup(ref).lookup(PDFName.of('Subtype')).toString()),
+    ['/Text', '/Stamp']);
+  const content = Buffer.from(decodePDFRawStream(node.Contents()).decode()).toString('ascii');
+  assert.match(content, /10 10 30 30 re f/u);
+  assert.doesNotMatch(content, /60 60 re f/u);
+  assert.equal((await editStructure(cleaned.bytes, 'marks', 0)).changed, 0);
+});
+
+test('previews wrapped legacy attachment names and preserves ordinary links when clearing active actions', async () => {
+  const pdf = await PDFDocument.create({ updateMetadata: false });
+  const page = pdf.addPage();
+  const { context } = pdf;
+  const wrapped = (text) => PDFHexString.of(Buffer.from(text).toString('hex').replace(/.{5}/gu, '$& \r\n'));
+  const data = context.register(context.flateStream('notes', { Type: 'EmbeddedFile' }));
+  const file = context.register(context.obj({ Type: 'Filespec', F: wrapped('Final notes.txt'), EF: { F: data } }));
+  pdf.catalog.set(PDFName.of('Names'), context.obj({ EmbeddedFiles: { Names: [PDFString.of('Notes'), file] } }));
+  for (const uri of ['data:text/plain,Example', 'https://example.org/reference']) {
+    page.node.addAnnot(context.register(context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 30, 30],
+      A: { S: 'URI', URI: wrapped(uri) } })));
+  }
+  const result = await cleanPdfPrivacy(await pdf.save(), ['actions']);
+  assert.deepEqual(result.before.attachments.examples, ['Final notes.txt']);
+  assert.deepEqual(result.after.attachments, result.before.attachments);
+  assert.deepEqual([result.before.actions.count, result.after.actions.count], [1, 0]);
+  const output = await PDFDocument.load(result.bytes, { updateMetadata: false });
+  const links = output.getPage(0).node.Annots().asArray().map((ref) => output.context.lookup(ref));
+  assert.deepEqual(links.map((link) => link.has(PDFName.of('A'))), [false, true]);
 });

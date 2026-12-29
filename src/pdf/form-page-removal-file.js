@@ -1,5 +1,5 @@
-import { PDFArray, PDFBool, PDFDict, PDFHexString, PDFName, PDFRef, PDFString } from 'pdf-lib';
-import { walkPdfObjects } from './pdf-object-graph.js';
+import { PDFArray, PDFBool, PDFDict, PDFName, PDFRef } from 'pdf-lib';
+import { decodePdfTextString, walkPdfObjects } from './pdf-object-graph.js';
 import { tagValue } from './tagged-page-objects.js';
 
 const key = PDFName.of;
@@ -9,9 +9,7 @@ const simpleFormDictionary = (object) => object instanceof PDFDict && !advancedF
 const generationZeroRef = (ref) => ref instanceof PDFRef && ref.generationNumber === 0;
 
 function simpleFieldName(field) {
-  const value = tagValue(field, 'T');
-  if (!(value instanceof PDFString || value instanceof PDFHexString)) return null;
-  const name = value.decodeText();
+  const name = decodePdfTextString(tagValue(field, 'T'));
   return name && !name.includes('.') ? name : null;
 }
 
@@ -45,7 +43,7 @@ function readParentField(context, ref, cache) {
 function verifiedFieldPath(context, fieldRef, field, candidate, roots, parents) {
   if (!field.has(key('Parent'))) {
     return roots.get(fieldRef.objectNumber) === fieldRef && tagValue(field, 'FT') === key('Tx') &&
-      tagValue(field, 'T')?.decodeText?.() === candidate.name ? [] : null;
+      decodePdfTextString(tagValue(field, 'T')) === candidate.name ? [] : null;
   }
   const names = [];
   const incoming = [];

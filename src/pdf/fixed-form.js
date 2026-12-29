@@ -1,6 +1,6 @@
 import {
   PDFAcroTerminal, PDFArray, PDFBool, PDFCheckBox, PDFDict, PDFDropdown, PDFHexString, PDFName, PDFNumber, PDFOptionList,
-  PDFRadioGroup, PDFRef, PDFString, PDFTextField, PDFWidgetAnnotation, StandardFonts, TextAlignment,
+  PDFRadioGroup, PDFRef, PDFTextField, PDFWidgetAnnotation, StandardFonts, TextAlignment,
   adjustDimsForRotation, componentsToColor, defaultDropdownAppearanceProvider, drawOptionList, layoutMultilineText,
   reduceRotation, rgb, rotateInPlace,
 } from 'pdf-lib';
@@ -14,7 +14,7 @@ import { contentOperations } from './layer-content.js';
 import { annotationAppearance, annotationFlags, annotationInventory, annotationPrintFlag, appearanceViewFlags,
   assertAnnotationOrder, isPrintOnlyAnnotation, pageFingerprint, paintAnnotation, placementForAppearance } from './annotation-appearance.js';
 import { appendPageObjects } from './page-objects.js';
-import { detachPdfObjects, prunePdfObjects, removePageAnnotations } from './pdf-object-graph.js';
+import { decodePdfTextString, detachPdfObjects, pdfHexString, prunePdfObjects, removePageAnnotations } from './pdf-object-graph.js';
 import { loadRewritablePdf, pdfVersion, saveRewritablePdf } from './rewritable-pdf.js';
 
 const name = PDFName.of;
@@ -26,9 +26,15 @@ const fieldAction = name('AA');
 const fontCommand = /\/([^\s/()[\]<>]+)\s+([-+.\d]+)\s+Tf\b/g;
 
 function textOf(object) {
-  if (object instanceof PDFString || object instanceof PDFHexString || object instanceof PDFName) return object.decodeText();
+  if (object instanceof PDFName) return object.decodeText();
   if (object instanceof PDFArray) return object.asArray().map((value) => textOf(object.context.lookup(value))).join(', ');
-  return '';
+  return decodePdfTextString(object) ?? '';
+}
+
+function fieldName(model) {
+  const parts = [];
+  model.ascend((node) => parts.push(decodePdfTextString(node.T())));
+  return parts.reverse().join('.');
 }
 
 function valueOf(model) {
@@ -39,7 +45,7 @@ function listChoices(field, value) {
   const model = field.acroField;
   const { context } = model.dict;
   const attribute = (key) => context.lookup(model.getInheritableAttribute(name(key)));
-  const string = (object) => object instanceof PDFString || object instanceof PDFHexString ? object.decodeText() : null;
+  const string = (object) => decodePdfTextString(object) ?? null;
   const native = attribute('Opt');
   if (native !== undefined && !(native instanceof PDFArray)) return null;
   const options = [];
@@ -93,7 +99,8 @@ function choiceLabels(field) {
     const previous = options.get(code);
     options.set(code, dropdown && previous !== undefined && previous !== label ? null : label);
   }
-  return field.getSelected().map((selected) => {
+  return field.acroField.getValues().map((value) => {
+    const selected = textOf(value);
     const label = options.get(selected);
     return dropdown ? label ?? selected : label || selected;
   });
@@ -101,7 +108,12 @@ function choiceLabels(field) {
 
 function shownValue(field, value, list) {
   if (value === off) return '';
-  if (field instanceof PDFRadioGroup) return field.getSelected() ?? '';
+  if (field instanceof PDFRadioGroup) {
+    if (!(value instanceof PDFName)) return '';
+    const model = field.acroField;
+    const option = model.getExportValues()?.[model.getOnValues().indexOf(value)];
+    return textOf(option ?? value);
+  }
   if (field instanceof PDFDropdown) return choiceLabels(field).join(', ');
   if (field instanceof PDFOptionList) {
     if (list) return list.selected.map((index) => list.labels[index]).join(', ');
@@ -164,9 +176,9 @@ function formInventory(pdf) {
       fieldWidgets.some((entry) => !entry.hidden) && !fieldWidgets.some((entry) => entry.appearance?.state === value || entry.hidden);
     const reason = !(ref instanceof PDFRef) || !field ? 'type' : password ? 'password' : !fieldWidgets.length ? 'placement' :
       (fieldWidgets.find((entry) => entry.reason)?.reason ?? (buttonStateMismatch ? 'appearance' : undefined));
-    const qualified = model.getFullyQualifiedName() || '';
+    const qualified = fieldName(model);
     const display = password || kind === name('Sig') ? '' : shownValue(field, value, list);
-    const filled = Boolean(display) || Boolean(list?.selected.length) || field instanceof PDFDropdown && field.getSelected().some(Boolean);
+    const filled = Boolean(display) || Boolean(list?.selected.length) || field instanceof PDFDropdown && model.getValues().some(textOf);
     return { model, field, value, list, widgets: fieldWidgets, data: {
       id: String(ref), label: textOf(model.dict.lookup(name('TU'))) || qualified,
       name: qualified, value: display, filled, checkbox: field instanceof PDFCheckBox,
@@ -347,6 +359,15 @@ async function repairSelectedAppearances(pdf, acro, fields, signal, base) {
     const { model, field, list, widgets } = entry;
     // Rebuilding one missing appearance must not replace its already valid siblings.
     const keep = widgets.filter(({ repair }) => !repair).map(({ dict }) => [dict, dict.get(name('AP')), dict.get(name('DA'))]);
+    // PDF-lib reads the stored strings again when generating an appearance.
+    // Normalize only the selected field and its repaired widgets, never a shared parent.
+    if (field instanceof PDFTextField && entry.value instanceof PDFHexString) {
+      model.setValue(pdfHexString(entry.value.asString()));
+    }
+    for (const dict of [model.dict, ...widgets.filter(({ repair }) => repair).map(({ dict }) => dict)]) {
+      const appearance = dict.lookup(name('DA'));
+      if (appearance instanceof PDFHexString) dict.set(name('DA'), pdfHexString(appearance.asString()));
+    }
     const family = slotFont(acro, model);
     if (!fonts.has(family)) fonts.set(family, await pdf.embedFont(family));
     let font = fonts.get(family);

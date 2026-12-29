@@ -249,7 +249,7 @@ jobs:
         run: /usr/bin/python3 -I .github/format-checks/running-labels.py
       - name: Compare fixed form copies in print and on screen with Ghostscript
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: /usr/bin/python3 -I .github/format-checks/form-print.py
+        run: /usr/bin/python3 -I .github/format-checks/form-print.py --refill
       - name: Check embedded drawing labels and pixels with ImageIO and GdkPixbuf
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/drawing-checks/png-text.py

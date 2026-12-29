@@ -1,4 +1,4 @@
-import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFStream, PDFString } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFName, PDFNumber, PDFStream } from 'pdf-lib';
 import { flattenPdfLayers, verifyLayerCleanup } from './layer-cleanup.js';
 import { optionalLayerNames } from './layer-state.js';
 import { decodePdfTextString, detachPdfObjects, prunePdfObjects, removePageAnnotations, walkPdfObjects } from './pdf-object-graph.js';
@@ -19,8 +19,7 @@ const activeKinds = new Set(['JavaScript', 'Launch', 'SubmitForm', 'ImportData',
   'Rendition', 'Sound', 'Movie', 'Hide', 'ResetForm', 'Thread', 'Trans'].map(name));
 
 function textValue(value) {
-  return value instanceof PDFString || value instanceof PDFHexString
-    ? value.decodeText() : '';
+  return decodePdfTextString(value) ?? '';
 }
 
 function sampleText(value) {

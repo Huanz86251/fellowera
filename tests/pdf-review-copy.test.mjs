@@ -7,7 +7,7 @@ import { inspectReviewCopy, makeReviewCopy } from '../src/pdf/review-copy.js';
 import { reviewSummaryCopy } from '../src/pdf/review-copy-labels.js';
 import { appendReviewSummary, prepareReviewSummary } from '../src/pdf/review-summary.js';
 import { structureParentEntries, tagEntries, tagValue } from '../src/pdf/tagged-page-objects.js';
-import { mixedReviewHandoffPdf, reviewHandoffPdf, reviewPrintGroupPdf } from './pdf-review-copy-fixture.mjs';
+import { mixedReviewHandoffPdf, reviewHandoffPdf, reviewPrintGroupPdf, wrappedDiscussionPdf } from './pdf-review-copy-fixture.mjs';
 import { fixtureReadingTags, taggedPagesPdf } from './pdf-tagged-pages-fixture.mjs';
 
 const name = PDFName.of;
@@ -347,4 +347,19 @@ test('preserves print order when fixing a review mark above a print-only annotat
   entries.remove(2);
   entries.insert(0, ref);
   await assert.rejects(fixGroup(), /overlaps an earlier annotation/);
+});
+
+test('reads wrapped annotation strings and archives their author, dates and review state', async () => {
+  const source = await wrappedDiscussionPdf();
+  const scan = await inspectReviewCopy(source);
+  const { author, label, snippet, notes } = scan.marks[0];
+  assert.deepEqual([author, label, snippet, notes], ['Renée Li', 'Page proof', 'Leave 12 mm clear.', 3]);
+  const result = await makeReviewCopy(source, { selected: selection(scan, 'Highlight'), language: 'en' });
+  assert.deepEqual([result.status, result.fixed, result.summaryPages], ['ready', 1, 1]);
+  const pdf = await open(result.bytes);
+  const content = pdf.getPage(3).node.Contents().asArray().map((ref) =>
+    Buffer.from(decodePDFRawStream(pdf.context.lookup(ref)).decode()).toString('ascii')).join('\n');
+  for (const text of ['Renée Li', 'Leave 12 mm clear.', 'Margin confirmed.', '2026-12-21', '2026-12-22', 'Resolved']) {
+    assert.match(content, new RegExp(Buffer.from(text, 'latin1').toString('hex'), 'i'));
+  }
 });

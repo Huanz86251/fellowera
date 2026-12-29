@@ -1,6 +1,8 @@
-import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFString } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import { effectivePageCrop } from '../affine.js';
 import { contentText, contentTokens, isContentOperator, pageContentStreams, writePageContentEdits } from '../content-stream.js';
+import { decodePdfTextString } from '../pdf-object-graph.js';
+import { pdfVersion } from '../rewritable-pdf.js';
 import { setPageCrop } from '../page-crop.js';
 import { contentReferences, ownedPageObjects } from '../page-objects.js';
 
@@ -86,18 +88,18 @@ export function watermarkEdits(content, groups = new Set(), kept = []) {
   return nesting || graphics.length || text || marks.length ? null : { edits, count };
 }
 
-function namedGroups(page) {
+function namedGroups(page, utf8) {
   const properties = page.node.Resources()?.lookupMaybe(name('Properties'), PDFDict);
   const matches = new Set();
   for (const key of properties?.keys() ?? []) {
     const group = properties.lookupMaybe(key, PDFDict);
-    const label = group?.lookupMaybe(name('Name'), PDFString, PDFHexString)?.decodeText();
+    const label = decodePdfTextString(group?.lookup(name('Name')), utf8);
     if (label && watermark.test(label)) matches.add(key.toString());
   }
   return matches;
 }
 
-function findRanges(page) {
+function findRanges(page, utf8) {
   try {
     const streams = pageContentStreams(page);
     const refs = streams?.some((stream) => stream.dict.has(managedWatermark)) ? contentReferences(page) : [];
@@ -109,19 +111,19 @@ function findRanges(page) {
       ownedPageObjects(page, managedWatermark, 'StrataWatermark').map(({ ref }) => ref) : []);
     const kept = markedStreams.filter(({ ref }) => owned.has(ref));
     // Parse the whole page so graphics and marked-content state can cross stream boundaries.
-    const marked = watermarkEdits(content, namedGroups(page), kept);
+    const marked = watermarkEdits(content, namedGroups(page, utf8), kept);
     return marked && { content, kept, ...marked };
   } catch { return null; }
 }
 
-function removeWatermarkAnnotations(page) {
+function removeWatermarkAnnotations(page, utf8) {
   const annotations = page.node.Annots();
   let changed = 0;
   for (let index = (annotations?.size() ?? 0) - 1; index >= 0; index--) {
     try {
       const annotation = annotations.lookupMaybe(index, PDFDict);
       const subtype = annotation?.lookupMaybe(name('Subtype'), PDFName)?.toString();
-      const subject = annotation?.lookupMaybe(name('Subj'), PDFString, PDFHexString)?.decodeText();
+      const subject = decodePdfTextString(annotation?.lookup(name('Subj')), utf8);
       if (subtype === '/Watermark' || (subtype === '/Stamp' || subtype === '/FreeText') && subject && watermark.test(subject)) {
         annotations.remove(index);
         changed++;
@@ -147,9 +149,10 @@ export async function editStructure(bytes, command, pageIndex, box) {
   if (!['marks', 'marks-all'].includes(command)) throw new Error('Choose a supported page operation.');
   let changed = 0;
   let skipped = 0;
+  const utf8 = pdfVersion(document) >= 2;
   for (const next of command === 'marks-all' ? pages : [page]) {
-    changed += removeWatermarkAnnotations(next);
-    const result = findRanges(next);
+    changed += removeWatermarkAnnotations(next, utf8);
+    const result = findRanges(next, utf8);
     if (!result) { skipped++; continue; }
     if (!result.count) continue;
     next.node.set(name('Contents'), writePageContentEdits(document.context, result));

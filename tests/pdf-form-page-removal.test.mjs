@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { localEngine } from '@embedpdf/engine';
-import { decodePDFRawStream, PDFArray, PDFDocument, PDFName, PDFRef, PDFString } from 'pdf-lib';
+import { decodePDFRawStream, PDFArray, PDFDocument, PDFHexString, PDFName, PDFRef, PDFString } from 'pdf-lib';
 import { confirmedFormRemovalOps, formsTargetingDeletedPages, mayRemovePageFormPlacements } from '../src/pdf/edit/form-page-removal.js';
 import { nativeResponseData } from '../src/pdf/form-responses.js';
 import { linkGeometryTask } from '../src/pdf/link-geometry.js';
@@ -326,4 +326,30 @@ test('leaves document protection and signed inputs under the existing native per
       assert.deepEqual(await inspect(blob(protectedPdf), fields), { keys: [], fieldIds: [] });
     }
   } finally { await assemblyOnly.close(); await permitted.close(); await engine.destroy(); }
+});
+
+test('matches line-wrapped hexadecimal names to native fields without admitting ambiguous siblings', async () => {
+  const engine = engineForTest();
+  const wrapped = (value) => PDFHexString.of(PDFHexString.fromText(value).asString().replace(/.{7}/gu, '$&\n'));
+  try {
+    for (const nested of [false, true]) {
+      const pdf = await load(await (nested ? nestedPageDeletionFormPdf() : pageDeletionFormPdf()));
+      const removed = pdf.getForm().getTextField(nested ? 'Dispatch.Site.removed' : 'removed').acroField;
+      removed.dict.set(key('T'), wrapped('removed item'));
+      if (nested) removed.getParent().dict.set(key('T'), wrapped('Site'));
+      const bytes = await save(pdf);
+      const doc = await engine.open({ kind: 'bytes', bytes });
+      try {
+        const { pages: [, page] } = await doc.pages.list();
+        const fields = formsTargetingDeletedPages(await doc.forms.list(), [page.ref]);
+        assert.deepEqual(fields.map(field => field.name), nested ?
+          ['Dispatch.Site.removed item', 'Dispatch.Site.shared'] : ['removed item', 'shared']);
+        assert.deepEqual((await inspect(blob(bytes), fields)).fieldIds, fields.map(({ field }) => field.objectNumber));
+        if (nested) {
+          removed.getParent().Kids().lookup(0).set(key('T'), PDFString.of('removed item'));
+          assert.deepEqual((await inspect(blob(await save(pdf)), fields)).fieldIds, []);
+        }
+      } finally { await doc.close(); }
+    }
+  } finally { await engine.destroy(); }
 });

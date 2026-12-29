@@ -1,8 +1,8 @@
-import { PDFArray, PDFBool, PDFDict, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFString } from 'pdf-lib';
+import { PDFArray, PDFBool, PDFDict, PDFName, PDFRawStream, PDFRef } from 'pdf-lib';
 import { contentText, pageContentStreams } from './content-stream.js';
 import { contentOperations } from './layer-content.js';
 import { defaultLayerVisibility, isOptionalLayer } from './layer-state.js';
-import { walkPdfObjects } from './pdf-object-graph.js';
+import { decodePdfTextString, walkPdfObjects } from './pdf-object-graph.js';
 import { annotationEntries, matchPageAnnotations, tagValue } from './tagged-page-objects.js';
 
 const name = PDFName.of;
@@ -58,6 +58,7 @@ function layerModel(pdf) {
 }
 
 const pageProperties = (page) => layerDictionary(page.node.Resources(), 'Properties');
+const layerLabel = (group) => decodePdfTextString(tagValue(group, 'Name'));
 
 function checkLayerMarks(content, bindings) {
   for (const { value, operands } of contentOperations(content)) {
@@ -75,10 +76,9 @@ function pageLayerBindings(page, isLayer = isOptionalLayer) {
   for (const [key, ref] of properties?.entries() ?? []) {
     const group = properties.context.lookup(ref);
     if (!isLayer(group)) continue;
-    const label = group.lookup(name('Name'));
-    if (!(ref instanceof PDFRef) || group.lookup(type) !== ocg ||
-        !(label instanceof PDFString || label instanceof PDFHexString)) unverified();
-    bindings.set(key, { ref, group, label: label.decodeText() });
+    const label = layerLabel(group);
+    if (!(ref instanceof PDFRef) || group.lookup(type) !== ocg || label === undefined) unverified();
+    bindings.set(key, { ref, group, label });
   }
   const content = contentText(pageContentStreams(page));
   checkLayerMarks(content, bindings);
@@ -297,9 +297,9 @@ export function retainSameDocumentPageLayers(source, output, mapping) {
   const sourceOwners = linkCopies && layerLinkOwners(sourcePages), copiedOwners = linkCopies && layerLinkOwners(copies);
   function rebind(original, copied) {
     const before = source.context.lookup(original), after = output.context.lookup(copied);
-    const label = tagValue(before, 'Name');
+    const label = layerLabel(before);
     if (!registered.has(original) || tagValue(before, 'Type') !== ocg || tagValue(after, 'Type') !== ocg ||
-        !(label instanceof PDFString || label instanceof PDFHexString) || tagValue(after, 'Name')?.decodeText?.() !== label.decodeText()) unverified();
+        label === undefined || layerLabel(after) !== label) unverified();
     if (copied !== original && (registered.has(copied) || (rebound.has(copied) && rebound.get(copied) !== original))) unverified();
     rebound.set(copied, original);
     return original;
@@ -332,16 +332,12 @@ function extendLayerConfig(output, retained, records) {
   if (config.lookup(name('BaseState')) === name('OFF')) {
     // Some readers apply default-off configurations to one group per display name.
     const visibleByName = new Map();
-    const labelOf = (group) => {
-      const text = group.lookup(name('Name'));
-      return text instanceof PDFString || text instanceof PDFHexString ? text.decodeText() : undefined;
-    };
     for (const [group, visible] of states) {
-      const label = labelOf(group);
+      const label = layerLabel(group);
       if (label !== undefined) visibleByName.set(label, visible || visibleByName.get(label) === true);
     }
     for (const { ref, visible } of records) {
-      const label = labelOf(output.context.lookup(ref));
+      const label = layerLabel(output.context.lookup(ref));
       if (visibleByName.has(label) && (visible || visibleByName.get(label))) {
         throw new Error('A visible layer would share its name with another layer in the default-off PDF.');
       }
