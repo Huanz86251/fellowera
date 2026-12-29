@@ -203,3 +203,38 @@ test('jumps from file diagnostics to the complete character in the normalized te
     await expect(field).toHaveValue(shown);
   }
 });
+
+test('search can restore a direction after changing it in the converter', async ({ page }) => {
+  await page.goto('/yaml-json-en.html#yaml-to-json');
+  const form = page.locator('.yaml-converter');
+  await input(form).fill('status: draft');
+  const length = await page.evaluate(() => history.length);
+  await button(form, 'JSON → YAML').click();
+  await expect(input(form)).toHaveAttribute('aria-label', 'JSON');
+  expect(await page.evaluate(() => history.length)).toBe(length);
+  await page.keyboard.press('Control+k');
+  const search = page.locator('.tool-search-dialog').getByRole('searchbox');
+  await search.fill('YAML to JSON');
+  await search.press('Enter');
+  await expect(search).toBeHidden();
+  await expect(input(form)).toHaveAttribute('aria-label', 'YAML');
+  await expect(input(form)).toHaveValue('status: draft');
+  await expect(page).toHaveURL(/#yaml-to-json$/u);
+});
+
+test('Back from a search direction restores the original unfragmented converter and draft', async ({ page }) => {
+  await page.goto('/yaml-json-en.html');
+  const form = page.locator('.yaml-converter');
+  await input(form).fill('{"ok":true}');
+  await page.evaluate(() => { location.hash = 'json-to-yaml'; });
+  await expect(input(form)).toHaveAttribute('aria-label', 'JSON');
+  await button(form, 'Convert to YAML').click();
+  await expect(output(form)).toHaveValue(/ok: true/u);
+  await page.goBack();
+  await expect(page).toHaveURL(/yaml-json-en\.html$/u);
+  await expect(input(form)).toHaveAttribute('aria-label', 'YAML');
+  await expect(output(form)).toHaveValue('');
+  await expect(input(form)).toHaveValue('{"ok":true}');
+  await page.goForward();
+  await expect(input(form)).toHaveAttribute('aria-label', 'JSON');
+});

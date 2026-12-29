@@ -69,7 +69,7 @@ test('MCP searches open the requested setup instructions from home and tool page
 
 test('choosing the current tool with Enter returns to the draft without reloading', async ({ page }) => {
   const target = toolHref('magnet-link-parser', 'en');
-  await page.goto(target);
+  await page.goto(target + '?ref=example');
   const draft = page.getByRole('textbox', { name: 'Magnet link', exact: true });
   await draft.fill('magnet:?dn=Unsaved');
   await draft.blur();

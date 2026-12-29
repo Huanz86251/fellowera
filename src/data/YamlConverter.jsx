@@ -2,7 +2,7 @@ import { textareaDiagnosticRange } from '../shared/text-segments.js';
 import { useLocalFiles } from '../shared/use-local-files.js';
 import { yamlInputBytes as limit } from './yaml-limits.js';
 import { recordToolSuccess } from '../shared/tool-success.js';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeftRight, Braces, Copy, FileUp, Play } from 'lucide-react';
 import { copyText, downloadBlob, fitSuggestedFilename } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
@@ -45,10 +45,9 @@ function conversionNote(note, t) {
   }
 }
 
-function linkedDirection() {
-  if (typeof window === 'undefined') return;
-  if (window.location.hash === '#json-to-yaml') return 'json';
-  if (window.location.hash === '#yaml-to-json') return 'yaml';
+function linkedDirection(hash = globalThis.location?.hash) {
+  if (hash === '#json-to-yaml') return 'json';
+  if (hash === '#yaml-to-json') return 'yaml';
 }
 
 export default function YamlConverter() {
@@ -88,17 +87,25 @@ export default function YamlConverter() {
     setSource(text);
     setFilename(file);
     setFrom(type);
-  }
-  useEffect(() => {
-    function followDirection() {
-      const direction = linkedDirection();
-      if (!direction || direction === from) return;
-      reset();
-      setFrom(direction);
+    // A direction button, file or reversed result can supersede a deep link.
+    // Preserve the current history entry and leave unrelated anchors alone.
+    if (type !== from && (!window.location.hash || linkedDirection())) {
+      const hash = type === 'json' ? '#json-to-yaml' : '#yaml-to-json';
+      window.history.replaceState(window.history.state, '', hash);
     }
-    window.addEventListener('hashchange', followDirection);
-    return () => window.removeEventListener('hashchange', followDirection);
-  }, [from]);
+  }
+  const followDirection = useEffectEvent(event => {
+    const backToDefault = !window.location.hash && event.oldURL && linkedDirection(new URL(event.oldURL).hash);
+    const direction = backToDefault ? 'yaml' : linkedDirection();
+    if (!direction || direction === from) return;
+    reset();
+    setFrom(direction);
+  });
+  useEffect(() => {
+    const follow = event => followDirection(event);
+    window.addEventListener('hashchange', follow);
+    return () => window.removeEventListener('hashchange', follow);
+  }, []);
 
   async function open(files) {
     const file = files[0];

@@ -181,18 +181,21 @@ export function HomeToolSearch({ locale, copy, inputRef, close }) {
     const empty = t('找不到匹配的工具', 'No matching tools');
     return unsupported === 'unsupported-output' ? <>{empty} · <a href={href('csv-to-excel')}>XLSX</a></> : empty;
   }
-  function alreadyOpen(href) {
-    // Reopening the current page would discard local input. An identical
-    // fragment would leave the dialog open because no hashchange fires.
-    return close && new URL(href, location.href).href === location.href;
+  function followOnPage(href) {
+    if (!close) return false;
+    const target = new URL(href, location.href);
+    // A tracking query on the current page must not turn a local shortcut
+    // into a reload. Keep explicit destinations such as workbench views.
+    if (target.origin !== location.origin || target.pathname !== location.pathname ||
+        (target.search && target.search !== location.search)) return false;
+    if (target.hash && target.hash !== location.hash) location.hash = target.hash;
+    close();
+    return true;
   }
   return <form className="home-tool-search" role="search" onClick={event => {
     if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest('a[href]');
-    if (link && alreadyOpen(link.href)) {
-      event.preventDefault();
-      close();
-    }
+    if (link && followOnPage(link.href)) event.preventDefault();
   }} onSubmit={(event) => {
     event.preventDefault();
     const [first, second] = results;
@@ -203,8 +206,8 @@ export function HomeToolSearch({ locale, copy, inputRef, close }) {
       event.currentTarget.querySelector('.home-tool-results a')?.focus();
       return;
     }
-    if (alreadyOpen(href(first.id))) close();
-    else window.location.assign(href(first.id));
+    const destination = href(first.id);
+    if (!followOnPage(destination)) window.location.assign(destination);
   }} onKeyDown={(event) => {
     // Candidate lists use these keys too. Some IMEs report only key code 229.
     if (event.nativeEvent.isComposing || event.keyCode === 229 || event.defaultPrevented ||
