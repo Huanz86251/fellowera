@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inferSchema, validateSchema } from '../src/data/schema.js';
-import { EditHistory, atPath, boundedEditText, boundedText, formatJson, jsonPointer, limits, mutation, parseJson, pathLabel, readableJsonPointerFragment, readPath, webLink } from '../src/data/json.js';
+import { EditHistory, atPath, boundedEditText, boundedText, formatJson, jsonPointer, limits, mutation, parseDocumentJson, parseJson, pathLabel, readableJsonPointerFragment, readPath, summarize, webLink } from '../src/data/json.js';
 import { openDocument, openPastedDocument } from '../src/data/document.js';
 import { LinesDocument, indexLines, readChunkBytes } from '../src/data/lines.js';
 import { xmlPreview } from '../src/reader/xml.js';
@@ -99,6 +99,39 @@ test('finds the original text around Unicode case-insensitive name and value mat
     assert.equal((await doc.scan({ ...query, scope: 'values', term: 'ankara-271', caseSensitive: true })).total, 0);
     assert.equal(await doc.export().text(), lines ? '{}\n' + source + '\n' : source);
   }
+});
+
+test('JSON and JSONL search trims partial graphemes around matched keys and values', async () => {
+  const context = 'a'.repeat(21) + 'Straße' + 'b'.repeat(35);
+  const text = 'İ'.repeat(200) + '🧪' + context + 'e\u0301nd';
+  for (const mode of ['json', 'lines']) {
+    const source = JSON.stringify({ [text]: text }) + (mode === 'lines' ? '\n' : '');
+    const doc = await openDocument(file(source), mode);
+    for (const scope of ['keys', 'values']) {
+      assert.equal((await doc.scan({ ...query, scope, term: 'strasse' })).total, 1);
+      const [match] = await doc.results({ offset: 0, limit: 1 });
+      assert.equal(match.hit, '…' + context + '…');
+      assert.deepEqual(match.ref, mode === 'lines' ? row(0, [text]) : { path: [text] });
+    }
+    assert.equal(await doc.export().text(), source);
+  }
+});
+
+test('JSON summaries and duplicate key notices keep complete characters within their length limits', () => {
+  const prefix = 'x'.repeat(107);
+  for (const cluster of ['🧪', 'e\u0301', '👩‍💻', '🇨🇦', '\r\n']) {
+    const text = prefix + cluster + 'end';
+    const summary = summarize(text);
+    assert.equal(summary.preview, prefix);
+    assert.equal(summary.length, text.length);
+    assert.equal(summary.truncated, true);
+    assert.equal(summarize(text, prefix.length + cluster.length).preview, prefix + cluster);
+  }
+  assert.equal(summarize(prefix + 'abc').preview, prefix + 'a');
+  const key = 'x'.repeat(95) + '🧪';
+  const parsed = parseDocumentJson('{"' + key + '":1,"' + key + '":2}');
+  assert.equal(parsed.duplicateKeys.key, 'x'.repeat(95) + '…');
+  assert.equal(String(parsed.value[key]), '2');
 });
 
 test('reversible edits preserve dictionary order and prevent inherited property access', () => {

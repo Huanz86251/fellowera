@@ -43,3 +43,15 @@ export function graphemeBoundaryTest() {
   const cut = graphemeClipper();
   return (text, offset) => cut(text, offset, 'left') === offset;
 }
+
+// Clip context inward. If one character spans the cut and the match
+// itself, show that character instead of clipping the match away.
+export function graphemeExcerpt(text, start, end, hitStart, hitEnd) {
+  if (start <= 0 && end >= text.length) return text;
+  const cut = graphemeClipper();
+  let left = cut(text, start, 'right');
+  if (left > hitStart) left = cut(text, hitStart, 'left');
+  let right = cut(text, end, 'left');
+  if (right < hitEnd) right = cut(text, hitEnd, 'right');
+  return (left ? '…' : '') + text.slice(left, right) + (right < text.length ? '…' : '');
+}

@@ -200,3 +200,16 @@ test('the bundled editor and its worker agree on original PDF glyph ranges and s
   assert.deepEqual(matchLiteral(foldText('ẞ', { keepCase: true }), { text: 'ß', matchCase: true }), []);
   assert.notEqual(SEARCH_FOLD_VERSION, 2, 'old folded indexes must be rebuilt');
 });
+
+test('PDF excerpts keep whole characters around a folded match and respect column breaks', () => {
+  const prefix = 'p'.repeat(36);
+  const suffix = 's'.repeat(67);
+  const text = '🇦🇧' + prefix + 'Straße' + suffix + '👩‍🔬';
+  const expected = '…' + prefix + 'Straße' + suffix + '…';
+  assert.deepEqual(locateText(text, 'strasse'), { count: 1, excerpt: expected });
+  for (const options of [columnBreaks => ({ columnBreaks }), searchBreaks => ({ ignoreWhitespace: true, searchBreaks })]) {
+    assert.deepEqual(locateText(text, 'strasse', options([10, 50])),
+      { count: 1, excerpt: '…' + text.slice(10, 50) + '…' });
+    assert.equal(locateText(text, 'strasse', options([42])), null);
+  }
+});

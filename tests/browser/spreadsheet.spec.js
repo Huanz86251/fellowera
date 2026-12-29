@@ -325,8 +325,10 @@ test('cleans exported Excel rows without dropping native dates or text', async (
   const { read, utils } = await import('xlsx');
   const cleaned = read(await exportClean('xlsx'), { cellDates: true });
   const sheet = cleaned.Sheets[cleaned.SheetNames[0]];
+  // Dates in these worksheets have no time zone. Keep the UTC midnight
+  // value returned by read() when converting the cells to JavaScript rows.
   const nativeDay = new Date(day + 'T00:00:00.000Z');
-  expect(utils.sheet_to_json(sheet, { header: 1, raw: true })).toEqual([
+  expect(utils.sheet_to_json(sheet, { header: 1, raw: true, UTC: true })).toEqual([
     heading,
     [nativeDay, '00047', 'Checked'],
     [day, '00047', 'Checked'],
@@ -380,7 +382,7 @@ test('cleans converted CSV duplicates after typing the selected Excel range', as
     await expect(dialog).toBeHidden();
     await writeFile(proof.outputPath(output), saved.buffer);
     const workbook = read(saved.buffer, { cellDates: true });
-    return utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1, raw: true });
+    return utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1, raw: true, UTC: true });
   }
 
   const novelDay = new Date('2026-11-30T00:00:00.000Z');

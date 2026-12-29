@@ -125,3 +125,18 @@ test('a short edit stays intact and multiline excerpts retain the first and last
   assert.deepEqual(proposalExcerpt('', text), { before: '', after: sample });
   assert.deepEqual(proposalExcerpt(text, ''), { before: sample, after: '' });
 });
+
+test('conflict excerpts preserve complete characters around a changed passage on its own line', t => {
+  const { doc, file } = fixture(t);
+  const prefix = 'p'.repeat(89);
+  const suffix = 's'.repeat(155);
+  const before = 'Goal';
+  const line = '🇦🇧' + prefix + before + suffix + '👩‍🔬';
+  file.insert(0, line + '\r\n');
+  const from = line.indexOf(before);
+  const change = { path, before, from, to: from + before.length };
+  const [anchor] = proposalChangeAnchors(doc, [change]);
+  file.insert(from + 1, 'X');
+  assert.deepEqual(liveProposalConflict(doc, change, anchor),
+    { line: 1, text: '…' + prefix + 'GXoal' + suffix + '…' });
+});

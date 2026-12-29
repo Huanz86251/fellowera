@@ -2,6 +2,7 @@ import { anyIndex, atPath, canonicalPath, compareScalar, kindOf, parseJson, read
 import { StructuredIssue } from './diagnostics.js';
 import { caseFold, sourceLowercaseOffset } from '../shared/case-offset.js';
 import { normalizeDecimal } from '../shared/locale-number.js';
+import { graphemeExcerpt } from '../shared/text-segments.js';
 
 const hasText = (value) => ['string', 'number', 'boolean', 'null'].includes(kindOf(value));
 const numericComparisons = new Set(['gt', 'lt', 'gte', 'lte']);
@@ -87,9 +88,9 @@ export function prepareSearch(query) {
     const index = folded.indexOf(needle);
     if (index < 0) return null;
     if (text.length <= fullLength) return text;
-    const start = Math.max(0, sourceLowercaseOffset(text, folded, index, true, caseFold) - 22);
-    const end = Math.min(text.length, sourceLowercaseOffset(text, folded, index + needle.length, false, caseFold) + 36);
-    return (start ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : '');
+    const hitStart = sourceLowercaseOffset(text, folded, index, true, caseFold);
+    const hitEnd = sourceLowercaseOffset(text, folded, index + needle.length, false, caseFold);
+    return graphemeExcerpt(text, hitStart - 22, hitEnd + 36, hitStart, hitEnd);
   }
   const qualifies = predicate(query, query.caseSensitive);
   if ((query.rules?.length ?? 0) > 5) throw new StructuredIssue('filter-count', 'Use at most five filter conditions.');

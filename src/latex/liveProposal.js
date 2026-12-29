@@ -1,3 +1,4 @@
+import { graphemeExcerpt } from '../shared/text-segments.js';
 import * as Y from 'yjs';
 import { currentReviewPath, projectMaps, resolveCloudReviewAnchorOffsets, textReviewSourceId } from './project.js';
 import { isFirstBibliographyEntryChange } from './bibliographyProposal.js';
@@ -42,7 +43,7 @@ export function liveProposalConflict(doc, change, anchor) {
   }
   const { fromLine: line } = sourceLineRange(source, position, position + 1);
   const { from, to } = sourceSpanForLines(source, line, line);
-  const left = Math.max(from, position - 90);
-  const right = Math.min(to, position + 160);
-  return { line, text: (left > from ? '…' : '') + source.slice(left, right) + (right < to ? '…' : '') };
+  const at = position - from;
+  const text = source.slice(from, to);
+  return { line, text: graphemeExcerpt(text, at - 90, at + 160, at, Math.min(text.length, at + 1)) };
 }

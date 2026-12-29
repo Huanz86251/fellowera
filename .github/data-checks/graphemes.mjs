@@ -7,11 +7,13 @@ import process from 'node:process';
 const fallback = process.argv.includes('--fallback');
 if (fallback) delete Intl.Segmenter;
 else assert.equal(typeof Intl.Segmenter, 'function');
-const { graphemeBoundaryTest, graphemeClipper, graphemeSegments } = await import('../../src/shared/text-segments.js');
+const { graphemeBoundaryTest, graphemeClipper, graphemeExcerpt, graphemeSegments } = await import('../../src/shared/text-segments.js');
+const { summarize } = await import('../../src/data/json.js');
 const boundary = graphemeBoundaryTest();
 const graphemeCut = graphemeClipper();
 const lines = (await readFile(process.argv[2], 'utf8')).split('\n');
 let checked = 0;
+let previews = 0;
 for (const line of lines) {
   const input = line.split('#')[0].trim();
   if (!input) continue;
@@ -28,9 +30,21 @@ for (const line of lines) {
   // Scan forwards and then backwards, including inside surrogate pairs.
   for (let i = 0; i <= text.length; i++) assert.equal(boundary(text, i), offsets.has(i), input);
   for (let i = text.length; i >= 0; i--) assert.equal(boundary(text, i), offsets.has(i), input);
+  // Keep JSON summaries within their length budget. A search hit inside
+  // one cluster must include it even when either context boundary clips it.
+  let safe = 0;
+  for (let i = 0; i <= text.length; i++) {
+    if (offsets.has(i)) safe = i;
+    assert.equal(summarize(text, i).preview, text.slice(0, safe), input);
+    previews++;
+  }
   for (const [start, segment] of expected) {
     const end = start + segment.length;
     for (let i = start; i <= end; i++) {
+      if (i < end) {
+        const excerpt = (start ? '…' : '') + segment + (end < text.length ? '…' : '');
+        assert.equal(graphemeExcerpt(text, i, i + 1, i, i + 1), excerpt, input);
+      }
       assert.equal(graphemeCut(text, i, 'left'), i === end ? end : start, input);
       assert.equal(graphemeCut(text, i, 'right'), i === start ? start : end, input);
     }
@@ -38,7 +52,8 @@ for (const line of lines) {
   checked++;
 }
 assert.equal(checked, 766);
-console.log('Unicode 17 grapheme breaks', fallback ? 'compatibility' : 'native', checked);
+assert.equal(previews, 2863);
+console.log('Unicode 17 grapheme breaks', fallback ? 'compatibility' : 'native', checked, 'previews', previews);
 
 // Exercise a complete results page. Each side crosses a character at a
 // different offset, and the two cursors must reset when the file changes.

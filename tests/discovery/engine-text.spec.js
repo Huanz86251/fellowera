@@ -5,6 +5,8 @@ for (const fallback of [false, true]) {
     if (fallback) await page.addInitScript(() => { delete Intl.Segmenter; });
     await page.goto('/');
     const result = await page.evaluate(async () => {
+      const { locateText } = await import('/src/pdf/layout.js');
+      const { prepareSearch } = await import('/src/data/search.js');
       const { findProjectMatches } = await import('/src/latex/projectSearch.js');
       const { findDrawingText } = await import('/src/diagram/drawing-find.js');
       const { planDrawingReplacement } = await import('/src/diagram/drawing-replace.js');
@@ -17,10 +19,14 @@ for (const fallback of [false, true]) {
       const [change] = planDrawingReplacement([page], { text: 'ष', replacement: 'X', scope: 'all' });
       const flags = findProjectMatches({ files: { 'flags.tex': '🇦🇧🇧🇧' }, query: '🇧🇧' });
       const [excerpt] = findDrawingText([{ ...page, objects: [{ ...page.objects[0], label: '👩‍🔬' + 'a'.repeat(27) + 'goal' }] }], 'goal');
+      const query = prepareSearch({ term: 'goal', path: '', scope: 'values' });
+      const [data] = query.matches('🇦🇧' + 'a'.repeat(21) + 'Goal');
+      const pdf = locateText('🇦🇧' + 'a'.repeat(36) + 'Goal', 'goal');
       const item = { str: 'Cafe\u0301' };
       return {
         native: typeof Intl.Segmenter === 'function',
         matches: search.matches.map(({ from, to }) => [from, to]),
+        excerpts: [data.hit, pdf.excerpt],
         flags: flags.matches.map(({ from, to }) => [from, to]),
         excerpt: excerpt.excerpt,
         label: change.after,
@@ -30,6 +36,7 @@ for (const fallback of [false, true]) {
       };
     });
     expect(result).toEqual({
+      excerpts: ['…' + 'a'.repeat(21) + 'Goal', '…' + 'a'.repeat(36) + 'Goal'],
       flags: [[4, 8]], excerpt: '…' + 'a'.repeat(27) + 'goal',
       native: !fallback, matches: [[4, 5]], label: 'क्ष X', caret: 5,
       slices: [{ index: 0, text: 'Cafe\u0301', from: 3, to: 5 }], characters: ['가', 'क्ष', '👩‍🔬'],

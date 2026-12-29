@@ -1,3 +1,4 @@
+import { graphemeExcerpt } from '../shared/text-segments.js';
 import { foldText, toOriginalRange, wordAt, wordBefore } from '@embedpdf/engine-core';
 import { recognizedCjkSpacing, removeSearchSpacing, usesCompactSpacing } from './ocr.js';
 import { composeAffine } from './affine.js';
@@ -445,7 +446,7 @@ export function locateText(text, term, options) {
       else { end = Math.min(end, stop); break; }
     }
   }
-  return { count, excerpt: (start ? '…' : '') + clean.slice(start, end) + (end < clean.length ? '…' : '') };
+  return { count, excerpt: graphemeExcerpt(clean, start, end, hit.start, hit.end) };
 }
 
 export function* textMatches(text, term, options, skip = 0) {

@@ -1,5 +1,6 @@
 import { compareLosslessNumber, isLosslessNumber, parse, stringify } from 'lossless-json';
 import { StructuredIssue } from './diagnostics.js';
+import { graphemeClipper } from '../shared/text-segments.js';
 
 export const limits = Object.freeze({
   jsonBytes: 48 * 1024 * 1024,
@@ -63,13 +64,21 @@ function jsonLocation(text, offset) {
   return { offset, line, column: offset - lineStart + 1 };
 }
 
+function previewPrefix(text, max) {
+  if (text.length <= max) return text;
+  // Include one full code point beyond the cut without segmenting a large field.
+  const prefix = text.slice(0, max + 2);
+  const cut = graphemeClipper();
+  return prefix.slice(0, cut(prefix, max, 'left'));
+}
+
 export function parseDocumentJson(text) {
   let conflict;
   let count = 0;
   const bom = Number(text.startsWith('\uFEFF'));
   const value = parseJson(text, ({ key, position, newValue }) => {
     count++;
-    conflict ??= { key: key.length <= 96 ? key : key.slice(0, 96) + '…', ...jsonLocation(text, position - 1 + bom) };
+    conflict ??= { key: key.length <= 96 ? key : previewPrefix(key, 96) + '…', ...jsonLocation(text, position - 1 + bom) };
     return newValue;
   });
   return { value, ...(conflict && { duplicateKeys: { ...conflict, count } }) };
@@ -147,7 +156,7 @@ export function summarize(value, max = 108) {
   const text = kind === 'string' ? value : String(value);
   return {
     kind,
-    preview: text.slice(0, max),
+    preview: previewPrefix(text, max),
     length: text.length,
     truncated: text.length > max,
     link: kind === 'string' && text.length <= 4096 ? webLink(text) : undefined,

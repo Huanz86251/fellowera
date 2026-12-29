@@ -391,6 +391,8 @@
         "src/shared/textarea-text.js::preserveTextBreaks",
         "src/shared/text-segments.js::graphemeSegments",
         "src/shared/text-segments.js::graphemeBoundaryTest",
+        "src/shared/text-segments.js::graphemeClipper",
+        "src/shared/text-segments.js::graphemeExcerpt",
         "src/shared/table-pagination.js::tableBands",
         "src/shared/table-pagination.js::bandIndices",
         "src/shared/locale.jsx::useLanguage",
@@ -480,7 +482,9 @@
         "tests/json-intake.test.mjs",
         "tests/browser/json-intake-recovery.spec.js"
       ],
-      "depends_on": [],
+      "depends_on": [
+        "shared.browser"
+      ],
       "checks": [
         "discovery.generated",
         "browser.structured-languages",
