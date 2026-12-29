@@ -565,6 +565,9 @@ export default defineConfig({
     { find: 'strata-pandoc-core', replacement: sourceFor('pandoc-wasm/src/core.js') },
   ] },
   optimizeDeps: {
+    // A worker-only import discovered after opening a file can trigger a
+    // development reload and discard the active validation or conversion.
+    entries: ['index.html', 'latex/index.html', 'src/**/*.worker.js'],
     include: [
       'pdfjs-dist/image_decoders/pdf.image_decoders.mjs',
       '@embedpdf/engine-runtime-wasm32',

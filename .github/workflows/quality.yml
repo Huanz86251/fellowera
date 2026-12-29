@@ -482,3 +482,6 @@ jobs:
       - name: Check bibliography cleanup with BibTeXu
         if: ${{ !cancelled() && steps.manuscript.outcome == 'success' }}
         run: node .github/lesson-checks/bibtexu.mjs
+      - name: Verify printed index navigation with MakeIndex and upmendex
+        if: ${{ !cancelled() && steps.manuscript.outcome == 'success' }}
+        run: node .github/lesson-checks/index-readers.mjs

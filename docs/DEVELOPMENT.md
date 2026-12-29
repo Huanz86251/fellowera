@@ -80,7 +80,9 @@ Run `npm run test:accessibility -- --project=mobile` to replay the two 320-pixel
 
 Run `npm run test:accessibility -- announcements.spec.js text-spacing.spec.js` with Chromium. The reader checks follow a message from its visible text into the [accessibility tree](https://chromedevtools.github.io/devtools-protocol/tot/Accessibility/). The same live region must be present before the action. This catches silent results and ignores unrelated notifications. It cannot verify what a particular screen reader will speak.
 
-The touch tests apply the [WCAG text spacing overrides](https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html) at 320 CSS pixels in English and German. They check whether a reader can see the complete label, reach it by scrolling and select a project template. A clipped label must fail even when the button itself fits.
+The touch tests apply the [WCAG text spacing overrides](https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html) at 320 CSS pixels in English and German. They check whether a reader can see the complete label, reach it by scrolling and select a project template. A clipped or missing label must fail even when the button itself fits. In Chromium’s forced colors mode, move focus off a selected template and a category. Both selections must retain a visible marker.
+
+The development server scans both HTML entry points and the worker scripts for dependencies. To reproduce the first-use check with a fresh Vite cache, start the server with `--force` and validate a JSON file against a schema. The result must remain on screen without a page reload. Repeat with a YAML conversion. The production build bundles these imports separately from Vite’s development cache.
 
 When a property fails, look for the seed, path and reduced counterexample in the log. The workflow uses the run number as its seed unless you supply one. A GitHub rerun keeps the same seed. To replay a failure locally, use the same commit, lockfile, seed and run count. For example, this seed exposed a section navigation error on documents with carriage returns.
 
@@ -171,6 +173,7 @@ The [Independent checks workflow](../.github/workflows/quality.yml) runs on pull
 - Repeat the YAML cases with 1,143 alternate line endings and reopen 302 JSON-to-YAML exports with [ruamel.yaml](https://yaml.dev/doc/ruamel.yaml/). Use the Python environment from the structured data check and run `python -I .github/data-checks/yaml_roundtrip.py .yaml-suite`. The comparison checks document counts and distinguishes booleans from numbers.
 - [OpenDetex](https://ctan.org/pkg/detex) extracts English prose from five synthetic passages. Compare its words to the spelling ranges and manuscript count, including framed text, margin notes and hidden index entries.
 - [BibTeXu](https://ctan.org/pkg/bibtexu) and pdfLaTeX rebuild a synthetic bibliography before and after cleanup. The generated bibliography must match byte for byte. Removing a required parent is a negative control. Include comment-split citation keys and wildcard citations. This check covers literal references, with no general macro expansion.
+- [MakeIndex](https://ctan.org/pkg/makeindex) and [upmendex](https://ctan.org/pkg/upmendex) independently process an index written by pdfLaTeX. Look up each term under its own parent and compare page numbers, including ranges. The two programs can sort the same terms differently. A comma in a longer label must not turn the rest of the label into a page number.
 - ChkTeX checks each downloadable LaTeX lesson before pdfLaTeX and BibTeX rebuild it. The job checks source freshness, references, extracted PDF text and the chart image. Install the Ubuntu packages listed in the lessons job.
 - Firefox and WebKit exercise the same browser scenarios as the standard Chromium run, including keyboard navigation, accessibility and actual SVG color imports. The separate compatibility report leaves the local Chromium results intact. These engines do not replace testing on physical devices.
 
@@ -186,6 +189,7 @@ python3 -I .github/data-checks/check.py
 /usr/bin/python3 .github/lesson-checks/check.py
 node .github/lesson-checks/detex.mjs
 node .github/lesson-checks/bibtexu.mjs
+node .github/lesson-checks/index-readers.mjs
 bash .github/quality/locks.sh
 bash .github/quality/mutate.sh
 bash .github/quality/docs.sh

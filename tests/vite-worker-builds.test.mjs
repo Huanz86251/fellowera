@@ -1,11 +1,20 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { glob, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { setImmediate, setTimeout } from 'node:timers/promises';
 import test from 'node:test';
-import { build } from 'vite';
+import { build, loadConfigFromFile } from 'vite';
 import { serialWorkerBuilds } from '../tools/serial-worker-builds.mjs';
+
+test('scans both app entries and worker dependencies before opening local documents', async () => {
+  const { config } = await loadConfigFromFile({ command: 'serve', mode: 'development' });
+  const expected = new Set(['index.html', 'latex/index.html']);
+  for await (const file of glob('src/**/*.worker.js')) expected.add(file);
+  const entries = config.optimizeDeps.entries || [];
+  for await (const file of glob(entries)) expected.delete(file);
+  assert.deepEqual([...expected], [], 'A late worker dependency can reload the page during import or validation');
+});
 
 const fixtureFiles = {
   'index.html': '<!doctype html><script type="module" src="/reader.js"></script>',

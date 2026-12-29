@@ -20,11 +20,28 @@ function afterPrefix(code, prefix) {
   return rest.trimStart();
 }
 
+// A word such as "civil" uses only Roman digits but is not a page number.
+const romanPage = /^(?=[ivxlcdm])m*(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})$/i;
+function pageLabel(page) {
+  return page.trim().split(/[.:-]/).every(part => /^(?:\d+|[a-z])$/i.test(part) || romanPage.test(part));
+}
+
 function rowReferences(code, term, delimiter, parent = false) {
   if (code === null) return null;
   if (parent && code === comparableSource(term)) return '';
   if (!delimiter?.trim()) return null;
-  return afterPrefix(code, comparableSource(term + delimiter)) || null;
+  const raw = afterPrefix(code, comparableSource(term + delimiter));
+  if (!raw) return null;
+  const printable = raw.replace(/\\hyperpage\s*\{([^{}]+)\}/g, '$1').replace(/~/g, ' ');
+  const references = plainText(printable)?.trim();
+  if (!references) return null;
+  // The delimiter can also be part of a longer term or parent. Require the
+  // entire suffix to be page labels, including compound ranges like A-1--A-3.
+  for (const reference of references.split(/[,;]/)) {
+    const range = reference.split(/--|[–—]/);
+    if (range.length > 2 || !range.every(pageLabel)) return null;
+  }
+  return references;
 }
 
 function* indexRows(source, { leaders, breaks }) {
@@ -56,13 +73,11 @@ function matchIndexRow(row, entry) {
   const level = entry.sourceParent ? 1 : 0;
   if (row.kind !== (level ? 'subitem' : 'item') ||
     level && rowReferences(row.parent, entry.sourceParent, delimiters[0], true) === null) return null;
-  const raw = rowReferences(row.code, entry.sourceTerm, delimiters[level]);
-  if (raw === null) return null;
-  const printable = raw.replace(/\\hyperpage\s*\{([^{}]+)\}/g, '$1').replace(/~/g, ' ');
-  const references = plainText(printable)?.trim();
+  const references = rowReferences(row.code, entry.sourceTerm, delimiters[level]);
+  if (references === null) return null;
   const delimiter = plainText(delimiters[level].replace(/\s*\\(?:hfil|hfill|hss|quad|qquad|enspace)(?![A-Za-z@])\s*/g, ' '));
   return { line: row.line, last: row.last, references,
-    visible: references && delimiter !== null ? entry.term + delimiter + references : null };
+    visible: delimiter !== null ? entry.term + delimiter + references : null };
 }
 
 export function matchingIndexRows(source, entry) {

@@ -183,7 +183,7 @@
       ],
       "result_parser": "junit",
       "result_path": ".local/discovery-browser.xml",
-      "minimum_tests": 43,
+      "minimum_tests": 44,
       "timeout_seconds": 600
     },
     {

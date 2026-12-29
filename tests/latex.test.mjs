@@ -6546,6 +6546,38 @@ test('matches generated index terms within an exact parent and keeps separate pr
   ]);
 });
 
+test('keeps a comma in a longer index term out of the shorter term’s page list', () => {
+  const output = [
+    '\\item Delta, 10', '\\item Delta, offshore, 11', '\\item Delta, 2, east, 12',
+    '\\item Delta, \\hyperpage{iv}, \\hyperpage{A-1--A-3}, 18',
+    '\\item Law, civil, 19',
+  ].join('\n');
+  const references = (term) => matchingIndexRows(output, {
+    sourceParent: '', sourceTerm: term, term, printStyle: indexPrintStyle(),
+  }).map(row => row.references);
+  assert.deepEqual(references('Delta'), ['10', 'iv, A-1--A-3, 18']);
+  assert.deepEqual(references('Delta, offshore'), ['11']);
+  assert.deepEqual(references('Delta, 2, east'), ['12']);
+  assert.deepEqual(references('Law'), []);
+  assert.deepEqual(references('Law, civil'), ['19']);
+});
+
+test('distinguishes index parents and subentries that contain the page delimiter', () => {
+  const output = [
+    '\\item Sensors, \\hyperpage{iii}', '\\subitem Flow, 12', '\\subitem Flow, tidal, 15',
+    '\\item Sensors, west', '\\subitem Flow, 13',
+    '\\item Sensors, east, 8--10', '\\subitem Flow, 14',
+  ].join('\n');
+  const references = (sourceParent, term) => matchingIndexRows(output, {
+    sourceParent, sourceTerm: term, term, printStyle: indexPrintStyle(),
+  }).map(row => row.references);
+  assert.deepEqual(references('Sensors', 'Flow'), ['12']);
+  assert.deepEqual(references('Sensors', 'Flow, tidal'), ['15']);
+  assert.deepEqual(references('Sensors, west', 'Flow'), ['13']);
+  assert.deepEqual(references('Sensors, east', 'Flow'), ['14']);
+  assert.deepEqual(references('Sensors, north', 'Flow'), []);
+});
+
 test('matches native styled leaders and a blank parent with a right-aligned page list', () => {
   const style = new TextEncoder().encode([
     'item_0 "\\n \\\\item \\\\small "',
