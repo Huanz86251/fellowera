@@ -2366,6 +2366,7 @@
     "The field placement could not be verified.": "Nafasi ya sehemu kwenye ukurasa haikuweza kuthibitishwa.",
     "The field’s accessibility tags could not be moved safely.": "Lebo za ufikivu za sehemu hazikuweza kuhamishwa kwa usalama.",
     "The field’s page appearance could not be verified.": "Mwonekano wa sehemu kwenye ukurasa haukuweza kuthibitishwa.",
+    "This field has a print-only control. It stays in the form to preserve the printed copy.": "Sehemu hii ina kidhibiti kinachoonekana kwenye nakala iliyochapishwa pekee. Sehemu hii itabaki kwenye fomu ili nakala iliyochapishwa isibadilike.",
     "Password fields stay in the form.": "Sehemu za nenosiri zitabaki kwenye fomu.",
     "This field type stays in the form.": "Aina hii ya sehemu itabaki kwenye fomu.",
     "Use an unencrypted copy of this PDF.": "Tumia nakala ya PDF hii ambayo haijasimbwa kwa njia fiche.",

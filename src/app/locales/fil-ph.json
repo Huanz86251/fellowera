@@ -2386,6 +2386,7 @@
     "The field placement could not be verified.": "Hindi natiyak ang lokasyon ng field sa pahina.",
     "The field’s accessibility tags could not be moved safely.": "Hindi mailipat nang ligtas ang mga tag ng accessibility ng field.",
     "The field’s page appearance could not be verified.": "Hindi natiyak ang itsura ng field sa pahina.",
+    "This field has a print-only control. It stays in the form to preserve the printed copy.": "May kontrol ang field na ito na makikita lang sa printout. Mananatili ang field sa form para hindi magbago ang naka-print na kopya.",
     "Password fields stay in the form.": "Mananatili sa form ang mga field ng password.",
     "This field type stays in the form.": "Mananatili sa form ang ganitong uri ng field.",
     "Use an unencrypted copy of this PDF.": "Gumamit ng kopya ng PDF na ito na hindi naka-encrypt.",

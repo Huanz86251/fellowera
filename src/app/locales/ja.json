@@ -2709,6 +2709,7 @@
     "The field placement could not be verified.": "ページ上のフィールドの位置を確認できませんでした。",
     "The field’s accessibility tags could not be moved safely.": "フィールドのアクセシビリティタグを安全に移動できませんでした。",
     "The field’s page appearance could not be verified.": "ページ上でのフィールドの表示を確認できませんでした。",
+    "This field has a print-only control. It stays in the form to preserve the printed copy.": "このフィールドには印刷時にのみ表示されるコントロールがあります。印刷結果が変わらないように、このフィールドはフォームに残ります。",
     "Password fields stay in the form.": "パスワードフィールドはフォームに残ります。",
     "This field type stays in the form.": "この種類のフィールドはフォームに残ります。",
     "Use an unencrypted copy of this PDF.": "この PDF の暗号化されていないコピーを使用してください。",

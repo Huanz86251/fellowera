@@ -190,7 +190,7 @@ export default {
     related: ['edit-pdf-text', 'search-pdf', 'compare-pdf', 'redact-pdf'],
   },
   'flatten-pdf-form-fields': {
-    updated: '2026-12-16',
+    updated: '2026-12-29',
     title: 'Flatten PDF Form Fields and Keep Others Fillable | FellowEra',
     description: 'Flatten selected PDF form fields into page content and leave others fillable. Compare answers with the original before downloading the fixed copy.',
     sections: [
@@ -224,7 +224,9 @@ export default {
       {
         heading: 'Which PDFs can I flatten?',
         paragraphs: [
-          'Use an unsigned, unencrypted PDF up to 128 MiB with interactive AcroForm fields. A scan of a paper form may have printed boxes without any controls to flatten. XFA forms need a compatible reader. Password fields stay in the form, and selected controls hidden on screen will be omitted from the page.',
+          'Use an unsigned, unencrypted PDF up to 128 MiB with interactive AcroForm fields. A scan of a paper form may have printed boxes without any controls to flatten. XFA forms need a compatible reader. Password fields stay in the form.',
+          'Some forms show a reference number only on paper. If any copy of a field is print-only, FellowEra leaves the whole field in the form, even when you choose “Select all fields”. Check the number in print preview before sending the PDF.',
+          'If a field is hidden everywhere, flattening it removes the field and its value from the form. Leave it unselected if the recipient needs that data.',
         ],
       },
     ],

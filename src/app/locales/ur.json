@@ -2342,6 +2342,7 @@
     "The field placement could not be verified.": "صفحے پر فیلڈ کی جگہ کی تصدیق نہیں ہو سکی۔",
     "The field’s accessibility tags could not be moved safely.": "فیلڈ کے رسائی پذیری ٹیگز محفوظ طریقے سے منتقل نہیں کیے جا سکے۔",
     "The field’s page appearance could not be verified.": "صفحے پر فیلڈ کی ظاہری شکل کی تصدیق نہیں ہو سکی۔",
+    "This field has a print-only control. It stays in the form to preserve the printed copy.": "اس فیلڈ میں ایک کنٹرول ہے جو صرف پرنٹ کرتے وقت نظر آتا ہے۔ پرنٹ شدہ نقل کو جوں کا توں رکھنے کے لیے یہ فیلڈ فارم میں رہے گی۔",
     "Password fields stay in the form.": "پاس ورڈ کی فیلڈز فارم میں رہیں گی۔",
     "This field type stays in the form.": "اس قسم کی فیلڈ فارم میں رہے گی۔",
     "Use an unencrypted copy of this PDF.": "اس PDF کی غیر انکرپٹ شدہ نقل استعمال کریں۔",

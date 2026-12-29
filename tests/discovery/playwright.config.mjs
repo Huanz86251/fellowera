@@ -15,6 +15,8 @@ export default defineConfig({
     { name: 'discovery', testMatch: [...sharedChecks, 'announcements.spec.js', 'text-spacing.spec.js'] },
     { name: 'mobile', testDir: '../browser', testMatch: ['diagram.spec.js', 'pdf-attachments.spec.js'],
       grep: /@mobile-regression\b/u },
+    { name: 'documents', testDir: '../browser', testMatch: ['tool-pages.spec.js', 'pdf-fixed-form.spec.js'],
+      grep: process.env.DISCOVERY_ALL_LOCALES === '1' ? /@document-(?:regression|localized)\b/u : /@document-regression\b/u },
   ],
   outputDir: '../../.local/discovery-browser',
   workers: 1,

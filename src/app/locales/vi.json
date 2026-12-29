@@ -2336,6 +2336,7 @@
     "The field placement could not be verified.": "Không xác minh được vị trí của trường trên trang.",
     "The field’s accessibility tags could not be moved safely.": "Không thể di chuyển thẻ trợ năng của trường một cách an toàn.",
     "The field’s page appearance could not be verified.": "Không xác minh được phần hiển thị của trường trên trang.",
+    "This field has a print-only control. It stays in the form to preserve the printed copy.": "Trường này có một điều khiển chỉ hiển thị khi in. Trường này được giữ lại trong biểu mẫu để bản in không thay đổi.",
     "Password fields stay in the form.": "Các trường mật khẩu vẫn nằm trong biểu mẫu.",
     "This field type stays in the form.": "Loại trường này vẫn nằm trong biểu mẫu.",
     "Use an unencrypted copy of this PDF.": "Hãy dùng bản sao chưa mã hóa của PDF này.",

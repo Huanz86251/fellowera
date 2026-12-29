@@ -2358,6 +2358,7 @@
     "The field placement could not be verified.": "পৃষ্ঠায় ফিল্ডটির অবস্থান যাচাই করা যায়নি।",
     "The field’s accessibility tags could not be moved safely.": "ফিল্ডটির অ্যাক্সেসিবিলিটি ট্যাগ নিরাপদে সরানো যায়নি।",
     "The field’s page appearance could not be verified.": "পৃষ্ঠায় ফিল্ডটি কেমন দেখাবে তা যাচাই করা যায়নি।",
+    "This field has a print-only control. It stays in the form to preserve the printed copy.": "এই ফিল্ডে একটি কন্ট্রোল আছে যা শুধু প্রিন্ট করার সময় দেখা যায়। মুদ্রিত কপি অপরিবর্তিত রাখতে ফিল্ডটি ফর্মেই থাকবে।",
     "Password fields stay in the form.": "পাসওয়ার্ডের ফিল্ডগুলো ফর্মেই থাকবে।",
     "This field type stays in the form.": "এই ধরনের ফিল্ড ফর্মেই থাকবে।",
     "Use an unencrypted copy of this PDF.": "এই PDF-এর এনক্রিপশনহীন কপি ব্যবহার করুন।",

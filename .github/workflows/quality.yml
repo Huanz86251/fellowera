@@ -240,6 +240,9 @@ jobs:
       - name: Print page numbers before and after replacement and removal with Ghostscript
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/format-checks/running-labels.py
+      - name: Compare fixed form copies in print and on screen with Ghostscript
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/format-checks/form-print.py
       - name: Measure connector endpoints in cropped drawing PDFs with Poppler
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/format-checks/pdf-connectors.mjs

@@ -4484,8 +4484,14 @@ test('shows a readable Arabic schema error path and copies its exact fragment', 
 });
 
 for (const locale of webLocales) {
-  test('checks JSON schema and differences in ' + locale.tag, async ({ page }) => {
+  const tag = ['en', 'ar'].includes(locale.id) ? '@document-regression' : '@document-localized';
+  test('checks JSON schema and differences in ' + locale.tag, { tag }, async ({ page }) => {
     const tr = textFor(locale.id);
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', { value: {
+        async writeText(text) { window.lastCopiedPath = text; },
+      } });
+    });
     const format = new Intl.NumberFormat(locale.tag).format;
     const schemaFit = '.structured-dialog, .dialog-heading, .edit-toolbar button, .dialog-actions button, .structured-error p, .schema-errors';
     const diffFit = '.structured-dialog, .dialog-heading, .dialog-actions button, .diff-choose-file button, .diff-input .file-tool-fields :is(button, textarea), .diff-filter button, .diff-grid, .structured-error p';
@@ -4519,7 +4525,15 @@ for (const locale of webLocales) {
     await expect(minimum.locator('bdi[dir="ltr"] code').first()).toHaveText('$.x');
     await minimum.getByText(tr('Technical details', '技术详情'), { exact: true }).click();
     await expect(minimum.locator('details > bdi > code')).toHaveText('#/properties/x/minimum');
-    await expect(minimum.locator('details p')).toHaveText('1 is less than 2.');
+    const diagnostic = minimum.locator('details > p[lang="en"][dir="ltr"]');
+    await expect(diagnostic).toBeVisible();
+    await expect(diagnostic).toHaveText('1 is less than 2.');
+    const feedback = minimum.getByRole('status');
+    await expect(feedback).toBeEmpty();
+    await button(minimum, tr('Copy selected path', '复制这个位置')).click();
+    await expect(feedback).toHaveText(tr('Copied path.', '已复制位置。'));
+    expect(await page.evaluate(() => window.lastCopiedPath)).toBe('#/x');
+    await expect(diagnostic).toHaveText('1 is less than 2.');
     await page.setViewportSize({ width: 640, height: 900 });
     await page.locator('html').evaluate((html) => { html.style.zoom = '2'; });
     await expectHorizontalFit(page, schemaFit);

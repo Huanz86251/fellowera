@@ -2409,6 +2409,7 @@
     "The field placement could not be verified.": "De positie van het veld op de pagina kon niet worden gecontroleerd.",
     "The field’s accessibility tags could not be moved safely.": "De toegankelijkheidstags van het veld konden niet veilig worden verplaatst.",
     "The field’s page appearance could not be verified.": "De weergave van het veld op de pagina kon niet worden gecontroleerd.",
+    "This field has a print-only control. It stays in the form to preserve the printed copy.": "Dit veld bevat een besturingselement dat alleen op de afdruk verschijnt. Het veld blijft in het formulier zodat de afdruk niet verandert.",
     "Password fields stay in the form.": "Wachtwoordvelden blijven in het formulier.",
     "This field type stays in the form.": "Dit type veld blijft in het formulier.",
     "Use an unencrypted copy of this PDF.": "Gebruik een onversleutelde kopie van deze PDF.",

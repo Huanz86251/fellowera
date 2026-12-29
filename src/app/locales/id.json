@@ -2355,6 +2355,7 @@
     "The field placement could not be verified.": "Posisi kolom pada halaman tidak dapat diverifikasi.",
     "The field’s accessibility tags could not be moved safely.": "Tag aksesibilitas kolom tidak dapat dipindahkan dengan aman.",
     "The field’s page appearance could not be verified.": "Tampilan kolom pada halaman tidak dapat diverifikasi.",
+    "This field has a print-only control. It stays in the form to preserve the printed copy.": "Kolom ini memiliki kontrol yang hanya muncul saat dicetak. Kolom ini tetap ada di formulir agar hasil cetak tidak berubah.",
     "Password fields stay in the form.": "Kolom kata sandi tetap di formulir.",
     "This field type stays in the form.": "Kolom jenis ini tetap di formulir.",
     "Use an unencrypted copy of this PDF.": "Gunakan salinan PDF ini yang tidak dienkripsi.",

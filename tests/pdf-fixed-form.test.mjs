@@ -418,3 +418,48 @@ test('keeps the established field summary when inconsistent indexes still have a
   assert.deepEqual(fixed.context.lookup(appearance, PDFRawStream).getContents(),
     original.context.lookup(appearance, PDFRawStream).getContents());
 });
+
+test('keeps a whole field when any widget prints without appearing on screen', async () => {
+  const source = await PDFDocument.create();
+  const form = source.getForm();
+  const first = source.addPage();
+  const second = source.addPage();
+  const reference = form.createTextField('Reference');
+  reference.setText('Dispatch 31');
+  reference.addToPage(first);
+  reference.addToPage(second);
+  reference.acroField.getWidgets()[1].setFlags(36); // Print and NoView
+  for (const flags of [0, 32, 38]) {
+    const field = form.createTextField('Control ' + flags);
+    field.setText('OK');
+    field.addToPage(first, { x: 150, y: 150 + flags * 7 });
+    field.acroField.getWidgets()[0].setFlags(flags);
+  }
+  const bytes = await source.save();
+  const scan = await inspectFixedForm(bytes);
+  assert.deepEqual(scan.fields.map(({ reason, hidden, screenOnly }) => [reason, hidden, screenOnly]), [
+    ['print-only', 1, 0], [undefined, 0, 1], [undefined, 1, 0], [undefined, 1, 0],
+  ]);
+  await assert.rejects(fixFormFields(bytes, picked(scan, 'Reference')), /supported page appearance/);
+  const fixed = await fixFormFields(bytes, picked(scan, 'Control 0', 'Control 32', 'Control 38'));
+  assert.deepEqual([fixed.fixed, fixed.remaining, fixed.painted], [3, 1, 1]);
+  const kept = (await open(fixed.bytes)).getForm().getTextField('Reference');
+  assert.equal(kept.getText(), 'Dispatch 31');
+  assert.deepEqual(kept.acroField.getWidgets().map((w) => w.getFlags()), [4, 36]);
+});
+
+test('does not move fixed fields behind earlier print-only annotations', async () => {
+  const source = await open(await fillableWorkOrderPdf());
+  const field = source.getForm().getTextField('Applicant');
+  const rect = field.acroField.getWidgets()[0].dict.get(name('Rect'));
+  const mark = source.context.obj({ Type: 'Annot', Subtype: 'Square', Rect: rect, F: 36 });
+  source.getPage(0).node.Annots().insert(0, source.context.register(mark));
+  for (const flags of [36, 38, 32]) {
+    mark.set(name('F'), source.context.obj(flags));
+    const bytes = await save(source);
+    const scan = await inspectFixedForm(bytes);
+    const fixed = fixFormFields(bytes, picked(scan, 'Applicant'));
+    if (flags === 36) await assert.rejects(fixed, /above another annotation/);
+    else assert.equal((await fixed).status, 'ready');
+  }
+});

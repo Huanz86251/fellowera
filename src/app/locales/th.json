@@ -2342,6 +2342,7 @@
     "The field placement could not be verified.": "ยืนยันตำแหน่งของฟิลด์บนหน้าไม่ได้",
     "The field’s accessibility tags could not be moved safely.": "ย้ายแท็กการช่วยการเข้าถึงของฟิลด์อย่างปลอดภัยไม่ได้",
     "The field’s page appearance could not be verified.": "ยืนยันลักษณะการแสดงของฟิลด์บนหน้าไม่ได้",
+    "This field has a print-only control. It stays in the form to preserve the printed copy.": "ฟิลด์นี้มีตัวควบคุมที่ปรากฏเฉพาะเมื่อพิมพ์ ฟิลด์นี้จะยังอยู่ในแบบฟอร์มเพื่อให้สำเนาที่พิมพ์ออกมาเหมือนเดิม",
     "Password fields stay in the form.": "ฟิลด์รหัสผ่านจะยังอยู่ในแบบฟอร์ม",
     "This field type stays in the form.": "ฟิลด์ประเภทนี้จะยังอยู่ในแบบฟอร์ม",
     "Use an unencrypted copy of this PDF.": "ใช้สำเนา PDF นี้ที่ไม่ได้เข้ารหัส",

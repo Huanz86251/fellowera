@@ -328,3 +328,23 @@ test('review filters match Unicode case variants while keeping Turkish distincti
   assert.equal(reviewSearchText('İ', 'tr'), reviewSearchText('i', 'tr'));
   assert.equal(reviewSearchText('Ｒｅｖｉｅｗ', 'en'), 'review');
 });
+
+test('preserves print order when fixing a review mark above a print-only annotation', async () => {
+  const pdf = await open(await reviewPrintGroupPdf());
+  const page = pdf.getPage(2);
+  const [root, , witness] = annots(page);
+  witness.set(name('Rect'), root.get(name('Rect')));
+  async function fixGroup() {
+    const bytes = await save(pdf);
+    const scan = await inspectReviewCopy(bytes);
+    const group = scan.marks.find(({ page }) => page === 3);
+    return makeReviewCopy(bytes, { selected: [group.id], allDiscussions: false, language: 'en' });
+  }
+  // A later annotation remains on top when the group is painted onto the page.
+  assert.equal((await fixGroup()).status, 'ready');
+  const entries = page.node.Annots();
+  const ref = entries.get(2);
+  entries.remove(2);
+  entries.insert(0, ref);
+  await assert.rejects(fixGroup(), /overlaps an earlier annotation/);
+});

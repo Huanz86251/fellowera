@@ -2384,6 +2384,7 @@
     "The field placement could not be verified.": "Не вдалося перевірити розташування поля на сторінці.",
     "The field’s accessibility tags could not be moved safely.": "Не вдалося безпечно перенести теги доступності поля.",
     "The field’s page appearance could not be verified.": "Не вдалося перевірити вигляд поля на сторінці.",
+    "This field has a print-only control. It stays in the form to preserve the printed copy.": "Це поле містить елемент керування, видимий лише під час друку. Поле залишиться у формі, щоб друкована копія не змінилася.",
     "Password fields stay in the form.": "Поля для введення паролів залишаться у формі.",
     "This field type stays in the form.": "Поля цього типу залишаться у формі.",
     "Use an unencrypted copy of this PDF.": "Використайте незашифровану копію цього PDF.",

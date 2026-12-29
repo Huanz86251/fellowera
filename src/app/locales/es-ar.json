@@ -2439,6 +2439,7 @@
     "The field placement could not be verified.": "No se pudo comprobar la posición del campo.",
     "The field’s accessibility tags could not be moved safely.": "No se pudieron trasladar de forma segura las etiquetas de accesibilidad del campo.",
     "The field’s page appearance could not be verified.": "No se pudo comprobar la apariencia del campo en la página.",
+    "This field has a print-only control. It stays in the form to preserve the printed copy.": "Este campo tiene un control que solo aparece al imprimir. Se conserva en el formulario para que la copia impresa no cambie.",
     "Password fields stay in the form.": "Los campos de contraseña se conservan en el formulario.",
     "This field type stays in the form.": "Este tipo de campo se conserva en el formulario.",
     "Use an unencrypted copy of this PDF.": "Usá una copia sin cifrar de este PDF.",

@@ -3149,7 +3149,8 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
     const newWorkflow = [apex, apex + 'batch-compress-pdf-en.html', apex + 'latex/', apex + 'latex-word-import-en.html', ...converterGuides.filter(path => !path.endsWith('yaml-json-en.html'))].includes(url);
     const revised = url === apex + 'yaml-json-en.html' ||
       /\/(?:latex-citations|json-viewer|json-formatter|json-validator|json-diff|compress-pdf|merge-pdf|pdf-to-word|csv-to-excel)-en\.html$/u.test(url);
-    const updated = [apex + 'latex-mcp/', apex + 'learn/latex/ai-review/'].includes(url) ? '2026-12-26' :
+    const updated = url === apex + 'flatten-pdf-form-fields-en.html' ? '2026-12-29' :
+      [apex + 'latex-mcp/', apex + 'learn/latex/ai-review/'].includes(url) ? '2026-12-26' :
       url.startsWith(apex + 'learn/latex/') ? '2026-12-21' :
       newWorkflow ? '2026-12-20' : revised ? '2026-12-19' :
       /\/(?:latex-[\w-]+|excel-viewer|jsonl-viewer)-en\.html$/u.test(url)
@@ -3300,6 +3301,7 @@ test('apex tool pages and the public LaTeX workbench use the apex origin', async
     assert.ok(home.includes(`href="${fixed}"`), locale.id);
     assert.ok(files.get(fill.slice(2)).includes(`href="${fixed}"`), locale.id);
     const fixedHtml = files.get(fixed.slice(2));
+    if (locale.id === 'en') assert.ok(fixedHtml.includes('print-only, FellowEra leaves the whole field in the form'));
     assert.ok(fixedHtml.includes(`href="${fill}"`), locale.id);
     const fixedSchema = JSON.parse(fixedHtml.match(/<script type="application\/ld\+json">([^<]+)<\/script>/u)[1])['@graph'];
     assert.deepEqual(fixedSchema.map((entry) => entry['@type']), ['WebApplication', 'BreadcrumbList']);

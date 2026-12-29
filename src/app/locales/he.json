@@ -2327,6 +2327,7 @@
     "The field placement could not be verified.": "לא ניתן היה לאמת את מיקום השדה בעמוד.",
     "The field’s accessibility tags could not be moved safely.": "לא ניתן היה להעביר בבטחה את תגיות הנגישות של השדה.",
     "The field’s page appearance could not be verified.": "לא ניתן היה לאמת את מראה השדה בעמוד.",
+    "This field has a print-only control. It stays in the form to preserve the printed copy.": "בשדה הזה יש פקד שמופיע רק בהדפסה. השדה יישאר בטופס כדי שהעותק המודפס לא ישתנה.",
     "Password fields stay in the form.": "שדות סיסמה יישארו בטופס.",
     "This field type stays in the form.": "סוג שדה זה יישאר בטופס.",
     "Use an unencrypted copy of this PDF.": "השתמשו בעותק לא מוצפן של קובץ ה־PDF הזה.",

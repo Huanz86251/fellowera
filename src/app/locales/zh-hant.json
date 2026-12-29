@@ -2487,6 +2487,7 @@
     "The field placement could not be verified.": "無法核對欄位在頁面上的位置。",
     "The field’s accessibility tags could not be moved safely.": "無法安全移動此欄位的無障礙標籤。",
     "The field’s page appearance could not be verified.": "無法核對欄位在頁面上的外觀。",
+    "This field has a print-only control. It stays in the form to preserve the printed copy.": "此欄位有一個僅在列印時顯示的控制項。為了讓列印結果維持不變，此欄位會保留在表單中。",
     "Password fields stay in the form.": "密碼欄位會保留在表單中。",
     "This field type stays in the form.": "這類欄位會保留在表單中。",
     "Use an unencrypted copy of this PDF.": "請使用這份 PDF 的未加密副本。",

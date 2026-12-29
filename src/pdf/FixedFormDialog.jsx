@@ -16,6 +16,7 @@ const reasons = {
   placement: ['无法核对字段在页面中的位置。', 'The field placement could not be verified.'],
   structure: ['此字段的辅助阅读标签无法安全移到页面。', 'The field’s accessibility tags could not be moved safely.'],
   appearance: ['无法核对字段的页面外观。', 'The field’s page appearance could not be verified.'],
+  'print-only': ['此字段有一个仅在打印时显示的控件。为保持打印效果不变，此字段会保留在表单中。', 'This field has a print-only control. It stays in the form to preserve the printed copy.'],
   password: ['密码字段保留在表单中。', 'Password fields stay in the form.'],
   type: ['暂时保留此类字段。', 'This field type stays in the form.'],
 };

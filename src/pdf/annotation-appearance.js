@@ -109,7 +109,8 @@ export function assertAnnotationOrder(pages, removed, overlapMessage) {
   for (const { entries } of pages) {
     const retained = [];
     for (const { dict, hidden, rectangle } of entries) {
-      if (hidden || !rectangle || dict.lookup(name('Subtype')) === name('Popup')) continue;
+      // Retained print-only annotations still paint above anything moved into page content.
+      if (!rectangle || (hidden && !isPrintOnlyAnnotation(dict)) || dict.lookup(name('Subtype')) === name('Popup')) continue;
       if (!removed.has(dict)) retained.push(rectangle);
       else if (retained.some((earlier) => {
         if (++comparisons > 2_000_000) throw new Error('This selection contains too many overlapping page objects to verify.');

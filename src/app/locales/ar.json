@@ -2366,6 +2366,7 @@
     "The field placement could not be verified.": "تعذّر التحقق من موضع الحقل على الصفحة.",
     "The field’s accessibility tags could not be moved safely.": "تعذّر نقل وسوم تسهيل الاستخدام الخاصة بالحقل بأمان.",
     "The field’s page appearance could not be verified.": "تعذّر التحقق من مظهر الحقل على الصفحة.",
+    "This field has a print-only control. It stays in the form to preserve the printed copy.": "يحتوي هذا الحقل على عنصر تحكم لا يظهر إلا عند الطباعة. سيبقى الحقل في النموذج للحفاظ على النسخة المطبوعة كما هي.",
     "Password fields stay in the form.": "تبقى حقول كلمات المرور في النموذج.",
     "This field type stays in the form.": "يبقى هذا النوع من الحقول في النموذج.",
     "Use an unencrypted copy of this PDF.": "استخدم نسخة غير مشفّرة من ملف PDF هذا.",

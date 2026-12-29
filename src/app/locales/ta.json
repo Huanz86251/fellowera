@@ -2328,6 +2328,7 @@
     "The field placement could not be verified.": "பக்கத்தில் புலம் அமைந்துள்ள இடத்தைச் சரிபார்க்க முடியவில்லை.",
     "The field’s accessibility tags could not be moved safely.": "புலத்தின் அணுகல்தன்மைக் குறிச்சொற்களைப் பாதுகாப்பாக நகர்த்த முடியவில்லை.",
     "The field’s page appearance could not be verified.": "பக்கத்தில் புலத்தின் தோற்றத்தைச் சரிபார்க்க முடியவில்லை.",
+    "This field has a print-only control. It stays in the form to preserve the printed copy.": "இந்தப் புலத்தில் அச்சிடும்போது மட்டும் தெரியும் கட்டுப்பாடு உள்ளது. அச்சுப் பிரதியில் மாற்றம் ஏற்படாமல் இருக்க இந்தப் புலம் படிவத்திலேயே இருக்கும்.",
     "Password fields stay in the form.": "கடவுச்சொல் புலங்கள் படிவத்தில் இருக்கும்.",
     "This field type stays in the form.": "இந்த வகைப் புலம் படிவத்தில் இருக்கும்.",
     "Use an unencrypted copy of this PDF.": "இந்த PDF-ன் மறையாக்கம் செய்யப்படாத நகலைப் பயன்படுத்தவும்.",

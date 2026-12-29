@@ -2348,6 +2348,7 @@
     "The field placement could not be verified.": "جای فیلد روی صفحه قابل تأیید نبود.",
     "The field’s accessibility tags could not be moved safely.": "جابه‌جایی ایمن برچسب‌های دسترس‌پذیری فیلد ممکن نبود.",
     "The field’s page appearance could not be verified.": "ظاهر فیلد روی صفحه قابل تأیید نبود.",
+    "This field has a print-only control. It stays in the form to preserve the printed copy.": "این فیلد کنترلی دارد که فقط هنگام چاپ دیده می‌شود. برای اینکه نسخهٔ چاپی تغییر نکند، فیلد در فرم باقی می‌ماند.",
     "Password fields stay in the form.": "فیلدهای گذرواژه در فرم باقی می‌مانند.",
     "This field type stays in the form.": "این نوع فیلد در فرم باقی می‌ماند.",
     "Use an unencrypted copy of this PDF.": "از یک نسخهٔ رمزگذاری‌نشدهٔ این PDF استفاده کنید.",

@@ -2345,6 +2345,7 @@
     "The field placement could not be verified.": "Kedudukan medan pada halaman tidak dapat disahkan.",
     "The field’s accessibility tags could not be moved safely.": "Teg kebolehcapaian medan tidak dapat dipindahkan dengan selamat.",
     "The field’s page appearance could not be verified.": "Rupa medan pada halaman tidak dapat disahkan.",
+    "This field has a print-only control. It stays in the form to preserve the printed copy.": "Medan ini mempunyai kawalan yang hanya kelihatan apabila dicetak. Medan ini kekal dalam borang supaya salinan bercetak tidak berubah.",
     "Password fields stay in the form.": "Medan kata laluan kekal dalam borang.",
     "This field type stays in the form.": "Medan jenis ini kekal dalam borang.",
     "Use an unencrypted copy of this PDF.": "Gunakan salinan PDF ini yang tidak disulitkan.",

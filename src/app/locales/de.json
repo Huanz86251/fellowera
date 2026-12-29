@@ -2621,6 +2621,7 @@
     "The field placement could not be verified.": "Die Position des Feldes konnte nicht überprüft werden.",
     "The field’s accessibility tags could not be moved safely.": "Die Barrierefreiheits-Tags des Feldes konnten nicht sicher verschoben werden.",
     "The field’s page appearance could not be verified.": "Die Darstellung des Feldes auf der Seite konnte nicht überprüft werden.",
+    "This field has a print-only control. It stays in the form to preserve the printed copy.": "Dieses Feld enthält ein Steuerelement, das nur auf dem Ausdruck sichtbar ist. Das Feld bleibt im Formular, damit sich der Ausdruck nicht ändert.",
     "Password fields stay in the form.": "Passwortfelder bleiben im Formular.",
     "This field type stays in the form.": "Dieser Feldtyp bleibt im Formular.",
     "Use an unencrypted copy of this PDF.": "Verwenden Sie eine unverschlüsselte Kopie dieses PDFs.",

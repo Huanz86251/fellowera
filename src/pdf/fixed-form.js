@@ -12,7 +12,7 @@ import { readPdfFieldScript } from './form-action-objects.js';
 import { multilineAppearanceSize } from './form-text-fit.js';
 import { contentOperations } from './layer-content.js';
 import { annotationAppearance, annotationFlags, annotationInventory, annotationPrintFlag, appearanceViewFlags,
-  assertAnnotationOrder, pageFingerprint, paintAnnotation, placementForAppearance } from './annotation-appearance.js';
+  assertAnnotationOrder, isPrintOnlyAnnotation, pageFingerprint, paintAnnotation, placementForAppearance } from './annotation-appearance.js';
 import { appendPageObjects } from './page-objects.js';
 import { detachPdfObjects, prunePdfObjects, removePageAnnotations } from './pdf-object-graph.js';
 import { loadRewritablePdf, pdfVersion, saveRewritablePdf } from './rewritable-pdf.js';
@@ -145,7 +145,8 @@ function formInventory(pdf) {
       if ((parent || tags.has(dict)) && (!(parent instanceof PDFNumber) || !tag || entry.hidden)) {
         return { ...entry, reason: 'structure' };
       }
-      if (entry.hidden) return entry;
+      // A permanent page object cannot preserve a widget that appears only in print.
+      if (entry.hidden) return isPrintOnlyAnnotation(dict) ? { ...entry, reason: 'print-only' } : entry;
       if (flagsValue & appearanceViewFlags || entry.rectangle[2] <= entry.rectangle[0] || entry.rectangle[3] <= entry.rectangle[1]) {
         return { ...entry, reason: 'placement' };
       }

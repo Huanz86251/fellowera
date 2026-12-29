@@ -523,3 +523,46 @@ test('keeps pending rich text editable when fixing another desktop form field', 
   expect((await download(page, button(page, 'Download this PDF'))).bytes).toEqual(source);
   expect(outside).toEqual([]);
 });
+
+for (const id of ['en', 'ar']) {
+  test('keeps print-only fields through bulk selection and download in ' + id, { tag: '@document-regression' }, async ({ page }, run) => {
+    const messages = id === 'en' ? {} : JSON.parse(await readFile(new URL('../../src/app/locales/ar.json', import.meta.url), 'utf8')).messages;
+    const label = (key) => messages[key] ?? key;
+    const pdf = await PDFDocument.create();
+    const sheet = pdf.addPage([300, 240]);
+    const form = pdf.getForm();
+    for (const [name, text, y, flags] of [['Reference', 'REF-417', 142, 36], ['Shipment', 'PORT-49', 54, 4]]) {
+      const field = form.createTextField(name);
+      field.setText(text);
+      field.addToPage(sheet, { x: 34, y, width: 194, height: 30 });
+      field.acroField.getWidgets()[0].setFlags(flags);
+    }
+    await page.setViewportSize({ width: id === 'en' ? 390 : 1100, height: 844 });
+    await page.goto(toolHref('flatten-pdf-form-fields', id));
+    const [picker] = await Promise.all([page.waitForEvent('filechooser'), button(page, label('Choose PDF')).click()]);
+    await picker.setFiles({ name: 'Dispatch.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) });
+    const dialog = page.getByRole('dialog', { name: label('Fixed form copy'), exact: true });
+    const reserved = dialog.getByRole('checkbox', { name: 'Reference', exact: true });
+    const ordinary = dialog.getByRole('checkbox', { name: 'Shipment', exact: true });
+    const reason = 'This field has a print-only control. It stays in the form to preserve the printed copy.';
+    if (id === 'ar') expect(label(reason)).not.toBe(reason);
+    await expect(dialog.getByText(label(reason), { exact: true })).toBeVisible();
+    await expect(reserved).toBeDisabled();
+    await expect(reserved).not.toBeChecked();
+    await expect(ordinary).toBeChecked();
+    for (const bulk of ['Select filled', 'Select all fields']) {
+      await button(dialog, label('Clear selection')).click();
+      await button(dialog, label(bulk)).click();
+      await expect(reserved).not.toBeChecked();
+      await expect(ordinary).toBeChecked();
+    }
+    await dialog.screenshot({ path: run.outputPath('print-only.png'), animations: 'disabled' });
+    await button(dialog, label('Prepare fixed copy')).click();
+    const result = await download(page, button(dialog, label('Download fixed copy')));
+    const kept = (await openPdf(result.bytes)).getForm();
+    expect(kept.getFieldMaybe('Shipment')).toBeUndefined();
+    const reference = kept.getTextField('Reference');
+    expect(reference.getText()).toBe('REF-417');
+    expect(reference.acroField.getWidgets()[0].getFlags()).toBe(36);
+  });
+}

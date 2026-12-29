@@ -2361,6 +2361,7 @@
     "The field placement could not be verified.": "페이지에서 필드의 위치를 확인할 수 없었습니다.",
     "The field’s accessibility tags could not be moved safely.": "필드의 접근성 태그를 안전하게 옮길 수 없었습니다.",
     "The field’s page appearance could not be verified.": "페이지에서 필드의 표시 모양을 확인할 수 없었습니다.",
+    "This field has a print-only control. It stays in the form to preserve the printed copy.": "이 필드에는 인쇄할 때만 표시되는 컨트롤이 있습니다. 인쇄 결과가 달라지지 않도록 이 필드는 양식에 그대로 유지됩니다.",
     "Password fields stay in the form.": "비밀번호 필드는 양식에 남습니다.",
     "This field type stays in the form.": "이 유형의 필드는 양식에 남습니다.",
     "Use an unencrypted copy of this PDF.": "이 PDF의 암호화되지 않은 사본을 사용하세요.",

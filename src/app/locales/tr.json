@@ -2410,6 +2410,7 @@
     "The field placement could not be verified.": "Alanın sayfadaki konumu doğrulanamadı.",
     "The field’s accessibility tags could not be moved safely.": "Alanın erişilebilirlik etiketleri güvenle taşınamadı.",
     "The field’s page appearance could not be verified.": "Alanın sayfadaki görünümü doğrulanamadı.",
+    "This field has a print-only control. It stays in the form to preserve the printed copy.": "Bu alanda yalnızca yazdırıldığında görünen bir denetim var. Basılı kopyanın değişmemesi için alan formda kalır.",
     "Password fields stay in the form.": "Parola alanları formda kalır.",
     "This field type stays in the form.": "Bu tür alanlar formda kalır.",
     "Use an unencrypted copy of this PDF.": "Bu PDF’nin şifrelenmemiş bir kopyasını kullanın.",
