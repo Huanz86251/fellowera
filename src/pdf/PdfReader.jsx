@@ -629,6 +629,14 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
     setFindOptions(options);
     if (search && query.trim()) void findText(query.trim(), findHit || initialStep.current ? 1 : 0, options);
   }
+  // OCR can finish after the user has changed or cleared the search. Refresh
+  // the live query without jumping away from the page the user is reading.
+  const refreshAfterRecognition = useEffectEvent(() => {
+    if (search && !search.error) void findText(search.term);
+  });
+  useEffect(() => {
+    if (version) refreshAfterRecognition();
+  }, [version]);
   async function findText(term, direction = 0, options = findOptions) {
     cancelSearch();
     initialStep.current = direction;

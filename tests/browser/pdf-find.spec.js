@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { degrees, PDFDocument, PDFName, StandardFonts } from 'pdf-lib';
+import { rasterTextPages } from './scan-fixture.js';
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const input = (page) => page.getByRole('textbox', { name: 'Find PDF text', exact: true });
@@ -103,6 +104,55 @@ test('repeats a reader search in both directions and starts a fresh search after
   await input(page).press('Control+g');
   await expect(desktopPosition(page)).toHaveText('Match 1 of 1');
   await expect(hits(page)).toHaveCount(2);
+});
+
+async function recognizeWhileSearching(page, changeSearch) {
+  test.setTimeout(60_000);
+  await page.goto('./?lang=en');
+  const [scan] = await rasterTextPages(page, [['Harbor clearance report', 'Emergency access confirmed', 'Equipment check complete']]);
+  const pdf = await PDFDocument.create();
+  const image = await pdf.embedPng(scan);
+  pdf.addPage([450, 610]).drawImage(image, { x: 0, y: 0, width: 450, height: 610 });
+  pdf.addPage([450, 610]).drawText('Report pending. Reports due soon.');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'Harbor inspection.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()),
+  });
+  await button(page, 'Reading').click();
+  await search(page, 'Harbor');
+  await expect(page.locator('.search-subhead')).toContainText('0 matching pages');
+  const model = '**/engines/ocr/eng.traineddata.gz';
+  const { promise, resolve } = Promise.withResolvers();
+  await page.route(model, async (route) => { await promise; await route.continue(); });
+  try {
+    const loading = page.waitForRequest(model);
+    await button(page.locator('.center-pane'), 'Recognize page').click();
+    await loading;
+    await changeSearch();
+  } finally {
+    resolve();
+  }
+  await expect(page.locator('.reading-paper')).toContainText(/report/i, { timeout: 30_000 });
+}
+
+test('refreshes the current PDF search and whole-word filter after page recognition', async ({ page }) => {
+  await recognizeWhileSearching(page, async () => {
+    await input(page).fill('report');
+    await button(page, 'Whole words').click();
+    await input(page).press('Enter');
+    await expect(desktopPosition(page)).toHaveText('1 match');
+  });
+  await expect(desktopPosition(page)).toHaveText('2 matches');
+  await expect(input(page)).toHaveValue('report');
+  await expect(page.locator('.search-subhead')).not.toContainText('pages without selectable or recognized text');
+  await input(page).press('F3');
+  await expect(page.locator('.reading-paper [data-active-find]')).toHaveText(/report/i);
+});
+
+test('keeps a PDF search cleared when page recognition finishes', async ({ page }) => {
+  await recognizeWhileSearching(page, () => button(page, 'Reset').click());
+  await expect(input(page)).toHaveValue('');
+  await expect(page.getByText('Search the PDF', { exact: true })).toBeVisible();
+  await expect(page.locator('.reading-paper mark')).toHaveCount(0);
 });
 
 test('selects an overprinted accent without shifting the following PDF search match', async ({ page }) => {
