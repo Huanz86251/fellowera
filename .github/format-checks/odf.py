@@ -7,6 +7,7 @@ from io import BytesIO
 import json
 from pathlib import Path
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
@@ -231,9 +232,54 @@ def cases(folder):
                      metadata="en-AU", slides=3, notes=notes)
 
 
+def rendered_languages(folder):
+    """Compare language selection with the words LibreOffice actually prints."""
+    files = []
+    for extension in ["odt", "odp"]:
+        for hidden in (False, True):
+            doc = OpenDocumentText() if extension == "odt" else OpenDocumentPresentation()
+            add_style(doc.styles, "Draft", {"language": "de", "country": "DE"})
+            add_style(doc.styles, "Main", {"language": "fr", "country": "CA"})
+            first = text.P(stylename="Draft", text="Entwurf")
+            last = text.P(stylename="Main", text="Bonjour")
+            if extension == "odt":
+                section = text.Section(name="Review", display="none" if hidden else "true")
+                section.addElement(first)
+                doc.text.addElement(section)
+                doc.text.addElement(last)
+            else:
+                layout = style.PageLayout(name="Slide")
+                layout.addElement(style.PageLayoutProperties(pagewidth="28cm", pageheight="21cm"))
+                doc.automaticstyles.addElement(layout)
+                doc.masterstyles.addElement(style.MasterPage(name="Basic", pagelayoutname="Slide"))
+                screen = style.Style(name="Review", family="drawing-page")
+                screen.addElement(style.DrawingPageProperties(visibility="hidden" if hidden else "visible"))
+                doc.automaticstyles.addElement(screen)
+                for index, paragraph in enumerate([first, last]):
+                    page = draw.Page(name=f"Slide {index + 1}", masterpagename="Basic")
+                    if index == 0:
+                        page.setAttribute("stylename", screen)
+                    text_box(page, paragraph)
+                    doc.presentation.addElement(page)
+            path = folder / f"{extension}-review-{hidden}.{extension}"
+            doc.save(str(path))
+            files.append((path, hidden))
+    subprocess.run([
+        "soffice", "-env:UserInstallation=" + (folder / "profile").as_uri(), "--headless",
+        "--norestore", "--convert-to", "pdf", "--outdir", folder, *(path for path, _ in files),
+    ], check=True, timeout=90)
+    for path, hidden in files:
+        output = subprocess.check_output(["pdftotext", path.with_suffix(".pdf"), "-"], timeout=15).decode("utf-8")
+        words = output.split()
+        assert words == (["Bonjour"] if hidden else ["Entwurf", "Bonjour"]), (path.name, words)
+        yield {"name": path.name, "language": "fr-CA" if words[0] == "Bonjour" else "de-DE",
+               "slides": len(load(str(path)).getElementsByType(draw.Page))}
+
+
 if __name__ == "__main__":
     with TemporaryDirectory() as directory:
-        inputs = list(cases(Path(directory)))
+        generate = rendered_languages if sys.argv[1:] == ["--render"] else cases
+        inputs = list(generate(Path(directory)))
         assert len({case["name"] for case in inputs}) == len(inputs)
         subprocess.run(
             ["node", Path(__file__).with_suffix(".mjs"), directory],

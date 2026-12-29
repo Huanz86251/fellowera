@@ -18,3 +18,14 @@ export function validSlides(value, slides = Infinity) {
     return first <= last && last <= slides;
   });
 }
+
+// The converter visits ranges in the order entered, and pages within each
+// range in document order. Do not expand a range like 1-999999 into an array.
+export function slidePriority(range) {
+  if (!range) return () => 0;
+  const spans = range.split(',').map(part => part.split('-').map(Number));
+  return number => {
+    const index = spans.findIndex(([first, last = first]) => number >= first && number <= last);
+    return index < 0 ? Infinity : index;
+  };
+}

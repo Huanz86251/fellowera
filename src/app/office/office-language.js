@@ -41,18 +41,45 @@ function appliedStyle(tag) {
   if (tag.uri === drawing) return ['paragraph', attribute(tag, 'text-style-name', drawing)];
 }
 
+const presentation = odf + 'presentation:1.0';
+const office = odf + 'office:1.0';
+const paragraph = tag => tag.uri === text && (tag.local === 'p' || tag.local === 'h');
+
+// Writer evaluates conditions on export, so the stored text:is-hidden flag
+// can be stale. Recognize only constant Writer booleans, never formulas.
+function writerCondition(tag, parents) {
+  const source = attribute(tag, 'condition', text);
+  if (!source || source.length > 64) return;
+  const colon = source.indexOf(':');
+  if (colon <= 0) return;
+  const prefix = source.slice(0, colon);
+  const namespace = tag.ns[prefix] ?? parents.findLast(item => item.ns[prefix])?.ns[prefix];
+  if (namespace !== 'http://openoffice.org/2004/writer') return;
+  const token = source.slice(colon + 1).trim().toLowerCase();
+  if (token === 'true' || token === '1') return true;
+  if (token === 'false' || token === '0') return false;
+}
+
 // Read common styles first. Automatic styles precede the body in content.xml.
 // Resolve an applied style only when the corresponding element contains text.
-export function openDocumentLanguages() {
+export function openDocumentLanguages(kind) {
+  const writer = kind === 'text';
+  const impress = kind === 'presentation';
   const styles = new Map();
   const defaults = new Map();
   const definitions = new WeakMap();
   const applied = new WeakMap();
+  const hidden = new WeakSet();
+  const pending = new WeakMap();
+  let rank = impress ? Infinity : 0;
+  let best = Infinity;
   let language;
 
-  function define(tag) {
+  function define(tag, parents) {
     const family = attribute(tag, 'family', style);
-    if (!['paragraph', 'text', 'table-cell'].includes(family)) return;
+    if (family === 'drawing-page') {
+      if (!impress || parents[0]?.local !== 'document-content' || parents.at(-1)?.local !== 'automatic-styles') return;
+    } else if (!['paragraph', 'text', 'table-cell'].includes(family)) return;
     const entry = {};
     definitions.set(tag, entry);
     const name = attribute(tag, 'name', style);
@@ -65,45 +92,89 @@ export function openDocumentLanguages() {
     }
   }
 
+  function startSlide(tag, priority) {
+    const name = attribute(tag, 'style-name', drawing);
+    const suppressed = name && name.length <= 256 && styles.get('drawing-page:' + name)?.hidden;
+    rank = suppressed ? Infinity : priority;
+  }
+
   function inspect(tag, parents) {
-    const parent = parents.at(-1);
     if (tag.uri === style) {
-      if (tag.local === 'style' || tag.local === 'default-style') define(tag);
-      if (tag.local === 'text-properties') {
-        const entry = definitions.get(parent);
-        if (entry) entry.language = textLanguage(tag);
+      if (tag.local === 'style' || tag.local === 'default-style') define(tag, parents);
+      const entry = definitions.get(parents.at(-1));
+      if (entry && tag.local === 'text-properties') {
+        entry.language = textLanguage(tag);
+        const display = writer && attribute(tag, 'display', text);
+        if (display === 'none' || display === 'true') entry.hidden = display === 'none';
       }
-    } else if (!language) {
-      const pair = appliedStyle(tag);
-      if (pair?.[1] && pair[1].length <= 256) applied.set(tag, pair);
+      if (entry && tag.local === 'drawing-page-properties') {
+        entry.hidden = attribute(tag, 'visibility', presentation) === 'hidden';
+      }
+      return;
     }
+    if (rank >= best) return;
+    if (writer && tag.uri === text) {
+      if (tag.local === 'section') {
+        const display = attribute(tag, 'display', text);
+        if ((display === 'none' || display === 'condition') &&
+            (writerCondition(tag, parents) ?? !attribute(tag, 'condition', text))) hidden.add(tag);
+      } else if (tag.local === 'hidden-text' && writerCondition(tag, parents)) hidden.add(tag);
+      else if (tag.local === 'hidden-paragraph' && writerCondition(tag, parents)) {
+        const owner = parents.findLast(paragraph);
+        if (owner) hidden.add(owner);
+      }
+    }
+    if (impress && tag.uri === drawing) {
+      const display = attribute(tag, 'display', drawing) ?? attribute(tag, 'display', 'http://openoffice.org/2010/draw');
+      if (display === 'none' || display === 'printer') hidden.add(tag);
+    }
+    const pair = appliedStyle(tag);
+    if (pair?.[1] && pair[1].length <= 256) applied.set(tag, pair);
   }
 
   function visibleText(tag, parents) {
-    if (language || tag.uri !== text) return;
-    if (parents.some(item => (item.local === 'annotation' && item.uri === odf + 'office:1.0') ||
+    if (rank >= best || tag.uri !== text || hidden.has(tag)) return;
+    if (parents.some(item => hidden.has(item) || (item.local === 'annotation' && item.uri === office) ||
         (item.local === 'tracked-changes' && item.uri === text) ||
-        (item.local === 'notes' && item.uri === odf + 'presentation:1.0'))) return;
+        (item.local === 'notes' && item.uri === presentation))) return;
     return inspectText;
   }
 
   function inspectText(value, parents) {
-    if (language || !/\S/.test(value)) return;
+    if (rank >= best || !/\S/.test(value)) return;
+    const owner = writer && parents.findLast(paragraph);
+    if (owner && pending.has(owner)) return;
+    let candidate;
+    let suppressed;
     for (let i = parents.length - 1; i >= 0; i--) {
       const pair = applied.get(parents[i]);
       if (!pair) continue;
       const [family, name] = pair;
       let current = styles.get(family + ':' + name);
-      // Bound malformed cycles and deep inheritance in the same way.
+      // Language and visibility can come from different ancestors. A child
+      // may set a language while still inheriting hidden text from a style.
       for (let depth = 0; current && depth < 32; depth++) {
-        language = current.language;
-        if (language) return;
+        suppressed ??= current.hidden;
+        if (suppressed) return;
+        candidate ??= current.language;
         current = current.parent && styles.get(family + ':' + current.parent);
       }
     }
+    if (!candidate) return;
+    if (owner) pending.set(owner, candidate);
+    else { language = candidate; best = rank; }
   }
 
-  return { inspect, visibleText, result: () => language ?? defaults.get('paragraph')?.language ??
+  // A hidden-paragraph field can follow the very last word. Hold only
+  // the candidate language tag until Writer's paragraph closes.
+  function close(tag) {
+    if (rank < best && pending.has(tag) && !hidden.has(tag)) {
+      language = pending.get(tag);
+      best = rank;
+    }
+  }
+
+  return { inspect, startSlide, visibleText, close, result: () => language ?? defaults.get('paragraph')?.language ??
     defaults.get('text')?.language ?? defaults.get('table-cell')?.language };
 }
 

@@ -57,13 +57,11 @@ export async function convertOffice({ file, signal, progress, archival = false, 
     singlePageSheets = false, includeNotes = false, pageRange = '', locale = 'en' }) {
   if (!globalThis.crossOriginIsolated || typeof SharedArrayBuffer === 'undefined' ||
       typeof DecompressionStream === 'undefined') throw failure('isolation');
-  const { ext: inputExt, language, slides } = await inspectOffice(file, signal);
+  pageRange = slideRange(pageRange);
+  const { ext: inputExt, language, slides } = await inspectOffice(file, signal, pageRange);
   const presentation = inputExt === 'pptx' || inputExt === 'odp';
   const workbook = inputExt === 'xlsx' || inputExt === 'ods';
-  if (presentation && pageRange) {
-    pageRange = slideRange(pageRange);
-    if (!validSlides(pageRange, slides)) throw failure('range');
-  }
+  if (presentation && !validSlides(pageRange, slides)) throw failure('range');
   signal.throwIfAborted();
   await confirmDownload?.();
   signal.throwIfAborted();

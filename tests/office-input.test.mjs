@@ -136,8 +136,8 @@ test('follows the first PowerPoint relationship after reordering, never an exter
       'ppt/_rels/presentation.xml.rels': `<Relationships>
         <Relationship Id="rId7" Type="${rel}/slide" Target="slides/slide1.xml"/>
         ${links.map(link => `<Relationship Id="rId8" Type="${rel}/slide" ${link}/>`).join('')}</Relationships>`,
-      'ppt/slides/slide1.xml': '<rPr lang="en-US"/>',
-      'ppt/slides/slide2.xml': '<rPr lang="fr-FR"/>',
+      'ppt/slides/slide1.xml': '<a:r xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:rPr lang="en-US"/><a:t>Plan</a:t></a:r>',
+      'ppt/slides/slide2.xml': '<a:r xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:rPr lang="fr-FR"/><a:t>Plan</a:t></a:r>',
       'docProps/core.xml': `<props xmlns:dc="http://purl.org/dc/elements/1.1/">${metadata}</props>`,
     }));
     const relative = 'Target="slides/slide2.xml"';
@@ -149,6 +149,106 @@ test('follows the first PowerPoint relationship after reordering, never an exter
       assert.equal((await read(links)).language, undefined);
     }
     assert.equal((await read([relative], '<dc:language><![CDATA[de-AT]]></dc:language>')).language, 'de-AT');
+  }
+});
+
+test('uses the first exported PowerPoint text, ignoring hidden shapes, blank runs and omitted slides', async () => {
+  const r = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const p = 'http://schemas.openxmlformats.org/presentationml/2006/main';
+  const a = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+  const run = (lang, text) => `<a:r><a:rPr lang="${lang}"/><a:t>${text}</a:t></a:r>`;
+  const slide = (content, show = 1) => `<p:sld xmlns:p="${p}" xmlns:a="${a}" show="${show}">${content}</p:sld>`;
+  const ids = [1, 2, 3, 4];
+  const input = await file('workshop.pptx', {
+    '[Content_Types].xml': '<Types/>',
+    'ppt/presentation.xml': `<p:presentation xmlns:p="${p}" xmlns:r="${r}"><p:sldIdLst>
+      ${ids.map(n => `<p:sldId id="${255 + n}" r:id="r${n}"/>`).join('')}</p:sldIdLst></p:presentation>`,
+    'ppt/_rels/presentation.xml.rels': `<Relationships>${ids.map(n =>
+      `<Relationship Id="r${n}" Type="${r}/slide" Target="slides/slide${n}.xml"/>`).join('')}</Relationships>`,
+    'ppt/slides/slide1.xml': slide(run('nl', 'Bewerken'), 0),
+    'ppt/slides/slide2.xml': slide(`<p:grpSp><p:nvGrpSpPr><p:cNvPr hidden="true"/></p:nvGrpSpPr>
+      <p:sp>${run('de', 'Intern')}</p:sp></p:grpSp>${run('it', '  ')}${run('fr-CA', 'Plan')}`),
+    'ppt/slides/slide3.xml': slide('<a:p><a:pPr><a:defRPr lang="es"/></a:pPr><a:r><a:t>Hola</a:t></a:r></a:p>'),
+    'ppt/slides/slide4.xml': slide(run('en-GB', 'Schedule')),
+  });
+  for (const [range, language] of [['', 'fr-CA'], ['1', undefined], ['1-3', 'fr-CA'], ['3', 'es'],
+    ['4,2-3', 'en-GB'], ['1,4,2', 'en-GB'], ['2,4,2', 'fr-CA']]) {
+    assert.deepEqual(await inspectOffice(input, undefined, range), { ext: 'pptx', slides: 4, language }, range);
+  }
+});
+
+test('uses projected Impress slides in the requested order and keeps the physical page count', async () => {
+  const ns = 'urn:oasis:names:tc:opendocument:xmlns:';
+  const doc = await file('slides.odp', odf('presentation', {
+    'content.xml': `<o:document-content xmlns:o="${ns}office:1.0" xmlns:t="${ns}text:1.0" xmlns:d="${ns}drawing:1.0"
+      xmlns:s="${ns}style:1.0" xmlns:fo="${ns}xsl-fo-compatible:1.0" xmlns:p="${ns}presentation:1.0"
+      xmlns:e="http://openoffice.org/2010/draw"><o:automatic-styles>
+      <s:style s:name="Hide" s:family="drawing-page"><s:drawing-page-properties p:visibility="hidden"/></s:style>
+      <s:style s:name="A" s:family="paragraph"><s:text-properties fo:language="de"/></s:style>
+      <s:style s:name="B" s:family="paragraph"><s:text-properties fo:language="fr" t:display="none"/></s:style>
+      </o:automatic-styles><o:body><o:presentation>
+      <d:page d:style-name="Hide"><t:p t:style-name="A">Entwurf</t:p></d:page>
+      <d:page><d:g d:display="printer"><t:p t:style-name="A">Druck</t:p></d:g>
+        <d:frame e:display="none"><t:p t:style-name="A">Notiz</t:p></d:frame>
+        <d:frame d:display="screen"><t:p t:style-name="B">Bonjour</t:p></d:frame></d:page>
+      <d:page><t:p t:style-name="A">Ergebnis</t:p></d:page>
+      </o:presentation></o:body></o:document-content>`,
+  }));
+  for (const [range, language] of [['', 'fr'], ['1-2', 'fr'], ['1', undefined], ['3,1-2', 'de'], ['2', 'fr']]) {
+    assert.deepEqual(await inspectOffice(doc, undefined, range), { ext: 'odp', slides: 3, language }, range);
+  }
+});
+
+test('honors Writer section visibility and inherited text visibility independently of language', async () => {
+  const ns = 'urn:oasis:names:tc:opendocument:xmlns:';
+  const hidden = '<t:p t:style-name="German">Details</t:p>';
+  for (const [lead, expected] of [
+    [`<t:section t:display="none"><t:section t:display="true">${hidden}</t:section></t:section>`, 'fr'],
+    [hidden, 'de'],
+    ['<t:p t:style-name="Draft">Details</t:p>', 'fr'],
+    ['<t:p t:style-name="Public">Details</t:p>', 'de'],
+    ['<t:p t:style-name="Draft"><t:span t:style-name="Show">Details</t:span></t:p>', 'de'],
+    ['<t:p t:style-name="Visible"><t:span t:style-name="Comment">Details</t:span>Bonjour</t:p>', 'fr'],
+  ]) {
+    const input = await file('article.odt', odf('text', {
+      'content.xml': `<o:document-content xmlns:o="${ns}office:1.0" xmlns:t="${ns}text:1.0"
+        xmlns:s="${ns}style:1.0" xmlns:fo="${ns}xsl-fo-compatible:1.0"><o:automatic-styles>
+        <s:style s:name="Visible" s:family="paragraph"><s:text-properties fo:language="fr"/></s:style>
+        <s:style s:name="German" s:family="paragraph"><s:text-properties fo:language="de"/></s:style>
+        <s:style s:name="Hide" s:family="paragraph"><s:text-properties t:display="none"/></s:style>
+        <s:style s:name="Draft" s:family="paragraph" s:parent-style-name="Hide"><s:text-properties fo:language="de"/></s:style>
+        <s:style s:name="Public" s:family="paragraph" s:parent-style-name="Draft"><s:text-properties t:display="true"/></s:style>
+        <s:style s:name="Comment" s:family="text"><s:text-properties t:display="none" fo:language="de"/></s:style>
+        <s:style s:name="Show" s:family="text"><s:text-properties t:display="true"/></s:style>
+        </o:automatic-styles><o:body><o:text>${lead}<t:p t:style-name="Visible">Bonjour</t:p></o:text>
+        </o:body></o:document-content>`,
+    }));
+    assert.equal((await inspectOffice(input)).language, expected, lead);
+  }
+});
+
+test('only recognizes simple Writer visibility constants and waits for late paragraph markers', async () => {
+  const ns = 'urn:oasis:names:tc:opendocument:xmlns:';
+  for (const [condition, expected] of [['w:true', 'fr'], ['w:1', 'fr'], ['w: TRUE ', 'fr'], ['w:false', 'de'],
+    ['w:0', 'de'], ['w:true()', 'de'], ['other:true', 'de']]) {
+    const attr = `t:condition="${condition}" t:is-hidden="${expected !== 'fr'}"`;
+    for (const lead of [
+      `<t:p t:style-name="A">Details<t:hidden-paragraph ${attr}/></t:p>`,
+      `<t:p t:style-name="A"><t:hidden-text ${attr}>Details</t:hidden-text></t:p>`,
+      `<t:section t:display="condition" ${attr}><t:p t:style-name="A">Details</t:p></t:section>`,
+    ]) {
+      const input = await file('article.odt', odf('text', {
+        'content.xml': `<o:document-content xmlns:o="${ns}office:1.0" xmlns:t="${ns}text:1.0"
+          xmlns:s="${ns}style:1.0" xmlns:fo="${ns}xsl-fo-compatible:1.0"
+          xmlns:w="http://openoffice.org/2004/writer" xmlns:other="urn:other">
+          <o:automatic-styles>
+          <s:style s:name="A" s:family="paragraph"><s:text-properties fo:language="de"/></s:style>
+          <s:style s:name="B" s:family="paragraph"><s:text-properties fo:language="fr"/></s:style>
+          </o:automatic-styles><o:body><o:text>${lead}<t:p t:style-name="B">Bonjour</t:p></o:text>
+          </o:body></o:document-content>`,
+      }));
+      assert.equal((await inspectOffice(input)).language, expected, lead);
+    }
   }
 });
 

@@ -41,4 +41,4 @@ for (const { name, language, slides, notes, blocked } of cases) {
   decks++;
 }
 assert.deepEqual(errors, []);
-console.log(`odfpy verified ${lists} list starts, ${cases.length - lists} document language decisions and ${decks} slide decks with and without notes.`);
+console.log(`odfpy verified ${lists} list starts, ${cases.length - lists} document language decisions and ${decks} slide decks.`);

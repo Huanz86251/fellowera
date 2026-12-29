@@ -1,7 +1,9 @@
 import { openDocumentLists } from './odt-numbering.js';
 import { BlobReader, TextWriter, ZipReader } from '@zip.js/zip.js';
 import { SaxesParser } from 'saxes';
-import { attribute, officeLanguage, openDocumentLanguages, relationships, slideTarget } from './office-language.js';
+import { attribute, officeLanguage, openDocumentLanguages } from './office-language.js';
+import { powerPointLanguages } from './powerpoint-language.js';
+import { slidePriority } from './formats.js';
 import { checkWordNumbering } from './word-numbering.js';
 
 export { officeLanguage };
@@ -94,29 +96,7 @@ async function wordLanguage(entry, signal) {
   return language ?? normal;
 }
 
-async function slideLanguage(entries, id, signal) {
-  let path = 'ppt/slides/slide1.xml';
-  if (id !== undefined) {
-    const rels = entries.get('ppt/_rels/presentation.xml.rels');
-    if (!rels || rels.uncompressedSize > 2 * MiB) return;
-    let matches = 0;
-    await inspectXml(rels, signal, (tag, parents) => {
-      if (parents.length !== 1 || tag.local !== 'Relationship' || attribute(tag, 'Id') !== id) return;
-      matches++;
-      path = slideTarget(tag);
-    });
-    if (matches !== 1 || !path) return;
-  }
-  const entry = entries.get(path);
-  if (!entry || entry.uncompressedSize > 2 * MiB) return;
-  let language;
-  await inspectXml(entry, signal, tag => {
-    if (tag.local === 'rPr') language ??= officeLanguage(attribute(tag, 'lang'));
-  });
-  return language;
-}
-
-async function inspectOpenDocument(entries, ext, signal) {
+async function inspectOpenDocument(entries, ext, signal, priority) {
   const mime = entries.get('mimetype');
   const manifest = entries.get('meta-inf/manifest.xml');
   const content = entries.get('content.xml');
@@ -130,7 +110,7 @@ async function inspectOpenDocument(entries, ext, signal) {
   });
   let matches = false;
   let slides = 0;
-  const languages = openDocumentLanguages();
+  const languages = openDocumentLanguages(kind);
   const lists = kind === 'text' ? openDocumentLists(failure) : null;
   let body;
   const office = 'urn:oasis:names:tc:opendocument:xmlns:office:1.0';
@@ -144,16 +124,19 @@ async function inspectOpenDocument(entries, ext, signal) {
   const styles = entries.get('styles.xml');
   if (styles) await inspectXml(styles, signal, inspect);
   await inspectXml(content, signal, (tag, parents) => {
-    inspect(tag, parents);
     if (tag.local === kind && tag.uri === office &&
         (!parents.length || (parents.at(-1).local === 'body' && parents.at(-1).uri === office))) {
       matches = true;
       body = tag;
     }
     if (kind === 'presentation' && body && parents.at(-1) === body && tag.local === 'page' &&
-        tag.uri === 'urn:oasis:names:tc:opendocument:xmlns:drawing:1.0') slides++;
+        tag.uri === 'urn:oasis:names:tc:opendocument:xmlns:drawing:1.0') {
+      slides++;
+      languages.startSlide(tag, priority(slides));
+    }
+    inspect(tag, parents);
     if (body && (parents[2] === body || parents[0] === body)) return languages.visibleText(tag, parents);
-  });
+  }, languages.close);
   if (!matches) throw failure('unsupported');
   return { slides, language: languages.result() };
 }
@@ -191,7 +174,7 @@ const rtfLanguages = {
 
 // Check the package before downloading LibreOffice. The worker only gets
 // a file extension and bytes. It never needs the original filename.
-export async function inspectOffice(file, signal) {
+export async function inspectOffice(file, signal, pageRange = '') {
   signal?.throwIfAborted();
   const ext = file.name.split('.').pop().toLowerCase();
   if (['doc', 'xls', 'ppt'].includes(ext)) throw failure('legacy');
@@ -219,9 +202,10 @@ export async function inspectOffice(file, signal) {
     }
     let slides = 0;
     let fallback;
-    let firstSlideId;
+    const priority = slidePriority(pageRange);
+    const deck = ext === 'pptx' && powerPointLanguages(priority);
     if (odf) {
-      ({ slides, language: fallback } = await inspectOpenDocument(entries, ext, signal));
+      ({ slides, language: fallback } = await inspectOpenDocument(entries, ext, signal, priority));
     } else {
       if (!entries.has('[content_types].xml') || !entries.has(documentParts[ext])) throw failure('unsupported');
       if (ext === 'docx') await checkWordNumbering(entries, signal, inspectXml, failure);
@@ -234,17 +218,17 @@ export async function inspectOffice(file, signal) {
         const root = parents[0];
         const mainList = parents.length === 2 && root.local === 'presentation' && root.uri === list.uri;
         if (mainList || (parents.length === 1 && !list.uri)) {
-          if (!slides) firstSlideId = relationships.map(uri => attribute(tag, 'id', uri)).find(Boolean);
           slides++;
+          deck.add(tag, slides);
         }
       });
     }
 
     // Lead with the document's declared language. If absent, consider the
-    // default Word text style or first slide, then use the interface locale.
+    // default Word text style or exported slides, then use the interface locale.
     let language = await declaredLanguage(entries.get(odf ? 'meta.xml' : 'docprops/core.xml'), signal);
     if (ext === 'docx') language ??= await wordLanguage(entries.get('word/styles.xml'), signal);
-    if (ext === 'pptx') language ??= await slideLanguage(entries, firstSlideId, signal);
+    if (deck) language ??= await deck.read(entries, signal, inspectXml);
     return { ext, language: language ?? fallback, slides };
   } catch (error) {
     signal?.throwIfAborted();

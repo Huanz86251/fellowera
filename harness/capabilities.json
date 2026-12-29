@@ -8156,6 +8156,7 @@
         "src/app/office/office-fonts.js",
         "src/app/office/office-input.js",
         "src/app/office/office-language.js",
+        "src/app/office/powerpoint-language.js",
         "src/app/office/runtime.js",
         "src/app/office/slide-tags.js",
         "src/app/office/word-numbering.js",

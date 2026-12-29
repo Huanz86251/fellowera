@@ -1,6 +1,6 @@
 import { guardLocalConversions } from './converter-requests.js';
 import { expect, test } from '@playwright/test';
-import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter } from '@zip.js/zip.js';
+import { BlobReader, BlobWriter, TextReader, Uint8ArrayWriter, ZipReader, ZipWriter } from '@zip.js/zip.js';
 import { readFile } from 'node:fs/promises';
 import { Document, ExternalHyperlink, LevelFormat, Packer, Paragraph, TextRun } from 'docx';
 import { PDFDocument, PDFName } from 'pdf-lib';
@@ -36,12 +36,12 @@ function budget() {
 }
 
 async function briefing(headings = ['Field briefing', 'Next visit']) {
-  const slides = headings.map(name => ({
+  const slides = headings.map((name, index) => ({
     name, images: [], links: [],
     objects: `<p:sp><p:nvSpPr><p:cNvPr id="2" name="Heading"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
       <p:spPr><a:xfrm><a:off x="520000" y="420000"/><a:ext cx="6800000" cy="1200000"/></a:xfrm>
       <a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
-      <p:txBody><a:bodyPr/><a:p><a:r><a:rPr sz="3200"/><a:t>${name}</a:t></a:r></a:p></p:txBody></p:sp>`,
+      <p:txBody><a:bodyPr/><a:p><a:r><a:rPr sz="3200" lang="${index ? 'en-GB' : 'en-US'}"/><a:t>${name}</a:t></a:r></a:p></p:txBody></p:sp>`,
   }));
   const deck = await packPresentation({ title: 'Briefing', width: 12192000, height: 6858000, slides, images: [] },
     AbortSignal.timeout(5000));
@@ -270,7 +270,10 @@ test('converts a reordered batch, disambiguates duplicate stems and merges in or
   const [download] = await Promise.all([page.waitForEvent('download'), zip.click()]);
   const reader = new ZipReader(new BlobReader(new Blob([await readFile(await download.path())])));
   try {
-    expect((await reader.getEntries()).map(entry => entry.filename)).toEqual([
+    const entries = await reader.getEntries();
+    const deck = await PDFDocument.load(await entries[2].getData(new Uint8ArrayWriter()));
+    expect(deck.catalog.lookup(PDFName.of('Lang')).decodeText()).toBe('en-GB');
+    expect(entries.map(entry => entry.filename)).toEqual([
       'private-field-study.pdf', 'private-field-study (2).pdf', 'private-briefing.pdf',
     ]);
   } finally { await reader.close(); }
