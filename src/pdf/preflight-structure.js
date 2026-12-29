@@ -1,7 +1,7 @@
 import { PDFArray, PDFBool, PDFDict, PDFHexString, PDFName, PDFNumber, PDFString, PDFRawStream } from 'pdf-lib';
 import { readPdfXmp } from './pdf-xmp.js';
 export { readPreflightXmp } from './pdf-xmp.js';
-import { walkPdfObjects } from './pdf-object-graph.js';
+import { decodePdfTextString, pdfStringBytes, walkPdfObjects } from './pdf-object-graph.js';
 import { isEmbeddedFile } from './privacy-structure.js';
 import { collectPreflightFigures } from './preflight-figures.js';
 import { collectPreflightFields } from './preflight-fields.js';
@@ -13,7 +13,7 @@ const name = PDFName.of;
 const get = (object, key) => object instanceof PDFDict ? object.lookup(name(key)) : undefined;
 const flag = (value) => value instanceof PDFBool ? value.asBoolean() : undefined;
 const isText = (value) => value instanceof PDFString || value instanceof PDFHexString;
-const text = (value) => isText(value) ? value.decodeText().trim().slice(0, 240) : '';
+const text = (value) => decodePdfTextString(value)?.trim().slice(0, 240) ?? '';
 const pdfNumber = (value) => value instanceof PDFNumber ? value.asNumber() : 0;
 
 export function preflightPageControls(page) {
@@ -59,7 +59,7 @@ export function inspectPreflightDocument(pdf, pages, reviewPages, scope = review
     version: get(catalog, 'Version')?.decodeText?.() ?? [context.header.major, context.header.minor].join('.'),
     identifier: id instanceof PDFArray && id.size() === 2 && id.asArray().every((value) => {
       const token = context.lookup(value);
-      return (token instanceof PDFHexString || token instanceof PDFString) && token.asBytes().length > 0;
+      return isText(token) && pdfStringBytes(token).length > 0;
     }),
     marked: flag(get(get(catalog, 'MarkInfo'), 'Marked')) === true,
     structure: tree instanceof PDFDict,

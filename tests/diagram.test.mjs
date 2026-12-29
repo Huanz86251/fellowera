@@ -64,7 +64,7 @@ import { readMindMapFile } from '../src/diagram/mind-map-file.js';
 import { readOpmlFile } from '../src/diagram/opml-file.js';
 import { largeOpml, opmlReview, opmlSourceNote } from './diagram-opml-fixture.mjs';
 import { readXmindFile } from '../src/diagram/xmind-file.js';
-import { compatibilityXmind, legacyXmind, xmindArchive, xmindSheets } from './diagram-xmind-fixture.mjs';
+import { compatibilityXmind, legacyXmind, xmindArchive, xmindReview, xmindSheets } from './diagram-xmind-fixture.mjs';
 import { approvalMindMap, archiveNote } from './diagram-mm-fixture.mjs';
 import { addMindMapTopic, mindMapBranch } from '../src/diagram/mind-map-drawing.js';
 import { foldedMindMap, mindMapTopology, unfoldTopic, withoutTopicBranch } from '../src/diagram/mind-map.js';
@@ -3449,6 +3449,27 @@ test('reads XML-only Xmind files with ordered XHTML notes and legacy relationshi
   const branches = mindMapTopology(page.objects);
   assert.equal(branches.parents.get(item('原始记录').id).from.port.side, 'left');
   assert.equal(branches.parents.has(item('Standalone').id), false);
+});
+
+test('warns once about Xmind review comments without copying them into the drawing or its notes', async () => {
+  const signal = AbortSignal.timeout(8000);
+  async function open(comments, json) {
+    const blob = await xmindArchive({ xml: legacyXmind, json, comments });
+    return readXmindFile(new File([blob], 'Review.xmind'), signal);
+  }
+  for (const json of [undefined, xmindSheets()]) {
+    for (const comments of [undefined, xmindReview.replace(/<comment .+<\/comment>/u, '')]) {
+      const { project, notes } = await open(comments, json);
+      assert.ok(project);
+      assert.equal(notes.some(note => note.code === 'xmComments'), false);
+    }
+    for (const comments of [xmindReview, '<comments><comment', 'x'.repeat(256 * 1024 + 1)]) {
+      const { project, notes } = await open(comments, json);
+      assert.ok(project);
+      assert.deepEqual(notes.filter(note => note.code === 'xmComments'), [{ code: 'xmComments' }]);
+      assert.doesNotMatch(JSON.stringify({ project, notes }), /Private feedback|Sample Reviewer/u);
+    }
+  }
 });
 
 test('diagnoses damaged, protected and over-capacity Xmind archives before opening a project', async () => {

@@ -10029,6 +10029,7 @@
     "Choose an .xmind workbook saved by Xmind.": "اختر مصنف .xmind محفوظًا بواسطة Xmind.",
     "The workbook contains invalid JSON. Save it again in Xmind.": "يحتوي المصنف على JSON غير صالح. أعد حفظه في Xmind.",
     "A topic is invalid or its ID repeats. Save the workbook again in Xmind.": "أحد الموضوعات غير صالح أو معرّفه مكرر. أعد حفظ المصنف في Xmind.",
+    "Review comments stay in the original Xmind file. They are omitted from the drawing and its exports.": "تبقى تعليقات المراجعة في ملف Xmind الأصلي. لا تظهر في الرسم أو في الملفات المُصدَّرة منه.",
     "Some layouts, boundaries, summaries or markers were simplified. Readable topics and notes are kept.": "بُسّطت بعض التخطيطات والحدود والملخصات والعلامات. احتُفظ بالموضوعات والملاحظات المقروءة.",
     "Links to other sheets lead to the corresponding drawing page. Other link targets stay in the original workbook.": "تصل الروابط إلى الأوراق الأخرى بصفحة الرسم المقابلة. تبقى وجهات الروابط الأخرى في المصنف الأصلي.",
     "The Xmind archive could not be read. Save it again in Xmind.": "تعذّرت قراءة أرشيف Xmind. أعد حفظه في Xmind.",

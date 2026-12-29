@@ -10270,6 +10270,7 @@
     "Choose an .xmind workbook saved by Xmind.": "Wählen Sie eine mit Xmind gespeicherte .xmind-Arbeitsmappe.",
     "The workbook contains invalid JSON. Save it again in Xmind.": "Die Arbeitsmappe enthält ungültiges JSON. Speichern Sie sie erneut in Xmind.",
     "A topic is invalid or its ID repeats. Save the workbook again in Xmind.": "Ein Thema ist ungültig oder seine ID kommt mehrfach vor. Speichern Sie die Arbeitsmappe erneut in Xmind.",
+    "Review comments stay in the original Xmind file. They are omitted from the drawing and its exports.": "Kommentare bleiben in der ursprünglichen Xmind-Datei. Sie werden weder in die Zeichnung noch in ihre Exporte übernommen.",
     "Some layouts, boundaries, summaries or markers were simplified. Readable topics and notes are kept.": "Einige Layouts, Begrenzungen, Zusammenfassungen oder Markierungen wurden vereinfacht. Lesbare Themen und Notizen bleiben erhalten.",
     "Links to other sheets lead to the corresponding drawing page. Other link targets stay in the original workbook.": "Links zu anderen Blättern führen zur entsprechenden Zeichnungsseite. Andere Linkziele bleiben in der ursprünglichen Arbeitsmappe verfügbar.",
     "The Xmind archive could not be read. Save it again in Xmind.": "Das Xmind-Archiv konnte nicht gelesen werden. Speichern Sie es erneut in Xmind.",

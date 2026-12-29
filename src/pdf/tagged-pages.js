@@ -8,7 +8,7 @@ import { annotationEntries, createPageTagBindings, discardTagReferences, resolve
 import { createPageLayerAssembly, hasSelectedPageLayers, preparePageLayerSource, retainSameDocumentPageLayers } from './page-assembly-layers.js';
 import { installProtectedLayerCatalog, verifyProtectedLayerGraph } from './protected-extract-layers.js';
 import { loadRewritablePdf, pdfVersion, saveRewritablePdf } from './rewritable-pdf.js';
-import { pdfTreePairs, prunePdfObjects, walkPdfObjects, writePdfTree } from './pdf-object-graph.js';
+import { decodePdfTextString as pdfText, pdfStringBytes, pdfTreePairs, prunePdfObjects, walkPdfObjects, writePdfTree } from './pdf-object-graph.js';
 import { copiedPageDestinations, extractedPageDestinations, hasInsertedPageLinks, localOpeningOperand, readNativePageDestination,
   remapCopiedLinks, remapExtractedLinks, remapProtectedExtractLinks, repairCopiedWebLinks, repairInsertedPageLinks, repairSameDocumentPageLinks,
   verifyProtectedExtractLinks } from './page-extract-links.js';
@@ -26,7 +26,6 @@ const splitTextRoles = new Set(['P', 'Span'].map(name));
 const descriptions = ['T', 'Lang', 'Alt', 'E', 'ActualText', 'Phoneme', 'PhoneticAlphabet', 'R'];
 const documentTypes = new Set(['Page', 'Pages', 'Catalog', 'StructElem', 'Annot', 'Filespec', 'Action'].map(name));
 const pdfNumber = (value) => value instanceof PDFNumber ? value.asNumber() : undefined;
-const pdfText = (value) => value instanceof PDFString || value instanceof PDFHexString ? value.decodeText() : undefined;
 const tagType = (value) => tagValue(value, 'Type');
 const splitText = (entry, role) => splitTextRoles.has(role) && !['Alt', 'ActualText', 'E', 'Phoneme'].some((key) => entry.has(name(key)));
 const addSpan = (span, child) => [Math.min(span[0], child[0]), Math.max(span[1], child[1])];
@@ -509,7 +508,7 @@ class TaggedPageWriter {
     root.set(name('ParentTreeNextKey'), PDFNumber.of(this.next));
     if (this.classes instanceof PDFDict) root.set(name('ClassMap'), this.classes);
     if (this.idEntries.length) {
-      this.idEntries.sort(([a], [b]) => compareTagIds(a.asBytes(), b.asBytes()));
+      this.idEntries.sort(([a], [b]) => compareTagIds(pdfStringBytes(a), pdfStringBytes(b)));
       root.set(name('IDTree'), writePdfTree(context, 'Names', this.idEntries));
     }
     if (this.namespaces.length) {
@@ -542,8 +541,8 @@ function verifiedTagIds(root, elements) {
     const key = ids.lookup(index), element = ids.lookup(index + 1), id = tagValue(element, 'ID');
     if (!(key instanceof PDFString || key instanceof PDFHexString) || !elements.has(element) ||
         !(id instanceof PDFString || id instanceof PDFHexString)) return false;
-    const bytes = key.asBytes();
-    if (compareTagIds(bytes, id.asBytes()) !== 0 || previous && compareTagIds(previous, bytes) >= 0) return false;
+    const bytes = pdfStringBytes(key);
+    if (compareTagIds(bytes, pdfStringBytes(id)) !== 0 || previous && compareTagIds(previous, bytes) >= 0) return false;
     previous = bytes;
   }
   return true;
@@ -572,7 +571,7 @@ function retainedLinkDescription(root, entry, parent, page, children, remaining,
       context.lookup(parents.get(key)) !== entry) return;
   const alt = tagValue(entry, 'Alt'), label = tagValue(link, 'Contents');
   if (!(alt instanceof PDFString || alt instanceof PDFHexString) || !(label instanceof PDFString || label instanceof PDFHexString)) return;
-  const expected = alt.asBytes(), actual = label.asBytes();
+  const expected = pdfStringBytes(alt), actual = pdfStringBytes(label);
   if (!expected.length || expected.length !== actual.length || !expected.every((byte, index) => byte === actual[index])) return;
   return { link, ref, page, key, entry };
 }

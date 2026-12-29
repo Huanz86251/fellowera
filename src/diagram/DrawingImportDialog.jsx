@@ -102,6 +102,8 @@ const xmindMessages = {
   xmFormat: ['请选择在 Xmind 中保存的 .xmind 文件。', 'Choose an .xmind workbook saved by Xmind.'],
   xmJson: ['脑图的 JSON 内容有误。请在 Xmind 中重新保存。', 'The workbook contains invalid JSON. Save it again in Xmind.'],
   xmTopics: ['主题或主题编号有误。请在 Xmind 中重新保存。', 'A topic is invalid or its ID repeats. Save the workbook again in Xmind.'],
+  xmComments: ['审阅意见会保留在原始 Xmind 文件中，不会出现在绘图或导出的文件中。',
+    'Review comments stay in the original Xmind file. They are omitted from the drawing and its exports.'],
   xmStructures: ['部分特殊布局、边界、概要或标记已简化。保留可读取的主题和备注。', 'Some layouts, boundaries, summaries or markers were simplified. Readable topics and notes are kept.'],
   mmLinks: ['支持跨页主题跳转。其他链接的地址可在原脑图查看。', 'Links to other sheets lead to the corresponding drawing page. Other link targets stay in the original workbook.'],
   archive: ['无法读取 Xmind 文件中的压缩数据。请在 Xmind 中重新保存。', 'The Xmind archive could not be read. Save it again in Xmind.'],
@@ -408,7 +410,7 @@ export function DrawingImportDialog({ file, format, located, signal, close, open
         image={previewImage} /> : previewImage}
       {!showOriginal && currentPreview?.error && <p className="muted">{t('预览暂不可用。仍可打开绘图。', 'The preview is unavailable. You can still open the drawing.')}</p>}
       {mindMap && pageReview?.outline && <OutlinePreview outline={pageReview.outline} floating={pageReview.floating} />}
-      {result.notes?.length > 0 && <details className="diagram-workflow-issues">
+      {result.notes?.length > 0 && <details className="diagram-workflow-issues" open={result.notes.some(note => note.code === 'xmComments')}>
         <summary>{t('导入说明', 'Import notes')} ({result.notes.length})</summary>
         <ul>{result.notes.map((note) => <li key={note.code + ':' + (note.pageId ?? '')}>{explain(note)}{note.count > 1 && ' (' + note.count + ')'}</li>)}</ul>
       </details>}

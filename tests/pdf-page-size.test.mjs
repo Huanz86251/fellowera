@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { localEngine } from '@embedpdf/engine';
@@ -324,4 +325,32 @@ test('reports blocked pages individually and rejects encrypted templates or sign
   assert.deepEqual(await resizePdfPages(signed, { pages: [1], layout: defaultPageSize }), { status: 'signed' });
   const encrypted = await readFile(new URL('./pdf-fill-only-fixture.pdf', import.meta.url));
   assert.deepEqual(await inspectPageSizes(encrypted), { status: 'encrypted' });
+});
+
+test('scales spaced hexadecimal FreeText and widget defaults, including an empty widget override', async () => {
+  const spaced = (hex) => PDFHexString.of(hex.replace(/.{7}/gu, '$& \n'));
+  const ascii = (value) => spaced(Buffer.from(value).toString('hex'));
+  const body = '<body xmlns="http://www.w3.org/1999/xhtml" style="font-size:12pt"><p>Été 試紙</p></body>';
+  const source = await freeTextPaper([[
+    { DA: ascii('/Helv 12 Tf 0 g'), DS: ascii('font-size:12pt; color:#123456'), RC: spaced(PDFHexString.fromText(body).asString()) },
+  ]]);
+  const pdf = await readPDF(source);
+  const form = pdf.getForm();
+  form.acroForm.dict.set(name('DA'), ascii('/Helvetica 9 Tf'));
+  for (const [title, y, appearance] of [['Explicit', 140, ascii('/Helvetica 11 Tf')], ['Empty', 210, PDFHexString.of(' \t\r\n\f')]]) {
+    const field = form.createTextField(title);
+    field.addToPage(pdf.getPage(0), { x: 30, y, width: 180, height: 32 });
+    field.acroField.getWidgets()[0].dict.set(name('DA'), appearance);
+  }
+  const bytes = await pdf.save({ updateFieldAppearances: false });
+  const result = await resizePdfPages(bytes, { pages: [1], layout: { ...defaultPageSize, paper: 'letter' } });
+  assert.equal(result.status, 'ready');
+  const output = await readPDF(result.bytes);
+  const [annotation] = pageAnnotations(output, 0);
+  assert.equal(read(annotation, 'DA').decodeText(), '/Helv 24 Tf 0 g');
+  assert.equal(read(annotation, 'DS').decodeText(), 'font-size:24pt; color:#123456');
+  assert.equal(read(annotation, 'RC').decodeText(), body.replace('12pt', '24pt'));
+  const defaults = (title) => output.getForm().getTextField(title).acroField.getWidgets()[0].getDefaultAppearance();
+  assert.equal(defaults('Explicit'), '/Helvetica 22 Tf');
+  assert.equal(defaults('Empty'), '/Helvetica 18 Tf');
 });

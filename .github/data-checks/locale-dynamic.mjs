@@ -19,6 +19,14 @@ const labels = [
 ];
 const missing = new Map();
 const counts = [0, 1, 2, 3, 5, 11, 21, 22, 1234];
+// A valid count alone cannot distinguish collapsed branches from an unrelated
+// translation. Check terminology in locales with previously misleading labels.
+const foldedTerms = {
+  de: /eingeklappt/iu, 'es-es': /contraíd|plegad/iu, 'es-ar': /contraíd|plegad/iu,
+  fr: /repli|masqu/iu, hi: /छिप|संकुचित/u, ja: /折りたた|折り畳/u,
+  ko: /접힘|접힌|접었/u, pl: /zwini|ukryt/iu, ru: /св[её]рнут|скрыт/iu, uk: /згорнут|прихован/iu,
+};
+let mapCounts = 0;
 let summaries = 0;
 for (const { id, tag, base } of webLocales) {
   const url = new URL('../../src/app/locales/' + id + '.json', import.meta.url);
@@ -63,6 +71,24 @@ for (const { id, tag, base } of webLocales) {
       summaries++;
     }
   }
+  for (const count of counts) {
+    const labels = [
+      t('{count} 个主题', '{count} topics', { count }, '{count} topic'),
+      t(' · {count} 条交叉连线', ' · {count} cross-links', { count }, ' · {count} cross-link'),
+      t(' · {count} 个已折叠', ' · {count} folded away', { count }),
+    ];
+    for (const [index, label] of labels.entries()) {
+      const where = id + ' / ' + label;
+      assert.equal(label.split(format(count)).length, 2, where);
+      if (index) assert.ok(label.startsWith(' · '), where);
+      if (messages) assert.doesNotMatch(label, /cross-links?|folded away|[{}■�]/u, where);
+    }
+    if (foldedTerms[id]) assert.match(labels[2], foldedTerms[id], id);
+    mapCounts++;
+  }
+  for (const [key, message] of Object.entries(messages ?? {})) {
+    if (key.startsWith(' · ') && key.includes('{')) assert.doesNotMatch(message, /[■�]/u, id + ' / ' + key);
+  }
   // Include replacement syntax and non-ASCII paths to detect dropped or reinterpreted values.
   check(...pdfTextExportStep, { tools: '$&/Tools', export: '$1/Export', ocr: 'OCR 🧪', related: 'Related…' });
   check(...jsonlColumnExportStep, { columns: 'Columns 🧪', field: 'east.東京', location: '#4/📈', pointer: '/price/$&' });
@@ -70,3 +96,4 @@ for (const { id, tag, base } of webLocales) {
 assert.deepEqual(Object.fromEntries(missing), {}, 'Missing dynamic translations');
 console.log('Checked', labels.length + readerEditorTools.length + 2, 'runtime labels and templates across', webLocales.length, 'locales.');
 console.log('Checked', summaries, 'diagram summaries with independent counts.');
+console.log('Checked', mapCounts, 'mind map count combinations, including localized folding terms.');

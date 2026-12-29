@@ -1,4 +1,5 @@
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString } from 'pdf-lib';
+import { decodePdfTextString } from './pdf-object-graph.js';
 import { effectivePageCrop } from './affine.js';
 import { resolvedTagRole, structureParentEntries, tagEntries, tagValue } from './tagged-page-objects.js';
 
@@ -9,7 +10,7 @@ const reviewLimit = 2400;
 export const fieldDescriptionLimit = 2000;
 
 const isText = (value) => value instanceof PDFString || value instanceof PDFHexString;
-const text = (value) => isText(value) ? value.decodeText() : '';
+const text = (value) => decodePdfTextString(value) ?? '';
 const number = (value) => value instanceof PDFNumber ? value.asNumber() : undefined;
 const widget = (dict) => tagValue(dict, 'Subtype') === key('Widget');
 const widgetOnly = (dict) => widget(dict) && !dict.has(key('T')) && !dict.has(key('FT'));

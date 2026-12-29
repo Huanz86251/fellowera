@@ -1,4 +1,5 @@
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString } from 'pdf-lib';
+import { decodePdfTextString, pdfStringBytes } from './pdf-object-graph.js';
 import { tableScopes } from './preflight-table-grid.js';
 import { tagEntries, tagValue } from './tagged-page-objects.js';
 
@@ -9,7 +10,7 @@ const headerLimit = 160;
 
 export function tableStringBytes(value) {
   if (!(value instanceof PDFString || value instanceof PDFHexString)) return null;
-  const bytes = value.asBytes();
+  const bytes = pdfStringBytes(value);
   return bytes.length <= byteLimit ? Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('') : null;
 }
 
@@ -17,7 +18,7 @@ export function tableIdentifier(value) {
   const key = tableStringBytes(value);
   if (!key) return null;
   return { key,
-    label: value.decodeText().replace(/[\u0000-\u001f\u007f]/gu, ' ').slice(0, 120).trim() };
+    label: decodePdfTextString(value).replace(/[\u0000-\u001f\u007f]/gu, ' ').slice(0, 120).trim() };
 }
 
 function attributes(tokens, context) {

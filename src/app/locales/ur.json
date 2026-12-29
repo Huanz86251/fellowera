@@ -10027,6 +10027,7 @@
     "Choose an .xmind workbook saved by Xmind.": "Xmind میں محفوظ کردہ ⁦.xmind⁩ ورک بک منتخب کریں۔",
     "The workbook contains invalid JSON. Save it again in Xmind.": "ورک بک میں غلط JSON ہے۔ اسے Xmind میں دوبارہ محفوظ کریں۔",
     "A topic is invalid or its ID repeats. Save the workbook again in Xmind.": "کوئی عنوان درست نہیں یا اس کی ID دہرائی گئی ہے۔ ورک بک Xmind میں دوبارہ محفوظ کریں۔",
+    "Review comments stay in the original Xmind file. They are omitted from the drawing and its exports.": "جائزے کے تبصرے اصل Xmind فائل میں رہتے ہیں۔ یہ ڈرائنگ یا اس سے برآمد کی گئی فائلوں میں شامل نہیں ہوتے۔",
     "Some layouts, boundaries, summaries or markers were simplified. Readable topics and notes are kept.": "کچھ ترتیبیں، حدیں، خلاصے یا نشان سادہ کیے گئے۔ قابلِ مطالعہ عنوانات اور نوٹس رکھے گئے ہیں۔",
     "Links to other sheets lead to the corresponding drawing page. Other link targets stay in the original workbook.": "دوسری ورک شیٹس کے لنکس خاکے کے متعلقہ صفحے پر جاتے ہیں۔ باقی لنکس کی منزلیں اصل ورک بک میں رہتی ہیں۔",
     "The Xmind archive could not be read. Save it again in Xmind.": "Xmind آرکائیو پڑھا نہیں جا سکا۔ اسے Xmind میں دوبارہ محفوظ کریں۔",

@@ -10031,6 +10031,7 @@
     "Choose an .xmind workbook saved by Xmind.": "Pumili ng .xmind workbook na na-save gamit ang Xmind.",
     "The workbook contains invalid JSON. Save it again in Xmind.": "May invalid na JSON ang workbook. I-save ulit ito sa Xmind.",
     "A topic is invalid or its ID repeats. Save the workbook again in Xmind.": "Invalid o naulit ang ID ng isang paksa. I-save ulit ang workbook sa Xmind.",
+    "Review comments stay in the original Xmind file. They are omitted from the drawing and its exports.": "Mananatili sa orihinal na Xmind file ang mga komento sa pagsusuri. Hindi isasama ang mga ito sa drawing o sa mga file na ie-export mula rito.",
     "Some layouts, boundaries, summaries or markers were simplified. Readable topics and notes are kept.": "Pinasimple ang ilang layout, hangganan, buod o marka. Pinanatili ang mga mababasang paksa at tala.",
     "Links to other sheets lead to the corresponding drawing page. Other link targets stay in the original workbook.": "Tumuturo sa katumbas na pahina ng drawing ang mga link sa ibang sheet. Nananatili sa orihinal na workbook ang mga pupuntahan ng iba pang link.",
     "The Xmind archive could not be read. Save it again in Xmind.": "Hindi mabasa ang archive ng Xmind. I-save ulit ito sa Xmind.",

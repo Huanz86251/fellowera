@@ -10077,6 +10077,7 @@
     "Choose an .xmind workbook saved by Xmind.": "Chagua kitabu cha kazi cha .xmind kilichohifadhiwa na Xmind.",
     "The workbook contains invalid JSON. Save it again in Xmind.": "Kitabu cha kazi kina JSON batili. Kihifadhi tena katika Xmind.",
     "A topic is invalid or its ID repeats. Save the workbook again in Xmind.": "Mada ni batili au kitambulisho chake kinarudiwa. Hifadhi kitabu cha kazi tena katika Xmind.",
+    "Review comments stay in the original Xmind file. They are omitted from the drawing and its exports.": "Maoni ya ukaguzi yanabaki kwenye faili asili ya Xmind. Hayajumuishwi kwenye mchoro au faili zinazotolewa kutoka kwake.",
     "Some layouts, boundaries, summaries or markers were simplified. Readable topics and notes are kept.": "Baadhi ya mipangilio, mipaka, muhtasari au alama zimerahisishwa. Mada na vidokezo vinavyoweza kusomwa vimehifadhiwa.",
     "Links to other sheets lead to the corresponding drawing page. Other link targets stay in the original workbook.": "Viungo vya laha nyingine hufungua ukurasa unaolingana wa mchoro. Maeneo mengine lengwa ya viungo hubaki katika kitabu cha kazi cha asili.",
     "The Xmind archive could not be read. Save it again in Xmind.": "Kumbukumbu ya Xmind haikuweza kusomwa. Ihifadhi tena katika Xmind.",

@@ -1,4 +1,5 @@
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString } from 'pdf-lib';
+import { decodePdfTextString } from './pdf-object-graph.js';
 import { layoutTagBounds, preflightTagTargets } from './preflight-tag-targets.js';
 import { resolvedTagRole, tagEntries, tagValue } from './tagged-page-objects.js';
 
@@ -57,7 +58,7 @@ export function collectPreflightFigures(pdf, pages, { reviewPages, include } = {
     }
     const page = resolvePage(tag, inherited);
     const alt = tagValue(tag, 'Alt');
-    const description = isTagText(alt) ? alt.decodeText() : '';
+    const description = decodePdfTextString(alt) ?? '';
     const actual = tagValue(tag, 'ActualText');
     const described = Boolean(description.trim()) || isTagText(actual);
     const children = tagEntries(tag, 'K');
@@ -79,11 +80,11 @@ export function collectPreflightFigures(pdf, pages, { reviewPages, include } = {
         const extendedText = description.length > figureTextLimit;
         const actualText = isTagText(actual);
         const namespace = tagValue(tag, 'NS');
-        const standardNamespace = !namespace || ['http://iso.org/pdf/ssn', 'http://iso.org/pdf2/ssn'].includes(tagValue(namespace, 'NS')?.decodeText?.());
+        const standardNamespace = !namespace || ['http://iso.org/pdf/ssn', 'http://iso.org/pdf2/ssn'].includes(decodePdfTextString(tagValue(namespace, 'NS')));
         const editable = Boolean(ref && targets && tagValue(tag, 'P') === parent && !describedAncestor &&
           standardNamespace && !tag.has(key('ActualText')) && (!tag.has(key('Alt')) || isTagText(alt)) && !extendedText);
         records.push({ kind: 'figure', id: ref ?? 'direct-' + index, index, page: targetPage, role: tagValue(tag, 'S')?.decodeText?.() ?? 'Figure',
-          description: (actualText && !description ? actual.decodeText() : description).slice(0, figureTextLimit),
+          description: (actualText && !description ? decodePdfTextString(actual) : description).slice(0, figureTextLimit),
           missing: !described, actualText, editable, bounds: layoutTagBounds(tag),
           marks: (targets ?? []).filter((item) => item.mcid !== undefined).map(({ mcid, form }) => ({ mcid, form })) });
       }

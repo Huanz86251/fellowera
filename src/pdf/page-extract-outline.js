@@ -7,7 +7,6 @@ import { pdfVersion } from './rewritable-pdf.js';
 import { tagValue } from './tagged-page-objects.js';
 
 const name = PDFName.of;
-const uriText = (object) => object instanceof PDFString || object instanceof PDFHexString ? object.decodeText() : undefined;
 const number = (object) => object instanceof PDFNumber ? object.asNumber() : 0;
 export { simpleLocalDestination } from './page-extract-links.js';
 
@@ -58,7 +57,7 @@ function readExtractedBookmarks(pdf, resolve) {
     const action = tagValue(node, 'A'), kind = tagValue(action, 'S');
     const direct = tagValue(node, 'Dest');
     const destination = resolve(direct ?? (kind === name('GoTo') ? tagValue(action, 'D') : undefined));
-    const url = kind === name('URI') ? uriText(tagValue(action, 'URI')) : undefined;
+    const url = kind === name('URI') ? decodePdfTextString(tagValue(action, 'URI')) : undefined;
     const color = tagValue(node, 'C');
     const rgb = color instanceof PDFArray ? color.asArray().map((raw) => color.context.lookup(raw)) : [];
     const availability = destination ? 'link' : kind && kind !== name('GoTo') ? 'external' :

@@ -79,7 +79,14 @@ def main():
         assert sizes(extracted) == [physical[i] for i in selection], key
         assert extracted.page_labels == [labels[i] for i in selection], extracted.page_labels
         assert bookmarks(extracted) == outline, (key, bookmarks(extracted))
-    print("pypdf verified label previews, range edits and reordered pages with and without nested bookmarks.")
+    [page] = PdfReader(BytesIO(b64decode(result["resized"]))).pages
+    [annotation] = page["/Annots"]
+    note = annotation.get_object()
+    assert note["/Rect"] == [40, 80, 300, 140]
+    assert note["/DA"] == "/Helv 24 Tf 0 g"
+    assert note["/DS"] == "font-size:22pt"
+    assert note["/RC"] == '<body xmlns="http://www.w3.org/1999/xhtml" style="font-size:20pt"><p>Été</p></body>'
+    print("pypdf verified page labels, reordered pages, nested bookmarks and resized FreeText defaults.")
 
 
 if __name__ == "__main__":

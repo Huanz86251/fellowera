@@ -1,0 +1,1 @@
+XMind==1.2.0 --hash=sha256:3dddc2db2cc404adf4e8d8e83f4d92e5eda5d94c468cecb047dcc99afc3a4f3d

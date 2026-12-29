@@ -241,6 +241,9 @@ jobs:
       - name: Extract renamed PDF attachments by number with pdfdetach
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/format-checks/pdf-attachments.mjs
+      - name: Follow named PDF links and bookmarks across page reordering with Poppler
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/format-checks/destination-links.py
       - name: Print page numbers before and after replacement and removal with Ghostscript
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/format-checks/running-labels.py
@@ -431,6 +434,9 @@ jobs:
       - name: Verify PDF navigation and associated files with pypdf
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: bash .github/format-checks/roundtrip.sh pdf-nav
+      - name: Read Xmind XML with and without private reviewer comments
+        if: ${{ !cancelled() && steps.python.outcome == 'success' }}
+        run: bash .github/format-checks/roundtrip.sh drawing
       - name: Reopen editable GraphML and check edge directions and labels with NetworkX
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: bash .github/format-checks/roundtrip.sh graphml

@@ -6,7 +6,7 @@ import { contentText, pageContentStreams } from '../src/pdf/content-stream.js';
 import { readNativePageDestination } from '../src/pdf/page-extract-links.js';
 import { readNativePageBookmarks } from '../src/pdf/page-extract-outline.js';
 import { replacePdfPages } from '../src/pdf/page-replacement.js';
-import { pdfTreePairs } from '../src/pdf/pdf-object-graph.js';
+import { decodePdfTextString, pdfTreePairs } from '../src/pdf/pdf-object-graph.js';
 import { annotationEntries, structureParentEntries, tagEntries, tagValue } from '../src/pdf/tagged-page-objects.js';
 import { replacementArtworkPdf, replacementLinkLabel, replacementLinkValue, replacementTaggedLinkFixture,
   replacementTargetPdf } from './pdf-page-replacement-fixture.mjs';
@@ -140,10 +140,29 @@ test('accepts a same-page direct MCR with a matching Link description and retain
   assert.equal(tagValue(heading, 'S'), name('H1'));
 });
 
+test('retains a tagged link when only the hexadecimal spelling of its description differs', async () => {
+  const { host, donor: source } = await replacementTaggedLinkFixture();
+  for (const attribute of ['Alt', 'Contents']) {
+    const pdf = await PDFDocument.load(host);
+    const { link } = referenceStructure(pdf);
+    const owner = attribute === 'Alt' ? link : annotationEntries(pdf.getPage(1))[0].dict;
+    owner.set(name(attribute), PDFHexString.of('52 65 66\t65 72 65 6e 63 65\r\n20 70 61 67 65'));
+    const { bytes } = await replacePdfPages(await pdf.save({ updateFieldAppearances: false }),
+      { targets: [1], sources: [donor(source, 3, [1])] });
+    const output = await PDFDocument.load(bytes);
+    const [annotation] = annotationEntries(output.getPage(1));
+    const parents = structureParentEntries(tagValue(output.catalog, 'StructTreeRoot'));
+    const retained = output.context.lookup(parents.get(tagValue(annotation.dict, 'StructParent').asNumber()));
+    assert.equal(decodePdfTextString(tagValue(retained, 'Alt')), replacementLinkLabel);
+    assert.equal(decodePdfTextString(tagValue(annotation.dict, 'Contents')), replacementLinkLabel);
+  }
+});
+
 test('continues to refuse ambiguous or shared tagged link descriptions', async (t) => {
   const { host, donor: source } = await replacementTaggedLinkFixture();
   const cases = {
     differentLabel(pdf, { link }) { link.set(name('Alt'), PDFString.of('Description of the replaced words')); },
+    extraSpace(pdf, { link }) { link.set(name('Alt'), PDFHexString.of('52 65 66 65 72 65 6e 63 65 20 20 70 61 67 65')); },
     alternateText(pdf, { link }) { link.set(name('ActualText'), PDFString.of(replacementLinkLabel)); },
     expandedText(pdf, { link }) { link.set(name('E'), PDFString.of(replacementLinkLabel)); },
     describedAncestor(pdf, { structure }) {

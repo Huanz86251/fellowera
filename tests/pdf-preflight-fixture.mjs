@@ -128,7 +128,7 @@ export async function makeReadingOrderFixture() {
   return pdf.save({ updateFieldAppearances: false });
 }
 
-export async function makeTableHeaderFixture({ extraIdentifiers = 0 } = {}) {
+export async function makeTableHeaderFixture({ extraIdentifiers = 0, spacedHeaders = false } = {}) {
   const pdf = await PDFDocument.load(await makeFigureDescriptionFixture(), { updateMetadata: false });
   const { context, catalog } = pdf;
   const pages = pdf.getPages();
@@ -143,6 +143,11 @@ export async function makeTableHeaderFixture({ extraIdentifiers = 0 } = {}) {
   const terms = context.register(context.obj({ O: 'Table', Short: PDFString.of('Period') }));
   const columnId = PDFString.of('period-header');
   const rowId = PDFHexString.fromText('route-header');
+  // Write the reference differently from its IDTree key. Whitespace inside hex strings is optional.
+  const references = spacedHeaders ? [
+    PDFHexString.of(rowId.asString().match(/../gu).join('\r\n')),
+    PDFHexString.of('70 65 72\t69 6F 64 2D 68 65 61 64 65 72'),
+  ] : [rowId, columnId];
   const ids = [];
 
   function row(parent, pageIndex, y, entries) {
@@ -179,7 +184,7 @@ export async function makeTableHeaderFixture({ extraIdentifiers = 0 } = {}) {
   ]);
   const late = row(body, 1, 190, [
     { x: 163, width: 97, role: 'TD', text: '00105', structure: {
-      A: [{ O: 'Layout', BBox: [163, 190, 260, 219] }, { O: 'Table', Headers: [rowId, columnId] }],
+      A: [{ O: 'Layout', BBox: [163, 190, 260, 219] }, { O: 'Table', Headers: references }],
     } },
     { x: 260, width: 106, role: 'TD', text: '190' },
   ]);

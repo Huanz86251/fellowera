@@ -4,7 +4,7 @@ import { contentText, pageContentStreams } from '../src/pdf/content-stream.js';
 import { vectorSource } from '../src/pdf/archive/vector.js';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
+import { PDFDocument, PDFHexString, PDFName, PDFString } from 'pdf-lib';
 import { archiveGeometry, archiveWriter } from '../src/pdf/archive/archive-file.js';
 import { readRaster } from '../src/pdf/stream-predictors.js';
 
@@ -207,6 +207,31 @@ test('keeps T1 glyph runs and escaped LibreOffice tags but rejects malformed enc
   const pdf = await PDFDocument.load(await (await writer.finish(signal)).arrayBuffer());
   const copy = pdf.getPage(0).node.Resources().lookup(key('Font')).lookup(name);
   assert.equal(String(copy.lookup(key('Encoding'))), String(encoding));
+});
+
+test('retains archive links when the name tree and link use different PDF string spellings', async () => {
+  const bytes = await readFile(new URL('../public/latex/sample.pdf', import.meta.url));
+  const source = await vectorSource(new Blob([bytes]), 1, signal);
+  const { context, catalog } = source;
+  const page = source.getPage(0), next = source.addPage([300, 360]);
+  catalog.set(key('Names'), context.obj({ Dests: { Names: [
+    PDFString.of('dock'), [next.ref, 'Fit'],
+    PDFHexString.of('6d 61\t70'), { D: [page.ref, 'Fit'] },
+  ] } }));
+  const link = { Type: 'Annot', Subtype: 'Link', Rect: [10, 20, 90, 30] };
+  const writer = await archiveWriter(source);
+  page.node.set(key('Annots'), context.obj([{ ...link, Dest: PDFString.of('Dock') }]));
+  assert.equal(writer.appendVector(0, page.getSize()), false);
+  page.node.set(key('Annots'), context.obj([
+    { ...link, Dest: PDFHexString.of('64 6f\n63 6b') },
+    { ...link, Rect: [10, 40, 90, 50], A: { S: 'GoTo', D: PDFString.of('map') } },
+  ]));
+  assert.equal(writer.appendVector(0, page.getSize()), true);
+  await writer.append(sample(10, 12).canvas, next.getSize(), signal);
+  const pdf = await PDFDocument.load(await (await writer.finish(signal)).arrayBuffer());
+  const annotations = pdf.getPage(0).node.Annots();
+  assert.equal(annotations.lookup(0).lookup(key('Dest')).get(0), pdf.getPage(1).ref);
+  assert.equal(annotations.lookup(1).lookup(key('Dest')).get(0), pdf.getPage(0).ref);
 });
 
 test('rebuilds printable web and hyperref links to the new pages without importing source actions', async () => {

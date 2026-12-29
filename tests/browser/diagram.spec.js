@@ -34,7 +34,7 @@ import { legacyGraphml } from '../diagram-graphml-fixture.mjs';
 import { excalidrawPng, excalidrawScene, excalidrawSvg } from '../diagram-excalidraw-fixture.mjs';
 import { noteAfterReview, researchOutline } from '../diagram-outline-fixture.mjs';
 import { approvalMindMap, archiveNote } from '../diagram-mm-fixture.mjs';
-import { compatibilityXmind, legacyXmind, xmindArchive, xmindSheets } from '../diagram-xmind-fixture.mjs';
+import { compatibilityXmind, legacyXmind, xmindArchive, xmindReview, xmindSheets } from '../diagram-xmind-fixture.mjs';
 import { largeOpml, opmlReview, opmlSourceNote } from '../diagram-opml-fixture.mjs';
 import { tldrawFixture } from '../diagram-tldraw-fixture.mjs';
 import { visioFixture } from '../diagram-visio-fixture.mjs';
@@ -7527,7 +7527,7 @@ test('reviews an Xmind workbook by sheet and delivers editable page links and re
     return route.continue();
   });
   const bytes = Buffer.from(await (await xmindArchive({
-    json: xmindSheets(), xml: compatibilityXmind, metadata: { activeSheetId: 'handoff' },
+    json: xmindSheets(), xml: compatibilityXmind, metadata: { activeSheetId: 'handoff' }, comments: xmindReview,
   })).arrayBuffer());
   const input = page.getByLabel('Choose files to import');
   expect(await input.getAttribute('accept')).toContain('.xmind');
@@ -7536,6 +7536,8 @@ test('reviews an Xmind workbook by sheet and delivers editable page links and re
   const image = review.getByRole('img', { name: 'Page preview · 研究复核' });
   const firstSheet = { label: '1 / 2 · 研究复核' };
   await input.setInputFiles({ name: 'Research.xmind', mimeType: 'application/zip', buffer: bytes });
+  await expect(review.getByText(/Review comments stay in the original Xmind file/)).toBeVisible();
+  await expect(review).not.toContainText('Private feedback');
   await expect(sheet.locator('option:checked')).toHaveText('2 / 2 · Entrega');
   await expect(review.getByRole('img', { name: 'Page preview · Entrega' })).toHaveAttribute('src', /^blob:/);
   await sheet.selectOption(firstSheet);
@@ -7617,11 +7619,13 @@ test('opens XML-only Xmind workbooks after a damaged file on a 320 px Chinese to
     await expect(review.getByRole('alert')).toContainText('脑图的 JSON 内容有误');
     await button(review, '取消').tap();
     await expect(button(page, '新建绘图')).toBeVisible();
-    const legacy = await xmindArchive({ xml: legacyXmind });
+    const legacy = await xmindArchive({ xml: legacyXmind, comments: xmindReview });
     const [good] = await Promise.all([page.waitForEvent('filechooser'), button(page, '打开本地文件').tap()]);
     await good.setFiles({ name: '旧版.XMIND', mimeType: 'application/zip', buffer: Buffer.from(await legacy.arrayBuffer()) });
     const confirm = button(review, '打开为新绘图');
     const all = review.getByLabel('预览全部分支');
+    await expect(review.getByText(/审阅意见会保留在原始 Xmind 文件中/)).toBeVisible();
+    await expect(review).not.toContainText('Sample Reviewer');
     await expect(review.getByRole('status').filter({ hasText: '5 个主题' })).toHaveText('5 个主题 · 1 条交叉连线 · 1 个已折叠');
     await expect(confirm).toBeEnabled();
     for (const control of [confirm, all.locator('..'), button(review, '取消')]) {

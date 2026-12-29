@@ -1,7 +1,7 @@
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNull, PDFNumber, PDFString } from 'pdf-lib';
 import { webLink } from '../../data/json.js';
 import { validOpeningTarget } from '../bookmarks.js';
-import { pdfTreePairs } from '../pdf-object-graph.js';
+import { pdfStringBytes, pdfTreePairs } from '../pdf-object-graph.js';
 
 const key = PDFName.of;
 const string = value => value instanceof PDFString || value instanceof PDFHexString;
@@ -16,7 +16,10 @@ function numbers(value, count) {
 // must never reach the new archive, including via hyperlink destinations.
 function destinations(source) {
   const pages = new Map(source.getPages().map((page, i) => [page.ref, i + 1]));
-  const id = value => string(value) && value.asString().length <= 4096 && String.fromCharCode(...value.asBytes());
+  function id(value) {
+    if (!string(value) || value.asString().length > 4096) return;
+    return String.fromCharCode(...pdfStringBytes(value));
+  }
   let names;
   return value => {
     if (value instanceof PDFName) {

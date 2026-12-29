@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { localEngine } from '@embedpdf/engine';
@@ -146,6 +147,42 @@ test('remaps explicit, name and string destinations in links and bookmarks and r
   assert.equal(result.bookmarks, 5);
   const livePages = pdf.context.enumerateIndirectObjects().filter(([, object]) => tagValue(object, 'Type') === name('Page'));
   assert.equal(livePages.length, 3);
+});
+
+test('matches spaced hexadecimal destination bytes without folding case or merging legacy names', async () => {
+  const source = await PDFDocument.create();
+  const { context, catalog } = source;
+  const [index, removed, kept] = [1, 2, 3].map(() => source.addPage([300, 420]));
+  const target = context.register(context.obj({ D: [kept.ref, 'Fit'] }));
+  catalog.set(name('Names'), context.obj({ Dests: { Names: [
+    PDFString.of('dock A'), target,
+    PDFString.of('dockA'), [removed.ref, 'Fit'],
+    PDFHexString.of('6d\t6 1\r\n7'), target, // "map" with an implicit final zero nibble.
+  ] } }));
+  catalog.set(name('Dests'), context.obj({ dockA: [index.ref, 'Fit'] }));
+  const dock = PDFHexString.of('64 6f\n63 6b 20 41');
+  const root = context.nextRef();
+  const item = context.register(context.obj({ Parent: root, Title: PDFString.of('Dispatch'), Dest: dock }));
+  context.assign(root, context.obj({ Type: 'Outlines', First: item, Last: item, Count: 1 }));
+  catalog.set(name('Outlines'), root);
+  const links = [
+    { Dest: dock }, { A: { S: 'GoTo', D: PDFString.of('map') } }, { Dest: name('dockA') },
+    { Dest: PDFString.of('dockA') }, { Dest: PDFString.of('Dock A') },
+  ];
+  for (const [i, link] of links.entries()) index.node.addAnnot(context.register(context.obj({
+    Type: 'Annot', Subtype: 'Link', Rect: [20, i * 40, 130, i * 40 + 20], ...link,
+  })));
+  const bytes = await source.save();
+  const original = new Blob([bytes]);
+  assert.deepEqual((await readSplitBookmarks(original)).bookmarks, [{ title: 'Dispatch', pageNumber: 3 }]);
+  const indices = [3, 1];
+  const copy = await copiedPages(bytes, indices);
+  const result = await preparePageExtraction(await copy.save(), { source: original, indices, keepTags: false, keepBookmarks: true });
+  assert.equal(result.skippedLinks, 2);
+  assert.deepEqual((await readSplitBookmarks(new Blob([result.bytes]))).bookmarks, [{ title: 'Dispatch', pageNumber: 1 }]);
+  const output = await PDFDocument.load(result.bytes);
+  const destinations = annotationEntries(output.getPage(1)).map(({ dict }) => tagValue(dict, 'Dest')?.get(0));
+  assert.deepEqual(destinations, [output.getPage(0).ref, output.getPage(0).ref, output.getPage(1).ref, undefined, undefined]);
 });
 
 test('uses exact protected link metadata on the detached copy and reports unknown or omitted targets', async () => {
@@ -507,4 +544,31 @@ test('does not accept a measured candidate after cancellation', async () => {
     return { bytes: new Uint8Array(10) };
   }, control.signal);
   await assert.rejects(plan.next(), { name: 'AbortError' });
+});
+
+test('keeps spaced hexadecimal web bookmarks during extraction and still rejects unsafe URLs', async () => {
+  const source = await PDFDocument.create();
+  source.addPage([300, 420]);
+  const { context } = source;
+  const root = context.nextRef();
+  const urls = ['https://example.invalid/research/table4', 'https://example.invalid/a b', 'file:///report.pdf'];
+  const refs = urls.map(() => context.nextRef());
+  for (const [index, url] of urls.entries()) {
+    const uri = PDFHexString.of(Buffer.from(url).toString('hex').replace(/.{7}/gu, '$& \n'));
+    context.assign(refs[index], context.obj({ Title: PDFString.of('Research ' + index), Parent: root,
+      Prev: refs[index - 1], Next: refs[index + 1], A: { S: 'URI', URI: uri } }));
+  }
+  context.assign(root, context.obj({ Type: 'Outlines', First: refs[0], Last: refs.at(-1), Count: refs.length }));
+  source.catalog.set(name('Outlines'), root);
+  const original = await source.save();
+  const copy = await copiedPages(original, [1]);
+  const result = await preparePageExtraction(await copy.save(), {
+    source: new Blob([original]), indices: [1], keepTags: false, keepBookmarks: true,
+  });
+  assert.equal(result.bookmarks, 1);
+  const task = getDocument({ data: result.bytes, verbosity: 0 });
+  try {
+    const outline = await (await task.promise).getOutline();
+    assert.deepEqual(outline.map(({ title, url }) => [title, url]), [['Research 0', urls[0]]]);
+  } finally { await task.destroy(); }
 });

@@ -47,10 +47,14 @@ export function xmindSheets() {
   }];
 }
 
-export async function xmindArchive({ json, xml, metadata, password } = {}) {
+export const xmindReview = '<comments xmlns="urn:xmind:xmap:xmlns:comments:2.0" version="2.0">' +
+  '<comment object-id="legacy-source" author="Sample Reviewer"><content>Private feedback</content></comment></comments>';
+
+export async function xmindArchive({ json, xml, metadata, comments, password } = {}) {
   const writer = new ZipWriter(new BlobWriter('application/zip'), { useWebWorkers: false });
   if (json !== undefined) await writer.add('content.json', new TextReader(typeof json === 'string' ? json : JSON.stringify(json)), { password });
   if (xml !== undefined) await writer.add('content.xml', new TextReader(xml), { password });
   if (metadata !== undefined) await writer.add('metadata.json', new TextReader(JSON.stringify(metadata)), { password });
+  if (comments !== undefined) await writer.add('comments.xml', new TextReader(comments));
   return writer.close();
 }

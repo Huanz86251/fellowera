@@ -10010,6 +10010,7 @@
     "Choose an .xmind workbook saved by Xmind.": "Xmind மூலம் சேமிக்கப்பட்ட .xmind பணிப்புத்தகத்தைத் தேர்ந்தெடுக்கவும்.",
     "The workbook contains invalid JSON. Save it again in Xmind.": "பணிப்புத்தகத்தில் தவறான JSON உள்ளது. Xmind இல் மீண்டும் சேமிக்கவும்.",
     "A topic is invalid or its ID repeats. Save the workbook again in Xmind.": "ஒரு தலைப்பு தவறாக உள்ளது அல்லது அதன் ID மீண்டும் வருகிறது. Xmind இல் பணிப்புத்தகத்தை மீண்டும் சேமிக்கவும்.",
+    "Review comments stay in the original Xmind file. They are omitted from the drawing and its exports.": "மதிப்பாய்வுக் கருத்துகள் அசல் Xmind கோப்பிலேயே இருக்கும். வரைபடத்திலும் அதிலிருந்து ஏற்றுமதி செய்யப்படும் கோப்புகளிலும் அவை இடம்பெறாது.",
     "Some layouts, boundaries, summaries or markers were simplified. Readable topics and notes are kept.": "சில தளவமைப்புகள், எல்லைகள், சுருக்கங்கள் அல்லது குறிப்பான்கள் எளிமைப்படுத்தப்பட்டன. படிக்கக்கூடிய தலைப்புகளும் குறிப்புகளும் தக்கவைக்கப்பட்டன.",
     "Links to other sheets lead to the corresponding drawing page. Other link targets stay in the original workbook.": "பிற தாள்களுக்கான இணைப்புகள் உரிய வரைபடப் பக்கத்தைத் திறக்கும். மற்ற இணைப்பு இலக்குகள் மூலப் பணிப்புத்தகத்தில் உள்ளன.",
     "The Xmind archive could not be read. Save it again in Xmind.": "Xmind காப்பகத்தைப் படிக்க முடியவில்லை. Xmind இல் மீண்டும் சேமிக்கவும்.",

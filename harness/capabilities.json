@@ -1078,6 +1078,7 @@
         "src/pdf/layer-text.js::pdfTextAdvance",
         "src/pdf/pdf-object-graph.js::decodePdfTextString",
         "src/pdf/pdf-object-graph.js::pdfHexString",
+        "src/pdf/pdf-object-graph.js::pdfStringBytes",
         "src/pdf/pdf-object-graph.js::buildPdfTree",
         "src/pdf/pdf-object-graph.js::writePdfTree",
         "src/pdf/pdf-object-graph.js::prunePdfObjects",

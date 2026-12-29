@@ -8,6 +8,7 @@ import { transformPageContents } from './page-content-transform.js';
 import { transformPageDestinations } from './page-destination-transform.js';
 import { pageUserUnit, pdfGeometry, pdfRectangle } from './page-objects.js';
 import { pageSizeLimit, pageSizePlacement, parsePageSize } from './page-size-plan.js';
+import { pdfStringBytes } from './pdf-object-graph.js';
 import { loadRewritablePdf, saveRewritablePdf } from './rewritable-pdf.js';
 import { transformPageTagLayout } from './tagged-page-layout.js';
 
@@ -105,14 +106,13 @@ function variableTextAppearance(widget, form) {
     if (type && appearance) break;
   }
   if (!variableTextFieldTypes.has(type)) return undefined;
-  if ((appearance instanceof PDFString || appearance instanceof PDFHexString) &&
-      appearance.sizeInBytes() <= appearanceSyntaxLimit && !appearance.asBytes().byteLength) appearance = undefined;
+  if (isAppearanceText(appearance) && !pdfStringBytes(appearance).byteLength) appearance = undefined;
   return appearance ?? (form instanceof PDFDict ? form.lookup(name('DA')) : undefined);
 }
 
 function scaledDefaultAppearance(appearance, scale) {
   if (!isAppearanceText(appearance)) return null;
-  const source = byteText(appearance.asBytes());
+  const source = byteText(pdfStringBytes(appearance));
   const parts = [];
   let cursor = 0;
   try {
@@ -206,7 +206,7 @@ function scaleRichText(source, scale) {
 
 function scaledStyleString(value, scale, rewrite) {
   if (!isAppearanceText(value)) return null;
-  const bytes = value.asBytes();
+  const bytes = pdfStringBytes(value);
   const little = bytes[0] === 0xff && bytes[1] === 0xfe;
   if (!little && !(bytes[0] === 0xfe && bytes[1] === 0xff)) {
     const bytesAsText = byteText(bytes);

@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { PDFArray, PDFDocument, PDFName, PDFString, StandardFonts } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFString, StandardFonts } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { inspectPreflightPage } from '../src/pdf/preflight-content.js';
 import { preflightReference } from '../src/pdf/preflight-copy.js';
@@ -44,6 +44,48 @@ test('scopes table findings by physical page and preserves class spans and expli
   assert.equal(tables(pdf, [2]).missing, 1);
   assert.equal(tables(pdf, [2]).unresolved, 0);
   assert.deepEqual(tables(pdf, [2]).issuePages, [2]);
+});
+
+test('keeps language, figure descriptions, reading order and field names through wrapped hex strings', async () => {
+  const name = PDFName.of;
+  const input = await makeFieldDescriptionFixture();
+  const open = bytes => PDFDocument.load(bytes, { updateMetadata: false });
+  const pdf = await open(input);
+  const wrap = text => PDFHexString.of(PDFHexString.fromText(text).asString().match(/../gu).join(' \r\n'));
+  const read = source => {
+    const pages = source.getPages();
+    const scope = new Set([1, 2]);
+    const { language, identifier, fieldReview, figureReview } = inspectPreflightDocument(source, pages, scope);
+    const order = inspectPreflightOrder(source, pages).groups.flatMap(group => group.members.map(member => member.title));
+    return { language, identifier, fieldReview, figureReview, order };
+  };
+  const before = read(pdf);
+  assert.equal(before.language, 'en');
+  assert.ok(before.fieldReview.records.some(field => field.name === 'Dispatch.route'));
+  assert.ok(before.figureReview.records.some(item => item.description === 'Earlier regional total'));
+  assert.ok(before.order.includes('Earlier regional total'));
+  pdf.catalog.set(name('Lang'), wrap('en'));
+  for (const [, entry] of pdf.context.enumerateIndirectObjects()) {
+    if (!(entry instanceof PDFDict)) continue;
+    for (const key of ['T', 'TU', 'Alt', 'ActualText']) {
+      const value = entry.lookup(name(key));
+      if (value instanceof PDFString || value instanceof PDFHexString) entry.set(name(key), wrap(value.decodeText()));
+    }
+  }
+  const saved = await open(await pdf.save({ updateFieldAppearances: false }));
+  assert.deepEqual(read(saved), before);
+  saved.context.trailerInfo.ID = saved.context.obj([PDFHexString.of(' \t\n'), PDFHexString.of('00')]);
+  assert.equal(read(saved).identifier, false);
+});
+
+test('matches PDF table header references by bytes when hex strings wrap across lines', async () => {
+  const pdf = await PDFDocument.load(await makeTableHeaderFixture({ spacedHeaders: true }), { updateMetadata: false });
+  const second = tables(pdf, [2]);
+  assert.equal(second.unresolved, 0);
+  const { cells } = second.records[0];
+  assert.deepEqual(cells[5].headers.map(entry => entry.label), ['route-header', 'period-header']);
+  assert.deepEqual(cells[5].headers.map(entry => entry.key), [cells[2].identity, cells[1].identity]);
+  assert.equal(tables(pdf).unresolved, 1, 'An unrelated missing header should still be reported');
 });
 
 test('sets linked and scoped headers on verified cells with isolated shared attributes', async () => {

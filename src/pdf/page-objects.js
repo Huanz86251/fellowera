@@ -3,7 +3,7 @@ import {
   concatTransformationMatrix, drawObject, popGraphicsState, pushGraphicsState,
 } from 'pdf-lib';
 import { contentText } from './content-stream.js';
-import { walkPdfObjects } from './pdf-object-graph.js';
+import { decodePdfTextString, walkPdfObjects } from './pdf-object-graph.js';
 
 const name = PDFName.of;
 const contentsKey = name('Contents'), resourcesKey = name('Resources'), objectsKey = name('XObject');
@@ -162,7 +162,7 @@ export function ownedPageObjects(page, marker, prefix) {
       const tokens = contentText([stream], 2048).trim().split(/\s+/u);
       if (tokens.length !== 11 || tokens[0] !== 'q' || tokens[7] !== 'cm' || tokens[8] !== key.toString() ||
           tokens[9] !== 'Do' || tokens[10] !== 'Q' || tokens.slice(1, 7).some((value) => !Number.isFinite(Number(value)))) return [];
-      const encoded = settings.decodeText();
+      const encoded = decodePdfTextString(settings);
       return encoded.length <= 4096 ? [{ ref, key, form, formRef, matrix: tokens.slice(1, 7).map(Number),
         settings: JSON.parse(encoded) }] : [];
     } catch { return []; }

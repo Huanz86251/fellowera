@@ -10080,6 +10080,7 @@
     "Choose an .xmind workbook saved by Xmind.": "請選擇由 Xmind 儲存的 .xmind 活頁簿。",
     "The workbook contains invalid JSON. Save it again in Xmind.": "此活頁簿包含無效的 JSON。請在 Xmind 中重新儲存。",
     "A topic is invalid or its ID repeats. Save the workbook again in Xmind.": "有一個主題無效或其 ID 重複。請在 Xmind 中重新儲存活頁簿。",
+    "Review comments stay in the original Xmind file. They are omitted from the drawing and its exports.": "審閱意見會保留在原始 Xmind 檔案中，繪圖和匯出的檔案都不會包含這些意見。",
     "Some layouts, boundaries, summaries or markers were simplified. Readable topics and notes are kept.": "有些配置、邊界、摘要或標記已簡化。可讀取的主題與備註會保留。",
     "Links to other sheets lead to the corresponding drawing page. Other link targets stay in the original workbook.": "指向其他工作表的連結會開啟對應的繪圖頁面。其他連結目標會保留在原始活頁簿中。",
     "The Xmind archive could not be read. Save it again in Xmind.": "無法讀取 Xmind 壓縮檔。請在 Xmind 中重新儲存。",

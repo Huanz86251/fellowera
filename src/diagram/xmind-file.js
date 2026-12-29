@@ -213,21 +213,38 @@ function workbook(sheets, active, filename, names) {
     ({ ...note, page: page.name, pageId: page.id }))) };
 }
 
+// Legacy writers can include an empty comments.xml in every workbook.
+// Never fold private discussion into topic notes, which are exported as tooltips.
+async function reviewComments(archive, signal) {
+  if (!archive.has('comments.xml')) return false;
+  const limit = 256 * 1024;
+  try {
+    const root = readSourceXml(await archiveText(archive, 'comments.xml', limit), { limit });
+    return root.name !== 'comments' || root.children.length > 0 || Boolean(root.body.trim());
+  } catch {
+    signal.throwIfAborted();
+    // An unreadable or large optional part need not block the drawing itself.
+    return true;
+  }
+}
+
 export async function readXmindFile(file, signal, names = {}) {
   try {
     return await withDrawingArchive(file, signal, async (archive) => {
+      let sheets, active;
       if (archive.has('content.json')) {
-        const sheets = jsonSheets(await archiveJson(archive, 'content.json'));
-        let active;
+        sheets = jsonSheets(await archiveJson(archive, 'content.json'));
         if (archive.has('metadata.json')) {
           try { active = string((await archiveJson(archive, 'metadata.json', 128 * 1024))?.activeSheetId); }
           catch { signal.throwIfAborted(); }
         }
-        return workbook(sheets, active, file.name, names);
+      } else {
+        if (!archive.has('content.xml')) throw sourceIssue('xmFormat');
+        ({ sheets, active } = xmlSheets(await archiveText(archive, 'content.xml')));
       }
-      if (!archive.has('content.xml')) throw sourceIssue('xmFormat');
-      const { sheets, active } = xmlSheets(await archiveText(archive, 'content.xml'));
-      return workbook(sheets, active, file.name, names);
+      const result = workbook(sheets, active, file.name, names);
+      if (await reviewComments(archive, signal)) result.notes.unshift({ code: 'xmComments' });
+      return result;
     });
   } catch (error) {
     signal.throwIfAborted();

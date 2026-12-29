@@ -1,4 +1,5 @@
-import { PDFArray, PDFDict, PDFHexString, PDFName, PDFRef, PDFString } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFName, PDFRef } from 'pdf-lib';
+import { decodePdfTextString } from './pdf-object-graph.js';
 import { layoutTagBounds, preflightTagPlaces, preflightTagTargets } from './preflight-tag-targets.js';
 import { resolvedTagRole, tagEntries, tagValue } from './tagged-page-objects.js';
 
@@ -7,7 +8,7 @@ const tagLimit = 120_000;
 const reviewLimit = 2400;
 const containerRoles = new Set(['Document', 'DocumentFragment', 'Part', 'Sect', 'Div', 'Art', 'StructTreeRoot']);
 const standardNamespaces = new Set(['http://iso.org/pdf/ssn', 'http://iso.org/pdf2/ssn']);
-const text = (value) => value instanceof PDFString || value instanceof PDFHexString ? value.decodeText() : '';
+const text = (value) => decodePdfTextString(value) ?? '';
 
 function firstPage(children, page) {
   let first = page ?? Infinity;

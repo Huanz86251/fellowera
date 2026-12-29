@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
+import { PDFDocument, PDFHexString, PDFName, PDFString } from 'pdf-lib';
+import { decodePdfTextString } from '../src/pdf/pdf-object-graph.js';
 import { pdfVersion, saveRewritablePdf } from '../src/pdf/rewritable-pdf.js';
 import { repairDeletedPageRelations, transferPageTags } from '../src/pdf/tagged-pages.js';
 import { createPageTagBindings, structureParentEntries, tagEntries, tagValue } from '../src/pdf/tagged-page-objects.js';
@@ -190,6 +191,59 @@ async function detachFixturePage(pdf, index) {
   pdf.removePage(index);
   return { ref, bytes: await pdf.save({ useObjectStreams: false, updateFieldAppearances: false }) };
 }
+
+const headingIds = pdf => tagValue(tagValue(tagValue(pdf.catalog, 'StructTreeRoot'), 'IDTree'), 'Names');
+const spacedHeadingId = number => PDFHexString.of('68 65\t61 64 69 6e 67\r\n2d 3' + number);
+
+test('matches literal and spaced hexadecimal structure IDs when deleting another page', async () => {
+  const pdf = await openTaggedFixture(await taggedPagesPdf('Dispatch', { pageCount: 3, interactive: false }));
+  const pairs = headingIds(pdf);
+  pairs.set(0, spacedHeadingId(1));
+  pairs.lookup(5).set(name('ID'), spacedHeadingId(3));
+  const { bytes, ref } = await detachFixturePage(pdf, 1);
+  const repaired = await repairDeletedPageRelations(bytes, [ref.objectNumber]);
+  const output = await openTaggedFixture(repaired.bytes);
+  const ids = headingIds(output);
+  assert.equal(ids.size(), 4);
+  for (const [index, label] of ['heading-1', 'heading-3'].entries()) {
+    const heading = ids.lookup(2 * index + 1);
+    assert.equal(decodePdfTextString(ids.lookup(2 * index)), label);
+    assert.equal(decodePdfTextString(tagValue(heading, 'ID')), label);
+    assert.equal(heading.get(name('Pg')), output.getPage(index).ref);
+  }
+});
+
+test('rejects out-of-order, duplicate and mismatched structure IDs despite hexadecimal whitespace', async () => {
+  const source = await taggedPagesPdf('Dispatch', { pageCount: 3, interactive: false });
+  for (const [key, id] of [[4, 4], [2, 2], [1, 3]]) {
+    const pdf = await openTaggedFixture(source);
+    const pairs = headingIds(pdf);
+    pairs.set(0, spacedHeadingId(key));
+    pairs.lookup(1).set(name('ID'), spacedHeadingId(id));
+    const { bytes, ref } = await detachFixturePage(pdf, 1);
+    await assert.rejects(repairDeletedPageRelations(bytes, [ref.objectNumber]), /identifiers could not be verified/);
+  }
+});
+
+test('reserves unique heading IDs and sorts their decoded bytes when inserting tagged pages', async () => {
+  const original = await taggedPagesPdf('Dispatch', { pageCount: 3, interactive: false });
+  const target = await openTaggedFixture(original), source = await openTaggedFixture(original);
+  for (const pdf of [target, source]) {
+    const pairs = headingIds(pdf);
+    pairs.set(4, spacedHeadingId(3));
+    pairs.lookup(5).set(name('ID'), spacedHeadingId(3));
+  }
+  const [copy] = await target.copyPages(source, [2]);
+  target.addPage(copy);
+  const file = new File([await source.save()], 'Dispatch.pdf', { type: 'application/pdf' });
+  const { bytes } = await transferPageTags(await target.save(), [{ file, keepTags: true, mapping: [{ from: 3, to: 3 }] }]);
+  const output = await openTaggedFixture(bytes);
+  const pairs = headingIds(output);
+  const ids = pairs.asArray().filter((_, index) => index % 2 === 0).map(key => decodePdfTextString(key));
+  assert.deepEqual(ids, ['heading-1', 'heading-2', 'heading-3', 'heading-3-2']);
+  assert.equal(tagValue(pairs.lookup(7), 'ID').decodeText(), 'heading-3-2');
+  assert.equal(tagValue(pairs.lookup(7), 'K').lookup(0).get(name('Pg')), output.getPage(3).ref);
+});
 
 test('removes a detached reading tag while keeping live heading bindings, navigation, and form values', async () => {
   const pdf = await openTaggedFixture(await pageDeletionBookmarksPdf());

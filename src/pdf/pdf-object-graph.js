@@ -7,9 +7,19 @@ export function pdfHexString(text) {
   return PDFHexString.of(text.replace(/[\0\t\n\f\r ]/gu, ''));
 }
 
+// Normalize only lexical whitespace. A literal space or an encoded 20 byte
+// is part of the value, including in opaque identifiers and destinations.
+function normalizedString(value) {
+  return value instanceof PDFHexString ? pdfHexString(value.asString()) : value;
+}
+
+export function pdfStringBytes(value) {
+  return normalizedString(value).asBytes();
+}
+
 export function decodePdfTextString(value, utf8Allowed = false) {
   if (!(value instanceof PDFString || value instanceof PDFHexString)) return undefined;
-  const text = value instanceof PDFHexString ? pdfHexString(value.asString()) : value;
+  const text = normalizedString(value);
   if (utf8Allowed) {
     const bytes = text.asBytes();
     if (bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) {

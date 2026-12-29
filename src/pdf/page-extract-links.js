@@ -3,7 +3,7 @@ import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { webLink } from '../data/json.js';
 import { effectivePageCrop } from './affine.js';
 import { explicitDestinationOperands } from './bookmarks.js';
-import { pdfTreePairs, walkPdfObjects } from './pdf-object-graph.js';
+import { pdfStringBytes, pdfTreePairs, walkPdfObjects } from './pdf-object-graph.js';
 import { annotationEntries, matchPageAnnotations, tagValue } from './tagged-page-objects.js';
 
 const name = PDFName.of;
@@ -13,7 +13,7 @@ const uriActionKeys = new Set(['Type', 'S', 'URI', 'IsMap'].map(name));
 function stringKey(value) {
   if (!(value instanceof PDFString || value instanceof PDFHexString)) return undefined;
   let key = '';
-  for (const byte of value.asBytes()) key += String.fromCharCode(byte);
+  for (const byte of pdfStringBytes(value)) key += String.fromCharCode(byte);
   return key;
 }
 const isLink = ({ dict }) => tagValue(dict, 'Subtype') === name('Link');

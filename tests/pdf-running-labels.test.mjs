@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { PDFDocument, PDFName, PDFOperator, PDFOperatorNames, degrees, endMarkedContent } from 'pdf-lib';
+import { PDFDocument, PDFHexString, PDFName, PDFOperator, PDFOperatorNames, degrees, endMarkedContent } from 'pdf-lib';
 import { batchNumberingManifest, defaultBatchNumbering, planBatchNumbers } from '../src/pdf/batch-numbering.js';
 import { contentText, pageContentStreams } from '../src/pdf/content-stream.js';
 import { inspectRunningLabelFile, prepareRunningLabelFile } from '../src/pdf/running-label-file.js';
@@ -235,4 +235,25 @@ test('accepts opposite PDF rectangle corners in either order but rejects empty c
   for (const invalid of [4, 5]) {
     await assert.rejects(prepare(file, { selected: [invalid], settings: defaultRunningLabels }), /unreadable crop box/u);
   }
+});
+
+test('retains editable footer ownership when the hexadecimal settings are line-wrapped', async () => {
+  const input = await PDFDocument.create();
+  input.addPage();
+  const selected = [1];
+  const labeled = await prepare(asFile(await input.save()), { selected, settings: defaultRunningLabels });
+  const pdf = await PDFDocument.load(labeled.bytes);
+  const marker = name('StrataRunningLabels');
+  const labelStreams = (doc) => pageContentStreams(doc.getPage(0)).filter(stream => stream.dict.has(marker));
+  const [stream] = labelStreams(pdf);
+  const settings = stream.dict.lookup(marker).get(name('Settings'));
+  const hex = pdf.context.lookup(settings).asString();
+  pdf.context.assign(settings, PDFHexString.of(hex.replace(/.{32}/gu, '$&\n')));
+  const reopened = asFile(await pdf.save());
+  assert.deepEqual((await inspectRunningLabelFile(reopened)).labeled, selected);
+  const updated = await prepare(reopened, { selected, settings: { ...defaultRunningLabels, first: 11 } });
+  assert.equal(labelStreams(await PDFDocument.load(updated.bytes)).length, 1);
+  const removed = await prepare(reopened, { selected, remove: true });
+  assert.deepEqual(removed.changed, selected);
+  assert.equal(labelStreams(await PDFDocument.load(removed.bytes)).length, 0);
 });
