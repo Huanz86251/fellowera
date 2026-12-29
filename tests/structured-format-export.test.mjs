@@ -281,6 +281,27 @@ test('keeps the generated empty-field heading distinct in CSV and XLSX', async (
   }
 });
 
+test('keeps protected CSV headings distinct from authored apostrophes and reserved suffixes', async () => {
+  const fields = { id: '00017', '+Tax': 'fee', "'+Tax": 'note', "'+TAX_2": 'authored suffix', '+Tax_3': 'other fee',
+    "'=Cost, net": 'quote', '=Cost, net': 'charge', Notes: 'São Paulo\r\n"North"\tbranch' };
+  const record = JSON.stringify(fields);
+  const csvLabels = ['id', "'+Tax_4", "'+Tax", "'+TAX_2", "'+Tax_3", "'=Cost, net", "'=Cost, net_2", 'Notes'];
+  for (const source of [file(record + '\r\n', 'orders.jsonl'), file('[' + record + ']', 'orders.json')]) {
+    const doc = await openDocument(source, 'auto');
+    for (const format of ['csv', 'xlsx']) {
+      const { blob } = await doc.convert({ scope: 'file', format });
+      const { book, info } = await Workbook.open(file(blob, 'orders.' + format));
+      const row = index => Object.keys(fields).map((_, col) => book.get(index, col).raw);
+      assert.deepEqual(row(0), format === 'csv' ? csvLabels : Object.keys(fields));
+      assert.deepEqual(row(1), Object.values(fields));
+      if (format === 'csv') assert.equal(info.header, true);
+    }
+    const explicit = await doc.convert({ scope: 'file', format: 'csv', fields: ['/+Tax', "/'+Tax"] });
+    assert.equal(await explicit.blob.text(), "/+Tax,/'+Tax\r\nfee,note\r\n");
+    assert.equal(await exactText(doc.export()), await exactText(source));
+  }
+});
+
 test('inferred CSV and XLSX object fields do not copy array elements from mixed records', async () => {
   const object = '{"0":"north","1":"south","Value":"field"}';
   const array = '["east","west"]';

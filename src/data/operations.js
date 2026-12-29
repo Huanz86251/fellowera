@@ -1,6 +1,6 @@
 import { atPath, byteLength, canonicalPath, formatJson, formatJsonlRecord, kindOf, limits, mutation, parseDraftJson, pathLabel, previewPrefix, readPath, walk } from './json.js';
 import { StructuredIssue } from './diagnostics.js';
-import { delimitedCell, delimitedRecord } from '../shared/tabular.js';
+import { delimitedCell, delimitedHeadings, delimitedRecord } from '../shared/tabular.js';
 
 export const batchEditLimit = 10_000;
 const downloadLimit = 512 * 1024 * 1024;
@@ -108,6 +108,11 @@ function csvCell(value) {
   return delimitedCell(kind === 'string' ? value : formatJson(value), ',', kind === 'string', csvQuoting);
 }
 
+function csvHeader(columns, ref) {
+  const labels = columns.map(column => checkedExportText(column.label, column, ref));
+  return delimitedRecord(delimitedHeadings(labels).map(label => delimitedCell(label, ',', false, csvQuoting)));
+}
+
 function workbookCell(value) {
   const kind = kindOf(value);
   if (value === null || value === undefined) return null;
@@ -159,7 +164,7 @@ export async function exportRecords(rows, format, columns, guard, progress, ref 
   if (!['csv', 'json', 'jsonl'].includes(format)) throw new Error('Choose a supported export format.');
   if (format === 'csv' && !columns.length) throw new StructuredIssue('export-columns-empty', 'Choose at least one column to export.');
   const parts = [];
-  let pending = format === 'csv' ? '\uFEFF' + delimitedRecord(columns.map((column) => csvCell(checkedExportText(column.label, column, ref)))) :
+  let pending = format === 'csv' ? '\uFEFF' + csvHeader(columns, ref) :
     format === 'json' ? '[' : '';
   let scanned = 0;
   let written = 0;

@@ -3025,6 +3025,28 @@ test('exports large uncleaned delimited ranges and retains typed values and sort
   }
 });
 
+test('keeps worksheet column names distinct when protecting a marked header in CSV and TSV', async () => {
+  const raw = ['+Tax', "'+Tax", "'+TAX_2", '+Tax_3', '=Cost, net', "'=Cost, net", 'Item'];
+  const safe = ["'+Tax", "'+Tax", "'+TAX_2", "'+Tax_3", "'=Cost, net", "'=Cost, net", 'Item'];
+  const headers = ["'+Tax_4", "'+Tax", "'+TAX_2", "'+Tax_3", "'=Cost, net_2", "'=Cost, net", 'Item'];
+  const { blob } = await makeExcel({ width: raw.length, rows: [['Title'], raw, raw].map(row => row.map(string)) });
+  const { book } = await Workbook.open(named(blob));
+  book.query({ header: true, headerRow: 1 });
+  for (const [format, separator] of [['csv', ','], ['tsv', '\t']]) {
+    for (const header of [true, false]) {
+      const result = await book.convert({ format, scope: 'sheet', header, clean: { keepHeader: header } });
+      const rows = [];
+      readDelimited(await result.blob.text(), separator, row => rows.push(row));
+      assert.equal(rows[0][0], 'Title');
+      assert.deepEqual(rows[1], header ? headers : safe);
+      assert.deepEqual(rows[2], safe);
+    }
+    const copy = await book.convert({ format, scope: 'range', range: 'A3:G3', header: true });
+    readDelimited(await copy.blob.text(), separator, row => assert.deepEqual(row, safe));
+  }
+  assert.deepEqual(raw.map((_, col) => book.get(1, col).raw), raw);
+});
+
 test('writes sparse current-view delimiters at visible positions around hidden columns', async () => {
   const { blob } = await makeExcel({ width: 1, rows: [[string('Hidden left')]] });
   const parts = await entries(blob);
@@ -3050,6 +3072,12 @@ test('writes sparse current-view delimiters at visible positions around hidden c
     }
   });
   assert.equal(result.written, 153);
+
+  book.edit({ row: 0, col: 3, text: "'+Tax" });
+  book.edit({ row: 0, col: 5, text: '+Tax' });
+  const csv = await book.convert({ format: 'csv', scope: 'view', header: true });
+  const [first] = (await csv.blob.text()).split('\r\n', 1);
+  assert.deepEqual(first.split(',').slice(0, 5), ['Left station', '', "'+Tax", "'+Tax_2", 'Right station']);
 });
 
 test('replaces visible worksheet columns unless a physical column is explicitly selected', async () => {

@@ -240,6 +240,9 @@ jobs:
       - name: Measure connector endpoints in cropped drawing PDFs with Poppler
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/format-checks/pdf-connectors.mjs
+      - name: Read CSV and TSV columns by name after direct and workbook exports
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/sheet-checks/headings.py
       - name: Read worksheet chart dates across Excel epochs with openpyxl and Poppler
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/sheet-checks/calendar.py
@@ -418,6 +421,8 @@ jobs:
         run: bash .github/format-checks/roundtrip.sh pptx
       - name: Edit and reopen exported Word documents with python-docx
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
+        env:
+          STRATA_OFFICE_RENDER: ${{ steps.office_readers.outcome == 'success' && '1' || '0' }}
         run: bash .github/format-checks/roundtrip.sh docx
       - name: Cross-check structured data, bibliography imports, localized numbers and worksheet calculations
         id: data_checks

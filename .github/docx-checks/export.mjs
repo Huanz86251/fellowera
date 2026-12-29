@@ -35,5 +35,21 @@ const pages = [
     { kind: 'image', data: replacementPng, width: 48, height: 36 },
   ] },
 ];
-const document = await createPdfWordDocument({ filename: 'Report & 図.PDF', language: 'en', keepPageBreaks: true, pages });
+function headerPages() {
+  const header = (column, text, rowSpan = 1, colSpan = 1) => ({
+    column, text, rowSpan, colSpan, header: true, scope: 'Column',
+  });
+  const rows = Array.from({ length: 63 }, (_, i) =>
+    ['R' + String(i).padStart(3, '0'), String(i), String(i + 1)]
+      .map((text, column) => ({ column, text, rowSpan: 1, colSpan: 1 })));
+  const table = { kind: 'table', columns: [0, .3, .6, 1], cells: [
+    [header(0, 'Station', 2), header(1, 'Readings', 1, 2)],
+    [header(1, 'From'), header(2, 'To')],
+    ...rows,
+  ] };
+  return [{ number: 1, mode: 'native', blocks: [table] }];
+}
+
+const document = await createPdfWordDocument({ filename: 'Report & 図.PDF', language: 'en', keepPageBreaks: true,
+  pages: process.argv.includes('--headers') ? headerPages() : pages });
 process.stdout.write(new Uint8Array(document));

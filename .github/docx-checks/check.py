@@ -1,8 +1,11 @@
-"""Open the PDF-to-Word export in python-docx, edit a merged cell and reopen it."""
+"""Reopen editable PDF-to-Word exports and check merged headers across pages."""
 
 from io import BytesIO
+import os
 from pathlib import Path
+import re
 import subprocess
+from tempfile import TemporaryDirectory
 
 from docx import Document
 from docx.oxml.ns import qn
@@ -42,6 +45,45 @@ def verify(report, merged):
     assert picture._inline.docPr.get("descr") == "Image from PDF page 4"
 
 
+def verify_headers(fixture):
+    source = subprocess.check_output(["node", fixture, "--headers"], timeout=30)
+    report = Document(BytesIO(source))
+    table, = report.tables
+    assert not table.autofit
+    assert [c.width.twips for c in table.columns] == [2808, 2808, 3744]
+    assert [c.text for c in table.rows[0].cells] == ["Station", "Readings", "Readings"]
+    assert [c.text for c in table.rows[1].cells] == ["Station", "From", "To"]
+    codes = [f"R{i:03d}" for i in range(63)]
+    assert [row.cells[0].text for row in table.rows[2:]] == codes
+    for i, row in enumerate(table.rows):
+        flags = row._tr.xpath('./w:trPr/w:tblHeader[not(@w:val="off" or @w:val="false" or @w:val="0")]')
+        assert bool(flags) == (i < 2), i
+        # The control retains both merges but turns off repetition.
+        for flag in flags:
+            flag.getparent().remove(flag)
+    print("python-docx verified two merged header rows, fixed column widths and 63 station records.")
+    if os.environ.get("STRATA_OFFICE_RENDER") != "1":
+        return
+    with TemporaryDirectory() as folder:
+        work = Path(folder)
+        (work / "repeat.docx").write_bytes(source)
+        report.save(work / "once.docx")
+        subprocess.run([
+            "soffice", "-env:UserInstallation=" + (work / "profile").as_uri(), "--headless", "--norestore",
+            "--convert-to", "pdf", "repeat.docx", "once.docx",
+        ], cwd=work, check=True, timeout=45)
+        for name in ("repeat", "once"):
+            text = subprocess.check_output(["pdftotext", "-layout", work / f"{name}.pdf", "-"], timeout=15).decode()
+            # Let the installed fonts determine the page breaks.
+            pages = [page.split() for page in text.split("\f") if page.strip()]
+            assert len(pages) >= 2 and re.findall(r"\bR\d{3}\b", text) == codes, name
+            for index, words in enumerate(pages):
+                expected = int(index == 0 or name == "repeat")
+                for label in ("Station", "Readings", "From", "To"):
+                    assert words.count(label) == expected, (name, index, label)
+    print("LibreOffice and Poppler confirmed both headers on every page and detected disabled repetition.")
+
+
 def main():
     fixture = Path(__file__).with_name("export.mjs")
     export = subprocess.run(["node", fixture], check=True, stdout=subprocess.PIPE, timeout=30)
@@ -53,6 +95,7 @@ def main():
     edited.seek(0)
     verify(Document(edited), "Updated")
     print("python-docx verified editable merges, text, fonts, numbering, links, bookmarks, page breaks and images.")
+    verify_headers(fixture)
 
 
 if __name__ == "__main__":

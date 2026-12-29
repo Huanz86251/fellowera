@@ -58,6 +58,30 @@ export function delimitedCell(value, separator = ',', protect = false, options) 
   return quoted ? '"' + text.replaceAll('"', '""') + '"' : text;
 }
 
+// Prefixing +Tax for spreadsheet safety can make it identical to an authored
+// '+Tax column. Reserve the literal names and all suffixes before renaming.
+export function delimitedHeadings(labels, protect = () => true) {
+  const prefixed = labels.map((label, i) => needsDelimitedLiteralProtection(label) && protect(label, i));
+  if (!prefixed.includes(true)) return labels;
+  const names = labels.map((label, i) => prefixed[i] ? "'" + label : label);
+  const key = name => name.trim().toLowerCase();
+  const literals = new Set(names.filter((_, i) => !prefixed[i]).map(key));
+  const reserved = new Set(names.map(key));
+  const next = new Map();
+  return names.map((name, i) => {
+    const base = key(name);
+    if (!prefixed[i] || !literals.has(base)) return name;
+    let suffix = next.get(base) ?? 2;
+    let result;
+    do {
+      result = name + '_' + suffix++;
+    } while (reserved.has(key(result)));
+    next.set(base, suffix);
+    reserved.add(key(result));
+    return result;
+  });
+}
+
 export function delimitedRecord(fields, separator = ',') {
   // A selected range can start on any row. Keep two literal cells from
   // turning into an Excel separator directive when written as the first row.

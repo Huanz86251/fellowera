@@ -4,7 +4,7 @@ import { caseFold } from '../shared/case-offset.js';
 import { graphemeClipper } from '../shared/text-segments.js';
 import { fitSuggestedFilename, readBlobBytes } from '../shared/io.js';
 import { normalizeDecimalText } from '../shared/locale-number.js';
-import { bomlessTsvEncoding, delimitedCell, delimitedCellTextLimit, DelimitedColumnLimitError, delimitedReader, delimitedRecord,
+import { bomlessTsvEncoding, delimitedCell, delimitedCellTextLimit, DelimitedColumnLimitError, delimitedHeadings, delimitedReader, delimitedRecord,
   needsDelimitedLiteralProtection, readDelimited, spreadsheetNumber, spreadsheetNumberLiteral } from '../shared/tabular.js';
 import { address, cellText, columnName, containsCell, editedCell, keyOf, maxCells, maxColumns, maxExportRangeCells, maxRows, numeric,
   pastedWorkbookCell, readRange, spot, stringCell, worksheetCellTextIssue, worksheetCellTextLimit, worksheetCellType, worksheetDecimal, worksheetWindowColumns } from './cells.js';
@@ -66,18 +66,32 @@ function worksheetMatchText(text) {
   return caseFold(text.normalize('NFC')).normalize('NFC');
 }
 
-function delimitedField(cell, separator, options, copyOptions) {
-  const text = copyOptions?.rawValues && cell?.type !== 'b' ? cell?.raw ?? '' : displayedCellText(cell, copyOptions?.excel);
+function delimitedText(cell, copyOptions) {
+  return copyOptions?.rawValues && cell?.type !== 'b' ? cell?.raw ?? '' : displayedCellText(cell, copyOptions?.excel);
+}
+
+function protectDelimitedText(text, cell, copyOptions) {
   const signedNumber = /^[+-]/u.test(text) && copyOptions?.preserveSignedNumber?.(text);
-  const protect = cell?.type === 's' && !signedNumber;
+  return cell?.type === 's' && !signedNumber;
+}
+
+function delimitedField(cell, separator, options, copyOptions) {
+  const text = delimitedText(cell, copyOptions);
+  const protect = protectDelimitedText(text, cell, copyOptions);
   if (protect && text.length >= delimitedCellTextLimit && needsDelimitedLiteralProtection(text)) {
     throw worksheetCellTextIssue(delimitedCellTextLimit - 1);
   }
   return delimitedCell(text, separator, protect, options);
 }
 
-function delimitedRow(row, separator, quoteDelimiters, copyOptions) {
+function delimitedRow(row, separator, quoteDelimiters, copyOptions, header = false) {
   const options = quoteDelimiters ? csvQuoting : undefined;
+  if (header) {
+    const labels = delimitedHeadings(row.map(cell => delimitedText(cell, copyOptions)),
+      (text, i) => protectDelimitedText(text, row[i], copyOptions));
+    if (labels.some(label => label.length > delimitedCellTextLimit)) throw worksheetCellTextIssue(delimitedCellTextLimit - 1);
+    return delimitedRecord(labels.map(label => delimitedCell(label, separator, false, options)), separator);
+  }
   const fields = row.map((cell) => delimitedField(cell, separator, options, copyOptions));
   return delimitedRecord(fields, separator);
 }
@@ -253,9 +267,10 @@ function* cleanRows(rows, { omitEmpty, distinct, keepHeader }, { serialize, head
   const seen = distinct ? new Set() : null;
   let index = 0;
   for (const row of rows) {
-    const header = index++ === headerIndex && keepHeader;
+    const position = index++;
+    const header = position === headerIndex && keepHeader;
     if (!header && omitEmpty && row.every((cell) => isEmpty(cell) || !cellText(cell).trim())) continue;
-    const output = serialize ? serialize(row) : row;
+    const output = serialize ? serialize(row, position) : row;
     if (!header && seen) {
       const signature = serialize ? output : rowKey(row);
       if (seen.has(signature)) continue;
@@ -794,7 +809,7 @@ export class Workbook {
     }
   }
 
-  *sparseDelimitedRows(area, viewRows, separator, { quoteDelimiters, ...copyOptions }, projection) {
+  *sparseDelimitedRows(area, viewRows, separator, { quoteDelimiters, ...copyOptions }, projection, headerAt = -1) {
     const width = projection?.columns.length ?? area.right - area.left + 1;
     const editedRows = new Map();
     for (const [key, cell] of this.edits.get(this.index) ?? []) {
@@ -808,6 +823,12 @@ export class Workbook {
     const count = viewRows?.length ?? area.bottom - area.top + 1;
     for (let index = 0; index < count; index++) {
       const row = viewRows?.[index] ?? area.top + index;
+      if (index === headerAt) {
+        // Resolve the header across visible columns without expanding the data rows.
+        const labels = this.records(area, [row], projection?.columns).next().value;
+        yield delimitedRow(labels, separator, quoteDelimiters, copyOptions, true);
+        continue;
+      }
       const source = this.current.rows.get(row);
       const changes = editedRows.get(row);
       const cells = changes ? { ...source, ...changes } : source;
@@ -917,7 +938,8 @@ export class Workbook {
       const textDecimal = this.view.decimal ?? decimal;
       copyOptions.preserveSignedNumber = (text) => spreadsheetNumberLiteral(text, textDecimal) !== null;
     }
-    const serialize = delimited ? (row) => delimitedRow(row, separator, quoteDelimiters, copyOptions) : undefined;
+    const headingIndex = copyToClipboard || openInReader ? -1 : headerAt;
+    const serialize = delimited ? (row, i) => delimitedRow(row, separator, quoteDelimiters, copyOptions, i === headingIndex) : undefined;
     const name = worksheetExportName(this.file.name, this.sheets[this.index].name, format, !this.source);
     // A keyboard copy can see the active inline editor without committing it.
     const draft = copyToClipboard && format === 'tsv' && scope === 'range' && clipboardDraft?.sheet === this.index &&
@@ -974,7 +996,7 @@ export class Workbook {
     const labels = wantsLabels && indices.length ?
       jsonFieldNames(this.records(area, [indices[firstHeader]], columns).next().value, area.left, columns) : undefined;
     const dataRows = wantsLabels ? indices.slice(firstHeader + 1) : indices;
-    const records = sparseDelimited ? tracked(this.sparseDelimitedRows(area, viewRows, separator, { quoteDelimiters, ...copyOptions }, projection)) :
+    const records = sparseDelimited ? tracked(this.sparseDelimitedRows(area, viewRows, separator, { quoteDelimiters, ...copyOptions }, projection, headingIndex)) :
       cleanRows(tracked(this.records(area, dataRows, columns)), wantsLabels ? { ...clean, keepHeader: false } : clean,
         { serialize, headerIndex: Math.max(0, headerAt) });
     const lines = format === 'jsonl';
