@@ -40,7 +40,7 @@ function ChoiceSummary({ title, rows, data, canType, label, customLabel, busy, c
 
 export function FormChoiceDialog({ field, current, pendingValue, busy, dismiss, apply }) {
   const { t } = useLanguage();
-  const [draft, setDraft] = useState(() => formChoiceDraft(field, current));
+  const [draft, setDraft] = useState(() => formChoiceDraft(field, current, pendingValue?.value.selectedIndices));
   const [offset, setOffset] = useState(0);
   const [focusId, setFocusId] = useState(null);
   const [focusInput, requestInput] = useFocusRequest();

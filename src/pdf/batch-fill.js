@@ -2,7 +2,7 @@ import { delimitedCell } from '../shared/tabular.js';
 import { pdfBase, uniquePdfName } from './compression-archive.js';
 import { calculateFormValues, formCalculationRule } from './edit/form-calculations.js';
 import { formNumberRule } from './edit/form-number.js';
-import { fieldKey, fieldLabel, fieldOptions, fieldValue, supportedFormField } from './edit/form-values.js';
+import { fieldKey, fieldLabel, fieldOptions, fieldValue, listSelectionIndices, listValueIndices, supportedFormField } from './edit/form-values.js';
 import { makeFormDataPlan } from './form-data-plan.js';
 import { convertFormDate, formDateRule } from './form-date.js';
 
@@ -50,7 +50,7 @@ function uniqueChoice(options, text) {
   return matches.length === 1 ? matches[0] : undefined;
 }
 
-function listEntry(field, text) {
+function listEntry(field, text, pending) {
   let array;
   if (field.multiSelect && text.trimStart().startsWith('[')) {
     try {
@@ -61,13 +61,22 @@ function listEntry(field, text) {
   const options = fieldOptions(field);
   const values = array ?? [text];
   const matched = values.map((value) => uniqueChoice(options, value));
-  // A label can identify a specific row even if its export code is shared.
-  // Leave unresolved inputs to the normal code-based validator.
-  if (matched.some((option) => !option)) {
-    const incoming = values.map((value, i) => matched[i]?.value ?? value);
-    return [field.name, array ? incoming : incoming[0]];
+  const selected = new Set(matched.filter(Boolean));
+  if (!selected.size) return [field.name, array ?? text];
+  const unresolved = values.filter((_, i) => !matched[i]);
+  if (unresolved.length) {
+    // Reserve explicit labels first. For a shared code prefer a remaining
+    // selected row, then consume the other options in PDF order.
+    const preferred = listSelectionIndices(field, pending).map((index) => options[index]);
+    const available = [...new Set([...preferred, ...options])].filter((option) => !selected.has(option));
+    const indices = listValueIndices(available, unresolved);
+    if (indices.length !== unresolved.length) {
+      // Let the ordinary validator flag unknown codes and impossible counts.
+      return [field.name, values.map((value, i) => matched[i]?.value ?? value)];
+    }
+    for (const index of indices) selected.add(available[index]);
   }
-  const rows = [...new Set(matched)];
+  const rows = [...selected];
   return [field.name, rows.map(({ value }) => value), rows.map((option) => options.indexOf(option))];
 }
 
@@ -110,12 +119,13 @@ export function planBatchFill({ template, table, mapping, filenameColumn, clearE
     const worksheet = new Map();
     for (const { field } of chosen) {
       const cell = cells[mapping.get(field.name)];
-      const current = template.defaults.get(fieldKey(field))?.display ?? fieldValue(field);
+      const draft = template.defaults.get(fieldKey(field));
+      const current = draft?.display ?? fieldValue(field);
       const date = formDateRule(field);
       if (cell?.issue) before.set(field.name, { field, before: current, incoming: cell.text, status: 'cell' });
       else if (date && cell?.calendar === null) before.set(field.name, { field, before: current, incoming: cell.text, status: date.kind });
       else if (!cell?.text && !clearEmpty) before.set(field.name, { field, before: current, status: 'retain' });
-      else if (field.kind === 'listbox' && cell?.text) pending.push(listEntry(field, cell.text));
+      else if (field.kind === 'listbox' && cell?.text) pending.push(listEntry(field, cell.text, draft));
       else {
         const value = cell?.text ? spreadsheetValue(cell, field, date) : null;
         if (date && value !== cell?.text) worksheet.set(field.name, cell?.text);

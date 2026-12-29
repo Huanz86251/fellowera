@@ -10198,6 +10198,32 @@ test('crops by source pixels and restores the original after reopening an editab
   expect(outside).toEqual([]);
 });
 
+test('keeps the selection controls clear of the drawing toolbar on short and narrow phones', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, viewport: { width: 320, height: 760 }, isMobile: true, hasTouch: true });
+  try {
+    const page = await context.newPage();
+    const { photos } = await openCropFixture(page, [null]);
+    await photos.first().tap();
+    const crop = button(page, 'Crop image');
+    await expect(crop).toBeVisible();
+    for (const [width, height] of [[320, 760], [320, 568], [320, 640], [375, 667], [375, 760], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      const result = await crop.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const tools = document.querySelector('.diagram-toolbars').getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        return {
+          clear: rect.bottom <= tools.top && tools.bottom <= window.innerHeight,
+          hit: [rect.top + 3, rect.bottom - 3].every(y => element.contains(document.elementFromPoint(x, y))),
+        };
+      });
+      expect(result, width + ' by ' + height).toEqual({ clear: true, hit: true });
+    }
+    await crop.tap();
+    await expect(page.getByRole('dialog', { name: 'Crop image', exact: true })).toBeVisible();
+  } finally { await context.close(); }
+});
+
 test('crops an ellipse with a real corner drag and first touch controls at 320 pixels', async ({ browser, baseURL }, evidence) => {
   const context = await browser.newContext({ baseURL, viewport: { width: 320, height: 760 }, isMobile: true, hasTouch: true });
   try {

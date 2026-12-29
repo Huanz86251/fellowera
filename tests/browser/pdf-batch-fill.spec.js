@@ -351,8 +351,8 @@ test('uses a protected reader template and carries an editor draft into copies',
 test('uses draft and worksheet list rows with shared export codes in each PDF copy', async ({ page }, evidence) => {
   test.setTimeout(70_000);
   const name = 'Approved operations';
-  const codes = ['A', 'A', 'B'];
-  const source = await fixedListPdf(['North', 'South', 'East'], { selected: [0, 2], codes, missing: false });
+  const codes = ['A', 'A', 'B', 'B'];
+  const source = await fixedListPdf(['North', 'South', 'East', 'West'], { selected: [0, 2], codes, missing: false });
   await page.goto('./?lang=en');
   await page.locator('input[type=file]').first().setInputFiles(file('Regions.pdf', source));
   await button(page, 'Fill form').click();
@@ -362,11 +362,12 @@ test('uses draft and worksheet list rows with shared export codes in each PDF co
   await findTool(page);
   const dialog = panel(page);
   await expect(dialog.getByText('Regions.pdf', { exact: true })).toBeVisible({ timeout: 25_000 });
-  const rows = ['Editable ID,Approved operations', 'keep,', 'south,South', 'north,North', 'both,"[""South"",""North""]"'];
+  const rows = ['Editable ID,Approved operations', 'keep,', 'south,South', 'north,North', 'both,"[""South"",""North""]"',
+    'mixed,"[""South"",""B"",""B""]"'];
   await chooseTable(dialog, file('Regions.csv', rows.join('\r\n'), 'text/csv'));
   await button(dialog, 'Read range').click();
   await button(dialog, 'Review copies').click();
-  await expect(dialog.getByText('4 selected · 0 need review')).toBeVisible();
+  await expect(dialog.getByText('5 selected · 0 need review')).toBeVisible();
   await item(dialog, 4).click();
   await expect(dialog.getByText('South (A) · East (B)', { exact: true })).toBeVisible();
   await expect(dialog.getByText('North (A)', { exact: true })).toBeVisible();
@@ -375,7 +376,7 @@ test('uses draft and worksheet list rows with shared export codes in each PDF co
   const output = evidence.outputPath('regions.zip');
   await save(page, dialog, 'Download PDF ZIP', output);
   const copies = await archive(output);
-  for (const [i, expected] of [[1, 2], [1], [0], [0, 1]].entries()) {
+  for (const [i, expected] of [[1, 2], [1], [0], [0, 1], [1, 2, 3]].entries()) {
     const bytes = copies.get('Regions - ' + (i + 2) + '.pdf');
     const form = (await PDFDocument.load(bytes, { updateMetadata: false })).getForm();
     const field = form.getOptionList(name);

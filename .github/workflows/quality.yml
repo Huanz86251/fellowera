@@ -56,6 +56,9 @@ jobs:
       - name: Compare DBML and SQL diagrams with an in-memory SQLite database
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/quality/database.mjs
+      - name: Check PostgreSQL schema changes against local PGlite catalogs
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/quality/postgres.mjs
       - name: Validate HTML sources and locally rendered pages
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: STRATA_SITE_URL=https://fellowera.com/ STRATA_PUBLIC_RELEASE=0 node .github/quality/html.mjs
@@ -150,9 +153,20 @@ jobs:
       - name: Install Firefox and WebKit system libraries
         run: node node_modules/@playwright/test/cli.js install-deps firefox webkit
       - name: Install the pinned browser builds
+        id: browsers
         run: node node_modules/@playwright/test/cli.js install firefox webkit
       - name: Check keyboard use, accessibility, XML, text and SVG imports across engines
         run: node node_modules/@playwright/test/cli.js test -c tests/discovery/engines.config.mjs
+      - name: Install readers for photo PDF comparisons
+        id: readers
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        run: sudo apt-get install -y --no-install-recommends poppler-utils python3-pil
+      - name: Check photo orientations in Firefox PDF downloads
+        if: ${{ !cancelled() && steps.readers.outcome == 'success' }}
+        run: STRATA_PHOTO_ENGINE=firefox /usr/bin/python3 -I .github/photo-checks/check.py
+      - name: Check photo orientations in WebKit PDF downloads
+        if: ${{ !cancelled() && steps.readers.outcome == 'success' }}
+        run: STRATA_PHOTO_ENGINE=webkit /usr/bin/python3 -I .github/photo-checks/check.py
 
   formats:
     name: Check document exports and structured data with independent readers
@@ -296,7 +310,8 @@ jobs:
         id: tex
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends texlive-latex-base texlive-latex-recommended poppler-utils chktex python3-pil
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25 \
+            install -y --no-install-recommends texlive-latex-base texlive-latex-recommended poppler-utils chktex python3-pil
       - name: Check sources, compile with shell escape disabled and compare the published examples
         run: /usr/bin/python3 .github/lesson-checks/check.py
       - name: Check source and PDF navigation with the TeX recorder and native SyncTeX

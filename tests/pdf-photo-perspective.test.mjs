@@ -3,7 +3,7 @@ import test from 'node:test';
 import { fullPhotoCorners, photoProjection, photoQuadIssue, projectPhotoPoint, rectifiedPhotoSize, rectifyPhoto } from '../src/pdf/edit/image-perspective.js';
 import { findPaperCorners } from '../src/pdf/edit/paper-corners.js';
 import { openPhotoBitmap, photoDeclaredSize } from '../src/pdf/edit/photo-input.js';
-import { mirroredWebp, unturnedWebp } from './image-conversion-fixture.mjs';
+import { mirroredWebp, turnedPng, unturnedWebp } from './image-conversion-fixture.mjs';
 
 const close = (a, b, tolerance = 1e-8) => assert.ok(Math.abs(a - b) <= tolerance, a + ' != ' + b);
 const quad = [[.17, .08], [.82, .04], [.95, .92], [.06, .97]];
@@ -162,4 +162,23 @@ test('WebP orientation handles the little-endian Exif prefix and never edits inc
     assert.equal(input, truncated);
     return { width: 56, height: 32 };
   });
+});
+
+test('strips only the orientation-bearing PNG chunk before applying a mirror and turn once', async () => {
+  const source = turnedPng.buffer;
+  const start = source.indexOf('eXIf') - 4;
+  const end = start + source.readUInt32BE(start) + 12;
+  const chunk = source.subarray(start, end);
+  const neutral = Buffer.concat([source.subarray(0, start), source.subarray(end)]);
+  // The PNG eXIf chunk may come after the image data. The CRC belongs to the whole chunk.
+  const late = Buffer.concat([neutral.subarray(0, -12), chunk, neutral.subarray(-12)]);
+  const stop = new Error('Stop before canvas rendering');
+  for (const data of [source, late]) {
+    const file = new Blob([data]);
+    await assert.rejects(openPhotoBitmap(file, async (input) => {
+      assert.deepEqual(Buffer.from(await input.arrayBuffer()), neutral);
+      throw stop;
+    }), stop);
+    assert.deepEqual(Buffer.from(await file.arrayBuffer()), data);
+  }
 });

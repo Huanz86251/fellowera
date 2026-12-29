@@ -2916,6 +2916,32 @@ test('edits a repeated dropdown, keeps a neighboring draft and exports the visib
   await writeFile(proof.outputPath('choice-filled.pdf'), filled.bytes);
 });
 
+test('keeps a pending list selection when the designer separates shared export values', async ({ page }) => {
+  test.setTimeout(75_000);
+  const source = await PDFDocument.create();
+  const list = source.getForm().createOptionList('Region');
+  list.addOptions(['North', 'South']);
+  list.enableMultiselect();
+  list.addToPage(source.addPage(), { x: 50, y: 600, width: 160, height: 90 });
+  list.acroField.dict.set(PDFName.of('Opt'), source.context.obj(['North', 'South'].map((label) =>
+    [PDFString.of('A'), PDFString.of(label)])));
+  await open(page, await source.save({ updateFieldAppearances: false }));
+  await chrome(page, 'Forms').click();
+  await inspector(page).getByRole('listbox', { name: 'Region' }).selectOption({ label: 'South' });
+  await (await editorPdfTool(page, 'Design form')).click();
+  const designer = page.getByRole('region', { name: 'Design fillable form' });
+  await chrome(designer, 'Region').click();
+  await chrome(designer, 'Edit choices').click();
+  const dialog = page.getByRole('dialog', { name: 'Edit form choices' });
+  const south = dialog.getByRole('group', { name: 'Option 2' });
+  await expect(south.getByRole('checkbox', { name: 'Selected now' })).toBeChecked();
+  await south.getByRole('textbox', { name: 'Export value' }).fill('S');
+  await chrome(dialog, 'Save choices').click();
+  await expect(dialog).toBeHidden();
+  const saved = await PDFDocument.load((await download(page)).bytes);
+  expect(saved.getForm().getOptionList('Region').getSelected()).toEqual(['S']);
+});
+
 test('adds and reorders multi-select list choices in a Chinese phone viewport', async ({ page }, proof) => {
   test.setTimeout(75_000);
   await page.setViewportSize({ width: 390, height: 844 });

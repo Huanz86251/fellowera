@@ -480,6 +480,18 @@ test('plans display labels, stable exported values and native reset order for ch
   assert.throws(() => formChoicePlan(field, changes), /different export value/);
 });
 
+test('uses the pending list row when editing choices with matching export codes', () => {
+  const field = { kind: 'listbox', multiSelect: true, selectedValues: ['A'], defaultValue: ['A'],
+    options: [{ label: 'North', value: 'A', selected: true }, { label: 'South', value: 'A' }] };
+  assert.deepEqual(formChoiceDraft(field).current.ids, [1]);
+  const draft = formChoiceDraft(field, ['A'], [1]);
+  assert.deepEqual(draft.current.ids, [2]);
+  assert.deepEqual(draft.reset.ids, [1]);
+  const [north, south] = draft.rows;
+  const plan = formChoicePlan(field, { ...draft, rows: [{ ...south, value: 'S' }, north] });
+  assert.deepEqual(plan.value, { selectedValues: ['S'] });
+});
+
 test('reviews current and reset values separately, including custom dropdown text', () => {
   const field = { kind: 'combobox', edit: true, value: 'Outside list', defaultValue: 'PM',
     options: [{ label: 'Morning', value: 'AM' }, { label: 'Afternoon', value: 'PM' }] };

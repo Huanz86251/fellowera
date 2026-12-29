@@ -3862,6 +3862,55 @@ test('resolves index names separately from foreign keys and honours the first ma
   assert.equal(plan.objects.find(({ label }) => label.startsWith('deputy ')).label, 'deputy  ·  integer  ·  [NULL]');
 });
 
+test('drops only PostgreSQL foreign keys tied to the removed candidate key, even after recreation', async () => {
+  const source = [
+    'CREATE TABLE station (id integer PRIMARY KEY, code integer, zone integer, name text);',
+    'CREATE UNIQUE INDEX name_idx ON station (name);',
+    'ALTER TABLE station ADD CONSTRAINT station_zone UNIQUE (zone, code);',
+    'CREATE TABLE route (origin int REFERENCES station, terminal int REFERENCES station(id),',
+    '  location text REFERENCES station(name), area integer, stop integer,',
+    '  FOREIGN KEY (stop, area) REFERENCES station(code, zone));',
+  ];
+  async function check(expected) {
+    const plan = await planPostgresDrawing(source.join('\n'));
+    assert.deepEqual(plan.notes, []);
+    const nodes = shapeMap(plan.objects);
+    assert.deepEqual(plan.objects.filter(o => o.databaseRelation)
+      .map(o => nodes.get(o.databaseRelation.pairs[0][0]).label.split('  ·  ')[0]), expected);
+    return nodes;
+  }
+  await check(['origin', 'terminal', 'location', 'stop']);
+  source.push('ALTER TABLE station DROP CONSTRAINT station_zone CASCADE;', 'ALTER TABLE station ADD UNIQUE (code, zone);');
+  await check(['origin', 'terminal', 'location']);
+  source.push('DROP INDEX name_idx CASCADE;', 'CREATE UNIQUE INDEX name_idx ON station(name);');
+  await check(['origin', 'terminal']);
+  source.push('ALTER TABLE station DROP CONSTRAINT station_pkey CASCADE;');
+  const fields = await check([]);
+  assert.equal([...fields.values()].find(o => o.label.startsWith('id  ·')).label, 'id  ·  integer');
+  source.push('ALTER TABLE station ALTER COLUMN id DROP NOT NULL;');
+  const changed = await check([]);
+  assert.equal([...changed.values()].find(o => o.label.startsWith('id  ·')).label, 'id  ·  integer  ·  [NULL]');
+  source.push('ALTER TABLE station ADD PRIMARY KEY (id);');
+  await check([]);
+});
+
+test('preserves references on a redundant index drop and tracks the key through ownership and renaming', async () => {
+  const source = [
+    'CREATE TABLE station(code int);',
+    'CREATE UNIQUE INDEX first_code ON station(code);',
+    'CREATE UNIQUE INDEX second_code ON station(code);',
+    'CREATE TABLE route(code int REFERENCES station(code));',
+    'ALTER TABLE station ADD CONSTRAINT station_code UNIQUE USING INDEX first_code;',
+    'DROP INDEX second_code CASCADE;',
+  ];
+  const kept = await planPostgresDrawing(source.join('\n'));
+  assert.equal(kept.objects.filter(o => o.databaseRelation).length, 1);
+  source.push('ALTER INDEX station_code RENAME TO renamed_code;', 'ALTER TABLE station DROP CONSTRAINT renamed_code CASCADE;');
+  const dropped = await planPostgresDrawing(source.join('\n'));
+  assert.deepEqual(dropped.notes, []);
+  assert.equal(dropped.objects.filter(o => o.databaseRelation).length, 0);
+});
+
 test('keeps PostgreSQL types and MATCH FULL cardinality and reports skipped source data', async () => {
   const source = [
     'CREATE TABLE ledger.accounts (tenant text, id integer, PRIMARY KEY (tenant, id));',

@@ -30,8 +30,29 @@ export async function readExifOrientation(metadata) {
   return orientation ?? { value: 1 };
 }
 
-async function webpTransform(file) {
+async function pngTransform(file) {
+  let at = 8;
+  for (let chunks = 0; chunks < 4096 && at + 12 <= file.size; chunks++) {
+    const chunk = await read(file, at, at + 8);
+    const type = tag(chunk, 4);
+    const next = at + chunk.getUint32(0) + 12;
+    if (next > file.size || type === 'IEND') return;
+    if (type === 'eXIf') {
+      const orientation = await readExifOrientation(file.slice(at + 8, next - 4));
+      if (!orientation || orientation.value < 2 || orientation.value > 8) return;
+      // Some engines ignore eXIf. Omit this entire ancillary chunk, including
+      // its CRC, in the temporary decode input and orient the result ourselves.
+      const source = new Blob([file.slice(0, at), file.slice(next)], { type: 'image/png' });
+      return { source, orientation: orientation.value };
+    }
+    at = next;
+  }
+}
+
+async function photoTransform(file) {
   const header = await read(file, 0, 21);
+  if (header.byteLength >= 16 && header.getUint32(0) === 0x89504e47 &&
+    header.getUint32(4) === 0x0d0a1a0a && tag(header, 12) === 'IHDR') return pngTransform(file);
   // Extended WebP (RIFF WEBP VP8X) advertises the EXIF chunk in bit 3.
   if (header.byteLength < 21 || tag(header) !== 'RIFF' || tag(header, 8) !== 'WEBP' ||
     tag(header, 12) !== 'VP8X' || !(header.getUint8(20) & 8)) return;
@@ -76,7 +97,7 @@ export async function openPhotoBitmap(file, decode = createImageBitmap) {
   if (file.size > photoInputBytes) throw new Error('Choose an image below 30 MiB.');
   const declared = await photoDeclaredSize(file);
   if (declared && declared.width * declared.height > photoInputPixels) throw new Error('Choose an image below 75 megapixels.');
-  const transform = await webpTransform(file);
+  const transform = await photoTransform(file);
   const bitmap = await decode(transform?.source ?? file, { imageOrientation: 'from-image' });
   if (bitmap.width * bitmap.height > photoInputPixels) {
     bitmap.close(); throw new Error('Choose an image below 75 megapixels.');

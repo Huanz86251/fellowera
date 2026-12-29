@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { argv, env } from 'node:process';
-import { chromium } from 'playwright';
+import { chromium, firefox, webkit } from 'playwright';
 import { createServer } from 'vite';
 
 const [, , folder, ...files] = argv;
+const engines = { chromium, firefox, webkit };
+const engine = env.STRATA_PHOTO_ENGINE || 'chromium';
+assert.ok(Object.hasOwn(engines, engine), 'Unknown photo test browser: ' + engine);
 const server = await createServer({
   cacheDir: join(folder, 'cache'),
   server: { host: '127.0.0.1', port: 0, hmr: false },
@@ -13,7 +16,7 @@ let browser;
 try {
   await server.listen();
   const origin = 'http://127.0.0.1:' + server.httpServer.address().port;
-  browser = await chromium.launch({ executablePath: env.STRATA_BROWSER || undefined });
+  browser = await engines[engine].launch({ executablePath: env.STRATA_BROWSER || undefined });
   const page = await browser.newPage({ serviceWorkers: 'block' });
   const unexpected = [];
   await page.context().route('**/*', (route) => {

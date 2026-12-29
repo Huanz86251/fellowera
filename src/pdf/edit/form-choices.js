@@ -17,11 +17,12 @@ function readSelection(rows, input, preferred = []) {
   return { ids, custom };
 }
 
-export function formChoiceDraft(field, current = fieldValue(field)) {
+export function formChoiceDraft(field, current = fieldValue(field), selectedIndices) {
   const rows = fieldOptions(field).map(({ label, value, selected }, index) => ({
     id: index + 1, label: label ?? value, value, selected: Boolean(selected),
   }));
-  const preferred = valueEquals(current, fieldValue(field)) ? rows.filter(({ selected }) => selected) : [];
+  const preferred = selectedIndices ? selectedIndices.map((index) => rows[index]).filter(Boolean) :
+    valueEquals(current, fieldValue(field)) ? rows.filter(({ selected }) => selected) : [];
   return {
     rows,
     current: readSelection(rows, current, preferred),

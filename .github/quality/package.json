@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@eslint/json": "2.1.2",
     "@modelcontextprotocol/conformance": "0.2.0",
     "@stryker-mutator/core": "10.3.0",

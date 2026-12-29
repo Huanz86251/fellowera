@@ -49,11 +49,15 @@ function tableLookup(tables, relation, scope) {
   return choices(relation, scope).map((id) => tables.get(id)).find(Boolean);
 }
 
+function isKey(item) {
+  return item.kind === 'primary' || item.kind === 'unique';
+}
+
 function indexLookup({ tables, scope }, { schemaname, relname }) {
   for (const schema of schemaname ? [schemaname] : scope) {
     for (const table of tables.values()) {
       if (table.schemaName !== schema) continue;
-      const index = table.constraints.find((item) => item.index && item.name === relname);
+      const index = table.constraints.find((item) => (item.index || isKey(item)) && item.name === relname);
       if (index) return { table, index };
     }
   }
@@ -97,10 +101,20 @@ function addConstraint(table, source, columns, line, context) {
   const kind = { CONSTR_PRIMARY: 'primary', CONSTR_UNIQUE: 'unique', CONSTR_NOTNULL: 'required' }[contype];
   if (kind) {
     const existingIndex = source.indexname && table.constraints.find((item) => item.index && item.kind === 'unique' && item.name === source.indexname);
-    // USING INDEX transfers ownership. Dropping the constraint drops the index too.
-    if (existingIndex) table.constraints.splice(table.constraints.indexOf(existingIndex), 1);
-    table.constraints.push({ kind, name: conname ?? existingIndex?.name, columns: columns ?? existingIndex?.columns ?? stringNames(source.keys),
-      line: origin });
+    const fields = columns ?? existingIndex?.columns ?? stringNames(source.keys);
+    const key = { kind, name: conname ?? existingIndex?.name, columns: fields, line: origin };
+    if (isKey(key) && !key.name) {
+      // Only infer ordinary, untruncated names. PostgreSQL can add suffixes
+      // when a relation already occupies the name in the same schema.
+      const suffix = kind === 'primary' ? 'pkey' : fields.join('_') + '_key';
+      const name = table.name + '_' + suffix;
+      if (new TextEncoder().encode(name).length <= 63 &&
+          !indexLookup(context, { schemaname: table.schemaName, relname: name }) &&
+          !tables.has(databaseTableKey(table.schemaName, name))) key.name = name;
+    }
+    // USING INDEX preserves the index's identity and creation order.
+    if (existingIndex) table.constraints[table.constraints.indexOf(existingIndex)] = key;
+    else table.constraints.push(key);
   } else if (contype !== 'CONSTR_NULL' && !contype.startsWith('CONSTR_ATTR_')) report('postgresDetails', origin);
 }
 
@@ -122,6 +136,29 @@ function addColumn(table, column, line, context) {
 function releaseForeignReferences(tables, target, includes = () => true) {
   for (const owner of tables.values()) owner.constraints = owner.constraints.filter((ref) =>
     ref.target !== target || !includes(ref));
+}
+
+// REFERENCES without a column list always binds to the primary key.
+// For an explicit list PostgreSQL accepts a permutation of a unique key
+// and uses the first eligible index when more than one covers that set.
+function referencedKey(table, destination) {
+  return table.constraints.find(item => destination.length
+    ? isKey(item) && item.columns.length === destination.length && item.columns.every(name => destination.includes(name))
+    : item.kind === 'primary');
+}
+
+function dropConstraint(tables, table, item, behavior) {
+  if (item.kind === 'primary') {
+    // Dropping a primary key does not remove the column's NOT NULL constraint.
+    for (const name of item.columns) {
+      const field = table.fields.get(name);
+      if (field) field.not_null = true;
+    }
+  }
+  if (behavior === 'DROP_CASCADE' && isKey(item)) {
+    releaseForeignReferences(tables, table, ref => referencedKey(table, ref.destination) === item);
+  }
+  table.constraints = table.constraints.filter(entry => entry !== item);
 }
 
 function alterTable(table, operations, line, context) {
@@ -158,9 +195,11 @@ function alterTable(table, operations, line, context) {
         if (field) field.type = columnType(change.def.ColumnDef.typeName);
         else context.report('postgresBinding', line);
         break;
-      case 'AT_DropConstraint':
-        table.constraints = table.constraints.filter(({ name, index }) => index || name !== change.name);
+      case 'AT_DropConstraint': {
+        const item = table.constraints.find(entry => !entry.index && entry.name === change.name);
+        if (item) dropConstraint(context.tables, table, item, change.behavior);
         break;
+      }
       case 'AT_DropColumn': {
         if (!table.fields.delete(change.name)) {
           if (!change.missing_ok) context.report('postgresBinding', line);
@@ -252,7 +291,7 @@ function readStatements(records, context) {
     } else if (kind === 'DropStmt' && node.removeType === 'OBJECT_INDEX') {
       for (const entry of node.objects) {
         const match = indexLookup(context, qualifiedName(stringNames(entry.List.items)));
-        if (match) match.table.constraints = match.table.constraints.filter((item) => item !== match.index);
+        if (match?.index.index) dropConstraint(context.tables, match.table, match.index, node.behavior);
         else if (!node.missing_ok) report('postgresDetails', line);
       }
     } else if (['AlterTableStmt', 'IndexStmt', 'RenameStmt'].includes(kind) && node.relation) {

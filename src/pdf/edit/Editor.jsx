@@ -2637,7 +2637,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
   function openFormChoices(field) {
     if (!allowedTools.design || form.pending || busy) return;
     const key = fieldKey(field);
-    setDialog({ type: 'form-choices', doc, revision, field, key, current: fill.value(field), pending: fill.drafts.has(key) });
+    setDialog({ type: 'form-choices', doc, revision, field, key, current: fill.value(field), pending: fill.drafts.get(key) });
   }
   function closeFormChoices() {
     returningToChoices.current = true;

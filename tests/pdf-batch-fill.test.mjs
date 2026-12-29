@@ -83,3 +83,20 @@ test('matches list rows by worksheet label even when two rows share an export co
   // A raw export code does not identify a different row. Blanks retain the draft too.
   for (const row of [drafts[4], drafts[5]]) assert.deepEqual(row.entries[0].value, { selectedIndices: [1] });
 });
+
+test('keeps named list rows when a worksheet cell also contains shared export codes', () => {
+  const options = ['North', 'South', 'East', 'West'].map((label, i) => ({ value: i < 2 ? 'A' : 'B', label }));
+  const fields = [field(6, 'Region', { kind: 'listbox', multiSelect: true, selectedValues: [], options })];
+  const mapping = new Map([['Region', 0]]);
+  const table = { rows: ['Region', '["South","B","B"]', '["A","West"]', '["A","North"]', '["South","B"]',
+    '["South","B","B","B"]', '["South","Missing"]'].map((text, row) => ({ row, cells: [cell(text)] })) };
+  const template = { file: { name: 'Regions.pdf' }, fields, defaults: new Map() };
+  const rows = planBatchFill({ template, table, mapping });
+  assert.deepEqual(rows.slice(0, 4).map(({ entries }) => entries[0].value.selectedIndices),
+    [[1, 2, 3], [0, 3], [0, 1], [1, 2]]);
+  assert.equal(rows[0].entries[0].appearance, 'SouthEastWest');
+  for (const invalid of rows.slice(4)) assert.equal(invalid.review[0].status, 'choice');
+  template.defaults = reviewedTemplateDefaults(fields, [['Region', ['A', 'B'], [0, 3]]]);
+  const mixed = planBatchFill({ template, table, mapping })[3];
+  assert.deepEqual(mixed.entries[0].value.selectedIndices, [1, 3]);
+});
