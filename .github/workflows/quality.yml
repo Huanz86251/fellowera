@@ -215,6 +215,13 @@ jobs:
         env:
           STRATA_BROWSER: /usr/bin/google-chrome
         run: /usr/bin/python3 -I .github/photo-checks/check.py
+      - name: Verify PDF page exports and straight alpha with ImageMagick
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          STRATA_BROWSER: /usr/bin/google-chrome
+        run: |
+          sudo apt-get install -y --no-install-recommends imagemagick
+          node .github/photo-checks/page-images.mjs
       - name: Compare saved SVG geometry with Chrome
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
