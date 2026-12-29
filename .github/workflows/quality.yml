@@ -69,6 +69,10 @@ jobs:
       - name: Exercise the MCP protocol, tool schemas and scoped discovery on loopback
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/quality/mcp.mjs
+      - name: Verify every modeled YAML and JSON converter transition in Chrome
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          STRATA_BROWSER="$(command -v google-chrome)" STRATA_PUBLIC_RELEASE=0 node .github/quality/converter-model.mjs
       - name: Audit representative mobile pages in Chrome
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
