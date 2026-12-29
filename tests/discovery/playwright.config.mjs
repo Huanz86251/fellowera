@@ -6,7 +6,7 @@ const baseURL = 'http://127.0.0.1:4264';
 
 export default defineConfig({
   testDir: '.',
-  testMatch: ['accessibility.spec.js', 'engine-colors.spec.js', 'engine-xml.spec.js', 'engine-text.spec.js', 'touch.spec.js'],
+  testMatch: ['accessibility.spec.js', 'engine-colors.spec.js', 'engine-storage.spec.js', 'engine-xml.spec.js', 'engine-text.spec.js', 'touch.spec.js'],
   // Reuse the same touch regressions in the production suite and the fast push check.
   projects: [
     { name: 'discovery' },

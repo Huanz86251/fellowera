@@ -39,6 +39,18 @@ function nextPdfDraftFallback(target, previous, drafts, start) {
   return indices.length ? { version: previous.version, indices } : null;
 }
 
+// Gecko may invalidate a file read from IndexedDB when another tab clears
+// the recovery database. Slicing or wrapping that file keeps the same backing
+// store. Stream a private copy only on restore and only in affected engines.
+async function liveDocumentFile(value, browser) {
+  if (!(value instanceof Blob) || !browser.navigator?.userAgent?.includes('Gecko/')) return value;
+  const copy = await new Response(value.stream()).blob();
+  if (value instanceof File) {
+    return new File([copy], value.name, { type: value.type, lastModified: value.lastModified });
+  }
+  return copy.slice(0, copy.size, value.type);
+}
+
 export function createDocumentRefresh(browser, scope) {
   let activeId = null;
   let targets = new Map();
@@ -159,9 +171,11 @@ export function createDocumentRefresh(browser, scope) {
               const [state, source, working] = await Promise.all(['state', 'source', 'working'].map((key) => readRequest(store.get(key))));
               return { state, source, working };
             });
-            const { state, source, working } = record;
-            if (state?.id !== entry.id || !(source instanceof File) || !Number.isFinite(state.savedAt) ||
+            const { state } = record;
+            if (state?.id !== entry.id || !(record.source instanceof File) || !Number.isFinite(state.savedAt) ||
                 now - state.savedAt >= snapshotLifetime) continue;
+            const source = await liveDocumentFile(record.source, browser);
+            const working = await liveDocumentFile(record.working, browser);
             const stale = state.version !== entry.version;
             const drafts = savedPdfDrafts(state);
             recordedDrafts.set(entry.id, drafts);

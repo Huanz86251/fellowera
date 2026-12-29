@@ -8211,6 +8211,7 @@
         "tests/browser/pdf-worksheet-assembly.spec.js",
         "tests/browser/search-discovery.spec.js",
         "tests/browser/temporary-copies.spec.js",
+        "tests/discovery/engine-storage.spec.js",
         "tests/browser/yaml-converter.spec.js"
       ],
       "depends_on": [
@@ -8234,6 +8235,7 @@
         "evidence.entry"
       ],
       "checks": [
+        "discovery.accessibility",
         "browser.structured-languages",
         "browser.spreadsheet-capacity-handoff",
         "browser.document-refresh",

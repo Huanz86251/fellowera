@@ -66,6 +66,9 @@ jobs:
       - name: Compare chart positions and numeric labels with D3 scales
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/quality/chart-scales.mjs
+      - name: Exercise concurrent edits and attachment cleanup in IndexedDB
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/quality/drawing-storage.mjs
       - name: Validate HTML sources and locally rendered pages
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: STRATA_SITE_URL=https://fellowera.com/ STRATA_PUBLIC_RELEASE=0 node .github/quality/html.mjs
@@ -166,7 +169,7 @@ jobs:
       - name: Install the pinned browser builds
         id: browsers
         run: node node_modules/@playwright/test/cli.js install firefox webkit
-      - name: Check keyboard use, accessibility, XML, text and SVG imports across engines
+      - name: Check keyboard use, accessibility, document recovery and imports across engines
         run: node node_modules/@playwright/test/cli.js test -c tests/discovery/engines.config.mjs
       - name: Compare saved SVG geometry with Firefox
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
