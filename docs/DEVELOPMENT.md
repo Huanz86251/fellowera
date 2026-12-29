@@ -55,6 +55,14 @@ The [component map](PROJECT_MAP.generated.md) is generated from the engineering 
 - `npm run test:generated` uses [fast-check](https://fast-check.dev/docs/introduction/) to exercise streaming CSV and TSV, Excel dates, pasted PDF page ranges, LaTeX revision recovery and section navigation, JSON paths, lossless YAML conversion, SVG bounds and copied drawing connectors. It runs 1,000 examples per property on changes and 10,000 per property on scheduled or manual runs. A passing sample does not cover all possible inputs.
 - [actionlint](https://github.com/rhysd/actionlint) checks all GitHub workflow files, including expressions and step references. The workflow verifies the downloaded release against its pinned SHA-256 digest. To run the same check locally, install actionlint 1.7.12 and run `actionlint` from the repository root.
 - `npm run test:accessibility` runs [axe-core with Playwright](https://playwright.dev/docs/accessibility-testing) on rendered pages. It checks the home page, keyboard search, PDF and data tools, the LaTeX project chooser and the new drawing toolbar. English is the main test language. Arabic, French, German and Japanese cases exercise narrow layouts. Weekly and manual runs also check visible labels, target sizes and horizontal overflow on the drawing toolbar in every supported language at 320 pixels. Set `DISCOVERY_ALL_LOCALES=1` to include these cases locally. Any reported WCAG A or AA violation in the configured rule set fails the check. Manually test focus order, screen reader announcements and touch interactions when changing controls.
+- Weekly and manual runs also use [Miniflare](https://developers.cloudflare.com/workers/testing/miniflare/) and Workerd to test interrupted attachment uploads, recovery after a Worker restart and competing writes to simulated R2 storage. The native tests require a network with loopback only. The standard Node suite skips them on ordinary hosts. The isolated run fails on skips.
+
+To replay the storage checks on Linux x64, install Docker and run these commands from the root after `npm ci`. The first invocation downloads the pinned dependencies and Node image. The test container runs without external network access, Cloudflare credentials or writable source files. It discards the temporary storage on exit.
+
+```sh
+npm ci --prefix .github/workerd --ignore-scripts --no-audit --no-fund
+bash .github/workerd/test.sh
+```
 
 After `npm ci`, install the Chromium shell once with `npx playwright install --with-deps --only-shell chromium` or set `STRATA_BROWSER` to a local Chromium executable. The accessibility suite starts a dedicated Vite server on the loopback interface at port 4264. It needs no hosted account, production build or TeX download. Run `python3 tools/project_map.py run-check discovery.accessibility` for a recorded result.
 
