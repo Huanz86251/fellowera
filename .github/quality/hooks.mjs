@@ -1,8 +1,9 @@
 // Fail invalid hook calls everywhere. Report existing dependency warnings and
 // block newly introduced ones without forcing a remount of stateful editors.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { relative } from 'node:path';
+import process from 'node:process';
 import { ESLint } from 'eslint';
 import hooks from 'eslint-plugin-react-hooks';
 
@@ -26,7 +27,24 @@ const [probe] = await lint.lintText(`
 assert.deepEqual(probe.messages.map(item => item.ruleId), ['react-hooks/rules-of-hooks', 'react-hooks/exhaustive-deps']);
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
-const base = process.env.GITHUB_ACTIONS === 'true' ? 'HEAD^1' : 'HEAD';
+function comparisonBase() {
+  if (process.env.GITHUB_ACTIONS !== 'true') return 'HEAD';
+  const before = process.env.STRATA_HOOK_BASE;
+  if (!before || /^0{40}$/u.test(before)) {
+    // A pull request runs on a merge commit whose first parent is the base.
+    // A new repository can have only a root commit.
+    return git('rev-list', '--parents', '-1', 'HEAD').trim().split(' ')[1] ?? 'HEAD';
+  }
+  assert.match(before, /^[a-f0-9]{40}$/u);
+  // A multi-commit push can begin outside the two-commit checkout. Fetch
+  // just the previous tip, never silently move the comparison forward.
+  if (spawnSync('git', ['cat-file', '-e', before + '^{commit}']).status !== 0) {
+    git('fetch', '--no-tags', '--no-write-fetch-head', '--depth=1', 'origin', before);
+  }
+  return before;
+}
+const base = comparisonBase();
+console.log('React hook comparison base', base);
 const changed = new Set(git('diff', '--name-only', '--no-renames', '-z', base, '--', 'src').split('\0'));
 const previous = new Set(git('ls-tree', '-r', '--name-only', '-z', base, '--', 'src').split('\0'));
 

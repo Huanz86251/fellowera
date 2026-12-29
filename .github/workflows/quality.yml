@@ -42,9 +42,13 @@ jobs:
             '.github/format-checks/*.mjs' '.github/photo-checks/*.mjs' '.github/scan-checks/*.mjs' '.github/lesson-checks/*.mjs' '.github/data-checks/*.mjs' '.github/sheet-checks/*.mjs' \
             '.github/drawing-checks/*.mjs' '.github/docx-checks/*.mjs' '.github/graphml-checks/*.mjs' '.github/pdf-nav-checks/*.mjs' \
             '.github/dxf-checks/*.mjs' '.github/pptx-checks/*.mjs' package*.json .oxlintrc.json .github/workerd/package*.json
-      - name: Check hook placement and compare dependency warnings with the first parent
+      - name: Check hook placement and dependency warnings across the full push or pull request
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: node .github/quality/hooks.mjs
+        env:
+          STRATA_HOOK_BASE: ${{ github.event_name == 'push' && github.event.before || '' }}
+        run: |
+          bash .github/quality/check-hook-range.sh
+          node .github/quality/hooks.mjs
       - name: Check accessible JSX and CSS declarations
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
