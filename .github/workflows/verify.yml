@@ -39,7 +39,7 @@ jobs:
       - name: Install PDF inspection tools for native LaTeX tests
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends poppler-utils bubblewrap
+          sudo apt-get install -y --no-install-recommends poppler-utils bubblewrap zbar-tools
       - run: npm test
       - name: Compile and read a native MCP PDF in isolated Linux processes
         shell: bash
@@ -48,6 +48,13 @@ jobs:
             --test-name-pattern='serves a separately approved trusted PDF page' \
             tests/latex/mcp-project-write.node.mjs | tee "$RUNNER_TEMP/verified-page.tap"
           grep -q 'Native page .*PNG SHA-256' "$RUNNER_TEMP/verified-page.tap"
+      - name: Decode QR codes before and after a browser LaTeX edit with ZBar
+        timeout-minutes: 5
+        env:
+          STRATA_BROWSER: /usr/bin/google-chrome
+          STRATA_PUBLIC_RELEASE: '0'
+          STRATA_SITE_URL: https://fellowera.com/
+        run: node .github/lesson-checks/qr-export.mjs
   browser:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
