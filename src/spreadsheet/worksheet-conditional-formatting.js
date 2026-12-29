@@ -158,6 +158,39 @@ function interpolate(a, b, amount) {
   }).join('');
 }
 
+// Percent cuts are computed once per rule. Use the finite numbers' decimal
+// representations so an inclusive 50% cut from 0.1 to 0.5 lands on 0.3.
+// Keep comparisons exact for cells immediately above or below the cut.
+function decimalParts(value) {
+  const [coefficient, exponent = '0'] = String(value).split('e');
+  const [whole, fraction = ''] = coefficient.split('.');
+  return { digits: BigInt(whole + fraction), scale: fraction.length - Number(exponent) };
+}
+
+function percentThreshold(min, max, percent, ordered) {
+  if (percent === 0 || min === max) return min;
+  if (percent === 100) return max;
+  const weight = decimalParts(percent);
+  const divisor = 10n ** BigInt(weight.scale + 2);
+  let share = weight.digits;
+  if (ordered) {
+    // A percentile interpolates between the two surrounding ranks. Select
+    // exact ranks directly, including 64.4% of 250 intervals (rank 161).
+    const rank = BigInt(ordered.length - 1) * share;
+    const index = Number(rank / divisor);
+    share = rank % divisor;
+    if (share === 0n) return ordered[index];
+    min = ordered[index];
+    max = ordered[index + 1];
+  }
+  const low = decimalParts(min), high = decimalParts(max);
+  const scale = Math.max(low.scale, high.scale);
+  const start = low.digits * 10n ** BigInt(scale - low.scale);
+  const end = high.digits * 10n ** BigInt(scale - high.scale);
+  const total = start * (divisor - share) + end * share;
+  return Number(`${total}e${-scale - weight.scale - 2}`);
+}
+
 function resolveThresholds(scale, sample, evaluate) {
   if (sample?.missing) return null;
   if (sample?.count === 0) return undefined;
@@ -169,11 +202,8 @@ function resolveThresholds(scale, sample, evaluate) {
     if (type === 'autoMax') return Math.max(max, 0);
     if (type === 'num') return value;
     if (type === 'formula') return evaluate(formula);
-    if (type === 'percent') return min + (max - min) * value / 100;
-    if (!numbers?.length) return undefined;
-    const rank = (numbers.length - 1) * value / 100;
-    const start = Math.floor(rank), end = Math.ceil(rank);
-    return numbers[start] + (numbers[end] - numbers[start]) * (rank - start);
+    if (type === 'percent') return percentThreshold(min, max, value);
+    return numbers?.length ? percentThreshold(min, max, value, numbers) : undefined;
   });
   return thresholds.every(Number.isFinite) && thresholds.every((value, index) => !index || value >= thresholds[index - 1]) ? thresholds : null;
 }

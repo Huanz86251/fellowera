@@ -21,6 +21,7 @@ import { validatePrintGrids, worksheetPrintLayout } from '../src/spreadsheet/pri
 import { worksheetMergedFile, worksheetMergeTitle, worksheetStyledFile, worksheetFormatTitle, worksheetConditionalFile, worksheetDataBarFile, worksheetIconSetFile, worksheetRankedFile } from './diagram-worksheet-export-fixture.mjs';
 import { worksheetFormatAt } from '../src/spreadsheet/worksheet-formatting.js';
 import { projectWorksheetDataBar } from '../src/spreadsheet/worksheet-data-bars.js';
+import { prepareWorksheetConditions } from '../src/spreadsheet/worksheet-conditional-formatting.js';
 import { evaluateWorksheetCondition, parseWorksheetCondition, unavailableWorksheetValue, worksheetError }
   from '../src/spreadsheet/worksheet-condition-formula.js';
 
@@ -606,6 +607,58 @@ test('classifies cropped icon sets with precise cuts, whole-source percentages a
   assert.deepEqual(crop.cells, [['50', '50'], ['80', '80']]);
   assert.equal(worksheetFormatAt(crop.formats, 1, 0).iconSet.mark, 'triangle-up-green');
   assert.equal(worksheetFormatAt(crop.formats, 0, 1).iconSet.mark, 'none');
+});
+
+test('keeps exact percent icon boundaries distinct from adjacent numbers in grid and print crops', async () => {
+  const { utils, write } = await import('xlsx');
+  const low = [0.1, 0.29999999999999993, 0.3, 0.30000000000000004, 0.5];
+  const high = [0.2, 0.3, 0.4, 0.5999999999999999, 0.6];
+  const sheet = utils.aoa_to_sheet(low.map((n, i) => [n, n, high[i], high[i]]));
+  const book = utils.book_new();
+  utils.book_append_sheet(book, sheet, 'Targets');
+  const parts = await entries(named(write(book, { type: 'buffer', bookType: 'xlsx' })));
+  const path = 'xl/worksheets/sheet1.xml';
+  const rules = ['A', 'B', 'C', 'D'].map((col, i) =>
+    `<conditionalFormatting sqref="${col}1:${col}5"><cfRule type="iconSet" priority="${i + 1}">` +
+    `<iconSet iconSet="3Arrows" reverse="${i === 1 ? 1 : 0}"><cfvo type="percent" val="0"/>` +
+    `<cfvo type="percent" val="50" gte="${i === 1 ? 0 : 1}"/><cfvo type="percent" val="100" gte="${i === 3 ? 0 : 1}"/>` +
+    '</iconSet></cfRule></conditionalFormatting>');
+  parts.set(path, parts.get(path).replace('</sheetData>', '</sheetData>' + rules.join('')));
+  const preview = await openSheetPreview(named(await zip(parts)));
+  const grid = await preview.previewWindow(0, { row: 1, column: 0, rows: 4, columns: 4, includeFormatting: true });
+  const [print] = await preview.previewPrintRanges(0, [{ rows: [{ first: 1, last: 4 }], columns: [{ first: 0, last: 3 }] }],
+    { includeFormatting: true });
+  const red = 'arrow-down-red', amber = 'arrow-right-amber', green = 'arrow-up-green';
+  for (const view of [grid, print]) {
+    assert.equal(view.conditionalIncomplete, undefined);
+    assert.deepEqual(view.cells.map((row, r) => row.map((_, c) => worksheetFormatAt(view.formats, r, c).iconSet.mark)), [
+      [red, green, red, red],
+      [amber, green, amber, amber],
+      [amber, amber, amber, amber],
+      [green, red, green, amber],
+    ]);
+  }
+});
+
+test('resolves percentile ranks and interpolated icon cuts without moving adjacent values', () => {
+  function classify(values, percentile, probes) {
+    // The first cut includes equality. The second requires a strictly greater value.
+    const cuts = ['1', '0'].map(gte => ({ type: 'percentile', val: percentile, gte }));
+    const rule = { type: 'iconSet', priority: '1', iconSet: { iconSet: '3Arrows' },
+      points: [{ type: 'percentile', val: '0' }, ...cuts] };
+    const groups = [{ addresses: `A1:A${values.length}`, rules: [rule] }];
+    const grid = { rows: [{ first: 0, last: 0 }], columns: [{ first: 0, last: 0 }] };
+    const conditions = prepareWorksheetConditions({ groups }, { differentials: [] }, [grid]);
+    values.forEach((n, i) => conditions.capture(i, 0, n));
+    conditions.prepare();
+    assert.equal(conditions.incomplete, false);
+    return probes.map(n => conditions.resolve(0, 0, n).iconSet.mark);
+  }
+  const expected = ['arrow-down-red', 'arrow-right-amber', 'arrow-up-green'];
+  const scores = Array.from({ length: 251 }, (_, i) => 250 - i);
+  assert.deepEqual(classify(scores, '64.4', [160.99999999999997, 161, 161.00000000000003]), expected);
+  assert.deepEqual(classify([0.1, 0.5], '50', [0.29999999999999993, 0.3, 0.30000000000000004]), expected);
+  assert.deepEqual(classify([-1e308, 1e308], '50', [-1e-100, 0, 1e-100]), expected);
 });
 
 test('scales data bars with centered, hidden and one-sided axes and preserves equal values', () => {
