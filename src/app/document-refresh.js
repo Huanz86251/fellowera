@@ -1,3 +1,4 @@
+import { bufferedFiles, restoredFile, supportsStoredBlobs } from '../shared/local-file-storage.js';
 import { tabKey, databasePrefix, snapshotLifetime, storeName, readRequest, useDatabase, discardExpired } from '../shared/recovery-storage.js';
 
 const maxPdfDraftFallback = 16;
@@ -167,15 +168,20 @@ export function createDocumentRefresh(browser, scope) {
         for (const entry of admitted.values()) {
           try {
             const record = await useDatabase(browser.indexedDB, entry.name, async (database) => {
-              const store = database.transaction(storeName).objectStore(storeName);
-              const [state, source, working] = await Promise.all(['state', 'source', 'working'].map((key) => readRequest(store.get(key))));
+              const tx = database.transaction(storeName);
+              const store = tx.objectStore(storeName);
+              // WebKit can still block deletion after the last get succeeds.
+              const [state, source, working] = await Promise.all([
+                readRequest(store.get('state')), readRequest(store.get('source')), readRequest(store.get('working')), completed(tx),
+              ]);
               return { state, source, working };
             });
             const { state } = record;
-            if (state?.id !== entry.id || !(record.source instanceof File) || !Number.isFinite(state.savedAt) ||
+            const original = restoredFile(record.source);
+            if (state?.id !== entry.id || !(original instanceof File) || !Number.isFinite(state.savedAt) ||
                 now - state.savedAt >= snapshotLifetime) continue;
-            const source = await liveDocumentFile(record.source, browser);
-            const working = await liveDocumentFile(record.working, browser);
+            const source = await liveDocumentFile(original, browser);
+            const working = await liveDocumentFile(restoredFile(record.working), browser);
             const stale = state.version !== entry.version;
             const drafts = savedPdfDrafts(state);
             recordedDrafts.set(entry.id, drafts);
@@ -260,14 +266,22 @@ export function createDocumentRefresh(browser, scope) {
         const savedAt = Date.now();
         await useDatabase(browser.indexedDB, target.name, async (database, created) => {
           if (!currentTarget()) return;
+          const saveSource = created || source !== previous?.source;
+          const saveWorking = created || working !== previous?.working;
+          let original = saveSource ? source : undefined;
+          let edit = saveWorking ? working : undefined;
+          if ((original || edit) && !await supportsStoredBlobs(database, storeName)) {
+            [original, edit] = await bufferedFiles([original, edit]);
+          }
+          if (!currentTarget()) return;
           const transaction = database.transaction(storeName, 'readwrite');
           const done = completed(transaction);
           const store = transaction.objectStore(storeName);
           // Transactions that change the view should not rewrite the file data.
           try {
-            if (created || source !== previous?.source) store.put(source, 'source');
-            if (created || working !== previous?.working) {
-              if (working) store.put(working, 'working');
+            if (saveSource) store.put(original, 'source');
+            if (saveWorking) {
+              if (edit) store.put(edit, 'working');
               else store.delete('working');
             }
             store.put({ ...state, savedAt, version: expectedVersion }, 'state');

@@ -1,3 +1,4 @@
+import { bufferedFiles, restoredFile, supportsStoredBlobs } from '../shared/local-file-storage.js';
 import { localId } from './media.js';
 import { boardContent, documentAssets, documentBoards } from './pages.js';
 import { withoutDrawingPageLinks } from './page-links.js';
@@ -69,11 +70,20 @@ export function loadLocalDrawing(db, id) {
     if (!entry || !header) throw new Error('This local drawing was removed.');
     const assets = await Promise.all(header.assets.map(({ id }) => request(attachments.get(id))));
     if (assets.some((asset) => !asset)) throw new Error('A local attachment is missing.');
-    return { ...entry, ...header, assets: new Map(assets.map((asset) => [asset.id, asset])) };
+    return { ...entry, ...header, assets: new Map(assets.map((asset) => [asset.id, { ...asset, blob: restoredFile(asset.blob) }])) };
   });
 }
 
-export function saveLocalDrawings(db, items, source, { last, favorites } = {}) {
+export async function saveLocalDrawings(db, items, source, { last, favorites } = {}) {
+  let prepared = source;
+  if (source?.size && !await supportsStoredBlobs(db, 'attachments')) {
+    // Materialize only new attachments, outside the atomic revision check.
+    const known = new Set(await request(db.transaction('attachments').objectStore('attachments').getAllKeys()));
+    const used = new Set(items.flatMap(item => [...documentAssets(item)]));
+    const fresh = [...source].filter(([id]) => used.has(id) && !known.has(id));
+    const files = await bufferedFiles(fresh.map(([, asset]) => asset.blob));
+    prepared = new Map(fresh.map(([id, asset], index) => [id, { ...asset, blob: files[index] }]));
+  }
   return transaction(db, 'readwrite', async ({ directory, drawings, attachments, preferences }) => {
     const saved = await request(directory.getAll());
     const previous = new Map(saved.map((entry) => [entry.id, entry]));
@@ -103,7 +113,11 @@ export function saveLocalDrawings(db, items, source, { last, favorites } = {}) {
     const used = attachmentSizes(records);
     const bytes = storageSize(records, used);
     if (bytes > storageBudget && bytes > storageSize(saved, existingAssets)) throw new DOMException('This workspace has reached its local storage budget.', 'QuotaExceededError');
-    for (const id of used.keys()) if (!existingAssets.has(id)) attachments.put(source.get(id), id);
+    for (const id of used.keys()) {
+      if (existingAssets.has(id)) continue;
+      if (!prepared.has(id)) throw new DOMException('A drawing attachment changed in another tab.', 'VersionError');
+      attachments.put(prepared.get(id), id);
+    }
     for (const id of existingAssets.keys()) if (!used.has(id)) attachments.delete(id);
     let prefs = (await request(preferences.get('workspace'))) ?? {};
     if (last || favorites) {

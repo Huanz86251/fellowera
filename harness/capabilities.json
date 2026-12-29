@@ -346,6 +346,7 @@
         "src/shared/failure-message.js",
         "src/shared/fill-message.js",
         "src/shared/image-dimensions.js",
+        "src/shared/local-file-storage.js",
         "src/shared/local-file-transfer.js",
         "src/shared/recovery-storage.js",
         "src/shared/temporary-copies.js",
@@ -6830,13 +6831,16 @@
       ],
       "tests": [
         "tests/diagram.test.mjs",
+        "tests/discovery/engine-storage.spec.js",
         "tests/browser/diagram.spec.js"
       ],
       "depends_on": [
+        "shared.browser",
         "diagram.geometry",
         "spreadsheet.codec"
       ],
       "checks": [
+        "discovery.accessibility",
         "diagram.core",
         "browser.workbench",
         "browser.diagram-editable-capacity"

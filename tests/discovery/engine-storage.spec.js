@@ -51,3 +51,28 @@ test('reads a local transfer after consuming its single-use key', async ({ page 
   });
   expect(content).toEqual(['example.yaml', 'name: Example', false]);
 });
+
+test('keeps drawing attachments available across a local save and reopen', async ({ page }) => {
+  await page.evaluate(async () => {
+    const { openDrawingStore, saveLocalDrawings } = await import('/src/diagram/local-store.js');
+    const db = await openDrawingStore();
+    const drawing = { id: 'plan', name: 'Plan', kind: 'project', objects: [{ id: 1, asset: 'stamp' }] };
+    const blob = new Blob(['Drawing attachment'], { type: 'text/plain' });
+    try {
+      await saveLocalDrawings(db, [drawing], new Map([['stamp', { id: 'stamp', blob }]]));
+    } finally { db.close(); }
+  });
+  await page.reload();
+  const content = await page.evaluate(async () => {
+    const { openDrawingStore, loadLocalDrawing, saveLocalDrawings } = await import('/src/diagram/local-store.js');
+    const db = await openDrawingStore();
+    try {
+      const drawing = await loadLocalDrawing(db, 'plan');
+      await saveLocalDrawings(db, [{ ...drawing, name: 'Revised' }], drawing.assets);
+      const { assets, name } = await loadLocalDrawing(db, 'plan');
+      const { blob } = assets.get('stamp');
+      return [name, blob.type, await blob.text()];
+    } finally { db.close(); }
+  });
+  expect(content).toEqual(['Revised', 'text/plain', 'Drawing attachment']);
+});
