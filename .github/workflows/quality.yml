@@ -37,6 +37,9 @@ jobs:
         run: node .github/quality/check-rules.mjs
       - name: Check translated sample names, tools and template substitutions in every locale
         run: node .github/data-checks/locale-dynamic.mjs
+      - name: Find localized PDF headings after the browser changes their case
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: STRATA_BROWSER="$(command -v google-chrome)" node .github/data-checks/tool-labels.mjs
       - name: Check JavaScript logic, Node APIs, browser tests and JSON
         run: |
           .github/quality/node_modules/.bin/eslint -c .github/quality/eslint.config.mjs --max-warnings=0 \

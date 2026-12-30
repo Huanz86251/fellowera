@@ -309,3 +309,10 @@ test('typed uppercase and decomposed tool names match the displayed mixed-case t
   assert.equal(findToolNameInPhrase('μέγεθοσ', names), names[1]);
   assert.equal(findToolNameInPhrase('Re\u0301sume\u0301', names), names[2]);
 });
+
+test('matches Turkish tool names after a visitor types or pastes capitals', async () => {
+  const copy = JSON.parse(await readFile(new URL('../src/app/locales/tr.json', import.meta.url), 'utf8'));
+  for (const label of ['PDF eklerini çıkarma', 'PDF EKLERİNİ ÇIKARMA', 'PDF EKLERINI CIKARMA']) {
+    assert.equal(first(label, copy), 'extract-pdf-attachments', label);
+  }
+});

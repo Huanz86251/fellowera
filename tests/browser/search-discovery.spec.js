@@ -172,3 +172,17 @@ test('search keeps Japanese, German and RTL results in the chosen language', asy
     expect(await results.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
   }
 });
+
+test('a Turkish heading copied in capitals opens the attachment extractor on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(toolHref(null, 'tr'));
+  const input = page.locator('.home-tool-search input[type="search"]');
+  const first = page.locator('.home-tool-results').getByRole('link').first();
+  for (const query of ['PDF eklerini çıkarma', 'PDF EKLERINI CIKARMA', 'PDF EKLERİNİ ÇIKARMA']) {
+    await input.fill(query);
+    await expect(first).toHaveAttribute('href', toolHref('extract-pdf-attachments', 'tr'));
+  }
+  await first.click();
+  await expect(page).toHaveURL(/\/extract-pdf-attachments-tr\.html$/);
+  await expect(page.locator('h1').first()).toBeVisible();
+});

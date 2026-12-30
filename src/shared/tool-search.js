@@ -2,10 +2,14 @@ import { caseFold } from './case-offset.js';
 
 const normalize = (value) => caseFold(value.normalize('NFKD'))
   .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').trim();
+// The Turkish dotless ı becomes I in uppercase, then i under default case
+// folding. Accept either spelling in tool lookup, keeping document search
+// and literal name matching distinct.
+const labelKey = value => normalize(value).replaceAll('ı', 'i');
 const compact = (value) => value.replaceAll(' ', '');
 
 export function prepareToolQuery(input, stopWords) {
-  const text = normalize(input);
+  const text = labelKey(input);
   return { text, compact: compact(text), tokens: text.split(' ').filter((part) => part && !stopWords.has(part)) };
 }
 
@@ -23,8 +27,8 @@ export function findToolNameInPhrase(input, names) {
 
 // Reuse the normalised names for fixed catalogues. Queries are never cached.
 export function toolNameScorer(names, synonyms, { wordPrefixes = false } = {}) {
-  const titles = names.map(normalize);
-  const aliases = synonyms.split('|').map(normalize);
+  const titles = names.map(labelKey);
+  const aliases = synonyms.split('|').map(labelKey);
   const terms = [...titles, ...aliases];
   const compressed = terms.map(compact);
   // Public task titles can be searched as the visitor types. A prefix
