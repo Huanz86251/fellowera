@@ -2829,6 +2829,19 @@ test('keeps localized desktop tool labels and keyboard menus inside the header',
   }
 });
 
+test('suggests the first supported legacy browser language on the English home page', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.addInitScript(() => Object.defineProperty(navigator, 'languages', { get: () => ['iw-IL', 'de-DE'] }));
+  await page.goto('./');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  const option = page.locator('.home-language-suggestion a');
+  await expect(option).toHaveAttribute('href', './he.html');
+  await expect(option).toHaveText('עברית');
+  await option.click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'he');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+});
+
 test('keeps the first file action in place for UK English and a suggested language', async ({ browser, baseURL }) => {
   const settings = { baseURL, viewport: { width: 320, height: 680 } };
   const english = await browser.newPage({ ...settings, locale: 'en-GB', timezoneId: 'Europe/London' });

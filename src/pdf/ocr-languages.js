@@ -14,7 +14,10 @@ export const ocrLanguages = Object.freeze([...ocrModelCodes, 'chi_sim+eng', 'chi
 export function defaultOcrLanguage(locale) {
   const language = locale?.split('-')[0].toLowerCase();
   if (language === 'zh') return /^zh-(hant|tw|hk|mo)\b/iu.test(locale) ? 'chi_tra+eng' : 'chi_sim+eng';
+  // Legacy browser subtags can arrive before the interface locale is resolved.
   if (language === 'tl') return 'fil';
+  if (language === 'iw') return 'heb';
+  if (language === 'in') return 'ind';
   return ocrModelCodes.find((code) => models[code] === language) ?? 'eng';
 }
 

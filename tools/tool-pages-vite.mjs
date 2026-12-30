@@ -419,7 +419,7 @@ function validateWebLocaleRegistry() {
   // Preserve the published alias targets independently of the resolver table.
   const publishedAliases = {
     'zh-hans': 'zh', 'zh-tw': 'zh-hant', 'zh-hk': 'zh-hant', 'zh-mo': 'zh-hant', 'zh-hant-tw': 'zh-hant',
-    es: 'es-es', pt: 'pt-pt', fil: 'fil-ph', tl: 'fil-ph', ms: 'ms-my',
+    es: 'es-es', pt: 'pt-pt', fil: 'fil-ph', tl: 'fil-ph', ms: 'ms-my', iw: 'he', in: 'id',
   };
   for (const [alias, target] of Object.entries(publishedAliases)) {
     const resolved = webLocale(alias).id;

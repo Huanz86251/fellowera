@@ -38,7 +38,7 @@ export const webLocales = [
 
 const aliases = {
   'zh-hans': 'zh', 'zh-tw': 'zh-hant', 'zh-hk': 'zh-hant', 'zh-mo': 'zh-hant', 'zh-hant-tw': 'zh-hant',
-  es: 'es-es', pt: 'pt-pt', fil: 'fil-ph', tl: 'fil-ph', ms: 'ms-my',
+  es: 'es-es', pt: 'pt-pt', fil: 'fil-ph', tl: 'fil-ph', ms: 'ms-my', iw: 'he', in: 'id',
 };
 const byCode = new Map(webLocales.flatMap((locale) =>
   [locale.id, locale.tag.toLowerCase(), locale.searchTag.toLowerCase()].map((code) => [code, locale])));

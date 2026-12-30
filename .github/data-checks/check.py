@@ -14,6 +14,7 @@ import tempfile
 from xml.etree import ElementTree
 
 from babel import Locale, numbers
+from babel.core import get_global
 from cmarkgfm import github_flavored_markdown_to_html
 from hypothesis import example, given, settings, strategies as st
 from hypothesis.configuration import set_hypothesis_home_dir
@@ -304,6 +305,22 @@ def check_publication_years(bridge):
     print("Checked 400 RIS publication years against rispy, Pybtex and the Gregorian calendar.")
 
 
+def check_language_aliases(bridge):
+    # CLDR supplies the current language subtag. Keep the regional part of the request.
+    aliases = get_global("language_aliases")
+    for legacy, region, model in [("iw", "IL", "heb"), ("in", "ID", "ind"), ("tl", "PH", "fil")]:
+        canonical = aliases[legacy] + "-" + region
+        expected = call(bridge, kind="languageAlias", locale=canonical)
+        assert expected["tag"].split("-")[0] == aliases[legacy]
+        assert expected["model"] == model
+        for request in (legacy, legacy + "-" + region, legacy.upper() + "-" + region.lower()):
+            actual = call(bridge, kind="languageAlias", locale=request)
+            assert actual == expected, (request, actual, expected)
+            assert actual["browser"] == actual["request"] == actual["explicit"] == actual["tag"]
+            assert actual["excluded"] == "de"
+    print("Checked nine CLDR language aliases and variants in browser preferences, requests and OCR.")
+
+
 def check_locales(bridge):
     locales = call(bridge, kind="locales")
     assert len({item["tag"] for item in locales}) == len(locales) >= 30
@@ -350,6 +367,7 @@ def main():
                 check_bibliography(bridge)
                 check_ris(bridge)
                 check_publication_years(bridge)
+                check_language_aliases(bridge)
                 check_locales(bridge)
                 check_schema_drafts(bridge)
                 check_gfm_pipes(bridge)

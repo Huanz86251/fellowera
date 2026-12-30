@@ -410,13 +410,18 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         with:
           python-version: '3.12'
-      - name: Read compressed scan labels and barcodes with Tesseract and ZXing
+      - name: Install scan readers and fonts
+        id: scan_readers
         if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.python.outcome == 'success' }}
+        run: bash .github/quality/install-readers.sh tesseract-ocr fontconfig fonts-dejavu-core fonts-noto-core fonts-noto-cjk
+      - name: Measure corrected PDF tilt and crop placement with Leptonica and Poppler
+        if: ${{ !cancelled() && steps.scan_readers.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/format-checks/scan-skew.py
+      - name: Read compressed scan labels and barcodes with Tesseract and ZXing
+        if: ${{ !cancelled() && steps.scan_readers.outcome == 'success' }}
         env:
           STRATA_BROWSER: /usr/bin/google-chrome
-        run: |
-          bash .github/quality/install-readers.sh tesseract-ocr fontconfig fonts-dejavu-core fonts-noto-core fonts-noto-cjk
-          bash .github/format-checks/roundtrip.sh scan
+        run: bash .github/format-checks/roundtrip.sh scan
       - name: Compare native and fallback grapheme boundaries with Unicode 17
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |

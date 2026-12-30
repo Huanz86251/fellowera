@@ -6,7 +6,8 @@ import { openDocument } from '../../src/data/document.js';
 import { validateSchema } from '../../src/data/schema.js';
 import { convertYamlJson } from '../../src/data/yaml-conversion.js';
 import { delimitedCell, delimitedReader, delimitedRecord } from '../../src/shared/tabular.js';
-import { webLocales } from '../../src/app/web-locales.js';
+import { preferredWebLocale, requestWebLocale, webLocale, webLocales } from '../../src/app/web-locales.js';
+import { defaultOcrLanguage } from '../../src/pdf/ocr-languages.js';
 import { parseBibliographyInput } from '../../src/latex/bibliographyImport.js';
 import { readBibliography } from '../../src/latex/bibliographyMetadata.js';
 import { calculate, calculationOperations, replayCarriedCalculation } from '../../src/evidence/calculation.js';
@@ -69,6 +70,16 @@ function convert({ kind, source, format, rows, separator, size, data, parts, poi
     case 'cldrVersion': return Number.parseInt(process.versions.cldr, 10);
     case 'tableForms': return tableForms(locale, data);
     case 'locales': return webLocales.map(({ tag, dir }) => ({ tag, dir }));
+    case 'languageAlias': {
+      const { tag, dir } = webLocale(locale);
+      return {
+        tag, dir, model: defaultOcrLanguage(locale),
+        browser: preferredWebLocale([locale, 'de']).tag,
+        request: requestWebLocale('de;q=0.5, ' + locale).tag,
+        explicit: requestWebLocale('de', locale).tag,
+        excluded: requestWebLocale(locale + ';q=0, de').tag,
+      };
+    }
     case 'decimal': return normalizeDecimal(source, locale);
     case 'bibliography': {
       const { entries } = parseBibliographyInput('sample.' + format, new TextEncoder().encode(source));

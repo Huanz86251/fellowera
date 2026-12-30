@@ -14,6 +14,11 @@ test('offers a language model for every interface and keeps recognition on the s
   }
   assert.equal(defaultOcrLanguage('zh-TW'), 'chi_tra+eng');
   assert.equal(defaultOcrLanguage('zh-Hant'), 'chi_tra+eng');
+  assert.equal(defaultOcrLanguage('iw-IL'), 'heb');
+  assert.equal(defaultOcrLanguage('in-ID'), 'ind');
+  assert.equal(defaultOcrLanguage('tl-PH'), 'fil');
+  assert.equal(defaultOcrLanguage('km-KH'), 'khm');
+  assert.equal(defaultOcrLanguage('internal'), 'eng');
   assert.equal(defaultOcrLanguage('ja'), 'jpn');
   assert.equal(defaultOcrLanguage('ar'), 'ara');
   assert.equal(defaultOcrLanguage('hi'), 'hin');

@@ -209,6 +209,17 @@ for (const { language, request, direction, retry, recovery } of [
   });
 }
 
+test('keeps legacy Hebrew and Indonesian links in the requested language before the editor loads', async ({ page, baseURL }) => {
+  await pauseEntryTimer(page);
+  await page.route(latexEntryModule, route => route.abort());
+  for (const [request, expected, dir] of [['iw-IL', 'he', 'rtl'], ['in-ID', 'id', 'ltr']]) {
+    await page.goto(new URL('latex/?lang=' + request, baseURL).href);
+    await expect(page.locator('html')).toHaveAttribute('lang', expected);
+    await expect(page.locator('html')).toHaveAttribute('dir', dir);
+    await expect(page.locator('.latex-entry-startup').getByRole('status')).toHaveText(entryFailureCopy[expected]);
+  }
+});
+
 test('defaults the unqualified LaTeX entry to English with a supported browser language', async ({ page, baseURL }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'languages', { get: () => ['ar-SA', 'fr-FR'] }));
   const entry = new URL('latex/?view=receipt#heading', baseURL);

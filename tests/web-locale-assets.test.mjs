@@ -5,8 +5,25 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { pdfActionSearchTerms, validateToolCopy, webCopyWithMessages } from '../src/app/tool-copy.js';
 import { toolPages } from '../src/app/tool-pages.js';
-import { latexWorkbenchHref, toolHref, webLocale, webLocales } from '../src/app/web-locales.js';
+import { latexWorkbenchHref, preferredWebLocale, requestWebLocale, toolHref, webLocale, webLocaleRequestCodes, webLocales } from '../src/app/web-locales.js';
 import { webLocaleAssets } from '../tools/web-locale-vite.mjs';
+
+test('honors legacy browser language tags without changing the English fallback or regional links', () => {
+  for (const [alias, modern] of [['iw-IL', 'he'], ['IN-id', 'id'], ['tl-PH', 'fil-ph']]) {
+    const expected = webLocale(modern);
+    assert.equal(webLocale(alias), expected);
+    assert.equal(preferredWebLocale([alias, 'de']), expected);
+    assert.equal(requestWebLocale('de;q=0.7, ' + alias), expected);
+    assert.equal(requestWebLocale('de', alias), expected);
+    assert.equal(requestWebLocale(alias + ';q=0, fr').id, 'fr');
+    assert.equal(requestWebLocale(alias, 'pt-BR').id, 'pt-br');
+    assert.equal(toolHref('compress-pdf', alias), './compress-pdf-' + modern + '.html');
+    assert.ok(webLocaleRequestCodes().includes(alias.slice(0, 2).toLowerCase()));
+  }
+  assert.equal(webLocale('iwish').id, 'en');
+  assert.equal(webLocale('internal').id, 'en');
+  assert.equal(preferredWebLocale(['xx', 'es-AR-u-nu-latn']).id, 'es-ar');
+});
 
 test('starts in English and preserves explicitly localized links', () => {
   for (const language of [undefined, 'und', 'zz-ZZ']) {

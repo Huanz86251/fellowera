@@ -70,7 +70,7 @@ test.describe('without JavaScript', () => {
 test('missing pages keep the locale from a regional language parameter on recovery links', async ({ page }) => {
   const body = notFoundPage();
   await page.route('**/missing*', route => route.fulfill({ status: 404, contentType: 'text/html', body }));
-  for (const lang of ['en-US', 'JA-JP', 'zh-TW', 'es', 'ar-EG', 'unknown']) {
+  for (const lang of ['en-US', 'JA-JP', 'zh-TW', 'es', 'ar-EG', 'iw-IL', 'in-ID', 'unknown']) {
     await page.goto('/missing?lang=' + lang);
     const locale = webLocale(lang);
     await expect(page.locator('html')).toHaveAttribute('lang', locale.tag);
