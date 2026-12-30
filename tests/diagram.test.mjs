@@ -4132,6 +4132,55 @@ test('uses Graphviz geometry for cluster membership, editable record cells and s
   assert.match(output, /value="Validé"[^>]+source="[^"]+"[^>]+target="[^"]+"/);
 });
 
+test('keeps rounded Graphviz record cells and their named ports through a save and a move', async () => {
+  const viz = await graphvizInstance();
+  for (const rank of ['TB', 'BT', 'LR', 'RL']) {
+    const layout = viz.renderJSON(`digraph {
+      rankdir=${rank}
+      inbox [shape=Mrecord style=filled fillcolor="#abddcd" label="{<one> Top|{<two> A\\|B|<three> Next}|<four> Last}"]
+      start -> inbox:four [label="receive"]
+      inbox:two -> finish [label="send"]
+    }`);
+    const plan = planGraphvizDrawing(layout);
+    assert.equal(plan.groupCount, 1, rank);
+    assert.deepEqual(plan.notes, []);
+    const saved = parseDiagram(await diagramFile(plan).text());
+    const frame = saved.objects.find(item => item.groupFrame);
+    assert.equal(frame.shape, 'rounded');
+    assert.equal(frame.fill, '#abddcd');
+    const fields = saved.objects.filter(item => !item.groupFrame && item.groupIds?.includes(frame.id));
+    assert.deepEqual(fields.map(item => item.label), ['Top', 'A|B', 'Next', 'Last']);
+    const receive = saved.objects.find(item => item.label === 'receive');
+    const send = saved.objects.find(item => item.label === 'send');
+    assert.equal(receive.to.port.id, fields[3].id);
+    assert.equal(send.from.port.id, fields[1].id);
+    const before = edgePath(send, shapeMap(saved.objects));
+    const moved = translateSelection(saved.objects, new Set([fields[1].id]), 7, 13);
+    const after = edgePath(moved.find(item => item.id === send.id), shapeMap(moved));
+    assert.deepEqual(after.at(-1), before.at(-1));
+    assert.deepEqual(after[0], [before[0][0] + 7, before[0][1] + 13]);
+    assert.equal(planGraphvizDrawing(layout, plan.objects.length - 1).issue.code, 'dotCapacity');
+  }
+});
+
+test('keeps an uncertain rounded record together instead of guessing the field for a port', async () => {
+  const viz = await graphvizInstance();
+  const source = 'digraph { n [shape=Mrecord label="<x> First|<y> Second"]; n:y -> target }';
+  for (const broken of ['missing', 'partial', 'outside', 'extra']) {
+    const layout = viz.renderJSON(source);
+    const node = layout.objects.find(item => item.name === 'n');
+    const line = node._draw_.find(item => item.op === 'L');
+    if (broken === 'missing') node._draw_ = node._draw_.filter(item => item !== line);
+    if (broken === 'partial') line.points[0][1] += 3;
+    if (broken === 'outside') line.points.forEach(point => { point[0] += 1000; });
+    if (broken === 'extra') node._draw_.push(line);
+    const plan = planGraphvizDrawing(layout);
+    assert.equal(plan.groupCount, 0, broken);
+    assert.equal(plan.objects[0].label, 'First\nSecond');
+    assert.ok(plan.notes.some(item => item.code === 'dotPorts'));
+  }
+});
+
 test('preserves transparent Graphviz fills and hidden outlines through editable saves', async () => {
   const viz = await graphvizInstance();
   const plan = planGraphvizDrawing(viz.renderJSON(`digraph {

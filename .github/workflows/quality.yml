@@ -411,6 +411,9 @@ jobs:
       - name: Check editable fill and stroke colors against native Graphviz SVG
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/drawing-checks/graphviz.py
+      - name: Compare editable rounded records and named ports with gvpr and dot
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/drawing-checks/record.py
       - name: Validate real archive writer output against PDF/A-2b
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bash .github/format-checks/pdfa.sh

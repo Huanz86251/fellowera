@@ -7846,7 +7846,7 @@ test('finds and opens one branch from a large OPML file on a 320 px Chinese touc
   }
 });
 
-test('opens a dropped Graphviz drawing and keeps record attachments in editable downloads', async ({ page }, testInfo) => {
+for (const shape of ['record', 'Mrecord']) test('opens a dropped Graphviz drawing and keeps ' + shape + ' attachments in editable downloads', async ({ page }, testInfo) => {
   await openLinkedPagesFixture(page);
   const origin = new URL(page.url()).origin, outside = [];
   const started = [], closed = [];
@@ -7866,7 +7866,7 @@ test('opens a dropped Graphviz drawing and keeps record attachments in editable 
   const chooser = page.getByLabel('Choose files to import');
   expect(await chooser.getAttribute('accept')).toContain('.dot,.gv');
   const review = page.getByRole('dialog', { name: 'Open Graphviz drawing' });
-  const source = workflowDot.replace('shape=Mdiamond', 'shape=Mdiamond URL="https://example.invalid/diagram"');
+  const source = workflowDot.replace('shape=record', 'shape=' + shape).replace('shape=Mdiamond', 'shape=Mdiamond URL="https://example.invalid/diagram"');
   await chooser.setInputFiles({ name: 'Approval.GV', mimeType: 'text/vnd.graphviz', buffer: Buffer.from(source) });
   await expect(review.getByText('3 nodes · 4 connectors · 3 groups', { exact: true })).toBeVisible();
   await expect(review.getByRole('img', { name: 'Page preview · Approval' })).toBeVisible();

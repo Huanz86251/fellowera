@@ -1,7 +1,7 @@
 import { shapesById } from './catalog.js';
 import { graphvizRecordFields, recordShape } from './graphviz-records.js';
 import { importedCaption, maxDiagramObjects, maxEdgeWaypoints } from './model.js';
-import { maxContourCommands, maxContourParts, readContours } from './paths.js';
+import { maxContourCommands, maxContourParts, pathCommand, readContours } from './paths.js';
 import { assembleGraphDrawing, cubicPoint } from './positioned-graph.js';
 
 const pointScale = 4 / 3;
@@ -62,6 +62,15 @@ function appearance(item, warn, { shape = false } = {}) {
     ...(flags.includes('dashed') ? { strokeStyle: 'dash' } : flags.includes('dotted') ? { strokeStyle: 'dot' } : {}),
     ...(/bold/i.test(face) && { bold: true }), ...(/italic|oblique/i.test(face) && { italic: true }),
   };
+}
+
+// Keep a rounded frame visible behind editable fields. Each shared divider
+// belongs to just one field. The transparent cell still supplies all ports.
+function roundedCell(box, frame, style) {
+  const parts = [{ ...shapesById.get('rectangle').parts[0], role: 'fill' }];
+  if (box.left > frame.left) parts.push({ role: 'detail', commands: [pathCommand('M', 0, 0), pathCommand('L', 0, 100)] });
+  if (box.top < frame.top) parts.push({ role: 'detail', commands: [pathCommand('M', 0, 0), pathCommand('L', 100, 0)] });
+  return { style: { ...style, fill: 'none' }, contours: readContours(parts) };
 }
 
 function polygonContours(raw, point, box) {
@@ -215,7 +224,10 @@ export function planGraphvizDrawing(layout, available = maxDiagramObjects) {
     if (![px, py, width, height].every(Number.isFinite) || width < 0 || height < 0) return issue('bounds');
     const box = toBox({ left: px - width / 2, right: px + width / 2, top: py + height / 2, bottom: py - height / 2 });
     const style = appearance(raw, warn, { shape: true });
-    const fieldList = recordShape(raw) ? graphvizRecordFields(raw, bounds) : [];
+    const room = available - nodes.length - edges.length - 1;
+    const fieldList = recordShape(raw) ? graphvizRecordFields(raw, bounds, room) : [];
+    if (!fieldList || room < 0) return issue('dotCapacity');
+    const rounded = fieldList.length && (raw.shape === 'Mrecord' || stylesOf(raw).includes('rounded'));
     const transparent = ['none', 'plain', 'plaintext'].includes(raw.shape);
     if (invisible(raw) || transparent && boundNodes.has(key) || raw.shape === 'point') warn('dotAppearance');
     if (typeof raw.label === 'string' && /^\s*</.test(raw.label) && !recordShape(raw)) warn('dotLabels');
@@ -227,14 +239,13 @@ export function planGraphvizDrawing(layout, available = maxDiagramObjects) {
     const node = add(key, parents, { ...box, ...(contours && { contours }),
       shape: shape === 'rectangle' && stylesOf(raw).includes('rounded') ? 'rounded' : shape,
       style, label: fieldList.length ? '' : caption(textCommands(raw), warn), grouped: Boolean(fieldList.length),
-      ...(transparent && { kind: 'text' }) });
-    if (nodes.length + fieldList.length + edges.length > available) return issue('dotCapacity');
+      ...(rounded && { frameFill: style.fill }), ...(transparent && { kind: 'text' }) });
     if (!fieldList.length) continue;
     const fields = new Map();
     ports.set(key, fields);
     for (const [index, field] of fieldList.entries()) {
       const cell = add(key + ':' + index, [...parents, node.id], { ...toBox(field.box), shape: 'rectangle',
-        style, label: caption(field.text, warn) });
+        ...(rounded ? roundedCell(field.box, fieldList[0].box, style) : { style }), label: caption(field.text, warn) });
       if (field.port && !fields.has(field.port)) fields.set(field.port, cell.key);
     }
   }
