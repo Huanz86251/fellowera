@@ -1,21 +1,7 @@
 import { Diff, wordsWithSpaceDiff } from 'diff';
 import { useLanguage } from '../shared/locale.jsx';
-import { splitsSurrogatePair } from './sourceSyntax.js';
+import { sourceChangeContext } from './sourceChangeContext.js';
 
-export function sourceChangeContext(source, from, to, width = 42) {
-  const preceding = source.slice(Math.max(0, from - width - 1), from);
-  const following = source.slice(to, to + width + 1);
-  const before = preceding.slice(preceding.lastIndexOf('\n') + 1);
-  const lineEnd = following.indexOf('\n');
-  const after = lineEnd === -1 ? following : following.slice(0, lineEnd);
-  return {
-    before: before.length > width ? '…' + before.slice(-width) : before,
-    value: source.slice(from, to),
-    after: after.length > width ? after.slice(0, width) + '…' : after,
-  };
-}
-
-const contextLineUnits = 320;
 const wordDiffUnits = 4_096;
 const decimalToken = /(?<![\p{L}\p{N}_])\p{Nd}+[.,\u066b]\p{Nd}+(?:[eE][+-]?\p{Nd}+)?(?![\p{L}\p{N}_])/gu;
 
@@ -32,44 +18,6 @@ class SourceComparisonDiff extends Diff {
 }
 
 const sourceComparisonDiff = new SourceComparisonDiff();
-
-function sourceLineStart(source, offset) {
-  return offset === 0 ? 0 : 1 + Math.max(source.lastIndexOf('\r', offset - 1), source.lastIndexOf('\n', offset - 1));
-}
-
-function sourceLineEnd(source, offset) {
-  const separator = /[\r\n]/g;
-  separator.lastIndex = offset;
-  return separator.exec(source)?.index ?? source.length;
-}
-
-function clipComparisonSource(source, from, to, keepEnd = false) {
-  if (to - from <= contextLineUnits) return source.slice(from, to);
-  if (keepEnd) {
-    const start = to - contextLineUnits + 1;
-    return '…' + source.slice(start + Number(splitsSurrogatePair(source, start)), to);
-  }
-  const end = from + contextLineUnits - 1;
-  return source.slice(from, end - Number(splitsSurrogatePair(source, end))) + '…';
-}
-
-export function proposalSourceContext(source, from, to, { line, endLine, endColumn }) {
-  const start = sourceLineStart(source, from);
-  const endsAtNextLine = endColumn === 1 && endLine > line;
-  const end = endsAtNextLine ? to : sourceLineEnd(source, to);
-  const previousEnd = start - (source.slice(start - 2, start) === '\r\n' ? 2 : 1);
-  const nextStart = endsAtNextLine ? to : end + (source.slice(end, end + 2) === '\r\n' ? 2 : 1);
-  return {
-    prefix: clipComparisonSource(source, start, from, true),
-    suffix: clipComparisonSource(source, to, end),
-    preceding: previousEnd < 0 ? undefined : {
-      line: line - 1, text: clipComparisonSource(source, sourceLineStart(source, previousEnd), previousEnd, true),
-    },
-    following: nextStart > source.length ? undefined : {
-      line: endsAtNextLine ? endLine : endLine + 1, text: clipComparisonSource(source, nextStart, sourceLineEnd(source, nextStart)),
-    },
-  };
-}
 
 function comparisonChanges(parts, inserted) {
   return parts.flatMap((part, index) => {

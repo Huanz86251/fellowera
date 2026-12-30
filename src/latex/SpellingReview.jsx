@@ -7,7 +7,8 @@ import { spellingDictionaries } from './spellingAssets.js';
 import { spellingCorrection, vocabularyLimit, vocabularyWord } from './spelling.js';
 import { createSpellingSession, useSpellingSuggestions } from './spellingClient.js';
 import { addSpellingWord } from './spellingProfile.js';
-import { SourceChangePreview, sourceChangeContext } from './SourceChangePreview.jsx';
+import { SourceChangePreview } from './SourceChangePreview.jsx';
+import { contextClippers, sourceChangeContext } from './sourceChangeContext.js';
 
 function SpellingSelect({ label, children, ...props }) {
   return <label>{label}<select aria-label={label} {...props}>{children}</select></label>;
@@ -128,6 +129,7 @@ export function SpellingReview({ project, activeFile, preferences, live, setLive
   }
 
   const failed = settled?.error;
+  const clip = contextClippers();
   return <div className="latex-spelling">
     <div className="latex-spelling-controls">
       <SpellingDictionary language={profile.language} change={(language) => {
@@ -170,7 +172,7 @@ export function SpellingReview({ project, activeFile, preferences, live, setLive
         <SpellingSelect label={t('源码位置', 'Occurrence')} value={String(group.occurrences.indexOf(occurrence))}
           onChange={(event) => selectWord(group.word, Number(event.target.value), correction)}>
           {group.occurrences.map(({ path, line, column, from, to }, index) => {
-            const { before, value, after } = sourceChangeContext(request.project.files[path], from, to, 22);
+            const { before, value, after } = sourceChangeContext(request.project.files[path], from, to, 22, clip);
             const excerpt = (before + value + after).replace(/\s+/g, ' ').trim();
             return <option key={path + ':' + from} value={index}>{excerpt} · {path}:{line}:{column}</option>;
           })}

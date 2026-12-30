@@ -1,4 +1,5 @@
 import * as Y from 'yjs';
+import { graphemeClipper } from '../shared/text-segments.js';
 import { roomDepartureSnapshot } from './roomDeparture.js';
 import { projectSlotPath } from './projectFiles.js';
 import { editedTexts } from './roomSourceConflict.js';
@@ -28,14 +29,19 @@ function boundary(text, offset, side, target) {
   return position.index;
 }
 
-function candidate(text, from, to, target, value) {
-  const start = boundary(text, from, -1, target);
-  const end = boundary(text, to, 0, target);
-  return {
-    text: value.slice(start, end),
-    line: value.slice(0, start).split(/\r\n?|\n/u).length,
-    before: value.slice(Math.max(0, start - 64), start).split(/\r\n?|\n/u).at(-1),
-    after: value.slice(end, end + 64).split(/\r\n?|\n/u)[0],
+function candidateReader(text, target) {
+  const value = target.toString();
+  const clipBefore = graphemeClipper();
+  const clipAfter = graphemeClipper();
+  return (from, to) => {
+    const start = boundary(text, from, -1, target);
+    const end = boundary(text, to, 0, target);
+    return {
+      text: value.slice(start, end),
+      line: value.slice(0, start).split(/\r\n?|\n/u).length,
+      before: value.slice(clipBefore(value, start - 64, 'right'), start).split(/\r\n?|\n/u).at(-1),
+      after: value.slice(end, clipAfter(value, end + 64, 'left')).split(/\r\n?|\n/u)[0],
+    };
   };
 }
 
@@ -122,24 +128,34 @@ export function inspectRoomText(doc, room, original, update, remote, approval) {
     // An incremental handshake has no standalone remote document. Use the
     // isolated copy to find remotely edited files without opening a full sync.
     if (inspectRemoteDelta) collect(preview, local.sv);
+    if (!slots.size) return;
+    // Yjs can pack neighbouring deletions into a single item. Split only the
+    // disposable copy at each snapshot's deletion boundaries, just as Yjs
+    // does when reading a snapshot. The first ID can then describe the whole run.
+    const conflicts = [];
+    preview.transact(transaction => {
+      if (baseline) {
+        for (const snapshot of [baseline, local, remote]) Y.iterateDeletedStructs(transaction, snapshot.ds, () => {});
+      }
+      for (const slot of slots) {
+        const text = preview.getMap('files').get(slot);
+        if (!(text instanceof Y.Text)) continue;
+        const spans = overlapping(text, local, remote, baseline);
+        if (spans.length) conflicts.push({ slot, text, spans });
+      }
+    });
     const changes = [];
     const patches = [];
-    for (const slot of slots) {
-      const text = preview.getMap('files').get(slot);
-      if (!(text instanceof Y.Text)) continue;
-      const spans = overlapping(text, local, remote, baseline);
-      if (!spans.length) continue;
+    for (const { slot, text, spans } of conflicts) {
       // A cold incremental reply can lack bytes that were garbage collected
       // locally. Fetch a complete copy only when we actually need both texts.
       if (!room) return { requestFull: true };
       const path = projectSlotPath(preview, slot);
-      const localText = doc.getMap('files').get(slot);
-      const roomText = room.getMap('files').get(slot);
-      const localValue = localText.toString();
-      const roomValue = roomText.toString();
+      const readLocal = candidateReader(text, doc.getMap('files').get(slot));
+      const readRoom = candidateReader(text, room.getMap('files').get(slot));
       for (const { from, to } of spans) {
-        const draft = candidate(text, from, to, localText, localValue);
-        const shared = candidate(text, from, to, roomText, roomValue);
+        const draft = readLocal(from, to);
+        const shared = readRoom(from, to);
         const index = draft.text === shared.text ? -1 : changes.push({ path, local: draft, room: shared }) - 1;
         patches.push({ text, from, to, index, value: draft.text });
       }

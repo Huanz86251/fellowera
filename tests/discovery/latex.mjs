@@ -3,6 +3,8 @@ import test from 'node:test';
 import fc from 'fast-check';
 import * as Y from 'yjs';
 import { projectMaps, putProject, snapshot, sourceUndoManager } from '../../src/latex/project.js';
+import { captureRoomDeparture, restoreRoomDeparture, roomDepartureRecord } from '../../src/latex/roomDeparture.js';
+import { approveRoomText, inspectRoomText, takeRoomApproval } from '../../src/latex/roomTextConflict.js';
 import { countManuscript } from '../../src/latex/manuscript.js';
 import { findProjectMatches } from '../../src/latex/projectSearch.js';
 import { anchorSection, sectionSource } from '../../src/latex/sectionNavigation.js';
@@ -89,4 +91,49 @@ test('caption formatting and comment line endings leave the body estimate intact
     assert.deepEqual(measure(sample), { words: 4, characters: 0, formulas: 1 });
     assert.deepEqual(measure(sample + ' Extra words.'), { words: 6, characters: 0, formulas: 1 });
   }), { examples: [['\r', '\r\n', 'Daily rainfall', ['emph']]] });
+});
+
+test('a cold room merge follows the chosen text even beside earlier deletions', () => {
+  const token = fc.constantFrom('Results', '測定', 'A\r\nB', 'e\u0301', '🧪', 'تجربة');
+  fc.assert(fc.property(phrase, token, token, phrase, fc.boolean(), fc.boolean(), fc.boolean(),
+    (prefix, a, b, suffix, reverse, overlap, keepDeletion) => {
+      // Compare two replicas with the intended plain strings, without using Yjs IDs as the oracle.
+      withSource(prefix + '-' + a + '-' + b + '-' + suffix, (original, files) => {
+        const start = prefix.length;
+        const source = files.get(path);
+        for (const position of [start + a.length + b.length + 2, start + a.length + 1, start]) source.delete(position, 1);
+        const peer = new Y.Doc();
+        const restored = new Y.Doc();
+        try {
+          captureRoomDeparture(original);
+          Y.applyUpdate(peer, Y.encodeStateAsUpdate(original));
+          const other = projectMaps(peer).files.get(path);
+          const [deletion, replacement] = reverse ? [other, source] : [source, other];
+          deletion.delete(start, overlap ? a.length + b.length : a.length);
+          replacement.delete(start + a.length, b.length);
+          replacement.insert(start + a.length, 'Revised');
+          Y.applyUpdate(restored, Y.encodeStateAsUpdate(original));
+          restoreRoomDeparture(restored, structuredClone(roomDepartureRecord(original)));
+          const delta = Y.encodeStateAsUpdate(peer, Y.encodeStateVector(restored));
+          const inspect = () => inspectRoomText(restored, peer, undefined, delta, Y.snapshot(peer), takeRoomApproval(restored));
+          const first = inspect();
+          if (overlap) {
+            const choices = ['', a + 'Revised'];
+            assert.deepEqual(first?.review?.changes.map(change => [change.local.text, change.room.text]),
+              [reverse ? choices.toReversed() : choices]);
+            assert.ok(approveRoomText(restored, first.review, [keepDeletion === reverse ? 'room' : 'local']));
+          } else assert.equal(first, undefined);
+          Y.applyUpdate(restored, overlap ? inspect().update : delta);
+          const update = Y.encodeStateAsUpdate(restored, Y.encodeStateVector(peer));
+          Y.applyUpdate(peer, update);
+          Y.applyUpdate(peer, update);
+          const kept = keepDeletion ? '' : a + 'Revised';
+          const expected = prefix + (overlap ? kept : 'Revised') + suffix;
+          for (const doc of [restored, peer]) assert.equal(snapshot(doc).files[path], expected);
+        } finally {
+          peer.destroy();
+          restored.destroy();
+        }
+      });
+    }), { examples: [['', 'A', 'B', '', false, true, true], ['', 'A', 'B', '', true, false, false]] });
 });

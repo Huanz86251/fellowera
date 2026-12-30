@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { projectFiles } from './projectFiles.js';
 import * as decoding from 'lib0/decoding';
 import * as sync from 'y-protocols/sync';
@@ -79,13 +80,13 @@ export function roomMergeSummary(local, remote, merged) {
         const values = versionLines(change.current);
         if (!values.length) {
           // A deletion is a boundary, not an edit to the surviving next line.
-          lines.set(side + change.newLine, { path, side, removed: true, snippet: change.saved.slice(0, 180) });
+          lines.set(side + change.newLine, { path, side, removed: true, snippet: previewPrefix(change.saved, 180) });
         }
         for (let index = 0; index < values.length; index++) {
           const line = change.newLine + index;
           const value = values[index].replace(/\r?\n$|\r$/u, '');
           lines.set(line, { path, line, side: lines.has(line) ? 'both' : side, length: value.length,
-            snippet: value.slice(0, 180).replace(/[\ud800-\udbff]$/u, '') });
+            snippet: previewPrefix(value, 180) });
         }
         if (lines.size + rows.length > maxRows) return false;
       }

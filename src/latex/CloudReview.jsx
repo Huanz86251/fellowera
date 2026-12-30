@@ -22,7 +22,7 @@ import { DiscussionReply, discussionChoices, discussionPreview } from './CloudDi
 import { MyAiMarks } from './MyAiMarks.jsx';
 import { LocalReview, useLocalReviewDrafts } from './Review.jsx';
 import SavedReviewSource from './SavedReviewSource.jsx';
-import { proposalSourceContext } from './SourceChangePreview.jsx';
+import { proposalSourceContext } from './sourceChangeContext.js';
 import { maxAiTaskThreads } from './accountAiTasks.js';
 import { mergeCapacityResolutions, postAccountReview, readAccountReviewFeed, readReviewedThreadLocations } from './accountReview.js';
 import { readLatestCommenterSavedDocument, readSavedAccountDocument, verifySavedAccountSession } from './accountSave.js';

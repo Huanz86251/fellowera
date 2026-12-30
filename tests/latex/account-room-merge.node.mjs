@@ -340,6 +340,35 @@ function previewExchange(review, local, room) {
   return review.intercept();
 }
 
+test('merge summaries clip both inserted and deleted lines at whole characters', () => {
+  const prefix = 'x'.repeat(179);
+  for (const cluster of ['🧭', 'e\u0301', 'ن\u0651', '👩‍🔬']) {
+    const line = prefix + cluster + ' notes';
+    const inserted = roomMergeSummary({ [path]: '' }, { [path]: line }, { [path]: line });
+    const deleted = roomMergeSummary({ [path]: line }, { [path]: '' }, { [path]: '' });
+    assert.equal(deleted.rows[0].snippet, prefix);
+    assert.equal(inserted.rows[0].snippet, prefix);
+    assert.equal(inserted.rows[0].length, line.length);
+  }
+});
+
+test('room choice previews preserve graphemes on both edges of the surrounding context', async t => {
+  const { roomSourceConflicts } = await import('../../src/latex/roomSourceConflict.js');
+  const { local, room, draft, peer } = copies(t);
+  const before = 'a'.repeat(63);
+  const after = 'b'.repeat(63);
+  replaceWord(draft, 'Shared', '🧭' + before + 'Shared' + after + 'e\u0301');
+  Y.applyUpdate(room, Y.encodeStateAsUpdate(local));
+  const review = createRoomMergeReview(local);
+  review.leave();
+  replaceWord(draft, 'Shared', 'Local');
+  replaceWord(peer, 'Shared', 'Online');
+  assert.equal(previewExchange(review, local, room), true);
+  const [choice] = roomSourceConflicts(local).getSnapshot().changes;
+  assert.deepEqual(choice.local, { line: 2, before, text: 'Local', after });
+  assert.deepEqual(choice.room, { line: 2, before, text: 'Online', after });
+});
+
 test('reviewing two replacements never broadcasts the raw splice, including after a cold restart', async t => {
   const { roomSourceConflicts } = await import('../../src/latex/roomSourceConflict.js');
   const { approveRoomText } = await import('../../src/latex/roomTextConflict.js');
@@ -529,5 +558,31 @@ test('fallback shares no originals and keeps only replaced text locally until di
     receiver.clearNotices();
     assert.deepEqual(receiver.getSnapshot(), {});
     receiver.close();
+  }
+});
+
+test('an earlier deletion next to a new one must not hide a conflicting replacement', async t => {
+  const { roomSourceConflicts } = await import('../../src/latex/roomSourceConflict.js');
+  const { approveRoomText } = await import('../../src/latex/roomTextConflict.js');
+  for (const choice of ['local', 'room']) {
+    const { local, room, draft, peer } = copies(t);
+    draft.delete(3, 7); // Both replicas had already removed "Shared " before disconnecting.
+    Y.applyUpdate(room, Y.encodeStateAsUpdate(local));
+    const review = createRoomMergeReview(local);
+    review.leave();
+    draft.delete(3, 8);
+    replaceWord(peer, 'sentence', 'paragraph');
+    const before = [draft.toString(), peer.toString()];
+    assert.equal(previewExchange(review, local, room), true);
+    assert.deepEqual([draft.toString(), peer.toString()], before);
+    const notice = roomSourceConflicts(local).getSnapshot();
+    assert.deepEqual(notice.changes.map(item => [item.local.text, item.room.text]), [['', 'paragraph']]);
+    assert.ok(approveRoomText(local, notice, [choice]));
+    assert.equal(previewExchange(review, local, room), false);
+    Y.applyUpdate(local, review.resolution());
+    Y.applyUpdate(room, Y.encodeStateAsUpdate(local, Y.encodeStateVector(room)));
+    assert.equal(draft.toString(), before[choice === 'room' ? 1 : 0]);
+    assert.equal(peer.toString(), draft.toString());
+    assert.ok(Y.equalSnapshots(Y.snapshot(local), Y.snapshot(room)));
   }
 });
