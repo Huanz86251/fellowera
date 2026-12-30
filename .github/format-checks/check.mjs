@@ -5,8 +5,9 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { PDFDocument, degrees, rgb } from 'pdf-lib';
+import { PDFDocument, PDFName, degrees, rgb } from 'pdf-lib';
 import { buildBookletPdf } from '../../src/pdf/booklet.js';
+import { replacePdfPages } from '../../src/pdf/page-replacement.js';
 import { Workbook } from '../../src/spreadsheet/book.js';
 import { workbookPdf } from '../../src/pdf/edit/workbook-pdf.js';
 import { createPdfWordDocument } from '../../src/pdf/pdf-word-docx.js';
@@ -64,6 +65,36 @@ async function checkPdf() {
   console.log('PDF passed (Poppler) — 3 rendered pages, repeated headers, all 60 rows in order.');
 }
 
+async function checkReplacement(input) {
+  // The visible sheets all measure 378 × 576 pt, but donor and receiver use different
+  // rotations and origins. Correct placement reproduces the source without resampling.
+  const host = await PDFDocument.create();
+  const numbers = [6, 5, 4, 3, 2, 1];
+  for (const angle of [0, 90, 180, 270, 0, 90]) {
+    const [width, height] = angle % 180 ? [576, 378] : [378, 576];
+    const page = host.addPage([width + 80, height + 80]);
+    page.setMediaBox(-40, -40, width + 80, height + 80);
+    page.setCropBox(-13, 23, width, height);
+    page.setRotation(degrees(angle));
+  }
+  const result = await replacePdfPages(await host.save(), {
+    targets: numbers.map((_, i) => i),
+    sources: [{ file: new File([input], 'original.pdf'), numbers, total: numbers.length }],
+  });
+  await writeFile(join(folder, 'replaced.pdf'), result.bytes);
+  const render = (file, page) => run('pdftoppm', '-cropbox', '-r', '72', '-f', String(page), '-singlefile', file);
+  for (const [i, number] of numbers.entries()) {
+    assert(render('original.pdf', number).equals(render('replaced.pdf', i + 1)), 'Artwork shifted on page ' + (i + 1));
+  }
+  const shifted = await PDFDocument.load(result.bytes);
+  const geometry = (page) => [page.getRotation().angle, page.getCropBox(), page.getMediaBox()];
+  assert.deepEqual(shifted.getPages().map(geometry), host.getPages().map(geometry));
+  shifted.getPage(0).setCropBox(-9, 23, 378, 576);
+  await writeFile(join(folder, 'shifted.pdf'), await shifted.save());
+  assert(!render('shifted.pdf', 1).equals(render('replaced.pdf', 1)), 'Missed a same-size crop offset');
+  console.log('PDF replacement passed (Poppler) — six rotated, cropped sheets and a same-size shift control.');
+}
+
 async function checkBooklet() {
   // A Letter sheet has two 378 × 576 pt slots. Use integer coordinates so
   // each source can be compared pixel for pixel, with no resampling.
@@ -78,9 +109,24 @@ async function checkBooklet() {
     page.drawRectangle({ x: 17, y: 9, width, height, color: rgb(0.1 * (index + 1), 0.4, 0.8) });
     page.drawRectangle({ x: 23, y: 24, width: 70, height: 14, color: rgb(1, 1, 1) });
   }
+  // Poppler renders a printable link border on a rotated, off-origin sheet only at nonzero width.
+  const readLink = () => run('pdftoppm', '-cropbox', '-r', '72', '-gray', '-f', '2', '-singlefile', 'link.pdf');
+  await writeFile(join(folder, 'link.pdf'), await source.save());
+  const original = readLink();
+  const link = source.context.obj({ Type: 'Annot', Subtype: 'Link', F: 4, Rect: [38, 64, 216, 110],
+    Border: [0, 0, 2, [3, 2]], C: [1, 0, 0], Dest: [source.getPage(0).ref, 'Fit'] });
+  source.getPage(1).node.addAnnot(source.context.register(link));
+  const visible = await source.save();
+  await writeFile(join(folder, 'link.pdf'), visible);
+  assert(!readLink().equals(original), 'Poppler should show the dashed border');
+  assert.deepEqual(await buildBookletPdf(visible, { indices: [2] }), { status: 'print-appearance', page: 2 });
+  link.set(PDFName.of('Border'), source.context.obj([0, 0, 0, [3, 2]]));
   const input = await source.save();
+  await writeFile(join(folder, 'link.pdf'), input);
+  assert(readLink().equals(original), 'Zero-width link must leave the artwork unchanged');
   await writeFile(join(folder, 'original.pdf'), input);
   const render = label => run('mutool', 'draw', '-N', '-q', '-r', '72', '-o', label + '-%d.png', label + '.pdf');
+  await checkReplacement(input);
   render('original');
   for (const binding of ['left', 'right']) {
     const result = await buildBookletPdf(input, { indices: [1, 2, 3, 4, 5, 6], paper: 'letter', binding });

@@ -1,5 +1,5 @@
 import {
-  PDFAcroTerminal, PDFBool, PDFDict, PDFDocument, PDFName, PDFNumber, PDFObjectCopier, PDFPageEmbedder, PDFPageLeaf,
+  PDFAcroTerminal, PDFArray, PDFBool, PDFDict, PDFDocument, PDFName, PDFNumber, PDFObjectCopier, PDFPageEmbedder, PDFPageLeaf,
   PrintScaling, clip, concatTransformationMatrix, drawObject, endPath, popGraphicsState, pushGraphicsState, rectangle,
 } from 'pdf-lib';
 import { composeAffine, displayedPageFrame } from './affine.js';
@@ -47,7 +47,16 @@ function linkHasNoPrintedAppearance(dict) {
     const width = style instanceof PDFDict && style.lookup(name('W'));
     return width instanceof PDFNumber && width.asNumber() === 0;
   }
-  return pdfGeometry(dict.lookup(name('Border')), 3)?.[2] === 0;
+  const border = dict.lookup(name('Border'));
+  if (!(border instanceof PDFArray) || border.size() !== 4) return pdfGeometry(border, 3)?.[2] === 0;
+  // The optional fourth entry is a dash pattern, independent of the stroke width.
+  const pattern = border.lookup(3);
+  if (!(pattern instanceof PDFArray)) return false;
+  const lengths = pdfGeometry(pattern, pattern.size());
+  if (!lengths || lengths.some((length) => length < 0) || (lengths.length && lengths.every((length) => length === 0))) return false;
+  const dimensions = border.clone();
+  dimensions.remove(3);
+  return pdfGeometry(dimensions, 3)?.[2] === 0;
 }
 
 function printableObjects(page, bounds, getWidgetAppearances) {

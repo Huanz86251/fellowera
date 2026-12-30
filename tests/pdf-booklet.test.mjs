@@ -167,6 +167,18 @@ test('prepares a booklet from an explicitly borderless link revision and keeps t
   link.set(style, dict({ W: 2, S: 'S' }));
   assert.deepEqual(await buildBookletPdf(await save(pdf), options), refused);
   link.delete(style);
+  // A fourth entry specifies the legacy dash pattern. It does not make a zero-width border visible.
+  for (const pattern of [dict([3, 2]), pdf.context.register(dict([0, 2])), dict([])]) {
+    link.set(border, dict([0, 0, 0, pattern]));
+    const dashed = await buildBookletPdf(await save(pdf), options);
+    assert.equal(dashed.status, 'ready');
+    assert.deepEqual(await textBySide(dashed.bytes), await textBySide(control.bytes));
+  }
+  for (const malformedOrVisible of [[0, 0, 1, [3, 2]], [0, 0, 0, [-1, 2]], [0, 0, 0, [0, 0]],
+    [0, 0, 0, 3], [0, 0, 0, ['invalid']], [0, 0, 0, [2, 1], 3]]) {
+    link.set(border, dict(malformedOrVisible));
+    assert.deepEqual(await buildBookletPdf(await save(pdf), options), refused);
+  }
   link.delete(border);
   assert.deepEqual(await buildBookletPdf(await save(pdf), options), refused);
   link.set(border, dict([0, 0, 0]));
