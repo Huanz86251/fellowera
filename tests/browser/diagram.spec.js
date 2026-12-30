@@ -5847,6 +5847,71 @@ async function editableDrawing(page) {
   return entry.objects;
 }
 
+test('keeps complete worksheet headings in chart controls, the preview table and measurement names', async ({ page }) => {
+  test.setTimeout(60_000);
+  await open(page);
+  const x = 'x'.repeat(84) + '😀' + 'a'.repeat(73);
+  const first = 'B'.repeat(39);
+  const second = 'C'.repeat(39);
+  const shared = 'd'.repeat(40);
+  const csv = [x + '😀 Time', first + '😀', second + 'q\u0307', shared + ' North', shared + ' South'].join(',') +
+    '\r\n0,3,1,1,3\r\n1,8,4,4,5';
+  await importFile(page, 'Timing.csv', csv, 'text/csv');
+  await button(page.getByRole('dialog', { name: 'Import worksheets' }), 'Plot data').click();
+  const plot = page.getByRole('dialog', { name: 'Plot worksheet data', exact: true });
+  const axis = plot.getByRole('combobox', { name: 'X axis' });
+  await expect(axis).toHaveValue('0');
+  expect.soft(await axis.locator('option:checked').textContent()).toBe('A · ' + 'x'.repeat(84));
+  await plot.getByText('Series and error bars', { exact: true }).click();
+  await button(plot, 'Use measurement columns').click();
+  const add = plot.getByRole('combobox', { name: 'Add measurement column' });
+  for (const column of ['2', '3', '4']) await add.selectOption(column);
+  const names = await plot.getByRole('button', { name: /^Remove series / }).evaluateAll(
+    buttons => buttons.map(item => item.getAttribute('aria-label')));
+  expect.soft(names).toEqual([first, second, shared, 'E · ' + 'd'.repeat(36)].map(name => 'Remove series ' + name));
+  await button(plot, 'Preview chart').click();
+  await plot.getByText('View plotted values', { exact: true }).click();
+  const table = plot.getByRole('table', { name: 'Plotted values' });
+  await expect(table.getByRole('columnheader', { name: x, exact: true })).toBeVisible();
+});
+
+test('keeps the mapped ID column when neighbouring headers share a long prefix', async ({ page }) => {
+  test.setTimeout(60_000);
+  await open(page);
+  const prefix = 'a'.repeat(159);
+  const name = prefix + '😀.csv';
+  const csv = prefix + '😀 Label,' + prefix + ',Title,Role\r\nA1,B1,Receive,Front desk\r\nA2,B2,Close,Shipping';
+  await importFile(page, name, csv, 'text/csv');
+  const initial = await worksheetFlow(page);
+  const stepId = dialog => dialog.getByRole('combobox', { name: 'Step ID', exact: true });
+  await stepId(initial).selectOption('0');
+  await button(initial, 'Review and preview').click();
+  await button(initial, 'Insert flowchart').click();
+  const first = await editableDrawing(page);
+  const step = first.find(item => item.worksheet?.key === 'A1');
+  await page.getByLabel('Select an item').selectOption(String(step.id));
+  await selectRevisedWorksheet(page, () => button(page, 'Update from worksheet').click(), {
+    name, mimeType: 'text/csv', buffer: Buffer.from(csv.replace('Receive', 'Check in')),
+  });
+  const dialog = page.getByRole('dialog', { name: 'Update flowchart from worksheet', exact: true });
+  await expect(stepId(dialog)).toHaveValue('0');
+  await button(dialog, 'Review and preview').click();
+  await button(dialog, 'Update flowchart').click();
+  await expect(canvas(page).getByText('Check in', { exact: true })).toBeVisible();
+  const final = await editableDrawing(page);
+  expect(final.find(item => item.worksheet?.key === 'A1')).toMatchObject({ id: step.id, label: 'Check in' });
+  expect(final.find(item => item.lanePool).label).toBe(prefix);
+  await page.getByLabel('Select an item').selectOption(String(step.id));
+  const swapped = csv.split('\r\n').map(line => {
+    const [a, b, ...rest] = line.split(',');
+    return [b, a, ...rest].join(',');
+  }).join('\r\n');
+  await selectRevisedWorksheet(page, () => button(page, 'Update from worksheet').click(), {
+    name, mimeType: 'text/csv', buffer: Buffer.from(swapped),
+  });
+  await expect(stepId(dialog)).toHaveValue('1');
+});
+
 test('refreshes a selected worksheet workflow by ID with editable exports and one reversible update', async ({ page }, testInfo) => {
   test.setTimeout(65_000);
   await open(page);

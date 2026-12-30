@@ -1,4 +1,4 @@
-import { maxColumns, maxRows } from '../spreadsheet/cells.js';
+import { maxColumns, maxRows, worksheetPreviewTextLimit } from '../spreadsheet/cells.js';
 import { maxLaneName } from './swimlanes.js';
 
 export const worksheetColumnLimit = 64;
@@ -25,9 +25,10 @@ function readSource(source) {
       if (key === 'id' || key === 'label') invalidOrigin();
       mapped[key] = entry;
     } else {
-      const { at, heading } = entry ?? {};
+      const { at, heading, continuation } = entry ?? {};
       if (!index(at, maxColumns) || at < left || at > right || !text(heading, 160)) invalidOrigin();
-      mapped[key] = { at, heading };
+      if (continuation !== undefined && !text(continuation, worksheetPreviewTextLimit - heading.length)) invalidOrigin();
+      mapped[key] = { at, heading, ...(continuation !== undefined && { continuation }) };
     }
   }
   return { sheet, range: { top, bottom, left, right }, tail, columns: mapped };

@@ -1,8 +1,23 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { maxColumns, maxRows } from '../spreadsheet/cells.js';
 import { worksheetColumnLimit } from './worksheet-origin.js';
 
 export const maxPlotSeries = 8;
 const plotFields = ['x', 'y', 'series', 'lower', 'upper'];
+
+// A shortened label must still distinguish this column from the other series.
+export function measurementTrace({ id, address, header }, traces = []) {
+  const caption = previewPrefix(header, 40).trim() || address;
+  let name = caption;
+  let index = 1;
+  const used = new Set(traces.map(trace => trace.name.normalize('NFC')));
+  while (used.has(name.normalize('NFC'))) {
+    const prefix = address + (index === 1 ? '' : ' (' + index + ')') + ' · ';
+    name = (prefix + previewPrefix(caption, 40 - prefix.length)).trimEnd();
+    index++;
+  }
+  return { y: id, name, lower: null, upper: null };
+}
 
 function singleMapping(mapping, validColumn) {
   const result = Object.fromEntries(plotFields.map((field) => [field, mapping[field] ?? null]));

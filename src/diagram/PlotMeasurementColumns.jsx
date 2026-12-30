@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
 import { IconButton } from '../shared/ui.jsx';
 import { useLanguage } from '../shared/locale.jsx';
-import { maxPlotSeries } from './worksheet-plot-source.js';
+import { maxPlotSeries, measurementTrace } from './worksheet-plot-source.js';
 
 export function PlotMeasurementColumns({ choices, x, traces, setTraces, busy }) {
   const { t } = useLanguage();
@@ -11,8 +11,7 @@ export function PlotMeasurementColumns({ choices, x, traces, setTraces, busy }) 
     if (raw === '' || traces.length >= maxPlotSeries) return;
     const field = ready.find(({ id }) => id === Number(raw));
     if (!field) return;
-    const name = field.header || field.address;
-    setTraces([...traces, { y: field.id, name: name.slice(0, 40), lower: null, upper: null }]);
+    setTraces([...traces, measurementTrace(field, traces)]);
   }
 
   function update(y, field, raw) {

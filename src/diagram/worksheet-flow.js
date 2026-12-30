@@ -1,5 +1,6 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { flowConnectors } from './flow-graph.js';
-import { projectionRowLimit, projectionTextLimit } from '../spreadsheet/cells.js';
+import { projectionRowLimit, projectionTextLimit, worksheetPreviewTextLimit } from '../spreadsheet/cells.js';
 import { shapesById } from './catalog.js';
 import { arrangeFlow, boxItem, diagramDefaults, maxDiagramObjects } from './model.js';
 import { laneCapacity, maxLaneName, phaseCapacity, sizeSwimlanePool, swimlaneCell, swimlaneLayout } from './swimlanes.js';
@@ -27,9 +28,15 @@ export function suggestWorkflowColumns(headers, firstColumn = 0, saved) {
     const entry = saved?.[key];
     if (entry === null || entry === 'order') mapped[key] = entry;
     else if (entry) {
-      const token = heading(entry.heading);
-      const matches = tokens.flatMap((value, index) => value === token ? [firstColumn + index] : []);
-      if (token && matches.length === 1) mapped[key] = matches[0];
+      // Older drawings stored only the first 160 code units. Use that limit
+      // only when reading an old binding, never to distinguish new columns.
+      const legacy = entry.continuation === undefined && entry.heading.length === 160;
+      const prior = entry.heading + (entry.continuation ?? '');
+      const labels = legacy ? headers.map(value => value.slice(0, 160)) : headers;
+      const exact = labels.flatMap((label, i) => label === prior ? [firstColumn + i] : []);
+      const token = heading(prior);
+      const matches = exact.length ? exact : labels.flatMap((label, i) => heading(label) === token ? [firstColumn + i] : []);
+      if (prior && matches.length === 1) mapped[key] = matches[0];
       else if (matches.includes(entry.at)) mapped[key] = entry.at;
     }
   }
@@ -44,9 +51,13 @@ export function suggestWorkflowColumns(headers, firstColumn = 0, saved) {
 export function worksheetSource(page, sheet, range, headers, mapping) {
   const columns = Object.fromEntries(worksheetFlowFields.map((key) => {
     const at = mapping[key];
-    return [key, Number.isInteger(at) ? { at, heading: headers[at - range.left].slice(0, 160) } : at];
+    if (!Number.isInteger(at)) return [key, at];
+    const label = previewPrefix(headers[at - range.left], worksheetPreviewTextLimit);
+    const prefix = previewPrefix(label, 160);
+    // Keep the original field readable by older versions of the drawing editor.
+    return [key, { at, heading: prefix, ...(label.length >= 160 && { continuation: label.slice(prefix.length) }) }];
   }));
-  return { sheet: sheet.name.slice(0, 160), range, tail: range.bottom >= page.totalRows - 1, columns };
+  return { sheet: previewPrefix(sheet.name, 160), range, tail: range.bottom >= page.totalRows - 1, columns };
 }
 
 export function workflowColumns(mapping) {

@@ -3,11 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, ChartLine } from 'lucide-react';
 import { Button, Loader, Pagination, Segmented, useBlobUrl, useFocusRequest } from '../shared/ui.jsx';
 import { useLanguage } from '../shared/locale.jsx';
+import { previewPrefix } from '../shared/text-segments.js';
 import { address, columnName, readRange } from '../spreadsheet/cells.js';
 import { figureScene } from './scene.js';
 import { worksheetColumnLimit } from './worksheet-origin.js';
 import { planWorksheetPlot, plotColumns, plotRowLimit, suggestPlotColumns } from './worksheet-plot.js';
-import { canStackPlot } from './worksheet-plot-source.js';
+import { canStackPlot, measurementTrace } from './worksheet-plot-source.js';
 import { startingWorksheetRange, worksheetRangeText } from './worksheet-range.js';
 import { PlotMeasurementColumns } from './PlotMeasurementColumns.jsx';
 
@@ -157,7 +158,7 @@ export function SheetPlot({ page, client, index, sheet, initial, available, onBa
   const choices = headers?.map((heading, index) => {
     const id = range.left + index;
     const address = columnName(id);
-    const header = heading.trim().slice(0, 85);
+    const header = previewPrefix(heading.trim(), 85);
     return { id, address, header, label: header ? address + ' · ' + header : address };
   }) ?? [];
   const wide = traces !== null;
@@ -180,7 +181,7 @@ export function SheetPlot({ page, client, index, sheet, initial, available, onBa
     if ((layout === 'columns') === wide) return;
     if (layout === 'rows') { setTraces(null); return; }
     const first = choices.find(({ id }) => id === mapping.y && id !== mapping.x);
-    setTraces(first ? [{ y: first.id, name: (first.header || first.address).slice(0, 40), lower: null, upper: null }] : []);
+    setTraces(first ? [measurementTrace(first)] : []);
   }
 
   function picker(field, label, optional = false) {
@@ -203,7 +204,7 @@ export function SheetPlot({ page, client, index, sheet, initial, available, onBa
       const projection = columns.length > 1 && await client.call('project', { index, columns, includeNumbers: true,
         first: range.top + 1, last: range.bottom, limit: plotRowLimit, ...(scales.x === 'date' && { dateColumn: config.x }) });
       if (id !== request.current) return;
-      const axis = (field, fallback) => headers[mapping[field] - range.left]?.trim().slice(0, 160) || fallback;
+      const axis = (field, fallback) => previewPrefix(headers[mapping[field] - range.left]?.trim() ?? '', 160) || fallback;
       const titles = { x: axis('x', 'X'), y: wide ? yTitle.trim() || defaultYTitle : axis('y', 'Y') };
       const plan = projection ? planWorksheetPlot(projection, columns, config, { titles, mode, available, scales,
         layout: stacked ? 'stacked' : 'overlay' }) : { issues: [{ code: 'columns' }] };

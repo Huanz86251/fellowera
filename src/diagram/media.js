@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { prepareRasterImage } from '../shared/image-preparation.js';
 import { boundPoint, boxItem } from './model.js';
 
@@ -52,7 +53,7 @@ export function worksheetItem(id, asset, sheet, preview, at, style) {
   const width = Math.max(218, Math.min(1040, preview.cells[0].length * 112));
   const height = 38 + preview.cells.length * 27;
   const [x, y] = boundPoint(at);
-  return { ...boxItem(id, 'table', null, { x, y, width, height }, { ...style, fontSize: 15 }, String(sheet.name).slice(0, 160)),
+  return { ...boxItem(id, 'table', null, { x, y, width, height }, { ...style, fontSize: 15 }, previewPrefix(String(sheet.name), 160)),
     asset: asset.id, sheet: sheet.index, preview };
 }
 

@@ -1,6 +1,8 @@
 import { calendarCsv, sampleTimes } from './worksheet-calendar-fixture.mjs';
 import { worksheetCalendarScale } from '../src/diagram/worksheet-plot-calendar.js';
 import { measurementCsv, plotMapping, preciseMeasurements, wideMeasurementsCsv, logarithmicMeasurementsCsv, panelMeasurementsCsv, panelPlotMapping, categoryColumnCsv } from './diagram-plot-fixture.mjs';
+import { measurementTrace } from '../src/diagram/worksheet-plot-source.js';
+import { readWorksheetOrigin } from '../src/diagram/worksheet-origin.js';
 import { planWorksheetPlot, plotColumns } from '../src/diagram/worksheet-plot.js';
 import { structuredTreeProject } from '../src/diagram/project-import.js';
 import { maxDiagramLabel, maxDiagramNote, maxDiagramObjects } from '../src/diagram/model.js';
@@ -99,6 +101,7 @@ import { laneCenter, laneContains, laneMemberBounds, makeSwimlanePool, resizeSwi
 import { recognizeStroke, recognizeStrokeGroup } from '../src/diagram/recognize.js';
 import { materializeRecognition } from '../src/diagram/drawing.js';
 import { buildTemplate, diagramTemplates } from '../src/diagram/templates.js';
+import { worksheetItem } from '../src/diagram/media.js';
 import { planWorksheetFlow, suggestWorkflowColumns, workflowColumns, workflowRowLimit, worksheetSource } from '../src/diagram/worksheet-flow.js';
 import { planWorksheetRefresh, worksheetScope } from '../src/diagram/worksheet-refresh.js';
 import { defaultDiagramLayers } from '../src/diagram/layers.js';
@@ -519,6 +522,18 @@ test('keeps authored line breaks in drawing labels, worksheet slide layouts and 
   assert.equal(label.label, expected);
   assert.deepEqual(grid.preview.cells, control.cells);
   assert.equal(preview.cells[1][1], text);
+});
+
+test('exports an imported table with a complete worksheet caption in draw.io', async () => {
+  const prefix = 'a'.repeat(159);
+  const source = await openSheetPreview(new File(['Code,Name\r\n0017,North\r\n'], prefix + '😀.csv'));
+  const preview = await source.previewWindow(0, { row: 0, column: 0, rows: 2, columns: 2 });
+  const table = worksheetItem(1, { id: 'a'.repeat(32) }, { ...source.sheets[0], index: 0 }, preview, [0, 0], diagramDefaults);
+  const signal = AbortSignal.timeout(5000);
+  const drawing = await drawioFigure([table], 'Regions', signal);
+  const { project } = await readDrawioFile(new File([drawing], 'Regions.drawio'), null, signal);
+  assert.equal(project.pages[0].objects[0].label, prefix);
+  assert.deepEqual(project.pages[0].objects[0].preview.cells, preview.cells);
 });
 
 test('shortens worksheet labels at the last complete character in both reading directions', () => {
@@ -2685,6 +2700,47 @@ test('generates editable roles, stages, labelled branches and rework from worksh
     ['Review expense', 'Return to requester', 'Return'],
     ['Return to requester', 'Receive request', 'Rework'],
   ]);
+});
+
+test('retains worksheet IDs on refresh when long headings share a clipped prefix', () => {
+  const prefix = 'a'.repeat(159);
+  const headers = [prefix + '😀 Label', prefix, 'Title'];
+  const mapping = { ...suggestWorkflowColumns(headers), id: 0 };
+  const range = { top: 0, bottom: 1, left: 0, right: 2 };
+  const saved = worksheetSource({ totalRows: 2 }, { name: prefix + 'q\u0307' }, range, headers, mapping);
+  assert.deepEqual(suggestWorkflowColumns(headers, 0, saved.columns), mapping);
+  assert.equal(saved.sheet, prefix);
+  assert.equal(saved.columns.id.heading, prefix);
+  assert.equal(saved.columns.id.continuation, '😀 Label');
+  const legacy = { ...saved.columns, id: { at: 0, heading: headers[0].slice(0, 160) } };
+  assert.deepEqual(suggestWorkflowColumns(headers, 0, legacy), mapping);
+  assert.equal(suggestWorkflowColumns(['Other', headers[0], 'Title'], 0, saved.columns).id, 1);
+});
+
+test('follows the selected heading across a real column swap after reopening the source', () => {
+  const prefix = 'a'.repeat(159);
+  for (const [short, long] of [[prefix, prefix + '😀 Label'], ['ID', 'ID' + ' '.repeat(158) + 'note'],
+    [prefix + ' A', prefix + ' B'], [prefix + ' North', prefix + ' South']]) {
+    const headers = [short, long, 'Title'];
+    for (const id of [0, 1]) {
+      const range = { top: 0, bottom: 1, left: 0, right: 2 };
+      const source = worksheetSource({ totalRows: 2 }, { name: 'Steps' }, range, headers, { ...suggestWorkflowColumns(headers), id });
+      const item = { kind: 'shape', worksheet: { source, id: 'b'.repeat(32), key: 'A', label: 'Receive', shape: 'rounded', role: '', phase: '' } };
+      const { worksheet } = readWorksheetOrigin(item, () => true, () => true);
+      const { columns } = worksheet.source;
+      source.columns.id.continuation = 'x'.repeat(513 - source.columns.id.heading.length);
+      assert.throws(() => readWorksheetOrigin(item, () => true, () => true), /Invalid worksheet/);
+      assert.equal(suggestWorkflowColumns(headers, 0, columns).id, id);
+      assert.equal(suggestWorkflowColumns([long, short, 'Title'], 0, columns).id, 1 - id);
+    }
+  }
+});
+
+test('distinguishes canonically equivalent series names without changing their spelling', () => {
+  const first = measurementTrace({ id: 1, address: 'B', header: 'Café' });
+  const next = measurementTrace({ id: 2, address: 'C', header: 'Cafe\u0301' }, [first]);
+  assert.equal(next.name, 'C · Cafe\u0301');
+  assert.equal(measurementTrace({ id: 3, address: 'D', header: 'café' }, [first]).name, 'café');
 });
 
 function worksheetFixture(values, identity = 'a'.repeat(32)) {

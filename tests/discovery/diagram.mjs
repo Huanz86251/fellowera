@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import fc from 'fast-check';
+import { suggestWorkflowColumns, worksheetSource } from '../../src/diagram/worksheet-flow.js';
 import { boxItem, diagramDefaults, duplicateSelection, edgeItem, throughPort } from '../../src/diagram/model.js';
 import { contourBounds, projectPathCommands } from '../../src/diagram/paths.js';
 import { readSvgPath } from '../../src/diagram/svg-path.js';
@@ -72,5 +73,25 @@ test('worksheet pagination includes every visible cell and never reintroduces a 
       for (const cell of plan.slideAt(i).table.preview.cells.flat()) values.add(cell);
     }
     assert.deepEqual(values, new Set(visible));
+  }));
+});
+
+test('refreshing an unchanged worksheet retains the selected ID column across long or similar headings', () => {
+  const offset = fc.integer({ min: 0, max: 31 });
+  const length = fc.integer({ min: 154, max: 164 });
+  const suffix = fc.constantFrom('é', 'q\u0307', '🇨🇦', '👩🏽‍🔬', 'न', 'ا', 'ー');
+  fc.assert(fc.property(offset, length, suffix, fc.boolean(), (left, count, end, reversed) => {
+    const prefix = 'A'.repeat(count);
+    const headers = [prefix + end + ' reference', prefix];
+    if (reversed) headers.reverse();
+    headers.push('Title');
+    const mapping = { ...suggestWorkflowColumns(headers, left), id: left + Number(reversed) };
+    const range = { top: 0, bottom: 1, left, right: left + 2 };
+    const saved = worksheetSource({ totalRows: 2 }, { name: 'Process' }, range, headers, mapping);
+    assert.deepEqual(suggestWorkflowColumns(headers, left, saved.columns), mapping);
+    const swapped = [headers[1], headers[0], 'Title'];
+    assert.equal(suggestWorkflowColumns(swapped, left, saved.columns).id, left + Number(!reversed));
+    const moved = ['Other', headers[Number(reversed)], 'Title'];
+    assert.equal(suggestWorkflowColumns(moved, left, saved.columns).id, left + 1);
   }));
 });

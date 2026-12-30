@@ -1,3 +1,4 @@
+import { previewPrefix } from '../shared/text-segments.js';
 import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Workflow } from 'lucide-react';
@@ -157,7 +158,7 @@ export function SheetWorkflow({ page, client, index, sheet, available, refresh, 
         {choices.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         {headers.map((header, index) => {
           const id = range.left + index;
-          return <option key={id} value={id}>{columnName(id)}{header.trim() && ' · ' + header.trim().slice(0, 100)}</option>;
+          return <option key={id} value={id}>{columnName(id)}{header.trim() && ' · ' + previewPrefix(header.trim(), 100)}</option>;
         })}
       </select>
     </label>;
@@ -174,7 +175,7 @@ export function SheetWorkflow({ page, client, index, sheet, available, refresh, 
     try {
       const data = await client.call('project', { index, first: range.top + 1, last: range.bottom, columns, limit: workflowRowLimit(available) });
       if (task.current !== request) return;
-      const title = sheet.name.slice(0, 160);
+      const title = previewPrefix(sheet.name, 160);
       const identity = Number.isInteger(mapping.id) ? { id: refresh?.id ?? localId(), source: worksheetSource(page, sheet, range, headers, mapping) } : undefined;
       const plan = planWorksheetFlow(data, columns, mapping, { available, title, identity,
         defaultRole: t('流程', 'Process'), defaultPhase: t('未指定阶段', 'Unspecified phase') });
@@ -244,7 +245,7 @@ export function SheetWorkflow({ page, client, index, sheet, available, refresh, 
       <p role="alert">{t('发现 {count} 处需要调整', '{count} issues to correct', { count: result.issues.length }, '{count} issue to correct')}</p>
       <ul>{result.issues.slice(0, 8).map((issue, index) => <li key={index}>
         {Number.isInteger(issue.row) && <strong>{Number.isInteger(issue.column) ? address(issue.row, issue.column) : issue.row + 1} · </strong>}
-        {issueText(issue, t)}{issue.value && <span> {issue.value.slice(0, 100)}</span>}
+        {issueText(issue, t)}{issue.value && <span> {previewPrefix(issue.value, 100)}</span>}
       </li>)}</ul>
     </section>}
     {result?.items && <WorkflowPreview result={result} onInsert={() => onInsert(result.items)} />}
