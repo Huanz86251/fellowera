@@ -12,8 +12,14 @@ const annotation = new RegExp(String.raw`^note\s+(right of|left of|over)\s+(${id
 const fragment = /^(alt|opt|loop|par|break|critical|group)(?:\s+(.*))?$/i;
 const ending = /^@enduml$/i;
 
-function textLabel(text, line) {
+function participantName(text, line) {
   return plainLabel((text ?? '').replace(/\\n/g, '\n'), line);
+}
+
+// Message, note and branch text may start or end with literal quotation
+// marks. Only participant names use the quoted identifier grammar.
+function textLabel(text, line) {
+  return plainLabel((text ?? '').trim().replace(/\\n/g, '\n'), line, { sourceQuotes: false });
 }
 
 function heading(kind, text, line) {
@@ -78,8 +84,8 @@ export function parsePlantUmlSequence(source, capacity = maxDiagramObjects) {
 
     function nameParticipant([, keyword, name, alias], line) {
       if (!name.startsWith('"') && alias?.startsWith('"')) [name, alias] = [alias, name];
-      const label = textLabel(name, line);
-      const entry = participant(textLabel(alias ?? name, line), line);
+      const label = participantName(name, line);
+      const entry = participant(participantName(alias ?? name, line), line);
       boxes.assign(entry, line);
       const role = keyword?.toLowerCase();
       if (role && role !== 'participant') {
@@ -175,7 +181,7 @@ export function parsePlantUmlSequence(source, capacity = maxDiagramObjects) {
         pending.set(key, line);
       } else if (signal) {
         const [, left, arrow, right, action, text] = signal;
-        const [from, to] = (arrow.startsWith('<') ? [right, left] : [left, right]).map((key) => textLabel(key, line));
+        const [from, to] = (arrow.startsWith('<') ? [right, left] : [left, right]).map((key) => participantName(key, line));
         send(from, to, text, line, { dashed: arrow.includes('--'), action,
           arrow: arrow.includes('>>') || arrow.includes('<<') ? 'open' : 'triangle' });
       } else if (leave) {
@@ -183,7 +189,7 @@ export function parsePlantUmlSequence(source, capacity = maxDiagramObjects) {
         if (!call?.caller) fail('plantUmlReturn', line);
         send(call.key, call.caller, leave[1], line, { dashed: true, returning: true });
       } else if (mark) {
-        const key = textLabel(mark[2], line);
+        const key = participantName(mark[2], line);
         accessible(key, line);
         const verb = mark[1].toLowerCase();
         if (verb === 'destroy') {
@@ -201,7 +207,7 @@ export function parsePlantUmlSequence(source, capacity = maxDiagramObjects) {
         const [, where, firstId, lastId, text] = note;
         const side = where.toLowerCase().split(' ')[0];
         if (lastId && side !== 'over') fail('sequenceNote', line);
-        const first = textLabel(firstId, line), last = lastId ? textLabel(lastId, line) : first;
+        const first = participantName(firstId, line), last = lastId ? participantName(lastId, line) : first;
         accessible(first, line);
         accessible(last, line);
         events.push({ kind: 'note', side, first, last, label: textLabel(text, line), line });
@@ -222,7 +228,7 @@ export function parsePlantUmlSequence(source, capacity = maxDiagramObjects) {
         events.push({ kind: 'close', line });
       } else if (titleText) {
         if (title) fail('plantUmlSyntax', line);
-        title = textLabel(titleText[1], line);
+        title = textLabel(titleText[1].replace(/^"(.*)"$/, '$1'), line);
         drawn++;
       } else if (autoSetting) {
         auto = autoSetting[1].toLowerCase() === 'on';

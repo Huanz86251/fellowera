@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import process from 'node:process';
-import { convertDocument } from '@matbee/libreoffice-converter';
+import { createRequire } from 'node:module';
+import { createConverter } from '@matbee/libreoffice-converter';
 import { inspectOffice } from '../../src/app/office/office-input.js';
 import { readingLayout } from '../../src/pdf/layout.js';
 import { createPdfWordDocument } from '../../src/pdf/pdf-word-docx.js';
@@ -61,11 +60,18 @@ const safe = fromText('65535. First\n65536. Second\n\n654321\\. Literal\n');
 assert.deepEqual(starts(safe), [65535]);
 assert.equal((await check(safe)).ext, 'docx');
 globalThis.fetch = () => { throw new Error('Use only the installed Office runtime'); };
-const wasmPath = fileURLToPath(new URL('./wasm/', import.meta.resolve('@matbee/libreoffice-converter/package.json')));
-const pdf = await convertDocument(safe, { outputFormat: 'pdf' }, { wasmPath });
-const page = execFileSync('pdftotext', ['-layout', '-', '-'], { input: pdf.data, encoding: 'utf8', timeout: 15000 });
-assert.equal(page.trim().replace(/\s+/gu, ' '), '65535. First 65536. Second 654321. Literal');
+// Match tools/office-bindings.mjs. The default Node subprocess also starts
+// the desktop, which can race LibreOfficeKit during initialization.
+const loader = createRequire(import.meta.url)('@matbee/libreoffice-converter/wasm/loader');
+const converter = await createConverter({
+  wasmLoader: { createModule: config => loader.createModule({ ...config, noInitialRun: true }) },
+});
+try {
+  const pdf = await converter.convert(safe, { inputFormat: 'docx', outputFormat: 'pdf', filterOptions: '{}' });
+  const page = execFileSync('pdftotext', ['-layout', '-', '-'], { input: pdf.data, encoding: 'utf8', timeout: 15000 });
+  assert.equal(page.trim().replace(/\s+/gu, ' '), '65535. First 65536. Second 654321. Literal',
+    'Unexpected Writer text in a ' + pdf.data.length + '-byte PDF ' + JSON.stringify(page));
+} finally {
+  await converter.destroy();
+}
 console.log('Checked six DOCX list starts and three ODT lists from Pandoc. Poppler read the continuing counter and the literal label in the local Writer PDF.');
-// Converter 2.7.2 leaves a five-minute timer for completed IPC requests.
-// Its child has shut down and all assertions have completed at this point.
-process.exit(0);

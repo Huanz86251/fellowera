@@ -411,6 +411,10 @@ jobs:
       - name: Compare the original SVG with an editable round trip using librsvg
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 .github/drawing-checks/check.py
+      - name: Compare saved sequence captions and numbering with PlantUML
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        timeout-minutes: 3
+        run: bash .github/drawing-checks/plantuml.sh
       - name: Check editable fill and stroke colors against native Graphviz SVG
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/drawing-checks/graphviz.py

@@ -160,6 +160,7 @@ function sequenceLayout(plan, available) {
   let fragmentCount = 0;
   const frames = [];
   const signals = [];
+  const callouts = new Set();
 
   function activate(column, at, line) {
     const span = { begin: at, depth: column.spans.length, line };
@@ -217,7 +218,8 @@ function sequenceLayout(plan, available) {
       y = Math.max(y, signalY + 18);
     } else if (row.kind === 'note') {
       const top = y + 8;
-      place(boxItem(id++, 'shape', 'rounded', { ...row.box, y: top }, noteStyle, row.label), row.line);
+      const note = boxItem(id++, 'shape', 'rounded', { ...row.box, y: top }, noteStyle, row.label);
+      callouts.add(place(note, row.line));
       y = top + row.box.height + 13;
     } else if (row.kind === 'open') {
       const inset = Math.max(8, 24 - frames.length * 3);
@@ -334,7 +336,10 @@ function sequenceLayout(plan, available) {
         { ...ink, fontSize: 13, textColor: '#455c73' }, label), groupIds }, row.line);
     }
   }
-  return { objects, notes, nodeCount: columns.length, edgeCount: messageCount, fragmentCount };
+  // The lifelines and activation bars are created after the notes they cross.
+  // Keep the original IDs and paint the notes in front in source order.
+  const layers = callouts.size ? [...objects.filter(item => !callouts.has(item)), ...callouts] : objects;
+  return { objects: layers, notes, nodeCount: columns.length, edgeCount: messageCount, fragmentCount };
 }
 
 export function drawSequencePlan(plan, available = maxDiagramObjects) {

@@ -6197,7 +6197,9 @@ test('opens an editable PlantUML sequence from disk and preserves lifecycle bind
   });
   const picker = page.getByLabel('Choose a local file', { exact: true });
   await expect(picker).toHaveAttribute('accept', /\.puml,\.plantuml/);
-  await picker.setInputFiles({ name: 'Approval.puml', mimeType: 'text/plain', buffer: Buffer.from(lifecyclePlantUml) });
+  const source = lifecyclePlantUml.replace('title Revue locale', 'title "Draft" review')
+    .replace('return 回执', 'return "Receipt" issued');
+  await picker.setInputFiles({ name: 'Approval.puml', mimeType: 'text/plain', buffer: Buffer.from(source) });
   const review = page.getByRole('dialog', { name: 'Open PlantUML sequence diagram' });
   await expect(review.getByRole('img', { name: 'Page preview · Approval' })).toBeVisible();
   await expect(review.getByRole('status')).toHaveText('3 participants · 7 messages · 1 fragment');
@@ -6215,6 +6217,7 @@ test('opens an editable PlantUML sequence from disk and preserves lifecycle bind
     return projectPages(entry)[0].objects;
   }
   const before = await saved();
+  expect(before.map(item => item.label)).toEqual(expect.arrayContaining(['"Draft" review', '"Receipt" issued']));
   const head = before.find(({ label: text }) => text === 'Archive');
   const box = await label.boundingBox();
   const x = box.x + box.width / 2, y = box.y + box.height / 2;

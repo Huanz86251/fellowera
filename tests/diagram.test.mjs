@@ -6877,6 +6877,48 @@ test('projects PlantUML nested returns, late creation and destruction into movab
   }
 });
 
+for (const [language, planSequence, source] of [
+  ['Mermaid', planMermaidSequence, 'sequenceDiagram\nA->>+B: Submit\nNote over B: Under review\nB-->>-A: Reply'],
+  ['PlantUML', planPlantUmlSequence, '@startuml\nA -> B ++ : Submit\nnote over B: Under review\nreturn Reply\n@enduml'],
+]) test(language + ' keeps note text above lifelines and activation bars after saving', async () => {
+  const plan = planSequence(source);
+  assert.equal(plan.issue, undefined);
+  const board = parseDiagram(await diagramFile(plan).text());
+  const note = board.objects.find(item => item.label === 'Under review');
+  const center = note.x + note.width / 2;
+  const behind = board.objects.filter(item => item.kind === 'shape' && item !== note && item.x <= center &&
+    item.x + item.width >= center && item.y < note.y && item.y + item.height > note.y + note.height);
+  assert.equal(behind.length, 2);
+  for (const item of behind) assert.ok(board.objects.indexOf(item) < board.objects.indexOf(note));
+  const svg = svgFigure(figureBoard(board), { title: 'Approval' });
+  const fill = svg.indexOf('fill="' + note.fill + '"');
+  assert.ok(fill > 0 && fill < svg.indexOf('>Under review</text>'));
+  for (const item of behind) {
+    const stroke = svg.lastIndexOf('stroke="' + item.color + '"');
+    assert.ok(stroke > 0 && stroke < fill);
+  }
+});
+
+test('PlantUML treats quotes in messages, conditions and notes as text while keeping aliases unquoted', async () => {
+  const source = [
+    '@startuml', 'title "Draft" review', 'participant "Proof reader" as R', 'participant "Publisher" as P',
+    'alt "ready"', 'R -> P ++ : "First" and "last"', 'note over R,P: "OK" received',
+    'return "Done"', 'else "later" on hold', 'P --> R: `id`', 'end', '@enduml',
+  ].join('\n');
+  const plan = planPlantUmlSequence(source);
+  assert.equal(plan.issue, undefined);
+  const { objects } = parseDiagram(await diagramFile(plan).text());
+  const captions = objects.map(item => item.label).filter(Boolean);
+  for (const value of ['"Draft" review', 'Proof reader', 'Publisher', 'alt · "ready"', '"First" and "last"',
+    '"OK" received', '"Done"', 'else · "later" on hold', '`id`']) assert.ok(captions.includes(value), value);
+  assert.equal(plan.nodeCount, 2);
+  assert.equal(plan.edgeCount, 3);
+  assert.deepEqual(planPlantUmlSequence(source.replace('"First" and "last"', '"' + 'X'.repeat(159) + '"')).issue,
+    { code: 'longLabel', line: 6 });
+  assert.deepEqual(planPlantUmlSequence(source.replace('participant "Proof reader"', 'participant "Proof reader')).issue,
+    { code: 'plantUmlSyntax', line: 3 });
+});
+
 test('resolves PlantUML explicit activation, reverse arrows and terminal errors on original lines', () => {
   const text = ['\x60\x60\x60plantuml', '@startuml', "' Comment", 'A -> B: Call', 'activate B',
     'B <- C: Reverse', 'return Reçu', 'A -> N ** : Start', 'N --> A: Ready', 'destroy N', '@enduml', '\x60\x60\x60'].join('\n');
