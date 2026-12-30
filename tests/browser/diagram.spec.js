@@ -7923,6 +7923,95 @@ for (const shape of ['record', 'Mrecord']) test('opens a dropped Graphviz drawin
   if (process.env.STRATA_SAVE_EVIDENCE) await writeFile(testInfo.outputPath('graphviz-record.drawio'), exported.bytes);
 });
 
+test('keeps Graphviz endpoint labels attached through movement, editing and export', async ({ page }, testInfo) => {
+  await open(page);
+  const source = 'digraph { rankdir=LR; ranksep=2; node [shape=box]; ' +
+    'Team -> Member [label="has", taillabel="1", headlabel="many", labeldistance=3]; }';
+  await importFile(page, 'Membership.dot', source, 'text/vnd.graphviz');
+  const review = page.getByRole('dialog', { name: 'Open Graphviz drawing' });
+  await button(review, 'Open as new drawing').click();
+  const connector = objects(page, 'edge');
+  await expect(connector).toHaveCount(1);
+  const labels = connector.locator('text');
+  const original = ['1', 'has', 'many'], edited = ['1', 'lists', 'many'];
+  await expect(labels).toHaveText(original);
+  const coordinates = () => canvas(page).locator('[data-figure-id] text').evaluateAll((items) =>
+    Object.fromEntries(items.map((item) => [item.textContent, [Number(item.getAttribute('x')), Number(item.getAttribute('y'))]])));
+  const initial = await coordinates();
+  expect(initial['1'][0]).toBeLessThan(initial.has[0]);
+  expect(initial.many[0]).toBeGreaterThan(initial.has[0]);
+
+  await button(page, 'Select and move').click();
+  const [x, y] = initial.Member;
+  await stroke(page, [[x, y], [x + 40, y + 32]]);
+  const moved = await coordinates();
+  expect(moved.Team).toEqual(initial.Team);
+  expect(moved['1']).toEqual(initial['1']);
+  for (const axis of [0, 1]) {
+    const delta = moved.Member[axis] - initial.Member[axis];
+    expect(delta).toBeGreaterThan(10);
+    expect(moved.many[axis] - initial.many[axis]).toBeCloseTo(delta, 3);
+    expect(moved.has[axis] - initial.has[axis]).toBeCloseTo(delta / 2, 3);
+  }
+
+  await connector.getByText('many', { exact: true }).dblclick();
+  const editor = page.locator('.diagram-inline-text');
+  const caption = editor.getByLabel('Label text');
+  await expect(caption).toHaveValue(original.join('\n'));
+  await caption.fill(edited.join('\n'));
+  await button(editor, 'Apply label').click();
+  await expect(labels).toHaveText(edited);
+  await button(page, 'Undo drawing').click();
+  await expect(labels).toHaveText(original);
+  expect(await coordinates()).toEqual(moved);
+  await button(page, 'Redo drawing').click();
+  await expect(labels).toHaveText(edited);
+
+  const saved = await download(page, 'Save editable file');
+  const { entries: [drawing] } = await openDrawingFile(new File([saved.bytes], saved.name));
+  const items = drawing.pages[0].objects;
+  const edge = items.find(({ kind }) => kind === 'edge');
+  expect(edge.label).toBe(edited.join('\n'));
+  expect(edge.from.port.id).toBe(items.find(({ label }) => label === 'Team').id);
+  expect(edge.to.port.id).toBe(items.find(({ label }) => label === 'Member').id);
+  expect(edge.labelAnchors).toMatchObject([{ end: 'from' }, { end: 'center' }, { end: 'to' }]);
+  await button(page, 'Close diagram').click();
+  await page.getByLabel('Choose a local file', { exact: true }).setInputFiles({ name: saved.name, mimeType: 'application/zip', buffer: saved.bytes });
+  await expect(labels).toHaveText(edited);
+  const reopened = await coordinates();
+  expect(reopened['1']).toEqual(moved['1']);
+  expect(reopened.lists).toEqual(moved.has);
+  expect(reopened.many).toEqual(moved.many);
+
+  const delivery = page.getByRole('dialog', { name: 'Export drawing' });
+  await button(page, 'Export').click();
+  await button(delivery, 'SVG').click();
+  const svg = await download(page, 'Download figure');
+  const text = await page.evaluate((source) => {
+    const document = new DOMParser().parseFromString(source, 'image/svg+xml');
+    return [...document.querySelectorAll('text')].map((item) =>
+      [item.textContent, Number(item.getAttribute('x')), Number(item.getAttribute('y'))]);
+  }, svg.bytes.toString());
+  for (const value of edited) {
+    const [left, top] = reopened[value];
+    expect(text).toContainEqual([value, expect.closeTo(left, 2), expect.closeTo(top, 2)]);
+  }
+  await button(page, 'Export').click();
+  await button(delivery, 'GraphML').click();
+  const graph = await download(page, 'Download editable file');
+  const imported = planGraphmlDrawing(graph.bytes.toString());
+  expect(imported.issue).toBeUndefined();
+  const restored = imported.objects.find(({ kind }) => kind === 'edge');
+  expect(restored.label).toBe(edge.label);
+  expect(restored.labelAnchors).toEqual(edge.labelAnchors.map(({ end, offset }) => ({
+    end, offset: offset.map((value) => expect.closeTo(value, 1)),
+  })));
+  if (process.env.STRATA_SAVE_EVIDENCE) {
+    await writeFile(testInfo.outputPath('graphviz-membership.svg'), svg.bytes);
+    await writeFile(testInfo.outputPath('graphviz-membership.graphml'), graph.bytes);
+  }
+});
+
 test('recovers from a DOT line error and inserts an editable graph by touch with one undo', async ({ browser, baseURL }, testInfo) => {
   const context = await browser.newContext({ baseURL, viewport: { width: 320, height: 844 }, hasTouch: true, isMobile: true });
   try {

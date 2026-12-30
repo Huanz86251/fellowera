@@ -2,10 +2,14 @@
 
 from collections import Counter
 from io import BytesIO
+import json
+import math
 from pathlib import Path
 import subprocess
+from xml.etree import ElementTree
 
 import networkx as nx
+import pydot
 
 
 def routes(kind):
@@ -49,7 +53,50 @@ def exchange(graph, *, named_keys=False):
     return reopened
 
 
+def caption_points(svg, expected):
+    labels = [
+        (part.text, float(part.attrib["x"]), float(part.attrib["y"]))
+        for part in ElementTree.fromstring(svg).iterfind(".//{*}text")
+        if part.text not in {"Team", "Member"}
+    ]
+    assert sorted(t for t, _, _ in labels) == sorted(expected), (labels, expected)
+    return {t: (x, y) for t, x, y in labels}
+
+
+def check_endpoint_labels():
+    cases = json.loads(subprocess.check_output(
+        ["node", Path(__file__).with_name("captions.mjs")], timeout=60,
+    ))
+    assert len({case["source"] for case in cases}) == len(cases) == 56
+    for case in cases:
+        # Read source attributes independently, before either editor import.
+        [dot] = pydot.graph_from_dot_data(case["source"])
+        [edge] = dot.get_edges()
+        fields = ("taillabel", "label", "headlabel")
+        expected = {key: edge.get(key).strip('"') for key in fields if edge.get(key)}
+        start, end = edge.get_source(), edge.get_destination()
+        graph = nx.read_graphml(BytesIO(case["graphml"].encode()))
+        [(a, b, label)] = graph.edges(data="label")
+        assert graph.is_directed()
+        assert (graph.nodes[a]["label"], graph.nodes[b]["label"]) == (start, end)
+        assert label == "\n".join(expected.values()), (case["source"], label)
+        before, after, moved = (
+            caption_points(case[key], expected.values()) for key in ("before", "after", "moved")
+        )
+        for key, text in expected.items():
+            x, y = after[text]
+            dx, dy = moved[text][0] - x, moved[text][1] - y
+            if "taillabel" in expected or "headlabel" in expected:
+                # Only anchored labels have fixed positions. An ordinary caption
+                # can move to avoid an obstacle when the path changes.
+                assert math.dist(before[text], after[text]) < 0.05, case["source"]
+                fraction = 1 if start == end else fields.index(key) / 2
+                assert math.dist((dx, dy), (64 * fraction, 32 * fraction)) < 0.05, case["source"]
+    print(f"pydot and NetworkX verified {len(cases)} DOT to GraphML label exchanges and SVG edits.")
+
+
 def main():
+    check_endpoint_labels()
     for kind in (nx.DiGraph, nx.MultiDiGraph, nx.Graph, nx.MultiGraph):
         original = routes(kind)
         edited = exchange(original)

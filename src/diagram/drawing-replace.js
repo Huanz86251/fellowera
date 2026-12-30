@@ -1,6 +1,6 @@
 import { graphemeSegments } from '../shared/text-segments.js';
 import { editableDiagramIds } from './layers.js';
-import { diagramLabelLength, maxDiagramLabel, maxDiagramNote } from './model.js';
+import { diagramLabelLength, maxDiagramLabel, maxDiagramNote, withEditedLabel } from './model.js';
 import { maxLaneName } from './swimlanes.js';
 import { drawingSearchText, foldDrawingText } from './drawing-find.js';
 
@@ -116,6 +116,7 @@ export function selectDrawingReplacement(entry, { text, replacement, matchCase, 
 
 function replaceField(item, { kind, bandId, after }) {
   if (kind === 'relation-note') return { ...item, databaseRelation: { ...item.databaseRelation, note: after } };
+  if (kind === 'label') return withEditedLabel(item, after);
   if (bandId === undefined) return { ...item, [kind]: after };
   return { ...item, lanePool: { ...item.lanePool, [kind]: item.lanePool[kind].map((band) =>
     band.id === bandId ? { ...band, name: after } : band) } };

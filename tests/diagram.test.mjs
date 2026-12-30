@@ -4227,6 +4227,184 @@ test('keeps a named record connection and its caption if DOT omits route and lab
   assert.equal(planGraphvizDrawing(layout).objects.at(-1).label, 'A'.repeat(159) + '…');
 });
 
+test('keeps sibling yEd labels on the same editable node or edge without guessing their positions', () => {
+  const classic = legacyGraphml.replace('</y:NodeLabel>', '</y:NodeLabel><y:NodeLabel>Inbox</y:NodeLabel>')
+    .replace('</y:EdgeLabel>', '</y:EdgeLabel><y:EdgeLabel/><y:EdgeLabel>&lt;html&gt;Paid&lt;br&gt;today&lt;/html&gt;</y:EdgeLabel>');
+  const modern = modernGraphml.replace('<y:Label Text="付款"/>', '<y:Label Text="付款"/><y:Label Text="Pay"/>')
+    .replace('<y:Label Text="Oui"/>', '<y:Label Text="Oui"/><y:Label Text="Proceed"/>');
+  for (const [source, node, caption, edge, text] of [
+    [classic, 0, '收件\nInbox', 5, 'Yes\nPaid\ntoday'], [modern, 1, '付款\nPay', 2, 'Oui\nProceed'],
+  ]) {
+    const { objects, notes } = planGraphmlDrawing(source);
+    assert.equal(objects[node].label, caption);
+    assert.equal(objects[edge].label, text);
+    assert.equal(objects[edge].labelAnchors, undefined);
+    assert.ok(notes.some(({ code }) => code === 'labels'));
+  }
+});
+
+test('exports free yEd label boxes and a single complete GraphML value in reading order', () => {
+  const [a, b, edge] = buildFlow(['Parent', 'Child']);
+  const labelAnchors = [{ end: 'from', offset: [10, 45] }, { end: 'center', offset: [0, -9] }, { end: 'to', offset: [-10, -45] }];
+  const label = '1 & 2\ncontains\n<3';
+  const xml = graphmlDocument([a, b, { ...edge, label, labelAnchors }], 'Labels');
+  const boxes = [...xml.matchAll(/<y:EdgeLabel [^>]*modelName="free"[^>]*height="([^"]+)"/gu)];
+  assert.equal(boxes.length, 3);
+  assert.ok(boxes.every(([, height]) => Number(height) > 0));
+  assert.match(xml, /<\/y:PolyLineEdge><\/data><data key="label">1 &amp; 2\ncontains\n&lt;3<\/data>/u);
+  const { objects, notes } = planGraphmlDrawing(xml);
+  assert.deepEqual(notes, []);
+  assert.equal(objects[2].label, label);
+  assert.deepEqual(objects[2].labelAnchors, labelAnchors);
+  assert.deepEqual([objects[2].from.port.id, objects[2].to.port.id], [a.id, b.id]);
+});
+
+test('keeps the current yEd text when an editor changes labels or removes trustworthy placement data', () => {
+  const [a, b, edge] = buildFlow(['Parent', 'Child']);
+  const labelAnchors = [{ end: 'from', offset: [3, 8] }, { end: 'to', offset: [-4, -6] }];
+  const label = 'One\nMany';
+  const xml = graphmlDocument([a, b, { ...edge, label, labelAnchors }], 'Labels');
+  for (const [changed, text = label] of [
+    [xml.replace('>One</y:EdgeLabel>', '>None</y:EdgeLabel>'), 'None\nMany'],
+    [xml.replace('>One</y:EdgeLabel>', '>Many</y:EdgeLabel>').replace(/(>Many<\/y:EdgeLabel>.*?)>Many<\/y:EdgeLabel>/u, '$1>One</y:EdgeLabel>'), 'Many\nOne'],
+    [xml.replace('>One</y:EdgeLabel>', '></y:EdgeLabel>'), 'Many'],
+    [xml.replace(/<data key="label">[^<]*<\/data>/u, '')],
+    [xml.replace(/(<y:EdgeLabel [^>]*?)width="[^"]+"/u, '$1width="-5"')],
+    [xml.replace(/(<y:EdgeLabel [^>]*?)x="[^"]+"/u, '$1x="1e200"')],
+    [xml.replace(/(<y:EdgeLabel [^>]*?)modelName="free"/u, '$1modelName="custom"')],
+  ]) {
+    assert.notEqual(changed, xml);
+    const { objects, notes } = planGraphmlDrawing(changed);
+    assert.equal(objects[2].label, text);
+    assert.equal(objects[2].labelAnchors, undefined);
+    assert.ok(notes.some(({ code }) => code === 'labels'));
+  }
+});
+
+test('bounds GraphML endpoint metadata and retains complete native captions through the Unicode limit', () => {
+  const [a, b, edge] = buildFlow(['Parent', 'Child']);
+  const label = ' 😀' + '😀'.repeat(maxDiagramLabel - 3) + ' ';
+  const labelAnchors = [{ end: 'from', offset: [15, 8] }];
+  const xml = graphmlDocument([a, b, { ...edge, label, labelAnchors }], 'Caption');
+  const restored = planGraphmlDrawing(xml);
+  assert.equal(restored.objects[2].label, label);
+  assert.deepEqual(restored.notes, []);
+  assert.equal(restored.objects[2].labelAnchors[0].end, 'from');
+  for (const bad of [
+    xml.replaceAll(label, label + 'x'),
+    xml.replace('>from</data>', '>north</data>'),
+    xml.replace('>from</data>', '>from</data><data key="endLabels">to</data>'),
+    xml.replace('>from</data>', '>' + 'from,'.repeat(10_000) + 'to</data>'),
+  ]) {
+    const { objects, notes } = planGraphmlDrawing(bad);
+    assert.equal(objects[2].labelAnchors, undefined);
+    assert.ok(objects[2].label.endsWith('…'));
+    assert.ok(notes.some(({ code }) => code === 'labels'));
+  }
+});
+
+test('preserves DOT endpoint captions through movement, direction changes and native reload', async () => {
+  const viz = await graphvizInstance();
+  for (const rank of ['LR', 'TB', 'RL', 'BT']) {
+    for (const target of ['b', 'a']) {
+      const source = `digraph { rankdir=${rank}; a -> ${target} [label="has", taillabel="1", headlabel="many"] }`;
+      const layout = viz.renderJSON(source);
+      const plan = planGraphvizDrawing(layout);
+      const board = parseDiagram(await diagramFile(plan).text());
+      const edge = board.objects.at(-1);
+      assert.equal(edge.label, '1\nhas\nmany', source);
+      assert.ok(!plan.notes.some(({ code }) => code === 'dotLabels'));
+      assert.deepEqual(edge.labelAnchors.map(a => a.end), ['from', 'center', 'to']);
+      const before = figureBoard(board).find(drawing => drawing.id === edge.id).labels;
+      const raw = layout.edges[0];
+      const [left, , , top] = layout.bb.split(',').map(Number);
+      for (const [index, field] of ['_tldraw_', '_ldraw_', '_hldraw_'].entries()) {
+        const { pt: [x, y], text } = raw[field].find(cmd => cmd.op === 'T');
+        assert.equal(before[index].value, text);
+        assert.ok(Math.hypot(before[index].x - 40 - (x - left) * 4 / 3, before[index].y - 40 - (top - y) * 4 / 3) < .01);
+      }
+      for (const end of ['from', 'to']) {
+        const objects = translateSelection(board.objects, new Set([edge[end].port.id]), 72, 48);
+        const reopened = parseDiagram(await diagramFile({ objects }).text());
+        const after = figureBoard(reopened).find(drawing => drawing.id === edge.id).labels;
+        assert.equal(after.length, 3);
+        for (const [index, line] of after.entries()) {
+          const shift = target === 'a' || edge.labelAnchors[index].end === end ? 1 : index === 1 ? .5 : 0;
+          assert.ok(Math.hypot(line.x - before[index].x - 72 * shift, line.y - before[index].y - 48 * shift) < .01);
+        }
+      }
+    }
+  }
+});
+
+test('keeps visible DOT endpoint text but ignores transparent label paint and untrusted positions', async () => {
+  const viz = await graphvizInstance();
+  const layout = options => viz.renderJSON(`digraph { a -> b [${options}] }`);
+  const last = input => planGraphvizDrawing(input).objects.at(-1);
+  const painted = last(layout('headlabel="A\\nB", labelfontcolor="#123456", labelfontsize=18'));
+  assert.equal(painted.label, 'A\nB');
+  assert.equal(painted.fontSize, 24);
+  assert.equal(painted.textColor, '#123456');
+  assert.deepEqual(painted.labelAnchors.map(a => a.end), ['to', 'to']);
+  const hidden = last(layout('headlabel="hidden", label="visible", labelfontcolor=transparent'));
+  assert.equal(hidden.label, 'visible');
+  assert.equal(hidden.labelAnchors, undefined);
+  const bad = layout('headlabel="Kept", taillabel="Top"');
+  bad.edges[0]._hldraw_.find(c => c.op === 'T').pt = [Infinity, 4];
+  assert.equal(last(bad).label, 'Top\nKept');
+  assert.equal(last(bad).labelAnchors, undefined);
+  const long = last(layout('headlabel="' + 'x'.repeat(200) + '", label="Original"'));
+  assert.equal(long.label, 'Original');
+  assert.equal(long.labelAnchors, undefined);
+  const data = JSON.parse(await diagramFile(planGraphvizDrawing(layout('headlabel="one"'))).text());
+  const edge = data.objects.at(-1);
+  const anchor = { end: 'to', offset: [3, 6] };
+  for (const invalid of [null, {}, [null], [false], [{ ...anchor, end: 'tail' }], [{ end: 'from' }],
+    [{ ...anchor, offset: [1, 2, 3] }], [{ ...anchor, offset: [1, '2'] }], [{ ...anchor, offset: [1e9, 1] }],
+    Array(65).fill(anchor)]) {
+    edge.labelAnchors = invalid;
+    assert.throws(() => parseDiagram(JSON.stringify(data)), /Invalid connector/);
+  }
+  edge.labelAnchors = [anchor];
+  edge.label = 'Changed\nline count';
+  assert.equal(parseDiagram(JSON.stringify(data)).objects.at(-1).labelAnchors, undefined);
+});
+
+test('keeps anchored labels through text replacement and removes stale positions after changing the rows', async () => {
+  const viz = await graphvizInstance();
+  const plan = planGraphvizDrawing(viz.renderJSON('digraph { a -> b [taillabel="one", label="owns", headlabel="many"] }'));
+  const page = { ...plan, id: 'page' };
+  const original = plan.objects.at(-1);
+  for (const replacement of ['has', 'has\nseveral', '']) {
+    const edits = planDrawingReplacement([page], { text: 'owns', replacement, scope: 'all' });
+    const updated = applyDrawingReplacement([page], edits).get(page.id).at(-1);
+    assert.equal(updated.label, 'one\n' + replacement + '\nmany');
+    assert.deepEqual(updated.labelAnchors, replacement === 'has' ? original.labelAnchors : undefined);
+  }
+  assert.equal(original.labelAnchors.length, 3);
+  const mixed = planGraphvizDrawing(viz.renderJSON('digraph { a -> b [label="has", headlabel="many", labelfontsize=22] }'));
+  assert.ok(mixed.notes.some(({ code }) => code === 'dotLabels'));
+});
+
+test('exports separate editable PowerPoint text boxes for the ends of a DOT relation', async () => {
+  const viz = await graphvizInstance();
+  const plan = planGraphvizDrawing(viz.renderJSON('digraph { rankdir=BT; a -> b [label="has", taillabel="1", headlabel="many"] }'));
+  const scene = figureBoard(plan);
+  const deck = await exportPresentation(plan.objects, scene, figureBounds(scene), { title: 'Relations', slideSize: 'drawing' },
+    new Map(), new AbortController().signal);
+  const archive = new ZipReader(new BlobReader(deck));
+  try {
+    const entry = (await archive.getEntries()).find(file => file.filename === 'ppt/slides/slide1.xml');
+    const xml = await entry.getData(new TextWriter());
+    const captions = xml.match(/<p:sp>[\s\S]*?<\/p:sp>/g).filter(box => /<a:t>(1|has|many)<\/a:t>/.test(box));
+    assert.equal(captions.length, 3);
+    assert.equal(new Set(captions.map(box => box.match(/<a:off [^>]*>/)[0])).size, 3);
+    assert.doesNotMatch(xml, /<a:ext [^>]*c[xy]="-/);
+  } finally {
+    await archive.close();
+  }
+});
+
 test('omits transparent Graphviz layout edges before counting objects or binding hidden nodes', async () => {
   const viz = await graphvizInstance();
   const layout = viz.renderJSON(`digraph {

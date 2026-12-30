@@ -1,6 +1,6 @@
 import { shapesById } from './catalog.js';
 import { graphvizRecordFields, recordShape } from './graphviz-records.js';
-import { importedCaption, maxDiagramObjects, maxEdgeWaypoints } from './model.js';
+import { importedCaption, maxDiagramObjects, maxEdgeWaypoints, maxLabelAnchors } from './model.js';
 import { maxContourCommands, maxContourParts, pathCommand, readContours } from './paths.js';
 import { assembleGraphDrawing, cubicPoint } from './positioned-graph.js';
 
@@ -126,6 +126,60 @@ function caption(commands, warn) {
 
 function textCommands(item) {
   return (item._ldraw_ ?? []).filter(({ op }) => op === 'T');
+}
+
+function captionRows(commands, end) {
+  const rows = [];
+  let ink;
+  let font;
+  for (const part of commands ?? []) {
+    if (part.op === 'c') ink = part;
+    if (part.op === 'F') font = part;
+    if (part.op === 'T' && !transparentPaint(ink) && part.text.trim()) rows.push({ ...part, end, ink, font });
+  }
+  return rows;
+}
+
+function edgeCaption(edge, point, warn) {
+  // Graphviz stores tail and head captions separately from the main label.
+  // Keep the editable text in source-to-target order, even on reversed axes.
+  const tail = captionRows(edge._tldraw_, 'from');
+  const head = captionRows(edge._hldraw_, 'to');
+  const middle = captionRows(edge._ldraw_, 'center');
+  const primary = middle[0] ?? tail[0] ?? head[0];
+  const paint = primary ? [primary.ink, primary.font].filter(Boolean) : edge._ldraw_;
+  const { fontSize, ...style } = appearance({ ...edge, _ldraw_: paint }, warn);
+  const base = { fontSize, style };
+  // Adjacent records can lack both the route and the generated text commands.
+  if (!edge._draw_?.length && !edge.pos) {
+    for (const [rows, literal, stream] of [[tail, edge.taillabel, edge._tldraw_],
+      [middle, edge.label, edge._ldraw_], [head, edge.headlabel, edge._hldraw_]]) {
+      if (!stream?.length && typeof literal === 'string' && literal.trim()) {
+        warn('dotLabels');
+        rows.push({ align: 'c', text: literal.trim() });
+      }
+    }
+  }
+  if (!tail.length && !head.length) {
+    const plain = edge._ldraw_?.length && !edge._ldraw_.some(part => part.op === 'c' && transparentPaint(part));
+    return { ...base, label: caption(plain ? textCommands(edge) : middle, warn) };
+  }
+  const rows = [...tail, ...middle, ...head];
+  // The editor uses one text style per connector.
+  if (rows.some(row => row.font?.size !== primary?.font?.size || row.font?.face !== primary?.font?.face ||
+      row.ink?.color !== primary?.ink?.color)) warn('dotLabels');
+  const combined = rows.map(row => row.text).join('\n');
+  // Extra captions must not truncate a previously retained main label.
+  if (combined !== importedCaption(combined)) {
+    warn('dotLabels');
+    return { ...base, label: caption(middle.length ? middle : rows, warn) };
+  }
+  if (rows.length > maxLabelAnchors || rows.some(row => row.align !== 'c' || /[\r\n]/.test(row.text) ||
+      !Array.isArray(row.pt) || row.pt.length !== 2 || !row.pt.every(Number.isFinite))) {
+    warn('dotLabels');
+    return { ...base, label: caption(rows, warn) };
+  }
+  return { ...base, label: combined, labelPositions: rows.map(row => ({ end: row.end, at: point(row.pt) })) };
 }
 
 function marker(name, warn) {
@@ -294,17 +348,10 @@ export function planGraphvizDrawing(layout, available = maxDiagramObjects) {
     const { dir = layout.directed ? 'forward' : 'none', arrowhead = 'normal', arrowtail = 'normal' } = edge;
     const startMarker = dir === 'both' || dir === 'back' ? marker(arrowtail, warn) : 'none';
     const endMarker = dir === 'both' || dir === 'forward' ? marker(arrowhead, warn) : 'none';
-    if (edge.headlabel || edge.taillabel || edge.xlabel) warn('dotLabels');
+    if (edge.xlabel) warn('dotLabels');
     const route = connectorRoute(edge, point, warn);
-    const { fontSize, ...style } = appearance(edge, warn);
-    // For adjacent record nodes dot may omit the route and text commands
-    // but still supply the original caption and named endpoints.
-    let label = caption(textCommands(edge), warn);
-    if (!label && !edge._draw_?.length && !edge.pos && typeof edge.label === 'string' && edge.label) {
-      warn('dotLabels');
-      label = importedCaption(edge.label.trim());
-    }
-    links.push({ from, to, label, fontSize,
+    const { style, ...text } = edgeCaption(edge, point, warn);
+    links.push({ from, to, ...text,
       style: { ...style, startMarker, endMarker }, bends: route.bends,
       fromOffset: offset(route.from, byKey.get(from)), toOffset: offset(route.to, byKey.get(to)) });
   }

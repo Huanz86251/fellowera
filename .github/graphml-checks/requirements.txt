@@ -1,2 +1,5 @@
 # Python 3.12. The GraphML reader uses NetworkX with the standard XML library.
 networkx==3.7 --hash=sha256:e3fd2c13a7814cee3746340d8d7f8598a67f16a58bf47fb7f8793fab6efca1b0
+# Read the original DOT labels independently of the browser Graphviz runtime.
+pydot==4.0.1 --hash=sha256:869c0efadd2708c0be1f916eb669f3d664ca684bc57ffb7ecc08e70d5e93fee6
+pyparsing==3.3.4 --hash=sha256:908d480b884e4c8418067f47abf4c4a90ac920b2b4e9436d6ca18080337b2dac

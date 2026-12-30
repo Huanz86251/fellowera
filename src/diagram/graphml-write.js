@@ -1,7 +1,7 @@
 import { topicDisplayLabel } from './mind-map.js';
 import { sharedFlowPath } from './flow-graph.js';
 import { graphmlNamespace, graphmlSelection, yEdMarkers, yEdNamespace, yEdPatterns, yEdShapes } from './graphml-format.js';
-import { edgePath, shapeMap } from './model.js';
+import { anchoredLabelRows, edgePath, shapeMap } from './model.js';
 import { figureHierarchy, figureScene } from './scene.js';
 import { edgeMarkers } from './styles.js';
 import { xmlText } from './xml.js';
@@ -17,8 +17,7 @@ const fill = (value) => '<y:Fill color="' + (value && value !== 'none' ? value :
 const border = (item, clear = false) => '<y:BorderStyle color="' + item.color + '" type="' + (yEdPatterns[item.strokeStyle] ?? 'line') +
   '" width="' + round(item.weight) + '"' + (clear ? ' hasColor="false"' : '') + '/>';
 
-function label(item, kind, lines, origin) {
-  const caption = topicDisplayLabel(item);
+function label(item, kind, lines, origin, caption = topicDisplayLabel(item)) {
   if (!caption?.trim()) return '';
   const style = item.bold ? (item.italic ? 'bolditalic' : 'bold') : item.italic ? 'italic' : 'plain';
   const color = item.textColor ?? item.color;
@@ -70,6 +69,12 @@ function edgeXml(item, nodes, ids, labels, edgeDefault) {
   const [tx, ty] = local(target, end);
   const bends = points.slice(1, -1).map(([x, y]) => '<y:Point x="' + round(x) + '" y="' + round(y) + '"/>').join('');
   const [from, to] = edgeMarkers(item);
+  const rows = anchoredLabelRows(item);
+  const separate = rows && rows.length === labels.length && rows.every((row, index) => row === labels[index].value);
+  const captions = separate ? labels.map((line) => label(item, 'Edge', [line], start, line.value)).join('') :
+    label(item, 'Edge', labels, start);
+  // NetworkX takes the first y:EdgeLabel as "label". Write the full value after the graphics to override it.
+  const metadata = separate ? data('label', item.label) + data('endLabels', item.labelAnchors.map(({ end }) => end).join(',')) : '';
   const stamp = (key, marker) => yEdMarkers[marker] === 'standard' && marker !== 'triangle' ||
     ['double-open', 'cross'].includes(marker) ? data(key, marker) : '';
   return '<edge id="e' + item.id + '" source="' + ids.get(source.id) + '" target="' + ids.get(target.id) + '"' +
@@ -77,8 +82,8 @@ function edgeXml(item, nodes, ids, labels, edgeDefault) {
     (item.strokeStyle === 'double' ? data('edgeStroke', item.strokeStyle) : '') + stamp('startMarker', from) + stamp('endMarker', to) +
     '<data key="edgeGraphics"><y:PolyLineEdge><y:Path sx="' + sx + '" sy="' + sy + '" tx="' + tx + '" ty="' + ty + '">' +
     bends + '</y:Path><y:LineStyle color="' + item.color + '" type="' + (yEdPatterns[item.strokeStyle] ?? 'line') + '" width="' + round(item.weight) +
-    '"/><y:Arrows source="' + yEdMarkers[from] + '" target="' + yEdMarkers[to] + '"/>' + label(item, 'Edge', labels, start) +
-    '<y:BendStyle smoothed="false"/></y:PolyLineEdge></data></edge>';
+    '"/><y:Arrows source="' + yEdMarkers[from] + '" target="' + yEdMarkers[to] + '"/>' + captions +
+    '<y:BendStyle smoothed="false"/></y:PolyLineEdge></data>' + metadata + '</edge>';
 }
 
 const keys = [
@@ -86,7 +91,7 @@ const keys = [
   ...[
     ['shape', 'node', 'strataShape'], ['kind', 'node', 'strataKind'], ['nodeStroke', 'node', 'strataStroke'],
     ['edgeStroke', 'edge', 'strataStroke'], ['startMarker', 'edge', 'strataStartMarker'], ['endMarker', 'edge', 'strataEndMarker'],
-    ['title', 'graph', 'name'],
+    ['endLabels', 'edge', 'strataEndLabels'], ['label', 'edge', 'label'], ['title', 'graph', 'name'],
   ].map(([id, scope, name]) => '<key id="' + id + '" for="' + scope + '" attr.name="' + name + '" attr.type="string"/>'),
 ].join('\n');
 

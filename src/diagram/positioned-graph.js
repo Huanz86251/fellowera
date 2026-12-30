@@ -1,5 +1,5 @@
 import { flowBounds, flowConnectors, layoutFlowBoxes, routeFlowConnector, sharedFlowPath } from './flow-graph.js';
-import { boxItem, clamp, diagramDefaults, nearestPort, shapeMap } from './model.js';
+import { boxItem, clamp, diagramDefaults, labelOrigin, nearestPort, resolveEnd, shapeMap, validLabelOffset } from './model.js';
 
 const layoutLimits = { width: 11_500, height: 11_500 };
 const canvasEdge = 11_800;
@@ -130,6 +130,21 @@ function bendStyle(from, to, bends) {
   return { elbow: null, waypoints: bends };
 }
 
+// Convert layout coordinates after snapping ports and moving the drawing
+// onto the canvas. GraphML offsets already refer to the start of the edge.
+function positionedCaptions(raw, from, to, nodes, dx, dy) {
+  const rows = raw.labelPositions ?? raw.labelOffsets;
+  if (!rows) return;
+  const start = resolveEnd(from, nodes);
+  const finish = resolveEnd(to, nodes);
+  const anchors = rows.map(({ end, at, vector }) => {
+    const [x, y] = labelOrigin(end, start, finish);
+    const offset = at ? [at[0] + dx - x, at[1] + dy - y] : [start[0] + vector[0] - x, start[1] + vector[1] - y];
+    return { end, offset };
+  });
+  if (anchors.every(a => validLabelOffset(a.offset))) return anchors;
+}
+
 export function assembleGraphDrawing(graph) {
   if (graph.issue) return graph;
   const { notes, links, byKey } = graph;
@@ -165,6 +180,11 @@ export function assembleGraphDrawing(graph) {
     const from = savedEndpoint(fromNode, fromData, raw.sourcePort, raw.fromOffset, points[0], edge.from);
     const to = savedEndpoint(toNode, toData, raw.targetPort, raw.toOffset, points.at(-1), edge.to);
     const geometry = bendStyle(from.point, to.point, points);
+    const anchors = positionedCaptions(raw, from, to, nodes, dx, dy);
+    if (anchors) {
+      styled.labelAnchors = anchors;
+      if (!raw.labelBackground) delete styled.labelBackground;
+    }
     return { ...styled, from, to, ...geometry, ...(points.length && { avoidShapes: false }) };
   });
   return { objects: [...boxes, ...connectors], nodeCount: boxes.length, edgeCount: connectors.length,

@@ -48,6 +48,7 @@ export const maxStrokePoints = maxPoints;
 export const maxDiagramLabel = 2000;
 export const maxDiagramNote = 12_000;
 export const maxEdgeWaypoints = 64;
+export const maxLabelAnchors = 64;
 export const tableWindow = { rows: 16, columns: 10 };
 export const attachmentId = (value) => typeof value === 'string' && /^[a-z0-9-]{16,80}$/i.test(value);
 export const isNode = (item) => !item?.lanePool && ['shape', 'image', 'table'].includes(item?.kind);
@@ -72,6 +73,39 @@ const number = (value, min, max) => typeof value === 'number' && Number.isFinite
 const pointValid = (point, limit = coordinateLimit) => Array.isArray(point) && point.length >= 2 && number(point[0], -limit, limit) &&
   number(point[1], -limit, limit);
 export const validConnectorPoint = (point) => pointValid(point, coordinateLimit + 2400);
+// An imported connector can have a separate caption at each end. Only
+// associate rows while the label still has exactly one line per anchor.
+export function anchoredLabelRows(item) {
+  if (!item.labelAnchors?.length || item.labelAnchors.length > maxLabelAnchors || !item.label) return null;
+  const rows = item.label.split('\n');
+  return rows.length === item.labelAnchors.length && rows.every(row => row.trim()) ? rows : null;
+}
+
+export function withEditedLabel(item, label) {
+  const next = { ...item, label };
+  if (next.labelAnchors && !anchoredLabelRows(next)) delete next.labelAnchors;
+  return next;
+}
+
+export function labelOrigin(end, from, to) {
+  if (end === 'from') return from;
+  if (end === 'to') return to;
+  return [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+}
+
+// Opposite ends can be at the two extremes of the connector coordinate range.
+export const validLabelOffset = point => pointValid(point, 2 * (coordinateLimit + 2400)) && point.length === 2;
+
+function readLabelAnchors(item) {
+  const anchors = item.labelAnchors;
+  if (anchors === undefined) return;
+  if (!Array.isArray(anchors) || !anchors.length || anchors.length > maxLabelAnchors ||
+      !anchors.every(a => a && ['from', 'to', 'center'].includes(a.end) && validLabelOffset(a.offset))) {
+    throw new Error('Invalid connector label anchors.');
+  }
+  if (anchoredLabelRows(item)) return anchors.map(({ end, offset }) => ({ end, offset: [...offset] }));
+}
+
 const colorValid = (value) => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value);
 export function diagramLabelLength(value) {
   let count = 0;
@@ -293,6 +327,7 @@ function normalizeObject(item) {
         (item.bendPosition !== undefined && !number(item.bendPosition, .08, .92)) ||
         (item.waypoints !== undefined && (!Array.isArray(item.waypoints) || item.waypoints.length > maxEdgeWaypoints ||
           !item.waypoints.every((point) => pointValid(point, coordinateLimit + 2400))))) throw new Error('Invalid connector.');
+    const labelAnchors = readLabelAnchors(item);
     const ends = { from: normalizeEnd(item.from), to: normalizeEnd(item.to) };
     const dimension = readDimension(item.dimension);
     if (dimension?.mode === seriesMode) {
@@ -310,6 +345,7 @@ function normalizeObject(item) {
     return { ...base, ...outlineStyle(item), ...connectorMarkers(item), ...textStyle(item), ...ends,
       arrow: item.arrow, elbow: item.elbow, ...(item.avoidShapes && { avoidShapes: true }), ...(item.flowLight && { flowLight: true }),
       ...(item.topicBranch && { topicBranch: true }), ...(item.sourceOrder && { sourceOrder: true }),
+      ...(labelAnchors && { labelAnchors }),
       ...(item.labelBackground && { labelBackground: item.labelBackground }),
       ...(item.bendPosition !== undefined && { bendPosition: item.bendPosition }),
       ...(item.waypoints?.length && { waypoints: item.waypoints.map(([x, y]) => [x, y]) }), label, fontSize };

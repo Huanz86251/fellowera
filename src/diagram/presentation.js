@@ -7,7 +7,7 @@ import { figureHierarchy, figureScene, worksheetExportText, worksheetTableGeomet
 import { indexWorksheetMerges } from '../spreadsheet/merge-ranges.js';
 import { laneKey, partitionSwimlaneFigures } from './swimlanes.js';
 import { withBackgroundLayers } from './background.js';
-import { resolveEnd, shapeMap, throughPort } from './model.js';
+import { anchoredLabelRows, resolveEnd, shapeMap, throughPort } from './model.js';
 import { pathCommands } from './paths.js';
 import { packPresentation } from './presentation-package.js';
 import { arrowMotionPath, materialFill, slideMotion } from './presentation-effects.js';
@@ -345,7 +345,8 @@ function drawingPaths(id, item, scene, context) {
     pathShape(index === 0 ? id : nextId(), index === 0 ? name : name + ' detail ' + index,
       index === 0 && item.databaseRelation ? { ...rect, note: databaseRelationText(item, context.nodes) } : rect,
       [part], units, item.strokeStyle));
-  const labelGroups = scene.dimension?.spans ? labels.map((label) => [label]) : labels.length ? [labels] : [];
+  const separate = scene.dimension?.spans || anchoredLabelRows(item);
+  const labelGroups = separate ? labels.map((label) => [label]) : labels.length ? [labels] : [];
   const captions = labelGroups.map((lines, index) =>
     labelBox(nextId(), name + ' label' + (labelGroups.length > 1 ? ' ' + (index + 1) : ''), lines, units));
   // A connector label stays outside the group so the connector can bind to other objects.

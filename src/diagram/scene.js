@@ -5,7 +5,7 @@ import { columnName } from '../spreadsheet/cells.js';
 import { shapeBounds, shapeGeometry, shapesById } from './catalog.js';
 import { angularLayout, angularMode, arcLengthKind, dimensionEnds, dimensionLabel, dimensionLayout, dimensionSeriesLayout, dimensionSpan,
   figureSymbols, hasFigureSymbols, ordinateKind, ordinateLayout, radialLabel, radialLayout, radialMode, seriesMode } from './dimensions.js';
-import { angularDimensionBasis, angularSourceMap, edgePath, radialDimensionBasis, resolveDimensionEnd, resolveEnd, shapeMap } from './model.js';
+import { anchoredLabelRows, angularDimensionBasis, angularSourceMap, edgePath, labelOrigin, radialDimensionBasis, resolveDimensionEnd, resolveEnd, shapeMap } from './model.js';
 import { defaultDiagramLayers, layerOf } from './layers.js';
 import { overlapPanelBox, panelBounds } from './panels.js';
 import { smoothPenPoints } from './pen.js';
@@ -334,6 +334,13 @@ function clearLabelSlot(item, points, measure, space, middle) {
 function connectorLabels(item, points, measure, space) {
   if (!item.label?.trim()) return [];
   measure = labelMeasure(measure, item);
+  const anchored = anchoredLabelRows(item);
+  if (anchored) return anchored.map((value, index) => {
+    const { end, offset } = item.labelAnchors[index];
+    const [x, y] = labelOrigin(end, points[0], points.at(-1));
+    return { x: x + offset[0], y: y + offset[1], value, fontSize: item.fontSize, width: measure(value, item.fontSize),
+      ...labelStyle(item), direction: textDirection(value), ...(item.labelBackground && { background: item.labelBackground }) };
+  });
   const lengths = points.slice(1).map(([x, y], i) => Math.hypot(x - points[i][0], y - points[i][1]));
   let remaining = lengths.reduce((sum, length) => sum + length, 0) / 2;
   let index = 0;
@@ -507,12 +514,19 @@ export function figureItem(item, nodes, measure = measureFigureText, complete = 
     if (start) paths.push(start.part);
     if (end) paths.push(end.part);
     const labels = connectorLabels(item, points, measure, space);
-    const labelPoints = textBounds(labels);
-    if (space && labels.length) space.boxes.push(pointBounds(labelPoints, 2));
-    if (labels[0]?.background) {
-      const { left, top, right, bottom } = pointBounds(labelPoints, 2);
+    const labelPoints = [];
+    // Disjoint labels must not paint a backdrop across the entire connector.
+    const groups = anchoredLabelRows(item) ? labels.map(line => [line]) : [labels];
+    for (const group of groups) {
+      if (!group.length) continue;
+      const corners = textBounds(group);
+      const box = pointBounds(corners, 2);
+      labelPoints.push(...corners);
+      if (space) space.boxes.push(box);
+      if (!group[0].background) continue;
+      const { left, top, right, bottom } = box;
       const outline = [[left, top], [right, top], [right, bottom], [left, bottom]];
-      paths.push({ d: linePath(outline) + ' Z', fill: labels[0].background, stroke: 'none', width: 0, labelBackdrop: true });
+      paths.push({ d: linePath(outline) + ' Z', fill: group[0].background, stroke: 'none', width: 0, labelBackdrop: true });
       labelPoints.push(...outline);
     }
     const light = arrowLight(item, shaft);

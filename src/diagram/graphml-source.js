@@ -1,7 +1,9 @@
 import { readSourceXml } from './source-xml.js';
 import { shapesById } from './catalog.js';
-import { graphmlMarker, graphmlNamespace, graphmlPattern, graphmlShapes, maxGraphmlBytes, yEdMarkers, yEdPatterns, yEdShapes } from './graphml-format.js';
-import { diagramObjectCapacity, importedCaption, maxDiagramObjects, maxEdgeWaypoints } from './model.js';
+import { graphmlMarker, graphmlNamespace, graphmlPattern, graphmlShapes, maxGraphmlBytes,
+  yEdMarkers, yEdNamespace, yEdPatterns, yEdShapes } from './graphml-format.js';
+import { diagramLabelLength, diagramObjectCapacity, importedCaption, maxDiagramLabel, maxDiagramObjects,
+  maxEdgeWaypoints, maxLabelAnchors, validLabelOffset } from './model.js';
 import { validMarker, validStrokeStyle } from './styles.js';
 
 const graphTag = (entry, name) => entry?.name === name && (!entry.namespace || entry.namespace === graphmlNamespace);
@@ -11,7 +13,7 @@ const keyName = (value) => value?.toLowerCase().replace(/[^a-z0-9]/g, '');
 const readNumber = (value) => value !== undefined && value.trim() && Number.isFinite(Number(value)) ? Number(value) : undefined;
 const attr = (owner, key) => owner?.attrs[key.toLowerCase()];
 const drawingKeys = new Set(['x', 'y', 'width', 'height', 'shape', 'label', 'name', 'color', 'fill', 'weight',
-  'stratashape', 'stratastroke', 'stratakind', 'stratastartmarker', 'strataendmarker']);
+  'stratashape', 'stratastroke', 'stratakind', 'stratastartmarker', 'strataendmarker', 'strataendlabels']);
 
 function fail(code, line, capacity) {
   throw Object.assign(new Error(code), { graphmlIssue: { code, line, ...(capacity && { capacity }) } });
@@ -54,20 +56,45 @@ function color(value, member, resources) {
   return names.get(raw);
 }
 
-function labelText(value, line, notice) {
-  let text = value?.replace(/\r\n?/g, '\n').trim() ?? '';
-  if (/^<html[\s>]/i.test(text)) {
-    text = text.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '');
-    notice('labels', line);
-  }
-  if (text.length > 160) notice('labels', line);
+function labelText(labels, fallback, line, notice) {
+  let simplified = labels.length > 1;
+  const values = labels.length ? labels.map((part) => attr(part, 'Text') ?? part.body) : [fallback ?? ''];
+  const text = values.map((value) => {
+    const raw = value.replace(/\r\n?/g, '\n').trim();
+    if (!/^<html[\s>]/i.test(raw)) return raw;
+    simplified = true;
+    return raw.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '');
+  }).filter(Boolean).join('\n');
+  if (simplified || text.length > 160) notice('labels', line);
   return importedCaption(text);
 }
 
-function labelFrom(visual, kind, value, line, notice, resources) {
+// The literal label doubles as a check against reordered, deleted or edited yEd rows.
+// Free yEd boxes are relative to the start of the edge. Undo labelBox's baseline inset.
+function edgeLabelOffsets(labels, { label, strataendlabels: ends }) {
+  if (!ends || !labels.length || labels.length > maxLabelAnchors || ends.length > 'center,'.length * labels.length ||
+      !label || label.length > 2 * maxDiagramLabel || diagramLabelLength(label) > maxDiagramLabel) return;
+  const pins = ends.split(',');
+  const rows = label.split('\n');
+  if (pins.length !== labels.length || rows.length !== labels.length) return;
+  const offsets = [];
+  for (const [index, part] of labels.entries()) {
+    const end = pins[index];
+    if (!['from', 'to', 'center'].includes(end) || part.name !== 'EdgeLabel' || part.namespace !== yEdNamespace ||
+        attr(part, 'modelName') !== 'free' || attr(part, 'Text') !== undefined || !rows[index].trim() || rows[index] !== part.body) return;
+    const [x, y, width, height, size] = ['x', 'y', 'width', 'height', 'fontSize'].map((name) => readNumber(attr(part, name)));
+    if (!(size >= 10 && size <= 72 && width > 0 && width <= 2 * maxDiagramLabel * size + 4 && height > 0 && height <= 2 * size + 4)) return;
+    const vector = [x + width / 2, y + size * .92 + 2];
+    if (!validLabelOffset(vector)) return;
+    offsets.push({ end, vector });
+  }
+  return offsets;
+}
+
+function labelFrom(visual, kind, value, line, notice, resources, labelData) {
   const labels = visual.filter((item) => item.name === 'Label' || item.name === (kind === 'node' ? 'NodeLabel' : 'EdgeLabel'));
   const label = labels[0];
-  if (labels.length > 1) notice('labels', line);
+  const labelOffsets = labelData && edgeLabelOffsets(labels, labelData);
   const style = property(label, 'Style');
   const font = resources.get(reference(attr(style, 'font'))) ?? property(style, 'font');
   const size = readNumber(attr(label, 'fontSize') ?? attr(font, 'fontSize') ?? attr(style, 'fontSize'));
@@ -78,7 +105,8 @@ function labelFrom(visual, kind, value, line, notice, resources) {
   const ink = color(attr(label, 'textColor') ?? attr(style, 'textFill') ?? attr(style, 'textColor'), property(style, 'textFill'), resources);
   const fill = color(attr(label, 'backgroundColor') ?? attr(style, 'backgroundFill'), property(style, 'backgroundFill'), resources);
   return {
-    label: labelText(attr(label, 'Text') ?? label?.body ?? value, line, notice),
+    label: labelOffsets ? labelData.label : labelText(labels, value, line, notice),
+    ...(labelOffsets && { labelOffsets }),
     ...((size || bold || italic || underline || ink && ink !== 'none') && {
       style: { ...(size && { fontSize: size }), ...(bold && { bold }), ...(italic && { italic }), ...(underline && { underline }),
         ...(ink && ink !== 'none' && { textColor: ink }) },
@@ -90,13 +118,20 @@ function labelFrom(visual, kind, value, line, notice, resources) {
 function diagramData(owner, definitions) {
   const ownData = children(owner, 'data');
   const values = new Map();
+  const labelData = {};
   for (const [id, definition] of definitions) {
     if (!definition.name || !['all', owner.name].includes(definition.scope)) continue;
-    const data = ownData.find((entry) => attr(entry, 'key') === id);
+    const matches = (entry) => attr(entry, 'key') === id;
+    const data = ownData.find(matches);
     if (data || definition.defaultValue !== undefined) values.set(definition.name, data?.body.trim() ?? definition.defaultValue);
+    // Only unambiguous, explicit fields can confirm the positions of an edge's labels.
+    if (data && owner.name === 'edge' && ['label', 'strataendlabels'].includes(definition.name)) {
+      const unique = !(definition.name in labelData) && data === ownData.findLast(matches);
+      labelData[definition.name] = unique && !data.children.length ? data.body : undefined;
+    }
   }
   const parts = ownData.flatMap((entry) => entry.children.filter(yTag).map(currentRealizer));
-  return { values, parts, visual: descendants(parts).filter(yTag) };
+  return { values, parts, visual: descendants(parts).filter(yTag), labelData };
 }
 
 function styleStroke(visual, owner, values, resources) {
@@ -166,7 +201,7 @@ function portLocation(port, definitions) {
 }
 
 function edgeData(entry, definitions, resources, notice, directed) {
-  const { values, parts, visual } = diagramData(entry, definitions);
+  const { values, parts, visual, labelData } = diagramData(entry, definitions);
   const style = parts.find((item) => item.name.endsWith('EdgeStyle'));
   const path = visual.find((item) => item.name === 'Path');
   const arrows = visual.find((item) => item.name === 'Arrows');
@@ -193,8 +228,9 @@ function edgeData(entry, definitions, resources, notice, directed) {
     const dy = readNumber(attr(path, y)) ?? 0;
     return dx || dy ? [dx, dy] : undefined;
   }
-  const caption = labelFrom(visual, 'edge', values.get('label') ?? values.get('name'), entry.line, notice, resources);
+  const caption = labelFrom(visual, 'edge', values.get('label') ?? values.get('name'), entry.line, notice, resources, labelData);
   return {
+    ...(caption.labelOffsets && { labelOffsets: caption.labelOffsets }),
     label: caption.label, labelBackground: caption.fill, fontSize: caption.style?.fontSize,
     style: { ...styleStroke(visual, style, values, resources), ...caption.style,
       startMarker: marker('source', 'stratastartmarker', 'none'), endMarker: marker('target', 'strataendmarker', arrow ? 'triangle' : 'none') },

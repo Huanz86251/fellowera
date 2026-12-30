@@ -29,7 +29,7 @@ import { bookFormat } from '../spreadsheet/format.js';
 import {
   angularSourceMap, arrangeFlow, arrangeSelection, attachOpenEnds, boxItem, canArrangeUnit, captureDiagramBlock, changeImageCrop, clamp, cloneDiagramItems, connectDiagramBlocks, coordinateDimensionFor, describeDiagramObjectCapacity, diagramBoxLimit, diagramDefaults, diagramLabelLength, diagramObjectCapacity, dimensionBetween, duplicateSelection, imageOrientationPlan,
   expandGroups, groupSelection, isNode, maxDiagramLabel, maxDiagramNote, maxDiagramObjects, nextDiagramId, removeItems, selectionUnits, shapeMap,
-  placeSelectionInLane, radialDimensionFor, refreshDrawingDimensions, refreshSwimlaneMembership, replaceImageAsset, reshapeSwimlanePool, translateItem, translateSelection, ungroupSelection, withLaneMembers,
+  placeSelectionInLane, radialDimensionFor, refreshDrawingDimensions, refreshSwimlaneMembership, replaceImageAsset, reshapeSwimlanePool, translateItem, translateSelection, ungroupSelection, withEditedLabel, withLaneMembers,
 } from './model.js';
 import { angularMode, arcLengthKind, radialMode } from './dimensions.js';
 import { drawingImageError, imageAccept, imageFile, imageItem, imageResizeMessage, localId, newWorkbookAsset, prepareImage, referencedAssets, worksheetItem } from './media.js';
@@ -158,7 +158,7 @@ function LabelDialog({ item, objects, close, save }) {
     <Palette settings={settings} advance={advance} textOnly />
   </>;
   return <Dialog initialFocus={relation ? firstColumn : labelInput} title={relation ? t('编辑关系', 'Edit relationship') : t('编辑图形文字', 'Edit diagram label')} dismiss={close}>
-    <form onSubmit={(event) => { event.preventDefault(); if (!tooLong) save({ ...settings, label }); }}>
+    <form onSubmit={(event) => { event.preventDefault(); if (!tooLong) save(withEditedLabel(settings, label)); }}>
       {relation && <DatabaseRelationFields edge={settings} objects={objects} firstColumn={firstColumn} noteLimit={maxDiagramNote} change={(value) => advance('databaseRelation', value)} />}
       {relation ? <details className="diagram-topic-note">
         <summary>{t('连线文字与样式', 'Connector label and style')}</summary>
@@ -766,7 +766,7 @@ export default function Diagram({ session, onSnapshot, onClose, report, storageS
 
   function formatInlineLabel(label) {
     const item = boardRef.current.objects.find(({ id }) => id === inlineText.item.id);
-    if (item) setDialog({ type: 'label', item: { ...item, label }, fromCanvas: true });
+    if (item) setDialog({ type: 'label', item: withEditedLabel(item, label), fromCanvas: true });
     retiredInlineLabel.current = inlineText;
     setInlineText(null);
   }
@@ -807,7 +807,7 @@ export default function Diagram({ session, onSnapshot, onClose, report, storageS
       }
     } else {
       const item = objects.find(({ id }) => id === inlineText.item.id);
-      if (!item || label !== item.label && !change({ ...item, label })) {
+      if (!item || label !== item.label && !change(withEditedLabel(item, label))) {
         return reject(t('当前图形不可编辑。', 'This drawing item is unavailable for editing.'));
       }
       if (label !== item.label) applied = item;
