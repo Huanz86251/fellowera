@@ -37,8 +37,12 @@ async def check(client, profile):
     assert ("get_overview" in schemas) == ("get_overview" in info.instructions)
     if profile == "mcp":
         assert len(schemas) >= 38
-        for name in ("read", "read_working_draft"):
-            args = {"projectId": "sample", "path": "main.tex", "offset": 0}
+        continued = {"projectId": "sample", "after": "Résumé", "includeFolders": True}
+        workspace = Draft7Validator(schemas["list_workspace_files"])
+        assert workspace.is_valid({**continued, "expectedRevision": 7})
+        assert not workspace.is_valid(continued)
+        for name in ("read", "read_working_draft", "read_workspace_file"):
+            args = {"projectId": "sample", "path": "main.tex", "offset": 0, "expectedRevision": 7}
             validator = Draft7Validator(schemas[name])
             assert validator.is_valid(args)
             assert not validator.is_valid({**args, "fromLine": 1})

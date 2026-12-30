@@ -15,6 +15,7 @@ import { verifyProfiles } from './mcp-profiles.mjs';
 import * as Y from 'yjs';
 import { putProject } from '../../src/latex/project.js';
 import { manuscriptPage, manuscriptSearch } from '../../scripts/latex-account-mcp-file-context.mjs';
+import { listMcpWorkspaceDocumentFiles, parseMcpWorkspaceFileList } from '../../scripts/latex-account-mcp-project-file-edits.mjs';
 
 const protocol = '2025-11-25';
 const features = [
@@ -104,6 +105,43 @@ async function verifyPages(client) {
   console.log(output.trim());
 }
 
+async function verifyWorkspace(client, validators) {
+  const doc = new Y.Doc();
+  const list = 'list_workspace_files';
+  const original = handlers.listWorkspaceFiles;
+  const identity = { projectId: 'sample', includeFolders: true, limit: 1 };
+  try {
+    putProject(doc, { title: 'Orchard', main: 'index.tex', files: { 'index.tex': 'Study' }, folders: ['Appendix', 'Résumé'] });
+    doc.getMap('folders').set('AUX', true);
+    handlers.listWorkspaceFiles = ({ projectId, ...page }) => {
+      const selection = parseMcpWorkspaceFileList(page);
+      return { projectId, revision: 7, ...listMcpWorkspaceDocumentFiles(doc, selection) };
+    };
+    let args = identity;
+    const seen = [];
+    for (;;) {
+      assert(seen.length < 4, 'File list did not finish');
+      assert(validators.get(list)(args));
+      const result = await client.callTool({ name: list, arguments: args });
+      assert(!result.isError, JSON.stringify(args));
+      const { folders, files, nextAfter, revision } = result.structuredContent;
+      const paths = [...folders, ...files.map(file => file.path)];
+      assert.equal(paths.length, 1);
+      seen.push(paths[0]);
+      if (nextAfter === null) break;
+      assert.equal(nextAfter, paths[0]);
+      args = { ...identity, after: nextAfter, expectedRevision: revision };
+    }
+    assert.deepEqual(seen, ['Appendix', 'Résumé', 'index.tex']);
+  } finally {
+    handlers.listWorkspaceFiles = original;
+    doc.destroy();
+  }
+  const missing = { ...identity, after: 'Appendix' };
+  assert.equal(validators.get(list)(missing), false, 'Workspace continuation requires a revision');
+  assert.equal((await client.callTool({ name: list, arguments: missing })).isError, true);
+}
+
 async function verifySearch(url) {
   const doc = new Y.Doc();
   try {
@@ -167,8 +205,9 @@ try {
     assert.equal(validators.get(name)(args), false, name + ' needs a revision for a cursor');
     assert.equal((await client.callTool({ name, arguments: args })).isError, true);
   }
-  for (const name of ['read', 'read_working_draft']) {
-    const selection = { projectId: 'sample', path: 'main.tex' };
+  await verifyWorkspace(client, validators);
+  for (const name of ['read', 'read_working_draft', 'read_workspace_file']) {
+    const selection = { projectId: 'sample', path: 'main.tex', expectedRevision: 7 };
     assert(validators.get(name)({ ...selection, fromLine: 1 }));
     assert(validators.get(name)({ ...selection, offset: 0 }));
     const args = { ...selection, offset: 0, fromLine: 1 };

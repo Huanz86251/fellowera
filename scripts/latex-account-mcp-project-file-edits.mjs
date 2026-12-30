@@ -424,14 +424,17 @@ export function parseMcpWorkspaceFileList(input) {
   return parsed.data;
 }
 
+// A legacy draft can contain names that cannot be submitted as the next cursor.
+function canListWorkspacePath(path) {
+  try { readMcpProjectFilePath(path); return true; }
+  catch { return false; }
+}
+
 export function listMcpWorkspaceDocumentFiles(doc, { after, limit = maxListedFiles, includeFolders = false }, visibility) {
   const { files, folders, main, engine } = snapshot(doc);
-  const filePaths = Object.keys(files).filter(path => {
-    if (!visibleWorkspaceFile(visibility, path) || !isFileContent(files[path])) return false;
-    try { readMcpProjectFilePath(path); return true; }
-    catch { return false; }
-  });
-  const visibleFolders = includeFolders && !visibility ? folders ?? [] : [];
+  const filePaths = Object.keys(files).filter(path =>
+    visibleWorkspaceFile(visibility, path) && isFileContent(files[path]) && canListWorkspacePath(path));
+  const visibleFolders = includeFolders && !visibility ? (folders ?? []).filter(canListWorkspacePath) : [];
   const paths = [...filePaths, ...visibleFolders].sort();
   const start = after === undefined ? 0 : paths.indexOf(after) + 1;
   if (after !== undefined && start === 0) fail('workspace-files-cursor', 'Start the workspace file list again.');

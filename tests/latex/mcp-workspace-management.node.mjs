@@ -15,7 +15,7 @@ const data = 'station,measurement\r\n' + '🧪 estuary,9.2\r\n'.repeat(190);
 const image = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/nLkAAAAASUVORK5CYII=', 'base64'));
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 
-function fixture(t, { maxAutoSaves = 10 } = {}) {
+function fixture(t, { maxAutoSaves = 10, savedFolders = [] } = {}) {
   const store = openLatexCloudStore(':memory:', { mcpPersonalResource: 'https://project-files.fixture.invalid/mcp', maxAutoSaves });
   const room = new Y.Doc();
   t.after(() => {
@@ -26,6 +26,8 @@ function fixture(t, { maxAutoSaves = 10 } = {}) {
     files: { 'root.tex': root, 'appendix/chapter.tex': 'Appendix.\n', 'classes/station.cls': classes, 'data/measurements.csv': data,
       'image.png': image, 'notes.txt': notes }, folders: ['empty', 'unused'],
     comments: [{ path: 'root.tex', line: 3, author: 'Collaborator', body: 'Check the field note.' }] });
+  // Older saved drafts can contain folders that are no longer valid destinations.
+  for (const path of savedFolders) room.getMap('folders').set(path, true);
   const { projectId } = store.createProject({ operationId: 'seed', checkpointOwner: 'c'.repeat(43),
     input: { title: 'Field notebook' }, source: Y.encodeStateAsUpdate(room) }, () => account);
   const personal = store.mcpPersonalTokens.create(account, { name: 'Research fixture', projectIds: [projectId],
@@ -161,4 +163,21 @@ test('negotiates companion file visibility with current browser clients and keep
     },
   });
   assert.deepEqual(view.files, files);
+});
+
+test('keeps every workspace cursor reusable when an older draft contains non-portable folders', t => {
+  const f = fixture(t, { savedFolders: ['Archive?', '.strata-review.json', 'Résumé', 'AUX', 'Conferences'] });
+  const expected = [...Object.keys(snapshot(f.room).files), 'empty', 'unused', 'Résumé', 'Conferences'].sort();
+  for (const limit of [1, 2, 3, 6, 32]) {
+    let after;
+    for (let start = 0; start < expected.length; start += limit) {
+      const page = f.list({ includeFolders: true, limit, expectedRevision: 1, after });
+      const chunk = expected.slice(start, start + limit);
+      assert.deepEqual([...page.files.map(file => file.path), ...page.folders].sort(), chunk);
+      assert.equal(page.nextAfter, start + limit < expected.length ? chunk.at(-1) : null);
+      after = page.nextAfter;
+    }
+  }
+  assert.throws(() => f.list({ includeFolders: true, expectedRevision: 1, after: 'AUX' }), { code: 'project-file-input' });
+  assert.throws(() => f.list({ includeFolders: true, expectedRevision: 1, after: 'missing' }), { code: 'workspace-files-cursor' });
 });

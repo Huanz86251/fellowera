@@ -52,10 +52,13 @@ const expectedRevision = z.int().positive();
 const sourceSearchCursor = z.strictObject({ path: z.string().min(1).max(240), offset: z.int().nonnegative(),
   key: z.string().regex(/^[a-f0-9]{64}$/u) });
 const commentSearchCursor = z.string().min(1).max(110);
-const pageDependencies = { dependencies: { cursor: ['expectedRevision'] } };
-function pagedSelection(fields) {
-  return z.strictObject(fields).refine(({ cursor, expectedRevision }) => !cursor || expectedRevision !== undefined,
-    'Continuing requires expectedRevision from the previous page.').meta(pageDependencies);
+function pageDependencies(position = 'cursor') {
+  return { dependencies: { [position]: ['expectedRevision'] } };
+}
+
+function pagedSelection(fields, position = 'cursor') {
+  return z.strictObject(fields).refine(page => page[position] === undefined || page.expectedRevision !== undefined,
+    'Continuing requires expectedRevision from the previous page.').meta(pageDependencies(position));
 }
 
 function excerptSelection(fields) {
@@ -684,14 +687,14 @@ export function serveLatexMcpConnection(request, response, payload, {
     title: 'List saved project files and attachment fingerprints',
     description: 'List paths, kinds, byte sizes and SHA-256 fingerprints, including assets, for an approved editable project. ' +
       'Set includeFolders to also list visible folders and the saved typesetting settings. Use nextAfter with the same options and revision to continue.',
-    inputSchema: mcpWorkspaceFileListInput.extend({ projectId: workspaceProject }),
+    inputSchema: pagedSelection({ ...mcpWorkspaceFileListInput.shape, projectId: workspaceProject }, 'after'),
     annotations,
   }, workspaceResult(listWorkspaceFiles));
   if (readWorkspaceFile) server.registerTool('read_workspace_file', {
     title: 'Read an approved saved project text file',
     description: 'Read a revision-pinned page of exact source or companion text, including style, class, notes or CSV files. ' +
       'Pass nextOffset with the same path and expectedRevision to continue. Use shared evidence for attachments.',
-    inputSchema: mcpWorkspaceFileReadInput.extend({ projectId: workspaceProject }),
+    inputSchema: excerptSelection({ ...mcpWorkspaceFileReadInput.shape, projectId: workspaceProject }),
     annotations,
   }, workspaceResult(readWorkspaceFile));
   if (editProjectFiles) server.registerTool('edit_project_files', {
@@ -1015,7 +1018,7 @@ export function serveLatexMcpConnection(request, response, payload, {
       inputSchema = inputSchema.safeExtend({
         in: search.source ? z.enum(['source']).optional() : z.enum(['comments']),
         cursor: (search.source ? sourceSearchCursor : commentSearchCursor).optional(),
-      }).meta(pageDependencies);
+      }).meta(pageDependencies());
     }
     server.registerTool('search', {
       title: 'Find literal text in approved manuscript material',
