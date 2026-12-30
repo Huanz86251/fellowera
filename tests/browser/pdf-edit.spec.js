@@ -1215,7 +1215,9 @@ test('processes a local image, places it, drags it and preserves the new stamp p
   expect(rect.x).toBeGreaterThan(100);
 });
 
-test('reuses only opted-in visible signatures after placement and forgets them when leaving the editor', async ({ page }) => {
+const signatureChecks = { tag: ['@document-regression', '@input-compat'] };
+
+test('reuses only opted-in visible signatures after placement and forgets them when leaving the editor', signatureChecks, async ({ page }) => {
   const pdf = await PDFDocument.load(await editablePdf());
   pdf.addPage([390, 510]);
   await open(page, await pdf.save());
@@ -1279,7 +1281,7 @@ test('reuses only opted-in visible signatures after placement and forgets them w
   await expect(reuse).toHaveCount(0);
 });
 
-test('hands visible signature placement to the keyboard and restores focus when cancelled', async ({ page }) => {
+test('hands visible signature placement to the keyboard and restores focus when cancelled', signatureChecks, async ({ page }) => {
   await open(page, await editablePdf());
   const editingTools = chrome(page, 'Editing tools');
   const dialog = page.getByRole('dialog', { name: 'Sign the PDF' });
@@ -1321,7 +1323,7 @@ async function holdFirstSignature(page) {
   });
 }
 
-test('keeps keyboard focus for retry when signature encoding fails', async ({ page }) => {
+test('keeps keyboard focus for retry when signature encoding fails', signatureChecks, async ({ page }) => {
   await holdFirstSignature(page);
   await open(page, await editablePdf());
   await (await editorPdfTool(page, 'Sign')).click();
@@ -1345,7 +1347,7 @@ test('keeps keyboard focus for retry when signature encoding fails', async ({ pa
   await expect(chrome(canvas(page), 'Typed signature')).toHaveCount(1);
 });
 
-test('discards a cancelled signature even when its image arrives during the next signing', async ({ page }) => {
+test('discards a cancelled signature even when its image arrives during the next signing', signatureChecks, async ({ page }) => {
   await holdFirstSignature(page);
   await open(page, await editablePdf());
   const dialog = page.getByRole('dialog', { name: 'Sign the PDF' });
