@@ -31,12 +31,17 @@ const rules = [['/office-to-pdf*.html', isolation], ...officeRoutes.map(path => 
 export const officeHeaders = rules.map(([route, headers]) =>
   route + '\n' + Object.entries(headers).map(([k, v]) => '  ' + k + ': ' + v + '\n').join('')).join('');
 
-function headers(server) {
+function headers(server, development = false) {
   server.middlewares.use((req, res, next) => {
-    const path = req.url.split('?')[0];
+    const [path, query] = req.url.split('?');
+    // Vite serves worker imports separately, including its own env.mjs.
+    // WebKit checks the isolated worker policy on every module in that graph.
+    // Production bundles the worker. Leave other worker entry points alone.
+    const workerDependency = development && /^\/(?:src|node_modules)\/.*\.m?js$/u.test(path) &&
+      !new URLSearchParams(query).has('worker_file');
     const policy = /^\/office-to-pdf(?:-[a-z-]+)?\.html$/.test(path) || officeRoutes.includes(path) ? isolation :
       path.startsWith(officeRoot) ? runtimeHeaders :
-      path === '/src/pdf/tagged-pages.worker.js' || path.startsWith(pdfWorkerPrefix) ? pdfWorkerHeaders : {};
+      path === '/src/pdf/tagged-pages.worker.js' || path.startsWith(pdfWorkerPrefix) || workerDependency ? pdfWorkerHeaders : {};
     for (const [name, value] of Object.entries(policy)) res.setHeader(name, value);
     next();
   });
@@ -70,7 +75,7 @@ export function officeRuntime() {
     name: 'office-runtime',
     configurePreviewServer: headers,
     configureServer(server) {
-      headers(server);
+      headers(server, true);
       server.middlewares.use(officeRoot, async (req, res, next) => {
         const file = req.url.slice(1);
         if (!files.has(file)) return next();

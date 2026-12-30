@@ -520,7 +520,7 @@ test('keeps a protected direct layer action and refuses a chained quick copy ato
   expect(outside).toEqual([]);
 });
 
-test('preserves the crop origin across page branches and restores the original with one undo', async ({ page }, proof) => {
+test('preserves the crop origin across page branches and restores the original with one undo', { tag: '@file-compat' }, async ({ page }, proof) => {
   const doc = await readPdf(await inheritedPageTreePdf());
   // Keep the ordinary copy path. Page labels would already require a separate repair.
   doc.catalog.delete(PDFName.of('PageLabels'));

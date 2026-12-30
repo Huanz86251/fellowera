@@ -13,7 +13,8 @@ export default defineConfig({
       {
         name: browserName + '-input',
         testDir: '../browser',
-        testMatch: ['document.spec.js', 'spreadsheet.spec.js', 'workbook-preview.spec.js', 'pdf-embedded-images.spec.js', 'pdf-attachments.spec.js'],
+        testMatch: ['document.spec.js', 'spreadsheet.spec.js', 'workbook-preview.spec.js', 'pdf-embedded-images.spec.js', 'pdf-attachments.spec.js',
+          'pdf-page-copy-discovery.spec.js'],
         grep: /@(?:input|file)-compat\b/u,
         use: { ...use, viewport: { width: 1440, height: 900 } },
       },

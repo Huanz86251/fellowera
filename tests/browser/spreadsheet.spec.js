@@ -2470,7 +2470,7 @@ test('opens Japanese Excel CSV in Shift_JIS and previews alternate encodings bef
   await expect(copy.locator('.sheet-encoding-example')).not.toContainText('氏名,部署,金額');
 });
 
-test('keeps contact numbers intact when exporting a multilingual CSV on a phone', async ({ page }) => {
+test('keeps contact numbers intact when exporting a multilingual CSV on a phone', { tag: '@file-compat' }, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 820 });
   await page.goto('./csv-to-excel-en.html');
   const text = 'Phone 1 - Value,Telefonnummer,رقم الهاتف,Calls\r\n' +

@@ -11,6 +11,7 @@ import { archives, officeRoot, officeVersion, parts, partSize } from '../src/app
 import { balanceSlideTags } from '../src/app/office/slide-tags.js';
 import { contentText } from '../src/pdf/content-stream.js';
 import { prepareCloudflareRelease } from '../tools/cloudflare-release.mjs';
+import { officeRuntime } from '../tools/office-runtime.mjs';
 import { officeScript, officeWorker } from '../tools/office-bindings.mjs';
 
 async function office(names, filename) {
@@ -48,6 +49,31 @@ test('splits the pinned LibreOffice build into complete parts and keeps script e
   assert.match(script, /var pthreadPoolSize=8;/);
   const worker = officeWorker(await readFile(join(root, 'dist/browser.worker.global.js'), 'utf8'));
   assert.match(worker, /self\.Module=\{noInitialRun:true,/);
+});
+
+test('isolates the dev PDF worker imports in WebKit without isolating ordinary pages', () => {
+  const runtime = officeRuntime();
+  function responseFor(configure) {
+    const handlers = [];
+    configure({ middlewares: { use: (...args) => handlers.push(args) } });
+    const [[headers]] = handlers;
+    return url => {
+      const result = {};
+      headers({ url }, { setHeader(name, value) { result[name] = value; } }, () => {});
+      return result;
+    };
+  }
+  const dev = responseFor(runtime.configureServer);
+  const preview = responseFor(runtime.configurePreviewServer);
+  const isolated = { 'Cross-Origin-Embedder-Policy': 'require-corp' };
+  for (const url of ['/node_modules/vite/dist/client/env.mjs', '/src/pdf/tagged-pages.js?t=45', '/node_modules/.vite/deps/pdf-lib.js?v=7']) {
+    assert.deepEqual(dev(url), isolated, url);
+    assert.deepEqual(preview(url), {}, url);
+  }
+  assert.deepEqual(dev('/src/pdf/tagged-pages.worker.js?worker_file&type=module'), isolated);
+  assert.deepEqual(dev('/src/pdf/privacy.worker.js?worker_file&type=module'), {});
+  assert.deepEqual(dev('/copy-pages-within-one-pdf-en.html'), {});
+  assert.deepEqual(dev('/office-to-pdf-en.html'), { ...isolated, 'Cross-Origin-Opener-Policy': 'same-origin' });
 });
 
 test('the static release isolates only Office pages and restricts worker connections to memory blobs', async context => {
