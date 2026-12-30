@@ -171,6 +171,19 @@ test('keeps signed and fill-only PDFs out of the direct attachment authoring rou
   await expect(sheet(page)).toHaveCount(0);
 });
 
+test('previews an attached Japanese TSV without a byte-order mark', { tag: '@file-compat' }, async ({ page }) => {
+  const source = '名称\t数量\n東京\t一\n大阪\t二';
+  const pdf = await PDFDocument.create();
+  pdf.addPage();
+  await pdf.attach(Buffer.from(source, 'utf16le').swap16(), 'cities.tsv');
+  await open(page, await pdf.save(), 'Cities.pdf');
+  const dialog = await findAttachments(page, page);
+  await file(dialog, 'cities.tsv').click();
+  await button(dialog, 'Preview file').click();
+  const text = dialog.getByRole('region', { name: 'Attachment preview' }).locator('pre');
+  await expect(text).toHaveJSProperty('textContent', source);
+});
+
 test('retries a failed compatible attachment preview and keeps the staged file', async ({ page }) => {
   const route = toolHref('attach-files-to-pdf', 'en');
   await page.goto(route);

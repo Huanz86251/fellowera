@@ -95,6 +95,17 @@ for (const locale of ['en', 'de']) {
   });
 }
 
+test('opens a Japanese TSV without a byte-order mark and retains the original bytes', { tag: '@file-compat' }, async ({ page }) => {
+  const input = Buffer.from('名称\t数量\n東京\t一\n大阪\t二', 'utf16le');
+  await page.goto('./csv-viewer-en.html');
+  const [picker] = await Promise.all([page.waitForEvent('filechooser'), button(page, 'Choose CSV or TSV file').click()]);
+  await picker.setFiles({ name: 'cities.tsv', mimeType: 'text/tab-separated-values', buffer: input });
+  await expect(page.locator('[data-cell="A2"]')).toHaveText('東京');
+  await expect(page.locator('[data-cell="B3"]')).toHaveText('二');
+  const [saved] = await Promise.all([page.waitForEvent('download'), button(page, 'Download copy').click()]);
+  expect(await readFile(await saved.path())).toEqual(input);
+});
+
 test('opens validated UTF-16 tabular text from a CSV chooser', async ({ page }) => {
   const input = Buffer.from('\uFEFFCode\tCity\tCount\r\n0017\t東京\t3\r\n0018\t上海\t4\r\n', 'utf16le');
   await page.goto('./csv-viewer-en.html');

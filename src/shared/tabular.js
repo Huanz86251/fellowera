@@ -250,16 +250,23 @@ export function quotedRecordDelimiter(records, complete = true, { sampleLength =
 
 function pairedTsvText(bytes, offset) {
   let units = 0;
+  let controls = 0;
   let tabs = 0;
   let breaks = 0;
   for (let i = offset; i < (bytes.length & ~1); i += 2) {
-    if (bytes[i ^ 1] !== 0) continue;
-    const value = bytes[i];
+    const high = bytes[i ^ 1], value = bytes[i];
+    if (high > 0) {
+      // Arabic and Indic letters can have a control byte in the high
+      // position. Some other scripts have it in the low byte (月 = 0x6708).
+      // A low NUL or a normal TSV separator alone gives no such evidence.
+      if (high < 32 || (value > 0 && value < 9) || (value > 13 && value < 32)) controls++;
+      continue;
+    }
     if (value === 9) { tabs++; units++; }
     else if (value === 10 || value === 13) { breaks++; units++; }
     else if (value >= 32 && value < 127) units++;
   }
-  return { units, tabs, breaks };
+  return { units, tabs, breaks, controls };
 }
 
 export function bomlessTsvEncoding(bytes, fileSize) {
@@ -267,10 +274,22 @@ export function bomlessTsvEncoding(bytes, fileSize) {
   const complete = sample.length === fileSize;
   const pairCount = Math.floor(sample.length / 2);
   const orders = ['utf-16le', 'utf-16be'].map((encoding, offset) => ({ encoding, ...pairedTsvText(sample, offset) }))
-    .filter(({ units, tabs, breaks }) => tabs >= 2 && breaks > 0 && (units >= 8 || complete && units === pairCount));
+    .filter(({ tabs, breaks }) => tabs >= 2 && breaks > 0);
   if (!orders.length) return undefined;
-  if (orders.length > 1 || fileSize % 2 || orders[0].units * 2 < pairCount) return 'unclear';
-  const { encoding } = orders[0];
+  if (orders.length > 1) return 'unclear';
+  const { encoding, units, controls } = orders[0];
+  // A worksheet written entirely in another script may contain no ASCII
+  // except paired delimiters. Require additional evidence in that case.
+  // Valid UTF-8 with literal NULs can also have aligned tabs and breaks.
+  const ascii = units * 2 >= pairCount && (units >= 8 || complete && units === pairCount);
+  const repeatedControls = controls >= Math.max(2, Math.floor((pairCount - units) / 2));
+  if (!ascii && !repeatedControls) {
+    try {
+      new TextDecoder('utf-8', { fatal: true }).decode(sample, { stream: !complete });
+      return units < 8 ? undefined : 'unclear';
+    } catch { /* Invalid UTF-8. Check the decoded UTF-16 grid below. */ }
+  }
+  if (fileSize % 2) return 'unclear';
   try {
     const text = new TextDecoder(encoding, { fatal: true }).decode(sample, { stream: !complete });
     const widths = sampledRecordWidths(text, '\t', complete);

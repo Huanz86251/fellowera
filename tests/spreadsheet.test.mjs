@@ -4512,3 +4512,45 @@ test('recognizes millisecond timestamps serialized to 16 significant digits with
     assert.equal(worksheetCalendar({ ...cell, raw: fraction }, date1904, true), null);
   }
 });
+
+test('reads BOMless UTF-16 TSV when most worksheet text is outside ASCII', async () => {
+  const rows = [['名称', '数量'], ['東京', '一'], ['大阪', '二']];
+  const text = rows.map(row => row.join('\t')).join('\n');
+  const range = { row: 0, column: 0, rows: 3, columns: 2 };
+  for (const encoding of ['utf-16le', 'utf-16be']) {
+    const bytes = Buffer.from(text, 'utf16le');
+    const input = named(encoding === 'utf-16le' ? bytes : bytes.swap16(), 'regional.tsv');
+    const { book, info } = await Workbook.open(input);
+    assert.deepEqual([info.textEncoding, info.height, info.width], [encoding, 3, 2]);
+    assert.deepEqual((await (await openSheetPreview(input)).previewWindow(0, range)).cells, rows);
+    assert.equal(await book.save(), input);
+    book.edit({ row: 2, col: 0, text: '京都' });
+    const saved = await book.save();
+    const reopened = await Workbook.open(named(saved, 'edited.tsv'));
+    assert.equal(reopened.info.textEncoding, encoding);
+    assert.equal(reopened.book.get(2, 0).raw, '京都');
+    assert.equal(reopened.book.get(1, 1).raw, '一');
+  }
+});
+
+test('paired NULs after delimiters alone do not override valid UTF-8 worksheet text', async () => {
+  for (const [text, b1, a2] of [
+    ['AB\t\0CD\n\0EF\t\0GH\n\0', '\0CD', '\0EF'],
+    ['\0A\t\0\0B\n\0\0C\t\0\0D', '\0\0B', '\0\0C'],
+  ]) {
+    const { book, info } = await Workbook.open(named(text, 'literal.tsv'));
+    assert.equal(info.textEncoding, 'utf-8');
+    assert.equal(book.get(0, 1).raw, b1);
+    assert.equal(book.get(1, 0).raw, a2);
+  }
+});
+
+test('incomplete or inconsistent UTF-16 grids with non-ASCII labels still need an explicit encoding', async () => {
+  const text = '名称\t数量\n東京\t一\n大阪\t二';
+  for (const bytes of [Buffer.from(text, 'utf16le').subarray(0, -1),
+    Buffer.from(text + '\ud800', 'utf16le'), Buffer.from(text + '\t二', 'utf16le')]) {
+    const file = named(bytes, 'damaged.tsv');
+    await assert.rejects(Workbook.open(file), { issue: 'workbook-tsv-encoding' });
+    await assert.rejects(openSheetPreview(file), { issue: 'workbook-tsv-encoding' });
+  }
+});
