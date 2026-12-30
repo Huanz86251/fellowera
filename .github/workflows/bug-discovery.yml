@@ -48,7 +48,8 @@ jobs:
         env:
           DISCOVERY_ALL_LOCALES: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '0' }}
         run: |
-          node node_modules/@playwright/test/cli.js install --with-deps --only-shell chromium
+          bash .github/quality/browser-libraries.sh chromium
+          node node_modules/@playwright/test/cli.js install --only-shell chromium
           npm run test:accessibility
       - name: Exercise R2 uploads, recovery and D1 feedback with offline Workerd
         if: ${{ !cancelled() && steps.install.outcome == 'success' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}

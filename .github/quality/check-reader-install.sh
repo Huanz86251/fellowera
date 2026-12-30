@@ -12,6 +12,14 @@ if [[ $1 == rm ]]; then
   exit
 fi
 if [[ $1 == apt-get ]]; then
+  if [[ -n ${EXPECT_BROWSER:-} ]]; then
+    [[ " $* " == *" xvfb "* ]] || exit 90
+    if [[ $EXPECT_BROWSER == chromium ]]; then
+      [[ " $* " == *" libnss3 "* ]] || exit 91
+    else
+      [[ " $* " == *" libgtk-4-1 "* ]] || exit 92
+    fi
+  fi
   [[ $* == *--no-download* ]] || exit 95
   echo install >>"$TRACE"
   exit "$INSTALL"
@@ -53,3 +61,18 @@ check 0 0 0 100 100 'update download install'
 check 0 0 0 0 0 'download install' cached
 check 0 124 0 0 0 'download retry-update retry-download install' cached
 echo 'Verified the Office and TeX reader download fallback and installation failures offline.'
+
+if [[ ${1-} == --browsers ]]; then
+  # Test both locked Playwright plans with a slow first mirror. Use the real
+  # dependency resolver but no root access, remote service or system changes.
+  export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64
+  for engine in chromium firefox; do
+    browsers=(chromium)
+    if [[ $engine == firefox ]]; then browsers=(firefox webkit); fi
+    : > "$TRACE"
+    EXPECT_BROWSER="$engine" PATH="$tmp:$PATH" UPDATE=0 DOWNLOAD=124 RETRY=0 INSTALL=0 \
+      bash .github/quality/browser-libraries.sh "${browsers[@]}" > "$tmp/plan"
+    [[ $(paste -sd ' ' "$TRACE") == 'update download retry-update retry-download install' ]]
+  done
+  echo "Verified both Playwright system package plans and the download fallback offline."
+fi

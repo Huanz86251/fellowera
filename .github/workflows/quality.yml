@@ -33,6 +33,8 @@ jobs:
           npm ci --prefix .github/quality --ignore-scripts --no-fund --no-audit
           npm ci --ignore-scripts --no-fund --no-audit
           npm run postinstall
+      - name: Check browser system package lists and recovery offline
+        run: bash .github/quality/check-reader-install.sh --browsers
       - name: Verify that the rules catch known mistakes in temporary examples
         run: node .github/quality/check-rules.mjs
       - name: Check translated sample names, tools and template substitutions in every locale
@@ -208,7 +210,7 @@ jobs:
           npm ci --ignore-scripts --no-fund --no-audit
           npm run postinstall
       - name: Install Firefox and WebKit system libraries
-        run: node node_modules/@playwright/test/cli.js install-deps firefox webkit
+        run: bash .github/quality/browser-libraries.sh firefox webkit
       - name: Install the pinned browser builds
         id: browsers
         run: node node_modules/@playwright/test/cli.js install firefox webkit

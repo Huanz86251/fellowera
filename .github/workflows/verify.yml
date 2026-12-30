@@ -76,7 +76,10 @@ jobs:
           key: tex-${{ runner.os }}-${{ hashFiles('package-lock.json', 'tools/latex-runtime.mjs', 'src/latex/runtime-config.js', 'src/latex/texlive-packages.js') }}
       - run: npm ci
       - run: npm run latex:assets
-      - run: npx playwright install --with-deps chromium
+      - name: Install Chromium and its system libraries
+        run: |
+          bash .github/quality/browser-libraries.sh chromium
+          node node_modules/@playwright/test/cli.js install chromium
       - name: Install the sandbox for native PDF review
         if: matrix.suite == 'preview'
         run: bash .github/quality/install-readers.sh bubblewrap
