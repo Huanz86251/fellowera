@@ -56,3 +56,31 @@ test('leaves incompatible or ambiguous WebP profiles to the native decoder and r
   }
   await assert.rejects(photoTransform(profiled(srgbProfile()), AbortSignal.abort()), { name: 'AbortError' });
 });
+
+test('reads ICCP after padded metadata and refuses profiles after image data', async () => {
+  const bytes = profiledWebp(srgbProfile()).buffer;
+  const end = 38 + bytes.readUInt32LE(34);
+  const header = bytes.subarray(0, 30);
+  const profile = bytes.subarray(30, end);
+  const frame = bytes.subarray(end);
+  const metadata = Buffer.from('XMP \x05\x00\x00\x00<x/> \x00');
+  const make = (...parts) => {
+    const data = Buffer.concat([header, ...parts]);
+    data[20] |= 4;
+    data.writeUInt32LE(data.length - 8, 4);
+    return new Blob([data], { type: 'image/webp' });
+  };
+  const result = await photoTransform(make(metadata, profile, frame));
+  assert.equal(typeof result.correct, 'function');
+  assert.equal(result.orientation, 2);
+  const clean = Buffer.from(await result.source.arrayBuffer());
+  assert.deepEqual(clean.subarray(30, 30 + metadata.length), metadata);
+  assert.equal(await photoTransform(make(metadata, profile, metadata)), undefined);
+  for (const file of [make(metadata, frame, profile), make(metadata, profile, frame, profile),
+    make(metadata, profile, frame, frame), make(metadata, profile, frame, metadata.subarray(0, 9))]) {
+    const fallback = await photoTransform(file);
+    assert.equal(fallback.correct, undefined);
+    assert.equal(fallback.orientation, 2);
+    assert.equal(fallback.source.size, file.size);
+  }
+});

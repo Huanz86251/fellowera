@@ -54,6 +54,12 @@ def profiled_webp(folder):
         if orientation:
             exif[274] = orientation
         frame.save(path, lossless=True, icc_profile=icc.read_bytes(), exif=exif.tobytes() if orientation else b"")
+        if orientation == 2:
+            # A legal EXIF-first layout used to lose wide-gamut colors in Firefox and WebKit.
+            data = path.read_bytes()
+            start = data.rindex(b"EXIF")
+            assert data[30:34] == b"ICCP" and start > 30
+            path.write_bytes(data[:30] + data[start:] + data[30:start])
         with Image.open(path) as image:
             image.load()
             assert image.info["icc_profile"] == icc.read_bytes()
