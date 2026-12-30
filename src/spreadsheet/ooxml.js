@@ -1,5 +1,5 @@
 import { worksheetIssue } from './diagnostics.js';
-import { worksheetCalendarStyle, worksheetClockCarry, worksheetDate } from './calendar.js';
+import { splitWorksheetSections, worksheetCalendarSelector, worksheetCalendarStyle, worksheetClockCarry, worksheetDate, worksheetDisplayCode, worksheetNumberSection, worksheetNumberSections } from './calendar.js';
 import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter, configure } from '@zip.js/zip.js';
 import { SaxesParser } from 'saxes';
 import SSF from 'ssf';
@@ -241,7 +241,8 @@ function frenchWorksheetDate(format, serial, options) {
   } catch { return undefined; }
 }
 
-const elapsedTimeWithSeconds = /^(?:\[(h{1,2})\]:mm:ss|\[(m{1,2})\]:ss|\[(s{1,2})\])(?:\.(0{1,3}))?$/iu;
+const worksheetColor = /^\[(?:black|blue|cyan|green|magenta|red|white|yellow|color\d+)\]/iu;
+const elapsedTimeWithSeconds = /^(?:"([^"]*)")?(?:\[(h{1,2})\]:mm:ss|\[(m{1,2})\]:ss|\[(s{1,2})\])(?:\.(0{1,3}))?(?:"([^"]*)")?$/iu;
 const elapsedTimeWithoutSeconds = /^(?:\[h{1,2}\](?::mm)?|\[m{1,2}\])$/iu;
 const japaneseEraDateCode = /^\[\$-0{0,5}411\]ggge"年"m"月"d"日"$/iu;
 const japaneseEras = [
@@ -268,13 +269,23 @@ const excel1904Offset = 1462;
 function worksheetElapsedTime(format, serial, options) {
   if ((serial < 0 && !options.date1904) || Math.abs(serial) > lastExcelDay) return;
   const code = typeof format === 'number' ? SSF.get_table()[format] : format;
-  const match = elapsedTimeWithSeconds.exec(code ?? '');
+  if (!/\[[hms]{1,2}\]/iu.test(code ?? '')) return;
+  const section = worksheetNumberSection(code, serial);
+  if (!section) return;
+  const body = section.replace(worksheetColor, '');
+  // Excel supplies the sign only when the negative value shares the positive section.
+  const separate = serial < 0 && code.includes(';') && worksheetNumberSections(code).length > 1;
+  const minus = separate && body.startsWith('-');
+  const token = minus ? body.slice(1) : body;
+  const match = elapsedTimeWithSeconds.exec(token);
   if (!match) {
-    if (serial < 0 && elapsedTimeWithoutSeconds.test(code ?? '')) return '-' + SSF.format(format, -serial, options);
+    if (serial < 0 && elapsedTimeWithoutSeconds.test(token)) {
+      return (minus || !separate ? '-' : '') + SSF.format(token, -serial, options);
+    }
     return;
   }
   // SSF rounds total seconds and their fraction separately and can lose the carry into minutes.
-  const [, hours, minutes, seconds, fraction = ''] = match;
+  const [, prefix = '', hours, minutes, seconds, fraction = '', suffix = ''] = match;
   const scale = 10 ** fraction.length;
   const ticks = Math.round(Math.abs(serial) * (86400 * scale));
   const totalSeconds = Math.floor(ticks / scale);
@@ -284,7 +295,7 @@ function worksheetElapsedTime(format, serial, options) {
   if (hours) display += ':' + String(totalMinutes % 60).padStart(2, '0');
   if (!seconds) display += ':' + String(totalSeconds % 60).padStart(2, '0');
   if (fraction) display += '.' + String(ticks % scale).padStart(fraction.length, '0');
-  return serial < 0 && ticks > 0 ? '-' + display : display;
+  return (minus || !separate && serial < 0 && ticks > 0 ? '-' : '') + prefix + display + suffix;
 }
 
 function positiveCalendarFormat(format) {
@@ -296,12 +307,14 @@ function positiveCalendarFormat(format) {
 }
 
 // The legacy reader also chooses AM/PM and the date epoch before the carry.
-export function legacyClockDisplay(cell, date1904) {
+export function legacyCellDisplay(cell, date1904) {
+  if (cell?.t === 's') return worksheetTextDisplay(cell.v, cell.z);
   if (cell?.t !== 'n' || !Number.isFinite(cell.v)) return;
-  const carry = worksheetClockCarry(cell.z, cell.v);
-  if (!carry) return;
+  const format = worksheetDisplayCode(cell.z);
+  const carry = worksheetClockCarry(format, cell.v);
+  if (!carry && format === cell.z) return worksheetElapsedTime(format, cell.v, { date1904 });
   const rounded = { type: 'n', raw: String(cell.v) };
-  formatWorksheetNumber(rounded, cell.z, date1904, carry);
+  formatWorksheetNumber(rounded, format, date1904, carry);
   return rounded.display ?? String(cell.v);
 }
 
@@ -311,6 +324,7 @@ function formatWorksheetNumber(cell, format, date1904, clock) {
   if (!Number.isFinite(value)) return;
   const options = { date1904 };
   try {
+    format = worksheetDisplayCode(format);
     const carry = clock ?? worksheetClockCarry(format, value);
     if (carry) {
       value = carry.serial;
@@ -337,18 +351,26 @@ function formatWorksheetNumber(cell, format, date1904, clock) {
   try { cell.display = SSF.format(dottedDate, value, options); } catch { /* Display the underlying value. */ }
 }
 
+function worksheetTextDisplay(raw, format) {
+  if (!raw || typeof format !== 'string' || !format.includes('@') && !format.includes(';')) return;
+  try {
+    const parts = splitWorksheetSections(format);
+    if (!parts.length || parts.length > 4) return;
+    const section = parts.at(-1).replace(worksheetColor, '');
+    // A fourth section can hide or replace text. Shorter codes require an
+    // unquoted placeholder. Do not expand repeated placeholders on large cells.
+    const tokens = section.replace(/"[^"]*"|\\./gu, '');
+    if (parts.length < 4 && !tokens.includes('@')) return raw;
+    if (!/^ *@? *$/u.test(tokens)) return;
+    return SSF.format('0;0;0;' + section, raw);
+  } catch { return undefined; }
+}
+
 function formatWorksheetCell(cell, format, date1904) {
   if (cell.type !== 's') return formatWorksheetNumber(cell, format, date1904);
-  if (!cell.raw || cell[isoDateCell] || typeof format !== 'string' || !format.includes('@')) return;
-  try {
-    const sections = SSF._split(format);
-    if (sections.length !== 1 && sections.length !== 4) return;
-    const section = sections.at(-1);
-    // Support one text placeholder surrounded by literal text. A quoted or escaped @ is not a placeholder.
-    if (!/^ *@ *$/u.test(section.replace(/"[^"]*"|\\./gu, ''))) return;
-    const display = SSF.format(section, cell.raw);
-    if (display !== cell.raw) cell.display = display;
-  } catch { /* Display the underlying value. */ }
+  if (cell[isoDateCell]) return;
+  const display = worksheetTextDisplay(cell.raw, format);
+  if (display !== undefined && display !== cell.raw) cell.display = display;
 }
 
 function decodeCell(state, strings, styles, date1904, numberFormat) {
@@ -530,7 +552,7 @@ export class ExcelBook {
     const sheet = this.sheets[index];
     if (!sheet) throw worksheetIssue('sheet-missing', 'Choose an existing worksheet.');
     progress?.({ phase: 'worksheet-open' });
-    const calendarStyles = this.calendarStyles ??= this.styles.map(worksheetCalendarStyle);
+    const calendarStyles = this.calendarStyles ??= this.styles.map(worksheetCalendarSelector);
     const xml = await readXml(this.entries.get(sheet.path), progress);
     const rows = new Map();
     const blankNumberStyles = new Map();
@@ -589,8 +611,8 @@ export class ExcelBook {
         const hasNumberStyle = style !== 0 && this.styles[style] !== defaultFormat;
         const decoded = decodeCell(entry, this.strings, this.styles, this.date1904);
         if (!missingFormulaCell && missingFormulaCache(decoded)) missingFormulaCell = address(entry.row, entry.col);
-        const calendarStyle = calendarStyles[style];
-        if (decoded.type === 'n' && calendarStyle) decoded.calendarStyle = calendarStyle;
+        const calendarStyle = decoded.type === 'n' && calendarStyles[style]?.(decoded.raw);
+        if (calendarStyle) decoded.calendarStyle = calendarStyle;
         if (!decoded.raw && decoded.formula === undefined && !decoded.locked && !decoded[emptyLiteralString]) {
           if (hasNumberStyle || defaultStyleAt(entry.row, entry.col)) blankNumberStyles.set(keyOf(entry.row, entry.col), style);
           if (visualStyle != null && (appearance.styles[visualStyle] || defaultStyleAt(entry.row, entry.col))) {
@@ -698,7 +720,7 @@ export class ExcelBook {
     if (inherited) cell[inheritedCellStyle] = inherited;
     const format = this.styles[style];
     if (format) formatWorksheetCell(cell, format, this.date1904);
-    const calendarStyle = cell.type === 'n' && this.calendarStyles[style];
+    const calendarStyle = cell.type === 'n' && this.calendarStyles[style]?.(cell.raw);
     if (calendarStyle) cell.calendarStyle = calendarStyle;
   }
 

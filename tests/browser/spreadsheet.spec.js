@@ -291,7 +291,9 @@ test.describe('table export when the browser declines saving', () => {
 
 test('carries the last second of leap day in a worksheet display and its CSV download', async ({ page }, proof) => {
   const { utils, write } = await import('xlsx');
-  const sheet = utils.aoa_to_sheet([['Time'], [43889 + 86399.6 / 86400], [43889 + 86399.4 / 86400]]);
+  const sheet = utils.aoa_to_sheet([['Time', 'Run'], [43889 + 86399.6 / 86400, 'R104'], [43889 + 86399.4 / 86400, 'R105']]);
+  sheet.B2.z = '0;0;0;';
+  sheet.B3.z = '0;0;0;"Archived"';
   sheet.A2.z = sheet.A3.z = 'yyyy-mm-dd hh:mm:ss;@';
   const workbook = utils.book_new();
   utils.book_append_sheet(workbook, sheet, 'Readings');
@@ -302,6 +304,8 @@ test('carries the last second of leap day in a worksheet display and its CSV dow
   const labels = ['2024-03-01 00:00:00', '2024-02-29 23:59:59'];
   await expect(cell(page, 'A2')).toHaveText(labels[0]);
   await expect(cell(page, 'A3')).toHaveText(labels[1]);
+  await expect(cell(page, 'B2')).toHaveText('');
+  await expect(cell(page, 'B3')).toHaveText('Archived');
   const dialog = page.getByRole('dialog', { name: 'Export table', exact: true });
   async function exportTimes(mode) {
     await button(page, 'Export table').click();
@@ -312,9 +316,9 @@ test('carries the last second of leap day in a worksheet display and its CSV dow
     return buffer;
   }
   const displayed = await exportTimes('display');
-  expect(displayed.toString('utf8')).toBe('\uFEFFTime\r\n' + labels.join('\r\n') + '\r\n');
+  expect(displayed.toString('utf8')).toBe('\uFEFFTime,Run\r\n' + labels[0] + ',\r\n' + labels[1] + ',Archived\r\n');
   const raw = await exportTimes('raw');
-  expect(raw.toString('utf8')).toBe('\uFEFFTime\r\n' + sheet.A2.v + '\r\n' + sheet.A3.v + '\r\n');
+  expect(raw.toString('utf8')).toBe('\uFEFFTime,Run\r\n' + sheet.A2.v + ',R104\r\n' + sheet.A3.v + ',R105\r\n');
   await writeFile(proof.outputPath('readings.xlsx'), input);
   await writeFile(proof.outputPath('readings.csv'), displayed);
 });

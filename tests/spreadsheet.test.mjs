@@ -844,6 +844,48 @@ test('inherits authored row and column defaults when materializing a new workshe
   assert.match((await entries(saved)).get(path), /<c r="B4" s="0" t="n"><v>17<\/v>/u);
 });
 
+test('displays short and literal text sections without leaking hidden labels into CSV', async () => {
+  const { utils, write } = await import('xlsx');
+  const samples = [
+    ['0;[Red]0;0;', ''],
+    ['0;[Red]0;0;"Archived"', 'Archived'],
+    ['0;"Code "@', 'Code A42'],
+    ['0;[Red]-0;"Code "@', 'Code A42'],
+    ['0;[Red]-0;0;"ID; "@', 'ID; A42'],
+    ['0;0;0;[Blue]"Ref"\\;@', 'Ref;A42'],
+    ['0;0;0;"@"', '@'],
+    ['0;0;0;\\@', '@'],
+    ['0.00;"Total"', 'A42'],
+    ['0;0;"@"', 'A42'],
+    ['0;[Red]-0;0', 'A42'],
+  ];
+  const sheet = utils.aoa_to_sheet([samples.map(() => 'A42')]);
+  samples.forEach(([format], col) => { sheet[address(0, col)].z = format; });
+  const source = utils.book_new();
+  utils.book_append_sheet(source, sheet, 'Codes');
+  const expected = samples.map(([, display]) => display);
+  for (const bookType of ['xlsx', 'biff8']) {
+    const file = named(write(source, { type: 'buffer', bookType }), bookType === 'xlsx' ? 'codes.xlsx' : 'codes.xls');
+    const preview = await openSheetPreview(file);
+    const range = { row: 0, column: 0, rows: 1, columns: samples.length };
+    assert.deepEqual((await preview.previewWindow(0, range)).cells, [expected], bookType);
+    if (bookType !== 'xlsx') continue;
+    const { book } = await Workbook.open(file);
+    const options = { scope: 'range', range: 'A1:K1' };
+    // CSV guards formula-like prefixes, including a literal @.
+    const csv = `,Archived,Code A42,Code A42,"ID; A42","Ref;A42",'@,'@,A42,A42,A42\r\n`;
+    assert.equal(await (await book.convert({ ...options, format: 'csv' })).blob.text(), csv);
+    assert.equal(await book.save(), file);
+    book.edit({ row: 0, col: 0, type: 's', text: 'B19' });
+    const { book: reopened } = await Workbook.open(named(await book.save()));
+    for (const current of [book, reopened]) {
+      assert.equal(current.value({ row: 0, col: 0 }).text, '');
+      const raw = await (await current.convert({ ...options, format: 'jsonl' })).blob.text();
+      assert.deepEqual(JSON.parse(raw), ['B19', ...samples.slice(1).map(() => 'A42')]);
+    }
+  }
+});
+
 test('applies explicit Excel text sections to display and CSV while retaining the stored text', async () => {
   const { utils, write } = await import('xlsx');
   const sheet = utils.aoa_to_sheet([['Code', 'Part', 'Location', 'Control', 'Escaped', 'Count'],
@@ -1050,6 +1092,112 @@ test('carries rounded worksheet clocks through noon, midnight and leap day in XL
         assert.equal(await book.save(), file);
       }
     }
+  }
+});
+
+test('exports and charts only the calendar section selected by the worksheet value', async () => {
+  const { utils, write } = await import('xlsx');
+  for (const [date1904, day] of [[false, 45351], [true, 43889]]) {
+    const mixed = '[>=40000]yyyy-mm-dd;[<1]hh:mm:ss;0.00';
+    const samples = [
+      [2.5, mixed, '2.50', 2.5],
+      [.75, mixed, '18:00:00', '18:00:00'],
+      [day, mixed, '2024-02-29', '2024-02-29'],
+      [0, '[=0]"Pending";yyyy-mm-dd', 'Pending', 0],
+      [0, 'yyyy-mm-dd;[Red]0.00;0.00', '0.00', 0],
+      [0, '0.00;[Red]-0.00;hh:mm:ss', '00:00:00', '00:00:00'],
+      [2.5, '0.00;[Red]-0.00;hh:mm:ss', '2.50', 2.5],
+      [day, '[>=40000]yyyy-mm-dd;[h]:mm:ss', '2024-02-29', '2024-02-29'],
+      [day, 'yyyy-mm-dd" [h]"', '2024-02-29 [h]', '2024-02-29'],
+      [day, 'yyyy-mm-dd" ; "hh:mm:ss', '2024-02-29 ; 00:00:00', '2024-02-29T00:00:00'],
+      [.5, 'hh:mm:ss;yyyy-mm-dd;0.00', '12:00:00', '12:00:00'],
+    ];
+    const sheet = utils.aoa_to_sheet(samples.map(([value]) => [value]));
+    samples.forEach(([, format], row) => { sheet[address(row, 0)].z = format; });
+    const source = utils.book_new();
+    utils.book_append_sheet(source, sheet, 'Events');
+    source.Workbook = { WBProps: { date1904 } };
+    const expected = samples.map(([, , , value]) => [value]);
+    const scope = { scope: 'range', range: 'A1:A' + samples.length, format: 'jsonl' };
+    const records = async book => (await (await book.convert(scope)).blob.text()).trim().split('\n').map(line => JSON.parse(line));
+    for (const bookType of ['xlsx', 'biff8']) {
+      const file = named(write(source, { type: 'buffer', bookType }), bookType === 'xlsx' ? 'mixed.xlsx' : 'mixed.xls');
+      const preview = await openSheetPreview(file);
+      const { rows } = await preview.projectRows(0, {
+        first: 0, last: samples.length - 1, columns: [0], dateColumn: 0, includeNumbers: true, limit: samples.length,
+      });
+      assert.deepEqual(rows.map(row => row.values[0]), samples.map(([, , text]) => text));
+      assert.deepEqual(rows.map(row => row.date), samples.map(([value]) => value === day ? Date.UTC(2024, 1, 29) : null));
+      assert.deepEqual(rows.map(row => row.numbers[0]), samples.map(([value]) => value));
+      if (bookType !== 'xlsx') continue;
+      const { book } = await Workbook.open(file);
+      assert.deepEqual(await records(book), expected);
+      assert.equal(await book.save(), file);
+      book.edit({ row: 0, col: 0, text: String(day), type: 'n' });
+      book.edit({ row: 2, col: 0, text: '2.5', type: 'n' });
+      const reopened = await Workbook.open(named(await book.save()));
+      for (const current of [book, reopened.book]) {
+        assert.deepEqual(await records(current), [expected[2], expected[1], expected[0], ...expected.slice(3)]);
+      }
+    }
+  }
+});
+
+test('carries elapsed seconds within positive, conditional and labeled number sections', async () => {
+  const { utils, write } = await import('xlsx');
+  const elapsed = 1 + 59.8 / 86400;
+  const samples = [
+    [elapsed, '[h]:mm:ss;[Red]-[h]:mm:ss;"Off"', '24:01:00'],
+    [elapsed, '[<2][h]:mm:ss;0.00', '24:01:00'],
+    [1 + 86399.6 / 86400, '[<2][h]:mm:ss;"Late"', '48:00:00'],
+    [elapsed, '[h]:mm:ss" elapsed"', '24:01:00 elapsed'],
+    [42.875 / 86400, '[s].000;@', '42.875'],
+    [2.5, '[<2][h]:mm:ss;0.00', '2.50'],
+    [0, '[h]:mm:ss;[Red]-[h]:mm:ss;"Off"', 'Off'],
+    [0, '[h]:mm:ss;[Red]-[h]:mm:ss;', ''],
+  ];
+  const sheet = utils.aoa_to_sheet(samples.map(([value]) => [value]));
+  samples.forEach(([, format], row) => { sheet[address(row, 0)].z = format; });
+  const source = utils.book_new();
+  utils.book_append_sheet(source, sheet, 'Runs');
+  const expected = samples.map(([, , text]) => [text]);
+  for (const bookType of ['xlsx', 'biff8']) {
+    const file = named(write(source, { type: 'buffer', bookType }), bookType === 'xlsx' ? 'runs.xlsx' : 'runs.xls');
+    const preview = await openSheetPreview(file);
+    const range = { row: 0, column: 0, rows: samples.length, columns: 1 };
+    assert.deepEqual((await preview.previewWindow(0, range)).cells, expected);
+    if (bookType !== 'xlsx') continue;
+    const { book } = await Workbook.open(file);
+    assert.deepEqual(samples.map((_, row) => [book.value({ row, col: 0 }).text]), expected);
+    const scope = { scope: 'range', range: 'A1:A' + samples.length };
+    const jsonl = await (await book.convert({ ...scope, format: 'jsonl' })).blob.text();
+    assert.deepEqual(jsonl.trim().split('\n').map(line => JSON.parse(line)), samples.map(([value]) => [value]));
+    assert.equal(await book.save(), file);
+  }
+});
+
+test('keeps explicit negative elapsed labels and suppression separate from automatic signs in 1904 workbooks', async () => {
+  const { utils, write } = await import('xlsx');
+  const samples = [
+    ['[h]:mm:ss;[Red]-[h]:mm:ss;"Off"', '-12:00:00'],
+    ['[h]:mm:ss;[h]:mm:ss;"Off"', '12:00:00'],
+    ['[h]:mm:ss;"Early "[h]:mm:ss;"Off"', 'Early 12:00:00'],
+    ['[h]:mm:ss;@', '-12:00:00'],
+    ['[h]:mm:ss;;"Off"', ''],
+    ['[<0]-[h]:mm:ss;[h]:mm:ss', '-12:00:00'],
+    ['[h]:mm;[Red]-[h]:mm;"Off"', '-12:00'],
+    ['[s].000;[Red]-[s].000;"Off"', '-43200.000'],
+  ];
+  const sheet = utils.aoa_to_sheet(samples.map(() => [-.5]));
+  samples.forEach(([format], row) => { sheet[address(row, 0)].z = format; });
+  const source = utils.book_new();
+  utils.book_append_sheet(source, sheet, 'Runs');
+  source.Workbook = { WBProps: { date1904: true } };
+  for (const bookType of ['xlsx', 'biff8']) {
+    const file = named(write(source, { type: 'buffer', bookType }), bookType === 'xlsx' ? 'runs.xlsx' : 'runs.xls');
+    const preview = await openSheetPreview(file);
+    const range = { row: 0, column: 0, rows: samples.length, columns: 1 };
+    assert.deepEqual((await preview.previewWindow(0, range)).cells, samples.map(([, text]) => [text]));
   }
 });
 

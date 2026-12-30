@@ -383,6 +383,9 @@ jobs:
         if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.install.outcome == 'success' }}
         run: |
           bash .github/quality/install-readers.sh libreoffice-calc libreoffice-writer libreoffice-impress fonts-liberation inkscape
+      - name: Compare XLSX and XLS format sections with LibreOffice Calc
+        if: ${{ !cancelled() && steps.office_readers.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/sheet-checks/sections.py
       - name: Reopen editable diagrams saved as plain and regular SVGs by Inkscape
         if: ${{ !cancelled() && steps.office_readers.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/drawing-checks/svg-source.py

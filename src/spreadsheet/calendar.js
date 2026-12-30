@@ -46,25 +46,46 @@ function dateFormatTraits(format) {
   if (typeof code !== 'string') return null;
   try { if (!SSF.is_date(code)) return null; }
   catch { return null; }
-  const tokens = code.replace(/"[^"]*"|\\.|_.|\*.|\[[^\]]*\]/gu, '');
+  const active = code.replace(/"[^"]*"|\\.|_.|\*./gu, '');
+  const tokens = active.replace(/\[[^\]]*\]/gu, '');
   const clock = /[hs:]|am\/pm|a\/p/iu.test(tokens);
-  const duration = /\[[hms]+\]/iu.test(code);
+  const duration = /\[[hms]+\]/iu.test(active);
   return { tokens, clock, duration, date: /[yd]/iu.test(tokens) || !clock && !duration && /m/iu.test(tokens) };
+}
+
+// SSF splits even a quoted semicolon. Escape it outside the literal
+// so that both the section selector and the renderer see the same text.
+export function worksheetDisplayCode(format) {
+  if (typeof format !== 'string' || !format.includes(';') || !format.includes('"')) return format;
+  return format.replace(/\\.|_.|\*.|"[^"]*"/gu, token =>
+    token.startsWith('"') ? token.replaceAll(';', '"\\;"') : token);
+}
+
+export function splitWorksheetSections(format) {
+  return SSF._split(worksheetDisplayCode(format));
+}
+
+export function worksheetNumberSections(format) {
+  const parts = splitWorksheetSections(format);
+  // A trailing text placeholder can shorten a four-section format.
+  if (parts.length === 4 || parts.at(-1).replace(/"[^"]*"|\\./gu, '').includes('@')) parts.pop();
+  return parts;
 }
 
 // Let SSF choose the section using the original serial. Replacing its
 // display tokens with a section index keeps the same condition precedence
 // even when a carry would cross a threshold and select a different label.
-function clockSection(format, serial) {
-  if (typeof format !== 'string') return format;
+export function worksheetNumberSection(format, serial) {
+  if (typeof format !== 'string' || !format.includes(';') && !/\[[<>=]/u.test(format)) return format;
   try {
-    const parts = SSF._split(format);
-    if (!/\[[<>=]/u.test(format)) return parts[0];
+    const parts = worksheetNumberSections(format);
     // A quoted suffix such as " [<1]" is part of the displayed label.
     const conditions = parts.map(part => part.match(/^(?:\[[^\]]*\])+/u)?.[0].match(/\[[<>=][^\]]*\]/u)?.[0] ?? '');
-    if (!conditions.some(Boolean)) return parts[0];
-    const selector = parts.map((part, index) =>
-      conditions[index] + '"' + index + '"' + (part.includes('@') ? '@' : '')).join(';');
+    if (!conditions.some(Boolean)) {
+      const count = parts.length;
+      return parts[serial === 0 && count >= 3 ? 2 : serial < 0 && count >= 2 ? 1 : 0];
+    }
+    const selector = parts.map((_, index) => conditions[index] + '"' + index + '"').join(';');
     const index = SSF.format(selector, serial);
     return parts[index]?.replace(conditions[index], '');
   } catch { return undefined; }
@@ -76,7 +97,7 @@ function clockSection(format, serial) {
 export function worksheetClockCarry(format, serial) {
   const minute = Math.floor(serial * 1440) + 1;
   if (serial < 0 || serial < (minute * 60 - 0.5) / 86400) return;
-  format = clockSection(format, serial);
+  format = worksheetNumberSection(format, serial);
   const traits = dateFormatTraits(format);
   if (!traits?.clock || traits.duration || !/[hs]/iu.test(traits.tokens)) return;
   const places = /s\.(0+)/iu.exec(traits.tokens)?.[1].length ?? 0;
@@ -92,6 +113,15 @@ export function worksheetCalendarStyle(format) {
   return traits.date && traits.clock ? 'date-time' : traits.date ? 'date' : traits.clock ? 'time' : undefined;
 }
 
+// A shared style can mean a date, a clock or a quantity depending on the cell.
+export function worksheetCalendarSelector(format) {
+  if (typeof format === 'string' && format.includes(';') && dateFormatTraits(format)) {
+    return raw => worksheetCalendarStyle(worksheetNumberSection(format, Number(raw)));
+  }
+  const kind = worksheetCalendarStyle(format);
+  return kind && (() => kind);
+}
+
 function serialCalendar(raw, date1904) {
   const serial = Number(raw);
   if (!Number.isFinite(serial) || serial < 0 || raw === '') return null;
@@ -104,7 +134,7 @@ function serialCalendar(raw, date1904) {
 
 export function worksheetDate(cell, format, date1904 = false) {
   if (cell?.type === 's') return readCalendarText(cell.raw);
-  if (cell?.type !== 'n' || !dateFormatTraits(format)?.date) return null;
+  if (cell?.type !== 'n' || !dateFormatTraits(worksheetNumberSection(format, Number(cell.raw)))?.date) return null;
   const calendar = serialCalendar(cell.raw, date1904);
   if (calendar?.midnight == null) return null;
   const stamp = calendar.midnight + Math.round(calendar.elapsed);
