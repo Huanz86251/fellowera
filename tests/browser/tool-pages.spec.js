@@ -1,3 +1,4 @@
+import { savedView } from './saved-view.js';
 import { pdfTaskLabel } from '../../src/app/navigation-tools.js';
 import { officePages } from '../../src/app/office-pages.js';
 import { learningPaths } from '../../src/latex/lesson-slugs.js';
@@ -3845,6 +3846,8 @@ for (const [tool, from, to] of [[null, 'en', 'fil-ph'], ['json-viewer', 'fr', 'a
       else await expect(robots).toHaveAttribute('content', 'noindex, follow');
       expect(await alternateLinks()).toEqual(expectedAlternates(tool, locale.id, base));
     };
+    const copy = copies.get(from);
+    await expect(page.getByRole('heading', { name: tool ? copy.tools[tool][0] : copy.directory.heading })).toBeVisible();
     await verifyLocale(original);
 
     const tr = textFor(from);
@@ -3869,9 +3872,13 @@ for (const [tool, from, to] of [[null, 'en', 'fil-ph'], ['json-viewer', 'fr', 'a
       await expect(button(page, textFor(locale.id)('Download copy'))).toBeVisible();
       if (locale.dir === 'rtl') await expect(page.locator('.reader-document-view .tree-world')).toHaveCSS('direction', 'ltr');
     }
+    // The landing screen is transient on reload. Wait for the recovery record
+    // and check the restored document as well as the page metadata.
+    await expect.poll(() => savedView(page)).toMatchObject({ nav: { target: { path: ['evidence'] } } });
     await page.reload();
-    const copy = copies.get(from);
-    await expect(page.getByRole('heading', { name: tool ? copy.tools[tool][0] : copy.directory.heading })).toBeVisible();
+    await expect(opened).toBeVisible();
+    await expect(selected).toHaveAttribute('aria-current', 'true');
+    await expect(selectedValue).toContainText('ready–準備');
     await verifyLocale(original);
   });
 }
