@@ -4405,6 +4405,89 @@ test('exports separate editable PowerPoint text boxes for the ends of a DOT rela
   }
 });
 
+test('keeps only painted Graphviz labels and arrowheads when a connector shaft is invisible', async () => {
+  const viz = await graphvizInstance();
+  for (const [style, label, marks] of [
+    ['color=transparent, label=Status', 'Status', 0],
+    ['color=none, xlabel=Outside', 'Outside', 0],
+    ['penwidth=0, dir=both, arrowtail=dot, fillcolor="#336699"', '', 2],
+    ['color=none, dir=back, fillcolor="#336699", headlabel=End', 'End', 1],
+    ['color=none, fillcolor="#336699", arrowhead=onormal, taillabel=Start', 'Start', 0],
+  ]) {
+    const plan = planGraphvizDrawing(viz.renderJSON(`digraph { A -> B [${style}] }`));
+    const board = parseDiagram(await diagramFile(plan).text());
+    const last = board.objects.at(-1);
+    assert.equal(last.hideShaft, true, style);
+    assert.equal(last.label, label);
+    const items = translateSelection(board.objects, new Set([last.to.port.id]), 56, 30);
+    const art = figureBoard({ ...board, objects: items }).find(item => item.kind === 'edge');
+    assert.equal(art.paths.length, marks, style);
+    assert.ok(art.paths.every(part => part.stroke === 'none' && part.fill === '#336699'));
+    assert.equal(art.labels.map(t => t.value).join('\n'), label);
+    if (label) assert.equal(last.labelAnchors.length, 1);
+    if (!marks) {
+      const restored = { ...last, label: '' };
+      const next = parseDiagram(await diagramFile({ objects: [...items.slice(0, -1), restored] }).text());
+      assert.equal(next.objects.at(-1).hideShaft, undefined);
+      assert.ok(figureBoard(next).find(item => item.kind === 'edge').paths.length);
+    }
+    const store = JSON.parse(await diagramFile(board).text());
+    store.objects.at(-1).hideShaft = 'yes';
+    assert.throws(() => parseDiagram(JSON.stringify(store)), /Invalid connector/);
+  }
+  const invisible = viz.renderJSON('digraph { A -> B [color=none, label=Hidden, fontcolor=transparent] }');
+  assert.equal(planGraphvizDrawing(invisible, 2).edgeCount, 0);
+  const visible = viz.renderJSON('digraph { A -> B [color="transparent:#334455", headlabel=End] }');
+  const line = planGraphvizDrawing(visible).objects.at(-1);
+  assert.equal(line.color, '#334455');
+  assert.equal(line.hideShaft, undefined);
+});
+
+test('does not reinstate invisible DOT paths in slides or after editable exchange', async () => {
+  const viz = await graphvizInstance();
+  const signal = new AbortController().signal;
+  for (const withMarker of [false, true]) {
+    const style = withMarker ? 'fillcolor="#336699"' : 'label="No line"';
+    const plan = planGraphvizDrawing(viz.renderJSON(`digraph { A -> B [color=transparent, ${style}] }`));
+    const board = parseDiagram(await diagramFile(plan).text());
+    const scene = figureBoard(board);
+    const deck = await exportPresentation(board.objects, scene, figureBounds(scene), { title: 'Links', slideSize: 'drawing' },
+      new Map(), signal);
+    const archive = new ZipReader(new BlobReader(deck));
+    try {
+      const entry = (await archive.getEntries()).find(file => file.filename === 'ppt/slides/slide1.xml');
+      const slide = await entry.getData(new TextWriter());
+      const connection = slide.match(/<p:cxnSp>[\s\S]*?<\/p:cxnSp>/)?.[0];
+      assert.ok(connection);
+      assert.match(connection, /<a:ln><a:noFill\/><\/a:ln>/);
+      assert.match(connection, /<a:stCxn /);
+      assert.match(connection, /<a:endCxn /);
+      assert.match(slide, withMarker ? /<a:srgbClr val="336699"/ : /<a:t>No line<\/a:t>/);
+    } finally {
+      await archive.close();
+    }
+    const draw = await drawioDocument([{ id: 'p1', name: 'Links', objects: board.objects }], signal);
+    const graph = graphmlDocument(board.objects, 'Links', signal);
+    const excal = excalidrawDocument(board, [], new Map(), signal);
+    if (!withMarker) {
+      assert.match(draw, /strokeColor=none;[^"]*" edge="1"/);
+      assert.match(graph, /<y:LineStyle color="#00000000"/);
+      assert.equal(excal.elements.find(e => e.type === 'arrow').strokeColor, 'transparent');
+    }
+    const drawio = await readDrawioFile(new File([draw], 'Links.drawio'), null, signal);
+    const sketch = await readExcalidrawFile(new File([JSON.stringify(excal)], 'Links.excalidraw'), null, signal);
+    for (const copy of [planGraphmlDrawing(graph), drawio.project.pages[0], sketch.project.pages[0]]) {
+      const edge = copy.objects.find(item => item.kind === 'edge');
+      assert.equal(edge.hideShaft, true);
+      assert.ok(edge.from.port && edge.to.port);
+      assert.equal(edge.label, withMarker ? '' : 'No line');
+      const art = figureBoard(copy).find(item => item.kind === 'edge');
+      assert.equal(art.paths.length, Number(withMarker));
+      if (withMarker) assert.equal(art.paths[0].fill, '#336699');
+    }
+  }
+});
+
 test('omits transparent Graphviz layout edges before counting objects or binding hidden nodes', async () => {
   const viz = await graphvizInstance();
   const layout = viz.renderJSON(`digraph {

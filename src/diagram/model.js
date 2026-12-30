@@ -13,7 +13,7 @@ import { routeConnector } from './routing.js';
 import { readFigurePanels } from './panels.js';
 import { readContours } from './paths.js';
 import { canLinkToDrawingPage, validDrawingPageId, withoutDrawingPageLinks } from './page-links.js';
-import { validMarker, validStrokeEnds, validStrokeStyle } from './styles.js';
+import { hiddenShaft, validMarker, validStrokeEnds, validStrokeStyle } from './styles.js';
 import { readWorksheetOrigin, withoutWorksheetOrigin } from './worksheet-origin.js';
 import { spot, worksheetPreviewTextLimit } from '../spreadsheet/cells.js';
 import { readPlotSource } from './worksheet-plot-source.js';
@@ -323,6 +323,7 @@ function normalizeObject(item) {
         (item.sourceOrder !== undefined && typeof item.sourceOrder !== 'boolean') ||
         !number(fontSize, 10, 72) || (item.avoidShapes !== undefined && typeof item.avoidShapes !== 'boolean') ||
         (item.labelBackground !== undefined && !colorValid(item.labelBackground)) ||
+        (item.hideShaft !== undefined && typeof item.hideShaft !== 'boolean') ||
         (item.flowLight !== undefined && typeof item.flowLight !== 'boolean') ||
         (item.bendPosition !== undefined && !number(item.bendPosition, .08, .92)) ||
         (item.waypoints !== undefined && (!Array.isArray(item.waypoints) || item.waypoints.length > maxEdgeWaypoints ||
@@ -345,7 +346,7 @@ function normalizeObject(item) {
     return { ...base, ...outlineStyle(item), ...connectorMarkers(item), ...textStyle(item), ...ends,
       arrow: item.arrow, elbow: item.elbow, ...(item.avoidShapes && { avoidShapes: true }), ...(item.flowLight && { flowLight: true }),
       ...(item.topicBranch && { topicBranch: true }), ...(item.sourceOrder && { sourceOrder: true }),
-      ...(labelAnchors && { labelAnchors }),
+      ...(hiddenShaft(item) && { hideShaft: true }), ...(labelAnchors && { labelAnchors }),
       ...(item.labelBackground && { labelBackground: item.labelBackground }),
       ...(item.bendPosition !== undefined && { bendPosition: item.bendPosition }),
       ...(item.waypoints?.length && { waypoints: item.waypoints.map(([x, y]) => [x, y]) }), label, fontSize };

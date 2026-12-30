@@ -329,7 +329,10 @@ function buildConnector(cell, nodes, cells, locate, separateLabel, warn) {
     (cell.style.elbow === 'vertical' || cell.style.elbow !== 'horizontal' &&
       (from.port?.side === 'top' || from.port?.side === 'bottom') ? 'vertical' : 'horizontal') : null;
   const { textColor, fontSize, bold, italic, underline } = text;
-  return { id: cell.id, kind: 'edge', color: appearance.color, weight: appearance.weight, strokeStyle: appearance.strokeStyle,
+  const noLine = cell.style.strokecolor === 'none' && startMarker === 'none' && endMarker === 'none';
+  const markerOnly = cell.style.stratamarkeronly === appearance.color && (startMarker !== 'none' || endMarker !== 'none');
+  return { id: cell.id, kind: 'edge', ...((noLine || markerOnly) && { hideShaft: true }),
+    color: noLine ? '#000000' : appearance.color, weight: appearance.weight, strokeStyle: appearance.strokeStyle,
     from, to, elbow, ...(orthogonal && { avoidShapes: true }), ...(waypoints.length > 0 && { waypoints }),
     arrow: endMarker !== 'none', startMarker, endMarker, textColor, fontSize, bold, italic, underline,
     ...drawioLabel(labelSource.value, labelSource.style, warn), ...(background && background !== 'none' && { labelBackground: background }) };

@@ -10,7 +10,7 @@ import { defaultDiagramLayers, layerOf } from './layers.js';
 import { overlapPanelBox, panelBounds } from './panels.js';
 import { smoothPenPoints } from './pen.js';
 import { segmentCrossesBox } from './routing.js';
-import { dashPattern, edgeMarkers, markerPath, parallelLines, trimStart } from './styles.js';
+import { dashPattern, edgeMarkers, hiddenShaft, markerPath, parallelLines, trimStart } from './styles.js';
 import { arrowLight, surfaceGradient } from './appearance.js';
 import { swimlaneLayout } from './swimlanes.js';
 
@@ -508,7 +508,7 @@ export function figureItem(item, nodes, measure = measureFigureText, complete = 
     const end = markerPath(points, to, color, weight);
     const shaft = trimStart(trimStart(points, start?.trim).slice().reverse(), end?.trim).slice().reverse();
     const double = item.strokeStyle === 'double';
-    const tracks = double ? parallelLines(shaft, weight * .77) : [shaft];
+    const tracks = hiddenShaft(item) ? [] : double ? parallelLines(shaft, weight * .77) : [shaft];
     const paths = tracks.map((track) => ({ d: linePath(track), stroke: color, fill: 'none', width: double ? weight * .72 : weight,
       ...(item.strokeEnds && { strokeEnds: item.strokeEnds }), dash: dashPattern(item.strokeStyle, weight) }));
     if (start) paths.push(start.part);
@@ -601,7 +601,9 @@ export function figureScene(objects, measure = measureFigureText, layers = defau
   const hasLabels = objects.some((item) => item.kind === 'edge' && item.labelBackground && item.label?.trim());
   const edges = hasLabels ? new Map(objects.filter(({ kind, dimension }) => kind === 'edge' && !dimension)
     .map((item) => [item.id, edgePath(item, nodes)])) : null;
-  const space = edges && { edges, paths: [...edges.values()], boxes: [...nodes.values()].map((node) => pointBounds(shapeBounds(node.shape, node), 2)) };
+  const space = edges && { edges,
+    paths: objects.filter(item => edges.has(item.id) && !hiddenShaft(item)).map(item => edges.get(item.id)),
+    boxes: [...nodes.values()].map((node) => pointBounds(shapeBounds(node.shape, node), 2)) };
   const priorities = new Map();
   const items = objects.map((item) => {
     priorities.set(item.id, paintOrder(item, nodes));

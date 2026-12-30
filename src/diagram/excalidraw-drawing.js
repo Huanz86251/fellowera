@@ -156,7 +156,9 @@ function materializeEdge(record, shapes, warn) {
   const startMarker = marker(source.startArrowhead, warn);
   const endMarker = marker(source.endArrowhead, warn);
   const style = artworkStyle(source, text, warn);
-  return { id, kind: 'edge', from, to, startMarker, endMarker, arrow: endMarker !== 'none',
+  const noLine = source.strokeColor === 'transparent' && startMarker === 'none' && endMarker === 'none';
+  const markerOnly = source.customData?.strataMarkerOnly === style.color && (startMarker !== 'none' || endMarker !== 'none');
+  return { id, kind: 'edge', from, to, ...((noLine || markerOnly) && { hideShaft: true }), startMarker, endMarker, arrow: endMarker !== 'none',
     elbow: null, color: style.color, weight: style.weight, strokeStyle: style.strokeStyle, textColor: style.textColor, fontSize: style.fontSize, label, ...(waypoints.length && { waypoints }) };
 }
 

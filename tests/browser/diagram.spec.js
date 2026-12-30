@@ -7923,6 +7923,27 @@ for (const shape of ['record', 'Mrecord']) test('opens a dropped Graphviz drawin
   if (process.env.STRATA_SAVE_EVIDENCE) await writeFile(testInfo.outputPath('graphviz-record.drawio'), exported.bytes);
 });
 
+test('edits a Graphviz caption without showing its invisible line on the canvas or after reopening', async ({ page }) => {
+  await open(page);
+  const source = 'digraph { rankdir=LR; ranksep=3; Left -> Right [color=transparent, label="Pending"] }';
+  await importFile(page, 'Labels.dot', source, 'text/vnd.graphviz');
+  const review = page.getByRole('dialog', { name: 'Open Graphviz drawing' });
+  await button(review, 'Open as new drawing').click();
+  const connector = objects(page, 'edge');
+  await expect(connector.locator('text')).toHaveText('Pending');
+  await expect(connector.locator('path')).toHaveCount(0);
+  await connector.getByText('Pending', { exact: true }).dblclick();
+  const editor = page.locator('.diagram-inline-text');
+  await editor.getByLabel('Label text').fill('Approved');
+  await button(editor, 'Apply label').click();
+  await expect(connector.locator('text')).toHaveText('Approved');
+  const saved = await download(page, 'Save editable file');
+  await button(page, 'Close diagram').click();
+  await page.getByLabel('Choose a local file', { exact: true }).setInputFiles({ name: saved.name, mimeType: 'application/zip', buffer: saved.bytes });
+  await expect(connector.locator('text')).toHaveText('Approved');
+  await expect(connector.locator('path')).toHaveCount(0);
+});
+
 test('keeps Graphviz endpoint labels attached through movement, editing and export', async ({ page }, testInfo) => {
   await open(page);
   const source = 'digraph { rankdir=LR; ranksep=2; node [shape=box]; ' +

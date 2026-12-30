@@ -28,6 +28,11 @@ for (const attributes of [
   'color=none, dir=back', 'color=transparent, dir=both, arrowtail=dot', 'color=none, style=dashed',
   'color="transparent:transparent"', 'color=none, fillcolor=red, arrowhead=onormal',
   'color=none, fillcolor=red', 'color=none, dir=back, arrowtail=dot, fillcolor=red',
+  // Dashed paths and solid markers let the reader check each layer separately.
+  ...['color=transparent', 'color=none, fillcolor="#336699"', 'penwidth=0, fillcolor="#336699"',
+    'color="#225577"'].flatMap(paint =>
+    ['label=Status', 'xlabel=Side', 'headlabel=End, taillabel=Start', 'dir=back, arrowtail=dot',
+      'dir=none, label=Solo', 'dir=both, arrowtail=diamond, label=Both'].map(style => paint + ', ' + style + ', style=dashed')),
   'color=transparent, label="Status"', 'color=transparent, xlabel="Status"',
   'color="transparent:red"', 'color="#12345680"', 'color="#123456", style=dashed',
 ]) {
@@ -37,6 +42,6 @@ for (const attributes of [
   assert.equal(plan.nodeCount, 2);
   const board = parseDiagram(await diagramFile(plan).text());
   const exported = svgFigure(figureBoard(board), { transparent: true, title: 'Edge' });
-  samples.push({ source, exported, edges: board.objects.filter(item => item.kind === 'edge').length });
+  samples.push({ source, exported, separate: attributes.endsWith('style=dashed'), edges: board.objects.filter(item => item.kind === 'edge').length });
 }
 stdout.write(JSON.stringify(samples));

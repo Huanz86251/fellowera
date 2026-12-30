@@ -15,12 +15,28 @@ def paint(shape, key):
     return color
 
 
-def edge_ink(group):
+def edge_ink(group, separate):
     shapes = [item for item in group.iter() if item.tag.endswith(("}path", "}polygon", "}polyline", "}ellipse"))]
-    labels = [item.text for item in group.findall(".//{*}text")]
+    labels = sorted(item.text for item in group.findall(".//{*}text") if item.text)
     painted = any(paint(item, key) != "none" for item in shapes for key in ("fill", "stroke"))
     dashed = any(paint(item, "stroke") != "none" and "stroke-dasharray" in item.attrib for item in shapes)
-    return painted or bool(labels), labels, dashed
+    if not separate:
+        return painted or bool(labels), labels, dashed
+    # The route is dashed and each terminal marker is a separate solid shape.
+    # Check both so a label or filled arrowhead cannot mask an extra black line.
+    routes = []
+    markers = []
+    for item in shapes:
+        color = paint(item, "stroke")
+        if color == "none":
+            color = paint(item, "fill")
+        # The editor may put a white label background over a visible route.
+        if dashed and labels and color == "#ffffff" and paint(item, "stroke") == "none":
+            continue
+        if color != "none":
+            layer = routes if "stroke-dasharray" in item.attrib else markers
+            layer.append({"black": "#000000"}.get(color, color))
+    return painted or bool(labels), labels, sorted(routes), sorted(markers)
 
 
 def main():
@@ -33,8 +49,8 @@ def main():
         if "edges" in sample:
             edges += 1
             [group] = ElementTree.fromstring(native).findall(".//{*}g[@class='edge']")
-            expected = edge_ink(group)
-            actual = edge_ink(ElementTree.fromstring(sample["exported"]))
+            expected = edge_ink(group, sample["separate"])
+            actual = edge_ink(ElementTree.fromstring(sample["exported"]), sample["separate"])
             if actual != expected or sample["edges"] != int(expected[0]):
                 mismatches.append(f"{source}: expected {expected}, got {actual} with {sample['edges']} edges")
             continue

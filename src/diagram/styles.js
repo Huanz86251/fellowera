@@ -31,6 +31,17 @@ export const validStrokeEnds = (ends) => Boolean(ends && ['round', 'butt', 'squa
 export const validStrokeStyle = (value) => strokeStyles.some(([id]) => id === value);
 export const validMarker = (value) => markers.some(([id]) => id === value);
 export const edgeMarkers = (item) => [item.startMarker ?? 'none', item.endMarker ?? (item.arrow ? 'triangle' : 'none')];
+// A connector must remain selectable when its last visible decoration is removed.
+export const hiddenShaft = item => item.hideShaft === true && Boolean(item.label?.trim() ||
+  edgeMarkers(item).some(marker => marker !== 'none'));
+// These exchange formats normally paint arrows and the line in the same
+// color. Keep the marker visible in third-party editors and remember the
+// hidden path while its stroke color is unchanged on reimport.
+export function exchangeStroke(item, transparent) {
+  if (!hiddenShaft(item)) return { stroke: item.color };
+  if (edgeMarkers(item).every(marker => marker === 'none')) return { stroke: transparent };
+  return { stroke: item.color, markerOnly: item.color };
+}
 const dashes = { dash: [3.5, 2.6], dot: [.1, 2.5], 'dash-dot': [3.7, 2.4, .1, 2.4] };
 export const dashPattern = (style, weight = 1) => dashes[style]?.map((value) => value * weight);
 

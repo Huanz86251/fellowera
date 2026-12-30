@@ -5,7 +5,7 @@ import { excalidrawCardinality, excalidrawShapes } from './excalidraw-style.js';
 import { layerOf } from './layers.js';
 import { edgePath, shapeMap } from './model.js';
 import { figureBoard } from './scene.js';
-import { edgeMarkers } from './styles.js';
+import { edgeMarkers, exchangeStroke } from './styles.js';
 
 const markers = new Map([
   ['open', 'arrow'], ['triangle', 'triangle'], ['hollow', 'triangle_outline'], ['classic', 'triangle'],
@@ -119,11 +119,13 @@ export function excalidrawDocument(board, panels, pictures, signal, assets = new
     } else if (item.kind === 'edge') {
       const route = edgePath(item, nodes);
       const { points, ...box } = drawingPoints(route);
+      const { stroke: strokeColor, markerOnly } = exchangeStroke(item, 'transparent');
       const [start, end] = edgeMarkers(item).map((entry) => markers.get(entry) ?? null);
       const startBinding = pointBinding(item.from, route[0], nodes);
       const endBinding = pointBinding(item.to, route.at(-1), nodes);
       obj = element(key, start || end || startBinding || endBinding || item.label ? 'arrow' : 'line', box, {
-        ...outline(item), ...position(item), points, startBinding, endBinding, startArrowhead: start, endArrowhead: end, elbowed: false,
+        ...outline(item), strokeColor, ...(markerOnly && { customData: { strataMarkerOnly: markerOnly } }),
+        ...position(item), points, startBinding, endBinding, startArrowhead: start, endArrowhead: end, elbowed: false,
       });
     } else if (item.kind === 'image') {
       const dataURL = pictures.get(item.asset);

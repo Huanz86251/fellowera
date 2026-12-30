@@ -42,30 +42,29 @@ const transparentPaint = (part) => /^#[\da-f]{6}00$/i.test(part?.color ?? '');
 
 // Graphviz paints the path, arrowheads and labels separately. A zero-width
 // stroke can still have a solid arrow fill. Keep unknown drawing commands.
-function unpainted(parts) {
-  if (!parts?.length) return true;
+function firstPaint(parts) {
   let zeroWidth = false;
   let stroke;
   let fill;
-  for (const part of parts) {
+  for (const part of parts ?? []) {
     if (part.op === 'S') {
       if (part.style?.startsWith('setlinewidth(')) zeroWidth = part.style === 'setlinewidth(0)';
     } else if (part.op === 'c') stroke = part;
     else if (part.op === 'C') fill = part;
-    else {
-      if (!zeroWidth && !transparentPaint(stroke)) return false;
+    else if (part.op === 'T') {
+      if (part.text.trim() && !transparentPaint(stroke)) return stroke ?? {};
+    } else if (part.op !== 'F' && part.op !== 't') {
+      if (!zeroWidth && !transparentPaint(stroke)) return stroke ?? {};
       if (['B', 'P', 'E'].includes(part.op)) {
-        if (!transparentPaint(fill)) return false;
-      } else if (!['b', 'L', 'p', 'e'].includes(part.op)) return false;
+        if (!transparentPaint(fill)) return fill ?? {};
+      } else if (!['b', 'L', 'p', 'e'].includes(part.op)) return {};
     }
   }
-  return true;
 }
 
 function transparentEdge(edge) {
-  if (!edge._draw_?.length || edge.label || edge.xlabel || edge.headlabel || edge.taillabel ||
-      edge._ldraw_?.length || edge._hldraw_?.length || edge._tldraw_?.length) return false;
-  return [edge._draw_, edge._hdraw_, edge._tdraw_].every(unpainted);
+  return edge._draw_?.length && ![edge._draw_, edge._hdraw_, edge._tdraw_,
+    edge._ldraw_, edge._hldraw_, edge._tldraw_].some(firstPaint);
 }
 
 function appearance(item, warn, { shape = false } = {}) {
@@ -140,7 +139,7 @@ function captionRows(commands, end) {
   return rows;
 }
 
-function edgeCaption(edge, point, warn) {
+function edgeCaption(edge, point, warn, hideShaft) {
   // Graphviz stores tail and head captions separately from the main label.
   // Keep the editable text in source-to-target order, even on reversed axes.
   const tail = captionRows(edge._tldraw_, 'from');
@@ -160,7 +159,9 @@ function edgeCaption(edge, point, warn) {
       }
     }
   }
-  if (!tail.length && !head.length) {
+  // A caption on its own has no visible path to guide placement.
+  const positionMiddle = hideShaft && middle.length;
+  if (!tail.length && !head.length && !positionMiddle) {
     const plain = edge._ldraw_?.length && !edge._ldraw_.some(part => part.op === 'c' && transparentPaint(part));
     return { ...base, label: caption(plain ? textCommands(edge) : middle, warn) };
   }
@@ -346,13 +347,18 @@ export function planGraphvizDrawing(layout, available = maxDiagramObjects) {
     const to = end(edge.head, edge.headport);
     if (!byKey.has(from) || !byKey.has(to)) return issue('dotSyntax');
     const { dir = layout.directed ? 'forward' : 'none', arrowhead = 'normal', arrowtail = 'normal' } = edge;
-    const startMarker = dir === 'both' || dir === 'back' ? marker(arrowtail, warn) : 'none';
-    const endMarker = dir === 'both' || dir === 'forward' ? marker(arrowhead, warn) : 'none';
+    const shaft = firstPaint(edge._draw_);
+    const hideShaft = Boolean(edge._draw_?.length && !shaft);
+    const tail = firstPaint(edge._tdraw_);
+    const head = firstPaint(edge._hdraw_);
+    const startMarker = (tail || !edge._draw_?.length) && (dir === 'both' || dir === 'back') ? marker(arrowtail, warn) : 'none';
+    const endMarker = (head || !edge._draw_?.length) && (dir === 'both' || dir === 'forward') ? marker(arrowhead, warn) : 'none';
     if (edge.xlabel) warn('dotLabels');
     const route = connectorRoute(edge, point, warn);
-    const { style, ...text } = edgeCaption(edge, point, warn);
-    links.push({ from, to, ...text,
-      style: { ...style, startMarker, endMarker }, bends: route.bends,
+    const { style, ...text } = edgeCaption(edge, point, warn, hideShaft);
+    const color = layoutColor((shaft ?? head ?? tail)?.color, style.color);
+    links.push({ from, to, ...text, hideShaft,
+      style: { ...style, color, startMarker, endMarker }, bends: route.bends,
       fromOffset: offset(route.from, byKey.get(from)), toOffset: offset(route.to, byKey.get(to)) });
   }
 

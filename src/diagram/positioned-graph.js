@@ -175,6 +175,10 @@ export function assembleGraphDrawing(graph) {
     const explicit = raw.bends.length || raw.fromOffset || raw.toOffset || fromData.ports.get(raw.sourcePort) || toData.ports.get(raw.targetPort);
     const styled = { ...edge, ...(path.length && { groupIds: path }), fontSize: clamp(raw.fontSize ?? edge.fontSize, 10, 72),
       ...(raw.labelBackground && { labelBackground: raw.labelBackground }) };
+    if (raw.hideShaft) {
+      styled.hideShaft = true;
+      if (!raw.labelBackground) delete styled.labelBackground;
+    }
     if (!explicit || !hasPosition(fromData) || !hasPosition(toData)) return routeFlowConnector(styled, context);
     const points = raw.bends.map(([x, y]) => [x + dx, y + dy]);
     const from = savedEndpoint(fromNode, fromData, raw.sourcePort, raw.fromOffset, points[0], edge.from);

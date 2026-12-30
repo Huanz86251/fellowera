@@ -13,7 +13,7 @@ const keyName = (value) => value?.toLowerCase().replace(/[^a-z0-9]/g, '');
 const readNumber = (value) => value !== undefined && value.trim() && Number.isFinite(Number(value)) ? Number(value) : undefined;
 const attr = (owner, key) => owner?.attrs[key.toLowerCase()];
 const drawingKeys = new Set(['x', 'y', 'width', 'height', 'shape', 'label', 'name', 'color', 'fill', 'weight',
-  'stratashape', 'stratastroke', 'stratakind', 'stratastartmarker', 'strataendmarker', 'strataendlabels']);
+  'stratashape', 'stratastroke', 'stratakind', 'stratastartmarker', 'strataendmarker', 'strataendlabels', 'stratamarkeronly']);
 
 function fail(code, line, capacity) {
   throw Object.assign(new Error(code), { graphmlIssue: { code, line, ...(capacity && { capacity }) } });
@@ -229,11 +229,18 @@ function edgeData(entry, definitions, resources, notice, directed) {
     return dx || dy ? [dx, dy] : undefined;
   }
   const caption = labelFrom(visual, 'edge', values.get('label') ?? values.get('name'), entry.line, notice, resources, labelData);
+  const stroke = styleStroke(visual, style, values, resources);
+  const startMarker = marker('source', 'stratastartmarker', 'none');
+  const endMarker = marker('target', 'strataendmarker', arrow ? 'triangle' : 'none');
+  const noMarker = startMarker === 'none' && endMarker === 'none';
+  const border = visual.find(item => item.name === 'LineStyle');
+  const hideShaft = noMarker ? attr(border, 'color') === '#00000000' :
+    Boolean(stroke.color && values.get('stratamarkeronly') === stroke.color);
   return {
+    ...(hideShaft && { hideShaft }),
     ...(caption.labelOffsets && { labelOffsets: caption.labelOffsets }),
     label: caption.label, labelBackground: caption.fill, fontSize: caption.style?.fontSize,
-    style: { ...styleStroke(visual, style, values, resources), ...caption.style,
-      startMarker: marker('source', 'stratastartmarker', 'none'), endMarker: marker('target', 'strataendmarker', arrow ? 'triangle' : 'none') },
+    style: { ...stroke, ...caption.style, startMarker, endMarker },
     bends,
     fromOffset: pathOffset('sx', 'sy'), toOffset: pathOffset('tx', 'ty'),
   };

@@ -8,7 +8,7 @@ import { shapesById } from './catalog.js';
 import { resolveDimensionEnd, resolveEnd, shapeMap } from './model.js';
 import { figureBoard, figureHierarchy, figureScene, worksheetExportText } from './scene.js';
 import { defaultDiagramLayers, layerOf, savedDiagramLayers, visibleDiagramObjects } from './layers.js';
-import { dashPattern, edgeMarkers, markers } from './styles.js';
+import { dashPattern, edgeMarkers, exchangeStroke, markers } from './styles.js';
 import { drawingPageDestination } from './page-links.js';
 import { pageBackgroundGroups, pageBackgrounds } from './pages.js';
 import { withBackgroundLayers } from './background.js';
@@ -178,7 +178,9 @@ async function dimensionCell(item, drawing, nodes, parent, [dx, dy]) {
 
 function connector(item, points, nodes, parent, [dx, dy]) {
   const [start, end] = edgeMarkers(item);
-  let style = commonStyle(item) + `strokeColor=${item.color};strokeWidth=${item.weight};labelPosition=center;verticalAlign=bottom;rounded=0;`;
+  const { stroke, markerOnly } = exchangeStroke(item, 'none');
+  let style = commonStyle(item) + `strokeColor=${stroke};strokeWidth=${item.weight};labelPosition=center;verticalAlign=bottom;rounded=0;`;
+  if (markerOnly) style += `strataMarkerOnly=${markerOnly};`;
   if (item.labelBackground) style += `labelBackgroundColor=${item.labelBackground};`;
   if (item.strokeStyle === 'double' && start === 'none' && end === 'none') style += `shape=link;fillColor=none;width=${round(item.weight * 1.55)};`;
   else style += 'shape=connector;' + styleDash(item);

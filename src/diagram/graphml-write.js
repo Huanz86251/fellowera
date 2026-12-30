@@ -3,7 +3,7 @@ import { sharedFlowPath } from './flow-graph.js';
 import { graphmlNamespace, graphmlSelection, yEdMarkers, yEdNamespace, yEdPatterns, yEdShapes } from './graphml-format.js';
 import { anchoredLabelRows, edgePath, shapeMap } from './model.js';
 import { figureHierarchy, figureScene } from './scene.js';
-import { edgeMarkers } from './styles.js';
+import { edgeMarkers, exchangeStroke } from './styles.js';
 import { xmlText } from './xml.js';
 
 const round = (number) => Math.round(number * 1000) / 1000;
@@ -69,6 +69,7 @@ function edgeXml(item, nodes, ids, labels, edgeDefault) {
   const [tx, ty] = local(target, end);
   const bends = points.slice(1, -1).map(([x, y]) => '<y:Point x="' + round(x) + '" y="' + round(y) + '"/>').join('');
   const [from, to] = edgeMarkers(item);
+  const { stroke, markerOnly } = exchangeStroke(item, '#00000000');
   const rows = anchoredLabelRows(item);
   const separate = rows && rows.length === labels.length && rows.every((row, index) => row === labels[index].value);
   const captions = separate ? labels.map((line) => label(item, 'Edge', [line], start, line.value)).join('') :
@@ -79,9 +80,10 @@ function edgeXml(item, nodes, ids, labels, edgeDefault) {
     ['double-open', 'cross'].includes(marker) ? data(key, marker) : '';
   return '<edge id="e' + item.id + '" source="' + ids.get(source.id) + '" target="' + ids.get(target.id) + '"' +
     (edgeDefault === 'directed' && from === 'none' && to === 'none' ? ' directed="false"' : '') + '>' +
+    (markerOnly ? data('markerOnly', markerOnly) : '') +
     (item.strokeStyle === 'double' ? data('edgeStroke', item.strokeStyle) : '') + stamp('startMarker', from) + stamp('endMarker', to) +
     '<data key="edgeGraphics"><y:PolyLineEdge><y:Path sx="' + sx + '" sy="' + sy + '" tx="' + tx + '" ty="' + ty + '">' +
-    bends + '</y:Path><y:LineStyle color="' + item.color + '" type="' + (yEdPatterns[item.strokeStyle] ?? 'line') + '" width="' + round(item.weight) +
+    bends + '</y:Path><y:LineStyle color="' + stroke + '" type="' + (yEdPatterns[item.strokeStyle] ?? 'line') + '" width="' + round(item.weight) +
     '"/><y:Arrows source="' + yEdMarkers[from] + '" target="' + yEdMarkers[to] + '"/>' + captions +
     '<y:BendStyle smoothed="false"/></y:PolyLineEdge></data>' + metadata + '</edge>';
 }
@@ -91,7 +93,7 @@ const keys = [
   ...[
     ['shape', 'node', 'strataShape'], ['kind', 'node', 'strataKind'], ['nodeStroke', 'node', 'strataStroke'],
     ['edgeStroke', 'edge', 'strataStroke'], ['startMarker', 'edge', 'strataStartMarker'], ['endMarker', 'edge', 'strataEndMarker'],
-    ['endLabels', 'edge', 'strataEndLabels'], ['label', 'edge', 'label'], ['title', 'graph', 'name'],
+    ['markerOnly', 'edge', 'strataMarkerOnly'], ['endLabels', 'edge', 'strataEndLabels'], ['label', 'edge', 'label'], ['title', 'graph', 'name'],
   ].map(([id, scope, name]) => '<key id="' + id + '" for="' + scope + '" attr.name="' + name + '" attr.type="string"/>'),
 ].join('\n');
 

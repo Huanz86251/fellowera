@@ -12,7 +12,7 @@ import { pathCommands } from './paths.js';
 import { packPresentation } from './presentation-package.js';
 import { arrowMotionPath, materialFill, slideMotion } from './presentation-effects.js';
 import { drawingPageDestination } from './page-links.js';
-import { edgeMarkers, isRelationshipMarker, markerPath, relationshipMarkers } from './styles.js';
+import { edgeMarkers, hiddenShaft, isRelationshipMarker, markerPath, relationshipMarkers } from './styles.js';
 import { worksheetBorderAppearance } from './worksheet-borders.js';
 import { createWorksheetCellMedia, worksheetCellAppearance } from './worksheet-cell-artwork.js';
 import { xmlAttribute, xmlText } from './xml.js';
@@ -185,8 +185,8 @@ function pictureConnectionSide(item, side) {
 
 function planConnections(objects, nodes) {
   const ends = new Map();
-  for (const item of objects) if (item.kind === 'edge' && !item.dimension && edgeMarkers(item).every((marker) =>
-    marker in presetMarkers || usesMarkerShape(marker))) {
+  for (const item of objects) if (item.kind === 'edge' && !item.dimension && (hiddenShaft(item) ||
+    edgeMarkers(item).every((marker) => marker in presetMarkers || usesMarkerShape(marker)))) {
     for (const endpoint of [item.from, item.to]) if (endpoint.port && nodes.has(endpoint.port.id)) {
       const { id } = endpoint.port;
       if (!ends.has(id)) ends.set(id, new Map());
@@ -268,7 +268,7 @@ function connectorShape(id, item, name, points, markers, context, route, termina
       (points[1][axis] - ends[0][axis]) / span : item.bendPosition;
   }
   const geom = geometry(preset, bend);
-  const paint = stroke({ stroke: item.color, width: item.weight, strokeEnds: item.strokeEnds }, units, item.strokeStyle, markers);
+  const paint = stroke({ stroke: hiddenShaft(item) ? 'none' : item.color, width: item.weight, strokeEnds: item.strokeEnds }, units, item.strokeStyle, markers);
   return `<p:cxnSp><p:nvCxnSpPr>${idName(id, name, undefined, databaseRelationText(item, nodes))}<p:cNvCxnSpPr>${binding('stCxn', item.from, terminals?.[0])}${binding('endCxn', item.to, terminals?.[1])}
     </p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr><p:spPr>${transform(rect, units)}
     ${geom}<a:noFill/>${paint}</p:spPr></p:cxnSp>`;
@@ -301,25 +301,27 @@ function connectorTerminals(objects, scene, nodes, nextId) {
   for (const item of objects) {
     if (item.kind !== 'edge' || item.strokeStyle === 'double') continue;
     const markers = edgeMarkers(item);
-    if (!markers.some(usesMarkerShape) || !markers.every((marker) => marker in presetMarkers || usesMarkerShape(marker))) continue;
+    // With no line paint, native DrawingML arrowheads also disappear.
+    const separate = hiddenShaft(item) ? marker => marker !== 'none' : usesMarkerShape;
+    if (!markers.some(separate) || !markers.every((marker) => marker in presetMarkers || separate(marker))) continue;
     const points = paths.get(item.id);
     const route = points && nativeRoute(item, points);
     if (!route) continue;
     const ends = [item.from, item.to];
     const decorated = markers.map((marker, side) => {
-      if (!usesMarkerShape(marker)) return null;
+      if (!separate(marker)) return null;
       const owner = ends[side].port;
       if (nodes.get(owner?.id)?.kind !== 'shape') return null;
       const route = side ? points : points.slice().reverse();
       const end = markerPath(route, marker, item.color, item.weight);
       if (!end) return null;
-      const name = marker === 'cross' ? 'Cross endpoint' : relationshipMarkers.find(([id]) => id === marker)[2];
+      const name = hiddenShaft(item) ? 'Endpoint marker' : marker === 'cross' ? 'Cross endpoint' : relationshipMarkers.find(([id]) => id === marker)[2];
       const point = end.attachment?.point ?? route.at(-1);
       const box = pointBounds([...end.outline, point, route.at(-1)], item.weight);
       return { id: nextId(), owner: owner.id, name, box: itemBox({ bounds: box }), part: end.attachment?.part ?? end.part,
         port: { point, port: { side: owner.side } } };
     });
-    if (markers.some((marker, side) => usesMarkerShape(marker) && !decorated[side])) continue;
+    if (markers.some((marker, side) => separate(marker) && !decorated[side])) continue;
     if (route.preset === 'bentConnector2' && rightAngleAxis([
       decorated[0]?.port.point ?? points[0], points[1], decorated[1]?.port.point ?? points[2],
     ]) !== route.elbow) continue;
@@ -339,7 +341,8 @@ function drawingPaths(id, item, scene, context) {
   const name = groupedName(item.dimension ? 'Dimension' : item.kind === 'edge' ? 'Connector' : 'Ink', item);
   const decorated = context.terminals.connectors.get(item.id);
   const markers = item.kind === 'edge' && !item.dimension ? edgeMarkers(item).map((marker, side) => decorated?.[side] ? 'none' : presetMarkers[marker]) : [];
-  const route = markers.length && markers.every(Boolean) && nativeRoute(item, scene.points);
+  const route = markers.length && markers.every(Boolean) &&
+    (!hiddenShaft(item) || markers.every(marker => marker === 'none')) && nativeRoute(item, scene.points);
   const children = route ? [connectorShape(id, item, name, scene.points, markers, context, route, decorated)] :
     paths.filter((part) => !part.labelBackdrop).map((part, index) =>
     pathShape(index === 0 ? id : nextId(), index === 0 ? name : name + ' detail ' + index,

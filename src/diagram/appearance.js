@@ -1,6 +1,6 @@
 import { ovalPath } from '../shared/ink.js';
 import { shapesById } from './catalog.js';
-import { dropRepeats, edgeMarkers, trimStart } from './styles.js';
+import { dropRepeats, edgeMarkers, hiddenShaft, trimStart } from './styles.js';
 
 export const surfaces = [
   ['flat', '纯色', 'Flat color'],
@@ -55,7 +55,7 @@ export function surfaceGradient(surface, fill, top = 0, bottom = 1) {
 
 const directedMarkers = new Set(['triangle', 'open', 'hollow', 'classic', 'double-open']);
 export function canUseFlowLight(item) {
-  return item?.kind === 'edge' && !item.dimension && directedMarkers.has(edgeMarkers(item)[1]);
+  return item?.kind === 'edge' && !item.dimension && !hiddenShaft(item) && directedMarkers.has(edgeMarkers(item)[1]);
 }
 
 export function arrowLight(item, shaft) {
