@@ -13,7 +13,7 @@ const loadChartDrawing = createFeatureLoader('Chart drawing', ['exportChartPdf']
 
 function pointDescription(series, point, t) {
   const value = point.status === 'missing' ? t('缺测', 'Missing') : point.value?.display ?? t('待核对', 'Needs review');
-  return [series.name, point.label, value, point.status === 'interpolated' && t('线性插值', 'Linear interpolation')]
+  return [series.displayName, point.label, value, point.status === 'interpolated' && t('线性插值', 'Linear interpolation')]
     .filter(Boolean).join(' · ');
 }
 
@@ -55,7 +55,7 @@ function Figure({ chart, pick, selected, svgRef }) {
       layoutLineChart(chart, plotSize.width, Math.max(188, preferredHeight - overflow), interpolationLabel) : layout;
   }, [chart, compactHeight, plotSize, interpolationLabel]);
   const points = useMemo(() => series.flatMap((item) => selectablePoints(item)
-    .map((point) => ({ ...point, series: item.name }))).sort((a, b) => a.x - b.x || a.series.localeCompare(b.series)), [series]);
+    .map((point) => ({ ...point, series: item.displayName }))).sort((a, b) => a.x - b.x || a.series.localeCompare(b.series)), [series]);
   const hoverInput = useMemo(() => window.matchMedia('(any-hover: hover)'), []);
   const [hovered, setHovered] = useState(undefined);
   const [focused, setFocused] = useState(null);
@@ -153,7 +153,7 @@ function Figure({ chart, pick, selected, svgRef }) {
         transform={'rotate(-90 22 ' + (bounds.top + bounds.bottom) / 2 + ')'}>{[yLabel, axisUnit].filter(Boolean).join(' · ')}</text>}
     </g>
     <path d={'M ' + bounds.left + ' ' + bounds.top + ' V ' + bounds.bottom + ' H ' + bounds.right} fill="none" stroke="#596c63" />
-    {series.map((item) => <g key={item.name} aria-label={item.name || t('计算结果', 'Calculated results')}>
+    {series.map((item) => <g key={item.name} aria-label={item.displayName || t('计算结果', 'Calculated results')}>
       {item.segments.filter((segment) => segment.length > 1).map((segment) => <polyline key={segment[0].label}
         points={segment.map(({ px, py }) => px + ',' + py).join(' ')} fill="none" stroke={item.color} strokeWidth="2" />)}
       {item.interpolations.map(({ from, to, points }) => <polyline key={points[0].id}
@@ -239,7 +239,7 @@ export function ChartPreview({ receipt, selected, pick, publish, assetBase, sign
     try { return { chart: buildLineChart(receipt, applied) }; }
     catch (failure) { return { chartError: failure.message }; }
   }, [applied, receipt]);
-  const estimates = useMemo(() => new Map(chart?.series.flatMap(({ name, interpolations }) => (interpolations ?? [])
+  const estimates = useMemo(() => new Map(chart?.series.flatMap(({ displayName: name, interpolations }) => (interpolations ?? [])
     .flatMap(({ from, to, points }) => points.map((point) => [point.id, { point, from, to, name, unit: chart.unit }])))), [chart]);
   const estimate = estimates.get(estimateId);
   const update = (name, value) => setSettings((current) => ({ ...current, [name]: value }));
@@ -341,7 +341,7 @@ export function ChartPreview({ receipt, selected, pick, publish, assetBase, sign
       <div className="evidence-chart-key">{chart.series.map((series) => {
         const gaps = series.points.filter(({ y }) => y === null);
         return <div key={series.name}><span className="evidence-key-color" style={{ backgroundColor: series.color }} />
-          <strong>{series.name || t('计算结果', 'Calculated results')}</strong>
+          <strong>{series.displayName || t('计算结果', 'Calculated results')}</strong>
           {gaps.length > 0 && <small>{t('缺口', 'Gaps')} {gaps.filter(({ rowId }) => !rowId).map(({ label }) => label).join(', ')}</small>}
           {gaps.filter(({ rowId }) => rowId).map(({ label, rowId }) => (
             <button key={rowId} type="button" className="evidence-text-button" onClick={() => openPoint(rowId)}>{label}</button>

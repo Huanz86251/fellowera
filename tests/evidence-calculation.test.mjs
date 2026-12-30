@@ -275,6 +275,31 @@ test('builds a sorted monthly series with a real gap and links the points to cal
   assert.deepEqual(layoutLineChart(chart).series[0].segments.map((segment) => segment.length), [1, 1]);
 });
 
+test('distinguishes collapsed chart labels without merging or renaming source keys', () => {
+  function plot(names) {
+    const rows = names.map((name, i) => ({
+      id: 'row' + i, key: ['1', name], result: { fraction: [String(i), '1'], unit: 'ms' },
+    }));
+    return buildLineChart({ rows, plan: { sources: [{ keys: ['A', 'B'] }], display: { kind: 'number' } } },
+      { xKind: 'number', seriesKey: 1 });
+  }
+  const names = ['North  east', 'North east', 'North east '];
+  const chart = plot(names);
+  for (const width of [280, 560]) {
+    const labels = layoutLineChart(chart, width).legend.entries;
+    assert.deepEqual(labels.map(({ lines }) => lines.map(({ value }) => value).join(' ')),
+      ['[1] North··east', '[2] North·east', '[3] North·east·']);
+    assert.deepEqual(labels.map(({ color }) => color), chart.series.map(({ color }) => color));
+  }
+  assert.deepEqual(chart.series.map(({ name, points }) => [name, points[0].rowId]),
+    names.map((name, i) => [name, 'row' + i]));
+  const mixed = plot(['A B', 'A\tB', 'A·B', '[1] A·B']);
+  const visible = layoutLineChart(mixed).legend.entries.map(({ lines }) => lines.map(({ value }) => value).join(' '));
+  assert.equal(new Set(visible).size, 4);
+  const usual = ['North east', 'North west'];
+  assert.deepEqual(layoutLineChart(plot(usual)).legend.entries.map(({ name }) => name), usual);
+});
+
 test('keeps the available source row when a month is unresolved', () => {
   const receipt = calculate(plan(), [table('A', [january, march]), table('B', [januaryB])]);
   const chart = buildLineChart(receipt, { xKind: 'month' });

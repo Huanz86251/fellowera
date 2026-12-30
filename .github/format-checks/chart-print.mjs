@@ -16,4 +16,13 @@ for (const mode of ['gap', 'conflict', 'estimate']) {
   const pdf = await exportChartPdf(chart, AbortSignal.timeout(10_000));
   files[mode] = Buffer.from(await pdf.arrayBuffer()).toString('base64');
 }
+
+// Exact series keys can differ even when regular text wrapping would collapse them.
+const rows = ['North east', 'North east ', 'North  east'].flatMap((key, i) => [1, 2].map((x) => ({
+  id: i + '-' + x, key: [String(x), key], result: { fraction: [String(i * 2 + x), '1'], unit: 'ms' },
+})));
+const plan = { sources: [{ keys: ['A', 'B'] }], display: { kind: 'number', places: 1 } };
+const grouped = buildLineChart({ plan, rows }, { xKind: 'number', seriesKey: 1 });
+const pdf = await exportChartPdf(grouped, AbortSignal.timeout(10_000));
+files.grouped = Buffer.from(await pdf.arrayBuffer()).toString('base64');
 console.log(JSON.stringify(files));

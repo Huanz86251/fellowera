@@ -78,6 +78,9 @@ def check_ink(image, estimate):
 
 def main():
     files = json.loads(run('node', Path(__file__).with_suffix('.mjs')))
+    grouped = b64decode(files.pop('grouped'), validate=True)
+    labels = run('pdftotext', '-layout', '-', '-', data=grouped).decode()
+    assert ' '.join(labels.split()).endswith('[1] North··east [2] North·east [3] North·east·'), labels
     assert set(files) == {'gap', 'conflict', 'estimate'}
     for mode, encoded in files.items():
         pdf = b64decode(encoded, validate=True)
@@ -92,7 +95,7 @@ def main():
         ]:
             with Image.open(BytesIO(run(*command, data=pdf))) as image:
                 check_ink(image, estimate)
-    print('Poppler and Ghostscript verified three evidence charts, including visible interpolation dashes.')
+    print('Poppler verified distinct series labels. Both renderers verified the interpolation dashes.')
 
 
 if __name__ == '__main__':

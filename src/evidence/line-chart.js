@@ -69,6 +69,18 @@ export function chartKeyColumns(receipt) {
   return receipt.plan.sources.find(({ keys }) => keys.length)?.keys ?? [];
 }
 
+function seriesLabels(names) {
+  // SVG and PDF collapse whitespace. Keep exact keys for evidence and make
+  // ambiguous spaces visible. Number the set so even literal dots stay distinct.
+  const visible = names.map((name) => name.trim().replace(/\s+/gu, ' '));
+  if (new Set(visible).size === names.length) return names;
+  return names.map((name, index) => {
+    const key = visible[index];
+    const text = visible.indexOf(key) === visible.lastIndexOf(key) ? name : name.replace(/\s/gu, '·');
+    return '[' + (index + 1) + '] ' + text;
+  });
+}
+
 export function buildLineChart(receipt, settings) {
   const { xKind, xKey = 0, seriesKey = null, title = '', xLabel = '', yLabel = '', start = '', end = '', interpolation = 'none' } = settings;
   const keyCount = chartKeyColumns(receipt).length;
@@ -105,7 +117,9 @@ export function buildLineChart(receipt, settings) {
   }
   const missingRows = new Set(interpolation === 'linear' ? receipt.rows.filter(({ result, issues }) =>
     !result && issues?.length && issues.every(({ code }) => missingIssues.has(code))).map(({ id }) => id) : []);
-  const series = [...groups.keys()].sort().map((name, index) => {
+  const names = [...groups.keys()].sort();
+  const labels = seriesLabels(names);
+  const series = names.map((name, index) => {
     const group = groups.get(name);
     const points = xKind === 'month' ? Array.from({ length: last - first + 1 }, (_, i) => {
       const order = first + i;
@@ -114,7 +128,7 @@ export function buildLineChart(receipt, settings) {
     const plotted = points.map(({ order, ...point }) => ({
       ...point, x: xKind === 'month' ? order : pointValue({ fraction: [String(order.n), String(order.d)] }, false),
     }));
-    return { name, color: colors[index], points: plotted, ...(interpolation === 'linear' && {
+    return { name, displayName: labels[index], color: colors[index], points: plotted, ...(interpolation === 'linear' && {
       interpolations: interpolateGaps(points, plotted, missingRows, index, receipt.plan.display),
     }) };
   });
@@ -235,7 +249,8 @@ function layoutSeriesLegend(series, width, height, interpolationLabel) {
   const inset = 24;
   const gutter = 18;
   const entries = [];
-  const labels = series.length > 1 ? series.map(({ name, color }, index) => ({ id: index, name, color })) : [];
+  const labels = series.length > 1 ? series.map(({ name, displayName, color }, index) =>
+    ({ id: index, name: displayName ?? name, color })) : [];
   const intervals = series.flatMap(({ interpolations }) => interpolations);
   // At stroke width 2, three dashes and two gaps need 31.4 units.
   const sampleWidth = intervals.length ? 32 : 12;
