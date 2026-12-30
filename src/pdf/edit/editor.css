@@ -389,6 +389,7 @@
 .signature-type-preview { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; min-height: 105px; padding: 10px; border: 1px solid #d2e2d6;
   border-radius: 9px; background: #fff; color: #365b49; font-size: 13px; }
 .signature-type-preview canvas { max-width: 100%; max-height: 85px; object-fit: contain; }
+.pdf-signature-dialog .button[aria-busy=true] { cursor: progress; opacity: .6; }
 .table-maker-scroll { overflow: auto; max-height: min(350px,46dvh); border: 1px solid #d3e2d6; border-radius: 8px; }
 .pdf-table-maker { display: block; min-width: 0; border: 0; padding: 0; margin: 0; }
 .table-maker-scroll table { border-collapse: collapse; width: 100%; }

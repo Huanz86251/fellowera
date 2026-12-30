@@ -1233,7 +1233,11 @@ test('reuses only opted-in visible signatures after placement and forgets them w
     await chrome(dialog, 'Type').click();
     await dialog.getByLabel('Name or initials').fill(value);
     if (remember) await keep.check();
-    await chrome(dialog, 'Place signature').click();
+    const place = chrome(dialog, 'Place signature');
+    await expect(place).toBeEnabled({ timeout: 15_000 });
+    await place.click();
+    // Wait for the canvas encoder separately from the keyboard focus handoff.
+    await expect(dialog).toBeHidden({ timeout: 15_000 });
     await expect(center).toBeFocused();
   }
   await sign();
@@ -1256,6 +1260,7 @@ test('reuses only opted-in visible signatures after placement and forgets them w
   await sign();
   await expect(reuse.locator('img')).toBeVisible();
   await reuse.press('Enter');
+  await expect(dialog).toBeHidden();
   await expect(center).toBeFocused();
   await center.click();
   await expect(stamp).toHaveCount(1);
@@ -1285,8 +1290,9 @@ test('hands visible signature placement to the keyboard and restores focus when 
     await chrome(dialog, 'Type').press('Enter');
     await dialog.getByLabel('Name or initials').fill('Lin Test');
     const place = chrome(dialog, 'Place signature');
-    await expect(place).toBeEnabled();
+    await expect(place).toBeEnabled({ timeout: 15_000 });
     await place.press('Enter');
+    await expect(dialog).toBeHidden({ timeout: 15_000 });
     await expect(center).toBeFocused();
   }
   await (await editorPdfTool(page, 'Sign')).focus();
@@ -1302,6 +1308,76 @@ test('hands visible signature placement to the keyboard and restores focus when 
   await expect(signature).toBeVisible();
   const saved = await PDFDocument.load((await download(page)).bytes);
   expect(annotation(saved.getPage(0), 'Stamp').lookup(PDFName.of('Subj')).decodeText()).toBe('Typed signature');
+});
+
+async function holdFirstSignature(page) {
+  await page.addInitScript(() => {
+    const encode = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (done, ...args) {
+      if (!this.closest('.signature-type-preview')) return encode.call(this, done, ...args);
+      HTMLCanvasElement.prototype.toBlob = encode;
+      return encode.call(this, blob => { window.finishSignature = (success) => done(success ? blob : null); }, ...args);
+    };
+  });
+}
+
+test('keeps keyboard focus for retry when signature encoding fails', async ({ page }) => {
+  await holdFirstSignature(page);
+  await open(page, await editablePdf());
+  await (await editorPdfTool(page, 'Sign')).click();
+  const dialog = page.getByRole('dialog', { name: 'Sign the PDF' });
+  await chrome(dialog, 'Type').click();
+  await dialog.getByLabel('Name or initials').fill('Retry');
+  const place = chrome(dialog, 'Place signature');
+  await expect(place).toBeEnabled({ timeout: 15_000 });
+  await place.press('Enter');
+  await page.waitForFunction(() => typeof window.finishSignature === 'function');
+  await expect(place).toBeDisabled();
+  await page.keyboard.press('Enter');
+  await page.evaluate(() => window.finishSignature(false));
+  await expect(dialog.getByRole('alert')).toContainText('The signature could not be prepared');
+  await expect(place).toBeEnabled();
+  await expect(place).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
+  await expect(chrome(page, 'Place in the middle')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(chrome(canvas(page), 'Typed signature')).toHaveCount(1);
+});
+
+test('discards a cancelled signature even when its image arrives during the next signing', async ({ page }) => {
+  await holdFirstSignature(page);
+  await open(page, await editablePdf());
+  const dialog = page.getByRole('dialog', { name: 'Sign the PDF' });
+  const place = chrome(dialog, 'Place signature');
+  const center = chrome(page, 'Place in the middle');
+  const reuse = chrome(dialog, 'Reuse signature 1');
+  async function prepare(value) {
+    await (await editorPdfTool(page, 'Sign')).click();
+    await chrome(dialog, 'Type').click();
+    await dialog.getByLabel('Name or initials').fill(value);
+    await expect(place).toBeEnabled({ timeout: 15_000 });
+  }
+  await prepare('Discard me');
+  await dialog.getByRole('checkbox', { name: 'Keep this signature until I leave the editor' }).check();
+  await place.click();
+  await page.waitForFunction(() => typeof window.finishSignature === 'function');
+  await expect(place).toBeDisabled();
+  await chrome(dialog, 'Cancel').click();
+  await expect(dialog).toBeHidden();
+  await prepare('Only this one');
+  await page.evaluate(() => window.finishSignature(true));
+  await expect(dialog.getByLabel('Name or initials')).toHaveValue('Only this one');
+  await expect(reuse).toHaveCount(0);
+  await expect(center).toHaveCount(0);
+  await place.click();
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
+  await expect(center).toBeFocused();
+  await center.click();
+  await expect(chrome(canvas(page), 'Typed signature')).toHaveCount(1);
+  await (await editorPdfTool(page, 'Sign')).click();
+  await expect(dialog).toBeVisible();
+  await expect(reuse).toHaveCount(0);
 });
 
 test('compares original and polished strokes and saves a movable vector signature', async ({ page }, context) => {

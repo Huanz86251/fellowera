@@ -145,7 +145,7 @@ export function SignatureDialog({ close, insertDate, place, upload, saved, forge
   }, [mode, nameKey]);
 
   async function placeSignature() {
-    if (!canPlace || exporting.current) return;
+    if (!canPlace || placing || exporting.current) return;
     exporting.current = true;
     setPlacing(true);
     setPlacementError(false);
@@ -223,7 +223,9 @@ export function SignatureDialog({ close, insertDate, place, upload, saved, forge
           {t('撤销一笔', 'Undo stroke')}</Button>
         <Button icon={RotateCcw} disabled={!shapes.length || drafting || placing} onClick={() => setStrokes([])}>{t('重写', 'Clear signature')}</Button>
       </>}
-      {mode !== 'image' && <Button icon={Pencil} variant="primary" disabled={!canPlace || placing} onClick={placeSignature}>
+      {/* Keep keyboard focus on the retry target while the canvas is encoding. */}
+      {mode !== 'image' && <Button icon={Pencil} variant="primary" disabled={!canPlace}
+        aria-disabled={placing || undefined} aria-busy={placing || undefined} onClick={placeSignature}>
         {t('放置签名', 'Place signature')}</Button>}
     </div>
   </Dialog>;
