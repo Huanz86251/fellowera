@@ -399,6 +399,7 @@ export function moveBranch(origin, rawSource, destination, rawTarget, placement 
     toPath[fromPath.length]--;
   }
   return {
+    source,
     path: [...toPath, inserted],
     change: {
       redo: () => { takeMember(from, key); placeMember(to, inserted, value, position); },

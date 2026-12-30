@@ -42,6 +42,16 @@ function calculations({ left, right, display }) {
   }));
 }
 
+async function moveAndReplay(source, mode, { from, target, placement }) {
+  const doc = await openDocument(new File([source], mode === 'lines' ? 'rows.jsonl' : 'rows.json'), mode);
+  const moved = await doc.edit({ ref: from, edit: { action: 'move', target, placement } });
+  const edited = await doc.export().text();
+  const undo = doc.undo().movedBranch;
+  const restored = await doc.export().text();
+  const redo = doc.redo().movedBranch;
+  return { selected: moved.target, change: moved.info.movedBranch, edited, undo, restored, redo, replayed: await doc.export().text() };
+}
+
 async function pointerBatch(source, pointer) {
   const doc = await openDocument(new File([source], 'records.jsonl'), 'lines');
   const plan = await doc.prepareBatch({ scope: 'file', action: 'field', field: pointer, replacement: '"revised"' });
@@ -65,7 +75,7 @@ function tableForms(locale, counts) {
   return counts.map(([rows, columns]) => tableSize(t, rows, columns));
 }
 
-function convert({ kind, source, format, rows, separator, size, data, parts, pointer, schema, locale }) {
+function convert({ kind, source, format, move, rows, separator, size, data, parts, pointer, schema, locale }) {
   switch (kind) {
     case 'calculations': return calculations(data);
     case 'cldrVersion': return Number.parseInt(process.versions.cldr, 10);
@@ -107,6 +117,7 @@ function convert({ kind, source, format, rows, separator, size, data, parts, poi
       const encoded = rows.map(row => delimitedRecord(row.map(cell => delimitedCell(cell, separator)), separator)).join('');
       return { parsed, encoded };
     }
+    case 'move': return moveAndReplay(source, format, move);
     case 'pointer-batch': return pointerBatch(source, pointer);
     case 'pointer': {
       const path = canonicalPath(data, readPath(pointer));

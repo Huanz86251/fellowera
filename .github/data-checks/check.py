@@ -18,6 +18,7 @@ from babel.core import get_global
 from cmarkgfm import github_flavored_markdown_to_html
 from hypothesis import example, given, settings, strategies as st
 from hypothesis.configuration import set_hypothesis_home_dir
+from jsonpatch import apply_patch
 from jsonpointer import JsonPointer, resolve_pointer, set_pointer
 from jsonschema import Draft4Validator, Draft7Validator, Draft201909Validator, Draft202012Validator
 from pybtex.database import BibliographyData, Entry, Person, parse_string
@@ -98,6 +99,36 @@ def check_table_clipboard(bridge, rows):
     text = io.StringIO(result["text"], newline="")
     assert list(csv.reader(text, delimiter="\t", strict=True)) == rows
     assert result["parsed"] == rows
+
+
+@cases
+@example(key="a/b~0", value="🧪", across=True, placement="before")
+@example(key="__proto__", value="東京", across=False, placement="after")
+@given(key=fields, value=fields, across=st.booleans(), placement=st.sampled_from(["inside", "before", "after"]))
+def check_move(bridge, key, value, across, placement):
+    records = [{key: [{"id": 0, "text": value}, 1, 2]}, {key: [3, 4, 5]}]
+    row = int(across)
+    # The UI drops relative to an original sibling. JSON Patch addresses the array after removal.
+    index = {"inside": 3, "before": 2, "after": 3}[placement] - int(not across)
+    original = [0, key, 0]
+    destination = [row, key, index]
+    anchor = [row, key] if placement == "inside" else [row, key, 2]
+    expected = apply_patch(records, [{"op": "move", "from": JsonPointer.from_parts(original).path,
+                                      "path": JsonPointer.from_parts(destination).path}])
+    for mode in ("json", "lines"):
+        def ref(path, mode=mode):
+            return {"path": path} if mode == "json" else {"row": path[0], "path": path[1:]}
+
+        source = canonical(records) if mode == "json" else "".join(canonical(item) + "\r\n" for item in records)
+        move = {"from": ref(original), "target": ref(anchor), "placement": placement}
+        result = call(bridge, kind="move", source=source, format=mode, move=move)
+        actual = json.loads(result["edited"]) if mode == "json" else [
+            json.loads(line) for line in result["edited"].split("\n") if line]
+        assert canonical(actual) == canonical(expected)
+        assert result["selected"] == ref(destination)
+        assert result["restored"] == source and result["replayed"] == result["edited"]
+        assert result["change"] == result["redo"] == {"from": ref(original), "to": ref(destination)}
+        assert result["undo"] == {"from": ref(destination), "to": ref(original)}
 
 
 @cases
@@ -417,7 +448,7 @@ def main():
                 check_locales(bridge)
                 check_schema_drafts(bridge)
                 check_gfm_pipes(bridge)
-                for check in [check_yaml, check_csv, check_table_clipboard, check_pointer,
+                for check in [check_yaml, check_csv, check_table_clipboard, check_pointer, check_move,
                               check_schema, check_inference, check_calculations]:
                     check(bridge)
                     print(f"{check.__name__} passed ({cases.max_examples} generated cases plus explicit examples).", flush=True)

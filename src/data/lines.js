@@ -1,4 +1,4 @@
-import { byteLength, formatJson, jsonSyntaxLocation, limits, moveBranch, mutation, parseDraftJson, parseJson } from './json.js';
+import { byteLength, canonicalPath, formatJson, jsonSyntaxLocation, limits, moveBranch, mutation, parseDraftJson, parseJson } from './json.js';
 import { boundedDiagnostic, StructuredIssue } from './diagnostics.js';
 import { detectJsonEditLayout, formatCopyCharacters, formatEditedJson, formatJsonLine } from './edit-layout.js';
 
@@ -298,7 +298,7 @@ export class LinesDocument {
     const id = ref.row;
     if (!this.isVisible(id)) throw new StructuredIssue('record-missing', 'That line is not in the current document.');
     const previous = this.#changes.get(id);
-    let next;
+    let next, removedBranch;
     if (edit.action === 'remove' && !ref.path.length) {
       next = null;
     } else if (edit.action === 'set' && !ref.path.length) {
@@ -309,11 +309,14 @@ export class LinesDocument {
       const line = await this.row(id, true);
       if (line.state !== 'valid') throw new StructuredIssue('record-edit-unreadable', 'Replace the full line with valid JSON before editing fields.');
       const box = { value: line.value };
-      mutation(box, ref.path, edit).redo();
+      const path = canonicalPath(box.value, ref.path);
+      if (edit.action === 'remove') removedBranch = { row: id, path };
+      mutation(box, path, edit).redo();
       next = this.#editedText(id, box.value, line.text);
     }
     return {
       change: {
+        removedBranch,
         redo: () => this.#override(id, next),
         undo: () => this.#override(id, previous),
         retained: (previous?.length ?? 0) + (next?.length ?? 0),
@@ -325,14 +328,16 @@ export class LinesDocument {
     const rows = await Promise.all(ids.map((id) => this.row(id, true)));
     if (rows.some(({ state }) => state !== 'valid')) throw new StructuredIssue('record-edit-unreadable', 'Both records need valid JSON before moving a branch.');
     const boxes = rows.map(({ value }) => ({ value }));
-    const { path, change } = moveBranch(boxes[0], ref.path, boxes.at(-1), target.path, placement, name);
+    const { source, path, change } = moveBranch(boxes[0], ref.path, boxes.at(-1), target.path, placement, name);
     change.redo();
     const previous = ids.map((id) => this.#changes.get(id));
     const next = boxes.map(({ value }, index) => this.#editedText(ids[index], value, rows[index].text));
     const apply = (values) => ids.forEach((id, index) => this.#override(id, values[index]));
+    const movedBranch = { from: { row: ref.row, path: source }, to: { row: target.row, path } };
     return {
-      target: { row: target.row, path },
+      target: movedBranch.to,
       change: {
+        movedBranch,
         redo: () => apply(next),
         undo: () => apply(previous),
         retained: next.reduce((sum, value, index) => sum + value.length + (previous[index]?.length ?? 0), 0),

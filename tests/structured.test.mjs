@@ -1335,6 +1335,26 @@ test('refuses duplicate destination names and cycles without modifying a documen
   assert.equal(await doc.export().text(), original);
 });
 
+test('tracks JSONL branch locations across rows and through recovery, including array removals', async () => {
+  const source = file('{"a":[1,2]}\r\nmalformed\r\n{"a":[4,5]}\r\n');
+  const doc = await openDocument(source, 'lines');
+  const from = row(0, ['a', 1]);
+  const to = row(2, ['a', 0]);
+  const move = await doc.edit({ ref: row(0, ['a', '1']), edit: { action: 'move', target: to, placement: 'before' } });
+  assert.deepEqual(move.info.movedBranch, { from, to });
+  assert.deepEqual(move.target, to);
+  const removal = await doc.edit({ ref: row(2, ['a', '0']), edit: { action: 'remove' } });
+  assert.deepEqual(removal.info.removedBranch, to);
+  const reopened = await openDocument(source, 'lines');
+  await reopened.restoreRecovery(doc.recovery().checkpoint);
+  assert.deepEqual(reopened.undo().restoredBranch, to);
+  assert.deepEqual(reopened.undo().movedBranch, { from: to, to: from });
+  assert.equal(await reopened.export().text(), await source.text());
+  assert.deepEqual(reopened.redo().movedBranch, { from, to });
+  assert.deepEqual(reopened.redo().removedBranch, to);
+  assert.equal(await reopened.export().text(), '{"a":[1]}\r\nmalformed\r\n{"a":[4,5]}\r\n');
+});
+
 test('a JSONL move across records is one reversible edit and retains other source bytes', async () => {
   const original = '\uFEFF{"a":{"keep":true,"note":"text"}}\r\n{"b":{"count":2}}\r\nmalformed';
   const doc = await openDocument(file(original), 'lines');

@@ -50,13 +50,17 @@ function followArrayEdit(ref, parent, at, shift) {
   return { ...ref, path: [...ref.path.slice(0, depth), index + shift, ...ref.path.slice(depth + 1)] };
 }
 
+function parentRef(ref) {
+  return { ...ref, path: ref.path.slice(0, -1) };
+}
+
 function followMovedBranch(ref, { from, to }) {
-  if (containsRef(from, ref)) return { ...ref, path: [...to.path, ...ref.path.slice(from.path.length)] };
+  if (containsRef(from, ref)) return { ...ref, ...to, path: [...to.path, ...ref.path.slice(from.path.length)] };
   const removed = from.path.at(-1);
   const inserted = to.path.at(-1);
   // The destination is already expressed in the coordinates after removing the source.
-  const surviving = Number.isSafeInteger(removed) ? followArrayEdit(ref, { path: from.path.slice(0, -1) }, removed, -1) : ref;
-  return Number.isSafeInteger(inserted) ? followArrayEdit(surviving, { path: to.path.slice(0, -1) }, inserted, 1) : surviving;
+  const surviving = Number.isSafeInteger(removed) ? followArrayEdit(ref, parentRef(from), removed, -1) : ref;
+  return Number.isSafeInteger(inserted) ? followArrayEdit(surviving, parentRef(to), inserted, 1) : surviving;
 }
 
 function followEditedView(nav, follow, parent) {
@@ -109,7 +113,7 @@ function StructuredReading({ session, info, onInfo, report, writing, findSignal,
   const arrayEdit = Number.isSafeInteger(removedIndex) ? info.removedBranch : info.restoredBranch;
   if ((info.renamedBranch || arrayEdit || info.movedBranch) && trail.remappedRevision !== info.revision) {
     // Resolve the surviving branch before asking the worker for its records.
-    const parent = arrayEdit ? { path: arrayEdit.path.slice(0, -1) } : root;
+    const parent = arrayEdit ? parentRef(arrayEdit) : root;
     const follow = info.movedBranch ? (ref) => followMovedBranch(ref, info.movedBranch) :
       arrayEdit ? (ref) => followArrayEdit(ref, parent, arrayEdit.path.at(-1), info.removedBranch ? -1 : 1) :
         (ref) => followRenamedBranch(ref, info.renamedBranch);
@@ -213,7 +217,7 @@ function StructuredReading({ session, info, onInfo, report, writing, findSignal,
   const leaveRemovedScope = useEffectEvent((removed) => {
     // A surviving array may now occupy the deleted position.
     const lostScope = Number.isSafeInteger(removed.path.at(-1)) ? trail.removedRecordScope : containsRef(removed, recordScope);
-    if (lostScope) changeRecordScope(null, { path: removed.path.slice(0, -1) });
+    if (lostScope) changeRecordScope(null, parentRef(removed));
   });
   useLayoutEffect(() => {
     if (info.removedBranch) leaveRemovedScope(info.removedBranch);

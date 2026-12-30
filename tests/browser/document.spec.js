@@ -552,7 +552,7 @@ test('dragging a JSON card reparents the value and undo and redo keep exact numb
   expect(await download(page)).toContain('"south":{"table":1,"chair":{"value":9007199254740997}}');
 });
 
-test('compares JSONL trees, moves a card between two records and preserves a bad row on download', async ({ page }) => {
+test('compares JSONL trees, moves a card between two records and preserves a bad row on download', { tag: '@input-compat' }, async ({ page }) => {
   await open(page);
   await file(page, 'two-rooms.jsonl', '{"north":{"cup":"blue"},"title":"North room"}\r\n{"south":{"shelf":true},"title":"South room"}\r\nbad input\r\n');
   await page.getByRole('button', { name: 'Compare', exact: true }).click();
@@ -566,6 +566,12 @@ test('compares JSONL trees, moves a card between two records and preserves a bad
   await lanes.first().getByRole('button', { name: 'Move cup' }).dragTo(lanes.last().locator('[data-node-label="south"]'),
     { targetPosition: { x: 48, y: 38 } });
   await expect(page.getByText('Branch moved. You can undo the change.')).toBeVisible();
+  const selected = rail(page).locator('.rail-item[aria-current="true"]');
+  await expect(selected).toContainText('South room');
+  await mode(page, 'Undo edit');
+  await expect(selected).toContainText('North room');
+  await mode(page, 'Redo edit');
+  await expect(selected).toContainText('South room');
   const contents = await download(page);
   expect(contents).toBe('{"north":{},"title":"North room"}\r\n{"south":{"shelf":true,"cup":"blue"},"title":"South room"}\r\nbad input\r\n');
 });

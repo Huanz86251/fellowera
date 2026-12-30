@@ -815,12 +815,12 @@ export class StructuredDocument {
   #prepareEdit(ref, edit) {
     if (edit.text?.length > limits.editChars) throw new StructuredIssue('draft-size', 'The draft exceeds the 1 million character edit limit.');
     if (this.mode === 'lines') return this.#body.edit(ref, edit);
-    const path = canonicalPath(this.#body.value, ref.path);
     if (edit.action === 'move') {
-      const { path: destination, change } = moveBranch(this.#body, path, this.#body, edit.target.path, edit.placement, edit.name);
-      const movedBranch = { from: refAt(path), to: refAt(destination) };
+      const { source, path, change } = moveBranch(this.#body, ref.path, this.#body, edit.target.path, edit.placement, edit.name);
+      const movedBranch = { from: refAt(source), to: refAt(path) };
       return { target: movedBranch.to, change: { ...change, movedBranch } };
     }
+    const path = canonicalPath(this.#body.value, ref.path);
     const change = mutation(this.#body, path, edit);
     return { change: edit.action === 'remove' ? { ...change, removedBranch: refAt(path) } : change };
   }
