@@ -199,6 +199,100 @@ test('uses projected Impress slides in the requested order and keeps the physica
   }
 });
 
+test('ignores manually hidden and filtered Calc rows when choosing the PDF language', async () => {
+  const ns = 'urn:oasis:names:tc:opendocument:xmlns:';
+  for (const [visibility, expected] of [['collapse', 'en'], ['filter', 'en'], ['visible', 'de']]) {
+    const input = await file('notes.ods', odf('spreadsheet', {
+      'content.xml': `<o:document-content xmlns:o="${ns}office:1.0" xmlns:t="${ns}text:1.0"
+        xmlns:s="${ns}style:1.0" xmlns:fo="${ns}xsl-fo-compatible:1.0" xmlns:b="${ns}table:1.0">
+        <o:automatic-styles>
+          <s:style s:name="Draft" s:family="table-cell"><s:text-properties fo:language="de"/></s:style>
+          <s:style s:name="Main" s:family="table-cell"><s:text-properties fo:language="en"/></s:style>
+        </o:automatic-styles><o:body><o:spreadsheet><b:table>
+          <b:table-row b:visibility="${visibility}"><b:table-cell b:style-name="Draft"><t:p>Entwurf</t:p></b:table-cell></b:table-row>
+          <b:table-row><b:table-cell b:style-name="Main"><t:p>Report</t:p></b:table-cell></b:table-row>
+        </b:table></o:spreadsheet></o:body></o:document-content>`,
+    }));
+    for (const fit of [false, true]) assert.equal((await inspectOffice(input, undefined, '', fit)).language, expected, visibility);
+  }
+});
+
+test('matches Calc sheet visibility to the selected PDF layout', async () => {
+  const ns = 'urn:oasis:names:tc:opendocument:xmlns:';
+  const hidden = 'b:style-name="Hidden"';
+  const excluded = 'b:print="false"';
+  const range = ' b:print-ranges="Notes.A1:Notes.A1"';
+  for (const [first, last, expected] of [
+    [hidden, '', 'en'], [excluded, '', 'en'], [hidden, hidden, 'de'], [excluded, excluded, 'de'],
+    [hidden, excluded, undefined], [hidden + range, '', 'de'], [excluded + range, '', 'de'],
+    [hidden, hidden + ' b:print-ranges="Report.A1:Report.A1"', 'de'],
+    ['b:style-name="Common"', '', 'de'], ['b:print="0"', '', 'de'],
+  ]) {
+    const input = await file('notes.ods', odf('spreadsheet', {
+      'styles.xml': `<o:document-styles xmlns:o="${ns}office:1.0" xmlns:s="${ns}style:1.0" xmlns:b="${ns}table:1.0">
+        <o:styles><s:style s:name="Common" s:family="table"><s:table-properties b:display="false"/></s:style></o:styles>
+        </o:document-styles>`,
+      'content.xml': `<o:document-content xmlns:o="${ns}office:1.0" xmlns:t="${ns}text:1.0"
+        xmlns:s="${ns}style:1.0" xmlns:fo="${ns}xsl-fo-compatible:1.0" xmlns:b="${ns}table:1.0">
+        <o:automatic-styles>
+          <s:style s:name="Hidden" s:family="table"><s:table-properties b:display="false"/></s:style>
+          <s:style s:name="Draft" s:family="table-cell"><s:text-properties fo:language="de"/></s:style>
+          <s:style s:name="Main" s:family="table-cell"><s:text-properties fo:language="en"/></s:style>
+        </o:automatic-styles><o:body><o:spreadsheet>
+          <b:table b:name="Notes" ${first}><b:table-row-group b:display="false">
+            <b:table-row><b:table-cell b:style-name="Draft"><t:p>Entwurf</t:p></b:table-cell></b:table-row>
+          </b:table-row-group></b:table>
+          <b:table b:name="Report" ${last}>
+            <b:table-row><b:table-cell b:style-name="Main"><t:p>Report</t:p></b:table-cell></b:table-row>
+          </b:table>
+        </o:spreadsheet></o:body></o:document-content>`,
+    }));
+    assert.equal((await inspectOffice(input)).language, expected, first + last);
+    assert.equal((await inspectOffice(input, undefined, '', true)).language, 'de', first + last);
+  }
+});
+
+test('uses Calc text only when a repeated or merged cell reaches a visible row and column', async () => {
+  const ns = 'urn:oasis:names:tc:opendocument:xmlns:';
+  const column = '<b:table-column/>';
+  const hidden = '<b:table-column b:visibility="collapse" b:number-columns-repeated="2"/>';
+  const filtered = '<b:table-column b:visibility="filter"/>';
+  const draft = attrs => `<b:table-cell ${attrs} b:style-name="Draft"><t:p>Entwurf</t:p></b:table-cell>`;
+  const main = '<b:table-cell b:style-name="Main"><t:p>Report</t:p></b:table-cell>';
+  const row = cells => `<b:table-row>${cells}</b:table-row>`;
+  const sheet = (cols, rows) => `<b:table>${cols}${rows}</b:table>`;
+  const tall = n => `<b:table-row b:visibility="collapse">${draft(`b:number-rows-spanned="${n}"`)}</b:table-row>`;
+  const below = '<b:table-row b:visibility="filter" b:number-rows-repeated="2"><b:covered-table-cell/></b:table-row>';
+  const twice = draft('b:number-columns-repeated="2"');
+  const merged = draft('b:number-columns-spanned="2"') + '<b:covered-table-cell/>';
+  const covered = '<b:table-cell b:number-columns-spanned="3"/><b:covered-table-cell b:number-columns-repeated="2"/>';
+  for (const [sheets, expected] of [
+    [sheet(column + column, tall(4) + below + row('<b:covered-table-cell/>' + main)), 'de'],
+    [sheet(filtered + column, tall(4) + below + row('<b:covered-table-cell/>' + main)), 'en'],
+    [sheet(column, tall(3) + below + row(main)), 'en'],
+    [sheet(column, tall(3) + below) + sheet(column, row(main)), 'en'],
+    [sheet(hidden + filtered + column, row(draft('b:number-columns-repeated="3"') + main)), 'en'],
+    [sheet(hidden + column, row(merged + main)), 'en'],
+    [sheet(filtered + column + column, row(merged + main)), 'de'],
+    [sheet(filtered + column + column, row(twice + main)), 'de'],
+    [sheet(column.repeat(3) + filtered + column, row(covered + draft('') + main)), 'en'],
+    [sheet(column + hidden, row('<b:table-cell/>' + twice) + row(main)), 'en'],
+    [sheet(hidden, row(twice)) + sheet(column, row(main)), 'en'],
+    [sheet(`<b:table-column-group b:display="false">${column}</b:table-column-group>` + column,
+      row(draft('') + main)), 'de'],
+  ]) {
+    const input = await file('columns.ods', odf('spreadsheet', {
+      'content.xml': `<o:document-content xmlns:o="${ns}office:1.0" xmlns:t="${ns}text:1.0"
+        xmlns:s="${ns}style:1.0" xmlns:fo="${ns}xsl-fo-compatible:1.0" xmlns:b="${ns}table:1.0">
+        <o:automatic-styles>
+          <s:style s:name="Draft" s:family="table-cell"><s:text-properties fo:language="de"/></s:style>
+          <s:style s:name="Main" s:family="table-cell"><s:text-properties fo:language="en"/></s:style>
+        </o:automatic-styles><o:body><o:spreadsheet>${sheets}</o:spreadsheet></o:body></o:document-content>`,
+    }));
+    for (const fit of [false, true]) assert.equal((await inspectOffice(input, undefined, '', fit)).language, expected, sheets);
+  }
+});
+
 test('honors Writer section visibility and inherited text visibility independently of language', async () => {
   const ns = 'urn:oasis:names:tc:opendocument:xmlns:';
   const hidden = '<t:p t:style-name="German">Details</t:p>';

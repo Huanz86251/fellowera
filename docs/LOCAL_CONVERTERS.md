@@ -32,6 +32,8 @@ The progress bar counts compressed LibreOffice parts and fonts. One active compo
 
 Screen readers can use the PDF language tag to choose a voice. The converter uses the document’s declared language first. If it is missing, the converter checks Word defaults, the first slide in PowerPoint’s presentation order, or the first language applied to visible OpenDocument text and then the default style. If no usable tag is available, it uses the interface language. For a multilingual file, set the main language in the source document before exporting.
 
+For ODS files, both layouts ignore text in hidden or filtered rows and columns when choosing a language. A merged cell can still supply the language if part of it remains visible.
+
 Font substitution may change line breaks. Text extraction can also depend on the PDF reader. In a multilingual DOCX test, MuPDF extracted a Hindi line correctly while PDF.js split several character clusters. Check copying and searching in the intended viewer.
 
 Save legacy DOC, XLS or PPT files as DOCX, XLSX or PPTX in an office application first. Renaming the extension leaves the old format intact. Protected documents, VBA projects and some embedded or active content are unsupported. The input limit is 96 MiB per file. Packaged formats allow up to 384 MiB unpacked and 15,000 file entries. After the initial file checks and any download confirmation, each conversion has a four-minute timeout. Use a current desktop browser for complex documents.

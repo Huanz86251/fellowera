@@ -1,3 +1,5 @@
+import { calcCells } from './ods-cells.js';
+
 // Resolve language declarations without keeping a copy of document text.
 export function officeLanguage(value) {
   if (!value || value.length > 50) return;
@@ -62,7 +64,8 @@ function writerCondition(tag, parents) {
 
 // Read common styles first. Automatic styles precede the body in content.xml.
 // Resolve an applied style only when the corresponding element contains text.
-export function openDocumentLanguages(kind) {
+export function openDocumentLanguages(kind, singlePageSheets) {
+  const printLayout = kind === 'spreadsheet' && !singlePageSheets;
   const writer = kind === 'text';
   const impress = kind === 'presentation';
   const styles = new Map();
@@ -71,14 +74,16 @@ export function openDocumentLanguages(kind) {
   const applied = new WeakMap();
   const hidden = new WeakSet();
   const pending = new WeakMap();
+  const cells = kind === 'spreadsheet' && calcCells((tag, name) => attribute(tag, name, table), select);
   let rank = impress ? Infinity : 0;
   let best = Infinity;
   let language;
 
   function define(tag, parents) {
     const family = attribute(tag, 'family', style);
-    if (family === 'drawing-page') {
-      if (!impress || parents[0]?.local !== 'document-content' || parents.at(-1)?.local !== 'automatic-styles') return;
+    if (family === 'drawing-page' || family === 'table') {
+      const relevant = family === 'drawing-page' ? impress : printLayout;
+      if (!relevant || parents[0]?.local !== 'document-content' || parents.at(-1)?.local !== 'automatic-styles') return;
     } else if (!['paragraph', 'text', 'table-cell'].includes(family)) return;
     const entry = {};
     definitions.set(tag, entry);
@@ -98,6 +103,29 @@ export function openDocumentLanguages(kind) {
     rank = suppressed ? Infinity : priority;
   }
 
+  // Calc restores the first tab if all tabs are hidden. It prints all visible
+  // tabs when no sheet is marked for printing. Keep those fallbacks separate
+  // because a print range can also put a hidden sheet in the PDF.
+  let firstHidden, seenSheet = false, seenVisible = false, seenPrintable = false;
+  function startSheet(tag) {
+    const name = attribute(tag, 'style-name', table);
+    const visible = !(name && name.length <= 256 && styles.get('table:' + name)?.hidden);
+    const ranged = !!attribute(tag, 'print-ranges', table)?.trim();
+    const printable = ranged || attribute(tag, 'print', table) !== 'false';
+    if (printable && !seenPrintable) {
+      language = undefined;
+      best = Infinity;
+    }
+    seenVisible ||= visible;
+    seenPrintable ||= printable;
+    rank = ranged || (visible && (printable || !seenPrintable)) ? 0 : Infinity;
+    if (!seenSheet && rank === Infinity) {
+      firstHidden = { printable };
+      rank = 1;
+    }
+    seenSheet = true;
+  }
+
   function inspect(tag, parents) {
     if (tag.uri === style) {
       if (tag.local === 'style' || tag.local === 'default-style') define(tag, parents);
@@ -107,12 +135,16 @@ export function openDocumentLanguages(kind) {
         const display = writer && attribute(tag, 'display', text);
         if (display === 'none' || display === 'true') entry.hidden = display === 'none';
       }
+      if (entry && tag.local === 'table-properties') entry.hidden = attribute(tag, 'display', table) === 'false';
       if (entry && tag.local === 'drawing-page-properties') {
         entry.hidden = attribute(tag, 'visibility', presentation) === 'hidden';
       }
       return;
     }
+    if (printLayout && tag.uri === table && tag.local === 'table' &&
+        parents.at(-1)?.uri === office && parents.at(-1).local === 'spreadsheet') startSheet(tag);
     if (rank >= best) return;
+    if (cells && tag.uri === table && cells.hidden(tag)) hidden.add(tag);
     if (writer && tag.uri === text) {
       if (tag.local === 'section') {
         const display = attribute(tag, 'display', text);
@@ -162,7 +194,13 @@ export function openDocumentLanguages(kind) {
     }
     if (!candidate) return;
     if (owner) pending.set(owner, candidate);
-    else { language = candidate; best = rank; }
+    else if (!cells || !cells.defer(candidate, parents)) select(candidate);
+  }
+
+  function select(candidate) {
+    if (printLayout && rank === 1) firstHidden.language = candidate;
+    else language = candidate;
+    best = rank;
   }
 
   // A hidden-paragraph field can follow the very last word. Hold only
@@ -174,8 +212,12 @@ export function openDocumentLanguages(kind) {
     }
   }
 
-  return { inspect, startSlide, visibleText, close, result: () => language ?? defaults.get('paragraph')?.language ??
-    defaults.get('text')?.language ?? defaults.get('table-cell')?.language };
+  function result() {
+    if (!seenVisible && firstHidden?.language && (firstHidden.printable || !seenPrintable)) return firstHidden.language;
+    return language ?? defaults.get('paragraph')?.language ?? defaults.get('text')?.language ?? defaults.get('table-cell')?.language;
+  }
+
+  return { inspect, startSlide, visibleText, close, result };
 }
 
 export const relationships = ['http://schemas.openxmlformats.org/officeDocument/2006/relationships',

@@ -96,7 +96,7 @@ async function wordLanguage(entry, signal) {
   return language ?? normal;
 }
 
-async function inspectOpenDocument(entries, ext, signal, priority) {
+async function inspectOpenDocument(entries, ext, signal, priority, singlePageSheets) {
   const mime = entries.get('mimetype');
   const manifest = entries.get('meta-inf/manifest.xml');
   const content = entries.get('content.xml');
@@ -110,7 +110,7 @@ async function inspectOpenDocument(entries, ext, signal, priority) {
   });
   let matches = false;
   let slides = 0;
-  const languages = openDocumentLanguages(kind);
+  const languages = openDocumentLanguages(kind, singlePageSheets);
   const lists = kind === 'text' ? openDocumentLists(failure) : null;
   let body;
   const office = 'urn:oasis:names:tc:opendocument:xmlns:office:1.0';
@@ -174,7 +174,7 @@ const rtfLanguages = {
 
 // Check the package before downloading LibreOffice. The worker only gets
 // a file extension and bytes. It never needs the original filename.
-export async function inspectOffice(file, signal, pageRange = '') {
+export async function inspectOffice(file, signal, pageRange = '', singlePageSheets = false) {
   signal?.throwIfAborted();
   const ext = file.name.split('.').pop().toLowerCase();
   if (['doc', 'xls', 'ppt'].includes(ext)) throw failure('legacy');
@@ -205,7 +205,7 @@ export async function inspectOffice(file, signal, pageRange = '') {
     const priority = slidePriority(pageRange);
     const deck = ext === 'pptx' && powerPointLanguages(priority);
     if (odf) {
-      ({ slides, language: fallback } = await inspectOpenDocument(entries, ext, signal, priority));
+      ({ slides, language: fallback } = await inspectOpenDocument(entries, ext, signal, priority, singlePageSheets));
     } else {
       if (!entries.has('[content_types].xml') || !entries.has(documentParts[ext])) throw failure('unsupported');
       if (ext === 'docx') await checkWordNumbering(entries, signal, inspectXml, failure);

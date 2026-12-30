@@ -205,7 +205,51 @@ def continued_lists(folder):
         yield {"name": path.name, "blocked": blocked}
 
 
+def calc_sheets(folder):
+    path = folder / "review.ods"
+    doc = OpenDocumentSpreadsheet()
+    add_style(doc.automaticstyles, "Draft", {"language": "de", "country": "DE"}, "table-cell")
+    add_style(doc.automaticstyles, "Main", {"language": "fr", "country": "CA"}, "table-cell")
+    hidden = style.Style(name="Hidden", family="table")
+    hidden.addElement(style.TableProperties(display=False))
+    doc.automaticstyles.addElement(hidden)
+
+    def row(sheet, visibility="visible", draft=True):
+        item = table.TableRow(visibility=visibility)
+        if sheet.getAttribute("name") == "Public":
+            leading = table.TableCell(valuetype="string", stylename="Draft", numbercolumnsrepeated=2)
+            leading.addElement(text.P(text="Entwurf"))
+            item.addElement(leading)
+        cell = table.TableCell(valuetype="string", stylename="Draft" if draft else "Main")
+        cell.addElement(text.P(text="Entwurf" if draft else "Bonjour"))
+        item.addElement(cell)
+        sheet.addElement(item)
+
+    for name, attrs in [("Notes", {"stylename": "Hidden"}), ("Review", {"print": False}), ("Public", {})]:
+        sheet = table.Table(name=name, **attrs)
+        if name == "Public":
+            sheet.addElement(table.TableColumn(visibility="collapse", numbercolumnsrepeated=2))
+        sheet.addElement(table.TableColumn())
+        if name == "Public":
+            row(sheet, "collapse")
+            row(sheet, "filter")
+        row(sheet, draft=name != "Public")
+        doc.spreadsheet.addElement(sheet)
+    doc.save(str(path))
+    parsed = load(str(path))
+    notes, review, public = parsed.getElementsByType(table.Table)
+    leading, _ = public.getElementsByType(table.TableColumn)
+    assert leading.getAttribute("visibility") == "collapse" and leading.getAttribute("numbercolumnsrepeated") == "2"
+    assert notes.getAttribute("stylename") == "Hidden" and review.getAttribute("print") == "false"
+    [properties] = parsed.getElementsByType(style.TableProperties)
+    assert properties.getAttribute("display") == "false"
+    rows = parsed.getElementsByType(table.TableRow)
+    assert [r.getAttribute("visibility") for r in rows] == ["visible", "visible", "collapse", "filter", "visible"]
+    return path
+
+
 def cases(folder):
+    yield {"name": calc_sheets(folder).name, "language": "fr-CA", "fitLanguage": "de-DE", "slides": 0}
     yield from numbered(folder)
     yield from continued_lists(folder)
     french = {"language": "fr", "country": "CA"}
@@ -234,7 +278,7 @@ def cases(folder):
 
 def rendered_languages(folder):
     """Compare language selection with the words LibreOffice actually prints."""
-    files = []
+    files = [(calc_sheets(folder), True)]
     for extension in ["odt", "odp"]:
         for hidden in (False, True):
             doc = OpenDocumentText() if extension == "odt" else OpenDocumentPresentation()
@@ -271,6 +315,19 @@ def rendered_languages(folder):
     for path, hidden in files:
         output = subprocess.check_output(["pdftotext", path.with_suffix(".pdf"), "-"], timeout=15).decode("utf-8")
         words = output.split()
+        if path.suffix == ".ods":
+            # Ignore Calc's sheet names and page numbers. Whole-sheet export
+            # includes hidden and unprinted tabs but still skips hidden rows and columns.
+            assert [w for w in words if w in ("Entwurf", "Bonjour")] == ["Bonjour"], words
+            subprocess.run([
+                "soffice", "-env:UserInstallation=" + (folder / "profile").as_uri(), "--headless",
+                "--norestore", "--convert-to", 'pdf:calc_pdf_Export:{"SinglePageSheets":{"type":"boolean","value":"true"}}',
+                "--outdir", folder, path,
+            ], check=True, timeout=90)
+            fit = subprocess.check_output(["pdftotext", path.with_suffix(".pdf"), "-"], timeout=15).decode("utf-8")
+            assert fit.split() == ["Entwurf", "Entwurf", "Bonjour"], fit
+            yield {"name": path.name, "language": "fr-CA", "fitLanguage": "de-DE", "slides": 0}
+            continue
         assert words == (["Bonjour"] if hidden else ["Entwurf", "Bonjour"]), (path.name, words)
         yield {"name": path.name, "language": "fr-CA" if words[0] == "Bonjour" else "de-DE",
                "slides": len(load(str(path)).getElementsByType(draw.Page))}

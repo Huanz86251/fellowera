@@ -58,7 +58,7 @@ export async function convertOffice({ file, signal, progress, archival = false, 
   if (!globalThis.crossOriginIsolated || typeof SharedArrayBuffer === 'undefined' ||
       typeof DecompressionStream === 'undefined') throw failure('isolation');
   pageRange = slideRange(pageRange);
-  const { ext: inputExt, language, slides } = await inspectOffice(file, signal, pageRange);
+  const { ext: inputExt, language, slides } = await inspectOffice(file, signal, pageRange, singlePageSheets);
   const presentation = inputExt === 'pptx' || inputExt === 'odp';
   const workbook = inputExt === 'xlsx' || inputExt === 'ods';
   if (presentation && !validSlides(pageRange, slides)) throw failure('range');

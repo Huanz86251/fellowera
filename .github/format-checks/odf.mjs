@@ -11,8 +11,8 @@ globalThis.crossOriginIsolated = true;
 globalThis.fetch = () => assert.fail('OpenDocument preflight attempted a download');
 const cases = await json(stdin);
 const errors = [];
-let decks = 0, lists = 0;
-for (const { name, language, slides, notes, blocked } of cases) {
+let decks = 0, lists = 0, fitted = 0;
+for (const { name, language, slides, notes, blocked, fitLanguage } of cases) {
   const file = new File([await readFile(join(argv[2], name))], name);
   if (blocked !== undefined) {
     if (blocked) await assert.rejects(inspectOffice(file), { code: 'odt-list-start' }, name);
@@ -25,6 +25,10 @@ for (const { name, language, slides, notes, blocked } of cases) {
   assert.equal(info.slides, slides, name);
   if ((info.language ?? null) !== language) {
     errors.push(`${name}: expected ${language ?? 'locale fallback'}, got ${info.language ?? 'locale fallback'}`);
+  }
+  if (fitLanguage) {
+    assert.equal((await inspectOffice(file, undefined, '', true)).language, fitLanguage, name);
+    fitted++;
   }
   if (!slides) continue;
   // Notes pages are generated on export and never extend the source slide range.
@@ -41,4 +45,4 @@ for (const { name, language, slides, notes, blocked } of cases) {
   decks++;
 }
 assert.deepEqual(errors, []);
-console.log(`odfpy verified ${lists} list starts, ${cases.length - lists} document language decisions and ${decks} slide decks.`);
+console.log(`odfpy verified ${lists} list starts, ${cases.length - lists + fitted} document language decisions and ${decks} slide decks.`);

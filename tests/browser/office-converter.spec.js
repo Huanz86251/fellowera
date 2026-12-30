@@ -324,6 +324,47 @@ test('starts the dedicated Excel page in whole-sheet mode and supports print are
   expect(unexpected).toEqual([]);
 });
 
+for (const fit of [false, true]) {
+  test('sets PDF language from printed ODS cells with one page per sheet ' + (fit ? 'on' : 'off'), async ({ page, baseURL }, evidence) => {
+    test.setTimeout(145_000);
+    const { pane, unexpected } = await openOffice(page, baseURL);
+    const mimeType = 'application/vnd.oasis.opendocument.spreadsheet';
+    const ns = 'urn:oasis:names:tc:opendocument:xmlns:';
+    const writer = new ZipWriter(new BlobWriter(), { useWebWorkers: false, extendedTimestamp: false, dataDescriptor: false });
+    await writer.add('mimetype', new TextReader(mimeType), { level: 0 });
+    await writer.add('META-INF/manifest.xml', new TextReader(`<manifest:manifest xmlns:manifest="${ns}manifest:1.0">
+      <manifest:file-entry manifest:full-path="/" manifest:media-type="${mimeType}"/>
+      <manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>`));
+    function row(lang, text, visibility = 'visible') {
+      return `<t:table-row t:visibility="${visibility}"><t:table-cell t:style-name="${lang}" o:value-type="string">
+        <text:p>${text}</text:p></t:table-cell></t:table-row>`;
+    }
+    const styles = [['es', 'ES'], ['de', 'DE'], ['fr', 'CA']].map(([lang, country]) =>
+      `<s:style s:name="${lang}" s:family="table-cell"><s:text-properties fo:language="${lang}" fo:country="${country}"/></s:style>`);
+    await writer.add('content.xml', new TextReader(`<o:document-content xmlns:o="${ns}office:1.0"
+      xmlns:t="${ns}table:1.0" xmlns:text="${ns}text:1.0" xmlns:s="${ns}style:1.0" xmlns:fo="${ns}xsl-fo-compatible:1.0">
+      <o:automatic-styles>${styles.join('')}</o:automatic-styles><o:body><o:spreadsheet>
+      <t:table t:name="Draft" t:print="false"><t:table-column/>${row('es', 'Borrador')}</t:table>
+      <t:table t:name="Review"><t:table-column/>${row('de', 'Entwurf', 'collapse')}${row('fr', 'Rapport')}</t:table>
+      </o:spreadsheet></o:body></o:document-content>`));
+    const buffer = Buffer.from(await (await writer.close()).arrayBuffer());
+    await choose(page, pane, { name: 'private-briefing.ods', mimeType, buffer });
+    await pane.getByRole('checkbox', { name: 'Fit each sheet to one page' }).setChecked(fit);
+    await button(pane, 'Convert to PDF').click();
+    const [download, pages] = await Promise.all([
+      page.waitForEvent('download', { timeout: 120_000 }),
+      downloadPdf(page, pane, 'private-briefing.pdf'),
+    ]);
+    await download.saveAs(evidence.outputPath('printed.pdf'));
+    expect(pages.join(' ')).toContain('Rapport');
+    expect(pages.join(' ')).not.toContain('Entwurf');
+    expect(pages[0].includes('Borrador')).toBe(fit);
+    const pdf = await PDFDocument.load(await readFile(await download.path()));
+    expect(pdf.catalog.get(PDFName.of('Lang')).decodeText()).toBe(fit ? 'es-ES' : 'fr-CA');
+    expect(unexpected).toEqual([]);
+  });
+}
+
 test('fits a wide spreadsheet on one page only by opt-in and explains the privacy trade-off', async ({ page, baseURL }) => {
   test.setTimeout(145_000);
   const { pane, unexpected } = await openOffice(page, baseURL);
