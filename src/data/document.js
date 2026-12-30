@@ -793,7 +793,7 @@ export class StructuredDocument {
     const allCount = branch !== undefined ? expand ? members(branch).count : 1 : this.#body.count;
     const total = projection?.count ?? ids?.length ?? allCount;
     const rows = () => branch !== undefined ? branchRecords(branch, expand, check, projection) : this.#recordScope(scope, ref, check, lineOrder, ids);
-    let columns = Array.isArray(fields) ? fields.map((field) => ({ path: readPath(field), label: field })) : [];
+    let columns = tabular && Array.isArray(fields) ? fields.map((field) => ({ path: readPath(field), label: field })) : [];
     if (tabular && !columns.length) {
       const emptyResults = results?.count === 0 || branch === undefined && ids?.length === 0;
       let discoveryRows = rows();

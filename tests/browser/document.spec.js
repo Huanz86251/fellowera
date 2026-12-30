@@ -1271,6 +1271,33 @@ test('stops a JSONL conversion without losing settings or delivering its late re
   await expect(converter).toBeHidden();
 });
 
+test('switching away from CSV ignores hidden columns without losing the draft', { tag: '@file-compat' }, async ({ page }) => {
+  const prices = '{"unit price":9007199254740993123}\n{"unit price":84}\n';
+  await page.goto('./jsonl-viewer-en.html');
+  await page.getByLabel('Choose JSONL/NDJSON file', { exact: true }).setInputFiles({
+    name: 'prices.jsonl', mimeType: 'application/x-ndjson', buffer: Buffer.from(prices),
+  });
+  for (const destination of ['json', 'jsonl']) {
+    await mode(page, 'Download another format');
+    const dialog = page.getByRole('dialog', { name: 'Download another format', exact: true });
+    const format = dialog.getByLabel('File format', { exact: true });
+    const fields = dialog.getByLabel('Columns', { exact: false });
+    await format.selectOption('csv');
+    await fields.fill('unit price');
+    await format.selectOption(destination);
+    await expect(fields).toHaveCount(0);
+    await format.selectOption('xlsx');
+    await expect(fields).toHaveValue('unit price');
+    await format.selectOption(destination);
+    const [copy] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }),
+      dialog.getByRole('button', { name: 'Create download', exact: true }).click()]);
+    expect(copy.suggestedFilename()).toBe('prices.' + destination);
+    const expected = destination === 'jsonl' ? prices : '[\n' + prices.trimEnd().replace('\n', ',\n') + '\n]\n';
+    expect(await readFile(await copy.path(), 'utf8')).toBe(expected);
+    await expect(dialog).toBeHidden();
+  }
+});
+
 test('keeps sorted JSONL download settings when a generated record crosses the line limit', async ({ page, context, baseURL }) => {
   const origin = new URL(baseURL).origin;
   await context.route(/^https?:/u, route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());

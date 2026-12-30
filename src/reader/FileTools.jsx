@@ -18,6 +18,7 @@ export function FileTools({ initial, client, info, target, recordRef, filtered, 
   const [replacement, setReplacement] = useState('');
   const [format, setFormat] = useState(lines ? 'csv' : 'pretty');
   const [fields, setFields] = useState('');
+  const tabular = ['csv', 'xlsx'].includes(format);
   const [busy, setBusy] = useState('');
   const [startedAt, setStartedAt] = useState();
   const [progress, setProgress] = useState(null);
@@ -107,9 +108,9 @@ export function FileTools({ initial, client, info, target, recordRef, filtered, 
       const extension = ['pretty', 'compact', 'json'].includes(format) ? 'json' : format;
       const name = info.name.replace(/\.[^.]+$/, '') + (scope === 'results' ? '-matches' : '') + '.' + extension;
       // Whitespace in an explicit JSON Pointer belongs to the field name.
-      const columns = fields.split(/\r?\n/u).map((item) => item.startsWith('/') ? item : item.trim()).filter(Boolean);
+      const columns = tabular ? fields.split(/\r?\n/u).map((item) => item.startsWith('/') ? item : item.trim()).filter(Boolean) : [];
       const orderedFile = scope === 'file' && !filtered && (lines ||
-        ['csv', 'xlsx'].includes(format) && info.root?.kind === 'array' && info.root.table && recordRef?.path.length === 0);
+        tabular && info.root?.kind === 'array' && info.root.table && recordRef?.path.length === 0);
       let result;
       const delivery = await saveCopy(name, info.size, async () => {
         result = await client.call('convert', { format, scope, ref: target, fields: columns,
@@ -167,7 +168,7 @@ export function FileTools({ initial, client, info, target, recordRef, filtered, 
               <option value="xlsx">{t('Excel · XLSX', 'Excel · XLSX')}</option>
             </select>
           </label>
-          {['csv', 'xlsx'].includes(format) && <>
+          {tabular && <>
             <label className="field">{t('列路径 · 每行一列，留空自动选择', 'Columns · One field per line, or leave empty')}
               <textarea dir="ltr" aria-label={t('列路径 · 每行一列，留空自动选择', 'Columns · One field per line, or leave empty')}
                 value={fields} maxLength={20_000} rows={3} placeholder={'title\nstatus'} onChange={(event) => setFields(event.target.value)} />

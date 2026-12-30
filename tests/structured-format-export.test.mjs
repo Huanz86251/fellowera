@@ -456,3 +456,51 @@ test('keeps the edited draft and sorted results when a generated JSONL record wo
   doc.undo();
   assert.equal(doc.export(), source);
 });
+
+test('ignores hidden spreadsheet column settings for record downloads', async () => {
+  const first = '{"unit price":9007199254740993123}';
+  const last = '{"unit price":42}';
+  for (const lines of [false, true]) {
+    const source = lines ? file(first + '\n' + last, 'prices.jsonl') : file('[' + first + ',' + last + ']', 'prices.json');
+    const doc = await openDocument(source, 'auto');
+    const recordRef = lines ? undefined : { path: [] };
+    const rules = [{ path: '/unit price', op: 'gt', value: '42' }];
+    assert.equal((await doc.scan({ ...recordQuery, recordRef, rules })).total, 1);
+    for (const [fields, issue] of [[['unit price'], 'path-syntax'], [Array(33).fill('/unit price'), 'export-columns-limit']]) {
+      const request = { scope: 'results', recordRef, fields };
+      for (const format of ['csv', 'xlsx']) await assert.rejects(doc.convert({ ...request, format }), { issue });
+      const output = await doc.convert({ ...request, format: 'jsonl' });
+      assert.equal(await output.blob.text(), first + '\n');
+      if (lines) {
+        const array = await doc.convert({ ...request, format: 'json' });
+        assert.equal(await array.blob.text(), '[\n' + first + '\n]\n');
+      }
+    }
+    assert.equal(doc.export(), source);
+  }
+});
+
+test('checks the outer array depth before exporting readable JSONL records as JSON', async () => {
+  const nested = depth => '['.repeat(depth) + '9007199254740993123' + ']'.repeat(depth);
+  const fits = nested(limits.jsonDepth - 1);
+  const full = nested(limits.jsonDepth);
+  const source = file([fits, '', 'broken', full, '-0.00e+77'].join('\r\n'), 'readings.jsonl');
+  const doc = await openDocument(source, 'auto');
+  const selected = { scope: 'selection', ref: { row: 3, path: [] } };
+  const records = { scope: 'results' };
+  assert.equal((await doc.scan({ ...recordQuery, issue: 'valid' })).total, 3);
+  for (const options of [{ scope: 'file' }, selected, records]) {
+    await assert.rejects(doc.convert({ ...options, format: 'json' }), { issue: 'json-depth', details: { limit: limits.jsonDepth } });
+  }
+  assert.equal(await (await doc.convert({ ...selected, format: 'compact' })).blob.text(), full + '\n');
+  const jsonl = await doc.convert({ ...records, format: 'jsonl' });
+  assert.deepEqual([jsonl.written, jsonl.skipped, await jsonl.blob.text()], [3, 0, fits + '\n' + full + '\n-0.00e+77\n']);
+  assert.equal(doc.export(), source);
+
+  const quoted = JSON.stringify('[{\\"'.repeat(limits.jsonDepth));
+  const safe = await openDocument(file([fits, '', 'broken', nested(limits.jsonDepth + 1), quoted].join('\n'), 'safe.jsonl'), 'auto');
+  const out = await safe.convert({ format: 'json', scope: 'file' });
+  assert.deepEqual([out.written, out.skipped, await out.blob.text()], [2, 3, '[\n' + fits + ',\n' + quoted + '\n]\n']);
+  const reopened = await openDocument(file(out.blob, 'safe.json'), 'auto');
+  assert.equal(reopened.info.total, 2);
+});

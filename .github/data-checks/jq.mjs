@@ -83,3 +83,27 @@ for (const lines of [false, true]) {
   assert.deepEqual(lines ? readLines(output) : jq(output, '.'), records);
 }
 console.log('jq verified filtered edits, stable sorting, JSON and JSONL copies, undo, redo, reopening and Unicode spacing.');
+
+// Column drafts are relevant only to spreadsheets. Changing the format
+// must still deliver every original field, in the chosen scope and order.
+const sales = [{ unit: 'sample', 'unit price': 42 }, { unit: 'case', 'unit price': 180 }, { unit: 'box', 'unit price': 84 }];
+for (const lines of [false, true]) {
+  const data = lines ? sales.map(row => JSON.stringify(row)).join('\n') : JSON.stringify(sales);
+  const doc = await openDocument(new File([data], lines ? 'sales.jsonl' : 'sales.json'), 'auto');
+  const recordRef = lines ? undefined : { path: [] };
+  const results = await doc.scan({ ...query, recordRef, rules: [{ path: '/unit price', op: 'gt', value: '42' }] });
+  assert.equal(results.total, 2);
+  for (const scope of ['file', 'results']) {
+    const rows = jq(data, (lines ? '.' : '.[0]') + (scope === 'results' ? ' | map(select(.["unit price"] > 42))' : ''));
+    for (const fields of [[], ['/unit price'], ['unit price'], Array(33).fill('unit')]) {
+      const options = { scope, recordRef, fields };
+      if (lines) await checkCopy(doc, options, rows);
+      else {
+        const result = await doc.convert({ ...options, format: 'jsonl' });
+        assert.deepEqual([result.written, result.skipped], [rows.length, 0]);
+        assert.deepEqual(readLines(await result.blob.text()), rows);
+      }
+    }
+  }
+}
+console.log('jq verified 24 record exports with visible or hidden column settings.');

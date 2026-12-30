@@ -30,9 +30,8 @@ function depthLimit() {
 
 // Bound the recursive lossless parser before reaching the browser stack.
 // Brackets and escaped quotes inside strings are ordinary data.
-function checkDepth(text) {
-  if (text.length <= limits.jsonDepth) return;
-  let depth = 0;
+function checkDepth(text, depth) {
+  if (depth + text.length <= limits.jsonDepth) return;
   let quoted = false;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
@@ -45,7 +44,11 @@ function checkDepth(text) {
 }
 
 export function parseJson(text, onDuplicateKey) {
-  checkDepth(text);
+  return parseAtDepth(text, 0, onDuplicateKey);
+}
+
+function parseAtDepth(text, depth, onDuplicateKey) {
+  checkDepth(text, depth);
   try {
     return parse(text.replace(/^\uFEFF/, ''), undefined, typeof onDuplicateKey === 'function' ? { onDuplicateKey } : undefined);
   } catch (error) {
@@ -101,8 +104,8 @@ export function jsonSyntaxLocation(text, error) {
   return { ...jsonLocation(text, offset), kind };
 }
 
-export function parseDraftJson(text) {
-  try { return parseJson(text); }
+export function parseDraftJson(text, depth = 0) {
+  try { return parseAtDepth(text, depth); }
   catch (error) {
     if (error.issue === 'json-depth') throw error;
     throw new StructuredIssue('draft-json', error.message);
@@ -110,6 +113,13 @@ export function parseDraftJson(text) {
 }
 
 export const formatJson = (value, indent) => stringify(value, null, indent);
+
+export function formatJsonArrayRecord(value) {
+  const text = formatJson(value);
+  // Each container requires two delimiters. Reserve one level for the output array.
+  if (text.length >= limits.jsonDepth * 2) checkDepth(text, 1);
+  return text;
+}
 
 export function formatJsonlRecord(value, record, row) {
   const line = formatJson(value) + '\n';
@@ -373,6 +383,13 @@ export function moveBranch(origin, rawSource, destination, rawTarget, placement 
   if (!Array.isArray(to) && own(to, newKey) && (to !== from || newKey !== key)) {
     throw new StructuredIssue('field-exists', 'That group already has a field with this name.');
   }
+  // A previously valid subtree can exceed the limit only when moved deeper.
+  if (toPath.length > fromPath.length) {
+    const remaining = limits.jsonDepth - toPath.length - 1;
+    for (const node of walk(value, false)) {
+      if (node.path.length === remaining && ['object', 'array'].includes(kindOf(node.value))) throw depthLimit();
+    }
+  }
   const oldPosition = memberPosition(from, key);
   const before = placement === 'inside' ? members(to).count : memberPosition(to, target.at(-1)) + Number(placement === 'after');
   const position = before - Number(from === to && oldPosition < before);
@@ -400,12 +417,12 @@ export function mutation(box, path, { action, text, name }) {
 
   switch (action) {
     case 'set': {
-      const next = parseDraftJson(text);
+      const next = parseDraftJson(text, path.length);
       const put = parent === null ? (newValue) => { box.value = newValue; } : (newValue) => setKey(parent, key, newValue);
       return { redo: () => put(next), undo: () => put(value), retained: (boundedText(value)?.length ?? limits.historyBytes) + text.length };
     }
     case 'add': {
-      const next = parseDraftJson(text);
+      const next = parseDraftJson(text, path.length + 1);
       if (Array.isArray(value)) return { redo: () => value.push(next), undo: () => value.pop(), retained: text.length };
       if (kindOf(value) !== 'object') throw new Error('Select an object or array to add a child.');
       if (own(value, name)) throw new StructuredIssue('field-exists', 'That field name already exists.');

@@ -291,6 +291,9 @@ jobs:
       - name: Compare filtered JSONL edits and exports with jq
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/data-checks/jq.mjs
+      - name: Check nested edits and exports with the Perl JSON reader
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/data-checks/depth.mjs
       - name: Check JSON encodings across chunk boundaries with GNU iconv
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/data-checks/iconv.mjs

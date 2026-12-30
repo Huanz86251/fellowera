@@ -1,4 +1,4 @@
-import { atPath, byteLength, canonicalPath, formatJson, formatJsonlRecord, kindOf, limits, mutation, parseDraftJson, pathLabel, previewPrefix, readPath, walk } from './json.js';
+import { atPath, byteLength, canonicalPath, formatJson, formatJsonArrayRecord, formatJsonlRecord, kindOf, limits, mutation, parseDraftJson, pathLabel, previewPrefix, readPath, walk } from './json.js';
 import { StructuredIssue } from './diagnostics.js';
 import { delimitedCell, delimitedHeadings, delimitedRecord } from '../shared/tabular.js';
 
@@ -180,7 +180,7 @@ export async function exportRecords(rows, format, columns, guard, progress, ref 
     scanned++;
     if (row.state === 'valid') {
       pending += format === 'csv' ? delimitedRecord(columns.map((column) => csvCell(exportValue(row, column, ref)))) :
-        format === 'jsonl' ? formatJsonlRecord(row.value, written + 1, row.id ?? ref.row) : (written ? ',\n' : '\n') + formatJson(row.value);
+        format === 'jsonl' ? formatJsonlRecord(row.value, written + 1, row.id ?? ref.row) : (written ? ',\n' : '\n') + formatJsonArrayRecord(row.value);
       written++;
       if (pending.length >= chunkLimit) flush();
     }

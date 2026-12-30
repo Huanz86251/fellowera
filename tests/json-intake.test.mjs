@@ -226,3 +226,28 @@ test('nesting capacity is separate from syntax errors across JSON, JSONL and arr
   assert.equal(rows[1].state, 'valid');
   await assert.rejects(openDocument(input('{"broken":}'), 'json'), { name: 'SyntaxError', issue: 'json-intake-syntax' });
 });
+
+for (const mode of ['json', 'lines']) {
+  test(mode + ' checks the destination depth before editing or moving a branch', async () => {
+    const nested = (depth) => '['.repeat(depth) + '7' + ']'.repeat(depth);
+    const source = '{"node":0,"list":[],"deep":' + nested(limits.jsonDepth - 1) + '}\n';
+    const file = input(source, mode === 'lines' ? 'deep.jsonl' : 'deep.json');
+    const document = await openDocument(file, mode);
+    const ref = (key) => ({ path: [key], ...(mode === 'lines' && { row: 0 }) });
+    const original = document.info;
+    const issue = { issue: 'json-depth', details: { limit: limits.jsonDepth } };
+    await assert.rejects(document.edit({ ref: ref('node'), edit: { action: 'set', text: nested(limits.jsonDepth) } }), issue);
+    await assert.rejects(document.edit({ ref: ref('list'), edit: { action: 'add', text: nested(limits.jsonDepth - 1) } }), issue);
+    await assert.rejects(document.edit({ ref: ref('deep'), edit: { action: 'move', target: ref('list') } }), issue);
+    await assert.rejects(document.prepareBatch({ scope: 'file', action: 'field', field: 'node', replacement: nested(limits.jsonDepth) }), issue);
+    assert.deepEqual(document.info, original);
+    assert.equal(document.export(), file);
+    await document.edit({ ref: ref('node'), edit: { action: 'set', text: nested(limits.jsonDepth - 1) } });
+    const copy = await document.export();
+    const reopened = await openDocument(input(copy, file.name), 'auto');
+    assert.equal((await reopened.describe({ ref: ref('node') })).node.kind, 'array');
+    assert.equal((await reopened.describe({ ref: ref('deep') })).node.kind, 'array');
+    document.undo();
+    assert.equal(document.export(), file);
+  });
+}
