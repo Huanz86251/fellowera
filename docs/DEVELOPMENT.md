@@ -58,6 +58,8 @@ The [component map](PROJECT_MAP.generated.md) is generated from the engineering 
 
 ## Finding bugs beyond the regression suite
 
+Start with the [failure report for the exact commit](CI_ANALYSIS.md). It includes the source run, candidate locations and, when enabled, a diagnosis to verify. Keep at most two subagents active at once. The same workflow accepts focused module reviews without rerunning the test suite.
+
 [Bug discovery](../.github/workflows/bug-discovery.yml) runs on pull requests, pushes to `main`, Wednesday at 05:17 UTC and manual dispatches. It uses a standard GitHub runner with read-only repository access. It needs no vendor account, application secrets or user files. The logs are public, so use synthetic inputs only.
 
 - `npm run check:logic` uses [Oxlint](https://oxc.rs/docs/guide/usage/linter) to catch mistakes such as undefined references, duplicate branches, invalid hook calls and unsafe optional chaining. It checks application code, services, tools, tests and build configuration. The rules focus on correctness. Compiler migration advice, intentional control characters in parsers and test doubles need different treatment. Run with `-- --format=default` for a local file and rule count.

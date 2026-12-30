@@ -205,6 +205,7 @@
       "depends_on": [],
       "checks": [
         "engineering.harness",
+        "engineering.triage",
         "coverage.unit"
       ],
       "gaps": [],
