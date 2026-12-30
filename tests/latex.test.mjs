@@ -1459,6 +1459,51 @@ test('RIS chapter imports retain the parent book and repeated editors under alte
   }
 });
 
+test('reviews conflicting book series numbering manually and still allows journal issues', () => {
+  function compare(type, existing, incoming) {
+    const source = '@' + type + '{saved, title = {River}, ' + existing + '}';
+    const match = { ...bibtexBlocks(source)[0], path: 'refs.bib' };
+    return bibliographyFieldComparison({ files: { 'refs.bib': source } },
+      { prefix: '@' + type + '{', proposed: 'new', suffix: ', ' + incoming + '}' }, match).fields;
+  }
+  for (const kind of ['book', 'inbook', 'incollection', 'inproceedings', 'conference', 'proceedings']) {
+    const additions = compare(kind, 'volume = {3}', 'number = {8}, series = {Coast}, chapter = {7}');
+    assert.deepEqual(additions.filter(field => field.available).map(field => field.name), ['chapter', 'series']);
+    assert.equal(compare(kind, 'number = {2}', 'volume = {8}')[0].available, false);
+  }
+  assert.deepEqual(compare('book', 'year = {2025}', 'volume = {3}, number = {8}').filter(field => field.available)
+    .map(field => field.name), ['volume']);
+  assert.equal(compare('article', 'volume = {3}', 'number = {8}')[0].available, true);
+  assert.equal(compare('book', 'volume = {3}', 'volume = {4}')[0].available, true);
+});
+
+test('retains chapter locators and distinguishes a series number from a volume', () => {
+  const parse = (type, ...fields) => parseBibliographyInput('book.ris', new TextEncoder().encode(
+    ['TY  - ' + type, 'ID  - tide', 'TI  - Dunes', 'T2  - Atlas', 'T3  - Tide & Wind', ...fields, 'ER  -'].join('\n'))).entries[0];
+  for (const [type, tag] of [['CHAP', 'SE'], ['ECHAP', 'M1']]) {
+    const entry = parse(type, tag + '  - 7', tag + '  - 7', 'VL  - 3', 'SV  - 4');
+    assert.match(entry.suffix, /booktitle = \{Atlas\}/u);
+    assert.match(entry.suffix, /series = \{Tide \\& Wind\}/u);
+    assert.match(entry.suffix, /chapter = \{7\}/u);
+    assert.match(entry.suffix, /volume = \{3\}/u);
+    assert.doesNotMatch(entry.suffix, /number =/u);
+  }
+  const numbered = parse('CHAP', 'SE  - 7', 'SV  - 4');
+  assert.match(numbered.suffix, /number = \{4\}/u);
+  assert.doesNotMatch(parse('JOUR', 'SE  - 7', 'M1  - 4').suffix, /chapter =|series =/u);
+  const [zero, orphan] = parseBibliographyInput('series.json', new TextEncoder().encode(JSON.stringify([
+    { type: 'chapter', title: 'Preface', 'chapter-number': 0, 'collection-title': 'Tide Notes', 'collection-number': 4, number: 2 },
+    { type: 'book', title: 'Wind', 'collection-number': 4 },
+  ]))).entries;
+  assert.match(zero.suffix, /chapter = \{0\}/u);
+  assert.match(zero.suffix, /number = \{2\}/u);
+  assert.doesNotMatch(orphan.suffix, /number =/u);
+  const source = '@incollection{tide, title={{Dunes}}, booktitle={Atlas}}';
+  const match = { ...bibtexBlocks(source)[0], path: 'refs.bib' };
+  const comparison = bibliographyFieldComparison({ files: { 'refs.bib': source } }, { ...numbered, proposed: 'new' }, match);
+  assert.deepEqual(comparison.fields.filter(row => row.available).map(row => row.name).sort(), ['chapter', 'number', 'series']);
+});
+
 test('RIS books retain repeated ED credits without replacing an existing editor list', () => {
   const parse = (type, ...fields) => parseBibliographyInput('tides.ris', new TextEncoder().encode(
     ['TY  - ' + type, 'ID  - tide', 'TI  - Tidal Ranges', ...fields, 'ER  -'].join('\n'))).entries[0];

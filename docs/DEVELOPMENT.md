@@ -239,6 +239,7 @@ The [Independent checks workflow](../.github/workflows/quality.yml) runs on pull
 - [OpenDetex](https://ctan.org/pkg/detex) extracts English prose from five synthetic passages. Compare its words to the spelling ranges and manuscript count, including framed text, margin notes and hidden index entries.
 - [BibTeXu](https://ctan.org/pkg/bibtexu) and pdfLaTeX rebuild a synthetic bibliography before and after cleanup. The generated bibliography must match byte for byte. Removing a required parent is a negative control. Include comment-split citation keys and wildcard citations. This check covers literal references, with no general macro expansion.
 - [BibTeX8](https://ctan.org/pkg/bibtex8) prints a synthetic RIS article with `plain.bst`. Its publication and access dates differ. Run `node .github/lesson-checks/publication-dates.mjs` with TeX Live installed. The companion `node .github/format-checks/bibliography.mjs` compares year, month and day precision in CSL JSON and three RIS fields against Pandoc. The data checks use rispy, Pybtex and Python’s calendar to verify 400 years of valid and invalid leap days. Classic BibTeX prints the month and year. The ISO date preserves the day for BibLaTeX and citation search.
+- [dvi2tty](https://ctan.org/pkg/dvi2tty) reads the pages printed by LaTeX with natbib and plainnat. The RIS and CSL JSON imports must match a handwritten BibTeX reference for a chapter without page numbers and a book in a numbered series.
 - [upBibTeX](https://ctan.org/pkg/uptex) checks the printed parent volume and both editors of an electronic chapter and a conference paper, parses CSL and RIS imports with a name inspection style, then renders them with the full and abbreviated bibliography styles. Check author counts, name order, suffixes, Unicode titles and the citation label produced by the alphabetic style. Removing the braces around a given name containing “and” must split the author.
 - Run pdfLaTeX with its file recorder on a multi-file paper. Compare the ordered project files with the outline, word counts and original MCP sections, including nested unbraced `\input` commands after comments in a chapter with carriage returns. Check the physical line of its heading as well. Withhold a parent chapter and verify that the MCP bundle omits its unique child as well.
 - [MakeIndex](https://ctan.org/pkg/makeindex) and [upmendex](https://ctan.org/pkg/upmendex) independently process an index written by pdfLaTeX. Look up each term under its own parent and compare page numbers, including ranges. The two programs can sort the same terms differently. A comma in a longer label must not turn the rest of the label into a page number.
@@ -259,6 +260,7 @@ node .github/lesson-checks/detex.mjs
 bash .github/lesson-checks/texcount.sh
 node .github/lesson-checks/bibtexu.mjs
 node .github/lesson-checks/name-readers.mjs
+node .github/lesson-checks/series.mjs
 node .github/lesson-checks/inputs.mjs
 node .github/lesson-checks/index-readers.mjs
 bash .github/quality/locks.sh

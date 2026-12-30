@@ -48,7 +48,7 @@ function risPublication(record, fallback) {
 // titles. Authors, editors, abstracts, notes, links and keywords are lists.
 const risScalars = new Set([
   'ID', 'DO', 'TI', 'T1', 'T2', 'T3', 'BT', 'JO', 'JF', 'JA', 'J2', 'C3',
-  'VL', 'IS', 'SP', 'EP', 'PY', 'Y1', 'DA', 'PB', 'CY', 'ET',
+  'VL', 'IS', 'SP', 'EP', 'SE', 'M1', 'SV', 'PY', 'Y1', 'DA', 'PB', 'CY', 'ET',
 ]);
 
 function collapseRisScalars(record, problem) {
@@ -244,6 +244,10 @@ function mappedRecord(entry, format) {
   const publication = publicationFields(entry, details);
   details.date = publication.date ?? '';
   const title = texLiteral(entry.title);
+  const volume = texLiteral(entry.volume);
+  const series = ['book', 'incollection', 'inproceedings'].includes(type) ? texLiteral(entry['collection-title']) : '';
+  // Standard BibTeX styles accept a series number or a volume, never both.
+  const number = texLiteral(entry.issue) || texLiteral(entry.number) || (series && !volume ? texLiteral(entry['collection-number']) : '');
   // Citation.js keeps some repeated RIS tags as arrays. Escape each item separately.
   const values = (value) => format === 'ris' && Array.isArray(value) ? value : [value];
   const literals = (value) => values(value).map(texLiteral).filter(Boolean).join('; ');
@@ -260,7 +264,8 @@ function mappedRecord(entry, format) {
     howpublished: thesis && type === 'misc' ? [genre || 'Thesis', institution].filter(Boolean).join(', ') : '',
     institution: type === 'techreport' ? institution : '',
     address: texLiteral(entry['publisher-place'] || entry['event-place']),
-    volume: texLiteral(entry.volume), number: texLiteral(entry.issue) || texLiteral(entry.number), edition: texLiteral(entry.edition),
+    volume, number, series, edition: texLiteral(entry.edition),
+    chapter: type === 'incollection' ? texLiteral(entry['chapter-number']) : '',
     pages: texLiteral(entry.page).replace(/(\d)[–-](?=\d)/g, '$1--'),
     doi: /^[^\s{}\\]+$/.test(doiValue(entry.DOI)) ? doiValue(entry.DOI) : '',
     url, isbn: literals(entry.ISBN), issn: literals(entry.ISSN),

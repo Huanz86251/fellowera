@@ -668,6 +668,9 @@ jobs:
       - name: Verify imported names and bibliography styles with upBibTeX
         if: ${{ !cancelled() && steps.manuscript.outcome == 'success' }}
         run: node .github/lesson-checks/name-readers.mjs
+      - name: Verify printed chapter locators and numbered series with natbib and dvi2tty
+        if: ${{ !cancelled() && steps.manuscript.outcome == 'success' }}
+        run: node .github/lesson-checks/series.mjs
       - name: Compare the editor and MCP manuscript with files opened by pdfLaTeX
         if: ${{ !cancelled() && steps.manuscript.outcome == 'success' }}
         run: node .github/lesson-checks/inputs.mjs

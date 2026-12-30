@@ -5,7 +5,7 @@ import { sourceCommands } from './authoring.js';
 const fieldFamilies = [
   ['title'], ['subtitle'], ['author'], ['editor'], ['journal', 'journaltitle'], ['booktitle'],
   ['publisher'], ['school', 'institution'], ['address', 'location'], ['edition'], ['volume'],
-  ['number', 'issue'], ['pages'], ['year', 'date'], ['month'], ['url'], ['isbn'], ['issn'],
+  ['number', 'issue'], ['chapter'], ['pages'], ['year', 'date'], ['month'], ['url'], ['isbn'], ['issn'],
   ['abstract'], ['keywords'], ['note'], ['howpublished'], ['series'],
 ];
 
@@ -30,6 +30,7 @@ export function bibliographyFieldComparison(project, incoming, match) {
   const stored = bibtexBlocks(source.slice(match.from, match.to))[0];
   const imported = bibtexBlocks(incoming.prefix + incoming.proposed + incoming.suffix)[0];
   if (stored?.key !== match.key || !imported?.fields) throw new Error('Reopen the comparison for this reference.');
+  const bookSeries = ['book', 'inbook', 'incollection', 'inproceedings', 'conference', 'proceedings'].includes(stored.type);
   const rows = [];
   for (const family of fieldFamilies) {
     const replacements = imported.fields.filter(({ name }) => family.includes(name));
@@ -42,6 +43,11 @@ export function bibliographyFieldComparison(project, incoming, match) {
     const localCommands = contextualText(oldLiteral) || contextualText(newLiteral, incoming.preambleCommands);
     const explicit = existing.length < 2 && replacements.length === 1 && (!before || before.name === after.name)
       && (!before || oldLiteral) && newLiteral?.contents.trim() && !localCommands
+      // Plain BibTeX styles suppress a series number when a volume is also
+      // present. Leave conflicts for manual review, but allow journal issues.
+      && !(bookSeries && !before && after.name === 'number' &&
+        (stored.fields.some(field => field.name === 'volume') || imported.fields.some(field => field.name === 'volume')))
+      && !(bookSeries && !before && after.name === 'volume' && stored.fields.some(field => field.name === 'number'))
       // Retain the original date precision and container spelling when another spelling is present.
       && !(after.name === 'date' && !before && stored.fields.some(({ name }) => name === 'month'))
       && !(after.name === 'month' && !before && stored.fields.some(({ name }) => name === 'date'));
