@@ -1247,6 +1247,35 @@ test('compares writable DOI matches without treating an incoming key as an exist
   }
 });
 
+test('RIS DOI resolver URLs match existing references without saving query strings or fragments', () => {
+  const inventory = bibliographyInventory({ 'refs.bib': '@article{kept, title={Study}, doi={10.1234/blue/wave.v2}}' });
+  const parse = doi => parseBibliographyInput('study.ris', new TextEncoder().encode([
+    'TY  - JOUR', 'ID  - incoming', 'TI  - Study', 'DO  - ' + doi, 'ER  -',
+  ].join('\n')));
+  for (const url of ['https://doi.org/10.1234/Blue%2FWave.v2?source=library#abstract',
+    'http://dx.doi.org/10.1234/Blue/Wave.v2#page=4', 'https://doi.org/10.1234/Blue/Wave.v2?ref=mail']) {
+    const [row] = intakeRows(parse(url), inventory);
+    assert.equal(row.accepted, false, url);
+    assert.deepEqual(row.reusable.map(match => match.key), ['kept']);
+    assert.equal(row.details.doi, '10.1234/Blue/Wave.v2');
+    assert.ok(row.suffix.includes('doi = {10.1234/Blue/Wave.v2},'));
+  }
+  // Encoded punctuation belongs to the path. Bare DOI strings are not resolver URLs.
+  for (const [source, expected] of [
+    ['https://doi.org/10.1234/Blue/Wave.v2%23data?ref=mail', '10.1234/Blue/Wave.v2#data'],
+    ['10.1234/Blue/Wave.v2#data', '10.1234/Blue/Wave.v2#data'],
+    ['10.1234/Blue%2FWave.v2', '10.1234/Blue%2FWave.v2'],
+    ['https://doi.org/10.1234/path%00value', '10.1234/path%00value'],
+    ['https://doi.org/10.1234/path%5Csuffix', '10.1234/path%5Csuffix'],
+    ['https://doi.org/10.1234/path%7Bname%7D', '10.1234/path%7Bname%7D'],
+  ]) {
+    const [row] = intakeRows(parse(source), inventory);
+    assert.equal(row.accepted, true, source);
+    assert.equal(row.details.doi, expected);
+    assert.ok(row.suffix.includes('doi = {' + expected + '},'));
+  }
+});
+
 test('writes chosen literal bibliography fields while preserving native punctuation, aliases and other expressions', () => {
   const source = [
     '@string{vendor = {Estuary Press}}',
@@ -1427,6 +1456,37 @@ test('RIS chapter imports retain the parent book and repeated editors under alte
     const entry = parse(chapter.replace('CHAP', type).replace('TI  - Rainfall measurement\n', ''));
     assert.equal(entry.details.title, 'River studies');
     assert.doesNotMatch(entry.suffix, /booktitle =/u);
+  }
+});
+
+test('RIS conference papers retain proceedings and editors in the saved bibliography', () => {
+  const paper = ['TY  - CPAPER', 'ID  - coast2024', 'TI  - Measuring coastal rainfall', 'AU  - White, Maya',
+    'BT  - Coastal water symposium', 'ED  - Shore, Anna', 'ED  - Hart, Leo', 'PY  - 2024', 'ER  -'].join('\n');
+  const parse = source => parseBibliographyInput('coast.ris', new TextEncoder().encode(source)).entries[0];
+  for (const type of ['CPAPER', 'CONF']) {
+    const source = paper.replace('CPAPER', type);
+    const modern = source.replace('BT  -', 'T2  -').replaceAll('ED  -', 'A2  -');
+    for (const input of [source, modern, source.replace('TI  -', 'T1  -')]) {
+      const entry = parse(input);
+      assert.equal(entry.prefix, '@inproceedings{');
+      assert.equal(entry.details.title, 'Measuring coastal rainfall');
+      assert.equal(entry.details.journal, 'Coastal water symposium');
+      assert.ok(entry.suffix.includes('editor = {Shore, Anna and Hart, Leo}'));
+      const library = readBibliography({ 'coast.bib': entry.prefix + entry.key + entry.suffix });
+      assert.equal(library.details.get('coast.bib').get('coast2024').journal, entry.details.journal);
+    }
+    const mixed = modern.replace('ER  -', 'ED  - Other, Jo\nBT  - Symposium proceedings\nER  -');
+    const selected = parse(mixed);
+    assert.equal(selected.details.journal, 'Symposium proceedings');
+    assert.ok(selected.suffix.includes('editor = {Shore, Anna and Hart, Leo}'));
+    assert.doesNotMatch(selected.suffix, /Other, Jo/u);
+    if (type === 'CONF') {
+      const explicit = mixed.replace('ER  -', 'C3  - Published proceedings\nER  -');
+      assert.equal(parse(explicit).details.journal, 'Published proceedings');
+    }
+    const volume = parse(source.replace('TI  - Measuring coastal rainfall\n', ''));
+    assert.equal(volume.details.title, 'Coastal water symposium');
+    assert.doesNotMatch(volume.suffix, /booktitle =/u);
   }
 });
 

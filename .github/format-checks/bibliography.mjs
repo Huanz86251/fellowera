@@ -68,21 +68,49 @@ const chapter = ['TY  - CHAP', 'ID  - river', 'TI  - Rainfall measurement', 'AU 
 const [original] = JSON.parse(pandoc(chapter, 'ris', 'csljson'));
 assert.equal(original['container-title'], 'River studies');
 assert.deepEqual(original.editor, [{ family: 'Green', given: 'Ana' }, { family: 'García', given: 'Eva' }]);
-function importedChapter(input) {
+function importedBibtex(input) {
   const [entry] = parseBibliographyInput('river.ris', new TextEncoder().encode(input)).entries;
   return entry.prefix + entry.key + entry.suffix;
 }
-for (const source of [chapter, chapter.replace('CHAP', 'ECHAP').replace('TI  -', 'T1  -')]) {
-  const records = JSON.parse(pandoc(importedChapter(source), 'bibtex', 'csljson'));
+function checkContribution(source, expected) {
+  const records = JSON.parse(pandoc(importedBibtex(source), 'bibtex', 'csljson'));
   assert.equal(records.length, 1);
   for (const key of ['title', 'container-title', 'author', 'editor', 'publisher', 'type', 'page', 'issued']) {
-    assert.deepEqual(records[0][key], original[key], 'RIS chapter ' + key);
+    assert.deepEqual(records[0][key], expected[key], 'RIS ' + expected.type + ' ' + key);
   }
+}
+for (const source of [chapter, chapter.replace('CHAP', 'ECHAP').replace('TI  -', 'T1  -')]) {
+  checkContribution(source, original);
 }
 // A supplied editor list takes priority. BT alone may instead name a book.
 const preferred = chapter.replaceAll('ED  -', 'A2  -');
-assert.equal(importedChapter(preferred.replace('ER  -', 'ED  - Other, Jan\nER  -')), importedChapter(preferred));
-const book = importedChapter(chapter.replace('CHAP', 'BOOK').replace('TI  - Rainfall measurement\n', ''));
+assert.equal(importedBibtex(preferred.replace('ER  -', 'ED  - Other, Jan\nER  -')), importedBibtex(preferred));
+const book = importedBibtex(chapter.replace('CHAP', 'BOOK').replace('TI  - Rainfall measurement\n', ''));
 assert.match(book, /title = \{\{River studies\}\}/u);
 assert.doesNotMatch(book, /booktitle =/u);
 console.log('Pandoc matched a RIS parent volume and both editors with the converted BibTeX chapter.');
+
+// Compare both RIS tag conventions for conference papers with Pandoc's reader.
+const paper = ['TY  - CPAPER', 'ID  - coast2024', 'TI  - Measuring coastal rainfall', 'AU  - White, Maya',
+  'BT  - Coastal water symposium', 'ED  - Shore, Anna', 'ED  - Hart, Leo', 'SP  - 181', 'EP  - 188',
+  'PY  - 2024', 'PB  - Sound Press', 'ER  -', ''].join('\n');
+for (const type of ['CPAPER', 'CONF']) {
+  const legacy = paper.replace('CPAPER', type);
+  const modern = legacy.replace('BT  -', 'T2  -').replaceAll('ED  -', 'A2  -');
+  for (const input of [legacy, modern]) {
+    const [expected] = JSON.parse(pandoc(input, 'ris', 'csljson'));
+    assert.equal(expected['container-title'], 'Coastal water symposium');
+    assert.equal(expected.editor.length, 2);
+    checkContribution(input, expected);
+  }
+}
+console.log('Pandoc matched conference paper titles, proceedings and editors in RIS and BibTeX.');
+
+// Read the resolver URL from RIS and compare its DOI with the saved BibTeX.
+const resolver = 'https://doi.org/10.1234/Blue%2FWave.v2?source=library#abstract';
+const ris = ['TY  - JOUR', 'ID  - wave', 'TI  - Wave heights', 'DO  - ' + resolver, 'ER  -', ''].join('\n');
+const [fromRis] = JSON.parse(pandoc(ris, 'ris', 'csljson'));
+const [fromBib] = JSON.parse(pandoc(importedBibtex(ris), 'bibtex', 'csljson'));
+assert.equal(fromRis.DOI, resolver);
+assert.equal(fromBib.DOI, '10.1234/Blue/Wave.v2');
+console.log('Pandoc read the DOI resolver URL from RIS and the decoded DOI from BibTeX.');

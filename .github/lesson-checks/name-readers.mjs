@@ -85,9 +85,15 @@ try {
   ].join('\n'));
   const citation = (await read('plain', chapter)).replace(/\s+/gu, ' ');
   assert.ok(citation.includes('In Ana Green and Eva García, editors, {\\em Winter surveys}'), citation);
+  const paper = bibliography('coast.ris', [
+    'TY  - CPAPER', 'ID  - coast2024', 'TI  - Measuring coastal rainfall', 'AU  - White, Maya',
+    'BT  - Coastal water symposium', 'ED  - Shore, Anna', 'ED  - Hart, Leo', 'PY  - 2024', 'ER  -',
+  ].join('\n'));
+  const proceedings = (await read('plain', paper)).replace(/\s+/gu, ' ');
+  assert.ok(proceedings.includes('In Anna Shore and Leo Hart, editors, {\\em Coastal water symposium}'), proceedings);
   const unprotected = await read('parts', source.replace('{Ana and Bea}', 'Ana and Bea'));
   assert.match(unprotected, /^joined\|2\|/mu, 'An unprotected conjunction must create an extra author');
-  console.log('upBibTeX verified CSL and RIS names, chapter editors, parent titles, suffixes and citation labels in three styles.');
+  console.log('upBibTeX verified CSL and RIS names, chapter and conference editors, parent titles, suffixes and citation labels in three styles.');
 } finally {
   await rm(cwd, { recursive: true, force: true });
 }

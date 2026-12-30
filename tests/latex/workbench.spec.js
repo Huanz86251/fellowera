@@ -9742,11 +9742,13 @@ test('reviews an offline RIS bibliography on a narrow screen and shares its appe
   await page.keyboard.press('End');
   await page.keyboard.press('ArrowLeft');
   const ris = [
-    'TY  - JOUR', 'ID  - seed', 'TI  - Duplicate seed', 'AU  - Lane, Alex', 'DO  - https://doi.org/10.1200/SEED', 'ER  -',
+    'TY  - JOUR', 'ID  - seed', 'TI  - Duplicate seed', 'AU  - Lane, Alex', 'DO  - https://doi.org/10.1200/%53EED?source=library#abstract', 'ER  -',
     'TY  - JOUR', 'ID  - seed', 'TI  - Ocean mixing experiment at 10<sup>3</sup> Hz', 'AU  - Ng, Mei', 'Y1  - 2026/06/05/', 'JO  - Ocean Data Notes',
     'N1  - June survey', 'UR  - https://example.org/paper', 'N1  - July review', 'UR  - https://example.org/data', 'ER  -',
     'TY  - CHAP', 'ID  - river', 'TI  - Rainfall measurement', 'AU  - Smith, Alice', 'BT  - River studies',
     'ED  - Green, Ana', 'ED  - García, Eva', 'PY  - 2024', 'PB  - Water Press', 'ER  -',
+    'TY  - CPAPER', 'ID  - coast2024', 'TI  - Measuring coastal rainfall', 'AU  - White, Maya',
+    'BT  - Coastal water symposium', 'ED  - Shore, Anna', 'ED  - Hart, Leo', 'PY  - 2024', 'ER  -',
   ].join('\r\n');
   let dialog = await openBibliographyIntake(page);
   await intakeFile(dialog, 'ocean.ris', ris);
@@ -9775,7 +9777,7 @@ test('reviews an offline RIS bibliography on a narrow screen and shares its appe
   await page.screenshot({ path: evidence.outputPath('ris-narrow-review.png') });
   await add.click();
   await expect(dialog.getByRole('searchbox', { name: 'Search references or labels' })).toBeFocused();
-  await expect(dialog.getByText(/Added 2 to/)).toBeVisible();
+  await expect(dialog.getByText(/Added 3 to/)).toBeVisible();
   await dialog.getByRole('searchbox').fill('ng 2026-06-05 ocean');
   await dialog.getByRole('checkbox', { name: /Ocean mixing experiment/ }).check();
   await dialog.getByRole('button', { name: 'Insert and compile', exact: true }).click();
@@ -9797,6 +9799,9 @@ test('reviews an offline RIS bibliography on a narrow screen and shares its appe
   expect(modified).not.toContain('Duplicate seed');
   expect(modified).toContain('booktitle = {River studies}');
   expect(modified).toContain('editor = {Green, Ana and García, Eva}');
+  expect(modified).toContain('@inproceedings{coast2024');
+  expect(modified).toContain('booktitle = {Coastal water symposium}');
+  expect(modified).toContain('editor = {Shore, Anna and Hart, Leo}');
   await writeFile(evidence.outputPath('ris-source.zip'), portable);
   await page.getByRole('button', { name: 'Source', exact: true }).click();
   await source(page).press('Control+z');

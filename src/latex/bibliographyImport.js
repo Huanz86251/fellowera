@@ -59,14 +59,23 @@ function risRecords(source) {
     } else if (field?.[1] === 'ER') {
       if (!record) throw problem('Expected a TY field before ER.');
       const input = Object.fromEntries(Object.entries(record).map(([key, values]) => [key, values.length === 1 ? values[0] : values]));
-      // Some chapter exports use ED for editors and BT for the parent book.
-      // BT can also supply the chapter title when neither TI nor T1 is present.
-      const chapter = input.TY === 'CHAP' || input.TY === 'ECHAP';
-      if (chapter && !input.A2 && input.ED) input.A2 = input.ED;
+      // Chapters and conference papers can use ED for editors and BT for the parent volume.
+      const conference = input.TY === 'CPAPER' || input.TY === 'CONF';
+      const contribution = conference || input.TY === 'CHAP' || input.TY === 'ECHAP';
+      if (contribution && !input.A2 && input.ED) input.A2 = input.ED;
       const [entry] = new Cite(input, { forceType: '@ris/record', generateGraph: false }).data;
+      // Citation.js strips the resolver host but keeps the query and fragment.
+      // Decode the original URL so DOI matching and saving use the same identifier.
+      if (entry && typeof input.DO === 'string' && /^https?:\/\//i.test(input.DO)) {
+        const doi = doiValue(input.DO);
+        // Keep escapes if decoding would break a literal BibTeX field.
+        if (normalizeDoi(doi) && !/[{}\\\p{Cc}]/u.test(doi)) entry.DOI = doi;
+      }
       if (!entry || !(entry.title || entry.author?.length || entry.DOI)) throw problem('Expected a title, author or DOI in this record.');
-      if (chapter && (input.TI || input.T1) && record.BT && !entry['container-title']) {
-        entry['container-title'] = record.BT[0];
+      // Without TI or T1, BT can supply the work's own title. Citation.js maps
+      // a conference's T2 to the event name, which BibTeX can use if BT is absent.
+      if (contribution && (input.TI || input.T1) && !entry['container-title']) {
+        entry['container-title'] = record.BT?.[0] || (conference ? record.T2?.[0] : undefined);
       }
       records.push({ ...entry, issued: risPublication(record, entry.issued), id: record.ID?.[0] || '' });
       if (records.length > bibliographyEntryLimit) throw problem('Import at most 1,000 records at a time.');
