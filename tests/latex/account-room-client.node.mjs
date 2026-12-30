@@ -1713,6 +1713,30 @@ test('damaged decision data cannot replace a pending reply or inject an invalid 
   }
 });
 
+test('an invalid decision note cannot block a separate reply retry or revive it after confirmation', async t => {
+  draftStorage(t);
+  const project = 'editing-another-decision';
+  const owner = 'K'.repeat(43);
+  const slot = await openReviewDraftStorage(project, owner);
+  const reply = { type: 'reply', threadId: 4, body: 'Check the table.', expectedAiAccessEventId: 7 };
+  const pending = { id: 'd'.repeat(48), action: reply, draftKey: 4 };
+  const composing = { entries: [[4, reply.body]], replyTo: 4, replyAiAccessEventId: 7 };
+  const valid = { ...decisionDraft, topic: 'sample size' };
+  const editing = { ...decisionDraft, reason: 'Pasted note with a direction mark.\u200f' };
+  const decisionDrafts = [valid, editing];
+  assert.equal(slot.save({ ...composing, pending: null, decisionDrafts: [valid, decisionDraft] }), true);
+  assert.equal(slot.save({ ...composing, pending, decisionDrafts }), false);
+
+  // Read the persisted bytes through a new module instance without the in-memory fallback.
+  const cold = await import('../../src/latex/reviewDraftStorage.js?retry');
+  assert.deepEqual((await cold.openReviewDraftStorage(project, owner)).record,
+    { ...composing, pending, decisionDrafts: [valid] });
+  assert.equal(slot.save({ ...noDrafts, decisionDrafts }), false);
+  const confirmed = await import('../../src/latex/reviewDraftStorage.js?confirmed');
+  assert.deepEqual((await confirmed.openReviewDraftStorage(project, owner)).record,
+    { ...noDrafts, decisionDrafts: [valid] });
+});
+
 test('decision drafts survive a same-tab remount when session storage is disabled', async t => {
   draftStorage(t);
   sessionStorage.getItem = () => { throw new Error('Disabled'); };

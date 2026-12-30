@@ -24,19 +24,22 @@ function exactKeys(value, fields) {
 
 const decisionFields = ['threadId', 'taskId', 'expectedRevision', 'topic', 'throughEventId', 'previousDecisionId', 'reason'];
 
-function validDecisionDrafts(drafts) {
-  if (!Array.isArray(drafts)) return false;
+function restorableDecisionDrafts(drafts) {
+  if (!Array.isArray(drafts)) return null;
+  const retained = [];
   const seen = new Set();
   for (const draft of drafts) {
-    if (!draft || !exactKeys(draft, decisionFields)) return false;
+    if (!draft || !exactKeys(draft, decisionFields)) return null;
+    // An unfinished note must not block a separate reply's retry or acknowledgement.
+    // Keep the author's original spacing for each note that passes submission checks.
     const decision = normalizeReviewDecision({ ...draft, type: 'decide', outcome: 'custom' });
-    // Validate the submitted form but keep the author's original spacing while editing.
-    if (!decision || decision.topic !== draft.topic) return false;
+    if (!decision || decision.topic !== draft.topic) continue;
     const key = JSON.stringify([draft.threadId, draft.taskId, draft.expectedRevision, draft.topic]);
-    if (seen.has(key)) return false;
+    if (seen.has(key)) return null;
     seen.add(key);
+    retained.push(draft);
   }
-  return true;
+  return retained;
 }
 
 function validAnchor(anchor) {
@@ -79,9 +82,9 @@ function restoreRecord(raw) {
         (record.replyTo !== null && !threadId(record.replyTo))) return null;
     const pending = restoreOperation(record.pending);
     if (record.pending && !pending) return null;
-    const { decisionDrafts } = record;
+    const decisionDrafts = restorableDecisionDrafts(record.decisionDrafts);
     return { entries: record.entries, replyTo: record.replyTo, pending,
-      ...(decisionDrafts?.length && validDecisionDrafts(decisionDrafts) && { decisionDrafts }),
+      ...(decisionDrafts?.length && { decisionDrafts }),
       ...(visibilityEvent(record.replyAiAccessEventId, record.replyTo) && { replyAiAccessEventId: record.replyAiAccessEventId }) };
   } catch { return null; }
 }
@@ -109,8 +112,9 @@ export async function openReviewDraftStorage(projectId, checkpointOwner, { saved
     } catch { return false; }
   }
 
-  function save({ entries, replyTo, pending, replyAiAccessEventId, decisionDrafts = [] }) {
-    if (!validDecisionDrafts(decisionDrafts)) return false;
+  function save({ entries, replyTo, pending, replyAiAccessEventId, decisionDrafts: notes = [] }) {
+    const decisionDrafts = restorableDecisionDrafts(notes);
+    if (!decisionDrafts) return false;
     const base = { entries: entries.slice(-draftLimit), replyTo,
       ...(visibilityEvent(replyAiAccessEventId, replyTo) && { replyAiAccessEventId }),
       pending: pending && { id: pending.id, action: pending.action,
@@ -134,7 +138,7 @@ export async function openReviewDraftStorage(projectId, checkpointOwner, { saved
     }
     if (persist(value)) {
       if (value === null) memory.delete(key);
-      return entries.length <= draftLimit;
+      return entries.length <= draftLimit && decisionDrafts.length === notes.length;
     }
 
     // On quota failure keep the latest retry and replies, plus unchanged decisions if they still fit.
