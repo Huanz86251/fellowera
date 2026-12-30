@@ -381,13 +381,15 @@ test('binds only an owner-reviewed saved worksheet range to existing modern evid
   const path = 'data/trials.xlsx';
   const draft = 'chapters/draft.tex';
   const sentinel = 'UNAPPROVED_CELL_182275';
+  // Use a decimal marker that cannot occur in a random identifier or hexadecimal digest.
+  const privateAmount = 182275.125;
   const workbook = xlsx.book_new();
-  const sheet = xlsx.aoa_to_sheet([[], [sentinel, 6.375, 2.5, 3.875, 182275, 182275]]);
+  const sheet = xlsx.aoa_to_sheet([[], [sentinel, 6.375, 2.5, 3.875, privateAmount, privateAmount]]);
   sheet.B2.f = 'SUM(C2:D2)';
   sheet.E2.f = 'SUM(F2)';
   sheet.F2.f = "'Unapproved sheet'!A1";
   xlsx.book_append_sheet(workbook, sheet, 'Trials');
-  xlsx.book_append_sheet(workbook, xlsx.aoa_to_sheet([[182275, sentinel]]), 'Unapproved sheet');
+  xlsx.book_append_sheet(workbook, xlsx.aoa_to_sheet([[privateAmount, sentinel]]), 'Unapproved sheet');
   const bytes = Buffer.from(writeWorkbook(workbook, { type: 'buffer', bookType: 'xlsx' }));
   const space = await fixture(t, { extraFiles: { [path]: bytes }, textFiles: { [draft]: 'Unrelated draft.' } });
   const { owner, editor, viewer, head, cloud, doc, task, otherTask, taskApi, input, request, restart } = space;
@@ -448,7 +450,8 @@ test('binds only an owner-reviewed saved worksheet range to existing modern evid
     assert.equal(list.attachments[0].cells, undefined);
     const exact = (await evidence(client, task.id, attachment)).structuredContent;
     assert.deepEqual(exact, { ...receipt, cells: approved.cells });
-    assert.doesNotMatch(JSON.stringify(exact), /182275|UNAPPROVED_CELL/u);
+    assert.doesNotMatch(JSON.stringify(exact), /UNAPPROVED_CELL/u);
+    assert.equal(JSON.stringify(exact).includes(String(privateAmount)), false);
     const other = await evidence(client, otherTask.id, attachment);
     assert.equal(other.structuredContent.error, 'cloud-evidence-missing');
   }

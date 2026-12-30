@@ -219,7 +219,12 @@ test('carries verbatim reviewed XLSX expressions and distinguishes cache-only ce
   assert.equal(snapshot.rows[1].cells[2].formula, '');
   assert.equal(snapshot.rows[1].cells[3].issue, true);
   const source = publicationSource(worksheetContent(snapshot));
-  assert.deepEqual(source.rows, [
+  // The revision digest can contain the omitted ID 0049 anywhere in its hex digits.
+  // Compare the entire snapshot, including the exact digest and the two approved rows.
+  const { rows: publishedRows, ...metadata } = source;
+  assert.deepEqual(metadata, { kind: 'workbook', name: 'Measured trials.xlsx', revision: digest,
+    sheet: 'Runs', range: 'A2:D4', sourceRows: 3, sourceColumns: 4 });
+  assert.deepEqual(publishedRows, [
     [{ cell: 'A2', value: '0017' }, { cell: 'B2', value: '17', originalFormula: valid, usedFormulaCache: true },
       { cell: 'C2', value: '34', originalFormula: base, usedFormulaCache: true },
       { cell: 'D2', value: '350', usedFormulaCache: true }],
@@ -229,7 +234,6 @@ test('carries verbatim reviewed XLSX expressions and distinguishes cache-only ce
   assert.deepEqual(publicationWorksheetSource(source), source);
   assert.equal(publicationWorksheetSource({ ...source, rows: [[{ cell: 'E2', value: '2', originalFormula: valid }]] }), null);
   assert.equal(publicationWorksheetSource({ ...source, rows: [[{ cell: 'D2', value: '350', originalFormula: tooLong }]] }), null);
-  assert.doesNotMatch(JSON.stringify(source), /Omitted worksheet row|0049/u);
   const translate = (_zh, english) => english;
   const description = describePublicationSource(source, translate);
   assert.ok(description.lines.includes('B2 · Original Excel formula · ' + valid));
