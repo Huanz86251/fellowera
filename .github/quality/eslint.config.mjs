@@ -42,6 +42,15 @@ export default [
     },
   },
   {
+    files: ['.github/*-checks/*.mjs'],
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: 'CallExpression[arguments.0.value=0]:matches([callee.name="readFileSync"], [callee.property.name="readFileSync"])',
+        message: 'A pipe can pause between chunks. Read stdin asynchronously with node:stream/consumers.',
+      }],
+    },
+  },
+  {
     files: ['tests/**/*.spec.js'],
     plugins: { playwright },
     rules: {

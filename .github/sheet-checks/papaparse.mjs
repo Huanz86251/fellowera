@@ -1,7 +1,8 @@
 // Papa Parse publishes its test vectors as JS. Read literal data only, never import the file.
 import { parse } from '@babel/parser';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { stdin } from 'node:process';
+import { text } from 'node:stream/consumers';
 import { delimitedReader } from '../../src/shared/tabular.js';
 
 function fields(node) {
@@ -19,7 +20,7 @@ function strings(node) {
   return node.value;
 }
 
-const declarations = parse(readFileSync(0, 'utf8')).program.body.flatMap(node => node.declarations ?? []);
+const declarations = parse(await text(stdin)).program.body.flatMap(node => node.declarations ?? []);
 const vectors = declarations.find(node => node.id.name === 'CORE_PARSER_TESTS').init.elements;
 let valid = 0, invalid = 0, cuts = 0;
 for (const vector of vectors) {

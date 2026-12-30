@@ -7,6 +7,14 @@ import { ESLint } from 'eslint';
 
 const quality = '.github/quality';
 const lint = new ESLint({ overrideConfigFile: join(quality, 'eslint.config.mjs') });
+const [pipe] = await lint.lintText(`
+  import { readFileSync } from 'node:fs';
+  import fs from 'node:fs';
+  readFileSync(0, 'utf8');
+  fs.readFileSync(0);
+  readFileSync('fixture.txt');
+`, { filePath: '.github/data-checks/fixture.mjs' });
+assert.deepEqual(pipe.messages.filter(m => m.ruleId === 'no-restricted-syntax').map(m => m.line), [4, 5]);
 const [result] = await lint.lintText(`
   import { test } from '@playwright/test';
   test.only('example', async ({ page }) => {
@@ -64,4 +72,4 @@ try {
 } finally {
   await rm(dir, { recursive: true, force: true });
 }
-console.log('Confirmed detection of unsafe IME handlers, unawaited browser actions, focused tests, missing imports and new cycles.');
+console.log('Confirmed detection of synchronous pipe reads, unsafe IME handlers, unawaited browser actions, focused tests, missing imports and new cycles.');

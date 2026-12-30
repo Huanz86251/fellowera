@@ -1,9 +1,10 @@
 // Carry numbers as text through the harness. Only the editor parses them as JSON.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { stdin } from 'node:process';
+import { json } from 'node:stream/consumers';
 import { openDocument } from '../../src/data/document.js';
 
-const { values, minimum } = JSON.parse(readFileSync(0, 'utf8'));
+const { values, minimum } = await json(stdin);
 const rows = values.map((n, i) => '{"id":"' + i + '","score":' + n + ',"note":"draft"}');
 rows.splice(2, 0, '{"id":"excluded","score":9e500,"note":"other"}');
 const ref = { path: [] };

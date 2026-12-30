@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
-import { readFileSync } from 'node:fs';
+import { stdin } from 'node:process';
+import { json } from 'node:stream/consumers';
 import { tiffPages, tiffPixels } from '../../src/pdf/tiff-pages.js';
 
-const cases = JSON.parse(readFileSync(0, 'utf8'));
+const cases = await json(stdin);
 const failures = [];
 let controls = 0;
 for (const [name, hex, expected] of cases) {

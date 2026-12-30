@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
-import { readFileSync } from 'node:fs';
+import { stdin } from 'node:process';
+import { json } from 'node:stream/consumers';
 import { photoTransform } from '../../src/shared/image-exif.js';
 
-const cases = JSON.parse(readFileSync(0, 'utf8'));
+const cases = await json(stdin);
 const results = [];
 for (const { name, hex } of cases) {
   const file = new File([Buffer.from(hex, 'hex')], name, { type: 'image/webp' });

@@ -1,12 +1,13 @@
 // Send the exported bytes to independent readers, including the actual UTF-8 BOM.
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
-import { readFileSync } from 'node:fs';
+import { stdin } from 'node:process';
+import { json } from 'node:stream/consumers';
 import { openDocument } from '../../src/data/document.js';
 import { Workbook } from '../../src/spreadsheet/book.js';
 
 const encode = async blob => Buffer.from(await blob.arrayBuffer()).toString('base64');
-for (const records of JSON.parse(readFileSync(0, 'utf8'))) {
+for (const records of await json(stdin)) {
   for (const lines of [false, true]) {
     const source = lines ? records.map(row => JSON.stringify(row)).join('\r\n') : JSON.stringify(records);
     const doc = await openDocument(new File([source], lines ? 'input.jsonl' : 'input.json'), 'auto');

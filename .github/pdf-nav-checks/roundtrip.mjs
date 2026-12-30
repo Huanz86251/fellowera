@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
-import { readFileSync } from 'node:fs';
-import { argv, stdout } from 'node:process';
+import { argv, stdin, stdout } from 'node:process';
+import { buffer } from 'node:stream/consumers';
 import { PDFDocument, PDFHexString, PDFString } from 'pdf-lib';
 import { resizePdfPages } from '../../src/pdf/page-size-file.js';
 import { defaultPageSize } from '../../src/pdf/page-size-plan.js';
@@ -9,7 +9,7 @@ import { inspectPageLabelFile, preparePageLabelFile } from '../../src/pdf/page-l
 import { editPageLabelRange, formatPageLabel, pageLabelAt } from '../../src/pdf/pdf-page-labels.js';
 import { preparePageExtraction } from '../../src/pdf/tagged-pages.js';
 
-const file = new File([readFileSync(0)], 'navigation.pdf', { type: 'application/pdf' });
+const file = new File([await buffer(stdin)], 'navigation.pdf', { type: 'application/pdf' });
 const original = await inspectPageLabelFile(file);
 assert.equal(original.status, 'ready');
 const preview = Array.from({ length: original.total }, (_, i) =>

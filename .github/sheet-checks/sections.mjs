@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import process from 'node:process';
+import { json } from 'node:stream/consumers';
 import { read, write } from 'xlsx';
 import { Workbook } from '../../src/spreadsheet/book.js';
 import { openSheetPreview } from '../../src/spreadsheet/sheet-preview.js';
 
-const [expected, calendar] = JSON.parse(readFileSync(0, 'utf8'));
+const [expected, calendar] = await json(process.stdin);
 const count = expected.length;
 const path = process.argv[2];
 const input = readFileSync(path);
