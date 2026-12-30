@@ -1,2 +1,4 @@
-# Python 3.12. Only the pure-Python PDF reader and writer are needed.
+# Python 3.12. Pure-Python PDF readers and writer for navigation checks.
 pypdf==7.4.2 --hash=sha256:50c057d2928b337757944aff50d9da4f72666381f9f94f3684f490f1380bd3f7
+pdfnaut==0.14.1 --hash=sha256:a65733c381e2f88fd92108e2bb885428f476aefcc37813be1853e377b04e62c1
+typing_extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8

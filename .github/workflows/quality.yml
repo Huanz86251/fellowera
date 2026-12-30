@@ -430,6 +430,9 @@ jobs:
       - name: Validate real archive writer output against PDF/A-2b
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bash .github/format-checks/pdfa.sh
+      - name: Check localized PDF date fields and batch filling against Python and ICU
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/format-checks/form-dates.mjs
       - name: Verify JSON, XFDF and PDF refill with ReportLab and pdftk-java
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
@@ -526,7 +529,7 @@ jobs:
       - name: Inspect repaired PDF table headers and associations with pdfplumber
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: bash .github/format-checks/roundtrip.sh pdf-table
-      - name: Verify PDF navigation and associated files with pypdf
+      - name: Verify PDF navigation, combined web links and associated files with pypdf and pdfnaut
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: bash .github/format-checks/roundtrip.sh pdf-nav
       - name: Read Xmind XML with and without private reviewer comments

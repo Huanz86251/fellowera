@@ -4,7 +4,7 @@ import { webLink } from '../data/json.js';
 import { effectivePageCrop } from './affine.js';
 import { explicitDestinationOperands } from './bookmarks.js';
 import { pdfStringBytes, pdfTreePairs, walkPdfObjects } from './pdf-object-graph.js';
-import { annotationEntries, matchPageAnnotations, tagValue } from './tagged-page-objects.js';
+import { annotationEntries, matchPageAnnotations, tagText, tagValue } from './tagged-page-objects.js';
 
 const name = PDFName.of;
 const viewLengths = new Map(Object.entries(explicitDestinationOperands).map(([view, count]) => [name(view), count + 2]));
@@ -18,13 +18,12 @@ function stringKey(value) {
 }
 const isLink = ({ dict }) => tagValue(dict, 'Subtype') === name('Link');
 const localAction = (dict) => tagValue(tagValue(dict, 'A'), 'S') === name('GoTo');
-const pdfString = (dict, key) => tagValue(dict, key)?.decodeText?.();
 
 function relativeUri(link) {
   const action = tagValue(link, 'A');
   if (tagValue(action, 'S') !== name('URI')) return;
   const operand = tagValue(action, 'URI');
-  const literal = operand instanceof PDFName ? '/' + operand.decodeText() : pdfString(action, 'URI');
+  const literal = operand instanceof PDFName ? '/' + operand.decodeText() : tagText(action, 'URI');
   if (literal?.trim() && !/^[a-z][a-z\d+.-]*:/iu.test(literal.trim())) return literal;
 }
 
@@ -41,7 +40,7 @@ function plainUriAction(link) {
   return action;
 }
 
-const uriBase = (pdf) => pdfString(tagValue(pdf.catalog, 'URI'), 'Base');
+const uriBase = (pdf) => tagText(tagValue(pdf.catalog, 'URI'), 'Base');
 function resolvedUri(literal, base) {
   if (!base) return;
   try { return new URL(literal, base).href; }
@@ -318,7 +317,7 @@ const extractLinks = (page) => annotationEntries(page).filter(isLink).map(({ dic
   const rect = tagValue(dict, 'Rect');
   const coordinates = rect instanceof PDFArray ? rect.asArray().map((item) => rect.context.lookup(item)) : [];
   const key = coordinates.length === 4 && coordinates.every((value) => value instanceof PDFNumber) ?
-    identity({ rect: coordinates.map((value) => value.asNumber()), nm: pdfString(dict, 'NM'), contents: pdfString(dict, 'Contents') }) : null;
+    identity({ rect: coordinates.map((value) => value.asNumber()), nm: tagText(dict, 'NM'), contents: tagText(dict, 'Contents') }) : null;
   return { dict, key };
 });
 

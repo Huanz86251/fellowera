@@ -6,7 +6,7 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { baseToolCopy } from '../../src/app/tool-copy.js';
 import { toolHref, webLocales } from '../../src/app/web-locales.js';
 import { batchReplacementPdf, pdfCode, revisedCode } from '../pdf-batch-replacement-fixture.mjs';
-import { fixtureReadingTags, taggedPagesPdf } from '../pdf-tagged-pages-fixture.mjs';
+import { fixtureReadingTags, permitWithWrappedTags } from '../pdf-tagged-pages-fixture.mjs';
 
 const title = 'Find and replace across pages';
 const button = (root, name) => root.getByRole('button', { name, exact: true });
@@ -239,7 +239,7 @@ test('writes selectable Chinese and preserves unsubmitted form values through ba
 
 test('replaces tagged headings across pages and keeps their reading hierarchy and link', async ({ page }, proof) => {
   const original = 'Tagged permit', replacement = '许可';
-  const source = await open(page, await taggedPagesPdf(original));
+  const source = await open(page, await permitWithWrappedTags());
   await button(page, 'Find PDF tools').click();
   const finder = page.getByRole('dialog', { name: 'Find a PDF tool', exact: true });
   await finder.getByRole('combobox').fill('find and replace');

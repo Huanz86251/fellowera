@@ -185,6 +185,7 @@ test('withholds cross-document copies whose changed relative targets cannot safe
   const host = await source('incoming');
   for (const [label, settings] of [
     ['primary URI chained to another action', { compound: 'next' }],
+    ['wrapped address chained to another action', { compound: 'next', wrapped: ['Base', 'URI'] }],
     ['annotation with an additional action', { compound: 'additional' }],
     ['two indistinguishable annotation placements', { compound: 'ambiguous' }],
     ['relative reference under a non-web base', { base: 'ftp://files.example.invalid/fleet/2026/' }],
@@ -212,6 +213,18 @@ test('retains the literal and action chain when the host and donor have the same
     assert.deepEqual(await webLinks(bytes, [1, 4]), [
       relativeRow(1, 'incoming', relativeWebPath), absoluteRow(1), relativeRow(4, 'incoming', relativeWebPath),
     ]);
+  });
+});
+
+test('keeps a donor link when native insertion normalizes wrapped hex strings', async () => {
+  const host = await source('incoming');
+  const donor = await source('delivery', { relativeOnly: true, wrapped: ['Base', 'URI', 'Contents'] });
+  const combined = await combine([host, donor]);
+  assert.deepEqual(await webLinks(combined.bytes, [4]), [relativeRow(4, 'delivery')]);
+  await insert(host, [donor], async (_doc, _change, native, definitions) => {
+    const inserted = await transferPageTags(native, definitions);
+    assert.equal(catalogBase(await readPdf(inserted.bytes)), relativeWebBase('incoming'));
+    assert.deepEqual(await webLinks(inserted.bytes, [4]), [relativeRow(4, 'delivery')]);
   });
 });
 

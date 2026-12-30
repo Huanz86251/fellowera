@@ -589,8 +589,9 @@ test('keeps a narrow form draft when the browser declines automatic calendar ope
   await button(dialog, 'Cancel').click();
   await expect(trigger).toBeFocused();
   await expect(answer).toHaveValue('30.02.2028');
+  await answer.fill('٢٩.٠٢.٢٠٣٢');
   await trigger.click();
-  await date.fill('2032-02-29');
+  await expect(date).toHaveValue('2032-02-29');
   await button(dialog, 'Use selected value').click();
   await expect(answer).toHaveValue('29.02.2032');
   const saved = await download(page, run, 'calendar-narrow-filled.pdf');

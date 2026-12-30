@@ -25,6 +25,7 @@ case "$1" in
     ;;
   pdf-nav)
     "$python" -I "$checks/check.py"
+    "$python" -I "$checks/web-links.py"
     node .github/format-checks/pdf-attachments.mjs "$python"
     ;;
   sheet)

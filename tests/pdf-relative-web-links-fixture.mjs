@@ -1,4 +1,4 @@
-import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
+import { PDFDocument, PDFHexString, PDFName, PDFString } from 'pdf-lib';
 import { combineFixture } from './pdf-combine-fixture.mjs';
 
 const name = PDFName.of;
@@ -13,7 +13,7 @@ export function relativeWebBase(host) {
 }
 
 export async function relativeWebLinksPdf({
-  label = 'Dispatch', host = 'incoming', base = relativeWebBase(host), relativeOnly = false, compound,
+  label = 'Dispatch', host = 'incoming', base = relativeWebBase(host), relativeOnly = false, compound, wrapped = [],
 } = {}) {
   const pdf = relativeOnly
     ? await PDFDocument.create(settings)
@@ -21,19 +21,22 @@ export async function relativeWebLinksPdf({
   const { catalog, context } = pdf;
   pdf.setCreationDate(fixtureDate);
   pdf.setModificationDate(fixtureDate);
-  if (base) catalog.set(name('URI'), context.register(context.obj({ Base: PDFString.of(base) })));
+  const string = (key, value) => wrapped.includes(key)
+    ? PDFHexString.of(Buffer.from(value, 'ascii').toString('hex').replace(/.{7}/gu, '$&\r\n'))
+    : PDFString.of(value);
+  if (base) catalog.set(name('URI'), context.register(context.obj({ Base: string('Base', base) })));
   const page = relativeOnly ? pdf.addPage() : pdf.getPage(0);
   if (relativeOnly) pdf.addPage();
 
   const addLink = (value, index = 0) => {
     const y = 204 - index * 23;
-    const action = { S: 'URI', URI: PDFString.of(value) };
+    const action = { S: 'URI', URI: string('URI', value) };
     if (!index && compound === 'next') {
       action.Next = { S: 'URI', URI: PDFString.of(absoluteWebAddress + '#next') };
     }
     const annotation = context.obj({
       Type: 'Annot', Subtype: 'Link', P: page.ref, Rect: [48, y, 168, y + 15],
-      Contents: PDFString.of(index ? 'Absolute control' : 'Relative guide'), Border: [0, 0, 0],
+      Contents: string('Contents', index ? 'Absolute control' : 'Relative guide'), Border: [0, 0, 0],
       A: action,
     });
     if (!index && compound === 'additional') {

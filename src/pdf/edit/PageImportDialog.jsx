@@ -195,6 +195,8 @@ export function PageImportDialog({ doc, files, workbookCodec, WorksheetReview, i
   const photoRows = rows.filter(({ photo }) => photo);
   const worksheetRows = rows.filter(({ workbook }) => workbook);
   const unprepared = worksheetRows.find(({ worksheet }) => !worksheet);
+  // Reserve the order controls before scans finish so pending taps stay on the same source.
+  const pdfCount = rows.length - photoRows.length - worksheetRows.length;
   const placedSources = selected.filter(({ photo, workbook }) => !photo && !workbook);
   const photoPages = selected.filter(({ photo }) => photo).reduce((total, row) => total + row.total, 0);
   const stalePhoto = photoRows.find((row) => stalePhotoBreaks(row, photoLayout));
@@ -428,7 +430,7 @@ export function PageImportDialog({ doc, files, workbookCodec, WorksheetReview, i
       </label>
       <span>{combining ? t('也可拖入或粘贴 PDF、照片或工作表文件', 'Drop or paste PDFs, photos or spreadsheet files') : t('也可拖入或粘贴 PDF', 'Or drop or paste PDFs here')}</span>
     </div>
-    {(placedSources.length >= 2 || alternate) && combining && <div className="page-import-order-mode">
+    {(pdfCount >= 2 || alternate) && combining && <div className="page-import-order-mode">
       <Segmented label={t('合并页序', 'Order of combined pages')} value={alternate ? 'alternate' : 'files'}
         items={[
           { id: 'files', label: t('逐份文件', 'File by file'), disabled: Boolean(busy) },

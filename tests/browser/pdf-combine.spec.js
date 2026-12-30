@@ -314,6 +314,18 @@ test('reviews protected and valid file drops at 320 pixels and retains file orde
   const context = await browser.newContext({ baseURL, viewport: { width: 320, height: 710 }, hasTouch: true, isMobile: true });
   try {
     const page = await context.newPage();
+    await page.addInitScript(() => {
+      const Native = window.Worker;
+      window.Worker = class extends Native {
+        postMessage(message, ...args) {
+          if (message?.action === 'scan-assembly' && message.payload?.source?.name === '附件.pdf') {
+            window.resumeAppendixScan = () => super.postMessage(message, ...args);
+            return;
+          }
+          super.postMessage(message, ...args);
+        }
+      };
+    });
     await page.goto('./zh.html');
     const [checklist, appendix, protectedFile] = await Promise.all([combineFixture('Checklist'), combineFixture('Appendix'),
       readFile(new URL('../pdf-password-fixture.pdf', import.meta.url))]);
@@ -327,7 +339,16 @@ test('reviews protected and valid file drops at 320 pixels and retains file orde
     expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
     await expect(dialog.getByText('请选择这份 PDF 的已解锁副本。')).toBeVisible();
     await expect(button(dialog, '预览合并结果')).toBeDisabled();
-    await button(dialog, '移除来源 受保护.pdf').tap();
+    // Aim while the last scan is pending, then tap where the control was when the scan started.
+    await page.waitForFunction(() => Boolean(window.resumeAppendixScan));
+    const alternate = button(dialog, '交替取页');
+    await expect(alternate).toBeDisabled();
+    const remove = button(dialog, '移除来源 受保护.pdf');
+    const { x, y, width, height } = await remove.boundingBox();
+    await page.evaluate(() => window.resumeAppendixScan());
+    await expect(alternate).toBeEnabled();
+    await page.touchscreen.tap(x + width / 2, y + height / 2);
+    await expect(remove).toHaveCount(0);
     await button(dialog, '上移来源 附件.pdf').tap();
     const build = button(dialog, '预览合并结果');
     await expect(build).toBeEnabled();

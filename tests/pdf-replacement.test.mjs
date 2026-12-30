@@ -10,9 +10,10 @@ import { pdfTextAdvance } from '../src/pdf/layer-text.js';
 import { buildBatchReplacement } from '../src/pdf/edit/batch-replacement-file.js';
 import { inNativeDocument, nativeGlyphs, nativeTextStyle } from '../src/pdf/edit/native-text-edit.js';
 import { buildReplacement, replacementFonts } from '../src/pdf/edit/replacement-file.js';
+import { reviewReplacementTags } from '../src/pdf/edit/tagged-text.js';
 import { cjkPdf } from './pdf-fixture.mjs';
 import { firstSourceLine, originalParagraphPdf, originalTextPdf, secondSourceLine } from './pdf-replacement-fixture.mjs';
-import { fixtureReadingTags, taggedPagesPdf, taggedParagraphLines } from './pdf-tagged-pages-fixture.mjs';
+import { fixtureReadingTags, permitWithWrappedTags, taggedPagesPdf, taggedParagraphLines } from './pdf-tagged-pages-fixture.mjs';
 
 let runtime;
 test.before(async () => {
@@ -658,6 +659,33 @@ test('retains the accessible heading, link and nested Form when replacing or cle
     assert.deepEqual(await fixtureReadingTags(result.bytes), expected);
     assert.deepEqual(await fixtureReadingTags(result.bytes, 2), otherPage);
   }
+});
+
+for (const batch of [false, true]) test('keeps wrapped language and title strings when editing a tagged heading' +
+  (batch ? ' in a batch' : ''), async () => {
+  const bytes = await permitWithWrappedTags();
+  const old = 'Tagged permit page 1', replacement = 'Revised permit page 1';
+  const choice = { ...firstWords(bytes, old), old, id: '0' };
+  const result = batch
+    ? await buildBatchReplacement(runtime, bytes, { groups: [{ index: 0, choices: [choice] }], replacement })
+    : await buildReplacement(runtime, bytes, { choice, replacement });
+  assert.equal(result.status, 'ready');
+  assert.equal(result.tagged, true);
+  const expected = await fixtureReadingTags(bytes);
+  expected[0].children[0].children[0].children[0].text = replacement;
+  assert.deepEqual(await fixtureReadingTags(result.bytes), expected);
+  const task = getDocument({ data: result.bytes.slice(), disableFontFace: true, verbosity: 0 });
+  try { assert.equal((await (await task.promise).getMetadata()).info.Language, 'en-US'); }
+  finally { await task.destroy(); }
+});
+
+test('rejects a changed reading title even when its original hex string spans lines', async () => {
+  const bytes = await permitWithWrappedTags();
+  const tags = reviewReplacementTags(await PDFDocument.load(bytes));
+  const changed = await PDFDocument.load(bytes);
+  const document = changed.catalog.lookup(PDFName.of('StructTreeRoot')).lookup(PDFName.of('K'));
+  document.set(PDFName.of('T'), PDFString.of('Safetypermit'));
+  await assert.rejects(tags.verify(await changed.save(), [0]), /reading tags could not be verified/u);
 });
 
 function taggedParagraphChoice(bytes) {

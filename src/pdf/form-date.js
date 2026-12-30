@@ -1,3 +1,4 @@
+import { normalizeDigits } from '../shared/locale-number.js';
 import { formActionScript } from './form-actions.js';
 
 const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -109,7 +110,10 @@ export function formDateRule(field) {
 }
 
 export function parseFormDate(value, rule) {
-  const matched = rule.input.exec(value.trim().normalize('NFKC'));
+  // Arabic date formatters can place a right-to-left mark before a slash.
+  // Only accept it between numeric components, never inside a number.
+  const input = normalizeDigits(value.trim()).replace(/(\d)\u200F(?=\/\d)/gu, '$1');
+  const matched = rule.input.exec(input);
   if (!matched) return null;
   const fields = {};
   let at = 1;

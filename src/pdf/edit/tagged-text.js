@@ -1,5 +1,6 @@
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFObjectParser, PDFString } from 'pdf-lib';
 import { contentText, pageContentStreams } from '../content-stream.js';
+import { decodePdfTextString } from '../pdf-object-graph.js';
 import { contentOperations } from '../layer-content.js';
 import { loadRewritablePdf } from '../rewritable-pdf.js';
 import { resolvedTagRole, structureParentEntries, tagEntries, tagValue } from '../tagged-page-objects.js';
@@ -16,7 +17,7 @@ const integer = (value) => value instanceof PDFNumber && Number.isSafeInteger(va
 const readingOverride = (dict) => readingTextKeys.some((key) => dict?.has(key));
 
 function describe(value, depth = 0) {
-  if (value instanceof PDFString || value instanceof PDFHexString) return value.decodeText();
+  if (value instanceof PDFString || value instanceof PDFHexString) return decodePdfTextString(value);
   if (value instanceof PDFArray && depth < 12) return value.asArray().map((item) => describe(item, depth + 1));
   if (value instanceof PDFDict && depth < 12) return value.keys().map(String).sort().map((key) =>
     [key, describe(value.get(name(key.slice(1))), depth + 1)]);

@@ -99,6 +99,15 @@ export async function taggedPagesPdf(label, { language = 'en', broken = false, i
   return pdf.save();
 }
 
+export async function permitWithWrappedTags() {
+  const pdf = await PDFDocument.load(await taggedPagesPdf('Tagged permit'), { updateMetadata: false });
+  pdf.catalog.set(PDFName.of('Lang'), PDFHexString.of('656\nE2D5\t553')); // en-US
+  const document = pdf.catalog.lookup(PDFName.of('StructTreeRoot')).lookup(PDFName.of('K'));
+  const title = PDFHexString.fromText('Safety permit').asString();
+  document.set(PDFName.of('T'), PDFHexString.of(title.replace(/.{7}/gu, '$& \r\n')));
+  return pdf.save({ useObjectStreams: false });
+}
+
 export async function fixtureReadingTags(bytes, number = 1) {
   const loading = getDocument({ data: bytes.slice(), disableFontFace: true, verbosity: 0 });
   try {

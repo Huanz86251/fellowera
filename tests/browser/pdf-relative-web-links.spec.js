@@ -43,7 +43,7 @@ async function readLinks(bytes, numbers) {
 test('keeps source web addresses in the combined download and withholds a copy with an unverified chained action', async ({ page, baseURL }, proof) => {
   const [first, second, compound] = await Promise.all([
     relativeWebLinksPdf(),
-    relativeWebLinksPdf({ label: 'Appendix', host: 'delivery' }),
+    relativeWebLinksPdf({ label: 'Appendix', host: 'delivery', wrapped: ['Base'] }),
     relativeWebLinksPdf({ label: 'Correction', host: 'handoff', compound: 'next' }),
   ]);
   const outside = outsideRequests(page, baseURL);
@@ -75,7 +75,7 @@ test('keeps source web addresses in the combined download and withholds a copy w
 test('keeps separate donor web addresses on insertion and restores the exact host on undo', async ({ page, baseURL }, proof) => {
   test.setTimeout(60_000);
   const [host, first, second] = await Promise.all(['incoming', 'delivery', 'handoff'].map((host) =>
-    relativeWebLinksPdf({ host, relativeOnly: true })));
+    relativeWebLinksPdf({ host, relativeOnly: true, wrapped: host === 'handoff' ? ['URI'] : [] })));
   const outside = outsideRequests(page, baseURL);
   await page.goto(toolHref('insert-pdf-pages', 'en'));
   const picker = page.waitForEvent('filechooser');

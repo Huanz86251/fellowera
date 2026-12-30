@@ -1,11 +1,16 @@
 import { PDFArray, PDFDict, PDFName, PDFNumber, PDFRawStream, PDFRef } from 'pdf-lib';
 import { contentText, pageContentStreams } from './content-stream.js';
-import { pdfTreePairs, writePdfTree } from './pdf-object-graph.js';
+import { decodePdfTextString, pdfTreePairs, writePdfTree } from './pdf-object-graph.js';
 
 const name = PDFName.of;
 
 export const tagDictionary = (object) => object instanceof PDFRawStream ? object.dict : object instanceof PDFDict ? object : undefined;
 export const tagValue = (dict, key) => dict instanceof PDFDict ? dict.lookup(name(key)) : undefined;
+// Native copies can replace a line-wrapped hex string with its literal equivalent.
+export function tagText(dict, key) {
+  const value = tagValue(dict, key);
+  return value instanceof PDFName ? value.decodeText() : decodePdfTextString(value);
+}
 export const tagList = (value) => value instanceof PDFArray ? value.asArray() : value == null ? [] : [value];
 export function tagEntries(dict, key) {
   const resolved = tagValue(dict, key);
@@ -94,7 +99,7 @@ export function annotationEntries(page, { widgetFloatRect = false } = {}) {
     const dict = page.node.context.lookup(ref);
     if (!(dict instanceof PDFDict)) return [];
     const action = tagValue(dict, 'A');
-    const uri = tagValue(action, 'S') === name('URI') ? tagValue(action, 'URI')?.decodeText?.() : undefined;
+    const uri = tagValue(action, 'S') === name('URI') ? tagText(action, 'URI') : undefined;
     const subtype = tagValue(dict, 'Subtype');
     const coordinates = (key) => tagList(tagValue(dict, key)).map((value) => {
       const number = dict.context.lookup(value);
@@ -106,7 +111,7 @@ export function annotationEntries(page, { widgetFloatRect = false } = {}) {
       return number?.toString();
     });
     const key = [subtype?.toString(), coordinates('Rect'), coordinates('QuadPoints'),
-      tagValue(dict, 'NM')?.decodeText?.(), tagValue(dict, 'Contents')?.decodeText?.(), uri];
+      tagText(dict, 'NM'), tagText(dict, 'Contents'), uri];
     return [{ ref, dict, key: JSON.stringify(key) }];
   });
 }

@@ -364,6 +364,26 @@ test('reads standard time and calendar actions without running PDF scripts', () 
   assert.equal(convertFormDate('12:00 PM', formDatePattern('h:MM tt'), formDatePattern('HH:MM')), '12:00');
 });
 
+test('normalizes localized digits only in typed PDF dates and times', () => {
+  const input = '২৯/০২/২০২৪ ১৫:৪৫';
+  const field = { kind: 'text', dateRule: formDatePattern('dd/mm/yyyy HH:MM') };
+  assert.deepEqual(reviewFormText(input, field), { value: '29/02/2024 15:45', issue: null });
+  assert.deepEqual(formDatePickerDraft(formDatePicker(field), input), { date: '2024-02-29', time: '15:45' });
+  assert.deepEqual(reviewFormText(input, { kind: 'text' }), { value: input, issue: null });
+  assert.equal(reviewFormText('٢٩/٠٢/٢١٠٠ ١٥:٤٥', field).issue, 'date-time');
+  assert.equal(reviewFormText('۲۹/۰۲/۲۰۲۴ ۲۴:۰۰', field).issue, 'date-time');
+});
+
+test('accepts copied Arabic slash dates without joining digits around a control', () => {
+  const date = { kind: 'text', dateRule: formDatePattern('dd/mm/yyyy') };
+  const copied = '٢٩\u200F/٠٢\u200F/٢٠٢٤';
+  assert.deepEqual(reviewFormText(copied, date), { value: '29/02/2024', issue: null });
+  assert.deepEqual(reviewFormText(copied, { kind: 'text' }), { value: copied, issue: null });
+  for (const input of ['٢\u200F٩/٠٢/٢٠٢٤', '٢٩\u202E/٠٢/٢٠٢٤', '٢٩\u200F/٠٢\u200F/٢١٠٠']) {
+    assert.equal(reviewFormText(input, date).issue, 'date');
+  }
+});
+
 test('plans native temporal formats while retaining exact values and rejecting incompatible changes', () => {
   const field = { kind: 'text', ref: { objectNumber: 7 }, widgets: [{ ref: { objectNumber: 8 } }],
     value: '2028-02-29', defaultValue: '2032-02-29' };
