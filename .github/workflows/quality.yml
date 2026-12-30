@@ -247,7 +247,7 @@ jobs:
           package-manager-cache: false
       - name: Download document readers and install them from the local package cache
         run: |
-          bash .github/quality/install-readers.sh --update poppler-utils ghostscript jq unzip pandoc python3-openpyxl python3-odf python3-gi gir1.2-gdkpixbuf-2.0 python3-reportlab python3-lxml qpdf mupdf-tools python3-pil libimage-exiftool-perl icc-profiles-free librsvg2-bin graphviz libvisio-tools liburiparser-dev libcommons-csv-java
+          bash .github/quality/install-readers.sh --update poppler-utils ghostscript jq unzip pandoc python3-openpyxl python3-odf python3-gi gir1.2-gdkpixbuf-2.0 python3-reportlab python3-lxml qpdf mupdf-tools python3-pil libimage-exiftool-perl icc-profiles-free librsvg2-bin graphviz libvisio-tools liburiparser-dev libcommons-csv-java libutf8proc-dev
       - name: Install locked document dependencies
         id: install
         run: |
@@ -469,6 +469,12 @@ jobs:
         env:
           STRATA_BROWSER: /usr/bin/google-chrome
         run: bash .github/format-checks/roundtrip.sh scan
+      - name: Verify tree PNG labels and download names with utf8proc
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          STRATA_BROWSER: /usr/bin/google-chrome
+          PYTHON: /usr/bin/python3
+        run: node .github/data-checks/tree-labels.mjs
       - name: Compare native and fallback grapheme boundaries with Unicode 17
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |

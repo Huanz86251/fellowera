@@ -1,3 +1,4 @@
+import { utf8Prefix } from './text-segments.js';
 import { recordToolSuccess } from './tool-success.js';
 const downloadHandoffMs = 60_000;
 // Leave room for browser-added suffixes under common 255-byte filename limits.
@@ -59,14 +60,9 @@ export function fitSuggestedFilename(stem, suffix, fallbackSuffix = suffix) {
   const encoder = new TextEncoder();
   if (encoder.encode(name).length <= maxSuggestedFilenameBytes) return name;
 
-  let bytes = encoder.encode(fallbackSuffix).length;
-  let shortened = '';
-  for (const character of stem.normalize('NFC')) {
-    bytes += encoder.encode(character).length;
-    if (bytes > maxSuggestedFilenameBytes) break;
-    shortened += character;
-  }
-  return shortened + fallbackSuffix;
+  const available = maxSuggestedFilenameBytes - encoder.encode(fallbackSuffix).length;
+  const prefix = utf8Prefix(stem.normalize('NFC'), available);
+  return (prefix || utf8Prefix('document', available)) + fallbackSuffix;
 }
 
 export function canvasPng(canvas) {

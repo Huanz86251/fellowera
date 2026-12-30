@@ -1,4 +1,5 @@
-import { canvasPng, downloadBlob } from '../shared/io.js';
+import { canvasPng, downloadBlob, fitSuggestedFilename } from '../shared/io.js';
+import { graphemeClipper, previewPrefix } from '../shared/text-segments.js';
 import { connectionPath } from './graph-layout.js';
 
 export function editableTreeSnapshot(layout, font, describe) {
@@ -10,15 +11,16 @@ export function editableTreeSnapshot(layout, font, describe) {
 
 function clipLine(context, text, width) {
   if (context.measureText(text).width <= width) return text;
-  const chars = Array.from(text);
+  const boundary = graphemeClipper();
+  const clipped = offset => text.slice(0, boundary(text, offset, 'left')) + '…';
   let low = 0;
-  let high = chars.length;
+  let high = text.length;
   while (low < high) {
     const length = Math.ceil((low + high) / 2);
-    if (context.measureText(chars.slice(0, length).join('') + '…').width <= width) low = length;
+    if (context.measureText(clipped(length)).width <= width) low = length;
     else high = length - 1;
   }
-  return chars.slice(0, low).join('') + '…';
+  return clipped(low);
 }
 
 export async function downloadDiagram(layout, font, caption, describe) {
@@ -57,7 +59,7 @@ export async function downloadDiagram(layout, font, caption, describe) {
       context.fillText(clipLine(context, describe(node), card.width - 28), x + 14, y + card.height * .66);
     }
     const png = await canvasPng(canvas);
-    const name = caption.slice(0, 90).replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').trim() || 'strata';
-    downloadBlob(png, name + '-tree.png');
+    const name = previewPrefix(caption, 90).replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').trim() || 'strata';
+    downloadBlob(png, fitSuggestedFilename(name, '-tree.png'));
   } finally { canvas.width = 0; canvas.height = 0; }
 }

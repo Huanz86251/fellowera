@@ -1,7 +1,7 @@
 import { LosslessNumber } from 'lossless-json';
 import { byteLength, compareScalar, limits } from '../data/json.js';
 import { caseFold } from '../shared/case-offset.js';
-import { graphemeClipper } from '../shared/text-segments.js';
+import { graphemeClipper, previewPrefix } from '../shared/text-segments.js';
 import { fitSuggestedFilename, readBlobBytes } from '../shared/io.js';
 import { normalizeDecimalText } from '../shared/locale-number.js';
 import { bomlessTsvEncoding, delimitedCell, delimitedCellTextLimit, DelimitedColumnLimitError, delimitedHeadings, delimitedReader, delimitedRecord,
@@ -52,7 +52,7 @@ function inferDelimitedHeader({ rows, width, height }) {
 function worksheetExportName(fileName, sheetName, format, delimitedSource) {
   const stem = fileStem(fileName);
   if (delimitedSource && format === 'xlsx') return fitSuggestedFilename(stem, '.xlsx');
-  const sheet = sheetName.replace(/[<>:"/\\|?*\x00-\x1F]/g, '-').slice(0, 70) || 'sheet';
+  const sheet = previewPrefix(sheetName.replace(/[<>:"/\\|?*\x00-\x1F]/g, '-'), 70) || 'sheet';
   const suffix = '-' + sheet + '.' + format;
   return delimitedSource ? fitSuggestedFilename(stem, suffix, '-table.' + format) : stem + suffix;
 }

@@ -3392,6 +3392,17 @@ test('keeps short exports and shortens only long delimited export names by UTF-8
   assert.equal((await workbook.convert(options)).name, workbookStem + '-Sheet1.xlsx');
 });
 
+test('keeps the sheet suffix of converted CSV filenames on grapheme boundaries', async () => {
+  const prefix = 'a'.repeat(69);
+  for (const [tail, kept] of [['😀', ''], ['q\u0307', ''], ['ab', 'a']]) {
+    const stem = prefix + tail;
+    const { book } = await Workbook.open(named('Code,Name\r\n0017,North\r\n', stem + '.csv'));
+    const copy = await book.convert({ format: 'tsv', scope: 'sheet' });
+    assert.equal(copy.name, stem + '-' + prefix + kept + '.tsv');
+    assert.equal(await copy.blob.text(), 'Code\tName\r\n0017\tNorth\r\n');
+  }
+});
+
 test('deduplicates filtered CSV and TSV records by their exported text', async (t) => {
   const { utils, write } = await import('xlsx');
   const sheet = utils.aoa_to_sheet([

@@ -384,6 +384,18 @@ test('packages only completed PDF results with unique portable entry names', asy
   await assert.rejects(writePdfBatchZip(entries, AbortSignal.abort()), { name: 'AbortError' });
 });
 
+test('keeps graphemes whole when shortening and deduplicating PDF archive names', async () => {
+  const compressed = new Blob([await editablePdf()]);
+  const prefix = 'a'.repeat(185);
+  const exact = 'b'.repeat(181) + '👩‍🔬';
+  const rows = [prefix + '👩‍🔬', prefix + '🇨🇦', exact].map(stem => ({
+    file: new File([compressed], stem + '.pdf'), outcome: { status: 'smaller', compressed },
+  }));
+  const zip = await writePdfBatchZip(pdfBatchEntries(rows, false), new AbortController().signal);
+  assert.deepEqual(await checkStoredHeaders(zip),
+    [prefix + '.compressed.pdf', prefix + '.compressed (2).pdf', exact + '.compressed.pdf'].sort());
+});
+
 test('reads bounded PDF compression hints only on single-file landing pages', () => {
   const read = (hash, page = 'compress-pdf-en', locale = 'en-GB') =>
     compressionLimitFromLocation({ pathname: '/' + page + '.html', hash }, locale);

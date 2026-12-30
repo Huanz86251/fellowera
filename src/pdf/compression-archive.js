@@ -1,18 +1,12 @@
 import { BlobReader, BlobWriter, ZipWriter } from '@zip.js/zip.js';
+import { utf8Prefix } from '../shared/text-segments.js';
 
 export const canKeepPdfOriginal = (status) => status === 'same' || status === 'encrypted' || status === 'signed';
 
 export function portableFilePart(name, fallback = 'document') {
   const safe = name.normalize('NFC')
     .replace(/[\p{Cc}\p{Bidi_Control}\u2028\u2029<>:"/\\|?*]/gu, '_').replace(/^[. ]+|[. ]+$/g, '');
-  const encoder = new TextEncoder();
-  let base = '';
-  let bytes = 0;
-  for (const character of safe) {
-    bytes += encoder.encode(character).length;
-    if (bytes > 192) break;
-    base += character;
-  }
+  let base = utf8Prefix(safe, 192);
   if (/^(?:con|prn|aux|nul|(?:com|lpt)[1-9¹²³])(?:\.|$)/i.test(base)) base = '_' + base;
   return base || fallback;
 }

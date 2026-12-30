@@ -1,7 +1,21 @@
 import assert from 'node:assert/strict';
 import { resolveObjectURL } from 'node:buffer';
 import test from 'node:test';
-import { downloadBlob, writeBlobToFile } from '../src/shared/io.js';
+import { downloadBlob, fitSuggestedFilename, writeBlobToFile } from '../src/shared/io.js';
+
+test('fits download suffixes without detaching marks or splitting a flag', () => {
+  const prefix = 'a'.repeat(231);
+  for (const group of ['🇨🇦', '🧑🏽‍🔧', '👨‍👩‍👧‍👦']) {
+    const title = prefix + group + ' history';
+    assert.equal(fitSuggestedFilename(title, '.json'), prefix + '.json');
+    assert.equal(fitSuggestedFilename(title, '.edited.json', '.json'), prefix + '.json');
+  }
+  assert.equal(fitSuggestedFilename('q' + '\u0307'.repeat(125), '.jpg'), 'document.jpg');
+  const mark = 'x\u0308\u0323';
+  assert.equal(fitSuggestedFilename('A'.repeat(234) + mark + ' notes', '.json'), 'A'.repeat(234) + '.json');
+  assert.equal(fitSuggestedFilename('b'.repeat(227) + '🇨🇦' + ' notes', '.json'), 'b'.repeat(227) + '🇨🇦.json');
+  assert.equal(fitSuggestedFilename('Cafe\u0301', '.json'), 'Cafe\u0301.json');
+});
 
 test('allows a browser-managed download to open its object URL after a delayed handoff', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });

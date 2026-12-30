@@ -136,6 +136,35 @@ test('copies the visible JSON tree into an independently editable drawing that r
   await expect(reopened.locator('g[data-figure-id]')).toHaveCount(0);
 });
 
+test('keeps complete characters in a downloaded JSON tree name and its labels', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  await page.goto('./?lang=en');
+  const stem = 'Trip-'.repeat(17) + 'West';
+  const label = '🇨🇦'.repeat(20);
+  const detail = '🧑🏽‍🔧'.repeat(12);
+  await file(page, stem + '🧑🏽‍🔧.json', JSON.stringify({ [label]: detail }));
+  await expect(card(page, label)).toBeVisible();
+  await page.evaluate(() => {
+    const draw = CanvasRenderingContext2D.prototype.fillText;
+    window.treeLabels = [];
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      window.treeLabels.push(text);
+      return draw.call(this, text, ...args);
+    };
+  });
+  const [png] = await Promise.all([page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download visible diagram as PNG', exact: true }).click()]);
+  expect(png.suggestedFilename()).toBe(stem + '-tree.png');
+  const labels = await page.evaluate(() => window.treeLabels);
+  for (const group of ['🇨🇦', '🧑🏽‍🔧']) {
+    const rendered = labels.find(line => line.startsWith(Array.from(group)[0]));
+    expect(rendered).toMatch(new RegExp('^(?:' + group + ')+…$', 'u'));
+  }
+  const bytes = await readFile(await png.path());
+  expect(bytes.subarray(1, 4).toString()).toBe('PNG');
+  if (process.env.STRATA_SAVE_EVIDENCE) await writeFile(testInfo.outputPath('journey-tree.png'), bytes);
+});
+
 test('keeps the narrow JSON tree and its PNG when a visible label cannot fit an editable drawing', async ({ context, page }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('./?lang=en');

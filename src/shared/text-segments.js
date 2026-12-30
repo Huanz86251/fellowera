@@ -54,6 +54,16 @@ export function previewPrefix(text, max) {
   return prefix.slice(0, cut(prefix, max, 'left')).replace(/[\ud800-\udbff]$/, '');
 }
 
+// A byte budget can stop inside a code point or between parts of the same
+// displayed character. Keep the caller's spelling and normalization.
+export function utf8Prefix(text, maxBytes) {
+  if (maxBytes <= 0) return '';
+  const encoder = new TextEncoder();
+  if (text.length <= maxBytes && encoder.encode(text).length <= maxBytes) return text;
+  const { read } = encoder.encodeInto(text, new Uint8Array(maxBytes));
+  return previewPrefix(text, read);
+}
+
 // Some importers count Unicode code points, so astral characters consume
 // one slot. Stop as soon as we have the offset for the existing budget.
 export function previewPointPrefix(text, maxPoints) {

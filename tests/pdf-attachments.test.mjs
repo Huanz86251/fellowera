@@ -17,6 +17,9 @@ test('stages safe Unicode names with deterministic collisions and bounded inputs
   assert.equal(attachmentName('CON.csv'), '_CON.csv');
   assert.equal(attachmentName('周报\u202e.txt'), '周报_.txt');
   assert.ok(Buffer.byteLength(attachmentName('测'.repeat(200) + '.txt')) <= 196);
+  const prefix = 'a'.repeat(191);
+  assert.equal(attachmentName(prefix + 'q\u0307.csv'), prefix + '.csv');
+  assert.equal(attachmentName('q' + '\u0307'.repeat(100) + '.csv'), 'attachment.csv');
   const rows = [{ kind: 'document', name: '仪表读数.txt', ref: { key: 'legacy-record' } }];
   const files = ['仪表读数.txt', '仪表读数.txt', 'LEGACY-RECORD'].map((name) => ({ file: { name, size: 13 } }));
   assert.deepEqual(stagePdfAttachments(files, rows, false).map(({ name }) => name), ['仪表读数 (2).txt', '仪表读数 (3).txt', 'LEGACY-RECORD (2)']);
