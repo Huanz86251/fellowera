@@ -53,12 +53,24 @@ for mode in ("1", "L", "P", "RGB", "RGBA", "CMYK", "I;16", "I;16B"):
             cases.append(encode(image, codec, fill))
 assert len(cases) == 42
 # A final strip of just three rows exposes stride and clipping mistakes.
+jpeg_pairs = []
 for mode in ("L", "RGB", "CMYK"):
     for rows in (None, 8):
-        cases.append(encode(source(mode), "jpeg", 1, rows))
+        image = source(mode)
+        name, first, expected = encode(image, "jpeg", 1, rows)
+        cases.append([name, first, expected])
+        # Pillow cannot reopen CMYK with FillOrder=2. Verify that the native
+        # bands match the first scan in a second reader before reusing its RGBA.
+        output = BytesIO()
+        image.save(output, format="TIFF", compression="jpeg", tiffinfo={266: 2, 278: rows or image.height})
+        second = output.getvalue().hex()
+        jpeg_pairs.extend((first, second))
+        cases.append([name.replace("fill=1", "fill=2"), second, expected])
+subprocess.run(["java", "-Xmx96m", "-Djava.awt.headless=true", Path(__file__).with_name("ReadTiff.java")],
+               input="\n".join(jpeg_pairs), text=True, check=True, timeout=30)
 for mode in ("L", "RGB", "RGBA", "CMYK", "I;16", "I;16B"):
     for codec in ("tiff_lzw", "tiff_adobe_deflate"):
         cases.append(encode(source(mode), codec, 1, 8, 2))
-assert len(cases) == 60
+assert len(cases) == 66
 subprocess.run(["node", Path(__file__).with_suffix(".mjs")], input=json.dumps(cases),
                text=True, check=True, timeout=60)

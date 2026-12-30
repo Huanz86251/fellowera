@@ -115,6 +115,10 @@ async function inflateStrips(buffer, { frame, height, rowBytes }) {
 function orderedStrips(buffer, frame, compression) {
   if (frame.t266?.[0] !== 2 || [2, 3, 4].includes(compression)) return buffer;
   const source = new Uint8Array(buffer);
+  // libtiff writes JPEG strips in native byte order even with FillOrder=2.
+  // Keep the existing reversal path for streams with a reversed SOI marker.
+  const first = frame.t273[0];
+  if (compression === 7 && source[first] === 0xff && source[first + 1] === 0xd8) return buffer;
   const bytes = source.slice();
   let remaining = source.length;
   for (let i = 0; i < frame.t273.length; i++) {

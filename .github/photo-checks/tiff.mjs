@@ -17,6 +17,18 @@ for (const [name, hex, expected] of cases) {
     // JPEG implementations differ slightly in IDCT rounding. Alpha is exact.
     const jpeg = page.compression === 7;
     if (jpeg) {
+      assert.equal(page.frame.t266?.[0] ?? 1, name.endsWith('fill=2') ? 2 : 1);
+      if (page.frame.t266?.[0] === 2) {
+        // Keep the existing decoder path for bit-reversed JPEG streams.
+        const reversed = new Uint8Array(buffer.slice(0));
+        for (const [i, start] of page.frame.t273.entries()) {
+          assert.deepEqual([...reversed.subarray(start, start + 2)], [255, 216]);
+          for (let j = start; j < start + page.frame.t279[i]; j++) {
+            reversed[j] = Number.parseInt(reversed[j].toString(2).padStart(8, '0').split('').reverse().join(''), 2);
+          }
+        }
+        assert.deepEqual(await tiffPixels(reversed.buffer, page), rgba);
+      }
       // A mismatched directory must never rescale a strip or silently pad a page.
       const badRows = { ...page.frame, t278: [1] };
       const badTables = { ...page.frame, t347: Uint8Array.of(255, 216, 0, 0) };
@@ -34,5 +46,5 @@ for (const [name, hex, expected] of cases) {
   }
 }
 assert.deepEqual(failures, []);
-assert.equal(controls, 12);
-console.log(`Checked RGBA channels in ${cases.length} TIFF scans against Pillow.`);
+assert.equal(controls, 24);
+console.log(`Checked ${cases.length} TIFF scans against Pillow and six JPEG pairs with ImageIO.`);

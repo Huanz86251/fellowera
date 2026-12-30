@@ -376,7 +376,7 @@ jobs:
       - name: Read and reopen edited OPML outlines with Pandoc
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/drawing-checks/opml.mjs
-      - name: Compare TIFF page decoding with Pillow and libtiff
+      - name: Compare TIFF pages with Pillow, libtiff and ImageIO
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/photo-checks/tiff.py
       - name: Check black-and-white PDF scans against libtiff
