@@ -225,6 +225,47 @@ test('does not treat broken Flate parameter references as defaults or widen othe
   }
 });
 
+test('resolves default Decode endpoints for 8-bit Flate images', async () => {
+  const fixture = await embeddedImageOpaquePngFixture({ predictor: 13 });
+  for (const layout of ['array', 'mixed', 'both']) {
+    const file = await withFixtureEdit(({ pdf: { context }, image }) => {
+      const upper = layout === 'array' ? 1 : context.register(context.obj(1));
+      const values = context.obj([0, upper, 0, 1, 0, upper]);
+      image.dict.set(name('Decode'), layout === 'mixed' ? values : context.register(values));
+    }, fixture);
+    const source = await open(file);
+    const scan = source.scan(1);
+    assert.equal(scan.status, 'ready', layout);
+    const output = await source.load(scan.images[0].id);
+    assert.equal(output.status, 'ready', layout);
+    assert.deepEqual(readEmbeddedRgbPng(Buffer.from(output.bytes)).rgb, Buffer.from(fixture.rgb), layout);
+  }
+});
+
+test('rejects unresolved, non-numeric and non-default Decode endpoints', async () => {
+  const fixture = await embeddedImageOpaqueGrayPngFixture();
+  for (const [label, range] of [
+    ['dangling array', () => undefined],
+    ['dangling endpoint', context => [0, context.nextRef()]],
+    ['wrong type', context => [0, context.register(context.obj(true))]],
+    ['nested endpoint', context => [0, context.register(context.obj([1]))]],
+    ['wrong length', context => [0, context.register(context.obj(1)), 0]],
+    ['rescaled', context => [0, context.register(context.obj(0.5))]],
+    ['inverted', context => [context.register(context.obj(1)), 0]],
+  ]) {
+    const file = await withFixtureEdit(({ pdf: { context }, image }) => {
+      const values = range(context);
+      image.dict.set(name('Decode'), values ? context.register(context.obj(values)) : context.nextRef());
+    }, fixture);
+    assert.deepEqual((await open(file)).scan(1), encoding, label);
+  }
+  for (const other of [await embeddedImagePackedGrayPngFixture(), await embeddedImageGrayJpegFixture()]) {
+    const file = await withFixtureEdit(({ pdf: { context }, image }) =>
+      image.dict.set(name('Decode'), context.obj([0, context.register(context.obj(1))])), other);
+    assert.deepEqual((await open(file)).scan(1), encoding);
+  }
+});
+
 test('exports a grayscale JPEG byte for byte with absent or verified neutral predictor metadata', async () => {
   for (const withPredictorParameters of [false, true]) {
     const fixture = await embeddedImageGrayJpegFixture({ withPredictorParameters });

@@ -196,6 +196,9 @@ async function opaqueImageFixture(colorSpace, channels, predictor, indirect = fa
     samples = filteredOpaqueFixtures(pixels, width, height, channels, predictor);
   }
   if (indirect) {
+    const bounds = [0, 1].map(value => pdf.context.register(pdf.context.obj(value)));
+    const range = pdf.context.obj(Array.from({ length: 2 * channels }, (_, index) => bounds[index % 2]));
+    dict.set(pdf.context.obj('Decode'), pdf.context.register(range));
     for (const key of ['ColorSpace', 'Filter', 'DecodeParms'].map(value => pdf.context.obj(value))) {
       if (dict.has(key)) dict.set(key, pdf.context.register(dict.get(key)));
     }

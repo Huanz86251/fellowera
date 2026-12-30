@@ -110,16 +110,22 @@ for channels, samples in ((1, gray), (3, rgb)):
         selectors = decompress(stream)[:: 1 + WIDTH * channels]
         assert set(selectors) == (set(range(5)) if predictor == 15 else {predictor - 10})
         planes[channels, predictor] = stream
-        for layout in ("direct", "array", "array-ref", "item-ref", "number", "Filter", "ColorSpace", "DecodeParms"):
+        for layout in ("direct", "array", "array-ref", "item-ref", "number", "Filter", "ColorSpace",
+                       "DecodeParms", "endpoints"):
             add(f"{channels}ch predictor {predictor} {layout}", channels, stream, predictor, samples, layout=layout)
 for color, alpha in ((15, 15), (14, 15), (15, 14), (11, 13)):
     add(f"RGB {color} and mask {alpha}", 3, planes[3, color], color, rgb, planes[1, alpha], alpha)
 
 add("indirect RGB and mask arrays", 3, planes[3, 13], 13, rgb, planes[1, 14], 14, layout="shared")
+add("indirect RGB and mask endpoints", 3, planes[3, 11], 11, rgb, planes[1, 13], 13, layout="endpoints")
 
 # Invalid filter and predictor values must not produce a PNG. Changing a
 # sample in a valid row must survive decoding and fail the pixel comparison.
 valid = len(cases)
+add("inverted gray", 1, planes[1, 11], 11, gray, layout="inverted")
+add("inverted RGB", 3, planes[3, 12], 12, rgb, layout="inverted")
+add("inverted mask", 3, planes[3, 11], 11, rgb, planes[1, 13], 13, layout="inverted-mask")
+rendered = len(cases)
 rows = bytearray(decompress(planes[3, 10]))
 rows[0] = 5
 add("invalid row", 3, compress(rows), 15, rgb)
@@ -149,11 +155,25 @@ with TemporaryDirectory() as directory:
             with Image.open(folder / f"poppler-{offset:03}.png") as mask:
                 assert mask.convert("L").tobytes() == ref.getchannel("A").tobytes()
             offset += 1
-    assert status[valid:-1] == ["load-encoding", "scan-encoding", "scan-encoding", "scan-encoding"]
+    # Stored samples alone cannot prove that a Decode mapping is neutral.
+    # Render every valid layout and require each inverted control to differ.
+    subprocess.run(
+        ["pdftoppm", "-r", "72", "-l", str(rendered), folder / "scans.pdf", folder / "page"],
+        check=True, timeout=20,
+    )
+    first = {}
+    for index, case in enumerate(cases[:rendered]):
+        key = "mask" if case["alpha"] else case["channels"]
+        with Image.open(folder / f"page-{index + 1:03}.ppm") as page:
+            assert page.size == (WIDTH, HEIGHT)
+            pixels = page.tobytes()
+        assert (first.setdefault(key, pixels) == pixels) == (index < valid), case["name"]
+    assert status[valid:rendered] == ["scan-encoding"] * 3
+    assert status[rendered:-1] == ["load-encoding", "scan-encoding", "scan-encoding", "scan-encoding"]
     failures = [case["name"] for case, result in zip(cases[:valid], status[:valid], strict=True) if result != "ready"]
     assert not failures, f"Valid images skipped after {offset} Poppler plane matches: {failures}"
     for i in [*range(valid), len(cases) - 1]:
         with Image.open(folder / f"{i}.png") as result:
             assert result.size == expected[i].size and result.mode == expected[i].mode
             assert (result.tobytes() == expected[i].tobytes()) == (i < valid), cases[i]["name"]
-    print(f"libpng and Poppler verified {offset} planes in {valid} PDF images and five controls.")
+    print(f"libpng and Poppler verified {offset} planes in {valid} PDF images and eight controls.")

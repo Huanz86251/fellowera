@@ -24,6 +24,11 @@ function plane(width, height, channels, hex, predictor, layout, mask) {
     const array = context.obj([item]);
     dict.set(filter, context.obj([layout === 'shared' ? context.register(dict.get(filter)) : dict.get(filter)]));
     dict.set(decode, layout === 'array-ref' || layout === 'shared' ? context.register(array) : array);
+  } else if (layout === 'endpoints' || layout === 'inverted') {
+    const limits = [0, 1].map(value => context.register(context.obj(value)));
+    if (layout === 'inverted') limits.reverse();
+    const range = context.obj(Array.from({ length: channels * 2 }, (_, i) => limits[i % 2]));
+    dict.set(context.obj('Decode'), context.register(range));
   } else if (layout === 'number') {
     const key = context.obj('Predictor');
     params.set(key, context.register(params.get(key)));
@@ -36,8 +41,10 @@ function plane(width, height, channels, hex, predictor, layout, mask) {
 }
 
 for (const { width, height, channels, color, predictor, alpha, alphaPredictor, layout } of cases) {
-  const mask = alpha && plane(width, height, 1, alpha, alphaPredictor, layout);
-  const ref = plane(width, height, channels, color, predictor, layout, mask);
+  const maskLayout = layout === 'inverted-mask' ? 'inverted' : layout;
+  const mask = alpha && plane(width, height, 1, alpha, alphaPredictor, maskLayout);
+  const colorLayout = layout === 'inverted-mask' ? 'direct' : layout;
+  const ref = plane(width, height, channels, color, predictor, colorLayout, mask);
   const page = pdf.addPage([width, height]);
   page.pushOperators(concatTransformationMatrix(width, 0, 0, height, 0, 0), drawObject(page.node.newXObject('Scan', ref)));
 }

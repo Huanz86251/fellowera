@@ -91,11 +91,14 @@ function originalJpeg(object, frame, allowGray, encoding) {
   return jpegPayload(asset) ? asset : null;
 }
 
-function defaultDecode(dict, channels) {
+function defaultDecode(dict, channels, allowRefs = false) {
   if (!dict.has(name('Decode'))) return true;
   const decode = dict.lookup(name('Decode'));
   return decode instanceof PDFArray && decode.size() === channels * 2 &&
-    decode.asArray().every((value, index) => value instanceof PDFNumber && value.asNumber() === index % 2);
+    decode.asArray().every((item, index) => {
+      const value = allowRefs ? decode.lookup(index) : item;
+      return value instanceof PDFNumber && value.asNumber() === index % 2;
+    });
 }
 
 function grayJpegParameters({ hasParameters, parameters }, width) {
@@ -112,7 +115,7 @@ function flatePlane(object, color, width, channels, predictors = flatePredictors
   const encoding = imageEncoding(dict, allowRefs);
   const space = allowRefs ? dict.lookup(name('ColorSpace')) : dict.get(name('ColorSpace'));
   if (space !== name(color) || encoding?.filter !== name('FlateDecode') ||
-      (!allowRefs && !encoding.literal) || !defaultDecode(dict, channels)) return null;
+      (!allowRefs && !encoding.literal) || !defaultDecode(dict, channels, allowRefs)) return null;
   const { parameters } = encoding;
   let predictor = 1;
   if (parameters !== undefined) {
