@@ -5,7 +5,7 @@ import { chromium, firefox } from '@playwright/test';
 import { svgFigure } from '../../src/diagram/export.js';
 import { openDrawingFile, packDrawingFile } from '../../src/diagram/project-file.js';
 import { figureBoard } from '../../src/diagram/scene.js';
-import { svgRules } from '../../src/diagram/svg-style.js';
+import { svgPaint, svgRules } from '../../src/diagram/svg-style.js';
 import { readSvgFile } from '../../src/diagram/svg-file.js';
 
 const frame = (content) => `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="160">${content}</svg>`;
@@ -73,6 +73,16 @@ async function roundTrip(source) {
   return svgFigure(scene, { title: 'Shapes', transparent: true }, new Map(), { box: result.frame, regions: [] });
 }
 
+// Rasterizing into a fixed canvas can hide a change in the physical page size.
+// Read SVG lengths in CSS pixels, allowing for millimetre rounding on export.
+async function intrinsicSize(page, source) {
+  return page.evaluate(markup => {
+    const svg = new DOMParser().parseFromString(markup, 'image/svg+xml').documentElement;
+    document.body.replaceChildren(svg);
+    return [svg.width, svg.height].map(length => Math.round(length.baseVal.value * 100) / 100);
+  }, source);
+}
+
 async function bounds(page, markup) {
   return page.evaluate(async svg => {
     const image = new Image();
@@ -98,11 +108,37 @@ async function bounds(page, markup) {
   }, markup);
 }
 
+async function checkDashes(page) {
+  const sample = frame(`<g font-size="24" stroke-width="10" stroke-dasharray=".5em, 1em">
+    <rect font-size="12"/><rect font-size="12" stroke-dasharray=".5em 1em"/>
+  </g>`);
+  await page.setContent(sample);
+  const { group, children, expected } = await page.evaluate(() => {
+    const attributes = node => Object.fromEntries([...node.attributes].map(item => [item.name, item.value]));
+    const shapes = [...document.querySelectorAll('rect')];
+    return {
+      group: attributes(document.querySelector('g')),
+      children: shapes.map(attributes),
+      expected: shapes.map(node => getComputedStyle(node).strokeDasharray.split(/[\s,]+/).map(Number.parseFloat)),
+    };
+  });
+  assert.notDeepEqual(expected[0], expected[1], 'Inherited and redefined dashes have different lengths.');
+  const parent = svgPaint({ attrs: group }, {}, [], []);
+  const values = children.map(attrs => svgPaint({ attrs }, parent, [], [])['stroke-dasharray'].split(/[\s,]+/).map(Number));
+  assert.deepEqual(values, expected, 'Stroke lengths should use the font at declaration.');
+}
+
 const engine = { chromium, firefox }[argv[2] ?? 'chromium'];
 const browser = await engine.launch({ executablePath: env.STRATA_BROWSER });
 try {
   const page = await browser.newPage({ offline: true });
   await checkSelectors(page);
+  await checkDashes(page);
+  const icon = (size) => `<svg xmlns="http://www.w3.org/2000/svg" width="10em" height="5em" style="font-size:${size}px">
+    <rect width="100%" height="100%"/></svg>`;
+  const expectedSize = await intrinsicSize(page, icon(20));
+  assert.notDeepEqual(expectedSize, await intrinsicSize(page, icon(16)), 'Equal aspect ratios can have different sizes.');
+  assert.deepEqual(await intrinsicSize(page, await roundTrip(icon(20))), expectedSize, 'Font-relative page size');
   assert.notDeepEqual(await bounds(page, clone('svg', 16)), await bounds(page, clone('svg', 0)),
     'The browser must distinguish a missing viewport offset.');
   assert.notDeepEqual(await bounds(page, corners(-12)), await bounds(page, corners(0)),
@@ -114,6 +150,15 @@ try {
       <g class="chart"><g class="series"><g class="series">
         <rect class="draft" x="64" y="8" width="24" height="24"/>
       </g></g></g>`),
+    'inherited font in nested SVG': frame(`<g font-size="30">
+      <svg x="1em" y="2em" width="6em" height="3em" font-size="80%">
+        <rect width="100%" height="100%"/>
+      </svg></g>`),
+    'instance offset and symbol size': frame(`<defs>
+      <symbol id="tag" viewBox="0 0 12 6" font-size="10"><rect width="12" height="6"/></symbol></defs>
+      <use href="#tag" x="2em" y="1em" width="6em" height="3em" font-size="20"/>`),
+    'inherited stroke width': frame(`<g stroke="#345678" stroke-width=".5em" font-size="24">
+      <rect x="30" y="30" width="50" height="50" font-size="12"/></g>`),
     'nested SVG': clone('svg', 16),
     'positioned symbol': clone('symbol', '10%'),
     'nested viewport origins': frame(`<defs>

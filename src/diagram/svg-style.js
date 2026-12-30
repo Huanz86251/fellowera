@@ -59,15 +59,15 @@ export function readSvgTransform(value) {
   return transform;
 }
 
-export function svgViewport(attrs, parent) {
+export function svgViewport(attrs, parent, font) {
   const view = svgNumbers(attrs.viewbox, 4);
   if (view.length && (view.length !== 4 || view[2] <= 0 || view[3] <= 0)) throw sourceIssue('svgGeometry');
   const [vx = 0, vy = 0, vw, vh] = view;
-  const width = svgLength(attrs.width, parent?.width) ?? parent?.width ?? vw ?? 300;
-  const height = svgLength(attrs.height, parent?.height) ?? parent?.height ?? vh ?? 150;
+  const width = svgLength(attrs.width, parent?.width, font) ?? parent?.width ?? vw ?? 300;
+  const height = svgLength(attrs.height, parent?.height, font) ?? parent?.height ?? vh ?? 150;
   if (width <= 0 || height <= 0) throw sourceIssue('svgGeometry');
-  const x = parent ? svgLength(attrs.x, parent.width) ?? 0 : 0;
-  const y = parent ? svgLength(attrs.y, parent.height) ?? 0 : 0;
+  const x = parent ? svgLength(attrs.x, parent.width, font) ?? 0 : 0;
+  const y = parent ? svgLength(attrs.y, parent.height, font) ?? 0 : 0;
   const preserve = (attrs.preserveaspectratio ?? 'xMidYMid').trim().replace(/^defer\s+/, '').split(/\s+/);
   let sx = width / (vw ?? width), sy = height / (vh ?? height), left = 0, top = 0;
   if (view.length && preserve[0] !== 'none') {
@@ -210,6 +210,15 @@ export function svgPaint(node, parent, ancestors, rules) {
   }
   const font = parent['font-size'] ?? defaults['font-size'];
   if (typeof paint['font-size'] !== 'number') paint['font-size'] = svgLength(paint['font-size'], font, font) ?? font;
+  // Compute font-relative lengths where they are declared. Descendants
+  // inherit these lengths, but resolve percentages in their own viewport.
+  for (const key of ['stroke-width', 'stroke-dasharray']) {
+    if (!/e[mx]/i.test(paint[key])) continue;
+    paint[key] = paint[key].replace(/[^\s,]+/g, token => {
+      if (!/e[mx]$/i.test(token)) return token;
+      return String(svgLength(token, undefined, paint['font-size']) ?? token);
+    });
+  }
   return paint;
 }
 

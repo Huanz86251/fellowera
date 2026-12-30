@@ -6319,6 +6319,40 @@ test('discards negative SVG radii before resolving the other axis without revivi
   assert.equal(rounded[0], rounded[1]);
 });
 
+test('classifies inherited and locally sized SVG dashes using the declaring font', async () => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="80">
+    <g font-size="24" stroke="#004488" fill="none" stroke-width="10" stroke-dasharray=".5em, 1em">
+      <rect x="10" y="10" width="70" height="48" font-size="12"/>
+      <rect x="104" y="10" width="70" height="48" font-size="12" stroke-dasharray=".5em 1em"/>
+    </g>
+  </svg>`;
+  const { project, notes } = await readSvgFile(new File([svg], 'Dashes.svg'), AbortSignal.timeout(3000));
+  // The editor approximates custom dashes, so keep the import warning for both.
+  assert.equal(notes.find(note => note.code === 'svgStroke').count, 2);
+  assert.deepEqual(project.pages[0].objects.map(item => item.strokeStyle), ['dash', 'dot']);
+});
+
+test('resolves SVG em lengths at the viewport, instance or stroke that declares them', async () => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="16em" height="8em" font-size="20">
+    <defs><rect id="tile" width="40" height="20"/></defs>
+    <use href="#tile" x="2em" y="1em" font-size="125%"/>
+    <svg x="5em" y="1em" width="6em" height="3em" font-size="1.2em">
+      <rect width="100%" height="100%"/>
+    </svg>
+    <g stroke="red" stroke-width="0.5em">
+      <rect x="20" y="100" width="40" height="20" font-size="12"/>
+      <rect x="80" y="100" width="40" height="20" font-size="12" stroke-width="0.5em"/>
+    </g>
+  </svg>`;
+  const { project, frame, notes } = await readSvgFile(new File([svg], 'Tiles.svg'), AbortSignal.timeout(3000));
+  assert.deepEqual(notes, []);
+  assert.deepEqual([frame.width, frame.height], [320, 160]);
+  const [{ objects }] = project.pages;
+  assert.deepEqual(objects.slice(0, 2).map(({ x, y, width, height }) => [x, y, width, height]),
+    [[50, 25, 40, 20], [120, 24, 144, 72]]);
+  assert.deepEqual(objects.slice(2).map(item => item.weight), [10, 6]);
+});
+
 test('adds referenced SVG and symbol offsets to each use without scaling the origin or changing shared definitions', async () => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="160">
     <defs>

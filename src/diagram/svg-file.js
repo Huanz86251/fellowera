@@ -87,7 +87,8 @@ async function makeSvgProject(root, basename, signal, labels) {
   index(root);
   const rules = svgRules(styles, note);
   const styleFor = (node, parent, ancestors) => svgPaint(node, parent, ancestors, rules);
-  const viewport = svgViewport(root.attrs);
+  const rootPaint = styleFor(root, {}, []);
+  const viewport = svgViewport(root.attrs, undefined, rootPaint['font-size']);
   const scale = Math.min(1, 2200 / viewport.displayWidth, 1600 / viewport.displayHeight);
   if (scale < 1) note('svgSizes', root);
   const rootMatrix = [scale, 0, 0, scale, 0, 0];
@@ -106,7 +107,7 @@ async function makeSvgProject(root, basename, signal, labels) {
     if (node.name === 'script' || node.name === 'switch' || node.name === 'foreignObject' || node.name.startsWith('animate') ||
         node.name === 'set') { note('svgObjects', node); return; }
     const { ancestors, path } = settings;
-    const paint = styleFor(node, settings.paint, ancestors);
+    const paint = settings.top ? rootPaint : styleFor(node, settings.paint, ancestors);
     if (paint.display === 'none' || svgFraction(paint.opacity) === 0) return;
     const warn = (code) => note(code, node);
     if (svgFraction(paint.opacity) !== 1 || paint['clip-path'] !== 'none' || paint.mask !== 'none' || paint.filter !== 'none' ||
@@ -119,7 +120,7 @@ async function makeSvgProject(root, basename, signal, labels) {
       if (matrix[0] * matrix[3] === matrix[1] * matrix[2]) return;
       context = { ...context, matrix };
       if (node.name === 'svg' || node.name === 'symbol') {
-        const page = settings.top ? viewport : svgViewport(node.attrs, settings);
+        const page = settings.top ? viewport : svgViewport(node.attrs, settings, paint['font-size']);
         const clip = affineBounds(matrix, page.pixels);
         context = { ...context, width: page.width, height: page.height, matrix: composeAffine(matrix, page.matrix),
           clips: node.attrs.overflow === 'visible' ? settings.clips : [...settings.clips, clip] };
@@ -128,7 +129,8 @@ async function makeSvgProject(root, basename, signal, labels) {
       if (node.name === 'use') {
         const target = definitions.get(svgReference(node.attrs.href));
         if (!target || referenced.has(target) || referenced.size >= 16) { warn('svgReferences'); return; }
-        const x = svgLength(node.attrs.x, context.width) ?? 0, y = svgLength(node.attrs.y, context.height) ?? 0;
+        const x = svgLength(node.attrs.x, context.width, paint['font-size']) ?? 0;
+        const y = svgLength(node.attrs.y, context.height, paint['font-size']) ?? 0;
         // A use translates its instance. Only width and height override the referenced viewport.
         const copy = target.name === 'symbol' || target.name === 'svg' ?
           { ...target, attrs: { ...target.attrs, width: node.attrs.width ?? target.attrs.width, height: node.attrs.height ?? target.attrs.height } } : target;
