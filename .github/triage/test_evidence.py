@@ -106,6 +106,12 @@ class EvidenceTests(unittest.TestCase):
         self.assertIn("15 apply(", snippet)
         self.assertLessEqual(len(snippet.encode()), 1300)
 
+    def test_left_a_nested_helper(self):
+        path = "tests/browser/view.spec.js"
+        self.write(path, "test('Canary', () => {\n  function edit() {\n    apply();\n  }\n  edit();\n});\n")
+        self.assertEqual(source(self.root, path, 3)["function"], "edit")
+        self.assertEqual(source(self.root, path, 5)["function"], "test")
+
     def test_js_redaction(self):
         path = "scripts/latex-account-mcp-file-context.mjs"
         self.write(

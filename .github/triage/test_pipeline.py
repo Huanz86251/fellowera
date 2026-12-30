@@ -87,7 +87,7 @@ class PipelineTests(unittest.TestCase):
                 self.assertIsNone(plan)
 
     def test_real_source_sanitized_and_rerun_stable(self):
-        log = ("New hook dependency warning src/data/json.js 50 privacy@example.invalid\n"
+        log = ("New hook dependency warning src/data/json.js 48 privacy@example.invalid\n"
                "Bearer synthetic-canary\n at invalid (src/private/account.js:5:2)")
         self.github.side_effect = [RUN, JOBS, log] * 3
         plan = collect.from_run(22, SHA)
@@ -97,12 +97,29 @@ class PipelineTests(unittest.TestCase):
         for needle in (b"example.invalid", b"private/account", b"synthetic-canary", SHA.encode()):
             self.assertNotIn(needle, body)
         self.assertEqual(plan["fingerprint"], collect.from_run(42, SHA)["fingerprint"])
+        self.github.side_effect = [RUN, JOBS, log, ValueError("Unavailable")]
         stale = collect.from_run(42, "b" * 40)
+        self.assertFalse(stale["locations"])
         self.assertEqual(policy.decide(stale, self.grant, datetime.now(UTC)), "replay")
         main.stage(plan, "", self.directory)
         self.assertEqual(self.report()["status"], "credit-gate-closed")
         self.assertNotIn("plan=", Path("out").read_text())
         self.http.assert_not_called()
+
+    def test_replay_uses_historical_function_and_call_site(self):
+        from base64 import b64encode
+
+        path = "src/data/json.js"
+        blob = b"function historicalParser() {\n    return parse();\n}\n"
+        self.github.side_effect = [
+            RUN, JOBS, f"1) {path}:1:1\nAssertionError\n   at parse ({path}:2:5)",
+            {"type": "file", "path": path, "encoding": "base64", "size": len(blob),
+             "content": b64encode(blob).decode()},
+        ]
+        result = collect.from_run(42, "b" * 40)
+        [site] = result["locations"]
+        self.assertEqual((site["line"], site["function"]), (2, "historicalParser"))
+        self.assertIn("historical-source", result["signals"])
 
     def test_module_allowlist_and_size(self):
         for name, (_, functions) in collect.MODULES.items():

@@ -72,6 +72,7 @@ def extract(log: str, root: Path) -> dict:
     root = root.resolve()
     facts = set()
     frames = []
+    stack = []
     checked = set()
     for raw in log[-1_048_576:].splitlines()[-10_000:]:
         if not raw or len(raw) > 4096:
@@ -96,11 +97,18 @@ def extract(log: str, root: Path) -> dict:
                 try:
                     data = (root / path).read_bytes()
                     if line <= data.count(b"\n") + int(not data.endswith(b"\n")):
-                        frames.append({"path": path, "line": line})
+                        frame = {"path": path, "line": line}
+                        if re.search(r"\bat (?:[^\n]{1,140}\()?$", row[:match.start("path")]) or 'File "' in row:
+                            stack.append(frame)
+                        frames.append(frame)
                 except OSError:
                     pass
             if len(frames) == 6 or len(checked) >= 96:
                 break
+    # A test declaration or later progress line is weaker evidence than its failing call stack.
+    if stack:
+        head = stack[-1] if stack[0]["path"].endswith(".py") else stack[0]
+        frames = [head] + [frame for frame in stack if frame != head]
     kind = next((name for name in _CATEGORIES if name in facts), "unknown")
     return {"kind": kind, "frames": frames, "facts": sorted(facts)}
 
@@ -211,14 +219,20 @@ def source(root: Path, path: str, line: int) -> dict | None:
     lines = _python_lines(text) if path.endswith(".py") else _js_lines(text, path.endswith(".jsx"))
     if line > len(lines) or line > text.count("\n") + int(not text.endswith("\n")):
         return None
-    function = ""
+    functions = []
     context = []
     for index, code in enumerate(lines[: line + 7], 1):
         if len(code) > 320 or not code.isascii() or _RISK.search(code):
             continue
-        match = _FUNCTION.match(code)
-        if match and index <= line:
-            function = match[1]
+        if index <= line and code.strip() not in ("", ";", ","):
+            indent = len(code) - len(code.lstrip())
+            while functions and indent <= functions[-1][0]:
+                functions.pop()
+            match = _FUNCTION.match(code)
+            if match:
+                functions.append((indent, match[1]))
+            elif re.match(r"^(?:test|it|describe)(?:\.\w+)*\(", code):
+                functions.append((indent, "test"))
         if index >= line - 7 and code.strip():
             context.append((index, f"{index} {code.rstrip()}"))
     # Keep the failing line even when preceding lines consume most of the budget.
@@ -226,4 +240,5 @@ def source(root: Path, path: str, line: int) -> dict | None:
         context.pop(0 if line - context[0][0] > context[-1][0] - line else -1)
     if not context:
         return None
+    function = functions[-1][1] if functions else ""
     return {"path": path, "line": line, "function": function, "snippet": "\n".join(row for _, row in context)}

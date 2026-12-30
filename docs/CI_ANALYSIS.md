@@ -27,7 +27,7 @@ Only the repository owner can use **Run workflow** on `main`. Select a mode or u
 | Mode | What happens |
 | --- | --- |
 | `synthetic` | Exercise an inclusive row-count error, a passing control, log filtering and report rendering with a fixed local response. No API traffic. |
-| `replay` | Supply a trusted source `run_id` for offline evidence extraction. Line numbers can differ on the current checkout. |
+| `replay` | Supply a trusted source `run_id` for offline evidence extraction. Older runs use the corresponding revision of a verified public path. Missing files are omitted. |
 | `model-check` | Read the model metadata from OpenAI with the stored key. No generation. Model visibility cannot establish available credits. |
 | `pilot` | Request one live diagnosis of the same synthetic fault during an approved pilot window. |
 | `review` | Choose a module. The review covers only the listed functions and nearby code. A live review needs an active window. |

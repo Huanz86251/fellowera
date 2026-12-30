@@ -1,5 +1,6 @@
 """Select trusted runs and reduce untrusted diagnostics on a runner without the model key."""
 
+from base64 import b64decode
 from hashlib import sha256
 from http.client import HTTPException, HTTPSConnection
 import inspect
@@ -11,7 +12,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
 from assistant import compact
-from evidence import extract, source
+from evidence import extract, public_file, source
 
 REPO = "Huanz86251/fellowera"
 REPO_ID = 1499425860
@@ -129,10 +130,30 @@ def synthetic(sha, mode):
                     [sample], size=len(log))
 
 
-def locations(finding):
+def previous_sources(frames, sha, root):
+    # Only read data for paths already verified in the current tree. No checkout or execution.
+    for path in dict.fromkeys(frame["path"] for frame in frames[:3]):
+        if not public_file(ROOT, path):
+            continue
+        try:
+            blob = github(f"contents/{path}?ref={sha}")
+            if (blob["path"] != path or blob["encoding"] != "base64" or blob["type"] != "file"
+                    or not 0 < blob["size"] <= 512 * 1024):
+                continue
+            data = b64decode(blob["content"].replace("\n", ""), validate=True)
+            if len(data) == blob["size"]:
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_bytes(data)
+        except (ValueError, KeyError, OSError, TypeError, HTTPException):
+            continue
+
+
+def locations(frames, root):
     # Prefer direct application frames. One fixed product neighbour helps with browser-only stacks.
-    frames = sorted(finding["frames"], key=lambda item: item["path"].startswith(("tests/", ".github/")))
-    selected = [source(ROOT, **frame) for frame in frames[:3]]
+    frames = sorted(frames, key=lambda item: item["path"].startswith(("tests/", ".github/")))
+    selected = [source(root, **frame) for frame in frames[:3]]
+    if root != ROOT:
+        return selected
     for frame in frames[:1]:
         path = frame["path"]
         if not path.startswith("tests/"):
@@ -143,7 +164,8 @@ def locations(finding):
                  "manuscriptsearch": "mcp-search", "parsedocumentjson": "json"}
         for hint, name in hints.items():
             if hint in vicinity:
-                selected[1:1] = module("", name)["locations"][:1]
+                nearby = module("", name)["locations"][:1]
+                selected[1:1] = [{**item, "role": "related-candidate"} for item in nearby]
                 break
     return selected
 
@@ -194,9 +216,20 @@ def from_run(number, current, *, replay=False):
         return None
     if kind == "unknown" and run["conclusion"] == "timed_out":
         kind = "timeout"
-    result = plan(sha, mode, kind, sorted(details), locations({"frames": frames}), run=int(number), size=size)
-    result["source_checkout"] = current
-    return result
+    if current != sha:
+        with TemporaryDirectory() as tmp:
+            previous_sources(frames, sha, Path(tmp))
+            sites = locations(frames, Path(tmp))
+        details.add("historical-source" if any(sites) else "historical-source-unavailable")
+    else:
+        sites = locations(frames, ROOT)
+    for site in sites:
+        if not site or site.get("role"):
+            continue
+        for row in site["snippet"].splitlines():
+            if row.startswith(f"{site['line']} ") and ".toBeFocused(" in row:
+                details.add("focus-assertion")
+    return plan(sha, mode, kind, sorted(details), sites, run=int(number), size=size)
 
 
 def collect():

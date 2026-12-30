@@ -30,14 +30,12 @@ def write_report(plan, status, directory, *, answer=None, usage=None, attempted=
     md = ["# FellowEra CI analysis", "", f"**{status}** · `{plan['sha'][:12]}` · {plan['kind']}", ""]
     if plan["source_run"]:
         md += [f"Source run {plan['source_run']}.", ""]
-    if plan.get("source_checkout", plan["sha"]) != plan["sha"]:
-        md += [f"Location hints use a newer checkout at `{plan['source_checkout'][:12]}`. Verify the original code.", ""]
     if status == "offline-example":
         md += ["Synthetic example with a fixed response. No model was called.", ""]
     elif status == "model-visible":
         md += ["The model metadata endpoint responded. Billing and generation access remain unverified.", ""]
     elif status == "replay":
-        md += ["Local replay only. Check line numbers against the original revision.", ""]
+        md += ["Offline replay. Any listed locations refer to the failing revision.", ""]
     elif status == "credit-gate-closed":
         md += ["Offline evidence only. The credit window is missing, expired or closed for this mode.", ""]
     elif status == "evidence-only":
@@ -50,8 +48,12 @@ def write_report(plan, status, directory, *, answer=None, usage=None, attempted=
         md += ["Observed signals include " + ", ".join(plan["signals"]) + ".", ""]
     for index, site in enumerate(sites):
         mark = " (primary)" if answer and answer["location"] == index else ""
+        if site.get("role") == "related-candidate":
+            mark += " (related candidate, outside the stack)"
         md.append(f"- `{site['path']}:{site['line']}` · `{site['function'] or 'unknown'}`{mark}")
-    if not answer and plan["kind"] in ("timeout", "assertion", "hook-dependency", "type"):
+    if not answer and "focus-assertion" in plan["signals"]:
+        md += ["", "Check whether the previous action finished and the new element appeared before checking focus.", ""]
+    elif not answer and plan["kind"] in ("timeout", "assertion", "hook-dependency", "type"):
         md += ["", {
             "timeout": "Check the first wait condition and its prerequisites before raising any time limit.",
             "assertion": "Compare the failing input with the nearest passing boundary and verify the intended result.",
