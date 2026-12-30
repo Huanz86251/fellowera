@@ -1,5 +1,5 @@
 {
-  "mutate": ["src/pdf/delivery.js", "src/shared/locale-number.js"],
+  "mutate": ["src/pdf/delivery.js", "src/shared/locale-number.js", "src/shared/textarea-text.js"],
   "testRunner": "command",
   "commandRunner": { "command": "node --max-old-space-size=128 .github/quality/ranges.mjs" },
   "concurrency": 2,

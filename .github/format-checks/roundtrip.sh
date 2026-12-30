@@ -23,6 +23,10 @@ case "$1" in
   drawing)
     "$python" -I "$checks/legacy-xmind.py"
     ;;
+  pdf-table)
+    "$python" -I "$checks/check.py"
+    "$python" -I "$checks/contents.py"
+    ;;
   pdf-nav)
     "$python" -I "$checks/check.py"
     "$python" -I "$checks/web-links.py"
@@ -30,6 +34,7 @@ case "$1" in
     ;;
   sheet)
     "$python" -I "$checks/check.py"
+    "$python" -I "$checks/contacts.py"
     "$python" -I "$checks/layout.py"
     "$python" -I "$checks/visible.py"
     ;;

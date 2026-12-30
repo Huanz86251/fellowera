@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { pageRangeFromCells, pageSelection, pastePageRange } from '../../src/pdf/delivery.js';
 import { normalizeDecimal, normalizeDecimalText, normalizeDigits } from '../../src/shared/locale-number.js';
+import { preserveTextBreaks, textareaText } from '../../src/shared/textarea-text.js';
 
 // Include every supported decimal digit, not just the first character of a field.
 for (const zero of ['0', '０', '٠', '۰', '०', '০', '௦', '๐']) {
@@ -60,3 +61,31 @@ assert.deepEqual(paste('4\n5', true), ['prevent', native]);
 assert.deepEqual(paste('4\t5', false), ['prevent', native, ...fallback]);
 assert.deepEqual(paste('4\r5'), ['prevent', ...fallback]);
 assert.equal(pageRangeFromCells('4\t5\n  '), '4,5');
+
+// Native textareas display LF for each raw line break. Keep the visible edit
+// and the untouched raw text on both sides, even among repeated blank lines.
+const tokens = ['a', '🧪', '\n', '\r', '\r\n'];
+for (const a of tokens) for (const b of tokens) for (const c of tokens) {
+  const parts = [a, b, c];
+  if (parts.some((part, i) => part === '\n' && parts[i - 1] === '\r')) continue;
+  const raw = parts.join('');
+  const visible = parts.map(value => value.startsWith('\r') ? '\n' : value);
+  assert.equal(textareaText(raw), visible.join(''));
+  for (let i = 0; i <= parts.length; i++) for (let j = i; j <= parts.length; j++) {
+    const left = parts.slice(0, i).join('');
+    const right = parts.slice(j).join('');
+    for (const edit of ['', 'a', '\n', 'a\na', '\n\n', '🧪']) {
+      const head = visible.slice(0, i).join('') + edit;
+      const value = head + visible.slice(j).join('');
+      const actual = preserveTextBreaks(raw, value, head.length);
+      assert.equal(actual.replace(/\r\n?/gu, '\n'), value);
+      assert.ok(actual.startsWith(left) && actual.endsWith(right));
+      if (value === visible.join('')) assert.equal(actual, raw);
+    }
+  }
+}
+
+// Restored selections and a missing selectionEnd can put the caret before
+// the changed text. Do not mistake a different character for a common suffix.
+assert.equal(preserveTextBreaks('a\rb', 'a\nxb', 3), 'a\rxb');
+assert.equal(preserveTextBreaks('a\r\nb', 'a\nc', 0), 'a\r\nc');
