@@ -9,6 +9,7 @@ if (fallback) delete Intl.Segmenter;
 else assert.equal(typeof Intl.Segmenter, 'function');
 const { readingSummary, transcriptPage } = await import('../../src/data/reading.js');
 const { mapCaption } = await import('../../src/diagram/mind-map-text.js');
+const { manuscriptOutline } = await import('../../scripts/latex-account-mcp-file-context.mjs');
 const { repairExcerpt, threadChoiceQuote, versionExcerpt } = await import('../../src/latex/reviewText.js');
 const { keyOf, worksheetPreviewTextLimit, worksheetWindowText } = await import('../../src/spreadsheet/cells.js');
 const { retainOcrText, reviewedPagePreview, originalOcrLayer } = await import('../../src/pdf/ocr-review.js');
@@ -60,6 +61,12 @@ for (const line of data.split('\n')) {
   const code = line.split(';', 1)[0].trim();
   const symbol = String.fromCodePoint(...code.split(/\s+/u).map(hex => Number.parseInt(hex, 16)));
   await checkDocumentPreviews(symbol, code);
+  // The MCP outline budgets 240 UTF-16 units per heading. Check an exact
+  // fit and every internal cut using the actual LaTeX heading parser.
+  const titles = Array.from({ length: symbol.length }, (_, i) => 'x'.repeat(240 - symbol.length + i) + symbol);
+  const outline = manuscriptOutline(titles.map(title => '\\section{' + title + '}').join('\n'), 0);
+  assert.deepEqual(outline.headings.map(item => item.title),
+    titles.map((title, i) => i ? title.slice(0, -symbol.length) : title), code);
   const exact = 'a'.repeat(96 - symbol.length) + symbol;
   assert.equal(readingSummary({ title: exact }).title, exact, code);
   const end = 'b'.repeat(95 - symbol.length) + symbol;

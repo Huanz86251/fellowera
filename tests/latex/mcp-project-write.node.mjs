@@ -4109,8 +4109,9 @@ test('finds attributed review updates across tasks and resumes only within the c
   assert.equal(page.newestReplyId, partial.id);
   assert.equal(page.includesAssistantReplies, true);
   assert.equal(page.nextBefore, otherReply.id);
+  const previewPrefix = '我来复核。' + '🌱'.repeat(153);
   const human = await f.browserPost(path + '/review', editor, { type: 'reply', threadId: root.id,
-    expectedAiAccessEventId: root.id, body: '我来复核。' + '🌱'.repeat(200) }, 201, 'human-after-feed-page');
+    expectedAiAccessEventId: root.id, body: previewPrefix + 'e\u0301tude' }, 201, 'human-after-feed-page');
   const older = await updates(peer, { before: page.nextBefore, limit: 2 });
   const oldest = await updates(peer, { before: older.nextBefore, limit: 2 });
   assert.deepEqual([...older.updates, ...oldest.updates].map(update => update.replyId), [decision.id, dissent.id, first.id]);
@@ -4129,7 +4130,7 @@ test('finds attributed review updates across tasks and resumes only within the c
   assert.equal(humanSummary.kind, 'thread-reply');
   assert.equal(humanSummary.taskId, taskId);
   assert.deepEqual(humanSummary.actor, { role: 'editor', displayName: editor.displayName });
-  assert.equal([...humanSummary.preview].length, 160);
+  assert.equal(humanSummary.preview, previewPrefix + '…');
   assert.ok(humanSummary.preview.endsWith('…') && humanSummary.preview.isWellFormed());
   assert.equal(humanSummary.committedAt, human.committedAt);
   const disagreements = (await updates(peer, { filter: 'disagree' })).updates;

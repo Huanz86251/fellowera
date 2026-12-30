@@ -804,3 +804,21 @@ test('a visible discussion of an empty bibliography cannot reveal an entry after
   cloud.writeProjectFileVisibility(owner.principal, projectId, { path: 'library.bib', visible: true, revision: 1, epoch: 1 });
   assert.equal((await read()).proposal.changes[0].after, bibtex + '\n');
 });
+
+test('a bibliography card keeps whole graphemes without shortening the proposed BibTeX', t => {
+  const { cloud, editor, owner, personal } = fixture(t, { bibliography: '@book{example, title={Earlier work}}\n' });
+  const token = personal(editor, ['source', 'propose'], 'Citation assistant').token;
+  const prefix = '🌐🌐' + 'a'.repeat(237);
+  const title = prefix + 'e\u0301tude';
+  const input = { operationId: 'long-title', expectedRevision: 1, bibPath: 'library.bib',
+    bibtex: '@article{study, title={' + title + '}, year=2026}' };
+  const { receipt } = cloud.mcpPersonalTokens.authenticate(token, current => {
+    const scope = cloud.mcpProjectContext(current, projectId, 'propose');
+    return cloud.suggestMcpReference(scope, input, { grantId: current.grantId, kind: 'personal', name: current.name,
+      displayName: editor.displayName });
+  }, true);
+  const { tasks } = cloud.readAiTasks(owner.principal, projectId, 0, owner.displayName, null, { verifiedCheckpoint: true });
+  assert.equal(tasks[0].reference.title, prefix);
+  const { proposal } = cloud.readAiTaskProposal(owner.principal, projectId, receipt.taskId);
+  assert.ok(proposal.changes[0].after.includes(title));
+});

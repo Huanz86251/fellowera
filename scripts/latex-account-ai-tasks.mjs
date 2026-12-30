@@ -3,6 +3,7 @@ import { projectFiles } from '../src/latex/projectFiles.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { readVarUint8Array } from 'lib0/decoding';
 import * as Y from 'yjs';
+import { previewPointPrefix } from '../src/shared/text-segments.js';
 import { maxRoomUpdateBytes } from '../src/latex/accountRoomLimits.js';
 import { intakeRows, normalizeDoi } from '../src/latex/bibliographyPlan.js';
 import { firstBibliographyEntryKind, isFirstBibliographyEntryChange } from '../src/latex/bibliographyProposal.js';
@@ -475,8 +476,8 @@ function mcpDiscussionEvent(row, projectId, taskId, visibleEvidence, includeRepl
 }
 
 function shortReviewText(value) {
-  const characters = [...value.trim().replace(/\s+/gu, ' ')];
-  return characters.length <= 160 ? characters.join('') : characters.slice(0, 159).join('') + '…';
+  const text = value.trim().replace(/\s+/gu, ' ');
+  return previewPointPrefix(text, 160) === text ? text : previewPointPrefix(text, 159) + '…';
 }
 
 function mcpReviewUpdate(row, projectId, includeReplies) {
@@ -754,7 +755,8 @@ function referenceCard(change) {
   const field = name => bibtexFieldLiteral(entry.fields.find(item => item.name === name))?.contents ?? '';
   const title = field('title').replace(/[{}]/gu, '').replace(/\\([%#$&_])/gu, '$1').replace(/\s+/gu, ' ').trim();
   const year = /^(\d{4})(?:-|$)/u.exec((field('year') || field('date')).trim())?.[1];
-  return { key: entry.key, path, ...(title && { title: [...title].slice(0, 240).join('') }), ...(year && { year }) };
+  const preview = previewPointPrefix(title, 240);
+  return { key: entry.key, path, ...(preview && { title: preview }), ...(year && { year }) };
 }
 
 function storedMcpReference(proposal) {

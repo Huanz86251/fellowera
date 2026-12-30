@@ -1,4 +1,5 @@
 import * as Y from 'yjs';
+import { previewPrefix } from '../src/shared/text-segments.js';
 import { headingSpans, literalSource, referenceDefinitions } from '../src/latex/authoring.js';
 import { literalCrossReferences } from '../src/latex/manuscript.js';
 import { projectMaps, projectPath, texFile, textFile } from '../src/latex/project.js';
@@ -207,7 +208,7 @@ export function manuscriptOutline(source, offset) {
   for (const { from, line, title, type } of headingSpans(text, outlineLiteralSource(text))) {
     if (from < offset || !outlineLevels.has(type)) continue;
     if (headings.length === shortReadLimits.lines) return { headings, nextOffset: from };
-    headings.push({ line, title: title.slice(0, titleUnits).toWellFormed(), type });
+    headings.push({ line, title: previewPrefix(title, titleUnits).toWellFormed(), type });
   }
   return { headings, nextOffset: null };
 }

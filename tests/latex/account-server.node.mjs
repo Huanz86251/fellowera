@@ -4459,8 +4459,9 @@ test('an opted-in OAuth MCP connection reads the consented saved manuscript and 
       instructions: path === 'main.tex' ? 'Check the reed-bed summary.' : 'Review the separate calibration notes.' }, actor);
     taskThreads.push(note.id);
   }
+  const taskPrefix = 'Review the original reed-bed wording separately. '.padEnd(159, 'x');
   const { task: otherTask } = await post('/ai-tasks', 'same-thread-control', { type: 'create', revision: 1,
-    threadIds: [taskThreads[0]], instructions: 'Review the original reed-bed wording separately.' }, editor);
+    threadIds: [taskThreads[0]], instructions: taskPrefix + '👩‍🔬 details' }, editor);
   const manual = await post('/ai-host-access', 'manual', { type: 'issue', grantId: null, scopeVersion: 0, taskIds: [2] });
   const manualClient = await connectTaskHost(t, backend, manual.token, { name: 'Original desktop', version: '1.0' });
   assert.deepEqual((await manualClient.callTool({ name: 'list_review_tasks' })).structuredContent.taskIds, [2]);
@@ -4605,6 +4606,7 @@ test('an opted-in OAuth MCP connection reads the consented saved manuscript and 
       : signIn ? /active pendant 30 jours/u : /stay signed in for 30 days/u);
     if (!broadProject) {
       assert.equal([...page.matchAll(/name="task_id" value="(\d+)"/gu)].length, 3);
+      assert.ok(page.includes('<bdi>' + taskPrefix + '…</bdi>'));
       assert.doesNotMatch(page, /<input\b[^>]*\schecked(?:\s|=|>)/u);
     }
     const form = new URLSearchParams({

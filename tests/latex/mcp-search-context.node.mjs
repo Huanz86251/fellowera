@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as Y from 'yjs';
-import { manuscriptBundle, manuscriptPage, manuscriptSearch, savedManuscriptFileEntries } from '../../scripts/latex-account-mcp-file-context.mjs';
+import { manuscriptBundle, manuscriptOutline, manuscriptPage, manuscriptSearch, savedManuscriptFileEntries } from '../../scripts/latex-account-mcp-file-context.mjs';
 import { projectMaps, putProject } from '../../src/latex/project.js';
 
 function project(t, files) {
@@ -208,4 +208,13 @@ test('bare input paths cannot be inferred from partial tokens or masked code', t
   const doc = project(t, { 'main.tex': source, 'hidden.tex': 'No', 'river.tex': 'B', 'survey.tex': 'A', 'notes.tex': 'C' });
   projectMaps(doc).settings.set('main', 'main.tex');
   assert.deepEqual(manuscriptBundle(doc).sections.map(({ path }) => path), ['main.tex', 'survey.tex', 'river.tex', 'notes.tex']);
+});
+
+test('saved outline titles end at a grapheme boundary inside the UTF-16 budget', () => {
+  const prefix = 'A'.repeat(239);
+  const titles = ['🌐', 'e\u0301', 'ن\u0651', '🇨🇦', '👩‍🔬'].map(cluster => prefix + cluster + ' report');
+  titles.push('B'.repeat(238) + '🌐');
+  const source = titles.map(title => '\\section{' + title + '}').join('\r\n');
+  const { headings } = manuscriptOutline(source, 0);
+  assert.deepEqual(headings.map(item => item.title), [...titles.slice(0, -1).map(() => prefix), titles.at(-1)]);
 });

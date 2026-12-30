@@ -2,6 +2,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { requestWebLocale, webLocales } from '../src/app/web-locales.js';
 import { projectPath } from '../src/latex/projectPaths.js';
+import { previewPointPrefix } from '../src/shared/text-segments.js';
 import { maxLatexProjectTasks } from './latex-account-ai-tasks.mjs';
 import { CLIENT_ASSERTION_ALGORITHMS, CLIENT_ASSERTION_TYPE, verifyClientAssertion } from './latex-account-mcp-client-assertion.mjs';
 import copy from './latex-account-mcp-copy.json' with { type: 'json' };
@@ -559,8 +560,8 @@ export function createLatexMcpOAuth({
     const requestField = hidden('request_id', requestId);
     const offeredTasks = tasks.filter(task => opened.taskIds.includes(task.id));
     const taskOptions = offeredTasks.map(task => {
-      const instructions = Array.from(task.instructions);
-      const preview = instructions.length > 160 ? instructions.slice(0, 160).join('') + '…' : task.instructions;
+      const prefix = previewPointPrefix(task.instructions, 160);
+      const preview = prefix === task.instructions ? prefix : prefix + '…';
       return '<label><input type="checkbox" name="task_id" value="' + task.id + '"> ' + text('task', { id: task.id }) +
         ' · <bdi>' + escape(preview) + '</bdi></label>';
     }).join('');
