@@ -65,6 +65,46 @@ async function checkPdf() {
   console.log('PDF passed (Poppler) — 3 rendered pages, repeated headers, all 60 rows in order.');
 }
 
+async function checkWideWorksheet() {
+  const code = index => String(index).padStart(2, '0');
+  const header = 2;
+  async function print(tall) {
+    const rows = Array.from({ length: 56 }, (_, row) => Array.from({ length: 16 }, (_, column) => {
+      const label = 'R' + code(row) + 'C' + code(column) + 'Code0001';
+      return tall && row === 4 && column === 0 ? '"' + label + '\n'.repeat(138) + 'End"' : label;
+    }).join(','));
+    const { book } = await Workbook.open(new File([rows.join('\r\n')], 'wide.csv'));
+    book.query({ headerRow: header });
+    const context = await book.convert({ format: 'pdf', scope: 'view', header: true });
+    const { blob } = await workbookPdf({ ...context, orientation: 'portrait' }, new AbortController().signal);
+    await writeFile(join(folder, 'wide.pdf'), new Uint8Array(await blob.arrayBuffer()));
+    const pages = run('pdftotext', '-bbox', 'wide.pdf', '-').toString().match(/<page\b[^>]*>.*?<\/page>/gsu);
+    const received = Array.from({ length: 16 }, () => []);
+    const unaffected = [];
+    for (const page of pages) {
+      const cells = [...page.matchAll(/>R(\d\d)C(\d\d)Code0001<\/word>/gu)];
+      const columns = new Set(cells.map(cell => Number(cell[2])));
+      assert.ok(columns.size);
+      for (const column of columns) {
+        const printed = cells.filter(cell => Number(cell[2]) === column).map(cell => Number(cell[1]));
+        assert.equal(printed.filter(row => row === header).length, 1);
+        received[column].push(...printed.filter(row => row !== header));
+      }
+      if (!columns.has(0)) unaffected.push(page);
+    }
+    const expected = rows.map((_, index) => index).filter(row => row !== header);
+    for (const column of received) assert.deepEqual(column, expected);
+    assert.ok(unaffected.length);
+    return unaffected;
+  }
+  // Poppler reports word positions and sizes, independently of the editor's layout calculations.
+  const original = await print(false);
+  const changed = await print(true);
+  assert.equal(changed.length, original.length);
+  for (const [index, page] of changed.entries()) assert.ok(page === original[index], 'Unexpected worksheet reflow');
+  console.log('Poppler verified wide worksheet geometry, repeated headers and every data cell.');
+}
+
 async function checkReplacement(input) {
   // The visible sheets all measure 378 × 576 pt, but donor and receiver use different
   // rotations and origins. Correct placement reproduces the source without resampling.
@@ -169,6 +209,7 @@ try {
   await mkdir(folder, { recursive: true });
   await checkWorkbook();
   await checkPdf();
+  await checkWideWorksheet();
   await checkBooklet();
   await checkWord();
 } finally {

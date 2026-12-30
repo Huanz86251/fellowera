@@ -1,10 +1,13 @@
 import { PDFDocument } from 'pdf-lib';
 import { bandIndices, tableBands } from '../../shared/table-pagination.js';
-import { drawTable, layoutTable } from './table-appearance.js';
+import { drawTable, layoutTable, tableRowHeights } from './table-appearance.js';
 
 function columnSlice(layout, { first, end, extent }) {
+  if (first === 0 && end === layout.columns.length) return layout;
+  // Each printed group paginates at its own scale. Only its visible cells need vertical space.
+  const lines = layout.lines.map((row) => row.slice(first, end));
   return { ...layout, columns: layout.columns.slice(first, end), width: extent,
-    lines: layout.lines.map((row) => row.slice(first, end)),
+    lines, heights: tableRowHeights(lines, layout.leading),
     cellFonts: layout.cellFonts && layout.cellFonts.map((row) => row.slice(first, end)) };
 }
 

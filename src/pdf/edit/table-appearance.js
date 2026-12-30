@@ -11,6 +11,10 @@ function ink(hex) {
   return rgb(...channels);
 }
 
+export function tableRowHeights(lines, leading) {
+  return lines.map((row) => Math.max(25, Math.max(...row.map((parts) => parts.length)) * leading + padding * 2));
+}
+
 export async function layoutTable(pdf, { rows, color, fontSize, worksheet }, signal, base, embedded) {
   const values = rows.map((row) => row.map(normalizePdfText));
   const text = values.flat();
@@ -22,7 +26,7 @@ export async function layoutTable(pdf, { rows, color, fontSize, worksheet }, sig
     Math.max(...row[col].split('\n').map(measure(index, col))) + padding * 2))));
   const lines = values.map((row, index) => row.map((value, col) => wrapPdfText(value, columns[col] - padding * 2, measure(index, col))));
   const leading = fontSize * 1.3;
-  const heights = lines.map((row) => Math.max(25, Math.max(...row.map((parts) => parts.length)) * leading + padding * 2));
+  const heights = tableRowHeights(lines, leading);
   return { font, cellFonts, fontSize, fill: ink(color), columns, lines, leading, heights, width: columns.reduce((sum, value) => sum + value, 0) };
 }
 

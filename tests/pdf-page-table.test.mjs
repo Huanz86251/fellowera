@@ -158,6 +158,26 @@ test('uses local worksheet fonts, preserving existing choices and allowing disti
   } finally { Reflect.deleteProperty(globalThis, 'document'); }
 });
 
+test('a tall worksheet cell changes pagination and font size only in its own group of columns', async () => {
+  async function fontSizes(tallColumn) {
+    const rows = Array.from({ length: 4 }, (_, row) => Array.from({ length: 10 }, (_, column) =>
+      'W'.repeat(10) + (row === 1 && column === tallColumn ? '\n'.repeat(138) + 'end' : '')));
+    const { blob } = await workbookPdf({ rows, orientation: 'portrait', header: true }, new AbortController().signal);
+    const pdf = await PDFDocument.load(await blob.arrayBuffer());
+    return pdf.getPages().map(page => [...contentOperations(contentText(pageContentStreams(page)))]
+      .filter(op => op.value === 'Tf').map(op => Number(op.operands[1].value)));
+  }
+
+  const original = await fontSizes();
+  assert.equal(original.length, 2);
+  for (const column of [0, 9]) {
+    const changed = await fontSizes(column);
+    assert.equal(changed.length, 3);
+    assert.deepEqual(changed.at(column === 0 ? -1 : 0), original.at(column === 0 ? -1 : 0));
+    assert.ok(changed[column === 0 ? 0 : 1][0] < original[0][0]);
+  }
+});
+
 test('keeps visible artwork while privacy removes application data and redaction discards affected grid values', async () => {
   const source = await pageTablePdf();
   const first = await task(source, { action: 'place', rect: frame, design: draft('Record to erase') });
