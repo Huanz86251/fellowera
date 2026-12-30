@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { networkInterfaces } from 'node:os';
+import process from 'node:process';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { officePages } from '../src/app/office-pages.js';
@@ -487,4 +490,60 @@ test('a full star-only queue preserves room for genuine written feedback', async
   assert.equal(response.headers.get('X-Feedback-Limit'), 'capacity');
   assert.equal((await post({ ...shared, message: 'The preview is clipped.' }, '192.0.2.81')).status, 201);
   assert.equal(count(), 81);
+});
+
+const runtimeManifest = process.env.FELLOWERA_TEST_WRANGLER_MANIFEST;
+// The isolated Workerd job requires this test by name. Ordinary unit runs need no native runtime.
+if (runtimeManifest) test('Workerd D1 commits feedback atomically', { timeout: 20_000 }, async t => {
+  assert.ok(Object.values(networkInterfaces()).flat().every(entry => entry.internal));
+  const { Miniflare } = createRequire(runtimeManifest)('miniflare');
+  const runtime = new Miniflare({
+    host: '127.0.0.1', port: 0, cf: false, enableDevRegistry: false, telemetry: { enabled: false },
+    workers: [{ config: {
+      name: 'feedback-fixture', compatibilityDate: '2026-11-23',
+      manifest: { mainModule: 'main.mjs', modules: { 'main.mjs': { type: 'esm',
+        contents: 'export default { fetch() { return new Response(null, { status: 404 }); } };' } } },
+      env: { FEEDBACK_DB: { type: 'd1', name: 'feedback-fixture' } },
+    } }],
+  });
+  t.after(() => runtime.dispose());
+  assert.equal((await runtime.ready).hostname, '127.0.0.1');
+  const db = await runtime.getD1Database('FEEDBACK_DB');
+  // D1 exec splits on newlines. Preserve multiline statements in the deployed schema.
+  await db.batch(schema.trim().split(/;\s*$/mu).filter(Boolean).map(sql => db.prepare(sql)));
+  const allow = { limit: async () => ({ success: true }) };
+  const env = { FEEDBACK_DB: db, FEEDBACK_RATE_LIMIT: allow, FEEDBACK_BURST_LIMIT: allow };
+  const submit = (body, address) => handleFeedback(new Request(origin + '/api/feedback', {
+    method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', 'CF-Connecting-IP': address },
+    body: JSON.stringify(body),
+  }), env);
+  const post = async (body, address = client) => {
+    const response = await submit(body, address);
+    // Retry once only if the UTC day changed between key lookup and admission.
+    return response.status === 503 && response.headers.get('Retry-After') === '1' ? submit(body, address) : response;
+  };
+  const snapshot = () => db.prepare(`SELECT (SELECT count(*) FROM feedback) AS feedback,
+    (SELECT count(*) FROM feedback_limits) AS reservations, (SELECT count(*) FROM feedback_followups) AS receipts,
+    (SELECT sum(stars) FROM app_rating_days) AS stars, (SELECT sum(votes) FROM app_rating_days) AS votes`).first();
+
+  const votes = await Promise.all([post(quick), post(quick)]);
+  assert.deepEqual(votes.map(r => r.status).sort(), [201, 429]);
+  const receipt = votes.find(r => r.status === 201).headers.get(receiptHeader);
+  assert.ok(receipt);
+  const messages = ['First comment', 'Second comment'];
+  const responses = await Promise.all(messages.map(message => post({ receipt, message })));
+  assert.deepEqual(responses.map(r => r.status).sort(), [201, 400]);
+  const accepted = responses.findIndex(r => r.status === 201);
+  assert.equal(await db.prepare('SELECT message FROM feedback').first('message'), messages[accepted]);
+  const before = await snapshot();
+  assert.deepEqual(before, { feedback: 1, reservations: 1, receipts: 0, stars: quick.rating, votes: 1 });
+
+  // A failure on the final statement must also roll back the receipt and network reservation.
+  await db.prepare("CREATE TRIGGER fail_vote BEFORE INSERT ON app_rating_days BEGIN SELECT RAISE(ABORT, 'fixture'); END").run();
+  const other = '192.0.2.17';
+  assert.equal((await post(quick, other)).status, 503);
+  assert.deepEqual(await snapshot(), before);
+  await db.prepare('DROP TRIGGER fail_vote').run();
+  assert.equal((await post(quick, other)).status, 201);
+  assert.deepEqual(await snapshot(), { feedback: 2, reservations: 2, receipts: 1, stars: 2 * quick.rating, votes: 2 });
 });

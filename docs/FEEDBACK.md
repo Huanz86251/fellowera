@@ -16,7 +16,7 @@ Give feedback remains available in the bottom bar and in LaTeX Help. In the manu
 4. Configure the Worker secret `FEEDBACK_TURNSTILE` as a JSON string with the fields `sitekey` and `secret` for a managed Turnstile widget on `fellowera.com`. Use the Cloudflare secret manager or `wrangler secret put FEEDBACK_TURNSTILE`. Keep values out of the repository, build output and deployment logs. A missing secret disables rating submission.
 5. Verify the two rate-limit bindings and the hourly UTC cron schedule `11 * * * *` in the generated configuration. After deployment, verify that the scheduled event runs successfully. If the endpoint is retired, keep cleanup running or remove the remaining data according to the retention policy.
 
-Run `node --test tests/feedback.test.mjs tests/rating-display.test.mjs` with Node.js 24 for local checks. The tests run the schema and queries against in-memory SQLite. They use synthetic submissions and do not contact Cloudflare.
+Run `node --test tests/feedback.test.mjs tests/rating-display.test.mjs` with Node.js 24 for local checks. The tests run the schema and queries against in-memory SQLite. They use synthetic submissions and do not contact Cloudflare. The [offline Workerd checks](DEVELOPMENT.md#finding-bugs-beyond-the-regression-suite) also run the handler against a temporary D1 database. Two simultaneous ratings from one network must produce one vote. Only one comment may use its receipt. A failed aggregate update must leave the same network free to retry.
 
 ## What the endpoint accepts
 
