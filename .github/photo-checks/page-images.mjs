@@ -17,6 +17,36 @@ function read(bytes, format, ...args) {
     { input: bytes, timeout: 15000, maxBuffer: 12 * 1024 * 1024 });
 }
 
+// Pillow writes the directories. ImageMagick applies their orientations
+// independently of the TIFF worker and the canvas transforms in Chromium.
+async function checkTiffOrientations(tab) {
+  const input = execFileSync('/usr/bin/python3', ['-I', '.github/photo-checks/mixed-tiff.py'], { timeout: 15000 });
+  const expected = read(input, 'tiff', '-auto-orient', '-depth', '8', 'rgb:-');
+  const pages = await tab.evaluate(async source => {
+    const { readTiff } = await import('/src/pdf/tiff-input.js');
+    const file = new File([Uint8Array.from(source)], 'mixed.tif', { type: 'image/tiff' });
+    const scans = await readTiff(file, 8, 1_000_000, AbortSignal.timeout(30000));
+    return Promise.all(scans.map(async scan => [scan.name, Array.from(new Uint8Array(await scan.arrayBuffer()))]));
+  }, Array.from(input));
+  assert.equal(pages.length, 8);
+  let offset = 0;
+  for (const [i, [name, data]] of pages.entries()) {
+    assert.equal(name, 'mixed-' + (i + 1) + '.png');
+    const png = Buffer.from(data);
+    const size = [54 + i, 28 + i];
+    if (i >= 4) size.reverse();
+    assert.equal(read(png, 'png', '-format', '%wx%h', 'info:').toString(), size.join('x'), name);
+    const end = offset + size[0] * size[1] * 3;
+    const pixels = expected.subarray(offset, end);
+    assert.ok(read(png, 'png', '-depth', '8', 'rgb:-').equals(pixels), 'Orientation or pixels on ' + name);
+    // An extra mirror has exactly the right dimensions but must fail the comparison.
+    if (i === 1) assert.ok(!read(png, 'png', '-flop', '-depth', '8', 'rgb:-').equals(pixels));
+    offset = end;
+  }
+  assert.equal(offset, expected.length);
+  console.log('ImageMagick matched all 14,532 pixels in eight orientations of a multi-strip TIFF.');
+}
+
 function check(bytes, { page, format, dpi, gray }) {
   const [w, h, x, y, unit] = read(bytes, format, '-format', '%w|%h|%x|%y|%U', 'info:').toString().trim().split('|');
   const scale = dpi / 72;
@@ -80,6 +110,7 @@ try {
     } finally { reader.close(); }
     return results;
   }, { source: Array.from(await imageExportPdf()), settings: cases });
+  await checkTiffOrientations(tab);
   assert.deepEqual(unexpected, []);
   const bytes = images.map(data => Buffer.from(data));
   for (const [i, spec] of cases.entries()) check(bytes[i], spec);
