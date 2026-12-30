@@ -248,7 +248,30 @@ def calc_sheets(folder):
     return path
 
 
+def calc_area(folder):
+    path = folder / "area.ods"
+    doc = OpenDocumentSpreadsheet()
+    add_style(doc.automaticstyles, "Draft", {"language": "de", "country": "DE"}, "table-cell")
+    add_style(doc.automaticstyles, "Main", {"language": "fr", "country": "CA"}, "table-cell")
+    area = "'Field notes'.B1:'Field notes'.B1"
+    sheet = table.Table(name="Field notes", printranges=area)
+    doc.spreadsheet.addElement(sheet)
+    row = table.TableRow()
+    for name, word in [("Draft", "Entwurf"), ("Main", "Bonjour")]:
+        sheet.addElement(table.TableColumn(defaultcellstylename=name))
+        cell = table.TableCell(valuetype="string")
+        cell.addElement(text.P(text=word))
+        row.addElement(cell)
+    sheet.addElement(row)
+    doc.save(str(path))
+    saved, = load(str(path)).getElementsByType(table.Table)
+    assert saved.getAttribute("printranges") == area
+    assert [item.getAttribute("defaultcellstylename") for item in saved.getElementsByType(table.TableColumn)] == ["Draft", "Main"]
+    return path
+
+
 def cases(folder):
+    yield {"name": calc_area(folder).name, "language": "fr-CA", "fitLanguage": "de-DE", "slides": 0}
     yield {"name": calc_sheets(folder).name, "language": "fr-CA", "fitLanguage": "de-DE", "slides": 0}
     yield from numbered(folder)
     yield from continued_lists(folder)
@@ -278,7 +301,7 @@ def cases(folder):
 
 def rendered_languages(folder):
     """Compare language selection with the words LibreOffice actually prints."""
-    files = [(calc_sheets(folder), True)]
+    files = [(calc_sheets(folder), True), (calc_area(folder), True)]
     for extension in ["odt", "odp"]:
         for hidden in (False, True):
             doc = OpenDocumentText() if extension == "odt" else OpenDocumentPresentation()
@@ -325,7 +348,8 @@ def rendered_languages(folder):
                 "--outdir", folder, path,
             ], check=True, timeout=90)
             fit = subprocess.check_output(["pdftotext", path.with_suffix(".pdf"), "-"], timeout=15).decode("utf-8")
-            assert fit.split() == ["Entwurf", "Entwurf", "Bonjour"], fit
+            draft_count = 1 if path.name == "area.ods" else 2
+            assert fit.split() == ["Entwurf"] * draft_count + ["Bonjour"], fit
             yield {"name": path.name, "language": "fr-CA", "fitLanguage": "de-DE", "slides": 0}
             continue
         assert words == (["Bonjour"] if hidden else ["Entwurf", "Bonjour"]), (path.name, words)

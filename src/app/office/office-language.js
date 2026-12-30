@@ -1,4 +1,5 @@
 import { calcCells } from './ods-cells.js';
+import { calcPrintAreas } from './ods-print-areas.js';
 
 // Resolve language declarations without keeping a copy of document text.
 export function officeLanguage(value) {
@@ -107,10 +108,14 @@ export function openDocumentLanguages(kind, singlePageSheets) {
   // tabs when no sheet is marked for printing. Keep those fallbacks separate
   // because a print range can also put a hidden sheet in the PDF.
   let firstHidden, seenSheet = false, seenVisible = false, seenPrintable = false;
+  let sheet;
   function startSheet(tag) {
+    sheet = tag;
     const name = attribute(tag, 'style-name', table);
     const visible = !(name && name.length <= 256 && styles.get('table:' + name)?.hidden);
-    const ranged = !!attribute(tag, 'print-ranges', table)?.trim();
+    const areas = calcPrintAreas(attribute(tag, 'print-ranges', table), attribute(tag, 'name', table));
+    cells.begin(areas);
+    const ranged = areas.length > 0;
     const printable = ranged || attribute(tag, 'print', table) !== 'false';
     if (printable && !seenPrintable) {
       language = undefined;
@@ -161,6 +166,7 @@ export function openDocumentLanguages(kind, singlePageSheets) {
       if (display === 'none' || display === 'printer') hidden.add(tag);
     }
     const pair = appliedStyle(tag);
+    if (cells && pair?.[0] === 'table-cell') pair[1] ??= cells.defaultStyle();
     if (pair?.[1] && pair[1].length <= 256) applied.set(tag, pair);
   }
 
@@ -206,6 +212,7 @@ export function openDocumentLanguages(kind, singlePageSheets) {
   // A hidden-paragraph field can follow the very last word. Hold only
   // the candidate language tag until Writer's paragraph closes.
   function close(tag) {
+    if (tag === sheet && rank < best) cells.finish();
     if (rank < best && pending.has(tag) && !hidden.has(tag)) {
       language = pending.get(tag);
       best = rank;

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import fc from 'fast-check';
 import SSF from 'ssf';
+import { calcCells } from '../../src/app/office/ods-cells.js';
 import { pageRangeFromCells, pageSelection } from '../../src/pdf/delivery.js';
 import { delimitedCell, delimitedReader, delimitedRecord } from '../../src/shared/tabular.js';
 import { csvExcelCell } from '../../src/spreadsheet/conversion-types.js';
@@ -56,4 +57,42 @@ test('pasted PDF ranges preserve first appearance and count overlapping pages on
       assert.deepEqual(pageSelection(input, 120, expected.length), expected);
       assert.equal(pageSelection(input, 120, expected.length - 1), null);
     }));
+});
+
+test('Calc print areas choose the same first visible style as an expanded sheet', () => {
+  const run = fc.record({ count: fc.integer({ min: 1, max: 4 }), hidden: fc.boolean() });
+  const runs = fc.array(run, { minLength: 1, maxLength: 5 });
+  const pair = fc.integer({ min: 0, max: 19 });
+  const area = fc.tuple(pair, pair, pair, pair).map(([a, b, c, d]) => ({
+    left: Math.min(a, b), right: Math.max(a, b) + 1, top: Math.min(c, d), bottom: Math.max(c, d) + 1,
+  }));
+  const expand = list => list.flatMap(({ count, hidden }, i) => Array(count).fill(hidden ? null : i));
+  fc.assert(fc.property(runs, runs, fc.array(area, { minLength: 1, maxLength: 5 }), (columns, rows, areas) => {
+    const x = expand(columns), y = expand(rows);
+    let expected;
+    for (const { left, right, top, bottom } of areas) {
+      const col = x.slice(left, right).find(index => index !== null);
+      const row = y.slice(top, bottom).find(index => index !== null);
+      if (col !== undefined && row !== undefined) {
+        expected = row + '/' + col;
+        break;
+      }
+    }
+    let actual;
+    const cells = calcCells((tag, key) => tag[key], language => { actual ??= language; });
+    cells.begin(areas);
+    cells.hidden({ local: 'table' });
+    for (const [i, column] of columns.entries()) {
+      cells.hidden({ local: 'table-column', 'default-cell-style-name': String(i),
+        'number-columns-repeated': column.count, visibility: column.hidden ? 'filter' : 'visible' });
+    }
+    for (const [i, row] of rows.entries()) {
+      cells.hidden({ local: 'table-row', 'number-rows-repeated': row.count, visibility: row.hidden ? 'collapse' : 'visible' });
+      if (cells.hidden({ local: 'table-cell', 'number-columns-repeated': x.length })) continue;
+      const language = i + '/' + cells.defaultStyle();
+      if (!cells.defer(language, [])) actual ??= language;
+    }
+    cells.finish();
+    assert.equal(actual, expected);
+  }));
 });

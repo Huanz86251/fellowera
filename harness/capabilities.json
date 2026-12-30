@@ -8159,6 +8159,7 @@
         "src/app/office/convert-office.js",
         "src/app/office/formats.js",
         "src/app/office/ods-cells.js",
+        "src/app/office/ods-print-areas.js",
         "src/app/office/odt-numbering.js",
         "src/app/office/office-fonts.js",
         "src/app/office/office-input.js",

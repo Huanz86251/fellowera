@@ -252,6 +252,57 @@ test('matches Calc sheet visibility to the selected PDF layout', async () => {
   }
 });
 
+test('clips a repeated ODS cell to its first printed column before resolving the column style', async () => {
+  const ns = 'urn:oasis:names:tc:opendocument:xmlns:';
+  const input = await file('field.ods', odf('spreadsheet', {
+    'content.xml': `<o:document-content xmlns:o="${ns}office:1.0" xmlns:t="${ns}text:1.0"
+      xmlns:s="${ns}style:1.0" xmlns:fo="${ns}xsl-fo-compatible:1.0" xmlns:b="${ns}table:1.0">
+      <o:automatic-styles>
+        <s:style s:name="Draft" s:family="table-cell"><s:text-properties fo:language="de"/></s:style>
+        <s:style s:name="Report" s:family="table-cell"><s:text-properties fo:language="fr"/></s:style>
+      </o:automatic-styles>
+      <o:body><o:spreadsheet><b:table b:name="Field" b:print-ranges="Field.B1:Field.C1">
+        <b:table-column b:default-cell-style-name="Draft"/>
+        <b:table-column b:default-cell-style-name="Draft" b:visibility="filter"/>
+        <b:table-column b:default-cell-style-name="Report"/>
+        <b:table-row><b:table-cell b:number-columns-repeated="3"><t:p>Plan</t:p></b:table-cell></b:table-row>
+      </b:table></o:spreadsheet></o:body>
+    </o:document-content>`,
+  }));
+  assert.equal((await inspectOffice(input)).language, 'fr');
+  assert.equal((await inspectOffice(input, undefined, '', true)).language, 'de');
+});
+
+test('uses the first printed Calc area, including quoted sheet names, repeated cells and empty areas', async () => {
+  const ns = 'urn:oasis:names:tc:opendocument:xmlns:';
+  const styles = ['de', 'en', 'fr', 'es'].map(language =>
+    `<s:style s:name="${language}" s:family="table-cell"><s:text-properties fo:language="${language}"/></s:style>`);
+  const row = (first, last) => `<b:table-row b:number-rows-repeated="2">
+    <b:table-cell b:style-name="${first}" b:number-columns-repeated="2"><t:p>First</t:p></b:table-cell>
+    <b:table-cell b:style-name="${last}"><t:p>Last</t:p></b:table-cell></b:table-row>`;
+  const name = "'O''Brien Lab'";
+  for (const [ranges, expected] of [
+    [`${name}.C4:${name}.C4 ${name}.A1:${name}.A1`, 'es'],
+    [`$${name}.$B$4:.$C$4`, 'fr'],
+    ['.C2:.C4', 'en'], ['C4:C3', 'es'], ['D9:E10 B3:B4', 'fr'],
+    ['Other.C4 Other.A2 C2', 'en'], ['Other.C4', 'de'], ['XFE8', 'de'], ['A1048577', 'de'],
+    ['B1:B4', 'de'], ['C9:D10', undefined],
+  ]) {
+    const input = await file('report.ods', odf('spreadsheet', {
+      'content.xml': `<o:document-content xmlns:o="${ns}office:1.0" xmlns:t="${ns}text:1.0"
+        xmlns:s="${ns}style:1.0" xmlns:fo="${ns}xsl-fo-compatible:1.0" xmlns:b="${ns}table:1.0">
+        <o:automatic-styles>${styles.join('')}</o:automatic-styles><o:body><o:spreadsheet>
+          <b:table b:name="O'Brien Lab" b:print-ranges="${ranges}">
+            <b:table-column b:visibility="collapse"/><b:table-column b:number-columns-repeated="2"/>
+            ${row('de', 'en')}${row('fr', 'es')}
+          </b:table>
+        </o:spreadsheet></o:body></o:document-content>`,
+    }));
+    assert.equal((await inspectOffice(input)).language, expected, ranges);
+    assert.equal((await inspectOffice(input, undefined, '', true)).language, 'de', ranges);
+  }
+});
+
 test('uses Calc text only when a repeated or merged cell reaches a visible row and column', async () => {
   const ns = 'urn:oasis:names:tc:opendocument:xmlns:';
   const column = '<b:table-column/>';
@@ -290,6 +341,36 @@ test('uses Calc text only when a repeated or merged cell reaches a visible row a
         </o:automatic-styles><o:body><o:spreadsheet>${sheets}</o:spreadsheet></o:body></o:document-content>`,
     }));
     for (const fit of [false, true]) assert.equal((await inspectOffice(input, undefined, '', fit)).language, expected, sheets);
+  }
+});
+
+test('resolves Calc cell styles before row and column defaults across repeated columns', async () => {
+  const ns = 'urn:oasis:names:tc:opendocument:xmlns:';
+  const column = '<b:table-column b:default-cell-style-name="Column" b:number-columns-repeated="2"/>';
+  const row = 'b:default-cell-style-name="Row"';
+  const local = 'b:style-name="Cell"';
+  const offset = '<b:table-column b:default-cell-style-name="Row" b:number-columns-repeated="2"/>';
+  const blanks = '<b:table-cell b:number-columns-repeated="2"/>';
+  for (const [columns, rowStyle, cellStyle, before, expected] of [
+    [column, '', '', '', 'de'], ['<b:table-column/>', row, '', '', 'fr'],
+    [column, row, '', '', 'fr'], [column, row, local, '', 'es'],
+    [offset + column, '', '', blanks, 'de'], [column, '', '', blanks, 'en'],
+  ]) {
+    const input = await file('defaults.ods', odf('spreadsheet', {
+      'content.xml': `<o:document-content xmlns:o="${ns}office:1.0" xmlns:t="${ns}text:1.0"
+        xmlns:s="${ns}style:1.0" xmlns:fo="${ns}xsl-fo-compatible:1.0" xmlns:b="${ns}table:1.0">
+        <o:automatic-styles>
+          <s:style s:name="Column" s:family="table-cell"><s:text-properties fo:language="de"/></s:style>
+          <s:style s:name="Row" s:family="table-cell"><s:text-properties fo:language="fr"/></s:style>
+          <s:style s:name="Cell" s:family="table-cell"><s:text-properties fo:language="es"/></s:style>
+          <s:style s:name="Later" s:family="table-cell"><s:text-properties fo:language="en"/></s:style>
+        </o:automatic-styles><o:body><o:spreadsheet><b:table>${columns}<b:table-column b:number-columns-repeated="2"/>
+          <b:table-row ${rowStyle}>${before}
+            <b:table-cell ${cellStyle}><t:p>First</t:p></b:table-cell>
+            <b:table-cell b:style-name="Later"><t:p>Later</t:p></b:table-cell>
+          </b:table-row></b:table></o:spreadsheet></o:body></o:document-content>`,
+    }));
+    for (const fit of [false, true]) assert.equal((await inspectOffice(input, undefined, '', fit)).language, expected);
   }
 });
 

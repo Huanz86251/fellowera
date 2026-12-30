@@ -32,7 +32,7 @@ The progress bar counts compressed LibreOffice parts and fonts. One active compo
 
 Screen readers can use the PDF language tag to choose a voice. The converter uses the document’s declared language first. If it is missing, the converter checks Word defaults, the first slide in PowerPoint’s presentation order, or the first language applied to visible OpenDocument text and then the default style. If no usable tag is available, it uses the interface language. For a multilingual file, set the main language in the source document before exporting.
 
-For ODS files, both layouts ignore text in hidden or filtered rows and columns when choosing a language. A merged cell can still supply the language if part of it remains visible.
+For ODS files, both layouts ignore text in hidden or filtered rows and columns when choosing a language. A merged cell can still supply the language if part of it remains visible. When the file has no language of its own, normal printing considers cell ranges in print order. The estimate uses cell styles, then row and column defaults. For print lists longer than 8,192 characters or 64 valid areas on a sheet, it falls back to the sheet layout. These limits affect the language tag only.
 
 Font substitution may change line breaks. Text extraction can also depend on the PDF reader. In a multilingual DOCX test, MuPDF extracted a Hindi line correctly while PDF.js split several character clusters. Check copying and searching in the intended viewer.
 

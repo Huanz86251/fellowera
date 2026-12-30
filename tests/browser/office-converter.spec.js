@@ -345,7 +345,9 @@ for (const fit of [false, true]) {
       xmlns:t="${ns}table:1.0" xmlns:text="${ns}text:1.0" xmlns:s="${ns}style:1.0" xmlns:fo="${ns}xsl-fo-compatible:1.0">
       <o:automatic-styles>${styles.join('')}</o:automatic-styles><o:body><o:spreadsheet>
       <t:table t:name="Draft" t:print="false"><t:table-column/>${row('es', 'Borrador')}</t:table>
-      <t:table t:name="Review"><t:table-column/>${row('de', 'Entwurf', 'collapse')}${row('fr', 'Rapport')}</t:table>
+      <t:table t:name="Review" t:print-ranges="Review.A2:Review.A3"><t:table-column/>
+        ${row('es', 'Resumen')}${row('de', 'Entwurf', 'collapse')}${row('fr', 'Rapport')}
+      </t:table>
       </o:spreadsheet></o:body></o:document-content>`));
     const buffer = Buffer.from(await (await writer.close()).arrayBuffer());
     await choose(page, pane, { name: 'private-briefing.ods', mimeType, buffer });
@@ -359,6 +361,7 @@ for (const fit of [false, true]) {
     expect(pages.join(' ')).toContain('Rapport');
     expect(pages.join(' ')).not.toContain('Entwurf');
     expect(pages[0].includes('Borrador')).toBe(fit);
+    expect(pages.join(' ').includes('Resumen')).toBe(fit);
     const pdf = await PDFDocument.load(await readFile(await download.path()));
     expect(pdf.catalog.get(PDFName.of('Lang')).decodeText()).toBe(fit ? 'es-ES' : 'fr-CA');
     expect(unexpected).toEqual([]);
