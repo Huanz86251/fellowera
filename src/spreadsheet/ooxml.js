@@ -306,13 +306,40 @@ function positiveCalendarFormat(format) {
   return kind === 'date' || kind === 'date-time';
 }
 
+// SSF can drop a cent at decimal ties and append a decimal point to an
+// exponent. Use decimal rounding for simple fixed-point masks only. Keep
+// sections, identifiers, dates, fractions and scientific notation with SSF.
+const fixedNumbers = new Map();
+const decimalMask = /^(#,##)?0(?:\.(0{1,15})(#{0,14}))?(%)?$/u;
+
+function fixedNumberDisplay(format, value) {
+  const symbol = csvCurrencyByFormat.get(format);
+  const mask = symbol ? '#,##0.00' : format;
+  if (typeof mask !== 'string' || mask.length > 22) return;
+  let formatter = fixedNumbers.get(mask);
+  if (!formatter) {
+    const parts = decimalMask.exec(mask);
+    if (!parts) return;
+    const [, group, digits = '', extra = '', percent] = parts;
+    if (digits.length + extra.length > 15) return;
+    formatter = new Intl.NumberFormat('en-US', {
+      style: percent ? 'percent' : 'decimal', useGrouping: Boolean(group),
+      minimumFractionDigits: digits.length, maximumFractionDigits: digits.length + extra.length,
+    });
+    // At most 484 distinct masks match the bounded grammar above.
+    fixedNumbers.set(mask, formatter);
+  }
+  if (symbol) return (value < 0 ? '-' : '') + symbol + formatter.format(Math.abs(value));
+  return formatter.format(value || 0);
+}
+
 // The legacy reader also chooses AM/PM and the date epoch before the carry.
 export function legacyCellDisplay(cell, date1904) {
   if (cell?.t === 's') return worksheetTextDisplay(cell.v, cell.z);
   if (cell?.t !== 'n' || !Number.isFinite(cell.v)) return;
   const format = worksheetDisplayCode(cell.z);
   const carry = worksheetClockCarry(format, cell.v);
-  if (!carry && format === cell.z) return worksheetElapsedTime(format, cell.v, { date1904 });
+  if (!carry && format === cell.z) return fixedNumberDisplay(format, cell.v) ?? worksheetElapsedTime(format, cell.v, { date1904 });
   const rounded = { type: 'n', raw: String(cell.v) };
   formatWorksheetNumber(rounded, format, date1904, carry);
   return rounded.display ?? String(cell.v);
@@ -340,7 +367,7 @@ function formatWorksheetNumber(cell, format, date1904, clock) {
         options.date1904 = true;
       }
     }
-    cell.display = japaneseWorksheetEraDate(format, value, options) ?? frenchWorksheetDate(format, value, options) ??
+    cell.display = fixedNumberDisplay(format, value) ?? japaneseWorksheetEraDate(format, value, options) ?? frenchWorksheetDate(format, value, options) ??
       worksheetElapsedTime(format, value, options) ?? SSF.format(format, value, options);
     if (cell.display !== undefined) return;
   } catch { /* Try the dotted date fallback. */ }
@@ -1161,7 +1188,9 @@ const csvDateStyle = wrappedStyleCount;
 const csvPercentStyle = csvDateStyle + 1;
 const csvCurrencies = ['$', '€', '£', '¥', '₹'];
 const csvCurrencyStyles = new Map(csvCurrencies.map((currency, index) => [currency, csvPercentStyle + 1 + index]));
-const csvNumberFormats = ['yyyy-mm-dd', '0.00###########%', ...csvCurrencies.map((currency) => '"' + currency + '"#,##0.00')];
+const csvPercentFormat = '0.00###########%';
+const csvCurrencyByFormat = new Map(csvCurrencies.map(currency => ['"' + currency + '"#,##0.00', currency]));
+const csvNumberFormats = ['yyyy-mm-dd', csvPercentFormat, ...csvCurrencyByFormat.keys()];
 const calendarNumberFormats = new Map([
   ['date', 'yyyy-mm-dd'],
   ['date-time', 'yyyy-mm-dd hh:mm:ss.000'],

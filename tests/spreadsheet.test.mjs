@@ -3072,6 +3072,44 @@ test('makes well-supported dates, currencies and percentages numeric while prese
   assert.equal(await book.save(), source);
 });
 
+test('rounds fixed decimal masks on import, edit and reload without rewriting identifiers or scientific notation', async () => {
+  const columnFormats = ['0.00', '#,##0.00', '0.00%', '0.0000%', '0.00', '00000', '0.00E+00'];
+  const original = ['1.005', '-12342.675', '0.01005', '0.0000005', '1e22', '17', '2.5e4'];
+  const { blob } = await makeExcel({ sheets: [{ sheetName: 'Rates', width: original.length, columnFormats,
+    rows: [original.map(raw => ({ type: 'n', raw }))] }] });
+  const { book } = await Workbook.open(named(blob));
+  const shown = sheet => original.map((_, col) => sheet.value({ row: 0, col }).text);
+  const values = ['1.01', '-12,342.68', '1.01%', '0.0001%', '10000000000000000000000.00', '00017', '2.50E+04'];
+  assert.deepEqual(shown(book), values);
+  const change = { row: 0, col: 0, text: '2.675', type: 'n' };
+  assert.deepEqual(book.previewEdit(change), { before: '1.01', after: '2.68' });
+  book.edit(change);
+  const { book: reloaded } = await Workbook.open(named(await book.save()));
+  assert.deepEqual(shown(reloaded), ['2.68', ...values.slice(1)]);
+  assert.equal(reloaded.get(0, 0).raw, '2.675');
+});
+
+test('keeps typed CSV currency ties and tiny percentages in the authored formats', async () => {
+  const { read, write } = await import('xlsx');
+  const source = named('Price,Rate\r\n$1.005,0.0000000000001%\r\n-$2.675,-0.0000001%\r\n', 'prices.csv');
+  const { book, info } = await Workbook.open(source);
+  const { blob } = await book.convert({ scope: 'sheet', format: 'xlsx', header: true, decimal: '.',
+    columnTypes: { revision: info.revision, textColumns: [] } });
+  const expected = [['$1.01', '0.0000000000001%'], ['-$2.68', '-0.0000001%']];
+  const legacy = write(read(await blob.bytes(), { cellNF: true }), { type: 'buffer', bookType: 'biff8' });
+  for (const file of [named(blob), named(legacy, 'prices.xls')]) {
+    const preview = await openSheetPreview(file);
+    const { cells } = await preview.previewWindow(0, { row: 1, column: 0, rows: 2, columns: 2 });
+    assert.deepEqual(cells, expected, file.name);
+  }
+  const { book: reopened } = await Workbook.open(named(blob));
+  const range = { scope: 'range', range: 'A2:B3' };
+  const csv = await reopened.convert({ ...range, format: 'csv' });
+  assert.equal(await csv.blob.text(), '$1.01,0.0000000000001%\r\n-$2.68,-0.0000001%\r\n');
+  const json = await reopened.convert({ ...range, format: 'json' });
+  assert.deepEqual(JSON.parse(await json.blob.text()), [[1.005, 1e-15], [-2.675, -1e-9]]);
+});
+
 test('writes dates around the Excel 1900 leap boundary without inventing February 29', async () => {
   const serial = (raw) => worksheetDateSerial(readCalendarText(raw));
   assert.equal(serial('1900-01-01'), '1');

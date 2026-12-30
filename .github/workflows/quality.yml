@@ -312,6 +312,9 @@ jobs:
       - name: Decode localized account and invitation messages with Python email
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/format-checks/mail.mjs
+      - name: Read currency and percentage formats independently with OpenJDK
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/sheet-checks/amounts.mjs
       - name: Check spreadsheet previews and edited saves against CSV Spectrum
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         shell: bash

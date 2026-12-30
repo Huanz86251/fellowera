@@ -404,6 +404,36 @@ test('explains an all-hidden Excel Current view and permits an explicit range', 
   expect((await download(page, messages['Download copy'])).buffer).toEqual(input);
 });
 
+test('reopens converted currency and very small percentages without dropping cents or showing broken exponents', async ({ page }, proof) => {
+  await page.goto('./csv-to-excel-en.html');
+  const buffer = Buffer.from('Item,Amount,Rate\r\nA,$1.005,0.0000000000001%\r\nB,-$2.675,-0.0000001%\r\n');
+  await page.getByLabel('Choose CSV or TSV file', { exact: true }).setInputFiles({ name: 'prices.csv', mimeType: 'text/csv', buffer });
+  const dialog = page.getByRole('dialog', { name: 'Export table', exact: true });
+  await dialog.getByLabel('First row is a header').check();
+  await expect(dialog.getByLabel('Type for column B')).toHaveValue('n');
+  await expect(dialog.getByLabel('Type for column C')).toHaveValue('n');
+  const copy = await download(page, 'Download export');
+  await open(page, copy.name, copy.buffer);
+  await expect(cell(page, 'B2')).toHaveText('$1.01');
+  await expect(cell(page, 'B3')).toHaveText('-$2.68');
+  await expect(cell(page, 'C2')).toHaveText('0.0000000000001%');
+  await expect(cell(page, 'C3')).toHaveText('-0.0000001%');
+  await button(page, 'Export table').click();
+  await page.getByLabel('Output format').selectOption('pdf');
+  const saved = await download(page, 'Download export');
+  const loading = getDocument({ data: new Uint8Array(saved.buffer), disableFontFace: true, verbosity: 0 });
+  try {
+    const pdf = await loading.promise;
+    const { items } = await (await pdf.getPage(1)).getTextContent();
+    const text = items.map(item => item.str).join('').replaceAll(/\s/gu, '');
+    for (const value of ['$1.01', '-$2.68', '0.0000000000001%', '-0.0000001%']) expect(text).toContain(value);
+  } finally { await loading.destroy(); }
+  if (process.env.STRATA_SAVE_EVIDENCE) {
+    await writeFile(proof.outputPath('prices.xlsx'), copy.buffer);
+    await writeFile(proof.outputPath('prices.pdf'), saved.buffer);
+  }
+});
+
 test('converts a reviewed CSV to Excel dates and numbers with a narrow-screen text override', async ({ page }, proof) => {
   await page.setViewportSize({ width: 390, height: 820 });
   await page.goto('./csv-to-excel-en.html');
