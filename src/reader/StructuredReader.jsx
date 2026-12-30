@@ -133,7 +133,13 @@ function StructuredReading({ session, info, onInfo, report, writing, findSignal,
   const [pins, setPins] = useState([]);
   const [moving, setMoving] = useState(null);
   const [preferConversation, setPreferConversation] = useState(() => nav.view === 'chat');
-  const [messageRole, setMessageRole] = useState(() => typeof saved.messageRole === 'string' ? saved.messageRole : '');
+  const [messageRole, setMessageRole] = useState(() => {
+    const role = saved.messageRole;
+    if (typeof role === 'string' && role.length <= 60) return role;
+    if (typeof role?.id === 'string' && /^[a-f0-9]{64}$/.test(role.id) &&
+      typeof role.label === 'string' && role.label.length <= 60) return { id: role.id, label: role.label };
+    return '';
+  });
   const [focus, setFocus] = useState(0);
   const [term, setTerm] = useState(() => typeof saved.term === 'string' ? saved.term : '');
   const [request, setRequest] = useState(() => typeof saved.query?.term === 'string' && typeof saved.query.path === 'string' ?

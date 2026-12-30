@@ -1,3 +1,6 @@
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
+import { graphemeClipper } from '../shared/text-segments.js';
 import { atPath, boundedText, kindOf, members, previewPrefix } from './json.js';
 
 const titleNames = ['title', 'name', 'label', 'subject', 'question', 'prompt', 'summary', 'city', 'service', 'description', 'text', 'message', 'id',
@@ -18,7 +21,8 @@ function headline(value) {
 }
 
 function partType(part) {
-  return stringPreview(atPath(part, ['type']));
+  const type = atPath(part, ['type']);
+  return typeof type === 'string' ? type : '';
 }
 
 function partText(part, type) {
@@ -39,7 +43,8 @@ function projectContent(content, limit) {
     const type = partType(part);
     const value = partText(part, type);
     if (typeof value !== 'string') {
-      parts.push({ type: type ?? '' });
+      // A clipped custom name must never look like a built-in media type.
+      parts.push({ type: type.length > 160 ? previewPrefix(type, 159) + '…' : type });
       continue;
     }
     if (!value) continue;
@@ -67,7 +72,7 @@ function message(value) {
   const candidate = typeof wrappedRole === 'string' ? envelope : value;
   const role = atPath(candidate, ['role']) ?? atPath(candidate, ['from']);
   if (typeof role !== 'string' || !role.trim()) return null;
-  return { role: previewPrefix(role, 60) || '…', candidate,
+  return { role, candidate,
     content: atPath(candidate, ['content']) ?? atPath(candidate, ['value']) };
 }
 
@@ -111,7 +116,7 @@ export function readingSummary(value) {
 }
 
 function stringPreview(value) {
-  return typeof value === 'string' && value ? previewPrefix(value, 160) : undefined;
+  return typeof value === 'string' && value ? previewPrefix(value, 160) || '…' : undefined;
 }
 
 function toolCalls(candidate) {
@@ -150,18 +155,40 @@ function linkToolResults(feed, results) {
   }
 }
 
+// Keep display text out of identity comparisons. Long roles need a stable,
+// bounded key across worker messages, restored views and reordered records.
+function roleOption(role) {
+  if (role.length <= 60) return role;
+  const key = sha256.create();
+  // JSON escaping preserves lone surrogates. Bound temporary strings even for
+  // a very large field and always use the same chunk boundaries.
+  for (let at = 0; at < role.length; at += 8192) {
+    key.update(utf8ToBytes(JSON.stringify(role.slice(at, at + 8192))));
+  }
+  const tail = role.length > 2048 ? '' : role.slice(graphemeClipper()(role, role.length - 18, 'right'));
+  return { id: bytesToHex(key.digest()), label: previewPrefix(role, 59 - tail.length) + '…' + tail };
+}
+
 export function transcriptPage(feed, offset, limit, role) {
   if (!feed) return { total: 0, rows: [], roles: [], unrecognized: 0 };
   let total = 0;
   let unrecognized = 0;
-  const roles = new Set();
+  const roles = new Map();
   const rows = [];
   const results = [];
   for (let index = 0; index < feed.length; index++) {
     const item = message(feed[index]);
     if (!item) { unrecognized++; continue; }
-    if (roles.size < 32) roles.add(item.role);
-    if (role && role !== item.role) continue;
+    let option = roles.get(item.role);
+    if (!option && roles.size < 32) {
+      option = roleOption(item.role);
+      roles.set(item.role, option);
+    }
+    if (role && typeof role === 'string' && role !== item.role) continue;
+    if (role && typeof role === 'object') {
+      option ??= roleOption(item.role);
+      if (typeof option === 'string' || role.id !== option.id) continue;
+    }
     const position = total++;
     if (position < offset || rows.length >= limit) continue;
     const { candidate, content } = item;
@@ -175,11 +202,12 @@ export function transcriptPage(feed, offset, limit, role) {
     const hasResultId = typeof id === 'string' && id.length > 0;
     const result = hasResultId || name && (item.role === 'function' || item.role === 'tool') ?
       { id: stringPreview(id), name } : null;
-    if (result?.id) results.push({ id, index, preview: result });
-    rows.push({ index, role: item.role, ...projected,
+    if (hasResultId) results.push({ id, index, preview: result });
+    rows.push({ index, role: previewPrefix(item.role, 60) || '…', ...projected,
+      ...(item.role.length > 60 ? { roleOption: option ?? roleOption(item.role) } : {}),
       truncated: projected.truncated || calls.length > callLimit || tools.some(({ truncated }) => truncated),
       ...(tools.length ? { tools } : {}), ...(result ? { result } : {}) });
   }
   linkToolResults(feed, results);
-  return { total, rows, roles: [...roles], unrecognized };
+  return { total, rows, roles: [...roles.values()], unrecognized };
 }

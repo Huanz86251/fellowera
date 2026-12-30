@@ -589,6 +589,7 @@
       "tests": [
         "tests/browser/json-unicode-search.spec.js",
         "tests/structured.test.mjs",
+        "tests/transcript-content.test.mjs",
         "tests/browser/document.spec.js",
         "tests/browser/real-world.mjs",
         "tests/record-array.test.mjs",

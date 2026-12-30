@@ -741,6 +741,36 @@ test('clips long message and tool previews at complete characters and preserves 
   expect(await download(page)).toBe(line + '\n');
 });
 
+test('distinguishes short, aliased and shortened chat roles across records', async ({ page }) => {
+  await open(page);
+  const prefix = 'Reviewer'.padEnd(60, '-');
+  const roles = ['human', 'user', 'user' + 'e' + '\u0301'.repeat(65), prefix, prefix + 'A', prefix + 'B'];
+  const records = ['First', 'Second'].map((title, index) => ({
+    title,
+    messages: (index ? [...roles].reverse() : roles).map((role) => ({ role, content: title + ' ' + roles.indexOf(role) })),
+  }));
+  await file(page, 'roles.jsonl', records.map((row) => JSON.stringify(row)).join('\n'));
+  await page.getByRole('button', { name: 'Read as chat', exact: true }).click();
+  const selector = page.getByLabel('Filter messages by role');
+  const cards = page.locator('.message-card');
+  await expect(cards).toHaveCount(6);
+  const labels = await selector.getByRole('option').allTextContents();
+  expect(new Set(labels).size).toBe(7);
+  await expect(page.locator('.message-human')).toHaveCount(2);
+  await selector.selectOption('human');
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText('First 0');
+  await selector.selectOption({ label: labels[5] });
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText('First 4');
+  await rail(page).getByRole('button', { name: /Second/ }).click();
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText('Second 4');
+  await expect(selector.locator('option:checked')).toHaveText(labels[5]);
+  await selector.selectOption('');
+  await expect(cards).toHaveCount(6);
+});
+
 test('uses ChatML-style conversation cards, role filters and message field selectors', async ({ page }) => {
   await open(page);
   await example(page, 'Conversations');

@@ -297,6 +297,9 @@ jobs:
       - name: Verify exact numeric filters and stable JSON and JSONL exports with Decimal
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/data-checks/precision.py
+      - name: Compare transcript pages and role selections with Python string equality
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/data-checks/roles.py
       - name: Reopen localized review summaries and user replies with Poppler
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/format-checks/review-copy.mjs

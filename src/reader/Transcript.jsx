@@ -7,6 +7,7 @@ import { refKey } from './value.jsx';
 import './reading.css';
 
 const chunk = 30;
+const roleKey = (role) => typeof role === 'string' ? role : role.id;
 
 export function Transcript({ client, target, revision, role, setRole, onSource }) {
   const { t, formatNumber } = useLanguage();
@@ -15,21 +16,34 @@ export function Transcript({ client, target, revision, role, setRole, onSource }
   const offset = position?.key === key ? position.offset : 0;
   const setOffset = (next) => setPosition({ key, offset: next });
   const feed = useRemote(client, 'transcript', target ? JSON.stringify([key, revision, offset, role]) : null, { ref: target, offset, limit: chunk, role });
-  const roles = [...new Set([...(feed.value?.roles ?? []), role].filter(Boolean))];
+  const roles = new Map();
+  for (const option of feed.value?.roles ?? []) roles.set(roleKey(option), option);
+  if (role && !roles.has(roleKey(role))) roles.set(roleKey(role), role);
   const user = t('用户', 'User');
   const roleLabels = {
     user, human: user, assistant: t('助手', 'Assistant'),
     system: t('系统', 'System'), developer: t('开发者', 'Developer'),
     tool: t('工具', 'Tool'), function: t('函数', 'Function'),
   };
-  const roleLabel = (value) => Object.hasOwn(roleLabels, value) ? roleLabels[value] : value;
+  const label = (value) => typeof value === 'object' ? value.label :
+    Object.hasOwn(roleLabels, value) ? roleLabels[value] : value;
+  // The same translation can describe distinct roles (for example, user and
+  // human). Only qualify ambiguous labels, including shortened custom roles.
+  const all = t('所有角色', 'All roles');
+  const counts = new Map([[all, 1]]);
+  for (const option of roles.values()) counts.set(label(option), (counts.get(label(option)) ?? 0) + 1);
+  const roleLabel = (value) => {
+    const text = label(value);
+    if (!(counts.get(text) > 1)) return text;
+    return text + ' (' + (typeof value === 'object' ? value.id.slice(0, 8) : value) + ')';
+  };
   return <div className="conversation-view">
     <div className="conversation-tools">
       <span><MessageCircle size={17} /><span>{t('按对话阅读', 'Read as a conversation')}</span></span>
       <select aria-label={t('按角色查看消息', 'Filter messages by role')} title={role ? roleLabel(role) : undefined}
-        value={role} onChange={(event) => { setRole(event.target.value); setOffset(0); }}>
-        <option value="">{t('所有角色', 'All roles')}</option>
-        {roles.map((id) => <option key={id} value={id}>{roleLabel(id)}</option>)}
+        value={roleKey(role)} onChange={(event) => { setRole(roles.get(event.target.value) ?? ''); setOffset(0); }}>
+        <option value="">{all}</option>
+        {[...roles].map(([id, option]) => <option key={id} value={id}>{roleLabel(option)}</option>)}
       </select>
     </div>
     <div className="conversation-scroll">
@@ -43,10 +57,12 @@ export function Transcript({ client, target, revision, role, setRole, onSource }
           action={<StructuredDiagnostic message={feed.error} />} /> :
         !feed.value?.rows.length && <Empty icon={MessageCircle} title={t('没有可显示的消息', 'No messages to display')} />}
       {feed.value?.rows.map((message) => {
-        const Icon = ['user', 'human'].includes(message.role) ? User : message.role === 'assistant' ? Bot :
+        const identity = message.roleOption ?? message.role;
+        const human = identity === 'user' || identity === 'human';
+        const Icon = human ? User : identity === 'assistant' ? Bot :
           message.result ? Wrench : MessageCircle;
-        return <article key={message.index} className={'message-card ' + (['user', 'human'].includes(message.role) ? 'message-human' : '')}>
-          <header><Icon size={16} aria-hidden="true" /><strong><bdi>{roleLabel(message.role)}</bdi></strong></header>
+        return <article key={message.index} className={'message-card ' + (human ? 'message-human' : '')}>
+          <header><Icon size={16} aria-hidden="true" /><strong><bdi>{roleLabel(identity)}</bdi></strong></header>
           {message.result && <div className="message-tool-result">
             {message.result.name && <code dir="auto">{message.result.name}</code>}
             {message.result.id && <span><code dir="ltr">tool_call_id</code> <code dir="auto">{message.result.id}</code></span>}

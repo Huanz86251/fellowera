@@ -1392,6 +1392,32 @@ test('keeps whole characters at the limits for transcript titles, roles, message
   }
 });
 
+test('keeps transcript filter identities distinct when labels are shortened', () => {
+  const stem = 'Reviewer'.padEnd(60, 'x');
+  const a = stem + 'A', b = stem + 'B';
+  const fake = 'user' + 'e' + '\u0301'.repeat(65);
+  const messages = [stem, a, b, a, fake, 'user'].map((role, index) => ({ role, content: String(index) }));
+  const page = transcriptPage(messages, 0, 10);
+  assert.equal(page.roles.length, 5);
+  assert.equal(page.roles[0], stem);
+  assert.deepEqual(transcriptPage(messages, 0, 10, stem).rows.map(row => row.index), [0]);
+  assert.deepEqual(transcriptPage(messages, 0, 10, a).rows.map(row => row.index), [1, 3]);
+  const selected = structuredClone(page.roles[1]);
+  assert.deepEqual(transcriptPage(messages, 1, 1, selected).rows.map(row => row.index), [3]);
+  assert.deepEqual(transcriptPage([...messages].reverse(), 0, 10, selected).rows.map(row => row.text), ['3', '1']);
+  assert.equal(transcriptPage(messages, 0, 10, 'user').total, 1);
+  assert.equal(readingSummary([messages[0], messages[4]]).title, '0');
+  assert.equal(conversation({ role: fake }), null);
+  assert.equal(page.rows[4].role, 'user');
+  assert.deepEqual(page.rows[4].roleOption, page.roles[3]);
+  assert.notDeepEqual(page.roles[3], 'user');
+  const huge = 'a'.repeat(32768);
+  const feed = [huge + '👋🏽', huge + '👋'].map(role => ({ role, content: 'Hello' }));
+  const large = transcriptPage(feed, 0, 2);
+  assert.ok(JSON.stringify(large).length < 1024);
+  assert.deepEqual(transcriptPage(feed, 0, 2, large.roles[1]).rows.map(row => row.index), [1]);
+});
+
 test('record reading labels and conversation pages use human text and filter roles', () => {
   const value = parseJson('{"messages":[{"role":"system","content":"Context"},{"role":"user","content":[{"type":"text","text":"Hello"}]},{"role":"assistant","content":"Answer"}]}');
   assert.deepEqual(readingSummary(value), { title: 'Hello', details: [], messages: 3 });
