@@ -194,12 +194,15 @@ export function svgTextItems(node, context, styleFor, nextId) {
   const lines = [];
   let x = 0, y = 0, line;
   let foldedSpacing = false;
-  function walk(text, paint, ancestors, root, inheritedSpace) {
+  function walk(text, paint, ancestors, root, inheritedSpace, transparent = false) {
     const xmlSpace = text.xmlSpace ?? inheritedSpace;
-    if (paint.display === 'none' || svgFraction(paint.opacity) === 0) return;
-    // Hidden text keeps its advance and can contain descendants with visible paint.
-    const visible = paint.visibility === 'visible';
-    if (svgFraction(paint.opacity) !== 1 || paint['clip-path'] !== 'none' || paint.mask !== 'none' || paint.filter !== 'none') warn('svgEffects');
+    if (paint.display === 'none') return;
+    // Unpainted glyphs still advance the cursor. A child can restore fill or
+    // visibility, but cannot undo a fully transparent parent group.
+    const opacity = svgFraction(paint.opacity);
+    const suppressed = transparent || opacity === 0;
+    const visible = !suppressed && paint.visibility === 'visible';
+    if (!suppressed && (opacity !== 1 || paint['clip-path'] !== 'none' || paint.mask !== 'none' || paint.filter !== 'none')) warn('svgEffects');
     const typed = { ...context, paint };
     const at = (key) => textCoordinate(text.attrs, key, typed);
     const dx = at('dx') ?? 0, dy = at('dy') ?? 0;
@@ -226,11 +229,10 @@ export function svgTextItems(node, context, styleFor, nextId) {
       if (typeof value !== 'string') {
         if (value.name === 'tspan' || value.name === 'a') {
           const parents = [...ancestors, text];
-          walk(value, styleFor(value, paint, parents), parents, false, xmlSpace);
+          walk(value, styleFor(value, paint, parents), parents, false, xmlSpace, suppressed);
         } else if (value.name !== 'title' && value.name !== 'desc') warn('svgText');
         continue;
       }
-      if (visible && color === 'none') continue;
       const normalized = value.replace(/\s+/g, ' ');
       const prior = line.runs.at(-1);
       const content = !prior || prior.text.endsWith(' ') ? normalized.trimStart() : normalized;
@@ -239,7 +241,7 @@ export function svgTextItems(node, context, styleFor, nextId) {
       let part = '';
       function push() {
         const width = measureFigureText(part, fontSize, style);
-        line.runs.push({ text: part, offset: line.width, width, style, visible });
+        line.runs.push({ text: part, offset: line.width, width, style, visible: color !== 'none' });
         line.width += width;
         part = '';
       }

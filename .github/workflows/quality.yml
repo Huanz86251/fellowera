@@ -252,7 +252,7 @@ jobs:
           package-manager-cache: false
       - name: Download document readers and install them from the local package cache
         run: |
-          bash .github/quality/install-readers.sh --update poppler-utils ghostscript jq unzip pandoc python3-openpyxl python3-odf python3-gi gir1.2-gdkpixbuf-2.0 python3-reportlab python3-lxml qpdf mupdf-tools python3-pil libimage-exiftool-perl icc-profiles-free librsvg2-bin graphviz libvisio-tools liburiparser-dev libcommons-csv-java libutf8proc-dev
+          bash .github/quality/install-readers.sh --update poppler-utils ghostscript jq unzip pandoc python3-openpyxl python3-odf python3-gi gir1.2-gdkpixbuf-2.0 python3-reportlab python3-lxml qpdf mupdf-tools python3-pil libimage-exiftool-perl icc-profiles-free librsvg2-bin python3-pyqt5.qtsvg graphviz libvisio-tools liburiparser-dev libcommons-csv-java libutf8proc-dev
       - name: Install locked document dependencies
         id: install
         run: |
@@ -434,6 +434,9 @@ jobs:
       - name: Compare the original SVG with an editable round trip using librsvg
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 .github/drawing-checks/check.py
+      - name: Check invisible SVG text spacing before and after saving with Qt
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/drawing-checks/text-advance.py
       - name: Compare saved sequence captions and numbering with PlantUML
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         timeout-minutes: 3

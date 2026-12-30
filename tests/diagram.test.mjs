@@ -6606,6 +6606,30 @@ test('keeps explicitly visible SVG text runs while reserving the advance of hidd
   assert.deepEqual(actual, reference);
 });
 
+test('preserves SVG text advances for unpainted spans, including fully transparent subtrees', async () => {
+  async function layout(middle) {
+    const rows = ['start', 'middle', 'end'].map((anchor, i) =>
+      `<text x="300" y="${40 + i * 50}" text-anchor="${anchor}">Left${middle}<tspan>Right</tspan></text>`);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="200">${rows.join('')}</svg>`;
+    const result = await readSvgFile(new File([svg], 'Labels.svg'), AbortSignal.timeout(5000));
+    assert.equal(result.issue, undefined);
+    assert.deepEqual(result.notes, []);
+    return result.project.pages[0].objects.map(({ label, x, y, width }) => ({ label, x, y, width }));
+  }
+  const visible = await layout('<tspan>Space</tspan>');
+  const neighbours = visible.filter(({ label }) => label !== 'Space');
+  assert.equal(neighbours.length, 6);
+  for (const attr of ['fill="none"', 'fill="transparent"', 'fill="#f000"', 'fill-opacity="0%"',
+    'style="fill:rgba(255,0,0,0)"', 'opacity="0"']) {
+    assert.deepEqual(await layout(`<tspan ${attr}>Space</tspan>`), neighbours, attr);
+  }
+  assert.deepEqual(await layout('<tspan opacity="0"><tspan opacity="1">Space</tspan></tspan>'), neighbours);
+  assert.deepEqual(await layout('<tspan fill="none"><tspan fill="black">Space</tspan></tspan>'), visible);
+  const removed = await layout('');
+  assert.notDeepEqual(removed, neighbours);
+  assert.deepEqual(await layout('<tspan display="none">Space</tspan>'), removed);
+});
+
 test('recovers surrounding SVG objects with a malformed path and exposes issues for unusable documents', async () => {
   const fixed = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M10 10 L nope"/><rect width="60" height="40"/></svg>';
   const open = (text, signal = AbortSignal.timeout(5000)) => readSvgFile(new File([text], 'Sample.svg'), signal);
