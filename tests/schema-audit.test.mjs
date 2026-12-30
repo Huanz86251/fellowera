@@ -115,6 +115,18 @@ test('validates and infers a merged record shape from plain JSON larger than one
   assert.equal(validateSchema(source, shape).valid, true);
 });
 
+test('infers portable date-time formats without changing the sampled strings', () => {
+  const timestamp = (separator) => '2024-02-29' + separator + '23:59:59Z';
+  for (const separator of ['T', 't', ' ', '\t', '\r', '\n', '\f', '\v', '\u00a0', '\u2028', '\u2029', '_']) {
+    const source = JSON.stringify([timestamp('T'), timestamp(separator)]);
+    const schema = inferSchema(source);
+    const { items } = JSON.parse(schema);
+    assert.equal(items.type, 'string');
+    assert.equal(items.format, /^[Tt]$/.test(separator) ? 'date-time' : undefined, JSON.stringify(separator));
+    assert.equal(validateSchema(source, schema).valid, true);
+  }
+});
+
 test('keeps rare types and optional fields in a complete JSON array draft', () => {
   const items = Array.from({ length: 1001 }, (_, index) =>
     index === 999 ? 'pending' : index);

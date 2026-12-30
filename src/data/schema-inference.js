@@ -7,6 +7,14 @@ const inferenceEntryLimit = 100_000;
 const inferenceFormatUnits = 4_000_000;
 const typeOrder = ['object', 'array', 'boolean', 'integer', 'number', 'string', 'null'];
 
+function matchesFormat(candidate, text) {
+  // Some validators accept any whitespace here. Prefer the RFC 3339 separator
+  // when generating schemas that may be used by a stricter reader.
+  if (candidate === 'date-time' && text[10] !== 'T' && text[10] !== 't') return false;
+  if (candidate === 'uri' && !/^https?:\/\//iu.test(text)) return false;
+  return format[candidate]?.(text);
+}
+
 export function inferSchemaSamples(samples) {
   let budget = 1500;
   let entriesRemaining = inferenceEntryLimit;
@@ -56,7 +64,7 @@ export function inferSchemaSamples(samples) {
       if (units <= formatUnitsRemaining) {
         formatUnitsRemaining -= units;
         const commonFormat = ['date-time', 'date', 'email', 'uri'].find((candidate) =>
-          strings.every((text) => (candidate !== 'uri' || /^https?:\/\//iu.test(text)) && format[candidate]?.(text)));
+          strings.every((text) => matchesFormat(candidate, text)));
         if (commonFormat) schema.format = commonFormat;
       }
     }

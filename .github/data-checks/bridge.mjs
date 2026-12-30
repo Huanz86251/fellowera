@@ -1,8 +1,9 @@
 // One JSON line per case keeps generated data out of shell arguments.
 import process from 'node:process';
 import { createInterface } from 'node:readline';
-import { atPath, canonicalPath, jsonPointer, readPath } from '../../src/data/json.js';
+import { atPath, canonicalPath, jsonPointer, parseJson, readPath } from '../../src/data/json.js';
 import { openDocument } from '../../src/data/document.js';
+import { inferSchemaSamples } from '../../src/data/schema-inference.js';
 import { validateSchema } from '../../src/data/schema.js';
 import { convertYamlJson } from '../../src/data/yaml-conversion.js';
 import { delimitedCell, delimitedReader, delimitedRecord } from '../../src/shared/tabular.js';
@@ -111,6 +112,7 @@ function convert({ kind, source, format, rows, separator, size, data, parts, poi
       const path = canonicalPath(data, readPath(pointer));
       return { path, resolved: atPath(data, path), encoded: jsonPointer(parts) };
     }
+    case 'infer': return JSON.parse(inferSchemaSamples(rows.map(row => parseJson(row))));
     case 'schema': return validateSchema(JSON.stringify(data), JSON.stringify(schema)).valid;
     default: throw new Error('Unexpected test type');
   }

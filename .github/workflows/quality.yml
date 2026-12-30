@@ -107,6 +107,9 @@ jobs:
             "$STRATA_MCP_PYTHON" -I -m pip check
           fi
           node .github/quality/mcp.mjs
+      - name: Check inferred JSON and JSON Lines formats with Ajv
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/quality/schema-portability.mjs
       - name: Verify every modeled YAML and JSON converter transition in Chrome
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
@@ -417,6 +420,11 @@ jobs:
       - name: Measure corrected PDF tilt and crop placement with Leptonica and Poppler
         if: ${{ !cancelled() && steps.scan_readers.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/format-checks/scan-skew.py
+      - name: Toggle transferred PDF layers in Poppler
+        if: ${{ !cancelled() && steps.scan_readers.outcome == 'success' }}
+        run: |
+          bash .github/quality/install-readers.sh gir1.2-poppler-0.18 python3-gi-cairo
+          /usr/bin/python3 -I .github/format-checks/optional-layers.py
       - name: Read compressed scan labels and barcodes with Tesseract and ZXing
         if: ${{ !cancelled() && steps.scan_readers.outcome == 'success' }}
         env:

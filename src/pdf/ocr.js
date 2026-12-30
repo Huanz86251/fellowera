@@ -56,8 +56,11 @@ export function scanWords(blocks, area, scale, inspect) {
 // Fetch the selected compressed models alongside worker initialization.
 // The versioned cache contains model data only. Browsers that do not
 // expose Cache Storage still use the same local model request.
-async function recognitionModel({ code, name }, assets, signal, transfer) {
+async function recognitionModel({ code, name }, assets, signal, transfer, sessionModels) {
   const url = new URL(name, assets).href;
+  // A restarted tilt detector can reuse this batch's model even without Cache Storage.
+  const saved = sessionModels?.get(url);
+  if (saved) return { code, data: saved, cached: true, url };
   let cache;
   let cached;
   try {
@@ -77,7 +80,7 @@ async function recognitionModel({ code, name }, assets, signal, transfer) {
 
 // Tesseract.js 7 worker protocol. Owning the worker from its first message
 // makes it possible to cancel during model download as well as recognition.
-export async function openRecognition(language, assets, signal, onLoad = () => {}) {
+export async function openRecognition(language, assets, signal, onLoad = () => {}, sessionModels) {
   signal.throwIfAborted();
   const worker = new Worker(new URL('worker.min.js', assets));
   const codes = ocrSelection(language);
@@ -124,7 +127,7 @@ export async function openRecognition(language, assets, signal, onLoad = () => {
     const report = update => { if (!closed) onLoad(update); };
     const transfer = createTransfer(files, report);
     [models] = await Promise.all([
-      Promise.all(files.map(file => recognitionModel(file, assets, loading.signal, transfer))).then(result => {
+      Promise.all(files.map(file => recognitionModel(file, assets, loading.signal, transfer, sessionModels))).then(result => {
         report({ phase: 'start' });
         return result;
       }),
@@ -134,6 +137,7 @@ export async function openRecognition(language, assets, signal, onLoad = () => {
     await run('loadLanguage', { langs: packages, options: { cacheMethod: 'none', gzip: true, lstmOnly: true } });
     await run('initialize', { langs, oem: 1, config: {} });
     for (const { cache, cached, url, data } of models) {
+      sessionModels?.set(url, data);
       if (cache && !cached) void cache.put(url, new Response(data)).catch(() => {});
     }
   } catch (error) {

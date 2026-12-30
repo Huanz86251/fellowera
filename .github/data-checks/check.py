@@ -124,6 +124,26 @@ def check_pointer(bridge, parts):
 
 
 @cases
+@example(key="__proto__", label="014", serial=2**53 + 1)
+@example(key="a/b~c", label="北", serial=-(10**29))
+@given(key=fields, label=fields, serial=st.integers(-(10**30), 10**30))
+def check_inference(bridge, key, label, serial):
+    samples = [
+        {"id": serial, "details": {key: [label, 0]}, "optional": True},
+        {"id": serial + 1, "details": {key: [False, None]}},
+    ]
+    # Serialize each record independently so large integers survive the test bridge.
+    schema = call(bridge, kind="infer", rows=[canonical(record) for record in samples])
+    Draft202012Validator.check_schema(schema)
+    reader = Draft202012Validator(schema)
+    for record in samples:
+        reader.validate(record)
+    for invalid in [{"details": {key: []}}, {"id": 1.5, "details": {key: []}},
+                    {"id": serial, "details": {}}, {"id": serial, "details": {key: label}}]:
+        assert not reader.is_valid(invalid), (schema, invalid)
+
+
+@cases
 @example(key="x/y~", value="🧪", limit=1)
 @given(key=fields, value=fields, limit=st.integers(0, 8))
 def check_schema(bridge, key, value, limit):
@@ -371,7 +391,8 @@ def main():
                 check_locales(bridge)
                 check_schema_drafts(bridge)
                 check_gfm_pipes(bridge)
-                for check in [check_yaml, check_csv, check_table_clipboard, check_pointer, check_schema, check_calculations]:
+                for check in [check_yaml, check_csv, check_table_clipboard, check_pointer,
+                              check_schema, check_inference, check_calculations]:
                     check(bridge)
                     print(f"{check.__name__} passed ({cases.max_examples} generated cases plus explicit examples).", flush=True)
             finally:

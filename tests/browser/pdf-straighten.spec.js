@@ -222,6 +222,34 @@ test('reopens a desktop straightened PDF with the visible figure inside its revi
   expect(outside).toEqual([]);
 });
 
+test('detects tilt independently across repeated scans, blank sheets and opposite slopes', async ({ page }) => {
+  test.setTimeout(65_000);
+  const models = [];
+  page.on('request', request => {
+    if (request.url().endsWith('/eng.traineddata.gz')) models.push(request.url());
+  });
+  await page.addInitScript(() => Object.defineProperty(window, 'caches', { value: undefined }));
+  await page.goto('./?lang=en');
+  const pdf = await PDFDocument.load(await skewedDocument(page));
+  // Two identical scans really do have the same slope. The blank pages do not.
+  const [duplicate] = await pdf.copyPages(pdf, [0]);
+  pdf.insertPage(1, duplicate);
+  pdf.insertPage(2, [450, 610]);
+  pdf.insertPage(4, [450, 610]);
+  await open(page, Buffer.from(await pdf.save()));
+  await launch(page);
+  const panel = dialog(page);
+  const detect = button(panel, 'Detect tilt on selected pages');
+  await detect.click();
+  await expect(detect).toBeEnabled({ timeout: 40_000 });
+  for (const [index, expected] of [-3.2, -3.2, 0, 2.4, 0].entries()) {
+    await panel.getByRole('button', { name: new RegExp('^Page ' + (index + 1) + ' ') }).click();
+    expect(Number(await angleField(panel).inputValue()), 'page ' + (index + 1)).toBeCloseTo(expected, 0);
+  }
+  await expect(panel.getByText('3 pages adjusted · 5 pages available', { exact: true })).toBeVisible();
+  expect(models).toHaveLength(1);
+});
+
 test('straightens bilingual scans with existing OCR, preserves a live cover and searches the reopened correction', async ({ page }) => {
   test.setTimeout(65_000);
   const requests = [];
