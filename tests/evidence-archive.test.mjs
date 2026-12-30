@@ -7,6 +7,7 @@ import { decodeEvidenceArchive, evidenceInSelection, fitSourceCrops, isEvidenceA
   makeEvidenceArchive, maxOriginalWorkbookFormulaBytes, publicationWorksheetSource } from '../src/evidence/evidence-archive.js';
 import { createPublicationDraft } from '../src/evidence/publication-draft.js';
 import { describePublicationSource, publicationPdfSource, publicationSource } from '../src/evidence/publication-sources.js';
+import { loadWebCapture } from '../src/evidence/web-evidence.js';
 import { readEvidenceTable } from '../src/evidence/workbooks.js';
 import { worksheetContent } from '../src/evidence/worksheet-scope.js';
 import { Workbook } from '../src/spreadsheet/book.js';
@@ -131,6 +132,25 @@ test('reopens a recognized scan region only under a covering region in its verif
   reading.rectangles = [rect, rect];
   const invalid = new TextEncoder().encode(JSON.stringify(archive));
   assert.throws(() => decodeEvidenceArchive(invalid, manuscript.size + invalid.length), /invalid location/u);
+});
+
+test('checks the local web capture date before converting the access time to UTC', async () => {
+  const load = accessedAt => loadWebCapture(new File([JSON.stringify({
+    version: 1, kind: 'web', url: 'https://example.invalid/tides', title: 'Tide log', excerpt: 'High tide', accessedAt,
+  })], 'capture.json'));
+  for (const stamp of ['2025-02-29T12:00:00Z', '2024-02-30T01:15:00+05:30', '2100-02-29T23:59:00-07:00',
+    '2026-04-31T07:15:00+05:30', '2024-02-29T12:00:00', '2024-02-29T23:60:00Z']) {
+    await assert.rejects(load(stamp), /access time/u, stamp);
+  }
+  for (const [stamp, utc] of [
+    ['2000-02-29T00:15:00.05+05:30', '2000-02-28T18:45:00.050Z'],
+    ['2024-02-29T23:30:00-07:00', '2024-03-01T06:30:00.000Z'],
+    ['0099-12-31T23:59:59.999Z', '0099-12-31T23:59:59.999Z'],
+  ]) {
+    const source = publicationSource({ capture: await load(stamp) });
+    assert.equal(source.accessedAt, utc);
+    assert.deepEqual(describePublicationSource(source).lines, ['High tide', 'https://example.invalid/tides', utc]);
+  }
 });
 
 test('copies at most two authorized worksheet rows with physical cell addresses', () => {

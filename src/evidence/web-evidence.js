@@ -9,10 +9,19 @@ export function webEvidenceUrl(input) {
   } catch { return null; }
 }
 
+function captureTime(stamp) {
+  if (typeof stamp !== 'string' || !dateFormat.test(stamp)) return NaN;
+  // Date.parse can roll February 30 into March. Check the written day
+  // separately because applying the offset may legitimately change it.
+  const day = stamp.slice(0, 10);
+  const midnight = Date.parse(day);
+  if (!Number.isFinite(midnight) || new Date(midnight).toISOString().slice(0, 10) !== day) return NaN;
+  return Date.parse(stamp);
+}
+
 export function readWebCapture(value) {
   const url = webEvidenceUrl(value?.url);
-  const stamp = value?.accessedAt;
-  const time = typeof stamp === 'string' && dateFormat.test(stamp) ? Date.parse(stamp) : NaN;
+  const time = captureTime(value?.accessedAt);
   const title = value?.title;
   const excerpt = value?.excerpt;
   const variant = value?.variant ?? '';

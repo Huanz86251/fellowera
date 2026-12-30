@@ -306,6 +306,9 @@ jobs:
       - name: Compare transcript pages and role selections with Python string equality
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/data-checks/roles.py
+      - name: Check web evidence access times against the OpenJDK calendar
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/format-checks/capture-times.mjs
       - name: Reopen localized review summaries and user replies with Poppler
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/format-checks/review-copy.mjs

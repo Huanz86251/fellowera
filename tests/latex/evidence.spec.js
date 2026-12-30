@@ -1165,6 +1165,30 @@ async function selectPrintedClaim(page, fromContext = false, claim = prose) {
   return evidence;
 }
 
+test('rejects impossible capture days and saves a real leap day across a timezone boundary', async ({ page, baseURL }) => {
+  const evidence = await pickPrintedClaim(page, baseURL);
+  await control(evidence, 'Read selection').click();
+  const findings = evidence.getByRole('region', { name: 'Review findings' });
+  await findings.getByText('Add a finding or web source', { exact: true }).click();
+  const picker = findings.getByLabel('Import a dated web capture');
+  const load = (accessedAt) => picker.setInputFiles({
+    name: 'capture.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({
+      version: 1, kind: 'web', title: 'Daily log', excerpt: 'Recorded at midnight.',
+      url: 'https://example.invalid/log', accessedAt,
+    })),
+  });
+  await load('2025-02-29T00:15:00+05:30');
+  await expect(findings.getByRole('alert')).toBeVisible();
+  await expect(findings.getByText('Daily log', { exact: true })).toHaveCount(0);
+  await load('2024-02-29T00:15:00+05:30');
+  await expect(findings.getByRole('alert')).toHaveCount(0);
+  await expect(findings.getByText('Daily log', { exact: true })).toBeVisible();
+  const report = JSON.parse((await fetchDownload(page, control(findings, 'Download findings'))).toString('utf8'));
+  expect(report.findings).toHaveLength(1);
+  expect(report.findings[0].capture.accessedAt).toBe('2024-02-28T18:45:00.000Z');
+});
+
 test('keeps working evidence with its main TeX file when two previews have identical PDF bytes', async ({ page, baseURL }) => {
   const roots = ['north/paper.tex', 'south/paper.tex'];
   const claim = 'Calibration drift was 0.18 after correction';
