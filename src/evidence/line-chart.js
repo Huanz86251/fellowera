@@ -234,16 +234,18 @@ function layoutSeriesLegend(series, width, height, interpolationLabel) {
   const lineHeight = 16;
   const inset = 24;
   const gutter = 18;
-  const labelInset = 18;
   const entries = [];
   const labels = series.length > 1 ? series.map(({ name, color }, index) => ({ id: index, name, color })) : [];
   const intervals = series.flatMap(({ interpolations }) => interpolations);
+  // At stroke width 2, three dashes and two gaps need 31.4 units.
+  const sampleWidth = intervals.length ? 32 : 12;
+  const labelInset = sampleWidth + 6;
   if (intervals.length) {
     const { from, to } = intervals[0];
     const name = intervals.length === 1 ? interpolationLabel + ' · ' + from.label + '–' + to.label : interpolationLabel;
     labels.push({ id: 'linear', name, color: '#566d62', strokeStyle: 'dash' });
   }
-  if (!labels.length) return { height, fontSize, labelInset, entries };
+  if (!labels.length) return { height, fontSize, sampleWidth, labelInset, entries };
 
   const columns = width >= 480 && labels.length > 1 ? 2 : 1;
   const columnWidth = (width - 2 * inset - (columns - 1) * gutter) / columns;
@@ -258,7 +260,7 @@ function layoutSeriesLegend(series, width, height, interpolationLabel) {
     entries.push(...row);
     baseline += Math.max(...row.map(({ lines }) => lines.length)) * lineHeight + 5;
   }
-  return { height: baseline - 2, fontSize, labelInset, entries };
+  return { height: baseline - 2, fontSize, sampleWidth, labelInset, entries };
 }
 
 export function layoutLineChart(chart, width = 560, height = 310, interpolationLabel = 'Linear interpolation') {

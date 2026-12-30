@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { dashPattern } from '../src/diagram/styles.js';
 import { calculate, changedCalculationRows, replayCarriedCalculation, validateCalculationPlan } from '../src/evidence/calculation.js';
 import { exactDecimal, parseDecimal, roundedDecimal } from '../src/evidence/decimal.js';
 import { buildLineChart, chartEvidenceRecord, layoutLineChart, readChartEvidenceRecord } from '../src/evidence/line-chart.js';
@@ -308,6 +309,12 @@ test('derives only bracketed months and retains the original gaps and precise en
   const plotted = layoutLineChart(chart);
   assert.deepEqual(plotted.series[0].segments.map((segment) => segment.length), [1, 1]);
   assert.equal(plotted.legend.entries[0].strokeStyle, 'dash');
+  const [dash, gap] = dashPattern('dash', 2);
+  for (const width of [280, 560]) {
+    const { legend } = layoutLineChart(chart, width);
+    assert.ok(legend.sampleWidth >= 2 * dash + gap);
+    assert.ok(legend.labelInset > legend.sampleWidth);
+  }
   assert.match(plotted.legend.entries[0].name, /Linear interpolation.*2026-01.*2026-03/u);
 
   const portable = JSON.parse(JSON.stringify(chartEvidenceRecord(chart, receipt)));

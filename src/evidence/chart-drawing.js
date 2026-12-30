@@ -57,7 +57,7 @@ export function chartDrawing(chart) {
   }
   for (const entry of legend.entries) {
     const { x, y, color, lines, strokeStyle } = entry;
-    line([[x, y], [x + 12, y]], color, 2, strokeStyle);
+    line([[x, y], [x + legend.sampleWidth, y]], color, 2, strokeStyle);
     for (const { value, y: baseline } of lines) {
       text(value, x + legend.labelInset, baseline, { size: legend.fontSize, anchor: 'left' });
     }

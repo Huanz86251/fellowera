@@ -175,7 +175,7 @@ function Figure({ chart, pick, selected, svgRef }) {
     </g>)}
     {legend.entries.length > 0 && <g aria-label={t('系列图例', 'Series legend')}>
       {legend.entries.map(({ id, name, color, x, y, lines, strokeStyle }) => <g key={id} aria-label={name}>
-        <line x1={x} x2={x + 12} y1={y} y2={y} stroke={color} strokeWidth="2"
+        <line x1={x} x2={x + legend.sampleWidth} y1={y} y2={y} stroke={color} strokeWidth="2"
           strokeDasharray={strokeStyle === 'dash' ? interpolatedStroke : undefined} />
         {lines.map(({ value, y: baseline }) => <text key={baseline} x={x + legend.labelInset} y={baseline}
           fill="#30433b" fontSize={legend.fontSize}>{value}</text>)}

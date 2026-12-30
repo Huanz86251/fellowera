@@ -276,6 +276,9 @@ jobs:
       - name: Measure connector endpoints in cropped drawing PDFs with Poppler
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/format-checks/pdf-connectors.mjs
+      - name: Read printed evidence chart markers and dashes with Poppler and Ghostscript
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/format-checks/chart-print.py
       - name: Read CSV and TSV columns by name after direct and workbook exports
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/sheet-checks/headings.py
