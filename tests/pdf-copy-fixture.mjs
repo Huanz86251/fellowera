@@ -40,7 +40,7 @@ export function twoPageTiff({ deflate = false, packed = false, cycle = false, ov
 
 // Identical 4-channel storage can mean printing inks, RGBA or RGB plus padding.
 // Use a single uncompressed strip without a browser or a TIFF writer.
-export function fourSampleTiff({ extra, depth = 8, samples = [255, 0, 0, 51] } = {}) {
+export function fourSampleTiff({ extra, depth = 8, samples = [255, 0, 0, 51], profiles = [] } = {}) {
   const width = 48, height = 32;
   const strip = Buffer.alloc(width * height * 4 * (depth / 8));
   for (let offset = 0; offset < strip.length; offset += depth / 8) {
@@ -53,21 +53,26 @@ export function fourSampleTiff({ extra, depth = 8, samples = [255, 0, 0, 51] } =
     [273, 0], [277, 4], [278, height], [279, strip.length],
   ];
   if (extra !== undefined) entries.push([338, extra]);
-  const start = 16 + 2 + 12 * entries.length + 4;
+  const start = 16 + 2 + 12 * (entries.length + profiles.length) + 4;
+  let position = start + strip.length;
+  for (const { bytes, type = 7, offset = position } of profiles) {
+    entries.push([34675, offset, bytes.length, type]);
+    position += bytes.length;
+  }
   const bytes = Buffer.alloc(start);
   bytes.write('II');
   bytes.writeUInt16LE(42, 2);
   bytes.writeUInt32LE(16, 4);
   for (let pos = 8; pos < 16; pos += 2) bytes.writeUInt16LE(depth, pos);
   bytes.writeUInt16LE(entries.length, 16);
-  entries.forEach(([tag, value, count = 1], i) => {
+  entries.forEach(([tag, value, count = 1, type = tag === 273 ? 4 : 3], i) => {
     const offset = 18 + 12 * i;
     bytes.writeUInt16LE(tag, offset);
-    bytes.writeUInt16LE(tag === 273 ? 4 : 3, offset + 2);
+    bytes.writeUInt16LE(type, offset + 2);
     bytes.writeUInt32LE(count, offset + 4);
     bytes.writeUInt32LE(tag === 273 ? start : value, offset + 8);
   });
-  return Buffer.concat([bytes, strip]);
+  return Buffer.concat([bytes, strip, ...profiles.map(profile => profile.bytes)]);
 }
 
 export async function numberedPdf({ damaged = false, signed = false } = {}) {

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { PDFDocument, PDFName } from 'pdf-lib';
 import { fourSampleTiff, numberedPdf, twoPageTiff } from '../pdf-copy-fixture.mjs';
+import { srgbProfile } from '../../src/pdf/archive/srgb.js';
 import { unexpectedPdfRequests } from './pdf-reader-tool.js';
 
 const button = (page, name) => page.getByRole('button', { name, exact: true }).last();
@@ -58,6 +59,24 @@ test('CMYK TIFF print scans convert to PDF in the local worker', async ({ page, 
   await expect(page.locator('.photo-pdf-row')).toHaveCount(1);
   await button(page, 'Create PDF').click();
   expect((await download(page, 'Download PDF')).getPageCount()).toBe(1);
+  expect(unexpected).toEqual([]);
+});
+
+test('tagged TIFF scans remain downloadable if the local color reader cannot load', async ({ page, baseURL }) => {
+  const unexpected = unexpectedPdfRequests(page, baseURL);
+  const requests = [];
+  await page.route(/qcms_bg(?:-[\w-]+)?\.wasm(?:\?|$)/u, (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.has('import')) return route.continue();
+    requests.push(url.origin);
+    return route.fulfill({ status: 503, body: '' });
+  });
+  const input = fourSampleTiff({ extra: 2, profiles: [{ bytes: srgbProfile() }] });
+  await open(page, 'jpg-to-pdf-en.html', input, 'profiled.tif', 'image/tiff');
+  await expect(page.locator('.photo-pdf-row')).toHaveCount(1);
+  await button(page, 'Create PDF').click();
+  expect((await download(page, 'Download PDF')).getPageCount()).toBe(1);
+  expect(requests).toEqual([new URL(baseURL).origin]);
   expect(unexpected).toEqual([]);
 });
 

@@ -7,6 +7,7 @@ import { pdfCopyMessages } from '../src/pdf/pdf-copy-messages.js';
 import copy from '../src/pdf/pdf-copy-messages.json' with { type: 'json' };
 import { repairPdf } from '../src/pdf/pdf-repair.js';
 import { openQpdf } from '../src/pdf/qpdf-engine.js';
+import { srgbProfile } from '../src/pdf/archive/srgb.js';
 import { tiffPages, tiffPixels } from '../src/pdf/tiff-pages.js';
 import { fourSampleTiff, numberedPdf, twoPageTiff } from './pdf-copy-fixture.mjs';
 
@@ -79,6 +80,33 @@ test('TIFF extra samples distinguish padding, associated alpha and straight alph
   // Recover color before reducing low-opacity 16-bit data to 8 bits.
   const buffer = array(fourSampleTiff({ extra: 1, depth: 16, samples: [128, 64, 0, 256] }));
   assert.deepEqual([...(await tiffPixels(buffer, tiffPages(buffer, 1)[0])).slice(0, 4)], [128, 64, 0, 1]);
+});
+
+test('reads only one bounded RGB TIFF profile and preserves the original samples', async () => {
+  const bytes = srgbProfile();
+  const buffer = array(fourSampleTiff({ extra: 2, profiles: [{ bytes }] }));
+  const [page] = tiffPages(buffer, 1);
+  assert.deepEqual(page.profile, bytes);
+  assert.equal(page.profile.buffer, buffer);
+  assert.deepEqual([...(await tiffPixels(buffer, page)).slice(0, 4)], [255, 0, 0, 51]);
+
+  const gray = bytes.slice();
+  gray.set([71, 82, 65, 89], 16);
+  const badSize = bytes.slice();
+  badSize[3] ^= 1;
+  const oversized = new Uint8Array(1_048_577);
+  oversized.set(bytes);
+  new DataView(oversized.buffer).setUint32(0, oversized.length);
+  const profiles = [[], [{ bytes: gray }], [{ bytes: badSize }], [{ bytes, type: 3 }], [{ bytes, offset: 0xffffffff }],
+    [{ bytes }, { bytes }], [{ bytes: new Uint8Array(21) }], [{ bytes: oversized }]];
+  for (const entries of profiles) {
+    const input = array(fourSampleTiff({ extra: 2, profiles: entries }));
+    const [fallback] = tiffPages(input, 1);
+    assert.equal(fallback.profile, undefined);
+    assert.deepEqual([...(await tiffPixels(input, fallback)).slice(0, 4)], [255, 0, 0, 51]);
+  }
+  const ink = array(fourSampleTiff({ profiles: [{ bytes }] }));
+  assert.equal(tiffPages(ink, 1)[0].profile, undefined);
 });
 
 test('TIFF import rejects unknown bit order without trying to interpret pixels', () => {

@@ -244,7 +244,7 @@ test('reconstructs exact straight RGBA from plain Flate and Predictor 12 without
 });
 
 test('exports plain opaque Flate and mixed Predictor 14 scans as exact RGB PNGs', async () => {
-  for (const predictor of [14, 1, 12, 15]) {
+  for (const predictor of [14, 1, 12, 15, 10, 11, 13]) {
     const { bytes, rgb, width, height } = await embeddedImageOpaquePngFixture({ predictor });
     const source = await open(bytes);
     const first = source.scan(1);
@@ -261,7 +261,7 @@ test('exports plain opaque Flate and mixed Predictor 14 scans as exact RGB PNGs'
 });
 
 test('exports opaque DeviceGray Flate scans as RGB PNGs with every gray sample intact', async () => {
-  for (const predictor of [15, 1, 12, 14]) {
+  for (const predictor of [15, 1, 12, 14, 10, 11, 13]) {
     const fixture = await embeddedImageOpaqueGrayPngFixture({ predictor });
     const { bytes, gray, width, height } = fixture;
     const file = predictor === 12 ? await withFixtureEdit(({ pdf, image }) =>

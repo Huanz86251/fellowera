@@ -1,4 +1,5 @@
 import UTIF from 'utif2';
+import { isRgbProfile, validRgbProfileSize } from '../shared/rgb-color.js';
 import { jpegGeometry } from './jpeg-geometry.js';
 
 // Only read the TIFF fields used for raster decoding. Do not follow camera
@@ -54,9 +55,18 @@ export function tiffPages(buffer, limit) {
     const count = short(offset);
     if (!count || count > 1024) reject();
     const frame = {};
+    let profile;
     for (let n = 0; n < count; n++) {
       const entry = offset + 2 + n * 12;
       const id = short(entry);
+      if (id === 34675) {
+        // An ICC profile is optional UNDEFINED data in the current directory.
+        // Ignore ambiguous or invalid metadata without rejecting the scan.
+        const length = long(entry + 4), start = long(entry + 8);
+        profile = profile === undefined && short(entry + 2) === 7 && validRgbProfileSize(length) && start + length <= buffer.byteLength
+          ? new Uint8Array(buffer, start, length) : null;
+        continue;
+      }
       if (!imageTags.has(id)) continue;
       const key = 't' + id;
       const size = sizes[short(entry + 2)];
@@ -69,7 +79,9 @@ export function tiffPages(buffer, limit) {
     }
     if (!(frame.t254?.[0] & 1)) {
       if (pages.length >= limit) throw new Error('Too many TIFF pages.');
-      pages.push(checkFrame(frame, buffer.byteLength));
+      const page = checkFrame(frame, buffer.byteLength);
+      if (frame.t262[0] === 2 && profile && isRgbProfile(profile)) page.profile = profile;
+      pages.push(page);
     }
     offset = long(offset + 2 + count * 12);
   }

@@ -13,8 +13,8 @@ const unsupportedPage = (reason) => ({ ...unsupported(reason), images: [] });
 const incompatibleImageKeys = ['Mask', 'SMaskInData', 'Alternates', 'OC',
   'F', 'FFilter', 'FDecodeParms', 'Matte', 'OPI'];
 const predictorKeys = new Set(['Predictor', 'Columns', 'Colors', 'BitsPerComponent'].map(name));
-const flatePredictors = [1, 12, 15];
-const opaqueFlatePredictors = [...flatePredictors, 14];
+// ISO 32000-1 §7.4.4.4. PNG prediction stores the filter in each row.
+const flatePredictors = [1, 10, 11, 12, 13, 14, 15];
 const packedFlatePredictors = [1, 15];
 
 function pdfNumber(dict, key, fallback) {
@@ -176,7 +176,7 @@ function imageAsset(object, allowPng, allowGray) {
   if (masked) return transparentPng(object, frame, dct, encoding);
   const gray = object.dict.get(name('ColorSpace')) === name('DeviceGray');
   const channels = gray ? 1 : 3;
-  const color = flatePlane(object, gray ? 'DeviceGray' : 'DeviceRGB', width, channels, opaqueFlatePredictors);
+  const color = flatePlane(object, gray ? 'DeviceGray' : 'DeviceRGB', width, channels);
   return color ? { format: 'png', color, channels, ...frame } : null;
 }
 

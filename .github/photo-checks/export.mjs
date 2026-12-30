@@ -83,8 +83,8 @@ try {
   }
   await checkEmbeddedPhotos(page, folder);
   await page.goto(origin + '/jpg-to-pdf-en.html');
-  await page.locator('input[type=file]').first().setInputFiles(['L', 'CMYK', 'RGB'].map(mode => join(folder, mode + '.tif')));
-  await page.locator('.photo-pdf-row').nth(2).waitFor();
+  await page.locator('input[type=file]').first().setInputFiles(['L', 'CMYK', 'RGB', 'profiled'].map(mode => join(folder, mode + '.tif')));
+  await page.locator('.photo-pdf-row').nth(4).waitFor();
   await page.getByRole('button', { name: 'Create PDF', exact: true }).last().click();
   const prints = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download PDF', exact: true }).last().click();

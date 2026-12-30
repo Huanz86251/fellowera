@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { argv, stdin } from 'node:process';
+import { text } from 'node:stream/consumers';
+import { PDFDocument, PDFRawStream, concatTransformationMatrix, drawObject } from 'pdf-lib';
+import { openEmbeddedImages } from '../../src/pdf/embedded-images.js';
+
+const cases = JSON.parse(await text(stdin));
+const pdf = await PDFDocument.create({ updateMetadata: false });
+function plane(width, height, channels, hex, predictor, mask) {
+  const dict = pdf.context.obj({
+    Type: 'XObject', Subtype: 'Image', Width: width, Height: height, BitsPerComponent: 8,
+    ColorSpace: channels === 1 ? 'DeviceGray' : 'DeviceRGB', Filter: 'FlateDecode',
+    DecodeParms: { Predictor: predictor, Colors: channels, Columns: width, BitsPerComponent: 8 },
+    ...(mask && { SMask: mask }),
+  });
+  return pdf.context.register(PDFRawStream.of(dict, Buffer.from(hex, 'hex')));
+}
+
+for (const { width, height, channels, color, predictor, alpha, alphaPredictor } of cases) {
+  const mask = alpha && plane(width, height, 1, alpha, alphaPredictor);
+  const ref = plane(width, height, channels, color, predictor, mask);
+  const page = pdf.addPage([width, height]);
+  page.pushOperators(concatTransformationMatrix(width, 0, 0, height, 0, 0), drawObject(page.node.newXObject('Scan', ref)));
+}
+
+const bytes = await pdf.save();
+await writeFile(join(argv[2], 'scans.pdf'), bytes);
+const source = await openEmbeddedImages({ file: new Blob([bytes]), allowCopy: true });
+const results = [];
+for (const index of cases.keys()) {
+  const page = source.scan(index + 1);
+  if (page.status !== 'ready') {
+    results.push('scan-' + page.reason);
+    continue;
+  }
+  assert.equal(page.images.length, 1);
+  const result = await source.load(page.images[0].id);
+  if (result.status === 'ready') await writeFile(join(argv[2], index + '.png'), result.bytes);
+  results.push(result.status === 'ready' ? 'ready' : 'load-' + result.reason);
+}
+console.log(JSON.stringify(results));

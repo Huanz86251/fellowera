@@ -358,6 +358,9 @@ jobs:
       - name: Check black-and-white PDF scans against libtiff
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/photo-checks/fax.py
+      - name: Decode embedded PDF images with libpng, Pillow and Poppler
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/photo-checks/predictors.py
       - name: Compare temporary WebP images byte for byte with libwebp
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/photo-checks/webp.py

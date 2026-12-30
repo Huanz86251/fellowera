@@ -1,3 +1,4 @@
+import { rgbColor } from '../shared/rgb-color.js';
 import { tiffPages, tiffPixels } from './tiff-pages.js';
 import { photoInputBytes } from './edit/photo-input.js';
 
@@ -5,6 +6,8 @@ async function encode(buffer, page) {
   const { width, height, frame } = page;
   const orientation = frame.t274?.[0] ?? 1;
   const pixels = await tiffPixels(buffer, page);
+  const correct = page.profile && await rgbColor(page.profile);
+  correct?.(pixels, width, height);
   const raw = new OffscreenCanvas(width, height);
   let target;
   try {

@@ -185,6 +185,25 @@ def print_scans(folder):
             assert len(image.tag_v2[273]) == 7
             yield image.convert("RGB")
 
+    # The same pixels have different meanings on two consecutive pages.
+    # Read ICC directly from each TIFF directory. Pillow can retain image.info
+    # from an earlier page even when the next one has no profile.
+    icc = Path("/usr/share/color/icc/compatibleWithAdobeRGB1998.icc")
+    tagged = Image.new("RGB", (384, 197), (178, 93, 79))
+    tagged.paste((96, 173, 226), (192, 0, 384, 197))
+    plain = tagged.copy()
+    tagged.info["icc_profile"] = icc.read_bytes()
+    path = folder / "profiled.tif"
+    tagged.save(path, save_all=True, append_images=[plain], compression="tiff_adobe_deflate")
+    with Image.open(path) as pages:
+        assert pages.n_frames == 2 and pages.tag_v2[34675] == icc.read_bytes()
+        managed = ImageCms.profileToProfile(pages.convert("RGB"), str(icc), ImageCms.createProfile("sRGB"))
+        pages.seek(1)
+        assert 34675 not in pages.tag_v2 and pages.tobytes() == plain.tobytes()
+        assert not matches(signature(managed), signature(plain), tolerance=8)
+    yield managed
+    yield plain
+
 
 def verify_prints(folder, references):
     subprocess.run(["pdfimages", "-png", folder / "prints.pdf", folder / "print"], check=True, timeout=20)
@@ -199,7 +218,7 @@ def verify_prints(folder, references):
                 observed = actual.getpixel((x, y))
                 error = max(abs(a - b) for a, b in zip(expected, observed, strict=True))
                 assert error <= 4, f"{file.name} ({x}, {y}) expected {expected}, got {observed}"
-    print("Poppler verified 48 gray, CMYK and RGB patches in the downloaded three-page TIFF conversion.")
+    print("Poppler verified 80 patches in five TIFF pages, including per-page RGB profile handling.")
 
 
 def main():

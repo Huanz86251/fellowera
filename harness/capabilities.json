@@ -323,6 +323,7 @@
         "src/shared/io.js",
         "src/shared/image-exif.js",
         "src/shared/webp-color.js",
+        "src/shared/rgb-color.js",
         "src/shared/image-preparation.js",
         "src/shared/wait-progress.js",
         "src/shared/samples.js",
