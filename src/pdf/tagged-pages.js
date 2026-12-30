@@ -1027,6 +1027,18 @@ export async function prepareSameDocumentPageCopies(bytes, original, mapping, re
   const target = await loadRewritablePdf(bytes);
   if (source.status !== 'ready' || target.status !== 'ready') throw new Error('The copied document is protected against rewriting.');
   const writer = pageTagWriter(target.pdf, [mapping], true);
+  // PDFium copies explicit and inherited values, but absent keys can take on new
+  // defaults when the duplicate lands under another parent. Only touch the new leaves.
+  for (const { from, to } of mapping) {
+    const originalPage = source.pdf.getPage(from - 1).node;
+    const duplicate = target.pdf.getPage(to).node;
+    if (!originalPage.getInheritableAttribute(name('Rotate')) && duplicate.getInheritableAttribute(name('Rotate'))) {
+      duplicate.set(name('Rotate'), target.pdf.context.obj(0));
+    }
+    if (!originalPage.getInheritableAttribute(name('CropBox')) && duplicate.getInheritableAttribute(name('CropBox'))) {
+      duplicate.set(name('CropBox'), duplicate.getInheritableAttribute(name('MediaBox')));
+    }
+  }
   try { retainSameDocumentPageLayers(source.pdf, target.pdf, mapping); }
   catch (error) { throw new DOMException(error.message, 'PageCopyLayerError'); }
   repairSameDocumentPageLinks(source.pdf, target.pdf, mapping);

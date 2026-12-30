@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
 import { localEngine } from '@embedpdf/engine';
 import { PDFDocument, PDFName, PDFNumber, PDFString } from 'pdf-lib';
 import { selectSourceBookmarks, sourceBookmarkOperations, sourceBookmarks } from '../src/pdf/bookmarks.js';
@@ -117,6 +118,29 @@ test('refuses an insertion when the page tree disagrees with the selected source
   });
 });
 
+// Exercise the production worker and transferable buffers after the native engine has started.
+function installInsertionWorker(t) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
+  const bridge = new URL('data:text/javascript,' + encodeURIComponent(`
+    import { parentPort, workerData } from 'node:worker_threads';
+    globalThis.self = { postMessage: (data, transfer) => parentPort.postMessage(data, transfer) };
+    await import(workerData);
+    parentPort.on('message', (data) => self.onmessage({ data }));
+  `));
+  class InsertionWorker extends Worker {
+    constructor(url) {
+      super(bridge, { workerData: url.href, execArgv: [] });
+      this.on('message', (data) => this.onmessage({ data }));
+      this.on('error', (error) => this.onerror(error));
+    }
+  }
+  Object.defineProperty(globalThis, 'Worker', { value: InsertionWorker, configurable: true });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'Worker', original);
+    else Reflect.deleteProperty(globalThis, 'Worker');
+  });
+}
+
 async function pageImportInNode() {
   const assets = registerHooks({ resolve(specifier, context, next) {
     if (specifier.endsWith('?worker&url') || /^(?:@embedpdf\/|pdfjs-dist\/).*[?&]url(?:&|$)/u.test(specifier)) {
@@ -128,7 +152,7 @@ async function pageImportInNode() {
   finally { assets.deregister(); }
 }
 
-test('keeps a later page insertion from activating a receiving calculation with a missing input', async () => {
+test('keeps a later page insertion from activating a receiving calculation with a missing input', async (t) => {
   const { insertSelectedPagesWithTags, unboundPageInsertionCalculations } = await pageImportInNode();
   const source = await open(await calculatedFormPdf());
   source.getForm().removeField(source.getForm().getTextField('Units'));
@@ -146,6 +170,7 @@ test('keeps a later page insertion from activating a receiving calculation with 
     replace() { assert.fail('A rejected insertion must not adopt a working copy'); },
   };
   try {
+    installInsertionWorker(t);
     const before = await receiver.forms.list();
     const beforePages = await receiver.pages.list();
     const input = await PDFDocument.create();
@@ -168,11 +193,69 @@ test('keeps a later page insertion from activating a receiving calculation with 
   }
 });
 
-test('leaves the native receiver unchanged when a later source has more pages than were reviewed', async () => {
+async function croppedReceiver(engine) {
+  const pdf = await PDFDocument.create();
+  pdf.addPage([600, 720]);
+  pdf.addPage([600, 720]);
+  pdf.catalog.Pages().set(name('Rotate'), pdf.context.obj(90));
+  pdf.catalog.Pages().set(name('CropBox'), pdf.context.obj([60, 110, 510, 630]));
+  return engine.open({ kind: 'bytes', bytes: await pdf.save() });
+}
+
+const pageGeometry = (page) => [page.getRotation().angle, page.getMediaBox(), page.getCropBox()];
+
+test('retains defaults and explicit boxes when inserting a PDF into a rotated and cropped page tree', async (t) => {
+  const { insertSelectedPages } = await pageImportInNode();
+  const engine = engineFor();
+  const receiver = await croppedReceiver(engine);
+  try {
+    installInsertionWorker(t);
+    const before = (await open(await receiver.download({ mode: 'rewrite' }))).getPages().map(pageGeometry);
+    const donor = await PDFDocument.create();
+    donor.addPage([612, 792]).drawText('Above the inherited crop', { x: 20, y: 730 });
+    const explicit = donor.addPage([500, 700]);
+    explicit.setCropBox(15, 33, 460, 650);
+    explicit.node.set(name('Rotate'), donor.context.obj(270));
+    const expected = donor.getPages().map(pageGeometry);
+    const file = new File([await donor.save()], 'letter.pdf');
+    const source = { file, total: 2, numbers: [1, 2], extractAllowed: true };
+    const { pages } = await receiver.pages.list();
+    const result = await insertSelectedPages(receiver, [source], { before: pages[1].ref }, new AbortController().signal);
+    assert.equal(result.insertedPages.length, 2);
+    const output = await open(await receiver.download({ mode: 'rewrite' }));
+    assert.deepEqual(output.getPages().map(pageGeometry), [before[0], ...expected, before[1]]);
+  } finally {
+    await receiver.close();
+    await engine.destroy();
+  }
+});
+
+test('adds an upright blank sheet matching the displayed paper without inheriting the receiving crop', async () => {
+  const { insertBlankPage } = await pageImportInNode();
+  const { blankPageSize } = await import('../src/pdf/edit/page-tools.js');
+  const engine = engineFor();
+  const receiver = await croppedReceiver(engine);
+  try {
+    const { pages } = await receiver.pages.list();
+    const size = blankPageSize(pages[0]);
+    assert.deepEqual(size, { width: 520, height: 450 });
+    const result = await insertBlankPage(receiver, size, { after: pages[0].ref }, new AbortController().signal);
+    assert.equal(result.insertedPages.length, 1);
+    const box = { x: 0, y: 0, ...size };
+    const output = await open(await receiver.download({ mode: 'rewrite' }));
+    assert.deepEqual(pageGeometry(output.getPage(1)), [0, box, box]);
+  } finally {
+    await receiver.close();
+    await engine.destroy();
+  }
+});
+
+test('leaves the native receiver unchanged when a later source has more pages than were reviewed', async (t) => {
   const { insertSelectedPages } = await pageImportInNode();
   const engine = engineFor();
   const receiver = await engine.open({ kind: 'bytes', bytes: await insertionLinkFixture() });
   try {
+    installInsertionWorker(t);
     const before = await receiver.pages.list();
     const single = await PDFDocument.create();
     single.addPage([224, 336]);

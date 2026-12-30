@@ -95,6 +95,24 @@ test('renders multiple contents pages with precise named PDF destinations and no
   }
 });
 
+test('draws upright contents on the full selected sheet inside a cropped and rotated page tree', async () => {
+  const original = await pdfContentsFixture({ count: 42, inherited: true });
+  const geometry = (page) => [page.getRotation().angle, page.getMediaBox(), page.getCropBox()];
+  const retained = (await PDFDocument.load(original)).getPages().map(geometry);
+  const sizes = { letter: [612, 792], a4: [595.28, 841.89], match: [520, 450] };
+  for (const [paper, [width, height]] of Object.entries(sizes)) {
+    const { bytes, linked, inserted } = await prepare(new Blob([original]), { offset: 1, paper });
+    const pages = (await PDFDocument.load(bytes)).getPages();
+    const created = pages.splice(1, inserted);
+    assert.ok(inserted > 1);
+    assert.equal(linked, 46);
+    assert.equal(created.flatMap(links).length, linked);
+    const box = { x: 0, y: 0, width, height };
+    for (const page of created) assert.deepEqual(geometry(page), [0, box, box], paper);
+    assert.deepEqual(pages.map(geometry), retained, paper);
+  }
+});
+
 test('inserts the generated part in tagged reading order and binds marked text and native links', async () => {
   const file = new Blob([await pdfContentsFixture({ tagged: true, count: 2 })]);
   const result = await prepare(file, { offset: 1, bookmark: false, numbers: 'physical', paper: 'letter' });

@@ -1,5 +1,5 @@
 import { EngineErrorCode } from '@embedpdf/engine-core';
-import { PDFDocument } from 'pdf-lib';
+import { degrees, PDFDocument } from 'pdf-lib';
 import { normalizeDigits } from '../../shared/locale-number.js';
 import { sourceBookmarkOperations } from '../bookmarks.js';
 import { protectedLayerCopyByteLimit, protectedLayerCopyError } from '../protected-copy-layers.js';
@@ -183,17 +183,40 @@ export function assemblyPageOrder(sources, alternate = false) {
   return result;
 }
 
+export async function insertBlankPage(doc, size, position, signal) {
+  signal.throwIfAborted();
+  const pdf = await PDFDocument.create({ updateMetadata: false });
+  const page = pdf.addPage([size.width, size.height]);
+  // Native insertBlank leaves CropBox unset, inheriting an unrelated crop from the parent.
+  page.setCropBox(0, 0, size.width, size.height);
+  page.setRotation(degrees(0));
+  const bytes = await pdf.save();
+  signal.throwIfAborted();
+  return cancellable(doc.pages.insert(bytes, position), signal);
+}
+
 export async function insertSelectedPages(doc, sources, position, signal, progress) {
   reviewImportSources(sources);
+  const { withPageInsertion } = await import('./page-reorder-inheritance-client.js');
+  return withPageInsertion(signal, (prepare) => applySelectedPages(doc, sources, position, signal, progress, prepare));
+}
+
+async function applySelectedPages(doc, sources, position, signal, progress, prepare) {
   const prepared = [];
   let preparedSize = 0;
+  function checkSize(bytes) {
+    if (preparedSize + bytes.byteLength > pageImportBatchLimit) throw new Error('The prepared files exceed 128 MiB. Choose fewer source pages.');
+  }
   progress?.({ phase: 'sources', done: 0, total: sources.length });
   for (const source of sources) {
     signal.throwIfAborted();
     try {
-      const bytes = await selectedPdf(source, signal);
+      const selected = await selectedPdf(source, signal);
+      checkSize(selected);
+      const bytes = prepare ? await prepare(selected) : selected;
+      signal.throwIfAborted();
+      checkSize(bytes);
       preparedSize += bytes.byteLength;
-      if (preparedSize > pageImportBatchLimit) throw new Error('The prepared files exceed 128 MiB. Choose fewer source pages.');
       prepared.push({ bytes, numbers: source.numbers, bookmarks: source.bookmarks ?? [] });
       progress?.({ phase: 'sources', done: prepared.length, total: sources.length });
     } catch (error) {
@@ -303,7 +326,8 @@ export async function combineSelectedPages(sources, options, signal, progress) {
   try {
     const doc = editor.document;
     const { pages: placeholder } = await cancellable(doc.pages.list(), signal);
-    const result = await insertSelectedPages(doc, sources.map((source) => ({ ...source, bookmarks: [] })), 'end', signal, progress);
+    // The empty seed above has no inherited defaults that can affect the new pages.
+    const result = await applySelectedPages(doc, sources.map((source) => ({ ...source, bookmarks: [] })), 'end', signal, progress);
     await cancellable(doc.pages.delete([placeholder[0].ref]), signal);
     let from = 0;
     const inserted = new Map(sources.map(({ id, numbers }) => [id,

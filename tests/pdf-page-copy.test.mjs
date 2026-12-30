@@ -8,6 +8,7 @@ import { PDFDocument, PDFHexString, PDFName } from 'pdf-lib';
 import { calculateFormValues, formCalculationRule, formCalculations } from '../src/pdf/edit/form-calculations.js';
 import { formResetAction, formResetReview, formResetScope } from '../src/pdf/edit/form-reset.js';
 import { formValueDraft } from '../src/pdf/edit/form-values.js';
+import { hasMultiplePageParents } from '../src/pdf/edit/page-reorder-inheritance.js';
 import { checkRevisionStructure } from '../src/pdf/edit/revision-copy.js';
 import { defaultLayerVisibility } from '../src/pdf/layer-state.js';
 import { readNativePageDestination } from '../src/pdf/page-extract-links.js';
@@ -20,6 +21,7 @@ import { annotationEntries, tagValue } from '../src/pdf/tagged-page-objects.js';
 import { preparePdfAssembly, prepareSameDocumentPageCopies, scanPageInsertionRelations, transferPageTags } from '../src/pdf/tagged-pages.js';
 import { resetCopyDefault, resetCopyField, resetCopyNamedButton, resetCopyPdf, resetCopyReferenceButton, resetCopyValue,
   resetImportHostPdf } from './pdf-page-copy-fixture.mjs';
+import { inheritedPageTreePdf } from './pdf-page-reorder-fixture.mjs';
 import { calculatedFormPdf } from './pdf-fixture.mjs';
 import { layeredExtractionPdf } from './pdf-page-extract-layer-fixture.mjs';
 
@@ -80,6 +82,31 @@ async function filledCopy(doc, name, value) {
   ] });
   return { review: evaluation.review.map(({ field, display }) => [field.name, display]), bytes: await doc.download({ mode: 'rewrite' }) };
 }
+
+test('copies upright and same-size offset sheets across rotated and cropped page tree branches', async () => {
+  const engine = localEngine({ defaultFallbackFonts: false, runtime: { prefer: 'wasm' } });
+  const geometry = (page) => [page.getRotation().angle, page.getMediaBox(), page.getCropBox()];
+  try {
+    const flat = await PDFDocument.create();
+    flat.addPage();
+    flat.addPage();
+    assert.equal(await hasMultiplePageParents(await flat.save()), false);
+    for (const rotatedParent of [false, true]) {
+      const source = await read(await inheritedPageTreePdf({ rotatedParent }));
+      source.getPage(3).node.Parent().delete(name('CropBox'));
+      // Same dimensions as the receiving crop box but a different origin.
+      if (!rotatedParent) source.getPage(3).setMediaBox(12, 18, 302, 417);
+      const expected = [0, 3, 1, 2, 3].map((i) => geometry(source.getPage(i)));
+      const input = await write(source);
+      assert.equal(await hasMultiplePageParents(input), true);
+      await inspectCopy(engine, input, [4], async (bytes, original, mapping) => {
+        const result = await prepareSameDocumentPageCopies(bytes, original, mapping);
+        const copy = await read(result.bytes);
+        assert.deepEqual(copy.getPages().map(geometry), expected);
+      });
+    }
+  } finally { await engine.destroy(); }
+});
 
 test('keeps copied pages in their existing PDF layers without adding new layer controls', async () => {
   const engine = localEngine({ defaultFallbackFonts: false, runtime: { prefer: 'wasm' } });

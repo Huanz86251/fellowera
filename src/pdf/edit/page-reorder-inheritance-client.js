@@ -15,6 +15,16 @@ async function withPageReorderWorker(signal, task) {
   } finally { signal.removeEventListener('abort', stop); stop(); }
 }
 
+export async function copyMayChangeParent(file, signal) {
+  const { multiple } = await withPageReorderWorker(signal, (client) => client.call('inspect-copy', { file }));
+  return multiple;
+}
+
+export async function withPageInsertion(signal, task) {
+  return withPageReorderWorker(signal, (client) => task(async (bytes) =>
+    (await client.call('prepare-insertion', { bytes }, undefined, [bytes.buffer])).bytes));
+}
+
 async function prepare(file, refs, signal) {
   const { bytes } = await withPageReorderWorker(signal, (client) =>
     client.call('prepare', { file, moving: refs.map(({ objectNumber }) => objectNumber) }));

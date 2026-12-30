@@ -5,6 +5,7 @@ import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { toolHref } from '../../src/app/web-locales.js';
 import { linkedCopyPdf, resetCopyPdf, resetCopyNamedButton } from '../pdf-page-copy-fixture.mjs';
+import { inheritedPageTreePdf } from '../pdf-page-reorder-fixture.mjs';
 import { openQpdf } from '../../src/pdf/qpdf-engine.js';
 import { qpdfObjectEdits, qpdfObjectKey } from '../../src/pdf/qpdf-json.js';
 import { protectionArgs } from '../../src/pdf/protection.js';
@@ -517,4 +518,28 @@ test('keeps a protected direct layer action and refuses a chained quick copy ato
     expect(config.getGroup(group).visible).toBe(true);
   } finally { await loading.destroy(); }
   expect(outside).toEqual([]);
+});
+
+test('preserves the crop origin across page branches and restores the original with one undo', async ({ page }, proof) => {
+  const doc = await readPdf(await inheritedPageTreePdf());
+  // Keep the ordinary copy path. Page labels would already require a separate repair.
+  doc.catalog.delete(PDFName.of('PageLabels'));
+  doc.getPage(3).node.Parent().delete(PDFName.of('CropBox'));
+  doc.getPage(3).setMediaBox(12, 18, 302, 417);
+  const original = await doc.save({ updateFieldAppearances: false });
+  await page.goto(toolHref(task, 'en'));
+  await page.getByLabel('Choose PDF', { exact: true }).setInputFiles(asPdf('Offset pages.pdf', original));
+  const overview = page.getByRole('dialog', { name: 'Page overview', exact: true });
+  await overview.getByRole('textbox', { name: 'Page range to select', exact: true }).fill('4');
+  await button(overview, 'Select range').click();
+  await button(overview, 'Copy selected pages').click();
+  const position = page.getByRole('dialog', { name: 'Copy selected pages', exact: true });
+  await position.getByRole('textbox', { name: 'Copy before original page', exact: true }).fill('2');
+  await button(position, 'Copy pages').click();
+  await expect(overview.locator('.page-overview-pick')).toHaveCount(5, { timeout: 30_000 });
+  await button(overview, 'Return to editing').click();
+  const copy = await readPdf(await save(page, 'Download PDF', proof.outputPath('offset-copy.pdf')));
+  expect(copy.getPages().map(sheet => sheet.getCropBox())).toEqual([0, 3, 1, 2, 3].map(i => doc.getPage(i).getCropBox()));
+  await button(page, 'Undo PDF edit').click();
+  expect(await save(page, 'Download PDF', proof.outputPath('undo.pdf'))).toEqual(Buffer.from(original));
 });

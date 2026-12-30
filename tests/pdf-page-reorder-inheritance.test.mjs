@@ -4,7 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { localEngine } from '@embedpdf/engine';
 import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
-import { preparePageReorder } from '../src/pdf/edit/page-reorder-inheritance.js';
+import { preparePageInsertion, preparePageReorder } from '../src/pdf/edit/page-reorder-inheritance.js';
 import { openQpdf } from '../src/pdf/qpdf-engine.js';
 import { inheritedPageTreePdf } from './pdf-page-reorder-fixture.mjs';
 import { editablePdf } from './pdf-fixture.mjs';
@@ -61,6 +61,7 @@ test('uses the unchanged native path for a flat tree and refuses protected or st
   for (const path of ['fixtures/pdf-certificate-signatures/approved.pdf', 'pdf-password-fixture.pdf']) {
     const input = new Uint8Array(await readFile(new URL(path, import.meta.url)));
     await assert.rejects(preparePageReorder(input, [4]), { name: 'NotAllowedError' });
+    assert.equal(await preparePageInsertion(input), input);
   }
 });
 
@@ -78,6 +79,8 @@ test('identifies unsupported trailer layout and prepares from the native working
     const current = await engine.open({ kind: 'bytes', bytes });
     const refs = (await current.pages.list()).pages.map(({ ref }) => ref.objectNumber);
     await assert.rejects(preparePageReorder(bytes, [refs[2]]), { name: 'DataError' });
+    const donor = await PDFDocument.load(await preparePageInsertion(bytes));
+    assert.deepEqual(donor.getPages().map(pageFacts), (await PDFDocument.load(bytes)).getPages().map(pageFacts));
     const working = await current.download({ mode: 'rewrite' });
     const prepared = await preparePageReorder(working, [refs[2]]);
     const parsed = await PDFDocument.load(prepared, { updateMetadata: false });

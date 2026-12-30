@@ -1,7 +1,7 @@
 import { PDFName, PDFOperator, StandardFonts, beginMarkedContent, endMarkedContent, rgb } from 'pdf-lib';
 import { normalizePdfText, wrapPdfText } from './pdf-text-layout.js';
 import { embedPdfSubset, readCjkFont, readContentsFont } from './font.js';
-import { linkReportPage } from './report-navigation.js';
+import { insertReportPage, linkReportPage } from './report-navigation.js';
 import { defaultReviewDiscussion, reviewCopyLabel } from './review-copy-labels.js';
 import { resolvedTagRole, tagEntries, tagValue } from './tagged-page-objects.js';
 import { addGeneratedPageTags } from './tagged-pages.js';
@@ -177,7 +177,7 @@ export function appendReviewSummary(pdf, { drafts, title, continued, titleFont, 
   function newPage() {
     signal.throwIfAborted();
     if (++count > 300) throw new Error('Choose fewer discussions to keep the PDF summary within 300 pages.');
-    page = pdf.addPage([width, height]);
+    page = insertReportPage(pdf, pdf.getPageCount(), width, height);
     nextMcid = 0;
     draw(count === 1 ? heading : 'Artifact', () => page.drawText(title, { x: margin, y: height - 60, size: 22, font: titleFont, color: ink }));
     draw('Artifact', () => page.drawText(formatPage(count), { x: width - margin - 14, y: 32, size, font: titleFont, color: accent }));

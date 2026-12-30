@@ -59,6 +59,21 @@ test('can append every readable thread without changing the original annotation 
   assert.equal(pdf.getPage(3).node.has(name('StructParents')), false);
 });
 
+test('keeps the entire review summary visible when the source pages inherit a rotated crop', async () => {
+  const original = await open(await reviewHandoffPdf());
+  original.catalog.Pages().set(name('Rotate'), original.context.obj(90));
+  original.catalog.Pages().set(name('CropBox'), original.context.obj([60, 110, 510, 630]));
+  const source = await save(original);
+  const result = await makeReviewCopy(source, { selected: [], allDiscussions: true, language: 'en' });
+  const pages = (await open(result.bytes)).getPages();
+  const summary = pages.pop();
+  assert.equal(summary.getRotation().angle, 0);
+  assert.deepEqual(summary.getCropBox(), { x: 0, y: 0, width: 595, height: 842 });
+  const geometry = (page) => [page.getRotation().angle, page.getCropBox()];
+  assert.deepEqual(pages.map(geometry), original.getPages().map(geometry));
+  assert.deepEqual(annots(summary).map((link) => link.lookup(name('Dest')).get(0)), [pages[0].ref, pages[1].ref]);
+});
+
 test('appends review discussions and their return links to the existing tagged reading order', async () => {
   const original = await open(await taggedPagesPdf('Tagged handoff', { interactive: false, pageCount: 1 }));
   const { context } = original;

@@ -7,10 +7,14 @@ const heading = (title) => PDFHexString.fromText(title);
 export const contentsChineseTitle = '北侧站点 / Pressure valve';
 export const longContentsTitle = 'A long checklist for pressure, inspection records, running totals and the orientation of cross-page references';
 
-export async function pdfContentsFixture({ count = 0, chinese = false, tagged = false } = {}) {
+export async function pdfContentsFixture({ count = 0, chinese = false, tagged = false, inherited = false } = {}) {
   const bytes = tagged ? await taggedPagesPdf('Tagged source', { pageCount: 3 }) : await linkFixture();
   const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
   const { context, catalog } = pdf, [cover, plan, last] = pdf.getPages();
+  if (inherited) {
+    catalog.Pages().set(name('Rotate'), context.obj(90));
+    catalog.Pages().set(name('CropBox'), context.obj([60, 110, 510, 630]));
+  }
   const modernName = PDFString.of('section-view');
   const view = [plan.ref, name('XYZ'), 186, 329, 1.5];
   const dests = catalog.lookup(name('Names')) ?? context.obj({});

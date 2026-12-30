@@ -1,7 +1,15 @@
-import { PDFHexString, PDFName } from 'pdf-lib';
+import { degrees, PDFHexString, PDFName } from 'pdf-lib';
 
 const name = PDFName.of;
 const destination = ({ page, top, view }) => view ?? (top == null ? [page.ref, name('Fit')] : [page.ref, name('XYZ'), null, top, null]);
+
+// The report layout already uses the displayed size. Override inherited page-tree geometry.
+export function insertReportPage(pdf, index, width, height) {
+  const page = pdf.insertPage(index, [width, height]);
+  page.setRotation(degrees(0));
+  page.setCropBox(0, 0, width, height);
+  return page;
+}
 
 export function linkReportPage(page, target, rectangle, { label, quads } = {}) {
   const { context } = page.node;

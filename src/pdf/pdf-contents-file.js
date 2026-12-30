@@ -9,7 +9,7 @@ import { contentsEntryLimit, contentsLevels, contentsPageLimit, contentsText, co
 import { formatPageLabel, insertPageLabelSection, pageLabelAt } from './pdf-page-labels.js';
 import { prunePdfObjects } from './pdf-object-graph.js';
 import { ContentsFontError, selectContentsTextFonts } from './pdf-text-layout.js';
-import { linkReportPage } from './report-navigation.js';
+import { insertReportPage, linkReportPage } from './report-navigation.js';
 import { saveRewritablePdf } from './rewritable-pdf.js';
 import { openLabelPdf } from './running-label-file.js';
 import { runningLabelFileLimit } from './running-labels.js';
@@ -108,7 +108,7 @@ function drawContents(pdf, entries, layout, options, folioFont) {
   let titleId;
   for (const [index, { blocks }] of layout.pages.entries()) {
     const pageIndex = offset + index;
-    const page = pdf.insertPage(pageIndex, [width, height]);
+    const page = insertReportPage(pdf, pageIndex, width, height);
     const drawText = contentsTextDrawer(page, titleFont);
     const mark = markedDrawer(page, tagged);
     const titleY = height - margin - topSize;

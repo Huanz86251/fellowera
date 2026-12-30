@@ -1,6 +1,6 @@
 import { PDFArray, PDFName, PDFRef } from 'pdf-lib';
 import { qpdfObjectEdits, qpdfObjectKey } from '../qpdf-json.js';
-import { loadRewritablePdf } from '../rewritable-pdf.js';
+import { loadRewritablePdf, saveRewritablePdf } from '../rewritable-pdf.js';
 import { appendPdfRevision } from './incremental-revision.js';
 
 const name = PDFName.of;
@@ -11,6 +11,14 @@ const resourcesKey = name('Resources');
 const rotationKey = name('Rotate');
 const unreadable = 'The PDF page tree could not be prepared.';
 
+export async function hasMultiplePageParents(bytes) {
+  const { pdf } = await loadRewritablePdf(bytes);
+  if (!pdf) return false;
+  const pages = pdf.getPages();
+  const first = pages[0]?.node.get(parentKey);
+  return pages.some(({ node }) => node.get(parentKey) !== first);
+}
+
 export async function preparePageReorder(bytes, moving) {
   let source;
   let pages;
@@ -20,15 +28,36 @@ export async function preparePageReorder(bytes, moving) {
   } catch { throw new DOMException(unreadable, 'DataError'); }
   if (source.status !== 'ready') throw new DOMException(unreadable, 'NotAllowedError');
   const { pdf } = source;
-  const { context } = pdf;
   const root = pdf.catalog.get(name('Pages'));
   if (root instanceof PDFRef && pdf.catalog.Pages().Kids().size() === pages.length &&
       pages.every(({ node }) => node.get(parentKey) === root)) return null;
 
+  const updates = materializePageDefaults(pdf.context, pages, moving);
+  if (!updates.length) return null;
+  try { return appendPdfRevision(bytes, pdf.context, updates); }
+  catch { throw new DOMException(unreadable, 'DataError'); }
+}
+
+// Even a flat donor changes parents on insertion. Pin its effective values on the temporary
+// page leaves before PDFium can pick up a different crop, orientation or resource dictionary.
+export async function preparePageInsertion(bytes) {
+  const source = await loadRewritablePdf(bytes);
+  if (source.status !== 'ready') return bytes;
+  const { pdf } = source;
+  const updates = materializePageDefaults(pdf.context, pdf.getPages());
+  if (!updates.length) return bytes;
+  try { return appendPdfRevision(bytes, pdf.context, updates); }
+  catch {
+    // Some readable trailers cannot be appended to. Only the temporary donor is rebuilt.
+    return saveRewritablePdf(pdf);
+  }
+}
+
+function materializePageDefaults(context, pages, moving) {
   const updates = [];
-  const selection = new Set(moving);
+  const selection = moving && new Set(moving);
   for (const { ref, node } of pages) {
-    if (!selection.delete(ref.objectNumber)) continue;
+    if (selection && !selection.delete(ref.objectNumber)) continue;
     const media = node.getInheritableAttribute(mediaKey);
     if (!(context.lookup(media) instanceof PDFArray)) throw new DOMException(unreadable, 'DataError');
     // PDFium can reparent these leaves. Capture their effective values before it moves them.
@@ -39,10 +68,8 @@ export async function preparePageReorder(bytes, moving) {
     for (const [key, value] of inherited) node.set(key, value);
     if (inherited.length) updates.push([ref, node]);
   }
-  if (selection.size) throw new Error('The pages selected for the move have changed.');
-  if (!updates.length) return null;
-  try { return appendPdfRevision(bytes, context, updates); }
-  catch { throw new DOMException(unreadable, 'DataError'); }
+  if (selection?.size) throw new Error('The pages selected for the move have changed.');
+  return updates;
 }
 
 const inheritedKeys = ['/MediaBox', '/CropBox', '/Resources', '/Rotate'];

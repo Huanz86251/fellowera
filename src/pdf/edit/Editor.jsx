@@ -100,7 +100,7 @@ import { PageOrganizer } from './PageOrganizer.jsx';
 import { paragraphLines, selectParagraph } from './paragraph-selection.js';
 import { extractWorkingPages, pageExtractName, pageSplitName, verifyProtectedExtractionSource } from './page-extract.js';
 import { PageSizeLimitError } from './page-split.js';
-import { copyProtectedSelectedPages, copySelectedPagesWithRelations, insertSelectedPages, insertSelectedPagesWithTags, pageInsertPosition,
+import { copyProtectedSelectedPages, copySelectedPagesWithRelations, insertBlankPage, insertSelectedPages, insertSelectedPagesWithTags, pageInsertPosition,
   replaceSelectedPages, unboundPageInsertionCalculations } from './page-import.js';
 import { blankPageSize, deletesOpeningPage, rotationOps } from './page-tools.js';
 import { photoInputBytes } from './photo-input.js';
@@ -2912,7 +2912,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
     });
   }
   function blank() {
-    return write((current) => guarded(current.pages.insertBlank({ size: blankPageSize(page), count: 1 }, { after: page.ref })),
+    return write((current) => insertBlankPage(current, blankPageSize(page), { after: page.ref }, signal),
       { pageHistory: { index: page.index + 1 }, focus: (result) => result.insertedPages[0]?.ref ?? result.insertedPages[0] });
   }
   function extract(indices, { keepTags = true, keepBookmarks = true, zip = false, groups, sizeLimit, prepared, progress } = {}, operationSignal, onFailure) {
@@ -3083,6 +3083,12 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
           widgets.get(pageKey(ref))?.some(({ fieldInfo }) => fieldInfo.ref.kind === 'objectNumber' &&
             formCalculationRule(fieldInfo)));
         if (needsLabels || needsLinks || needsReset || needsCalculations) return copyPagesWithRelations(selected, slot);
+        // Check the page tree before copying. Undoing a bad native copy would still alter history.
+        if (info.size <= pdfCopyByteLimit && !signedEdit && !source.password && !onSaveEvidenceLayout && !onPrepareEvidenceRevision) {
+          const file = await currentSourceFile(signal);
+          const { copyMayChangeParent } = await import('./page-reorder-inheritance-client.js');
+          if (file.size <= pdfCopyByteLimit && await copyMayChangeParent(file, signal)) return copyPagesWithRelations(selected, slot);
+        }
       }
       return guarded(current.pages.copy(refs, position));
     }, { pageHistory: { index: slot - 1 }, onFailure, keepReviewNote: info.encrypted, preservesPageRefs: info.encrypted,
@@ -3117,7 +3123,7 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
       }
       case 'blank': {
         const size = blankPageSize(last ?? pages.at(-1));
-        return write((current) => guarded(current.pages.insertBlank({ size, count: 1 }, position)),
+        return write((current) => insertBlankPage(current, size, position, signal),
           { ...details, pageHistory: insertion });
       }
       case 'insert': return insertPages(sources, slot, onFailure ?? ((message) => setPageError(message)), progress);
