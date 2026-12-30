@@ -78,13 +78,14 @@ WIDTH, HEIGHT = 19, 63
 cases, expected = [], []
 
 
-def add(label, channels, color, predictor, pixels, mask=None, alpha_predictor=None):
+def add(label, channels, color, predictor, pixels, mask=None, alpha_predictor=None, layout="direct"):
     reference = Image.frombytes("L" if channels == 1 else "RGB", (WIDTH, HEIGHT), pixels).convert("RGB")
     if mask:
         reference.putalpha(Image.frombytes("L", (WIDTH, HEIGHT), gray))
     cases.append(
         dict(
             name=label,
+            layout=layout,
             width=WIDTH,
             height=HEIGHT,
             channels=channels,
@@ -109,9 +110,12 @@ for channels, samples in ((1, gray), (3, rgb)):
         selectors = decompress(stream)[:: 1 + WIDTH * channels]
         assert set(selectors) == (set(range(5)) if predictor == 15 else {predictor - 10})
         planes[channels, predictor] = stream
-        add(f"{channels}ch predictor {predictor}", channels, stream, predictor, samples)
+        for layout in ("direct", "array", "array-ref", "item-ref", "number", "Filter", "ColorSpace", "DecodeParms"):
+            add(f"{channels}ch predictor {predictor} {layout}", channels, stream, predictor, samples, layout=layout)
 for color, alpha in ((15, 15), (14, 15), (15, 14), (11, 13)):
     add(f"RGB {color} and mask {alpha}", 3, planes[3, color], color, rgb, planes[1, alpha], alpha)
+
+add("indirect RGB and mask arrays", 3, planes[3, 13], 13, rgb, planes[1, 14], 14, layout="shared")
 
 # Invalid filter and predictor values must not produce a PNG. Changing a
 # sample in a valid row must survive decoding and fail the pixel comparison.

@@ -19,7 +19,9 @@ const packedFlatePredictors = [1, 15];
 
 function pdfNumber(dict, key, fallback) {
   const value = dict.lookup(name(key));
-  return value === undefined ? fallback : value instanceof PDFNumber ? value.asNumber() : NaN;
+  // A missing key may use a default. A broken reference must not.
+  if (value === undefined && !dict.has(name(key))) return fallback;
+  return value instanceof PDFNumber ? value.asNumber() : NaN;
 }
 
 function ordinaryFrame(object, bitsPerComponent = 8) {
@@ -33,11 +35,27 @@ function ordinaryFrame(object, bitsPerComponent = 8) {
   return fitsCanvas(width, height) ? { width, height } : null;
 }
 
-function imageEncoding(dict) {
+function imageEncoding(dict, allowFlateRefs = false) {
   const storedFilter = dict.get(name('Filter'));
   const filter = dict.lookup(name('Filter'));
   const parameters = dict.get(name('DecodeParms'));
   const hasParameters = dict.has(name('DecodeParms'));
+  if (allowFlateRefs) {
+    // A single Flate filter may be stored by name or in a one-item array.
+    // Resolve the matching parameter entry only at those two levels.
+    const wrapped = filter instanceof PDFArray && filter.size() === 1;
+    const codec = wrapped ? filter.lookup(0) : filter;
+    if (codec === name('FlateDecode')) {
+      let value = dict.lookup(name('DecodeParms'));
+      if (wrapped && value instanceof PDFArray) {
+        if (value.size() !== 1) return null;
+        if (value.get(0) === PDFNull) return { filter: codec };
+        value = value.lookup(0);
+      }
+      if (hasParameters && !(value instanceof PDFDict)) return null;
+      return { filter: codec, parameters: value };
+    }
+  }
   if (!(filter instanceof PDFArray)) return { filter, parameters, hasParameters, literal: storedFilter === filter };
 
   if (filter.size() === 2 && filter.get(0) === name('ASCII85Decode') && filter.get(1) === name('DCTDecode')) {
@@ -90,9 +108,11 @@ function grayJpegParameters({ hasParameters, parameters }, width) {
 
 function flatePlane(object, color, width, channels, predictors = flatePredictors, bitsPerComponent = 8) {
   const { dict } = object;
-  const encoding = imageEncoding(dict);
-  if (dict.get(name('ColorSpace')) !== name(color) || encoding?.filter !== name('FlateDecode') ||
-      !encoding.literal || !defaultDecode(dict, channels)) return null;
+  const allowRefs = bitsPerComponent === 8;
+  const encoding = imageEncoding(dict, allowRefs);
+  const space = allowRefs ? dict.lookup(name('ColorSpace')) : dict.get(name('ColorSpace'));
+  if (space !== name(color) || encoding?.filter !== name('FlateDecode') ||
+      (!allowRefs && !encoding.literal) || !defaultDecode(dict, channels)) return null;
   const { parameters } = encoding;
   let predictor = 1;
   if (parameters !== undefined) {
@@ -166,7 +186,7 @@ function packedGrayPng(object) {
 function imageAsset(object, allowPng, allowGray) {
   const frame = ordinaryFrame(object);
   if (!frame) return allowPng ? packedGrayPng(object) : null;
-  const encoding = imageEncoding(object.dict);
+  const encoding = imageEncoding(object.dict, true);
   if (!encoding) return null;
   const dct = encoding.filter === name('DCTDecode');
   const masked = object.dict.has(name('SMask'));
@@ -174,7 +194,7 @@ function imageAsset(object, allowPng, allowGray) {
   const { width, height } = frame;
   if (!allowPng || (!dct && encoding.filter !== name('FlateDecode')) || width * height * 4 > embeddedPngPlaneByteLimit) return null;
   if (masked) return transparentPng(object, frame, dct, encoding);
-  const gray = object.dict.get(name('ColorSpace')) === name('DeviceGray');
+  const gray = object.dict.lookup(name('ColorSpace')) === name('DeviceGray');
   const channels = gray ? 1 : 3;
   const color = flatePlane(object, gray ? 'DeviceGray' : 'DeviceRGB', width, channels);
   return color ? { format: 'png', color, channels, ...frame } : null;

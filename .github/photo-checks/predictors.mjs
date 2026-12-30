@@ -9,19 +9,35 @@ import { openEmbeddedImages } from '../../src/pdf/embedded-images.js';
 
 const cases = JSON.parse(await text(stdin));
 const pdf = await PDFDocument.create({ updateMetadata: false });
-function plane(width, height, channels, hex, predictor, mask) {
+function plane(width, height, channels, hex, predictor, layout, mask) {
+  const params = pdf.context.obj({ Predictor: predictor, Colors: channels, Columns: width, BitsPerComponent: 8 });
   const dict = pdf.context.obj({
     Type: 'XObject', Subtype: 'Image', Width: width, Height: height, BitsPerComponent: 8,
-    ColorSpace: channels === 1 ? 'DeviceGray' : 'DeviceRGB', Filter: 'FlateDecode',
-    DecodeParms: { Predictor: predictor, Colors: channels, Columns: width, BitsPerComponent: 8 },
+    ColorSpace: channels === 1 ? 'DeviceGray' : 'DeviceRGB', Filter: 'FlateDecode', DecodeParms: params,
     ...(mask && { SMask: mask }),
   });
+  const { context } = pdf;
+  const filter = context.obj('Filter');
+  const decode = context.obj('DecodeParms');
+  if (layout === 'array' || layout === 'array-ref' || layout === 'item-ref' || layout === 'shared') {
+    const item = layout === 'item-ref' || layout === 'shared' ? context.register(params) : params;
+    const array = context.obj([item]);
+    dict.set(filter, context.obj([layout === 'shared' ? context.register(dict.get(filter)) : dict.get(filter)]));
+    dict.set(decode, layout === 'array-ref' || layout === 'shared' ? context.register(array) : array);
+  } else if (layout === 'number') {
+    const key = context.obj('Predictor');
+    params.set(key, context.register(params.get(key)));
+  } else if (layout !== 'direct') {
+    assert.ok(['ColorSpace', 'Filter', 'DecodeParms'].includes(layout));
+    const key = context.obj(layout);
+    dict.set(key, context.register(dict.get(key)));
+  }
   return pdf.context.register(PDFRawStream.of(dict, Buffer.from(hex, 'hex')));
 }
 
-for (const { width, height, channels, color, predictor, alpha, alphaPredictor } of cases) {
-  const mask = alpha && plane(width, height, 1, alpha, alphaPredictor);
-  const ref = plane(width, height, channels, color, predictor, mask);
+for (const { width, height, channels, color, predictor, alpha, alphaPredictor, layout } of cases) {
+  const mask = alpha && plane(width, height, 1, alpha, alphaPredictor, layout);
+  const ref = plane(width, height, channels, color, predictor, layout, mask);
   const page = pdf.addPage([width, height]);
   page.pushOperators(concatTransformationMatrix(width, 0, 0, height, 0, 0), drawObject(page.node.newXObject('Scan', ref)));
 }

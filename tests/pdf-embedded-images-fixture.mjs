@@ -183,7 +183,7 @@ function filteredOpaqueFixtures(samples, width, height, channels, predictor) {
   return filtered;
 }
 
-async function opaqueImageFixture(colorSpace, channels, predictor) {
+async function opaqueImageFixture(colorSpace, channels, predictor, indirect = false) {
   const pdf = await PDFDocument.create({ updateMetadata: false });
   const width = 17, height = 10;
   const pixels = Uint8Array.from({ length: width * height * channels }, (_, index) => (43 * index + 97 * Math.floor(index / 17)) % 256);
@@ -195,13 +195,18 @@ async function opaqueImageFixture(colorSpace, channels, predictor) {
     dict.set(pdf.context.obj('DecodeParms'), pdf.context.obj({ Predictor: predictor, Columns: width, Colors: channels, BitsPerComponent: 8 }));
     samples = filteredOpaqueFixtures(pixels, width, height, channels, predictor);
   }
+  if (indirect) {
+    for (const key of ['ColorSpace', 'Filter', 'DecodeParms'].map(value => pdf.context.obj(value))) {
+      if (dict.has(key)) dict.set(key, pdf.context.register(dict.get(key)));
+    }
+  }
   const ref = pdf.context.register(PDFRawStream.of(dict, deflateSync(samples)));
   draw(page, page.node.newXObject('Opaque', ref), 102, 60, 18, 14);
   return { bytes: await pdf.save({ updateFieldAppearances: false }), pixels, width, height };
 }
 
-export async function embeddedImageOpaquePngFixture({ predictor = 14 } = {}) {
-  const { bytes, pixels: rgb, width, height } = await opaqueImageFixture('DeviceRGB', 3, predictor);
+export async function embeddedImageOpaquePngFixture({ predictor = 14, indirect = false } = {}) {
+  const { bytes, pixels: rgb, width, height } = await opaqueImageFixture('DeviceRGB', 3, predictor, indirect);
   return { bytes, rgb, width, height };
 }
 

@@ -16,9 +16,25 @@ const title = 'Extract embedded images';
 const physical = 'Physical page to check';
 
 async function download(page, trigger) {
+  // WebKit on Linux substitutes underscores for spaces. Check the exact name
+  // the app requested as well as the browser's resulting suggestion.
+  const webkit = page.context().browser()?.browserType().name() === 'webkit';
+  if (webkit) await page.evaluate(() => {
+    window.requestedImageDownload = undefined;
+    document.addEventListener('click', function readName(event) {
+      if (!(event.target instanceof HTMLAnchorElement) || !event.target.download) return;
+      window.requestedImageDownload = event.target.download;
+      document.removeEventListener('click', readName, true);
+    }, true);
+  });
   const [file] = await Promise.all([page.waitForEvent('download'), trigger.click()]);
   expect(await file.failure()).toBeNull();
-  return { bytes: await readFile(await file.path()), name: file.suggestedFilename() };
+  const name = webkit ? await page.evaluate(() => window.requestedImageDownload) : file.suggestedFilename();
+  if (webkit) {
+    expect(name).toBeTruthy();
+    expect([name, name.replaceAll(' ', '_')]).toContain(file.suggestedFilename());
+  }
+  return { bytes: await readFile(await file.path()), name };
 }
 
 function preview(dialog) {
@@ -116,9 +132,11 @@ test('exports a stored grayscale JPEG with unchanged bytes on desktop', async ({
 
 for (const [locale, viewportWidth, samples, fixture] of [
   ['ar', 1920, 'RGB', embeddedImageOpaquePngFixture],
+  ['en', 1440, 'referenced RGB', () => embeddedImageOpaquePngFixture({ predictor: 15, indirect: true })],
   ['en', 1440, 'grayscale', embeddedImageOpaqueGrayPngFixture],
   ['en', 1440, 'packed grayscale', embeddedImagePackedGrayPngFixture],
-]) test('exports stored ' + samples + ' scan pixels as an opaque PNG in the ' + locale + ' desktop reader', async ({ page }) => {
+]) test('exports stored ' + samples + ' scan pixels as an opaque PNG in the ' + locale + ' desktop reader',
+  { tag: samples === 'referenced RGB' ? '@file-compat' : [] }, async ({ page }) => {
   const messages = locale === 'en' ? {} : JSON.parse(await readFile(new URL('../../src/app/locales/ar.json', import.meta.url))).messages;
   const t = (label) => messages[label] ?? label;
   const { bytes, rgb, gray, width, height } = await fixture();
@@ -307,7 +325,7 @@ for (const { locale, viewport, predictor } of [
   { locale: 'en', viewport: { width: 1440, height: 1000 }, predictor: 1 },
   { locale: 'ar', viewport: { width: 1920, height: 1080 }, predictor: 12 },
 ]) {
-  test(`rebuilds a transparent PNG in the ${locale} desktop reader`, async ({ page, baseURL }, evidence) => {
+  test(`rebuilds a transparent PNG in the ${locale} desktop reader`, { tag: locale === 'en' ? '@file-compat' : [] }, async ({ page, baseURL }, evidence) => {
     const messages = locale === 'en' ? {} : JSON.parse(await readFile(new URL('../../src/app/locales/ar.json', import.meta.url))).messages;
     const t = (label) => messages[label] ?? label;
     const { bytes, jpegs, rgba, width, height } = await embeddedImagePngFixture({ predictor });

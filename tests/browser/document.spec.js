@@ -741,7 +741,7 @@ test('clips long message and tool previews at complete characters and preserves 
   expect(await download(page)).toBe(line + '\n');
 });
 
-test('distinguishes short, aliased and shortened chat roles across records', async ({ page }) => {
+test('distinguishes short, aliased and shortened chat roles across records', { tag: '@file-compat' }, async ({ page }) => {
   await open(page);
   const prefix = 'Reviewer'.padEnd(60, '-');
   const roles = ['human', 'user', 'user' + 'e' + '\u0301'.repeat(65), prefix, prefix + 'A', prefix + 'B'];

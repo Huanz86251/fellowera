@@ -145,6 +145,86 @@ test('extracts exact RGB samples when a single Flate filter has array parameters
   assert.deepEqual(readEmbeddedRgbPng(Buffer.from(output.bytes)), { width, height, rgb: Buffer.from(rgb) });
 });
 
+test('resolves indirect Flate parameters for 8-bit PNG images', async () => {
+  const fixture = await embeddedImageOpaquePngFixture({ predictor: 13 });
+  const { rgb, width, height } = fixture;
+  for (const layout of ['dictionary', 'array', 'element', 'both']) {
+    const file = await withFixtureEdit(({ pdf: { context }, image }) => {
+      const key = name('DecodeParms');
+      const parameters = image.dict.get(key);
+      const field = layout === 'array' ? parameters : context.register(parameters);
+      if (layout === 'dictionary') image.dict.set(key, field);
+      else {
+        image.dict.set(name('Filter'), context.obj(['FlateDecode']));
+        const array = context.obj([field]);
+        image.dict.set(key, layout === 'element' ? array : context.register(array));
+      }
+    }, fixture);
+    const source = await open(file);
+    const scan = source.scan(1);
+    assert.equal(scan.status, 'ready', layout);
+    const output = await source.load(scan.images[0].id);
+    assert.equal(output.status, 'ready', layout);
+    assert.deepEqual(readEmbeddedRgbPng(Buffer.from(output.bytes)), { width, height, rgb: Buffer.from(rgb) }, layout);
+  }
+});
+
+test('reopens referenced gray components, filter names and numeric fields without guessing a layout', async () => {
+  const fixture = await embeddedImageOpaqueGrayPngFixture();
+  for (const layout of ['single', 'array']) {
+    const file = await withFixtureEdit(({ pdf: { context }, image }) => {
+      const ref = context.register(name('FlateDecode'));
+      image.dict.set(name('Filter'), layout === 'array' ? context.register(context.obj([ref])) : ref);
+      image.dict.set(name('ColorSpace'), context.register(name('DeviceGray')));
+      const parameters = image.dict.get(name('DecodeParms'));
+      for (const key of parameters.keys()) parameters.set(key, context.register(parameters.get(key)));
+      if (layout === 'array') image.dict.set(name('DecodeParms'), context.obj([context.register(parameters)]));
+    }, fixture);
+    const source = await open(file);
+    const scan = source.scan(1);
+    assert.equal(scan.status, 'ready', layout);
+    const output = await source.load(scan.images[0].id);
+    assert.equal(output.status, 'ready');
+    assert.deepEqual(readEmbeddedRgbPng(Buffer.from(output.bytes)).rgb, Buffer.from([...fixture.gray].flatMap(v => [v, v, v])));
+  }
+});
+
+test('does not treat broken Flate parameter references as defaults or widen other layouts', async () => {
+  const fixture = await embeddedImageOpaqueGrayPngFixture();
+  for (const [label, wrapped, value] of [
+    ['dangling', false, context => context.nextRef()],
+    ['wrong type', false, context => context.register(context.obj(11))],
+    ['dangling predictor', false, context => context.register(context.obj({ Predictor: context.nextRef() }))],
+    ['unsupported predictor', false, context => context.register(context.obj({ Predictor: 9, Columns: 17 }))],
+    ['unpaired array', false, (context, params) => context.register(context.obj([params]))],
+    ['empty array', true, context => context.register(context.obj([]))],
+    ['missing item', true, context => context.obj([context.nextRef()])],
+    ['dangling inside array', true, context => context.register(context.obj([context.nextRef()]))],
+    ['non-dictionary item', true, context => context.register(context.obj([false]))],
+    ['extra item', true, (context, params) => context.register(context.obj([params, params]))],
+    ['nested array', true, (context, params) => context.obj([context.register(context.obj([params]))])],
+  ]) {
+    const file = await withFixtureEdit(({ pdf: { context }, image }) => {
+      if (wrapped) image.dict.set(name('Filter'), context.obj(['FlateDecode']));
+      image.dict.set(name('DecodeParms'), value(context, image.dict.get(name('DecodeParms'))));
+    }, fixture);
+    assert.deepEqual((await open(file)).scan(1), encoding, label);
+  }
+  for (const key of ['Filter', 'ColorSpace', 'Predictor', 'Columns', 'BitsPerComponent', 'Colors']) {
+    const file = await withFixtureEdit(({ pdf: { context }, image }) => {
+      const target = ['Filter', 'ColorSpace'].includes(key) ? image.dict : image.dict.lookup(name('DecodeParms'));
+      target.set(name(key), context.nextRef());
+    }, fixture);
+    assert.deepEqual((await open(file)).scan(1), encoding, key);
+  }
+  for (const other of [await embeddedImagePackedGrayPngFixture(),
+    await embeddedImageGrayJpegFixture({ withPredictorParameters: true })]) {
+    const file = await withFixtureEdit(({ pdf: { context }, image }) =>
+      image.dict.set(name('DecodeParms'), context.register(image.dict.get(name('DecodeParms')))), other);
+    assert.deepEqual((await open(file)).scan(1), encoding);
+  }
+});
+
 test('exports a grayscale JPEG byte for byte with absent or verified neutral predictor metadata', async () => {
   for (const withPredictorParameters of [false, true]) {
     const fixture = await embeddedImageGrayJpegFixture({ withPredictorParameters });
