@@ -432,6 +432,7 @@ function cellHandlers(handlers) {
         previousCol = -1;
         handlers.rowOpen?.(row);
       }
+      if (stack.length === 3 && row && kind === 'extLst') row.extensionStart = entry.start;
       if (stack.length === 3 && row && kind === 'c') {
         const at = a.r === undefined ? { row: row.row, col: previousCol + 1 } : coordinates(a.r);
         if (!at || at.row !== row.row || at.col >= 16_384) throw new Error('Invalid worksheet cell address.');
@@ -1033,6 +1034,7 @@ export function replaceCells(xml, changes) {
   let pending = [];
   let editingRow = -1;
   let prefix = '';
+  let rowPrefix = '';
   function insert(start, value, end = start) { if (value || end > start) patches.push({ start, end, value }); }
   function upTo(row) {
     let output = '';
@@ -1058,9 +1060,11 @@ export function replaceCells(xml, changes) {
       if (entry.row !== sorted[next]) return;
       next++;
       editingRow = entry.row;
+      // A row may rebind the default namespace or the sheetData prefix.
+      rowPrefix = prefixOf(entry.tag.name);
       pending = touched.get(entry.row).slice().reverse();
       if (entry.tag.isSelfClosing) {
-        const values = pending.reverse().map(({ col, value }) => cellXml(prefix, entry.row, col, value)).join('');
+        const values = pending.reverse().map(({ col, value }) => cellXml(rowPrefix, entry.row, col, value)).join('');
         if (values) insert(entry.openEnd - 2, '>' + values + '</' + entry.tag.name + '>', entry.openEnd);
         pending = [];
       }
@@ -1070,7 +1074,7 @@ export function replaceCells(xml, changes) {
       let adding = '';
       while (pending.length && pending.at(-1).col < entry.col) {
         const { col, value } = pending.pop();
-        adding += cellXml(prefix, entry.row, col, value);
+        adding += cellXml(rowPrefix, entry.row, col, value);
       }
       if (pending.length && pending.at(-1).col === entry.col) {
         const { value } = pending.pop();
@@ -1080,7 +1084,9 @@ export function replaceCells(xml, changes) {
     },
     rowClose(entry, end) {
       if (entry.row !== editingRow || entry.tag.isSelfClosing) return;
-      insert(xml.lastIndexOf('</', end - 1), pending.reverse().map(({ col, value }) => cellXml(prefix, entry.row, col, value)).join(''));
+      // SpreadsheetML requires extLst to remain the last child of a row.
+      insert(entry.extensionStart ?? xml.lastIndexOf('</', end - 1),
+        pending.reverse().map(({ col, value }) => cellXml(rowPrefix, entry.row, col, value)).join(''));
       editingRow = -1;
     },
     rootClose(entry, end) {

@@ -29,6 +29,14 @@ for (const entry of await reader.getEntries()) {
     assert.doesNotMatch(source, /<calcPr\b/u);
     source = source.replace('</workbook>', '<extLst/></workbook>');
   }
+  if (entry.filename === 'xl/worksheets/sheet1.xml') {
+    // Locally prefixed rows can reset the default namespace. B2 must be added
+    // before the extension list, with the row's namespace on both cell and value.
+    const row = '<s:row xmlns:s="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns="" r="2">' +
+      '<s:c r="A2" t="inlineStr"><s:is><s:t xml:space="preserve"> North &amp; West </s:t></s:is></s:c><s:extLst/></s:row>';
+    source = source.replace(/<row r="2"[^>]*>.*?<\/row>/su, row);
+    assert.ok(source.includes(row));
+  }
   await writer.add(entry.filename, new TextReader(source));
 }
 await reader.close();

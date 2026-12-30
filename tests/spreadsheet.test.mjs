@@ -2963,6 +2963,23 @@ test('patches prefixed XML and empty existing rows in address order', () => {
   assert.equal(coordinates('XFE1'), null);
 });
 
+test('inserts new worksheet cells in the row namespace before extension metadata', () => {
+  const extension = '<s:extLst><s:ext uri="urn:sample"><info xmlns="urn:sample">Keep</info></s:ext></s:extLst>';
+  const row = '<s:row xmlns:s="urn:sheet" xmlns=""';
+  const source = '<worksheet xmlns="urn:sheet"><sheetData>' +
+    row + ' r="1"><s:c r="B1"><s:v>11</s:v></s:c>' + extension + '</s:row>' +
+    row + ' r="2"/><row r="3"><extLst/></row></sheetData></worksheet>';
+  const result = replaceCells(source, new Map([
+    [keyOf(0, 0), string('North')], [keyOf(0, 2), string('East')],
+    [keyOf(1, 0), string('South')], [keyOf(2, 0), string('West')],
+  ]));
+  assert.match(result, /<s:c r="A1".*<s:t xml:space="preserve">North<\/s:t>.*<s:c r="B1">/u);
+  assert.ok(result.includes('</s:is></s:c>' + extension + '</s:row>'));
+  assert.match(result, /<s:c r="C1".*<s:t xml:space="preserve">East<\/s:t>/u);
+  assert.match(result, /<s:c r="A2".*<s:t xml:space="preserve">South<\/s:t>/u);
+  assert.match(result, /<c r="A3".*<t xml:space="preserve">West<\/t>.*<\/c><extLst\/><\/row>/u);
+});
+
 test('keeps neighboring implicit cell positions when a stored value is cleared', async () => {
   const { blob } = await makeExcel({ sheetName: 'Dispatch', width: 4, rows: [
     ['Part', 'Temporary hold', 'Warehouse', 'Quantity'].map(string),

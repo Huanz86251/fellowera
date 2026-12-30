@@ -6,6 +6,7 @@ import sys
 from zipfile import ZipFile
 
 from lxml import etree as xml
+from openpyxl import load_workbook
 
 
 XS = "{http://www.w3.org/2001/XMLSchema}"
@@ -64,7 +65,17 @@ def control(schema, root, name):
     assert not schema.validate(broken), f"Invalid {name} passed the schema"
 
 
+def check_worksheet(folder):
+    workbook = load_workbook(folder / "edited.xlsx", read_only=True)
+    try:
+        row = next(workbook.active.iter_rows(min_row=2, max_row=2, max_col=2, values_only=True))
+        assert row == (" North & West ", 63), f"Edited row lost a value in a namespace-aware reader: {row}"
+    finally:
+        workbook.close()
+
+
 def main(folder):
+    check_worksheet(folder)
     validators = schemas(folder)
     parts = controls = 0
     for filename, kind, required in (
