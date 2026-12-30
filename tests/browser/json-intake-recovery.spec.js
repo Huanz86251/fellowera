@@ -47,10 +47,10 @@ async function originalCopy(page) {
 
 test('opens a duplicate-key JSON with a visible last-value policy and exact original download', async ({ page }) => {
   await page.goto('./json-viewer-en.html');
-  const source = Buffer.from('{"dup": 1, "dup": 2}\n');
+  const source = Buffer.from('{"dup": 1, "dup": 2, "items": [], "items": {}}\n');
   await choose(page, jsonPicker, 'Duplicate fields.json', source);
   const notice = page.locator('.duplicate-key-notice');
-  await expect(notice).toContainText('Found 1 conflicting duplicate fields.', { timeout: 20_000 });
+  await expect(notice).toContainText('Found 2 conflicting duplicate fields.', { timeout: 20_000 });
   await expect(notice).toContainText('The viewer shows the last value');
   await expect(notice).toContainText('An unedited copy in the original format keeps every field.');
   await button(page.getByLabel('JSON tree'), /^dup/u).click();

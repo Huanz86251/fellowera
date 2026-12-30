@@ -1,4 +1,5 @@
-import { compareLosslessNumber, isLosslessNumber, parse, stringify } from 'lossless-json';
+import { compareLosslessNumber, isLosslessNumber, stringify } from 'lossless-json';
+import { parseWithDuplicates } from './lossless-parser.js';
 import { StructuredIssue } from './diagnostics.js';
 import { previewPrefix } from '../shared/text-segments.js';
 
@@ -50,7 +51,7 @@ export function parseJson(text, onDuplicateKey) {
 function parseAtDepth(text, depth, onDuplicateKey) {
   checkDepth(text, depth);
   try {
-    return parse(text.replace(/^\uFEFF/, ''), undefined, typeof onDuplicateKey === 'function' ? { onDuplicateKey } : undefined);
+    return parseWithDuplicates(text.replace(/^\uFEFF/, ''), typeof onDuplicateKey === 'function' ? onDuplicateKey : undefined);
   } catch (error) {
     if (error instanceof RangeError) throw depthLimit();
     throw error;

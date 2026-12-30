@@ -1,13 +1,31 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import fc from 'fast-check';
-import { atPath, canonicalPath, jsonPointer, pathLabel, readPath } from '../../src/data/json.js';
+import { parse as upstreamParse } from 'lossless-json';
+import { atPath, canonicalPath, formatJson, jsonPointer, parseJson, pathLabel, readPath } from '../../src/data/json.js';
 import { convertYamlJson } from '../../src/data/yaml-conversion.js';
 
 const field = fc.array(fc.oneof(
   fc.string({ unit: 'binary', maxLength: 6 }),
   fc.constantFrom('/', '~1', '~0', '.', '[0]', '"', '\\', ' ', '001', '\r\n', 'false', 'نص', '文', '🧪'),
 ), { maxLength: 6 }).map(parts => parts.join(''));
+
+test('the local duplicate fix retains upstream parsing and syntax positions for unique fields', () => {
+  // Recheck both successful reads and failures as lossless-json evolves.
+  function read(parse, text) {
+    try { return { output: formatJson(parse(text)) }; }
+    catch (error) {
+      assert.ok(error instanceof SyntaxError);
+      return { error: error.message };
+    }
+  }
+  fc.assert(fc.property(fc.json(), field, fc.nat(), (data, key, index) => {
+    const text = `{${JSON.stringify(key)}:[${data},-0,9007199254740993,1.2500e+266]}`;
+    assert.equal(formatJson(parseJson(text)), formatJson(upstreamParse(text)));
+    const cut = text.slice(0, index % text.length);
+    assert.deepEqual(read(parseJson, cut), read(upstreamParse, cut));
+  }));
+});
 
 test('JSON to YAML and back preserves escaped keys, literal strings and exact number tokens', () => {
   // Escaping a control character can push a quoted key past YAML's 1024-character limit.

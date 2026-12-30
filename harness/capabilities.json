@@ -456,6 +456,7 @@
       ],
       "files": [
         "src/data/json.js",
+        "src/data/lossless-parser.js",
         "src/data/diagnostics.js",
         "src/data/json-lines-intake.js",
         "src/data/edit-layout.js",

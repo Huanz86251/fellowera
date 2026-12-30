@@ -28,6 +28,16 @@ test('opens a JSON with conflicting duplicates, keeping lossless latest values a
   assert.throws(() => parseJson(nested), /Duplicate key/u);
 });
 
+test('duplicate JSON fields compare types before keys, even in nested values', () => {
+  const text = '\uFEFF{\r\n  "slot":{"data":[["a"]]},\r\n  "sl\\u006ft":{"data":[{"0":"a"}]},' +
+    '"price":123,"price":{"value":"123","isLosslessNumber":true}}';
+  const { value, duplicateKeys } = parseDocumentJson(text);
+  assert.deepEqual(duplicateKeys, { key: 'slot', count: 2, line: 3, column: 3, offset: text.indexOf('"sl\\u') });
+  assert.equal(formatJson(value), '{"slot":{"data":[{"0":"a"}]},"price":{"value":"123","isLosslessNumber":true}}');
+  assert.throws(() => parseJson(text), /Duplicate key/u);
+  assert.equal(parseDocumentJson('{"x":{"a":1,"b":[]},"x":{"b":[],"a":1}}').duplicateKeys, undefined);
+});
+
 test('honors UTF-16 BOMs and exact explicit legacy encodings', async () => {
   const expected = '{"utf16": "小端编码"}\n';
   const little = await readStructuredText(input(utf16));

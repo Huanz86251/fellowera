@@ -296,6 +296,9 @@ jobs:
       - name: Compare worksheet preview and print icons with openpyxl and Decimal
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/sheet-checks/thresholds.py
+      - name: Check conflicting JSON fields and YAML conversion with SQLite JSON1
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/data-checks/duplicates.py
       - name: Compare filtered JSONL edits and exports with jq
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/data-checks/jq.mjs

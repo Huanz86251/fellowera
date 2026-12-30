@@ -51,6 +51,7 @@ test('syntax and conflicting or unsupported keys are reported at a useful source
     [json, 'true: boolean', 'yaml-key', 1],
     [json, '? [1, 2]\n: value', 'yaml-key', 1],
     [yaml, '{"foo": 1,\n "foo": 2}', 'yaml-key', 2],
+    [yaml, '{"slot": [],\n "slot": {}}', 'yaml-key', 2],
     [yaml, '{"foo": 1,\n}', 'json-syntax', 2],
   ]) {
     assert.throws(() => convert(source), error => error.issue === issue &&
