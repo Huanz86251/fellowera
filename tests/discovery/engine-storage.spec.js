@@ -52,6 +52,78 @@ test('reads a local transfer after consuming its single-use key', async ({ page 
   expect(content).toEqual(['example.yaml', 'name: Example', false]);
 });
 
+async function secondTab(context) {
+  const other = await context.newPage();
+  await other.route('**/storage-check', route => route.fulfill({ contentType: 'text/html', body: '<title>Other tab</title>' }));
+  await other.goto('/storage-check');
+  return other;
+}
+
+test('only one tab can claim a transfer, including at the five-minute boundary', async ({ page, context }) => {
+  const other = await secondTab(context);
+  const start = Date.UTC(2026, 1, 28, 23, 59, 59, 500);
+  for (const kind of ['file', 'office', 'yaml']) {
+    const source = kind === 'office' ? other : page;
+    for (const age of [299_999, 300_000]) {
+      const hash = await source.evaluate(async ({ kind, start }) => {
+        const { stageLocalTransfer } = await import('/src/shared/local-file-transfer.js');
+        Date.now = () => start;
+        const file = new File([Uint8Array.of(0, 255, 13, 10)], 'Café-資料', { type: 'application/octet-stream', lastModified: 123456 });
+        const path = await stageLocalTransfer(kind, kind === 'file' ? file : [file], '/open?lang=fr');
+        return new URL(path, location.href).hash;
+      }, { kind, start });
+      const claims = await Promise.all([page, other].map(tab => tab.evaluate(async ({ hash, kind, now }) => {
+        const { takeLocalTransfer } = await import('/src/shared/local-file-transfer.js');
+        Date.now = () => now;
+        const item = await takeLocalTransfer(kind, hash);
+        const file = Array.isArray(item) ? item[0] : item;
+        return file && [file.name, file.type, file.lastModified, ...new Uint8Array(await file.arrayBuffer())];
+      }, { hash, kind, now: start + age })));
+      expect(claims.filter(Boolean)).toEqual(age < 300_000 ? [['Café-資料', 'application/octet-stream', 123456, 0, 255, 13, 10]] : []);
+    }
+  }
+});
+
+test('clearing transfers from another tab prevents an unfinished buffered write from returning', async ({ page, context }) => {
+  const other = await secondTab(context);
+  await page.evaluate(async () => {
+    const { stageLocalTransfer } = await import('/src/shared/local-file-transfer.js');
+    // Force the private-storage fallback even in engines that allow Blob writes.
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, ...args) {
+      if (value instanceof Blob) throw new DOMException('Unsupported Blob', 'DataCloneError');
+      return original.call(this, value, ...args);
+    };
+    try {
+      const started = Promise.withResolvers();
+      const gate = Promise.withResolvers();
+      const file = new File(['before'], 'before.yaml');
+      file.arrayBuffer = async () => {
+        started.resolve();
+        await gate.promise;
+        return Blob.prototype.arrayBuffer.call(file);
+      };
+      window.resumeTransfer = gate.resolve;
+      window.stagingResult = stageLocalTransfer('yaml', [file], '/')
+        .then(() => 'stored', error => error.name);
+      await started.promise;
+    } finally { IDBObjectStore.prototype.put = original; }
+  });
+  await other.evaluate(async () => {
+    const { cleanLocalTransfers } = await import('/src/shared/local-file-transfer.js');
+    await cleanLocalTransfers(true);
+  });
+  const result = await page.evaluate(async () => {
+    const { stageLocalTransfer, takeLocalTransfer } = await import('/src/shared/local-file-transfer.js');
+    window.resumeTransfer();
+    const old = await window.stagingResult;
+    const path = await stageLocalTransfer('yaml', [new File(['after'], 'after.yaml')], '/');
+    const [received] = await takeLocalTransfer('yaml', new URL(path, location.href).hash);
+    return [old, received.name, await received.text()];
+  });
+  expect(result).toEqual(['AbortError', 'after.yaml', 'after']);
+});
+
 test('a late activation cannot replace the last drawing with a deleted one', async ({ page }) => {
   const resumed = await page.evaluate(async () => {
     const { openDrawingStore, saveLocalDrawings, loadLocalDrawing, removeLocalDrawing, changePreferences, listLocalDrawings } =

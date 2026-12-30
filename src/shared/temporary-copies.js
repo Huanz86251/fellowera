@@ -1,4 +1,4 @@
-import { cleanLocalTransfers } from './local-file-transfer.js';
+import { cleanLocalTransfers, transferDatabase } from './local-file-transfer.js';
 import { databasePrefix, discardExpired, readRequest } from './recovery-storage.js';
 
 const notification = 'fellowera-clear-temporary';
@@ -48,7 +48,7 @@ export function maintainTemporaryCopies(browser) {
       const databases = await storage.databases?.();
       await Promise.allSettled([
         discardExpired(storage, new Set(), Date.now()),
-        (!databases || databases.some(item => item.name === 'fellowera-latex-import')) && cleanLocalTransfers(),
+        (!databases || databases.some(item => item.name === transferDatabase)) && cleanLocalTransfers(),
       ]);
     } catch { /* Storage policies must not block a tool from opening. */ }
     finally { running = false; }

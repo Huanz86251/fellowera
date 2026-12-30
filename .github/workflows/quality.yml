@@ -86,9 +86,11 @@ jobs:
       - name: Compare imported path geometry and exported outlines with svg-pathdata
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/quality/svg-paths.mjs
-      - name: Exercise concurrent edits and attachment cleanup in IndexedDB
+      - name: Exercise concurrent edits, file transfers and cleanup in IndexedDB
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: node .github/quality/drawing-storage.mjs
+        run: |
+          node .github/quality/drawing-storage.mjs
+          node .github/quality/local-transfers.mjs
       - name: Validate HTML sources and locally rendered pages
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: STRATA_SITE_URL=https://fellowera.com/ STRATA_PUBLIC_RELEASE=0 node .github/quality/html.mjs
