@@ -717,6 +717,7 @@
         "src/data/schema-source.js",
         "src/data/schema-numbers.js",
         "src/data/schema-inference.js",
+        "src/data/schema-formats.js",
         "src/data/schema-issues.js"
       ],
       "entrypoints": [

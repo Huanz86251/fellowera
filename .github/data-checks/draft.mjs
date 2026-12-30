@@ -48,7 +48,9 @@ function compare(suites, draft, uri) {
   const counts = { verdicts: 0, annotated: 0, 'schema-reference': 0, 'schema-dynamic-ref': 0 };
   for (const [file, suite] of suites) {
     for (const group of suite.tests) {
-      if (!matchesDraft(group, draft) || group.externalSchemas) continue;
+      // The editor treats supported formats as assertions. Annotation-only
+      // examples describe the alternative mode where validity is unaffected.
+      if (!matchesDraft(group, draft) || group.externalSchemas || group.tags?.includes('format-annotation')) continue;
       // Legacy suites omit the declaration. Boolean schemas carry no keywords.
       const rule = typeof group.schema === 'boolean' ? group.schema : { $schema: uri, ...group.schema };
       const schema = JSON.stringify(rule);
@@ -77,15 +79,15 @@ function compare(suites, draft, uri) {
       }
     }
   }
-  console.log('Draft', draft, 'structural examples', counts);
+  console.log('Draft', draft, 'structural and URI examples', counts);
   return counts;
 }
 
 const directory = argv[2];
 const suites = new Map();
 for (const file of (await readdir(directory)).sort()) {
-  // Format assertions vary with the selected vocabulary. This run tests structural validation.
-  if (!file.endsWith('.json') || file.startsWith('format-')) continue;
+  if (!file.endsWith('.json')) continue;
+  if (file.startsWith('format-') && file !== 'format-uri.json' && file !== 'format-uri-reference.json') continue;
   const text = await readFile(join(directory, file), 'utf8');
   // Preserve each original number literal, including values beyond JS integer precision.
   const suite = JSON.parse(text, (_key, value, context) =>
@@ -95,9 +97,9 @@ for (const file of (await readdir(directory)).sort()) {
 // Lock counts to the pinned upstream revision so a range or filter regression
 // cannot silently drop one of the releases.
 const expected = {
-  4: { verdicts: 601, annotated: 601, 'schema-reference': 42, 'schema-dynamic-ref': 0 },
-  7: { verdicts: 835, annotated: 817, 'schema-reference': 42, 'schema-dynamic-ref': 0 },
-  2019: { verdicts: 1134, annotated: 1116, 'schema-reference': 58, 'schema-dynamic-ref': 0 },
-  2020: { verdicts: 1124, annotated: 1106, 'schema-reference': 77, 'schema-dynamic-ref': 8 },
+  4: { verdicts: 654, annotated: 654, 'schema-reference': 42, 'schema-dynamic-ref': 0 },
+  7: { verdicts: 919, annotated: 901, 'schema-reference': 42, 'schema-dynamic-ref': 0 },
+  2019: { verdicts: 1218, annotated: 1200, 'schema-reference': 58, 'schema-dynamic-ref': 0 },
+  2020: { verdicts: 1208, annotated: 1190, 'schema-reference': 77, 'schema-dynamic-ref': 8 },
 };
 for (const [draft, uri] of releases) assert.deepEqual(compare(suites, draft, uri), expected[draft]);

@@ -127,6 +127,20 @@ test('infers portable date-time formats without changing the sampled strings', (
   }
 });
 
+test('checks URI syntax with empty paths, relative references and nested format errors', () => {
+  const links = { properties: { contact: { format: 'uri' }, notes: { items: { format: 'uri-reference' } } } };
+  const source = { contact: 'mailto:?subject=Team%20meeting', notes: ['', './12:30', '?q=12:30', '#topic', '//[::1]:8080/'] };
+  const check = record => validateSchema(JSON.stringify(record), JSON.stringify(links));
+  assert.equal(check(source).valid, true);
+  const report = check({ contact: 'https://example.invalid:abc/', notes: [...source.notes, '12:30'] });
+  assert.deepEqual(report.errors.map(({ keyword, detail, path }) => [keyword, detail, path]), [
+    ['format', 'uri', ['contact']], ['format', 'uri-reference', ['notes', 5]],
+  ]);
+  const values = ['https://example.invalid/a', 'https://example.invalid:abc/'];
+  assert.equal(JSON.parse(inferSchema(JSON.stringify(values))).items.format, undefined);
+  assert.equal(JSON.parse(inferSchema(JSON.stringify([values[0]]))).items.format, 'uri');
+});
+
 test('keeps rare types and optional fields in a complete JSON array draft', () => {
   const items = Array.from({ length: 1001 }, (_, index) =>
     index === 999 ? 'pending' : index);

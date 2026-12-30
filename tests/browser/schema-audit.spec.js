@@ -115,6 +115,21 @@ test('generates a merged schema for the large source and validates the same file
   await expect(result(validator)).toContainText('The content matches this schema.');
 });
 
+test('checks a mail link with no recipient and distinguishes times from URI references', async ({ page }) => {
+  const source = JSON.stringify({ contact: 'mailto:?subject=Schedule', time: '12:30', link: './12:30' });
+  await openJson(page, './json-validator-en.html', 'schedule.json', source);
+  const dialog = panel(page);
+  for (const [key, format, expected] of [
+    ['contact', 'uri', 'The content matches this schema.'],
+    ['time', 'uri-reference', 'Schema issues (1)'],
+    ['link', 'uri-reference', 'The content matches this schema.'],
+  ]) {
+    await schemaInput(dialog).fill(JSON.stringify({ properties: { [key]: { type: 'string', format } } }));
+    await button(dialog, 'Validate selection').click();
+    await expect(result(dialog)).toContainText(expected);
+  }
+});
+
 test('switches JSON Schema drafts without changing the selected data', async ({ page }) => {
   await openJson(page, './json-validator-en.html', 'columns.json', '[1]');
   const dialog = panel(page);

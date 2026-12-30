@@ -247,7 +247,7 @@ jobs:
           package-manager-cache: false
       - name: Download document readers and install them from the local package cache
         run: |
-          bash .github/quality/install-readers.sh --update poppler-utils ghostscript jq unzip pandoc python3-openpyxl python3-odf python3-gi gir1.2-gdkpixbuf-2.0 python3-reportlab python3-lxml qpdf mupdf-tools python3-pil libimage-exiftool-perl icc-profiles-free librsvg2-bin graphviz libvisio-tools
+          bash .github/quality/install-readers.sh --update poppler-utils ghostscript jq unzip pandoc python3-openpyxl python3-odf python3-gi gir1.2-gdkpixbuf-2.0 python3-reportlab python3-lxml qpdf mupdf-tools python3-pil libimage-exiftool-perl icc-profiles-free librsvg2-bin graphviz libvisio-tools liburiparser-dev
       - name: Install locked document dependencies
         id: install
         run: |
@@ -300,6 +300,9 @@ jobs:
       - name: Verify exact numeric filters and stable JSON and JSONL exports with Decimal
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/data-checks/precision.py
+      - name: Check JSON Schema URI assertions and inference with liburiparser
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/data-checks/uris.py
       - name: Compare transcript pages and role selections with Python string equality
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/data-checks/roles.py
@@ -571,7 +574,7 @@ jobs:
           path: .schema-suite
           sparse-checkout: validation/tests
           persist-credentials: false
-      - name: Compare structural validation with four JSON Schema drafts
+      - name: Compare structure and URI formats with four JSON Schema drafts
         if: ${{ !cancelled() && steps.schemas.outcome == 'success' }}
         run: node .github/data-checks/draft.mjs .schema-suite/validation/tests
       - name: Get the pinned JSON parsing fixtures

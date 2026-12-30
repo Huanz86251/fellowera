@@ -1,4 +1,4 @@
-import { format } from '@cfworker/json-schema';
+import { format } from './schema-formats.js';
 import { kindOf } from './json.js';
 import { numericSchemaType } from './schema-numbers.js';
 
