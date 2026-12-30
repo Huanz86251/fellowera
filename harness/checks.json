@@ -30,6 +30,32 @@
       "timeout_seconds": 120
     },
     {
+      "id": "engineering.triage",
+      "capabilities": [
+        "engineering.map"
+      ],
+      "command": [
+        "python",
+        "-I",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        ".github/triage",
+        "-v"
+      ],
+      "scope": "Exercise failure classification, report redaction, and credit gates offline.",
+      "environment": "Python 3.12 standard library. No credentials or service calls.",
+      "kind": "unit",
+      "inputs": [
+        ".github/triage/*.py",
+        ".github/workflows/triage.yml"
+      ],
+      "result_parser": "unittest",
+      "minimum_tests": 20,
+      "timeout_seconds": 60
+    },
+    {
       "id": "discovery.generated",
       "capabilities": [
         "shared.browser",

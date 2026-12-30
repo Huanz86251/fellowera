@@ -97,6 +97,9 @@ for (const result of results) {
     : [];
   for (const item of newWarnings(result.messages, old)) {
     added++;
+    if (process.env.GITHUB_ACTIONS && /^src\/[a-zA-Z0-9_./-]+\.jsx?$/.test(file) && Number.isInteger(item.line)) {
+      console.error(`::warning file=${file},line=${item.line},title=FellowEra quality::New hook dependency warning`);
+    }
     console.error('New hook dependency warning', file, item.line, item.message);
   }
 }

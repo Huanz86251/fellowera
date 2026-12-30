@@ -1,0 +1,132 @@
+name: Failure analysis
+on:
+  workflow_run:
+    workflows: [Verify FellowEra, Independent checks, Bug discovery]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Run an offline example, check model access, pilot, review a module or replay an old failure offline
+        type: choice
+        options: [synthetic, model-check, pilot, review, replay]
+        default: synthetic
+        required: true
+      module:
+        description: Scope for review mode
+        type: choice
+        options: [pdf-signatures, worksheet-pdf, svg-text, json, json-schema, mcp-search, review]
+        default: mcp-search
+      run_id:
+        description: Trusted main run ID for offline replay (the numeric ID from the Actions URL)
+        type: string
+        required: false
+
+permissions: {}
+
+jobs:
+  collect:
+    if: >-
+      github.repository == 'Huanz86251/fellowera' && github.ref == 'refs/heads/main' &&
+      github.event.repository.private == false && github.event.repository.default_branch == 'main' &&
+      ((github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner &&
+        github.triggering_actor == github.repository_owner) ||
+       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.head_repository.id == github.event.repository.id &&
+        github.event.workflow_run.head_branch == 'main' &&
+        contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event.workflow_run.event) &&
+        contains(fromJSON('["success","failure","timed_out","startup_failure"]'), github.event.workflow_run.conclusion)))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    outputs:
+      plan: ${{ steps.inspect.outputs.plan }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+            scripts
+            src
+            tests
+      - name: Extract only typed signals and bounded public source
+        id: inspect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GRANT: ${{ vars.FELLOWERA_AI_GRANT }}
+        run: python3 -I -S .github/triage/main.py collect
+      - name: Keep the offline report even when the live queue is busy
+        if: steps.inspect.outputs.saved == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fe-triage-${{ github.run_id }}-${{ github.run_attempt }}-offline
+          path: triage-output/report.*
+          retention-days: 21
+          if-no-files-found: error
+
+  report:
+    needs: collect
+    if: needs.collect.outputs.plan != ''
+    # Share one reservation ledger across every source workflow and manual review.
+    concurrency:
+      group: fellowera-analysis-ledger
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    env:
+      PLAN: ${{ needs.collect.outputs.plan }}
+      GRANT: ${{ vars.FELLOWERA_AI_GRANT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/triage
+      - name: Require a reviewed credit window and available reservation
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I -S .github/triage/main.py prepare
+      - name: Reserve once before sending
+        if: steps.guard.outputs.status == 'reserve'
+        id: claim
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fe-claim-${{ steps.guard.outputs.fingerprint }}
+          path: claim.txt
+          retention-days: 35
+          if-no-files-found: error
+      - name: Check model metadata or perform one reserved analysis
+        id: model
+        if: >-
+          success() && (steps.guard.outputs.status == 'model-check' ||
+          (steps.guard.outputs.status == 'reserve' && steps.claim.outputs.artifact-id != ''))
+        timeout-minutes: 2
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          CLAIM_ID: ${{ steps.claim.outputs.artifact-id }}
+        run: python3 -I -S .github/triage/main.py analyze
+      - name: Mark a live synthetic run for human review
+        if: steps.model.outputs.pilot == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fe-pilot-candidate
+          path: claim.txt
+          retention-days: 8
+          if-no-files-found: error
+      - name: Save the report without raw logs or source snippets
+        if: always() && steps.guard.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fe-triage-${{ github.run_id }}-${{ github.run_attempt }}
+          path: triage-output/report.*
+          retention-days: 21
+          if-no-files-found: error
