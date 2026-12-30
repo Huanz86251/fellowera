@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { isIPv4, isIPv6 } from 'node:net';
 import { test } from 'node:test';
 import { openDocument } from '../src/data/document.js';
 import { kindOf } from '../src/data/json.js';
@@ -137,6 +138,23 @@ test('checks ASCII hostname labels against the draft of each resource', () => {
   }
   assert.equal(validateSchema('"xn--X"', '{"not":{"format":"hostname"}}').valid, true);
   assert.equal(validateSchema('"bad..example"', '{"format":"hostname (Draft 4)"}').valid, true);
+});
+
+test('rejects padded IPv4 octets in direct and referenced schema rules', () => {
+  const addresses = ['0.0.0.0', '192.0.2.7', '255.255.255.255', '192.0.2.007', '192.0.2.256', '192.0.2'];
+  for (let position = 0; position < 4; position++) {
+    for (const octet of ['00', '07', '099', '10', '100', '249', '255']) {
+      addresses.push(['192', '0', '2', '7'].with(position, octet).join('.'));
+    }
+  }
+  for (const address of addresses) {
+    assert.equal(validateSchema(JSON.stringify(address), '{"format":"ipv4"}').valid, isIPv4(address), address);
+    const mapped = '::ffff:' + address;
+    assert.equal(validateSchema(JSON.stringify(mapped), '{"format":"ipv6"}').valid, isIPv6(mapped), mapped);
+  }
+  const schema = { items: { $ref: '#/$defs/host' }, $defs: { host: { format: 'ipv4' } } };
+  const report = validateSchema('["192.0.2.7","192.0.2.007","0.0.0.0"]', JSON.stringify(schema));
+  assert.deepEqual(report.errors.map(({ path, detail }) => [path, detail]), [[[1], 'ipv4']]);
 });
 
 test('keeps unusual RFC mailboxes valid without inferring a nonportable email assertion', () => {

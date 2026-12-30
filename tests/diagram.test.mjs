@@ -6630,6 +6630,40 @@ test('preserves SVG text advances for unpainted spans, including fully transpare
   assert.deepEqual(await layout('<tspan display="none">Space</tspan>'), removed);
 });
 
+test('restores SVG text in a positive-size descendant without measuring zero-size siblings', async () => {
+  const open = (size, body) => {
+    const source = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="120">
+      <text x="210" y="60" text-anchor="middle" font-size="${size}">${body}</text></svg>`;
+    return readSvgFile(new File([source], 'Gate.svg'), AbortSignal.timeout(5000));
+  };
+  assert.equal((await open(0, 'XX<tspan>YY</tspan>')).issue?.code, 'svgEmpty');
+  const reference = await open(20, 'Gate');
+  const restored = await open(0, 'XX<tspan font-size="20">Gate</tspan>XX');
+  assert.equal(restored.issue, undefined);
+  assert.deepEqual(restored.notes, []);
+  assert.deepEqual(restored.project.pages[0].objects, reference.project.pages[0].objects);
+});
+
+test('keeps a shared SVG text anchor across relative baseline shifts until an absolute position', async () => {
+  for (const anchor of ['middle', 'start', 'end']) {
+    async function layout(body) {
+      const source = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="160">
+        <text transform="scale(2)" x="105" y="30" text-anchor="${anchor}" font-size="12.5">${body}</text></svg>`;
+      const result = await readSvgFile(new File([source], 'Subscripts.svg'), AbortSignal.timeout(5000));
+      assert.equal(result.issue, undefined);
+      assert.deepEqual(result.notes, []);
+      return result.project.pages[0].objects.map(({ label, x, y, width }) => ({ label, center: x + width / 2, y }));
+    }
+    const plain = await layout('A<tspan>B</tspan><tspan>C</tspan>');
+    const raised = plain.map(item => item.label === 'B' ? { ...item, y: item.y - 6 } : item);
+    assert.deepEqual(await layout('A<tspan dy="-3">B</tspan><tspan dy="3">C</tspan>'), raised, anchor);
+    assert.deepEqual(await layout('A<tspan font-size="0" dy="-3">XX<tspan font-size="12.5">B</tspan></tspan><tspan dy="3">C</tspan>'), raised, anchor);
+    const absolute = await layout('A<tspan y="27">B</tspan><tspan y="30">C</tspan>');
+    assert.deepEqual(absolute.map(item => item.y), raised.map(item => item.y));
+    if (anchor !== 'start') assert.notEqual(absolute[0].center, raised[0].center);
+  }
+});
+
 test('recovers surrounding SVG objects with a malformed path and exposes issues for unusable documents', async () => {
   const fixed = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M10 10 L nope"/><rect width="60" height="40"/></svg>';
   const open = (text, signal = AbortSignal.timeout(5000)) => readSvgFile(new File([text], 'Sample.svg'), signal);

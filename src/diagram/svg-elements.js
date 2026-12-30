@@ -207,22 +207,21 @@ export function svgTextItems(node, context, styleFor, nextId) {
     const at = (key) => textCoordinate(text.attrs, key, typed);
     const dx = at('dx') ?? 0, dy = at('dy') ?? 0;
     const position = [at('x'), at('y')];
-    const moved = root || position.some((value) => value !== undefined) || dy;
-    if (moved) {
+    // Only absolute positioning starts a new anchored chunk. Relative dy
+    // changes the running baseline without splitting the horizontal advance.
+    y = (position[1] ?? y) + dy;
+    if (root || position.some((value) => value !== undefined)) {
       x = position[0] ?? (line ? line.x + line.width / sx : x);
-      y = position[1] ?? y;
-      line = { x: x + dx, y: y + dy, anchor: paint['text-anchor'], rtl: paint.direction === 'rtl', width: 0, runs: [] };
+      line = { x: x + dx, anchor: paint['text-anchor'], rtl: paint.direction === 'rtl', width: 0, runs: [] };
       lines.push(line);
     } else line.width += dx * sx;
-    y = line.y;
     if (text.attrs.rotate || text.attrs.textlength || paint['dominant-baseline'] !== 'auto' || paint['alignment-baseline'] !== 'auto' ||
         paint['letter-spacing'] !== 'normal' || paint['word-spacing'] !== 'normal' || paint.stroke !== 'none' ||
         paint['font-family'] && !/^(Arial|sans-serif)(?:\s*,.*)?$/i.test(paint['font-family'])) warn('svgText');
     const size = paint['font-size'] * sy;
-    if (size <= 0) return;
-    if (size < 10 || size > 72) warn('svgText');
+    if (size > 0 && (size < 10 || size > 72)) warn('svgText');
     const fontSize = clamp(size, 10, 72);
-    const color = visible ? ink(paint.fill, '#25323a', paint['fill-opacity'], typed) : 'none';
+    const color = visible && size > 0 ? ink(paint.fill, '#25323a', paint['fill-opacity'], typed) : 'none';
     const style = { ...diagramDefaults, color, fontSize, bold: paint['font-weight'] === 'bold' || Number(paint['font-weight']) >= 600,
       italic: /^(italic|oblique)/.test(paint['font-style']), underline: paint['text-decoration'].includes('underline') };
     for (const value of text.content ?? []) {
@@ -233,6 +232,8 @@ export function svgTextItems(node, context, styleFor, nextId) {
         } else if (value.name !== 'title' && value.name !== 'desc') warn('svgText');
         continue;
       }
+      // A child can restore a positive size. Only the zero-size glyphs have no advance.
+      if (size <= 0) continue;
       const normalized = value.replace(/\s+/g, ' ');
       const prior = line.runs.at(-1);
       const content = !prior || prior.text.endsWith(' ') ? normalized.trimStart() : normalized;
@@ -241,7 +242,7 @@ export function svgTextItems(node, context, styleFor, nextId) {
       let part = '';
       function push() {
         const width = measureFigureText(part, fontSize, style);
-        line.runs.push({ text: part, offset: line.width, width, style, visible: color !== 'none' });
+        line.runs.push({ text: part, y, offset: line.width, width, style, visible: color !== 'none' });
         line.width += width;
         part = '';
       }
@@ -254,10 +255,10 @@ export function svgTextItems(node, context, styleFor, nextId) {
   }
   const inheritedSpace = context.ancestors.findLast(({ xmlSpace }) => xmlSpace)?.xmlSpace;
   walk(node, context.paint, context.ancestors, true, inheritedSpace);
-  const items = lines.flatMap(({ x, y, width, anchor, rtl, runs }) => {
-    const [start, baseline] = affinePoint(matrix, [x, y]);
+  const items = lines.flatMap(({ x, width, anchor, rtl, runs }) => {
     const shift = anchor === 'middle' ? width / 2 : (anchor === 'end') !== rtl ? width : 0;
     return runs.filter(({ text, visible }) => visible && text.trim()).map((run) => {
+      const [start, baseline] = affinePoint(matrix, [x, run.y]);
       const label = run.text.trim();
       const leading = measureFigureText(run.text.slice(0, run.text.indexOf(label)), run.style.fontSize, run.style);
       const labelWidth = measureFigureText(label, run.style.fontSize, run.style);

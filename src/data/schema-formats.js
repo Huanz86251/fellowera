@@ -10,6 +10,11 @@ format[legacyHostname] = asciiHostname;
 format.hostname = text => asciiHostname(text) &&
   text.toLowerCase().split('.').every(label => !label.startsWith('xn--') || isValidLabel(label));
 
+// RFC 3986 §3.2.2 permits a single zero but no padded decimal octets.
+// Keep the validator's four-part and range checks.
+const dottedDecimal = format.ipv4;
+format.ipv4 = text => dottedDecimal(text) && !/(?:^|\.)0[0-9]/u.test(text);
+
 // RFC 3986 §§3–4. Check the generic syntax without resolving a reference or
 // applying scheme-specific browser URL rules. The path may be empty even
 // when a scheme is present, as in mailto:?subject=Meeting.
