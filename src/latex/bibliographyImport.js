@@ -44,6 +44,59 @@ function risPublication(record, fallback) {
   return { 'date-parts': [parts] };
 }
 
+// Citation.js can discard an array in a scalar field, even for two identical
+// titles. Authors, editors, abstracts, notes, links and keywords are lists.
+const risScalars = new Set([
+  'ID', 'DO', 'TI', 'T1', 'T2', 'T3', 'BT', 'JO', 'JF', 'JA', 'J2', 'C3',
+  'VL', 'IS', 'SP', 'EP', 'PY', 'Y1', 'DA', 'PB', 'CY', 'ET',
+]);
+
+function collapseRisScalars(record, problem) {
+  for (const [key, values] of Object.entries(record)) {
+    if (values.length === 1 || !risScalars.has(key)) continue;
+    const distinct = [...new Set(values.filter(Boolean))];
+    if (distinct.length <= 1) {
+      record[key] = [distinct[0] ?? ''];
+      continue;
+    }
+    if (key === 'DO') {
+      const doi = normalizeDoi(distinct[0]);
+      if (doi && distinct.every(value => normalizeDoi(value) === doi)) {
+        record.DO = [distinct[0]];
+        continue;
+      }
+    }
+    if (['DO', 'ID', 'TI', 'T1'].includes(key)) throw problem('This record contains conflicting ' + key + ' fields.');
+  }
+}
+
+// A proceedings volume can carry a book number and a series number. Only
+// override the converter's field when the individual check digit agrees.
+function serialField(value) {
+  const digits = value.replace(/[ -]/g, '').toUpperCase();
+  if (/^97[89]\d{10}$/.test(digits) && !digits.startsWith('9790')) {
+    const sum = [...digits].reduce((total, digit, index) => total + Number(digit) * (index % 2 ? 3 : 1), 0);
+    if (sum % 10 === 0) return 'ISBN';
+  } else if (/^(?:\d{7}|\d{9})[\dX]$/.test(digits)) {
+    const sum = [...digits].reduce((total, digit, index) =>
+      total + (digit === 'X' ? 10 : Number(digit)) * (digits.length - index), 0);
+    if (sum % 11 === 0) return digits.length === 8 ? 'ISSN' : 'ISBN';
+  }
+}
+
+function risSerials(record, entry) {
+  if (!record.SN) return;
+  const fallback = entry.ISBN ? 'ISBN' : entry.ISSN ? 'ISSN' : '';
+  // Reports and patents use SN for other identifiers.
+  if (!fallback && record.TY[0] !== 'CPAPER') return;
+  const numbers = { ISBN: [], ISSN: [] };
+  for (const value of record.SN) {
+    const field = serialField(value) || fallback;
+    if (field) numbers[field].push(value);
+  }
+  Object.assign(entry, numbers);
+}
+
 function risRecords(source) {
   const records = [];
   let record, tag, lineNo = 0;
@@ -58,6 +111,7 @@ function risRecords(source) {
       tag = 'TY';
     } else if (field?.[1] === 'ER') {
       if (!record) throw problem('Expected a TY field before ER.');
+      collapseRisScalars(record, problem);
       const input = Object.fromEntries(Object.entries(record).map(([key, values]) => [key, values.length === 1 ? values[0] : values]));
       // Chapters and conference papers can use ED for editors and BT for the parent volume.
       const conference = input.TY === 'CPAPER' || input.TY === 'CONF';
@@ -72,6 +126,7 @@ function risRecords(source) {
         if (normalizeDoi(doi) && !/[{}\\\p{Cc}]/u.test(doi)) entry.DOI = doi;
       }
       if (!entry || !(entry.title || entry.author?.length || entry.DOI)) throw problem('Expected a title, author or DOI in this record.');
+      risSerials(record, entry);
       // Without TI or T1, BT can supply the work's own title. Citation.js maps
       // a conference's T2 to the event name, which BibTeX can use if BT is absent.
       if (contribution && (input.TI || input.T1) && !entry['container-title']) {

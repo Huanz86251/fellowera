@@ -1490,6 +1490,43 @@ test('RIS conference papers retain proceedings and editors in the saved bibliogr
   }
 });
 
+test('repeating the same RIS scalar fields cannot erase the saved citation', () => {
+  const parse = lines => parseBibliographyInput('river.ris', new TextEncoder().encode(
+    ['TY  - JOUR', ...lines, 'ER  -'].join('\n'))).entries[0];
+  const fields = [
+    'ID  - study', 'TI  - Coast', 'JO  - River studies', 'VL  - 51', 'IS  - 7',
+    'SP  - 84', 'EP  - 95', 'PY  - 2026/03/15', 'DO  - 10.1234/Study',
+  ];
+  const original = parse(fields);
+  assert.equal(original.details.title, 'Coast');
+  assert.match(original.suffix, /journal = \{River studies\}/u);
+  assert.match(original.suffix, /volume = \{51\},\s+number = \{7\}/u);
+  for (const line of fields) assert.deepEqual(parse([...fields, line]), original, line);
+  assert.deepEqual(parse(fields.flatMap(line => [line, line])), original);
+  assert.deepEqual(parse([...fields, 'DO  - https://doi.org/10.1234/%73tudy?source=export']), original);
+  assert.deepEqual(parse(['TI  - Coast', 'TI  - ']), parse(['TI  - Coast']));
+  for (const line of ['TI  - Tide', 'ID  - another', 'DO  - 10.1234/Other']) {
+    assert.throws(() => parse([...fields, line]), /RIS line 12: .*conflicting/i);
+  }
+  const repeated = parse([...fields, 'AU  - Wu, Qi', 'AU  - Wu, Qi', 'N1  - A', 'N1  - A']);
+  assert.match(repeated.suffix, /author = \{Wu, Qi and Wu, Qi\}/u);
+  assert.match(repeated.suffix, /note = \{A; A\}/u);
+});
+
+test('RIS serial numbers retain their own ISBN and ISSN fields in books, proceedings and journals', () => {
+  const parse = (type, serials) => parseBibliographyInput('study.ris', new TextEncoder().encode(
+    ['TY  - ' + type, 'TI  - Coast', ...serials.map(number => 'SN  - ' + number), 'ER  -'].join('\n'))).entries[0].suffix;
+  for (const type of ['CPAPER', 'CONF', 'CHAP', 'BOOK', 'JOUR']) {
+    const fields = parse(type, ['2049-3630', '978-0-306-40615-7', '2434-561X', '0-8044-2957-X']);
+    assert.ok(fields.includes('isbn = {978-0-306-40615-7; 0-8044-2957-X}'), type);
+    assert.ok(fields.includes('issn = {2049-3630; 2434-561X}'), type);
+  }
+  // Keep uncertain values in the field supplied by the original converter.
+  assert.ok(parse('JOUR', ['978-0-306-40615-8', 'Archived']).includes('issn = {978-0-306-40615-8; Archived}'));
+  assert.ok(parse('BOOK', ['2049-3631', '2049-3630']).includes('isbn = {2049-3631}'));
+  assert.doesNotMatch(parse('RPRT', ['2049-3630']), /issn|isbn/);
+});
+
 test('keeps repeated RIS notes and distinct safe URLs without treating URL text as markup', () => {
   const ris = [
     'TY  - JOUR', 'TI  - Sample', 'ID  - sample',

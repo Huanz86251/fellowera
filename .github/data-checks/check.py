@@ -23,6 +23,7 @@ from jsonschema import Draft4Validator, Draft7Validator, Draft201909Validator, D
 from pybtex.database import BibliographyData, Entry, Person, parse_string
 import rispy
 from ruamel.yaml import YAML
+from stdnum import isbn, issn
 
 
 # Fixed generation under the pinned wheels. Hypothesis shrinks any disagreement.
@@ -306,6 +307,30 @@ def check_ris(bridge):
     print("Checked repeated RIS fields and saved BibTeX with rispy and Pybtex.")
 
 
+def check_ris_numbers(bridge):
+    numbers = ["978-0-306-40615-7", "0-306-40615-2", "0-8044-2957-X", "2049-3630", "2434-561X"]
+    groups = [[number] for number in numbers] + [numbers[:2], numbers[-2:], numbers, numbers[::-1]]
+    lines = []
+    for index, (kind, group) in enumerate(product(["CPAPER", "CONF", "BOOK", "CHAP", "JOUR"], groups)):
+        lines.extend(["TY  - " + kind, f"ID  - coast{index}", "TI  - Coast", "TI  - Coast"])
+        lines.extend("SN  - " + value for value in group)
+        lines.extend(["ER  -", ""])
+    source = "\n".join(lines)
+    records = rispy.loads(source, mapping={"TY": "type", "ID": "id", "TI": "title", "SN": "numbers"}, list_tags=["SN"])
+    result = call(bridge, kind="bibliography", format="ris", source=source)
+    entries = parse_string(result["bib"], "bibtex").entries
+    assert len(entries) == len(records) == 45
+    for record in records:
+        saved = entries[record["id"]].fields
+        assert saved["title"] == "{" + record["title"] + "}"
+        values = record["numbers"]
+        assert all(isbn.is_valid(value) != issn.is_valid(value) for value in values)
+        for name, reader in (("isbn", isbn), ("issn", issn)):
+            expected = "; ".join(value for value in values if reader.is_valid(value))
+            assert saved.get(name, "") == expected, (record, name, expected, saved)
+    print("python-stdnum and Pybtex verified ISBN and ISSN fields in 45 RIS records with repeated titles.")
+
+
 def check_publication_years(bridge):
     # One full Gregorian cycle includes the century exceptions and 97 leap days.
     source = "".join(
@@ -386,6 +411,7 @@ def main():
                 print("Rejected duplicate YAML keys, incomplete JSON and an invalid JSON Pointer escape.")
                 check_bibliography(bridge)
                 check_ris(bridge)
+                check_ris_numbers(bridge)
                 check_publication_years(bridge)
                 check_language_aliases(bridge)
                 check_locales(bridge)

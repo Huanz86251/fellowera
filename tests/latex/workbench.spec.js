@@ -9748,7 +9748,8 @@ test('reviews an offline RIS bibliography on a narrow screen and shares its appe
     'TY  - CHAP', 'ID  - river', 'TI  - Rainfall measurement', 'AU  - Smith, Alice', 'BT  - River studies',
     'ED  - Green, Ana', 'ED  - García, Eva', 'PY  - 2024', 'PB  - Water Press', 'ER  -',
     'TY  - CPAPER', 'ID  - coast2024', 'TI  - Measuring coastal rainfall', 'AU  - White, Maya',
-    'BT  - Coastal water symposium', 'ED  - Shore, Anna', 'ED  - Hart, Leo', 'PY  - 2024', 'ER  -',
+    'BT  - Coastal water symposium', 'ED  - Shore, Anna', 'ED  - Hart, Leo', 'PY  - 2024',
+    'SN  - 978-0-306-40615-7', 'SN  - 2049-3630', 'TI  - Measuring coastal rainfall', 'ER  -',
   ].join('\r\n');
   let dialog = await openBibliographyIntake(page);
   await intakeFile(dialog, 'ocean.ris', ris);
@@ -9800,6 +9801,9 @@ test('reviews an offline RIS bibliography on a narrow screen and shares its appe
   expect(modified).toContain('booktitle = {River studies}');
   expect(modified).toContain('editor = {Green, Ana and García, Eva}');
   expect(modified).toContain('@inproceedings{coast2024');
+  expect(modified).toContain('title = {{Measuring coastal rainfall}}');
+  expect(modified).toContain('isbn = {978-0-306-40615-7}');
+  expect(modified).toContain('issn = {2049-3630}');
   expect(modified).toContain('booktitle = {Coastal water symposium}');
   expect(modified).toContain('editor = {Shore, Anna and Hart, Leo}');
   await writeFile(evidence.outputPath('ris-source.zip'), portable);
