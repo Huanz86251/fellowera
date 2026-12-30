@@ -116,7 +116,12 @@ function risRecords(source) {
       // Chapters and conference papers can use ED for editors and BT for the parent volume.
       const conference = input.TY === 'CPAPER' || input.TY === 'CONF';
       const contribution = conference || input.TY === 'CHAP' || input.TY === 'ECHAP';
-      if (contribution && !input.A2 && input.ED) input.A2 = input.ED;
+      // Citation.js uses different editor tags for each book type. ED is a fallback.
+      if (input.ED) {
+        if ((contribution || input.TY === 'EBOOK') && !input.A2) input.A2 = input.ED;
+        if (input.TY === 'BOOK' && !input.A3) input.A3 = input.ED;
+        if (input.TY === 'EDBOOK' && !input.AU) input.AU = input.ED;
+      }
       const [entry] = new Cite(input, { forceType: '@ris/record', generateGraph: false }).data;
       // Citation.js strips the resolver host but keeps the query and fragment.
       // Decode the original URL so DOI matching and saving use the same identifier.

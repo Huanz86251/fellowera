@@ -9750,6 +9750,8 @@ test('reviews an offline RIS bibliography on a narrow screen and shares its appe
     'TY  - CPAPER', 'ID  - coast2024', 'TI  - Measuring coastal rainfall', 'AU  - White, Maya',
     'BT  - Coastal water symposium', 'ED  - Shore, Anna', 'ED  - Hart, Leo', 'PY  - 2024',
     'SN  - 978-0-306-40615-7', 'SN  - 2049-3630', 'TI  - Measuring coastal rainfall', 'ER  -',
+    'TY  - BOOK', 'ID  - tide', 'TI  - Tidal Ranges', 'ED  - Reed, Maria', 'ED  - Lake, Emma',
+    'PB  - Delta Press', 'PY  - 2024', 'ER  -',
   ].join('\r\n');
   let dialog = await openBibliographyIntake(page);
   await intakeFile(dialog, 'ocean.ris', ris);
@@ -9778,7 +9780,7 @@ test('reviews an offline RIS bibliography on a narrow screen and shares its appe
   await page.screenshot({ path: evidence.outputPath('ris-narrow-review.png') });
   await add.click();
   await expect(dialog.getByRole('searchbox', { name: 'Search references or labels' })).toBeFocused();
-  await expect(dialog.getByText(/Added 3 to/)).toBeVisible();
+  await expect(dialog.getByText(/Added 4 to/)).toBeVisible();
   await dialog.getByRole('searchbox').fill('ng 2026-06-05 ocean');
   await dialog.getByRole('checkbox', { name: /Ocean mixing experiment/ }).check();
   await dialog.getByRole('button', { name: 'Insert and compile', exact: true }).click();
@@ -9806,6 +9808,8 @@ test('reviews an offline RIS bibliography on a narrow screen and shares its appe
   expect(modified).toContain('issn = {2049-3630}');
   expect(modified).toContain('booktitle = {Coastal water symposium}');
   expect(modified).toContain('editor = {Shore, Anna and Hart, Leo}');
+  expect(modified).toContain('@book{tide');
+  expect(modified).toContain('editor = {Reed, Maria and Lake, Emma}');
   await writeFile(evidence.outputPath('ris-source.zip'), portable);
   await page.getByRole('button', { name: 'Source', exact: true }).click();
   await source(page).press('Control+z');
@@ -18545,6 +18549,9 @@ test('pastes a Markdown manuscript excerpt with equations and a formatted pipe t
     '| 0009 | `a\\|b` | 4% |',
     '| 0010 | [Station](https://clipboard.invalid/a\\\\|b) | 3% |', '',
     '$$', '\\dfrac{1}{2}=0.5', '$$', '',
+    '> [Follow up][station', '> report] and check `x +', '> y`.', '',
+    '[station report]: https://clipboard.invalid/report',
+    '[station > report]: https://clipboard.invalid/different',
     '[scan]: ' + url,
   ].join('\n');
   await pasteClipboard(editor, markdown);
@@ -18564,6 +18571,8 @@ test('pastes a Markdown manuscript excerpt with equations and a formatted pipe t
     return action?.lookup(PDFName.of('URI'))?.decodeText() ?? [];
   }) ?? []);
   expect(destinations).toContain(url);
+  expect(destinations).toContain('https://clipboard.invalid/report');
+  expect(destinations).not.toContain('https://clipboard.invalid/different');
   expect(destinations).toContain('https://clipboard.invalid/a%7Cb');
   await apply.click();
   const exported = await exportZip(page, 'source');
@@ -18577,6 +18586,7 @@ test('pastes a Markdown manuscript excerpt with equations and a formatted pipe t
   expect(result.files[chapter]).toContain('0009 & \\texttt{a\\textbar{}b} & 4\\%');
   expect(result.files[chapter]).toContain('\\[\n\\dfrac{1}{2}=0.5\n\\]');
   expect(result.files[chapter]).toContain('Retain the calibration note.');
+  expect(result.files[chapter]).toContain('\\texttt{x + y}');
   expect(await binaryDownload(page, () => page.getByRole('button', { name: 'Download PDF', exact: true }).click())).toEqual(pdf);
   await saveIndexEvidence(evidence, 'markdown-manuscript-source.zip', exported, 'application/zip');
   await saveIndexEvidence(evidence, 'markdown-manuscript.pdf', pdf, 'application/pdf');

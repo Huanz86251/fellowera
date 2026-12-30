@@ -53,6 +53,25 @@ const inlineMath = {
 const markdownParser = parser.configure([Table, Autolink, inlineMath, references]);
 
 const raw = (node, state) => state.markdown.slice(node.from, node.to);
+
+// A multiline source range can include blockquote prefixes even inside
+// emphasis or a link label. Remove only the markers identified by Lezer
+// and their optional padding. A literal '>' still belongs to the text.
+function inlineSource(node, { markdown }, from = node.from, to = node.to) {
+  const value = markdown.slice(from, to);
+  if (!value.includes('\n') || !value.includes('>')) return value;
+  const parts = [];
+  let start = from;
+  node.cursor().iterate((mark) => {
+    if (mark.name !== 'QuoteMark' || mark.from < start || mark.from >= to) return;
+    let prefix = mark.from;
+    while (prefix > start && /[ \t]/.test(markdown[prefix - 1])) prefix--;
+    parts.push(markdown.slice(start, prefix));
+    start = mark.to + Number(/[ \t]/.test(markdown[mark.to]));
+  });
+  return parts.join('') + markdown.slice(start, to);
+}
+
 function referenceKey(value) {
   return caseFold(value.trim().replace(/\s+/g, ' '));
 }
@@ -68,7 +87,7 @@ function readLinks(root, state) {
     const label = iterator.node.getChild('LinkLabel');
     const url = iterator.node.getChild('URL');
     if (!label || !url) continue;
-    const key = referenceKey(raw(label, state).slice(1, -1));
+    const key = referenceKey(inlineSource(label, state).slice(1, -1));
     if (!state.references.has(key)) state.references.set(key, urlText(url, state));
   } while (iterator.next());
 }
@@ -86,8 +105,8 @@ function destination(node, state, [open, close, paren]) {
   if (anchor) return urlText(anchor, state);
   if (paren) return '';
   const label = node.getChild('LinkLabel');
-  const reference = label && raw(label, state).slice(1, -1);
-  const key = tablePipeText(node, reference || state.markdown.slice(open.to, close.from));
+  const reference = label && inlineSource(label, state).slice(1, -1);
+  const key = tablePipeText(node, reference || inlineSource(node, state, open.to, close.from));
   return state.references.get(referenceKey(key));
 }
 
@@ -195,9 +214,9 @@ function link(node, state, depth, inHeading) {
   }
   const marks = node.getChildren('LinkMark');
   const [open, close] = marks;
-  if (!open || !close) return clipboardText(raw(node, state), state);
+  if (!open || !close) return clipboardText(inlineSource(node, state), state);
   const url = destination(node, state, marks);
-  if (url === undefined) return clipboardText(raw(node, state), state);
+  if (url === undefined) return clipboardText(inlineSource(node, state), state);
   const text = inlines(node, state, depth, inHeading, open.to, close.from);
   if (node.name === 'Image') {
     state.omitted.add('media');
@@ -240,7 +259,7 @@ function inline(node, state, depth, inHeading) {
     case 'InlineMath': return mathSource(value, state, false);
     case 'InlineCode': {
       const [start, finish] = node.getChildren('CodeMark');
-      const content = state.markdown.slice(start.to, finish.from).replace(/\n/g, ' ');
+      const content = inlineSource(node, state, start.to, finish.from).replace(/\n/g, ' ');
       const code = tablePipeText(node, content);
       const text = code.startsWith(' ') && code.endsWith(' ') && code.trim() ? code.slice(1, -1) : code;
       clipboardWords(text, state);
@@ -321,7 +340,13 @@ function blocks(node, state, depth = 0) {
       result.push({ kind: 'native', source: markdownTable(child, state, depth + 1) });
     } else if (child.name === 'FencedCode' || child.name === 'CodeBlock') {
       state.formatted = true;
-      const code = child.getChildren('CodeText').map((text) => raw(text, state)).join('\n');
+      // The code fragments already include line breaks between quoted or indented lines.
+      const lines = child.getChildren('CodeText').map((text) => raw(text, state)).join('');
+      // An unclosed fence can include the final file newline in its last
+      // token. Keep intentional blank lines and trailing blockquote markers.
+      const openAtEnd = child.name === 'FencedCode' && child.to === state.markdown.length &&
+        state.markdown.endsWith('\n') && child.getChildren('CodeMark').length === 1;
+      const code = openAtEnd ? lines.replace(/\n$/u, '') : lines;
       clipboardWords(code, state);
       result.push({ kind: 'native', source: '\\begin{quote}\\ttfamily\n' + literalReplacement({ kind: 'code' }, code) + '\n\\end{quote}' });
     } else if (!['QuoteMark', 'ListMark', 'LinkReference'].includes(child.name)) {

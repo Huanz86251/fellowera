@@ -90,6 +90,17 @@ assert.match(book, /title = \{\{River studies\}\}/u);
 assert.doesNotMatch(book, /booktitle =/u);
 console.log('Pandoc matched a RIS parent volume and both editors with the converted BibTeX chapter.');
 
+// An edited book can have no author. Both editors must appear in the printed citation.
+for (const type of ['BOOK', 'EBOOK', 'EDBOOK']) {
+  const input = ['TY  - ' + type, 'ID  - tide', 'TI  - Tidal Ranges', 'ED  - Shore, Anna',
+    'ED  - García, Eva', 'PB  - Delta Press', 'PY  - 2024', 'ER  -', ''].join('\n');
+  const expected = render(input, 'ris');
+  assert.match(expected, /Shore/u);
+  assert.match(expected, /García/u);
+  assert.equal(render(importedBibtex(input), 'bibtex'), expected, type);
+}
+console.log('Pandoc and citeproc matched both editors in RIS and BibTeX book citations.');
+
 // Compare both RIS tag conventions for conference papers with Pandoc's reader.
 const paper = ['TY  - CPAPER', 'ID  - coast2024', 'TI  - Measuring coastal rainfall', 'AU  - White, Maya',
   'BT  - Coastal water symposium', 'ED  - Shore, Anna', 'ED  - Hart, Leo', 'SP  - 181', 'EP  - 188',

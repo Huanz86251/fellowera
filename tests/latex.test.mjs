@@ -1459,6 +1459,24 @@ test('RIS chapter imports retain the parent book and repeated editors under alte
   }
 });
 
+test('RIS books retain repeated ED credits without replacing an existing editor list', () => {
+  const parse = (type, ...fields) => parseBibliographyInput('tides.ris', new TextEncoder().encode(
+    ['TY  - ' + type, 'ID  - tide', 'TI  - Tidal Ranges', ...fields, 'ER  -'].join('\n'))).entries[0];
+  const editors = ['ED  - Shore, Anna', 'ED  - García, Eva'];
+  for (const [type, tag] of [['BOOK', 'A3'], ['EBOOK', 'A2'], ['EDBOOK', 'AU']]) {
+    const entry = parse(type, ...editors);
+    assert.equal(entry.prefix, '@book{');
+    assert.match(entry.suffix, /editor = \{Shore, Anna and García, Eva\}/u, type);
+    assert.doesNotMatch(entry.suffix, /author =/u, type);
+    const explicit = tag + '  - Green, Ana';
+    assert.equal(parse(type, explicit, ...editors).suffix, parse(type, explicit).suffix, type);
+  }
+  const authored = parse('BOOK', 'AU  - Lee, Chris', ...editors);
+  assert.match(authored.suffix, /author = \{Lee, Chris\}/u);
+  assert.match(authored.suffix, /editor = \{Shore, Anna and García, Eva\}/u);
+  assert.doesNotMatch(parse('JOUR', ...editors).suffix, /editor =/u);
+});
+
 test('RIS conference papers retain proceedings and editors in the saved bibliography', () => {
   const paper = ['TY  - CPAPER', 'ID  - coast2024', 'TI  - Measuring coastal rainfall', 'AU  - White, Maya',
     'BT  - Coastal water symposium', 'ED  - Shore, Anna', 'ED  - Hart, Leo', 'PY  - 2024', 'ER  -'].join('\n');
@@ -7432,6 +7450,51 @@ test('converts a Markdown excerpt to native text, formulas, and a rectangular ta
   assert.ok(value.source.includes('0007 &  & \\textbf{13\\%} \\\\'));
   assert.ok(value.source.includes('0008 & A \\textbar{} B &  \\\\'));
   assert.ok(value.source.includes('\\[\n\\begin{aligned}\ny &= \\dfrac{1}{2} \\\\'));
+});
+
+test('treats one final line ending as the terminator of an unclosed Markdown fence', () => {
+  const paste = value => formattedClipboard({ markdown: value }).source;
+  const fence = '~~~\n';
+  for (const code of ['first', 'first\nsecond', 'first\n', '\nfirst', 'first\n\n']) {
+    const closed = paste(fence + code + '\n~~~');
+    assert.equal(paste(fence + code + '\n'), closed);
+    assert.equal(paste(fence + code + '\r\n'), closed);
+    assert.equal(closed.split('\\newline{}').length, code.split('\n').length);
+  }
+  assert.equal(paste(fence + 'last'), paste(fence + 'last\n~~~'));
+  assert.equal(paste('> ~~~\n> last\n>\n').split('\\newline{}').length, 2);
+});
+
+test('resolves wrapped Markdown references without treating quote markers as label text', () => {
+  const definitions = '\n\n[unit one]: https://example.org/unit\n[unit > one]: https://example.org/greater';
+  for (const markdown of [
+    '> [go][unit\n> one]' + definitions,
+    '>> [go][unit\r\n>>one]' + definitions,
+    '> [go][unit one]\n>\n> [unit\n> one]: https://example.org/unit',
+  ]) {
+    for (const value of [formattedClipboard({ markdown }), formattedClipboard({ text: markdown }),
+      formattedClipboard({ text: markdown }, { mode: 'markdown' })]) {
+      assert.equal(value.packages, 'hyperref');
+      assert.ok(value.source.includes('\\href{https://example.org/unit}{go}'));
+    }
+  }
+  const literal = formattedClipboard({ text: '> [go][unit > one]' + definitions });
+  assert.ok(literal.source.includes('\\href{https://example.org/greater}{go}'));
+  const unresolved = formattedClipboard({ text: '> [go][unit\n> one]\n\n[unit > one]: https://example.org/greater' });
+  assert.equal(unresolved.packages, '');
+  assert.match(unresolved.source, /\[go\]\[unit +one\]/);
+});
+
+test('keeps literal punctuation, spaces and line breaks in quoted Markdown code', () => {
+  const inline = formattedClipboard({ text: '> > **`x >\n> > y`**' });
+  assert.ok(inline.source.includes('\\textbf{\\texttt{x \\textgreater{} y}}'));
+  const spaces = formattedClipboard({ text: '> `x\n>   y`' });
+  assert.ok(spaces.source.includes('\\texttt{x\\ {}\\ {}\\ {}y}'));
+  for (const text of ['> ```\n> x\n> y\n> ```', '> >     x\n> >     y']) {
+    assert.ok(formattedClipboard({ text }).source.includes('x\\newline{}y'));
+  }
+  const blank = formattedClipboard({ text: '> ```\n> x\n>\n> y\n> ```' });
+  assert.ok(blank.source.includes('x\\newline{}\\newline{}y'));
 });
 
 test('keeps escaped pipes in Markdown table link targets and reference labels', () => {

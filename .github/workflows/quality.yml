@@ -619,7 +619,7 @@ jobs:
       - name: Install TeX, ChkTeX and PDF readers
         id: tex
         run: |
-          bash .github/quality/install-readers.sh --update texlive-latex-base texlive-latex-recommended poppler-utils chktex python3-pil
+          bash .github/quality/install-readers.sh --update texlive-latex-base texlive-latex-recommended poppler-utils chktex python3-pil python3-markdown-it
       - name: Check sources, compile with shell escape disabled and compare the published examples
         run: /usr/bin/python3 .github/lesson-checks/check.py
       - name: Check source and PDF navigation with the TeX recorder and native SyncTeX
@@ -629,6 +629,9 @@ jobs:
         id: manuscript
         if: ${{ !cancelled() && steps.tex.outcome == 'success' }}
         run: npm ci --ignore-scripts --no-fund --no-audit
+      - name: Check links and code in PDFs pasted from quoted Markdown
+        if: ${{ !cancelled() && steps.manuscript.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/data-checks/markdown.py --quoted
       - name: Compare prose selection with OpenDetex
         if: ${{ !cancelled() && steps.manuscript.outcome == 'success' }}
         run: node .github/lesson-checks/detex.mjs
