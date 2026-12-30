@@ -4209,6 +4209,77 @@ test('preserves transparent Graphviz fills and hidden outlines through editable 
   assert.deepEqual(partial.notes, [{ code: 'dotAppearance', count: 1 }]);
 });
 
+test('keeps a named record connection and its caption if DOT omits route and label geometry', async () => {
+  const viz = await graphvizInstance();
+  const layout = viz.renderJSON('digraph { a [shape=record,label="{<in> Input|<out> Output}"] a:out -> b [label="Sent"] }');
+  const [edge] = layout.edges;
+  delete edge._draw_;
+  delete edge._ldraw_;
+  delete edge.pos;
+  const plan = planGraphvizDrawing(layout);
+  const { objects } = parseDiagram(await diagramFile(plan).text());
+  const saved = objects.find(item => item.kind === 'edge');
+  assert.equal(saved.label, 'Sent');
+  assert.equal(saved.from.port.id, objects.find(item => item.label === 'Output').id);
+  assert.equal(saved.to.port.id, objects.find(item => item.label === 'b').id);
+  assert.ok(plan.notes.some(({ code }) => code === 'dotLabels'));
+  edge.label = 'A'.repeat(159) + '🌊';
+  assert.equal(planGraphvizDrawing(layout).objects.at(-1).label, 'A'.repeat(159) + '…');
+});
+
+test('omits transparent Graphviz layout edges before counting objects or binding hidden nodes', async () => {
+  const viz = await graphvizInstance();
+  const layout = viz.renderJSON(`digraph {
+    first -> second [color=transparent]
+    second -> third [color=none, dir=both]
+    third -> spacer [color="#12345600", style=dashed]
+    spacer [style=invis]
+    first -> third [color="#345678", style=dashed]
+  }`);
+  const plan = planGraphvizDrawing(layout);
+  assert.deepEqual([plan.nodeCount, plan.edgeCount], [3, 1]);
+  assert.deepEqual(plan.notes, []);
+  assert.equal(planGraphvizDrawing(layout, 4).objects.length, 4);
+  assert.equal(planGraphvizDrawing(layout, 3).issue.code, 'dotCapacity');
+  const { objects } = parseDiagram(await diagramFile(plan).text());
+  const [first, second, third, edge] = objects;
+  assert.ok(first.y < second.y && second.y < third.y);
+  assert.deepEqual([edge.from.port.id, edge.to.port.id], [first.id, third.id]);
+  assert.deepEqual([edge.color, edge.strokeStyle], ['#345678', 'dash']);
+});
+
+test('omits zero-width DOT edges only when the arrowheads also have no ink', async () => {
+  const viz = await graphvizInstance();
+  for (const [options, count] of [
+    ['dir=none', 0], ['arrowhead=onormal', 0], ['arrowhead=odot', 0], ['fillcolor=none', 0],
+    ['dir=both, arrowhead=odiamond, arrowtail=onormal', 0], ['dir=both, arrowhead=odiamond', 1],
+    ['dir=none, label="Status"', 1], ['fillcolor=red', 1], ['dir=back, arrowtail=dot', 1],
+  ]) {
+    const plan = planGraphvizDrawing(viz.renderJSON(`digraph { a -> b [penwidth=0, ${options}] }`));
+    assert.equal(plan.edgeCount, count, options);
+    const { objects } = parseDiagram(await diagramFile(plan).text());
+    assert.equal(objects.filter(item => item.kind === 'edge').length, count, options);
+  }
+});
+
+test('retains labelled Graphviz edges and visible strokes or arrow fills', async () => {
+  const viz = await graphvizInstance();
+  for (const attributes of [
+    'color=none, label="Status"', 'color=none, xlabel="Status"', 'color=none, headlabel="Status"',
+    'color=none, taillabel="Status"', 'color=none, fillcolor=red', 'color=none, dir=back, fillcolor=red',
+    'color="transparent:red"', 'color="#12345601"', 'color="#12345680", style=dashed',
+  ]) {
+    const plan = planGraphvizDrawing(viz.renderJSON(`digraph { a -> b [${attributes}] }`));
+    assert.equal(plan.edgeCount, 1, attributes);
+    const { objects } = parseDiagram(await diagramFile(plan).text());
+    const edge = objects.find(({ kind }) => kind === 'edge');
+    assert.ok(edge, attributes);
+    if (attributes.includes(', label=') || attributes.includes(', xlabel=')) assert.equal(edge.label, 'Status');
+    if (attributes.includes('style=dashed')) assert.deepEqual([edge.color, edge.strokeStyle], ['#123456', 'dash']);
+    if (attributes.includes('fillcolor=red')) assert.equal(attributes.includes('back') ? edge.startMarker : edge.endMarker, 'triangle');
+  }
+});
+
 test('distinguishes DOT source, preserves undirected edges and reports capacity before insertion', async () => {
   assert.equal(isGraphvizText('/* sample */\nstrict graph { a -- b }'), true);
   assert.equal(isGraphvizText('graph LR\n a --> b'), false);

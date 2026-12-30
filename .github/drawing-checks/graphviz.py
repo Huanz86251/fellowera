@@ -15,11 +15,29 @@ def paint(shape, key):
     return color
 
 
+def edge_ink(group):
+    shapes = [item for item in group.iter() if item.tag.endswith(("}path", "}polygon", "}polyline", "}ellipse"))]
+    labels = [item.text for item in group.findall(".//{*}text")]
+    painted = any(paint(item, key) != "none" for item in shapes for key in ("fill", "stroke"))
+    dashed = any(paint(item, "stroke") != "none" and "stroke-dasharray" in item.attrib for item in shapes)
+    return painted or bool(labels), labels, dashed
+
+
 def main():
     samples = subprocess.check_output(["node", Path(__file__).with_suffix(".mjs")], timeout=30)
+    edges = 0
+    mismatches = []
     for sample in json.loads(samples):
         source = sample["source"]
         native = subprocess.check_output(["dot", "-Tsvg"], input=source.encode(), timeout=10)
+        if "edges" in sample:
+            edges += 1
+            [group] = ElementTree.fromstring(native).findall(".//{*}g[@class='edge']")
+            expected = edge_ink(group)
+            actual = edge_ink(ElementTree.fromstring(sample["exported"]))
+            if actual != expected or sample["edges"] != int(expected[0]):
+                mismatches.append(f"{source}: expected {expected}, got {actual} with {sample['edges']} edges")
+            continue
         # Skip Graphviz's page background and inspect the one node in each sample.
         group = ElementTree.fromstring(native).find(".//{*}g[@class='node']")
         [original] = [item for item in group if item.tag.endswith(("}polygon", "}path", "}ellipse", "}rect"))]
@@ -28,7 +46,9 @@ def main():
             expected, actual = paint(original, key), paint(saved, key)
             if expected != actual:
                 raise ValueError(f"{source}: expected {key} {expected}, got {actual}")
-    print("Native Graphviz matched editable fills and outlines.")
+    if mismatches:
+        raise ValueError("\n".join(mismatches))
+    print(f"Native Graphviz matched editable fills, outlines and {edges} edge visibility cases.")
 
 
 if __name__ == "__main__":

@@ -40,6 +40,34 @@ function checkResources(item, warn) {
 
 const transparentPaint = (part) => /^#[\da-f]{6}00$/i.test(part?.color ?? '');
 
+// Graphviz paints the path, arrowheads and labels separately. A zero-width
+// stroke can still have a solid arrow fill. Keep unknown drawing commands.
+function unpainted(parts) {
+  if (!parts?.length) return true;
+  let zeroWidth = false;
+  let stroke;
+  let fill;
+  for (const part of parts) {
+    if (part.op === 'S') {
+      if (part.style?.startsWith('setlinewidth(')) zeroWidth = part.style === 'setlinewidth(0)';
+    } else if (part.op === 'c') stroke = part;
+    else if (part.op === 'C') fill = part;
+    else {
+      if (!zeroWidth && !transparentPaint(stroke)) return false;
+      if (['B', 'P', 'E'].includes(part.op)) {
+        if (!transparentPaint(fill)) return false;
+      } else if (!['b', 'L', 'p', 'e'].includes(part.op)) return false;
+    }
+  }
+  return true;
+}
+
+function transparentEdge(edge) {
+  if (!edge._draw_?.length || edge.label || edge.xlabel || edge.headlabel || edge.taillabel ||
+      edge._ldraw_?.length || edge._hldraw_?.length || edge._tldraw_?.length) return false;
+  return [edge._draw_, edge._hdraw_, edge._tdraw_].every(unpainted);
+}
+
 function appearance(item, warn, { shape = false } = {}) {
   const paint = item._draw_ ?? [];
   const captions = item._ldraw_ ?? [];
@@ -155,7 +183,7 @@ export function planGraphvizDrawing(layout, available = maxDiagramObjects) {
   }
   const subgraphCount = layout._subgraph_cnt || 0;
   const objects = layout.objects ?? [];
-  const edges = (layout.edges ?? []).filter((edge) => !invisible(edge));
+  const edges = (layout.edges ?? []).filter((edge) => !invisible(edge) && !transparentEdge(edge));
   const boundNodes = new Set(edges.flatMap(({ tail, head }) => [tail, head]));
   const sourceNodes = objects.slice(subgraphCount).filter((node) => !invisible(node) || boundNodes.has(node._gvid));
   if (!sourceNodes.length) return issue('dotEmpty');
@@ -269,7 +297,14 @@ export function planGraphvizDrawing(layout, available = maxDiagramObjects) {
     if (edge.headlabel || edge.taillabel || edge.xlabel) warn('dotLabels');
     const route = connectorRoute(edge, point, warn);
     const { fontSize, ...style } = appearance(edge, warn);
-    links.push({ from, to, label: caption(textCommands(edge), warn), fontSize,
+    // For adjacent record nodes dot may omit the route and text commands
+    // but still supply the original caption and named endpoints.
+    let label = caption(textCommands(edge), warn);
+    if (!label && !edge._draw_?.length && !edge.pos && typeof edge.label === 'string' && edge.label) {
+      warn('dotLabels');
+      label = importedCaption(edge.label.trim());
+    }
+    links.push({ from, to, label, fontSize,
       style: { ...style, startMarker, endMarker }, bends: route.bends,
       fromOffset: offset(route.from, byKey.get(from)), toOffset: offset(route.to, byKey.get(to)) });
   }

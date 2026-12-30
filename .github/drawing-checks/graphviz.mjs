@@ -20,4 +20,23 @@ for (const attributes of [
   const exported = svgFigure(figureBoard(board), { transparent: true, title: 'Paint' });
   samples.push({ source, exported });
 }
+for (const attributes of [
+  'penwidth=0, dir=none', 'penwidth=0, arrowhead=onormal', 'penwidth=0, arrowhead=odot',
+  'penwidth=0, color=red, fillcolor=none', 'penwidth=0, dir=back, arrowtail=dot', 'penwidth=0, fillcolor=red',
+  'penwidth=0, dir=none, label="Status"', 'penwidth=0, dir=both, arrowhead=odiamond, arrowtail=onormal',
+  'color=transparent', 'color=none', 'color="#abcdef00"', 'color=none, dir=none',
+  'color=none, dir=back', 'color=transparent, dir=both, arrowtail=dot', 'color=none, style=dashed',
+  'color="transparent:transparent"', 'color=none, fillcolor=red, arrowhead=onormal',
+  'color=none, fillcolor=red', 'color=none, dir=back, arrowtail=dot, fillcolor=red',
+  'color=transparent, label="Status"', 'color=transparent, xlabel="Status"',
+  'color="transparent:red"', 'color="#12345680"', 'color="#123456", style=dashed',
+]) {
+  // Leave the two node boxes unpainted so only the edge can add visible ink.
+  const source = `digraph { node [shape=box, color=transparent, label=""] A -> B [${attributes}] }`;
+  const plan = planGraphvizDrawing(viz.renderJSON(source));
+  assert.equal(plan.nodeCount, 2);
+  const board = parseDiagram(await diagramFile(plan).text());
+  const exported = svgFigure(figureBoard(board), { transparent: true, title: 'Edge' });
+  samples.push({ source, exported, edges: board.objects.filter(item => item.kind === 'edge').length });
+}
 stdout.write(JSON.stringify(samples));
