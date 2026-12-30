@@ -5699,6 +5699,20 @@ test('pastes quoted records into LaTeX tables and matrices despite punctuation i
   assert.deepEqual(clipboardTable({ text: 'a,b,c\td\n1,2,3\t4' }), [['a,b,c', 'd'], ['1,2,3', '4']]);
 });
 
+test('pastes complete plain records when header punctuation outnumbers delimiters', () => {
+  const long = 'X'.repeat(65_536);
+  for (const separator of [',', ';']) {
+    const header = ['Area', 'Block', 'Zone'].join(separator === ',' ? ';' : ',');
+    const rows = [[header, 'Note'], ['1', long], ['2', 'yard']];
+    const text = rows.map(row => row.join(separator)).join('\r\n');
+    assert.deepEqual(clipboardTable({ text }, true), rows);
+  }
+  const mixed = 'Code\tDept,"Name",Note\nA\t1,"X",dock\nB\t2,"Y",' + long;
+  assert.deepEqual(clipboardTable({ text: mixed }, true)[0], ['Code\tDept', 'Name', 'Note']);
+  const tabs = [['ID', long + ',stage,location'], ['1', 'North,US,"NY"'], ['2', 'South,US,"AL"']];
+  assert.deepEqual(clipboardTable({ text: tabs.map(row => row.join('\t')).join('\n') }), tabs);
+});
+
 test('keeps tab columns and literal city quotes when pasting plain text with repeated commas', () => {
   const rows = [['ID', 'Code', 'City,State'], ['01', 'US', 'Albany,"NY"'], ['02', 'US', 'Boston,MA']];
   const text = rows.map((row) => row.join('\t')).join('\n');

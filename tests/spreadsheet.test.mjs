@@ -2202,6 +2202,71 @@ test('uses complete quoted CSV records before a truncated multiline note in a 64
   assert.deepEqual(window.cells[1], ['0017', 'North, East\r\nSouth, West']);
 });
 
+test('finishes a quoted CSV record before choosing competing punctuation at the sample boundary', async () => {
+  const note = 'A "quoted" stop\r\n' + '港'.repeat(22_000) + ', east';
+  const place = 'City; district; dock ' + 'A'.repeat(11_000);
+  const line = place + ',"' + note.replaceAll('"', '""') + '"\r\nSouth,Open\r\n';
+  const wide = Buffer.from('\uFEFF' + line, 'utf16le');
+  const expected = [[place, note], ['South', 'Open']];
+  for (const data of [line, wide, Buffer.from(wide).swap16()]) {
+    const source = named(data, 'shipping.csv');
+    const { book, info } = await Workbook.open(source);
+    assert.deepEqual([info.height, info.width], [2, 2]);
+    assert.equal(book.value({ row: 0, col: 1 }).text, note);
+    const preview = await openSheetPreview(source);
+    const range = { row: 0, column: 0, rows: 3, columns: 3, fullText: true };
+    assert.deepEqual((await preview.previewWindow(0, range)).cells, expected);
+    const { blob } = await book.convert({ format: 'xlsx', scope: 'sheet' });
+    const saved = await openSheetPreview(named(blob));
+    assert.deepEqual((await saved.previewWindow(0, range)).cells, expected);
+  }
+});
+
+test('does not infer tab columns from lines inside a clipped CSV quote', async () => {
+  const note = 'Office\tNumber\r\nChair\t51\r\nDesk\t16\r\n' + '港'.repeat(22_000);
+  const file = new File(['Area;Block;Zone,"' + note + '"\r\nB,ok\r\n'], 'office.csv');
+  const { book, info } = await Workbook.open(file);
+  assert.deepEqual([info.height, info.width], [2, 2]);
+  assert.equal(book.value({ row: 0, col: 1 }).text, note);
+  const preview = await openSheetPreview(file);
+  const range = { row: 0, column: 0, rows: 4, columns: 4, fullText: true };
+  assert.deepEqual((await preview.previewWindow(0, range)).cells, [['Area;Block;Zone', note], ['B', 'ok']]);
+});
+
+test('checks a clipped quote after several equally plausible CSV rows', async () => {
+  const rows = [['A,B,C', 'Label 0'], ['A,B,C', 'Label 1'], ['W,E,N', 'X'.repeat(65_536) + '\r\nDelivery'], ['X', 'Y']];
+  const text = 'A,B,C;Label 0\r\nA,B,C;Label 1\r\nW,E,N;"' + rows[2][1] + '"\r\nX;Y\r\n';
+  const file = new File([text], 'deliveries.csv');
+  const { book, info } = await Workbook.open(file);
+  assert.deepEqual([info.height, info.width], [4, 2]);
+  assert.equal(book.value({ row: 2, col: 1 }).text, rows[2][1]);
+  const preview = await openSheetPreview(file);
+  const range = { row: 0, column: 0, rows: 4, columns: 4, fullText: true };
+  assert.deepEqual((await preview.previewWindow(0, range)).cells, rows);
+});
+
+test('compares complete CSV rows when an unquoted field crosses the preview boundary', async () => {
+  const long = 'X'.repeat(65_536);
+  for (const separator of [',', ';', '\t']) {
+    const other = separator === ',' ? ';' : ',';
+    const label = ['Area', 'Block', 'Zone'].join(other);
+    for (const rows of [
+      [['ID', long + label], ['1', 'dock'], ['2', 'yard']],
+      [[label, 'Note'], ['1', long], ['2', 'yard']],
+      [[label, 'Note'], ['1', 'dock'], [long, 'yard']],
+    ]) {
+      const text = rows.map(row => row.join(separator)).join('\r\n');
+      const source = new File([text], 'shipping.csv');
+      const { book, info } = await Workbook.open(source);
+      assert.deepEqual([info.height, info.width], [3, 2]);
+      const preview = await openSheetPreview(source);
+      const range = { row: 0, column: 0, rows: 3, columns: 3, fullText: true };
+      assert.deepEqual((await preview.previewWindow(0, range)).cells, rows);
+      assert.equal(book.value({ row: 2, col: 1 }).text, 'yard');
+    }
+  }
+});
+
 test('keeps plausible, ambiguous and incomplete CSV separator guesses', () => {
   const detect = (text, unread = 0) => {
     const bytes = new TextEncoder().encode(text);

@@ -247,7 +247,7 @@ jobs:
           package-manager-cache: false
       - name: Download document readers and install them from the local package cache
         run: |
-          bash .github/quality/install-readers.sh --update poppler-utils ghostscript jq unzip pandoc python3-openpyxl python3-odf python3-gi gir1.2-gdkpixbuf-2.0 python3-reportlab python3-lxml qpdf mupdf-tools python3-pil libimage-exiftool-perl icc-profiles-free librsvg2-bin graphviz libvisio-tools liburiparser-dev
+          bash .github/quality/install-readers.sh --update poppler-utils ghostscript jq unzip pandoc python3-openpyxl python3-odf python3-gi gir1.2-gdkpixbuf-2.0 python3-reportlab python3-lxml qpdf mupdf-tools python3-pil libimage-exiftool-perl icc-profiles-free librsvg2-bin graphviz libvisio-tools liburiparser-dev libcommons-csv-java
       - name: Install locked document dependencies
         id: install
         run: |
@@ -318,6 +318,9 @@ jobs:
       - name: Read currency and percentage formats independently with OpenJDK
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/sheet-checks/amounts.mjs
+      - name: Read long quoted fields and edited worksheets with Apache Commons CSV
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/sheet-checks/long-notes.mjs
       - name: Check spreadsheet previews and edited saves against CSV Spectrum
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         shell: bash

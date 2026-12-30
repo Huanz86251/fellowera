@@ -1,4 +1,7 @@
-import { bomlessTsvEncoding, delimitedCellTextLimit, delimitedSampleBytes, quotedRecordDelimiter, sampledRecordWidths, sniffDelimiter } from '../shared/tabular.js';
+import {
+  bomlessTsvEncoding, consistentDelimiter, delimitedCellTextLimit, delimitedSampleBytes,
+  hasRepeatedColumnCount, quotedRecordDelimiter, sampledRecordWidths, sniffDelimiter,
+} from '../shared/tabular.js';
 import { legacyWorksheetEncodings } from './legacy-encoding.js';
 import { worksheetIssue } from './diagnostics.js';
 
@@ -14,7 +17,6 @@ const csvSniffOptions = { skipLeadingEmptyRows: true };
 // A UTF-16 quote can occupy four bytes when doubled inside a quoted field.
 const delimitedLookaheadBytes = 4 * delimitedCellTextLimit + worksheetCsvSampleBytes;
 const jsonContainerStart = /^\s*[\[{]/u;
-const hasRepeatedColumnCount = (widths) => widths?.some((width, index) => width > 1 && widths.indexOf(width) < index);
 
 export async function workbookFileFormat(file) {
   const format = bookFormat(file.name);
@@ -114,7 +116,11 @@ function longCsvLayout(buffer, encoding, fileSize, decoded) {
     new TextDecoder(encoding).decode(bytes, { stream: !complete });
   const directive = inspectCsvDirective(sample, complete, true);
   if (directive?.firstWidth > 1) return directive.layout;
-  return { separator: sniffDelimiter(sample, ',', { ...csvSniffOptions, sampleLength: sample.length }), contentOffset: 0 };
+  const guess = sniffDelimiter(sample, ',', { ...csvSniffOptions, sampleLength: sample.length });
+  const separator = quotedCsvSeparator(sample, complete) ??
+    quotedRecordDelimiter(sample, complete, { sampleLength: sample.length }) ??
+    consistentDelimiter(sample, guess, complete) ?? guess;
+  return { separator, contentOffset: 0 };
 }
 
 export function worksheetCsvLayout(buffer, encoding, fileSize, decoded) {
@@ -135,19 +141,16 @@ function inferredCsvSeparator(sample, complete, decoded) {
   const first = sniffDelimiter(sample, null, csvSniffOptions);
   const guess = first ?? ',';
   const records = sample.replace(/^\uFEFF?[\r\n]+/u, '');
-  const quoted = quotedRecordDelimiter(records, complete);
+  const quoted = quotedRecordDelimiter(records, complete, { pending: null });
   if (quoted) return quoted;
-  const original = sampledRecordWidths(records, guess, complete);
-  if (!complete && !first && original?.length === 0) return undefined;
+  // Embedded lines inside a clipped quote can look like a different
+  // table. Count only records completed before the first unconfirmed quote.
+  const whole = quoted === null ? records.slice(0, records.indexOf('"')) : records;
+  const original = sampledRecordWidths(whole, guess, complete);
+  if (!complete && original?.length < 3 && !hasRepeatedColumnCount(original)) return undefined;
   const previous = !complete && decoded !== undefined ? sniffDelimiter(decoded, ',', csvSniffOptions) : guess;
   if (guess !== previous) return previous;
-  if (hasRepeatedColumnCount(original)) return guess;
-  const alternatives = csvSeparators.filter((separator) => {
-    if (separator === guess) return false;
-    const widths = sampledRecordWidths(records, separator, complete);
-    return widths?.length >= 3 && widths[0] > 1 && widths.every((width) => width === widths[0]);
-  });
-  return alternatives.length === 1 ? alternatives[0] : guess;
+  return consistentDelimiter(whole, guess, complete, original) ?? (quoted === null ? undefined : guess);
 }
 
 export function worksheetCsvSeparator(buffer, encoding, fileSize, decoded) {

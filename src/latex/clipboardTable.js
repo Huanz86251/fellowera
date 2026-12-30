@@ -1,4 +1,4 @@
-import { delimitedCell, quotedRecordDelimiter, readDelimited, sniffDelimiter } from '../shared/tabular.js';
+import { consistentDelimiter, delimitedCell, quotedRecordDelimiter, readDelimited, sniffDelimiter } from '../shared/tabular.js';
 import { tableColumnLimit, tableRowLimit } from './authoring.js';
 import { clipboardFragment } from './clipboard.js';
 export { readClipboard as tableClipboard } from './clipboard.js';
@@ -52,7 +52,12 @@ export function clipboardTable({ text = '', html = '' }, allowPlain = false, {
   if (!rows) {
     if (!allowPlain && !text.includes('\t')) return null;
     rows = [];
-    const separator = quotedRecordDelimiter(text) ?? (text.includes('\t') ? '\t' : sniffDelimiter(text));
+    let separator = quotedRecordDelimiter(text, true, { sampleLength: clipboardLimit });
+    if (!separator && !text.includes('\t')) {
+      const guess = sniffDelimiter(text, '\t', { sampleLength: clipboardLimit });
+      separator = consistentDelimiter(text, guess, true) ?? guess;
+    }
+    separator ??= '\t';
     readDelimited(text, separator, (row) => rows.push(row), rowLimit + 1);
   }
   const width = rows.reduce((maximum, row) => Math.max(maximum, row.length), 0);

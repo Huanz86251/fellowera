@@ -5380,6 +5380,22 @@ test('keeps a selected display formula together in every mapped rendering', asyn
   await expectSourceSelection(page, 'formula.tex', formula);
 });
 
+test('preserves a long CSV note with tabs inside a quoted field pasted into the PDF preview', async ({ page, baseURL }) => {
+  await open(page, baseURL);
+  const note = 'A'.repeat(65_536) + '\tDock 7';
+  await stage(page).evaluate((preview, text) => {
+    preview.focus();
+    const data = new DataTransfer();
+    data.setData('text/plain', text);
+    preview.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  }, 'North; district; pier,"' + note + '"\r\nSouth,Open\r\n');
+  const dialog = page.getByRole('dialog', { name: 'Paste table', exact: true });
+  await expect(dialog).toBeVisible();
+  const answer = (row, column) => dialog.getByRole('textbox', { name: 'Row ' + row + ', column ' + column, exact: true });
+  await expect(answer(2, 2)).toHaveValue('Open');
+  expect(await answer(1, 2).inputValue()).toBe(note);
+});
+
 test('pastes spreadsheet HTML into the preview and emits an escaped table with wrapped columns', async ({ page, baseURL }) => {
   await open(page, baseURL);
   const requests = [];

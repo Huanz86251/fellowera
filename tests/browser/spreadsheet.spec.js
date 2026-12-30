@@ -840,6 +840,17 @@ test('keeps an overlong Excel value when retrying the export as JSONL', async ({
   expect(JSON.parse(copy.buffer.toString('utf8'))).toEqual({ Seal: '00172', Note: note });
 });
 
+test('keeps a multiline note together when its closing quote falls outside the CSV sample', async ({ page }) => {
+  const note = 'A'.repeat(65_536) + ', west\r\nDock 7';
+  const source = Buffer.from('North; district; pier,"' + note + '"\r\nSouth,Open\r\n');
+  await open(page, 'Shipping.csv', source, 'text/csv');
+  await expect(page.locator('.sheet-status')).toContainText('2 rows · 2 columns');
+  await expect(cell(page, 'B2')).toContainText('Open');
+  await cell(page, 'B1').dblclick();
+  const dialog = page.getByRole('dialog', { name: 'Cell B1', exact: true });
+  expect(await dialog.getByRole('textbox').inputValue()).toBe(note.replace('\r\n', '\n'));
+});
+
 test('edits a long CSV cell and downloads the complete value through undo and redo', async ({ page }) => {
   const note = 'Begin, "quoted"\r\n' + '文'.repeat(36_000) + '\nEnd';
   const visible = note.replace('\r\n', '\n');

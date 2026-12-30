@@ -179,11 +179,26 @@ export function sampledRecordWidths(text, separator, complete, { includeIncomple
   return widths;
 }
 
+export const hasRepeatedColumnCount = (widths) =>
+  widths?.some((width, index) => width > 1 && widths.indexOf(width) < index);
+
+// A punctuated heading is weak evidence. Change the first guess only if it
+// lacks a repeated width and just one alternative fits three complete rows.
+export function consistentDelimiter(records, guess, complete, widths = sampledRecordWidths(records, guess, complete)) {
+  if (hasRepeatedColumnCount(widths)) return undefined;
+  const alternatives = ['\t', ',', ';'].filter((separator) => {
+    if (separator === guess || !records.includes(separator)) return false;
+    const alternative = sampledRecordWidths(records, separator, complete);
+    return alternative?.length >= 3 && alternative[0] > 1 && alternative.every((width) => width === alternative[0]);
+  });
+  return alternatives.length === 1 ? alternatives[0] : undefined;
+}
+
 // A heading can contain more punctuation than separators. Check the characters
 // just outside quoted fields, ignoring doubled quotes and embedded line breaks.
-export function quotedRecordDelimiter(records, complete = true) {
-  if (records.length > delimitedSampleBytes) {
-    records = records.slice(0, delimitedSampleBytes);
+export function quotedRecordDelimiter(records, complete = true, { sampleLength = delimitedSampleBytes, pending } = {}) {
+  if (records.length > sampleLength) {
+    records = records.slice(0, sampleLength);
     complete = false;
   }
   if (records.startsWith('\uFEFF')) records = records.slice(1);
@@ -206,11 +221,16 @@ export function quotedRecordDelimiter(records, complete = true) {
     separator = boundary;
   }
   // A partial record cannot supply evidence for the delimiter on its own.
-  if (!complete) separator = confirmed;
+  if (!complete) {
+    // The workbook reader can request a larger sample when the first quoted
+    // record has not finished. Other callers keep their usual fallback.
+    if (!confirmed && (separator || quoted)) return pending;
+    separator = confirmed;
+  }
   if (!separator || (complete && quoted)) return undefined;
   // Check the same bounded sample that supplied the quotes, including
   // records beyond the usual eight-row separator preview.
-  const sample = { maxRecords: records.length };
+  const sample = { maxRecords: Math.min(records.length, delimitedSampleBytes) };
   // A single copied record can have explicit quote boundaries on both
   // sides of a separator, even when the next row exceeds the sample.
   const uniform = (widths) => widths?.length >= 1 && widths[0] > 1 && widths.every((width) => width === widths[0]);
@@ -220,6 +240,9 @@ export function quotedRecordDelimiter(records, complete = true) {
   // With just one row, a plausible tab grid is enough to keep the usual guess.
   if (separator !== '\t' && !quotedTab && records.includes('\t')) {
     const tabs = sampledRecordWidths(records, '\t', complete, sample);
+    // Quotes discovered past the original window must not split a
+    // consistent tab grid into extra fields at literal city commas.
+    if (uniform(tabs) && first >= delimitedSampleBytes) return '\t';
     if (uniform(tabs) && (widths.length === 1 || tabs[0] >= widths[0])) return undefined;
   }
   return separator;
