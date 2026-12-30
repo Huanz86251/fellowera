@@ -4554,3 +4554,31 @@ test('incomplete or inconsistent UTF-16 grids with non-ASCII labels still need a
     await assert.rejects(openSheetPreview(file), { issue: 'workbook-tsv-encoding' });
   }
 });
+
+test('keeps international dialing prefixes in contact columns without disabling numeric exports', async () => {
+  const headers = ['Phone 1 - Value', 'Telefonnummer', 'رقم الهاتف', 'PhoneNumber', 'Телефон', 'Phone charges', 'Calls'];
+  const rows = [headers, ...[0, 1].map(n => [...Array(5).fill('+1202555011' + n), '+10.50', '12'])];
+  const file = named(rows.map(row => row.join(',')).join('\r\n'), 'contacts.csv');
+  const { book, info } = await Workbook.open(file);
+  const opts = { scope: 'sheet', header: true, decimal: '.', revision: info.revision };
+  assert.deepEqual(book.previewColumnTypes(opts).map(c => c.col), [5, 6]);
+  assert.deepEqual(book.previewColumnTypes({ ...opts, scope: 'range', header: false, range: 'A2:E3' }), []);
+  const { blob } = await book.convert({ ...opts, format: 'xlsx', columnTypes: { revision: info.revision, textColumns: [] } });
+  const { book: saved } = await Workbook.open(named(blob));
+  for (let col = 0; col < 5; col++) assert.deepEqual(saved.get(1, col), string(rows[1][col]));
+  assert.deepEqual(saved.get(1, 5), { type: 'n', raw: '10.5' });
+  assert.deepEqual(saved.get(1, 6), { type: 'n', raw: '12' });
+  assert.equal(await book.save(), file);
+});
+
+test('clips Excel column previews at visible character boundaries and preserves the full source headings', async () => {
+  const stem = 'A'.repeat(79);
+  const labels = [stem + '👩🏽‍🔬 rate', stem + 'e\u0301 total'];
+  const { book, info } = await Workbook.open(named(labels.join(';') + '\n3;4,25\n5;6,75', 'amounts.csv'));
+  const { columns, suggestion } = book.previewColumnTypes({
+    scope: 'sheet', header: true, decimal: '.', revision: info.revision, suggestDecimal: true,
+  });
+  assert.equal(columns[0].label, stem);
+  assert.equal(suggestion.label, stem);
+  assert.deepEqual([0, 1].map(col => book.get(0, col).raw), labels);
+});

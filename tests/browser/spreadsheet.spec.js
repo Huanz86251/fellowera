@@ -2469,3 +2469,25 @@ test('opens Japanese Excel CSV in Shift_JIS and previews alternate encodings bef
   await encoding.selectOption('windows-1252');
   await expect(copy.locator('.sheet-encoding-example')).not.toContainText('氏名,部署,金額');
 });
+
+test('keeps contact numbers intact when exporting a multilingual CSV on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await page.goto('./csv-to-excel-en.html');
+  const text = 'Phone 1 - Value,Telefonnummer,رقم الهاتف,Calls\r\n' +
+    '+12025550111,+12025550112,+12025550113,12\r\n+12025550114,+12025550115,+12025550116,10';
+  await page.getByLabel('Choose CSV or TSV file', { exact: true }).setInputFiles({
+    name: 'contacts.csv', mimeType: 'text/csv', buffer: Buffer.from(text),
+  });
+  const dialog = page.getByRole('dialog', { name: 'Export table', exact: true });
+  await expect(dialog.getByLabel('First row is a header')).toBeChecked();
+  await expect(dialog.getByLabel('Type for column D')).toHaveValue('n');
+  await expect(dialog.getByLabel(/^Type for column [ABC]$/u)).toHaveCount(0);
+  const copy = await download(page, 'Download export');
+  const { read } = await import('xlsx');
+  const workbook = read(copy.buffer);
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  for (const [i, col] of ['A', 'B', 'C'].entries()) {
+    expect(sheet[col + '2']).toMatchObject({ t: 's', v: '+1202555011' + (i + 1) });
+  }
+  expect(sheet.D2).toMatchObject({ t: 'n', v: 12 });
+});

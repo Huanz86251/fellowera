@@ -1,4 +1,5 @@
 import { normalizeDigits } from '../shared/locale-number.js';
+import { previewPrefix } from '../shared/text-segments.js';
 import { spreadsheetNumber } from '../shared/tabular.js';
 import { excelSerialStart, readCalendarText, worksheetDateSerial } from './calendar.js';
 
@@ -73,10 +74,25 @@ function columnSlashOrder(count, start, valueAt) {
   return dmy === mdy ? null : dmy ? 'dmy' : 'mdy';
 }
 
+// Contact exports often arrive in a different language from the interface.
+// Match whole field names so a price or call count can still be a number.
+const phoneHeadings = new Set([
+  'phonenumber', 'mobilephone', 'mobilenumber', 'telephonenumber', 'fax', 'fax number', 'e 164',
+  'telefonnummer', 'mobilnummer', 'telefoonnummer', 'numer telefonu', 'telefon numarası',
+  'số điện thoại', 'điện thoại', 'numero ng telepono', 'telepono', 'nomor telepon', 'telepon',
+  'номер телефона', 'номер телефону', 'телефон', 'เบอร์โทรศัพท์', 'โทรศัพท์',
+  'رقم الهاتف', 'الهاتف', 'هاتف', 'رقم الجوال', 'شماره تلفن', 'تلفن', 'فون نمبر', 'מספר טלפון', 'טלפון',
+  'फ़ोन नंबर', 'फोन नंबर', 'मोबाइल नंबर', 'ফোন নম্বর', 'মোবাইল নম্বর', 'தொலைபேசி எண்', 'nambari ya simu',
+]);
+
 function identifierHeading(label) {
   if (!label) return false;
-  const words = label.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '').replace(/[^a-z]+/gu, ' ').trim();
-  return identifierWords.test(words) || identifierLabels.test(label);
+  const folded = label.normalize('NFKC').toLowerCase();
+  const words = folded.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z]+/gu, ' ').trim();
+  if (identifierWords.test(words) || identifierLabels.test(label)) return true;
+  const field = folded.replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+  // Repeated columns in contact lists use names such as “Phone 1 - Value”.
+  return phoneHeadings.has(field) || /^phone [0-9]+ value$/u.test(field);
 }
 
 // Suggest only a consistent alternative. A three-digit suffix could be a thousands group.
@@ -91,7 +107,7 @@ function alternativeDecimal(count, start, valueAt, decimal) {
     const digits = normalizeDigits(cell.raw);
     if (digits.includes(separator)) {
       if (!/[.,]\d{1,2}$/u.test(digits)) return;
-      example ??= cell.raw.slice(0, 80);
+      example ??= previewPrefix(cell.raw, 80);
     } else if (!/^[+−-]?\d+$/u.test(digits)) return;
   }
   if (example) return { separator, example };
@@ -104,6 +120,7 @@ export function inferredCsvColumns({ area, count, hasHeader, sourceHasHeader = h
   for (let col = area.left; col <= area.right; col++) {
     const label = sourceHasHeader ? get(headerRow, col)?.raw : undefined;
     if (identifierHeading(label)) continue;
+    const heading = hasHeader ? { label: label == null ? undefined : previewPrefix(label, 80) } : {};
     let inferred;
     let example;
     let slashOrder;
@@ -116,17 +133,17 @@ export function inferredCsvColumns({ area, count, hasHeader, sourceHasHeader = h
       if (!typed || inferred && (typed.type !== inferred.type || typed.numberKind !== inferred.numberKind || typed.currency !== inferred.currency)) {
         if (suggestDecimal && !suggestion && !typed && /[.,，．]/u.test(cell.raw)) {
           const alternative = alternativeDecimal(count, start, valueAt, decimal);
-          if (alternative) suggestion = { ...alternative, col, ...(hasHeader && { label: label?.slice(0, 80) }) };
+          if (alternative) suggestion = { ...alternative, col, ...heading };
         }
         inferred = undefined;
         break;
       }
       inferred = typed;
-      example ??= cell.raw.slice(0, 80);
+      example ??= previewPrefix(cell.raw, 80);
     }
     if (inferred) {
       const { type, numberKind } = inferred;
-      columns.push({ col, type, example, ...(hasHeader && { label: label?.slice(0, 80) }),
+      columns.push({ col, type, example, ...heading,
         ...(slashOrder && { slashOrder }), ...(numberKind && { numberKind }) });
     }
   }
