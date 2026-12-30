@@ -115,6 +115,45 @@ test('validates and infers a merged record shape from plain JSON larger than one
   assert.equal(validateSchema(source, shape).valid, true);
 });
 
+test('checks ASCII hostname labels against the draft of each resource', () => {
+  const four = 'http://json-schema.org/draft-04/schema#';
+  const seven = 'http://json-schema.org/draft-07/schema#';
+  const modern = 'https://json-schema.org/draft/2020-12/schema';
+  const check = (name, $schema, inner) => {
+    const rule = { format: 'hostname' };
+    const child = { [inner === four ? 'id' : '$id']: 'urn:example:host', $schema: inner, ...rule };
+    const schema = inner ? { $schema, allOf: [child] } : { $schema, ...rule };
+    return validateSchema(JSON.stringify(name), JSON.stringify(schema));
+  };
+  for (const [draft, inner] of [[four], [seven], [modern], [modern, four], [four, modern]]) {
+    const legacy = (inner ?? draft) === four;
+    assert.equal(check('mail.Xn--Bcher-kva.example', draft, inner).valid, true);
+    assert.equal(check('mail.xn--X.example', draft, inner).valid, legacy);
+    assert.equal(check('xn--vek.example', draft, inner).valid, legacy);
+    assert.equal(check('bücher.example', draft, inner).valid, false);
+    const bad = check('bad..example', draft, inner).errors[0];
+    assert.equal(bad.detail, 'hostname');
+    assert.equal(bad.error, 'String does not match format "hostname".');
+  }
+  assert.equal(validateSchema('"xn--X"', '{"not":{"format":"hostname"}}').valid, true);
+  assert.equal(validateSchema('"bad..example"', '{"format":"hostname (Draft 4)"}').valid, true);
+});
+
+test('keeps unusual RFC mailboxes valid without inferring a nonportable email assertion', () => {
+  const standard = 'reader+notes@example.org';
+  const explicit = '{"format":"email"}';
+  for (const email of [standard, 'reader@localhost', '"a@b"@example.org', 'a@[192.0.2.1]', 'a@[IPv6:::1]']) {
+    assert.equal(validateSchema(JSON.stringify(email), explicit).valid, true, email);
+    const source = JSON.stringify([standard, email]);
+    const schema = inferSchema(source);
+    const { items } = JSON.parse(schema);
+    assert.equal(items.type, 'string');
+    assert.equal(items.format, email === standard ? 'email' : undefined, email);
+    assert.equal(validateSchema(source, schema).valid, true);
+  }
+  assert.equal(validateSchema('"a..b@example.org"', explicit).valid, false);
+});
+
 test('infers portable date-time formats without changing the sampled strings', () => {
   const timestamp = (separator) => '2024-02-29' + separator + '23:59:59Z';
   for (const separator of ['T', 't', ' ', '\t', '\r', '\n', '\f', '\v', '\u00a0', '\u2028', '\u2029', '_']) {

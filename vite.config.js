@@ -482,6 +482,7 @@ function engineAssets() {
         'Fontkit, dfa and the brotli.js adapter (Devon Govett)': 'fontkit/LICENSE',
         fflate: 'fflate/LICENSE',
         restructure: 'restructure/LICENSE',
+        'Unicode IDNA2008': 'unicode-idna2008/LICENSE',
         'Unicode Properties': 'unicode-properties/LICENSE',
         'Unicode Segmenter': 'unicode-segmenter/LICENSE',
         'Unicode Trie': 'unicode-trie/LICENSE',

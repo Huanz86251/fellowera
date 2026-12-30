@@ -46,3 +46,28 @@ for (const mode of ['json', 'lines']) {
   }
 }
 console.log('Checked 24 inferred timestamp schemas with both Ajv format modes and negative controls.');
+
+// Project the format-email fixtures onto the cases where readers can differ:
+// quoted names, single-label domains, address literals and malformed input.
+const addresses = [
+  'reader+notes@sub.example.org', 'id~1@255.255.255.255', 'a.b@example.org',
+  '"a b"@example.org', 'reader@localhost', '"a@b"@example.org', '""@example.org',
+  'a@[192.0.2.1]', 'a@[IPv6:::1]', 'a..b@example.org', 'a@-host.example',
+];
+const emailRules = readers.map(reader => reader.compile({ type: 'string', format: 'email' }));
+for (const mode of ['json', 'lines']) {
+  const wrap = row => mode === 'lines' ? row : [row];
+  for (const email of addresses) {
+    const samples = [{ email: 'reader@example.org' }, { email }];
+    const schema = await infer(mode, samples);
+    const portable = emailRules.every(valid => valid(email));
+    for (const reader of readers) {
+      const valid = reader.compile(schema);
+      for (const row of samples) assert.ok(valid(wrap(row)), mode + ' ' + email);
+      assert.ok(!valid(wrap({})));
+      assert.ok(!valid(wrap({ email: 123 })));
+      assert.equal(valid(wrap({ email: 'invalid' })), !portable, email);
+    }
+  }
+}
+console.log('Checked', addresses.length * 2, 'inferred mailbox schemas with both Ajv format modes.');

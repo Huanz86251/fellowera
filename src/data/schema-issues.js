@@ -1,4 +1,5 @@
 import { formatJson, readPath } from './json.js';
+import { legacyHostname } from './schema-formats.js';
 
 const summaryRules = new Set(['properties', 'patternProperties', 'items', 'prefixItems',
   'additionalItems', 'additionalProperties', 'unevaluatedItems', 'unevaluatedProperties', '$ref', '$recursiveRef', 'allOf', 'if']);
@@ -47,6 +48,7 @@ export function schemaIssues(errors, input, compiled) {
     }
     const path = schemaIssuePath(input, error.instanceLocation);
     let detail;
+    if (error.keyword === 'format') error.error = error.error.replace(legacyHostname, 'hostname');
     if (error.keyword === 'required') {
       const name = /^Instance does not have required property "(.*)"\.$/su.exec(error.error)?.[1];
       if (name !== undefined) detail = JSON.stringify(name);

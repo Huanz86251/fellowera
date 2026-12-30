@@ -79,15 +79,19 @@ function compare(suites, draft, uri) {
       }
     }
   }
-  console.log('Draft', draft, 'structural and URI examples', counts);
+  console.log('Draft', draft, 'structural and format examples', counts);
   return counts;
 }
 
+const formatFiles = new Set([
+  'date', 'date-time', 'duration', 'email', 'hostname', 'ipv4', 'ipv6', 'json-pointer',
+  'regex', 'relative-json-pointer', 'time', 'uri', 'uri-reference', 'uri-template', 'uuid',
+].map(name => 'format-' + name + '.json'));
 const directory = argv[2];
 const suites = new Map();
 for (const file of (await readdir(directory)).sort()) {
   if (!file.endsWith('.json')) continue;
-  if (file.startsWith('format-') && file !== 'format-uri.json' && file !== 'format-uri-reference.json') continue;
+  if (file.startsWith('format-') && !formatFiles.has(file)) continue;
   const text = await readFile(join(directory, file), 'utf8');
   // Preserve each original number literal, including values beyond JS integer precision.
   const suite = JSON.parse(text, (_key, value, context) =>
@@ -97,9 +101,9 @@ for (const file of (await readdir(directory)).sort()) {
 // Lock counts to the pinned upstream revision so a range or filter regression
 // cannot silently drop one of the releases.
 const expected = {
-  4: { verdicts: 654, annotated: 654, 'schema-reference': 42, 'schema-dynamic-ref': 0 },
-  7: { verdicts: 919, annotated: 901, 'schema-reference': 42, 'schema-dynamic-ref': 0 },
-  2019: { verdicts: 1218, annotated: 1200, 'schema-reference': 58, 'schema-dynamic-ref': 0 },
-  2020: { verdicts: 1208, annotated: 1190, 'schema-reference': 77, 'schema-dynamic-ref': 8 },
+  4: { verdicts: 884, annotated: 884, 'schema-reference': 42, 'schema-dynamic-ref': 0 },
+  7: { verdicts: 1462, annotated: 1444, 'schema-reference': 42, 'schema-dynamic-ref': 0 },
+  2019: { verdicts: 1841, annotated: 1823, 'schema-reference': 58, 'schema-dynamic-ref': 0 },
+  2020: { verdicts: 1843, annotated: 1825, 'schema-reference': 77, 'schema-dynamic-ref': 8 },
 };
 for (const [draft, uri] of releases) assert.deepEqual(compare(suites, draft, uri), expected[draft]);

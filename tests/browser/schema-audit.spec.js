@@ -130,6 +130,25 @@ test('checks a mail link with no recipient and distinguishes times from URI refe
   }
 });
 
+test('checks Punycode hostnames under the selected JSON Schema draft without looking them up', async ({ page }) => {
+  const valid = 'docs.xn--bcher-kva.example';
+  const invalid = 'docs.xn--X.example';
+  const requests = [];
+  page.on('request', request => {
+    if (request.url().includes('.example')) requests.push(request.url());
+  });
+  await openJson(page, './json-validator-en.html', 'sites.json', JSON.stringify([valid, invalid]));
+  const dialog = panel(page);
+  const legacy = 'http://json-schema.org/draft-04/schema#';
+  const modern = 'https://json-schema.org/draft/2020-12/schema';
+  for (const draft of [legacy, modern, legacy]) {
+    await schemaInput(dialog).fill(JSON.stringify({ $schema: draft, items: { format: 'hostname' } }));
+    await button(dialog, 'Validate selection').click();
+    await expect(result(dialog)).toContainText(draft === legacy ? 'The content matches this schema.' : 'Schema issues (1)');
+  }
+  expect(requests).toEqual([]);
+});
+
 test('switches JSON Schema drafts without changing the selected data', async ({ page }) => {
   await openJson(page, './json-validator-en.html', 'columns.json', '[1]');
   const dialog = panel(page);

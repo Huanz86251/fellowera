@@ -1,4 +1,14 @@
 import { format } from '@cfworker/json-schema';
+import { isValidLabel } from 'unicode-idna2008';
+
+// Draft 4 checks plain ASCII hostnames. Starting in Draft 7, an xn-- label
+// must also decode to a valid IDNA2008 label. Keep plain Unicode input out
+// of the ASCII hostname format, and leave email and URI checks unchanged.
+export const legacyHostname = 'hostname (Draft 4)';
+const asciiHostname = format.hostname;
+format[legacyHostname] = asciiHostname;
+format.hostname = text => asciiHostname(text) &&
+  text.toLowerCase().split('.').every(label => !label.startsWith('xn--') || isValidLabel(label));
 
 // RFC 3986 §§3–4. Check the generic syntax without resolving a reference or
 // applying scheme-specific browser URL rules. The path may be empty even

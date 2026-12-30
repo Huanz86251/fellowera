@@ -574,6 +574,9 @@ jobs:
           "$RUNNER_TEMP/data/bin/python" -m pip install --disable-pip-version-check \
             --only-binary=:all: --no-deps --require-hashes -r .github/data-checks/requirements.txt
           "$RUNNER_TEMP/data/bin/python" -I .github/data-checks/check.py
+      - name: Check ASCII hostname labels against Python idna
+        if: ${{ !cancelled() && steps.data_checks.outcome == 'success' && steps.install.outcome == 'success' }}
+        run: '"$RUNNER_TEMP/data/bin/python" -I .github/data-checks/hostname.py'
       - name: Verify XLSX edits, print layout and validation with independent readers
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         env:
@@ -592,7 +595,7 @@ jobs:
           path: .schema-suite
           sparse-checkout: validation/tests
           persist-credentials: false
-      - name: Compare structure and URI formats with four JSON Schema drafts
+      - name: Compare structure and 15 formats across four JSON Schema drafts
         if: ${{ !cancelled() && steps.schemas.outcome == 'success' }}
         run: node .github/data-checks/draft.mjs .schema-suite/validation/tests
       - name: Get the pinned JSON parsing fixtures

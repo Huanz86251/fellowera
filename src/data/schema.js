@@ -1,6 +1,7 @@
 import { dereference, schemaArrayKeyword, schemaKeyword, schemaMapKeyword, validate } from '@cfworker/json-schema';
 import { limits, parseJson, walk } from './json.js';
 import { StructuredIssue } from './diagnostics.js';
+import { legacyHostname } from './schema-formats.js';
 import { inferSchemaSamples } from './schema-inference.js';
 import { schemaIssues } from './schema-issues.js';
 import { checkSchemaNumbers, projectSchemaNumbers } from './schema-numbers.js';
@@ -130,6 +131,10 @@ function prepareSchemaRules({ schema, lookup }, draft, dialects, origins) {
   for (const node of visited) {
     const dialect = dialects?.get(node) ?? draft;
     for (const key of inactiveKeywords[dialect]) delete node[key];
+    // Dispatch per resource, including when a modern schema refers to a
+    // Draft 4 child. An input using our private alias is still an unknown format.
+    if (node.format === legacyHostname) delete node.format;
+    else if (dialect === '4' && node.format === 'hostname') node.format = legacyHostname;
     if (mixed) adaptLegacyRules(node, dialect, origins);
   }
   return mixed ? '2020-12' : draft;
