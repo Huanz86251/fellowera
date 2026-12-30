@@ -7,7 +7,7 @@ import test from 'node:test';
 import tls from 'node:tls';
 import { inspect } from 'node:util';
 import {
-  createLatexPostfixAccountEmail, createLatexPostfixInvitationEmail, directMailFromEnv,
+  createLatexPostfixAccountEmail, createLatexPostfixInvitationEmail, directMailFromEnv, formatLatexPostfixMessage,
 } from '../../scripts/latex-postfix-invitation.mjs';
 
 const recipient = 'fixture@directmail.invalid';
@@ -87,6 +87,22 @@ function fixture(t, ...outcomes) {
   });
   return sessions;
 }
+
+test('folds encoded subjects within 76 columns including the field name without splitting UTF-8', () => {
+  for (const smtp of [undefined, directMailFromEnv(config)]) {
+    for (const size of [35, 36, 37, 38, 39, 40, 41, 42]) {
+      const subject = 'a'.repeat(size) + '🌎' + '検証'.repeat(16);
+      const wire = formatLatexPostfixMessage(recipient, { messageId: 'fixture', subject, text: 'Body' }, smtp);
+      const lines = /^Subject: [^\r\n]+(?:\r\n [^\r\n]+)*/mu.exec(wire)[0].split('\r\n');
+      const parts = lines.map(line => {
+        assert.ok(line.length <= 76, 'Encoded subject line used ' + line.length + ' columns');
+        const word = /^(?:Subject:)? =\?UTF-8\?B\?([^?]+)\?=$/u.exec(line)[1];
+        return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(Buffer.from(word, 'base64'));
+      });
+      assert.equal(parts.join(''), subject);
+    }
+  }
+});
 
 test('DirectMail requires an explicit validated provider, fixed identity and one credential source', async t => {
   assert.equal(directMailFromEnv({}), undefined);

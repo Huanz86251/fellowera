@@ -64,6 +64,12 @@ for (const [index, { id, tag, dir }] of webLocales.entries()) {
   }
 }
 mock.restoreAll();
+const headers = messages.map(({ wire, subject }) => [
+  /^Subject: [^\r\n]+(?:\r\n [^\r\n]+)*/mu.exec(wire)[0], subject,
+]);
+execFileSync('perl', ['.github/format-checks/mail-headers.pl'], {
+  input: JSON.stringify(headers), stdio: ['pipe', 'inherit', 'inherit'],
+});
 execFileSync('python3', ['-I', '.github/format-checks/mail.py'], {
   input: JSON.stringify(messages), stdio: ['pipe', 'inherit', 'inherit'],
 });

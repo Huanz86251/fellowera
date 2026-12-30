@@ -179,8 +179,11 @@ function mimeHeader(value, encodeAll = false) {
   const words = [];
   let chunk = '';
   const encode = (word) => '=?UTF-8?B?' + Buffer.from(word).toString('base64') + '?=';
+  // RFC 2047 counts "Subject: " and the 12-character wrapper in the
+  // 76-column limit. The first line fits 13 complete Base64 groups.
   for (const character of value) {
-    if (Buffer.byteLength(chunk + character) > 42) {
+    const budget = words.length === 0 ? 39 : 42;
+    if (Buffer.byteLength(chunk + character) > budget) {
       words.push(encode(chunk));
       chunk = '';
     }

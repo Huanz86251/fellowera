@@ -323,7 +323,7 @@ jobs:
       - name: Read OpenDocument numbering, languages and slide counts with odfpy
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/format-checks/odf.py
-      - name: Decode localized account and invitation messages with Python email
+      - name: Read localized mail with Perl Encode and Python email
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/format-checks/mail.mjs
       - name: Read currency and percentage formats independently with OpenJDK
