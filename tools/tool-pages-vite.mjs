@@ -271,9 +271,12 @@ function toolHtml(template, { id, locale, edition }, commonCopy, options) {
   const { accountPreview, publicAccount, latexWorkbench } = options;
   const staticAccountPath = publicAccount ? './latex/?' + new URLSearchParams({ view: 'account', lang: locale.id }) : undefined;
   const walkthrough = { 'pdf-editor': pdfStart, 'diagram-editor': diagramStart }[id];
+  // The help page links directly to a sample section. Keep downloadable
+  // exercises available in self-hosted builds as well as on the public site.
+  const guide = guideFor(route, locale.id);
   const article = walkthrough
     ? createElement(ToolWalkthrough, { id, locale, content: walkthrough[locale.id] })
-    : options.apexRelease && guideFor(route, locale.id) && createElement(ReadingGuide, { id: route, tool: id, copy, language: locale.id });
+    : guide && (options.apexRelease || guide.sample) && createElement(ReadingGuide, { id: route, tool: id, copy, language: locale.id });
   const body = renderToStaticMarkup(createElement(StaticToolEntry, { id, locale, copy, accountEnabled: accountPreview || publicAccount,
     latexWorkbench, staticAccountPath, article }));
   const candidates = edition ? [locale] : webLocales;
