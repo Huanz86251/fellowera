@@ -11,6 +11,30 @@ const editSheet = (page) => page.locator('.edit-sheet');
 const retryEditor = (page) => button(page, 'Retry opening editor');
 const editorWorker = /\/assets\/worker-entry-[\w-]+\.js(?:\?|$)/;
 
+async function expectLocalPdfRoundTrip(page) {
+  const bytes = Buffer.from(await editablePdf());
+  await page.goto('./?lang=en');
+  await picker(page).setInputFiles(pdfInput('Local review.pdf', bytes));
+  const paper = page.locator('[data-pdf-paper="1"]');
+  await expect(paper.locator('.textLayer')).toContainText('Keep this line', { timeout: 15_000 });
+  await expect(paper.locator('canvas').first()).toBeVisible();
+  const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Download this PDF').click()]);
+  expect(await readFile(await download.path())).toEqual(bytes);
+}
+
+test('opens and downloads a local PDF when the browser has no Worker constructor', async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(window, 'Worker', { value: undefined }); });
+  await expectLocalPdfRoundTrip(page);
+});
+
+test('opens and downloads a local PDF when the host allows only same-origin workers', async ({ page }) => {
+  await page.route('**/?lang=en', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': "worker-src 'self'" } });
+  });
+  await expectLocalPdfRoundTrip(page);
+});
+
 async function faultAsset(page, pattern) {
   let restored = false;
   const requests = [];

@@ -42,6 +42,28 @@ async function fixture(t) {
   return root;
 }
 
+test('keeps the parser export for PDF.js without exposing other worker internals', async t => {
+  const { config } = await loadConfigFromFile({ command: 'build', mode: 'production' });
+  const root = await fixture(t);
+  const folder = join(root, 'src/pdf');
+  await mkdir(folder, { recursive: true });
+  for (const name of ['pdf', 'other']) {
+    await writeFile(join(folder, name + '.worker.js'), 'export class WorkerMessageHandler {}');
+  }
+  await writeFile(join(root, 'reader.js'), `
+    import parser from './src/pdf/pdf.worker.js?worker&url';
+    import other from './src/pdf/other.worker.js?worker&url';
+    globalThis.workers = [parser, other];`);
+  const { output } = await build({ configFile: false, root, logLevel: 'silent', worker: config.worker,
+    build: { write: false, rollupOptions: { input: join(root, 'reader.js') } } });
+  for (const name of ['pdf', 'other']) {
+    const worker = output.find(item => item.fileName.startsWith('assets/' + name + '.worker-'));
+    assert.ok(worker);
+    const module = await import('data:text/javascript,' + encodeURIComponent(worker.source));
+    assert.deepEqual(Object.keys(module), name === 'pdf' ? ['WorkerMessageHandler'] : []);
+  }
+});
+
 async function builtWorkers(root, folder, serial) {
   const observation = { active: 0, maxTopLevel: 0, nested: 0 };
   function workerPlugins() {

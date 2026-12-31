@@ -265,6 +265,19 @@ function postgresWasmUrl() {
   };
 }
 
+// Vite strips worker entry exports by default. PDF.js also uses this one
+// as a regular ES module when the browser cannot start a worker.
+function pdfParserEntry() {
+  return {
+    name: 'pdfjs-parser-entry',
+    options(config) {
+      if (typeof config.input === 'string' && config.input.replaceAll('\\', '/').endsWith('/src/pdf/pdf.worker.js')) {
+        return { ...config, preserveEntrySignatures: 'strict' };
+      }
+    },
+  };
+}
+
 function pdfJsOpeningDestinations() {
   return {
     name: 'pdfjs-opening-destinations',
@@ -614,7 +627,7 @@ export default defineConfig({
   worker: {
     format: 'es',
     plugins: serialWorkerBuilds(() => [
-      embedPdfCompatibility(), pdfJsOpeningDestinations(), pdfJsAnnotationResources(), reportPdfJsImageLimit(), exposePdfActualText(), postgresWasmUrl(),
+      pdfParserEntry(), embedPdfCompatibility(), pdfJsOpeningDestinations(), pdfJsAnnotationResources(), reportPdfJsImageLimit(), exposePdfActualText(), postgresWasmUrl(),
     ]),
     rollupOptions: {
       output: {

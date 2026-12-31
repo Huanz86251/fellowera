@@ -6,6 +6,7 @@ import process from 'node:process';
 import { parse } from '@babel/parser';
 
 const origin = new URL(process.env.STRATA_SITE_URL || 'https://fellowera.com/').origin;
+const parserChunk = /^\/assets\/pdf\.worker-[\w-]+\.m?js$/u;
 
 function literal(spec) {
   if (!spec) return;
@@ -37,9 +38,18 @@ function check(source, importer, files) {
   const counts = { static: 0, dynamic: 0, computed: 0, assets: 0, preloads: 0 };
   const tables = new Map();
   // Skip large generated scripts that cannot contain a module request.
-  if (!source.includes('import') && !source.includes('export')) return counts;
+  if (!parserChunk.test(importer) && !source.includes('import') && !source.includes('export')) return counts;
   const { program } = parse(source, { sourceType: 'module', sourceFilename: importer,
     createImportExpressions: true, attachComment: false });
+  if (parserChunk.test(importer)) {
+    // A global installed by PDF.js is insufficient for its import() fallback.
+    const handler = 'WorkerMessageHandler';
+    assert(program.body.some(node => node.type === 'ExportNamedDeclaration' && (
+      node.specifiers.some(spec => spec.exported.name === handler) ||
+      node.declaration?.id?.name === handler ||
+      node.declaration?.declarations?.some(item => item.id.name === handler)
+    )), importer + ' does not export ' + handler);
+  }
   function visit(node) {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) return node.forEach(visit);
@@ -94,6 +104,9 @@ function check(source, importer, files) {
 
 const fixture = new Set(['/assets/a.js', '/latex/runtime/workers/b.js', '/assets/example.wasm', '/assets/local font.woff2', '/assets/guide.css']);
 const probe = text => check(text, '/assets/entry.js', fixture);
+const parserProbe = text => check(text, '/assets/pdf.worker-example.js', fixture);
+parserProbe('class H {} export { H as WorkerMessageHandler };');
+assert.throws(() => parserProbe('globalThis.pdfjsWorker = { WorkerMessageHandler: class {} };'), /does not export/u);
 assert.deepEqual(probe(`
   export * from './a.js';
   import('../latex/runtime/workers/b.js?version=1#worker');
@@ -133,6 +146,7 @@ for (const file of await readdir('dist', { recursive: true, withFileTypes: true 
   if (file.isFile()) files.add('/' + relative('dist', join(file.parentPath, file.name)).split(sep).join('/'));
 }
 const chunks = [...files].filter(path => /^\/(?:assets|latex\/runtime\/workers)\/[^/]+\.m?js$/u.test(path));
+assert(chunks.some(path => parserChunk.test(path)), 'Expected a PDF parser entry in the Vite build.');
 const total = { static: 0, dynamic: 0, computed: 0, assets: 0, preloads: 0 };
 for (const path of chunks) {
   const counts = check(await readFile('dist' + path, 'utf8'), path, files);

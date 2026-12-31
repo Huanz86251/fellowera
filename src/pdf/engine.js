@@ -110,17 +110,46 @@ function openWorkerPort(source, url) {
   }
 }
 
+// PDF.js assumes that a supplied port already works. A browser can reject
+// blob workers asynchronously, even while allowing same-origin workers.
+// Wait for the parser's initial handshake before handing it document data.
+async function preloadedParserPort(script, signal) {
+  let local;
+  try { local = openWorkerPort(script); }
+  catch { return null; }
+  const ready = await new Promise(resolve => {
+    const timer = setTimeout(failed, 10_000);
+    const { port } = local;
+    function finish(ok) {
+      clearTimeout(timer);
+      port.removeEventListener('message', started);
+      port.removeEventListener('error', failed);
+      signal.removeEventListener('abort', failed);
+      resolve(ok);
+    }
+    function started(event) {
+      if (event.data?.action === 'ready') finish(true);
+    }
+    function failed() { finish(false); }
+    port.addEventListener('message', started);
+    port.addEventListener('error', failed);
+    signal.addEventListener('abort', failed);
+  });
+  if (ready) return local;
+  local.dispose();
+  return null;
+}
+
 // PDF.js isolates each document by docId when callers supply a PDFWorker.
 // Keep that parser alive for simultaneous original and working-copy previews.
 let sharedParser;
-function borrowParser(script, releaseOnClose) {
+function borrowParser(local, releaseOnClose) {
   if (!sharedParser || sharedParser.parser.destroyed) {
-    const local = script ? openWorkerPort(script) : null;
     try {
       const parser = PDFWorker.create(local ? { port: local.port } : {});
       sharedParser = { parser, local, users: 0, releaseWhenUnused: false };
     } catch (error) { local?.dispose(); throw error; }
-  }
+  } else local?.dispose(); // Another preview won the race during startup.
   const entry = sharedParser;
   clearTimeout(entry.idle);
   entry.users++;
@@ -183,11 +212,18 @@ export function startPdf(file, signal, password, { assetBase, sharedPreview = fa
     ]);
     signal.throwIfAborted();
     if (closed) throw new DOMException('PDF closed', 'AbortError');
-    if (sharedPreview && typeof window !== 'undefined' && typeof Worker !== 'undefined' && !workerRendering && !cachedWorker) {
-      localPort = borrowParser(script, releaseParserOnClose);
+    const share = sharedPreview && typeof window !== 'undefined' && typeof Worker !== 'undefined' && !workerRendering && !cachedWorker;
+    const local = script && (!share || !sharedParser || sharedParser.parser.destroyed)
+      ? await preloadedParserPort(script, signal) : null;
+    if (closed || signal.aborted) {
+      local?.dispose();
+      signal.throwIfAborted();
+      throw new DOMException('PDF closed', 'AbortError');
+    }
+    if (share) {
+      localPort = borrowParser(local, releaseParserOnClose);
       parser = localPort.parser;
-    } else if (script) {
-      const local = openWorkerPort(script);
+    } else if (local) {
       try { parser = PDFWorker.create({ port: local.port }); }
       catch (error) { local.dispose(); throw error; }
       localPort = { dispose() { parser.destroy(); local.dispose(); } };
