@@ -412,6 +412,10 @@ test('offers a web source as an inferred link and denies active content and unea
   await assert.rejects(review.call('submit_evidence_finding', { ...input, candidate: { ...input.candidate, url: 'javascript:alert(1)' } }),
     { code: 'invalid-candidate' });
   await assert.rejects(review.call('submit_evidence_finding', { ...input, status: 'direct' }), { code: 'invalid-candidate' });
+  const longAddress = 'https://example.invalid/' + 'é'.repeat(340);
+  await assert.rejects(review.call('submit_evidence_finding', { ...input, candidate: { ...input.candidate, url: longAddress } }),
+    { code: 'invalid-candidate' });
+  assert.equal(review.findings.length, 0);
   await review.call('submit_evidence_finding', input);
   assert.equal(review.findings[0].candidate.variant, 'Blue, 12-pack');
   assert.equal(review.findings[0].status, 'inferred');
