@@ -5,7 +5,6 @@ import { detectJsonEditLayout, formatCopyCharacters, formatEditedJson, formatJso
 export const readChunkBytes = 4 * 1024 * 1024;
 export const yieldToWorker = () => new Promise((resolve) => setTimeout(resolve, 0));
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
-const forgiving = new TextDecoder('utf-8', { ignoreBOM: true });
 const utf8Bom = [239, 187, 191];
 const hasUtf8Bom = (bytes) => utf8Bom.every((byte, index) => bytes[index] === byte);
 const largestBlock = 65536;
@@ -152,10 +151,16 @@ function inspectBytes(bytes, line, allowPreview = false) {
   }
 }
 
+function decodePreview(bytes, truncated) {
+  // Leave a partial UTF-8 character out of a bounded preview. A fresh
+  // decoder prevents those trailing bytes from carrying into another row.
+  return new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes, { stream: truncated });
+}
+
 function linePreview(bytes, start, end, decoded) {
   const truncated = end - start > limits.linePreviewBytes;
   if (!truncated && decoded !== undefined) return { text: decoded };
-  const excerpt = forgiving.decode(bytes.subarray(start, Math.min(end, start + limits.linePreviewBytes)));
+  const excerpt = decodePreview(bytes.subarray(start, Math.min(end, start + limits.linePreviewBytes)), truncated);
   return { text: decoded ?? excerpt, excerpt, truncated };
 }
 
@@ -238,7 +243,8 @@ export class LinesDocument {
     if (change !== undefined) return { state: 'valid', value: parseJson(change), text: preview ? change : undefined };
     const { start, end } = this.range(id);
     if (end - start > limits.lineBytes) {
-      const text = preview ? forgiving.decode(await this.#file.slice(start, start + limits.linePreviewBytes).arrayBuffer()) : undefined;
+      const bodyStart = id === 0 && this.#index.bom ? start + utf8Bom.length : start;
+      const text = preview ? decodePreview(await this.#file.slice(bodyStart, bodyStart + limits.linePreviewBytes).arrayBuffer(), true) : undefined;
       return { state: 'oversize', issue: 'record-size', message: 'This line exceeds the 8 MiB per-line parse limit.', text, truncated: true };
     }
     const bytes = new Uint8Array(await this.#file.slice(start, end).arrayBuffer());

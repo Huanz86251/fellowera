@@ -1,5 +1,5 @@
 import { graphemeClipper, previewPointPrefix } from '../shared/text-segments.js';
-import { boundedText, compareScalar, kindOf, members, pathLabel, summarize } from './json.js';
+import { boundedText, compareScalar, exactNumberParts, kindOf, members, pathLabel, summarize } from './json.js';
 import { sequenceIndex, sequencePairs } from './array-alignment.js';
 
 const snippetLimit = 150;
@@ -100,18 +100,10 @@ function identityToken(value) {
 
 function numberToken(text) {
   // Keep lossless numeric identity consistent across equivalent spellings without converting through Number.
-  const [significand, exponent = '0'] = text.toLowerCase().split('e');
-  const negative = significand.startsWith('-');
-  const [whole, fraction = ''] = (negative ? significand.slice(1) : significand).split('.');
-  const digits = whole + fraction;
-  const first = digits.search(/[1-9]/u);
-  if (first < 0) return 'n:0';
-  const power = exponent.replace(/^([+-]?)0+/u, '$1');
-  if (power.length > 4096) return 'literal:' + text;
-  let end = digits.length;
-  while (digits[end - 1] === '0') end--;
-  return 'n:' + (negative ? '-' : '') + digits.slice(first, end) +
-    'e' + (BigInt(power === '+' || power === '-' ? '0' : power) + BigInt(whole.length - first - 1));
+  const parts = exactNumberParts(text);
+  if (!parts) return 'literal:' + text;
+  const { sign, digits, power } = parts;
+  return sign ? 'n:' + (sign < 0 ? '-' : '') + digits + 'e' + power : 'n:0';
 }
 
 function identityCandidates() {

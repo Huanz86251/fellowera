@@ -89,13 +89,45 @@ test('prefers declared language to style defaults, and saves a valid PDF languag
   assert.equal(await finalizeOfficePdf(fixed, undefined, { language }), fixed);
 });
 
-test('validates slide ranges before confirmation, and cancelling confirmation skips the download', async t => {
+function allowRuntime(t) {
   const isolated = Object.getOwnPropertyDescriptor(globalThis, 'crossOriginIsolated');
   Object.defineProperty(globalThis, 'crossOriginIsolated', { configurable: true, value: true });
   t.after(() => {
     if (isolated) Object.defineProperty(globalThis, 'crossOriginIsolated', isolated);
     else delete globalThis.crossOriginIsolated;
   });
+}
+
+test('a failed Office download cannot report late progress over a retry', async t => {
+  allowRuntime(t);
+  const fonts = Promise.withResolvers();
+  const events = [];
+  t.mock.method(globalThis, 'fetch', async path => {
+    if (path.endsWith('.bin')) return new Response(null, { status: 404 });
+    // A font body that was already buffered can drain after the runtime failed.
+    return new Response(new ReadableStream({
+      async start(controller) {
+        await fonts.promise;
+        controller.enqueue(Uint8Array.of(1));
+        controller.close();
+      },
+    }));
+  });
+  const file = new File([String.raw`{\rtf1\ansi Example\par}`], 'example.rtf');
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const signal = new AbortController().signal;
+    await assert.rejects(convertOffice({ file, signal, progress: event => events.push(event) }), { code: 'load' });
+    assert.equal(events.at(-1).done, 0);
+  }
+  assert.ok(events.length >= 2);
+  const total = events.length;
+  fonts.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(events.length, total);
+});
+
+test('validates slide ranges before confirmation, and cancelling confirmation skips the download', async t => {
+  allowRuntime(t);
   t.mock.method(globalThis, 'fetch', () => assert.fail('No download should start'));
   const deck = await file('Slides.PPTX', {
     '[Content_Types].xml': '<Types/>',

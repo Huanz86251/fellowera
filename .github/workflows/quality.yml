@@ -102,6 +102,7 @@ jobs:
         run: |
           node .github/quality/drawing-storage.mjs
           node .github/quality/local-transfers.mjs
+          node .github/quality/document-refresh.mjs
       - name: Validate HTML sources and locally rendered pages
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: STRATA_SITE_URL=https://fellowera.com/ STRATA_PUBLIC_RELEASE=0 node .github/quality/html.mjs
