@@ -323,6 +323,22 @@ test('carries the last second of leap day in a worksheet display and its CSV dow
   await writeFile(proof.outputPath('readings.csv'), displayed);
 });
 
+test('keeps distinct worksheet timestamps in a JSON Lines download under a date mask', async ({ page }) => {
+  const { utils, write } = await import('xlsx');
+  const sheet = utils.aoa_to_sheet([['Reading'], [45351.25], [45351.5]]);
+  sheet.A2.z = sheet.A3.z = 'yyyy-mm-dd';
+  const workbook = utils.book_new();
+  utils.book_append_sheet(workbook, sheet, 'Readings');
+  await open(page, 'readings.xlsx', write(workbook, { type: 'buffer', bookType: 'xlsx' }));
+  for (const address of ['A2', 'A3']) await expect(cell(page, address)).toHaveText('2024-02-29');
+  await page.getByRole('checkbox', { name: 'First row is a header' }).check();
+  await button(page, 'Export table').click();
+  await page.getByLabel('Output format').selectOption('jsonl');
+  const { buffer } = await download(page, 'Download export');
+  const rows = buffer.toString('utf8').trim().split('\n').map(line => JSON.parse(line));
+  expect(rows).toEqual([{ Reading: '2024-02-29T06:00:00' }, { Reading: '2024-02-29T12:00:00' }]);
+});
+
 test('exports only visible Excel columns from Current view and keeps physical scopes', async ({ page }, proof) => {
   test.setTimeout(65_000);
   const input = await worksheetWithHiddenColumns();

@@ -1047,6 +1047,35 @@ test('formats dotted worksheet dates and keeps the original numeric values in na
   assert.equal(reopened.value({ row: 1, col: 4 }).text, '0042');
 });
 
+test('keeps both parts of timestamps in structured exports when a date or clock mask hides one', async () => {
+  const { utils, write } = await import('xlsx');
+  for (const [date1904, day] of [[false, 45351], [true, 43889]]) {
+    const noon = day + .5;
+    const time = (3600 + .125) / 86400;
+    const sheet = utils.aoa_to_sheet([[noon, noon, day, time, noon, day + time, day + .0001 / 86400]]);
+    for (const key of ['A1', 'C1', 'E1', 'F1', 'G1']) sheet[key].z = 'yyyy-mm-dd';
+    for (const key of ['B1', 'D1']) sheet[key].z = 'hh:mm:ss';
+    sheet.E1.f = 'A1';
+    const source = utils.book_new();
+    source.Workbook = { WBProps: { date1904 } };
+    utils.book_append_sheet(source, sheet, 'Events');
+    const { book } = await Workbook.open(named(write(source, { type: 'buffer', bookType: 'xlsx' })));
+    const convert = async (current, format) => (await current.convert({ format, scope: 'range', range: 'A1:G1' })).blob;
+    assert.equal(await (await convert(book, 'csv')).text(),
+      '2024-02-29,12:00:00,2024-02-29,01:00:00,2024-02-29,2024-02-29,2024-02-29\r\n');
+    const stamp = '2024-02-29T12:00:00';
+    const expected = [stamp, stamp, '2024-02-29', '01:00:00.125', stamp, '2024-02-29T01:00:00.125', sheet.G1.v];
+    assert.deepEqual(JSON.parse(await (await convert(book, 'json')).text()), [expected]);
+    const { book: copy } = await Workbook.open(named(await convert(book, 'xlsx')));
+    assert.deepEqual(JSON.parse(await (await convert(copy, 'jsonl')).text()), expected);
+    book.edit({ row: 0, col: 0, type: 'n', text: String(day + .25) });
+    const { book: reopened } = await Workbook.open(named(await book.save()));
+    expected[0] = '2024-02-29T06:00:00';
+    expected[4] = null;
+    assert.deepEqual(JSON.parse(await (await convert(reopened, 'jsonl')).text()), expected);
+  }
+});
+
 test('keeps authored French calendar names in display and CSV while retaining raw workbook values', async () => {
   const { utils, write } = await import('xlsx');
   const day = 46098;

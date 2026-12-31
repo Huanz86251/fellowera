@@ -141,7 +141,10 @@ function jsonNumber(raw) {
 function asJson(cell, date1904) {
   if (!cell || cell.raw === '' && !cell[emptyFormulaCache] && !cell[emptyLiteralString]) return 'null';
   if (cell.type === 'b') return cell.raw === '1' ? 'true' : 'false';
-  const date = worksheetCalendar(cell, date1904, true);
+  // JSON carries the stored value even when Excel only displays one part of a timestamp.
+  const hiddenTime = cell.calendarStyle === 'date' && !Number.isInteger(Number(cell.raw));
+  const hiddenDay = cell.calendarStyle === 'time' && Number(cell.raw) >= 1;
+  const date = worksheetCalendar(hiddenTime || hiddenDay ? { raw: cell.raw, calendarStyle: 'date-time' } : cell, date1904, true);
   if (date) return JSON.stringify(date.replace(' ', 'T'));
   if (cell.type === 'n' && numeric.test(cell.raw) && Number.isFinite(Number(cell.raw))) return jsonNumber(cell.raw);
   return JSON.stringify(cell.raw);
