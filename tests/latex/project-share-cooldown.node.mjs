@@ -91,6 +91,26 @@ test('direct project GET retries a temporary response but not stale, denied or r
   }
 });
 
+test('a single project lookup discards a late response without entering its body or starting another request', async () => {
+  for (const status of [200, 204, 403]) {
+    const caller = new AbortController();
+    const reason = new DOMException('Left the project', 'AbortError');
+    let cancelled = false;
+    const body = status === 204 ? null : new ReadableStream({
+      start(stream) { stream.enqueue(new TextEncoder().encode('{"id":"paper"}')); },
+      pull(stream) { stream.close(); },
+      cancel() { cancelled = true; },
+    });
+    const request = () => {
+      caller.abort(reason);
+      return new Response(body, { status });
+    };
+    await assert.rejects(readSharedProject('paper', caller.signal, request), error => error === reason);
+    if (body) assert.equal(cancelled, true);
+    await assert.rejects(readSharedProject('paper', caller.signal, () => assert.fail('Already cancelled')), error => error === reason);
+  }
+});
+
 test('renders the share password retry in the device time zone and preserves other alerts', async (t) => {
   const timezone = process.env.TZ;
   process.env.TZ = 'Asia/Shanghai';

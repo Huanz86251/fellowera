@@ -1,5 +1,5 @@
 import { webLocale } from '../app/web-locales.js';
-import { accountApiRead, accountRetryAt } from '../shared/account-retry.js';
+import { accountApiRead, accountRetryAt, readAccountJson } from '../shared/account-retry.js';
 import { isCheckpointOwner } from './accountCheckpoint.js';
 import { accountApiRequest, accountApiUrl } from './accountEndpoint.js';
 import { validCloudProjectTitle } from './accountProjectCreation.js';
@@ -117,14 +117,20 @@ export function setProjectShareAddress(id, guestCommenter = false) {
 async function sharingRequest(path, { body, method = body ? 'POST' : 'GET', signal, checkpointOwner, operation, request = fetch, onRetry } = {}) {
   const headers = { ...(body && { 'Content-Type': 'application/json' }), ...(checkpointOwner && { 'X-Strata-Checkpoint-Owner': checkpointOwner }),
     ...(operation && { 'Idempotency-Key': operation }) };
+  // A room draft owns its retry budget. A single GET must let it restart at the signed session check.
   const read = method === 'GET' && onRetry ? await accountApiRead(request, path, { signal, headers, onRetry, retryStatuses: temporaryShareReadStatuses }) : undefined;
+  const requestSignal = read ? signal : signal ?? AbortSignal.timeout(12_000);
+  if (method === 'GET') requestSignal?.throwIfAborted();
   const response = read?.response ?? await accountApiRequest(request, path, {
-    method, signal: signal ?? AbortSignal.timeout(12_000), headers,
+    method, signal: requestSignal, headers,
     ...(body && { body: JSON.stringify(body) }),
   });
-  if (response.status === 204) return null;
   const receivedAt = Date.now();
-  const result = read ? read.result : await response.json().catch(() => null);
+  let result;
+  if (read) result = read.result;
+  else if (method === 'GET') result = await readAccountJson(response, requestSignal, { invalidAsNull: true });
+  else if (response.status !== 204) result = await response.json().catch(() => null);
+  if (response.status === 204) return null;
   if (!response.ok || !result) {
     const code = result?.error ?? 'share-unavailable';
     const retryAt = response.status === 429 && code === 'share-rate'

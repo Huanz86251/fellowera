@@ -7,7 +7,7 @@ import { savedSnapshotBytesHeader } from '../../src/latex/accountEndpoint.js';
 import { createCloudProject } from '../../src/latex/accountProjectCreation.js';
 import { accountUploadResponseMs } from '../../src/latex/accountRoomLimits.js';
 import { createAccountSnapshotSaver, maxAccountSnapshotBytes, readLatestCommenterSavedDocument, readSavedAccountDocument,
-  roomSnapshotMediaType } from '../../src/latex/accountSave.js';
+  roomSnapshotMediaType, verifySavedAccountSession } from '../../src/latex/accountSave.js';
 import { runNextBrowserCompileRequest } from '../../src/latex/browserCompileRequests.js';
 import { createRoomCheckpointTransport } from '../../src/latex/accountCheckpoint.js';
 import { savedContentDigest } from '../../src/latex/savedContentDigest.js';
@@ -74,6 +74,17 @@ test('opens the exact saved source after confirming the signed review session', 
   await assert.rejects(readSavedAccountDocument(project, {
     checkpointOwner: 'B'.repeat(43), signal: controller.signal, request,
   }), { code: 'review-session-changed' });
+});
+
+test('an interrupted saved session check is unavailable and a confirmed change still ends the session', async () => {
+  const owner = 'A'.repeat(43);
+  const verify = request => verifySavedAccountSession(project.id, owner, { request });
+  await assert.rejects(verify(() => new Response(new ReadableStream({
+    pull(stream) { stream.error(new TypeError('Session body interrupted')); },
+  }))), { code: 'unavailable' });
+  await assert.rejects(verify(() => new Response('invalid JSON')), { code: 'unavailable' });
+  await assert.rejects(verify(() => Response.json({ signedIn: false })), { code: 'review-session-changed' });
+  await verify(() => Response.json({ signedIn: true, checkpointOwner: owner }));
 });
 
 test('refuses stale saved source and stops before returning bytes after abort', async () => {

@@ -159,9 +159,11 @@ test('draft watchers pair storage and broadcast in either order without suppress
   assert.equal(deliveries.length, 8);
 });
 
-test('the initial local draft account read retries one unavailable response with signed current scope', async (t) => {
+// Each case exercises several independent backoffs. Bound the test as a
+// whole without giving a later request an almost-expired caller deadline.
+test('the initial local draft account read retries one unavailable response with signed current scope', { timeout: 8_000 }, async (t) => {
   draftStorage(t);
-  const signal = AbortSignal.timeout(2_000);
+  const signal = t.signal;
   const draft = { id: 'a'.repeat(48), accountDraftOwner: 'A'.repeat(43) };
   const checkpointOwner = 'S'.repeat(43);
   let reads = 0;
@@ -206,9 +208,9 @@ test('the initial local draft account read retries one unavailable response with
   assert.equal(offlineLocalDraftAccount(draft.id), null);
 });
 
-test('the local draft account read never derives online access from a cached or malformed scope', async (t) => {
+test('the local draft account read never derives online access from a cached or malformed scope', { timeout: 8_000 }, async (t) => {
   draftStorage(t);
-  const signal = AbortSignal.timeout(2_000);
+  const signal = t.signal;
   const owner = 'A'.repeat(43);
   const draftId = 'a'.repeat(48);
   const verified = await readLocalDraftAccount(signal, {
@@ -401,6 +403,30 @@ test('retries a transient room draft preflight once and revalidates the original
     code: 'room-resume-unavailable',
   });
   assert.deepEqual(oneRead.calls, [reloadSessionPath]);
+});
+
+test('restarts the signed draft preflight once when a project body is interrupted after headers', async t => {
+  const { draft, project, session } = await roomDraftTarget(t);
+  const interrupted = (status = 200) => new Response(new ReadableStream({
+    pull(stream) { stream.error(new TypeError('Connection dropped during the project read.')); },
+  }), { status });
+  const read = service => readAccountRoomDraftTarget(draft, t.signal, { request: service.request, retryTransient: true });
+  const twice = [reloadSessionPath, reloadProjectPath, reloadSessionPath, reloadProjectPath];
+  const recovered = roomTargetResponses(session(), interrupted(), session(), Response.json(project));
+  assert.deepEqual((await read(recovered)).project, project);
+  assert.deepEqual(recovered.calls, twice);
+  const exhausted = roomTargetResponses(session(), interrupted(), session(), interrupted());
+  await assert.rejects(read(exhausted), { code: 'room-resume-unavailable' });
+  assert.deepEqual(exhausted.calls, twice);
+
+  const switched = roomTargetResponses(session(), interrupted(), session('B'.repeat(43)));
+  assert.equal(await read(switched), null);
+  assert.deepEqual(switched.calls, twice.slice(0, 3));
+  for (const response of [interrupted(403), new Response('malformed')]) {
+    const terminal = roomTargetResponses(session(), response);
+    await assert.rejects(read(terminal), { code: 'share-unavailable', status: response.status });
+    assert.deepEqual(terminal.calls, twice.slice(0, 2));
+  }
 });
 
 test('draft reads honor a short busy interval and recheck the session before the project', async t => {

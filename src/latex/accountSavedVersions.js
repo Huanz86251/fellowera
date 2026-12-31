@@ -1,5 +1,6 @@
 import * as Y from 'yjs';
 import { accountHttpsOrigin } from '../shared/account-api.js';
+import { readAccountJson } from '../shared/account-retry.js';
 import { fitSuggestedFilename } from '../shared/io.js';
 import { proposalDisplayName } from './accountAiTasks.js';
 import { isCheckpointOwner, isSavedDigest } from './accountCheckpoint.js';
@@ -25,12 +26,17 @@ function historyError(code, cause) {
 }
 
 async function readVersionResponse(request, path, options, { unavailable = 'saved-versions-access', draftExport = false } = {}) {
+  options.signal?.throwIfAborted();
   let response;
   try {
     response = await accountApiRequest(request, path, options);
   } catch (error) {
     options.signal?.throwIfAborted();
     throw historyError('saved-versions-temporary', error);
+  }
+  if (options.signal?.aborted) {
+    void response.body?.cancel().catch(() => {});
+    options.signal.throwIfAborted();
   }
   if (response.ok) return response;
   if (draftExport && response.status === 409) {
@@ -44,6 +50,14 @@ async function readVersionResponse(request, path, options, { unavailable = 'save
     throw historyError('saved-versions-temporary');
   }
   throw historyError([401, 403].includes(response.status) ? 'saved-versions-access' : unavailable);
+}
+
+async function readVersionJson(response, signal) {
+  try { return await readAccountJson(response, signal, { invalidAsNull: true }); }
+  catch (error) {
+    signal?.throwIfAborted();
+    throw historyError('saved-versions-temporary', error);
+  }
 }
 
 function projectPath(projectId, checkpointOwner) {
@@ -96,7 +110,7 @@ async function readSavedVersionPage(projectId, checkpointOwner, { before, signal
   const response = await readVersionResponse(request, path + (query.size ? '?' + query : ''), {
     signal, headers: { 'X-Strata-Checkpoint-Owner': checkpointOwner, ...(timeline && { Accept: retainedAuthorHistoryAccept }) },
   });
-  const page = await response.json().catch(() => null);
+  const page = await readVersionJson(response, signal);
   if (page?.projectId !== projectId || !Number.isSafeInteger(page.headRevision) || page.headRevision < 0 ||
       !Array.isArray(page.versions) || page.versions.length > maxVersionsPerPage) throw historyError('saved-versions-invalid');
   const authors = timeline && page.timelineVersion === 1;
@@ -139,7 +153,7 @@ async function readVersionDirectory(kind, projectId, checkpointOwner, { before, 
   const response = await readVersionResponse(request, path + '?' + kind + '=1' + (before === undefined ? '' : '&before=' + before), {
     signal, headers: { 'X-Strata-Checkpoint-Owner': checkpointOwner, Accept: retainedAuthorHistoryAccept },
   });
-  const page = await response.json().catch(() => null);
+  const page = await readVersionJson(response, signal);
   const entries = page?.[kind];
   if (page?.projectId !== projectId || page.timelineVersion !== 1 || !Array.isArray(entries) ||
       entries.length > maxVersionsPerPage) throw historyError('saved-versions-invalid');
@@ -240,10 +254,16 @@ async function readVersionPayload(response, version, signal, recoveryFontOrigin)
     await response.body?.cancel();
     throw historyError('saved-versions-invalid');
   }
+  // A Fetch stream can fail after the headers arrive. Keep transport failures
+  // separate from size, digest and document validation errors.
+  const bytes = await readVerifiedAccountBytes(response.body, { bytes: version.byteLength, sha256: version.sha256 }, signal)
+    .catch(error => {
+      signal.throwIfAborted();
+      throw historyError(error instanceof TypeError ? 'saved-versions-temporary' : 'saved-versions-invalid', error);
+    });
   const doc = new Y.Doc();
   let draft;
   try {
-    const bytes = await readVerifiedAccountBytes(response.body, { bytes: version.byteLength, sha256: version.sha256 }, signal);
     Y.applyUpdate(doc, bytes);
     draft = validateAccountDocument(doc);
   } catch (error) {
@@ -371,7 +391,7 @@ export async function prepareWorkingDraftZip(projectId, checkpointOwner, revisio
     void check.body?.cancel().catch(() => {});
     throw historyError('saved-version-unavailable');
   }
-  const current = await check.json().catch(() => null);
+  const current = await readVersionJson(check, signal);
   signal.throwIfAborted();
   if (current?.projectId !== projectId || current.revision !== revision ||
       current.snapshotId !== snapshotId || current.draftDigest !== draftDigest) throw historyError('saved-version-unavailable');

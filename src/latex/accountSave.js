@@ -1,4 +1,5 @@
 import * as Y from 'yjs';
+import { readAccountJson } from '../shared/account-retry.js';
 import { isCheckpointOwner, isSavedDigest } from './accountCheckpoint.js';
 import { accountApiRequest, savedSnapshotBytesHeader } from './accountEndpoint.js';
 import { canReviewNamedCommenterProject, guestCommenterProject, readGuestCommenterProject, readGuestCommenterSession,
@@ -34,9 +35,17 @@ export function validateAccountDocument(doc) {
 
 export async function verifySavedAccountSession(id, checkpointOwner, { signal, request = fetch } = {}) {
   if (!isCheckpointOwner(checkpointOwner)) throw new TypeError('A valid saved review session is required.');
+  signal?.throwIfAborted();
   const session = await accountApiRequest(request, '/api/latex/auth/session' + checkpointOwnerQuery + '&project=' + encodeURIComponent(id), { signal });
-  if (!session.ok) throw snapshotReadError([401, 403, 404].includes(session.status) ? 'not-authorized' : 'unavailable');
-  const verified = await session.json().catch(() => null);
+  if (!session.ok) {
+    void session.body?.cancel().catch(() => {});
+    signal?.throwIfAborted();
+    throw snapshotReadError([401, 403, 404].includes(session.status) ? 'not-authorized' : 'unavailable');
+  }
+  const verified = await readAccountJson(session, signal).catch(() => {
+    signal?.throwIfAborted();
+    throw snapshotReadError('unavailable');
+  });
   signal?.throwIfAborted();
   if (verified?.signedIn !== true || verified.checkpointOwner !== checkpointOwner) throw snapshotReadError('review-session-changed');
 }

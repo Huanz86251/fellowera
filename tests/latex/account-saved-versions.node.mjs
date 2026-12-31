@@ -136,7 +136,35 @@ test('distinguishes temporary saved history and directory reads from an access o
     await assert.rejects(read(projectId, checkpointOwner, { signal, timeline: true, request() {
       throw new TypeError('The saved history connection dropped.');
     } }), { code: 'saved-versions-temporary' });
+    const lookup = (request, active = signal) => read(projectId, checkpointOwner, { signal: active, request });
+    await assert.rejects(lookup(() => new Response(new ReadableStream({
+      pull(stream) { stream.error(new TypeError('History interrupted after headers.')); },
+    }))), { code: 'saved-versions-temporary' });
+    await assert.rejects(lookup(() => new Response('malformed')), { code: 'saved-versions-invalid' });
+    const caller = new AbortController();
+    const pending = lookup(() => new Response(new ReadableStream({
+      pull(stream) { caller.abort(); stream.error(new TypeError('Interrupted')); },
+    })), caller.signal);
+    await assert.rejects(pending, error => error === caller.signal.reason);
+    await assert.rejects(lookup(() => assert.fail('Already cancelled'), caller.signal), error => error === caller.signal.reason);
   }
+});
+
+test('distinguishes an interrupted saved snapshot from an invalid completed download', async () => {
+  const version = row(2);
+  const headers = {
+    'Content-Type': roomSnapshotMediaType, 'Content-Length': String(version.byteLength),
+    'X-Strata-Project-Revision': String(version.revision), 'X-Strata-Snapshot-Id': version.snapshotId,
+    'X-Strata-Snapshot-Sha256': version.sha256,
+  };
+  const read = body => readSavedVersionSource(projectId, checkpointOwner, version, {
+    signal, request: () => new Response(body, { headers }),
+  });
+  await assert.rejects(read(new ReadableStream({
+    pull(stream) { stream.error(new TypeError('Snapshot body interrupted')); },
+  })), { code: 'saved-versions-temporary' });
+  await assert.rejects(read(new Uint8Array(version.byteLength)), { code: 'saved-versions-invalid' });
+  await assert.rejects(read(new Uint8Array(1)), { code: 'saved-versions-invalid' });
 });
 
 test('binds a version label mutation and lost-response retry to the exact revision, value, and operation', async () => {

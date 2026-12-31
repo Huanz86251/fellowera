@@ -38,6 +38,23 @@ export async function waitForAccountReadRetry(hint, signal, minimum = 150) {
   return true;
 }
 
+// A successful status does not guarantee that the JSON stream finished.
+// A dropped body is a transport error. Only a complete, malformed document
+// can use the caller's existing payload validation fallback.
+export async function readAccountJson(response, signal, { invalidAsNull = false } = {}) {
+  if (signal?.aborted) {
+    void response.body?.cancel().catch(() => {});
+    signal.throwIfAborted();
+  }
+  const result = response.status === 204 ? null : await response.json().catch(error => {
+    signal?.throwIfAborted();
+    if (!response.ok || invalidAsNull && error instanceof SyntaxError) return null;
+    throw error;
+  });
+  signal?.throwIfAborted();
+  return result;
+}
+
 // Keep attempts scoped to safe reads, including the response body. Callers interpret
 // the final HTTP response and keep their existing session, permission and rate handling.
 export async function accountApiRead(request, path, { signal, headers, credentials, onRetry, retryStatuses = unavailable } = {}) {
@@ -57,11 +74,7 @@ export async function accountApiRead(request, path, { signal, headers, credentia
           return { delay };
         }
       }
-      const result = response.status === 204 ? null : await response.json().catch(error => {
-        if (response.ok) throw error;
-        return null;
-      });
-      if (response.ok) attempt.throwIfAborted();
+      const result = await readAccountJson(response, response.ok ? attempt : signal);
       signal?.throwIfAborted();
       return { response, result };
     } catch (error) {
