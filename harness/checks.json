@@ -2788,6 +2788,7 @@
         "src/app/App.jsx", "src/app/tool-pages.js", "src/app/tool-copy.js", "src/app/web-locales.js", "src/app/locales/*.json",
         "src/pdf/PdfReader.jsx", "src/pdf/tool-catalog.js", "src/pdf/edit/Editor.jsx", "src/pdf/edit/Canvas.jsx", "src/pdf/edit/PhotoDialog.jsx", "src/pdf/edit/dialog-description.js", "src/pdf/edit/PageFlow.jsx", "src/pdf/edit/photo-settings.js",
         "src/pdf/edit/SignatureDialog.jsx", "src/pdf/edit/signature-ink.js", "src/pdf/edit/signature-type.js", "src/pdf/edit/editor.css",
+        "src/pdf/edit/stamp-png.js", "src/pdf/embedded-image-png.js",
         "src/pdf/edit/usePhotoProcessing.js", "src/pdf/edit/photo-corners.css", "src/pdf/edit/photo-input.js", "src/shared/ui.jsx", "src/shared/locale.jsx", "tools/tool-pages-vite.mjs"
       ],
       "result_parser": "junit",

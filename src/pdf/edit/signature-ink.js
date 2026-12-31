@@ -1,5 +1,5 @@
 import { inkStroke } from '../../shared/ink.js';
-import { canvasPng } from '../../shared/io.js';
+import { stampPng } from './stamp-png.js';
 
 export const signaturePadSize = { width: 960, height: 320 };
 const originalWidth = 6;
@@ -36,7 +36,7 @@ export async function signatureAppearance(shapes, color, polished) {
   context.scale(2, 2);
   context.translate(-left, -top);
   paintSignature(context, shapes, color);
-  const preview = await canvasPng(canvas);
+  const preview = await stampPng(canvas);
   if (!polished) return { blob: preview, width, height };
 
   const { PDFDocument, rgb } = await import('pdf-lib');

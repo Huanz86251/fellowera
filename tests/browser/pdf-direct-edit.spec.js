@@ -114,7 +114,7 @@ test('keeps finding, changing and exporting Chinese PDF wording reachable by tas
   expect(await readFile(path)).toEqual(Buffer.from(original));
 });
 
-test('routes Spanish firma to visible signing and keeps certificate signing distinct', async ({ page }, proof) => {
+test('routes Spanish firma to visible signing and keeps certificate signing distinct', { tag: '@document-regression' }, async ({ page }, proof) => {
   await page.goto('./?lang=es-es');
   await page.locator('input[type=file]').first().setInputFiles({
     name: 'Prueba.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await timetable(2)),
@@ -138,11 +138,12 @@ test('routes Spanish firma to visible signing and keeps certificate signing dist
   await tool('firma manuscrita', 'signature');
   await button(dialog, 'Escribir').click();
   await dialog.getByLabel('Nombre o iniciales').fill('DEMO 42');
-  await expect(button(dialog, 'Colocar firma')).toBeEnabled();
-  await button(dialog, 'Colocar firma').press('Enter');
-  const center = button(page, 'Colocar en el centro');
-  await expect(center).toBeFocused();
-  await center.press('Enter');
+  const place = button(dialog, 'Colocar firma');
+  await expect(place).toBeEnabled({ timeout: 15_000 });
+  await place.press('Enter');
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
+  await expect(button(page, 'Colocar en el centro')).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(button(paper(page), 'Firma escrita con el teclado')).toBeVisible();
   const saved = await readCopy(page, proof, 'Descargar PDF');
   expect(annotations(saved, 0, 'Stamp')).toHaveLength(1);
@@ -381,6 +382,7 @@ test('returns to the same short last page after resizing the editor during signi
     await expect(name).toHaveValue('Sample QA');
   }
   await button(dialog, 'Place signature').click();
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
   await button(page, 'Place in the middle').click();
   await expect(button(paper(page), 'Typed signature')).toBeVisible();
   const copy = await readCopy(page, proof);

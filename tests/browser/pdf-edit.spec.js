@@ -1312,8 +1312,42 @@ test('hands visible signature placement to the keyboard and restores focus when 
   expect(annotation(saved.getPage(0), 'Stamp').lookup(PDFName.of('Subj')).decodeText()).toBe('Typed signature');
 });
 
+test('respects a change of placement focus before the next paint', signatureChecks, async ({ page }) => {
+  await open(page, await editablePdf());
+  await (await editorPdfTool(page, 'Sign')).click();
+  const dialog = page.getByRole('dialog', { name: 'Sign the PDF' });
+  await chrome(dialog, 'Type').click();
+  await dialog.getByLabel('Name or initials').fill('Focus');
+  const place = chrome(dialog, 'Place signature');
+  await expect(place).toBeEnabled({ timeout: 15_000 });
+  // Reproduce an immediate move to Cancel before any deferred focus callback.
+  await page.evaluate(() => {
+    const watch = new MutationObserver(() => {
+      if (!document.querySelector('.stage-placement button')) return;
+      watch.disconnect();
+      const cancel = [...document.querySelectorAll('button')].find(el => el.textContent.trim() === 'Cancel placement');
+      cancel.focus();
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+  });
+  await place.press('Enter');
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await expect(chrome(page, 'Cancel placement')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(chrome(page, 'Place in the middle')).toHaveCount(0);
+  await expect(chrome(canvas(page), 'Typed signature')).toHaveCount(0);
+});
+
 async function holdFirstSignature(page) {
   await page.addInitScript(() => {
+    // Exercise the native encoder fallback when pixel readback is unavailable.
+    const pixels = CanvasRenderingContext2D.prototype.getImageData;
+    CanvasRenderingContext2D.prototype.getImageData = function (...args) {
+      if (!this.canvas.closest('.signature-type-preview')) return pixels.apply(this, args);
+      CanvasRenderingContext2D.prototype.getImageData = pixels;
+      throw new DOMException('Pixel readback unavailable', 'SecurityError');
+    };
     const encode = HTMLCanvasElement.prototype.toBlob;
     HTMLCanvasElement.prototype.toBlob = function (done, ...args) {
       if (!this.closest('.signature-type-preview')) return encode.call(this, done, ...args);
@@ -1335,6 +1369,8 @@ test('keeps keyboard focus for retry when signature encoding fails', signatureCh
   await place.press('Enter');
   await page.waitForFunction(() => typeof window.finishSignature === 'function');
   await expect(place).toBeDisabled();
+  await expect(place).toBeFocused();
+  await expect(dialog.getByRole('status')).toHaveText('Preparing…');
   await page.keyboard.press('Enter');
   await page.evaluate(() => window.finishSignature(false));
   await expect(dialog.getByRole('alert')).toContainText('The signature could not be prepared');
@@ -1563,6 +1599,7 @@ test('previews and exports typed signatures in 15 languages with only local stat
         .screenshot({ path: context.outputPath('signature-dialog-french.png') });
     }
     await chrome(page, 'Place signature').click();
+    await expect(page.getByRole('dialog', { name: 'Sign the PDF' })).toBeHidden({ timeout: 15_000 });
     await expect(canvas(page)).toHaveClass(/\bmode-image\b/);
     const x = (index % 2 ? 445 : 48) / width;
     const y = .13 + Math.floor(index / 2) * .101;
@@ -1605,6 +1642,7 @@ test('saves printable freehand ink, a movable vector table and a typed signature
   await chrome(page, 'Type').click();
   await page.getByLabel('Name or initials').fill('Lin 书');
   await chrome(page, 'Place signature').click();
+  await expect(page.getByRole('dialog', { name: 'Sign the PDF' })).toBeHidden({ timeout: 15_000 });
   await expect(chrome(page, 'Place in the middle')).toBeFocused();
   await drag(page, .68, .18, .93, .26);
   await expect(canvas(page).getByRole('button', { name: 'Typed signature', exact: true })).toBeVisible();

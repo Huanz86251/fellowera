@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ImagePlus } from 'lucide-react';
 import { Button } from '../../shared/ui.jsx';
-import { canvasPng } from '../../shared/io.js';
+import { stampPng } from './stamp-png.js';
 import { useLanguage } from '../../shared/locale.jsx';
 import { loadSigningFonts, paintSignatureName } from './signature-type.js';
 
@@ -20,7 +20,7 @@ async function stampArtwork(value, color, direction) {
   context.lineJoin = 'round';
   context.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
   context.drawImage(text, 64, 48);
-  return { width: canvas.width, height: canvas.height, blob: await canvasPng(canvas), initialWidth: .23, label: value, contents: value };
+  return { width: canvas.width, height: canvas.height, blob: await stampPng(canvas), initialWidth: .23, label: value, contents: value };
 }
 
 export function ShapeStamps({ place, upload, disabled }) {

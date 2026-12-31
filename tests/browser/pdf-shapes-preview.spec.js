@@ -69,6 +69,7 @@ test('draws native paths and callouts, restyles them and exports local stamps an
   await expect(initials).toHaveValue('ÉG');
   await initials.fill('É.G.');
   await button(dialog, 'Place signature').click();
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
   await paper(page).click({ position: { x: 355, y: 70 } });
   await expect(selected(page)).toHaveAccessibleName('Initials');
   const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Download PDF').click()]);

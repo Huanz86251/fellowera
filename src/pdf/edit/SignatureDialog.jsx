@@ -3,7 +3,7 @@ import { CalendarPlus, ImagePlus, Pencil, RotateCcw, Trash2, Undo2 } from 'lucid
 import { useLanguage } from '../../shared/locale.jsx';
 import { Button, Dialog, IconButton, Loader, Segmented, useBlobUrl, useFocusRequest } from '../../shared/ui.jsx';
 import { pdfGraphemes } from '../pdf-script-fonts.js';
-import { canvasPng } from '../../shared/io.js';
+import { stampPng } from './stamp-png.js';
 import { paintSignature, signatureAppearance, signaturePadSize, signatureStroke } from './signature-ink.js';
 import { loadSigningFonts, paintSignatureName } from './signature-type.js';
 import './signature-fonts.css';
@@ -79,7 +79,7 @@ export function SignatureDialog({ close, insertDate, place, upload, saved, forge
   const status = typed?.key === nameKey ? typed.status : 'pending';
   const canPlace = mode === 'draw' ? shapes.length > 0 && !drafting : printed && status === 'ready';
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     active.current = true;
     return () => { active.current = false; };
   }, []);
@@ -153,7 +153,7 @@ export function SignatureDialog({ close, insertDate, place, upload, saved, forge
       const drawn = mode === 'draw';
       const sheet = namePreview.current;
       const result = drawn ? await signatureAppearance(shapes, ink, polished)
-        : { width: sheet.width, height: sheet.height, blob: await canvasPng(sheet) };
+        : { width: sheet.width, height: sheet.height, blob: await stampPng(sheet) };
       const label = drawn ? t('手写签名', 'Handwritten signature') : short ? initialsLabel : t('文字签名', 'Typed signature');
       if (active.current) place({ ...result, keepSignature, label, ...(short && { initialWidth: .12 }) });
     } catch {
@@ -215,6 +215,7 @@ export function SignatureDialog({ close, insertDate, place, upload, saved, forge
     </label>
     {full && <p className="muted">{t('请先移除一个签名，再保留新签名。', 'Remove one signature to keep another.')}</p>}
     {mode === 'image' && <Button icon={ImagePlus} onClick={() => upload(keepSignature)}>{t('选择签名图片', 'Choose a signature image')}</Button>}
+    {placing && <Loader>{t('正在准备…', 'Preparing…')}</Loader>}
     {placementError && <p role="alert" className="error-text">{t('无法生成签名，请重试。', 'The signature could not be prepared. Try again.')}</p>}
     <div className="dialog-actions">
       <Button onClick={close}>{t('取消', 'Cancel')}</Button>

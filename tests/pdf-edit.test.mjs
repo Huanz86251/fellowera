@@ -20,6 +20,7 @@ import { formMarks } from '../src/pdf/edit/form-geometry.js';
 import { multilineAppearanceSize } from '../src/pdf/form-text-fit.js';
 import { finishRedaction } from '../src/pdf/edit/redaction-file.js';
 import { signatureStroke } from '../src/pdf/edit/signature-ink.js';
+import { stampPng } from '../src/pdf/edit/stamp-png.js';
 import { editStructure, watermarkEdits } from '../src/pdf/edit/structure.js';
 import { commonAppearanceValue, formAppearancePlan } from '../src/pdf/edit/form-appearance.js';
 import { convertFormDate, dateRuleForField, localCalendarDate, formDatePattern, formDatePicker, formDatePickerDraft, formDatePickerValue, formDateRule,
@@ -1017,6 +1018,37 @@ test('trims white borders to visible content and keeps a blank image intact', ()
   assert.deepEqual(paperBounds(sampleImage(40, 32, white), 40, 32), { x: 10, y: 8, width: 20, height: 16 });
   const empty = new Uint8ClampedArray(40 * 32 * 4).fill(255);
   assert.deepEqual(paperBounds(empty, 40, 32), { x: 0, y: 0, width: 40, height: 32 });
+});
+
+test('small stamps preserve colour and transparency in a PDF without waiting for canvas.toBlob', async () => {
+  const data = Uint8ClampedArray.of(
+    0, 0, 0, 0, 40, 50, 60, 128,
+    18, 34, 75, 255, 90, 45, 30, 80,
+  );
+  const blob = await stampPng({
+    width: 2, height: 2,
+    getContext: () => ({ getImageData: () => ({ data }) }),
+  });
+  assert.equal(blob.type, 'image/png');
+  const pdf = await PDFDocument.create();
+  const image = await pdf.embedPng(await blob.arrayBuffer());
+  await image.embed();
+  const stream = pdf.context.lookup(image.ref);
+  const mask = stream.dict.lookup(PDFName.of('SMask'));
+  assert.deepEqual([...decodePDFRawStream(stream).decode()], [0, 0, 0, 40, 50, 60, 18, 34, 75, 90, 45, 30]);
+  assert.deepEqual([...decodePDFRawStream(mask).decode()], [0, 128, 255, 80]);
+});
+
+test('oversized stamps use the browser encoder without allocating pixel planes', async () => {
+  let read = false;
+  const native = new Blob([], { type: 'image/png' });
+  const blob = await stampPng({
+    width: 4096, height: 600,
+    getContext() { read = true; },
+    toBlob(done, type) { assert.equal(type, 'image/png'); done(native); },
+  });
+  assert.equal(read, false);
+  assert.equal(blob, native);
 });
 
 test('signature outlines preserve dots, sparse flicks, and a pressure-sensitive pen', () => {

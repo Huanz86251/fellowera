@@ -643,13 +643,11 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
   const photoPlacement = mode === 'image' ? asset?.placementKey : null;
   const bindPhotoPlacement = useCallback((button) => {
     placementButton.current = button;
-    if (!button) return;
-    requestAnimationFrame(() => {
-      if (signal.aborted || placementButton.current !== button) return;
-      if (enteredPlacement.current === photoPlacement && document.activeElement !== document.body) return;
-      enteredPlacement.current = photoPlacement;
-      button.focus();
-    });
+    if (!button || signal.aborted) return;
+    if (enteredPlacement.current === photoPlacement && document.activeElement !== document.body) return;
+    // Transfer focus at mount. A later frame could override the user's next Tab.
+    enteredPlacement.current = photoPlacement;
+    button.focus();
   }, [photoPlacement, signal]);
   const showingWorkbook = tableWorkspace?.visible;
   const canFind = allowedTools['find-text'] && !showingWorkbook && !busy && !drafting && !photoPlacement && !mobilePages && !hasRedactionDraft;
