@@ -9,7 +9,7 @@ import { PreparedTrialDialog } from './ReferenceFormatReview.jsx';
 import { SourceLocationDisclosure } from './SourceExcerpt.jsx';
 import { reviewWordTrial } from './wordManuscriptTrial.js';
 import { usePreparedTrial } from './usePreparedTrial.js';
-import { wordDestinations, wordManuscriptPlan, wordReview, wordSections } from './wordManuscript.js';
+import { revisedWordSelection, wordDestinations, wordManuscriptPlan, wordReview, wordSections } from './wordManuscript.js';
 import { TransferDetails } from './TransferDetails.jsx';
 import { loadWordManuscript } from './wordManuscriptClient.js';
 import { WordTrialDiagnostic } from './WordTrialDiagnostic.jsx';
@@ -207,13 +207,9 @@ export function WordManuscriptDialog({ initial, preferredPath, opened, project, 
 
   function changeVersion(next) {
     const nextSections = intake.versions[next];
-    const previous = intake.versions[version]?.filter(({ id }) => picked.has(id)) ?? [];
-    const remembered = new Set(nextSections.filter(({ title }) =>
-      previous.filter((section) => key(section.title) === key(title)).length === 1 &&
-      nextSections.filter((section) => key(section.title) === key(title)).length === 1).map(({ id }) => id));
+    const previous = intake.versions[version];
     setVersion(next);
-    const all = version && previous.length === intake.versions[version].length;
-    setPicked(all ? defaultSections(nextSections) : remembered.size ? remembered : defaultSections(nextSections, preferred));
+    setPicked(previous ? revisedWordSelection(previous, nextSections, picked) : defaultSections(nextSections, preferred));
     setProblem('');
   }
 

@@ -802,14 +802,99 @@ function holdDraftDatabaseOpen(draftId) {
     request.addEventListener('success', (event) => {
       event.stopImmediatePropagation();
       const started = performance.now();
-      window.releaseDraftOpen = async () => {
-        await new Promise(resolve => setTimeout(resolve, Math.max(0, 5000 - (performance.now() - started))));
+      window.heldDraftDatabase = request.result.name;
+      window.releaseDraftOpen = async (delay = 5000) => {
+        await new Promise(resolve => setTimeout(resolve, Math.max(0, delay - (performance.now() - started))));
         request.dispatchEvent(new Event('success'));
       };
     }, { once: true });
     return request;
   };
 }
+
+async function openImportList(page, baseURL) {
+  const title = 'Unchanged local manuscript';
+  const activeId = () => page.evaluate(() => sessionStorage.getItem('strata.latex.last.v1'));
+  const list = page.getByRole('dialog', { name: 'LaTeX projects', exact: true });
+  await page.goto(entry(baseURL));
+  await importTex(page, title);
+  await expect(source(page)).toContainText(title);
+  await expect(saveState(page)).toHaveAttribute('data-save-state', 'saved');
+  const id = await activeId();
+  await page.getByRole('button', { name: 'Open project list', exact: true }).click();
+  // Finish the list's own size lookup before holding an import database.
+  await expect(list.getByRole('button', { name: title, exact: true })).toContainText('≈');
+  async function pick(file, action = 'Open ZIP / .tex') {
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'), list.getByRole('button', { name: action, exact: true }).click(),
+    ]);
+    await chooser.setFiles(file);
+  }
+  return { id, title, activeId, list, pick };
+}
+
+for (const kind of ['tex', 'zip']) {
+  test(`a delayed .${kind} import cannot replace the current draft or a newer picker result`, async ({ page, baseURL }) => {
+    const { id, title, activeId, list, pick } = await openImportList(page, baseURL);
+    const invalid = { name: 'Rejected.tex', mimeType: 'text/plain', buffer: Buffer.from([255, 255, 255]) };
+    const tex = { name: 'Pending.tex', mimeType: 'text/plain', buffer: Buffer.from('% Pending source') };
+    async function zip(label) {
+      const data = await exportProject({ main: 'main.tex', engine: 'pdflatex', files: { 'main.tex': '% ' + label } });
+      return { name: label + '.zip', mimeType: 'application/zip', buffer: Buffer.from(await data.arrayBuffer()) };
+    }
+    const pending = kind === 'tex' ? tex : await zip('Pending ZIP');
+    const replacement = kind === 'tex' ? invalid : await zip('Newer ZIP');
+    const review = page.getByRole('dialog', { name: 'Open LaTeX project', exact: true });
+    const error = list.getByRole('alert').filter({ hasText: 'Rejected.tex' });
+    if (kind === 'tex') {
+      await pick(invalid);
+      await expect(error).toContainText('Save the file as UTF-8');
+      expect(await activeId()).toBe(id);
+    }
+    await page.evaluate(holdDraftDatabaseOpen);
+    await pick(pending);
+    await expect.poll(() => page.evaluate(() => Boolean(window.releaseDraftOpen))).toBe(true);
+    await expect(error).toBeHidden();
+    await pick(replacement, kind === 'zip' ? 'Open ZIP with file name options' : undefined);
+    await page.evaluate(() => window.releaseDraftOpen(0));
+    // Wait for disposal of the superseded session, not just the first visible error.
+    await expect.poll(() => page.evaluate(async () =>
+      (await indexedDB.databases()).some(db => db.name === window.heldDraftDatabase))).toBe(false);
+    expect(await activeId()).toBe(id);
+    await expect(source(page)).toContainText(title);
+    if (kind === 'tex') {
+      await expect(error).toContainText('Save the file as UTF-8');
+      await pick(tex);
+      await expect(source(page)).toContainText('Pending source');
+    } else {
+      await expect(review.getByLabel('Main document')).toHaveValue('main.tex');
+      await review.getByRole('button', { name: 'Open local copy', exact: true }).click();
+      await expect(source(page)).toContainText('Newer ZIP');
+    }
+  });
+}
+
+test('closing the project list cancels a delayed source read and keeps later edits', async ({ page, baseURL }) => {
+  const { id, activeId, list, pick, title } = await openImportList(page, baseURL);
+  await page.evaluate(() => {
+    const read = File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer = async function () {
+      const bytes = await read.call(this);
+      if (this.name === 'Late.tex') await new Promise(resolve => { window.releaseFileRead = resolve; });
+      return bytes;
+    };
+  });
+  await pick({ name: 'Late.tex', mimeType: 'text/plain', buffer: Buffer.from('% Late source') });
+  await expect.poll(() => page.evaluate(() => Boolean(window.releaseFileRead))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(list).toBeHidden();
+  await page.evaluate(() => window.releaseFileRead());
+  const marker = 'Kept editing after dismissal';
+  await insert(page, marker);
+  await expect(saveState(page)).toHaveAttribute('data-save-state', 'saved');
+  expect(committedText(await committedUpdates(page, id), title + '.tex')).toContain(marker);
+  expect(await activeId()).toBe(id);
+});
 
 test('saves edits after a slow storage open and reopens the draft with the same delay', async ({ context, page, baseURL }) => {
   await page.goto(entry(baseURL));

@@ -18,7 +18,7 @@ import { makeExcel } from '../../src/spreadsheet/ooxml.js';
 import { createWorksheetLink, worksheetLinkLine } from '../../src/latex/worksheetTable.js';
 import { longtableInsertion } from '../../src/latex/tableInsertion.js';
 import { stringCell } from '../../src/spreadsheet/cells.js';
-import { biberDataPin, biberStaticLoader, busyTexWasmPin, glyphtexRuntime, glyphtexWasm, runtimeRelease, runtimeWorker } from '../../src/latex/runtime-config.js';
+import { biberDataPin, biberStaticLoader, busyTexWasmPin, glyphtexRuntime, glyphtexWasm, runtimeRelease, runtimeWorker, wordRuntime } from '../../src/latex/runtime-config.js';
 import { nativeSyncProject } from '../fixtures/latex-sync-project.mjs';
 import { openForegroundBrowser } from './foreground-browser.mjs';
 import { wordManuscriptFixture } from '../fixtures/latex-word-manuscript.mjs';
@@ -18686,6 +18686,42 @@ async function openWordManuscript(page, buffer, chinese = false) {
   return dialog;
 }
 
+test('a truncated Word reader cannot poison offline imports and a retry repairs an older copy', async ({ page, baseURL }) => {
+  const { buffer } = await wordManuscriptFixture();
+  await openWithExample(page, entry(baseURL));
+  await page.waitForFunction(() => navigator.serviceWorker?.controller);
+  const url = new URL(wordRuntime, baseURL).href;
+  const cacheSize = () => page.evaluate(async address => {
+    const cache = await caches.open('strata-latex-offline-v2:' + new URL('./', document.baseURI).href);
+    const response = await cache.match(address);
+    return response ? (await response.blob()).size : 0;
+  }, url);
+  const truncated = Buffer.from([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3]);
+  await page.context().route(url, route => route.fulfill({
+    status: 200, contentType: 'application/gzip', body: truncated,
+  }), { times: 1 });
+  const dialog = await openWordManuscript(page, buffer);
+  const retry = dialog.getByRole('button', { name: 'Retry reading', exact: true });
+  await expect(retry).toBeVisible({ timeout: 30_000 });
+  expect(await cacheSize()).toBe(0);
+  await retry.click();
+  const original = dialog.getByRole('radio', { name: 'Use original text', exact: true });
+  await expect(original).toBeVisible({ timeout: 55_000 });
+  const size = await cacheSize();
+  expect(size).toBeGreaterThan(truncated.length);
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+  // Older releases could have admitted a short response with a plausible media type.
+  await page.evaluate(async ({ address, bytes }) => {
+    const cache = await caches.open('strata-latex-offline-v2:' + new URL('./', document.baseURI).href);
+    await cache.put(address, new Response(Uint8Array.from(bytes), { headers: { 'Content-Type': 'application/gzip' } }));
+  }, { address: url, bytes: [...truncated] });
+  expect(await cacheSize()).toBe(truncated.length);
+  await openWordManuscript(page, buffer);
+  await expect(original).toBeVisible({ timeout: 55_000 });
+  expect(await cacheSize()).toBe(size);
+});
+
 test('imports selected Word revisions into a two-column template with native figures and exact shared undo', async ({ page, baseURL }, evidence) => {
   const { buffer, chapter, files, newImage } = await wordManuscriptFixture();
   const wanted = [];
@@ -18710,6 +18746,15 @@ test('imports selected Word revisions into a two-column template with native fig
   await expect(dialog.getByRole('checkbox', { name: 'Results', exact: true })).toBeChecked();
   await expect(dialog.getByRole('checkbox', { name: 'Introduction', exact: true })).not.toBeChecked();
   await expect(dialog.getByRole('combobox', { name: 'Append to LaTeX file', exact: true })).toHaveValue(chapter);
+  await dialog.getByRole('checkbox', { name: 'Results', exact: true }).uncheck();
+  await revised.check();
+  await expect(dialog.locator('.latex-word-choices input[type=checkbox]:checked')).toHaveCount(0);
+  await expect(previewButton).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Select all', exact: true }).click();
+  await original.check();
+  await expect(dialog.locator('.latex-word-choices input[type=checkbox]:checked')).toHaveCount(3);
+  await dialog.getByRole('button', { name: 'Clear all', exact: true }).click();
+  await dialog.getByRole('checkbox', { name: 'Results', exact: true }).check();
   await previewButton.click();
   const preview = page.getByRole('dialog', { name: 'Word import preview', exact: true });
   const printed = preview.getByRole('region', { name: 'Trial PDF', exact: true }).locator('.textLayer');

@@ -1,5 +1,6 @@
 import { BlobReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js';
 import { createPandocInstance } from 'strata-pandoc-core';
+import { readWordRuntime } from './runtimeBundleIntegrity.js';
 import { observeRuntimeTransfer } from './runtimeTransfer.js';
 import { isImageAsset } from './authoring.js';
 import { wordManuscriptLimit } from './wordManuscriptFormat.js';
@@ -37,36 +38,50 @@ async function inspectWordArchive(file) {
   } finally { await zip.close(); }
 }
 
-async function wordConverter(address, reload, progress) {
+async function startWordReader(response, progress) {
+  const transfer = observeRuntimeTransfer(response, (detail, complete) => {
+    progress('reader', complete ? undefined : detail);
+  });
+  const { bytes, binary, compressed } = await readWordRuntime(transfer);
+  return { converter: await createPandocInstance(bytes), binary, compressed };
+}
+
+async function wordConverter(address, cacheName, reload, progress) {
+  let cache;
   try {
-    const response = await fetch(address, { cache: reload ? 'reload' : 'default' });
-    if (!response.ok || !response.body) throw new Error('The Word reader is unavailable.');
-    const binary = await observeRuntimeTransfer(response, (transfer, complete) => {
-      progress('reader', complete ? undefined : transfer);
-    }).blob();
-    const prefix = new Uint8Array(await binary.slice(0, 4).arrayBuffer());
-    let bytes;
-    if (prefix[0] === 0x1f && prefix[1] === 0x8b && prefix[2] === 8) {
-      const stream = binary.stream().pipeThrough(new DecompressionStream('gzip'));
-      bytes = await new Response(stream).arrayBuffer();
-    } else if (prefix[0] === 0 && prefix[1] === 0x61 && prefix[2] === 0x73 && prefix[3] === 0x6d) {
-      // A gzip Content-Encoding is decoded by Fetch before the worker receives the body.
-      bytes = await binary.arrayBuffer();
-    } else throw new Error('The Word reader binary has an invalid header.');
-    return await createPandocInstance(bytes);
+    cache = await globalThis.caches?.open(cacheName);
+    const saved = !reload && await cache?.match(address, { ignoreVary: true });
+    if (saved) return (await startWordReader(saved, progress)).converter;
+  } catch {
+    // Storage can be unavailable, or an older worker may have saved a partial download.
+  }
+  try {
+    const response = await fetch(address, {
+      cache: 'no-store', headers: { 'X-FellowEra-Runtime-Bundle': 'pandoc' },
+    });
+    const { converter, binary, compressed } = await startWordReader(response, progress);
+    // Store only the working runtime, never the document or headers for a different encoding.
+    if (cache) {
+      const headers = {
+        'Content-Type': compressed ? 'application/gzip' : 'application/wasm',
+        'Content-Length': String(binary.size),
+      };
+      await cache.put(address, new Response(binary, { headers })).catch(() => {});
+    }
+    return converter;
   } catch {
     throw new DOMException('The local Word reader is not ready. Reconnect and try again.', 'RuntimeUnavailable');
   }
 }
 
-async function readWord({ bytes, runtime, reload }, progress) {
+async function readWord({ bytes, runtime, cacheName, reload }, progress) {
   if (!(bytes instanceof ArrayBuffer) || bytes.byteLength > wordManuscriptLimit) {
     throw new Error('Choose a Word manuscript up to 24 MiB.');
   }
   const file = new Blob([bytes]);
   const tableMetadata = await inspectWordArchive(file);
   progress('reader', { value: 0 });
-  const { convert } = await wordConverter(runtime, reload, progress);
+  const { convert } = await wordConverter(runtime, cacheName, reload, progress);
   progress('structure');
   const media = Object.create(null);
   const reports = new Set();

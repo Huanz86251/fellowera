@@ -12,7 +12,10 @@ export async function loadWordManuscript(file, signal, progress, reload = false)
   const stop = () => client.close();
   signal.addEventListener('abort', stop, { once: true });
   try {
-    return await client.call('read', { bytes, runtime: new URL('../' + wordRuntime, location.href).href, reload }, progress, [bytes]);
+    const home = new URL('./', document.baseURI);
+    return await client.call('read', {
+      bytes, runtime: new URL('../' + wordRuntime, home).href, cacheName: 'strata-latex-offline-v2:' + home.href, reload,
+    }, progress, [bytes]);
   } finally {
     signal.removeEventListener('abort', stop);
     stop();

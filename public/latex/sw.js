@@ -34,7 +34,8 @@ function assetKey(url) {
 function isRuntimeWorker(url, name) {
   const directory = latex + 'runtime/workers/';
   if (url.origin !== home.origin || !url.pathname.startsWith(directory)) return false;
-  return /^([\w-]+)\.worker-[\w-]{8}\.js$/.exec(url.pathname.slice(directory.length))?.[1] === name;
+  const match = /^([\w-]+)\.worker-[\w-]{8}\.js$/.exec(url.pathname.slice(directory.length));
+  return !!match && (name === undefined || match[1] === name);
 }
 
 const xeWorker = /^runtime\/workers\/tectonic\.worker-[\w-]{8}\.js$/;
@@ -108,8 +109,7 @@ function isWordRuntime(url) {
 }
 
 function versionedAsset(url) {
-  return isWordRuntime(url) || isRuntimeWorker(url, 'workbook') || isPdfPreviewWorker(url) ||
-    isRuntimeWorker(url, 'liveSourceSyntax') || isRuntimeWorker(url, 'biber') || isPdfTeXWorker(url) ||
+  return isWordRuntime(url) || isRuntimeWorker(url) || isPdfPreviewWorker(url) || isPdfTeXWorker(url) ||
     (url.pathname.startsWith(latex) && pdfTeXBootstrap.test(url.pathname.slice(latex.length))) || isXeRuntime(url) ||
     url.pathname.startsWith(assets) && (builtChunk.test(url.pathname.slice(assets.length)) ||
       mathFontFile.test(url.pathname.slice(assets.length)));
@@ -531,6 +531,10 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   // The local compiler and font reader cache complete bodies after verification.
   if (request.cache === 'no-store' && (isSharedFont(url) || url.origin === home.origin && compilerOwnsTexLivePackage(url))) return;
+  // A browser with caching disabled can turn no-store into reload. The Word
+  // worker still owns the download and verifies it before saving a copy.
+  if (url.origin === home.origin && isWordRuntime(url) &&
+    (request.cache === 'no-store' || request.headers.get('X-FellowEra-Runtime-Bundle') === 'pandoc')) return;
   if (isPdfPreviewWorker(url)) {
     event.respondWith(pdfPreviewResponse(url));
     return;

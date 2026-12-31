@@ -20,19 +20,21 @@ const textMarks = {
   Superscript: 'textsuperscript', Subscript: 'textsubscript',
 };
 
-function* nodes(value, depth = 0) {
+function* nodes(value, depth = 0, skipSpan) {
   checkDepth(depth);
   if (Array.isArray(value)) {
-    for (const item of value) yield* nodes(item, depth + 1);
+    for (const item of value) yield* nodes(item, depth + 1, skipSpan);
   } else if (value?.t) {
+    if (value.t === 'Span' && skipSpan?.(value.c[0][1])) return;
     yield value;
-    yield* nodes(value.c, depth + 1);
+    yield* nodes(value.c, depth + 1, skipSpan);
   }
 }
 
-function words(value) {
+function words(value, omitRevision) {
   const parts = [];
-  for (const { t, c } of nodes(value)) {
+  const skipSpan = classes => classes.some(name => name === 'comment-start' || name === 'comment-end' || name === omitRevision);
+  for (const { t, c } of nodes(value, 0, skipSpan)) {
     if (t === 'Str') parts.push(c);
     else if (['Space', 'SoftBreak', 'LineBreak'].includes(t)) parts.push(' ');
     else if (t === 'Code' || t === 'Math') parts.push(c[1]);
@@ -55,7 +57,29 @@ export function wordSections(blocks) {
   }
   if (section.blocks.length) result.push(section);
   if (result.length > 160) throw new Error('Choose a Word manuscript with at most 160 main sections.');
-  return result;
+  return result.map(item => ({ ...item, sectionCount: result.length }));
+}
+
+export function revisedWordSelection(previous, next, picked) {
+  if (!previous.length || !picked.size) return new Set();
+  if (previous.every(({ id }) => picked.has(id))) return new Set(next.map(({ id }) => id));
+  // Tracked edits can swap two unique titles. Only keep an unambiguous
+  // heading at the same position in a list with the same number of sections.
+  if (previous.length !== next.length) return new Set();
+  function uniqueHeadings(sections) {
+    const ids = new Map();
+    for (const { id, title } of sections) {
+      const name = titleKey(title);
+      ids.set(name, ids.has(name) ? null : id);
+    }
+    return ids;
+  }
+  const current = uniqueHeadings(previous);
+  const selected = new Set();
+  for (const [name, id] of uniqueHeadings(next)) {
+    if (id !== null && id === current.get(name) && picked.has(id)) selected.add(id);
+  }
+  return selected;
 }
 
 export function wordReview(blocks) {
@@ -68,7 +92,7 @@ export function wordReview(blocks) {
       if (!type) continue;
       if (changes.length + comments.length >= 400) throw new Error('Review at most 400 Word text changes and comments per file.');
       const attributes = Object.fromEntries(fields);
-      const item = { title: section.title, type, author: attributes.author ?? '', text: words(c[1]) };
+      const item = { sectionId: section.id, title: section.title, type, author: attributes.author ?? '', text: words(c[1]) };
       (type === 'comment-start' ? comments : changes).push(item);
     }
   }
@@ -372,9 +396,22 @@ function wordBlocks(blocks, state, depth = 0) {
 }
 
 function selectedComments(chosen, allSections, review) {
-  const distinct = new Set(chosen.map(({ title }) => titleKey(title))
-    .filter((title) => allSections.filter((section) => titleKey(section.title) === title).length === 1));
-  return review.comments.filter(({ title }) => distinct.has(titleKey(title)));
+  // Pandoc's review copy includes both versions of tracked text. Matching by
+  // heading alone can import a private comment from another section.
+  const commented = new Set(review.comments.map(item => item.sectionId));
+  const matched = new Set();
+  for (const section of chosen) {
+    if (!commented.has(section.id) || section.sectionCount !== allSections.length) continue;
+    const source = allSections[section.id];
+    if (source?.level !== section.level) continue;
+    const heading = source.blocks[0].t === 'Header';
+    if (heading !== (section.blocks[0].t === 'Header')) continue;
+    const text = words(section.blocks);
+    const aligned = ['deletion', 'insertion'].some(omit =>
+      (!heading || section.title === words(source.blocks[0].c[2], omit)) && text === words(source.blocks, omit));
+    if (aligned) matched.add(section.id);
+  }
+  return review.comments.filter(item => matched.has(item.sectionId));
 }
 
 function wordPackages(names) {

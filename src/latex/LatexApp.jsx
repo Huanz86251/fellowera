@@ -557,9 +557,22 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
     setOpeningLocalDraft(false);
   }, []);
 
+  const dismissImport = useCallback(() => {
+    ++importRequest.current;
+    importRead.current?.abort();
+    importRead.current = null;
+    setProjectImport(null);
+    setOpeningProject(null);
+  }, []);
+
   useLayoutEffect(() => {
-    if (catalog === 'projects') return cancelLocalDraftOpen;
-  }, [catalog, cancelLocalDraftOpen]);
+    if (catalog !== 'projects' && catalog !== 'templates') return;
+    return () => {
+      cancelLocalDraftOpen();
+      // Closing or leaving the picker also cancels a pending file or storage read.
+      if (importRead.current) dismissImport();
+    };
+  }, [catalog, cancelLocalDraftOpen, dismissImport]);
 
   const canDeleteCurrent = visibleSession?.persistent && !accountRoom && !openRoom && !pausedReload &&
     !privateRoomDraft(activeDraft) && visibleSession.draft?.snapshot() === 'saved';
@@ -601,6 +614,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
       return;
     }
     cancelLocalDraftOpen();
+    if (importRead.current) dismissImport();
     if (projectListNotice) report(null);
     const controller = new AbortController();
     const deadline = AbortSignal.timeout(15_000);
@@ -1231,21 +1245,23 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
     dismissImport();
     const revision = importRequest.current;
     const projectRequest = request.current;
-    const latest = () => !launchSignal?.aborted && revision === importRequest.current && projectRequest === request.current;
     const zip = /\.zip$/i.test(file.name);
     if (fromOverleaf && !zip) {
       setProjectImport({ revision, kind: 'zip', fromOverleaf, file, failureText: t('请选择一个 ZIP 文件。', 'Choose one ZIP file.') });
       return;
     }
+    // A newer selection can fail before it reaches open(). Keep this request
+    // cancelable through createSession so its late result cannot replace the draft.
+    const controller = new AbortController();
+    importRead.current = controller;
+    const signal = launchSignal ? AbortSignal.any([launchSignal, controller.signal]) : controller.signal;
+    const latest = () => !signal.aborted && revision === importRequest.current && projectRequest === request.current;
     setOpeningProject({ phase: zip ? 'scan' : 'open' });
     try {
       let data;
       let choice;
       if (zip) {
-        const controller = new AbortController();
-        importRead.current = controller;
-        const archive = await importArchive(file, { includeChoice: true, restorePublicFonts: true,
-          signal: launchSignal ? AbortSignal.any([launchSignal, controller.signal]) : controller.signal,
+        const archive = await importArchive(file, { includeChoice: true, restorePublicFonts: true, signal,
           onProgress: (progress) => { if (latest()) setOpeningProject(progress); },
         });
         if (!latest()) return;
@@ -1258,7 +1274,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
         }
         ({ choice, ...data } = plan);
       } else {
-        const files = await localFiles([file]);
+        const files = await localFiles([file], { signal });
         if (!latest()) return;
         choice = importedMainChoice(files);
         if (!choice.paths.length) throw new Error('Choose a project ZIP or a .tex source file.');
@@ -1267,7 +1283,7 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
       if (choice.main) {
         setOpeningProject({ phase: 'open' });
         await open(undefined, { ...data, engine: data.engine || importedProjectEngine(data.files, choice.main) },
-          undefined, undefined, launchSignal, launchSignal ? { toolLaunch: {}, compileOnOpen: true } : undefined);
+          undefined, undefined, signal, launchSignal ? { toolLaunch: {}, compileOnOpen: true } : undefined);
       }
       else setProjectImport({ revision, kind: 'project', plan: { ...data, choice } });
     } catch (error) {
@@ -1296,15 +1312,16 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
   }
 
   async function reviewZipEncoding(encoding, bibtexEncoding = projectImport?.bibtexEncoding) {
-    if (projectImport?.kind !== 'zip' || projectImport.progress) return;
+    if (projectImport?.kind !== 'zip' || projectImport.progress || projectImport.revision !== importRequest.current) return;
     const { revision, file, reviewFileNames, fromOverleaf } = projectImport;
     const projectRequest = request.current;
-    const latest = () => revision === importRequest.current && projectRequest === request.current;
+    importRead.current?.abort();
+    const controller = new AbortController();
+    importRead.current = controller;
+    const latest = () => !controller.signal.aborted && revision === importRequest.current && projectRequest === request.current;
     const intake = { revision, kind: 'zip', file, encoding, bibtexEncoding, reviewFileNames, fromOverleaf };
     setProjectImport({ ...intake, progress: { phase: 'scan' } });
     try {
-      const controller = new AbortController();
-      importRead.current = controller;
       const plan = await importArchive(file, { includeChoice: true, filenameEncoding: encoding || undefined, bibtexEncoding,
         restorePublicFonts: true, signal: controller.signal,
         onProgress: (progress) => { if (latest()) setProjectImport({ ...intake, progress }); },
@@ -1313,14 +1330,6 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
     } catch (failure) {
       if (latest()) setProjectImport({ ...intake, failure });
     }
-  }
-
-  function dismissImport() {
-    ++importRequest.current;
-    importRead.current?.abort();
-    importRead.current = null;
-    setProjectImport(null);
-    setOpeningProject(null);
   }
 
   async function importFolder(input, { bibtexEncoding } = {}) {
@@ -1600,10 +1609,11 @@ export function LatexApp({ onLanguage, entryCopy, editorGuide, theme }) {
         return reviewZipEncoding(projectImport.encoding, 'windows-1252');
       }}
       confirm={(data, onFailure, { compileOnOpen } = {}) => {
+        if (projectImport.revision !== importRequest.current) return false;
         const importOrigin = projectImport.fromOverleaf ? 'overleaf' : undefined;
         if (!importOrigin && projectImport.kind === 'zip' && receiveReviewArchive(data)) return true;
         retainLocalDrafts();
-        return open(undefined, data, undefined, onFailure, undefined, { importOrigin, compileOnOpen });
+        return open(undefined, data, undefined, onFailure, importRead.current?.signal, { importOrigin, compileOnOpen });
       }} />}
     {overleafWelcome && overleafWelcome === visibleSession?.id && <OverleafWelcome dismiss={() => setOverleafWelcome(null)} />}
     {!restoring && editorGuide && readingGuide && <EditorGuideDialog article={editorGuide} dismiss={closeEditorGuide} />}

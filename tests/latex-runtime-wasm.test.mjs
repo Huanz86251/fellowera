@@ -21,8 +21,8 @@ import { loadGlyphtexBundle, loadGlyphtexWasm } from '../src/latex/glyphtexBundl
 import { compilerInputs, supplyMissingCompilerPaths } from '../src/latex/projectPaths.js';
 import { missingGlyphtexFandol, unpackGlyphtexFandol } from '../src/latex/glyphtexFandol.js';
 import { biberDataPin, biberRuntime, computerModernCommonPin, computerModernFullPin, glyphtexAssets, glyphtexOptionalPackages, glyphtexWasm,
-  runtimeRelease, runtimeTexLiveYear } from '../src/latex/runtime-config.js';
-import { fetchComputerModernBundle, fetchLatinModernType1 } from '../src/latex/runtimeBundleIntegrity.js';
+  runtimeRelease, runtimeTexLiveYear, wordRuntime } from '../src/latex/runtime-config.js';
+import { fetchComputerModernBundle, fetchLatinModernType1, readWordRuntime, wordWasmPin } from '../src/latex/runtimeBundleIntegrity.js';
 import { observeRuntimeTransfer } from '../src/latex/runtimeTransfer.js';
 import { fetchPinnedTexLiveArchive, maxTexLiveArchiveBytes, siglumPackageRoot } from '../src/latex/texlive-archive-delivery.js';
 import { loadRuntimeWasm } from '../src/latex/runtimeWasm.js';
@@ -2250,6 +2250,64 @@ test('persists the XeLaTeX binary only after the pinned engine accepts it', asyn
   assert.deepEqual(requests, ['reload', 'reload']);
 });
 
+test('the Word runtime matches the installed Pandoc build and bounds both sides of decompression', async () => {
+  const shipped = await readFile(new URL('../node_modules/pandoc-wasm/src/pandoc.wasm', import.meta.url));
+  assert.deepEqual(wordWasmPin, { bytes: shipped.length, sha256: digest(shipped) });
+  const wasm = Buffer.alloc(1024);
+  wasm.set([0, 97, 115, 109, 1, 0, 0, 0]);
+  const pin = { bytes: wasm.length, sha256: digest(wasm) };
+  for (const compressed of [false, true]) {
+    const body = compressed ? gzipSync(wasm) : wasm;
+    const loaded = await readWordRuntime(new Response(body), pin);
+    assert.equal(loaded.compressed, compressed);
+    assert.deepEqual(Buffer.from(loaded.bytes), wasm);
+    assert.deepEqual(Buffer.from(await loaded.binary.arrayBuffer()), body);
+    const altered = Buffer.from(wasm);
+    altered[127] = 42;
+    await assert.rejects(readWordRuntime(new Response(compressed ? gzipSync(altered) : altered), pin), /does not match/);
+  }
+  const oversized = gzipSync(Buffer.alloc(1025));
+  assert.ok(oversized.length < pin.bytes);
+  await assert.rejects(readWordRuntime(new Response(oversized), pin), /expected size/);
+  for (const partial of [false, true]) {
+    let cancelled = false;
+    const stream = new ReadableStream({
+      start(controller) { controller.enqueue(wasm); controller.enqueue(Uint8Array.of(1)); },
+      cancel() { cancelled = true; },
+    });
+    const headers = partial ? { 'Content-Range': 'bytes 0-1023/2048' } : { 'Content-Length': '1' };
+    await assert.rejects(readWordRuntime(new Response(stream, { headers }), pin), partial ? /unavailable/ : /expected size/);
+    assert.equal(cancelled, true);
+  }
+});
+
+test('Word workers own streaming runtime reads while older tabs keep their offline reader', async () => {
+  const home = 'https://runtime.example.test/sub/latex/';
+  const url = new URL('../' + wordRuntime, home).href;
+  let handler;
+  const lookups = [];
+  runInNewContext(await readFile(new URL('../public/latex/sw.js', import.meta.url), 'utf8'), {
+    self: { registration: { scope: home }, addEventListener(name, callback) { if (name === 'fetch') handler = callback; } },
+    caches: { open: async () => ({
+      match: async key => {
+        lookups.push(key);
+        return new Response('legacy', { headers: { 'Content-Type': 'application/gzip' } });
+      },
+    }) },
+    URL, Response, AbortSignal,
+  });
+  const get = (cache, headers) => {
+    let result;
+    handler({ request: new Request(url, { cache, headers }), respondWith(value) { result = value; } });
+    return result;
+  };
+  assert.equal(get('no-store'), undefined);
+  assert.equal(get('reload', { 'X-FellowEra-Runtime-Bundle': 'pandoc' }), undefined);
+  assert.deepEqual(lookups, []);
+  assert.equal(await (await get('default')).text(), 'legacy');
+  assert.deepEqual(lookups, [url]);
+});
+
 test('cold XeLaTeX runtime responses stream before any cache write and can bypass old entries', async () => {
   const home = 'https://runtime.example.test/sub/latex/';
   const paths = [glyphtexAssets + 'tectonic-bundle.tar.gz', glyphtexWasm];
@@ -3069,4 +3127,37 @@ test('uses only regenerated draft index output and never overrides supplied file
   assert.equal(regeneratedIndexesMatch(seed, { 'main.gls': bytes }), false);
   assert.equal(regeneratedIndexesMatch(seed, undefined), false);
   assert.equal(regeneratedIndexesMatch({}, undefined), true);
+});
+
+test('fingerprinted LaTeX workers reject cached HTML and recover for offline use', async () => {
+  const home = 'https://runtime.example.test/sub/latex/';
+  const cached = new Map();
+  const html = () => new Response('<p>Maintenance</p>', { headers: { 'Content-Type': 'text/html' } });
+  let handler;
+  let maintenance;
+  const requests = [];
+  runInNewContext(await readFile(new URL('../public/latex/sw.js', import.meta.url), 'utf8'), {
+    self: { registration: { scope: home }, addEventListener(name, fn) { if (name === 'fetch') handler = fn; } },
+    caches: { open: async () => ({
+      match: async key => cached.get(key)?.clone(),
+      put: async (key, response) => cached.set(key, response),
+    }) },
+    URL, Response, AbortSignal,
+    fetch: async request => {
+      requests.push(request.url);
+      return maintenance ? html() : new Response('/* worker */', { headers: { 'Content-Type': 'application/javascript' } });
+    },
+  });
+  const get = url => new Promise(resolve => handler({ request: new Request(url), respondWith: resolve }));
+  for (const name of ['wordManuscript', 'bibliographyImport', 'spelling', 'project-search', 'workbook']) {
+    const worker = new URL('runtime/workers/' + name + '.worker-Abc123xy.js', home).href;
+    maintenance = true;
+    assert.equal((await get(worker)).headers.get('Content-Type'), 'text/html');
+    assert.equal(cached.has(worker), false, name);
+    cached.set(worker, html()); // An older service worker may already have saved the fallback page.
+    maintenance = false;
+    assert.equal(await (await get(worker)).text(), '/* worker */', name);
+    assert.equal(await (await get(worker + '?strata-retry=1')).text(), '/* worker */', name);
+    assert.deepEqual(requests.splice(0), [worker, worker]);
+  }
 });
