@@ -62,25 +62,72 @@ export function sourceLines(source) {
   });
 }
 
+export const isLiteralEnvironment = name =>
+  /^(?:verbatim\*?|(?:[BL]?Verbatim|SaveVerbatim|VerbatimOut)\*?|lstlisting|minted|comment)$/u.test(name);
+export const isInlineVerb = name => name === 'verb' || name === 'Verb' || name === 'SaveVerb';
+const inlineMarker = /\\(?:[vV]erb|SaveVerb)(?![A-Za-z@])/u;
+
+function* literalFences(source) {
+  for (const match of source.matchAll(/\\(begin|end)\s*\{([a-zA-Z*]+)\}/gu)) {
+    if (isLiteralEnvironment(match[2])) yield match;
+  }
+}
+
+export function hasLiteralMarkup(source) {
+  return inlineMarker.test(source) || !literalFences(source).next().done;
+}
+
+function horizontalSkip(source, at) {
+  while (source[at] === ' ' || source[at] === '\t') at++;
+  return at;
+}
+
+// fancyvrb takes an optional star and options, then a storage name for
+// SaveVerb. A broken inline example must never mask the following line.
+export function inlineVerb(source, from, name) {
+  let at = horizontalSkip(source, from);
+  if (source[at] === '*') at = horizontalSkip(source, at + 1);
+  function incomplete() {
+    while (at < source.length && source[at] !== '\r' && source[at] !== '\n') at++;
+    return { to: at, closed: false };
+  }
+  if (name !== 'verb' && source[at] === '[') {
+    const options = texGroup(source, at, '[', ']', true);
+    if (!options) return incomplete();
+    at = horizontalSkip(source, options.to);
+  }
+  if (name === 'SaveVerb') {
+    const key = source[at] === '{' && texGroup(source, at, '{', '}', true);
+    if (!key) return incomplete();
+    at = horizontalSkip(source, key.to);
+  }
+  if (at >= source.length || source[at] === '\r' || source[at] === '\n') return incomplete();
+  const delimiter = String.fromCodePoint(source.codePointAt(at));
+  at += delimiter.length;
+  while (at < source.length && source[at] !== '\r' && source[at] !== '\n') {
+    if (source.startsWith(delimiter, at)) return { to: at + delimiter.length, closed: true };
+    at++;
+  }
+  return { to: at, closed: false };
+}
+
 function maskVerb(row, start, onMask) {
-  if (!row.includes('\\verb')) return row;
+  if (!inlineMarker.test(row)) return row;
   const pieces = [];
   let end = 0;
   for (const { name, from, to } of sourceCommands(row)) {
-    if (name !== 'verb' || from < end) continue;
-    let delimiterAt = to + Number(row[to] === '*');
-    while (/[ \t]/.test(row[delimiterAt] || '')) delimiterAt++;
-    const delimiter = delimiterAt < row.length ? String.fromCodePoint(row.codePointAt(delimiterAt)) : '';
-    const closing = delimiter ? row.indexOf(delimiter, delimiterAt + delimiter.length) : -1;
+    if (from < end || !isInlineVerb(name)) continue;
+    const verb = inlineVerb(row, to, name);
     pieces.push(row.slice(end, from));
-    end = closing < 0 ? row.length : closing + delimiter.length;
+    end = verb.closed ? verb.to : row.length;
     pieces.push(' '.repeat(end - from));
-    onMask?.(start + from, start + end + Number(closing < 0));
+    onMask?.(start + from, start + end + Number(!verb.closed));
   }
   return pieces.length ? pieces.join('') + row.slice(end) : row;
 }
 
-export function literalSource(source, onMask, { keepFencePrefix = false, onFenceStart, onFenceEnd } = {}) {
+// TeX still executes commands before a literal environment opens on the same line.
+export function literalSource(source, onMask, { keepFencePrefix = true, onFenceStart, onFenceEnd } = {}) {
   const rows = sourceLines(source);
   const code = rows.map(({ raw, start }) => {
     const row = stripComment(maskVerb(raw, start, onMask));
@@ -91,7 +138,7 @@ export function literalSource(source, onMask, { keepFencePrefix = false, onFence
   return rows.map(({ start, raw }) => {
     const row = code.slice(start, start + raw.length);
     const previous = active;
-    let fences = [...row.matchAll(/\\(begin|end)\s*\{(verbatim\*?|lstlisting|minted|comment)\}/g)];
+    let fences = [...literalFences(row)];
     if (fences.length) {
       const commands = new Set(Array.from(sourceCommands(row), ({ from }) => from));
       fences = fences.filter(({ index }) => commands.has(index));
@@ -115,10 +162,9 @@ export function literalSource(source, onMask, { keepFencePrefix = false, onFence
 }
 
 export function* sourceCommands(source) {
+  // A backslash followed by a backslash is already one complete token.
+  // Rescanning the run behind every pair made long literal examples quadratic.
   for (const match of source.matchAll(/\\([a-zA-Z@]+|[^\n])/g)) {
-    let before = match.index;
-    while (before > 0 && source[before - 1] === '\\') before--;
-    if ((match.index - before) % 2) continue;
     yield { name: match[1], from: match.index, to: match.index + match[0].length };
   }
 }
@@ -152,12 +198,13 @@ export function* topLevelCommands(code, knownBranches = new Set(texBranches), on
   }
 }
 
-export function texGroup(source, offset, opening = '{', closing = '}') {
+export function texGroup(source, offset, opening = '{', closing = '}', singleLine = false) {
   while (/\s/.test(source[offset] || '') && offset < source.length) offset++;
   if (source[offset] !== opening) return null;
   let depth = 1, braces = 0, escaped = false;
   for (let i = offset + 1; i < source.length; i++) {
     const character = source[i];
+    if (singleLine && (character === '\r' || character === '\n')) return null;
     if (!escaped) {
       if (opening !== '{' && character === '{') braces++;
       if (opening !== '{' && character === '}') braces--;

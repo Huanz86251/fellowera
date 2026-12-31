@@ -54,7 +54,7 @@ jobs:
             src scripts tests tools '*.config.js' harness '.github/quality/*.{cjs,mjs,json}' \
             '.github/format-checks/*.mjs' '.github/photo-checks/*.mjs' '.github/scan-checks/*.mjs' '.github/lesson-checks/*.mjs' '.github/data-checks/*.mjs' '.github/sheet-checks/*.mjs' \
             '.github/drawing-checks/*.mjs' '.github/docx-checks/*.mjs' '.github/graphml-checks/*.mjs' '.github/pdf-nav-checks/*.mjs' \
-            '.github/mcp-checks/*.mjs' '.github/dxf-checks/*.mjs' '.github/pptx-checks/*.mjs' package*.json .oxlintrc.json .github/workerd/package*.json
+            '.github/load-checks/*.mjs' '.github/mcp-checks/*.mjs' '.github/dxf-checks/*.mjs' '.github/pptx-checks/*.mjs' package*.json .oxlintrc.json .github/workerd/package*.json
       - name: Check hook placement and dependency warnings across the full push or pull request
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
@@ -674,7 +674,7 @@ jobs:
       - name: Install TeX, ChkTeX and PDF readers
         id: tex
         run: |
-          bash .github/quality/install-readers.sh --update texlive-latex-base texlive-latex-recommended poppler-utils chktex python3-pil python3-markdown-it
+          bash .github/quality/install-readers.sh --update texlive-latex-base texlive-latex-recommended hey poppler-utils chktex python3-pil python3-markdown-it
       - name: Check sources, compile with shell escape disabled and compare the published examples
         run: /usr/bin/python3 .github/lesson-checks/check.py
       - name: Check source and PDF navigation with the TeX recorder and native SyncTeX
@@ -687,6 +687,12 @@ jobs:
       - name: Check links and code in PDFs pasted from quoted Markdown
         if: ${{ !cancelled() && steps.manuscript.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/data-checks/markdown.py --quoted
+      - name: Check concurrent project saves, queue recovery and restart on loopback with hey
+        if: ${{ !cancelled() && steps.manuscript.outcome == 'success' }}
+        run: node .github/load-checks/account-server.mjs
+      - name: Compare literal examples and generated references with TeX and BibTeX
+        if: ${{ !cancelled() && steps.manuscript.outcome == 'success' }}
+        run: node .github/lesson-checks/literal-tex.mjs
       - name: Compare prose selection with OpenDetex
         if: ${{ !cancelled() && steps.manuscript.outcome == 'success' }}
         run: node .github/lesson-checks/detex.mjs

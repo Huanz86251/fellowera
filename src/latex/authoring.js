@@ -4,7 +4,7 @@ import { bookFormat } from '../spreadsheet/format.js';
 import { bibliographyKeys } from './bibtexEntries.js';
 import { mathCatalogue } from './mathPalette.js';
 import { tableRowLimit, longtableRowLimit, tableColumnLimit } from './tableLimits.js';
-import { escapeText, texEscape, texTextEscapes, literalSource, sourceCommands, sourceLines, splitsSurrogatePair, stripComment, texGroup } from './sourceSyntax.js';
+import { escapeText, hasLiteralMarkup, texEscape, texTextEscapes, literalSource, sourceCommands, sourceLines, splitsSurrogatePair, stripComment, texGroup } from './sourceSyntax.js';
 
 export { escapeText, texEscape, literalSource, sourceCommands, sourceLines, stripComment, texGroup };
 
@@ -899,7 +899,18 @@ function styleMatches(raw, offset, pattern, inheritedStyle) {
 }
 
 export function safeTextContext(rows, line) {
-  const prefix = rows.slice(0, line - 1).map(({ code }) => code).join('\n');
+  const before = rows.slice(0, line - 1);
+  let prefix = before.map(({ code }) => code).join('\n');
+  if (hasLiteralMarkup(prefix)) {
+    // A brace or a math shift printed as code must not disable the next
+    // paragraph. Never offer a text edit inside the literal itself.
+    let active = false;
+    prefix = literalSource(before.map(({ raw, code }) => raw ?? code).join('\n'), undefined, {
+      onFenceStart() { active = true; },
+      onFenceEnd() { active = false; },
+    });
+    if (active) return false;
+  }
   const env = [];
   let braces = 0;
   let display = false;

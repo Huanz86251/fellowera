@@ -1,4 +1,4 @@
-import { texGroup } from './sourceSyntax.js';
+import { inlineVerb, isInlineVerb, isLiteralEnvironment, texGroup } from './sourceSyntax.js';
 
 export const maxLiveSourceSyntaxUnits = 128 * 1024;
 export const maxLiveSourceSyntaxIssues = 20;
@@ -6,7 +6,6 @@ export const maxLiveSourceSyntaxIssues = 20;
 const maxDepth = 256;
 const maxNameUnits = 128;
 const environmentName = /^[\p{L}\p{N}_.:@*-]+$/u;
-const literalEnvironments = new Set(['verbatim', 'verbatim*', 'lstlisting', 'minted', 'comment']);
 const primitiveDefinitions = new Set(['def', 'gdef', 'edef', 'xdef']);
 const latexDefinitions = new Set(['newcommand', 'renewcommand', 'providecommand', 'DeclareRobustCommand', 'newenvironment', 'renewenvironment']);
 const documentDefinition = /^(?:New|Renew|Provide|Declare)Document(Command|Environment)$/u;
@@ -45,18 +44,6 @@ function skipToken(source, from) {
   return at + (source.codePointAt(at) > 0xffff ? 2 : 1);
 }
 
-function inlineVerb(source, from) {
-  const at = from + Number(source[from] === '*');
-  if (at >= source.length || space.test(source[at])) return { to: lineEnd(source, at), closed: false };
-  const delimiter = String.fromCodePoint(source.codePointAt(at));
-  let end = at + delimiter.length;
-  while (end < source.length && source[end] !== '\r' && source[end] !== '\n') {
-    if (source.startsWith(delimiter, end)) return { to: end + delimiter.length, closed: true };
-    end++;
-  }
-  return { to: end, closed: false };
-}
-
 function environmentAt(source, from) {
   const start = skipTrivia(source, from);
   const group = source[start] === '{' && texGroup(source.slice(start, start + maxNameUnits + 2), 0);
@@ -67,7 +54,7 @@ function environmentAt(source, from) {
 }
 
 function literalEnd(source, from, name) {
-  const closes = /\\end([ \t\r\n]*)\{(verbatim\*?|lstlisting|minted|comment)\}/gu;
+  const closes = /\\end([ \t\r\n]*)\{([A-Za-z*]+)\}/gu;
   closes.lastIndex = from;
   for (let match; (match = closes.exec(source));) {
     if (match[2] !== name) continue;
@@ -145,7 +132,7 @@ function skipConditional(source, from, name) {
     const word = command.name;
     if (word === 'fi' && --depth === 0) return at;
     if (word === 'newif' || tokenReaders.has(word)) at = skipToken(source, at);
-    else if (word === 'verb') at = inlineVerb(source, at).to;
+    else if (isInlineVerb(word)) at = inlineVerb(source, at, word).to;
     else if (primitiveDefinitions.has(word) || latexDefinitions.has(word) || documentDefinition.test(word)) {
       at = declarationEnd(source, at, word);
       if (at < 0) return -1;
@@ -155,7 +142,7 @@ function skipConditional(source, from, name) {
     } else if (alteredSyntax.has(word) || externalInputs.has(word)) return -1;
     else if (word === 'begin') {
       const opening = environmentAt(source, at);
-      if (literalEnvironments.has(opening.name)) {
+      if (isLiteralEnvironment(opening.name)) {
         const end = literalEnd(source, opening.next, opening.name);
         if (end == null) return -1;
         at = end;
@@ -230,8 +217,8 @@ export function scanLiveSourceSyntax(source, { onCommand, onOpen, localArguments
     argument = /^[A-Za-z@]/u.test(name);
     if (!opaqueGroup) onCommand?.(name);
 
-    if (name === 'verb') {
-      const verb = inlineVerb(source, at);
+    if (isInlineVerb(name)) {
+      const verb = inlineVerb(source, at, name);
       at = verb.to;
       limited ||= !verb.closed;
       argument = false;
@@ -270,7 +257,7 @@ export function scanLiveSourceSyntax(source, { onCommand, onOpen, localArguments
       const token = environmentAt(source, at);
       if (opaqueGroup) {
         limited = true;
-        if (name === 'begin' && literalEnvironments.has(token.name)) return finish();
+        if (name === 'begin' && isLiteralEnvironment(token.name)) return finish();
         continue;
       }
       at = token.next;
@@ -278,7 +265,7 @@ export function scanLiveSourceSyntax(source, { onCommand, onOpen, localArguments
       if (!actual) { boundary({ groups: false }); continue; }
       argument = false;
       if (name === 'begin') {
-        if (literalEnvironments.has(actual)) {
+        if (isLiteralEnvironment(actual)) {
           const end = literalEnd(source, at, actual);
           if (end === null) limited = true;
           if (end === undefined) report('unclosed-environment', token.from, token.to, { expected: actual });

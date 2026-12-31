@@ -5,7 +5,7 @@ import { literalCrossReferences } from '../src/latex/manuscript.js';
 import { projectMaps, projectPath, texFile, textFile } from '../src/latex/project.js';
 import { escapeProjectSearchQuery } from '../src/latex/projectSearch.js';
 import { savedManuscriptReadLimits } from '../src/latex/savedManuscriptReadLimits.js';
-import { sourceLineRange, sourceSpanForLines, splitsSurrogatePair } from '../src/latex/sourceSyntax.js';
+import { hasLiteralMarkup, sourceLineRange, sourceSpanForLines, splitsSurrogatePair } from '../src/latex/sourceSyntax.js';
 import { documentFiles } from '../src/latex/structure.js';
 
 const sourceFile = /\.(?:tex|bib)$/iu;
@@ -174,7 +174,7 @@ const outlineSpaces = ' '.repeat(256);
 
 function outlineLiteralSource(source) {
   // Inline verbatim and literal environments need the shared, line-aware parser.
-  if (/\\verb|\\(?:begin|end)\s*\{(?:verbatim\*?|lstlisting|minted|comment)\}/u.test(source)) return literalSource(source);
+  if (hasLiteralMarkup(source)) return literalSource(source);
   if (!source.includes('%')) return source;
   // Skip ordinary commands entirely. Only an odd run of backslashes escapes
   // a percent sign. Keep UTF-16 offsets and line breaks intact for pagination.
