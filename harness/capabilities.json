@@ -1424,7 +1424,8 @@
         "src/pdf/citation-links.js::citationWitnesses"
       ],
       "tests": [
-        "tests/citation-links.test.mjs"
+        "tests/citation-links.test.mjs",
+        "tests/latex/evidence.spec.js"
       ],
       "depends_on": [
         "pdf.page-view",
@@ -1432,7 +1433,10 @@
         "pdf.geometry",
         "evidence.workbench"
       ],
-      "checks": [],
+      "checks": [
+        "evidence.core",
+        "browser.evidence-latex"
+      ],
       "gaps": [
         "Granted PDF quotes require a unique literal match in the bounded selectable text layer and geometry inside the displayed crop. Scans can be reviewed and recognized in the reader. Native text adoption requires one exact region in the same source. Across revised PDF bytes, locate the target again.",
         "Ordinary internal citation links require an unambiguous printed number and a native destination confirmed on a selectable bibliography page. Numbers represented only inside a compressed range stay unconfirmed. Inspect unresolved internal links and separately grant the cited source to read its text."
@@ -6322,11 +6326,18 @@
         "src/evidence/WebCaptureEntry.jsx::WebCaptureEntry",
         "src/evidence/WebCaptureEntry.jsx::WebAccessTime"
       ],
-      "tests": [],
+      "tests": [
+        "tests/evidence-archive.test.mjs",
+        "tests/evidence-tools.test.mjs",
+        "tests/latex/evidence.spec.js"
+      ],
       "depends_on": [
         "shared.browser"
       ],
-      "checks": [],
+      "checks": [
+        "evidence.core",
+        "browser.evidence-latex"
+      ],
       "gaps": [
         "Local captures preserve their recorded access time and acquisition method. Remote retrieval through an authorized connector has a separate acceptance."
       ],

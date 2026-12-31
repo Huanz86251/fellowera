@@ -5,7 +5,9 @@ export function webEvidenceUrl(input) {
   try {
     const url = new URL(input);
     if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return null;
-    return url.href;
+    // The saved address is read back by the capture importer and PDF archive.
+    // UTF-8 percent encoding can expand a short input beyond both limits.
+    return url.href.length <= 2048 ? url.href : null;
   } catch { return null; }
 }
 
@@ -16,7 +18,10 @@ function captureTime(stamp) {
   const day = stamp.slice(0, 10);
   const midnight = Date.parse(day);
   if (!Number.isFinite(midnight) || new Date(midnight).toISOString().slice(0, 10) !== day) return NaN;
-  return Date.parse(stamp);
+  // Applying an offset can also move UTC outside the four-digit year format.
+  const time = Date.parse(stamp);
+  const year = new Date(time).getUTCFullYear();
+  return year >= 0 && year <= 9999 ? time : NaN;
 }
 
 export function readWebCapture(value) {

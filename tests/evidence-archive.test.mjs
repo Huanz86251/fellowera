@@ -7,7 +7,7 @@ import { decodeEvidenceArchive, evidenceInSelection, fitSourceCrops, isEvidenceA
   makeEvidenceArchive, maxOriginalWorkbookFormulaBytes, publicationWorksheetSource } from '../src/evidence/evidence-archive.js';
 import { createPublicationDraft } from '../src/evidence/publication-draft.js';
 import { describePublicationSource, publicationPdfSource, publicationSource } from '../src/evidence/publication-sources.js';
-import { loadWebCapture } from '../src/evidence/web-evidence.js';
+import { loadWebCapture, readWebCapture } from '../src/evidence/web-evidence.js';
 import { readEvidenceTable } from '../src/evidence/workbooks.js';
 import { worksheetContent } from '../src/evidence/worksheet-scope.js';
 import { Workbook } from '../src/spreadsheet/book.js';
@@ -132,6 +132,36 @@ test('reopens a recognized scan region only under a covering region in its verif
   reading.rectangles = [rect, rect];
   const invalid = new TextEncoder().encode(JSON.stringify(archive));
   assert.throws(() => decodeEvidenceArchive(invalid, manuscript.size + invalid.length), /invalid location/u);
+});
+
+test('an accepted international address fits the capture and the reopened PDF evidence archive', async () => {
+  const capture = { version: 1, kind: 'web', title: 'River log', excerpt: 'Flood stage', accessedAt: '2026-06-05T06:00:00Z' };
+  const prefix = 'https://example.invalid/東京?q=';
+  const room = 2048 - new URL(prefix).href.length;
+  const input = { ...capture, url: prefix + 'a'.repeat(room) };
+  const saved = readWebCapture(input);
+  assert.equal(saved.url.length, 2048);
+  assert.deepEqual(await loadWebCapture(new File([JSON.stringify(saved)], 'source.json')), saved);
+  const source = publicationSource({ capture: saved });
+  const paper = new File(['%PDF-1.7'], 'Paper.pdf');
+  const archive = makeEvidenceArchive(paper, target, [{ ...note, evidence: { ...note.evidence, source } }], 7);
+  const reopened = decodeEvidenceArchive(new Uint8Array(await archive.arrayBuffer()), paper.size + archive.size, archive.name);
+  assert.equal(reopened.records[0].evidence.source.url, saved.url);
+  for (const url of [input.url + 'b', 'https://example.invalid/' + '日'.repeat(226)]) {
+    assert.ok(url.length <= 2048 && new URL(url).href.length > 2048);
+    assert.throws(() => readWebCapture({ ...capture, url }), /web address/u);
+  }
+});
+
+test('UTC normalization keeps web captures inside the supported four-digit year range', () => {
+  const capture = { version: 1, kind: 'web', url: 'https://example.invalid/', title: 'A', excerpt: 'B' };
+  for (const accessedAt of ['0000-01-01T00:00:00+00:01', '9999-12-31T23:59:00-00:01']) {
+    assert.throws(() => readWebCapture({ ...capture, accessedAt }), /access time/u);
+  }
+  for (const accessedAt of ['0000-01-01T00:01:00+00:01', '9999-12-31T23:58:59-00:01']) {
+    const saved = readWebCapture({ ...capture, accessedAt });
+    assert.deepEqual(readWebCapture(saved), saved);
+  }
 });
 
 test('checks the local web capture date before converting the access time to UTC', async () => {
