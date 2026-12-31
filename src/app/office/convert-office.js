@@ -46,7 +46,10 @@ function send(worker, message, transfer, signal) {
 
 async function loadRuntime(signal, progress) {
   const files = archives.flatMap(parts).map(({ file, packed }) => ({ name: file, bytes: packed }));
-  const transfer = createTransfer([...files, ...officeFontFiles], progress);
+  // Buffered responses can drain after a sibling failed. Do not reopen progress over an error or retry.
+  const transfer = createTransfer([...files, ...officeFontFiles], progress && (event => {
+    if (!signal.aborted) progress(event);
+  }));
   return Promise.all([
     ...archives.map(archive => runtimeBlob(archive, signal, transfer)),
     loadOfficeFonts({ signal, transfer }),

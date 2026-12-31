@@ -1,7 +1,7 @@
 import { validate } from '@cfworker/json-schema';
 import { isLosslessNumber } from 'lossless-json';
 import { StructuredIssue } from './diagnostics.js';
-import { atPath, jsonPointer, kindOf, pathLabel, walk } from './json.js';
+import { atPath, jsonPointer, kindOf, pathLabel, trimTrailingZeros, walk } from './json.js';
 
 const numericRules = ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf'];
 const sizeRules = {
@@ -15,7 +15,7 @@ function decimal(text) {
   const negative = mantissa.startsWith('-');
   const [whole, fraction = ''] = (negative ? mantissa.slice(1) : mantissa).split('.');
   const coefficient = (whole + fraction).replace(/^0+/u, '');
-  const digits = coefficient.replace(/0+$/u, '');
+  const digits = trimTrailingZeros(coefficient);
   return digits ? { digits, negative, scale: Number(exponent) - fraction.length + coefficient.length - digits.length } :
     { digits: '', negative: false, scale: 0 };
 }

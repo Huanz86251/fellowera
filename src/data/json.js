@@ -450,15 +450,17 @@ export function mutation(box, path, { action, text, name }) {
 }
 
 const textOrder = new Intl.Collator(undefined, { numeric: true });
+const exponentToken = text => /[eE]([+-]?\d+)$/.exec(text)?.[1] ?? '0';
 
 export function compareScalar(a, b) {
   if (isLosslessNumber(a) && isLosslessNumber(b)) {
     if (a.value === b.value) return 0;
-    const exponentA = /[eE]([+-]?\d+)$/.exec(a.value)?.[1] ?? '0';
-    const exponentB = /[eE]([+-]?\d+)$/.exec(b.value)?.[1] ?? '0';
+    const exponentA = exponentToken(a.value);
+    const exponentB = exponentToken(b.value);
     if (Math.abs(Number(exponentA)) < 1e15 && Math.abs(Number(exponentB)) < 1e15) return compareLosslessNumber(a, b);
-    const aa = largeExponent(a.value, exponentA);
-    const bb = largeExponent(b.value, exponentB);
+    const aa = exactNumberParts(a.value, exponentA);
+    const bb = exactNumberParts(b.value, exponentB);
+    if (!aa || !bb) throw new Error('Numeric comparisons support exponent tokens of up to 4,096 digits.');
     if (aa.sign !== bb.sign) return Math.sign(aa.sign - bb.sign);
     if (!aa.sign) return 0;
     if (aa.power !== bb.power) return aa.power < bb.power ? -aa.sign : aa.sign;
@@ -469,9 +471,17 @@ export function compareScalar(a, b) {
   return NaN;
 }
 
-function largeExponent(text, exponent) {
+// A suffix regex retries every interior zero when the last digit is nonzero.
+export function trimTrailingZeros(digits) {
+  let end = digits.length;
+  while (digits[end - 1] === '0') end--;
+  return digits.slice(0, end);
+}
+
+export function exactNumberParts(text, exponent = exponentToken(text)) {
   const normalized = exponent.replace(/^([+-]?)0+/, '$1');
-  if (normalized.length > 4096) throw new Error('Numeric comparisons support exponent tokens of up to 4,096 digits.');
+  const exponentDigits = normalized.length - Number(/^[+-]/u.test(normalized));
+  if (exponentDigits > 4096) return null;
   const negative = text.startsWith('-');
   const [whole, fraction = ''] = text.replace(/^-/, '').split(/[eE]/)[0].split('.');
   const untrimmed = whole + fraction;
@@ -479,7 +489,7 @@ function largeExponent(text, exponent) {
   if (first === -1) return { sign: 0, digits: '', power: 0n };
   return {
     sign: negative ? -1 : 1,
-    digits: untrimmed.slice(first).replace(/0+$/, ''),
+    digits: trimTrailingZeros(untrimmed.slice(first)),
     power: BigInt(normalized === '+' || normalized === '-' ? '0' : normalized) + BigInt(whole.length - first - 1),
   };
 }

@@ -486,6 +486,7 @@
       "tests": [
         "tests/discovery/data.mjs",
         "tests/structured.test.mjs",
+        "tests/structured-boundaries.test.mjs",
         "tests/browser/document.spec.js",
         "tests/json-intake.test.mjs",
         "tests/browser/json-intake-recovery.spec.js"
@@ -533,6 +534,7 @@
       ],
       "tests": [
         "tests/structured.test.mjs",
+        "tests/structured-boundaries.test.mjs",
         "tests/browser/document.spec.js",
         "tests/browser/workspace-intake.spec.js",
         "tests/browser/real-world.mjs",
@@ -592,6 +594,7 @@
       "tests": [
         "tests/browser/json-unicode-search.spec.js",
         "tests/structured.test.mjs",
+        "tests/structured-boundaries.test.mjs",
         "tests/transcript-content.test.mjs",
         "tests/browser/document.spec.js",
         "tests/browser/real-world.mjs",
@@ -673,6 +676,7 @@
       ],
       "tests": [
         "tests/structured.test.mjs",
+        "tests/structured-boundaries.test.mjs",
         "tests/browser/document.spec.js",
         "tests/browser/workspace-intake.spec.js",
         "tests/browser/real-world.mjs",
@@ -731,6 +735,7 @@
       ],
       "tests": [
         "tests/structured.test.mjs",
+        "tests/structured-boundaries.test.mjs",
         "tests/browser/document.spec.js",
         "tests/schema-audit.test.mjs",
         "tests/browser/schema-audit.spec.js"

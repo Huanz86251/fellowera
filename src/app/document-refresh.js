@@ -10,7 +10,19 @@ export function refreshKey(crypto) {
 function completed(transaction) {
   return new Promise((resolve, reject) => {
     transaction.oncomplete = resolve;
-    transaction.onabort = () => reject(transaction.error ?? new Error('The recovery transaction was aborted.'));
+    transaction.onabort = () => reject(transaction.error ?? new DOMException('The recovery transaction was aborted.', 'AbortError'));
+  });
+}
+
+function readSnapshot(indexedDB, name) {
+  return useDatabase(indexedDB, name, async (database) => {
+    const tx = database.transaction(storeName);
+    const store = tx.objectStore(storeName);
+    // WebKit can still block deletion after the last get succeeds.
+    const [state, source, working] = await Promise.all([
+      readRequest(store.get('state')), readRequest(store.get('source')), readRequest(store.get('working')), completed(tx),
+    ]);
+    return { state, source, working };
   });
 }
 
@@ -56,6 +68,7 @@ export function createDocumentRefresh(browser, scope) {
   let activeId = null;
   let targets = new Map();
   const saved = new Map();
+  const unread = new Set();
   let installed = false;
   let queue = Promise.resolve();
 
@@ -99,7 +112,10 @@ export function createDocumentRefresh(browser, scope) {
 
   function discardTargets(entries) {
     if (!entries.length) return Promise.resolve();
-    for (const { id } of entries) saved.delete(id);
+    for (const { id } of entries) {
+      saved.delete(id);
+      unread.delete(id);
+    }
     return enqueue(() => Promise.all(entries.map(({ name }) => readRequest(browser.indexedDB.deleteDatabase(name)))));
   }
 
@@ -166,15 +182,12 @@ export function createDocumentRefresh(browser, scope) {
       const records = await enqueue(async () => {
         const available = new Map();
         for (const entry of admitted.values()) {
+          if (targets !== admitted) break;
           try {
-            const record = await useDatabase(browser.indexedDB, entry.name, async (database) => {
-              const tx = database.transaction(storeName);
-              const store = tx.objectStore(storeName);
-              // WebKit can still block deletion after the last get succeeds.
-              const [state, source, working] = await Promise.all([
-                readRequest(store.get('state')), readRequest(store.get('source')), readRequest(store.get('working')), completed(tx),
-              ]);
-              return { state, source, working };
+            const record = await readSnapshot(browser.indexedDB, entry.name).catch((error) => {
+              // Retry an interrupted read once on a fresh connection, unless the user cleared or replaced the workspace.
+              if (targets !== admitted || !['AbortError', 'UnknownError', 'InvalidStateError'].includes(error?.name)) throw error;
+              return readSnapshot(browser.indexedDB, entry.name);
             });
             const { state } = record;
             const original = restoredFile(record.source);
@@ -191,28 +204,29 @@ export function createDocumentRefresh(browser, scope) {
               { ...state.view, annotationDrafts: fallback && fallback.version === state.version ?
                 drafts.filter((_, index) => fallback.indices.includes(index)) : [] } : state.view;
             available.set(entry.id, { ...state, source, working, view, partial: stale || Boolean(state.incomplete) });
-          } catch { /* A failed copy does not prevent reopening the other documents. */ }
+          } catch {
+            // An I/O failure cannot establish that the durable copy is missing or expired.
+            if (targets === admitted) unread.add(entry.id);
+          }
         }
         return available;
       });
       if (targets !== admitted) return null;
-      if (!records.size) {
-        await clear();
-        throw new Error('The current recovery snapshot is unavailable.');
-      }
       for (const [id, { source, working, version, savedAt }] of records) {
         saved.set(id, { source, working, version, savedAt, drafts: recordedDrafts.get(id) });
       }
-      const selected = records.has(active.id) ? active.id : [...records.keys()].at(-1);
-      if (records.size !== admitted.size) {
+      const selected = records.has(active.id) ? active.id : [...records.keys()].at(-1) ?? [...unread].at(-1);
+      if (selected === undefined) await clear();
+      else if (records.size !== admitted.size) {
         partial = true;
-        const removed = [...admitted.values()].filter(({ id }) => !records.has(id));
-        const viable = new Map([...admitted].filter(([id]) => records.has(id)));
+        const viable = new Map([...admitted].filter(([id]) => records.has(id) || unread.has(id)));
+        const removed = [...admitted.values()].filter(({ id }) => !viable.has(id));
         try {
           writeIntent(selected, viable);
           void discardTargets(removed).catch(() => {});
         } catch { /* The available copies can still be opened. */ }
       }
+      if (!records.size) throw new Error('The current recovery snapshot is unavailable.');
       const order = [...records.keys()];
       const retained = [...records.values()].filter(({ id }) => id !== selected);
       return { ...records.get(selected), retained, order, partial: partial || [...records.values()].some((record) => record.partial) };
@@ -221,6 +235,12 @@ export function createDocumentRefresh(browser, scope) {
     select(id, orderedIds) {
       const active = targets.get(id) ?? newTarget(id);
       const next = new Map();
+      // Selecting a restored tab must not unlink a sibling we could not read.
+      // Keep it available for another reload only while this workspace stays open.
+      if (unread.size && orderedIds.some((key) => targets.has(key))) {
+        const keep = new Set([...orderedIds, ...unread]);
+        orderedIds = new Set([...targets.keys()].filter((key) => keep.has(key)).concat(orderedIds));
+      }
       for (const openId of orderedIds) {
         const entry = openId === id ? active : targets.get(openId);
         if (entry) next.set(openId, entry);
