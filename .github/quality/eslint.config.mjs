@@ -1,3 +1,4 @@
+import replyRule from './reply-rule.mjs';
 import logicRules from './logic-rules.mjs';
 import json from '@eslint/json';
 import ime from 'eslint-plugin-ime-safe-form';
@@ -10,6 +11,7 @@ const candidateKeys = ['error', { guardFunctions: ['isCompositionKey'] }];
 
 export default [
   ...logicRules,
+  replyRule,
   {
     files: ['src/**/*.{js,jsx}'],
     plugins: { 'ime-safe-form': ime, web },

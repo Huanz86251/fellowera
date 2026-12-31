@@ -3425,7 +3425,7 @@ test('keeps the full projected XLSX view and blank range in native data copies',
   assert.equal(await book.save(), source);
 });
 
-test('keeps short exports and shortens only long delimited export names by UTF-8 bytes', async () => {
+test('shortens long delimited export names while preserving valid native workbook names', async () => {
   const contents = 'Code,Name\r\n0017,North\r\n';
   const options = { format: 'xlsx', scope: 'sheet' };
   const shortStem = 'Relevé du quai'.normalize('NFD');
@@ -3455,6 +3455,29 @@ test('keeps short exports and shortens only long delimited export names by UTF-8
   const workbookStem = '審査'.repeat(39);
   const { book: workbook } = await Workbook.open(named(shortCopy.blob, workbookStem + '.xlsx'));
   assert.equal((await workbook.convert(options)).name, workbookStem + '-Sheet1.xlsx');
+});
+
+test('retains the worksheet name and extension when adding them exceeds the filename limit', async () => {
+  const { blob } = await makeExcel({ width: 1, rows: [[string('Station')]] });
+  const prefix = 'a'.repeat(227);
+  const file = named(blob, prefix + '🇨🇦' + 'a'.repeat(15) + '.xlsx');
+  const { book } = await Workbook.open(file);
+  for (const format of ['xlsx', 'csv', 'tsv', 'pdf', 'json', 'jsonl']) {
+    const copy = await book.convert({ scope: 'sheet', format });
+    assert.equal(copy.name, prefix + '-Sheet1.' + format);
+  }
+  assert.equal(await book.save(), file);
+});
+
+test('keeps the UTF-8 marker on long legacy CSV and TSV copies', async () => {
+  for (const format of ['csv', 'tsv']) {
+    const text = 'Station' + (format === 'csv' ? ',' : '\t') + 'CaféNord';
+    const file = named(Buffer.from(text, 'latin1'), 'é'.repeat(125) + '.' + format);
+    const { book } = await Workbook.open(file);
+    const { name, blob } = await book.utf8Copy({ encoding: 'windows-1252' });
+    assert.equal(name, 'é'.repeat(115) + '.utf8.' + format);
+    assert.equal(await blob.text(), text);
+  }
 });
 
 test('keeps the sheet suffix of converted CSV filenames on grapheme boundaries', async () => {

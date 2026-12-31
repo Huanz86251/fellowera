@@ -109,14 +109,21 @@ export async function openRecognition(language, assets, signal, onLoad = () => {
     if (data.status === 'reject') task.reject(new Error(String(data.data)));
     if (data.status === 'resolve') task.resolve(data.data);
   };
-  worker.onerror = (event) => waiting?.reject(new Error(event.message || 'The recognition worker could not load.'));
+  const fail = (error) => {
+    waiting?.reject(error);
+    waiting = undefined;
+    close();
+  };
+  worker.onerror = (event) => fail(new Error(event.message || 'The recognition worker could not load.'));
+  worker.onmessageerror = () => fail(new Error('The browser could not receive the recognition result.'));
   function run(action, payload, transfer = [], progress) {
     signal.throwIfAborted();
     if (closed || waiting) throw new Error('The recognition worker is unavailable.');
     return new Promise((resolve, reject) => {
       const jobId = String(++id);
       waiting = { jobId, resolve, reject, progress };
-      worker.postMessage({ workerId: 'strata-ocr', jobId, action, payload }, transfer);
+      try { worker.postMessage({ workerId: 'strata-ocr', jobId, action, payload }, transfer); }
+      catch (error) { fail(error); }
     });
   }
   let models;

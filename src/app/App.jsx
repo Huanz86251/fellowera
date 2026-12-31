@@ -10,7 +10,7 @@ import { Button, DiagnosticDetails, Dialog, DownloadCopyNotice, FormatIcon, Icon
   useFeatureView, useFocusRequest } from '../shared/ui.jsx';
 import { createFeatureLoader, FeatureLoadError } from '../shared/feature-module.js';
 import { SiteRecoveryNotice } from '../shared/SiteRecoveryNotice.jsx';
-import { isPdf, saveCopy, withCleanFilename } from '../shared/io.js';
+import { documentCopyFilename, isPdf, saveCopy, withCleanFilename } from '../shared/io.js';
 import { samples } from '../shared/samples.js';
 import { delimitedSampleBytes, sampledRecordWidths } from '../shared/tabular.js';
 import { LanguageProvider, useLanguage } from '../shared/locale.jsx';
@@ -1351,8 +1351,8 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
         info = prepared;
       }
       const extension = info.mode === 'workbook' ? '.' + info.format : info.mode === 'lines' ? '.jsonl' : '.json';
-      const base = info.name.replace(/\.[^.]+$/, '');
-      const name = info.preview || info.readOnly ? info.name : base + (info.edits || info.mode === 'workbook' && info.dirty ? '.edited' : '') + extension;
+      const edited = info.edits || info.mode === 'workbook' && info.dirty;
+      const name = info.preview || info.readOnly ? info.name : documentCopyFilename(info.name, (edited ? '.edited' : '') + extension);
       const delivery = await saveCopy(name, info.size, async () => {
         setWriteProgress({});
         const blob = await session.client.call('export', undefined, (progress) => {

@@ -95,6 +95,7 @@ function askWorker(worker, message, timeout) {
     };
     const deadline = setTimeout(() => finish(false), timeout);
     channel.port1.onmessage = ({ data }) => finish(Boolean(data?.ok));
+    channel.port1.onmessageerror = () => finish(false);
     try { worker.postMessage(message, [channel.port2]); }
     catch { finish(false); }
   });

@@ -37,6 +37,10 @@ jobs:
         run: bash .github/quality/check-reader-install.sh --browsers
       - name: Verify that the rules catch known mistakes in temporary examples
         run: node .github/quality/check-rules.mjs
+      - name: Check worker transfer failures and save local exports on disk
+        run: |
+          node --test .github/quality/worker-replies.mjs
+          node .github/format-checks/download-names.mjs
       - name: Check translated sample names, tools and template substitutions in every locale
         run: node .github/data-checks/locale-dynamic.mjs
       - name: Find localized PDF headings after the browser changes their case

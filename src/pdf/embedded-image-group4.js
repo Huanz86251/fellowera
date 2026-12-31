@@ -145,7 +145,7 @@ export async function decodeStrictGroup4(bytes, { width, height, blackIs1, conta
       if (channel && completedRows < height && completedRows % rowsPerTurn === 0) {
         // Let the worker receive new selection messages between complete rows.
         await new Promise((resume) => {
-          channel.port1.onmessage = resume;
+          channel.port1.onmessage = channel.port1.onmessageerror = resume;
           channel.port2.postMessage(null);
         });
         signal.throwIfAborted();

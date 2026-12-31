@@ -9,6 +9,7 @@ export function createWorkerClient(worker, down = 'The document worker stopped. 
   let id = 0;
   let closed = false;
   const fail = (error) => {
+    if (closed) return;
     closed = true;
     reportAsset(worker, null);
     worker.terminate();

@@ -823,6 +823,66 @@ test('rejects orphaned saved source and preserves empty projects and legacy dele
   assert.deepEqual(await fileReceipt(damaged), original);
 });
 
+test('backups require the newest retained head and a logical revision covering released saves', options, async t => {
+  const { directory, file, key } = await fixture(t);
+  const source = file('versions.sqlite');
+  const keyFile = file('backup.key');
+  const owner = { accountId: 'version-owner' };
+  const released = 'released-only';
+  emptyAccountDatabase(source);
+  sqlite(source, db => db.prepare('INSERT INTO latex_projects (id, owner_id) VALUES (?, ?), (?, ?)')
+    .run(projectId, owner.accountId, released, owner.accountId));
+  const store = openLatexCloudStore(source, { now });
+  const save = (projectId, expectedRevision) => store.commitSnapshot(owner, {
+    projectId, expectedRevision, operationId: 'save-' + expectedRevision, payload: Buffer.from('Source ' + (expectedRevision + 1)),
+  });
+  let first;
+  try {
+    first = save(projectId, 0);
+    save(projectId, 1);
+    assert.equal(store.deleteSnapshot(owner, save(projectId, 2)), true);
+    assert.equal(store.deleteSnapshot(owner, save(released, 0)), true);
+  } finally { store.close(); }
+
+  const valid = { archive: file('versions.backup'), keyFile };
+  await createLatexAccountBackup({ database: source, ...valid });
+  await verifyLatexAccountBackup(valid);
+  const restored = file('versions-restored.sqlite');
+  await restoreLatexAccountBackup({ database: restored, ...valid });
+  const reader = openLatexCloudStore(restored, { now });
+  try {
+    const head = reader.readHead(owner, { projectId });
+    assert.equal(head.revision, 4);
+    assert.equal(head.snapshot.snapshotRevision, 2);
+    assert.deepEqual(Buffer.from(head.snapshot.payload), Buffer.from('Source 2'));
+    assert.deepEqual(reader.readHead(owner, { projectId: released }), { revision: 2, snapshot: null });
+  } finally { reader.close(); }
+
+  for (const [label, project, revision, head] of [
+    ['older-retained', projectId, 4, first.snapshotId],
+    ['reused-receipt', projectId, 2],
+    ['empty-with-receipt', released, 0],
+  ]) {
+    const database = file(label + '.sqlite');
+    const previous = { archive: file(label + '.backup'), keyFile };
+    await copyFile(source, database);
+    sqlite(database, db => {
+      db.exec('PRAGMA journal_mode = DELETE');
+      db.prepare('UPDATE latex_projects SET revision = ?, head_snapshot_id = coalesce(?, head_snapshot_id) WHERE id = ?')
+        .run(revision, head ?? null, project);
+      assert.equal(db.prepare('PRAGMA integrity_check(1)').get().integrity_check, 'ok');
+      assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+    });
+    await sealDatabase(database, previous.archive, key);
+    const initial = (await readdir(directory)).sort();
+    const invalid = { code: 'backup-database-invalid' };
+    await assert.rejects(createLatexAccountBackup({ database, archive: file('blocked.backup'), keyFile }), invalid, label);
+    await assert.rejects(verifyLatexAccountBackup(previous), invalid, label);
+    await assert.rejects(restoreLatexAccountBackup({ database: file('blocked.sqlite'), ...previous }), invalid, label);
+    assert.deepEqual((await readdir(directory)).sort(), initial);
+  }
+});
+
 test('rechecks the logical revision for waiting object reads after restoring a rewound project', options, async (t) => {
   const workspace = await fixture(t);
   const { file, run, cleanup } = workspace;
@@ -1033,6 +1093,7 @@ test('backup and restore publish exactly one winner without replacing existing t
     DROP TABLE latex_account_session_emails;
     DROP INDEX latex_snapshot_head_metadata;
     DROP INDEX latex_snapshot_head_catalog;
+    DROP INDEX latex_snapshot_retained_history;
     DROP TABLE latex_working_drafts;
     ALTER TABLE latex_snapshots DROP COLUMN format;
   `);

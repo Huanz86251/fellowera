@@ -30,6 +30,7 @@ case "$1" in
   pdf-nav)
     "$python" -I "$checks/check.py"
     "$python" -I "$checks/web-links.py"
+    "$python" -I .github/format-checks/rtf-locales.py
     node .github/format-checks/pdf-attachments.mjs "$python"
     ;;
   sheet)

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowDownToLine, ClipboardPaste, Copy } from 'lucide-react';
 import { readFormatterPreview } from '../data/formatter-preview.js';
 import { Button, DownloadCopyNotice, Loader, Segmented, useFocusRequest, useRemote } from '../shared/ui.jsx';
-import { copyText, saveCopy } from '../shared/io.js';
+import { copyText, documentCopyFilename, saveCopy } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { StructuredDiagnostic } from './StructuredDiagnostic.jsx';
 import { SourceText } from './Source.jsx';
@@ -99,7 +99,7 @@ export function JsonFormatter({ session, info, report, onPasteText, onPasteFiles
     } finally { if (!session.signal.aborted) setCopying(false); }
   }
   async function download() {
-    const name = info.name.replace(/\.[^.]+$/, '') + (lines ? '.jsonl' : '.json');
+    const name = documentCopyFilename(info.name, lines ? '.jsonl' : '.json');
     setDelivering(true);
     try {
       const delivery = await saveCopy(name, blob.size, () => blob, session.signal);

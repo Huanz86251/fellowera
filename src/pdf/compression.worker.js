@@ -5,6 +5,7 @@ function documentRaster(port) {
   if (typeof OffscreenCanvas === 'function' || !port) return undefined;
   return (image, settings) => new Promise((resolve) => {
     port.onmessage = ({ data }) => resolve(data);
+    port.onmessageerror = () => resolve(null);
     const bytes = image.bytes.slice();
     port.postMessage({ image: { ...image, bytes }, settings }, [bytes.buffer]);
   });

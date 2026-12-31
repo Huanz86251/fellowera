@@ -93,6 +93,7 @@
         "src/shared/tabular.js",
         "src/pdf/delivery.js",
         "src/spreadsheet/conversion-types.js",
+        "src/shared/workflow-fields.js",
         "src/latex/authoring.js",
         "src/latex/project.js",
         "src/latex/sectionNavigation.js",

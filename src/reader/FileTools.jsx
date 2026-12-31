@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowRight, Check, Replace } from 'lucide-react';
-import { saveCopy } from '../shared/io.js';
+import { documentCopyFilename, saveCopy } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, DownloadCopyNotice, Loader } from '../shared/ui.jsx';
 import { ReaderFailure } from './ReaderFeedback.jsx';
@@ -106,7 +106,7 @@ export function FileTools({ initial, client, info, target, recordRef, filtered, 
     event.preventDefault();
     void run(async (signal, updateProgress) => {
       const extension = ['pretty', 'compact', 'json'].includes(format) ? 'json' : format;
-      const name = info.name.replace(/\.[^.]+$/, '') + (scope === 'results' ? '-matches' : '') + '.' + extension;
+      const name = documentCopyFilename(info.name, (scope === 'results' ? '-matches' : '') + '.' + extension);
       // Whitespace in an explicit JSON Pointer belongs to the field name.
       const columns = tabular ? fields.split(/\r?\n/u).map((item) => item.startsWith('/') ? item : item.trim()).filter(Boolean) : [];
       const orderedFile = scope === 'file' && !filtered && (lines ||
