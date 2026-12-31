@@ -8,9 +8,6 @@ const inferenceFormatUnits = 4_000_000;
 const typeOrder = ['object', 'array', 'boolean', 'integer', 'number', 'string', 'null'];
 
 function matchesFormat(candidate, text) {
-  // Some validators accept any whitespace here. Prefer the RFC 3339 separator
-  // when generating schemas that may be used by a stricter reader.
-  if (candidate === 'date-time' && text[10] !== 'T' && text[10] !== 't') return false;
   // Ajv rejects quoted names and address literals. Its full email check also
   // requires a dotted domain. Keep these RFC mailboxes as strings on export.
   if (candidate === 'email') {

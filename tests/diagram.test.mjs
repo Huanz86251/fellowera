@@ -26,7 +26,7 @@ import { planContourSegmentChange, worldContourCommands } from '../src/diagram/c
 import { fitImportedContour } from '../src/diagram/imported-geometry.js';
 import { contourBounds, contourSpans, readContours, segmentPoint } from '../src/diagram/paths.js';
 import { canClosePenPath, maxPenAnchors, penAnchor, penPathCommands, penPathItem } from '../src/diagram/path-pen.js';
-import { readSvgTransform, svgRules, svgViewport } from '../src/diagram/svg-style.js';
+import { readSvgTransform, svgPaintReference, svgReference, svgRules, svgViewport } from '../src/diagram/svg-style.js';
 import { affinePoint } from '../src/pdf/affine.js';
 import { findDrawingText } from '../src/diagram/drawing-find.js';
 import { applyDrawingReplacement, planDrawingReplacement, selectDrawingReplacement } from '../src/diagram/drawing-replace.js';
@@ -6380,6 +6380,26 @@ test('adds referenced SVG and symbol offsets to each use without scaling the ori
   }
 });
 
+test('resolves local SVG symbols and marker names exactly once, keeping escaped IDs distinct', async () => {
+  const source = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="80">
+    <defs>
+      <rect id="café" width="24" height="24" fill="#006600"/>
+      <rect id="caf%C3%A9" width="30" height="24" fill="#990000"/>
+    </defs>
+    <use href="#caf%C3%A9" x="10" y="8"/>
+    <use href="#caf%25C3%25A9" x="60" y="8"/>
+  </svg>`;
+  const result = await readSvgFile(new File([source], 'Symbols.svg'), AbortSignal.timeout(3000));
+  assert.deepEqual(result.notes, []);
+  assert.deepEqual(result.project.pages[0].objects.map(({ x, width, fill }) => [x, width, fill]),
+    [[10, 24, '#006600'], [60, 30, '#990000']]);
+  for (const [raw, id] of [['#%F0%9F%93%8D', '📍'], ['#v\u00a02', 'v\u00a02'], ['#100%', '100%'],
+    ['#%FF', undefined], ['file.svg#caf%C3%A9', undefined], ['%23draft', undefined]]) {
+    assert.equal(svgReference(raw), id);
+    assert.equal(svgPaintReference(`url("${raw}")`), id);
+  }
+});
+
 test('respects SVG visibility overrides and clips out-of-range alpha before creating editable objects', async () => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="80">
     <rect width="40" height="40" display="  NoNe  "/>
@@ -6546,10 +6566,12 @@ test('distinguishes SVG selector comments from spaces without joining identifier
     .outer >> rect { fill: blue }
     .outer\\2e draft { fill: pink }
     .outer\\ffffff { fill: yellow }
+    .仮/**/稿 { display: none }
+    .outer\\d800 { display: none }
     rect/* note */.draft/**/#label { display: none }
     .outer /* note */ .draft { fill: green }
   ` }], code => warnings.push(code));
-  assert.deepEqual(warnings, Array(4).fill('svgCss'));
+  assert.deepEqual(warnings, Array(6).fill('svgCss'));
   assert.equal(rules.length, 2);
   const group = { name: 'g', attrs: { class: 'outer' } };
   const label = { name: 'rect', attrs: { class: 'draft', id: 'label' } };
@@ -6557,6 +6579,26 @@ test('distinguishes SVG selector comments from spaces without joining identifier
   assert.deepEqual(rules.map(rule => rule.matches(label, [group])), [true, true]);
   label.attrs.class = 'draft\u00a0copy';
   assert.deepEqual(rules.map(rule => rule.matches(label, [group])), [false, false]);
+});
+
+test('matches multilingual SVG classes and IDs literally, including escaped code points', async () => {
+  const source = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="160">
+    <style>
+      .公開 > .仮稿 { display: none }
+      #\\1f4cd > .caf\\e9 { fill: #003399 }
+      .\\مستودع { fill: #339900 }
+    </style>
+    <g class="公開" id="📍">
+      <rect x="8" width="24" height="24" class="café"/>
+      <rect x="40" width="24" height="24" class="cafe\u0301"/>
+      <rect x="72" width="24" height="24" class="مستودع"/>
+      <text x="10" y="70" class="仮稿">Draft</text>
+    </g>
+  </svg>`;
+  const result = await readSvgFile(new File([source], 'Layers.svg'), AbortSignal.timeout(5000));
+  assert.equal(result.issue, undefined);
+  assert.deepEqual(result.notes, []);
+  assert.deepEqual(result.project.pages[0].objects.map(item => item.fill), ['#003399', '#000000', '#339900']);
 });
 
 test('keeps hidden SVG drafts out of saved drawings when ancestor classes repeat', async () => {

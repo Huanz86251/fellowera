@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ESLint } from 'eslint';
+import stylelint from 'stylelint';
 
 const quality = '.github/quality';
 const lint = new ESLint({ overrideConfigFile: join(quality, 'eslint.config.mjs') });
@@ -45,6 +46,35 @@ assert.deepEqual(ime.messages.map(({ line, ruleId, messageId }) => [line, ruleId
   [5, 'ime-safe-form/no-keypress-event', 'keypressDeprecated'],
 ]);
 
+const [effects] = await lint.lintText(`
+import { useEffect } from 'react';
+export function Demo({ node }) {
+  useEffect(() => {
+    const timer = setInterval(refresh, 1000);
+    const resize = new ResizeObserver(refresh);
+    resize.observe(node);
+    const visible = new IntersectionObserver(refresh);
+    visible.observe(node);
+    fetch('/synthetic');
+  }, [node]);
+  useEffect(() => {
+    const timer = setInterval(refresh, 1000);
+    const resize = new ResizeObserver(refresh);
+    resize.observe(node);
+    const visible = new IntersectionObserver(refresh);
+    visible.observe(node);
+    const controller = new AbortController();
+    fetch('/synthetic', { signal: controller.signal });
+    return () => { clearInterval(timer); resize.disconnect(); visible.disconnect(); controller.abort(); };
+  }, [node]);
+}`, { filePath: 'src/Demo.jsx' });
+assert.deepEqual(effects.messages.map(({ line, ruleId }) => [line, ruleId]), [
+  [5, 'web/no-leaked-interval'],
+  [7, 'web/no-leaked-resize-observer'],
+  [9, 'web/no-leaked-intersection-observer'],
+  [10, 'web/no-leaked-fetch'],
+]);
+
 const [logic] = await lint.lintText(`
   import './missing-module-for-fixture.mjs';
   if (ready) start(); else if (ready) retry();
@@ -54,6 +84,27 @@ const [logic] = await lint.lintText(`
 assert.deepEqual(logic.messages.map(message => message.ruleId), [
   'n/no-missing-import', 'sonarjs/no-identical-conditions',
   'unicorn/no-boolean-sort-comparator', 'unicorn/no-await-in-promise-methods',
+]);
+
+const { results: [css] } = await stylelint.lint({
+  configFile: join(process.cwd(), quality, 'stylelint.config.mjs'),
+  code: `.a { --ink: red; color: var(--ink); display: grid; }
+.b { color: --ink; }
+.c { display: grdi; }
+.d { color: rbg(1 2 3); }
+.e { grid-template-areas: "one one" "two"; }
+@media (width > 600px < 400px) { .f { display: grid; } }
+//.g { color: red; }`,
+});
+assert.deepEqual(css.warnings.map(({ line, rule }) => [line, rule]).sort(), [
+  [2, 'custom-property-no-missing-var-function'],
+  [2, 'declaration-property-value-no-unknown'],
+  [3, 'declaration-property-value-no-unknown'],
+  [4, 'declaration-property-value-no-unknown'],
+  [4, 'function-no-unknown'],
+  [5, 'named-grid-areas-no-invalid'],
+  [6, 'media-query-no-invalid'],
+  [7, 'no-invalid-double-slash-comments'],
 ]);
 
 // Keep relative paths so the probe uses the same path matching as project imports.
@@ -69,7 +120,35 @@ try {
   assert.equal(check.status, 0, check.stderr);
   const { summary } = JSON.parse(check.stdout);
   assert.deepEqual(summary.violations.map(item => item.rule.name).sort(), ['module-cycles', 'resolve-local-imports']);
+  const fixture = join(dir, 'controls.jsx');
+  await writeFile(fixture, `const good = <><a href="/docs">Guide</a><button type="button">Close</button><th scope="col">Tool</th></>;
+const bad = <>
+  <button>Close</button>
+  <a href="/docs" />
+  <a href="#">Guide</a>
+  <html lang="zzzzzz" />
+  <div aria-activedescendant="item" />
+  <video src="demo.mp4" />
+  <marquee>Old</marquee>
+  <td scope="row">Name</td>
+</>;`);
+  const controls = spawnSync('node_modules/.bin/oxlint', [
+    '-c', join(quality, 'aria.json'), '-f', 'json', fixture,
+  ], { encoding: 'utf8', timeout: 30000 });
+  if (controls.error) throw controls.error;
+  assert.equal(controls.status, 1, controls.stderr);
+  const { diagnostics } = JSON.parse(controls.stdout);
+  assert.deepEqual(diagnostics.map(({ labels, code }) => [labels[0].span.line, code]).sort(([a], [b]) => a - b), [
+    [3, 'react(button-has-type)'],
+    [4, 'jsx-a11y(anchor-has-content)'],
+    [5, 'jsx-a11y(anchor-is-valid)'],
+    [6, 'jsx-a11y(lang)'],
+    [7, 'jsx-a11y(aria-activedescendant-has-tabindex)'],
+    [8, 'jsx-a11y(media-has-caption)'],
+    [9, 'jsx-a11y(no-distracting-elements)'],
+    [10, 'jsx-a11y(scope)'],
+  ]);
 } finally {
   await rm(dir, { recursive: true, force: true });
 }
-console.log('Confirmed detection of synchronous pipe reads, unsafe IME handlers, unawaited browser actions, focused tests, missing imports and new cycles.');
+console.log('Confirmed detection of missing effect cleanup, CSS errors, inaccessible controls, implicit button types, synchronous pipe reads, unsafe IME handlers, unawaited browser actions, focused tests, missing imports and new cycles.');

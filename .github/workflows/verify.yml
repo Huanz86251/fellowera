@@ -92,6 +92,7 @@ jobs:
           STRATA_LATEX_ACCOUNT_PREVIEW: ${{ matrix.suite == 'preview' && '1' || '0' }}
         run: |
           npm run build
+          if [[ "$SUITE" == public-account ]]; then node .github/quality/bundle-imports.mjs; fi
           # Keep the same-origin test API local. A local-only public release
           # deliberately lacks the account controls exercised in public-account.
           latex_tests() { npx playwright test --config tests/latex/playwright.config.js "$@"; }

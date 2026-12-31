@@ -83,8 +83,8 @@ async function intrinsicSize(page, source) {
   }, source);
 }
 
-async function bounds(page, markup) {
-  return page.evaluate(async svg => {
+async function bounds(page, markup, probes = []) {
+  return page.evaluate(async ({ svg, probes }) => {
     const image = new Image();
     image.src = 'data:image/svg+xml,' + encodeURIComponent(svg);
     await image.decode();
@@ -104,8 +104,37 @@ async function bounds(page, markup) {
     }
     if (!right) return null;
     const corner = data[4 * ((top + 2) * 320 + left + 2) + 3] >= 128;
-    return { bounds: [left, top, right, bottom], corner };
-  }, markup);
+    const samples = probes.map(([x, y]) => {
+      const start = 4 * (320 * y + x);
+      return [...data.slice(start, start + 4)];
+    });
+    return { bounds: [left, top, right, bottom], corner, samples };
+  }, { svg: markup, probes });
+}
+
+// A hidden draft can reappear without changing the outer bounds. Sample each
+// swatch well inside its edges so antialiasing cannot mask a cascade error.
+async function checkSwatches(page) {
+  const names = ['plain', 'café', 'cafe\u0301', '仮稿', '📍', 'مستودع', 'v\u00a02', 'final'];
+  const source = frame(`<style>
+    rect { fill: #949494 }
+    .café { fill: #003399 }
+    .cafe\\301 { fill: #cc3300 }
+    .仮稿 { display: none }
+    #\\1f4cd { fill: #006600 }
+    .مستودع { fill: #cc0099 }
+    .v\u00a02 { fill: #660033 }
+  </style>` + names.map((name, i) =>
+    `<rect x="${40 * i + 4}" y="16" width="32" height="32" id="${name}" class="${name}"/>`).join(''));
+  const probes = names.map((_, i) => [40 * i + 20, 32]);
+  const expected = await bounds(page, source, probes);
+  assert.equal(new Set(expected.samples.map(String)).size, 7, 'Only the two control swatches share a colour.');
+  assert.equal(expected.samples[3][3], 0);
+  const visible = await bounds(page, source.replace('display: none', 'display: inline'), probes);
+  assert.deepEqual(visible.bounds, expected.bounds);
+  assert.notDeepEqual(visible.samples, expected.samples);
+  assert.deepEqual(await bounds(page, await roundTrip(source), probes), expected, 'Saved SVG swatch colours and visibility');
+  console.log('SVG colours and hidden layers matched the browser for multilingual selectors.');
 }
 
 async function checkDashes(page) {
@@ -133,6 +162,7 @@ const browser = await engine.launch({ executablePath: env.STRATA_BROWSER });
 try {
   const page = await browser.newPage({ offline: true });
   await checkSelectors(page);
+  await checkSwatches(page);
   await checkDashes(page);
   const icon = (size) => `<svg xmlns="http://www.w3.org/2000/svg" width="10em" height="5em" style="font-size:${size}px">
     <rect width="100%" height="100%"/></svg>`;
@@ -160,6 +190,10 @@ try {
     'inherited stroke width': frame(`<g stroke="#345678" stroke-width=".5em" font-size="24">
       <rect x="30" y="30" width="50" height="50" font-size="12"/></g>`),
     'nested SVG': clone('svg', 16),
+    'encoded symbol identifier': frame(`<defs>
+      <rect id="café" width="24" height="24"/>
+      <rect id="caf%C3%A9" width="44" height="32"/>
+    </defs><use href="#caf%C3%A9" x="16" y="8"/>`),
     'positioned symbol': clone('symbol', '10%'),
     'nested viewport origins': frame(`<defs>
       <svg id="dot" x="10" y="5" width="40" height="20" viewBox="15 -8 40 20">

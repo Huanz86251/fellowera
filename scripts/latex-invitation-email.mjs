@@ -231,8 +231,8 @@ const escapeHtml = (value) => value.replace(/[&<>"']/gu, character => htmlCharac
 export function projectInvitationMessage(link, suppliedContext) {
   const url = new URL(link);
   if (url.protocol !== 'https:' || url.username || url.password) throw new TypeError('Invalid invitation link.');
-  const requestedLocale = url.searchParams.get('lang');
-  const locale = Object.hasOwn(messages, requestedLocale) ? requestedLocale : 'en';
+  const requested = webLocale(url.searchParams.get('lang'));
+  const { id: locale, tag, dir } = Object.hasOwn(messages, requested.id) ? requested : webLocale('en');
   const [genericSubject, instructions] = messages[locale];
   const context = projectInvitationEmailContext(suppliedContext);
   if (suppliedContext?.role === 'commenter' && (context?.role !== 'commenter' || context.messageVersion !== 2)) {
@@ -251,7 +251,6 @@ export function projectInvitationMessage(link, suppliedContext) {
   const commenter = context.role === 'commenter' ? commenterCopy[locale] : null;
   const roleLabel = commenter?.[0] ?? (context.role === 'editor' ? editor : viewer);
   const rows = [[project, projectTitle], [sender, inviterName], [role, roleLabel]].filter(([, value]) => value);
-  const { tag, dir } = webLocale(locale);
   if (optimized) {
     const date = new Intl.DateTimeFormat(tag, { dateStyle: 'medium', timeStyle: 'medium', calendar: 'gregory',
       timeZone: 'UTC', hourCycle: 'h23' }).format(expiresAt) + ' (UTC)';

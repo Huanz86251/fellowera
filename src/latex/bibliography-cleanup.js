@@ -2,18 +2,18 @@ import { linkedBibliographies } from './bibtexLink.js';
 import { bibtexBlocks, bibtexKeyList } from './bibtexEntries.js';
 import { validReferenceKey } from './citationSyntax.js';
 import { applySourcePatches } from './project.js';
-import { literalSource, texGroup } from './sourceSyntax.js';
+import { literalSource, sourceLineRange, texGroup } from './sourceSyntax.js';
 
 const dependentFields = new Set(['crossref', 'xref', 'xdata', 'related', 'entryset']);
 
 // A TeX comment suppresses the line break and the next line's indentation.
 // Search both forms so a continued key is protected without losing raw matches.
 function searchText(source) {
-  if (!source.includes('%') || !source.includes('\n')) return source;
+  if (!source.includes('%') || !/[\r\n]/u.test(source)) return source;
   const pieces = [];
   let cursor = 0;
   literalSource(source, (from, to) => {
-    if (from < cursor || source[from] !== '%' || source[to - 1] !== '\n') return;
+    if (from < cursor || source[from] !== '%' || !/[\r\n]/u.test(source[to - 1])) return;
     pieces.push(source.slice(cursor, from));
     cursor = to;
     while (source[cursor] === ' ' || source[cursor] === '\t') cursor++;
@@ -71,7 +71,7 @@ export function unusedBibliographyFiles(project, entries) {
     if (!entry) throw new Error('Choose unique unused entries from the current bibliography audit.');
     candidates.delete(id);
     (patches[path] ??= []).push({ from: entry.from, to: entry.to, insert: '' });
-    return { path, key, line: project.files[path].slice(0, entry.from).split('\n').length };
+    return { path, key, line: sourceLineRange(project.files[path], entry.from, entry.to).fromLine };
   });
   return { files: applySourcePatches({ ...project.files }, patches), removals };
 }

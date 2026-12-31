@@ -112,9 +112,11 @@ function declarations(source) {
 }
 
 function simpleSelector(selector) {
-  const match = /^([a-z][\w-]*|\*)?((?:[.#][\w-]+)*)$/i.exec(selector);
+  // CSS names admit non-ASCII code points, including non-breaking spaces.
+  // Match identifiers literally without folding case or normalising accents.
+  const match = /^([a-zA-Z][\w-]*|\*)?((?:[.#][\w\P{ASCII}-]+)*)$/u.exec(selector);
   if (!match || !selector) return null;
-  const parts = [...match[2].matchAll(/([.#])([\w-]+)/g)];
+  const parts = [...match[2].matchAll(/([.#])([^.#]+)/gu)];
   const id = parts.filter((part) => part[1] === '#').map((part) => part[2]);
   const classes = parts.filter((part) => part[1] === '.').map((part) => part[2]);
   const tag = match[1] && match[1] !== '*' ? match[1] : null;
@@ -128,17 +130,17 @@ function simpleSelector(selector) {
 // Decode only characters in the supported identifier alphabet. An escaped
 // dot or combinator is part of a name, never CSS syntax for a new selector.
 function identifierEscape(token, hex, literal) {
-  const point = hex ? Number.parseInt(hex, 16) : literal.charCodeAt(0);
-  if (point > 127) return token;
-  const value = String.fromCharCode(point);
-  return /^[\w-]$/.test(value) ? value : token;
+  const point = hex ? Number.parseInt(hex, 16) : literal.codePointAt(0);
+  if (point > 0x10ffff || (point >= 0xd800 && point <= 0xdfff)) return token;
+  const value = String.fromCodePoint(point);
+  return /^[\w\P{ASCII}-]$/u.test(value) ? value : token;
 }
 
 function selectorRule(selector) {
-  const decoded = selector.replace(/\\(?:([a-f0-9]{1,6})(?:\r\n|[ \t\r\n\f])?|([g-z_-]))/gi, identifierEscape);
+  const decoded = selector.replace(/\\(?:([a-f0-9]{1,6})(?:\r\n|[ \t\r\n\f])?|([g-z_\P{ASCII}-]))/giu, identifierEscape);
   // Comments separate tokens without creating a descendant combinator.
   // Reject split identifiers rather than reading them as a different selector.
-  if (/[\w#*-]\0+[\w*-]/.test(decoded)) return null;
+  if (/[\w#*\P{ASCII}-]\0+[\w*\P{ASCII}-]/u.test(decoded)) return null;
   const normalized = decoded.replaceAll('\0', '').replace(/[ \t\n\r\f]+/g, ' ').replace(/^ | $/g, '').replace(/ ?> ?/g, '>');
   // A child chain must match as a unit. The nearest .series in
   // ".chart > .series rect" may itself be nested inside the matching one.
@@ -227,8 +229,16 @@ export function svgFraction(value) {
   return fraction === undefined ? undefined : clamp(fraction, 0, 1);
 }
 
-export const svgReference = (value) => /^#([^\s#]+)$/.exec(value?.trim() ?? '')?.[1];
-export const svgPaintReference = (value) => /^url\(\s*['"]?#([^\s'"#)]+)['"]?\s*\)$/i.exec(value?.trim() ?? '')?.[1];
+// Decode only the ID of an already-local reference. A literal percent can
+// occur in an ID, and a decoded % must never start a second decoding pass.
+function fragmentId(raw) {
+  if (!raw?.includes('%')) return raw;
+  try { return decodeURIComponent(raw.replace(/%(?![0-9a-f]{2})/gi, '%25')); }
+  catch { return undefined; }
+}
+
+export const svgReference = (value) => fragmentId(/^[ \t\r\n\f]*#([^ \t\r\n\f#]+)[ \t\r\n\f]*$/.exec(value ?? '')?.[1]);
+export const svgPaintReference = (value) => fragmentId(/^url\(\s*['"]?#([^ \t\r\n\f'"#)]+)['"]?\s*\)$/i.exec(value?.trim() ?? '')?.[1]);
 
 const hex = (numbers) => '#' + numbers.map((n) => Math.round(clamp(n, 0, 255)).toString(16).padStart(2, '0')).join('');
 const namedColors = { black: '#000000', white: '#ffffff', red: '#ff0000', green: '#008000', blue: '#0000ff', gray: '#808080',

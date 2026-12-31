@@ -69,7 +69,7 @@ export function ProjectDialog({ current, rename, canDeleteCurrent, retained, ite
         <input type="checkbox" checked={selected.includes(item)} disabled={busy}
           aria-label={t('选择', 'Select') + ' ' + name} onChange={event => mark(item.id, event.target.checked)} />
       </label>}
-      <button className="latex-project-row" onClick={() => choose(item.id)} aria-current={item.id === id || undefined}
+      <button type="button" className="latex-project-row" onClick={() => choose(item.id)} aria-current={item.id === id || undefined}
         aria-label={item.title} disabled={busy} aria-description={name + ' · ' + description}>
         <FolderOpen size={18} aria-hidden="true" /><span>
           <strong><bdi>{item.title}</bdi>{name !== item.title && <> · <bdi>{item.id.slice(-6)}</bdi></>}</strong>
@@ -141,7 +141,7 @@ export function ProjectDialog({ current, rename, canDeleteCurrent, retained, ite
     <div className="dialog-actions latex-project-actions"><Button icon={FileArchive} onClick={importZip}>{t('打开 ZIP / .tex', 'Open ZIP / .tex')}</Button>
       {openFolder && <Button icon={FolderOpen} onClick={openFolder}>{t('打开项目文件夹', 'Open project folder')}</Button>}
       <Button icon={Plus} variant={openAccountProjects ? undefined : 'primary'} onClick={newProject}>{t('新建项目', 'New project')}</Button></div>
-    {openZipWithOptions && <button className="latex-link-button" onClick={openZipWithOptions}>
+    {openZipWithOptions && <button type="button" className="latex-link-button" onClick={openZipWithOptions}>
       {t('按文件名选项打开 ZIP', 'Open ZIP with file name options')}
     </button>}
   </Dialog>;

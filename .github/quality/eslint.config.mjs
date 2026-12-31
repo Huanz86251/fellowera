@@ -4,6 +4,7 @@ import ime from 'eslint-plugin-ime-safe-form';
 import playwright from 'eslint-plugin-playwright';
 import promise from 'eslint-plugin-promise';
 import regexp from 'eslint-plugin-regexp';
+import web from 'eslint-plugin-react-web-api';
 
 const candidateKeys = ['error', { guardFunctions: ['isCompositionKey'] }];
 
@@ -11,8 +12,12 @@ export default [
   ...logicRules,
   {
     files: ['src/**/*.{js,jsx}'],
-    plugins: { 'ime-safe-form': ime },
+    plugins: { 'ime-safe-form': ime, web },
     rules: {
+      'web/no-leaked-interval': 'error',
+      'web/no-leaked-intersection-observer': 'error',
+      'web/no-leaked-resize-observer': 'error',
+      'web/no-leaked-fetch': 'error',
       'ime-safe-form/no-keypress-event': 'error',
       'ime-safe-form/require-ime-safe-submit': candidateKeys,
       'ime-safe-form/require-ime-safe-key-events': candidateKeys,

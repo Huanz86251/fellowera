@@ -20,7 +20,7 @@ tar -xzf "$tmp/release.tar.gz" -C "$tmp" ./typos
 # The generated project map contains identifiers and font names.
 files=(*.md docs/*.md .github/*.md .github/ISSUE_TEMPLATE/*.md)
 "$tmp/lychee" --no-progress --offline --include-fragments "${files[@]}"
-handwritten=()
+handwritten=(learn/*/lesson.html learn/*/*.tex learn/*/*.bib)
 for file in "${files[@]}"; do
   if [[ $file != docs/PROJECT_MAP.generated.md ]]; then handwritten+=("$file"); fi
 done

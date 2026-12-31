@@ -497,7 +497,7 @@ function EncodingCopyDialog({ title, initial, examples, close, busy, progress, e
       {progress && <WorkbookWait progress={progress} />}
       {error && <div className="error-text" role="alert"><WorkbookFailure error={error} action="save" /></div>}
       <div className="dialog-actions"><Button disabled={busy} onClick={close}>{t('取消', 'Cancel')}</Button>
-        <button className="button primary" aria-disabled={busy}>{title}</button></div>
+        <button type="submit" className="button primary" aria-disabled={busy}>{title}</button></div>
     </form>
   </Dialog>;
 }
@@ -630,7 +630,7 @@ function FilterDialog({ client, info, view, start, apply, close, busy, error }) 
       }}>{t('添加条件', 'Add condition')}</Button>}
       {error && <div className="error-text" role="alert"><WorkbookFailure error={error} /></div>}
       <div className="dialog-actions"><Button onClick={close}>{t('取消', 'Cancel')}</Button>
-        <button className="button primary" disabled={!valid || busy}>{t('应用筛选', 'Apply filter')}</button></div>
+        <button type="submit" className="button primary" disabled={!valid || busy}>{t('应用筛选', 'Apply filter')}</button></div>
     </form>
   </Dialog>;
 }
@@ -653,7 +653,7 @@ function ReplaceDialog({ start, info, apply, close, busy, error }) {
       <label className="field">{t('替换成', 'Replace with')}<input value={replacement} onChange={(event) => setReplacement(event.target.value)} maxLength={4096} /></label>
       {error && <div className="error-text" role="alert"><WorkbookFailure error={error} /></div>}
       <div className="dialog-actions"><Button onClick={close}>{t('取消', 'Cancel')}</Button>
-        <button className="button primary" disabled={!valid || busy}>{t('替换当前视图', 'Replace in current view')}</button></div>
+        <button type="submit" className="button primary" disabled={!valid || busy}>{t('替换当前视图', 'Replace in current view')}</button></div>
     </form>
   </Dialog>;
 }
@@ -855,7 +855,7 @@ function ExportDialog({ encodingCopy, client, revision, sourceFormat, preset, se
         <Button disabled={!valid || busy} onClick={() => submit({ ...options, format: copyFormat, displayValues: true }, 'copy')}>
           {t('复制', 'Copy')} <bdi dir="ltr">({copyFormat.toUpperCase()})</bdi>
         </Button>
-        <button className="button primary" disabled={!canDownload}>{busy ? t('正在生成…', 'Preparing…') : t('下载导出文件', 'Download export')}</button></div>
+        <button type="submit" className="button primary" disabled={!canDownload}>{busy ? t('正在生成…', 'Preparing…') : t('下载导出文件', 'Download export')}</button></div>
     </form>
   </Dialog>;
 }

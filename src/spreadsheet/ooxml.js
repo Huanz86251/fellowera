@@ -4,7 +4,7 @@ import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter, configure } f
 import { SaxesParser } from 'saxes';
 import SSF from 'ssf';
 import { packageTarget } from '../shared/package-path.js';
-import { address, cellText, columnName, containsCell, coordinates, createSheetProjection, excelText, isoDateCell, keyOf, maxCells, maxColumns, maxExportRangeCells, maxRows, maxText, readRange, spot, worksheetCellType, worksheetWindowText, xmlText } from './cells.js';
+import { address, cellText, columnName, containsCell, coordinates, createSheetProjection, excelText, isoDateCell, keyOf, maxCells, maxColumns, maxExportRangeCells, maxRows, maxText, readRange, spot, worksheetCellType, worksheetNumberValue, worksheetWindowText, xmlText } from './cells.js';
 import { printGridIndex, printGridPosition, printGridSize, sameWorksheetPrintTitles, worksheetPrintLayout, worksheetPrintName, xmlWorksheetBreak } from './print-layout.js';
 import { collectWorksheetMerges, worksheetMergeRange } from './merge-ranges.js';
 import { worksheetFormatGrid } from './worksheet-formatting.js';
@@ -206,7 +206,7 @@ function worksheetConditionValue(state, strings) {
   const { type, raw } = rawWorksheetCell(state, strings);
   if (type === 'e') return worksheetError;
   if (type === 'b') return raw === '1';
-  if (type === 'n') return Number.isFinite(Number(raw)) ? Number(raw) : worksheetError;
+  if (type === 'n') return worksheetNumberValue(raw.trim()) ?? worksheetError;
   return raw;
 }
 
@@ -673,7 +673,7 @@ export class ExcelBook {
       if (cell.staleResult || missingFormulaCache(cell)) return unavailableWorksheetValue;
       if (cell.type === 'e') return worksheetError;
       if (cell.type === 'b') return cell.raw === '1';
-      if (cell.type === 'n') return Number.isFinite(Number(cell.raw)) ? Number(cell.raw) : worksheetError;
+      if (cell.type === 'n') return worksheetNumberValue(cell.raw.trim()) ?? worksheetError;
       return cell.raw;
     }
     function conditionStyles(context) {

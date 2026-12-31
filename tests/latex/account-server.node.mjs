@@ -7202,7 +7202,8 @@ test('emails new invitations to the enabled public workbench and preserves reser
     return { state: new URL(authorizationUrl).searchParams.get('state'), flow: cookie(started, loginCookie) };
   }
   const localized = await invite('first-locale');
-  assert.equal((await email(localized, 'fr')).status, 503);
+  // Normalize the requested language before the first attempt is persisted.
+  assert.equal((await email(localized, 'fr-CA')).status, 503);
   assert.equal(new URL(deliveries[0].link).pathname, '/latex-pilot/');
   assert.equal(new URL(deliveries[0].link).searchParams.get('lang'), 'fr');
   assert.deepEqual(deliveries[0].context, { role: 'viewer', projectTitle: 'Mail fixture project', inviterName: 'Camille de Test',
@@ -7461,6 +7462,19 @@ test('renders safe rich invitation copy with native role labels and English fall
   assert.doesNotMatch(stripped.subject + stripped.text + stripped.html, /unsafe-title|Reply-To/u);
   assert.throws(() => projectInvitationMessage('javascript:alert(1)', context), TypeError);
   assert.throws(() => projectInvitationMessage('https://creds@example.test/latex/', context), TypeError);
+});
+
+test('matches account language tags in invitation mail without rewriting the original link', () => {
+  const link = lang => 'https://example.invalid/latex/?lang=' + lang + '#project-invite=fixture';
+  for (const [requested, locale] of [
+    ['es-AR', 'es-ar'], ['PT-br', 'pt-br'], ['ja-JP', 'ja'], ['zh-TW', 'zh-hant'], ['tl-PH', 'fil-ph'],
+    ['ar-EG-u-nu-arab', 'ar'], ['unknown-locale', 'en'],
+  ]) {
+    const expected = projectInvitationMessage(link(locale));
+    const message = projectInvitationMessage(link(requested));
+    assert.equal(message.subject, expected.subject, requested);
+    assert.equal(message.text, expected.text.replace(link(locale), link(requested)), requested);
+  }
 });
 
 test('renders the exact invitation deadline and one official link in both optimized formats for all locales', () => {

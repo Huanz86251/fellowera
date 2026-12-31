@@ -2,7 +2,6 @@ import { SaxesParser } from 'saxes';
 
 export const rdf = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
 export const dc = 'http://purl.org/dc/elements/1.1/';
-const xmlLang = 'http://www.w3.org/XML/1998/namespace';
 const profileNamespaces = new Map([
   ['http://www.aiim.org/pdfa/ns/id/', 'archive'],
   ['http://www.aiim.org/pdfua/ns/id/', 'access'],
@@ -54,24 +53,30 @@ export function parseXmpPacket(xml) {
   parser.on('opentag', (tag) => {
     const parent = frames.at(-1);
     if (frames.length >= 64) throw new Error('The metadata nesting exceeds the local inspection limit.');
-    const entry = { tag, start, content: parser.position, body: '', children: 0 };
+    // An empty rdf:about resolves against xml:base, including inherited bases.
+    // A local file has no known public URL against which to verify a new base.
+    const scoped = Boolean(parent?.scoped || tag.attributes['xml:base']?.value);
+    // An explicit empty xml:lang resets the inherited language.
+    const lang = tag.attributes['xml:lang']?.value.toLowerCase() ?? parent?.lang;
+    const entry = { tag, start, content: parser.position, body: '', children: 0, scoped, lang };
     if (parent) parent.children++;
     if (matches(tag, rdf, 'RDF') && !frames.some((frame) => frame.rdf)) {
       entry.rdf = true;
       root ??= entry;
     }
     if (parent?.rdf && matches(tag, rdf, 'Description')) {
-      entry.description = true;
-      entry.document = !attribute(tag, rdf, 'about')?.value &&
+      // A packet can also describe figures and other resources. Their
+      // profile fields must not change preflight or the document's Info title.
+      entry.document = !scoped && !attribute(tag, rdf, 'about')?.value &&
         !attribute(tag, rdf, 'nodeID') && !attribute(tag, rdf, 'ID');
-      for (const item of Object.values(tag.attributes)) addProfile(item.uri, item.local, item.value);
       if (entry.document) {
+        for (const item of Object.values(tag.attributes)) addProfile(item.uri, item.local, item.value);
         description ??= entry;
         const compact = attribute(tag, dc, 'title');
         if (compact) titles.push({ body: compact.value, compact: true });
       }
     }
-    if (parent?.description && profileNamespaces.has(tag.uri)) entry.profile = true;
+    if (parent?.document && profileNamespaces.has(tag.uri)) entry.profile = true;
     if (parent?.document && matches(tag, dc, 'title')) {
       entry.alts = [];
       titles.push(entry);
@@ -81,7 +86,7 @@ export function parseXmpPacket(xml) {
       parent.alts.push(entry);
     }
     if (parent?.items && matches(tag, rdf, 'li')) {
-      entry.language = attribute(tag, xmlLang, 'lang')?.value.toLowerCase();
+      entry.language = lang;
       parent.items.push(entry);
     }
     frames.push(entry);
@@ -111,7 +116,7 @@ export function parseXmpPacket(xml) {
   const fallback = alt?.items.find(({ body }) => body.trim())?.body.trim() ?? '';
   const simple = !property?.children && !Object.values(property?.tag?.attributes ?? {})
     .some(({ uri }) => uri !== 'http://www.w3.org/2000/xmlns/');
-  const editable = titles.length < 2 && !property?.compact &&
+  const editable = (!root.scoped || Boolean(description)) && titles.length < 2 && !property?.compact &&
     (!property || (alt ? property.children === 1 && defaults.length < 2 && !primary?.children : simple));
   return { profiles, title: defaultTitle || fallback, defaultTitle, editable, root, description, property, alt, primary };
 }

@@ -173,7 +173,7 @@ export function FormDesigner({ fields, widgets, selected, pick, input, setInput,
         <label className="check-label"><input type="checkbox" checked={input.required} disabled={Boolean(busy)}
           onChange={(event) => setInput({ ...input, required: event.target.checked })} />{t('必填', 'Required')}</label>
       </div>
-      <button className="button primary" disabled={Boolean(busy || invalid) || !input.name.trim()}><MousePointer2 size={16} />{t('到页面上放置', 'Place field on page')}</button>
+      <button type="submit" className="button primary" disabled={Boolean(busy || invalid) || !input.name.trim()}><MousePointer2 size={16} />{t('到页面上放置', 'Place field on page')}</button>
     </form>}
     {error && <p className="error-text" role="alert">{error}</p>}
     {pending && <Loader>{t('正在读取字段…', 'Reading form fields…')}</Loader>}

@@ -13,7 +13,7 @@ const expandedPreviewItems = 3;
 export function Tree({ client, revision, root, title, selected, select, onEdit, append, previewCollections }) {
   const { t } = useLanguage();
   const resource = useRemote(client, 'describe', root ? revision + ':' + refKey(root) : null, { ref: root, limit: 0 });
-  if (!root) return <Empty icon={Braces} title={t('没有可读的记录', 'No records to inspect')} action={append && <button className="button" onClick={append}><Plus size={16} />{t('新增记录', 'Add record')}</button>} />;
+  if (!root) return <Empty icon={Braces} title={t('没有可读的记录', 'No records to inspect')} action={append && <button type="button" className="button" onClick={append}><Plus size={16} />{t('新增记录', 'Add record')}</button>} />;
   if (resource.pending) return <div className="pane-loading"><Loader>{t('正在读取内容…', 'Reading selection…')}</Loader></div>;
   if (resource.error) return <Empty icon={FileWarning} title={t('无法打开此内容', 'Value unavailable')}
     action={<StructuredDiagnostic message={resource.error} />} />;

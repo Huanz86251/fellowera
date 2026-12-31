@@ -335,7 +335,7 @@ export function ProjectRail({ project, active, select, persistent, draft, mode, 
       {mode === 'files' ? <Tree node={tree} active={active} main={project.main} onSelect={select} depth={0} folded={folded}
         menu={menu} dropPath={dropPath} onFold={fold} tools={tools} />
         : headings.length ? headings.map(({ line, column, title, path, type }) =>
-          <button key={path + ':' + line + ':' + column} title={path + ':' + line} className="latex-tree-row latex-outline-row"
+          <button type="button" key={path + ':' + line + ':' + column} title={path + ':' + line} className="latex-tree-row latex-outline-row"
             style={{ '--level': type === 'subsubsection' ? 2 : type === 'subsection' ? 1 : 0 }} onClick={() => select({ path, line, column })}>
             <span>{title}</span><small>{line}</small></button>)
           : <div className="latex-empty-outline">{t('源码中的章节会出现在这里。', 'Sections appear here as you write.')}</div>}

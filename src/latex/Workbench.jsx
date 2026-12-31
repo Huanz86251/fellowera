@@ -4707,7 +4707,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
         tooltip={t('新建项目', 'New project')} onClick={onNewProject}>
         <span>{t('新建项目', 'New project')}</span>
       </Button>
-      <button ref={projectList} className="latex-project-title" onClick={({ currentTarget }) => { currentTarget.focus({ preventScroll: true }); onProjects(); }} title={projectTitle}
+      <button type="button" ref={projectList} className="latex-project-title" onClick={({ currentTarget }) => { currentTarget.focus({ preventScroll: true }); onProjects(); }} title={projectTitle}
         aria-label={t('打开项目列表', 'Open project list')} aria-description={projectTitle}>
         <FolderOpen size={16} /><span>{projectTitle}</span><ChevronDown size={14} />
       </button>
@@ -4733,12 +4733,12 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
               runWorkbenchMenuAction(event, () => setModal({ type: 'versions' }))}>
               <Clock3 size={16} />{t('本机版本', 'Local versions')}</button>
             <hr />
-            <button disabled={!result} onClick={(event) => { runWorkbenchMenuAction(event, () => download('pdf')); }}><FileText size={16} />{pdfDownloadLabel}</button>
-            {fresh && result?.bibliography && <button onClick={(event) => { closeMenu(event); download('bibliography'); }}>
+            <button type="button" disabled={!result} onClick={(event) => { runWorkbenchMenuAction(event, () => download('pdf')); }}><FileText size={16} />{pdfDownloadLabel}</button>
+            {fresh && result?.bibliography && <button type="button" onClick={(event) => { closeMenu(event); download('bibliography'); }}>
               <BookOpen size={16} />{t('下载生成的 .bbl', 'Download generated .bbl')}</button>}
-            {fresh && result?.indexes && <button onClick={(event) => { closeMenu(event); download('indexes'); }}>
+            {fresh && result?.indexes && <button type="button" onClick={(event) => { closeMenu(event); download('indexes'); }}>
               <FileArchive size={16} />{t('下载索引和术语表 ZIP', 'Download indexes and glossaries ZIP')}</button>}
-            {!privateSourceUnavailable && <button disabled={!project.main} aria-label={sourceZipLabel} aria-description={sourceZipHint}
+            {!privateSourceUnavailable && <button type="button" disabled={!project.main} aria-label={sourceZipLabel} aria-description={sourceZipHint}
               onClick={event => runWorkbenchMenuAction(event, () => download('source'))}>
               <FileArchive size={16} />{sourceZipHint
                 ? <span className="latex-menu-caption">{sourceZipLabel}<small>{sourceZipHint}</small></span> : sourceZipLabel}
@@ -4852,7 +4852,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
             ['files', ListTree, t('项目', 'Project')], ['source', FileCode2, t('源码', 'Source')], ['pdf', FileText, t('预览', 'Preview')],
             ...(cloudReviewAvailable ? [['review', MessageSquare, t('审阅', 'Review')]] : []),
           ].map(([key, Icon, label]) =>
-            <button key={key} aria-pressed={tab === key} data-editor-tour-tab={key}
+            <button type="button" key={key} aria-pressed={tab === key} data-editor-tour-tab={key}
               onClick={key === 'review' && !reviewDock ? openReview : () => setTab(key)}>
               <Icon size={16} /><span>{label}</span></button>)}
         </nav>
@@ -5105,44 +5105,44 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
                     closeMenu(event);
                     openProjectSearch(undefined, fileActions.current);
                   }}><FileSearch size={16} aria-hidden="true" />{t('跨文件查找或替换', 'Find or replace in project')}</button>}
-                {activeTrial && <button disabled={Boolean(compile.task)} onClick={(event) => {
+                {activeTrial && <button type="button" disabled={Boolean(compile.task)} onClick={(event) => {
                   closeMenu(event);
                   openFileTrial('file-actions');
                 }}><Play size={16} aria-hidden="true" />{t('试编译此文件', 'Trial compile this file')}</button>}
-                <button disabled={!activeText || !/\.tex$/i.test(active)}
+                <button type="button" disabled={!activeText || !/\.tex$/i.test(active)}
                   aria-keyshortcuts={latexShortcutKeys('source-formula').join(' ')} onClick={(event) => {
                   closeMenu(event);
                   editor.current?.focus();
                   openSourceFormula();
                 }}>
                   <SquareFunction size={16} aria-hidden="true" />{t('编辑或插入公式', 'Edit or insert formula')}</button>
-                <button disabled={!activeText || !texFile(active)} onClick={(event) => {
+                <button type="button" disabled={!activeText || !texFile(active)} onClick={(event) => {
                   closeMenu(event);
                   openFormattedSource();
                 }}><ClipboardPaste size={16} aria-hidden="true" />{t('粘贴带格式正文', 'Paste formatted text')}</button>
-                <button disabled={!project.main} onClick={(event) => {
+                <button type="button" disabled={!project.main} onClick={(event) => {
                   closeMenu(event);
                   openWordManuscript();
                 }}><FileText size={16} aria-hidden="true" />{t('导入 Word 稿件', 'Import Word manuscript')}</button>
-                <button disabled={!activeText || !texFile(active)} onClick={(event) => {
+                <button type="button" disabled={!activeText || !texFile(active)} onClick={(event) => {
                   closeMenu(event);
                   openSourceTable();
                 }}><Table2 size={16} aria-hidden="true" />{t('编辑光标处的表格', 'Edit table at cursor')}</button>
-                <button disabled={!activeText || !/\.tex$/i.test(active)} onClick={(event) => {
+                <button type="button" disabled={!activeText || !/\.tex$/i.test(active)} onClick={(event) => {
                   const restore = editor.current?.rememberSelection();
                   closeMenu(event);
                   openIndexEntry(snapshot(doc), editor.current?.selectionRange(), restore);
                 }}>
                   <BookMarked size={16} aria-hidden="true" />{t('为所选文字添加索引', 'Index selected text')}</button>
-                <button disabled={!active} onClick={(event) => { closeMenu(event); setModal({ type: 'rename', path: active }); }}>{t('重命名', 'Rename')}</button>
+                <button type="button" disabled={!active} onClick={(event) => { closeMenu(event); setModal({ type: 'rename', path: active }); }}>{t('重命名', 'Rename')}</button>
                 {fileVisibilityOwner && canSetFileVisibility &&
                   <button type="button" aria-haspopup="dialog" onClick={event => {
                     closeMenu(event);
                     setModal({ type: 'mcp-file-visibility', projectId: accountRoom.project.id, path: active });
                   }}>{t('AI 文件访问', 'AI file access')}</button>}
-                <button disabled={!active || !texFile(active) || active === project.main} onClick={(event) => { closeMenu(event); settings.set('main', active); }}>{t('设为主文件', 'Set as main document')}</button>
-                <button disabled={!active} onClick={(event) => { closeMenu(event); download('file'); }}>{t('下载文件', 'Download file')}</button>
-                <button disabled={!active || project.main === active} onClick={(event) => { closeMenu(event); setModal({ type: 'delete', path: active }); }}>{t('删除文件', 'Delete file')}</button>
+                <button type="button" disabled={!active || !texFile(active) || active === project.main} onClick={(event) => { closeMenu(event); settings.set('main', active); }}>{t('设为主文件', 'Set as main document')}</button>
+                <button type="button" disabled={!active} onClick={(event) => { closeMenu(event); download('file'); }}>{t('下载文件', 'Download file')}</button>
+                <button type="button" disabled={!active || project.main === active} onClick={(event) => { closeMenu(event); setModal({ type: 'delete', path: active }); }}>{t('删除文件', 'Delete file')}</button>
               </div>
             </details>
           </div>
@@ -5367,7 +5367,7 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
               <LastPdfStamp completedAt={compiledPdf.completedAt} />
             </span>
           </span>}
-          {!previousPdf && !compile.task && compile.current && compile.issues.length > 0 && <button className="latex-link-button"
+          {!previousPdf && !compile.task && compile.current && compile.issues.length > 0 && <button type="button" className="latex-link-button"
             onClick={() => { revealDiagnostics(); focusDiagnostics(); }}>{t('查看诊断', 'View diagnostics')}</button>}
           <button type="button" className="latex-follow-toggle" aria-label={t('PDF 跟随源码光标', 'PDF follows source cursor')}
             title={t('PDF 跟随源码光标', 'PDF follows source cursor')} aria-pressed={view.followSource}
