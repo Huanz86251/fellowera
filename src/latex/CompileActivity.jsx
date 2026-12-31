@@ -65,7 +65,19 @@ export function CompileActivity({ projectId, checkpointOwner, compileEnabled = t
       if (showProgress) setState(current => ({ ...current, pending: true, error: false }));
       try {
         const options = { checkpointOwner, signal: controller.signal };
-        const results = await Promise.allSettled([
+        const errors = [];
+        function failed(error) {
+          if (controller.signal.aborted) return [];
+          if (error?.code === 'review-session-changed' || [401, 403, 404].includes(error?.status)) {
+            // Do not keep displaying old rows while waiting for a slower feed.
+            accessDenied = true;
+            recovering = false;
+            pause();
+            setState({ rows: null, error: true });
+          } else errors.push(error);
+          return [];
+        }
+        const feeds = [
           ...(compileEnabled ? [readCompileActivity(projectId, options).then(entries =>
             entries.map(entry => ({ ...entry, kind: 'compile', at: entry.requestedAt })))] : []),
           ...(mcpEnabled ? [readMcpActivity(projectId, options).then(entries =>
@@ -73,14 +85,14 @@ export function CompileActivity({ projectId, checkpointOwner, compileEnabled = t
             entries.map(entry => ({ ...entry, kind: 'read', at: entry.occurredAt })))] : []),
           ...(summaryEnabled ? [readAutomaticCompilationActivity(projectId, options).then(entries =>
             entries.map(({ id, revision, readAt }) => ({ id, revision, kind: 'compile-read', at: readAt })))] : []),
-        ]);
+        ];
+        const results = await Promise.all(feeds.map(feed => feed.catch(failed)));
         if (controller.signal.aborted) return;
-        const errors = results.filter(result => result.status === 'rejected').map(result => result.reason);
-        accessDenied = errors.some(error => error?.code === 'review-session-changed' || [401, 403, 404].includes(error?.status));
-        recovering = !accessDenied && errors.length > 0 && errors.every(error =>
+        accessDenied = false;
+        recovering = errors.length > 0 && errors.every(error =>
           [408, 500, 502, 503, 504].includes(error?.status) ||
           (error?.status === undefined && (error instanceof TypeError || error?.name === 'TimeoutError')));
-        const rows = accessDenied ? [] : results.flatMap(result => result.status === 'fulfilled' ? result.value : []);
+        const rows = results.flat();
         rows.sort((left, right) => Date.parse(right.at) - Date.parse(left.at));
         setState({ rows: errors.length && !rows.length ? null : rows, error: errors.length > 0 });
         if (!errors.length || recovering) timer = setTimeout(read, refreshMs);

@@ -1,4 +1,4 @@
-import { accountApiRead } from '../shared/account-retry.js';
+import { accountApiRead, readAccountJson } from '../shared/account-retry.js';
 import { isCheckpointOwner } from './accountCheckpoint.js';
 import { accountApiRequest, commenterReviewAccept, mcpActivityAdoptionAccept, mcpActivityApprovalAccept } from './accountEndpoint.js';
 import { proposalAuthorship, proposalDisplayName, validAiTaskSourcePath, validTaskActor } from './accountAiTasks.js';
@@ -138,13 +138,18 @@ function reviewResponseError(response, body) {
 async function reviewRequest(path, request, options) {
   const deadline = AbortSignal.timeout(15_000);
   const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
+  signal.throwIfAborted();
   const response = await accountApiRequest(request, path, { ...options, signal });
-  if (!response.ok) {
-    let body;
-    try { body = await response.json(); } catch { /* A gateway can return text. */ }
-    throw reviewResponseError(response, body);
-  }
-  try { return await response.json(); } catch { throw invalidResponse(); }
+  const body = await readAccountJson(response, response.ok ? signal : options.signal).catch(error => {
+    signal.throwIfAborted();
+    // The activity panel can recover a broken read on reconnect. A lost
+    // write receipt still needs confirmation, even if the server sent 201.
+    if (options.method === 'POST' || error instanceof SyntaxError) throw invalidResponse();
+    throw error;
+  });
+  if (!response.ok) throw reviewResponseError(response, body);
+  if (response.status === 204) throw invalidResponse();
+  return body;
 }
 
 function activityCapability(value, previous, checkpointOwner) {

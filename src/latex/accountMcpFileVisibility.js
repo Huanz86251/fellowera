@@ -1,3 +1,4 @@
+import { accountApiRead, readAccountJson } from '../shared/account-retry.js';
 import { isCheckpointOwner } from './accountCheckpoint.js';
 import { accountApiRequest } from './accountEndpoint.js';
 import { mcpWorkspaceTextVisibilityAccept } from './mcpWorkspaceTextVisibility.js';
@@ -31,12 +32,19 @@ function validScope(projectId, checkpointOwner) {
 export async function confirmAccountMcpFileVisibility({ projectId, checkpointOwner }, { signal, request = fetch } = {}) {
   if (!validScope(projectId, checkpointOwner)) return false;
   const deadline = AbortSignal.timeout(12_000);
-  const response = await accountApiRequest(request, '/api/latex/projects/' + encodeURIComponent(projectId), {
-    method: 'GET', signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
-    headers: { 'X-Strata-Checkpoint-Owner': checkpointOwner },
+  const active = signal ? AbortSignal.any([signal, deadline]) : deadline;
+  // The owner menu has no separate retry button. Keep one safe read retry
+  // within the original deadline and require a fresh, complete response.
+  const read = await accountApiRead(request, '/api/latex/projects/' + encodeURIComponent(projectId), {
+    signal: active, headers: { 'X-Strata-Checkpoint-Owner': checkpointOwner },
+  }).catch(error => {
+    active.throwIfAborted();
+    if (error instanceof SyntaxError) return null;
+    throw error;
   });
-  if (response.status !== 200) return false;
-  const project = await response.json().catch(() => null);
+  active.throwIfAborted();
+  if (read?.response.status !== 200) return false;
+  const project = read.result;
   return project?.id === projectId && project.role === 'owner' && project.sharedAccess === undefined && project.mcpFileVisibility === true;
 }
 
@@ -61,12 +69,14 @@ async function visibilityRequest({ projectId, checkpointOwner }, change, { signa
   const headers = { 'X-Strata-Checkpoint-Owner': checkpointOwner,
     Accept: [savedWorksheetVisibilityAccept, savedPdfVisibilityAccept, mcpWorkspaceTextVisibilityAccept].join(', ') };
   const deadline = AbortSignal.timeout(12_000);
+  const active = signal ? AbortSignal.any([signal, deadline]) : deadline;
+  active.throwIfAborted();
   const response = await accountApiRequest(request, path, {
-    method: change ? 'POST' : 'GET', signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
+    method: change ? 'POST' : 'GET', signal: active,
     headers: change ? { ...headers, 'Content-Type': 'application/json' } : headers,
     ...(change && { body: JSON.stringify(change) }),
   });
-  const result = await response.json().catch(() => null);
+  const result = await readAccountJson(response, response.ok ? active : signal, { invalidAsNull: true });
   if (response.status !== 200) throw unconfirmed(response.status, typeof result?.error === 'string' ? result.error : undefined);
   return checkedVisibility(result, response.status);
 }

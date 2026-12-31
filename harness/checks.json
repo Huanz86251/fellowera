@@ -7778,6 +7778,36 @@
       "timeout_seconds": 20
     },
     {
+      "id": "latex.account-transport",
+      "capabilities": ["latex.account-preview"],
+      "command": [
+        "node",
+        "--test",
+        "--test-reporter=junit",
+        "--test-reporter-destination=.local/latex-account-transport.xml",
+        "tests/latex/account-review-transport.node.mjs",
+        "tests/latex/account-settings-transport.node.mjs"
+      ],
+      "scope": "Distinguish interrupted activity and settings reads from invalid data, cancellation and denied access. Check the single owner lookup retry and verify that lost write receipts never replay an action.",
+      "environment": "Node.js 24 with locked project dependencies and synthetic Fetch responses.",
+      "kind": "unit",
+      "inputs": [
+        "tests/latex/account-review-transport.node.mjs",
+        "tests/latex/account-settings-transport.node.mjs",
+        "src/latex/accountAutomaticCompilation.js",
+        "src/latex/accountMcpFileVisibility.js",
+        "src/latex/accountReview.js",
+        "src/latex/accountEndpoint.js",
+        "src/shared/account-api.js",
+        "src/shared/account-retry.js",
+        "package-lock.json"
+      ],
+      "result_parser": "junit",
+      "result_path": ".local/latex-account-transport.xml",
+      "minimum_tests": 22,
+      "timeout_seconds": 30
+    },
+    {
       "id": "latex.account-room-client",
       "capabilities": [
         "latex.account-preview"

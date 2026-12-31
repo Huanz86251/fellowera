@@ -1,3 +1,4 @@
+import { readAccountJson } from '../shared/account-retry.js';
 import { isCheckpointOwner } from './accountCheckpoint.js';
 import { accountApiRequest } from './accountEndpoint.js';
 import { automaticCompilationLimit, automaticCompileDiagnostics, validAutomaticCompileSummary } from './automaticCompileSummary.js';
@@ -17,9 +18,11 @@ async function compilationRequest(projectId, checkpointOwner, resource, { signal
   const options = action ? { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json', 'Idempotency-Key': newId() },
     body: JSON.stringify(action) } : { headers };
   const deadline = AbortSignal.timeout(12_000);
+  const active = signal ? AbortSignal.any([signal, deadline]) : deadline;
+  active.throwIfAborted();
   const response = await accountApiRequest(request, '/api/latex/projects/' + encodeURIComponent(projectId) + '/' + resource,
-    { ...options, signal: signal ? AbortSignal.any([signal, deadline]) : deadline });
-  const body = await response.json().catch(() => null);
+    { ...options, signal: active });
+  const body = await readAccountJson(response, response.ok ? active : signal, { invalidAsNull: true });
   if (!response.ok || !body) throw requestError(body, response.status);
   return body;
 }

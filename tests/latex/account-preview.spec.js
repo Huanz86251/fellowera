@@ -1422,11 +1422,76 @@ async function cloudReviewDraftFixture(page, lostReply, threadCount = 1, paper =
     savedUpdate, publishProposalSource, publishSavedVersion, notifyReviewEvent, notifyReviewAudience, notifyAiTask, reconnect };
 }
 
+test('recovers interrupted AI activity and clears old rows immediately on denial', async ({ page }) => {
+  const { project, state, review, openReview, reviewEvents } = await cloudReviewDraftFixture(page, undefined, 1, { role: 'owner' });
+  const projectId = project.id;
+  const row = {
+    id: '18685b42-f649-4ff1-a2a4-f19ca79cbd58', revision: 3, requestedAt: '2026-12-01T00:00:00.000Z', status: 'queued',
+    actor: { id: 'A'.repeat(43), kind: 'ai', role: 'editor', displayName: 'Lin', mcpClient: { kind: 'oauth', name: 'Compile client' } },
+  };
+  const hold = Promise.withResolvers();
+  let denied = false;
+  let reads = 0;
+  await page.route(url => url.pathname === accountBase + '/projects/' + projectId + '/review', async route => {
+    const request = route.request();
+    expect(request.method()).toBe('GET');
+    expect(request.headers()['x-strata-checkpoint-owner']).toBe(state.checkpointOwner);
+    const query = new URL(request.url()).searchParams;
+    if (query.get('view') === 'mcp-activity') {
+      reads++;
+      if (denied) return route.fulfill({ status: 403, json: { error: 'review-unavailable' } });
+      return route.fulfill({ json: { projectId, version: 2, activity: [] } });
+    }
+    if (query.get('view') === 'ai-activity') {
+      if (denied) await hold.promise;
+      return route.fulfill({ json: { projectId, version: 1, activity: [row] } });
+    }
+    const events = reviewEvents.filter(event => event.id > Number(query.get('after')));
+    return route.fulfill({ json: { events, hasMore: false, aiCompileActivity: true, aiActivity: true } });
+  });
+  await openReview();
+  await button(review, 'AI activity').click();
+  const panel = review.getByRole('region', { name: 'AI activity' });
+  const rows = panel.getByRole('listitem');
+  const alert = panel.getByRole('alert');
+  await expect(rows).toHaveCount(1);
+  // Lose only the next body, after headers arrive. A failed route alone
+  // would exercise a fetch rejection and miss a mid-stream disconnect.
+  await page.evaluate(() => {
+    const original = window.fetch;
+    window.fetch = async (url, init) => {
+      if (!String(url).includes('view=mcp-activity')) return original(url, init);
+      window.fetch = original;
+      return new Response(new ReadableStream({
+        pull(controller) { controller.error(new TypeError('Interrupted activity')); },
+      }));
+    };
+  });
+  await button(panel, 'Refresh AI activity').click();
+  await expect(alert).toBeVisible();
+  const before = reads;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(alert).toHaveCount(0);
+  await expect(button(panel, 'Download AI activity')).toBeEnabled();
+  expect(reads).toBe(before + 1);
+
+  denied = true;
+  try {
+    await button(panel, 'Refresh AI activity').click();
+    await expect(alert).toBeVisible({ timeout: 5_000 });
+    await expect(rows).toHaveCount(0);
+    await expect(button(panel, 'Download AI activity')).toBeDisabled();
+  } finally { hold.resolve(); }
+});
+
 test('shows the saved file and its AI access before details and refreshes stale owner choices', async ({ page }) => {
   const { project, state, sourceUpdates, checkpoints } = await cloudReviewDraftFixture(page, undefined, 1, { role: 'owner' });
   const target = accountBase + '/projects/' + project.id;
-  await page.route(url => url.pathname === target && !url.search,
-    route => route.fulfill({ json: { ...project, mcpFileVisibility: true } }));
+  let lookups = 0;
+  await page.route(url => url.pathname === target && !url.search, route => {
+    if (++lookups === 1) return route.fulfill({ status: 503 });
+    return route.fulfill({ json: { ...project, mcpFileVisibility: true } });
+  });
   const writes = [];
   let epoch = 0;
   await page.route('**' + target + '/mcp-file-visibility', route => {
@@ -1442,6 +1507,7 @@ test('shows the saved file and its AI access before details and refreshes stale 
   });
   await page.getByLabel('File actions', { exact: true }).click();
   await button(page, 'AI file access').click();
+  expect(lookups).toBe(2);
   const dialog = page.getByRole('dialog', { name: 'AI file access', exact: true });
   await expect(dialog.getByRole('status')).toHaveText('Available to authorized AI');
   await expect(dialog.getByText('paper.tex', { exact: true })).toBeVisible();

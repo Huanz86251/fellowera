@@ -11611,6 +11611,8 @@
         "tests/latex/room-asset-conflict.node.mjs",
         "tests/latex/live-proposal.node.mjs",
         "tests/latex/account-room-client.node.mjs",
+        "tests/latex/account-review-transport.node.mjs",
+        "tests/latex/account-settings-transport.node.mjs",
         "tests/latex/account-room-idle-client.node.mjs",
         "tests/latex/account-save.node.mjs",
         "tests/latex/cloud-entry-preview.node.mjs",
@@ -11645,6 +11647,7 @@
         "browser.latex-shared-evidence",
         "browser.latex-account-host-setup",
         "latex.account-room-client",
+        "latex.account-transport",
         "latex.account-save",
         "latex.account-host-setup"
       ],
