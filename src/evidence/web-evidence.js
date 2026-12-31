@@ -11,6 +11,25 @@ export function webEvidenceUrl(input) {
   } catch { return null; }
 }
 
+// A datetime-local field has no offset and may omit zero seconds.
+export function localCaptureTime(date) {
+  const pad = value => String(value).padStart(2, '0');
+  const day = [String(date.getFullYear()).padStart(4, '0'), pad(date.getMonth() + 1), pad(date.getDate())];
+  return day.join('-') + 'T' + [date.getHours(), date.getMinutes(), date.getSeconds()].map(pad).join(':');
+}
+
+export function captureInstant(value, openedAt) {
+  const stamp = value.length === 16 ? value + ':00' : value;
+  // A repeated hour can represent two instants. Keep the one that opened the form.
+  if (stamp === localCaptureTime(openedAt)) {
+    return new Date(openedAt.getTime() - openedAt.getMilliseconds()).toISOString();
+  }
+  const date = new Date(stamp);
+  // Date silently advances nonexistent local times across a daylight-saving gap.
+  if (localCaptureTime(date) !== stamp) throw new Error('Check the local access time.');
+  return date.toISOString();
+}
+
 function captureTime(stamp) {
   if (typeof stamp !== 'string' || !dateFormat.test(stamp)) return NaN;
   // Date.parse can roll February 30 into March. Check the written day

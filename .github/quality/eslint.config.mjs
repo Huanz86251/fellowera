@@ -5,6 +5,7 @@ import ime from 'eslint-plugin-ime-safe-form';
 import playwright from 'eslint-plugin-playwright';
 import promise from 'eslint-plugin-promise';
 import regexp from 'eslint-plugin-regexp';
+import dom from 'eslint-plugin-react-dom';
 import web from 'eslint-plugin-react-web-api';
 
 const candidateKeys = ['error', { guardFunctions: ['isCompositionKey'] }];
@@ -14,8 +15,14 @@ export default [
   replyRule,
   {
     files: ['src/**/*.{js,jsx}'],
-    plugins: { 'ime-safe-form': ime, web },
+    plugins: { 'ime-safe-form': ime, web, dom },
     rules: {
+      // React handles the native file input cancel event during capture.
+      'dom/no-unknown-property': ['error', { ignore: ['onCancelCapture'] }],
+      'dom/no-string-style-prop': 'error',
+      'dom/no-void-elements-with-children': 'error',
+      'dom/no-dangerously-set-innerhtml-with-children': 'error',
+      'dom/no-unsafe-target-blank': 'error',
       'web/no-leaked-interval': 'error',
       'web/no-leaked-intersection-observer': 'error',
       'web/no-leaked-resize-observer': 'error',
@@ -24,6 +31,11 @@ export default [
       'ime-safe-form/require-ime-safe-submit': candidateKeys,
       'ime-safe-form/require-ime-safe-key-events': candidateKeys,
     },
+  },
+  {
+    files: ['src/latex/VisualMathEditor.jsx'],
+    // MathLive reads the theme attribute from the keyboard container.
+    rules: { 'dom/no-unknown-property': ['error', { ignore: ['onCancelCapture', 'theme'] }] },
   },
   {
     files: ['**/*.{js,jsx,mjs,cjs}'],

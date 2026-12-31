@@ -1563,7 +1563,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
       aria-hidden={landing ? true : undefined}
       aria-label={landingType ? toolFileLabel(landing, t) : t('选择本地文件', 'Choose a local file')}
       accept={landingAccept ?? '.json,.jsonl,.ndjson,.ldjson,.jsonlines,.pdf,.txt,.xlsx,.xlsm,.csv,.tsv,.png,.jpg,.jpeg,.webp,.avif,.tif,.tiff,.graphml,.graphmlz,.strata-diagram,.strata-template,.strata-library,application/pdf,application/json,application/x-ndjson,' + externalDrawingAccept + ',' + mermaidAccept + (!info ? ',' + homeConverterAccept : '') + (drawing ? ',image/*,.xls,' + markdownOutlineAccept : '')}
-      onCancel={() => { filePickerTrigger.current = null; }}
+      onCancelCapture={() => { filePickerTrigger.current = null; }}
       onChange={({ currentTarget }) => {
         const trigger = filePickerTrigger.current;
         filePickerTrigger.current = null;

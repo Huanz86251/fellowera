@@ -1165,6 +1165,35 @@ async function selectPrintedClaim(page, fromContext = false, claim = prose) {
   return evidence;
 }
 
+test.describe('local evidence clock', () => {
+  test.use({ timezoneId: 'America/Toronto' });
+
+  test('rejects a skipped hour and preserves the second occurrence of a repeated minute', async ({ page, baseURL }) => {
+    const evidence = await pickPrintedClaim(page, baseURL);
+    await control(evidence, 'Read selection').click();
+    const findings = evidence.getByRole('region', { name: 'Review findings' });
+    await findings.getByText('Add a finding or web source', { exact: true }).click();
+    const second = '2026-11-01T06:30:00.000Z';
+    await page.clock.setFixedTime(new Date(second));
+    await control(findings, 'Paste a web excerpt').click();
+    const dialog = page.getByRole('dialog', { name: 'Paste a web excerpt' });
+    await dialog.getByLabel('Web address').fill('https://example.invalid/notebook');
+    await dialog.getByLabel('Page title').fill('Weather log');
+    await dialog.getByLabel('Original webpage text').fill('Air temperature was 14 degrees.');
+    const local = dialog.getByLabel('Access time (local)');
+    const initial = await local.inputValue();
+    expect(initial).toMatch(/^2026-11-01T01:30(?::00)?$/u);
+    await local.fill('2026-03-08T02:30');
+    await control(dialog, 'Save excerpt').click();
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await local.fill(initial);
+    await control(dialog, 'Save excerpt').click();
+    await expect(dialog).toHaveCount(0);
+    const report = JSON.parse((await fetchDownload(page, control(findings, 'Download findings'))).toString('utf8'));
+    expect(report.findings.map(entry => entry.capture.accessedAt)).toEqual([second]);
+  });
+});
+
 test('rejects impossible capture days and saves a real leap day across a timezone boundary', async ({ page, baseURL }) => {
   const evidence = await pickPrintedClaim(page, baseURL);
   await control(evidence, 'Read selection').click();

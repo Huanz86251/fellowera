@@ -41,6 +41,8 @@ jobs:
         run: |
           node --test .github/quality/worker-replies.mjs
           node .github/format-checks/download-names.mjs
+      - name: Compare local evidence timestamps and worksheet offsets with Temporal
+        run: node .github/quality/local-time.mjs
       - name: Check translated sample names, tools and template substitutions in every locale
         run: node .github/data-checks/locale-dynamic.mjs
       - name: Find localized PDF headings after the browser changes their case
@@ -91,6 +93,9 @@ jobs:
       - name: Check sectioned Office presentations with PptxGenJS
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/quality/office-slides.mjs
+      - name: Compare transformed SVG strokes after reopening with resvg
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/drawing-checks/transformed-strokes.mjs
       - name: Check draw.io connector geometry in an offline maxGraph editor
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: STRATA_BROWSER="$(command -v google-chrome)" node .github/quality/drawio.mjs

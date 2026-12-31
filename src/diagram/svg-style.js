@@ -175,7 +175,9 @@ export function svgRules(styles, warn) {
     // whether the text belongs to a selector or a declaration.
     const source = withoutComments(style.body, '\0');
     if (/@/.test(source)) { warn('svgCss', style); continue; }
-    for (const [, selectors, body] of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    // Retry only after a brace. Otherwise the engine scans every suffix
+    // of a long blank or unfinished tail looking for another opening brace.
+    for (const [, selectors, body] of source.matchAll(/(?:^|(?<=[{}]))([^{}]+)\{([^{}]*)\}/g)) {
       const fields = declarations(body.replaceAll('\0', ' '));
       if (!fields.length) continue;
       for (const selector of selectors.split(',')) {

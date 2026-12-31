@@ -4981,9 +4981,9 @@ export function Workbench({ session, initialRoom, accountRoom, onLeaveAccountRoo
         </div>
       <aside className="latex-rail">
         <input ref={upload} type="file" multiple className="sr-only" tabIndex={-1} aria-label={t('选择项目素材', 'Choose project files')}
-          onChange={acceptPickedFiles} onCancel={() => { uploadChoice.current = null; }} />
+          onChange={acceptPickedFiles} onCancelCapture={() => { uploadChoice.current = null; }} />
         <input ref={replacementUpload} type="file" className="sr-only" tabIndex={-1} aria-label={t('选择替换附件', 'Choose replacement attachment')}
-          onChange={acceptPrivateReplacement} onCancel={() => { replacementChoice.current = null; }} />
+          onChange={acceptPrivateReplacement} onCancelCapture={() => { replacementChoice.current = null; }} />
         <ProjectRail key={session.id} project={project} active={active} select={point => selected(point, true)} persistent={session.persistent} draft={session.draft}
           mode={projectRailMode} onMode={mode => chooseProjectRailMode(mode)}
           search={<SearchProject project={project} projectFiles={files} draft={searchDraft} setDraft={setSearchDraft}

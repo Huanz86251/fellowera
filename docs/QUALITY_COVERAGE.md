@@ -10,6 +10,9 @@ Run these from the repository root with the project and quality lockfiles instal
 
 | Area | Run | What the comparison detects |
 | --- | --- | --- |
+| Browser file pickers | `node .github/quality/check-rules.mjs` | ESLint rejects ignored React DOM properties. The folder upload regression cancels one choice and confirms a later selection opens at the project root. |
+| Local evidence times | `node .github/quality/local-time.mjs` | Temporal checks skipped and repeated local times, including a 30-minute transition and a skipped calendar day. Verify that worksheet offsets remain independent of the host timezone. |
+| Imported SVG strokes | `node .github/drawing-checks/transformed-strokes.mjs` | resvg compares original and reopened artwork. Each of the 18 cases includes a thinner negative control. Bent paths remain an approximation because the editor keeps one stroke width. |
 | React effects | `node .github/quality/check-rules.mjs` | The Web API plugin catches leaked intervals, fetches and two kinds of observers. The cleanup examples must stay quiet. |
 | Controls and layout | `node_modules/.bin/oxlint -c .github/quality/aria.json src` and `node .github/quality/check-css.mjs` | Implicit submit buttons, invalid links and focus targets, missing captions, invalid grid areas, broken media ranges and undefined custom properties. The rule fixture checks exact diagnostics and lines. |
 | Schema validation and inference | `/usr/bin/python3 -I .github/data-checks/timestamps.py` | Python checks calendar boundaries, separators and offsets. A tab between date and time used to pass validation while inference rejected it. |
