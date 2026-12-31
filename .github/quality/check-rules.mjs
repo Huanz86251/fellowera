@@ -94,7 +94,8 @@ const { results: [css] } = await stylelint.lint({
 .d { color: rbg(1 2 3); }
 .e { grid-template-areas: "one one" "two"; }
 @media (width > 600px < 400px) { .f { display: grid; } }
-//.g { color: red; }`,
+//.g { color: red; }
+.h { color: var(--unknown); background-color: var(--optional, red); }`,
 });
 assert.deepEqual(css.warnings.map(({ line, rule }) => [line, rule]).sort(), [
   [2, 'custom-property-no-missing-var-function'],
@@ -105,6 +106,7 @@ assert.deepEqual(css.warnings.map(({ line, rule }) => [line, rule]).sort(), [
   [5, 'named-grid-areas-no-invalid'],
   [6, 'media-query-no-invalid'],
   [7, 'no-invalid-double-slash-comments'],
+  [8, 'no-unknown-custom-properties'],
 ]);
 
 // Keep relative paths so the probe uses the same path matching as project imports.

@@ -1018,7 +1018,7 @@ body[data-latex-pane-dragging] { user-select: none; }
 .latex-code .latex-reference-option .cm-completionDetail {
   grid-column: 2;
   margin-left: 0;
-  font: .86em/1.35 var(--sans);
+  font: .86em/1.35 system-ui, sans-serif;
   color: inherit;
   opacity: .92;
 }
@@ -2135,7 +2135,7 @@ dialog.latex-report-dialog { width: min(552px, calc(100% - 28px)); }
 .latex-trial-source-panel header > .latex-help { margin: 0; }
 .latex-trial-source-panel .latex-source-location-full { max-height: 24dvh; overflow: auto; }
 .latex-trial-source-panel .button { min-height: 44px; }
-.latex-trial-source-code { min-width: 0; min-height: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 7px; }
+.latex-trial-source-code { min-width: 0; min-height: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 7px; }
 .latex-trial-source-code:focus-within { border-color: var(--accent); }
 .latex-trial-source-code .cm-content ::selection,
 .latex-trial-source-code .cm-content::selection { background: var(--selected); color: var(--ink); }
@@ -3690,7 +3690,7 @@ dialog.latex-report-dialog { width: min(552px, calc(100% - 28px)); }
   min-width: 0;
   margin: 0;
   padding: 4px 10px 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 8px;
 }
 .latex-word-choices legend { padding: 0 4px; font-weight: 600; }
@@ -3758,7 +3758,7 @@ dialog.latex-report-dialog { width: min(552px, calc(100% - 28px)); }
 .latex-word-failure-details p code { display: block; margin-block: 3px; color: var(--latex-info-ink); }
 .latex-word-package-repair {
   display: grid; gap: 7px; min-width: 0; padding: 8px;
-  border: 1px solid var(--line); border-radius: 6px; background: var(--panel);
+  border: 1px solid var(--border); border-radius: 6px; background: var(--panel);
 }
 .latex-word-package-repair p code { display: inline; margin: 0; }
 .latex-word-failure-details pre { margin: 0; }

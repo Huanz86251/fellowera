@@ -24,7 +24,7 @@ dialog.latex-account-project-dialog {
   margin-inline-start: auto; min-height: 32px; padding: 4px 6px;
   border-color: transparent; background: transparent; color: var(--muted); font-size: 12px; box-shadow: none;
 }
-.latex-account-project-name .latex-leave-project:hover { color: var(--text); border-color: var(--border); }
+.latex-account-project-name .latex-leave-project:hover { color: var(--ink); border-color: var(--border); }
 .latex-leave-receipt { overflow-wrap: anywhere; color: var(--accent); }
 .latex-account-project-detail p { margin: 5px 0 0; }
 .latex-account-project-detail .latex-project-hint { font-size: 12px; line-height: 1.45; }

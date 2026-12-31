@@ -15,6 +15,7 @@ export default {
     'media-feature-name-no-unknown': true,
     'media-query-no-invalid': true,
     'named-grid-areas-no-invalid': true,
+    'no-unknown-custom-properties': true,
     'no-invalid-double-slash-comments': true,
     'property-no-unknown': true,
     'selector-pseudo-class-no-unknown': true,
