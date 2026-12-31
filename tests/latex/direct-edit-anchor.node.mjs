@@ -59,6 +59,24 @@ test('review strips common paragraph context, retaining whole words and surrogat
   assert.deepEqual([emoji.changes[0].before, emoji.changes[0].after], ['🧪', '🧫']);
 });
 
+test('review keeps supplementary letters and digits with a changed word within the 64-unit context limit', t => {
+  const longPrefix = '𝒜' + 'a'.repeat(63);
+  const longSuffix = 'b'.repeat(63) + '𝟙';
+  for (const [prefix, suffix, left, right] of [
+    ['𝒜', '𝟙', '𝒜', '𝟙'],
+    ['🧪', '🧫', '', ''],
+    [longPrefix, longSuffix, longPrefix.slice(2), longSuffix.slice(0, -2)],
+  ]) {
+    const before = prefix + 'x' + suffix;
+    const after = prefix + 'y' + suffix;
+    const { file, changes: [change], locate } = stage(t, before, [[before, after]]);
+    assert.equal(change.before, left + 'x' + right);
+    assert.equal(change.after, left + 'y' + right);
+    const { from, to } = locate(change);
+    assert.equal(file.toString().slice(from, to), change.after);
+  }
+});
+
 test('one decision restores a contiguous gap even when the client sent multiple operations', t => {
   for (const [first, second] of [['', ''], ['x', ''], ['', 'z']]) {
     const { file, changes, locate } = stage(t, 'LABR', [['B', second], ['A', first]]);

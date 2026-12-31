@@ -374,6 +374,6 @@ function ReviewMessage({ label, action, busy, submit, input, focus, original, dr
     {tooLong && <p id={warningId} className="error-text" role="alert">
       {replacementIssue(t, 'Choose fewer lines or enter less text for one edit.')}
     </p>}
-    <button className="button primary" disabled={!canSubmit}>{action}</button>
+    <button type="submit" className="button primary" disabled={!canSubmit}>{action}</button>
   </form>;
 }

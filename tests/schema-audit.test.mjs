@@ -172,16 +172,23 @@ test('keeps unusual RFC mailboxes valid without inferring a nonportable email as
   assert.equal(validateSchema('"a..b@example.org"', explicit).valid, false);
 });
 
-test('infers portable date-time formats without changing the sampled strings', () => {
+test('uses the same RFC 3339 separator in explicit and inferred date-time formats', () => {
   const timestamp = (separator) => '2024-02-29' + separator + '23:59:59Z';
+  const explicit = JSON.stringify({ items: { $ref: '#/$defs/stamp' }, $defs: { stamp: { format: 'date-time' } } });
   for (const separator of ['T', 't', ' ', '\t', '\r', '\n', '\f', '\v', '\u00a0', '\u2028', '\u2029', '_']) {
     const source = JSON.stringify([timestamp('T'), timestamp(separator)]);
     const schema = inferSchema(source);
     const { items } = JSON.parse(schema);
     assert.equal(items.type, 'string');
-    assert.equal(items.format, /^[Tt]$/.test(separator) ? 'date-time' : undefined, JSON.stringify(separator));
+    const valid = /^[Tt]$/.test(separator);
+    assert.equal(items.format, valid ? 'date-time' : undefined, JSON.stringify(separator));
     assert.equal(validateSchema(source, schema).valid, true);
+    const report = validateSchema(source, explicit);
+    assert.equal(report.valid, valid, JSON.stringify(separator));
+    if (!valid) assert.deepEqual(report.errors.map(({ path, detail }) => [path, detail]), [[[1], 'date-time']]);
   }
+  const leap = ['2016-12-31T23:59:60Z', '2016-12-31t18:59:60-05:00', '2016-12-31T23:59:60-05:00'];
+  assert.deepEqual(validateSchema(JSON.stringify(leap), explicit).errors.map(error => error.path), [[2]]);
 });
 
 test('checks URI syntax with empty paths, relative references and nested format errors', () => {

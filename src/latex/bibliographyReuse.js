@@ -74,9 +74,8 @@ export function bibliographyFieldGroups(comparison, names) {
     else groups.push({ from, to: from + current.length, current, saved: incoming });
   }
   if (added.length) {
-    const indent = source.slice(source.lastIndexOf('\n', insertAt - 1) + 1, insertAt);
-    const newline = source.includes('\r\n') ? '\r\n' : '\n';
-    const separator = /^[ \t]*$/.test(indent) ? newline + indent : ' ';
+    // A merged library can contain records from different platforms.
+    const separator = /(?:\r\n?|\n)[ \t]*$/u.exec(source.slice(0, insertAt))?.[0] ?? ' ';
     groups.push({ from: insertAt, to: insertAt, current: '', saved: added.join(',' + separator) + ',' + separator });
   }
   return groups;

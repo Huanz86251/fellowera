@@ -121,6 +121,39 @@ test('updates active title fields on an editable PDF 1.4 and retains localized t
   assert.equal((await inspectPdfProperties(input)).legacyTitle, legacy);
 });
 
+test('a figure with its own PDF/A-4 claim cannot remove a PDF 1.4 document title', async () => {
+  const figure = '<rdf:Description rdf:about="#figure" xmlns:a="http://www.aiim.org/pdfa/ns/id/" a:part="4">' +
+    '<a:rev>2020</a:rev></rdf:Description>';
+  const xml = sampleClaims().replace('<rdf:Description', figure + '<rdf:Description');
+  const input = await specimen({ xml });
+  const result = await writePdfPropertiesCopy(await openQpdf(engine), input, { title: 'Revised handover' });
+  const copy = await load(result.bytes);
+  assert.equal(copy.getTitle(), 'Revised handover');
+  const metadata = readPdfXmp(copy.catalog);
+  assert.equal(metadata.xml, xml.replace('Dispatch handover', 'Revised handover'));
+  assert.deepEqual(metadata.profiles.archive, { part: ['2'], conformance: ['B'] });
+});
+
+test('does not insert a document title into an RDF graph scoped to another file', async () => {
+  const xml = sampleClaims().replace('<x:xmpmeta', '<x:xmpmeta xml:base="figure.pdf"');
+  const input = await specimen({ xml });
+  const before = await inspectPdfProperties(input);
+  assert.equal(before.title, '');
+  assert.equal(before.titleEditable, false);
+  const result = await writePdfPropertiesCopy(await openQpdf(engine), input, { language: 'en' });
+  assert.equal(readPdfXmp((await load(result.bytes)).catalog).xml, xml);
+});
+
+test('updates a single inherited XMP default title and preserves language overrides', async () => {
+  const xml = sampleClaims().replace('<rdf:Alt>', '<rdf:Alt xml:lang="x-default">')
+    .replace(defaultTitle, '<rdf:li>Dispatch handover</rdf:li>' + alternative + '<rdf:li xml:lang="">Unspecified</rdf:li>');
+  const input = await specimen({ xml });
+  const before = await inspectPdfProperties(input);
+  assert.equal(before.title, 'Dispatch handover');
+  const result = await writePdfPropertiesCopy(await openQpdf(engine), input, { title: 'Field report' });
+  assert.equal(readPdfXmp((await load(result.bytes)).catalog).xml, xml.replace('Dispatch handover', 'Field report'));
+});
+
 test('creates a missing default title while preserving the non-default XMP title on PDF/A-4', async () => {
   const xml = sampleClaims().replace(defaultTitle, alternative).replace('a:part="2" a:conformance="B"', 'a:part="4"');
   const input = await specimen({ version: '2.0', xml, noInfo: true });

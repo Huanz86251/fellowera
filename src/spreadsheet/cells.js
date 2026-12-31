@@ -1,6 +1,7 @@
 import { previewPrefix } from '../shared/text-segments.js';
-import { normalizeDigits } from '../shared/locale-number.js';
-import { delimitedCellTextLimit, delimitedColumnLimit, excelCellTextLimit, needsDelimitedLiteralProtection, spreadsheetNumber } from '../shared/tabular.js';
+import { normalizeDecimalText, normalizeDigits } from '../shared/locale-number.js';
+import { delimitedCellTextLimit, delimitedColumnLimit, excelCellTextLimit, needsDelimitedLiteralProtection, spreadsheetNumber,
+  worksheetPercentFraction } from '../shared/tabular.js';
 import { readCalendarText, worksheetDateSerial } from './calendar.js';
 import { worksheetIssue } from './diagnostics.js';
 
@@ -16,6 +17,16 @@ export const worksheetCellType = (cell) => cell?.[isoDateCell] ? 'd' : cell?.typ
 export const keyOf = (row, col) => row * maxColumns + col;
 export const spot = (key) => ({ row: Math.floor(key / maxColumns), col: key % maxColumns });
 export const numeric = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/u;
+
+// Keep a real zero distinct from a nonzero coefficient that became zero
+// when converted to a double. Exact text exports do not need this conversion.
+export function worksheetNumberValue(raw) {
+  if (!numeric.test(raw)) return null;
+  const value = Number(raw);
+  if (value === 0 && /[1-9]/u.test(raw.split(/[eE]/u, 1)[0])) return null;
+  return Number.isFinite(value) ? value : null;
+}
+
 
 export function columnName(col) {
   let name = '';
@@ -79,7 +90,10 @@ export const worksheetDecimal = (locale) => new Intl.NumberFormat(locale || 'en'
 
 function numberInput(raw, decimal) {
   const normalized = normalizeDigits(raw).trim().replace(/^−/u, '-');
-  if (numeric.test(normalized) && Number.isFinite(Number(normalized))) return normalized;
+  // Grouped decimals go through spreadsheetNumber. Scientific notation
+  // has no grouping, but its mantissa may still use the locale separator.
+  const literal = /[eE]/u.test(normalized) ? normalizeDecimalText(normalized, decimal) : normalized;
+  if (numeric.test(literal)) return worksheetNumberValue(literal) === null ? null : literal;
   return spreadsheetNumber(normalized, decimal);
 }
 
@@ -112,7 +126,7 @@ export function editedCell(raw, type, decimal = '.', limit = maxText) {
   return stringCell(raw);
 }
 
-const literalNumber = /^[\p{Nd}+＋−－.,٫٬．，eE%％\p{Zs}-]+$/u;
+const literalNumber = /^[\p{Nd}+＋−－.,٫٬．，eE%％٪\p{Zs}-]+$/u;
 const isoDateOnly = /^\d{4}-\d\d-\d\d$/u;
 const epoch1904Serial = 1462;
 
@@ -134,13 +148,13 @@ export function pastedWorkbookCell(raw, target, decimal, date1904) {
   }
   if (!literalNumber.test(raw)) return text;
   const normalized = normalizeDigits(raw);
-  const percent = normalized.endsWith('%');
+  const percent = normalized.endsWith('%') || normalized.endsWith('٪');
   const value = numberInput(percent ? normalized.slice(0, -1) : normalized, decimal);
   if (value === null || /^[+-]?0\d/u.test(value)) return text;
   const significant = value.split(/[eE]/u)[0].replace(/\D/gu, '').replace(/^0+/u, '');
-  if (significant.length > 15 || significant && Number(value) === 0) return text;
-  const result = percent ? Number(value) / 100 : value;
-  return { type: 'n', raw: String(result) };
+  if (significant.length > 15 || significant && Math.abs(Number(value)) < 1e-307) return text;
+  const result = percent ? worksheetPercentFraction(value) : value;
+  return result === null ? text : { type: 'n', raw: String(result) };
 }
 
 // A Boolean formula can retain t="b" without a cached result after a workbook edit.
@@ -151,9 +165,7 @@ export const projectionTextLimit = 4096;
 
 function projectedNumber(cell) {
   if (cell?.type !== 'n') return null;
-  const raw = String(cell.raw ?? '').trim();
-  const value = Number(raw);
-  return numeric.test(raw) && Number.isFinite(value) ? value : null;
+  return worksheetNumberValue(String(cell.raw ?? '').trim());
 }
 
 export function createSheetProjection({ first, last, columns, limit, includeNumbers = false, dateColumn }) {

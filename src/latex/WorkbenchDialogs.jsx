@@ -320,7 +320,7 @@ export function IssuePanel({ issues, liveSyntax, log, logTruncated, logTruncated
             {issue.compilerContext && <small dir="ltr">{issue.compilerContext}</small>}
             {issue.index && <small>{indexLabel}</small>}
             {diagnosticSourceCurrent !== false && compileDiagnosticLocations(locations).filter(location => location !== braceLocation)
-              .map(location => <button className="latex-link-button" key={location.path + ':' + location.line} onClick={() => select(location)}>
+              .map(location => <button type="button" className="latex-link-button" key={location.path + ':' + location.line} onClick={() => select(location)}>
                 <bdi dir="ltr">{location.path}:{location.line}</bdi></button>)}
             {notes.map((note, index) => <small dir="auto" key={index}>{
               issue.commandLocation && note.endsWith(issue.commandLocation.command)

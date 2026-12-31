@@ -109,13 +109,13 @@ export function LocalReview({ doc, selection, commentAnchor, composer, author, s
             {location.sourceUnavailable
               ? <span className="muted">{files.has(location.path) ? t('原批注位置不可用', 'Original comment location unavailable')
                 : t('文件不可用', 'File unavailable')} · <bdi>{source}</bdi></span>
-              : <button className="latex-link-button" onClick={() => openSource(id)}><bdi>{source}</bdi></button>}
+              : <button type="button" className="latex-link-button" onClick={() => openSource(id)}><bdi>{source}</bdi></button>}
             <IconButton icon={item.resolved ? RotateCcw : Check} label={item.resolved ? t('重新打开批注', 'Reopen comment') : t('标为已解决', 'Resolve comment')}
               onClick={() => comments.set(id, { ...item, resolved: !item.resolved })} />
           </header>
           <strong dir="auto">{item.author || t('本机作者', 'Local author')}</strong><p dir="auto">{item.body}</p>
           {replies.map((entry, index) => <div key={index} className="latex-reply"><CornerDownRight size={14} /><div><strong dir="auto">{entry.author}</strong><p dir="auto">{entry.body}</p></div></div>)}
-          <button className="latex-link-button" aria-pressed={reply === id} onClick={() => switchComposer(id)}>{t('回复', 'Reply')}</button>
+          <button type="button" className="latex-link-button" aria-pressed={reply === id} onClick={() => switchComposer(id)}>{t('回复', 'Reply')}</button>
         </article>;
       })}
       {!threads.length && <div className="latex-empty-comments"><MessageSquare size={18} />{t('还没有批注', 'No comments yet')}</div>}

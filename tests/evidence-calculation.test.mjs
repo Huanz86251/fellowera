@@ -422,6 +422,20 @@ test('plots equal intervals at a large numeric offset without shifting the middl
   assert.deepEqual(percent.series[0].points.map(point => point.y), [25.000001, 25.000002]);
 });
 
+test('rounds exact chart values once and refuses to plot distinct observations as identical', () => {
+  const near = measuredChart(['1', '1.00000000000000011103']);
+  assert.deepEqual(near.series[0].points.map(({ y }) => y), [1, 1 + Number.EPSILON]);
+  const row = (month, n, d = '1') => ({
+    id: month, key: [month], result: { fraction: [n, d], unit: 'ms' },
+  });
+  const rows = [row('2026-01', '9007199254740992'), row('2026-02', '18014398509481984', '2'),
+    row('2026-03', '9007199254740993')];
+  const receipt = { plan: { sources: [{ keys: ['A'] }], display: { kind: 'number' } }, rows };
+  assert.throws(() => buildLineChart(receipt, { xKind: 'month' }), /chart scale/);
+  const chart = buildLineChart(receipt, { xKind: 'month', end: '2026-02' });
+  assert.deepEqual(chart.series[0].points.map(({ y }) => y), [2 ** 53, 2 ** 53]);
+});
+
 test('numeric tick labels keep their positions when adjacent readings use scientific notation', () => {
   const plot = layoutLineChart(measuredChart(['1e-50', '1.00123e-50']));
   const span = 1.00123e-50 - 1e-50;

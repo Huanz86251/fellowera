@@ -1,10 +1,36 @@
 import assert from 'node:assert/strict';
+import Decimal from 'decimal.js';
 import { scaleLinear, scaleLog, scaleUtc } from 'd3-scale';
 import { worksheetCalendarScale } from '../../src/diagram/worksheet-plot-calendar.js';
 import { planWorksheetPlot } from '../../src/diagram/worksheet-plot.js';
 import { chartDrawing } from '../../src/evidence/chart-drawing.js';
 import { parseDecimal } from '../../src/evidence/decimal.js';
 import { buildLineChart, layoutLineChart } from '../../src/evidence/line-chart.js';
+
+// Construct precise decimal observations immediately below, on and above
+// a rounding boundary. D3 sees only numbers, so it cannot check this step.
+const Precise = Decimal.clone({ precision: 110 });
+for (const kind of ['percent', 'number']) {
+  for (const sign of [-1, 1]) {
+    for (let power = -40; power <= 40; power++) {
+      const left = new Precise(2).pow(power).mul(sign);
+      const right = left.plus(left.mul(new Precise(2).pow(-52)));
+      const midpoint = left.plus(right).div(2);
+      for (const delta of ['-1e-28', '0', '1e-28']) {
+        const expected = delta === '1e-28' ? right : left;
+        const input = midpoint.plus(left.mul(delta)).div(kind === 'percent' ? 100 : 1).toString();
+        const { n, d } = parseDecimal(input);
+        const chart = buildLineChart({
+          plan: { sources: [{ keys: ['A'] }], display: { kind } },
+          rows: [{ id: 0, key: [input], result: { fraction: [String(n), String(d)], unit: '' } }],
+        }, { xKind: 'number' });
+        const [point] = chart.series[0].points;
+        assert.equal(point.x, Number(input), 'Horizontal coordinate for ' + input);
+        assert.equal(point.y, expected.toNumber(), kind + ' height for ' + input);
+      }
+    }
+  }
+}
 
 const samples = [
   [-2, -1, 0, 3, 10],
@@ -100,4 +126,4 @@ for (const start of ['1900-02-28', '1969-12-31', '2024-02-29', '2025-12-31T23:59
     }
   }
 }
-console.log('D3 verified worksheet positions, UTC ticks, evidence axes and editable chart labels.');
+console.log('Decimal.js verified 972 boundary coordinates. D3 verified worksheet positions, UTC ticks, evidence axes and editable chart labels.');

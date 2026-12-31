@@ -77,6 +77,17 @@ try {
   assert.equal(await build('wrapped', wrapped.files), before);
   assert.deepEqual(bibliographyCleanupCandidates(wrapped).map(({ key }) => key), ['uncited']);
 
+  // Native TeX joins a continued citation at a lone CR too. Audit raw files
+  // before and after removal so a parser that skips the entire library fails.
+  const archived = project(wrapped.files['main.tex'].replaceAll('\n', '\r'));
+  archived.files['refs.bib'] = '% Archive\r' + library.replaceAll('\n', '\r');
+  assert.equal(await build('archive', archived.files), before);
+  const archivedCandidates = bibliographyCleanupCandidates(archived);
+  assert.deepEqual(archivedCandidates.map(({ key }) => key), ['uncited']);
+  const cleaned = unusedBibliographyFiles(archived, archivedCandidates);
+  assert.equal(cleaned.removals[0].line, 8);
+  assert.equal(await build('archive-cleaned', cleaned.files), before);
+
   const wildcards = {
     comment: '\\nocite % Include all {datasets}.\n  {*}',
     single: '\\nocite*',
@@ -89,7 +100,7 @@ try {
     assert.deepEqual(bibliographyCleanupCandidates(all), []);
     assert.throws(() => unusedBibliographyFiles(all, candidates), /current bibliography audit/);
   }
-  console.log('BibTeXu verified unchanged bibliography output after cleanup, continued keys, wildcard inclusion and a missing parent.');
+  console.log('BibTeXu verified cleanup across LF and CR files, continued keys, wildcard inclusion and a missing parent.');
 } finally {
   await rm(root, { recursive: true, force: true });
 }

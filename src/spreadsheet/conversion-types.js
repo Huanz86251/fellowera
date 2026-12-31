@@ -1,6 +1,6 @@
 import { normalizeDigits } from '../shared/locale-number.js';
 import { previewPrefix } from '../shared/text-segments.js';
-import { spreadsheetNumber } from '../shared/tabular.js';
+import { spreadsheetNumber, worksheetPercentFraction } from '../shared/tabular.js';
 import { excelSerialStart, readCalendarText, worksheetDateSerial } from './calendar.js';
 
 const yearFirstDate = /^(?:\d{4}([-\/])\d{1,2}\1\d{1,2}|\d{4}年\d{1,2}月\d{1,2}日)$/u;
@@ -33,10 +33,8 @@ function formattedCsvNumber(raw, decimal) {
   if (percent) {
     const value = spreadsheetNumber(percent[1], decimal);
     if (value === null) return null;
-    const [coefficient, exponent = '0'] = value.split('e');
-    const fraction = Number(coefficient + 'e' + (Number(exponent) - 2));
-    if (value !== '0' && Math.abs(fraction) < 1e-307) return null;
-    return { type: 'n', raw: String(fraction), numberKind: 'percent' };
+    const fraction = worksheetPercentFraction(value);
+    return fraction === null ? null : { type: 'n', raw: String(fraction), numberKind: 'percent' };
   }
   const prefix = currencyPrefix.exec(digits);
   const suffix = prefix ? null : currencySuffix.exec(digits);

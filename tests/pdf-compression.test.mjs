@@ -114,12 +114,13 @@ const preserveImages = { quality: 0, edge: 0, recodeScans: false };
 
 test('keeps classic cross-references when compressing a declared PDF/A-1 copy', async () => {
   const key = PDFName.of;
-  for (const [part, level] of [[1, 'A'], [1, 'B'], [2, 'B']]) {
+  const related = '<rdf:Description rdf:about="#figure" arch:part="2" arch:conformance="B"/>';
+  for (const [part, level, resource = ''] of [[1, 'A'], [1, 'B'], [2, 'B'], [1, 'B', related]]) {
     const pdf = await PDFDocument.create();
     const page = pdf.addPage();
     const { context } = pdf;
     const xmp = '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"' +
-      ' xmlns:arch="http://www.aiim.org/pdfa/ns/id/">' +
+      ' xmlns:arch="http://www.aiim.org/pdfa/ns/id/">' + resource +
       '<rdf:Description arch:part="' + part + '" arch:conformance="' + level + '"/></rdf:RDF>';
     pdf.catalog.set(key('Metadata'), context.register(context.stream(xmp, { Type: 'Metadata', Subtype: 'XML' })));
     const image = context.register(context.stream(' '.repeat(2048) + ascii85(tinyJpeg), {

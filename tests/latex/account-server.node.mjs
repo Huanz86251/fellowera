@@ -7202,7 +7202,8 @@ test('emails new invitations to the enabled public workbench and preserves reser
     return { state: new URL(authorizationUrl).searchParams.get('state'), flow: cookie(started, loginCookie) };
   }
   const localized = await invite('first-locale');
-  assert.equal((await email(localized, 'fr')).status, 503);
+  // Normalize the requested language before the first attempt is persisted.
+  assert.equal((await email(localized, 'fr-CA')).status, 503);
   assert.equal(new URL(deliveries[0].link).pathname, '/latex-pilot/');
   assert.equal(new URL(deliveries[0].link).searchParams.get('lang'), 'fr');
   assert.deepEqual(deliveries[0].context, { role: 'viewer', projectTitle: 'Mail fixture project', inviterName: 'Camille de Test',
@@ -7461,6 +7462,19 @@ test('renders safe rich invitation copy with native role labels and English fall
   assert.doesNotMatch(stripped.subject + stripped.text + stripped.html, /unsafe-title|Reply-To/u);
   assert.throws(() => projectInvitationMessage('javascript:alert(1)', context), TypeError);
   assert.throws(() => projectInvitationMessage('https://creds@example.test/latex/', context), TypeError);
+});
+
+test('matches account language tags in invitation mail without rewriting the original link', () => {
+  const link = lang => 'https://example.invalid/latex/?lang=' + lang + '#project-invite=fixture';
+  for (const [requested, locale] of [
+    ['es-AR', 'es-ar'], ['PT-br', 'pt-br'], ['ja-JP', 'ja'], ['zh-TW', 'zh-hant'], ['tl-PH', 'fil-ph'],
+    ['ar-EG-u-nu-arab', 'ar'], ['unknown-locale', 'en'],
+  ]) {
+    const expected = projectInvitationMessage(link(locale));
+    const message = projectInvitationMessage(link(requested));
+    assert.equal(message.subject, expected.subject, requested);
+    assert.equal(message.text, expected.text.replace(link(locale), link(requested)), requested);
+  }
 });
 
 test('renders the exact invitation deadline and one official link in both optimized formats for all locales', () => {
@@ -15889,7 +15903,8 @@ test('persists concurrent working edits through the last peer leaving and a rest
 });
 
 test('commits nearby draft deadlines together and retries independently after a rejected sibling', { timeout: 12_000 }, async t => {
-  const backend = await fixture(t, { snapshotPolicy: { workingDraftMs: 600 } });
+  const workingDraftMs = 600;
+  const backend = await fixture(t, { snapshotPolicy: { workingDraftMs } });
   const { request, provision, account } = backend;
   const owner = await login(request, 'batch-owner');
   const ids = ['paper-1', 'paper-2'];
@@ -15921,12 +15936,28 @@ test('commits nearby draft deadlines together and retries independently after a 
     }
     return exec.call(this, sql);
   });
-  function edit(suffix) {
-    return Promise.all(peers.map(async peer => {
-      const receipt = nextWorkingDraft(peer);
+  // Let real WebSockets acknowledge admission before advancing the write
+  // clock. Scheduler delays between two packets must not decide whether
+  // the drafts land inside the 40 ms batching window.
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let now = Math.ceil(performance.now());
+  const clock = t.mock.method(performance, 'now', () => now);
+  function advance(ms) {
+    now += ms;
+    t.mock.timers.tick(ms);
+  }
+  async function edit(suffix, gap = 0) {
+    const receipts = [];
+    for (const peer of peers) {
+      if (receipts.length) advance(gap);
+      const pending = peer.receive('working-draft');
       peer.source.insert(peer.source.length, suffix);
-      return receipt;
-    }));
+      assert.equal((await pending).status, 'pending');
+      receipts.push(peer.receive('working-draft'));
+    }
+    advance(workingDraftMs - gap);
+    if (gap) advance(gap);
+    return Promise.all(receipts);
   }
   const from = Buffer.from;
   const copied = [];
@@ -15934,7 +15965,7 @@ test('commits nearby draft deadlines together and retries independently after a 
     if (value instanceof Uint8Array && value.byteLength >= manuscript.length) copied.push(value.byteLength);
     return from.call(this, value, ...args);
   });
-  const first = await edit(' v1');
+  const first = await edit(' v1', 40);
   assert.deepEqual(first.map(result => result.status), ['stored', 'stored']);
   assert.deepEqual(commits[0].map(row => row.project_id), ids);
   assert.deepEqual(commits[0].map(row => row.digest), first.map(result => result.digest));
@@ -15957,6 +15988,17 @@ test('commits nearby draft deadlines together and retries independently after a 
     assert.equal(doc.getText('source').toString(), project_id + manuscript + ' v1 v2 v3');
     doc.destroy();
   }
+
+  // One millisecond outside the window must keep the commits separate.
+  commits.length = 0;
+  const separate = await edit(' v4', 41);
+  clock.mock.restore();
+  t.mock.timers.reset();
+  assert.deepEqual(separate.map(result => result.status), ['stored', 'stored']);
+  assert.deepEqual(commits.map(rows => rows.map(row => row.digest)), [
+    [separate[0].digest, third[1].digest],
+    separate.map(result => result.digest),
+  ]);
 });
 
 test('a working draft sign-out drains only the active session that queued the batch', { timeout: 60_000 }, async (t) => {

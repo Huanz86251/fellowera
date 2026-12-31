@@ -220,6 +220,12 @@ test('distinguishes a profile declaration from omitted, contradictory or unrelat
   assert.equal(declaredProfile(readPreflightXmp(sampleClaims('<ua:part>2</ua:part>')), 'access'), null);
   const misplaced = sampleClaims().replace('<ua:part>1</ua:part>', '<dc:custom><ua:part>1</ua:part></dc:custom>');
   assert.equal(declaredProfile(readPreflightXmp(misplaced), 'access'), null);
+  for (const subject of ['rdf:about="#chart"', 'rdf:nodeID="chart"', 'rdf:ID="chart"']) {
+    const resource = readPreflightXmp(sampleClaims().replace('rdf:about=""', subject));
+    assert.equal(declaredProfile(resource, 'archive'), null, subject);
+    assert.equal(declaredProfile(resource, 'access'), null, subject);
+    assert.equal(resource.title, '', subject);
+  }
   assert.throws(() => readPreflightXmp('<!DOCTYPE x><x/>'));
 });
 

@@ -20,6 +20,15 @@ function checkedSpreadsheetNumber(raw, coefficient = raw) {
   return String(number);
 }
 
+// Shift the decimal point before rounding to a spreadsheet number. Dividing
+// a parsed float by 100 would store 57.1% as 0.5710000000000001 in the XLSX.
+export function worksheetPercentFraction(value) {
+  const [coefficient, exponent = '0'] = value.split(/[eE]/u);
+  if (!/[1-9]/u.test(coefficient)) return 0;
+  const fraction = Number(coefficient + 'e' + (Number(exponent) - 2));
+  return Number.isFinite(fraction) && Math.abs(fraction) >= 1e-307 ? fraction : null;
+}
+
 export function spreadsheetNumber(text, decimal) {
   let trimmed = text.trim().replace(/^−/u, '-').replace(/[٠-٩۰-۹]/gu, normalizeDigits);
   const arabicSeparators = /[٫٬]/u.test(trimmed);

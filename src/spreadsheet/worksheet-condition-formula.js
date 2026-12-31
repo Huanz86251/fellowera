@@ -1,4 +1,5 @@
-import { coordinates, maxColumns, maxRows, maxText, numeric } from './cells.js';
+import { coordinates, maxColumns, maxRows, maxText, numeric, worksheetNumberValue } from './cells.js';
+import { worksheetPercentFraction } from '../shared/tabular.js';
 
 export const worksheetError = Symbol('worksheet error');
 export const unavailableWorksheetValue = Symbol('uncached worksheet value');
@@ -31,7 +32,10 @@ export function parseWorksheetCondition(source) {
     }
     if (value === '+' || value === '-') return { kind: 'sign', operator: value, value: atom(depth + 1) };
     if (value?.startsWith('"')) return { kind: 'literal', value: value.slice(1, -1).replaceAll('""', '"') };
-    if (value && Number.isFinite(Number(value))) return { kind: 'literal', value: Number(value) };
+    if (value && numeric.test(value)) {
+      const number = numericValue(value);
+      return number === worksheetError ? { kind: 'number-error' } : { kind: 'literal', value: number };
+    }
     const name = value?.toUpperCase();
     if (name === 'TRUE' || name === 'FALSE') {
       if (tokens[index] === '(') { index++; requireToken(')'); }
@@ -88,7 +92,7 @@ function isValid(point) {
 function numericValue(value) {
   if (value === null || typeof value === 'boolean') return Number(value);
   if (typeof value === 'number') return value;
-  return typeof value === 'string' && numeric.test(value.trim()) && Number.isFinite(Number(value)) ? Number(value) : worksheetError;
+  return typeof value === 'string' ? worksheetNumberValue(value.trim()) ?? worksheetError : worksheetError;
 }
 
 const textValue = (value) => value === null ? '' : typeof value === 'boolean' ? String(value).toUpperCase() : String(value);
@@ -130,11 +134,13 @@ function binary(operator, a, b) {
   a = numericValue(a); b = numericValue(b);
   if (a === worksheetError || b === worksheetError) return worksheetError;
   const output = operator === '+' ? a + b : operator === '-' ? a - b : operator === '*' ? a * b : operator === '/' ? a / b : a ** b;
+  if (output === 0 && a !== 0 && b !== 0 && ['*', '/', '^'].includes(operator)) return worksheetError;
   return Number.isFinite(output) ? output : worksheetError;
 }
 
 export function evaluateWorksheetCondition(formula, anchor, row, col, lookup) {
   function visit(node) {
+    if (node.kind === 'number-error') return worksheetError;
     if (node.kind === 'literal') return node.value;
     if (node.kind === 'reference') {
       const point = conditionalReference(node, anchor, row, col);
@@ -143,7 +149,10 @@ export function evaluateWorksheetCondition(formula, anchor, row, col, lookup) {
     if (node.kind === 'binary') return binary(node.operator, visit(node.left), visit(node.right));
     if (node.kind === 'sign' || node.kind === 'percent') {
       const value = visit(node.value);
-      return typeof value === 'symbol' ? value : binary('*', value, node.kind === 'percent' ? .01 : node.operator === '-' ? -1 : 1);
+      if (typeof value === 'symbol') return value;
+      if (node.kind === 'sign') return binary('*', value, node.operator === '-' ? -1 : 1);
+      const number = numericValue(value);
+      return number === worksheetError ? worksheetError : worksheetPercentFraction(String(number)) ?? worksheetError;
     }
     const { name, args } = node;
     if (name === 'ROW' || name === 'COLUMN') {
@@ -193,7 +202,16 @@ export function evaluateWorksheetCondition(formula, anchor, row, col, lookup) {
     const divisor = visit(args[1]);
     if (typeof divisor === 'symbol') return divisor;
     const denominator = numericValue(divisor);
-    return denominator && denominator !== worksheetError ? number - Math.floor(number / denominator) * denominator : worksheetError;
+    if (!denominator || denominator === worksheetError) return worksheetError;
+    // Preserve spreadsheet rounding for ordinary decimal divisors (1 MOD 0.1).
+    // When the integer quotient overflows, the remainder may still fit.
+    const quotient = Math.floor(number / denominator);
+    if (Number.isSafeInteger(quotient) && Number.isFinite(quotient * denominator)) {
+      return number - quotient * denominator;
+    }
+    const remainder = number % denominator;
+    if (remainder === 0) return 0;
+    return Math.sign(remainder) === Math.sign(denominator) ? remainder : remainder + denominator;
   }
   return visit(formula.root);
 }

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as wait } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { isAccountDatabaseContention, isAccountTransactionAdmissionFailure, retryAccountTransactionAdmission } from './latex-account-db-contention.mjs';
-import { requestWebLocale, webLocales } from '../src/app/web-locales.js';
+import { requestWebLocale, webLocale, webLocales } from '../src/app/web-locales.js';
 import mcpCopy from './latex-account-mcp-copy.json' with { type: 'json' };
 import { accountHttpsOrigin, accountProjectCatalogAccept, commenterReviewAccept, isAccountProjectCatalogCursor, isRetainedSaveActorId, isRetainedVersionLabelOperationId,
   mcpActivityAdoptionAccept, mcpActivityApprovalAccept, normalizeRetainedVersionLabel, retainedAuthorHistoryAccept,
@@ -2139,7 +2139,8 @@ export function createLatexAccountServer({
         if (action === 'email') {
           if (keys.length && (kind !== 'application/json' || keys.some(key => key !== 'locale' && key !== 'challengeToken') ||
               (input.locale !== undefined && (typeof input.locale !== 'string' || input.locale.length > 32)))) return early(400, 'invite-input');
-          const locale = workbenchLocales.has(input?.locale) ? input.locale : 'en';
+          // Persist the workbench ID even when the caller sends a regional language tag.
+          const locale = webLocale(input?.locale).id;
           return await sendInvitationEmail(request, response, token, current, projectId, invitationId, locale, input?.challengeToken);
         }
         if (keys.length) return early(400, 'invite-input');

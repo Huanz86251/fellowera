@@ -11,7 +11,7 @@ import { limits, parseJson } from '../src/data/json.js';
 import { delimitedCell, delimitedReader, quotedRecordDelimiter, readDelimited } from '../src/shared/tabular.js';
 import { Workbook } from '../src/spreadsheet/book.js';
 import { copyWorksheetCell, readWorksheetClipboard, worksheetCellClipboardType } from '../src/spreadsheet/worksheet-clipboard.js';
-import { address, coordinates, keyOf, maxColumns, maxText } from '../src/spreadsheet/cells.js';
+import { address, coordinates, editedCell, keyOf, maxColumns, maxText } from '../src/spreadsheet/cells.js';
 import { readDelimitedPreview } from '../src/spreadsheet/delimited-preview.js';
 import { workbookFileFormat, worksheetCsvLayout, worksheetCsvSeparator } from '../src/spreadsheet/format.js';
 import { ExcelBook, makeExcel, replaceCells } from '../src/spreadsheet/ooxml.js';
@@ -134,6 +134,26 @@ test('keeps comma paste in one cell and writes deliberate numeric, date and lite
   const { book: reopened } = await Workbook.open(named(saved));
   assert.deepEqual([2, 3, 4, 5].map((col) => reopened.value({ row: 1, col }).cell.raw),
     ['0.5', '12345.6', '2026-12-02', '=SUM(D2:D3)']);
+});
+
+test('saves decimal percentages exactly and leaves out-of-range rates as text on paste and quick edit', async () => {
+  const rates = ['57.1%', '4.1%', '١٢٫٣٪', '１２．３％', '1e-323%', '1E-306%', '0%', '57.1%', '1e-323'];
+  const rows = [rates.map((_, i) => i === 7 ? string('code') : { type: 'n', raw: '1' })];
+  const { blob } = await makeExcel({ width: rates.length, rows });
+  const { book } = await Workbook.open(named(blob));
+  book.paste({ row: 0, col: 0, text: rates.join('\t') });
+  const cells = source => rates.map((_, col) => {
+    const { type, raw } = source.get(0, col);
+    return [type, raw];
+  });
+  const expected = [
+    ['n', '0.571'], ['n', '0.041'], ['n', '0.123'], ['n', '0.123'],
+    ['s', '1e-323%'], ['s', '1E-306%'], ['n', '0'], ['s', '57.1%'], ['s', '1e-323'],
+  ];
+  assert.deepEqual(cells(book), expected);
+  book.edit({ row: 0, col: 0, text: '1,234E+5%', type: 'auto', locale: 'de' });
+  const { book: reopened } = await Workbook.open(named(await book.save()));
+  assert.deepEqual(cells(reopened), expected.with(0, ['n', '1234']));
 });
 
 test('keeps formulas and clears dependent native caches across sheets after an input edit', async () => {
@@ -422,6 +442,34 @@ test('keeps covered cell edge styles, diagonal and explicit cell borders in comp
   const [clipped] = await book.previewPrintRanges(0, [{ rows: [{ first: 0, last: 3 }], columns: [{ first: 1, last: 2 }] }], { includeFormatting: true });
   assert.deepEqual(clipped.merges, [{ top: 0, bottom: 0, left: 0, right: 0, cropped: true, anchor: false, clippedSides: ['left'] }]);
   assert.equal(worksheetFormatAt(clipped.formats, 0, 0).borders.right.color, '#17591b');
+});
+
+test('distinguishes numeric underflow from an explicit zero when editing a cell', () => {
+  assert.throws(() => editedCell('1,0e-324', 'n', ','), /finite number/);
+  assert.equal(editedCell('0e-400', 'n').raw, '0e-400');
+  assert.equal(editedCell('1e-324', 's').raw, '1e-324');
+});
+
+test('compares percent literals and references at exact conditional formatting boundaries', () => {
+  const values = [12.3, '4.1', 'invalid', unavailableWorksheetValue, '1e-324'];
+  const result = source => evaluateWorksheetCondition(parseWorksheetCondition(source),
+    { top: 0, left: 0 }, 0, 0, (_, col) => values[col]);
+  assert.equal(result('57.1%=0.571'), true);
+  assert.equal(result('A1%>0.123'), false);
+  assert.equal(result('B1%=0.041'), true);
+  assert.equal(result('C1%'), worksheetError);
+  assert.equal(result('D1%'), unavailableWorksheetValue);
+  for (const expression of ['1e-323%', '1e-324%', '-1e-324%', 'E1%', '1e-300*1e-300', '1e-300/1e300', '0.01^200']) {
+    assert.equal(result(expression + '=0'), worksheetError, expression);
+  }
+  assert.equal(result('0e-400%=0'), true);
+  assert.equal(result('IFERROR(1e-324%,42)'), 42);
+  assert.equal(result('MOD(1e308,1e-308)'), 1e308 % 1e-308);
+  assert.equal(result('MOD(1,10%)=0'), true);
+  assert.equal(result('MOD(2,0.2)=0'), true);
+  assert.equal(result('MOD(-7,3)'), 2);
+  assert.equal(result('MOD(7,-3)'), -2);
+  assert.equal(result('MOD(1,0)'), worksheetError);
 });
 
 test('evaluates logical operands by reference and preserves pending values and errors', () => {

@@ -1,10 +1,13 @@
+// Scan the original text so CRLF pairs and multiline field values keep
+// their exact offsets when a library is edited in place.
 function endOfLine(source, offset) {
-  const end = source.indexOf('\n', offset);
-  return end === -1 ? source.length : end;
+  const newline = /[\r\n]/gu;
+  newline.lastIndex = offset;
+  return newline.exec(source)?.index ?? source.length;
 }
 
 function invalidEntry(source, offset, reason) {
-  throw new SyntaxError('BibTeX line ' + source.slice(0, offset).split('\n').length + ': ' + reason);
+  throw new SyntaxError('BibTeX line ' + source.slice(0, offset).split(/\r\n?|\n/u).length + ': ' + reason);
 }
 
 function entryBody(source, start, open, directive, offset, includeFields) {
@@ -28,21 +31,24 @@ function entryBody(source, start, open, directive, offset, includeFields) {
   invalidEntry(source, offset, 'The entry has no closing delimiter.');
 }
 
-const withoutLeadingComments = /^(?:\s|%[^\n]*)*/;
-const keyHeader = /^([^\s,{}()"=\\]+)(?:\s|%[^\n]*)*$/;
+const withoutLeadingComments = /^(?:\s|%[^\r\n]*)*/;
+const keyHeader = /^([^\s,{}()"=\\]+)(?:\s|%[^\r\n]*)*$/;
 
 // Keep source ranges so reviewing an import can copy native field expressions verbatim.
 export function bibtexBlocks(source, includeFields = true) {
   const records = [];
-  const candidate = /%[^\n]*|@\s*([A-Za-z][\w+-]*)\b\s*([({])?/g;
+  const candidate = /%[^\r\n]*|@\s*([A-Za-z][\w+-]*)\b\s*([({])?/g;
   for (let match; (match = candidate.exec(source));) {
     const [, entryType, open] = match;
     if (!entryType) continue;
     const type = entryType.toLowerCase();
     if (!open) {
-      const line = source.lastIndexOf('\n', match.index - 1) + 1;
       if (type === 'comment') candidate.lastIndex = endOfLine(source, match.index);
-      else if (!source.slice(line, match.index).trim()) invalidEntry(source, match.index, 'Expected { or ( after @' + entryType + '.');
+      else {
+        let start = match.index;
+        while (start && /[^\S\r\n]/u.test(source[start - 1])) start--;
+        if (!start || /[\r\n]/u.test(source[start - 1])) invalidEntry(source, match.index, 'Expected { or ( after @' + entryType + '.');
+      }
       continue;
     }
     const start = candidate.lastIndex;
@@ -126,7 +132,7 @@ export function bibliographyKeys(source) {
 }
 
 function bibtexKeyLocations({ value, valueFrom }) {
-  const match = /^(?:\{([^{}]*)\}|"([^"]*)")\s*(?:%[^\n]*)?$/.exec(value);
+  const match = /^(?:\{([^{}]*)\}|"([^"]*)")\s*(?:%[^\r\n]*)?$/.exec(value);
   if (!match) return null;
   const result = [];
   for (const { 0: part, index } of (match[1] ?? match[2]).matchAll(/[^,]+/g)) {

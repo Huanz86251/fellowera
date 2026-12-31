@@ -1680,7 +1680,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
       <footer className="statusbar">
         <span className={drawing || workspaceFallback ? undefined : 'session-status'}>{info && (workspaceFallback ? copy.site.fallbackNotice :
           drawing ? t('绘图内容在本机处理', 'Drawing stays on this device') : t('文件在本机处理', 'Files are processed on your device'))}</span>
-        <button onClick={() => setDialog({ type: 'shortcuts', groups: pdfShortcuts.current?.() })}><Keyboard size={15} />{t('快捷键', 'Shortcuts')}</button>
+        <button type="button" onClick={() => setDialog({ type: 'shortcuts', groups: pdfShortcuts.current?.() })}><Keyboard size={15} />{t('快捷键', 'Shortcuts')}</button>
         {feedback}
       </footer>
     </main>

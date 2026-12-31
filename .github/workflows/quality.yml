@@ -48,7 +48,7 @@ jobs:
             src scripts tests tools '*.config.js' harness '.github/quality/*.{cjs,mjs,json}' \
             '.github/format-checks/*.mjs' '.github/photo-checks/*.mjs' '.github/scan-checks/*.mjs' '.github/lesson-checks/*.mjs' '.github/data-checks/*.mjs' '.github/sheet-checks/*.mjs' \
             '.github/drawing-checks/*.mjs' '.github/docx-checks/*.mjs' '.github/graphml-checks/*.mjs' '.github/pdf-nav-checks/*.mjs' \
-            '.github/dxf-checks/*.mjs' '.github/pptx-checks/*.mjs' package*.json .oxlintrc.json .github/workerd/package*.json
+            '.github/mcp-checks/*.mjs' '.github/dxf-checks/*.mjs' '.github/pptx-checks/*.mjs' package*.json .oxlintrc.json .github/workerd/package*.json
       - name: Check hook placement and dependency warnings across the full push or pull request
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
@@ -60,7 +60,7 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           node_modules/.bin/oxlint -c .github/quality/aria.json src
-          .github/quality/node_modules/.bin/stylelint -c .github/quality/stylelint.config.mjs 'src/**/*.css' 'public/learn/**/*.css'
+          node .github/quality/check-css.mjs
       - name: Reopen edited mind maps from the Xmind generator
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/quality/xmind.mjs
@@ -73,7 +73,7 @@ jobs:
       - name: Check PostgreSQL schema changes against local PGlite catalogs
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/quality/postgres.mjs
-      - name: Compare chart positions and numeric labels with D3 scales
+      - name: Verify chart rounding with Decimal.js and plotted coordinates with D3
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/quality/chart-scales.mjs
       - name: Check conditional formatting and copied references with HyperFormula
@@ -103,6 +103,9 @@ jobs:
         if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
         with:
           python-version: '3.12'
+      - name: Check Unicode word boundaries in MCP direct edits and undo with ICU
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node .github/mcp-checks/direct-edits.mjs
       - name: Exercise the MCP protocol, tool schemas and scoped discovery on loopback
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
@@ -260,6 +263,10 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-fund --no-audit
           npm run postinstall
+      - name: Check document and embedded XMP subjects with Raptor and Poppler
+        run: |
+          bash .github/quality/install-readers.sh raptor2-utils
+          node .github/format-checks/xmp-subjects.mjs
       - name: Check exported files from synthetic inputs
         run: PYTHON=/usr/bin/python3 node .github/format-checks/check.mjs
       - name: Extract renamed PDF attachments by number with pdfdetach
@@ -316,6 +323,12 @@ jobs:
       - name: Check JSON Schema URI assertions and inference with liburiparser
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/data-checks/uris.py
+      - name: Compare JSON Schema date-time validation and inference with Python
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/data-checks/timestamps.py
+      - name: Check pasted percentages in exported workbooks against Decimal
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: /usr/bin/python3 -I .github/sheet-checks/percentages.py
       - name: Compare transcript pages and role selections with Python string equality
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: /usr/bin/python3 -I .github/data-checks/roles.py
@@ -330,7 +343,9 @@ jobs:
         run: /usr/bin/python3 -I .github/format-checks/odf.py
       - name: Read localized mail with Perl Encode and Python email
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: node .github/format-checks/mail.mjs
+        run: |
+          node .github/format-checks/mail.mjs
+          node .github/format-checks/invitation-locales.mjs
       - name: Read currency and percentage formats independently with OpenJDK
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node .github/sheet-checks/amounts.mjs

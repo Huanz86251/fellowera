@@ -15,6 +15,11 @@ format.hostname = text => asciiHostname(text) &&
 const dottedDecimal = format.ipv4;
 format.ipv4 = text => dottedDecimal(text) && !/(?:^|\.)0[0-9]/u.test(text);
 
+// The validator also accepts whitespace, including line breaks. Use the
+// RFC 3339 §5.6 date-time production for both imported and inferred schemas.
+const timestamp = format['date-time'];
+format['date-time'] = text => (text[10] === 'T' || text[10] === 't') && timestamp(text);
+
 // RFC 3986 §§3–4. Check the generic syntax without resolving a reference or
 // applying scheme-specific browser URL rules. The path may be empty even
 // when a scheme is present, as in mailto:?subject=Meeting.

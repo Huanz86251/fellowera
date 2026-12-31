@@ -210,7 +210,7 @@ mark{background:#b2e3bc;color:#152d1c;border-radius:2px;padding:0 1px}
     overflow: visible;
   }
 }
-.pdf-archive-origin { margin-block: 8px; padding: 6px 10px; border-inline-start: 2px solid var(--line); }
+.pdf-archive-origin { margin-block: 8px; padding: 6px 10px; border-inline-start: 2px solid var(--border); }
 .pdf-archive-origin :is(p, blockquote) { margin: 3px 0 0; }
 .pdf-archive-recovery { margin-block: 6px 10px; }
 .pdf-archive-source { display: grid; gap: 8px; margin-block: 10px; min-width: 0; }

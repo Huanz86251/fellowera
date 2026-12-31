@@ -193,13 +193,17 @@ function quotePatches(source, operations) {
   return patches;
 }
 
-// Keep shared context outside the change. A substitution like alpha → omega
-// should include the last letter, while an insertion keeps its exact gap.
+const previousPoint = (text, at) => at - (splitsSurrogatePair(text, at - 1) ? 2 : 1);
+const nextPoint = (text, at) => at + (splitsSurrogatePair(text, at + 1) ? 2 : 1);
+
 function withinWord(text, at) {
-  const word = /[\p{Letter}\p{Mark}\p{Number}]/u;
-  return at > 0 && at < text.length && word.test(text[at - 1]) && word.test(text[at]);
+  if (at === 0 || at === text.length) return false;
+  const pair = text.slice(previousPoint(text, at), nextPoint(text, at));
+  return /^[\p{Letter}\p{Mark}\p{Number}]{2}$/u.test(pair);
 }
 
+// Keep shared context outside the change. A substitution like alpha → omega
+// should include the last letter, while an insertion keeps its exact gap.
 function wholeFilePatch(before, after) {
   let from = 0;
   while (from < before.length && from < after.length && before[from] === after[from]) from++;
@@ -209,10 +213,21 @@ function wholeFilePatch(before, after) {
   while (from < to && from < end && before[to - 1] === after[end - 1]) { to--; end--; }
   if (splitsSurrogatePair(before, to) || splitsSurrogatePair(after, end)) { to++; end++; }
   if (from < to && from < end) {
+    // Expand the shared prefix and suffix by complete code points, up to
+    // 64 UTF-16 units on either side.
     const startLimit = Math.max(0, from - 64);
-    const endLimit = to + 64;
-    while (from > startLimit && (withinWord(before, from) || withinWord(after, from))) from--;
-    while (to < endLimit && (withinWord(before, to) || withinWord(after, end))) { to++; end++; }
+    const endLimit = Math.min(before.length, to + 64);
+    while (from > startLimit && (withinWord(before, from) || withinWord(after, from))) {
+      const previous = previousPoint(before, from);
+      if (previous < startLimit) break;
+      from = previous;
+    }
+    while (to < endLimit && (withinWord(before, to) || withinWord(after, end))) {
+      const next = nextPoint(before, to);
+      if (next > endLimit) break;
+      end += next - to;
+      to = next;
+    }
   }
   return { from, to, insert: after.slice(from, end) };
 }

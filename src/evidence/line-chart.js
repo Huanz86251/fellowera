@@ -14,15 +14,28 @@ function monthValue(text) {
   return Number(match[1]) * 12 + Number(match[2]) - 1;
 }
 
+// Round the ratio once, including the percentage factor. A fixed number of
+// decimal places can discard the digit that breaks a tie between two doubles.
+function nearestDouble(n, d) {
+  if (n === 0n) return 0;
+  const magnitude = n < 0n ? -n : n;
+  let exponent = magnitude.toString(2).length - d.toString(2).length;
+  if ((magnitude << BigInt(-exponent)) < d) exponent--;
+  // The leading bit and 52 fraction bits, bounded by the smallest subnormal.
+  const shift = Math.min(1074, 52 - exponent);
+  const scaled = magnitude << BigInt(Math.max(0, shift));
+  const divisor = d << BigInt(Math.max(0, -shift));
+  let significand = scaled / divisor;
+  const twiceRemainder = (scaled % divisor) * 2n;
+  if (twiceRemainder > divisor || (twiceRemainder === divisor && significand % 2n === 1n)) significand++;
+  return (n < 0n ? -1 : 1) * Number(significand) * 2 ** -shift;
+}
+
 function pointValue(result, percent, allowSmall = false) {
   if (!result) return null;
   const [n, d] = result.fraction;
   if (n === '0') return 0;
-  // Scale the fraction before converting to a double. Rounding each operand
-  // separately can move the middle of three consecutive timestamps.
-  const places = Math.max(0, 21 + d.length - n.replace(/^-/, '').length);
-  const digits = BigInt(n) * 10n ** BigInt(places) / BigInt(d);
-  const value = Number(digits + 'e' + ((percent ? 2 : 0) - places));
+  const value = nearestDouble(BigInt(n) * (percent ? 100n : 1n), BigInt(d));
   if (!Number.isFinite(value) || Math.abs(value) > 1e100 || !allowSmall && Math.abs(value) < 1e-100) {
     throw new Error('A value exceeds the supported chart scale.');
   }
@@ -137,6 +150,19 @@ export function buildLineChart(receipt, settings) {
   const xMax = Math.max(...xValues);
   if (xKind === 'number' && new Set(xValues).size !== new Set(orders.map(({ n, d }) => String(n) + '/' + String(d))).size) {
     throw new Error('The horizontal values are too close together to show at this chart scale.');
+  }
+  // Only compare points in the displayed range. Repeated observations at
+  // the same exact height are valid, including across different series.
+  const heights = new Map();
+  for (const { points } of series) {
+    for (const { y, value } of points) {
+      if (!value) continue;
+      const prior = heights.get(y);
+      if (prior && compare(resultFraction(prior), resultFraction(value)) !== 0) {
+        throw new Error('A value exceeds the supported chart scale.');
+      }
+      heights.set(y, value);
+    }
   }
   return {
     version: 1, settings: { xKind, xKey, seriesKey, title, xLabel, yLabel, start, end, ...(interpolation !== 'none' && { interpolation }) },

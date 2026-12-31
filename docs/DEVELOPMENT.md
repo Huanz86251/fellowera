@@ -103,6 +103,8 @@ After a fix, keep a small example of the failure in the tests. When adding a pro
 
 ### Independent checks
 
+See [quality coverage and controls](QUALITY_COVERAGE.md) for reproducible failures, independent readers and rules excluded after testing.
+
 The [Independent checks workflow](../.github/workflows/quality.yml) runs on pull requests, pushes to main, Mondays and manual dispatch. It needs only a read-only checkout. It uses synthetic files, a local Vite server and no production services. A short self-test checks that deliberately broken imports and browser tests trigger the expected rules. The additional npm tools live in their own lockfile under `.github/quality`.
 
 - The harness asks Git to check synthetic paths against a copy of the root ignore rules. It verifies that local credentials and database journals stay ignored and that sample environment settings and public test fixtures remain available. It does not read private files or prevent force-adding ignored paths.

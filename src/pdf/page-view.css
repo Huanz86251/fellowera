@@ -30,7 +30,7 @@
 .pdf-evidence-area-surface { position: absolute; inset: 0; z-index: 5; cursor: crosshair; touch-action: none; user-select: none; }
 .pdf-evidence-area-outline { position: absolute; pointer-events: none; background: #54c29336; border: 2px solid #18714d;
   box-shadow: inset 0 0 0 1px #fff9; }
-.pdf-evidence-area-tools { padding: 6px 12px; background: var(--panel); border-bottom: 1px solid var(--line); min-width: 0; }
+.pdf-evidence-area-tools { padding: 6px 12px; background: var(--panel); border-bottom: 1px solid var(--border); min-width: 0; }
 .pdf-evidence-area-tools > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .pdf-evidence-area-tools p { margin: 0; font-size: 13px; }
 .pdf-evidence-area-tools .pdf-region-fields { max-width: 420px; }
