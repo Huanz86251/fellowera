@@ -159,9 +159,19 @@ export async function saveCopy(name, size, getBlob, signal, writeSelectedFile = 
   return 'requested';
 }
 
-export async function copyText(text, { allowFallback, exactText = false } = {}) {
+// One tab shares a clipboard across all its controls. A late denial must
+// never start another write after a different text or image copy.
+let latestClipboardWrite;
+
+export function beginClipboardWrite() {
+  const id = Symbol();
+  latestClipboardWrite = id;
+  return () => latestClipboardWrite === id;
+}
+
+export async function copyText(text, { allowFallback, exactText = false, isLatest = beginClipboardWrite() } = {}) {
   function checkCurrent() {
-    if (allowFallback && !allowFallback()) throw new DOMException('Copy canceled.', 'AbortError');
+    if (!isLatest() || (allowFallback && !allowFallback())) throw new DOMException('Copy canceled.', 'AbortError');
   }
   if (typeof text === 'function') {
     const ready = Promise.resolve().then(text).then(value => {
@@ -208,6 +218,7 @@ function canWriteClipboardItem() {
 export const canCopyPng = canWriteClipboardItem;
 
 export async function copyPng(getBlob) {
+  beginClipboardWrite();
   const png = Promise.resolve().then(getBlob);
   try {
     // Submit the promised image during the gesture, before rendering or loading fonts.

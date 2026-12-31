@@ -1,10 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { copyText } from './io.js';
+import { beginClipboardWrite, copyText } from './io.js';
 
 // Structured views can stay mounted in hidden tabs. A pending permission prompt
 // must not retry an old selection over a newer copy, including in another pane.
-let latestRequest;
-
 export function useScopedCopy(subject, { active = true, signal, format } = {}) {
   const request = useRef(null);
   const [pending, setPending] = useState(false);
@@ -20,19 +18,18 @@ export function useScopedCopy(subject, { active = true, signal, format } = {}) {
 
   async function copy(value, exactText = false) {
     if (!active || signal?.aborted) return false;
-    const id = Symbol();
-    latestRequest = id;
-    request.current = id;
-    const current = () => request.current === id && latestRequest === id && !signal?.aborted;
+    const isLatest = beginClipboardWrite();
+    request.current = isLatest;
+    const current = () => request.current === isLatest && isLatest() && !signal?.aborted;
     setPending(true);
     try {
-      await copyText(value, { allowFallback: current, exactText });
+      await copyText(value, { allowFallback: current, exactText, isLatest });
       return current();
     } catch (error) {
       if (current()) throw error;
       return false;
     } finally {
-      if (request.current === id) cancel();
+      if (request.current === isLatest) cancel();
     }
   }
 

@@ -4,7 +4,7 @@ import { Activity, useCallback, useEffect, useId, useLayoutEffect, useMemo, useR
 import * as Y from 'yjs';
 import { webLocale } from '../app/web-locales.js';
 import { accountReadRetryMessage } from '../shared/account-retry.js';
-import { copyText } from '../shared/io.js';
+import { useScopedCopy } from '../shared/use-scoped-copy.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, IconButton, Loader, scrollItemIntoView, useFocusRequest } from '../shared/ui.jsx';
 import { AiCommentIdentity, AiReviewAuthorization } from './AiReviewIdentity.jsx';
@@ -406,19 +406,25 @@ function EarlierCommentDrafts({ entries, threads }) {
   const { t, formatNumber } = useLanguage();
   const [result, setResult] = useState(null);
   const labelId = useId();
+  const clipboard = useScopedCopy(entries);
   const drafts = entries.filter(([id, text]) => (id === 'new' || isReviewEventId(id)) && text.trim());
   if (!drafts.length) return null;
 
-  async function copy(button, entry) {
+  async function copy(entry) {
+    setResult(null);
     try {
-      await copyText(entry[1], { exactText: true, allowFallback: () => button.isConnected });
-      setResult({ entry, copied: true });
+      if (await clipboard.copy(entry[1], true)) setResult({ entry, copied: true });
     } catch {
       setResult({ entry, copied: false });
     }
   }
 
-  return <details className="latex-cloud-earlier-drafts">
+  return <details className="latex-cloud-earlier-drafts" onToggle={event => {
+    if (!event.currentTarget.open) {
+      clipboard.cancel();
+      setResult(null);
+    }
+  }}>
     <summary>{t('较早的批注草稿', 'Earlier comment drafts')} · {formatNumber(drafts.length)}</summary>
     <ul>{drafts.map(entry => {
       const [id, text] = entry;
@@ -428,7 +434,7 @@ function EarlierCommentDrafts({ entries, threads }) {
       return <li key={id}>
         <strong id={labelId + id}><bdi>{label}</bdi></strong>
         <p dir="auto">{text}</p>
-        <Button type="button" aria-describedby={labelId + id} onClick={event => copy(event.currentTarget, entry)}>{t('复制', 'Copy')}</Button>
+        <Button type="button" aria-describedby={labelId + id} onClick={() => copy(entry)}>{t('复制', 'Copy')}</Button>
         {result?.entry === entry && <p role="status">{result.copied ? t('已复制。', 'Copied.')
           : t('未能复制原文。请选择文字并手动复制。', 'Could not copy the original text. Select and copy it manually.')}</p>}
       </li>;

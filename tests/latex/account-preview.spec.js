@@ -1,3 +1,4 @@
+import { delayClipboardPermission } from '../fixtures/clipboard-permission.mjs';
 import { keepRoomAlive } from './room-heartbeat.mjs';
 import { expectCandidateKey, chooseWorkbenchLayout, workbenchLayoutOption, openWithExample, pdfToolbarAction, sourceToolbarAction, quickStartTitle } from './start-project.mjs';
 import { fixtureSiteKey, mockHumanCheck } from './account-human-check.mjs';
@@ -5365,6 +5366,14 @@ test('resolves a full cloud review journal and keeps the exact choice through re
     await button(earlierReply, 'Copy').click();
     await expect(earlierReply.getByRole('status')).toHaveText('Copied.');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(replyDraft);
+    const denyFirst = await delayClipboardPermission(page, () => button(earlierRoot, 'Copy').click());
+    await button(earlierReply, 'Copy').click();
+    expect(await denyFirst(), 'Only the newer reply may write').toBe(1);
+    await expect(earlierReply.getByRole('status')).toHaveText('Copied.');
+    const denyHidden = await delayClipboardPermission(page, () => button(earlierRoot, 'Copy').click());
+    await summary.click();
+    expect(await denyHidden(), 'Collapsed drafts cannot retry copying').toBe(0);
+    await summary.click();
     expect(await storedDrafts()).toEqual(beforeCopy);
     await expect(input).toHaveValue(draft);
     await expect(add).toBeDisabled();

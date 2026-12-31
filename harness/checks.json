@@ -586,7 +586,7 @@
       "id": "core.wait-progress",
       "capabilities": ["shared.browser"],
       "command": ["node", "--test", "--test-reporter=junit", "--test-reporter-destination=.local/wait-progress.xml", "tests/wait-progress.test.mjs", "tests/file-write.test.mjs"],
-      "scope": "Measure progress from sampled movement, discard expired estimates, reset stage totals and format approximate durations in the active locale. Compare original streamed file bytes and release an aborted read. Count bytes acknowledged by the selected file stream. Verify a delayed close, an aborted write without a close, and a delayed browser download handoff before its object URL expires. Use and expire a starter estimate and give a measured rate precedence.",
+      "scope": "Measure progress from sampled movement, discard expired estimates, reset stage totals and format approximate durations in the active locale. Compare original streamed file bytes and release an aborted read. Count bytes acknowledged by the selected file stream. Verify a delayed close, an aborted write without a close, and a delayed browser download handoff before its object URL expires. Reject late clipboard retries after a new text or image copy. Use and expire a starter estimate and give a measured rate precedence.",
       "environment": "Node.js 22.12+.",
       "kind": "unit",
       "inputs": ["src/shared/wait-progress.js", "src/shared/io.js", "tests/wait-progress.test.mjs", "tests/file-write.test.mjs"],
@@ -7486,7 +7486,7 @@
         "--trace",
         "off"
       ],
-      "scope": "Keep fresh controls available before the signed project limit is confirmed and in legacy-shaped reads. At negotiated event 1,500, preserve typed drafts, source navigation, AI-access withdrawal and the exact terminal resolution retry while preventing fresh journal writes. Show project, owner and service refusal scope and the English fallback in a German workbench.",
+      "scope": "Keep fresh controls available before the signed project limit is confirmed and in legacy-shaped reads. At negotiated event 1,500, preserve typed drafts, source navigation, AI-access withdrawal and the exact terminal resolution retry while preventing fresh journal writes. Suppress clipboard retries for superseded or collapsed drafts. Show project, owner and service refusal scope and the English fallback in a German workbench.",
       "environment": "Desktop Playwright Chromium on a private loopback preview with STRATA_LATEX_ACCOUNT_PREVIEW=1 and intercepted Account requests.",
       "kind": "runtime",
       "inputs": [
@@ -7496,6 +7496,9 @@
         "src/latex/cloudReviewAudience.js",
         "src/latex/reviewDraftStorage.js",
         "src/shared/locale.jsx",
+        "src/shared/io.js",
+        "src/shared/use-scoped-copy.js",
+        "tests/fixtures/clipboard-permission.mjs",
         "src/app/locales/de.json",
         "src/app/locales/fr.json",
         "src/app/locales/ar.json",

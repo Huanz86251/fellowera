@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { resolveObjectURL } from 'node:buffer';
 import test from 'node:test';
-import { copyText, downloadBlob, fitSuggestedFilename, saveCopy, writeBlobToFile } from '../src/shared/io.js';
+import { copyPng, copyText, downloadBlob, fitSuggestedFilename, saveCopy, writeBlobToFile } from '../src/shared/io.js';
 
 test('a deferred clipboard denial cannot retry after cancellation, but native-only writes still work', async t => {
   const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
@@ -33,6 +33,43 @@ test('a deferred clipboard denial cannot retry after cancellation, but native-on
   await assert.rejects(pending, { name: 'AbortError' });
   await copyText('current', { allowFallback: () => false });
   assert.deepEqual(writes, ['current']);
+});
+
+test('a late clipboard denial cannot replace text or images copied by another active control', async t => {
+  const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  const item = Object.getOwnPropertyDescriptor(globalThis, 'ClipboardItem');
+  const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  t.after(() => {
+    if (original) Object.defineProperty(navigator, 'clipboard', original);
+    else delete navigator.clipboard;
+    if (item) Object.defineProperty(globalThis, 'ClipboardItem', item);
+    else delete globalThis.ClipboardItem;
+    if (previousDocument) Object.defineProperty(globalThis, 'document', previousDocument);
+    else delete globalThis.document;
+  });
+  Object.defineProperty(globalThis, 'ClipboardItem', { configurable: true, value: class {
+    constructor(data) { this.image = data['image/png']; }
+  } });
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: {
+    createElement() { assert.fail('The superseded write tried to copy via a temporary selection'); },
+  } });
+  for (const kind of ['text', 'image']) {
+    const permission = Promise.withResolvers();
+    let attempts = 0;
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText() { return ++attempts === 1 ? permission.promise : Promise.resolve(); },
+      async write([entry]) {
+        attempts++;
+        assert.equal((await entry.image).type, 'image/png');
+      },
+    } });
+    const pending = copyText('older', { allowFallback: () => true, exactText: true });
+    if (kind === 'text') await copyText('newer', { allowFallback: () => true });
+    else await copyPng(() => new Blob([], { type: 'image/png' }));
+    permission.reject(new Error('Denied'));
+    await assert.rejects(pending, { name: 'AbortError' });
+    assert.equal(attempts, 2);
+  }
 });
 
 test('fits download suffixes without detaching marks or splitting a flag', () => {
