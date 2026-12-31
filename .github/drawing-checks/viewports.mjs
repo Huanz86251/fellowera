@@ -137,6 +137,29 @@ async function checkSwatches(page) {
   console.log('SVG colours and hidden layers matched the browser for multilingual selectors.');
 }
 
+// Firefox and Chromium resolve a percent-encoded non-ASCII href differently
+// when both spellings exist as IDs. Draw the intended target directly so
+// both engines test the same single UTF-8 decode, including a literal %.
+async function checkFragments(page) {
+  const small = 'width="24" height="24" fill="#006600"';
+  const large = 'width="44" height="32" fill="#990000"';
+  const defs = [`<rect id="café" ${small}/>`, `<rect id="caf%C3%A9" ${large}/>`];
+  const probes = [[20, 12], [48, 16]];
+  const direct = shape => bounds(page, frame(`<rect x="16" y="8" ${shape}/>`), probes);
+  const green = await direct(small);
+  const red = await direct(large);
+  assert.deepEqual(green.bounds, [16, 8, 40, 32]);
+  assert.deepEqual(red.bounds, [16, 8, 60, 40]);
+  assert.notDeepEqual(green.samples, red.samples);
+  for (const order of [defs, defs.toReversed()]) {
+    for (const [id, expected] of [['café', green], ['caf%C3%A9', green], ['caf%25C3%25A9', red]]) {
+      const source = frame(`<defs>${order.join('')}</defs><use href="#${id}" x="16" y="8"/>`);
+      assert.deepEqual(await bounds(page, await roundTrip(source), probes), expected, id);
+    }
+  }
+  console.log('SVG symbol bounds and colours matched all six single-decode controls.');
+}
+
 async function checkDashes(page) {
   const sample = frame(`<g font-size="24" stroke-width="10" stroke-dasharray=".5em, 1em">
     <rect font-size="12"/><rect font-size="12" stroke-dasharray=".5em 1em"/>
@@ -164,6 +187,7 @@ try {
   await checkSelectors(page);
   await checkSwatches(page);
   await checkDashes(page);
+  await checkFragments(page);
   const icon = (size) => `<svg xmlns="http://www.w3.org/2000/svg" width="10em" height="5em" style="font-size:${size}px">
     <rect width="100%" height="100%"/></svg>`;
   const expectedSize = await intrinsicSize(page, icon(20));
@@ -190,10 +214,6 @@ try {
     'inherited stroke width': frame(`<g stroke="#345678" stroke-width=".5em" font-size="24">
       <rect x="30" y="30" width="50" height="50" font-size="12"/></g>`),
     'nested SVG': clone('svg', 16),
-    'encoded symbol identifier': frame(`<defs>
-      <rect id="café" width="24" height="24"/>
-      <rect id="caf%C3%A9" width="44" height="32"/>
-    </defs><use href="#caf%C3%A9" x="16" y="8"/>`),
     'positioned symbol': clone('symbol', '10%'),
     'nested viewport origins': frame(`<defs>
       <svg id="dot" x="10" y="5" width="40" height="20" viewBox="15 -8 40 20">
