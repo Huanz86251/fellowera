@@ -58,6 +58,18 @@ export default [
     },
   },
   {
+    files: ['tests/**/*.mjs'],
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: 'CallExpression[callee.object.name=/^(test|describe|it|suite)$/][callee.property.name="only"]',
+        message: 'Remove the focused Node test before committing.',
+      }, {
+        selector: 'CallExpression[callee.name=/^(test|describe|it|suite)$/] > ObjectExpression.arguments > Property[value.value=true]:matches([key.name="only"], [key.value="only"])',
+        message: 'Remove the Node test only option before committing.',
+      }],
+    },
+  },
+  {
     files: ['tests/**/*.spec.js'],
     plugins: { playwright },
     rules: {
@@ -69,6 +81,10 @@ export default [
         message: 'Await the Playwright action or explicitly handle its promise.',
       }],
       'playwright/no-duplicate-hooks': 'error',
+      'playwright/no-duplicate-slow': 'error',
+      'playwright/no-unsafe-references': 'error',
+      'playwright/no-useless-await': 'error',
+      'playwright/valid-expect': 'error',
       'playwright/no-focused-test': 'error',
       'playwright/no-identical-title': 'error',
       'playwright/no-page-pause': 'error',

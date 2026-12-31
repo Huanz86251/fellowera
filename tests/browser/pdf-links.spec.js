@@ -113,7 +113,7 @@ test('draws, resizes and restores a website link and activates its region after 
   await expect(authored).toHaveCount(0);
   await button(workbench, 'Undo PDF edit').click();
   await expect(authored).toBeVisible();
-  await expect(received).toEqual([]);
+  expect(received).toEqual([]);
   await page.screenshot({ path: evidence.outputPath('website-editor.png'), animations: 'disabled' });
   const file = await output(page, evidence.outputPath('link-website.pdf'));
   await writeFile(evidence.outputPath('link-source.pdf'), source);

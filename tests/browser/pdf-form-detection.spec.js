@@ -43,7 +43,7 @@ async function fill(input, value, kind = 'text') {
 
 async function makeRaster(page) {
   const data = await page.evaluate(() => {
-    const canvas = document.createElement('canvas');
+    const canvas = window.document.createElement('canvas');
     canvas.width = 1000; canvas.height = 1300;
     const ink = canvas.getContext('2d');
     ink.fillStyle = '#fafafa';

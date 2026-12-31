@@ -12672,7 +12672,7 @@ test('shows the next daily save time in the room and preserves manual retry acro
     const source = page.locator('.cm-content');
     await expect(source).toContainText('Room draft at the limit');
     await saveCloudVersion(room);
-    const localized = await page.evaluate((time) => new Intl.DateTimeFormat(document.documentElement.lang,
+    const localized = await page.evaluate((time) => new Intl.DateTimeFormat(window.document.documentElement.lang,
       { dateStyle: 'medium', timeStyle: 'medium' }).format(time), reset.getTime());
     const hint = 'Try saving again after ' + localized + '.';
     await expect(room.locator('.latex-account-cloud')).toContainText(hint);
