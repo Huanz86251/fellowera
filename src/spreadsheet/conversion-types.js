@@ -1,7 +1,9 @@
+import { workflowHeading, workflowHeadings, workflowTargets } from '../shared/workflow-fields.js';
 import { normalizeDigits } from '../shared/locale-number.js';
 import { previewPrefix } from '../shared/text-segments.js';
 import { spreadsheetNumber } from '../shared/tabular.js';
 import { excelSerialStart, readCalendarText, worksheetDateSerial } from './calendar.js';
+import { projectionRowLimit, projectionTextLimit } from './cells.js';
 
 const yearFirstDate = /^(?:\d{4}([-\/])\d{1,2}\1\d{1,2}|\d{4}年\d{1,2}月\d{1,2}日)$/u;
 const shortSlashDate = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/u;
@@ -101,6 +103,51 @@ function identifierHeading(label) {
   return phoneHeadings.has(field) || /^phone [0-9]+ value$/u.test(field);
 }
 
+function literalColumns(area, headerRow, start, count, rowAt, get) {
+  const literal = new Set();
+  const links = [];
+  let primary, fallback;
+  let hasLabel = false;
+  for (let col = area.left; col <= area.right; col++) {
+    const label = get(headerRow, col)?.raw;
+    if (!label) continue;
+    const field = workflowHeading(label);
+    if (workflowHeadings.label.has(field)) hasLabel = true;
+    const key = workflowHeadings.id.has(field);
+    if (key) primary ??= col;
+    const reference = workflowHeadings.next.has(field);
+    if (key || identifierHeading(label) || reference && field.endsWith('id')) {
+      literal.add(col);
+      if (!reference) fallback ??= col;
+    } else if (reference) links.push(col);
+  }
+
+  // "Next" may also be a metric. Only protect a reference when its nonempty
+  // targets point to actual keys in a labelled workflow. Prefer its explicit
+  // ID field over a catalog code the user can map as the ID.
+  const id = primary ?? fallback;
+  // Never build an ID index larger than the workflow importer can read.
+  if (!hasLabel || id === undefined || !links.length || count - start > projectionRowLimit) return literal;
+  const value = (position, col) => get(rowAt(position), col)?.raw?.trim() ?? '';
+  const keys = new Set();
+  for (let i = start; i < count; i++) {
+    const key = value(i, id);
+    if (key) keys.add(key);
+  }
+  for (const col of links) {
+    let linked = false;
+    for (let i = start; i < count; i++) {
+      const next = value(i, col);
+      if (!next) continue;
+      const targets = next.length > projectionTextLimit ? [] : workflowTargets(next, keys);
+      linked = targets.length > 0 && targets.every(key => keys.has(key));
+      if (!linked) break;
+    }
+    if (linked) literal.add(col);
+  }
+  return literal;
+}
+
 // Suggest only a consistent alternative. A three-digit suffix could be a thousands group.
 function alternativeDecimal(count, start, valueAt, decimal) {
   const separator = decimal === ',' ? '.' : ',';
@@ -123,9 +170,10 @@ export function inferredCsvColumns({ area, count, hasHeader, sourceHasHeader = h
   let suggestion;
   const columns = [];
   const start = hasHeader ? 1 : 0;
+  const literal = sourceHasHeader && literalColumns(area, headerRow, start, count, rowAt, get);
   for (let col = area.left; col <= area.right; col++) {
     const label = sourceHasHeader ? get(headerRow, col)?.raw : undefined;
-    if (identifierHeading(label)) continue;
+    if (literal && literal.has(col)) continue;
     const heading = hasHeader ? { label: label == null ? undefined : previewPrefix(label, 80) } : {};
     let inferred;
     let example;

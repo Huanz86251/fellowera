@@ -331,6 +331,7 @@
         "src/shared/locale.jsx",
         "src/shared/site-name.js",
         "src/shared/locale-number.js",
+        "src/shared/workflow-fields.js",
         "src/shared/tabular.js",
         "src/shared/textarea-text.js",
         "src/shared/text-segments.js",

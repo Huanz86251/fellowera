@@ -367,6 +367,11 @@ and the locked tools under `.github/quality` first.
   back from XLSX. Check that ISBNs and product codes retain their original spelling,
   including full-width digits, while counts and prices stay numeric. The catalog
   samples were checked with python-stdnum during test design.
+- Run `node --test tests/spreadsheet-export-guidance.test.mjs` to reopen the
+  exported workbook and draw its links. For a labelled workflow within the
+  512-row projection limit, keep a Next or Successor column as text when every
+  nonempty target matches a key. Check unrelated measurements and explicit
+  numeric selections separately.
 - Run `node --test tests/latex/account-backup.node.mjs`. SQLite can accept a valid
   pointer to an older draft. Create, verify and restore must reject a stale head
   or a revision that would reuse a released save. Deleting the latest draft may

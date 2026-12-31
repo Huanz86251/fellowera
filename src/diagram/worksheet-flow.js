@@ -1,3 +1,4 @@
+import { workflowHeading as heading, workflowHeadings, workflowTargets } from '../shared/workflow-fields.js';
 import { previewPrefix } from '../shared/text-segments.js';
 import { flowConnectors } from './flow-graph.js';
 import { projectionRowLimit, projectionTextLimit, worksheetPreviewTextLimit } from '../spreadsheet/cells.js';
@@ -6,21 +7,9 @@ import { arrangeFlow, boxItem, diagramDefaults, maxDiagramObjects } from './mode
 import { laneCapacity, maxLaneName, phaseCapacity, sizeSwimlanePool, swimlaneCell, swimlaneLayout } from './swimlanes.js';
 import { worksheetFlowFields } from './worksheet-origin.js';
 
-const heading = (value) => value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-const aliases = {
-  id: ['ID', 'Step ID', 'Process Step ID', 'Activity ID', '编号', '步骤编号', '流程步骤 ID', '节点ID', '工序编号', '工序 ID'],
-  label: ['Title', 'Name', 'Label', 'Description', 'Step', 'Process Step Description', 'Task', '步骤', '步骤名称', '步骤说明', '流程步骤说明', '任务', '节点名称'],
-  next: ['Next', 'Next ID', 'Next Step ID', 'Successor', '下一步', '后续步骤', '后续步骤 ID', '下一步编号', '下一步骤 ID'],
-  role: ['Role', 'Owner', 'Department', 'Function', 'Lane', 'Swimlane', '部门', '角色', '负责人', '职能', '岗位', '泳道'],
-  phase: ['Phase', 'Stage', 'Milestone', 'Timeline', '阶段', '流程阶段', '里程碑'],
-  edgeLabel: ['Connector Label', 'Edge Label', 'Condition', 'Branch Label', '连线文字', '连线标签', '分支标签', '条件'],
-  shape: ['Shape', 'Shape Type', '图形', '形状', '形状类型', '图形类型'],
-};
-
 export function suggestWorkflowColumns(headers, firstColumn = 0, saved) {
   const tokens = headers.map(heading);
-  const mapped = Object.fromEntries(Object.entries(aliases).map(([field, names]) => {
-    const valid = new Set(names.map(heading));
+  const mapped = Object.fromEntries(Object.entries(workflowHeadings).map(([field, valid]) => {
     const at = tokens.findIndex((token) => valid.has(token));
     return [field, at < 0 ? null : firstColumn + at];
   }));
@@ -66,7 +55,6 @@ export function workflowColumns(mapping) {
   return [...new Set(keys.map(([, value]) => value))];
 }
 
-const separators = /[,，;；\r\n]+/u;
 const labelSeparators = /[,，;；\r\n]/u;
 const shapeAliases = new Map([
   ['process', 'rounded'], ['step', 'rounded'], ['流程', 'rounded'], ['处理', 'rounded'],
@@ -126,7 +114,7 @@ export function planWorksheetFlow(projection, columns, mapping, { available = ma
   let edgeCount = 0;
   for (const [index, step] of steps.entries()) {
     const targets = mapping.next === 'order' ? (steps[index + 1] ? [steps[index + 1].key] : []) :
-      step.next ? (byKey.has(step.next) ? [step.next] : step.next.split(separators).map((key) => key.trim()).filter(Boolean)) : [];
+      workflowTargets(step.next, byKey);
     if (steps.length + edgeCount + targets.length + Number(usedRoles || usedPhases) > budget) return { issues: [{ code: 'capacity' }] };
     const labels = !step.edgeLabel ? [] : targets.length <= 1 ? [step.edgeLabel] : step.edgeLabel.split(labelSeparators).map((value) => value.trim());
     if (labels.length > targets.length) issues.push({ code: 'labelCount', row: step.row, column: mapping.edgeLabel });

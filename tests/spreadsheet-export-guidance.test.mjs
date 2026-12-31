@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } from '@zip.js/zip.js';
 import { webLocales } from '../src/app/web-locales.js';
+import { planWorksheetFlow, suggestWorkflowColumns, workflowColumns } from '../src/diagram/worksheet-flow.js';
+import { openSheetPreview } from '../src/spreadsheet/sheet-preview.js';
 import { Workbook } from '../src/spreadsheet/book.js';
 import { missingFormulaNotice } from '../src/shared/formula-notice.js';
 import { makeExcel } from '../src/spreadsheet/ooxml.js';
@@ -72,6 +74,57 @@ test('preserves catalog ID columns without excluding adjacent metrics from numer
   const { book, info } = await openCsv(header.join(',') + '\n' + header.map(() => '12345678').join(','));
   const columns = book.previewColumnTypes({ scope: 'sheet', header: true, decimal: '.', revision: info.revision });
   assert.deepEqual(columns.map(column => column.label), metrics);
+});
+
+test('preserves CSV workflow links after typed XLSX conversion', async () => {
+  for (const [key, task, next, first, last] of [
+    ['GTIN-13', 'Label', 'Next', '４００６３８１３３３９３１', '９７８０３０６４０６１５７'],
+    ['ID', 'Title', 'Successor', '+10', '+20'],
+    ['StepID', 'Description', 'Next Step ID', '+10', '+20'],
+    ['编号', '步骤名称', '下一步', '１０', '２０'],
+  ]) {
+    const headers = [key, task, next, 'Rate'];
+    const { book, info } = await openCsv(headers.join(',') + '\n' + first + ',Start,' + last + ',57.1%\n' + last + ',End,,0.1%');
+    const options = { scope: 'sheet', header: true, decimal: '.', revision: info.revision };
+    assert.deepEqual(book.previewColumnTypes(options).map(({ label }) => label), ['Rate']);
+    const { blob } = await book.convert({ ...options, format: 'xlsx', columnTypes: { revision: info.revision } });
+    const file = new File([blob], 'steps.xlsx');
+    const preview = await openSheetPreview(file);
+    const mapping = suggestWorkflowColumns(headers);
+    if (key === 'GTIN-13') mapping.id = 0;
+    const columns = workflowColumns(mapping);
+    const projection = await preview.projectRows(0, { first: 1, last: 2, columns, limit: 2 });
+    assert.deepEqual(projection.rows.map(row => row.values), [[first, 'Start', last], [last, 'End', '']]);
+    const plan = planWorksheetFlow(projection, columns, mapping);
+    assert.equal(plan.issues, undefined);
+    const [start, end, edge] = plan.items;
+    assert.equal(edge.from.port.id, start.id);
+    assert.equal(edge.to.port.id, end.id);
+  }
+});
+
+test('distinguishes a comma-separated branch from a decimal metric', async () => {
+  for (const [target, typed] of [['2,3', []], ['2,5', ['Next']]]) {
+    const { book, info } = await openCsv('ID;Task;Next\n1;Start;' + target + '\n2;Left;\n3;Right;');
+    const options = { scope: 'sheet', header: true, decimal: ',', revision: info.revision };
+    assert.deepEqual(book.previewColumnTypes(options).map(({ label }) => label), typed);
+  }
+});
+
+test('keeps numeric Next metrics and explicit number selections available', async () => {
+  const { book, info } = await openCsv('ID,Name,Next,Successor\n+10,Start,+20,17\n+20,End,,18');
+  const options = { scope: 'sheet', header: true, decimal: '.', revision: info.revision };
+  assert.deepEqual(book.previewColumnTypes(options).map(({ label }) => label), ['Successor']);
+  const { blob } = await book.convert({ ...options, format: 'xlsx', numberColumns: [2] });
+  const { book: saved } = await Workbook.open(new File([blob], 'numbers.xlsx'));
+  assert.equal(saved.get(1, 2).type, 'n');
+  assert.equal(saved.get(1, 2).raw, '20');
+
+  for (const headers of ['Previous,Next', 'ID,Next', 'Name,Next', 'ID,Name,Next']) {
+    const metrics = await openCsv(headers + '\n' + (headers === 'ID,Name,Next' ? '1,Rate,3.5' : '1,3.5'));
+    const fields = metrics.book.previewColumnTypes({ ...options, revision: metrics.info.revision });
+    assert.equal(fields.at(-1).label, 'Next');
+  }
 });
 
 test('worksheet guidance has both translations and placeholders in every additional language', async () => {
