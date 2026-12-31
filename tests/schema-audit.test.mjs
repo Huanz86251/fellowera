@@ -378,3 +378,64 @@ test('skips exact numeric comparisons for inactive schema assertions only', () =
   const list = `{"$schema":"${draft7}","contains":{"type":"number"},"minContains":${exact},"prefixItems":[{"maximum":1}]}`;
   assert.equal(validateSchema('[' + exact + ']', list).valid, true);
 });
+
+test('distinguishes a failing data path from the false schema that rejected it', () => {
+  const doc = { entries: [{ 'unit/price~': 23 }] };
+  const path = '#/entries/0/unit~1price~0';
+  const fieldRule = '#/properties/entries/items/properties/unit~1price~0';
+  for (const [rule, suffix] of [
+    [false, ''], [{ allOf: [true, false] }, '/allOf/1'], [{ $ref: '#/$defs/ban' }, '/$ref'],
+    [{ if: { type: 'number' }, then: false }, '/then'], [{ if: false, else: false }, '/else'],
+    [{ not: true }, '/not'],
+  ]) {
+    const schema = { $defs: { ban: false }, properties: { entries: { items: { properties: { 'unit/price~': rule } } } } };
+    const result = validateSchema(JSON.stringify(doc), JSON.stringify(schema));
+    assert.equal(result.valid, false);
+    const issue = result.errors.at(-1);
+    assert.equal(issue.keywordLocation, fieldRule + suffix);
+    assert.equal(issue.instanceLocation, path);
+    assert.equal(issue.keyword, suffix === '/not' ? 'not' : 'false');
+  }
+  const check = (input, rule) => validateSchema(JSON.stringify(input), JSON.stringify(rule));
+  const cases = [
+    [[1, 2], { prefixItems: [true, false] }, '#/1', '#/prefixItems/1'],
+    [[1, 2], { prefixItems: [true], items: false }, '#/1', '#/items'],
+    [{ p: 1 }, { patternProperties: { '^p': false } }, '#/p', '#/patternProperties/%5Ep'],
+    [{ p: 1 }, { dependentRequired: { p: ['q'] } }, '#', '#/dependentRequired'],
+    [{ p: 1 }, { additionalProperties: false }, '#/p', '#/additionalProperties'],
+    [{ p: 1 }, { unevaluatedProperties: false }, '#/p', '#/unevaluatedProperties'],
+    [{ p: 1 }, { properties: { p: false } }, '#/p', '#/properties/p'],
+    [{ p: 1 }, false, '#', '#'],
+  ];
+  for (const [input, schema, instance, keyword] of cases) {
+    const result = check(input, schema);
+    assert.deepEqual(result.errors.map(error => [error.instanceLocation, error.keywordLocation]), [[instance, keyword]]);
+  }
+  for (const anchored of [true, false]) {
+    const result = check({ record: { price: 1, code: 'ABC' } }, {
+      $schema: 'https://json-schema.org/draft/2019-09/schema', $recursiveAnchor: anchored,
+      properties: { record: { $recursiveRef: '#' }, price: false, code: { maxLength: 1 } },
+    });
+    assert.deepEqual(result.errors.map(e => [e.keyword, e.detail]), [['false', undefined], ['maxLength', '1']]);
+    assert.ok(result.errors[0].keywordLocation.endsWith('/properties/price'));
+  }
+  const literal = { not: false, items: false, properties: { p: false } };
+  for (const rule of [{ const: literal }, { enum: [literal] }, { not: false }]) {
+    assert.equal(check(literal, rule).valid, true);
+  }
+});
+
+test('a portable inferred timestamp accepts its own samples across leap-second offsets', () => {
+  const schema = '{"items":{"format":"date-time"}}';
+  for (const [stamp, portable] of [
+    ['2016-12-31T23:59:60Z', true], ['2016-12-31T23:59:60.50-00:00', true],
+    ['2016-12-31t18:59:60-05:00', false], ['2017-01-01T05:29:60.01+05:30', false],
+    ['2017-01-01T05:29:59+05:30', true],
+  ]) {
+    const source = JSON.stringify(['2016-12-31T23:59:59Z', stamp]);
+    assert.equal(validateSchema(source, schema).valid, true, stamp);
+    const { items } = JSON.parse(inferSchema(source));
+    assert.equal(items.type, 'string');
+    assert.equal(items.format, portable ? 'date-time' : undefined, stamp);
+  }
+});

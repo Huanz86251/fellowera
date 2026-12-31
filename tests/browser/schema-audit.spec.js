@@ -172,6 +172,19 @@ test('preserves a required field when the dependency map is also referenced as a
   }
 });
 
+test('shows a false rule separately from the rejected field in technical details', async ({ page }) => {
+  await openJson(page, './json-validator-en.html', 'catalog.json', '{"items":[{"a/b~":23}]}');
+  const dialog = panel(page);
+  const rule = { properties: { items: { items: { properties: { 'a/b~': false } } } } };
+  await schemaInput(dialog).fill(JSON.stringify(rule));
+  await button(dialog, 'Validate selection').click();
+  const issue = result(dialog).locator('.schema-errors > li');
+  await expect(issue).toHaveCount(1);
+  await issue.getByText('Technical details', { exact: true }).click();
+  await expect(issue.getByText('#/properties/items/items/properties/a~1b~0', { exact: true })).toBeVisible();
+  await expect(issue.getByText('#/items/0/a~1b~0', { exact: true })).toBeVisible();
+});
+
 test('shows only actionable issues, keeps raw pointers, and locates an exact field', async ({ page }) => {
   const source = '{"bigId":12345678901234567891,"max":1e400,"nested":{"a/b~":"x"},"role":"unknown","extra":1}';
   await openJson(page, './json-validator-en.html', 'dispatch exceptions.json', source);

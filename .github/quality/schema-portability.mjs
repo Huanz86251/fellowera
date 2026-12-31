@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import Ajv from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
+import pointer from 'jsonpointer';
 import { openDocument } from '../../src/data/document.js';
+import { validateSchema } from '../../src/data/schema.js';
 
 // Supply the worker's message endpoint. Records still pass through the real
 // document reader and a MessageChannel, including progress and sample limits.
@@ -46,6 +48,42 @@ for (const mode of ['json', 'lines']) {
   }
 }
 console.log('Checked 24 inferred timestamp schemas with both Ajv format modes and negative controls.');
+
+// An offset can put a UTC leap second at a different local clock time.
+// Both readers must accept the source that the worker used for inference.
+const stamps = ['2016-12-31T23:59:60Z', '2016-12-31t18:59:60-05:00', '2017-01-01T05:29:60.5+05:30'];
+const dateRules = readers.map(reader => reader.compile({ type: 'string', format: 'date-time' }));
+for (const mode of ['json', 'lines']) {
+  const wrap = row => mode === 'lines' ? row : [row];
+  for (const timestamp of stamps) {
+    const rows = [{ timestamp: '2016-12-31T23:59:59Z' }, { timestamp }];
+    const schema = await infer(mode, rows);
+    const portable = dateRules.every(check => check(timestamp));
+    for (const reader of readers) {
+      const valid = reader.compile(schema);
+      for (const row of rows) assert.ok(valid(wrap(row)), mode + ' ' + timestamp);
+      assert.ok(!valid(wrap({ timestamp: 123 })));
+      assert.equal(valid(wrap({ timestamp: 'invalid' })), !portable);
+    }
+  }
+}
+console.log('Checked six inferred leap-second schemas with both Ajv format modes.');
+
+// Resolve each side independently against the original files. A reader must
+// find the rejected field in the data and the prohibition in the schema.
+const fields = ['', 'a/b~', '100%', 'a%2Fb', '~01', '単価', 'السعر', '💭', 'line\nbreak'];
+for (const key of fields) {
+  const rule = { type: 'array', items: { type: 'object', properties: { [key]: false } } };
+  const data = [{ [key]: 'first' }, {}, { [key]: 'last' }];
+  const result = validateSchema(JSON.stringify(data), JSON.stringify(rule));
+  assert.equal(result.valid, false);
+  assert.deepEqual(result.errors.map(error => pointer.get(data, decodeURIComponent(error.instanceLocation.slice(1)))),
+    ['first', 'last']);
+  for (const error of result.errors) {
+    assert.equal(pointer.get(rule, decodeURIComponent(error.keywordLocation.slice(1))), false);
+  }
+}
+console.log('Resolved both report pointers for', fields.length, 'field names with jsonpointer.');
 
 // Project the format-email fixtures onto the cases where readers can differ:
 // quoted names, single-label domains, address literals and malformed input.

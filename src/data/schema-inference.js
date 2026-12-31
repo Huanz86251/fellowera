@@ -14,6 +14,9 @@ function matchesFormat(candidate, text) {
     const domain = text.slice(text.lastIndexOf('@') + 1);
     if (text.startsWith('"') || domain.startsWith('[') || !domain.includes('.')) return false;
   }
+  // Fast format readers only recognize a leap second at local 23:59.
+  // Keep valid offset representations as strings when exporting a schema.
+  if (candidate === 'date-time' && text.slice(17, 19) === '60' && text.slice(11, 16) !== '23:59') return false;
   if (candidate === 'uri' && !/^https?:\/\//iu.test(text)) return false;
   return format[candidate]?.(text);
 }

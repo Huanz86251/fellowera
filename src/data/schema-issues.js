@@ -9,15 +9,46 @@ function pointerParts(fragment) {
   return fragment.startsWith('#/') ? readPath(decodeURIComponent(fragment.slice(1))) : [];
 }
 
-function keywordValue(fragment, { schema, lookup, origins }) {
-  const pieces = pointerParts(fragment);
-  const keyword = pieces.pop();
+// The validator reports the instance pointer for a literal false rule.
+// Its equivalent object form retains the schema path. Identity keeps a real
+// user-authored { not: true } distinguishable from this internal rule.
+export const falseSubschema = Object.freeze({ not: true });
+
+function ruleAt(pieces, { schema, lookup }) {
   let target = schema;
+  let recursiveAnchor;
   for (const piece of pieces) {
     if (!target || typeof target !== 'object') return undefined;
-    target = piece === '$ref' && typeof target.$ref === 'string' ? lookup[target.__absolute_ref__ || target.$ref] : target[piece];
+    if (target.$recursiveAnchor === true) recursiveAnchor ??= target;
+    if (piece === '$ref' && typeof target.$ref === 'string') {
+      target = lookup[target.__absolute_ref__ || target.$ref];
+    } else if (piece === '$recursiveRef' && target.$recursiveRef === '#') {
+      // Without an outer anchor the reader enters the referring schema once
+      // with the resource root as its anchor before following the reference.
+      if (recursiveAnchor) target = recursiveAnchor;
+      else recursiveAnchor = lookup[target.__absolute_recursive_ref__];
+    } else target = target[piece];
   }
-  return origins.get(target)?.[keyword];
+  return target;
+}
+
+function keywordValue(fragment, compiled) {
+  const pieces = pointerParts(fragment);
+  const keyword = pieces.pop();
+  return compiled.origins.get(ruleAt(pieces, compiled))?.[keyword];
+}
+
+function restoreKeyword(error, compiled) {
+  if (error.keyword === 'dependentRequired') {
+    error.keywordLocation = error.keywordLocation.replace(/\/dependantRequired$/u, '/dependentRequired');
+  } else if (error.keyword === 'not' && error.keywordLocation.endsWith('/not')) {
+    const location = error.keywordLocation.slice(0, -4);
+    if (ruleAt(pointerParts(location), compiled) === falseSubschema) {
+      error.keyword = 'false';
+      error.keywordLocation = location;
+      error.error = 'False boolean schema.';
+    }
+  }
 }
 
 export function schemaIssuePath(value, fragment) {
@@ -29,6 +60,7 @@ export function schemaIssuePath(value, fragment) {
 }
 
 export function schemaIssues(errors, input, compiled) {
+  for (const error of errors) restoreKeyword(error, compiled);
   const items = [];
   for (let index = 0; index < errors.length; index++) {
     const error = errors[index];

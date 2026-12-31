@@ -37,6 +37,23 @@ function expectedIssue(schema) {
   return dynamic ? 'schema-dynamic-ref' : undefined;
 }
 
+// A verdict alone cannot tell whether the report points at a real rule.
+// After a reference the evaluation path continues in a different schema.
+// Check the original path up to and including that reference.
+function checkLocation(value, fragment, name, keyword) {
+  assert.ok(fragment === '#' || fragment.startsWith('#/'), name);
+  for (const token of decodeURIComponent(fragment.slice(1)).split('/').slice(1)) {
+    const key = token.replaceAll('~1', '/').replaceAll('~0', '~');
+    assert.ok(value && typeof value === 'object' && Object.hasOwn(value, key), name + ' at ' + fragment);
+    value = value[key];
+    if (keyword && (key === '$ref' || key === '$recursiveRef') && typeof value === 'string') {
+      assert.ok(value.startsWith('#'), name);
+      return;
+    }
+  }
+  if (keyword === 'false') assert.equal(value, false, name + ' at ' + fragment);
+}
+
 const releases = [
   [4, 'http://json-schema.org/draft-04/schema#'],
   [7, 'http://json-schema.org/draft-07/schema#'],
@@ -69,7 +86,12 @@ function compare(suites, draft, uri) {
           assert.throws(run, { issue }, name);
           counts[issue]++;
         } else {
-          assert.equal(run().valid, example.valid, name);
+          const result = run();
+          assert.equal(result.valid, example.valid, name);
+          for (const error of result.errors) {
+            checkLocation(example.data, error.instanceLocation, name);
+            checkLocation(rule, error.keywordLocation, name, error.keyword);
+          }
           counts.verdicts++;
           if (annotated) {
             assert.equal(validateSchema(data, annotated).valid, example.valid, name + ' with an annotation');

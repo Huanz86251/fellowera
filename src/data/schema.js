@@ -3,7 +3,7 @@ import { limits, parseJson, walk } from './json.js';
 import { StructuredIssue } from './diagnostics.js';
 import { legacyHostname } from './schema-formats.js';
 import { inferSchemaSamples } from './schema-inference.js';
-import { schemaIssues } from './schema-issues.js';
+import { falseSubschema, schemaIssues } from './schema-issues.js';
 import { checkSchemaNumbers, projectSchemaNumbers } from './schema-numbers.js';
 
 const reportLimit = 1000;
@@ -92,6 +92,11 @@ function prepareSchemaRules({ schema, lookup }, draft, dialects, origins) {
   let dynamic = false;
   const pending = [schema];
   const visited = new Set();
+  function visitChild(parent, key) {
+    // Only rewrite schema positions. Leave literal data such as const and examples intact.
+    if (parent[key] === false) parent[key] = falseSubschema;
+    else if (parent[key] && typeof parent[key] === 'object') pending.push(parent[key]);
+  }
   while (pending.length) {
     const node = pending.pop();
     if (!node || typeof node !== 'object' || Array.isArray(node) || visited.has(node)) continue;
@@ -108,7 +113,7 @@ function prepareSchemaRules({ schema, lookup }, draft, dialects, origins) {
       }
       // Follow local pointers and anchors even when they target extension keywords.
       const target = compiledUri(node, key === '$ref' ? '__absolute_ref__' : '__absolute_recursive_ref__');
-      if (target && Object.hasOwn(lookup, target)) pending.push(lookup[target]);
+      if (target && Object.hasOwn(lookup, target)) visitChild(lookup, target);
     }
     // A pointer can use the dependencies map itself as a schema. Keep a
     // separate map for literal names before filtering any targeted schemas.
@@ -117,12 +122,11 @@ function prepareSchemaRules({ schema, lookup }, draft, dialects, origins) {
     }
     for (const [keyword, value] of Object.entries(node)) {
       if (inactiveKeywords[dialect].includes(keyword)) continue;
-      if (!value || typeof value !== 'object') continue;
       if (Array.isArray(value)) {
-        if (Object.hasOwn(schemaArrayKeyword, keyword)) for (const child of value) pending.push(child);
+        if (Object.hasOwn(schemaArrayKeyword, keyword)) for (let i = 0; i < value.length; i++) visitChild(value, i);
       } else if (Object.hasOwn(schemaMapKeyword, keyword) || keyword === 'dependencies') {
-        for (const child of Object.values(value)) pending.push(child);
-      } else if (Object.hasOwn(schemaKeyword, keyword)) pending.push(value);
+        if (value && typeof value === 'object') for (const key of Object.keys(value)) visitChild(value, key);
+      } else if (Object.hasOwn(schemaKeyword, keyword)) visitChild(node, keyword);
     }
   }
   if (dynamic) {
