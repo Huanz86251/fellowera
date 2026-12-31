@@ -38,6 +38,15 @@ row = function("png_write_row", None, c_void_p, c_char_p)
 end = function("png_write_end", None, c_void_p, c_void_p)
 
 
+def image_chunks(data):
+    offset = 8
+    while offset < len(data):
+        n = int.from_bytes(data[offset : offset + 4], "big")
+        if data[offset + 4 : offset + 8] == b"IDAT":
+            yield offset + 8, offset + 8 + n
+        offset += n + 12
+
+
 def compressed(raw, width, height, channels, selector=5):
     assert len(raw) == width * height * channels and channels in (1, 3) and selector in range(6)
     data = bytearray()
@@ -64,14 +73,7 @@ def compressed(raw, width, height, channels, selector=5):
         destroy(byref(p), byref(meta))
     with Image.open(BytesIO(data)) as decoded:
         assert decoded.tobytes() == raw
-    idat = bytearray()
-    offset = 8
-    while offset < len(data):
-        n = int.from_bytes(data[offset : offset + 4], "big")
-        if data[offset + 4 : offset + 8] == b"IDAT":
-            idat.extend(data[offset + 8 : offset + 8 + n])
-        offset += n + 12
-    return bytes(idat)
+    return b"".join(data[start:end] for start, end in image_chunks(data))
 
 
 WIDTH, HEIGHT = 19, 63
@@ -137,9 +139,14 @@ add("changed sample", 3, compress(rows), 10, rgb)
 
 with TemporaryDirectory() as directory:
     folder = Path(directory)
+    # An odd width and low compressibility exercise row boundaries and multiple IDAT chunks.
+    stamp = {"width": 257, "height": 129}
+    pixels_rgba = Random(31).randbytes(stamp["width"] * stamp["height"] * 4)
+    (folder / "stamp.rgba").write_bytes(pixels_rgba)
+    request = json.dumps({"cases": cases, "stamp": stamp})
     status = json.loads(
         subprocess.check_output(
-            ["node", Path(__file__).with_suffix(".mjs"), folder], input=json.dumps(cases), text=True, timeout=30
+            ["node", Path(__file__).with_suffix(".mjs"), folder], input=request, text=True, timeout=30
         )
     )
     subprocess.run(
@@ -172,7 +179,22 @@ with TemporaryDirectory() as directory:
     assert status[rendered:-1] == ["load-encoding", "scan-encoding", "scan-encoding", "scan-encoding"]
     failures = [case["name"] for case, result in zip(cases[:valid], status[:valid], strict=True) if result != "ready"]
     assert not failures, f"Valid images skipped after {offset} Poppler plane matches: {failures}"
-    for i in [*range(valid), len(cases) - 1]:
+    indices = [*range(valid), len(cases) - 1]
+    stamp_path = folder / "stamp.png"
+    images = [folder / f"{i}.png" for i in indices] + [stamp_path]
+    subprocess.run(["pngcheck", "-q", *images], check=True, timeout=10)
+    with Image.open(stamp_path) as result:
+        assert result.size == (stamp["width"], stamp["height"]) and result.mode == "RGBA"
+        assert result.tobytes() == pixels_rgba
+    # Pixel decoders can accept a bad checksum. Flip one bit in the final IDAT CRC only.
+    damaged = bytearray(stamp_path.read_bytes())
+    _, crc_offset = list(image_chunks(damaged))[-1]
+    damaged[crc_offset] ^= 1
+    control = subprocess.run(["pngcheck", "-q"], input=damaged, capture_output=True, timeout=5)
+    report = (control.stdout + control.stderr).lower()
+    assert control.returncode > 0 and b"crc" in report and b"idat" in report, report
+    print(f"pngcheck verified {len(images)} PNGs and rejected the IDAT checksum control.")
+    for i in indices:
         with Image.open(folder / f"{i}.png") as result:
             assert result.size == expected[i].size and result.mode == expected[i].mode
             assert (result.tobytes() == expected[i].tobytes()) == (i < valid), cases[i]["name"]
