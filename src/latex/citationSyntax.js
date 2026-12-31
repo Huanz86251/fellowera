@@ -18,14 +18,41 @@ function skipSpace(source, offset) {
   return offset;
 }
 
-function keyArgument(code, command, caret) {
-  let start = skipSpace(code, command.to + Number(code[command.to] === '*'));
+function keyArgumentStart(code, command, caret) {
+  let start = skipSpace(code, command.to);
+  if (code[start] === '*') start = skipSpace(code, start + 1);
   for (let count = 0; count < 2 && code[start] === '['; count++) {
     const note = texGroup(code, start, '[', ']');
     if (!note || (caret !== undefined && caret < note.to)) return null;
     start = skipSpace(code, note.to);
   }
-  if (code[start] !== '{' || (caret !== undefined && caret <= start)) return null;
+  return start;
+}
+
+// A key may only exist after TeX expands a macro or substitutes a parameter.
+// Treat such keys as unknown during cleanup, even in later multicite arguments.
+export function hasComputedCitations(code) {
+  for (const command of sourceCommands(code)) {
+    const plural = /s$/iu.test(command.name) && citationCommand(command.name.slice(0, -1));
+    if (!plural && !citationCommand(command.name)) continue;
+    let start = keyArgumentStart(code, command);
+    for (;;) {
+      if (start === null || code[start] === '\\' || code[start] === '#' || (plural && code[start] === '(')) return true;
+      if (code[start] !== '{') break;
+      const keys = texGroup(code, start);
+      if (!keys || /[\\#]/u.test(keys.text)) return true;
+      if (!plural) break;
+      start = skipSpace(code, keys.to);
+      if (code[start] !== '[' && code[start] !== '{') break;
+      start = keyArgumentStart(code, { to: start });
+    }
+  }
+  return false;
+}
+
+function keyArgument(code, command, caret) {
+  let start = keyArgumentStart(code, command, caret);
+  if (start === null || code[start] !== '{' || (caret !== undefined && caret <= start)) return null;
   start++;
 
   const limit = caret === undefined ? code.length : Math.min(code.length, caret + citationLookback);

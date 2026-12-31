@@ -55,3 +55,22 @@ test('reused bibliography fields follow the next field’s own break and indenta
     assert.equal(change.saved, 'year = {2026},' + separator);
   }
 });
+
+test('cleanup cannot delete keys resolved only by macro expansion, including a stale removal plan', () => {
+  const source = ['\\newcommand{\\coast}{shore}', '\\begin{document}', '\\cite[see \\textit{also}]{eastshore}',
+    '% \\nocite{east\\coast}', '\\Verb|\\cite{east\\coast}|', '\\bibliography{refs}', '\\end{document}'].join('\r\n');
+  const project = { main, files: { [main]: source, [path]: record + '\n' + unused } };
+  const candidates = bibliographyCleanupCandidates(project);
+  assert.deepEqual(candidates.map(row => row.key), ['spare']);
+  for (const citation of [
+    '\\cite[see \\textit{also}]{east\\coast}', '\\cite\\study', '\\nocite{east\\coast}', '\\nocite\\everything',
+    '\\Citep*[see][p. 1]{east\\coast}', '\\citep *[as cited in][]{east\\coast}',
+    '\\textcite{east% note\r\n\\coast}', '\\parencites{eastshore}[see]{east\\coast}',
+    '\\newcommand{\\study}[1]{\\cite{east#1}}\\study{shore}',
+  ]) {
+    const revised = source.replace('\\cite[see \\textit{also}]{eastshore}', citation);
+    const next = { main, files: { ...project.files, [main]: revised } };
+    assert.deepEqual(bibliographyCleanupCandidates(next), [], citation);
+    assert.throws(() => unusedBibliographyFiles(next, candidates), /current bibliography audit/);
+  }
+});

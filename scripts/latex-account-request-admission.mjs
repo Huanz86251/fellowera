@@ -96,9 +96,17 @@ export function createAccountRequestLane({
   return function admit(principal, response, bytes = 0) {
     if (response.destroyed || !Number.isSafeInteger(bytes) || bytes < 0 || bytes > Math.min(byteLimit, principalByteLimit)) return null;
     const permit = take(principal, bytes);
-    if (permit || !waitMs || waiting.size >= maxWaiting || (waitingByPrincipal.get(principal) ?? 0) >= perPrincipal) return permit;
+    if (permit || !waitMs) return permit;
+    // A busy poll can receive another request before expired timers run.
+    // All waiters share waitMs, so only the oldest prefix can have expired.
+    const now = performance.now();
+    for (const pending of waiting) {
+      if (pending.deadline > now) break;
+      pending.finish(null);
+    }
+    if (waiting.size >= maxWaiting || (waitingByPrincipal.get(principal) ?? 0) >= perPrincipal) return null;
     return new Promise(resolve => {
-      const deadline = performance.now() + waitMs;
+      const deadline = now + waitMs;
       const cancel = () => pending.finish(null);
       const timer = setTimeout(cancel, waitMs).unref();
       const pending = {

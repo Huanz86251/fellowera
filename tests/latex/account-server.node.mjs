@@ -12759,6 +12759,34 @@ test('only the MCP read queue may wait longer by default and explicit shared wai
   }
 });
 
+test('reclaims expired queue slots before rejecting a new request during a delayed timer turn', async t => {
+  const { createAccountRequestLane } = await import('../../scripts/latex-account-request-admission.mjs');
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  for (const [maxWaiting, next] of [[2, 'another'], [3, 'retry']]) {
+    const admit = createAccountRequestLane({ limit: 1, perPrincipal: 1, maxWaiting, waitMs: 1000 });
+    const release = admit('active', new EventEmitter());
+    const stalled = new EventEmitter();
+    const expired = admit('retry', stalled);
+    now += 500;
+    const live = admit('waiting', new EventEmitter());
+    now += 499;
+    assert.equal(admit(next, new EventEmitter()), null, 'the global or per-account queue is still full');
+    now += 1;
+    const response = new EventEmitter();
+    const replacement = admit(next, response);
+    assert.ok(replacement instanceof Promise, 'reclaim the expired slot before its timer callback');
+    assert.equal(await expired, null);
+    assert.equal(stalled.listenerCount('close'), 0);
+    release();
+    const first = await live;
+    assert.equal(response.listenerCount('close'), 1, 'keep the original order for live requests');
+    first();
+    (await replacement)();
+    assert.equal(response.listenerCount('close'), 0);
+  }
+});
+
 test('uses one MCP read deadline through the permit and start queues', async t => {
   const { createMcpReadLane } = await import('../../scripts/latex-account-request-admission.mjs');
   let now = 0;

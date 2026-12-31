@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { safeTextContext, visualTarget } from '../../src/latex/authoring.js';
+import { literalSource, sourceCommands, sourceLines } from '../../src/latex/sourceSyntax.js';
 import { maxLiveSourceSyntaxIssues, maxLiveSourceSyntaxUnits, scanLiveSourceSyntax } from '../../src/latex/liveSourceSyntax.js';
 
 function located(source, status = 'complete') {
@@ -118,4 +120,62 @@ test('caps source, output and nesting and handles straight dense source up to th
   assert.equal(positions.length, maxLiveSourceSyntaxIssues);
   assert.deepEqual(positions.map(({ from }) => from), Array.from({ length: maxLiveSourceSyntaxIssues }, (_, index) => index));
   assert.equal(scanLiveSourceSyntax('}'.repeat(maxLiveSourceSyntaxIssues)).status, 'complete');
+});
+
+test('fancyvrb literals stay outside live diagnostics and PDF text edits across line endings', () => {
+  for (const newline of ['\n', '\r\n', '\r']) {
+    for (const name of ['Verbatim', 'BVerbatim', 'LVerbatim', 'SaveVerbatim', 'VerbatimOut']) {
+      const arg = name === 'SaveVerbatim' ? '{sample}' : name === 'VerbatimOut' ? '{sample.txt}' : '';
+      for (const star of ['', '*']) {
+        const env = name + star;
+        const source = ['\\begin{' + env + '}' + arg, '\\section{Hidden} }', '\\end{' + env + '}', '\\section{Shown} }'].join(newline);
+        assert.deepEqual(located(source), [{ kind: 'unexpected-close-brace', text: '}', from: source.length - 1 }]);
+        assert.equal(safeTextContext(sourceLines(source), 2), false, env);
+        const code = literalSource(source);
+        assert.equal(code.length, source.length);
+        assert.equal(code.indexOf('Shown'), source.indexOf('Shown'));
+        assert.equal(code.includes('Hidden'), false);
+      }
+    }
+  }
+});
+
+test('inline literal delimiters handle stars, options and saved names without swallowing later commands', () => {
+  for (const example of [
+    '\\Verb|% }|', '\\Verb*[fontsize=\\small]!}!', '\\SaveVerb{part}|}|',
+    '\\SaveVerb*[formatcom={\\bfseries}]{part}+}+', '\\Verb🌊}🌊', '\\verb A}A',
+  ]) {
+    const source = example + '\\section{Here} }';
+    assert.deepEqual(located(source), [{ kind: 'unexpected-close-brace', text: '}', from: source.length - 1 }]);
+    assert.equal(literalSource(source), ' '.repeat(example.length) + '\\section{Here} }');
+  }
+  for (const example of ['\\SaveVerb[fontfamily=tt', '\\SaveVerb{part', '\\Verb|unfinished', '\\Verb']) {
+    const source = example + '\r\n\\section{Next} }';
+    assert.deepEqual(located(source, 'limited'), [{ kind: 'unexpected-close-brace', text: '}', from: source.length - 1 }]);
+    assert.equal(literalSource(source).indexOf('Next'), source.indexOf('Next'));
+  }
+  const escaped = '\\\\Verb|\\section{Here}| \\VerbatimInput{example}';
+  assert.equal(literalSource(escaped), escaped);
+});
+
+test('long runs of escaped backslashes still form pairs before a lone control word', () => {
+  for (const length of [40_000, 40_001]) {
+    const tokens = [...sourceCommands('\\'.repeat(length) + 'section{One}')];
+    assert.equal(tokens.length, Math.ceil(length / 2));
+    assert.equal(tokens.at(-1).name, length % 2 ? 'section' : '\\');
+  }
+});
+
+test('PDF edits remain available after printed braces, but never inside a literal environment', () => {
+  const path = 'sample.tex';
+  const at = line => [{ path, line, vertical: 0, horizontal: 0, score: 0 }];
+  const text = 'Final prose here.';
+  for (const example of ['\\begin{BVerbatim}\n' + text + '\n}\n\\end{BVerbatim}', '\\Verb|}|', '\\verb|$|']) {
+    const source = example + '\n' + text;
+    const editable = visualTarget({ [path]: source }, at(sourceLines(source).length), text);
+    assert.equal(editable?.from, source.lastIndexOf(text));
+    if (example.includes(text)) assert.equal(visualTarget({ [path]: source }, at(2), text), null);
+  }
+  const math = '\\Verb|%| and $x\n' + text;
+  assert.equal(visualTarget({ [path]: math }, at(2), text), null);
 });

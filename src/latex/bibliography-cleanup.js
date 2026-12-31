@@ -1,6 +1,6 @@
 import { linkedBibliographies } from './bibtexLink.js';
 import { bibtexBlocks, bibtexKeyList } from './bibtexEntries.js';
-import { validReferenceKey } from './citationSyntax.js';
+import { hasComputedCitations, validReferenceKey } from './citationSyntax.js';
 import { applySourcePatches } from './project.js';
 import { literalSource, sourceLineRange, texGroup } from './sourceSyntax.js';
 
@@ -9,15 +9,17 @@ const dependentFields = new Set(['crossref', 'xref', 'xdata', 'related', 'entrys
 // A TeX comment suppresses the line break and the next line's indentation.
 // Search both forms so a continued key is protected without losing raw matches.
 function searchText(source) {
-  if (!source.includes('%') || !/[\r\n]/u.test(source)) return source;
+  const citations = /\\[A-Za-z]*cite/iu.test(source);
+  if (!citations && (!source.includes('%') || !/[\r\n]/u.test(source))) return source;
   const pieces = [];
   let cursor = 0;
-  literalSource(source, (from, to) => {
+  const code = literalSource(source, (from, to) => {
     if (from < cursor || source[from] !== '%' || !/[\r\n]/u.test(source[to - 1])) return;
     pieces.push(source.slice(cursor, from));
     cursor = to;
     while (source[cursor] === ' ' || source[cursor] === '\t') cursor++;
   });
+  if (citations && hasComputedCitations(code)) return null;
   return pieces.length ? source + '\n' + pieces.join('') + source.slice(cursor) : source;
 }
 
@@ -38,7 +40,7 @@ export function bibliographyCleanupCandidates(project) {
   const active = linkedBibliographies(project);
   const files = Object.entries(project.files).filter(([, value]) => typeof value === 'string');
   const authored = files.filter(([path]) => !/\.bib$/iu.test(path)).map(([, value]) => searchText(value));
-  if (authored.some(citesAll)) return [];
+  if (authored.some(source => source === null || citesAll(source))) return [];
   const records = files.filter(([path]) => /\.bib$/iu.test(path)).flatMap(([path, value]) =>
     bibtexBlocks(value).filter(({ key }) => key).map((record) => ({ ...record, path })));
   const referenced = new Set();

@@ -218,3 +218,19 @@ test('saved outline titles end at a grapheme boundary inside the UTF-16 budget',
   const { headings } = manuscriptOutline(source, 0);
   assert.deepEqual(headings.map(item => item.title), [...titles.slice(0, -1).map(() => prefix), titles.at(-1)]);
 });
+
+test('MCP outlines and saved bundles ignore commands printed in fancyvrb examples', t => {
+  for (const example of [
+    '\\Verb|\\section{Hidden} \\input{ghost}|',
+    '\\SaveVerb*[fontsize=\\small]{saved}!\\section{Hidden} \\input{ghost}!',
+    '\\begin{Verbatim}\r\\section{Hidden}\r\\input{ghost}\r\\end{Verbatim}',
+    '\\begin{BVerbatim*}\n\\section{Hidden}\n\\input{ghost}\n\\end{BVerbatim*}',
+  ]) {
+    const source = '\\section{First}\r\n' + example + '\r\n\\section{Last}\n\\input{visible}';
+    const doc = project(t, { 'main.tex': source, 'ghost.tex': 'Example only.', 'visible.tex': 'Included.' });
+    projectMaps(doc).settings.set('main', 'main.tex');
+    assert.deepEqual(manuscriptBundle(doc).sections.map(({ path }) => path), ['main.tex', 'visible.tex']);
+    assert.deepEqual(manuscriptOutline(source, 0).headings.map(row => row.title), ['First', 'Last']);
+    assert.deepEqual(manuscriptOutline(source, source.indexOf('Hidden')).headings.map(row => row.title), ['Last']);
+  }
+});
