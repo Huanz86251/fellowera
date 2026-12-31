@@ -451,7 +451,7 @@ function engineAssets() {
       // Write shipped public files as new build outputs on platforms where copying preserves timestamps.
       const publicEngines = await readdir(path.join(root, 'public', 'engines', 'latex'), { withFileTypes: true });
       const glyphtexReleases = publicEngines.filter((entry) => entry.isDirectory()).map(({ name }) => 'engines/latex/' + name);
-      for (const directory of ['engines/diagram', 'engines/pdf-edit', 'engines/pdf-signature', ...glyphtexReleases, 'latex']) {
+      for (const directory of ['engines/diagram', 'engines/pdf-edit', 'engines/office-fonts', 'engines/pdf-signature', ...glyphtexReleases, 'latex']) {
         const from = path.join(root, 'public', directory);
         const files = (await readdir(from, { withFileTypes: true })).filter((file) => file.isFile());
         await Promise.all(files.map(async ({ name }) => {

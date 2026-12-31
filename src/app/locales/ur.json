@@ -497,7 +497,7 @@
     "office-to-pdf": [
       "Office سے PDF",
       "Word، Excel یا PowerPoint فائل کو اپ لوڈ کیے بغیر اپنے آلے پر PDF میں تبدیل کریں۔",
-      "ایک یا زائد DOCX، XLSX، PPTX، ODT، ODS، ODP یا RTF فائلیں منتخب کریں۔ پہلی بار تبدیلی پر تقریباً 97 MB ڈاؤن لوڈ ہوگا۔",
+      "ایک یا زائد DOCX، XLSX، PPTX، ODT، ODS، ODP یا RTF فائلیں منتخب کریں۔ پہلی بار تبدیلی پر تقریباً 100 MB ڈاؤن لوڈ ہوگا۔",
       "PDF یا PDF/A-2b منتخب کرکے تبدیل کریں۔ فائلیں الگ الگ یا ایک ZIP میں ڈاؤن لوڈ کریں۔ عام PDF فائلیں یکجا بھی کی جا سکتی ہیں۔"
     ],
     "pdf-to-pdfa": [
@@ -11591,7 +11591,6 @@
     "Include speaker notes": "مقرر کے نوٹس شامل کریں",
     "Download and convert": "ڈاؤن لوڈ کرکے تبدیل کریں",
     "Use Wi-Fi if data is limited. Large files need more memory.": "ڈیٹا محدود ہو تو Wi-Fi استعمال کریں۔ بڑی فائلوں کے لیے زیادہ میموری درکار ہوتی ہے۔",
-    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "پہلی بار تبدیلی کے دوران براؤزر LibreOffice اور فونٹس (تقریباً 97 ایم بی) ڈاؤن لوڈ کرتا ہے۔ آپ کی فائل اسی ڈیوائس پر رہتی ہے۔",
     "Pages without searchable text": "ایسے صفحات جن میں متن تلاش نہیں کیا جا سکتا",
     "Set up OCR for these pages": "ان صفحات کے لیے OCR ترتیب دیں",
     "OCR found no text on these pages. Check the language or try a higher resolution.": "OCR کو ان صفحات پر کوئی متن نہیں ملا۔ زبان چیک کریں یا زیادہ ریزولیوشن آزمائیں۔",

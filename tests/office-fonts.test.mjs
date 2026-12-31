@@ -8,7 +8,9 @@ import { loadOfficeFonts } from '../src/app/office/office-fonts.js';
 test('Office uses the same verified, first-party font set for every document', async (context) => {
   const { signal } = new AbortController();
   context.mock.method(globalThis, 'fetch', async (url, options) => {
-    assert.match(url, /^\.\/engines\/pdf-edit\/NotoSans[A-Za-z]+-Regular\.(otf|ttf)$/u);
+    if (url.endsWith('FellowEraSymbols-Regular.ttf')) {
+      assert.equal(url, './engines/office-fonts/FellowEraSymbols-Regular.ttf');
+    } else assert.match(url, /^\.\/engines\/pdf-edit\/NotoSans[A-Za-z]+-Regular\.(?:otf|ttf)$/u);
     const bytes = await readFile(new URL('../public/' + url, import.meta.url));
     assert.deepEqual(options, {
       mode: 'same-origin', credentials: 'omit', redirect: 'error', signal,
@@ -19,7 +21,7 @@ test('Office uses the same verified, first-party font set for every document', a
   const fonts = await loadOfficeFonts({ signal });
   const faces = fonts.map(({ data }) => create(data));
   assert.equal(new Set(fonts.map(({ filename }) => filename)).size, fonts.length);
-  for (const char of '汉字東京あア한글हिन्दीবাংলাไทยதமிழ்') {
+  for (const char of '汉字東京あア한글हिन्दीবাংলাไทยதமிழ்📝📅👋🌐⌭⎓⏻␤') {
     assert.ok(faces.some(face => face.hasGlyphForCodePoint(char.codePointAt(0))), char);
   }
 });

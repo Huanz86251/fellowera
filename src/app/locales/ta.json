@@ -497,7 +497,7 @@
     "office-to-pdf": [
       "Office இலிருந்து PDF",
       "Word, Excel அல்லது PowerPoint கோப்புகளைப் பதிவேற்றாமல் உங்கள் சாதனத்திலேயே PDF ஆக மாற்றவும்.",
-      "ஒன்று அல்லது அதற்கு மேற்பட்ட DOCX, XLSX, PPTX, ODT, ODS, ODP அல்லது RTF கோப்புகளைத் தேர்ந்தெடுக்கவும். முதல் முறை மாற்றும்போது சுமார் 97 MB பதிவிறக்கப்படும்.",
+      "ஒன்று அல்லது அதற்கு மேற்பட்ட DOCX, XLSX, PPTX, ODT, ODS, ODP அல்லது RTF கோப்புகளைத் தேர்ந்தெடுக்கவும். முதல் முறை மாற்றும்போது சுமார் 100 MB பதிவிறக்கப்படும்.",
       "PDF அல்லது PDF/A-2b ஐத் தேர்ந்தெடுத்து மாற்றவும். கோப்புகளைத் தனித்தனியாகவோ ZIP ஆகவோ பதிவிறக்கலாம். சாதாரண PDF கோப்புகளை இணைக்கவும் முடியும்."
     ],
     "pdf-to-pdfa": [
@@ -11580,7 +11580,6 @@
     "Include speaker notes": "பேச்சாளரின் குறிப்புகளைச் சேர்",
     "Download and convert": "பதிவிறக்கி மாற்று",
     "Use Wi-Fi if data is limited. Large files need more memory.": "தரவு குறைவாக இருந்தால் Wi-Fi ஐப் பயன்படுத்தவும். பெரிய கோப்புகளுக்கு அதிக நினைவகம் தேவை.",
-    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "முதல்முறை மாற்றும்போது LibreOffice மற்றும் எழுத்துருக்கள் பதிவிறக்கப்படும் (சுமார் 97 MB). உங்கள் கோப்பு இந்தச் சாதனத்திலேயே இருக்கும்.",
     "Pages without searchable text": "தேடக்கூடிய உரை இல்லாத பக்கங்கள்",
     "Set up OCR for these pages": "இந்தப் பக்கங்களுக்கு OCR அமைக்கவும்",
     "OCR found no text on these pages. Check the language or try a higher resolution.": "இந்தப் பக்கங்களில் OCR உரை எதையும் கண்டறியவில்லை. மொழியைச் சரிபார்க்கவும் அல்லது அதிகத் தெளிவுத்திறனில் முயலவும்.",

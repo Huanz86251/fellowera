@@ -497,7 +497,7 @@
     "office-to-pdf": [
       "تبدیل Office به PDF",
       "فایل‌های Word، Excel یا PowerPoint را بدون بارگذاری روی دستگاه خود به PDF تبدیل کنید.",
-      "یک یا چند فایل DOCX، XLSX، PPTX، ODT، ODS، ODP یا RTF انتخاب کنید. در اولین تبدیل حدود 97 مگابایت دانلود می‌شود.",
+      "یک یا چند فایل DOCX، XLSX، PPTX، ODT، ODS، ODP یا RTF انتخاب کنید. در اولین تبدیل حدود 100 مگابایت دانلود می‌شود.",
       "PDF یا PDF/A-2b را انتخاب و تبدیل کنید. فایل‌ها را جداگانه یا در یک فایل ZIP دانلود کنید. امکان ادغام PDFهای معمولی نیز وجود دارد."
     ],
     "pdf-to-pdfa": [
@@ -11601,7 +11601,6 @@
     "Include speaker notes": "افزودن یادداشت‌های ارائه‌دهنده",
     "Download and convert": "دانلود و تبدیل",
     "Use Wi-Fi if data is limited. Large files need more memory.": "اگر حجم اینترنت محدود است از وای‌فای استفاده کنید. فایل‌های بزرگ حافظهٔ بیشتری نیاز دارند.",
-    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "در اولین تبدیل، مرورگر LibreOffice و قلم‌ها را بارگیری می‌کند (حدود 97 مگابایت). فایل شما روی همین دستگاه می‌ماند.",
     "Pages without searchable text": "صفحه‌های بدون متن قابل جست‌وجو",
     "Set up OCR for these pages": "تنظیم OCR برای این صفحه‌ها",
     "OCR found no text on these pages. Check the language or try a higher resolution.": "OCR در این صفحه‌ها متنی پیدا نکرد. زبان را بررسی کنید یا وضوح بالاتری را امتحان کنید.",

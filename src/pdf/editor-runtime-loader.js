@@ -14,7 +14,10 @@ async function requestRuntime(url, signal, report, preload = false) {
   return new Response(body, { headers: response.headers });
 }
 
-export function editorRuntimeLoader(wasmUrl, packed) {
+// Size after decompression of the pinned @embedpdf runtime.
+export const editorRuntimeSize = 7_880_343;
+
+export function editorRuntimeLoader(wasmUrl, packed, expectedBytes = editorRuntimeSize) {
   let warm;
 
   // A landing page may be open for a long time. Keep only the packed copy,
@@ -63,14 +66,18 @@ export function editorRuntimeLoader(wasmUrl, packed) {
         const response = await takePacked(signal, report);
         signal?.throwIfAborted();
         if (response?.ok && response.body && !response.headers.get('content-type')?.includes('text/html')) {
-          const body = response.headers.get('content-encoding')?.includes('gzip') ? response.body :
+          const body = response.headers.get('content-encoding')?.toLowerCase().includes('gzip') ? response.body :
             response.body.pipeThrough(new DecompressionStream('gzip'), { signal });
-          return new Response(body, { headers: { 'Content-Type': 'application/wasm' } });
-        }
-        await response?.body?.cancel();
-      } catch {
-        signal?.throwIfAborted();
-      }
+          // A successful status can still hide a broken stream or gzip trailer.
+          // Finish decoding here while the raw sibling is still an option.
+          const runtime = await new Response(body).blob();
+          signal?.throwIfAborted();
+          if (runtime.size === expectedBytes) {
+            return new Response(runtime, { headers: { 'Content-Type': 'application/wasm' } });
+          }
+        } else await response?.body?.cancel();
+      } catch { /* Fall back to the original WASM unless canceled. */ }
+      signal?.throwIfAborted();
     }
     return requestRuntime(wasmUrl, signal, report);
   }

@@ -12,7 +12,7 @@ export default {
         steps: [
           'Save a copy with the edits you intend to share. Resolve tracked changes in that copy and remove private comments.',
           'Select “Choose an Office file” and open your DOCX, ODT or RTF. Leave “Output format” on PDF for an ordinary attachment.',
-          'Choose “Convert to PDF”. On a phone you may see “Download and convert”. The first conversion downloads about 97 MB of LibreOffice and fonts to your device.',
+          'Choose “Convert to PDF”. On a phone you may see “Download and convert”. The first conversion downloads about 100 MB of LibreOffice and fonts to your device.',
           'Open “Preview PDF”. Compare the last lines with the original, check the signature and choose “Download PDF”.',
         ],
       },
@@ -89,7 +89,7 @@ export default {
       ['Can I convert ODS or an older XLS workbook?', 'ODS and XLSX open directly. Save an XLS file as XLSX in a spreadsheet application first.'],
       ['How can I share only one tab?', 'Prepare a separate workbook with that sheet and verify its totals. Hiding the other tabs is unsafe for whole sheet export.'],
       ['Can I convert several budgets together?', 'Yes. Select the files together and check each preview. “Download ZIP” keeps the PDFs separate. For a single standard PDF, arrange the files in order and choose “Merge PDFs”.'],
-      ['Where does conversion happen?', 'Your browser runs LibreOffice locally. The first conversion downloads about 97 MB of software and fonts.'],
+      ['Where does conversion happen?', 'Your browser runs LibreOffice locally. The first conversion downloads about 100 MB of software and fonts.'],
     ],
     related: ['excel-viewer', 'excel-to-csv', 'split-pdf'],
   },
@@ -106,7 +106,7 @@ export default {
         steps: [
           'Save a PPTX or ODP copy. Click “Choose an Office file” and select the presentation.',
           'In “Slide range”, enter 1, 3-5 for the title and exercises. Leave the field empty to include the full presentation.',
-          'Leave “Include speaker notes” and “Handout” off for a full-page audience copy. Choose “Convert to PDF”. The initial download of LibreOffice and fonts is about 97 MB.',
+          'Leave “Include speaker notes” and “Handout” off for a full-page audience copy. Choose “Convert to PDF”. The initial download of LibreOffice and fonts is about 100 MB.',
           'Choose “Preview PDF”. In this example you should see four pages, starting with the title and ending with exercise three. Check the second page carefully to confirm the briefing is absent.',
           'Choose “Download PDF” and give the file a clear name such as workshop-handout.pdf.',
         ],

@@ -497,7 +497,7 @@
     "office-to-pdf": [
       "המרת Office ל־PDF",
       "המירו קובצי Word, Excel או PowerPoint ל־PDF במכשיר שלכם ללא העלאה.",
-      "בוחרים קובץ אחד או יותר מסוג DOCX, XLSX, PPTX, ODT, ODS, ODP או RTF. בהמרה הראשונה יורדים כ־97 מ״ב.",
+      "בוחרים קובץ אחד או יותר מסוג DOCX, XLSX, PPTX, ODT, ODS, ODP או RTF. בהמרה הראשונה יורדים כ־100 מ״ב.",
       "בוחרים PDF או PDF/A-2b וממירים. אפשר להוריד כל קובץ בנפרד או בארכיון ZIP. אפשר גם לאחד קובצי PDF רגילים."
     ],
     "pdf-to-pdfa": [
@@ -11583,7 +11583,6 @@
     "Include speaker notes": "כולל הערות דובר",
     "Download and convert": "הורדה והמרה",
     "Use Wi-Fi if data is limited. Large files need more memory.": "כדאי להשתמש ב־Wi-Fi אם חבילת הגלישה מוגבלת. קבצים גדולים דורשים יותר זיכרון.",
-    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "בהמרה הראשונה הדפדפן מוריד את LibreOffice ואת הגופנים (כ־97 MB). הקובץ נשאר במכשיר הזה.",
     "Pages without searchable text": "עמודים ללא טקסט שניתן לחפש בו",
     "Set up OCR for these pages": "הגדרת OCR לעמודים האלה",
     "OCR found no text on these pages. Check the language or try a higher resolution.": "לא זוהה טקסט בעמודים האלה. כדאי לבדוק את השפה או לנסות רזולוציה גבוהה יותר.",

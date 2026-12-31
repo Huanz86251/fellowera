@@ -497,7 +497,7 @@
     "office-to-pdf": [
       "Office dosyasını PDF’ye dönüştür",
       "Word, Excel veya PowerPoint dosyalarını yüklemeden cihazınızda PDF’ye dönüştürün.",
-      "Bir veya daha fazla DOCX, XLSX, PPTX, ODT, ODS, ODP veya RTF dosyası seçin. İlk dönüştürmede yaklaşık 97 MB indirilir.",
+      "Bir veya daha fazla DOCX, XLSX, PPTX, ODT, ODS, ODP veya RTF dosyası seçin. İlk dönüştürmede yaklaşık 100 MB indirilir.",
       "PDF veya PDF/A-2b seçip dönüştürün. Dosyaları ayrı ayrı veya ZIP olarak indirin. Standart PDF’leri de birleştirebilirsiniz."
     ],
     "pdf-to-pdfa": [
@@ -11605,7 +11605,6 @@
     "Include speaker notes": "Konuşmacı notlarını dahil et",
     "Download and convert": "İndir ve dönüştür",
     "Use Wi-Fi if data is limited. Large files need more memory.": "İnternet kotanız sınırlıysa Wi-Fi kullanın. Büyük dosyalar daha fazla bellek gerektirir.",
-    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "İlk dönüştürmede LibreOffice ve yazı tipleri indirilir (yaklaşık 97 MB). Dosyanız bu cihazda kalır.",
     "Pages without searchable text": "Aranabilir metin içermeyen sayfalar",
     "Set up OCR for these pages": "Bu sayfalar için OCR’ı ayarla",
     "OCR found no text on these pages. Check the language or try a higher resolution.": "OCR bu sayfalarda metin bulamadı. Dili kontrol edin veya daha yüksek bir çözünürlük deneyin.",

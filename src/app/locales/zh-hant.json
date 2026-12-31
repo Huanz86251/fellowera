@@ -497,7 +497,7 @@
     "office-to-pdf": [
       "Office 轉 PDF",
       "在裝置上將 Word、Excel 或 PowerPoint 檔案轉成 PDF，無需上傳。",
-      "選擇一或多個 DOCX、XLSX、PPTX、ODT、ODS、ODP 或 RTF 檔案。首次轉換需下載約 97 MB。",
+      "選擇一或多個 DOCX、XLSX、PPTX、ODT、ODS、ODP 或 RTF 檔案。首次轉換需下載約 100 MB。",
       "選擇 PDF 或 PDF/A-2b 並轉換。可個別下載或打包成 ZIP。一般 PDF 也可以合併。"
     ],
     "pdf-to-pdfa": [
@@ -11608,7 +11608,6 @@
     "Include speaker notes": "包含講者備忘稿",
     "Download and convert": "下載並轉換",
     "Use Wi-Fi if data is limited. Large files need more memory.": "行動數據有限時，請使用 Wi-Fi。大型檔案需要更多記憶體。",
-    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "首次轉換會下載 LibreOffice 和字型（約 97 MB）。檔案會留在此裝置上。",
     "Pages without searchable text": "沒有可搜尋文字的頁面",
     "Set up OCR for these pages": "為這些頁面設定 OCR",
     "OCR found no text on these pages. Check the language or try a higher resolution.": "OCR 未在這些頁面找到文字。請確認語言或嘗試提高解析度。",

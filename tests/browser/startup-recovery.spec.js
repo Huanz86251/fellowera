@@ -144,6 +144,25 @@ test('retries a local editing engine failure with the requested form tool', asyn
   expect(fault.requests).toHaveLength(2);
 });
 
+test('a truncated editor gzip response falls back once and opens the selected form', async ({ page }) => {
+  const requests = [];
+  await page.route(/\/assets\/embedpdf-[\w-]+\.wasm(?:\.gz)?$/u, route => {
+    const packed = route.request().url().endsWith('.gz');
+    requests.push(packed ? 'gzip' : 'raw');
+    return packed ? route.fulfill({ status: 200, contentType: 'application/gzip',
+      body: Buffer.from([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3]) }) : route.continue();
+  });
+  await page.goto('./?lang=en');
+  await picker(page).setInputFiles(pdfInput('truncated-engine.pdf', await fillableWorkOrderPdf()));
+  await button(page, 'Fill form').click();
+  const fields = page.getByRole('group', { name: 'Fillable fields on the page' });
+  await fields.getByLabel('Applicant', { exact: true }).fill('Recovered');
+  const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Download PDF').click()]);
+  const saved = await PDFDocument.load(await readFile(await download.path()));
+  expect(saved.getForm().getTextField('Applicant').getText()).toBe('Recovered');
+  expect(requests).toEqual(['gzip', 'raw']);
+});
+
 test('opens the editor while a cold runtime download advances past twenty seconds', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', 'Uses Chromium network timing and throttling');
   test.setTimeout(65_000);

@@ -497,7 +497,7 @@
     "office-to-pdf": [
       "Office hadi PDF",
       "Badilisha faili za Word, Excel au PowerPoint kuwa PDF kwenye kifaa chako bila kuzipakia.",
-      "Chagua faili moja au zaidi za DOCX, XLSX, PPTX, ODT, ODS, ODP au RTF. Ubadilishaji wa kwanza hupakua takribani MB 97.",
+      "Chagua faili moja au zaidi za DOCX, XLSX, PPTX, ODT, ODS, ODP au RTF. Ubadilishaji wa kwanza hupakua takribani MB 100.",
       "Chagua PDF au PDF/A-2b na ubadilishe. Pakua kila faili kivyake au kama ZIP. Unaweza pia kuunganisha PDF za kawaida."
     ],
     "pdf-to-pdfa": [
@@ -11577,7 +11577,6 @@
     "Include speaker notes": "Jumuisha madokezo ya mzungumzaji",
     "Download and convert": "Pakua na ubadilishe",
     "Use Wi-Fi if data is limited. Large files need more memory.": "Tumia Wi-Fi ikiwa kifurushi cha data kina kikomo. Faili kubwa zinahitaji kumbukumbu zaidi.",
-    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "Katika ugeuzaji wa kwanza, kivinjari kitapakua LibreOffice na fonti (takribani 97 MB). Faili lako litabaki kwenye kifaa hiki.",
     "Pages without searchable text": "Kurasa zisizo na maandishi yanayoweza kutafutwa",
     "Set up OCR for these pages": "Sanidi OCR kwa kurasa hizi",
     "OCR found no text on these pages. Check the language or try a higher resolution.": "OCR haikupata maandishi kwenye kurasa hizi. Angalia lugha au ujaribu mwonekano wa juu zaidi.",

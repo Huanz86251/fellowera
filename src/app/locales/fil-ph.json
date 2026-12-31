@@ -497,7 +497,7 @@
     "office-to-pdf": [
       "Office patungong PDF",
       "Gawing PDF ang Word, Excel o PowerPoint file sa iyong device nang hindi ito ina-upload.",
-      "Pumili ng isa o higit pang DOCX, XLSX, PPTX, ODT, ODS, ODP o RTF na file. Magda-download ng mga 97 MB sa unang pag-convert.",
+      "Pumili ng isa o higit pang DOCX, XLSX, PPTX, ODT, ODS, ODP o RTF na file. Magda-download ng mga 100 MB sa unang pag-convert.",
       "Piliin ang PDF o PDF/A-2b at i-convert. I-download nang paisa-isa o bilang ZIP. Maaari mo ring pagsamahin ang mga karaniwang PDF."
     ],
     "pdf-to-pdfa": [
@@ -11595,7 +11595,6 @@
     "Include speaker notes": "Isama ang mga tala ng tagapagsalita",
     "Download and convert": "I-download at i-convert",
     "Use Wi-Fi if data is limited. Large files need more memory.": "Gumamit ng Wi-Fi kung limitado ang data. Kailangan ng mas maraming memory ang malalaking file.",
-    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "Sa unang pag-convert, ida-download ng browser ang LibreOffice at mga font (mga 97 MB). Mananatili ang file mo sa device na ito.",
     "Pages without searchable text": "Mga pahinang walang mahahanap na teksto",
     "Set up OCR for these pages": "I-set up ang OCR para sa mga pahinang ito",
     "OCR found no text on these pages. Check the language or try a higher resolution.": "Walang nakitang teksto ang OCR sa mga pahinang ito. Suriin ang wika o subukan ang mas mataas na resolusyon.",

@@ -1,8 +1,16 @@
 import { withinOfficeBatch } from './office/batch.js';
-import { portableFilePart, uniquePdfName, writePdfBatchZip } from '../pdf/compression-archive.js';
+import { pdfFilenameKey, portableFilePart, uniquePdfName, writePdfBatchZip } from '../pdf/compression-archive.js';
+
+function completedNames(rows) {
+  return new Set(rows.filter(row => row.blob).map(row => pdfFilenameKey(row.name)));
+}
+
+export function combinedOfficeName(rows) {
+  return uniquePdfName('combined', completedNames(rows));
+}
 
 export function officeNames(rows, archival, handout) {
-  const used = new Set(rows.filter(row => row.blob).map(row => row.name.toLowerCase()));
+  const used = completedNames(rows);
   return rows.map(({ file, blob, name }) => {
     if (blob) return name;
     const suffix = archival ? '-pdfa-2b' : handout && /\.(pptx|odp)$/i.test(file.name) ? '-handout' : '';

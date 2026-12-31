@@ -16,11 +16,11 @@ test('Office budgets the packed parts and the exact fallback font sizes before f
     assert.ok(part.packed > 0 && part.packed < part.length);
     size += part.packed;
   }
-  for (const { name, bytes } of officeFontFiles) {
-    assert.equal(bytes, (await stat(new URL('../public/engines/pdf-edit/' + name, import.meta.url))).size);
+  for (const { url, bytes } of officeFontFiles) {
+    assert.equal(bytes, (await stat(new URL('../public/' + url, import.meta.url))).size);
     size += bytes;
   }
-  assert.ok(size > 96_000_000 && size < 101_000_000);
+  assert.equal(Math.round(size / 5_000_000) * 5, 100, 'Keep the first download estimate in the converter and guides current.');
 });
 
 test('parallel asset reads count each byte once, preserve chunks and flag pending requests', async context => {

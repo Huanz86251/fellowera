@@ -22,11 +22,15 @@ Use **Choose an Office file** to select files together or **Add files** to inclu
 - **XLSX and ODS**. Leave the original print settings in place for paper copies. **Fit each sheet to one page** can include **hidden sheets and data outside print areas**. Remove private content from a working copy first. Check the last column, text size and totals before sharing.
 - **PPTX and ODP**. Leave **Slide range** empty for the full deck or enter a range for each presentation, such as `1, 3-5`. Count each slide once, even if the presentation groups slides into sections. **Include speaker notes** adds notes pages. Leave it off for audience copies. For a standard PDF, select **Handout · 2 slides per page, no notes** to fit two slides vertically on each A4 page. The print layout keeps slide text and graphics, omits interactive links and switches off notes. Selecting notes switches off the handout layout. PDF/A-2b always uses full-page slides. Presentation and spreadsheet options apply to every file of the matching type in the batch.
 
-The converter runs one file at a time. Use **Preview PDF** to check each result. A failed document leaves earlier results available. Remove or replace the problem file and retry. After the batch succeeds, use **Download ZIP** for separate files. For ordinary PDFs you can also choose **Combine PDFs**, preview the assembled document and select **Download combined PDF**. Combining would discard archive metadata, so PDF/A-2b copies remain separate. Download results before closing the tab.
+The converter runs one file at a time. Use **Preview PDF** to check each result. A failed document leaves earlier results available. Remove or replace the problem file and retry. After the batch succeeds, use **Download ZIP** for separate files. For ordinary PDFs you can also choose **Merge PDFs**, preview the assembled document and select **Download combined PDF**. Combining would discard archive metadata, so PDF/A-2b copies remain separate. Download results before closing the tab.
+
+If two output names would collide, the converter adds a number to one of them. For example, if you convert `combined.docx` and another file, the individual file keeps `combined.pdf` and the merged download becomes `combined (2).pdf`.
 
 ### Compatibility and progress
 
-The first conversion downloads about **97 MB** of LibreOffice and fonts. Opening the page or choosing a file does not start this transfer. On mobile, touch or data-saving devices you may be asked to confirm **Download and convert**. The browser may reuse cached components. Every conversion requests the same set of fallback fonts, regardless of the document’s writing systems.
+The first conversion downloads about **100 MB** of LibreOffice and fonts. Opening the page or choosing a file does not start this transfer. On mobile, touch or data-saving devices you may be asked to confirm **Download and convert**. The browser may reuse cached components. Every conversion requests the same set of fallback fonts, regardless of the document’s writing systems.
+
+If a downloaded part is incomplete or fails verification, the browser requests that part again once. If the shared converter cannot start, the batch pauses. Check your connection and select **Convert to PDF** or **Create PDF/A-2b** again. Completed results stay available in the tab and the converter skips them on retry.
 
 The progress bar counts compressed LibreOffice parts and fonts. One active component name appears at a time, refreshing about every two seconds. After eight seconds without new data, a waiting message appears. The remaining time estimates the current transfer using observed throughput. Starting LibreOffice and converting the document show elapsed time. **Cancel** stops the current operation and the dedicated worker closes. No download history is written to the account.
 
@@ -89,10 +93,14 @@ Follow [the build guide](../README.md#run-the-project). Vite development and pre
 - Keep the pinned converter package, runtime sizes and binding changes together. Change the versioned asset path if any cached bytes change. See [third-party notices](../THIRD_PARTY.md).
 - Check in-site search separately from public indexing. The six English guides for Office, Word, Excel, PowerPoint, PDF/A and YAML each have a self-canonical URL in the main and priority sitemaps. The 87 other localized converter pages retain their self-canonical URLs and `noindex, follow` directives. Their links, in-site search results and full guides remain available to visitors. Links ending in `#yaml-to-json` or `#json-to-yaml` select the corresponding direction.
 
+For Office exports, one monochrome fallback keeps emoji and technical symbols in order on the same line. A symbol may look different from its color version. Check the result before sharing, especially emoji joined into a sequence.
+
+The fallback uses the three bundled [Noto sources](../public/engines/pdf-edit/Noto-Scripts-SOURCES.md) under the [SIL Open Font License](../public/engines/office-fonts/OFL.txt). To regenerate it, run `python3 tools/office-symbols.py` with fonttools 4.61.1. When changing the inputs, update the font size and integrity value in `src/app/office/office-fonts.js` and check the resulting PDF visually.
+
 Run the focused checks after changing conversion code.
 
 ```sh
-node --test tests/pdf-copy-tools.test.mjs tests/office-converter.test.mjs tests/office-input.test.mjs tests/office-fonts.test.mjs tests/pdf-archive.test.mjs tests/yaml-conversion.test.mjs tests/public-tool-origin.test.mjs
+node --test tests/pdf-copy-tools.test.mjs tests/download-progress.test.mjs tests/office-batch.test.mjs tests/office-converter.test.mjs tests/office-input.test.mjs tests/office-fonts.test.mjs tests/pdf-archive.test.mjs tests/yaml-conversion.test.mjs tests/public-tool-origin.test.mjs
 npx playwright test tests/browser/pdf-copy-tools.spec.js tests/browser/office-converter.spec.js tests/browser/pdf-archive.spec.js tests/browser/yaml-converter.spec.js
 ```
 

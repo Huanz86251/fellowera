@@ -497,7 +497,7 @@
     "office-to-pdf": [
       "Из Office в PDF",
       "Преобразуйте файлы Word, Excel или PowerPoint в PDF на своём устройстве без отправки на сервер.",
-      "Выберите один или несколько файлов DOCX, XLSX, PPTX, ODT, ODS, ODP или RTF. При первом преобразовании загрузится около 97 МБ.",
+      "Выберите один или несколько файлов DOCX, XLSX, PPTX, ODT, ODS, ODP или RTF. При первом преобразовании загрузится около 100 МБ.",
       "Выберите PDF или PDF/A-2b и запустите преобразование. Скачайте файлы по отдельности или в ZIP-архиве. Обычные PDF можно также объединить."
     ],
     "pdf-to-pdfa": [
@@ -11608,7 +11608,6 @@
     "Include speaker notes": "Включить заметки докладчика",
     "Download and convert": "Скачать и преобразовать",
     "Use Wi-Fi if data is limited. Large files need more memory.": "При ограниченном трафике используйте Wi-Fi. Для больших файлов нужно больше памяти.",
-    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "При первом преобразовании браузер загрузит LibreOffice и шрифты (около 97 МБ). Ваш файл останется на этом устройстве.",
     "Pages without searchable text": "Страницы без текста для поиска",
     "Set up OCR for these pages": "Настроить OCR для этих страниц",
     "OCR found no text on these pages. Check the language or try a higher resolution.": "На этих страницах не удалось распознать текст. Проверьте язык или увеличьте разрешение.",

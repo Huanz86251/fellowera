@@ -497,7 +497,7 @@
     "office-to-pdf": [
       "تحويل ملفات Office إلى PDF",
       "حوّل ملفات Word أو Excel أو PowerPoint إلى PDF على جهازك دون رفعها.",
-      "اختر ملفًا واحدًا أو أكثر بتنسيق DOCX أو XLSX أو PPTX أو ODT أو ODS أو ODP أو RTF. يتطلب التحويل لأول مرة تنزيل نحو 97 ميغابايت.",
+      "اختر ملفًا واحدًا أو أكثر بتنسيق DOCX أو XLSX أو PPTX أو ODT أو ODS أو ODP أو RTF. يتطلب التحويل لأول مرة تنزيل نحو 100 ميغابايت.",
       "اختر PDF أو PDF/A-2b وابدأ التحويل. نزّل كل ملف على حدة أو في ملف ZIP واحد. يمكنك أيضًا دمج ملفات PDF العادية."
     ],
     "pdf-to-pdfa": [
@@ -11598,7 +11598,6 @@
     "Include speaker notes": "تضمين ملاحظات المتحدث",
     "Download and convert": "التنزيل والتحويل",
     "Use Wi-Fi if data is limited. Large files need more memory.": "استخدم شبكة Wi-Fi إذا كانت باقة البيانات محدودة. تحتاج الملفات الكبيرة إلى ذاكرة أكبر.",
-    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "عند التحويل لأول مرة، ينزّل المتصفح LibreOffice والخطوط (حوالي 97 ميغابايت). يبقى ملفك على هذا الجهاز.",
     "Pages without searchable text": "صفحات لا يمكن البحث في نصها",
     "Set up OCR for these pages": "إعداد التعرّف الضوئي على النصوص لهذه الصفحات",
     "OCR found no text on these pages. Check the language or try a higher resolution.": "لم يُعثر على نص في هذه الصفحات. تحقّق من اللغة أو جرّب دقة أعلى.",

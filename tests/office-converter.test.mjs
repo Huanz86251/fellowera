@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFile, mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { readFile, mkdtemp, mkdir, open, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -37,11 +38,19 @@ test('splits the pinned LibreOffice build into complete parts and keeps script e
   assert.equal(archives.flatMap(parts).length, 15);
   for (const archive of archives) {
     let size = 0;
-    for (const part of parts(archive)) {
-      assert.equal(part.start, size);
-      assert.ok(part.length > 0 && part.length <= partSize && part.length < 25 * 1024 ** 2);
-      size += part.length;
-    }
+    const file = await open(join(root, 'wasm', archive.name));
+    try {
+      const buffer = Buffer.alloc(partSize);
+      for (const part of parts(archive)) {
+        assert.equal(part.start, size);
+        assert.ok(part.length > 0 && part.length <= partSize && part.length < 25 * 1024 ** 2);
+        const { bytesRead } = await file.read(buffer, 0, part.length, part.start);
+        assert.equal(bytesRead, part.length);
+        assert.equal(createHash('sha256').update(buffer.subarray(0, bytesRead)).digest('hex'), part.sha256, part.file);
+        size += part.length;
+      }
+      assert.equal(size, (await file.stat()).size);
+    } finally { await file.close(); }
     assert.equal(size, archive.bytes);
   }
   const script = officeScript(await readFile(join(root, 'wasm/soffice.js'), 'utf8'));

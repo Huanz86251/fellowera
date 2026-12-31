@@ -126,7 +126,7 @@ export const toolPages = {
     title: ['Office 转 PDF', 'Office to PDF'],
     description: ['在设备上将 Word、Excel 或 PowerPoint 文件转为 PDF，无需上传。', 'Convert Word, Excel or PowerPoint files to PDF on your device without uploading them.'],
     steps: [
-      ['选择一份或多份 DOCX、XLSX、PPTX、ODT、ODS、ODP 或 RTF 文件。首次转换需下载约 97 MB。', 'Choose one or more DOCX, XLSX, PPTX, ODT, ODS, ODP or RTF files. The first conversion downloads about 97 MB.'],
+      ['选择一份或多份 DOCX、XLSX、PPTX、ODT、ODS、ODP 或 RTF 文件。首次转换需下载约 100 MB。', 'Choose one or more DOCX, XLSX, PPTX, ODT, ODS, ODP or RTF files. The first conversion downloads about 100 MB.'],
       ['选择 PDF 或 PDF/A-2b 并转换。可单独下载或打包成 ZIP。普通 PDF 还可合并下载。', 'Select PDF or PDF/A-2b and convert. Download each file or a ZIP. You can also combine standard PDFs.'],
     ],
     related: ['pdf-to-word', 'pdf-to-excel', 'excel-viewer', 'pdf-to-pdfa'],

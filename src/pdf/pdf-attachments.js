@@ -14,7 +14,7 @@ export function attachmentName(value) {
   return base + suffix;
 }
 
-const nameKey = (name) => name.normalize('NFKC').toLowerCase();
+const nameKey = (name) => caseFold(name.normalize('NFKC')).normalize('NFKC');
 
 export function uniqueAttachmentName(value, names) {
   const filename = attachmentName(value);
@@ -76,7 +76,7 @@ export function resolveDocumentAttachmentNames(rows, documentNames, pending) {
 }
 
 export function filterPdfAttachments(rows, query, kind) {
-  const normalize = (part) => caseFold(String(part ?? '').normalize('NFKC')).normalize('NFKC');
+  const normalize = (part) => nameKey(String(part ?? ''));
   const terms = normalize(query).trim().split(/\s+/u).filter(Boolean);
   return rows.filter((row) => (!kind || row.kind === kind) && terms.every((term) =>
     [row.name, row.description, row.mimeType, row.page, row.relationship].some((field) => normalize(field).includes(term))));

@@ -497,7 +497,7 @@
     "office-to-pdf": [
       "Office থেকে PDF",
       "Word, Excel বা PowerPoint ফাইল আপলোড না করেই নিজের ডিভাইসে PDF তৈরি করুন।",
-      "এক বা একাধিক DOCX, XLSX, PPTX, ODT, ODS, ODP বা RTF ফাইল বেছে নিন। প্রথমবার রূপান্তরের সময় প্রায় 97 MB ডাউনলোড হবে।",
+      "এক বা একাধিক DOCX, XLSX, PPTX, ODT, ODS, ODP বা RTF ফাইল বেছে নিন। প্রথমবার রূপান্তরের সময় প্রায় 100 MB ডাউনলোড হবে।",
       "PDF বা PDF/A-2b বেছে নিয়ে রূপান্তর করুন। ফাইলগুলো আলাদাভাবে বা একটি ZIP হিসেবে ডাউনলোড করুন। সাধারণ PDF একসঙ্গেও জুড়তে পারেন।"
     ],
     "pdf-to-pdfa": [
@@ -11609,7 +11609,6 @@
     "Include speaker notes": "বক্তার নোট অন্তর্ভুক্ত করুন",
     "Download and convert": "ডাউনলোড ও রূপান্তর করুন",
     "Use Wi-Fi if data is limited. Large files need more memory.": "ডেটা সীমিত হলে Wi-Fi ব্যবহার করুন। বড় ফাইলের জন্য বেশি মেমরি লাগে।",
-    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "প্রথমবার রূপান্তরের সময় ব্রাউজার LibreOffice ও ফন্ট ডাউনলোড করে (প্রায় 97 MB)। আপনার ফাইল এই ডিভাইসেই থাকে।",
     "Pages without searchable text": "যেসব পৃষ্ঠায় লেখা খোঁজা যায় না",
     "Set up OCR for these pages": "এই পৃষ্ঠাগুলির জন্য OCR সেট আপ করুন",
     "OCR found no text on these pages. Check the language or try a higher resolution.": "OCR এই পৃষ্ঠাগুলিতে কোনো লেখা খুঁজে পায়নি। ভাষা পরীক্ষা করুন বা বেশি রেজোলিউশন ব্যবহার করে দেখুন।",

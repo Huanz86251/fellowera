@@ -58,8 +58,8 @@ export default function OfficeConverter() {
   const canPackage = finished && withinOfficeBatch(rows.map(row => row.blob));
   const unsupported = !globalThis.crossOriginIsolated || typeof SharedArrayBuffer === 'undefined' ||
     typeof DecompressionStream === 'undefined';
-  const firstDownload = t('首次转换会下载约 97 MB 的 LibreOffice 和字体。文件留在此设备上。',
-    'The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.');
+  const firstDownload = t('首次转换会下载约 100 MB 的 LibreOffice 和字体。文件留在此设备上。',
+    'The first conversion downloads about 100 MB of LibreOffice and fonts. Your file stays on this device.');
   useEffect(() => () => operation.current?.abort(), []);
 
   function select(add) {
@@ -152,13 +152,13 @@ export default function OfficeConverter() {
       if (action !== 'convert') {
         const report = done => update({ action, done });
         report(0);
-        const { packOfficeResults, combineOfficeResults } = await import('./office-results.js');
+        const { packOfficeResults, combineOfficeResults, combinedOfficeName } = await import('./office-results.js');
         if (action === 'zip') {
           const zip = await packOfficeResults(rows, signal, report);
           if (!signal.aborted) downloadBlob(zip, archival ? 'PDF-A-2b.zip' : 'PDFs.zip');
         } else {
-          const result = await combineOfficeResults(rows, signal, report);
-          if (!signal.aborted) setCombined(result);
+          const blob = await combineOfficeResults(rows, signal, report);
+          if (!signal.aborted) setCombined({ blob, name: combinedOfficeName(rows) });
         }
         return;
       }
@@ -314,7 +314,7 @@ export default function OfficeConverter() {
         {!archival && !combined && <Button icon={Files} onClick={() => run('combine')}>{t('合并 PDF', 'Merge PDFs')}</Button>}
       </> : <Result blob={rows[0].blob} name={rows[0].name} archival={archival} />}
     </div>}
-    {combined && <Result blob={combined} name="combined.pdf" combined />}
+    {combined && <Result blob={combined.blob} name={combined.name} combined />}
     {finished && <p className="pdf-converter-note">
       {t('分享前请核对字体、分页和打印区域。', 'Check fonts, page breaks and print areas before sharing.')}{' '}
       {t('部分链接内容可能缺失。转换时不会读取外部文件。', 'Some linked content may be missing. External files are never fetched.')}

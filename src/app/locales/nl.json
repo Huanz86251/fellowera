@@ -497,7 +497,7 @@
     "office-to-pdf": [
       "Office naar PDF",
       "Zet Word-, Excel- of PowerPoint-bestanden op je apparaat om naar PDF zonder ze te uploaden.",
-      "Kies een of meer DOCX-, XLSX-, PPTX-, ODT-, ODS-, ODP- of RTF-bestanden. Bij de eerste omzetting wordt ongeveer 97 MB gedownload.",
+      "Kies een of meer DOCX-, XLSX-, PPTX-, ODT-, ODS-, ODP- of RTF-bestanden. Bij de eerste omzetting wordt ongeveer 100 MB gedownload.",
       "Kies PDF of PDF/A-2b en start de omzetting. Download de bestanden apart of als ZIP. Je kunt gewone pdf’s ook samenvoegen."
     ],
     "pdf-to-pdfa": [
@@ -11606,7 +11606,6 @@
     "Include speaker notes": "Sprekersnotities opnemen",
     "Download and convert": "Downloaden en omzetten",
     "Use Wi-Fi if data is limited. Large files need more memory.": "Gebruik wifi bij een beperkte databundel. Grote bestanden hebben meer geheugen nodig.",
-    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "Bij de eerste conversie worden LibreOffice en lettertypen gedownload (ongeveer 97 MB). Je bestand blijft op dit apparaat.",
     "Pages without searchable text": "Pagina’s zonder doorzoekbare tekst",
     "Set up OCR for these pages": "OCR instellen voor deze pagina’s",
     "OCR found no text on these pages. Check the language or try a higher resolution.": "OCR heeft op deze pagina’s geen tekst gevonden. Controleer de taal of probeer een hogere resolutie.",

@@ -1,6 +1,6 @@
 import { slideRange, validSlides } from './formats.js';
 import { inspectOffice, officeLanguage } from './office-input.js';
-import { archives, officeRoot, parts } from './runtime.js';
+import { archives, officeRoot, parts, readOfficeAsset } from './runtime.js';
 import { finalizeOfficePdf } from './slide-tags.js';
 import { createTransfer } from '../../shared/download-progress.js';
 import { loadOfficeFonts, officeFontFiles } from './office-fonts.js';
@@ -12,11 +12,16 @@ async function runtimeBlob(archive, signal, transfer) {
   const blobs = [];
   for (const part of parts(archive)) {
     transfer.start(part.file);
-    const response = await fetch(officeRoot + part.file, { signal, credentials: 'omit', mode: 'same-origin', redirect: 'error' });
-    if (!response.ok || !response.body) throw failure('load');
-    const stream = transfer.stream(part.file, response).pipeThrough(new DecompressionStream('gzip'), { signal });
-    const blob = await new Response(stream).blob();
-    if (blob.size !== part.length) throw failure('load');
+    const blob = await readOfficeAsset(officeRoot + part.file, { signal }, async response => {
+      const stream = transfer.stream(part.file, response).pipeThrough(new DecompressionStream('gzip'), { signal });
+      const decoded = await new Response(stream).blob();
+      if (decoded.size !== part.length) throw failure('load');
+      signal.throwIfAborted();
+      const digest = await crypto.subtle.digest('SHA-256', await decoded.arrayBuffer());
+      const actual = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+      if (actual !== part.sha256) throw failure('load');
+      return decoded;
+    });
     blobs.push(blob);
     transfer.finish(part.file);
   }
@@ -119,8 +124,10 @@ export async function convertOffice({ file, signal, progress, archival = false, 
     return new Blob([bytes], { type: 'application/pdf' });
   } catch (error) {
     signal.throwIfAborted();
-    if (timeout.aborted) throw failure('timeout');
+    // A shared download or initialization timeout affects the entire batch.
+    // Only a timeout after initialization is specific to this document.
     if (loading) throw failure('load');
+    if (timeout.aborted) throw failure('timeout');
     throw error;
   } finally {
     stop.abort();

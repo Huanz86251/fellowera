@@ -497,7 +497,7 @@
     "office-to-pdf": [
       "Office ke PDF",
       "Tukar fail Word, Excel atau PowerPoint kepada PDF pada peranti anda tanpa memuat naik fail.",
-      "Pilih satu atau lebih fail DOCX, XLSX, PPTX, ODT, ODS, ODP atau RTF. Penukaran pertama memuat turun kira-kira 97 MB.",
+      "Pilih satu atau lebih fail DOCX, XLSX, PPTX, ODT, ODS, ODP atau RTF. Penukaran pertama memuat turun kira-kira 100 MB.",
       "Pilih PDF atau PDF/A-2b dan tukar. Muat turun setiap fail atau satu ZIP. Anda juga boleh menggabungkan PDF biasa."
     ],
     "pdf-to-pdfa": [
@@ -11600,7 +11600,6 @@
     "Include speaker notes": "Sertakan nota pembentang",
     "Download and convert": "Muat turun dan tukar",
     "Use Wi-Fi if data is limited. Large files need more memory.": "Gunakan Wi-Fi jika data terhad. Fail besar memerlukan lebih banyak memori.",
-    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "Semasa penukaran pertama, pelayar memuat turun LibreOffice dan fon (kira-kira 97 MB). Fail anda kekal pada peranti ini.",
     "Pages without searchable text": "Halaman tanpa teks yang boleh dicari",
     "Set up OCR for these pages": "Sediakan OCR untuk halaman ini",
     "OCR found no text on these pages. Check the language or try a higher resolution.": "OCR tidak menemui teks pada halaman ini. Semak bahasa atau cuba resolusi yang lebih tinggi.",

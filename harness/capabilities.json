@@ -8449,7 +8449,8 @@
         "tools/latex-starter.jsx",
         "tools/not-found-page.mjs",
         "tools/office-bindings.mjs",
-        "tools/office-runtime.mjs"
+        "tools/office-runtime.mjs",
+        "tools/office-symbols.py"
       ],
       "entrypoints": [
         "tools/pdfjs-image-limit.mjs::reportPdfJsImageLimit",

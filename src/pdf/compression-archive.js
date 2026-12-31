@@ -1,4 +1,5 @@
 import { BlobReader, BlobWriter, ZipWriter } from '@zip.js/zip.js';
+import { caseFold } from '../shared/case-offset.js';
 import { utf8Prefix } from '../shared/text-segments.js';
 
 export const canKeepPdfOriginal = (status) => status === 'same' || status === 'encrypted' || status === 'signed';
@@ -17,10 +18,12 @@ export function pdfCompressionName(name, compressed) {
   return pdfBase(name) + (compressed ? '.compressed.pdf' : '.pdf');
 }
 
+export const pdfFilenameKey = name => caseFold(name.normalize('NFC')).normalize('NFC');
+
 export function uniquePdfName(stem, used) {
   let name = stem + '.pdf';
-  for (let suffix = 2; used.has(name.toLowerCase()); suffix++) name = stem + ' (' + suffix + ').pdf';
-  used.add(name.toLowerCase());
+  for (let suffix = 2; used.has(pdfFilenameKey(name)); suffix++) name = stem + ' (' + suffix + ').pdf';
+  used.add(pdfFilenameKey(name));
   return name;
 }
 

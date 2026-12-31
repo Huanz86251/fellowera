@@ -497,7 +497,7 @@
     "office-to-pdf": [
       "แปลง Office เป็น PDF",
       "แปลงไฟล์ Word, Excel หรือ PowerPoint เป็น PDF บนอุปกรณ์ของคุณโดยไม่ต้องอัปโหลด",
-      "เลือกไฟล์ DOCX, XLSX, PPTX, ODT, ODS, ODP หรือ RTF อย่างน้อยหนึ่งไฟล์ การแปลงครั้งแรกจะดาวน์โหลดข้อมูลประมาณ 97 MB",
+      "เลือกไฟล์ DOCX, XLSX, PPTX, ODT, ODS, ODP หรือ RTF อย่างน้อยหนึ่งไฟล์ การแปลงครั้งแรกจะดาวน์โหลดข้อมูลประมาณ 100 MB",
       "เลือก PDF หรือ PDF/A-2b แล้วเริ่มแปลง ดาวน์โหลดแยกไฟล์หรือเป็น ZIP ก็ได้ และสามารถรวมไฟล์ PDF ทั่วไปได้ด้วย"
     ],
     "pdf-to-pdfa": [
@@ -11593,7 +11593,6 @@
     "Include speaker notes": "รวมบันทึกย่อของผู้บรรยาย",
     "Download and convert": "ดาวน์โหลดและแปลง",
     "Use Wi-Fi if data is limited. Large files need more memory.": "ใช้ Wi-Fi หากปริมาณข้อมูลมีจำกัด ไฟล์ขนาดใหญ่ต้องใช้หน่วยความจำมากขึ้น",
-    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "เมื่อแปลงครั้งแรก เบราว์เซอร์จะดาวน์โหลด LibreOffice และแบบอักษร (ประมาณ 97 MB) ไฟล์ของคุณจะยังอยู่ในอุปกรณ์นี้",
     "Pages without searchable text": "หน้าที่ไม่มีข้อความให้ค้นหา",
     "Set up OCR for these pages": "ตั้งค่า OCR สำหรับหน้าเหล่านี้",
     "OCR found no text on these pages. Check the language or try a higher resolution.": "OCR ไม่พบข้อความในหน้าเหล่านี้ โปรดตรวจสอบภาษาหรือลองเพิ่มความละเอียด",

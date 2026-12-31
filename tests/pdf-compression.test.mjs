@@ -357,6 +357,13 @@ test('leaves digitally signed and encrypted byte streams with their original fil
   assert.equal((await optimizePdf(await encrypted.save(), { quality: 78 })).status, 'encrypted');
 });
 
+test('keeps distinct ZIP entries when Unicode filenames coincide under case folding', () => {
+  const rows = ['Straße.pdf', 'STRASSE.PDF', 'Σ.pdf', 'ς.pdf', 'σ.pdf', 'ı.pdf', 'i.pdf']
+    .map(name => ({ file: new File([], name), outcome: { status: 'same' } }));
+  assert.deepEqual(pdfBatchEntries(rows, true).map(row => row.name),
+    ['Straße.pdf', 'STRASSE (2).pdf', 'Σ.pdf', 'ς (2).pdf', 'σ (3).pdf', 'ı.pdf', 'i.pdf']);
+});
+
 test('packages only completed PDF results with unique portable entry names', async () => {
   const compressed = new Blob([Uint8Array.of(8, 9)]);
   const row = (name, bytes, outcome) => ({ file: new File([Uint8Array.from(bytes)], name), outcome });

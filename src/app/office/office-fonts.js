@@ -1,3 +1,5 @@
+import { readOfficeAsset } from './runtime.js';
+
 // LibreOffice already includes Latin, Arabic, Hebrew and several other faces.
 // Always load the same fallback set on demand, so requests never reveal the
 // scripts, font names or any other contents of a particular document.
@@ -17,20 +19,23 @@ const officeFallbacks = [
   ['NotoSansTamil-Regular.ttf', 'sha256-p7t/kvFlR5ry8FVsT9Zpt0xZWfRk9gPhg4m1MvTQenE=', 72608],
   ['NotoSansTelugu-Regular.ttf', 'sha256-yzFlBxEhsegMVaBB0MH3mzu8aOSw6rN7DYgZWN/D7Xo=', 194732],
   ['NotoSansThai-Regular.ttf', 'sha256-371e0PHmjDy8UaoI9kbRqw5o58TOq3CmnkZSJf9wH5M=', 37744],
+  // Keep symbols on a single face. Splitting a mixed line across fallback
+  // families can swap glyph positions in the Office PDF exporter.
+  ['FellowEraSymbols-Regular.ttf', 'sha256-CIWsR4NWPc/oogphVTvNiE096NghjuWcJAkz2b+12QE=', 1494644, 'office-fonts'],
 ];
 
-export const officeFontFiles = officeFallbacks.map(([name, , bytes]) => ({ name, bytes }));
+export const officeFontFiles = officeFallbacks.map(([name, integrity, bytes, folder = 'pdf-edit']) => ({
+  name, integrity, bytes, url: './engines/' + folder + '/' + name,
+}));
 
 export async function loadOfficeFonts({ signal, transfer } = {}) {
   signal?.throwIfAborted();
-  return Promise.all(officeFallbacks.map(async ([filename, integrity]) => {
+  return Promise.all(officeFontFiles.map(async ({ name: filename, integrity, url }) => {
     transfer?.start(filename);
-    const response = await fetch('./engines/pdf-edit/' + filename, {
-      mode: 'same-origin', credentials: 'omit', redirect: 'error', integrity, signal,
+    const data = await readOfficeAsset(url, { signal, integrity }, async response => {
+      const body = transfer ? new Response(transfer.stream(filename, response)) : response;
+      return new Uint8Array(await body.arrayBuffer());
     });
-    if (!response.ok) throw new Error('Could not load the local Office fonts.');
-    const body = transfer ? new Response(transfer.stream(filename, response)) : response;
-    const data = new Uint8Array(await body.arrayBuffer());
     transfer?.finish(filename);
     signal?.throwIfAborted();
     return { filename, data };

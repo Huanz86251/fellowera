@@ -497,7 +497,7 @@
     "office-to-pdf": [
       "Chuyển Office sang PDF",
       "Chuyển tệp Word, Excel hoặc PowerPoint sang PDF ngay trên thiết bị mà không cần tải tệp lên.",
-      "Chọn một hoặc nhiều tệp DOCX, XLSX, PPTX, ODT, ODS, ODP hoặc RTF. Lần chuyển đổi đầu tiên sẽ tải xuống khoảng 97 MB.",
+      "Chọn một hoặc nhiều tệp DOCX, XLSX, PPTX, ODT, ODS, ODP hoặc RTF. Lần chuyển đổi đầu tiên sẽ tải xuống khoảng 100 MB.",
       "Chọn PDF hoặc PDF/A-2b rồi chuyển đổi. Tải từng tệp hoặc một tệp ZIP. Bạn cũng có thể ghép các tệp PDF thông thường."
     ],
     "pdf-to-pdfa": [
@@ -11587,7 +11587,6 @@
     "Include speaker notes": "Bao gồm ghi chú của diễn giả",
     "Download and convert": "Tải xuống và chuyển đổi",
     "Use Wi-Fi if data is limited. Large files need more memory.": "Dùng Wi-Fi nếu dung lượng dữ liệu có hạn. Tệp lớn cần nhiều bộ nhớ hơn.",
-    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "Trong lần chuyển đổi đầu tiên, trình duyệt sẽ tải LibreOffice và phông chữ (khoảng 97 MB). Tệp của bạn vẫn ở trên thiết bị này.",
     "Pages without searchable text": "Các trang không có văn bản để tìm kiếm",
     "Set up OCR for these pages": "Thiết lập OCR cho các trang này",
     "OCR found no text on these pages. Check the language or try a higher resolution.": "OCR không phát hiện văn bản trên các trang này. Hãy kiểm tra ngôn ngữ hoặc thử độ phân giải cao hơn.",

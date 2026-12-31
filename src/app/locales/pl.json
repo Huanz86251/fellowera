@@ -497,7 +497,7 @@
     "office-to-pdf": [
       "Z pakietu Office do PDF",
       "Konwertuj pliki Word, Excel lub PowerPoint do PDF na swoim urządzeniu bez wysyłania ich na serwer.",
-      "Wybierz jeden lub więcej plików DOCX, XLSX, PPTX, ODT, ODS, ODP lub RTF. Przy pierwszej konwersji zostanie pobrane około 97 MB.",
+      "Wybierz jeden lub więcej plików DOCX, XLSX, PPTX, ODT, ODS, ODP lub RTF. Przy pierwszej konwersji zostanie pobrane około 100 MB.",
       "Wybierz PDF lub PDF/A-2b i rozpocznij konwersję. Pobierz pliki osobno lub w archiwum ZIP. Zwykłe pliki PDF możesz też połączyć."
     ],
     "pdf-to-pdfa": [
@@ -11632,7 +11632,6 @@
     "Include speaker notes": "Uwzględnij notatki prelegenta",
     "Download and convert": "Pobierz i przekonwertuj",
     "Use Wi-Fi if data is limited. Large files need more memory.": "Jeśli masz ograniczony pakiet danych, użyj Wi-Fi. Duże pliki wymagają więcej pamięci.",
-    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "Podczas pierwszej konwersji przeglądarka pobierze LibreOffice i czcionki (około 97 MB). Twój plik pozostanie na tym urządzeniu.",
     "Pages without searchable text": "Strony bez tekstu do przeszukania",
     "Set up OCR for these pages": "Skonfiguruj OCR dla tych stron",
     "OCR found no text on these pages. Check the language or try a higher resolution.": "OCR nie wykrył tekstu na tych stronach. Sprawdź język lub spróbuj użyć wyższej rozdzielczości.",

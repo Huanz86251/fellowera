@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { gzipSync } from 'node:zlib';
+import { officeRoot, partSize, readOfficeAsset } from '../src/app/office/runtime.js';
 import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js';
 import { PDFDocument, PDFName } from 'pdf-lib';
 import { inspectOffice, officeLanguage } from '../src/app/office/office-input.js';
@@ -124,6 +126,56 @@ test('a failed Office download cannot report late progress over a retry', async 
   fonts.resolve();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(events.length, total);
+});
+
+test('Office refuses a valid gzip from the wrong position even if both decoded parts have the same size', async t => {
+  allowRuntime(t);
+  const wrong = gzipSync(Buffer.alloc(partSize));
+  const attempts = [];
+  t.mock.method(globalThis, 'fetch', async (path, options) => {
+    if (path === officeRoot + 'soffice.wasm-0.bin') {
+      attempts.push(options.cache ?? 'default');
+      return new Response(wrong);
+    }
+    if (path === officeRoot + 'soffice.data-0.bin') {
+      return new Promise((_, reject) => options.signal.addEventListener('abort', () => reject(options.signal.reason)));
+    }
+    if (path.endsWith('.bin')) attempts.push(path);
+    return new Response('unused');
+  });
+  const file = new File([String.raw`{\rtf1\ansi Example\par}`], 'example.rtf');
+  await assert.rejects(convertOffice({ file, signal: new AbortController().signal }), { code: 'load' });
+  assert.deepEqual(attempts, ['default', 'reload']);
+});
+
+test('Office retries an interrupted static asset once with the same integrity, isolation and cancellation settings', async t => {
+  const signal = new AbortController().signal;
+  const requests = [];
+  const integrity = 'sha256-test';
+  t.mock.method(globalThis, 'fetch', async (path, options) => {
+    requests.push({ path, ...options });
+    if (requests.length === 1) throw new TypeError('Connection interrupted.');
+    return new Response('complete');
+  });
+  const path = './engines/pdf-edit/test.ttf';
+  assert.equal(await readOfficeAsset(path, { signal, integrity }, result => result.text()), 'complete');
+  const options = { path, signal, integrity, mode: 'same-origin', credentials: 'omit', redirect: 'error' };
+  assert.deepEqual(requests, [options, { ...options, cache: 'reload' }]);
+});
+
+test('Office never retries a refused request or a cancelled body', async t => {
+  const controller = new AbortController();
+  const signal = controller.signal;
+  const path = officeRoot + 'soffice.data-0.bin';
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('Busy', { status: 429 }));
+  await assert.rejects(readOfficeAsset(path, { signal }, response => response.blob()), /could not load/i);
+  assert.equal(fetch.mock.callCount(), 1);
+  fetch.mock.mockImplementation(async () => new Response('partial'));
+  await assert.rejects(readOfficeAsset(path, { signal }, () => {
+    controller.abort();
+    throw new TypeError('Read interrupted.');
+  }), { name: 'AbortError' });
+  assert.equal(fetch.mock.callCount(), 2);
 });
 
 test('validates slide ranges before confirmation, and cancelling confirmation skips the download', async t => {

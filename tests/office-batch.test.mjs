@@ -4,7 +4,7 @@ import { BlobReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js';
 import { PDFDocument, PDFName } from 'pdf-lib';
 import { slideRange, validSlides } from '../src/app/office/formats.js';
 import { withinOfficeBatch } from '../src/app/office/batch.js';
-import { combineOfficeResults, packOfficeResults } from '../src/app/office-results.js';
+import { combinedOfficeName, combineOfficeResults, officeNames, packOfficeResults } from '../src/app/office-results.js';
 import { readNativePageBookmarks, writePdfBookmarks } from '../src/pdf/page-extract-outline.js';
 import { tagEntries, tagValue } from '../src/pdf/tagged-page-objects.js';
 import { joinConvertedPdfs } from '../src/pdf/tagged-pages.js';
@@ -19,6 +19,19 @@ test('caps Office batches at 20 files and 200 decimal MB before packaging', asyn
       await assert.rejects(action(files.map(blob => ({ blob })), new AbortController().signal), RangeError);
     }
   }
+});
+
+test('Office retries keep finished filenames and reserve case-equivalent names in the ZIP', () => {
+  const pending = name => ({ file: { name } });
+  const ready = name => ({ blob: new Blob(), name });
+  const rows = [pending('STRASSE.rtf'), ready('Straße.pdf'), pending('Σ.docx'), pending('ς.xlsx')];
+  assert.deepEqual(officeNames(rows, false, false), ['STRASSE (2).pdf', 'Straße.pdf', 'Σ.pdf', 'ς (2).pdf']);
+});
+
+test('a merged download never reuses a completed document name', () => {
+  const ready = name => ({ blob: new Blob(), name });
+  assert.equal(combinedOfficeName([ready('plan.pdf'), ready('notes.pdf')]), 'combined.pdf');
+  assert.equal(combinedOfficeName([ready('Combined (2).pdf'), ready('COMBINED.pdf')]), 'combined (3).pdf');
 });
 
 async function report(label, language) {

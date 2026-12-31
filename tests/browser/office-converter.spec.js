@@ -124,7 +124,7 @@ test('a workbook dropped on a phone prints its total locally', async ({ page, ba
   expect(downloads).toEqual([]);
   await button(pane, 'Convert to PDF').click();
   const prompt = pane.getByRole('dialog');
-  await expect(prompt).toContainText('97 MB');
+  await expect(prompt).toContainText('100 MB');
   await expect(prompt).toContainText('Wi-Fi');
   expect(downloads).toEqual([]);
   await button(prompt, 'Cancel').click();
@@ -158,6 +158,7 @@ test('exports a searchable multilingual Office archive and clears it when switch
   const children = phrases.map((text, index) => new Paragraph({
     children: [new TextRun({ text, font: index > 1 ? 'Noto Sans CJK SC' : 'Liberation Serif' })],
   }));
+  children.push(new Paragraph({ children: [new TextRun({ text: 'Plan 📅  Bench ⌭ ⎓ ⏻ ␤', font: 'Arial' })] }));
   const doc = new Document({ sections: [{ children }] });
   await choose(page, pane, { name: 'private-glossary.docx', mimeType: officeMime + 'wordprocessingml.document',
     buffer: await Packer.toBuffer(doc) });
@@ -167,6 +168,17 @@ test('exports a searchable multilingual Office archive and clears it when switch
   const pages = await downloadPdf(page, pane, 'private-glossary-pdfa-2b.pdf', evidence.outputPath('glossary.pdf'));
   expect(pages).toHaveLength(1);
   for (const text of phrases) expect(pages[0]).toContain(text);
+  // PDF content can be grouped by font. Check the actual left-to-right
+  // positions, since the exporter can include every symbol but swap two.
+  const task = getDocument({ data: new Uint8Array(await readFile(evidence.outputPath('glossary.pdf'))) });
+  try {
+    const pageOne = await (await task.promise).getPage(1);
+    const { items } = await pageOne.getTextContent();
+    const plan = items.find(item => item.str.trim() === 'Plan');
+    const row = items.filter(item => item.transform[5] === plan.transform[5])
+      .sort((a, b) => a.transform[4] - b.transform[4]);
+    expect(row.map(item => item.str).join('').replace(/\s+/gu, '')).toBe('Plan📅Bench⌭⎓⏻␤');
+  } finally { await task.destroy(); }
   await button(pane, 'PDF').click();
   await expect(button(pane, 'Download PDF/A-2b')).toHaveCount(0);
   await expect(button(pane, 'Convert to PDF')).toBeEnabled();
@@ -197,6 +209,37 @@ test('rejects invalid files before downloading the engine and allows cancellatio
   expect(unexpected).toEqual([]);
 });
 
+test('a stalled Office engine stops the batch once and leaves each document ready for retry', async ({ page, baseURL }) => {
+  const { pane, unexpected } = await openOffice(page, baseURL);
+  await choose(page, pane, [await report(), budget()]);
+  await page.evaluate(() => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    const fetch = window.fetch;
+    window.engineStarts = 0;
+    let deadline;
+    AbortSignal.timeout = ms => {
+      if (ms !== 240000) return timeout(ms);
+      deadline = new AbortController();
+      return deadline.signal;
+    };
+    window.fetch = (url, options) => {
+      if (String(url).endsWith('soffice.wasm-0.bin')) {
+        window.engineStarts++;
+        deadline.abort(new DOMException('Download timed out.', 'TimeoutError'));
+        return Promise.reject(options.signal.reason);
+      }
+      return fetch(url, options);
+    };
+  });
+  await button(pane, 'Convert to PDF').click();
+  await expect(pane.getByRole('alert')).toHaveText('The local converter could not load. Check your connection and try again.');
+  await expect(pane.locator('.office-entry')).toHaveCount(2);
+  await expect(button(pane, 'Convert to PDF')).toBeEnabled();
+  await expect(pane.getByRole('progressbar')).toHaveCount(0);
+  expect(await page.evaluate(() => window.engineStarts)).toBe(1);
+  expect(unexpected).toEqual([]);
+});
+
 test('keeps one readable download meter while Office assets are pending and resets it on cancel', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   const { pane, unexpected } = await openOffice(page, baseURL);
@@ -206,7 +249,7 @@ test('keeps one readable download meter while Office assets are pending and rese
   const origin = new URL(baseURL).origin;
   // Stall only same-origin runtime GETs. Anything else still goes through the privacy guard.
   await page.route(url => url.origin === origin && !url.search &&
-    (runtime(url) || url.pathname.startsWith('/engines/pdf-edit/')), async route => {
+    (runtime(url) || url.pathname.startsWith('/engines/pdf-edit/') || url.pathname.startsWith('/engines/office-fonts/')), async route => {
     const request = route.request();
     if (request.method() !== 'GET' || request.postData() || /private-|Orchard|Garden/.test(request.url())) return route.fallback();
     held.add(new URL(request.url()).pathname.split('/').pop());
@@ -251,7 +294,9 @@ test('keeps one readable download meter while Office assets are pending and rese
 test('converts a reordered batch, disambiguates duplicate stems and merges in order', async ({ page, baseURL }) => {
   test.setTimeout(230_000);
   const { pane, downloads, unexpected } = await openOffice(page, baseURL);
-  await choose(page, pane, [await report(), { ...budget(), name: 'private-field-study.xlsx' }, await briefing()]);
+  await choose(page, pane, [
+    await report(), { ...budget(), name: 'private-field-study.xlsx' }, { ...await briefing(), name: 'COMBINED.pptx' },
+  ]);
   await button(pane, 'Move up private-field-study.xlsx').click();
   await expect(pane.getByRole('listitem').first()).toContainText('private-field-study.xlsx');
   const range = pane.getByRole('textbox', { name: 'Slide range' });
@@ -274,13 +319,14 @@ test('converts a reordered batch, disambiguates duplicate stems and merges in or
     const deck = await PDFDocument.load(await entries[2].getData(new Uint8ArrayWriter()));
     expect(deck.catalog.lookup(PDFName.of('Lang')).decodeText()).toBe('en-GB');
     expect(entries.map(entry => entry.filename)).toEqual([
-      'private-field-study.pdf', 'private-field-study (2).pdf', 'private-briefing.pdf',
+      'private-field-study.pdf', 'private-field-study (2).pdf', 'COMBINED.pdf',
     ]);
   } finally { await reader.close(); }
   await button(pane, 'Merge PDFs').click();
   await expect(button(pane, 'Download combined PDF').or(pane.getByRole('alert').first())).toBeVisible({ timeout: 60_000 });
   await expect(pane.getByRole('alert')).toHaveCount(0);
   const [combined] = await Promise.all([page.waitForEvent('download'), button(pane, 'Download combined PDF').click()]);
+  expect(combined.suggestedFilename()).toBe('combined (2).pdf');
   const text = await pdfText(combined);
   const packet = await PDFDocument.load(await readFile(await combined.path()));
   expect(packet.catalog.has(PDFName.of('StructTreeRoot'))).toBe(true);

@@ -497,7 +497,7 @@
     "office-to-pdf": [
       "Office ファイルを PDF に変換",
       "Word、Excel、PowerPoint ファイルをアップロードせずに、端末上で PDF に変換します。",
-      "DOCX、XLSX、PPTX、ODT、ODS、ODP、RTF ファイルを 1 つ以上選択します。初回の変換時に約 97 MB をダウンロードします。",
+      "DOCX、XLSX、PPTX、ODT、ODS、ODP、RTF ファイルを 1 つ以上選択します。初回の変換時に約 100 MB をダウンロードします。",
       "PDF または PDF/A-2b を選択して変換します。個別または ZIP 形式でダウンロードできます。通常の PDF は結合もできます。"
     ],
     "pdf-to-pdfa": [
@@ -11694,7 +11694,6 @@
     "Include speaker notes": "発表者ノートを含める",
     "Download and convert": "ダウンロードして変換",
     "Use Wi-Fi if data is limited. Large files need more memory.": "通信量に制限がある場合は Wi-Fi をご利用ください。大きなファイルにはより多くのメモリが必要です。",
-    "The first conversion downloads about 97 MB of LibreOffice and fonts. Your file stays on this device.": "初回の変換時に LibreOffice とフォント（約 97 MB）をダウンロードします。ファイルはこの端末内で処理されます。",
     "Pages without searchable text": "テキストを検索できないページ",
     "Set up OCR for these pages": "これらのページの OCR を設定",
     "OCR found no text on these pages. Check the language or try a higher resolution.": "これらのページで文字を認識できませんでした。言語を確認するか、解像度を上げてください。",

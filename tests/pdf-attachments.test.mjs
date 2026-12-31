@@ -29,6 +29,13 @@ test('stages safe Unicode names with deterministic collisions and bounded inputs
   assert.throws(() => stagePdfAttachments(Array(33).fill({ file: { name: 'x', size: 1 } }), [], false), /32 files/);
 });
 
+test('attachment collision checks match case variants across existing references and the new batch', () => {
+  const existing = [{ kind: 'document', name: 'Straße.csv', ref: { key: 'Σ.txt' } }];
+  const files = ['STRASSE.csv', 'ς.TXT', 'σ.txt', 'ı.pdf', 'i.pdf'].map(name => ({ file: { name, size: 1 } }));
+  assert.deepEqual(stagePdfAttachments(files, existing, false).map(row => row.name),
+    ['STRASSE (2).csv', 'ς (2).TXT', 'σ (3).txt', 'ı.pdf', 'i.pdf']);
+});
+
 test('matches multilingual attachment names and descriptions without changing the file selected', () => {
   const rows = [
     { kind: 'document', name: 'Straße.txt', description: 'τέλος' },
