@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, Copy, Eye, EyeOff, KeyRound, LockKeyhole, RotateCcw, ShieldCheck } from 'lucide-react';
-import { copyText, saveCopy } from '../shared/io.js';
+import { saveCopy } from '../shared/io.js';
+import { useScopedCopy } from '../shared/use-scoped-copy.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, IconButton, Loader, Segmented, useFocusRequest } from '../shared/ui.jsx';
 import { runPdfProtection } from './protection-client.js';
@@ -36,6 +37,7 @@ export function ProtectionDialog({ mode, filename, source, loadFile, close, repo
   const [error, setError] = useState('');
   const [progress, setProgress] = useState('');
   const [result, setResult] = useState(null);
+  const clipboard = useScopedCopy(result, { signal: source.signal });
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
   const life = useRef(null);
@@ -121,8 +123,8 @@ export function ProtectionDialog({ mode, filename, source, loadFile, close, repo
   }
 
   async function copyOwner() {
-    try { await copyText(ownerPassword); if (!life.current.aborted) setCopied(true); }
-    catch { if (!life.current.aborted) setError('clipboard'); }
+    try { if (await clipboard.copy(ownerPassword)) setCopied(true); }
+    catch { setError('clipboard'); }
   }
 
   const title = t('PDF 密码保护', 'PDF password protection');

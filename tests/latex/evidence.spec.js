@@ -1,3 +1,4 @@
+import { delayClipboardPermission } from '../fixtures/clipboard-permission.mjs';
 import { chooseWorkbenchLayout, workbenchLayoutOption, openWithExample, pdfToolbarAction, sourceToolbarAction } from './start-project.mjs';
 import { expect, test } from '@playwright/test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -263,7 +264,11 @@ test('locates the TeX command for a citation group and carries its chosen refere
       entries: [['calibration', '1'], ['encoder2019', '2'], ['controls', '3']].map(([key, printedNumber]) =>
         ({ key, page: 2, printedNumber })),
     });
+    const copy = control(assistant, 'Copy review request');
+    const denyCopy = await delayClipboardPermission(page, () => copy.click());
     await control(assistant, 'Disconnect and revoke access').click();
+    await expect(copy).toHaveCount(0);
+    expect(await denyCopy()).toBe(0);
   } finally { await relay.close(); }
 
   await control(panel, 'Check cited passage').click();

@@ -1,7 +1,8 @@
 import { expectCandidateKeys } from './composition-keys.js';
 import { expect, test } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
-import { PDFArray, PDFDict, PDFDocument, PDFName } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFString } from 'pdf-lib';
+import { delayClipboardPermission } from '../fixtures/clipboard-permission.mjs';
 import { linkFixture } from '../pdf-links-fixture.mjs';
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
@@ -68,6 +69,25 @@ function nativeLinks(pdf, index) {
 function byLabel(pdf, index, label) {
   return nativeLinks(pdf, index).find((item) => item.lookup(name('Contents'))?.decodeText?.() === label);
 }
+
+test('PDF clipboard retries stop after selecting a different link', async ({ page }) => {
+  const pdf = await PDFDocument.create();
+  const sheet = pdf.addPage();
+  for (const y of [290, 352]) {
+    sheet.node.addAnnot(pdf.context.register(pdf.context.obj({
+      Type: 'Annot', Subtype: 'Link', Rect: [35, y, 124, y + 22],
+      A: { S: 'URI', URI: PDFString.of('https://example.invalid/' + y) },
+    })));
+  }
+  await open(page, await pdf.save());
+  const panel = await startLinks(page);
+  const links = panel.getByRole('list', { name: 'PDF link list' }).getByRole('button');
+  await links.first().click();
+  const deny = await delayClipboardPermission(page, () => button(panel, 'Copy link').click());
+  await links.nth(1).click();
+  await expect(links.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  expect(await deny()).toBe(0);
+});
 
 test('draws, resizes and restores a website link and activates its region after reopening', async ({ page, context, baseURL }, evidence) => {
   test.setTimeout(65_000);

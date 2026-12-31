@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { PDFDocument, PDFString, degrees } from 'pdf-lib';
+import { delayClipboardPermission } from '../fixtures/clipboard-permission.mjs';
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 const desktop = [{ width: 1440, height: 900 }, { width: 1920, height: 1080 }];
@@ -113,6 +114,22 @@ test('promotes common PDF edit actions and fits the remaining menu at desktop si
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   }
   await writeFile(proof.outputPath('editor-widths.json'), JSON.stringify(measurements, null, 2));
+});
+
+test('PDF clipboard retries stop after leaving the page or closing its details', async ({ page }) => {
+  await openPdf(page);
+  await button(page, 'Page details').click();
+  const panel = page.getByRole('complementary', { name: 'Document details', exact: true });
+  const copy = () => button(panel, 'Copy page text').click();
+  const denyFirst = await delayClipboardPermission(page, copy);
+  await button(page, 'Next PDF page').click();
+  await expect(page.locator('.pdf-location-target')).toHaveAttribute('data-page-count', '2 / 3');
+  expect(await denyFirst()).toBe(0);
+
+  const denySecond = await delayClipboardPermission(page, copy);
+  await button(panel, 'Close').click();
+  await expect(panel).toBeHidden();
+  expect(await denySecond()).toBe(0);
 });
 
 test('keeps PDF reading width while opening compact page details and flat-form guidance', async ({ page }, proof) => {

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { canonicalToolHref, webLocales } from '../../src/app/web-locales.js';
+import { delayClipboardPermission } from '../fixtures/clipboard-permission.mjs';
 
 const hash = '0123456789ABCDEF0123456789ABCDEF01234567';
 const tracker = 'udp://tracker.example.invalid:6969/announce';
@@ -21,6 +22,31 @@ async function uiCopy(id) {
     return [key, messages[key]];
   }));
 }
+
+test('delayed clipboard permission does not retry a cleared magnet link', async ({ page }) => {
+  await page.goto('./magnet-link-parser-en.html');
+  const form = page.locator('.magnet-parser');
+  await form.getByRole('textbox').fill(address);
+  await form.getByRole('button', { name: 'Parse link' }).click();
+  const deny = await delayClipboardPermission(page, () => form.getByRole('button', { name: 'Copy' }).first().click());
+  await form.getByRole('button', { name: 'Clear' }).click();
+  await expect(form.locator('.magnet-result')).toHaveCount(0);
+  expect(await deny()).toBe(0);
+});
+
+test('delayed clipboard permission cannot overwrite a newer web seed copy', async ({ page }) => {
+  await page.goto('./magnet-link-parser-en.html');
+  const form = page.locator('.magnet-parser');
+  await form.getByRole('textbox').fill(address);
+  await form.getByRole('button', { name: 'Parse link' }).click();
+  const copies = form.getByRole('button', { name: 'Copy' });
+  const deny = await delayClipboardPermission(page, () => copies.first().click());
+  await copies.last().click();
+  await expect(form.getByRole('status').last()).toHaveText('Copied');
+  // The web seed is the one additional write. The original must not retry.
+  expect(await deny()).toBe(1);
+  await expect(form.getByRole('status').first()).toBeEmpty();
+});
 
 test('pastes, corrects, copies and clears a magnet link in every web locale', async ({ page, context }) => {
   test.setTimeout(120000);

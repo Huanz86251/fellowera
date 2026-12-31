@@ -1,20 +1,21 @@
 import { useRef, useState } from 'react';
 import { Copy } from 'lucide-react';
-import { copyText } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
+import { useScopedCopy } from '../shared/use-scoped-copy.js';
 import { Button } from '../shared/ui.jsx';
 import { parseMagnetLink } from './magnet-link.js';
 import './magnet-parser.css';
 
 function Address({ value }) {
   const { t } = useLanguage();
+  const clipboard = useScopedCopy(value);
   const [status, setStatus] = useState('');
   return <div className="magnet-address">
     <code dir="ltr">{value}</code>
-    <Button icon={Copy} onClick={async () => {
+    <Button icon={Copy} disabled={clipboard.pending} onClick={async () => {
+      setStatus('');
       try {
-        await copyText(value);
-        setStatus(t('已复制', 'Copied'));
+        if (await clipboard.copy(value)) setStatus(t('已复制', 'Copied'));
       } catch {
         setStatus(t('复制失败。', 'Copy failed.'));
       }

@@ -4,7 +4,8 @@ import { ChevronDown, Download, Link2, LocateFixed } from 'lucide-react';
 import { webLocale } from '../app/web-locales.js';
 import relayNetwork from './relay-network.json';
 import { connectWorkspaceReview, localReviewPermission, reviewConnectionIssue } from '../app/assistant-connection.js';
-import { copyText, downloadBlob } from '../shared/io.js';
+import { downloadBlob } from '../shared/io.js';
+import { useScopedCopy } from '../shared/use-scoped-copy.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Loader, number, Pagination, useFocusRequest } from '../shared/ui.jsx';
 import { AttachedPdfPassage } from './AttachedPdfPassage.jsx';
@@ -249,6 +250,7 @@ export function ConnectedReview({ request, record, target, recognition, signal, 
   const [code, setCode] = useState('');
   const [sources, setSources] = useState([]);
   const [session, setSession] = useState(null);
+  const clipboard = useScopedCopy(session?.runId, { signal });
   const [changingAccess, setChangingAccess] = useState(false);
   const [runRecords, setRunRecords] = useState({});
   const [pendingCalls, setPendingCalls] = useState([]);
@@ -530,6 +532,7 @@ export function ConnectedReview({ request, record, target, recognition, signal, 
   }
 
   function disconnect() {
+    clipboard.cancel();
     const connection = active.current;
     if (!connection) return;
     connection.close();
@@ -779,7 +782,7 @@ export function ConnectedReview({ request, record, target, recognition, signal, 
         ]}
         onInstruction={(text) => active.current?.addInstruction(text)}
         onCopy={async (text) => {
-          try { await copyText(text); return true; }
+          try { return await clipboard.copy(text); }
           catch (failure) { setError(failure.message); return false; }
         }}
         onDisconnect={disconnect} />}

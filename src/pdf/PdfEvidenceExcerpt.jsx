@@ -6,7 +6,7 @@ import { ArrowUpRight, Copy, ScanLine } from 'lucide-react';
 import { AnnotationMode } from 'pdfjs-dist';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, useBlobUrl, useFocusRequest } from '../shared/ui.jsx';
-import { copyText } from '../shared/io.js';
+import { useScopedCopy } from '../shared/use-scoped-copy.js';
 import { pdfSourceCrop } from '../evidence/evidence-archive.js';
 import { EvidenceChangeForm } from '../evidence/EvidenceChangeForm.jsx';
 import { evidenceDocumentId, sourceDigest } from '../evidence/workbooks.js';
@@ -418,6 +418,7 @@ export function PdfEvidenceExcerpt({ source, pdf, optionalContent, signal, asset
   const prepared = thumbnail?.source === source ? thumbnail : null;
   const preview = useBlobUrl(source.preview ?? prepared?.blob);
   const result = recognized ?? source.text;
+  const clipboard = useScopedCopy(source, { signal, format: result, active: !original && !progress });
   const scanned = recognized !== null || source.recognized;
   useEffect(() => () => operation.current?.abort(), []);
   useEffect(() => {
@@ -471,7 +472,7 @@ export function PdfEvidenceExcerpt({ source, pdf, optionalContent, signal, asset
   const citationLinks = source.citations && <CitationLinks source={source} pdf={pdf} optionalContent={optionalContent} />;
   const markerFirst = citationLinks && Boolean(numberedCitationParts(source.target.quote ?? ''));
   async function copyRecognition() {
-    try { await copyText(result); setCopied(true); }
+    try { if (await clipboard.copy(result)) setCopied(true); }
     catch { setCopied(false); }
   }
   return <section className="evidence-excerpt evidence-pdf-excerpt" data-compact={compact || undefined} aria-label={t('PDF 证据', 'PDF evidence')}>
@@ -488,7 +489,7 @@ export function PdfEvidenceExcerpt({ source, pdf, optionalContent, signal, asset
           source.layered ? t('此文件包含可切换的图层。可以识别框内当前可见的文字。', 'This file has switchable layers. Recognize the visible text inside the area.') :
           t('此页区没有读到文字。可以查看原图或在本机识别。', 'No text was read in this region. Inspect the image or run local recognition.')}</p>}
         {scanned && result && <div className="evidence-actions">
-          <Button icon={Copy} onClick={copyRecognition}>{t('复制', 'Copy')}</Button>
+          <Button icon={Copy} onClick={copyRecognition} disabled={Boolean(progress)}>{t('复制', 'Copy')}</Button>
           {copied !== null && <span role="status">{copied ? t('已复制。', 'Copied.') : t('复制失败。', 'Copy failed.')}</span>}
         </div>}
         {(recordedRecognition?.truncated ?? source.truncated) && <p className="muted">{t('摘录为部分内容。', 'This excerpt shows part of the available text.')}</p>}

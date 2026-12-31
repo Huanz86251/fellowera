@@ -1,7 +1,7 @@
 import { FailureMessage } from '../../shared/FailureMessage.jsx';
 import { useMemo, useState } from 'react';
 import { ArrowUpRight, Link2, MapPin, Pencil, Plus, ScanText, TextCursor, Trash2 } from 'lucide-react';
-import { copyText } from '../../shared/io.js';
+import { useScopedCopy } from '../../shared/use-scoped-copy.js';
 import { useLanguage } from '../../shared/locale.jsx';
 import { Button, Loader, Pagination, Segmented } from '../../shared/ui.jsx';
 import { pdfLinkHref } from '../pdf-link-url.js';
@@ -80,6 +80,7 @@ export function LinkPanel({ doc, pages, page, revision, notes, signal, mode, cho
   const source = rows.find(({ key }) => key === selected);
   const external = source?.annotation.target?.kind === 'uri' && pdfLinkHref(source.annotation.target.uri);
   const inactive = busy || snapshot.pending;
+  const clipboard = useScopedCopy(selected, { signal, active: !inactive, format: external });
   const changeable = source && canChangePdfLink(source.annotation) && !inactive;
   const addModes = [
     { id: 'link-select', label: t('选择', 'Select') },
@@ -130,8 +131,7 @@ export function LinkPanel({ doc, pages, page, revision, notes, signal, mode, cho
           <ArrowUpRight size={15} aria-hidden="true" />{t('打开目标', 'Open destination')}</a>}
         {external && <Button disabled={inactive} onClick={async () => {
           try {
-            await copyText(external);
-            report(t('已复制链接。', 'Link copied.'));
+            if (await clipboard.copy(external)) report(t('已复制链接。', 'Link copied.'));
           } catch (failure) { report(<FailureMessage failure={failure} />, true); }
         }}>{t('复制链接', 'Copy link')}</Button>}
       </div>

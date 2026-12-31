@@ -8,7 +8,8 @@ import { DownloadDetails } from '../shared/DownloadProgress.jsx';
 import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowRightLeft, ArrowUpRight, BadgeCheck, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Copy, Crop, FileCheck2, FileImage, FileKey2, FileSpreadsheet, FileText, GitCompareArrows, Layers, LayoutGrid, Link2, ListOrdered, ListTree, LockKeyhole, Maximize2, Minimize2, PanelLeft, PanelRight, Paperclip, Pencil, Printer, ScanLine, ScanSearch, Scissors, Search, Share2, ShieldCheck, SquarePen, TriangleAlert, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { Button, Dialog, DownloadCopyNotice, Empty, IconButton, Loader, Segmented, SideHeader, StartupNotice, Workbench, number, useFeatureView, useFocusRequest } from '../shared/ui.jsx';
 import { createFeatureLoader } from '../shared/feature-module.js';
-import { copyText, downloadBlob, saveCopy } from '../shared/io.js';
+import { downloadBlob, saveCopy } from '../shared/io.js';
+import { useScopedCopy } from '../shared/use-scoped-copy.js';
 import { isCompositionKey } from '../shared/keyboard.js';
 import { toolHref } from '../app/web-locales.js';
 import { useLanguage } from '../shared/locale.jsx';
@@ -101,7 +102,7 @@ function recoveryZoom(zoom) {
   if (Number.isFinite(percent) && percent > 0) return String(percent);
 }
 
-export default function PdfReader({ session, info, findSignal, shortcutsRef, pdfStatus, report, onDirty, onReadCopy, tableWorkbookCodec,
+export default function PdfReader({ session, info, active: readerActive = true, findSignal, shortcutsRef, pdfStatus, report, onDirty, onReadCopy, tableWorkbookCodec,
   tableWorkspace, exactActionTerms, onPhotos, onCombine, recoveredView, onRecoveryView, onRecoveryPending, onRecoveryCopy, fileOpenNotice, startupNoticeRoot }) {
   const { t, locale, formatNumber, direction } = useLanguage();
   const pdf = session.pdf;
@@ -203,6 +204,9 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
   const [alreadyOpen, setAlreadyOpen] = useState(false);
   const [imageExport, setImageExport] = useState({ format: 'png' });
   const text = usePdfValue(current + ':' + version, () => pdf.text(current));
+  const pageClipboard = useScopedCopy(current, {
+    signal: session.signal, format: text.value, active: readerActive && !editing && !showingWorkbook,
+  });
   const outline = usePdfValue('outline', () => pdf.outline());
   const pageLabels = usePdfValue('page-labels', () => pdf.pageLabels());
   const labelIndex = useMemo(() => indexPageLabels(pageLabels.value), [pageLabels.value]);
@@ -408,6 +412,7 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
     setDetails(open);
   }
   function closePageDetails() {
+    pageClipboard.cancel();
     showDetails(false);
     if (mobile === 'right') choosePanel('main');
     focusDetailsTrigger();
@@ -729,8 +734,9 @@ export default function PdfReader({ session, info, findSignal, shortcutsRef, pdf
   }
   async function copyPage() {
     if (!info.extractAllowed) return;
-    try { await copyText(text.value.text); report(t('已复制第 {page} 页的文字。', 'Copied page {page} text.', { page: current })); }
-    catch (error) { report(<FailureMessage failure={error} />, true); }
+    try {
+      if (await pageClipboard.copy(text.value.text)) report(t('已复制第 {page} 页的文字。', 'Copied page {page} text.', { page: current }));
+    } catch (error) { report(<FailureMessage failure={error} />, true); }
   }
   async function exportText() {
     if (!info.extractAllowed || exportController.current) return;

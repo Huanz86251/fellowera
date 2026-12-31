@@ -1430,7 +1430,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
 
   function workbookView(book, findSignal) {
     const { View, session, info } = book;
-    return <View key={session.key} session={session} info={info} findSignal={findSignal} writing={writing}
+    return <View key={session.key} session={session} info={info} active={book === currentDocument} findSignal={findSignal} writing={writing}
       isDocumentWriting={isDocumentWriting} downloadRef={book === document ? workbookDownload : linkedWorkbookDownload}
       allowEncodingCopy={book === document && !info.preview}
       font={font} onInfo={(next) => updateInfo(session, next)} onDraftChange={onEditorDraftChange} report={report}
@@ -1633,7 +1633,7 @@ function ReaderApp({ toolId, locale, copy, loadWorkspace, changeLanguage, langua
             onDismiss={() => setDismissedDuplicateNotice(document.session.key)} /></div>}
         {!structured && <div className="reader-document-view" dir={info.mode === 'pdf' ? locale.dir : 'ltr'} hidden={showingBook}>
           {document.info.mode === 'pdf' ?
-            <document.View key={document.session.key} session={document.session} info={document.info} findSignal={findSignals.document} shortcutsRef={pdfShortcuts} pdfStatus={pdfStatus}
+            <document.View key={document.session.key} session={document.session} active={!showingBook} info={document.info} findSignal={findSignals.document} shortcutsRef={pdfShortcuts} pdfStatus={pdfStatus}
               fileOpenNotice={Boolean(reading || failedOpen)} startupNoticeRoot={startupNoticeRoot}
               recoveredView={document.session.recoveredView} onRecoveryView={document.session.onRecoveryView}
               onRecoveryCopy={document.session.onRecoveryCopy} onRecoveryPending={document.session.onRecoveryPending}

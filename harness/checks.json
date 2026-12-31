@@ -395,6 +395,9 @@
       "environment": "Use the self-hosted static build in the local room profile with the pinned TeX runtime. Set STRATA_LATEX_TEST_URL to that workspace and STRATA_LATEX_TEST_RELAY_PORT to an available local port. This profile provides the Share action for peer rehearsals and the local-only boundary for relay requests.",
       "kind": "runtime",
       "inputs": [
+        "tests/fixtures/clipboard-permission.mjs",
+        "src/shared/io.js",
+        "src/shared/use-scoped-copy.js",
         "src/evidence/web-evidence.js",
         "src/latex/local-version-evidence.js",
         "src/evidence/ReviewRunControls.jsx",
@@ -1454,6 +1457,9 @@
       "environment": "Build dist first. Playwright with Chromium or a local Chrome executable. Two isolated Playwright workers cover desktop and simulated mobile viewports. Opening views verify named and explicit targets, native scroll projection, repeat page labels, reviewed facing pages, lazy continuous layouts, local layer visibility, thumbnail navigation and a clear operation in the 320-pixel editing workspace.",
       "kind": "runtime",
       "inputs": [
+        "tests/fixtures/clipboard-permission.mjs",
+        "src/shared/io.js",
+        "src/shared/use-scoped-copy.js",
         "src/app/magnet-parser.css",
         "src/app/MagnetParser.jsx",
         "tests/browser/magnet-parser.spec.js",
@@ -2895,6 +2901,9 @@
       "environment": "Chromium against a matching public build, with local synthetic web addresses and native forms.",
       "kind": "runtime",
       "inputs": [
+        "tests/fixtures/clipboard-permission.mjs",
+        "src/shared/io.js",
+        "src/shared/use-scoped-copy.js",
         "tests/browser/pdf-links.spec.js", "tests/browser/pdf-printed-web-links.spec.js", "tests/pdf-links-fixture.mjs",
         "tests/pdf-printed-web-links-fixture.mjs", "tests/pdf-link-revision-fixture.mjs", "tests/pdf-fill-only-fixture.pdf", "src/pdf/printed-web-links.js",
         "src/pdf/printed-web-links-client.js", "src/pdf/printed-web-links.worker.js", "src/pdf/pdf-links.js",
@@ -4201,12 +4210,16 @@
         "test",
         "tests/browser/spreadsheet.spec.js",
         "--grep",
-        "copies the entire selected worksheet range|names the actual worksheet clipboard format|pastes a copied worksheet column with commas|copies a single multiline worksheet cell|keeps native Excel dates through quick edits"
+        "delayed clipboard permission|copies the entire selected worksheet range|names the actual worksheet clipboard format|pastes a copied worksheet column with commas|copies a single multiline worksheet cell|keeps native Excel dates through quick edits"
       ],
-      "scope": "Copy a rectangle and a single column with the native keyboard shortcut. Read the actual clipboard TSV and paste into a second CSV. Keep comma-containing cells in the selected column and preserve the neighboring leading-zero identifiers in the downloaded CSV. Verify a single text cell with embedded newlines, tabs and quotes through the native clipboard and its plain-text fallback. Reopen the downloaded XLSX to verify the neighboring cells. Check that worksheet export labels match the actual clipboard format. Reopen a native XLSX download after inline editing and paste and verify native ISO date cells and same-looking text independently. Exercise unchanged Apply, recovery from an invalid date and explicit Text conversion.",
+      "scope": "Close or hide a worksheet during a pending copy and verify that only an active worksheet can retry. Copy a rectangle and a single column with the native keyboard shortcut. Read the actual clipboard TSV and paste into a second CSV. Keep comma-containing cells in the selected column and preserve the neighboring leading-zero identifiers in the downloaded CSV. Verify a single text cell with embedded newlines, tabs and quotes through the native clipboard and its plain-text fallback. Reopen the downloaded XLSX to verify the neighboring cells. Check that worksheet export labels match the actual clipboard format. Reopen a native XLSX download after inline editing and paste and verify native ISO date cells and same-looking text independently. Exercise unchanged Apply, recovery from an invalid date and explicit Text conversion.",
       "environment": "Playwright Chromium on a local build or explicit frozen STRATA_TEST_URL.",
       "kind": "runtime",
       "inputs": [
+        "tests/fixtures/clipboard-permission.mjs",
+        "src/shared/io.js",
+        "src/shared/use-scoped-copy.js",
+        "src/app/App.jsx",
         "tests/browser/spreadsheet.spec.js",
         "playwright.config.js",
         "src/spreadsheet/Spreadsheet.jsx",
@@ -4220,7 +4233,7 @@
       ],
       "result_parser": "junit",
       "result_path": ".local/browser.xml",
-      "minimum_tests": 5,
+      "minimum_tests": 7,
       "timeout_seconds": 180
     },
     {
@@ -9285,6 +9298,7 @@
       "environment": "Node.js 24 with Chromium, local assets and a fresh static build.",
       "kind": "runtime",
       "inputs": [
+        "tests/fixtures/clipboard-permission.mjs",
         "package-lock.json",
         "src/**/*",
         "tools/**/*",
@@ -9376,6 +9390,7 @@
       "environment": "Node.js 24 with Chromium, local assets and a fresh static build.",
       "kind": "runtime",
       "inputs": [
+        "tests/fixtures/clipboard-permission.mjs",
         "package-lock.json",
         "src/**/*",
         "tools/**/*",

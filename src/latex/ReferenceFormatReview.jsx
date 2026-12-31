@@ -1,7 +1,8 @@
 import { FailureMessage } from '../shared/FailureMessage.jsx';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, Check, Copy, FileText } from 'lucide-react';
-import { copyText, downloadBlob } from '../shared/io.js';
+import { downloadBlob } from '../shared/io.js';
+import { useScopedCopy } from '../shared/use-scoped-copy.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, IconButton, Loader, useFocusRequest } from '../shared/ui.jsx';
 import { sourceLines } from './authoring.js';
@@ -27,6 +28,7 @@ function TrialSourcePanel({ source, back }) {
   const readonlyTitle = t('试编源码（只读）', 'Trial source (read-only)');
   const backLabel = t('返回试编', 'Back to trial');
   const copyLabel = t('复制完整报错行', 'Copy reported line');
+  const clipboard = useScopedCopy(source);
   const [copyStatus, setCopyStatus] = useState('');
   const copied = copyStatus === 'copied';
   const copyFailed = copyStatus === 'unavailable';
@@ -35,8 +37,7 @@ function TrialSourcePanel({ source, back }) {
   async function copyLine() {
     const { raw } = sourceLines(source.value)[source.line - 1];
     try {
-      await copyText(raw.replace(/\r$/, ''));
-      setCopyStatus('copied');
+      if (await clipboard.copy(raw.replace(/\r$/, ''), true)) setCopyStatus('copied');
     } catch { setCopyStatus('unavailable'); }
   }
 

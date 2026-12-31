@@ -1,7 +1,8 @@
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeftRight, ChevronLeft, ChevronRight, Filter, Pencil, Search, Table2, X } from 'lucide-react';
 import { Button, Dialog, DownloadCopyNotice, IconButton, Loader, Pagination, useFocusRequest, useRemote } from '../shared/ui.jsx';
-import { copyText, downloadBlob } from '../shared/io.js';
+import { downloadBlob } from '../shared/io.js';
+import { useScopedCopy } from '../shared/use-scoped-copy.js';
 import { isCompositionKey } from '../shared/keyboard.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { tableStatus } from '../shared/table-summary.js';
@@ -31,13 +32,14 @@ function stepSearchHit(results, previous, delta) {
   return index < 0 ? 0 : index;
 }
 
-export default function Spreadsheet({ session, info, onInfo, onDraftChange, report, font, findSignal, writing,
+export default function Spreadsheet({ session, info, onInfo, onDraftChange, report, font, findSignal, writing, active = true,
   isDocumentWriting, downloadRef, onOpenCopy, allowEncodingCopy }) {
   const i18n = useLanguage();
   const { t, direction, formatNumber, locale } = i18n;
   const { client } = session;
   const exportPreset = workbookExportPresets.get(session.initialAction);
   const [selection, setSelection] = useState(null);
+  const clipboard = useScopedCopy(selection, { active, signal: session.signal });
   const [jump, setJump] = useState(null);
   const [segment, setSegment] = useState(0);
   const [view, setView] = useState(() => sheetView(info));
@@ -290,15 +292,15 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
         progress(meter, label);
       });
       if (action === 'copy') {
-        await copyText(async () => {
+        const copied = await clipboard.copy(async () => {
           const { blob } = await getCopy();
           if (blob.size > 1_000_000) throw worksheetIssue('sheet-copy-range', 'Choose a smaller range to copy.');
           const text = await blob.text();
           session.signal.throwIfAborted();
           return text.replace(/^\uFEFF/, '');
         });
-        report(t('已复制所选内容。', 'Copied the selected cells.'));
-        return true;
+        if (copied) report(t('已复制所选内容。', 'Copied the selected cells.'));
+        return copied;
       }
       const result = await getCopy();
       if (options.format === 'pdf') {

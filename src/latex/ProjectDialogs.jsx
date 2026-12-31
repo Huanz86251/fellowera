@@ -6,7 +6,7 @@ import { Button, Dialog, useFocusRequest } from '../shared/ui.jsx';
 import { webLocale } from '../app/web-locales.js';
 import { BrowserStorage, DraftSize } from './BrowserStorage.jsx';
 import localCopy from './local-drafts.json';
-import { copyText } from '../shared/io.js';
+import { useScopedCopy } from '../shared/use-scoped-copy.js';
 import { roomDraftLabel, roomOverlapMessages } from './accountRoomCopy.js';
 import { checkRoomDestination, inviteCode, inviteLink, localInviteAddress, pastedInvite, relayAddress, roomConnectionIssue } from './collaboration.js';
 import { liveRoomsEnabled, localProjectModified, rememberedRoom } from './library.js';
@@ -229,7 +229,12 @@ export function ShareDialog({ session, room, displayName, dismiss, launcherLabel
   const joinLabel = t('加入房间', 'Join a room');
   const joinPath = launcherLabel + ' → ' + joinLabel;
   const offlineReview = t('离线审阅', 'Offline review');
-  const copyInvitation = (value, message) => copyText(value).then(() => report(message)).catch((failure) => setError(failure.message));
+  const invitation = useScopedCopy(link, { active: !joining && Boolean(link) });
+  async function copyInvitation(value, message) {
+    try {
+      if (await invitation.copy(value)) report(message);
+    } catch (failure) { setError(failure.message); }
+  }
   return <Dialog title={liveRoomsEnabled ? t('实时协作', 'Live collaboration') : offlineReview} wide dismiss={dismiss}
     description={!liveRoomsEnabled || joining ? undefined : session.persistent
       ? t('房间通过主机上的中继同步。每位成员都在自己的浏览器中保有本机稿件和版本。', 'The room syncs through the host’s relay. Each member keeps a local draft and versions in their own browser.')

@@ -1,3 +1,4 @@
+import { delayClipboardPermission } from '../fixtures/clipboard-permission.mjs';
 import { expectSameRebuiltPdf } from './rebuilt-pdf.mjs';
 import { expectCandidateKey, chooseWorkbenchLayout, workbenchLayoutOption, openWithExample, editPdfTextAction, pdfToolbarAction, localVersionsAction, openWorkbenchMenu, sourceToolbarAction, quickStartTitle } from './start-project.mjs';
 import { expect, test } from '@playwright/test';
@@ -19336,8 +19337,10 @@ test('copies a complete wrapped trial line and verifies two local package repair
     await expect(sourceWindow.getByRole('status')).toHaveText('Reported line copied');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(longLine);
     await saveIndexEvidence(evidence, 'word-copy-long-line.png', await page.screenshot(), 'image/png');
+    const denyCopy = await delayClipboardPermission(page, () => copy.tap());
     await button(sourceWindow, 'Back to trial').tap();
     await expect(openLine).toBeFocused();
+    expect(await denyCopy()).toBe(0);
     await next.tap();
     await expect(button(trial, 'Back to import options')).toBeFocused();
 

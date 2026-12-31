@@ -1,3 +1,4 @@
+import { delayClipboardPermission } from '../fixtures/clipboard-permission.mjs';
 import { openWithExample, localVersionsAction, quickStartTitle } from './start-project.mjs';
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
@@ -96,7 +97,10 @@ test('reviews a room code or invitation link in the local editor before joining'
   const invite = new URL(await share(page).getByLabel('Invite link (grants edit access)').inputValue());
   await expect(share(page).getByText('This relay is on this device.', { exact: false })).toBeVisible();
   await expect(button(share(page), 'Copy room code')).toHaveCount(0);
+  const denyCopy = await delayClipboardPermission(page, () => button(share(page), 'Copy invite link').click());
   await page.keyboard.press('Escape');
+  await expect(share(page)).toHaveCount(0);
+  expect(await denyCopy()).toBe(0);
 
   const context = await browser.newContext({ viewport: { width: 320, height: 540 }, hasTouch: true });
   try {

@@ -1,4 +1,7 @@
 import { expectCandidateKeys } from './composition-keys.js';
+import { readerPdfTool } from './pdf-reader-tool.js';
+import { delayClipboardPermission } from '../fixtures/clipboard-permission.mjs';
+import { shadedInvoicePdf } from '../pdf-table-fixture.mjs';
 import { expect, test } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { excelRangePdfSectionId } from '../../src/app/tool-pages.js';
@@ -2178,6 +2181,39 @@ async function gridClipboard(page, action, values = {}) {
     return { handled: event.defaultPrevented, plain: data.getData('text/plain'), cell: data.getData(type) };
   }, { action, values, type: worksheetCellClipboardType });
 }
+
+test('delayed clipboard permission retries the active range but never a closed worksheet', async ({ page }) => {
+  await open(page, 'labels.csv', Buffer.from('Place,Code\nPier,0004\n'), 'text/csv');
+  await cell(page, 'A2').click();
+  await cell(page, 'B2').click({ modifiers: ['Shift'] });
+  const copy = () => gridClipboard(page, 'copy');
+  const denyActive = await delayClipboardPermission(page, copy);
+  expect(await denyActive()).toBe(1);
+  await expect(page.getByText('Copied the selected cells.', { exact: true })).toBeVisible();
+  const denyClosed = await delayClipboardPermission(page, copy);
+  await button(page, 'Close file').click();
+  await expect(page.getByRole('grid')).toHaveCount(0);
+  expect(await denyClosed()).toBe(0);
+  await expect(page.getByText('Copied the selected cells.', { exact: true })).toHaveCount(0);
+});
+
+test('delayed clipboard permission does not retry a hidden workbook after returning to PDF', async ({ page }) => {
+  await page.goto('./?lang=en');
+  await page.getByLabel('Choose a local file').setInputFiles({
+    name: 'Invoice.pdf', mimeType: 'application/pdf', buffer: await shadedInvoicePdf(),
+  });
+  await (await readerPdfTool(page, 'PDF to Excel')).click();
+  const extraction = page.getByRole('dialog', { name: 'PDF to Excel', exact: true });
+  await button(extraction, 'Extract and review').click();
+  await button(extraction, 'Open in spreadsheet').click();
+  await cell(page, 'A2').click();
+  await cell(page, 'B2').click({ modifiers: ['Shift'] });
+  const deny = await delayClipboardPermission(page, () => gridClipboard(page, 'copy'));
+  await button(page, 'Back to PDF').click();
+  await expect(extraction).toBeVisible();
+  expect(await deny()).toBe(0);
+  await expect(page.getByText('Copied the selected cells.', { exact: true })).toHaveCount(0);
+});
 
 test('pastes explicit blanks and formula-like worksheet text without affecting neighbors or creating formulas', async ({ page }) => {
   const { blob } = await makeExcel({ width: 3, rows: [

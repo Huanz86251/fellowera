@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { fillableWorkOrderPdf } from '../pdf-fixture.mjs';
+import { delayClipboardPermission } from '../fixtures/clipboard-permission.mjs';
 import { hybridLink, hybridPdf } from '../pdf-hybrid-fixture.mjs';
 
 const button = (root, name) => root.getByRole('button', { name, exact: true });
@@ -74,6 +75,23 @@ async function saveCopy(page, panel, name, unlocked = false) {
   if (evidence) await writeFile(join(evidence, name), bytes);
   return { bytes, filename: download.suggestedFilename() };
 }
+
+test('PDF clipboard retries stop when a permissions password is replaced or dismissed', async ({ page }) => {
+  await page.goto('./?lang=en');
+  await file(page, await sourcePdf());
+  const panel = await openProtection(page);
+  await panel.getByRole('checkbox', { name: 'Require a password to open the PDF' }).uncheck();
+  await panel.getByRole('checkbox', { name: 'Allow copying and extracting content' }).uncheck();
+  for (const action of ['Back to settings', 'Close dialog']) {
+    await button(panel, 'Prepare protected copy').click();
+    const copy = button(panel, 'Copy permissions password');
+    await expect(copy).toBeVisible({ timeout: 15_000 });
+    const deny = await delayClipboardPermission(page, () => copy.click());
+    await button(panel, action).click();
+    await expect(copy).toBeHidden();
+    expect(await deny()).toBe(0);
+  }
+});
 
 test('encrypts a PDF locally and honors the recipient opening and filling permissions', async ({ page, baseURL }) => {
   const requests = unexpectedPdfRequests(page, baseURL);
