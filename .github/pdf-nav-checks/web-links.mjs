@@ -17,6 +17,15 @@ async function source(host) {
   const base = 'https://' + host + '.example.invalid/project/notes/';
   const field = (key, text) => argv[3] === key ? wrapped(text) : PDFString.of(text);
   catalog.set(PDFName.of('URI'), context.obj({ Base: field('Base', base) }));
+  const paths = ['../maps/east%20wing.pdf#page=3', '?sheet=21', '#part-3', 'https://reference.example.invalid/index?q=sample(4'];
+  const root = context.nextRef();
+  const entries = paths.map(() => context.nextRef());
+  paths.forEach((path, index) => context.assign(entries[index], context.obj({
+    Title: field('labels', host + ' guide ' + index), Parent: root, Prev: entries[index - 1], Next: entries[index + 1],
+    A: { S: 'URI', URI: path.includes('(') ? wrapped(path) : field('URI', path) },
+  })));
+  context.assign(root, context.obj({ Type: 'Outlines', First: entries[0], Last: entries.at(-1), Count: entries.length }));
+  catalog.set(PDFName.of('Outlines'), root);
   for (const [label, path, y] of [
     ['Route map', '../maps/east%20wing.pdf#page=3', 300],
     ['Site index', 'https://reference.example.invalid/index', 240],

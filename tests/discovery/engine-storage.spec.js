@@ -171,3 +171,27 @@ test('keeps drawing attachments available across a local save and reopen', async
   });
   expect(content).toEqual(['Revised', 'text/plain', 'Drawing attachment']);
 });
+
+test('keeps a previous native file intact after a short stream and commits a retry', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { writeBlobToFile } = await import('/src/shared/io.js');
+    const { successEvent } = await import('/src/shared/tool-success.js');
+    const directory = await navigator.storage.getDirectory();
+    const handle = await directory.getFileHandle('field-notes.txt', { create: true });
+    const contents = async () => (await handle.getFile()).text();
+    await writeBlobToFile(handle, new Blob(['original']));
+    let completed = 0;
+    document.addEventListener(successEvent, () => completed++);
+    const source = new Blob(['revised']);
+    const short = { size: source.size, stream: () => source.slice(0, 2).stream() };
+    const error = await writeBlobToFile(handle, short).then(() => null, cause => cause.message);
+    const before = [await contents(), completed];
+    const progress = [];
+    await writeBlobToFile(handle, source, undefined, bytes => progress.push(bytes));
+    return { error, before, after: [await contents(), completed], bytes: progress.at(-1) };
+  });
+  expect(result.error).toMatch(/declared size/u);
+  expect(result.before).toEqual(['original', 0]);
+  expect(result.after).toEqual(['revised', 1]);
+  expect(result.bytes).toBe(7);
+});

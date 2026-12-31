@@ -19,10 +19,23 @@ def links(page):
     return rows
 
 
+def bookmarks(parent):
+    bookmark = parent["First"]
+    targets = []
+    for _ in range(4):
+        action = bookmark["A"]
+        assert str(action["S"]) == "/URI"
+        targets.append(bytes(action["URI"]).decode("ascii"))
+        bookmark = bookmark.get("Next")
+    assert bookmark is None
+    return targets
+
+
 def check(folder, field):
     subprocess.run(["node", Path(__file__).with_suffix(".mjs"), folder, field], check=True, timeout=30)
     combined = PdfDocument(folder / "combined.pdf", strict=True)
     assert len(combined.pages) == 2
+    group = combined.trailer["Root"]["Outlines"]["First"]
     for index, host in enumerate(("north", "south")):
         original = PdfDocument(folder / f"{host}.pdf", strict=True)
         base = bytes(original.trailer["Root"]["URI"]["Base"]).decode("ascii")
@@ -35,10 +48,14 @@ def check(folder, field):
         expected = [(key, text, bounds, urljoin(base, uri)) for key, text, bounds, uri in source]
         actual = links(combined.pages[index])
         assert actual == expected, (field, host, actual, expected)
+        targets = bookmarks(original.trailer["Root"]["Outlines"])
+        assert bookmarks(group) == [urljoin(base, uri) for uri in targets], (field, host)
+        group = group.get("Next")
+    assert group is None
 
 
 if __name__ == "__main__":
     for field in ("Base", "URI", "labels"):
         with TemporaryDirectory() as directory:
             check(Path(directory), field)
-    print("pdfnaut confirmed 12 combined links, including distinct source bases and unchanged absolute URLs.")
+    print("pdfnaut confirmed 12 links and 24 web bookmarks across documents with distinct URL bases.")

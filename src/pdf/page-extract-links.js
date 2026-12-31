@@ -50,6 +50,23 @@ function resolvedUri(literal, base) {
 const ordinaryUri = (value) => value && value.length <= 4096 && /^[!-~]+$/u.test(value) &&
   !value.includes('\\') && !/%(?:0[0-9a-f]|1[0-9a-f]|7f)/iu.test(value);
 
+const portableRelativeUri = (value, base) => ordinaryUri(base) && webLink(base) && ordinaryUri(value) &&
+  !value.startsWith('//') && !/^www\./iu.test(value);
+
+export function bookmarkWebAddress(pdf, item, literal) {
+  if (!literal || /^[a-z][a-z\d+.-]*:/iu.test(literal)) return literal && webLink(literal);
+  // Each donor can have a different catalog base. Only resolve a plain web
+  // action that can still be represented by a single URL in the new outline.
+  const base = uriBase(pdf);
+  const action = plainUriAction(item);
+  if (!action || tagValue(action, 'IsMap') === PDFBool.True || !portableRelativeUri(literal, base)) return;
+  return webLink(resolvedUri(literal, base));
+}
+
+// URI actions contain byte strings. A URL can include unpaired parentheses
+// that would terminate or extend a PDF literal string.
+export const webUriString = url => PDFHexString.of(bytesToHex(utf8ToBytes(url)));
+
 function assertCopiedLinkOwners(pages, edits, conflict) {
   if (!edits.size) return;
   const seen = new Set();
@@ -83,8 +100,7 @@ export function repairCopiedWebLinks(source, output, mapping) {
     for (const { dict, literal, url } of links) {
       const target = matches.get(dict)?.object;
       const sourceAction = plainUriAction(dict), targetAction = target && plainUriAction(target);
-      if (!url || !webLink(url) || !ordinaryUri(sourceBase) || !webLink(sourceBase) || !ordinaryUri(literal) ||
-          literal.startsWith('//') || /^www\./iu.test(literal) || !sourceAction || !targetAction ||
+      if (!url || !webLink(url) || !portableRelativeUri(literal, sourceBase) || !sourceAction || !targetAction ||
           relativeUri(target) !== literal || edits.has(target) ||
           tagValue(sourceAction, 'IsMap') !== tagValue(targetAction, 'IsMap')) throw conflict();
       edits.set(target, { to, action: targetAction, url });
@@ -94,7 +110,7 @@ export function repairCopiedWebLinks(source, output, mapping) {
   for (const [target, { action, url }] of edits) {
     // A native copy can share the URI action with a different annotation.
     const copy = action.clone(output.context);
-    copy.set(name('URI'), PDFHexString.of(bytesToHex(utf8ToBytes(url))));
+    copy.set(name('URI'), webUriString(url));
     target.set(name('A'), copy);
   }
 }

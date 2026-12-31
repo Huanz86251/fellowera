@@ -8,7 +8,7 @@ import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } 
 import { exportRecords } from '../src/data/operations.js';
 import { openDocument } from '../src/data/document.js';
 import { limits, parseJson } from '../src/data/json.js';
-import { delimitedCell, delimitedReader, quotedRecordDelimiter, readDelimited } from '../src/shared/tabular.js';
+import { delimitedCell, delimitedCellTextLimit, delimitedReader, quotedRecordDelimiter, readDelimited } from '../src/shared/tabular.js';
 import { Workbook } from '../src/spreadsheet/book.js';
 import { copyWorksheetCell, readWorksheetClipboard, worksheetCellClipboardType } from '../src/spreadsheet/worksheet-clipboard.js';
 import { address, coordinates, editedCell, keyOf, maxColumns, maxText } from '../src/spreadsheet/cells.js';
@@ -1732,6 +1732,17 @@ test('marks styled literal identifiers with the Excel text format', async () => 
   assert.match(packageParts.get('xl/styles.xml'), /<xf numFmtId="49"[^>]+applyNumberFormat="1"/);
   const { book } = await Workbook.open(named(blob));
   assert.equal(book.value({ row: 1, col: 0 }).text, '001234567890123456');
+});
+
+test('checks the decoded field limit even when a streamed chunk ends on an escaped quote', () => {
+  const rows = [];
+  const reader = delimitedReader(',', row => rows.push(row));
+  const full = 'a'.repeat(delimitedCellTextLimit - 1) + '"';
+  reader.write(delimitedCell(full) + '\r\n');
+  assert.deepEqual(rows, [[full]]);
+  reader.write('"' + 'a'.repeat(delimitedCellTextLimit) + '"');
+  assert.throws(() => reader.write('"'), /exceeds the supported size/u);
+  assert.equal(rows.length, 1);
 });
 
 test('reads delimited records across split quotes, CRLF, and multiline field boundaries', () => {

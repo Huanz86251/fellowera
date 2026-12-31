@@ -130,3 +130,28 @@ test('the download link and the native picker keep the same usable archive name'
     if (anchor.href) URL.revokeObjectURL(anchor.href);
   }
 });
+
+test('aborts partial, oversized and unreadable streams before committing a native save', async () => {
+  const source = new Blob(['draft']);
+  for (const report of [undefined, () => {}]) {
+    for (const delta of [1, -1, null, 0]) {
+      const events = [];
+      const output = new WritableStream({
+        close() { events.push('commit'); },
+        abort() { events.push('abort'); },
+      });
+      const file = {
+        size: source.size + (delta ?? 0),
+        stream() {
+          if (delta === null) throw new Error('Source unavailable');
+          return source.stream();
+        },
+      };
+      const saving = writeBlobToFile({ async createWritable() { return output; } }, file, undefined, report);
+      if (delta === 0) await saving;
+      else await assert.rejects(saving, delta === null ? /unavailable/u : /size/u);
+      assert.deepEqual(events, [delta === 0 ? 'commit' : 'abort']);
+      assert.equal(output.locked, false);
+    }
+  }
+});

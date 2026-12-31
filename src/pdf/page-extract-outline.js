@@ -1,7 +1,6 @@
-import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString } from 'pdf-lib';
-import { webLink } from '../data/json.js';
+import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRef } from 'pdf-lib';
 import { selectSourceBookmarks } from './bookmarks.js';
-import { extractedPageDestinations, simpleLocalDestination } from './page-extract-links.js';
+import { bookmarkWebAddress, extractedPageDestinations, simpleLocalDestination, webUriString } from './page-extract-links.js';
 import { decodePdfTextString } from './pdf-object-graph.js';
 import { pdfVersion } from './rewritable-pdf.js';
 import { tagValue } from './tagged-page-objects.js';
@@ -63,7 +62,7 @@ function readExtractedBookmarks(pdf, resolve) {
     const availability = destination ? 'link' : kind && kind !== name('GoTo') ? 'external' :
       direct || action ? 'unresolved' : 'heading';
     items.push({ id, parentId, depth, title, availability, pageNumber: destination?.pageNumber, destination: destination?.view,
-      href: url && webLink(url), flags: number(tagValue(node, 'F')) & 3, open: number(tagValue(node, 'Count')) >= 0,
+      href: bookmarkWebAddress(pdf, node, url), flags: number(tagValue(node, 'F')) & 3, open: number(tagValue(node, 'Count')) >= 0,
       rgb: rgb.length === 3 && rgb.every((value) => value instanceof PDFNumber && number(value) >= 0 && number(value) <= 1) ? rgb : undefined });
   }
   return items;
@@ -148,7 +147,7 @@ export function writePdfBookmarks(output, kept) {
         ...(index < siblings.length - 1 && { Next: refs.get(siblings[index + 1].id) }),
         ...(children && { First: refs.get(children[0].id), Last: refs.get(children.at(-1).id), Count: open ? count : -count }),
         ...(flags && { F: flags }), ...(rgb && { C: rgb }),
-        ...(destination ? { Dest: destination } : href ? { A: { S: 'URI', URI: PDFString.of(href) } } : {}),
+        ...(destination ? { Dest: destination } : href ? { A: { S: 'URI', URI: webUriString(href) } } : {}),
       }));
     }
   }

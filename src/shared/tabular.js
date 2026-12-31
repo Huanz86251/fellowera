@@ -113,6 +113,10 @@ export function delimitedReader(separator, consume, maxRows = 1_048_576, {
   let row = [];
   let rows = 0;
   let columns = 0;
+  function append(char) {
+    if (value.length >= delimitedCellTextLimit) throw new Error('A field or row exceeds the supported size.');
+    value += char;
+  }
   function cell() {
     if (columns < keepFirstColumns) row.push(value);
     columns++;
@@ -140,21 +144,20 @@ export function delimitedReader(separator, consume, maxRows = 1_048_576, {
         if (rows >= maxRows) return i;
         if (quote) {
           quote = false;
-          if (char === '"') { value += char; continue; }
+          if (char === '"') { append(char); continue; }
           quoted = false;
           closed = true;
         }
         if (quoted) {
           if (char === '"') quote = true;
-          else value += char;
+          else append(char);
         } else if (char === separator) cell();
         else if (char === '\n' || char === '\r') {
           skipLineFeed = char === '\r';
           finish();
         } else if (char === '"' && !value && !closed) quoted = true;
         else if (closed) throw new Error('A quoted field must be followed by a delimiter or a new line.');
-        else value += char;
-        if (value.length > delimitedCellTextLimit) throw new Error('A field or row exceeds the supported size.');
+        else append(char);
         if (columns >= columnLimit) throw new DelimitedColumnLimitError('A row exceeds the supported number of columns.');
       }
       return text.length;
