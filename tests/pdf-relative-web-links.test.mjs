@@ -6,7 +6,8 @@ import { PDFDocument, PDFHexString, PDFName } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { checkRevisionStructure } from '../src/pdf/edit/revision-copy.js';
 import { openQpdf } from '../src/pdf/qpdf-engine.js';
-import { preparePageExtraction, preparePdfAssembly, scanPageInsertionRelations, transferPageTags } from '../src/pdf/tagged-pages.js';
+import { joinConvertedPdfs, preparePageExtraction, preparePdfAssembly, scanPageAssemblySource,
+  scanPageInsertionRelations, transferPageTags } from '../src/pdf/tagged-pages.js';
 import { annotationEntries, tagValue } from '../src/pdf/tagged-page-objects.js';
 import { absoluteWebAddress, relativeWebBase, relativeWebLinksPdf, relativeWebPath } from './pdf-relative-web-links-fixture.mjs';
 
@@ -120,6 +121,69 @@ async function webLinks(bytes, pages) {
 
 const relativeRow = (page, host, raw = resolveWebAddress(host)) => [page, 'Relative guide', raw, resolveWebAddress(host)];
 const absoluteRow = (page) => [page, 'Absolute control', absoluteWebAddress, absoluteWebAddress];
+
+async function bookmarked(host, paths, base = relativeWebBase(host)) {
+  const pdf = await PDFDocument.create(settings);
+  pdf.addPage();
+  const { catalog, context } = pdf;
+  const uri = value => PDFHexString.of(Buffer.from(value, 'ascii').toString('hex'));
+  if (base) catalog.set(name('URI'), context.obj({ Base: uri(base) }));
+  const root = context.nextRef();
+  const refs = paths.map(() => context.nextRef());
+  paths.forEach((path, i) => context.assign(refs[i], context.obj({
+    Title: PDFHexString.fromText('Guide ' + (i + 1)), Parent: root, Prev: refs[i - 1], Next: refs[i + 1],
+    A: { S: 'URI', URI: uri(path) },
+  })));
+  context.assign(root, context.obj({ Type: 'Outlines', First: refs[0], Last: refs.at(-1), Count: refs.length }));
+  catalog.set(name('Outlines'), root);
+  const bytes = await pdf.save();
+  return { bytes, file: new File([bytes], host + '.pdf'), total: 1, numbers: [1], keepTags: false };
+}
+
+async function outlineLinks(bytes) {
+  checkRevisionStructure(qpdf, bytes);
+  const loading = getDocument({ data: bytes.slice(), verbosity: 0 });
+  try {
+    const entries = await (await loading.promise).getOutline() ?? [];
+    return entries.flatMap(item => item.items.length ? item.items.map(child => child.url) : item.url);
+  } finally { await loading.destroy(); }
+}
+
+test('keeps relative web bookmarks bound to each donor when assembling and extracting pages', async () => {
+  const paths = [relativeWebPath, '?report=12', '#route', absoluteWebAddress];
+  const hosts = ['incoming', 'delivery'];
+  const rows = await Promise.all(hosts.map(host => bookmarked(host, paths)));
+  const expected = host => paths.map(path => new URL(path, relativeWebBase(host)).href);
+  for (const [index, row] of rows.entries()) {
+    const { outline } = await scanPageAssemblySource(row.file);
+    assert.deepEqual(outline.items.map(item => item.href), expected(hosts[index]));
+  }
+  const combined = await combine(rows);
+  assert.deepEqual(await outlineLinks(combined.bytes), hosts.flatMap(expected));
+  const joined = await joinConvertedPdfs(rows.map(row => row.file));
+  assert.deepEqual(await outlineLinks(joined), hosts.flatMap(expected));
+  const extracted = await preparePageExtraction(rows[0].bytes, { source: rows[0].file, indices: [1], keepTags: false, keepBookmarks: true });
+  assert.deepEqual(await outlineLinks(extracted.bytes), expected(hosts[0]));
+});
+
+test('keeps absolute bookmark controls while leaving ambiguous or baseless relative links unresolved', async () => {
+  const paths = ['//docs.example.invalid/manual', 'www.example.invalid/manual', 'note%0a.pdf', absoluteWebAddress];
+  const local = await bookmarked('local', paths);
+  const missing = await bookmarked('unknown', [relativeWebPath, absoluteWebAddress], null);
+  const nonWeb = await bookmarked('files', [relativeWebPath, absoluteWebAddress], 'ftp://files.example.invalid/manual/');
+  const combined = await combine([local, missing, nonWeb]);
+  assert.deepEqual(await outlineLinks(combined.bytes), Array(3).fill(absoluteWebAddress));
+});
+
+test('copies bookmark URL punctuation without changing the PDF string or losing the next bookmark', async () => {
+  const paths = Array.from({ length: 64 }, (_, index) =>
+    absoluteWebAddress + '?part=' + index + ['(draft', 'ii)', 'v(2)', '%28'][index % 4]);
+  paths.push(absoluteWebAddress);
+  const row = await bookmarked('incoming', paths);
+  assert.deepEqual(await outlineLinks(row.bytes), paths);
+  const extracted = await preparePageExtraction(row.bytes, { source: row.file, indices: [1], keepTags: false, keepBookmarks: true });
+  assert.deepEqual(await outlineLinks(extracted.bytes), paths);
+});
 
 test('combines relative links from their respective source bases and keeps the absolute link and form controls', async () => {
   const incoming = await source('incoming');

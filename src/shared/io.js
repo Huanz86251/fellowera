@@ -110,22 +110,22 @@ export function downloadBlob(blob, name) {
 export async function writeBlobToFile(file, blob, signal, onProgress) {
   signal?.throwIfAborted();
   const output = await file.createWritable();
-  if (!onProgress) {
-    await blob.stream().pipeTo(output, { signal });
-    recordToolSuccess();
-    return;
-  }
   const writer = output.getWriter();
   let written = 0;
   try {
     await blob.stream().pipeTo(new WritableStream({
       async write(chunk) {
         const length = chunk.byteLength;
+        if (written + length > blob.size) throw new Error('The file exceeded its declared size.');
         await writer.write(chunk);
         written += length;
-        onProgress(written, blob.size);
+        onProgress?.(written, blob.size);
       },
-      close: () => writer.close(),
+      close() {
+        // Closing commits the staged file, potentially replacing an existing copy.
+        if (written !== blob.size) throw new Error('The file ended before its declared size.');
+        return writer.close();
+      },
       abort: (reason) => writer.abort(reason),
     }), { signal });
   } catch (error) {
