@@ -172,7 +172,20 @@ test('keeps drawing attachments available across a local save and reopen', async
   expect(content).toEqual(['Revised', 'text/plain', 'Drawing attachment']);
 });
 
-test('keeps a previous native file intact after a short stream and commits a retry', async ({ page }) => {
+// WebKit exposes the origin-private filesystem only in a regular session.
+// An empty userDataDir creates a fresh temporary profile for this one test.
+const nativeFileTest = test.extend({
+  page: async ({ page, browserName, playwright, baseURL, launchOptions }, use) => {
+    if (browserName !== 'webkit') return use(page);
+    const profile = await playwright.webkit.launchPersistentContext('', {
+      ...launchOptions, baseURL, serviceWorkers: 'block',
+    });
+    try { await use(await profile.newPage()); }
+    finally { await profile.close(); }
+  },
+});
+
+nativeFileTest('keeps a previous native file intact after a short stream and commits a retry', async ({ page }) => {
   const result = await page.evaluate(async () => {
     const { writeBlobToFile } = await import('/src/shared/io.js');
     const { successEvent } = await import('/src/shared/tool-success.js');
