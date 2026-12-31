@@ -958,6 +958,21 @@ test.describe('public tool discovery without JavaScript', () => {
     await expect(page.locator('#spreadsheets')).toBeInViewport();
   });
 
+  test('the sample spreadsheet link opens a usable exercise without scripts', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 760 });
+    await page.goto('./support/');
+    await page.getByRole('link', { name: 'sample spreadsheet', exact: true }).click();
+    const section = page.locator('#example');
+    await expect(section).toBeInViewport();
+    const download = page.waitForEvent('download');
+    await section.getByRole('link', { name: 'Download the sample CSV' }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe('leading-zeros.csv');
+    const csv = await readFile(await file.path(), 'utf8');
+    expect(csv.trimEnd()).toBe(await section.locator('pre code').textContent());
+    expect(csv).toContain('0017,');
+  });
+
   test('reads the LaTeX MCP walkthrough and sample without scripts', async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 320, height: 760 });
     await page.goto('./support/#connect');
@@ -5531,6 +5546,24 @@ test('previews selected CSV numeric columns and downloads safe Excel values on a
   await download.saveAs(evidence.outputPath(download.suggestedFilename()));
   await expect(exporter).toHaveCount(0);
   await expect(button(page, 'Export table')).toBeFocused();
+});
+
+test('the CSV exercise preserves both reference codes in the Excel download', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await page.goto('./support/');
+  await page.getByRole('link', { name: 'sample spreadsheet', exact: true }).click();
+  const open = button(page.locator('#example'), 'Open this example');
+  await expect(open).toBeVisible();
+  await open.click();
+  const exporter = dialog(page, 'Export table');
+  const [download] = await Promise.all([page.waitForEvent('download'), button(exporter, 'Download export').click()]);
+  expect(download.suggestedFilename()).toBe('leading-zeros.xlsx');
+  const { read } = await import('xlsx');
+  const workbook = read(await readFile(await download.path()));
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  expect(sheet.A2).toMatchObject({ t: 's', v: '0017' });
+  expect(sheet.A3).toMatchObject({ t: 's', v: '17' });
+  expect(sheet.B2).toMatchObject({ t: 's', v: 'Flat 2, Mill Lane' });
 });
 
 test('converts the built-in Excel example to the two CSV values shown in the guide', async ({ page }) => {

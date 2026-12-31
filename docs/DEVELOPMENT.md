@@ -42,6 +42,20 @@ node --test tests/latex/mcp-project-write.node.mjs
 
 The broader suites include browser tests, release checks and tests that need prepared assets. See `harness/checks.json` for per-suite requirements. Some checks target the maintainer's deployment. Review the command and its target before running it. Do not point test traffic at a live service.
 
+### Checking guide links and downloads
+
+Run `STRATA_SITE_URL=https://fellowera.com/ STRATA_PUBLIC_RELEASE=0 node .github/quality/html.mjs`
+from the project root. The local server checks the guide, MCP instructions, terms
+and privacy links against section IDs on the rendered pages. Repeat with
+`STRATA_PUBLIC_RELEASE=1` for the public layout. The YAML direction and temporary
+copies links open interactive controls and have separate browser tests.
+
+For CSV sample changes, run the two cases matching
+`sample spreadsheet link opens|CSV exercise preserves` in
+`tests/browser/tool-pages.spec.js` against a local build. The first follows the
+help link without JavaScript and compares the file with the displayed records.
+The second reopens the Excel export and checks that 0017 and 17 stay distinct.
+
 ## Find the implementation
 
 | Area | Start here |
