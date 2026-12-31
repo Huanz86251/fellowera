@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { argv, stdin } from 'node:process';
 import { text } from 'node:stream/consumers';
 import { PDFDocument, PDFRawStream, concatTransformationMatrix, drawObject } from 'pdf-lib';
+import { stampPng } from '../../src/pdf/edit/stamp-png.js';
 import { openEmbeddedImages } from '../../src/pdf/embedded-images.js';
 
-const cases = JSON.parse(await text(stdin));
+const { cases, stamp } = JSON.parse(await text(stdin));
 const pdf = await PDFDocument.create({ updateMetadata: false });
 function plane(width, height, channels, hex, predictor, layout, mask) {
   const params = pdf.context.obj({ Predictor: predictor, Colors: channels, Columns: width, BitsPerComponent: 8 });
@@ -64,4 +65,8 @@ for (const index of cases.keys()) {
   if (result.status === 'ready') await writeFile(join(argv[2], index + '.png'), result.bytes);
   results.push(result.status === 'ready' ? 'ready' : 'load-' + result.reason);
 }
+// Use the editor's PNG writer. There is no native canvas fallback in this fixture.
+const data = new Uint8ClampedArray(await readFile(join(argv[2], 'stamp.rgba')));
+const image = await stampPng({ ...stamp, getContext: () => ({ getImageData: () => ({ data }) }) });
+await writeFile(join(argv[2], 'stamp.png'), new Uint8Array(await image.arrayBuffer()));
 console.log(JSON.stringify(results));
