@@ -3,12 +3,7 @@ import { createPortal } from 'react-dom';
 import { ClipboardPaste } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, useFocusRequest } from '../shared/ui.jsx';
-import { readWebCapture } from './web-evidence.js';
-
-function localAccessTime() {
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
-}
+import { captureInstant, localCaptureTime, readWebCapture } from './web-evidence.js';
 
 export function WebAccessTime({ value }) {
   const { language, t } = useLanguage();
@@ -25,7 +20,7 @@ export function WebAccessTime({ value }) {
 function WebCaptureDialog({ onCapture, dismiss }) {
   const { t } = useLanguage();
   const address = useRef(null);
-  const [openedAt] = useState(localAccessTime);
+  const [openedAt] = useState(() => new Date());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -40,7 +35,7 @@ function WebCaptureDialog({ onCapture, dismiss }) {
       capture = readWebCapture({
         version: 1, kind: 'web', url: fields.get('url'), title: fields.get('title'),
         excerpt: fields.get('excerpt'), variant: fields.get('variant'),
-        accessedAt: new Date(fields.get('accessedAt')).toISOString(),
+        accessedAt: captureInstant(fields.get('accessedAt'), openedAt),
         reader: t('原网页手动摘录', 'Pasted from the original webpage'),
       });
     } catch {
@@ -65,7 +60,7 @@ function WebCaptureDialog({ onCapture, dismiss }) {
       <label>{t('网页原文', 'Original webpage text')}<textarea name="excerpt" rows={3} maxLength={4000} required /></label>
       <label>{t('规格（选填）', 'Variant (optional)')}<input name="variant" maxLength={200} /></label>
       <label>{t('访问时间（本地）', 'Access time (local)')}<input name="accessedAt" type="datetime-local" step="1"
-        defaultValue={openedAt} required /></label>
+        defaultValue={localCaptureTime(openedAt)} required /></label>
       {error && <p className="error-text" role="alert">{error}</p>}
       <div className="dialog-actions">
         <Button onClick={dismiss} disabled={saving}>{t('取消', 'Cancel')}</Button>

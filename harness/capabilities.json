@@ -7412,6 +7412,7 @@
         "tests/diagram-capacity.test.mjs",
         "tests/diagram-graphml-labels.test.mjs",
         "tests/diagram-mermaid-uml.test.mjs",
+        "tests/diagram-svg-strokes.test.mjs",
         "tests/browser/diagram-gestures.spec.js",
         "tests/browser/diagram-inline-text.spec.js",
         "tests/browser/diagram-mermaid-uml.spec.js",

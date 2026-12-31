@@ -98,16 +98,45 @@ function ink(value, fallback, opacity, context) {
   return resolved ?? fallback;
 }
 
-function shapePaint(node, context, dot) {
+// A straight stroke's area scales by |det(A)|, but its length depends on
+// direction. Divide the area change by the length change to get its width
+// perpendicular to the transformed line. For a bent path the editor has one
+// weight, so use the aggregate lengths (control polygons for cubic curves).
+function projectedStrokeScale(commands, [a, b, c, d]) {
+  let original = 0, projected = 0, x, y, start;
+  for (const { type, values } of commands) {
+    if (type === 'M') {
+      start = values;
+      [x, y] = start;
+      continue;
+    }
+    const points = type === 'Z' ? start : values;
+    for (let i = 0; i < points.length; i += 2) {
+      const dx = points[i] - x, dy = points[i + 1] - y;
+      original += Math.hypot(dx, dy);
+      projected += Math.hypot(a * dx + c * dy, b * dx + d * dy);
+      x = points[i];
+      y = points[i + 1];
+    }
+  }
+  const area = Math.abs(a * d - b * c);
+  return projected ? area * original / projected : Math.sqrt(area);
+}
+
+function shapePaint(node, context, dot, commands) {
   const { paint, warn, matrix } = context;
   const [sx, sy] = axes(matrix);
   const fill = node.name === 'line' ? 'none' : ink(paint.fill, '#d7dfe4', paint['fill-opacity'], context);
   const stroke = ink(paint.stroke, '#25323a', paint['stroke-opacity'], context);
   const sourceWeight = sizedValue(paint['stroke-width'], 'r', context) ?? 1;
   const hasLine = stroke !== 'none' && sourceWeight > 0;
-  const scaled = sourceWeight * (paint['vector-effect'] === 'non-scaling-stroke' ? context.rootScale : Math.sqrt(sx * sy));
-  if (hasLine && !dot && (scaled < 1 || scaled > 16 || Math.abs(sx - sy) > .01 * Math.max(sx, sy) &&
-      paint['vector-effect'] !== 'non-scaling-stroke')) warn('svgStroke');
+  const fixed = paint['vector-effect'] === 'non-scaling-stroke';
+  // A skew can have two equal-length axes that are no longer perpendicular.
+  const distorted = !fixed && hasLine && !dot && (Math.abs(sx - sy) > .01 * Math.max(sx, sy) ||
+    Math.abs(matrix[0] * matrix[2] + matrix[1] * matrix[3]) > .01 * sx * sy);
+  const scale = fixed ? context.rootScale : distorted ? projectedStrokeScale(commands, matrix) : Math.sqrt(sx * sy);
+  const scaled = sourceWeight * scale;
+  if (hasLine && !dot && (scaled < 1 || scaled > 16 || distorted)) warn('svgStroke');
   let strokeStyle = 'solid';
   if (hasLine && paint['stroke-dasharray'] !== 'none') {
     const dash = paint['stroke-dasharray'].trim().split(/[\s,]+/).map((v) => sizedValue(v, 'r', context));
@@ -149,7 +178,7 @@ export function svgShapeItem(node, id, context) {
   const point = source.commands[0].values;
   const dot = source.commands.every(({ type, values }, index) => !index ||
     type !== 'M' && values.every((value, i) => value === point[i % 2]));
-  const { style, hasLine, sourceWeight } = shapePaint(node, context, dot);
+  const { style, hasLine, sourceWeight } = shapePaint(node, context, dot, source.commands);
   if (!hasLine && style.fill === 'none') return null;
   if (dot) {
     if (!hasLine || !['round', 'square'].includes(paint['stroke-linecap'])) return null;

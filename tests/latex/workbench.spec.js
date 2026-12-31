@@ -20610,6 +20610,27 @@ test('recomputes an ordinary compile package repair after a coauthor loads the s
   }
 });
 
+test('canceling a folder upload clears its destination before an independent file selection', async ({ page, baseURL }) => {
+  await open(page, baseURL);
+  const rail = page.locator('.latex-rail');
+  const button = (scope, name) => scope.getByRole('button', { name, exact: true });
+  await button(rail, 'New folder').click();
+  const dialog = page.getByRole('dialog', { name: 'New folder' });
+  await dialog.getByRole('textbox').fill('fieldwork');
+  await button(dialog, 'Create folder').click();
+  await button(rail, 'More actions · fieldwork').click();
+  const menu = rail.getByRole('group', { name: 'More actions · fieldwork', exact: true });
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button(menu, 'Add files').click()]);
+  // setFiles([]) simulates a change, not the browser's cancel event.
+  await chooser.element().dispatchEvent('cancel', { bubbles: true, cancelable: false });
+  await page.getByLabel('Choose project files', { exact: true }).setInputFiles({
+    name: 'observation.txt', mimeType: 'text/plain', buffer: Buffer.from('Water level 82 cm.'),
+  });
+  await expect(source(page)).toContainText('Water level 82 cm.');
+  await expect(source(page)).toHaveAttribute('aria-label', 'observation.txt');
+  await expect(rail.locator('[data-tree-path="fieldwork/observation.txt"]')).toHaveCount(0);
+});
+
 test('uses the file rail to organize nested folders, preserve a draft and recover a removed subtree', async ({ page, baseURL }) => {
   await open(page, baseURL);
   const rail = page.locator('.latex-rail');

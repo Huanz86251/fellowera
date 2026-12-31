@@ -1,5 +1,6 @@
 // A clean run is useful only if the configured rules see the mistakes we care about.
 import assert from 'node:assert/strict';
+import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -8,6 +9,15 @@ import stylelint from 'stylelint';
 
 const quality = '.github/quality';
 const lint = new ESLint({ overrideConfigFile: join(quality, 'eslint.config.mjs') });
+const [picker] = await lint.lintText(`
+  <input type="file" onCancel={reset} />;
+  <input type="file" onCancelCapture={reset} />;
+  <dialog onCancel={dismiss} />;
+  <button onClik={save} />;
+`, { filePath: 'src/app/check.jsx' });
+assert.deepEqual(picker.messages.map(({ line, ruleId }) => [line, ruleId]), [
+  [2, 'dom/no-unknown-property'], [5, 'dom/no-unknown-property'],
+]);
 const [pipe] = await lint.lintText(`
   import { readFileSync } from 'node:fs';
   import fs from 'node:fs';
@@ -185,4 +195,4 @@ const bad = <>
 } finally {
   await rm(dir, { recursive: true, force: true });
 }
-console.log('Confirmed detection of missing effect cleanup, CSS errors, inaccessible controls, implicit button types, synchronous pipe reads, unsafe IME handlers, unawaited browser actions, focused tests, missing imports and new cycles.');
+console.log('Confirmed detection of ignored DOM handlers, missing effect cleanup, CSS errors, inaccessible controls, implicit button types, synchronous pipe reads, unsafe IME handlers, unawaited browser actions, focused tests, missing imports and new cycles.');
