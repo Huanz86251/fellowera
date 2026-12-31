@@ -107,7 +107,7 @@ export function downloadBlob(blob, name) {
   }
 }
 
-export async function writeBlobToFile(file, blob, signal, onProgress) {
+export async function writeBlobToFile(file, blob, signal, onProgress, onBeforeClose) {
   signal?.throwIfAborted();
   const output = await file.createWritable();
   const writer = output.getWriter();
@@ -119,11 +119,14 @@ export async function writeBlobToFile(file, blob, signal, onProgress) {
         if (written + length > blob.size) throw new Error('The file exceeded its declared size.');
         await writer.write(chunk);
         written += length;
-        onProgress?.(written, blob.size);
+        if (!signal?.aborted) onProgress?.(written, blob.size);
       },
       close() {
-        // Closing commits the staged file, potentially replacing an existing copy.
+        // pipeTo can queue this close before the final write settles. Check again
+        // before committing a staged file over the user's existing copy.
+        signal?.throwIfAborted();
         if (written !== blob.size) throw new Error('The file ended before its declared size.');
+        onBeforeClose?.();
         return writer.close();
       },
       abort: (reason) => writer.abort(reason),
@@ -157,8 +160,14 @@ export async function saveCopy(name, size, getBlob, signal, writeSelectedFile = 
 }
 
 export async function copyText(text, { allowFallback, exactText = false } = {}) {
+  function checkCurrent() {
+    if (allowFallback && !allowFallback()) throw new DOMException('Copy canceled.', 'AbortError');
+  }
   if (typeof text === 'function') {
-    const ready = Promise.resolve().then(text);
+    const ready = Promise.resolve().then(text).then(value => {
+      checkCurrent();
+      return value;
+    });
     if (canWriteClipboardItem()) {
       // A Blob can be decoded as UTF-8 and lose the original leading BOM.
       const plain = ready.then((value) => typeof value === 'string' && value.startsWith('\uFEFF') ?
@@ -170,12 +179,13 @@ export async function copyText(text, { allowFallback, exactText = false } = {}) 
       } catch { await plain.catch(() => {}); }
     }
     text = await ready;
-  }
-  if (exactText && allowFallback && !allowFallback()) throw new DOMException('Copy canceled.', 'AbortError');
+    // write() may have failed after ready resolved and the selection changed.
+    checkCurrent();
+  } else if (exactText) checkCurrent();
   if (navigator.clipboard?.writeText) {
     try { await navigator.clipboard.writeText(text); return; } catch { /* Use selection fallback below. */ }
   }
-  if (allowFallback && !allowFallback()) throw new DOMException('Copy canceled.', 'AbortError');
+  checkCurrent();
   const focus = document.activeElement;
   const field = document.createElement('textarea');
   field.value = text;

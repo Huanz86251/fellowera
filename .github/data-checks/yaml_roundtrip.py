@@ -51,6 +51,29 @@ def check_legacy():
     print(f"libyaml and PyYAML verified {len(sources)} legacy YAML and Unicode key cases.")
 
 
+def check_block_strings():
+    # Keep inferred, whitespace-only EOF cases in the YAML Test Suite. Readers
+    # disagree on that corner, so use only unambiguous inputs for this comparison.
+    cases = {}
+    for indent in ["", "2"]:
+        bodies = ["  build", "  build\n  publish  ", "  build\n\n    publish"]
+        if indent:
+            bodies.extend(["   ", "    \n    ", "     build\n    "])
+        for mode in ["|", ">"]:
+            for chomp in ["", "-", "+"]:
+                header = "script: " + mode + indent + chomp + "\n"
+                for body in bodies:
+                    for tail in ["", "\n", "\n\n", "\nnext: done"]:
+                        source = header + body + tail
+                        cases[source] = yaml.load(source, Loader=yaml.CSafeLoader)
+    reader = YAML(typ="safe", pure=True)
+    replies = convert(("yaml", source) for source in cases)
+    for (source, expected), reply in zip(cases.items(), replies, strict=True):
+        assert reader.load(source) == expected, (source, expected)
+        assert "value" in reply and json.loads(reply["value"]) == expected, (source, expected, reply)
+    print(f"libyaml and ruamel.yaml verified {len(cases)} literal and folded block strings.")
+
+
 def check_breaks(examples):
     # parsers.mjs checks each original against its reference or expected issue.
     # A physical line break change must preserve the entire response, including
@@ -96,5 +119,6 @@ if __name__ == "__main__":
         [sys.executable, "-I", Path(__file__).with_name("yaml_examples.py"), sys.argv[1]], timeout=20,
     ))
     check_legacy()
+    check_block_strings()
     check_exports(fixtures)
     check_breaks(fixtures)

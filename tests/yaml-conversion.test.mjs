@@ -103,6 +103,42 @@ test('mixed YAML line endings preserve the location of a duplicate key', () => {
     error.details.line === 4 && error.details.column === 1 && error.details.offset === source.lastIndexOf('city'));
 });
 
+test('block scalar chomping preserves physical line endings without inventing a final break after text', () => {
+  for (const ending of ['\n', '\r\n', '\r']) {
+    for (const mode of ['|', '>']) {
+      for (const chomp of ['', '-', '+']) {
+        const source = ['---', 'note: first', '---', 'tasks:', '  - !!str ' + mode + chomp + ' # script',
+          '    build', '    publish  '].join(ending);
+        const body = mode === '|' ? 'build\npublish  ' : 'build publish  ';
+        for (const count of [0, 1, 2]) {
+          const breaks = chomp === '-' ? 0 : chomp === '+' ? count : Math.min(count, 1);
+          const expected = [{ note: 'first' }, { tasks: [body + '\n'.repeat(breaks)] }];
+          assert.deepEqual(JSON.parse(json(source + ending.repeat(count))), expected);
+        }
+      }
+    }
+  }
+  // The YAML Test Suite keeps a break for a final line of only spaces.
+  assert.deepEqual(JSON.parse(json('- |+\n   ')), ['\n']);
+  assert.deepEqual(JSON.parse(json('foo: |\n  x\n   ')), { foo: 'x\n \n' });
+});
+
+test('explicit indentation retains spaces in otherwise blank block scalars and their aliases', () => {
+  for (const ending of ['\n', '\r\n', '\r']) {
+    for (const mode of ['|', '>']) {
+      const source = ['items:', '  - sample: &sample ' + mode + '2- # preserve one space', '       ',
+        '    copy: *sample', 'clipped: ' + mode + '2', '    ', '', 'kept: ' + mode + '+2', '   ', '',
+        'nested:', '  - ' + mode + '2-', '       first', '      ', '  - done', ''].join(ending);
+      const expected = { items: [{ sample: ' ', copy: ' ' }], clipped: '  \n', kept: ' \n\n',
+        nested: ['   first\n  ', 'done'] };
+      const result = json(source);
+      assert.deepEqual(JSON.parse(result), expected);
+      assert.deepEqual(JSON.parse(json(yaml(result))), expected);
+      assert.equal(JSON.parse(json(mode + '2-' + ending + '   ')), ' ');
+    }
+  }
+});
+
 test('custom tags remain data across scalar, sequence, mapping and nested CloudFormation references', () => {
   const input = 'name: !Ref Env\npath: !Join ["/", [!Ref Bucket, "files"]]\n' +
     'config: !Settings {code: !Name 0001, live: true}\n';

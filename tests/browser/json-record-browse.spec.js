@@ -75,6 +75,74 @@ async function downloadCopy(page) {
   return readFile(await download.path(), 'utf8');
 }
 
+async function startNativeExport(page, pauseAt) {
+  await page.addInitScript(stage => {
+    // Exercise the large-file picker without a 129 MiB fixture. Conversion still runs in the document worker.
+    window.Worker = class extends Worker {
+      constructor(...args) {
+        super(...args);
+        this.addEventListener('message', ({ data }) => {
+          if (data.value?.name === 'native-records.jsonl') data.value.size = 129 * 1024 * 1024;
+        });
+      }
+    };
+    window.nativeEvents = [];
+    const pause = () => new Promise((resolve, reject) => {
+      window.finishNativeStep = fail => {
+        delete window.finishNativeStep;
+        if (fail) reject(new Error('Could not finalize file.'));
+        else resolve();
+      };
+    });
+    window.showSaveFilePicker = async () => ({
+      createWritable: async () => new WritableStream({
+        async write() {
+          window.nativeEvents.push('write');
+          if (stage === 'write') await pause();
+        },
+        async close() {
+          if (stage === 'close') await pause();
+          window.nativeEvents.push('commit');
+        },
+        abort() { window.nativeEvents.push('abort'); },
+      }),
+    });
+  }, pauseAt);
+  await openFile(page, 'native-records.jsonl', '{"count":7}\n');
+  await page.getByRole('button', { name: 'Download another format', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Download another format', exact: true });
+  await dialog.getByLabel('File format', { exact: true }).selectOption('json');
+  await dialog.getByRole('button', { name: 'Create download', exact: true }).click();
+  await page.waitForFunction(() => Boolean(window.finishNativeStep));
+  return dialog;
+}
+
+test('native JSON export stops while the final write is pending', async ({ page }) => {
+  const dialog = await startNativeExport(page, 'write');
+  await dialog.getByRole('button', { name: 'Stop', exact: true }).click();
+  await page.evaluate(() => window.finishNativeStep());
+  await expect.poll(() => page.evaluate(() => window.nativeEvents)).toEqual(['write', 'abort']);
+  await expect(dialog.getByRole('button', { name: 'Create download', exact: true })).toBeEnabled();
+  await expect(page.locator('.toast-message')).toHaveCount(0);
+});
+
+test('native JSON export locks Stop during commit and allows retry after a failed close', async ({ page }) => {
+  const dialog = await startNativeExport(page, 'close');
+  const stop = dialog.getByRole('button', { name: 'Stop', exact: true });
+  const create = dialog.getByRole('button', { name: 'Create download', exact: true });
+  await expect(stop).toBeDisabled();
+  await expect(create).toBeDisabled();
+  await page.evaluate(() => window.finishNativeStep(true));
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await create.click();
+  await page.waitForFunction(() => Boolean(window.finishNativeStep));
+  await expect(stop).toBeDisabled();
+  await page.evaluate(() => window.finishNativeStep());
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.toast-message')).toContainText('Downloaded native-records.json');
+  expect(await page.evaluate(() => window.nativeEvents)).toEqual(['write', 'write', 'commit']);
+});
+
 for (const format of ['json', 'jsonl']) {
   test(`distinguishes identical-looking ${format.toUpperCase()} table columns and edits the exact field`, async ({ page }) => {
     const rows = [

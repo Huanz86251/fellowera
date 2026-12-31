@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowRight, Check, Replace } from 'lucide-react';
-import { documentCopyFilename, saveCopy } from '../shared/io.js';
+import { documentCopyFilename, saveCopy, writeBlobToFile } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, DownloadCopyNotice, Loader } from '../shared/ui.jsx';
 import { ReaderFailure } from './ReaderFeedback.jsx';
@@ -25,6 +25,7 @@ export function FileTools({ initial, client, info, target, recordRef, filtered, 
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState(null);
   const active = useRef(null);
+  const committing = useRef(false);
   const scopeControl = useRef(null);
   const previewSummary = useRef(null);
   const reviewing = useRef(false);
@@ -59,6 +60,7 @@ export function FileTools({ initial, client, info, target, recordRef, filtered, 
     void client.call('cancelOperation').catch(() => {});
   }
   function stopDownload() {
+    if (committing.current) return;
     abortOperation();
     setBusy('');
   }
@@ -82,7 +84,7 @@ export function FileTools({ initial, client, info, target, recordRef, filtered, 
     try { await task(control.signal, updateProgress); }
     catch (failure) { if (active.current === control && failure.name !== 'AbortError') setError(failure); }
     finally {
-      if (active.current === control) { active.current = null; setBusy(''); }
+      if (active.current === control) { active.current = null; committing.current = false; setBusy(''); }
     }
   }
   function plan(event) {
@@ -117,7 +119,11 @@ export function FileTools({ initial, client, info, target, recordRef, filtered, 
           recordRef: scope === 'results' ? recordRef : undefined,
           orderToken: scope === 'results' || orderedFile ? orderToken : undefined }, updateProgress);
         return result.blob;
-      }, signal);
+      }, signal, (handle, blob) => writeBlobToFile(handle, blob, signal, undefined, () => {
+        // The browser cannot roll back a file once close() starts.
+        committing.current = true;
+        setBusy('committing');
+      }));
       signal.throwIfAborted();
       report(<>
         <DownloadCopyNotice name={name} written={delivery === 'written'} />
@@ -196,7 +202,9 @@ export function FileTools({ initial, client, info, target, recordRef, filtered, 
       {error && <div className="error-text structured-error" role="alert"><ReaderFailure error={error} fallback={batch ?
         t('无法完成批量修改。', 'The batch edit could not be completed.') : t('无法生成下载文件。', 'The download could not be created.')} /></div>}
       <div className="dialog-actions">
-        <Button onClick={busy === 'download' ? stopDownload : close} disabled={busy === 'apply'}>{busy ? t('停止', 'Stop') : t('关闭', 'Close')}</Button>
+        <Button onClick={busy && !batch ? stopDownload : close} disabled={busy === 'apply' || busy === 'committing'}>
+          {busy ? t('停止', 'Stop') : t('关闭', 'Close')}
+        </Button>
         {preview ? <>
           <Button disabled={Boolean(busy)} onClick={() => { setPreview(null); setError(null); }}>{t('调整设置', 'Change settings')}</Button>
           <Button variant="primary" icon={Check} onClick={apply} disabled={Boolean(busy || !preview.changed)}>{t('应用更改', 'Apply changes')}</Button>

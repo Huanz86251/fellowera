@@ -1,7 +1,39 @@
 import assert from 'node:assert/strict';
 import { resolveObjectURL } from 'node:buffer';
 import test from 'node:test';
-import { downloadBlob, fitSuggestedFilename, saveCopy, writeBlobToFile } from '../src/shared/io.js';
+import { copyText, downloadBlob, fitSuggestedFilename, saveCopy, writeBlobToFile } from '../src/shared/io.js';
+
+test('a deferred clipboard denial cannot retry after cancellation, but native-only writes still work', async t => {
+  const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  const item = Object.getOwnPropertyDescriptor(globalThis, 'ClipboardItem');
+  t.after(() => {
+    if (original) Object.defineProperty(navigator, 'clipboard', original);
+    else delete navigator.clipboard;
+    if (item) Object.defineProperty(globalThis, 'ClipboardItem', item);
+    else delete globalThis.ClipboardItem;
+  });
+  const ready = Promise.withResolvers();
+  const permission = Promise.withResolvers();
+  const writes = [];
+  Object.defineProperty(globalThis, 'ClipboardItem', { configurable: true, value: class {
+    constructor(data) { this.plain = data['text/plain']; }
+  } });
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+    async write([entry]) {
+      ready.resolve(await (await entry.plain).text());
+      await permission.promise;
+    },
+    async writeText(text) { writes.push(text); },
+  } });
+  let active = true;
+  const pending = copyText(async () => 'old', { allowFallback: () => active });
+  assert.equal(await ready.promise, 'old');
+  active = false;
+  permission.reject(new Error('Denied'));
+  await assert.rejects(pending, { name: 'AbortError' });
+  await copyText('current', { allowFallback: () => false });
+  assert.deepEqual(writes, ['current']);
+});
 
 test('fits download suffixes without detaching marks or splitting a flag', () => {
   const prefix = 'a'.repeat(231);
@@ -102,6 +134,31 @@ test('aborts a staged native write without closing the destination', async () =>
   await assert.rejects(saving, { name: 'AbortError' });
   assert.deepEqual(events, ['write', 'abort']);
   assert.equal(output.locked, false);
+});
+
+test('canceling after the source ends still prevents committing the pending final write', async () => {
+  for (const cancel of [false, true]) {
+    const controller = new AbortController();
+    const started = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    const events = [];
+    const output = new WritableStream({
+      async write() { started.resolve(); await release.promise; },
+      close() { events.push('commit'); },
+      abort() { events.push('abort'); },
+    });
+    const saving = writeBlobToFile({ createWritable: async () => output }, new Blob(['final chunk']),
+      controller.signal, () => events.push('progress'));
+    await started.promise;
+    // Let pipeTo observe EOF and queue its close while the file write is still pending.
+    await new Promise(resolve => setImmediate(resolve));
+    if (cancel) controller.abort();
+    release.resolve();
+    if (cancel) await assert.rejects(saving, { name: 'AbortError' });
+    else await saving;
+    assert.deepEqual(events, cancel ? ['abort'] : ['progress', 'commit']);
+    assert.equal(output.locked, false);
+  }
 });
 
 test('the download link and the native picker keep the same usable archive name', async t => {

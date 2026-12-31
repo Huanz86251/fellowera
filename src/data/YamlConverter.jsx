@@ -4,7 +4,8 @@ import { yamlInputBytes as limit } from './yaml-limits.js';
 import { recordToolSuccess } from '../shared/tool-success.js';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeftRight, Braces, Copy, FileUp, Play } from 'lucide-react';
-import { copyText, downloadBlob, fitSuggestedFilename } from '../shared/io.js';
+import { downloadBlob, fitSuggestedFilename } from '../shared/io.js';
+import { useScopedCopy } from '../shared/use-scoped-copy.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, DownloadCopyNotice, sizeLabel } from '../shared/ui.jsx';
 import { readStructuredText } from './json-text.js';
@@ -61,6 +62,7 @@ export default function YamlConverter() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const field = useRef(null);
+  const clipboard = useScopedCopy(output);
   const picker = useRef(null);
   const task = useRef(null);
   const to = from === 'yaml' ? 'json' : 'yaml';
@@ -76,6 +78,7 @@ export default function YamlConverter() {
     setBusy(false);
   }
   function reset() {
+    clipboard.cancel();
     stop();
     setFailure(null);
     setOutput('');
@@ -169,11 +172,11 @@ export default function YamlConverter() {
   }
   async function copy() {
     try {
-      await copyText(output, { exactText: true });
-      setNotice(t('已复制', 'Copied'));
+      if (await clipboard.copy(output, true)) setNotice(t('已复制', 'Copied'));
     } catch { setNotice(t('复制失败。', 'Copy failed.')); }
   }
   function download() {
+    clipboard.cancel();
     downloadBlob(new Blob([output], { type: 'application/' + to }), name);
     setNotice(<DownloadCopyNotice name={name} />);
   }

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Braces, Check, Copy } from 'lucide-react';
 import { limits, pathLabel } from '../data/json.js';
-import { copyText } from '../shared/io.js';
+import { useScopedCopy } from '../shared/use-scoped-copy.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, IconButton, Loader } from '../shared/ui.jsx';
 import { StructuredDiagnostic } from './StructuredDiagnostic.jsx';
@@ -47,13 +47,13 @@ function ruleIssue(issue, t) {
 function SchemaIssue({ issue, prefix, go }) {
   const { t, formatNumber } = useLanguage();
   const { error, instanceLocation, keyword, keywordLocation, row, path, detail } = issue;
+  const clipboard = useScopedCopy(issue);
   const [copyStatus, setCopyStatus] = useState('');
   const ref = row === undefined ? { path: [...prefix, ...path] } : { row, path };
 
   async function copyLocation() {
     try {
-      await copyText(instanceLocation);
-      setCopyStatus(t('已复制位置。', 'Copied path.'));
+      if (await clipboard.copy(instanceLocation)) setCopyStatus(t('已复制位置。', 'Copied path.'));
     } catch {
       setCopyStatus(t('无法复制路径。请选中路径后手动复制。', 'Could not copy the path. Select and copy it manually.'));
     }
@@ -106,7 +106,7 @@ export function SchemaDialog({ client, target, lines = false, go, close, generat
   const [error, setError] = useState(null);
   const [copiedSchema, setCopiedSchema] = useState(null);
   const work = useRef(null);
-  const copyRequest = useRef(null);
+  const clipboard = useScopedCopy(schema);
 
   function cancel() {
     const operation = work.current;
@@ -118,11 +118,10 @@ export function SchemaDialog({ client, target, lines = false, go, close, generat
   }
   useEffect(() => () => {
     cancel();
-    copyRequest.current = null;
   }, []);
 
   function clearCopyFeedback() {
-    copyRequest.current = null;
+    clipboard.cancel();
     setCopiedSchema(null);
   }
 
@@ -170,17 +169,13 @@ export function SchemaDialog({ client, target, lines = false, go, close, generat
   }
 
   async function copySchema() {
-    const request = {};
-    copyRequest.current = request;
-    const isCurrent = () => copyRequest.current === request;
     setCopiedSchema(null);
     try {
-      await copyText(schema, { allowFallback: isCurrent });
-      if (!isCurrent()) return;
+      if (!await clipboard.copy(schema)) return;
       setCopiedSchema(schema);
       setError((current) => current?.issue === 'copy' ? null : current);
     } catch {
-      if (isCurrent()) setError({ issue: 'copy' });
+      setError({ issue: 'copy' });
     }
   }
 

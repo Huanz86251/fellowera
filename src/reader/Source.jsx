@@ -1,7 +1,7 @@
-import { lazy, Suspense, useRef, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Code2, CodeXml, Copy, Pencil, WrapText } from 'lucide-react';
 import { Button, Empty, IconButton, Loader, Segmented } from '../shared/ui.jsx';
-import { copyText } from '../shared/io.js';
+import { useScopedCopy } from '../shared/use-scoped-copy.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Syntax, isIssue } from './value.jsx';
 import { RecordExcerpt, RecordNotice, xmlIssueMessage } from './ReaderFeedback.jsx';
@@ -18,12 +18,10 @@ export function SourceText({ text, wrap, label }) {
   </Suspense>;
 }
 
-export function Source({ data, language, setLanguage, edit, report, copyOriginal, signal }) {
+export function Source({ active, data, language, setLanguage, edit, report, copyOriginal, signal }) {
   const { t } = useLanguage();
   const [wrap, setWrap] = useState(true);
-  const current = useRef();
-  const copying = useRef(false);
-  current.current = data.value;
+  const clipboard = useScopedCopy(data.value, { active, signal, format: language });
   if (data.pending) return <div className="pane-loading"><Loader>{t('正在读取原文…', 'Reading original text…')}</Loader></div>;
   if (data.error) return <Empty icon={Code2} title={t('无法读取原文', 'Original text unavailable')}
     action={<StructuredDiagnostic message={data.error} />} />;
@@ -48,23 +46,17 @@ export function Source({ data, language, setLanguage, edit, report, copyOriginal
   const generatedLabel = t('生成的 JSON', 'Generated JSON');
   const copyLabel = shownOriginal ? originalLabel : generated ? t('复制生成的 JSON', 'Copy generated JSON') : t('复制', 'Copy');
   async function copy(exact = false) {
-    const active = () => !signal?.aborted && current.current === details;
-    if (copying.current || !active()) return;
-    copying.current = true;
+    if (clipboard.pending) return;
     try {
-      await copyText(exact ? async () => {
-        const original = await copyOriginal(details.ref);
-        if (!active()) throw new DOMException('Copy canceled.', 'AbortError');
-        return original;
-      } : text, { allowFallback: active, exactText: exact || shownOriginal });
-      if (active()) report(exact || shownOriginal ? t('已复制原文。', 'Copied original text.') :
+      const copied = await clipboard.copy(exact ? () => copyOriginal(details.ref) : text, exact || shownOriginal);
+      if (copied) report(exact || shownOriginal ? t('已复制原文。', 'Copied original text.') :
         generated ? t('已复制生成的 JSON。', 'Copied generated JSON.') : t('已复制', 'Copied'));
     } catch (error) {
-      if (active() && error.name !== 'AbortError') {
+      if (error.name !== 'AbortError') {
         report(shownOriginal ? t('无法复制原文。请选中文字后手动复制。', 'Could not copy the original text. Select and copy it manually.') :
           t('无法写入剪贴板。请重试复制。', 'Clipboard access is unavailable. Try copying again.'), true);
       }
-    } finally { copying.current = false; }
+    }
   }
   return <>
     <div className="source-toolbar">

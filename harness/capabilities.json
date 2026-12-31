@@ -359,7 +359,8 @@
         "src/shared/tool-success.js",
         "src/shared/translator.js",
         "src/shared/use-activity-name.js",
-        "src/shared/use-local-files.js"
+        "src/shared/use-local-files.js",
+        "src/shared/use-scoped-copy.js"
       ],
       "entrypoints": [
         "src/shared/case-offset.js::sourceLowercaseOffset",
@@ -892,6 +893,7 @@
         "tests/browser/workspace-intake.spec.js",
         "tests/browser/json-intake-recovery.spec.js",
         "tests/browser/json-record-browse.spec.js",
+        "tests/browser/structured-clipboard.spec.js",
         "tests/browser/structured-diff.spec.js",
         "tests/browser/schema-audit.spec.js"
       ],

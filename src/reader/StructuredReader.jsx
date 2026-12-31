@@ -673,7 +673,7 @@ function StructuredReading({ session, info, onInfo, report, writing, findSignal,
               filterKey={currentTable ? filterKey : ''} orderToken={currentTable ? orderToken : undefined}
               globalSort={currentTable ? appliedOrder : undefined} onGlobalSort={currentTable ? changeOrder : undefined}
               onAdd={lines && nav.table.row === undefined ? () => edit('append') : null} />}
-            {view === 'text' && <Source data={source} language={nav.lang} setLanguage={(lang) => visit({ lang })} edit={edit} report={report}
+            {view === 'text' && <Source active={active} data={source} language={nav.lang} setLanguage={(lang) => visit({ lang })} edit={edit} report={report}
               signal={session.signal} copyOriginal={(ref) => client.call('copyOriginalSource', { ref, expectedRevision: info.revision })} />}
             {view === 'chat' && <Transcript client={client} target={nav.transcript} revision={info.revision} role={messageRole} setRole={setMessageRole}
               onSource={() => openLocation({ ref: nav.transcript, view: 'text' })} />}
@@ -681,7 +681,7 @@ function StructuredReading({ session, info, onInfo, report, writing, findSignal,
           {inspect && <aside className="detail-sheet" aria-label={t('选中内容', 'Selected content')}>
             <div className="sheet-top"><strong>{t('选中内容', 'Selected content')}</strong>
               <IconButton icon={X} label={t('关闭内容面板', 'Close details')} onClick={() => setInspect(false)} /></div>
-            <Inspector details={selection} lines={lines} view={view === 'text' ? 'source' : view} report={report}
+            <Inspector active={active} details={selection} lines={lines} view={view === 'text' ? 'source' : view} report={report}
               select={(ref) => { inspectNode(ref); setFocus((value) => value + 1); }} edit={edit}
               show={(next, lang) => show(next === 'source' ? 'text' : next === 'tree' ? 'diagram' : next, lang)} writing={blocked}
               extra={selection.value && !isIssue(selection.value.node) && <>{previewTable === refKey(target) &&

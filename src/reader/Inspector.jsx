@@ -1,27 +1,28 @@
 import { useState } from 'react';
 import { ArrowRight, ArrowUpRight, Braces, CodeXml, Copy, FileWarning, ListTree, Pencil, Plus, ScanLine, Trash2 } from 'lucide-react';
 import { Button, Empty, IconButton, Loader } from '../shared/ui.jsx';
+import { useScopedCopy } from '../shared/use-scoped-copy.js';
 import { useLanguage } from '../shared/locale.jsx';
-import { copyText } from '../shared/io.js';
 import { jsonPointer, pathLabel } from '../data/json.js';
 import { TypeMark, Value, branchCount, isBranch, isIssue, pathKey, recordLabel } from './value.jsx';
 import { RecordExcerpt, RecordNotice } from './ReaderFeedback.jsx';
 import { StructuredDiagnostic } from './StructuredDiagnostic.jsx';
 
-export function Inspector({ details, lines, view, report, select, edit, show, writing, extra }) {
+export function Inspector({ active, details, lines, view, report, select, edit, show, writing, extra }) {
   const { t } = useLanguage();
   return <div className="pane-scroll inspector-scroll">
       {details.pending && <div className="pane-loading"><Loader>{t('正在读取内容…', 'Reading selection…')}</Loader></div>}
       {details.error && <Empty icon={FileWarning} title={t('这部分无法打开', 'Selection unavailable')}
         action={<StructuredDiagnostic message={details.error} />} />}
-      {details.value && <DetailContent key={JSON.stringify(details.value.ref)} data={details.value} lines={lines} select={select}
+      {details.value && <DetailContent active={active} key={JSON.stringify(details.value.ref)} data={details.value} lines={lines} select={select}
         edit={edit} show={show} view={view} report={report} writing={writing} extra={extra} />}
       {!details.pending && !details.error && !details.value && <Empty icon={ScanLine} title={t('请选择内容', 'Select a value')} />}
     </div>;
 }
 
-function DetailContent({ data, lines, select, edit, show, report, view, writing, extra }) {
+function DetailContent({ active, data, lines, select, edit, show, report, view, writing, extra }) {
   const { t, formatNumber } = useLanguage();
+  const clipboard = useScopedCopy(data, { active });
   const [more, setMore] = useState(false);
   const { node, ref, children, parentKind } = data;
   const last = ref.path.at(-1);
@@ -32,8 +33,7 @@ function DetailContent({ data, lines, select, edit, show, report, view, writing,
   async function copyPath() {
     try {
       const pointer = jsonPointer(ref.path);
-      await copyText(lines ? '#' + (ref.row + 1) + pointer : pointer || '$');
-      report(t('已复制位置。', 'Copied path.'));
+      if (await clipboard.copy(lines ? '#' + (ref.row + 1) + pointer : pointer || '$')) report(t('已复制位置。', 'Copied path.'));
     } catch { report(t('无法复制路径。请选中路径后手动复制。', 'Could not copy the path. Select and copy it manually.'), true); }
   }
   return <>

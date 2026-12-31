@@ -85,6 +85,48 @@ function legacyBreaks(text) {
   return result + (legacy ? normalized : text).slice(start);
 }
 
+// YAML 1.2.2 §8.1.1.2 clips or keeps a physical final break. The reader also
+// adds one after unterminated text and can discard explicitly indented spaces.
+function blockString(node, text) {
+  const [begin, end] = node.range;
+  const token = node.srcToken;
+  const header = token?.props[0].source;
+  const indent = Number(header?.match(/[1-9]/u)?.[0]);
+  if (!indent) {
+    // Preserve the YAML Test Suite's whitespace-only endings (JEF9, L24T).
+    if (end === text.length && node.value.endsWith('\n') && /[^ ]/u.test(text.slice(text.lastIndexOf('\n') + 1))) {
+      return { ...node, value: node.value.slice(0, -1) };
+    }
+    return node;
+  }
+
+  // The lexer can stop at the first blank line less indented than the first
+  // text line. Recover only blank lines, never the next field's indentation.
+  const spaces = /[ \r\n]*/uy;
+  spaces.lastIndex = end;
+  const tail = spaces.exec(text)[0];
+  const extra = spaces.lastIndex === text.length ? tail : tail.slice(0, tail.lastIndexOf('\n') + 1);
+  const source = token.source;
+  const width = token.indent + indent;
+  const blank = !/[^ \r\n]/u.test(source);
+  let value = node.value;
+  if (blank || extra) {
+    // Only de-indent missing lines. Re-parsing a long run of blank lines
+    // would allocate a second syntax tree for the same input.
+    const missing = blank ? source + extra : extra;
+    let suffix = missing.replaceAll('\r\n', '\n').replace(/^ +/gmu, line => line.slice(width));
+    if (!header.includes('+')) {
+      const last = suffix.lastIndexOf(' ');
+      suffix = last < 0 ? '' : suffix.slice(0, last + (header.includes('-') ? 1 : 2));
+    }
+    if (blank) value = suffix;
+    else if (suffix) value += (header.includes('-') ? '\n' : '') + suffix;
+  } else if (value.endsWith('\n') && source.length - source.lastIndexOf('\n') - 1 > width) {
+    value = value.slice(0, -1);
+  }
+  return { ...node, value, range: [begin, end + extra.length] };
+}
+
 // A raw LS or PS in a YAML 1.1 literal is data, unlike NEL. Restore the
 // physical break for each retained line. A folded value can lose locations,
 // so flag ambiguous breaks for review instead of silently substituting spaces.
@@ -148,6 +190,7 @@ function readYaml(sourceText, notices) {
   const parser = new Parser(lineCounter.addNewLine);
   const composer = new Composer({
     uniqueKeys: false, resolveKnownTags: false, version: '1.2',
+    keepSourceTokens: /[|>][+-]?[1-9]/u.test(text),
     customTags: importTags,
   });
   function fail(issue, offset) {
@@ -231,8 +274,10 @@ function readYaml(sourceText, notices) {
     if (isMap(node)) value = readMap(node, depth);
     else if (isSeq(node)) value = node.items.map((item) => read(item, depth + 1));
     else if (isScalar(node)) {
-      value = checkSeparators && typeof node.value === 'string' && node.range
-        ? legacyValue(node, sourceText, text, fail) : node.value;
+      const block = node.type === Scalar.BLOCK_LITERAL || node.type === Scalar.BLOCK_FOLDED;
+      const scalar = block && typeof node.value === 'string' ? blockString(node, text) : node;
+      value = checkSeparators && typeof scalar.value === 'string' && scalar.range
+        ? legacyValue(scalar, sourceText, text, fail) : scalar.value;
       if (typeof value === 'number') {
         try { value = numberFromSource(node); }
         catch (error) {

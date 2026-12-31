@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { ArrowDownToLine, ClipboardPaste, Copy } from 'lucide-react';
 import { readFormatterPreview } from '../data/formatter-preview.js';
 import { Button, DownloadCopyNotice, Loader, Segmented, useFocusRequest, useRemote } from '../shared/ui.jsx';
-import { copyText, documentCopyFilename, saveCopy } from '../shared/io.js';
+import { documentCopyFilename, saveCopy } from '../shared/io.js';
+import { useScopedCopy } from '../shared/use-scoped-copy.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { StructuredDiagnostic } from './StructuredDiagnostic.jsx';
 import { SourceText } from './Source.jsx';
@@ -75,30 +76,25 @@ function FormatText({ blob, encoding, label, error }) {
   </section>;
 }
 
-export function JsonFormatter({ session, info, report, onPasteText, onPasteFiles, writing }) {
+export function JsonFormatter({ active, session, info, report, onPasteText, onPasteFiles, writing }) {
   const { t, direction, formatNumber } = useLanguage();
   const lines = info.mode === 'lines';
   const [format, setFormat] = useState('pretty');
   const [indent, setIndent] = useState('2');
   const [delivering, setDelivering] = useState(false);
-  const [copying, setCopying] = useState(false);
   const result = useRemote(session.client, 'convert', [info.revision, format, indent].join(':'),
     { scope: 'file', format, indent: indent === 'tab' ? indent : Number(indent) });
   const blob = result.value?.blob;
+  const clipboard = useScopedCopy(blob, { active, signal: session.signal });
   async function copy() {
-    setCopying(true);
     try {
-      await copyText(async () => {
-        const text = await blob.text();
-        session.signal.throwIfAborted();
-        return text;
-      }, { allowFallback: () => !session.signal.aborted });
-      if (!session.signal.aborted) report(t('已复制', 'Copied'));
+      if (await clipboard.copy(() => blob.text(), true)) report(t('已复制', 'Copied'));
     } catch {
-      if (!session.signal.aborted) report(t('无法复制原文。请选中文字后手动复制。', 'Could not copy the original text. Select and copy it manually.'), true);
-    } finally { if (!session.signal.aborted) setCopying(false); }
+      report(t('无法复制原文。请选中文字后手动复制。', 'Could not copy the original text. Select and copy it manually.'), true);
+    }
   }
   async function download() {
+    clipboard.cancel();
     const name = documentCopyFilename(info.name, lines ? '.jsonl' : '.json');
     setDelivering(true);
     try {
@@ -121,7 +117,7 @@ export function JsonFormatter({ session, info, report, onPasteText, onPasteFiles
           <option value="2">{formatNumber(2)}</option><option value="4">{formatNumber(4)}</option><option value="tab">Tab</option>
         </select>
       </label>}
-      <Button icon={Copy} variant="primary" disabled={!blob || copying} onClick={copy}>{t('复制', 'Copy')}</Button>
+      <Button icon={Copy} variant="primary" disabled={!blob || clipboard.pending} onClick={copy}>{t('复制', 'Copy')}</Button>
       <Button icon={ArrowDownToLine} disabled={!blob || delivering} onClick={download}>
         {lines ? t('下载 JSONL', 'Download JSONL') : t('下载 JSON', 'Download JSON')}
       </Button>
