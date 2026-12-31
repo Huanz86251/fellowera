@@ -158,7 +158,7 @@ export function SchemaDialog({ client, target, lines = false, go, close, generat
         if (data.progress) { wait(); setProgress(data.progress); }
         else finish(data);
       };
-      worker.onerror = () => finish({ error: {} });
+      worker.onerror = worker.onmessageerror = () => finish({ error: {} });
       worker.postMessage({ action, schema, port: channel.port2 }, [channel.port2]);
       wait();
       operation.source = client.call('schemaSource', { ref: target, scope, port: channel.port1 }, undefined, [channel.port1]);

@@ -65,6 +65,14 @@ export function fitSuggestedFilename(stem, suffix, fallbackSuffix = suffix) {
   return (prefix || utf8Prefix('document', available)) + fallbackSuffix;
 }
 
+// Preserve existing document names up to the filesystem limit. When a new
+// suffix pushes a copy over it, shorten the stem and leave download headroom.
+export function documentCopyFilename(original, suffix) {
+  const stem = cleanFilename(original).replace(/\.[^.]+$/u, '');
+  const name = stem + cleanFilename(suffix);
+  return new TextEncoder().encode(name).length <= 255 ? name : fitSuggestedFilename(stem, suffix);
+}
+
 export function canvasPng(canvas) {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
@@ -74,11 +82,20 @@ export function canvasPng(canvas) {
   });
 }
 
+// Some downloads come directly from a project title or an archive entry.
+// Keep short compound extensions such as .evidence.review.zip intact.
+function downloadName(raw) {
+  const name = cleanFilename(raw);
+  if (new TextEncoder().encode(name).length <= 255) return name;
+  const suffix = /(?:\.[\p{L}\p{N}-]{1,16}){1,3}$/u.exec(name)?.[0] ?? '';
+  return fitSuggestedFilename(name.slice(0, name.length - suffix.length), suffix);
+}
+
 export function downloadBlob(blob, name) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = cleanFilename(name);
+  anchor.download = downloadName(name);
   try {
     document.body.append(anchor);
     anchor.click();
@@ -119,7 +136,7 @@ export async function writeBlobToFile(file, blob, signal, onProgress) {
 }
 
 export async function saveCopy(name, size, getBlob, signal, writeSelectedFile = writeBlobToFile) {
-  name = cleanFilename(name);
+  name = downloadName(name);
   let handle;
   if (size > 128 * 1024 * 1024 && typeof window.showSaveFilePicker === 'function') {
     try { handle = await window.showSaveFilePicker({ suggestedName: name }); }

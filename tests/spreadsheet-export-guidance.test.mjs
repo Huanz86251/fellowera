@@ -62,6 +62,18 @@ test('keeps ambiguous grouping, leading zeroes, mixed formats and identifiers ou
   assert.equal(reverse.book.previewColumnTypes({ ...options, revision: reverse.info.revision, decimal: ',' }).suggestion.separator, '.');
 });
 
+test('preserves catalog ID columns without excluding adjacent metrics from numeric conversion', async () => {
+  const labels = [
+    'ISBN', 'ISBN10', 'ISBN-13', 'ISSN', 'e-ISSN', 'pISSN', 'GTIN', 'GTIN8', 'GTIN_12', 'GTIN-13', 'GTIN 14',
+    'EAN', 'EAN-8', 'ＥＡＮ－１３', 'UPC', 'UPC-A', 'UPC_E', 'Barcode',
+  ];
+  const metrics = ['ISBN price', 'EAN count', 'GTIN-15', 'UPC sales', 'Barcode scans', 'EAN-13 quantity'];
+  const header = labels.concat(metrics);
+  const { book, info } = await openCsv(header.join(',') + '\n' + header.map(() => '12345678').join(','));
+  const columns = book.previewColumnTypes({ scope: 'sheet', header: true, decimal: '.', revision: info.revision });
+  assert.deepEqual(columns.map(column => column.label), metrics);
+});
+
 test('worksheet guidance has both translations and placeholders in every additional language', async () => {
   const formula = missingFormulaNotice((_, english) => english, 'A1');
   for (const { id, base } of webLocales) {

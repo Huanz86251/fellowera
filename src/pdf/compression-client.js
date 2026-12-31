@@ -14,6 +14,10 @@ export async function compressPdf(file, settings, signal, progress) {
     } catch { value = null; }
     if (!signal.aborted) rasterHost.postMessage(value, value?.bytes ? [value.bytes.buffer] : []);
   };
+  // A failed transfer skips this optional recode, just like a canvas failure.
+  rasterHost.onmessageerror = () => {
+    if (!signal.aborted) rasterHost.postMessage(null);
+  };
   const stop = () => worker.close();
   signal.addEventListener('abort', stop, { once: true });
   try {

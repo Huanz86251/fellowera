@@ -56,6 +56,17 @@ test('reads rich text, rejects embedded objects and distinguishes legacy Office 
   }
 });
 
+test('interprets regional RTF defaults while leaving literal examples and unknown IDs alone', async () => {
+  const read = async control => (await inspectOffice(new File(['{\\rtf1\\ansi' + control + ' Report\\par}'], 'report.rtf'))).language;
+  for (const [id, tag] of [
+    [4105, 'en-CA'], [3084, 'fr-CA'], [3076, 'zh-HK'], [2058, 'es-MX'], [3073, 'ar-EG'],
+    [2117, 'bn-BD'], [2121, 'ta-LK'], [65535, undefined],
+  ]) assert.equal(await read('\\deflang' + id), tag, String(id));
+  assert.equal(await read(' Write \\\\deflang1041 in a header.'), undefined);
+  assert.equal(await read('\\deflang1036 Write \\\\deflang1041 in a header.'), 'fr-FR');
+  assert.equal(await read('\\deflangfe1041'), undefined);
+});
+
 test('prefers declared language to style defaults, and saves a valid PDF language tag', async () => {
   const word = {
     '[Content_Types].xml': '<Types/>',

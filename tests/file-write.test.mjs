@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { resolveObjectURL } from 'node:buffer';
 import test from 'node:test';
-import { downloadBlob, fitSuggestedFilename, writeBlobToFile } from '../src/shared/io.js';
+import { downloadBlob, fitSuggestedFilename, saveCopy, writeBlobToFile } from '../src/shared/io.js';
 
 test('fits download suffixes without detaching marks or splitting a flag', () => {
   const prefix = 'a'.repeat(231);
@@ -102,4 +102,31 @@ test('aborts a staged native write without closing the destination', async () =>
   await assert.rejects(saving, { name: 'AbortError' });
   assert.deepEqual(events, ['write', 'abort']);
   assert.equal(output.locked, false);
+});
+
+test('the download link and the native picker keep the same usable archive name', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const document = globalThis.document;
+  const window = globalThis.window;
+  const anchor = { click() {}, remove() {} };
+  const stop = new DOMException('No write needed.', 'AbortError');
+  let suggested;
+  globalThis.document = { createElement: () => anchor, body: { append() {} } };
+  globalThis.window = { showSaveFilePicker: async ({ suggestedName }) => {
+    suggested = suggestedName;
+    throw stop;
+  } };
+  try {
+    const name = '報告'.repeat(50) + '.evidence.review.zip';
+    downloadBlob(new Blob(['Example']), name);
+    await assert.rejects(saveCopy(name, 129 * 1024 ** 2, () => assert.fail('Unexpected read')), error => error === stop);
+    assert.equal(suggested, anchor.download);
+    assert.equal(suggested, fitSuggestedFilename('報告'.repeat(50), '.evidence.review.zip'));
+  } finally {
+    if (window === undefined) delete globalThis.window;
+    else globalThis.window = window;
+    if (document === undefined) delete globalThis.document;
+    else globalThis.document = document;
+    if (anchor.href) URL.revokeObjectURL(anchor.href);
+  }
 });

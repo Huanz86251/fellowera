@@ -166,13 +166,21 @@ function requireAccountDatabase(db) {
   if (db.prepare('PRAGMA quick_check(1)').get()?.quick_check !== 'ok' || db.prepare('PRAGMA foreign_key_check').get()) {
     fail('backup-database-invalid');
   }
+  // Deleting the head advances the logical revision and exposes the newest
+  // remaining payload. Released receipts still reserve their revision numbers.
   const brokenHead = db.prepare(`SELECT 1 FROM latex_projects AS p
     LEFT JOIN latex_snapshots AS s ON s.id = p.head_snapshot_id AND s.project_id = p.id
     WHERE (p.head_snapshot_id IS NULL AND EXISTS (
              SELECT 1 FROM latex_snapshots AS saved WHERE saved.project_id = p.id AND saved.payload IS NOT NULL
            ))
-       OR (p.head_snapshot_id IS NOT NULL AND
-           (s.id IS NULL OR s.payload IS NULL OR s.revision > p.revision))
+       OR (p.head_snapshot_id IS NOT NULL AND (s.id IS NULL OR s.payload IS NULL))
+       OR EXISTS (
+             SELECT 1 FROM latex_snapshots AS newer
+             WHERE newer.project_id = p.id AND newer.revision > s.revision AND newer.payload IS NOT NULL
+           )
+       OR EXISTS (
+             SELECT 1 FROM latex_snapshots AS receipt WHERE receipt.project_id = p.id AND receipt.revision > p.revision
+           )
     LIMIT 1`).get();
   if (brokenHead) fail('backup-database-invalid');
   if (table.get('latex_working_drafts')) {

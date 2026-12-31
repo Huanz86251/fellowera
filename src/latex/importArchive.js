@@ -30,6 +30,7 @@ export async function importArchive(file, { onProgress, signal, ...options } = {
           resolve(data.archive);
         }
       };
+      worker.onmessageerror = () => reject(new Error('The browser could not receive the project archive.'));
       worker.onerror = (event) => {
         event.preventDefault();
         // Only retry locally if this browser could not load the worker script.

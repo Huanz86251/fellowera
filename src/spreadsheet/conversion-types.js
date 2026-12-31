@@ -85,12 +85,18 @@ const phoneHeadings = new Set([
   'फ़ोन नंबर', 'फोन नंबर', 'मोबाइल नंबर', 'ফোন নম্বর', 'মোবাইল নম্বর', 'தொலைபேசி எண்', 'nambari ya simu',
 ]);
 
+// Keep the length suffix when matching normalized catalog fields. Treat
+// “GTIN-14” and “GTIN14” alike without catching “GTIN count” or “GTIN-15”.
+const publicationHeading = /^(?:isbn(?: ?(?:10|13))?|(?:[ep] ?)?issn)$/u;
+const productHeading = /^(?:gtin(?: ?(?:8|12|13|14))?|ean(?: ?(?:8|13))?|upc(?: ?[ae])?|barcode)$/u;
+
 function identifierHeading(label) {
   if (!label) return false;
   const folded = label.normalize('NFKC').toLowerCase();
   const words = folded.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z]+/gu, ' ').trim();
   if (identifierWords.test(words) || identifierLabels.test(label)) return true;
   const field = folded.replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+  if (publicationHeading.test(field) || productHeading.test(field)) return true;
   // Repeated columns in contact lists use names such as “Phone 1 - Value”.
   return phoneHeadings.has(field) || /^phone [0-9]+ value$/u.test(field);
 }

@@ -13,6 +13,7 @@ import { useActionTooltip } from '../shared/ActionTooltip.jsx';
 import { Button, Dialog, IconButton, Loader, ResizeHandle, sizeLabel, Toast, useBlobUrl, useFocusRequest } from '../shared/ui.jsx';
 import { createFeatureLoader } from '../shared/feature-module.js';
 import { downloadBlob } from '../shared/io.js';
+import { previewPrefix } from '../shared/text-segments.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { publicSiteName as siteName, siteBrand } from '../shared/site-name.js';
 import { EvidenceEntry } from '../evidence/EvidenceEntry.jsx';
@@ -277,7 +278,7 @@ function prepareFigures(engine, signal) {
 }
 
 function filename(title) {
-  return (title || 'LaTeX').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-').trim().slice(0, 100) || 'LaTeX';
+  return previewPrefix((title || 'LaTeX').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-').trim(), 100) || 'LaTeX';
 }
 
 function setDragTrackWidth(style, property, width) {

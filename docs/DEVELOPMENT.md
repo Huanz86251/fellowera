@@ -343,3 +343,31 @@ With the Vite server running and the browser TeX runtime installed, run
 `STRATA_LATEX_TEST_URL=http://127.0.0.1:5173/ npx playwright test -c tests/latex/playwright.config.js learning-center.spec.js lesson-launch.spec.js`
 using the actual Vite port. These exercises compare exported PDFs with the reference text,
 check visual editing and citation insertion, and cover failed imports and local draft recovery.
+
+## Checking local file and worker recovery
+
+Use synthetic inputs in a temporary directory. The following checks need no live
+accounts, document uploads or model credentials. Install the project dependencies
+and the locked tools under `.github/quality` first.
+
+- Run `node --test .github/quality/worker-replies.mjs` to inject unreadable messages
+  into native message ports. Shared workers must release all pending requests.
+  OCR and ZIP import must stop, while PDF compression can keep the original image.
+  The local ESLint rule checks direct assignments on the project's worker and port
+  receivers in the same scope. A cleanup assignment cannot satisfy the rule.
+  Aliases and callbacks registered with `addEventListener` need separate review.
+- Run `node .github/format-checks/download-names.mjs` on Linux with a 255-byte
+  filename limit. It writes and reopens exports from real workbooks. The control
+  deliberately exceeds the limit by one byte. Run `node --test tests/file-write.test.mjs`
+  for the browser link and native picker, including compound archive extensions.
+- Run `bash .github/format-checks/roundtrip.sh pdf-nav`. The PDF reader checks
+  93 RTF language codes against the Windows locale table and two ICU mappings.
+  Escaped examples in the document must leave the selected fallback language intact.
+- Run `bash .github/format-checks/roundtrip.sh sheet`. Calamine reads exported cells
+  back from XLSX. Check that ISBNs and product codes retain their original spelling,
+  including full-width digits, while counts and prices stay numeric. The catalog
+  samples were checked with python-stdnum during test design.
+- Run `node --test tests/latex/account-backup.node.mjs`. SQLite can accept a valid
+  pointer to an older draft. Create, verify and restore must reject a stale head
+  or a revision that would reuse a released save. Deleting the latest draft may
+  legitimately leave the project revision ahead of every retained snapshot.
