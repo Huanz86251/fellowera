@@ -287,16 +287,19 @@ async function requestTask(path, request, options, expectedStatus) {
   return taskResponse(response, result, expectedStatus);
 }
 
+async function readTaskPage(path, request, options, expectedStatus) {
+  const { response, result } = await accountApiRead(request, path, options)
+    .catch(error => { throw error instanceof SyntaxError ? unconfirmed() : error; });
+  return taskResponse(response, result, expectedStatus);
+}
+
 async function readTaskFeed(projectId, query, { checkpointOwner, signal, supportsReviewQueue, request = fetch, onRetry, retryRead = true } = {}) {
   const path = taskRoute(projectId, checkpointOwner);
   const accept = supportsReviewQueue ? compileReportDiagnosticsAccept + ', ' + reviewQueueAccept : compileReportDiagnosticsAccept;
   const headers = { Accept: accept, 'X-Strata-Checkpoint-Owner': checkpointOwner };
-  let result;
-  if (retryRead) {
-    const { response, result: page } = await accountApiRead(request, path + query, { signal, headers, onRetry })
-      .catch(error => { throw error instanceof SyntaxError ? unconfirmed() : error; });
-    result = taskResponse(response, page);
-  } else result = await requestTask(path + query, request, { signal, headers });
+  const result = retryRead
+    ? await readTaskPage(path + query, request, { signal, headers, onRetry })
+    : await requestTask(path + query, request, { signal, headers });
   if (!Array.isArray(result.tasks) || typeof result.hasMore !== 'boolean' ||
       result.tasks.some(task => task?.reversal !== undefined &&
         (task.status !== 'reviewed' || !validTaskReversal(task.reversal, projectId, task))) ||
@@ -339,7 +342,12 @@ export async function readAccountAiTasks(projectId, after, options) {
 
 async function readReviewInbox(projectId, { checkpointOwner, signal, request = fetch } = {}) {
   const path = taskRoute(projectId, checkpointOwner).replace(/ai-tasks$/u, 'review-inbox');
-  const result = await requestTask(path, request, { signal, headers: { 'X-Strata-Checkpoint-Owner': checkpointOwner } }, 200);
+  // This badge refreshes on task changes only. Recover one interrupted
+  // read within the original deadline even if no other changes arrive.
+  const deadline = AbortSignal.timeout(15_000);
+  const active = signal ? AbortSignal.any([signal, deadline]) : deadline;
+  const result = await readTaskPage(path, request, { signal: active, headers: { 'X-Strata-Checkpoint-Owner': checkpointOwner } }, 200);
+  active.throwIfAborted();
   const { taskIds } = result;
   if (!Array.isArray(taskIds) || taskIds.length > 100 || !taskIds.every((id, index) => positiveId(id) && (index === 0 || id > taskIds[index - 1]))) {
     throw unconfirmed();

@@ -1462,9 +1462,11 @@ test('recovers interrupted AI activity and clears old rows immediately on denial
     window.fetch = async (url, init) => {
       if (!String(url).includes('view=mcp-activity')) return original(url, init);
       window.fetch = original;
-      return new Response(new ReadableStream({
-        pull(controller) { controller.error(new TypeError('Interrupted activity')); },
-      }));
+      // Both engines reject json() with TypeError on an interrupted HTTP
+      // body. Firefox maps a synthetic stream error to AbortError instead.
+      const response = await original(url, init);
+      response.json = async () => { throw new TypeError('Interrupted activity'); };
+      return response;
     };
   });
   await button(panel, 'Refresh AI activity').click();
@@ -10192,6 +10194,8 @@ test('opens the verified personal review inbox and removes withdrawn tasks', asy
   const assignedIsPending = () => assigned.status === 'review';
   await page.route((url) => url.pathname === '/api/latex/projects/review-drafts/review-inbox', (route) => {
     queueReads.push(route.request().headers()['x-strata-checkpoint-owner']);
+    // With no new task notices the initial badge must recover on its own.
+    if (queueReads.length === 1) return route.fulfill({ status: 503 });
     return route.fulfill({ json: { taskIds: assignedIsPending() ? [assigned.id] : [] } });
   });
   const { state, review, openReview, notifyAiTask } = await cloudReviewDraftFixture(page);
@@ -10212,7 +10216,7 @@ test('opens the verified personal review inbox and removes withdrawn tasks', asy
   const taskCard = (task) => review.getByRole('article').filter({ hasText: task.instructions });
   await expect(badge).toHaveText('1');
   await expect(page.locator('[data-room-notice]')).toHaveCount(0);
-  expect(queueReads).toEqual([state.checkpointOwner]);
+  expect(queueReads).toEqual([state.checkpointOwner, state.checkpointOwner]);
   await openReview();
   await button(review, 'AI tasks').click();
   await expect(button(review, 'Awaiting my decision')).toHaveAttribute('aria-pressed', 'true');
