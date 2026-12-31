@@ -27,6 +27,38 @@ assert.deepEqual(result.messages.map(message => message.ruleId), [
   'playwright/no-focused-test', 'no-restricted-syntax', 'playwright/missing-playwright-await',
 ]);
 
+const [browser] = await lint.lintText(`
+  import { test, expect } from '@playwright/test';
+  test('transfers', async ({ page }) => {
+    const outside = 'Title';
+    await page.evaluate(() => outside);
+    await page.evaluate(title => document.title === title, outside);
+    expect(true).toBe;
+    await expect(true).toEqual(true);
+    test.slow();
+    test.slow();
+    expect(true).toBe(true);
+    await expect(page.locator('button')).toBeVisible();
+  });
+`, { filePath: 'tests/browser/transfers.spec.js' });
+assert.deepEqual(browser.messages.map(m => [m.line, m.ruleId]), [
+  [5, 'playwright/no-unsafe-references'], [7, 'playwright/valid-expect'],
+  [8, 'playwright/no-useless-await'], [10, 'playwright/no-duplicate-slow'],
+]);
+
+const [nodeTests] = await lint.lintText(`
+  import test from 'node:test';
+  test.only('one', run);
+  test('two', { only: true }, run);
+  test('three', { 'only': true }, run);
+  test('four', { only: false }, run);
+  test('five', run);
+  save({ only: true });
+`, { filePath: 'tests/fixture.test.mjs' });
+assert.deepEqual(nodeTests.messages.map(m => [m.line, m.ruleId]), [
+  [3, 'no-restricted-syntax'], [4, 'no-restricted-syntax'], [5, 'no-restricted-syntax'],
+]);
+
 const [ime] = await lint.lintText(`
   const unguarded = <input onKeyDown={e => { if (e.key === 'Enter') submit(); }} />;
   const partial = <input onKeyDown={e => { if (e.nativeEvent.isComposing) return; if (e.key === 'Enter') submit(); }} />;

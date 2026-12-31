@@ -10638,7 +10638,7 @@ test('renders the same cropped photo in PNG SVG PDF and a smaller named panel', 
     const image = new Image();
     image.src = 'data:image/png;base64,' + data;
     await image.decode();
-    const canvas = document.createElement('canvas');
+    const canvas = window.document.createElement('canvas');
     canvas.width = image.naturalWidth;
     canvas.height = image.naturalHeight;
     const context = canvas.getContext('2d');

@@ -56,6 +56,21 @@ The broader suites include browser tests, release checks and tests that need pre
 
 The [component map](PROJECT_MAP.generated.md) is generated from the engineering registry. With Python 3 installed, try `python tools/project_map.py brief JSONL`. Run `python tools/project_map.py sync` after updating that registry.
 
+### When a browser test changes its title
+
+Run `node .github/quality/discovery-filters.mjs` after installing the project and
+quality dependencies. It asks Playwright to list matching files once per config.
+The check looks for each top-level alternative in every registered browser filter,
+including exclusions. It also verifies minimum counts. A wide filter can still pass
+its count after one title changes. Check the individual match before reducing any
+minimum. The pinned regexpp parser keeps alternatives inside groups together.
+
+Discovery omits tests explicitly skipped when loading the file. It cannot
+predict runtime skips, page failures or browser behavior. Run the affected
+Playwright tests against the corresponding local build. Use `page.evaluate`'s
+argument to pass data across the browser boundary. Use `window.document` inside
+a callback if a test also opens a document in Node.
+
 ## Finding bugs beyond the regression suite
 
 Start with the [failure report for the exact commit](CI_ANALYSIS.md). It includes the source run, candidate locations and, when enabled, a diagnosis to verify. Keep at most two subagents active at once. The same workflow accepts focused module reviews without rerunning the test suite.
@@ -226,6 +241,7 @@ The [Independent checks workflow](../.github/workflows/quality.yml) runs on pull
 - [pypdf](https://pypdf.readthedocs.io/) creates a 13-page PDF with distinct page dimensions, multilingual page labels and nested bookmarks. It checks the preview, changes across alphabetic numbering boundaries and physical destinations after extracting pages out of order, with and without bookmarks. It also reads the rectangle, font defaults and rich text of a resized FreeText annotation with line breaks inside hexadecimal strings. The same reader follows document and page associations in four edited attachment samples. It checks shared file references, the embedded bytes, relationships, a named destination and a retained form field. Run `bash .github/format-checks/roundtrip.sh pdf-nav` on Python 3.12.
 - [pdfnaut](https://github.com/aescarias/pdfnaut) reads 12 links in three combined PDFs. Each source uses the same relative link with a different base address. The check wraps hexadecimal strings across lines in the base, URI or annotation labels. It verifies the resolved destinations, unchanged absolute links, labels and clickable areas without opening a URL. Run `bash .github/format-checks/roundtrip.sh pdf-nav` on Python 3.12.
 - [pydot](https://github.com/pydot/pydot) reads source, middle and target labels directly from synthetic DOT. The GraphML check compares those values with NetworkX and the exported SVG before and after a save. It moves the destination node in all four layout directions, including loops, to catch labels attached to the wrong end.
+- The isolated [igraph](https://python.igraph.org/) reader checks ordinary GraphML label fields. Run `bash .github/format-checks/roundtrip.sh graphml` after editing the writer. A graph can keep every connection and lose every label in readers without yFiles support. The nested group test reopens the visual and plain versions separately.
 - [NetworkX](https://networkx.org/) exchanges directed and undirected GraphML drawings with the editor, with and without parallel edges. It reopens each drawing before and after editing, checking labels, direction, loops and isolated nodes. Mixed directions are covered by JavaScript tests because NetworkX does not support mixed graphs. Run `python -I .github/graphml-checks/check.py` with the pinned wheels from the formats job.
 - The [W3C XML Test Suite](https://www.w3.org/XML/Test/) supplies 115 standalone reference outputs, 100 malformed inputs and 127 cases containing document type declarations. The reader keeps DTDs as plain text. The test compares structure and checks that formatting twice gives the same result. It uses the namespace-aware XML 1.0 subset that can be tested with Unicode strings in JSON. Run `python3 -I .github/data-checks/xml_cases.py /path/to/xmlts20130923.tar.gz` after verifying the archive checksum from the workflow. The script reads selected files in memory.
 - [ZBar](https://github.com/mchehab/zbar) reads a QR code in a LaTeX PDF downloaded from the local editor. Change both the caption and the code, recompile, then check that the second download carries the new value. Poppler renders both files at 96, 144 and 240 dpi. The test blocks external browser requests and turns off the public TeX mirror. After `npm run latex:assets`, install `poppler-utils` and `zbar-tools`, then run `STRATA_BROWSER=/usr/bin/google-chrome STRATA_PUBLIC_RELEASE=0 node .github/lesson-checks/qr-export.mjs` with the path to your Chromium executable.

@@ -8,6 +8,9 @@ import { xmlText } from './xml.js';
 
 const round = (number) => Math.round(number * 1000) / 1000;
 const data = (key, value) => '<data key="' + key + '">' + xmlText(value) + '</data>';
+// Readers outside yFiles need the same caption as a normal GraphML field.
+// Keep an empty label explicit so an extension-free import stays blank.
+const nodeLabel = (item) => data('nodeLabel', topicDisplayLabel(item) ?? '');
 const groupKey = (id) => 'g' + id;
 const groupPath = (item) => item.groupFrame ? (item.groupIds ?? []).slice(0, -1) : item.groupIds ?? [];
 const geometry = ({ x, y, width, height }) => '<y:Geometry x="' + round(x) + '" y="' + round(y) + '" width="' +
@@ -46,7 +49,7 @@ function shapeXml(item, id, labels) {
     (item.strokeStyle === 'double' ? data('nodeStroke', item.strokeStyle) : '') +
     '<data key="nodeGraphics"><y:ShapeNode>' + geometry(item) + fill(item.fill) + border(item, text) +
     label(item, 'Node', labels, [item.x, item.y]) + '<y:Shape type="' + shape + '"/>' +
-    '</y:ShapeNode></data></node>';
+    '</y:ShapeNode></data>' + nodeLabel(item) + '</node>';
 }
 
 function groupVisual(item, labels) {
@@ -54,7 +57,7 @@ function groupVisual(item, labels) {
     geometry(item) + fill(item.fill) + border(item) + label(item, 'Node', labels, [item.x, item.y]) +
     '<y:Shape type="rectangle"/><y:State closed="false" innerGraphDisplayEnabled="true"/>' +
     '<y:Insets bottom="15" left="15" right="15" top="25"/><y:BorderInsets bottom="0" left="0" right="0" top="0"/>' +
-    '</y:GroupNode></y:Realizers></y:ProxyAutoBoundsNode></data>';
+    '</y:GroupNode></y:Realizers></y:ProxyAutoBoundsNode></data>' + nodeLabel(item);
 }
 
 function edgeXml(item, nodes, ids, labels, edgeDefault) {
@@ -75,7 +78,8 @@ function edgeXml(item, nodes, ids, labels, edgeDefault) {
   const captions = separate ? labels.map((line) => label(item, 'Edge', [line], start, line.value)).join('') :
     label(item, 'Edge', labels, start);
   // NetworkX takes the first y:EdgeLabel as "label". Write the full value after the graphics to override it.
-  const metadata = separate ? data('label', item.label) + data('endLabels', item.labelAnchors.map(({ end }) => end).join(',')) : '';
+  const metadata = data('label', item.label ?? '') +
+    (separate ? data('endLabels', item.labelAnchors.map(({ end }) => end).join(',')) : '');
   const stamp = (key, marker) => yEdMarkers[marker] === 'standard' && marker !== 'triangle' ||
     ['double-open', 'cross'].includes(marker) ? data(key, marker) : '';
   return '<edge id="e' + item.id + '" source="' + ids.get(source.id) + '" target="' + ids.get(target.id) + '"' +
@@ -91,7 +95,7 @@ function edgeXml(item, nodes, ids, labels, edgeDefault) {
 const keys = [
   '<key id="nodeGraphics" for="node" yfiles.type="nodegraphics"/>', '<key id="edgeGraphics" for="edge" yfiles.type="edgegraphics"/>',
   ...[
-    ['shape', 'node', 'strataShape'], ['kind', 'node', 'strataKind'], ['nodeStroke', 'node', 'strataStroke'],
+    ['nodeLabel', 'node', 'label'], ['shape', 'node', 'strataShape'], ['kind', 'node', 'strataKind'], ['nodeStroke', 'node', 'strataStroke'],
     ['edgeStroke', 'edge', 'strataStroke'], ['startMarker', 'edge', 'strataStartMarker'], ['endMarker', 'edge', 'strataEndMarker'],
     ['markerOnly', 'edge', 'strataMarkerOnly'], ['endLabels', 'edge', 'strataEndLabels'], ['label', 'edge', 'label'], ['title', 'graph', 'name'],
   ].map(([id, scope, name]) => '<key id="' + id + '" for="' + scope + '" attr.name="' + name + '" attr.type="string"/>'),

@@ -7398,6 +7398,7 @@
         "tests/discovery/engine-text.spec.js",
         "tests/discovery/engine-colors.spec.js",
         "tests/diagram-capacity.test.mjs",
+        "tests/diagram-graphml-labels.test.mjs",
         "tests/diagram-mermaid-uml.test.mjs",
         "tests/browser/diagram-gestures.spec.js",
         "tests/browser/diagram-inline-text.spec.js",

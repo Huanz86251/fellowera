@@ -1,4 +1,4 @@
-"""Exchange editable graphs with NetworkX using only synthetic, in-memory data."""
+"""Exchange synthetic editable graphs with NetworkX and igraph."""
 
 from collections import Counter
 from io import BytesIO
@@ -6,8 +6,10 @@ import json
 import math
 from pathlib import Path
 import subprocess
+from tempfile import TemporaryFile
 from xml.etree import ElementTree
 
+import igraph
 import networkx as nx
 import pydot
 
@@ -18,8 +20,10 @@ def routes(kind):
     graph.add_node("quay", label="東京\n港")
     graph.add_node("depot", label="المستودع")
     graph.add_node("island", label="Île 🏝️")
+    graph.add_node("blank", label="")
+    graph.add_edge("gate", "blank", label="")
     graph.add_edge("gate", "quay", label="Express →")
-    graph.add_edge("quay", "depot", label="貨物")
+    graph.add_edge("quay", "depot", label="貨物 & <Air>")
     graph.add_edge("depot", "depot", label="Inspect")
     if graph.is_directed():
         graph.add_edge("depot", "quay", label="Retour")
@@ -30,6 +34,7 @@ def routes(kind):
 
 def signature(graph):
     # Drawing IDs change on import. The distinct labels identify our endpoints.
+    assert all("label" in node for _, node in graph.nodes(data=True)), "A node lost its label field"
     labels = {key: node["label"] for key, node in graph.nodes(data=True)}
     edges = Counter()
     for start, end, label in graph.edges(data="label"):
@@ -38,6 +43,15 @@ def signature(graph):
             a, b = b, a
         edges[a, b, label] += 1
     return graph.is_directed(), graph.is_multigraph(), Counter(labels.values()), edges
+
+
+def read_plain_graphml(document):
+    # NetworkX also recognizes yFiles labels. igraph reads only the standard
+    # attributes, so a drawing cannot pass on its visual extension alone.
+    with TemporaryFile() as source:
+        source.write(document)
+        source.seek(0)
+        return igraph.Graph.Read_GraphML(source).to_networkx()
 
 
 def exchange(graph, *, named_keys=False):
@@ -50,6 +64,8 @@ def exchange(graph, *, named_keys=False):
     reopened = nx.read_graphml(BytesIO(result))
     expected, actual = signature(graph), signature(reopened)
     assert expected == actual, f"{type(graph).__name__}: expected {expected}, got {actual}"
+    plain = signature(read_plain_graphml(result))
+    assert expected == plain, f"igraph: expected {expected}, got {plain}"
     return reopened
 
 
@@ -80,6 +96,7 @@ def check_endpoint_labels():
         assert graph.is_directed()
         assert (graph.nodes[a]["label"], graph.nodes[b]["label"]) == (start, end)
         assert label == "\n".join(expected.values()), (case["source"], label)
+        assert signature(read_plain_graphml(case["graphml"].encode())) == signature(graph)
         before, after, moved = (
             caption_points(case[key], expected.values()) for key in ("before", "after", "moved")
         )
@@ -92,7 +109,7 @@ def check_endpoint_labels():
                 assert math.dist(before[text], after[text]) < 0.05, case["source"]
                 fraction = 1 if start == end else fields.index(key) / 2
                 assert math.dist((dx, dy), (64 * fraction, 32 * fraction)) < 0.05, case["source"]
-    print(f"pydot and NetworkX verified {len(cases)} DOT to GraphML label exchanges and SVG edits.")
+    print(f"pydot, NetworkX and igraph verified {len(cases)} DOT to GraphML label exchanges and SVG edits.")
 
 
 def main():
@@ -110,7 +127,7 @@ def main():
         assert signature(edited) != signature(original)
         # NetworkX can use the same key name for labels in both scopes.
         exchange(edited, named_keys=True)
-        print(f"NetworkX verified {kind.__name__} before and after editing.")
+        print(f"NetworkX and igraph verified {kind.__name__} before and after editing.")
 
 
 if __name__ == "__main__":

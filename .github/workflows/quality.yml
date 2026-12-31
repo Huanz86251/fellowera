@@ -42,6 +42,8 @@ jobs:
       - name: Find localized PDF headings after the browser changes their case
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: STRATA_BROWSER="$(command -v google-chrome)" node .github/data-checks/tool-labels.mjs
+      - name: Check that registered Playwright filters still select the intended tests
+        run: node .github/quality/discovery-filters.mjs
       - name: Check JavaScript logic, Node APIs, browser tests and JSON
         run: |
           .github/quality/node_modules/.bin/eslint -c .github/quality/eslint.config.mjs --max-warnings=0 \
