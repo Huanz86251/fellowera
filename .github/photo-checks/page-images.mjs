@@ -47,8 +47,15 @@ async function checkTiffOrientations(tab) {
   console.log('ImageMagick matched all 14,532 pixels in eight orientations of a multi-strip TIFF.');
 }
 
+function identify(bytes, format) {
+  // Force a full decode. A JPEG missing its end marker can still have the right size and pixels.
+  return execFileSync('magick', ['identify', '-regard-warnings', '+ping', '-limit', 'thread', '1',
+    '-format', '%w|%h|%x|%y|%U', format + ':-'], { input: bytes, timeout: 15000, stdio: 'pipe' });
+}
+
 function check(bytes, { page, format, dpi, gray }) {
-  const [w, h, x, y, unit] = read(bytes, format, '-format', '%w|%h|%x|%y|%U', 'info:').toString().trim().split('|');
+  if (format === 'png') execFileSync('pngcheck', ['-q'], { input: bytes, timeout: 10000 });
+  const [w, h, x, y, unit] = identify(bytes, format).toString().trim().split('|');
   const scale = dpi / 72;
   const points = page === 3 ? [310, 500] : [360, 550];
   assert.deepEqual([Number(w), Number(h)], points.map(v => Math.floor(v * scale)), 'Page dimensions');
@@ -115,6 +122,11 @@ try {
   const bytes = images.map(data => Buffer.from(data));
   for (const [i, spec] of cases.entries()) check(bytes[i], spec);
   assert.throws(() => check(bytes[3], { ...cases[3], gray: false }), /Page colour/u);
+  for (const jpeg of [bytes[2], bytes[3]]) {
+    assert.equal(jpeg.readUInt16BE(jpeg.length - 2), 0xffd9);
+    assert.throws(() => identify(jpeg.subarray(0, -2), 'jpg'),
+      error => error.status > 0 && /JPEG/iu.test(error.stderr.toString()), 'Truncated JPEG was accepted');
+  }
   const wrongDensity = Buffer.from(bytes[2]);
   wrongDensity.writeUInt16BE(150, 14);
   assert.throws(() => check(wrongDensity, cases[2]), /Print density/u);
