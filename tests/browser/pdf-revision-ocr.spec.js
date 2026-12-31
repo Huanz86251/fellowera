@@ -101,7 +101,7 @@ test('compares scanned wording in two languages after pages move and exports sea
   expect(unexpected).toEqual([]);
 });
 
-test('cancels during OCR model loading and retries recognition on a text-layer page', async ({ page }) => {
+test('cancels during OCR model loading and replaces a truncated cache entry on retry', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./?lang=en');
   async function version(text) {
@@ -137,10 +137,22 @@ test('cancels during OCR model loading and retries recognition on a text-layer p
     release();
     await page.unroute(languageModel);
   }
+  // Simulate a previously stored, incomplete model. One retry must
+  // recover the original comparison without a manual site data reset.
+  const cacheName = 'fellowera-ocr-4.0.0-best-int-v1';
+  const modelUrl = new URL('engines/ocr/eng.traineddata.gz', page.url()).href;
+  await page.evaluate(async ({ cacheName, modelUrl }) => {
+    const cache = await caches.open(cacheName);
+    await cache.put(modelUrl, new Response(Uint8Array.of(24, 0, 0, 0)));
+  }, { cacheName, modelUrl });
   await button(dialog, 'Compare versions').click();
   await expect(dialog.locator('del')).toHaveText('22 November');
   await expect(dialog.locator('ins')).toHaveText('3 December');
   await expect(dialog.getByText('Earlier · page 1 · OCR')).toBeVisible();
+  await expect.poll(() => page.evaluate(async ({ cacheName, modelUrl }) => {
+    const response = await (await caches.open(cacheName)).match(modelUrl);
+    return response ? (await response.blob()).size : 0;
+  }, { cacheName, modelUrl })).toBeGreaterThan(4);
 });
 
 test('retains page comparison and exposes OCR failures without inventing wording changes', async ({ page }) => {

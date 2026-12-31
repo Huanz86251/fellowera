@@ -1,7 +1,7 @@
 import { previewPrefix } from '../shared/text-segments.js';
 import { createTransfer } from '../shared/download-progress.js';
 import { ocrSelection } from './ocr-languages.js';
-import { ocrModelBytes } from './ocr-model-sizes.js';
+import { ocrDecodedBytes, ocrModelBytes } from './ocr-model-sizes.js';
 
 export const recognitionAssets = (base = document.baseURI) => new URL('engines/ocr/', base).href;
 export const recognitionRasterLimits = Object.freeze({ pixels: 6_000_000, edge: 4096 });
@@ -56,7 +56,7 @@ export function scanWords(blocks, area, scale, inspect) {
 // Fetch the selected compressed models alongside worker initialization.
 // The versioned cache contains model data only. Browsers that do not
 // expose Cache Storage still use the same local model request.
-async function recognitionModel({ code, name }, assets, signal, transfer, sessionModels) {
+async function recognitionModel({ code, name, bytes }, assets, signal, transfer, sessionModels) {
   const url = new URL(name, assets).href;
   // A restarted tilt detector can reuse this batch's model even without Cache Storage.
   const saved = sessionModels?.get(url);
@@ -68,12 +68,31 @@ async function recognitionModel({ code, name }, assets, signal, transfer, sessio
     cached = await cache?.match(url);
   } catch { /* Storage can be unavailable in private browsing. */ }
   signal.throwIfAborted();
-  transfer.start(name, Boolean(cached));
-  const response = cached ?? await fetch(url, { signal });
-  if (!response.ok) throw new Error('The recognition language could not load.');
-  const stream = transfer.stream(name, response, Boolean(cached));
-  const data = new Uint8Array(await new Response(stream).arrayBuffer());
-  signal.throwIfAborted();
+  async function read(response, fromCache) {
+    if (!response.ok || !response.body) throw new Error('The recognition language could not load.');
+    const stream = transfer.stream(name, response, fromCache);
+    const data = new Uint8Array(await new Response(stream).arrayBuffer());
+    signal.throwIfAborted();
+    // A cached response can hold the original gzip file or its HTTP-decoded body.
+    const expected = data[0] === 0x1f && data[1] === 0x8b ? bytes : ocrDecodedBytes[code];
+    if (data.length !== expected) throw new Error('The recognition language is incomplete.');
+    return data;
+  }
+  let data;
+  if (cached) {
+    try { data = await read(cached, true); }
+    catch {
+      // Cache.match can succeed even when reading the body later fails.
+      signal.throwIfAborted();
+      await cache.delete(url).catch(() => {});
+      signal.throwIfAborted();
+      cached = undefined;
+    }
+  }
+  if (!data) {
+    transfer.start(name);
+    data = await read(await fetch(url, { signal }), false);
+  }
   transfer.finish(name);
   return { code, data, cache, url, cached: Boolean(cached) };
 }
@@ -150,7 +169,7 @@ export async function openRecognition(language, assets, signal, onLoad = () => {
   } catch (error) {
     close();
     if (!signal.aborted) for (const { cache, cached, url } of models ?? []) {
-      if (cached) void cache.delete(url).catch(() => {});
+      if (cache && cached) void cache.delete(url).catch(() => {});
     }
     throw error;
   } finally {
