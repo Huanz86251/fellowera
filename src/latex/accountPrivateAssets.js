@@ -46,12 +46,18 @@ function requireWorkingRoom(room, proof) {
   }
 }
 
-async function readPrivateHead(projectId, checkpointOwner, signal, request) {
+async function readPrivateHead(projectId, checkpointOwner, signal, request, backupManifest) {
   const headers = { 'X-Strata-Checkpoint-Owner': checkpointOwner };
   const response = await accountApiRequest(request, projects + projectId, { signal, headers });
   if (!response.ok) throw new Error('Private attachment access could not be verified.');
   const head = await response.json();
-  if (head?.id !== projectId || head.privateAssets !== true || !idPattern.test(head.snapshotId ?? '') ||
+  // Editors can read individual files, but an account backup includes only
+  // projects still owned at the exact snapshot selected for this archive.
+  if (backupManifest && (head?.role !== 'owner' || head.snapshotId !== backupManifest.snapshotId ||
+      head.revision !== backupManifest.revision)) {
+    throw Object.assign(new Error('The project changed before attachment export.'), { code: 'backup-changed' });
+  }
+  if (head?.id !== projectId || head.privateAssets !== true || typeof head.snapshotId !== 'string' || !idPattern.test(head.snapshotId) ||
       !Number.isSafeInteger(head.revision) || head.revision <= 0 || !editorRoles.has(head.role) || head.sharedAccess === true) {
     throw new Error('The saved project is unavailable for private attachments.');
   }
@@ -726,7 +732,7 @@ export async function materializeAccountPrivateAssets(room, project, { signal, p
   }
 }
 
-export async function materializeSavedPrivateAssets(project, draft, { checkpointOwner, signal, onProgress, request = fetch }) {
+export async function materializeSavedPrivateAssets(project, draft, { checkpointOwner, signal, onProgress, request = fetch, backupManifest }) {
   const attachments = privateProjectAssets(draft);
   if (!attachments.length) return draft;
   if (!idPattern.test(project?.id ?? '') || !isCheckpointOwner(checkpointOwner)) {
@@ -734,7 +740,7 @@ export async function materializeSavedPrivateAssets(project, draft, { checkpoint
       code: 'private-attachment-copy-unavailable',
     });
   }
-  const scope = await readPrivateHead(project.id, checkpointOwner, signal, request);
+  const scope = await readPrivateHead(project.id, checkpointOwner, signal, request, backupManifest);
   if (scope.revision !== project.revision) throw new Error('The online project changed. Open the latest saved copy.');
   return materialize({ ...scope, mode: 'current', onProgress }, draft, attachments, signal, request);
 }

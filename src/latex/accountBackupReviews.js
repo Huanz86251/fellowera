@@ -41,7 +41,7 @@ function discussionReply(event) {
 
 // The account backup caller checks project ownership around the export. The review
 // endpoint binds every page to that session and returns its named member projection.
-export async function readAccountBackupReviews(projectId, checkpointOwner, { signal, request = fetch } = {}) {
+export async function readAccountBackupReviews(projectId, checkpointOwner, { signal, request = fetch, expectedRevision } = {}) {
   if (!isCheckpointOwner(checkpointOwner)) throw new TypeError('A valid review session marker is required.');
   let lastCursor = 0;
   const { events, aiAccessSupported, capacityResolutions } = await readAccountReviewFeed(projectId, 0, {
@@ -56,7 +56,17 @@ export async function readAccountBackupReviews(projectId, checkpointOwner, { sig
       (events.length === reviewEventLimit && capacityResolutions === undefined)) throw unconfirmedReview();
 
   const threads = new Map();
+  let latestRevision = 0;
+  function checkRevision(revision) {
+    // A restore advances the logical revision even when it reuses an older snapshot.
+    if (revision < latestRevision) throw unconfirmedReview();
+    if (expectedRevision !== undefined && revision > expectedRevision) {
+      throw Object.assign(new Error('The project changed during review export.'), { code: 'backup-changed' });
+    }
+  }
   for (const event of events) {
+    checkRevision(event.revision);
+    latestRevision = event.revision;
     if (event.type === 'thread') {
       const { path, from, to, quote } = event.anchor;
       if (!validAiTaskSourcePath(path)) throw unconfirmedReview();
@@ -70,11 +80,15 @@ export async function readAccountBackupReviews(projectId, checkpointOwner, { sig
       // The journal represents permission changes as replies carrying aiAccess.
       if (event.aiAccess === undefined) thread.replies.push(discussionReply(event));
     } else {
-      thread.status = event.type === 'resolve' ? 'resolved' : 'open';
+      const status = event.type === 'resolve' ? 'resolved' : 'open';
+      if (thread.status === status) throw unconfirmedReview();
+      thread.status = status;
       thread.lastStateChange = attribution(event);
     }
   }
   for (const receipt of capacityResolutions ?? []) {
+    // Capacity receipts follow the full journal but are listed by thread.
+    checkRevision(receipt.revision);
     const thread = threads.get(receipt.threadId);
     if (!thread || thread.status === 'resolved') throw unconfirmedReview();
     thread.status = 'resolved';

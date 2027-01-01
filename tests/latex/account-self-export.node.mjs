@@ -7,7 +7,7 @@ import { checkStoredHeaders } from '../stored-zip.mjs';
 import { prepareAccountBackup, readAccountBackupPlan } from '../../src/latex/accountBackup.js';
 import { accountProjectCatalogAccept } from '../../src/latex/accountEndpoint.js';
 import { roomSnapshotMediaType } from '../../src/latex/accountSave.js';
-import { exportProject, openProjectArchive } from '../../src/latex/archive.js';
+import { exportLocalDraft, exportProject, openProjectArchive } from '../../src/latex/archive.js';
 import { putProject } from '../../src/latex/project.js';
 
 const owner = 'M'.repeat(43);
@@ -17,10 +17,11 @@ const committedAt = '2026-11-12T02:00:00.000Z';
 const account = { displayName: 'Alex', verifiedEmail: 'alex@example.test' };
 const project = (id, role = 'owner') => ({ id, role, title: 'Research notes', format: 'yjs-v1', revision: 4, committedAt });
 
-function saved(text, revision) {
+function saved(text, revision, attachments) {
   const doc = new Y.Doc();
   putProject(doc, { title: 'Research notes', main: 'main.tex', files: {
     'main.tex': text,
+    ...attachments,
     'tables/observations.xlsx': Uint8Array.of(80, 75, 3, 4, revision),
     'notes/run.fls': Uint8Array.of(revision, 0, 13, 10),
   } });
@@ -31,8 +32,8 @@ function saved(text, revision) {
     byteLength: bytes.byteLength } };
 }
 
-function fixture() {
-  const current = saved('Restored paper', 2);
+function fixture(attachments) {
+  const current = saved('Restored paper', 2, attachments);
   const earlier = saved('Original paper', 1);
   const projects = [project('first-owned'), project('other-team', 'editor'), project('second-owned'),
     { ...project('untitled-id'), format: null, revision: 0, committedAt: null }];
@@ -194,4 +195,184 @@ test('an interrupted download distinguishes a concurrent edit from a temporary n
     api.manifest.draftDigest = 'a'.repeat(64);
     return new Response(null, { status: 503 });
   } }), { code: 'backup-changed' });
+});
+
+test('restoring the same physical head cannot hide a logical revision change during history export', async () => {
+  for (const phase of ['initial', 'nested', 'final']) {
+    const api = fixture();
+    const plan = await readAccountBackupPlan(owner, api);
+    let checking = false;
+    let observed = false;
+    await assert.rejects(prepareAccountBackup(owner, plan, {
+      history: true, onProgress: progress => { checking ||= Boolean(progress.checking); },
+      async request(url, init) {
+        const response = api.request(url, init);
+        if (!url.includes('/first-owned/snapshots')) return response;
+        const current = url.endsWith('/snapshots?before=2') ? 'nested' : url.endsWith('/snapshots') && (checking ? 'final' : 'initial');
+        if (phase !== current) return response;
+        observed = true;
+        return Response.json({ ...await response.json(), headRevision: 5 });
+      },
+    }), { code: 'saved-version-unavailable' });
+    assert.ok(observed);
+    if (phase === 'initial') assert.ok(!api.calls.some(url => url.endsWith('/snapshot')));
+  }
+});
+
+test('a retained snapshot cannot be reused for another revision on a later page', async () => {
+  const api = fixture();
+  api.projects[0].revision = api.manifest.revision = 27;
+  const plan = await readAccountBackupPlan(owner, api);
+  const projectId = api.projects[0].id;
+  const root = base + '/' + projectId;
+  const row = { committedAt, sha256: api.manifest.headDigest, byteLength: 80 };
+  const versions = Array.from({ length: 25 }, (_, i) => ({ ...row, revision: 27 - i, isHead: i === 0,
+    snapshotId: i === 0 ? api.manifest.snapshotId : 'saved-' + i }));
+  let continuation = false;
+  await assert.rejects(prepareAccountBackup(owner, plan, { history: true, request(url, init) {
+    if (url === root + '?exportDraft=manifest') return Response.json({ projectId, ...api.manifest });
+    if (url === root + '/snapshots') return Response.json({ projectId, headRevision: 27, versions, nextBefore: 3 });
+    if (url === root + '/snapshots?before=3') {
+      continuation = true;
+      return Response.json({ projectId, headRevision: 27, versions: [{ ...versions[1], revision: 1 }], nextBefore: null });
+    }
+    return api.request(url, init);
+  } }), { code: 'backup-changed' });
+  assert.ok(continuation);
+  assert.ok(!api.calls.some(url => url.endsWith('/snapshot')));
+});
+
+test('discussion export checks for a newer project revision or an intervening reply', async () => {
+  for (const change of ['none', 'reply', 'future']) {
+    const api = fixture();
+    const plan = await readAccountBackupPlan(owner, api);
+    const actor = { id: 'A'.repeat(43), displayName: 'Alex', role: 'owner' };
+    const entry = { threadId: 1, committedAt, actor, revision: change === 'future' ? 5 : 4 };
+    const events = [{ ...entry, id: 1, type: 'thread', aiAccess: false, body: 'Check this passage.',
+      anchor: { path: 'main.tex', from: 0, to: 8, quote: 'Restored', sourceId: '42:1', start: { item: { client: 42, clock: 1 } }, end: {} } }];
+    const result = prepareAccountBackup(owner, plan, {
+      reviews: true, onProgress({ checking }) {
+        if (checking && change === 'reply') events.push({ ...entry, id: 2, type: 'reply', body: 'Confirmed.' });
+      },
+      request: (url, init) => url.endsWith('/review?after=0')
+        ? Response.json({ events, hasMore: false, aiAccessSupported: true, viewerMemberId: actor.id }) : api.request(url, init),
+    });
+    if (change === 'none') {
+      const files = await extract((await result).archive);
+      const index = JSON.parse(await files.get('index.json').text());
+      const { threads } = JSON.parse(await files.get(index.projects[0].reviews).text());
+      assert.equal(threads[0].body, events[0].body);
+      assert.deepEqual(threads[0].replies, []);
+    } else await assert.rejects(result, { code: 'backup-changed' });
+    if (change === 'future') assert.ok(!api.calls.some(url => url.endsWith('/snapshot')));
+  }
+});
+
+test('private backups keep project inputs with system-like names and the rebuild preference without a current BBL', async () => {
+  const main = '__MACOSX/research.tex';
+  const project = { title: 'Collected data', main, engine: 'pdflatex', regenerateBibliography: true,
+    folders: ['__MACOSX/empty'], files: { [main]: 'Manuscript', 'references.bib': '% Bibliography',
+      'tables/.DS_Store': Uint8Array.of(9, 4), 'notes/run.fls': Uint8Array.of(1, 2), 'notes/run.log': Uint8Array.of(3, 4) } };
+  for (const archive of [await exportProject(project, null, null, { backup: true }), await exportLocalDraft(project, [])]) {
+    const reopened = await openProjectArchive(new File([archive], 'saved.zip'));
+    assert.equal(reopened.main, main);
+    assert.equal(reopened.regenerateBibliography, true);
+    assert.deepEqual(reopened.folders, project.folders);
+    assert.deepEqual({ ...reopened.files }, project.files);
+  }
+  const ordinary = await exportProject({ ...project, main: 'main.tex', files: { ...project.files, 'main.tex': 'Normal input' } });
+  const imported = await openProjectArchive(new File([ordinary], 'source.zip'));
+  assert.equal(imported.main, 'main.tex');
+  assert.ok(!Object.hasOwn(imported.files, main));
+  assert.ok(!Object.hasOwn(imported.files, 'tables/.DS_Store'));
+});
+
+test('private source ZIP preserves the saved bibliography choice across engines even without generated files', async () => {
+  for (const engine of ['pdflatex', 'xelatex', 'lualatex']) {
+    const project = { main: 'paper.tex', engine, regenerateBibliography: true, files: { 'paper.tex': 'Study' } };
+    const archive = await exportProject(project, null, null, { backup: true });
+    const reopened = await openProjectArchive(new File([archive], 'paper.zip'));
+    assert.equal(reopened.engine, engine);
+    assert.equal(reopened.regenerateBibliography, true);
+  }
+});
+
+test('backup accepts nullable fields and rejects invalid profiles before listing projects', async () => {
+  const api = fixture();
+  const load = data => readAccountBackupPlan(owner, { request: (url, init) => url === profile
+    ? Response.json({ signedIn: true, checkpointOwner: owner, account, ...data }) : api.request(url, init) });
+  for (const invalid of [{ signedIn: 'false' }, { account: {} }, { account: { ...account, displayName: { note: 'private' } } },
+    { account: { ...account, verifiedEmail: ['other'] } }, { account: { ...account, displayName: 'x'.repeat(121) } }]) {
+    await assert.rejects(load(invalid), { code: 'backup-changed' });
+  }
+  assert.deepEqual(api.calls, []);
+  const blank = { displayName: null, verifiedEmail: null };
+  assert.deepEqual((await load({ account: blank })).account, blank);
+});
+
+test('the ZIP index includes only validated timeline labels', async () => {
+  const api = fixture();
+  const plan = await readAccountBackupPlan(owner, api);
+  for (const labelsAvailable of [undefined, false, true]) {
+    const { archive } = await prepareAccountBackup(owner, plan, { history: true, async request(url, init) {
+      const response = api.request(url, init);
+      if (!url.endsWith('/snapshots')) return response;
+      const page = await response.json();
+      if (labelsAvailable !== undefined) Object.assign(page, { timelineVersion: 1, labelsAvailable });
+      for (const version of page.versions) Object.assign(version, {
+        savedBy: { id: 'guest', kind: 'guest' }, labelVersion: 1, label: labelsAvailable ? 'First draft' : { extra: 'private' },
+      });
+      return Response.json(page);
+    } });
+    const index = JSON.parse(await (await extract(archive)).get('index.json').text());
+    for (const version of index.projects[0].history) assert.equal(version.label, labelsAvailable ? 'First draft' : undefined);
+  }
+});
+
+test('an account ZIP reads private files only from the same owned snapshot and cancels an interrupted stream', async () => {
+  const path = 'images/plot.png';
+  const bytes = Uint8Array.of(1, 2, 3, 4);
+  const ref = { kind: 'private-asset-v1', assetId: 'plot', bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+  for (const mode of ['complete', 'cancel', 'other-head', 'editor']) {
+    const api = fixture({ [path]: ref });
+    api.projects.splice(1);
+    const plan = await readAccountBackupPlan(owner, api);
+    const controller = new AbortController();
+    let fetched = false;
+    let cancelled = false;
+    const result = prepareAccountBackup(owner, plan, {
+      signal: controller.signal, onProgress({ attachment }) {
+        if (mode === 'cancel' && attachment?.value === 2) controller.abort();
+      },
+      request(url, init) {
+        if (url === base + '/first-owned') return Response.json({
+          id: 'first-owned', privateAssets: true, role: mode === 'editor' ? 'editor' : 'owner',
+          revision: 4, snapshotId: mode === 'other-head' ? 'other' : api.manifest.snapshotId,
+        });
+        if (!url.includes('/assets/plot/versions/')) return api.request(url, init);
+        fetched = true;
+        const body = new ReadableStream({
+          start(stream) {
+            stream.enqueue(bytes.slice(0, 2));
+            stream.enqueue(bytes.slice(2));
+            stream.close();
+          },
+          cancel() { cancelled = true; },
+        });
+        return new Response(body, { headers: { 'Content-Length': String(bytes.length) } });
+      },
+    });
+    if (mode === 'complete') {
+      const files = await extract((await result).archive);
+      const index = JSON.parse(await files.get('index.json').text());
+      const savedFiles = await extract(files.get(index.projects[0].saved));
+      assert.deepEqual(new Uint8Array(await savedFiles.get(path).arrayBuffer()), bytes);
+    } else if (mode === 'cancel') {
+      await assert.rejects(result, { name: 'AbortError' });
+      assert.ok(cancelled);
+    } else {
+      await assert.rejects(result, { code: 'backup-changed' });
+      assert.equal(fetched, false);
+    }
+  }
 });

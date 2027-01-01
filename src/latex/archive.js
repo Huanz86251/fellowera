@@ -252,38 +252,48 @@ export async function openProjectArchive(file, {
     }
     entries.push({ entry, path, limit, alternate });
   }
+  function scan(entry) {
+    const fileKind = (entry.unixMode ?? entry.unixExternalUpper) & 0o170000;
+    if (entry.symlink || ![0, 0o040000, 0o100000].includes(fileKind)) {
+      throw new Error('ZIP member ' + JSON.stringify(entry.filename) + ' must be a regular file or folder.');
+    }
+    if (entry.directory) {
+      const name = entry.filename.replace(/\/$/, '');
+      if (name) directories.push(projectPath(name));
+      return;
+    }
+    const alternate = includeChoice && !japanese && alternateJapaneseArchiveName(entry);
+    hasAlternateNames ||= Boolean(alternate);
+    const path = projectPath(entry.filename);
+    const member = { entry, path, alternate };
+    if (!generated.test(path)) retain(member);
+    else if (/\.aux$/i.test(path)) auxiliaryEntries.push(member);
+    else if (/\.(?:log|toc)$/i.test(path)) sourceInputs.push(member);
+    else backupInputs.push(member);
+  }
   try {
+    const systemEntries = [];
     for await (const entry of reader.getEntriesGenerator()) {
       if (++count > projectFileLimit * 2 + 1 + possibleFontFiles) throw new Error('The archive contains too many entries.');
-      if (systemFiles.test(entry.filename)) continue;
-      const fileKind = (entry.unixMode ?? entry.unixExternalUpper) & 0o170000;
-      if (entry.symlink || ![0, 0o040000, 0o100000].includes(fileKind)) {
-        throw new Error('ZIP member ' + JSON.stringify(entry.filename) + ' must be a regular file or folder.');
-      }
-      if (entry.directory) {
-        const name = entry.filename.replace(/\/$/, '');
-        if (name) directories.push(projectPath(name));
-        continue;
-      }
-      const alternate = includeChoice && !japanese && alternateJapaneseArchiveName(entry);
-      hasAlternateNames ||= Boolean(alternate);
-      const path = projectPath(entry.filename);
-      const member = { entry, path, alternate };
-      if (!generated.test(path)) retain(member);
-      else if (/\.aux$/i.test(path)) auxiliaryEntries.push(member);
-      else if (/\.(?:log|toc)$/i.test(path)) sourceInputs.push(member);
-      else backupInputs.push(member);
+      if (systemFiles.test(entry.filename)) systemEntries.push(entry);
+      else scan(entry);
+    }
+    // zip.js exposes the archive comment only after the directory has been read.
+    // A private backup can contain real project inputs under a system-like name.
+    const { projectPaths, bundledFonts, backup, ...saved } = sourceArchiveData(reader.comment);
+    if (backup && projectPaths && texFile(saved.main) &&
+        (entries.some(({ path }) => path === saved.main) || systemEntries.some(entry => entry.filename === saved.main))) {
+      for (const entry of systemEntries) scan(entry);
     }
     const onlyFolder = entries.length && entries[0].path.includes('/') && entries[0].path.split('/')[0] + '/';
-    const { projectPaths, bundledFonts, backup, ...saved } = sourceArchiveData(reader.comment);
     const preservePaths = projectPaths && entries.some(({ path }) => path === saved.main && /\.tex$/i.test(path));
     // A Source ZIP can include build files that were added as project inputs.
     if (preservePaths) {
       const sourceOnly = !entries.some(({ path }) => path === reviewPath);
       for (const member of auxiliaryEntries) retain(member);
-      if (sourceOnly) for (const member of sourceInputs) retain(member);
+      if (sourceOnly || backup) for (const member of sourceInputs) retain(member);
       // A private backup contains project files, never a compiler output directory.
-      if (sourceOnly && backup) for (const member of backupInputs) retain(member);
+      if (backup) for (const member of backupInputs) retain(member);
     }
     const pins = restorePublicFonts && preservePaths
       ? bundledFontMembers(bundledFonts, entries) : new Map();
@@ -534,10 +544,10 @@ export async function exportProject(data, comments = null, exchange = null, { ma
   }
   if (metadata) entries.push([reviewPath, metadata]);
   let comment;
-  if ((!metadata || managedFonts.size) && typeof mainSource === 'string' && /\.tex$/i.test(data.main)) {
+  if ((!metadata || managedFonts.size || backup) && typeof mainSource === 'string' && /\.tex$/i.test(data.main)) {
     // A ZIP comment carries the selected settings without adding a source member.
     const regenerateBibliography = data.regenerateBibliography === true;
-    const keepBibliographyChoice = engine === 'lualatex' || (regenerateBibliography && importedBibliography({ ...data, engine }));
+    const keepBibliographyChoice = backup || engine === 'lualatex' || (regenerateBibliography && importedBibliography({ ...data, engine }));
     comment = new TextEncoder().encode(projectCommentPrefix + JSON.stringify({
       version: 1, main: data.main, engine, projectPaths: true,
       ...(backup && { backup: true }),

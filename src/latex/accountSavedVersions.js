@@ -96,7 +96,7 @@ function versionLabelState(value) {
 }
 
 async function readSavedVersionPage(projectId, checkpointOwner, { before, signal, request = fetch,
-  timeline = false, savedBy, label } = {}) {
+  timeline = false, savedBy, label, expectedRevision } = {}) {
   const path = projectSnapshots(projectId, checkpointOwner);
   if ((before !== undefined && !positiveInteger(before)) ||
       (savedBy !== undefined && (!timeline || !isRetainedSaveActorId(savedBy))) ||
@@ -113,6 +113,9 @@ async function readSavedVersionPage(projectId, checkpointOwner, { before, signal
   const page = await readVersionJson(response, signal);
   if (page?.projectId !== projectId || !Number.isSafeInteger(page.headRevision) || page.headRevision < 0 ||
       !Array.isArray(page.versions) || page.versions.length > maxVersionsPerPage) throw historyError('saved-versions-invalid');
+  // Restores can reuse a snapshot. An account export must still match the
+  // planned logical revision, including the recheck after each download.
+  if (expectedRevision !== undefined && page.headRevision !== expectedRevision) throw historyError('saved-version-unavailable');
   const authors = timeline && page.timelineVersion === 1;
   if ((timeline && page.timelineVersion !== undefined || savedBy !== undefined) && !authors) {
     throw historyError('saved-versions-invalid');
@@ -289,19 +292,19 @@ export async function readSavedVersionSource(projectId, checkpointOwner, version
   return draft;
 }
 
-async function checkRetainedVersion(projectId, checkpointOwner, version, { signal, request, timeline }) {
+async function checkRetainedVersion(projectId, checkpointOwner, version, { signal, request, timeline, expectedRevision }) {
   if (!versionRecord(version)) throw historyError('saved-version-unavailable');
   const before = version.revision < Number.MAX_SAFE_INTEGER ? version.revision + 1 : undefined;
   const { versions: [retained], labelsAvailable, headRevision } = await readSavedVersionPage(projectId, checkpointOwner, {
-    before, signal, request, timeline,
+    before, signal, request, timeline, expectedRevision,
   });
   if (retained?.snapshotId !== version.snapshotId || retained.revision !== version.revision ||
       retained.sha256 !== version.sha256 || retained.byteLength !== version.byteLength) throw historyError('saved-version-unavailable');
   return { retained, labelsAvailable, headRevision };
 }
 
-export async function recheckSavedVersion(projectId, checkpointOwner, version, { signal, request = fetch }) {
-  await checkRetainedVersion(projectId, checkpointOwner, version, { signal, request, timeline: false });
+export async function recheckSavedVersion(projectId, checkpointOwner, version, { signal, request = fetch, expectedRevision }) {
+  await checkRetainedVersion(projectId, checkpointOwner, version, { signal, request, timeline: false, expectedRevision });
 }
 
 export async function recheckSavedVersionHead(projectId, checkpointOwner, version, { signal, request = fetch } = {}) {
@@ -335,7 +338,7 @@ function savedVersionFilename(draft, revision, extension, prefix = '') {
   return fitSuggestedFilename(title, ' - ' + prefix + 'v' + revision + '.' + extension);
 }
 
-export async function prepareSavedVersionZip(projectId, checkpointOwner, version, { signal, onProgress, request = fetch,
+export async function prepareSavedVersionZip(projectId, checkpointOwner, version, { signal, onProgress, request = fetch, expectedRevision,
   recoveryFontOrigin, publicFontRequest = fetch, backup = false }) {
   const selected = { ...version };
   const { complete, restrictedRecovery } = await readSavedVersionDraft(projectId, checkpointOwner, selected,
@@ -344,7 +347,7 @@ export async function prepareSavedVersionZip(projectId, checkpointOwner, version
   const archive = await exportProject(complete, null, null, { onProgress, recoveryFontOrigin, signal, publicFontRequest, backup });
   // The restricted recovery listener exposes the exact snapshot but has no history listing route.
   if (restrictedRecovery) await verifySavedAccountSession(projectId, checkpointOwner, { signal, request });
-  else await recheckSavedVersion(projectId, checkpointOwner, selected, { signal, request });
+  else await recheckSavedVersion(projectId, checkpointOwner, selected, { signal, request, expectedRevision });
   signal.throwIfAborted();
   return { archive, name: savedVersionFilename(complete, selected.revision, 'zip') };
 }

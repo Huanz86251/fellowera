@@ -11,7 +11,7 @@ import { openLatexCloudStore } from '../../scripts/latex-cloud-store.mjs';
 import { readAccountBackupReviews } from '../../src/latex/accountBackupReviews.js';
 import { commenterReviewAccept } from '../../src/latex/accountEndpoint.js';
 import { reviewCapacityResolutionAccept, reviewEventLimit } from '../../src/latex/cloudReviewAudience.js';
-import { putProject } from '../../src/latex/project.js';
+import { projectMaps, putProject } from '../../src/latex/project.js';
 
 const projectId = 'review-backup-fixture';
 const route = '/api/latex/projects/' + projectId + '/review';
@@ -92,10 +92,25 @@ test('exports exact human and AI discussion text, source and latest status with 
   ] });
 });
 
+test('rejects contradictory discussion changes across pages while allowing later edits and distinct threads', async () => {
+  const first = [root(), root(2), ...Array.from({ length: 97 }, (_, index) =>
+    event(index + 3, 'reply', { body: `Reply ${index + 3}` })), event(100, 'resolve', { revision: 2 })];
+  const readNext = (...events) => read(url => url.endsWith('=0') ? signedPage(first, true) : signedPage(events));
+  const valid = await readNext(event(101, 'resolve', { threadId: 2, revision: 2 }),
+    event(102, 'reopen', { revision: 3 }), event(103, 'reply', { revision: 3, body: 'Updated after reopening.' }));
+  assert.deepEqual(valid.threads.map(thread => thread.status), ['resolved', 'open']);
+  assert.equal(valid.threads[1].replies.at(-1).body, 'Updated after reopening.');
+  await assert.rejects(readNext(event(101, 'resolve', { revision: 2 })), { code: 'review-invalid-response' });
+  await assert.rejects(readNext(event(101, 'reopen', { threadId: 2, revision: 2 })), { code: 'review-invalid-response' });
+  await assert.rejects(readNext(event(101, 'reply', { threadId: 2, revision: 1, body: 'Stale continuation.' })),
+    { code: 'review-invalid-response' });
+});
+
 test('reads every page and requires current resolution receipts at the journal limit', async () => {
   const events = [root(), ...Array.from({ length: reviewEventLimit - 1 }, (_, index) =>
     event(index + 2, 'reply', { body: `Reply ${index + 2}` }))];
-  const lastResolution = { type: 'resolve-at-capacity', threadId: 1, revision, committedAt, actor: editor };
+  events.at(-1).revision = 2;
+  const lastResolution = { type: 'resolve-at-capacity', threadId: 1, revision: 2, committedAt, actor: editor };
   const cursors = [];
   const request = resolution => url => {
     const after = Number(new URL(url, 'https://account.example.test').searchParams.get('after'));
@@ -114,6 +129,8 @@ test('reads every page and requires current resolution receipts at the journal l
   assert.equal((await read(request([]))).threads[0].status, 'open');
   await assert.rejects(read(request(undefined)), { code: 'review-invalid-response' });
   await assert.rejects(read(request([{ ...lastResolution, threadId: 2 }])), { code: 'review-invalid-response' });
+  await assert.rejects(read(request([{ ...lastResolution, revision: 1 }])), { code: 'review-invalid-response' });
+  await assert.rejects(read(request([{ ...lastResolution, revision: 3 }]), { expectedRevision: 2 }), { code: 'backup-changed' });
 });
 
 test('rejects incomplete or invalid feeds and preserves existing service errors and cancellation', async () => {
@@ -188,8 +205,15 @@ test('reads people-only reviews through signed loopback account HTTP with MCP di
     const { event: discussion } = store.commitReviewAction(owner.principal, projectId, 'open-root',
       { type: 'thread', revision, anchor, body: '仅人类可以查看的正文。' }, 'Loopback owner', reviewClient);
     assert.equal(discussion.aiAccess, false);
+    projectMaps(doc).files.get(path).insert(quote.length, ' Revised.');
+    const newer = store.commitSnapshot(owner.principal, { projectId, expectedRevision: 1, operationId: 'save-next',
+      payload: Y.encodeStateAsUpdate(doc), format: 'yjs-v1', requireHeadCoverage: true });
     store.commitReviewAction(editor.principal, projectId, 'editor-reply', { type: 'reply', threadId: discussion.id,
       expectedAiAccessEventId: discussion.id, body: 'Exact reply 🧪' }, 'Loopback editor', reviewClient);
+    assert.equal(store.deleteSnapshot(owner.principal, { projectId, snapshotId: newer.snapshotId }), true);
+    const restored = store.readHead(owner.principal, { projectId });
+    assert.equal(restored.revision, 3);
+    assert.equal(restored.snapshot.snapshotRevision, 1);
     store.commitReviewAction(owner.principal, projectId, 'close-root', { type: 'resolve', threadId: discussion.id },
       'Loopback owner', reviewClient);
   } finally {
@@ -217,7 +241,10 @@ test('reads people-only reviews through signed loopback account HTTP with MCP di
   const before = await feed();
   assert.equal(before.aiAccessSupported, true);
   assert.equal(before.aiActivity, undefined);
-  const result = await readAccountBackupReviews(projectId, ownerMarker, { request: request(owner) });
+  assert.deepEqual(before.events.map(event => event.revision), [1, 2, 3]);
+  await assert.rejects(readAccountBackupReviews(projectId, ownerMarker, { request: request(owner), expectedRevision: 2 }),
+    { code: 'backup-changed' });
+  const result = await readAccountBackupReviews(projectId, ownerMarker, { request: request(owner), expectedRevision: 3 });
   assert.deepEqual(result, { threads: [{ body: '仅人类可以查看的正文。', committedAt, author: { displayName: 'Loopback owner', role: 'owner' },
     source: { ...anchor, revision }, status: 'resolved', lastStateChange: { committedAt, author: { displayName: 'Loopback owner', role: 'owner' } },
     replies: [{ body: 'Exact reply 🧪', committedAt, author: { displayName: 'Loopback editor', role: 'editor' } }] }] });

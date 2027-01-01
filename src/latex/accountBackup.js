@@ -20,11 +20,16 @@ async function readJson(path, { request, signal }, headers) {
   return result;
 }
 
+function profileText(value, limit) {
+  return value === null || (typeof value === 'string' && value.length <= limit && value.isWellFormed());
+}
+
 export async function readAccountBackupPlan(checkpointOwner, { request = fetch, signal } = {}) {
   if (!isCheckpointOwner(checkpointOwner)) throw changed();
   const profile = await readJson('/api/latex/auth/session?include=account-profile', { request, signal });
-  if (!profile.signedIn || profile.checkpointOwner !== checkpointOwner || !profile.account) throw changed();
+  if (profile.signedIn !== true || profile.checkpointOwner !== checkpointOwner || !profile.account) throw changed();
   const { displayName, verifiedEmail } = profile.account;
+  if (!profileText(displayName, 120) || !profileText(verifiedEmail, 254)) throw changed();
   const owned = [];
   const shared = [];
   for (const { id, title = null, role, revision, format, committedAt } of await readAccountBackupCatalog(checkpointOwner, { request, signal })) {
@@ -36,10 +41,16 @@ export async function readAccountBackupPlan(checkpointOwner, { request = fetch, 
 
 async function retainedHistory(project, manifest, options) {
   const versions = [];
+  const ids = new Set();
   let before;
   do {
     const page = await readAccountSavedVersions(project.id, options.checkpointOwner, { ...options, before, timeline: true });
-    versions.push(...page.versions);
+    for (const version of page.versions) {
+      if (ids.has(version.snapshotId)) throw changed();
+      ids.add(version.snapshotId);
+      // Older history responses have no validated label field.
+      versions.push(page.labelsAvailable ? version : { ...version, label: undefined });
+    }
     before = page.nextBefore;
   } while (before !== null);
   // A restore can advance the logical revision while reusing an older physical snapshot.
@@ -54,18 +65,20 @@ async function readManifest(project, options) {
     'X-Strata-Checkpoint-Owner': checkpointOwner, 'X-Strata-Expected-Revision': String(project.revision),
   });
   if (manifest.projectId !== project.id || manifest.revision !== project.revision || !isSavedDigest(manifest.headDigest) ||
-      !/^[A-Za-z0-9_-]{1,128}$/u.test(manifest.snapshotId ?? '') || typeof manifest.retainedDownloads !== 'boolean' ||
+      typeof manifest.snapshotId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/u.test(manifest.snapshotId) ||
+      typeof manifest.retainedDownloads !== 'boolean' ||
       (manifest.draftDigest !== null && !isSavedDigest(manifest.draftDigest))) throw changed();
   return manifest;
 }
 
 async function readProjectState(project, options) {
   const { checkpointOwner, history, reviews } = options;
+  const scoped = { ...options, expectedRevision: project.revision };
   const manifest = await readManifest(project, options);
   return {
     manifest,
-    versions: history && manifest.retainedDownloads ? await retainedHistory(project, manifest, options) : null,
-    discussions: reviews ? await readAccountBackupReviews(project.id, checkpointOwner, options) : null,
+    versions: history && manifest.retainedDownloads ? await retainedHistory(project, manifest, scoped) : null,
+    discussions: reviews ? await readAccountBackupReviews(project.id, checkpointOwner, scoped) : null,
   };
 }
 
@@ -77,7 +90,7 @@ async function fingerprint(state) {
 async function savedArchive(project, manifest, options) {
   const { doc, draft } = await readSavedAccountDocument(project, { ...options, expectedDigest: manifest.headDigest });
   doc.destroy();
-  const source = await materializeSavedPrivateAssets(project, draft, options);
+  const source = await materializeSavedPrivateAssets(project, draft, { ...options, backupManifest: manifest });
   return exportProject(source, null, null, { signal: options.signal, backup: true });
 }
 
@@ -107,7 +120,12 @@ async function addProject(project, index, record, state, add, options) {
   for (const version of versions) {
     const { revision, committedAt, label, isHead } = version;
     const path = isHead ? record.saved : directory + 'history/v' + revision + '.zip';
-    if (!isHead) await add(path, (await prepareSavedVersionZip(project.id, checkpointOwner, version, { ...options, backup: true })).archive);
+    if (!isHead) {
+      const { archive } = await prepareSavedVersionZip(project.id, checkpointOwner, version, {
+        ...options, backup: true, expectedRevision: project.revision,
+      });
+      await add(path, archive);
+    }
     record.history.push({ revision, committedAt, label, path });
   }
 }
