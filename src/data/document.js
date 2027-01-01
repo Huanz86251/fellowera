@@ -134,6 +134,7 @@ export class StructuredDocument {
   #body;
   #history = new EditHistory();
   #search = null;
+  #filterPending = false;
   #columnOrder = null;
   #orderSequence = 0;
   #serial = 0;
@@ -263,6 +264,7 @@ export class StructuredDocument {
   }
   cancelSearch({ clear = false } = {}) {
     this.#serial++;
+    this.#filterPending = false;
     if (clear) { this.#search = null; this.cancelOrder(); }
   }
   cancelOrder() {
@@ -384,6 +386,7 @@ export class StructuredDocument {
   }
   async order({ path, desc, filtered, token = crypto.getRandomValues(new Uint32Array(4)).join('-'), ref }, progress = () => {}) {
     const revision = this.#revision;
+    if (filtered && this.#filterPending) throw new DOMException('Operation cancelled.', 'AbortError');
     const sequence = ++this.#orderSequence;
     const key = Array.isArray(path) ? path : readPath(path);
     const check = () => {
@@ -427,12 +430,20 @@ export class StructuredDocument {
     this.#columnOrder = { token, ids, path: key, matches, sequence };
     return { count, token };
   }
+  #recordView(filtered, orderToken, recordPath) {
+    if (filtered && this.#filterPending) throw new DOMException('Operation cancelled.', 'AbortError');
+    const search = filtered && this.#search?.recordPath === recordPath ? this.#search : null;
+    const order = this.#columnOrder;
+    const ordered = orderToken && order?.token === orderToken && order.recordPath === recordPath &&
+      order.sequence === this.#orderSequence && order.matches === (search?.ids ?? null) ? order : null;
+    return { search, ordered };
+  }
   async page({ ref, offset, limit, columns = [], filtered = false, sort, orderToken, summaries = false, records = false }) {
     const revision = this.#revision;
-    const ordered = orderToken && this.#columnOrder?.token === orderToken ? this.#columnOrder : null;
     if (this.mode === 'lines' && ref.row === undefined) {
+      const { search, ordered } = this.#recordView(filtered, orderToken);
       const order = ordered?.ids;
-      const ids = filtered ? this.#search?.ids : null;
+      const ids = search?.ids;
       const count = order?.length ?? ids?.length ?? this.#body.count;
       let rows = [];
       const end = Math.min(count, offset + limit);
@@ -444,9 +455,10 @@ export class StructuredDocument {
         }
         const batch = await Promise.all(pending);
         this.#check(revision);
+        if (search) this.#checkResults(search);
         rows.push(...(sort ? batch.map((row) => prepareLineSort(row, columns, sort)) : batch.map((row) => ({
           ...packRow(row, refAt([], row.key), columns, summaries),
-          match: summaries && filtered && this.#search?.filter ? this.#search.filter.matchLine(row) : undefined,
+          match: summaries && search ? search.filter.matchLine(row) : undefined,
           sortValue: summaries && ordered ? tableCell(row.value, ordered.path) : undefined,
         }))));
       }
@@ -455,8 +467,7 @@ export class StructuredDocument {
     }
     if (this.mode === 'json' && records) {
       const { value, path, recordPath } = this.#recordArray(ref);
-      const search = filtered && this.#search?.recordPath === recordPath ? this.#search : null;
-      const order = ordered?.recordPath === recordPath ? ordered : null;
+      const { search, ordered: order } = this.#recordView(filtered, orderToken, recordPath);
       const count = order?.ids.length ?? search?.ids.length ?? value.length;
       const rows = [];
       for (let position = offset; position < Math.min(count, offset + limit); position++) {
@@ -483,8 +494,17 @@ export class StructuredDocument {
   async scan(query, progress = () => {}) {
     const filter = prepareSearch(query);
     const recordArray = this.mode === 'json' && query.recordRef ? this.#recordArray(query.recordRef) : null;
-    const revision = this.#revision;
     const serial = ++this.#serial;
+    // Keep the last confirmed IDs for cancellation, but don't use them while replacing the filter.
+    this.#filterPending = this.mode !== 'lines' || !query.validationOnly;
+    try {
+      return await this.#scan({ query, filter, recordArray, serial }, progress);
+    } finally {
+      if (serial === this.#serial) this.#filterPending = false;
+    }
+  }
+  async #scan({ query, filter, recordArray, serial }, progress) {
+    const revision = this.#revision;
     const check = () => this.#check(revision, serial);
     if (this.mode === 'lines') {
       const ids = new NumberPages();
@@ -532,13 +552,18 @@ export class StructuredDocument {
     this.#search = { matches };
     return { total, available: matches.length };
   }
+  #checkResults(search) {
+    if (this.#filterPending || search !== this.#search) throw new DOMException('Operation cancelled.', 'AbortError');
+  }
   async results({ offset, limit }) {
     const result = this.#search;
     if (!result) return [];
+    this.#checkResults(result);
     if (this.mode === 'json') return result.matches?.slice(offset, offset + limit) ?? [];
     const matches = [];
     for (const id of result.ids.slice(offset, offset + limit)) {
       const line = await this.#row(id);
+      this.#checkResults(result);
       const hit = result.filter.matchLine(line);
       matches.push({ ...hit, ref: refAt(hit?.path ?? [], id) });
     }
@@ -550,14 +575,14 @@ export class StructuredDocument {
       if (!Number.isSafeInteger(id) || id < 0 || id >= value.length) {
         throw new StructuredIssue('record-missing', 'That record is outside the file or has been removed.');
       }
-      const ordered = this.#columnOrder;
-      if (orderToken && ordered?.token === orderToken && ordered.recordPath === recordPath) return ordered.ids.indexOf(id);
-      if (filtered && this.#search?.recordPath === recordPath) return this.#search.ids.indexOf(id);
-      return id;
+      const { search, ordered } = this.#recordView(filtered, orderToken, recordPath);
+      return (ordered ?? search)?.ids.indexOf(id) ?? id;
     }
     if (!this.#body.isVisible(id)) throw new StructuredIssue('record-missing', 'That line is outside the file or has been removed.');
-    if (orderToken && this.#columnOrder?.token === orderToken) return this.#columnOrder.ids.indexOf(id);
-    if (filtered && this.#search?.ids) return this.#search.ids.indexOf(id);
+    const { search, ordered } = this.#recordView(filtered, orderToken);
+    return (ordered ?? search)?.ids.indexOf(id) ?? this.#physicalLinePosition(id);
+  }
+  #physicalLinePosition(id) {
     let lo = 0;
     let hi = this.#body.count;
     while (lo < hi) {
@@ -573,12 +598,15 @@ export class StructuredDocument {
     this.#comparisonRead?.abort();
     this.#comparisonRead = null;
   }
-  #startOperation() {
+  #startOperation(scope) {
     this.cancelOperation();
+    const search = scope === 'results' ? this.#search : null;
+    if (scope === 'results' && (this.#filterPending || !search?.ids)) throw new StructuredIssue('batch-filter', 'Run a filter before using its results.');
     const revision = this.#revision;
     const token = this.#operation;
     return { token, check: () => {
       this.#check(revision);
+      if (search) this.#checkResults(search);
       if (this.#operation !== token) throw new DOMException('Operation cancelled.', 'AbortError');
     } };
   }
@@ -627,7 +655,10 @@ export class StructuredDocument {
     return this.#prepareBatch(draft, progress);
   }
   async #prepareBatch({ scope, ref, action, field, find, replacement }, progress = () => {}, recoveredRows) {
-    const { token, check } = this.#startOperation();
+    const { token, check } = this.#startOperation(recoveredRows ? undefined : scope);
+    if (this.mode === 'json' && scope === 'results') {
+      throw new StructuredIssue('batch-filter', 'Choose a selection or the entire JSON file to edit.');
+    }
     const draft = { action, field, find, replacement };
     const rule = prepareBatchRule(draft);
     const charge = editBudget();
@@ -747,7 +778,7 @@ export class StructuredDocument {
     return order.ids;
   }
   async convert({ format, scope, ref = refAt([]), recordRef, fields, orderToken, indent }, progress) {
-    const { check } = this.#startOperation();
+    const { check } = this.#startOperation(scope);
     const results = this.mode === 'json' && scope === 'results' ? this.#matchingArray(recordRef, orderToken) : null;
     const ids = this.mode === 'lines' && scope === 'results' ? this.#search?.ids ?? null : null;
     let lineOrder;
@@ -851,7 +882,8 @@ export class StructuredDocument {
     const deleting = edit.action === 'remove';
     const rowRemoved = deleting && this.mode === 'lines' && !ref.path.length;
     if (rowRemoved && this.#body.count) {
-      const near = this.#body.isVisible(ref.row + 1) ? ref.row + 1 : this.#body.rowAt(this.#body.count - 1);
+      const near = this.#body.isVisible(ref.row + 1) ? ref.row + 1 :
+        this.#body.rowAt(Math.min(this.#physicalLinePosition(ref.row), this.#body.count - 1));
       target = refAt([], near);
     }
     if (!target && !rowRemoved) {

@@ -84,3 +84,110 @@ test('reports a rejected batch with the first count beyond its limit and preserv
   assert.equal(await (await document.export()).text(), original);
   assert.throws(() => editBudget()(limits.historyBytes + 1), { issue: 'batch-size' });
 });
+
+test('JSONL exports and batch edits use only the current completed filter', async () => {
+  const rows = Array.from({ length: 6 }, (_, id) => ({ id, gate: id % 2 ? 'east' : 'west', state: 'queued' }));
+  const text = (records, ending) => records.map((r) => JSON.stringify(r) + ending).join('');
+  const source = file('\uFEFF' + text(rows, '\r\n'), 'routes.jsonl');
+  const doc = await openDocument(source, 'lines');
+  const scan = (value) => doc.scan({ ...query, rules: [{ path: 'gate', op: 'equals', value }] });
+  const convert = (orderToken) => doc.convert({ scope: 'results', format: 'jsonl', orderToken });
+  const batch = { scope: 'results', action: 'replace', find: 'queued', replacement: 'done' };
+  const stale = { issue: 'batch-filter' };
+  const west = rows.filter((r) => r.gate === 'west');
+  const east = rows.filter((r) => r.gate === 'east');
+
+  await scan('west');
+  const { token } = await doc.order({ path: 'id', desc: true, filtered: true });
+  await doc.scan({ ...query, validationOnly: true });
+  assert.equal(await (await convert(token)).blob.text(), text(west.slice().reverse(), '\n'));
+
+  // Each consumer starts before the replacement scan yields its first result.
+  await Promise.all([scan('east'), assert.rejects(convert(token), stale)]);
+  for (const operation of [() => convert(), () => doc.prepareBatch(batch)]) {
+    await scan('west');
+    await Promise.all([scan('east'), assert.rejects(operation(), stale)]);
+  }
+  assert.equal(await (await convert()).blob.text(), text(east, '\n'));
+
+  const range = { offset: 0, limit: 6 };
+  for (const operation of [() => convert(), () => doc.prepareBatch(batch), () => doc.results(range),
+    () => doc.page({ ...range, ref: root, filtered: true, summaries: true })]) {
+    await scan('west');
+    const started = operation();
+    await Promise.all([scan('east'), assert.rejects(started, { name: 'AbortError' })]);
+  }
+  assert.equal(doc.info.revision, 0);
+  assert.deepEqual(await doc.export().arrayBuffer(), await source.arrayBuffer());
+
+  // A completed preview remains bound to its exact saved record IDs.
+  const preview = await doc.prepareBatch(batch);
+  await scan('west');
+  doc.applyBatch(preview);
+  const expected = text(rows.map((r) => r.gate === 'east' ? { ...r, state: 'done' } : r), '\r\n');
+  assert.equal(await doc.export().text(), expected);
+  const restored = await openDocument(source, 'lines');
+  await restored.restoreRecovery(doc.recovery().checkpoint);
+  assert.equal(await restored.export().text(), expected);
+  restored.undo();
+  assert.deepEqual(await restored.export().arrayBuffer(), await source.arrayBuffer());
+});
+
+test('record pages and positions ignore orders belonging to a different filter scope', async () => {
+  const records = [{ id: 0, gate: 'west' }, { id: 1, gate: 'east' }, { id: 2, gate: 'west' }];
+  for (const mode of ['json', 'lines']) {
+    const json = mode === 'json';
+    const source = json ? file(JSON.stringify(records)) : file(records.map((r) => JSON.stringify(r)).join('\n'), 'routes.jsonl');
+    const doc = await openDocument(source, mode);
+    await doc.scan({ ...query, recordRef: json ? root : undefined, rules: [{ path: 'gate', op: 'equals', value: 'west' }] });
+    for (const filtered of [true, false]) {
+      const { token } = await doc.order({ ref: root, path: 'id', filtered, desc: true });
+      const request = { ref: root, orderToken: token, filtered: !filtered };
+      const page = await doc.page({ ...request, records: true, offset: 0, limit: 3 });
+      const expected = filtered ? [0, 1, 2] : [0, 2];
+      assert.deepEqual(page.rows.map(({ key }) => key), expected);
+      for (const { id } of records) assert.equal(doc.linePosition({ ...request, id }), expected.indexOf(id));
+    }
+    if (json) {
+      // The JSON editor only supports edits to a selection or the entire file.
+      await assert.rejects(doc.prepareBatch({ scope: 'results', action: 'field', field: 'gate', replacement: '"done"' }),
+        { issue: 'batch-filter' });
+    }
+    assert.equal(doc.info.revision, 0);
+  }
+});
+
+test('deleting a JSONL row skips removed neighbors before falling back to the previous row', async () => {
+  const rows = [0, 1, 2, 3, 4, 5];
+  const source = file(rows.join('\r\n') + '\r\n', 'numbers.jsonl');
+  const doc = await openDocument(source, 'lines');
+  for (const id of [3, 2, 1, 5, 4, 0]) {
+    const index = rows.indexOf(id);
+    rows.splice(index, 1);
+    const next = rows[index] ?? rows.at(-1);
+    const { target } = await doc.edit({ ref: { row: id, path: [] }, edit: { action: 'remove' } });
+    assert.equal(target?.row, next);
+    assert.equal(await doc.export().text(), rows.map((row) => row + '\r\n').join(''));
+  }
+  while (doc.info.canUndo) doc.undo();
+  assert.deepEqual(await doc.export().arrayBuffer(), await source.arrayBuffer());
+});
+
+test('a replacement scan prevents old sorted JSON matches from being read or exported', async () => {
+  const source = file('[{"id":1,"gate":"west"},{"id":2,"gate":"east"},{"id":3,"gate":"west"}]');
+  const doc = await openDocument(source, 'json');
+  const scan = (value) => doc.scan({ ...query, recordRef: root, rules: [{ path: 'gate', op: 'equals', value }] });
+  for (const replacement of [() => scan('east'), () => doc.scan({ ...query, term: 'east' })]) {
+    await scan('west');
+    const { token } = await doc.order({ path: 'id', ref: root, desc: true, filtered: true });
+    const convert = () => doc.convert({ scope: 'results', format: 'jsonl', orderToken: token, recordRef: root });
+    const started = convert();
+    const pending = replacement();
+    await Promise.all([pending, assert.rejects(started, { name: 'AbortError' }),
+      assert.rejects(doc.page({ ref: root, records: true, filtered: true, orderToken: token, offset: 0, limit: 3 }), { name: 'AbortError' })]);
+    await assert.rejects(convert(), { issue: 'batch-filter' });
+  }
+  const matches = await doc.results({ offset: 0, limit: 3 });
+  assert.deepEqual(matches.map(({ ref }) => ref.path), [[1, 'gate']]);
+  assert.deepEqual(await doc.export().arrayBuffer(), await source.arrayBuffer());
+});

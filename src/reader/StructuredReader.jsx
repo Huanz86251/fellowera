@@ -105,6 +105,7 @@ function StructuredReading({ session, info, onInfo, report, writing, findSignal,
   const [offset, setOffset] = useState(() => recoveryOffset(saved.offset));
   const [tableOffset, setTableOffset] = useState(() => recoveryOffset(saved.tableOffset));
   const [followLocation, setFollowLocation] = useState(null);
+  const previousRevision = useRef(info.revision);
   const [revealTableSelection, setRevealTableSelection] = useState(0);
   const [size, setSize] = useState(() => [25, 50, 100].includes(saved.size) ? saved.size : 100);
   const [tablePreferences, setTablePreferences] = useState(() => saved.tablePreference ? { [tableKey]: saved.tablePreference } : {});
@@ -227,6 +228,13 @@ function StructuredReading({ session, info, onInfo, report, writing, findSignal,
     if (active) reportRecoveryView({ version: 1, mode: info.mode, revision: info.revision, nav, term,
       query: request?.query ?? null, order: recoveryOrder, recordScope, offset, tableOffset, size, tablePreference, inspect, railOpen, messageRole });
   }, [active, info.mode, info.revision, nav, term, request, recoveryOrder, recordScope, offset, tableOffset, size, tablePreference, inspect, railOpen, messageRole]);
+
+  useLayoutEffect(() => {
+    if (previousRevision.current === info.revision) return;
+    previousRevision.current = info.revision;
+    // An edit, undo or redo can move the same physical record to another page.
+    if (hasRecordPosition && (order || request)) setFollowLocation('record');
+  }, [info.revision, hasRecordPosition, order, request]);
 
   useLayoutEffect(() => {
     if (!followLocation || locating) return;
@@ -484,9 +492,12 @@ function StructuredReading({ session, info, onInfo, report, writing, findSignal,
     if (!movedBranch) onInfo(renamedBranch ? { ...result.info, renamedBranch } : result.info);
     setDraft(null);
     if (edit.action === 'append') {
-      const index = await client.call('linePosition', { id: next.row, filtered: Boolean(filterKey) });
-      if (request) clear();
-      setOffset(Math.floor(Math.max(0, index) / resultSize) * resultSize);
+      // select() follows the new row in the rebuilt order. A second lookup
+      // in the old view could clear a search started after the dialog closed.
+      if (request) {
+        stopSearch();
+        if (term === request.query.term) setTerm('');
+      }
       setPins([]);
       select(next);
     } else if (containsRef(result.info.removedBranch, recordScope)) {
@@ -667,7 +678,7 @@ function StructuredReading({ session, info, onInfo, report, writing, findSignal,
               action={lines && !filterKey && <Button icon={Plus} onClick={() => edit('append')}>{t('新增记录', 'Add a record')}</Button>} />}
             {view === 'list' && rootView && <Tree client={client} revision={info.revision} root={rootView} title={treeRootTitle} selected={target} previewCollections={!lines && !rootView.path.length}
               select={(ref) => inspectNode(ref)} onEdit={(ref) => edit('set', ref)} append={lines ? () => edit('append') : null} />}
-            {view === 'table' && <Table client={client} fields={currentTable && followLocation === 'record' && locating ? {} : catalog}
+            {view === 'table' && <Table client={client} fields={currentTable && (waiting || followLocation === 'record' && locating) ? {} : catalog}
               info={info} selected={target} records={Boolean(recordRef) && currentTable} revealSelection={revealTableSelection}
               select={(ref, showDetails) => inspectNode(ref, false, showDetails)} onEdit={(ref) => edit('set', ref)} tableRef={nav.table} preferences={tablePreference}
               onReadValue={(ref) => openLocation({ ref, view: 'text' })}

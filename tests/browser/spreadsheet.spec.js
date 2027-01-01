@@ -475,15 +475,13 @@ test('retains the next worksheet search and address typed while a tab opens', as
   await expect(cell(page, 'A2')).toHaveAttribute('aria-selected', 'true');
 });
 
-for (const failure of [false, true]) test(failure
-  ? 'a failed worksheet lookup restores the filter before the next search'
-  : 'a superseded worksheet search leaves the active filter intact', async ({ page }) => {
-  await holdWorksheetAction(page, failure ? 'locate' : 'query');
+async function searchFilteredWorksheet(page, action) {
+  await holdWorksheetAction(page, action);
   await open(page, 'Sites.csv', Buffer.from('Site,Code\nAlpha,01\nBravo,02\n'), 'text/csv');
   await button(page, 'Filter').click();
   await page.getByRole('textbox', { name: 'Match value' }).fill('Alpha');
   await button(page, 'Apply filter').click();
-  if (!failure) {
+  if (action === 'query') {
     await page.waitForFunction(() => window.finishSheetAction !== undefined);
     await page.evaluate(() => window.finishSheetAction(true));
   }
@@ -492,6 +490,13 @@ for (const failure of [false, true]) test(failure
   await search.fill('Bravo');
   await search.press('Enter');
   await page.waitForFunction(() => window.finishSheetAction !== undefined);
+  return search;
+}
+
+for (const failure of [false, true]) test(failure
+  ? 'a failed worksheet lookup restores the filter before the next search'
+  : 'a superseded worksheet search leaves the active filter intact', async ({ page }) => {
+  const search = await searchFilteredWorksheet(page, failure ? 'locate' : 'query');
   if (failure) {
     // Succeed at locating the filtered-out row, fail the lookup after clearing.
     await page.evaluate(() => window.finishSheetAction(true));
@@ -499,6 +504,7 @@ for (const failure of [false, true]) test(failure
   } else await search.fill('Another query');
   await page.evaluate(success => { window.releaseQueries = true; window.finishSheetAction(success); }, !failure);
   await expect(button(page, 'Go')).toBeEnabled();
+  if (failure) await expect(page.getByText('The worksheet could not be edited.')).toBeVisible();
   await expect(search).toHaveValue(failure ? 'Bravo' : 'Another query');
   await expect(button(page, 'Clear filter')).toBeVisible();
   await expect(cell(page, 'A2')).toHaveText('Alpha');
@@ -507,6 +513,39 @@ for (const failure of [false, true]) test(failure
   await search.press('Enter');
   await expect(cell(page, 'A3')).toHaveAttribute('aria-selected', 'true');
   await expect(button(page, 'Clear filter')).toHaveCount(0);
+});
+
+test('a rejected filter restore keeps the worksheet and Current view export in sync', async ({ page }) => {
+  const search = await searchFilteredWorksheet(page, 'query');
+  await search.fill('Another query');
+  await page.evaluate(() => window.finishSheetAction(true));
+  await page.waitForFunction(() => window.finishSheetAction !== undefined);
+  await page.evaluate(() => window.finishSheetAction(false));
+  await expect(button(page, 'Go')).toBeEnabled();
+  await expect(page.getByText('The worksheet could not be edited.')).toBeVisible();
+  await expect(search).toHaveValue('Another query');
+  await expect(button(page, 'Clear filter')).toHaveCount(0);
+  await expect(cell(page, 'A2')).toHaveText('Alpha');
+  await expect(cell(page, 'A3')).toHaveText('Bravo');
+  await button(page, 'Export table').click();
+  const dialog = page.getByRole('dialog', { name: 'Export table' });
+  await dialog.getByLabel('Output format').selectOption('csv');
+  await expect(dialog.getByLabel('Export scope')).toHaveValue('view');
+  const csv = (await download(page, 'Download export')).buffer.toString('utf8');
+  expect(csv).toBe('\uFEFFSite,Code\r\nAlpha,01\r\nBravo,02\r\n');
+});
+
+test('a failed superseded worksheet lookup leaves the next search free of stale errors', async ({ page }) => {
+  const search = await searchFilteredWorksheet(page, 'locate');
+  await page.evaluate(() => window.finishSheetAction(true));
+  await page.waitForFunction(() => window.finishSheetAction !== undefined);
+  await search.fill('Alpha');
+  await search.press('Enter');
+  await page.evaluate(() => { window.releaseQueries = true; window.finishSheetAction(false); });
+  await expect(cell(page, 'A2')).toHaveAttribute('aria-selected', 'true');
+  await expect(button(page, 'Clear filter')).toBeVisible();
+  await expect(cell(page, 'A3')).toHaveCount(0);
+  await expect(page.getByText('The worksheet could not be edited.')).toHaveCount(0);
 });
 
 for (const edited of [false, true]) test(edited

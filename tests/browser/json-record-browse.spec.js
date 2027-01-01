@@ -38,8 +38,8 @@ async function sortByScore(page) {
   await dialog.getByRole('button', { name: 'Apply order', exact: true }).click();
 }
 
-async function holdOrderReplies(page) {
-  await page.addInitScript(() => {
+async function holdRecordReplies(page, held = 'order') {
+  await page.addInitScript(held => {
     const NativeWorker = window.Worker;
     window.orderReplies = {};
     window.Worker = class extends NativeWorker {
@@ -50,7 +50,7 @@ async function holdOrderReplies(page) {
           const action = this.requests.get(event.data.id);
           if (!action || event.data.progress) return;
           this.requests.delete(event.data.id);
-          if (action === 'linePosition') {
+          if (action === 'linePosition' && held === 'order') {
             if (event.data.value === -1) window.orderReplies.outside = true;
             return;
           }
@@ -60,14 +60,15 @@ async function holdOrderReplies(page) {
         });
       }
       postMessage(message, ...args) {
-        if (message.action === 'order' || message.payload?.orderToken &&
+        const match = message.action === held && (held !== 'linePosition' || message.payload.id === 2);
+        if (match || held === 'order' && message.payload?.orderToken &&
             (message.action === 'linePosition' || message.action === 'page' && message.payload.summaries)) {
           this.requests.set(message.id, message.action);
         }
         return super.postMessage(message, ...args);
       }
     };
-  });
+  }, held);
 }
 
 async function downloadCopy(page) {
@@ -461,6 +462,76 @@ test('selects, orders and edits native JSON array records by physical path', asy
   await expect(table.getByRole('columnheader', { name: 'score' })).toHaveAttribute('aria-sort', 'descending');
 });
 
+for (const format of ['json', 'jsonl']) test('keeps the same ' + format + ' record visible when an edit moves it between sorted pages', async ({ page }) => {
+  const data = Array.from({ length: 110 }, (_, index) => ({ title: 'Sample ' + (index + 1), score: index + 1 }));
+  const encode = () => format === 'jsonl' ? data.map(row => JSON.stringify(row)).join('\r\n') + '\r\n' : JSON.stringify(data);
+  const original = encode();
+  await openFile(page, 'Scores.' + format, original);
+  await filterByScore(page, -1);
+  await expect(rail(page).getByText('Matching records (110)', { exact: true })).toBeVisible();
+  await sortByScore(page);
+  const selected = rail(page).locator('.rail-item[aria-current=true]');
+  await expect(selected).toContainText('Sample 110');
+  await page.getByRole('button', { name: 'Read as a table', exact: true }).click();
+  const row = page.getByRole('table').locator('tbody tr.selected');
+  await expect(row).toContainText('Sample 110');
+  await row.getByRole('cell', { name: '110', exact: true }).dblclick();
+  const editor = page.getByRole('dialog', { name: 'Edit value', exact: true });
+  await editor.getByLabel('Number', { exact: true }).fill('0');
+  await editor.getByRole('button', { name: 'Apply edit', exact: true }).click();
+  data.at(-1).score = 0;
+  const edited = encode();
+  for (const [action, score, source] of [['', '0', edited], ['Undo edit', '110', original], ['Redo edit', '0', edited]]) {
+    if (action) await page.getByRole('button', { name: action, exact: true }).click();
+    await expect(selected).toContainText('score = ' + score);
+    await expect(row).toContainText('Sample 110');
+    await expect(row.getByRole('cell', { name: score, exact: true })).toBeVisible();
+    expect(await downloadCopy(page)).toBe(source);
+  }
+});
+
+for (const format of ['json', 'jsonl']) test('does not show unfiltered ' + format + ' rows while a search is pending', async ({ page }) => {
+  await holdRecordReplies(page, 'scan');
+  const rows = [{ title: 'Birch', score: 1 }, { title: 'Cedar', score: 2 }];
+  const source = format === 'json' ? JSON.stringify(rows) : rows.map(row => JSON.stringify(row)).join('\n');
+  await openFile(page, 'Trees.' + format, source);
+  await page.getByRole('button', { name: 'Read as a table', exact: true }).click();
+  const table = page.getByRole('table');
+  await expect(table.locator('tbody tr')).toHaveCount(2);
+  await filterByScore(page, 1);
+  await page.waitForFunction(() => window.orderReplies.scan);
+  await expect(page.getByRole('button', { name: 'Download another format', exact: true })).toBeDisabled();
+  await expect(table.locator('tbody tr')).toHaveCount(0);
+  await page.evaluate(() => window.orderReplies.scan());
+  await expect(table.locator('tbody tr')).toHaveCount(1);
+  await expect(table.locator('tr.selected')).toContainText('Cedar');
+  expect(await downloadCopy(page)).toBe(source);
+});
+
+test('keeps a newer JSONL search when the appended record position arrives late', async ({ page }) => {
+  await holdRecordReplies(page, 'linePosition');
+  const before = '{"title":"Birch","score":1}\r\n{"title":"Cedar","score":2}\r\n';
+  await openFile(page, 'Append.jsonl', before);
+  await filterByScore(page, 1);
+  const selected = rail(page).locator('.rail-item[aria-current=true]');
+  await expect(selected).toContainText('Cedar');
+  await page.locator('.reader-workflows').getByRole('button', { name: 'More', exact: true }).click();
+  await page.locator('.reader-dropdown').getByRole('button', { name: /^Add a record/ }).click();
+  const added = '{"title":"Willow","score":3}';
+  await page.getByRole('textbox', { name: 'JSON value', exact: true }).fill(added);
+  await page.getByRole('button', { name: 'Apply edit', exact: true }).click();
+  await page.waitForFunction(() => window.orderReplies.linePosition);
+  const search = rail(page).getByRole('textbox', { name: 'Find records', exact: true });
+  await search.fill('Cedar');
+  await search.press('Enter');
+  await expect(selected).toContainText('Cedar');
+  await page.evaluate(() => window.orderReplies.linePosition());
+  await expect(rail(page).getByText('Matching records (1)', { exact: true })).toBeVisible();
+  await expect(search).toHaveValue('Cedar');
+  await expect(selected).toContainText('Cedar');
+  expect(await downloadCopy(page)).toBe(before + added + '\r\n');
+});
+
 test('keeps JSONL selection and record labels in sync with the sorted results', async ({ page }) => {
   const original = '{"id":117,"score":1}\n{"id":212,"score":41}\n{"id":189,"score":89}\n';
   await openFile(page, 'ranked-records.jsonl', original);
@@ -530,7 +601,7 @@ test('keeps the selected JSONL record and reports the actual order after a rejec
 });
 
 test('keeps the table chosen during JSONL sorting when the first result is unreadable', async ({ page }) => {
-  await holdOrderReplies(page);
+  await holdRecordReplies(page);
   const original = 'broken row\r\n{"title":"Cedar"}\r\n{"title":"Willow"}\r\n';
   await openFile(page, 'mixed-order.jsonl', original);
   const navigation = rail(page);
@@ -562,7 +633,7 @@ test('keeps the table chosen during JSONL sorting when the first result is unrea
 });
 
 test('keeps the table while a sorted rail replaces a JSON selection outside the filter', async ({ page }) => {
-  await holdOrderReplies(page);
+  await holdRecordReplies(page);
   const original = '[{"title":"Birch","score":2},{"title":"Cedar","score":12},{"title":"Willow","score":30}]';
   await openFile(page, 'order-filter.json', original);
   await filterByScore(page, 10);

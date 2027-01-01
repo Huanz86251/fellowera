@@ -65,6 +65,8 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
   const inlineEdit = useRef(null);
   const pendingPick = useRef(null);
   const lastMutation = useRef(null);
+  const displayedRevision = useRef(info.revision);
+  useLayoutEffect(() => { displayedRevision.current = info.revision; }, [info.revision]);
   const searchId = useId();
   const [searchInput, focusSearch] = useFocusRequest();
   const gridRef = useRef(null);
@@ -221,24 +223,44 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
     return applyView({ ...view, sort: current?.col === col ? current.desc ? null : { col, desc: true } : { col, desc: false } });
   }
   async function reveal(next, { allowReset = false, focus, origin, isCurrent, extend = false, addressAtSubmit } = {}) {
-    let { position } = await client.call('locate', next);
-    if (isCurrent && !isCurrent()) return false;
+    async function locate() {
+      try {
+        const { position } = await client.call('locate', next);
+        return isCurrent && !isCurrent() ? null : position;
+      } catch (error) {
+        if (isCurrent && !isCurrent()) return null;
+        throw error;
+      }
+    }
+    let position = await locate();
+    if (position === null) return false;
     if (position < 0 && allowReset && filterCount > 0) {
       const nextView = { ...view, filter: null, filters: [] };
       const nextInfo = await client.call('query', nextView);
-      let accepted = false;
-      try {
-        if (isCurrent && !isCurrent()) return false;
-        ({ position } = await client.call('locate', next));
-        if (isCurrent && !isCurrent()) return false;
-        if (position >= 0) {
-          onInfo(nextInfo);
-          setView(nextView);
-          accepted = true;
+      function showUnfiltered() {
+        // Undo or redo can already have published a newer revision of the worker's view.
+        if (nextInfo.revision > displayedRevision.current) onInfo(nextInfo);
+        setView(current => ({ ...current, filter: null, filters: [] }));
+      }
+      async function restoreView() {
+        if (session.signal.aborted) return;
+        try { onInfo(await client.call('query', view)); }
+        catch (error) {
+          // A rejected restore leaves Current view exports on the unfiltered rows.
+          if (!session.signal.aborted) showUnfiltered();
+          throw error;
         }
-      } finally {
-        // The worker already changed its row order. Only a confirmed hit can clear the filter.
-        if (!accepted && !session.signal.aborted) onInfo(await client.call('query', view));
+      }
+      try {
+        position = isCurrent && !isCurrent() ? null : await locate();
+      } catch (error) {
+        await restoreView();
+        throw error;
+      }
+      if (position !== null && position >= 0) showUnfiltered();
+      else {
+        await restoreView();
+        if (position === null) return false;
       }
     }
     if (position < 0) throw worksheetIssue('sheet-filter-hidden', 'This cell is hidden in the current view.');
