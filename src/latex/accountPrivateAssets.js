@@ -127,28 +127,37 @@ function trackPrivateAssetUpload(scope, uploadId, transferId, bytes, signal, req
   const path = privateAssetUploadProgressPath(uploadId, transferId);
   let latest = 0;
   let timer = setTimeout(poll, 1500);
+  function canPoll() {
+    if (active.aborted) return false;
+    try { scope.verify(); return true; }
+    catch { return false; }
+  }
   async function poll() {
-    if (active.aborted) return;
+    if (!canPoll()) return;
     try {
       const response = await accountApiRequest(request, path, { headers: scope.headers,
         signal: AbortSignal.any([active, AbortSignal.timeout(3000)]) });
       if (response.status === 404) return;
       if (response.status === 200) {
         const update = await response.json();
-        scope.verify();
-        if (!active.aborted && Number.isSafeInteger(update?.value) && update.value > latest && update.value <= bytes) {
+        if (!canPoll()) return;
+        if (Number.isSafeInteger(update?.value) && update.value > latest && update.value <= bytes) {
           latest = update.value;
           onProgress(latest);
         }
       }
     } catch { /* The attachment receipt still determines the outcome. */ }
-    if (!active.aborted && latest < bytes) timer = setTimeout(poll, 1500);
+    if (latest < bytes && canPoll()) timer = setTimeout(poll, 1500);
   }
   return () => { clearTimeout(timer); polling.abort(); };
 }
 
 async function uploadPrivateAssetParts(upload, data, scope, signal, request, transferId, onProgress, transport) {
   const path = upload + '/parts';
+  function verify() {
+    signal.throwIfAborted();
+    scope.verify();
+  }
   let response;
   try { response = await accountApiRequest(request, path, { signal, headers: scope.headers }); }
   catch (error) {
@@ -165,8 +174,9 @@ async function uploadPrivateAssetParts(upload, data, scope, signal, request, tra
     await checkPrivateAssetQuota(response);
     throw new Error('Attachment progress could not be recovered.');
   }
-  scope.verify();
+  verify();
   const status = await response.json();
+  verify();
   const count = Math.ceil(data.byteLength / privateAssetUploadPartBytes);
   if (!status || typeof status.complete !== 'boolean' || !Array.isArray(status.parts) || status.parts.length > count ||
       status.complete && status.parts.length) throw new Error('The attachment part receipt is invalid.');
@@ -184,13 +194,11 @@ async function uploadPrivateAssetParts(upload, data, scope, signal, request, tra
   }
   if (status.complete) return true;
   for (let index = 0; index < count; index++) {
-    signal.throwIfAborted();
-    scope.verify();
+    verify();
     const offset = index * privateAssetUploadPartBytes;
     const part = data.subarray(offset, offset + privateAssetUploadPartBytes);
     const hash = await sha256(part);
-    signal.throwIfAborted();
-    scope.verify();
+    verify();
     const saved = received.get(index);
     if (saved && saved !== hash) {
       if (transport.requireMatchingParts) throw new Error('A retained part does not match the attachment.');
@@ -205,9 +213,10 @@ async function uploadPrivateAssetParts(upload, data, scope, signal, request, tra
         throw new Error('The attachment part could not be uploaded.');
       }
     }
-    scope.verify();
+    verify();
     onProgress(offset + part.byteLength);
   }
+  verify();
   const completed = await accountApiRequest(request, path, { method: 'POST', signal, headers: scope.headers });
   if (completed.status !== 204) {
     await checkPrivateAssetQuota(completed);
@@ -269,8 +278,12 @@ export async function uploadReservedPrivateAsset(scope, { uploadId, data, digest
   const stop = transferId && trackPrivateAssetUpload(scope, uploadId, transferId, data.byteLength, uploadSignal, request, report);
   let written;
   try {
-    if (partTransport && data.byteLength > privateAssetUploadPartBytes &&
-        await uploadPrivateAssetParts(upload, data, scope, uploadSignal, request, transferId, report, partTransport)) return confirm();
+    if (partTransport && data.byteLength > privateAssetUploadPartBytes) {
+      if (await uploadPrivateAssetParts(upload, data, scope, uploadSignal, request, transferId, report, partTransport)) return confirm();
+      // The room or selected file may have changed while checking support for parts.
+      uploadSignal.throwIfAborted();
+      scope.verify();
+    }
     written = await accountApiRequest(request, upload, {
       method: 'PUT', signal: uploadSignal, body: new Blob([data]),
       headers: transferId ? { ...scope.headers, 'Content-Type': 'application/octet-stream; transfer=' + transferId } : scope.headers,

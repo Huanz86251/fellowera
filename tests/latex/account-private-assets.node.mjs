@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import * as Y from 'yjs';
-import { materializeAccountPrivateAssets, materializeSavedPrivateAssets, replaceAccountPrivateAsset, stageAccountPrivateAssets } from '../../src/latex/accountPrivateAssets.js';
+import { materializeAccountPrivateAssets, materializeSavedPrivateAssets, replaceAccountPrivateAsset, stageAccountPrivateAssets,
+  uploadReservedPrivateAsset } from '../../src/latex/accountPrivateAssets.js';
 import { exportProject } from '../../src/latex/archive.js';
-import { isPrivateAssetReference, privateProjectAssets } from '../../src/latex/privateAssetReference.js';
+import { isPrivateAssetReference, privateAssetUploadPartBytes, privateProjectAssets } from '../../src/latex/privateAssetReference.js';
 import { addFiles, fileSize, projectMaps, putProject, sameTypesetting, snapshot, validateFiles } from '../../src/latex/project.js';
 import { reviewFingerprint, sha256 } from '../../src/latex/reviewExchange.js';
 
@@ -193,6 +194,104 @@ test('does not resend an absent attachment after the signed checkpoint changes d
   await assert.rejects(retry(), { code: 'private-asset-upload', path });
   await assert.rejects(retry(), { code: 'private-asset-upload', path });
   assert.deepEqual(calls.filter(([url]) => url.startsWith(uploadPath)), [[uploadPath, 'PUT'], [uploadPath + '/confirm', 'POST']]);
+});
+
+test('a delayed parts check can fall back to a full upload only in the original room', async t => {
+  const bytes = new Uint8Array(privateAssetUploadPartBytes + 1);
+  const receipt = { ...reference, bytes: bytes.length, sha256: await sha256(bytes) };
+  for (const status of [404, 405, 'offline', 'unchanged']) await t.test(String(status), async () => {
+    const { room, state } = connection();
+    const calls = [];
+    const request = async (url, options) => {
+      if (url === headPath) return Response.json(head);
+      if (url === headPath + '/private-assets/uploads') {
+        return Response.json({ uploadId: receipt.assetId, expiresAt: new Date(Date.now() + 60_000).toISOString() });
+      }
+      calls.push(options.method ?? 'GET');
+      if (url === uploadPath + '/parts') {
+        await nextTurn();
+        if (status === 'unchanged') return new Response(null, { status: 404 });
+        state.proof = { ...state.proof, roomEpoch: 'epoch-2' };
+        if (status === 'offline') throw new TypeError('Parts route is unavailable.');
+        return new Response(null, { status });
+      }
+      if (url === uploadPath) return new Response(null, { status: 204 });
+      assert.equal(url, uploadPath + '/confirm');
+      return Response.json(receipt);
+    };
+    const result = stageAccountPrivateAssets(room, { [path]: bytes }, { request, operations: new Map(), signal: new AbortController().signal });
+    if (status === 'unchanged') assert.deepEqual(await result, { [path]: receipt });
+    else await assert.rejects(result, { code: 'private-asset-upload', path });
+    assert.deepEqual(calls, status === 'unchanged' ? ['GET', 'PUT', 'POST'] : ['GET']);
+  });
+});
+
+test('cancelled multipart uploads ignore late receipts and stop before assembly', async t => {
+  const bytes = new Uint8Array(privateAssetUploadPartBytes + 1);
+  const upload = { uploadId: reference.assetId, data: bytes, digest: await sha256(bytes) };
+  for (const stage of ['discovery', 'write', 'final progress']) await t.test(stage, async () => {
+    const controller = new AbortController();
+    const calls = [];
+    const progress = [];
+    const partTransport = {};
+    const request = async (url, { method = 'GET' }) => {
+      calls.push(method);
+      if (method === 'GET') {
+        if (stage === 'discovery') controller.abort();
+        return Response.json({ parts: [], complete: false });
+      }
+      if (stage === 'write') controller.abort();
+      return new Response(null, { status: 204 });
+    };
+    const onProgress = value => {
+      progress.push(value);
+      if (value === bytes.length) controller.abort();
+    };
+    await assert.rejects(uploadReservedPrivateAsset({ headers: {}, verify() {} }, upload,
+      { signal: controller.signal, partTransport, request, onProgress }), { name: 'AbortError' });
+    assert.equal(Boolean(partTransport.resumable), stage !== 'discovery');
+    assert.deepEqual(progress, stage === 'final progress' ? [privateAssetUploadPartBytes, bytes.length] : []);
+    assert.deepEqual(calls, stage === 'discovery' ? ['GET'] : stage === 'write' ? ['GET', 'PUT'] : ['GET', 'PUT', 'PUT']);
+  });
+});
+
+test('attachment polling stops on a scope change but retries a transient failure', async t => {
+  const bytes = new Uint8Array(1024 * 1024 + 1);
+  const upload = { uploadId: reference.assetId, data: bytes, digest: await sha256(bytes) };
+  for (const mode of ['before poll', 'during poll', 'retry']) await t.test(mode, async child => {
+    child.mock.timers.enable({ apis: ['setTimeout'] });
+    const pending = Promise.withResolvers();
+    const progress = [];
+    let stale = false;
+    let polls = 0;
+    let confirmations = 0;
+    const scope = { headers: {}, verify() { if (stale) throw new Error('Room changed'); } };
+    const request = async (url, { method }) => {
+      if (method === 'PUT') return pending.promise;
+      if (url === uploadPath + '/confirm') {
+        confirmations++;
+        return Response.json({ ...reference, bytes: bytes.length, sha256: upload.digest });
+      }
+      polls++;
+      if (mode === 'retry' && polls === 1) throw new TypeError('Connection interrupted');
+      if (mode === 'during poll') stale = true;
+      return Response.json({ value: polls * 100 });
+    };
+    const result = uploadReservedPrivateAsset(scope, upload, { request, onProgress: value => progress.push(value) });
+    stale = mode === 'before poll';
+    for (let i = 0; i < 3; i++) {
+      child.mock.timers.tick(1500);
+      await nextTurn();
+    }
+    pending.resolve(new Response(null, { status: 204 }));
+    if (mode === 'retry') await result;
+    else await assert.rejects(result, /Room changed/u);
+    child.mock.timers.tick(1500);
+    await nextTurn();
+    assert.equal(polls, { 'before poll': 0, 'during poll': 1, retry: 3 }[mode]);
+    assert.equal(confirmations, mode === 'retry' ? 1 : 0);
+    assert.deepEqual(progress, mode === 'retry' ? [200, 300] : []);
+  });
 });
 
 test('retains an uncertain operation until the server explicitly reports its expiration or conflict', async () => {
