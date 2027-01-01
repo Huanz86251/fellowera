@@ -71,7 +71,8 @@ function usage(detachedPendingBytes) {
 }
 
 async function mockAccount(page, { rejectReserve, immediateCommit = false, resumeUpload = false, loseCommitReply = false }) {
-  const trace = { reserve: [], commit: [], uploads: [], confirmations: 0, quotaReads: [], unknown: [], completed: null };
+  const trace = { reserve: [], commit: [], uploads: [], confirmations: 0, quotaReads: [], unknown: [], completed: null,
+    privateProjectCreation: true };
   let sessionOwner = checkpointOwner;
   trace.setSessionOwner = owner => { sessionOwner = owner; };
   let stageBound;
@@ -94,7 +95,8 @@ async function mockAccount(page, { rejectReserve, immediateCommit = false, resum
     const headers = request.headers();
     const sameOwner = () => expect(headers['x-strata-checkpoint-owner']).toBe(sessionOwner);
     if (method === 'GET' && pathname === api + '/auth/session') {
-      return route.fulfill({ json: { signedIn: true, checkpointOwner: sessionOwner, privateProjectCreation: true, projectQuotaAvailable: true } });
+      return route.fulfill({ json: { signedIn: true, checkpointOwner: sessionOwner,
+        privateProjectCreation: trace.privateProjectCreation, projectQuotaAvailable: true } });
     }
     if (method === 'GET' && pathname === api + '/projects') {
       return route.fulfill({ json: { hasMore: false, projects: [] } });
@@ -445,6 +447,16 @@ test('a reloaded draft offers its pending upload to the same signed session and 
   await shareDialog(page).screenshot({ path: testInfo.outputPath('different-session.png') });
 
   trace.setSessionOwner(checkpointOwner);
+  trace.privateProjectCreation = false;
+  await page.reload();
+  await expect(sourceEditor(page)).toContainText(marker);
+  await share(page, 'Continue cloud copy');
+  await button(shareDialog(page), 'Continue cloud copy').click();
+  await expect(shareDialog(page).getByRole('alert')).toHaveText('Large cloud copies are unavailable for this account.');
+  await expect(button(shareDialog(page), 'Create a new cloud copy')).toHaveCount(0);
+  expect(trace.reserve).toHaveLength(1);
+
+  trace.privateProjectCreation = true;
   await page.reload();
   await expect(sourceEditor(page)).toContainText(marker);
   const revised = original.replace('stays', 'works');

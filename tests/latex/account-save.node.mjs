@@ -4,7 +4,7 @@ import test from 'node:test';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import * as Y from 'yjs';
 import { savedSnapshotBytesHeader } from '../../src/latex/accountEndpoint.js';
-import { createCloudProject } from '../../src/latex/accountProjectCreation.js';
+import { createCloudProject, openPrivateCloudCopyStorage } from '../../src/latex/accountProjectCreation.js';
 import { accountUploadResponseMs } from '../../src/latex/accountRoomLimits.js';
 import { createAccountSnapshotSaver, maxAccountSnapshotBytes, readLatestCommenterSavedDocument, readSavedAccountDocument,
   roomSnapshotMediaType, verifySavedAccountSession } from '../../src/latex/accountSave.js';
@@ -18,6 +18,39 @@ import { compileSharedSavedPreview, currentManualCompilationProof } from '../../
 const project = { id: 'paper', revision: 7 };
 const receipt = (revision) => Response.json({
   status: 'committed', projectId: project.id, headRevision: revision, snapshotRevision: revision,
+});
+
+test('ordinary cloud copy markers isolate the draft, origin and account and retain no manuscript fields', async () => {
+  const records = new Map();
+  const storage = {
+    getItem: key => records.get(key), setItem: (key, value) => records.set(key, value), removeItem: key => records.delete(key),
+  };
+  const open = (id = '1', owner = 'A', origin = 'https://api.example.test') =>
+    openPrivateCloudCopyStorage(id.repeat(48), owner.repeat(43), { origin, storage });
+  const slot = await open();
+  const record = { operationId: 'c'.repeat(48), updateDigest: 'a'.repeat(64), clientId: 0xffffffff };
+  assert.equal(slot.save(record), true);
+  assert.deepEqual((await open()).read(), record);
+  assert.equal((await open('2')).read(), null);
+  assert.equal((await open('1', 'B')).read(), null);
+  assert.equal((await open('1', 'A', 'https://elsewhere.example.test')).read(), null);
+  slot.clear('d'.repeat(48));
+  assert.deepEqual(slot.read(), record);
+  const [key] = records.keys();
+  for (const extra of [{ title: 'Private title' }, { clientId: -1 }, { clientId: 2 ** 32 }, { clientId: 1.5 },
+    { clientId: '123' }, { updateDigest: '123' }, { manifestDigest: record.updateDigest }, { operationId: 'x' }]) {
+    const invalid = { ...record, ...extra };
+    assert.equal(slot.save(invalid), false);
+    records.set(key, JSON.stringify(invalid));
+    assert.equal(slot.read(), null);
+  }
+  records.set(key, '{');
+  assert.equal(slot.read(), null);
+  assert.equal(slot.save({ ...record, clientId: 0 }), true);
+  slot.clear(record.operationId);
+  assert.equal(records.size, 0);
+  storage.setItem = () => { throw new Error('Storage unavailable'); };
+  assert.equal(slot.save(record), false);
 });
 
 test('allows a larger ordinary cloud copy to finish and keeps the caller cancellation', async (t) => {

@@ -67,11 +67,17 @@ export async function openCloudProjectCreation(checkpointOwner) {
   return { record: parseOperation(current), retainedOnReload: Boolean(storage) && current === saved, save };
 }
 
-function privateCopyRecord(value) {
-  if (!value || typeof value !== 'object' || Object.keys(value).length !== 3 || !validLocalId(value.operationId) ||
-      typeof value.manifestDigest !== 'string' || !/^[a-f0-9]{64}$/u.test(value.manifestDigest) ||
-      typeof value.resumable !== 'boolean') return null;
-  return { operationId: value.operationId, manifestDigest: value.manifestDigest, resumable: value.resumable };
+function cloudCopyRecord(value) {
+  if (!value || typeof value !== 'object' || Object.keys(value).length !== 3 || !validLocalId(value.operationId)) return null;
+  const { operationId, updateDigest, clientId, manifestDigest, resumable } = value;
+  if (typeof updateDigest === 'string' && /^[a-f0-9]{64}$/u.test(updateDigest) &&
+      Number.isInteger(clientId) && clientId >= 0 && clientId <= 0xffffffff) {
+    return { operationId, updateDigest, clientId };
+  }
+  if (typeof manifestDigest === 'string' && /^[a-f0-9]{64}$/u.test(manifestDigest) && typeof resumable === 'boolean') {
+    return { operationId, manifestDigest, resumable };
+  }
+  return null;
 }
 
 export async function openPrivateCloudCopyStorage(draftId, checkpointOwner, options = {}) {
@@ -87,14 +93,14 @@ export async function openPrivateCloudCopyStorage(draftId, checkpointOwner, opti
   function read() {
     try {
       const text = storage.getItem(key);
-      return text && text.length <= 200 ? privateCopyRecord(JSON.parse(text)) : null;
+      return text && text.length <= 200 ? cloudCopyRecord(JSON.parse(text)) : null;
     } catch { return null; }
   }
 
   return {
     read,
     save(record) {
-      const value = privateCopyRecord(record);
+      const value = cloudCopyRecord(record);
       if (!value) return false;
       try { storage.setItem(key, JSON.stringify(value)); return true; }
       catch { return false; }

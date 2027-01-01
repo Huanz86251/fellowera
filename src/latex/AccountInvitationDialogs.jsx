@@ -26,6 +26,7 @@ import { createProjectShare, projectRoleName, projectShareLink, readProjectShari
 import { accountQuotaMessage } from './accountStorageQuota.js';
 import { mailLimitMessage, mailRetryTimeThreshold } from '../app/mail-limit-copy.js';
 import { fileSize, newId, projectMaps, putProject, snapshot } from './project.js';
+import { sha256 } from './reviewExchange.js';
 import { captureWorksheetBindings, writeWorksheetBindings } from './worksheetBindings.js';
 import { ProjectAppAccess, useProjectAppCopy } from './ProjectAppAccess.jsx';
 import './account-invitations.css';
@@ -1157,11 +1158,12 @@ async function readCloudCopyAccount(signal) {
   return { checkpointOwner: account.checkpointOwner, privateProjectCreation: account.privateProjectCreation === true };
 }
 
-function localCloudCopy(doc, title, account, importedReviewData) {
+function localCloudCopy(doc, title, account, importedReviewData, restored) {
   const source = snapshot(doc);
   const entries = Object.entries(source.files);
   const bindings = captureWorksheetBindings(doc, source.files);
   let update;
+  let clientId;
   // Raw inline bytes are a lower bound. Large binary imports can skip creating
   // and encoding another full Yjs document just to discover they exceed it.
   const tooLarge = roomFileSizeIssue(entries.map(([path, value]) => [path,
@@ -1169,14 +1171,20 @@ function localCloudCopy(doc, title, account, importedReviewData) {
   if (!tooLarge) {
     const fresh = new Y.Doc();
     try {
+      // Only the disposable encoder reuses its original Yjs ID. The server
+      // compares the exact update bytes, including this ID, on every retry.
+      if (restored?.updateDigest) fresh.clientID = restored.clientId;
+      clientId = fresh.clientID;
       putProject(fresh, { ...source, title });
       writeWorksheetBindings(fresh, bindings, source.files);
       update = Y.encodeStateAsUpdate(fresh);
     } finally { fresh.destroy(); }
   }
   const pending = { owner: account.checkpointOwner, doc, operation: { id: newId(), title } };
-  if (update && update.byteLength <= maxRoomUpdateBytes) return { ...pending, update };
-  if (!account.privateProjectCreation) throw cloudProjectCreationError('snapshot-too-large');
+  if (update && update.byteLength <= maxRoomUpdateBytes) return { ...pending, update, clientId };
+  if (!account.privateProjectCreation) {
+    throw cloudProjectCreationError(restored?.manifestDigest ? 'private-creation-disabled' : 'snapshot-too-large');
+  }
 
   const { comments, commentReplies, settings } = projectMaps(doc);
   if (importedReviewData || comments.size || commentReplies.size || settings.has('reviewExchange') || Object.keys(bindings).length) {
@@ -1247,10 +1255,11 @@ export function LocalCloudShareDialog({ doc, title, draftSlot, copySlot, localDr
       reading = controller;
       try {
         const next = await readCloudCopyAccount(controller.signal);
-        const storage = next?.privateProjectCreation && localDraftId
+        const storage = next && localDraftId
           ? await openPrivateCloudCopyStorage(localDraftId, next.checkpointOwner) : null;
         if (controller.signal.aborted) return;
         const owner = next?.checkpointOwner ?? null;
+        const changedOwner = verifiedAccount.current?.checkpointOwner !== next?.checkpointOwner;
         const active = activeCopy.current;
         if (active && (active.owner !== owner || active.staged && !next?.privateProjectCreation)) {
           active.controller.abort();
@@ -1262,7 +1271,8 @@ export function LocalCloudShareDialog({ doc, title, draftSlot, copySlot, localDr
         setResumeRecord(storage?.read() ?? null);
         setAccount(next);
         setCopied(copySlot.current?.project ?? null);
-        setFailure(current => current === 'read-account' ? null : current);
+        // A previous owner's recovery choice must never replace this owner's retry.
+        setFailure(current => current === 'read-account' || changedOwner && current !== 'review-session-changed' ? null : current);
       } catch {
         if (!controller.signal.aborted && !activeCopy.current) {
           verifiedAccount.current = undefined;
@@ -1325,7 +1335,7 @@ export function LocalCloudShareDialog({ doc, title, draftSlot, copySlot, localDr
       if (startFresh || copySlot.current?.owner !== checkpointOwner || copySlot.current?.doc !== doc) {
         const restored = !startFresh && record;
         let candidate;
-        try { candidate = localCloudCopy(doc, title, verified, importedReviewData); }
+        try { candidate = localCloudCopy(doc, title, verified, importedReviewData, restored); }
         catch (error) {
           if (restored && ['private-creation-special-draft', 'snapshot-too-large'].includes(error.code)) {
             throw cloudProjectCreationError('copy-draft-changed');
@@ -1333,13 +1343,18 @@ export function LocalCloudShareDialog({ doc, title, draftSlot, copySlot, localDr
           throw error;
         }
         if (restored) {
-          if (!candidate.staged) throw cloudProjectCreationError('copy-draft-changed');
+          if (Boolean(candidate.staged) !== Boolean(restored.manifestDigest)) throw cloudProjectCreationError('copy-draft-changed');
           candidate.operation.id = restored.operationId;
           candidate.restored = restored;
           candidate.resumable = restored.resumable;
-        } else if (startFresh && record && !candidate.staged) {
-          storage.clear(record.operationId);
-          setResumeRecord(null);
+        }
+        if (!candidate.staged && storage) {
+          const updateDigest = await sha256(candidate.update);
+          if (!current()) return;
+          if (restored && restored.updateDigest !== updateDigest) throw cloudProjectCreationError('copy-draft-changed');
+          if (startFresh && record) storage.clear(record.operationId);
+          const marker = { operationId: candidate.operation.id, updateDigest, clientId: candidate.clientId };
+          setResumeRecord(storage.save(marker) ? marker : null);
         }
         copySlot.current = candidate;
       }
@@ -1378,13 +1393,14 @@ export function LocalCloudShareDialog({ doc, title, draftSlot, copySlot, localDr
           onProgress: (next) => { if (current()) setProgress(next); },
         });
       } else {
-        firstOrdinaryAttempt = !pending.attempted;
+        firstOrdinaryAttempt = !pending.attempted && !pending.restored;
         // Cancellation or a missing reply can leave the original creation in flight.
         pending.attempted = true;
         setProgress({ phase: 'source' });
         result = await createCloudProject(pending.operation, checkpointOwner, signal, pending.update);
       }
       if (!current() || copySlot.current !== pending) return;
+      if (!pending.staged) storage?.clear(pending.operation.id);
       pending.project = { id: result.projectId, title: result.title, role: 'owner' };
       pending.update = null;
       pending.plan = null;
@@ -1400,7 +1416,8 @@ export function LocalCloudShareDialog({ doc, title, draftSlot, copySlot, localDr
         storage?.clear(pending.operation.id);
         setResumeRecord(storage?.read() ?? null);
       }
-      const unavailable = pending?.staged && error.status === 410 && ['project-deleted', 'private-creation-stage-expired'].includes(error.code);
+      const unavailable = error.status === 410 && (error.code === 'project-deleted' ||
+        pending?.staged && error.code === 'private-creation-stage-expired');
       setFailure(unavailable ? 'copy-resume-unavailable' : error.code ?? 'copy');
     } finally {
       if (activeCopy.current === attempt) {
@@ -1429,7 +1446,7 @@ export function LocalCloudShareDialog({ doc, title, draftSlot, copySlot, localDr
   let summary;
   if (copied) summary = t('已有一份云端副本。之后在此浏览器中的编辑属于本机草稿。',
     'A cloud copy is already available. Later edits in this browser belong to your local draft.');
-  else if (attemptedOrdinary) summary = busy ? '' : unconfirmedCloudCopy(t);
+  else if (attemptedOrdinary) summary = busy || startFresh ? '' : unconfirmedCloudCopy(t);
   else summary = t('创建云端副本后即可邀请他人查看或编辑。云端副本包含当前项目的文件和编译设置。',
     'Create a cloud copy to invite people to view or edit. The copy includes the current project files and typesetting settings.');
   const failureNotice = failure && cloudCopyFailure(failure, t, locale);

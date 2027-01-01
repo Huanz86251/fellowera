@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import * as Y from 'yjs';
@@ -22,7 +23,7 @@ async function labels(locale) {
   return key => messages[key] ?? key;
 }
 
-async function mockAccount(page, outcomes) {
+async function mockAccount(page, outcomes, session = { checkpointOwner }) {
   const copies = [];
   const project = {
     projectId: 'capacity-fixture-copy', role: 'owner', revision: 1, committedAt: '2026-12-08T01:00:00Z',
@@ -32,14 +33,14 @@ async function mockAccount(page, outcomes) {
     const { pathname } = new URL(request.url());
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204 });
     if (pathname === '/api/latex/auth/session') {
-      return route.fulfill({ json: { signedIn: true, checkpointOwner } });
+      return route.fulfill({ json: { signedIn: true, checkpointOwner: session.checkpointOwner } });
     }
     if (pathname === '/api/latex/projects' && request.method() === 'GET') {
       return route.fulfill({ json: { projects: [], hasMore: false, creationEnabled: true } });
     }
     if (pathname === '/api/latex/projects/copy' && request.method() === 'POST') {
       const headers = request.headers();
-      expect(headers['x-strata-checkpoint-owner']).toBe(checkpointOwner);
+      expect(headers['x-strata-checkpoint-owner']).toBe(session.checkpointOwner);
       expect(headers['idempotency-key']).toMatch(/^[a-f0-9]{48}$/u);
       expect(headers['content-type']).toBe('application/vnd.strata.yjs-update');
       const requestTitle = decodeURIComponent(headers['x-fellowera-project-title']);
@@ -52,9 +53,10 @@ async function mockAccount(page, outcomes) {
         expect(requestTitle).toBe(copiedTitle);
         copies.push({ operation: headers['idempotency-key'], body, source: files[path] });
       } finally { draft.destroy(); }
-      const outcome = outcomes[copies.length - 1];
+      const outcome = await outcomes[copies.length - 1];
       expect(outcome).toBeDefined();
       if (outcome === 'lost') return route.abort('connectionreset');
+      if (outcome === 'deleted') return route.fulfill({ status: 410, json: { error: 'project-deleted' } });
       if (outcome === 'capacity') {
         return route.fulfill({ status: 507, json: { error: 'project-creation-limit' } });
       }
@@ -171,4 +173,106 @@ test('an ambiguous copy preserves its operation and source through a later capac
   expect(copies).toHaveLength(3);
   for (const copy of copies.slice(1)) expect(copy).toEqual(copies[0]);
   await expect(page.locator('.cm-content')).toContainText(newerText);
+});
+
+const resumeEntries = page => page.evaluate(() => Object.entries(sessionStorage)
+  .filter(([key]) => key.startsWith('strata.latex.private-copy-resume.v1/')));
+
+async function loseReceipt(page, baseURL) {
+  const label = await importLocalDraft(page, baseURL, 'en');
+  const dialog = await openShare(page, label);
+  await button(dialog, 'Create cloud copy').click();
+  await expect(dialog.getByRole('alert')).toHaveText('Could not confirm the cloud copy. You can retry the same request.');
+  return dialog;
+}
+
+test('a lost cloud copy receipt survives reload and a later capacity refusal without duplicating the project', async ({ page, baseURL }) => {
+  test.skip(process.env.STRATA_LATEX_ACCOUNT_PREVIEW !== '1', 'Requires the account preview build.');
+  const copies = await mockAccount(page, ['lost', 'capacity', 'success']);
+  const dialog = await loseReceipt(page, baseURL);
+  const entries = await resumeEntries(page);
+  expect(entries).toHaveLength(1);
+  expect(entries[0][0]).toMatch(/\/[a-f0-9]{64}$/u);
+  expect(JSON.parse(entries[0][1])).toEqual({ operationId: copies[0].operation,
+    updateDigest: createHash('sha256').update(copies[0].body).digest('hex'), clientId: expect.any(Number) });
+  await page.reload();
+  await expect(page.locator('.cm-content')).toContainText(originalText);
+  await button(page, 'Share project').click();
+  await button(dialog, 'Continue cloud copy').click();
+  await expect(dialog.getByRole('alert')).toHaveText(capacityLabel);
+  expect(copies[1].operation).toBe(copies[0].operation);
+  expect(copies[1].body.equals(copies[0].body)).toBe(true);
+  await button(dialog, 'Continue cloud copy').click();
+  await expect.poll(() => resumeEntries(page)).toEqual([]);
+  expect(copies[2]).toEqual(copies[0]);
+});
+
+test('a changed draft needs explicit consent to start over and cannot carry that choice to another account', async ({ page, baseURL }) => {
+  test.skip(process.env.STRATA_LATEX_ACCOUNT_PREVIEW !== '1', 'Requires the account preview build.');
+  const session = { checkpointOwner };
+  const copies = await mockAccount(page, ['lost', 'success'], session);
+  const dialog = await loseReceipt(page, baseURL);
+  await page.keyboard.press('Escape');
+  await editLocalDraft(page);
+  await page.reload();
+  await expect(page.locator('.cm-content')).toContainText(newerText);
+  await button(page, 'Share project').click();
+  const check = async () => {
+    await button(dialog, 'Continue cloud copy').click();
+    await expect(dialog.getByRole('alert')).toContainText('This draft differs from the one you started uploading.');
+    await expect(button(dialog, 'Create a new cloud copy')).toBeEnabled();
+    expect(copies).toHaveLength(1);
+  };
+  await check();
+  session.checkpointOwner = 'A'.repeat(43);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(button(dialog, 'Create cloud copy')).toBeEnabled();
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  session.checkpointOwner = checkpointOwner;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await check();
+  await button(dialog, 'Create a new cloud copy').click();
+  await expect.poll(() => resumeEntries(page)).toEqual([]);
+  expect(copies).toHaveLength(2);
+  expect(copies[1].operation).not.toBe(copies[0].operation);
+  expect(copies[1].source).toContain(newerText);
+});
+
+test('an unconfirmed ordinary copy can start over after the server confirms deletion', async ({ page, baseURL }) => {
+  test.skip(process.env.STRATA_LATEX_ACCOUNT_PREVIEW !== '1', 'Requires the account preview build.');
+  const copies = await mockAccount(page, ['lost', 'deleted', 'success']);
+  const dialog = await loseReceipt(page, baseURL);
+  await button(dialog, 'Create cloud copy').click();
+  await expect(dialog.getByRole('alert')).toHaveText('Could not resume the earlier cloud copy. You can create a new copy.');
+  await expect(dialog.getByText('Could not confirm the cloud copy.', { exact: false })).toHaveCount(0);
+  expect(copies[1]).toEqual(copies[0]);
+  await button(dialog, 'Create a new cloud copy').click();
+  await expect.poll(() => resumeEntries(page)).toEqual([]);
+  expect(copies).toHaveLength(3);
+  expect(copies[2].operation).not.toBe(copies[0].operation);
+});
+
+test('a late success cannot open sharing for another sign-in or discard the first owner’s retry', async ({ page, baseURL }) => {
+  test.skip(process.env.STRATA_LATEX_ACCOUNT_PREVIEW !== '1', 'Requires the account preview build.');
+  const session = { checkpointOwner };
+  const held = Promise.withResolvers();
+  const copies = await mockAccount(page, [held.promise, 'success'], session);
+  const label = await importLocalDraft(page, baseURL, 'en');
+  const dialog = await openShare(page, label);
+  try {
+    await button(dialog, 'Create cloud copy').click();
+    await expect.poll(() => copies.length).toBe(1);
+    session.checkpointOwner = 'A'.repeat(43);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(dialog.getByRole('alert')).toHaveText('Your sign-in changed. Check your account and try again.');
+    await expect(button(dialog, 'Create cloud copy')).toBeEnabled();
+  } finally { held.resolve('success'); }
+  await expect(button(dialog, 'Share cloud copy')).toHaveCount(0);
+  expect(await resumeEntries(page)).toHaveLength(1);
+  session.checkpointOwner = checkpointOwner;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await button(dialog, 'Continue cloud copy').click();
+  await expect.poll(() => resumeEntries(page)).toEqual([]);
+  expect(copies).toHaveLength(2);
+  expect(copies[1]).toEqual(copies[0]);
 });
