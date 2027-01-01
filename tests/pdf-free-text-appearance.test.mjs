@@ -8,6 +8,7 @@ import { runInNewContext } from 'node:vm';
 import { decodePDFRawStream, PDFDict, PDFDocument, PDFName, PDFRef } from 'pdf-lib';
 import { forwardPdfSnapshotLimit, handlePdfSnapshotLimit } from '../tools/embedpdf-bounded-save.mjs';
 import { guardFreeTextOwner } from '../tools/embedpdf-free-text-owner.mjs';
+import { preserveTextSpacing } from '../tools/embedpdf-text-spacing.mjs';
 import { allowRadioWidgetReference } from '../tools/embedpdf-radio-widget.mjs';
 import { allowListSelectionIndices } from '../tools/embedpdf-list-indices.mjs';
 import { openQpdf } from '../src/pdf/qpdf-engine.js';
@@ -16,7 +17,7 @@ import { freeTextAppearancePdf, freeTextAppearancePhotoPdf, sharedFreeTextOrigin
 const config = await readFile(new URL('../vite.config.js', import.meta.url), 'utf8');
 const plugin = config.slice(config.indexOf('function fixedPageLabelsAfterMove('), config.indexOf('function postgresWasmUrl('));
 const transform = runInNewContext(plugin + '\nembedPdfCompatibility().transform', {
-  forwardPdfSnapshotLimit, handlePdfSnapshotLimit, guardFreeTextOwner, allowRadioWidgetReference, allowListSelectionIndices,
+  forwardPdfSnapshotLimit, handlePdfSnapshotLimit, guardFreeTextOwner, preserveTextSpacing, allowRadioWidgetReference, allowListSelectionIndices,
 });
 const engineKey = 'pdf-free-text-appearance-test';
 const hooks = registerHooks({

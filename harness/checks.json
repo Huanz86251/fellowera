@@ -822,6 +822,7 @@
         "src/pdf/edit/form-resources.worker.js",
         "tools/embedpdf-bounded-save.mjs",
         "tools/embedpdf-free-text-owner.mjs",
+        "tools/embedpdf-text-spacing.mjs",
         "tools/embedpdf-radio-widget.mjs",
         "tools/embedpdf-list-indices.mjs",
         "src/pdf/edit/form-values.js",
@@ -2782,7 +2783,7 @@
         "src/pdf/PdfReader.jsx", "src/pdf/tool-catalog.js", "src/pdf/edit/Editor.jsx", "src/pdf/edit/Panels.jsx",
         "src/pdf/edit/Canvas.jsx", "src/pdf/edit/editor.css", "src/pdf/edit/session.js", "src/pdf/edit/free-text.js",
         "src/pdf/edit/free-text-appearance.js", "src/pdf/edit/form-resources.js", "src/pdf/edit/form-resources-client.js", "src/pdf/edit/form-resources.worker.js",
-        "src/shared/locale-number.js", "src/shared/ui.jsx", "tools/tool-pages-vite.mjs", "playwright.config.js", "vite.config.js", "tools/embedpdf-free-text-owner.mjs", "package-lock.json"
+        "src/shared/locale-number.js", "src/shared/ui.jsx", "tools/tool-pages-vite.mjs", "playwright.config.js", "vite.config.js", "tools/embedpdf-free-text-owner.mjs", "tools/embedpdf-text-spacing.mjs", "package-lock.json"
       ],
       "result_parser": "junit",
       "result_path": ".local/browser.xml",
@@ -3512,7 +3513,7 @@
         "src/pdf/SignatureVerificationDialog.jsx", "src/pdf/SignedChangeReview.jsx",
         "src/pdf/signature-review-labels.js", "src/pdf/signature-ranges.js", "src/shared/locale.jsx",
         "src/pdf/qpdf-engine.js", "src/pdf/edit/revision-copy.js",
-        "playwright.config.js", "vite.config.js", "tools/embedpdf-free-text-owner.mjs", "package-lock.json"
+        "playwright.config.js", "vite.config.js", "tools/embedpdf-free-text-owner.mjs", "tools/embedpdf-text-spacing.mjs", "package-lock.json"
       ],
       "result_parser": "junit",
       "result_path": ".local/browser.xml",

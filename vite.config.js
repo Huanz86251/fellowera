@@ -25,6 +25,7 @@ import { wordRuntime } from './src/latex/runtime-config.js';
 import { ocrModelCodes } from './src/pdf/ocr-languages.js';
 import { forwardPdfSnapshotLimit, handlePdfSnapshotLimit } from './tools/embedpdf-bounded-save.mjs';
 import { guardFreeTextOwner } from './tools/embedpdf-free-text-owner.mjs';
+import { preserveTextSpacing } from './tools/embedpdf-text-spacing.mjs';
 import { allowRadioWidgetReference } from './tools/embedpdf-radio-widget.mjs';
 import { allowListSelectionIndices } from './tools/embedpdf-list-indices.mjs';
 
@@ -163,7 +164,7 @@ ${freeTextRecord.replace('\n\t\tintent,', '\n\t\t...(appearanceBinding && { appe
         source = source.replace(reply, reply.replace('\n\t\treturn', `\n\t\tconst security = ${security};\n\t\tconst protection = this.probeProtection(session);\n\t\treturn`))
           .replace(fields, 'security,\n\t\t\tprotection,\n\t\t\t...req.reserveObjectNumbers && (req.kind !== "open.fatMem" || !protection?.judged) ?')
           .replace(freeTextRecord, appearanceBinding);
-        return allowListSelectionIndices(allowRadioWidgetReference(guardFreeTextOwner(handlePdfSnapshotLimit(source)), file), file);
+        return allowListSelectionIndices(allowRadioWidgetReference(guardFreeTextOwner(preserveTextSpacing(handlePdfSnapshotLimit(source))), file), file);
       }
       if (!file.includes('/node_modules/@embedpdf/engine-core/dist/')) return;
       // The pinned engine folds ß to ss but stops at ß for capital ẞ.

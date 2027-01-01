@@ -135,3 +135,35 @@ test('scales rich text dimensions without flattening the runs or modifying the c
   const { annotation } = await pasteMark(doc, source, snapshot, signal);
   assert.deepEqual(annotation.richText, original.richText);
 });
+
+test('preserves fractional body and run spacing across paste, edit and reopen without touching literal CSS', async (t) => {
+  const { engine, doc, source, destination } = await fixture(t);
+  const literal = 'Read letter-spacing:0.2pt <span style="letter-spacing:0.3pt"> ';
+  await doc.page(source.ref).annotations.create({
+    subtype: 'free-text', box: { x: 60, y: 105, width: 220, height: 180 }, print: true,
+    contents: literal + 'end.', fontFamily: 'helvetica', fontSize: 14,
+    richText: { body: { size: 14, letterSpacing: .5 }, paragraphs: [{ runs: [
+      { text: literal }, { text: 'end', style: { weight: 700, letterSpacing: .7 } },
+      { text: '.', style: { letterSpacing: .9 } },
+    ] }] },
+  });
+  const original = (await list(doc, source)).find(item => item.contents === literal + 'end.');
+  const clip = await copyMark(doc, source, original, signal);
+  await pasteMark(doc, destination, clip, signal);
+  const [first] = await list(doc, destination);
+  assert.equal(first.richText.body.letterSpacing, .25);
+  assert.equal(first.richText.paragraphs[0].runs[1].style.letterSpacing, .35);
+  const richText = structuredClone(first.richText);
+  richText.body.letterSpacing = -.125;
+  await doc.page(destination.ref).annotations.update(first.ref, { richText });
+  const reopened = await engine.open({ kind: 'bytes', bytes: await doc.download({ mode: 'rewrite' }) });
+  try {
+    const { pages } = await reopened.pages.list();
+    const [copy] = await list(reopened, pages[1]);
+    assert.equal(copy.richText.body.letterSpacing, -.125);
+    assert.equal(copy.richText.paragraphs[0].runs[1].style.letterSpacing, .35);
+    assert.equal(copy.richText.paragraphs[0].runs[2].style.letterSpacing, .45);
+    assert.equal(copy.contents, literal + 'end.');
+    assert.equal(copy.hasAppearance, true);
+  } finally { await reopened.close(); }
+});
