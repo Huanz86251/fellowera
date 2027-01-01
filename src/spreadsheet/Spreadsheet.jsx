@@ -42,6 +42,7 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
   const [jump, setJump] = useState(null);
   const [segment, setSegment] = useState(0);
   const [view, setView] = useState(() => sheetView(info));
+  const [pendingHeader, setPendingHeader] = useState(null);
   const filterCount = view.filters?.length || Number(Boolean(view.filter));
   const outside = picked && (picked.index !== info.index || picked.area.bottom >= info.height || picked.area.right >= info.width);
   // Redo can restore the same data revision without restoring a removed sort.
@@ -197,6 +198,13 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
       onInfo(await client.call('query', next, progress));
       setView(next); resetGrid(); setDialog(null);
     });
+  }
+  async function toggleHeader(header) {
+    // Reflect the click immediately. The grid and exports keep the accepted
+    // view until both the inline edit and the worker query have succeeded.
+    setPendingHeader(header);
+    try { await applyView({ ...view, header, headerRow: header ? headerRow : null }); }
+    finally { setPendingHeader(null); }
   }
   function sortColumn(col) {
     const current = view.sort;
@@ -400,8 +408,8 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
       </form>
       <div className="sheet-actions">
         <label className="sheet-header-option">
-          <input type="checkbox" checked={Boolean(view.header)} disabled={busy}
-            onChange={event => void applyView({ ...view, header: event.target.checked, headerRow: event.target.checked ? headerRow : null })} />
+          <input type="checkbox" checked={pendingHeader ?? Boolean(view.header)} disabled={busy || pendingHeader !== null}
+            onChange={event => void toggleHeader(event.target.checked)} />
           {headerRow ? t('第 {row} 行是表头', 'Row {row} is the header', { row: formatNumber(headerRow + 1) }) :
             t('首行是表头', 'First row is a header')}
         </label>
@@ -518,13 +526,32 @@ function WorkbookWait({ progress }) {
   return <Loader value={progress.read ?? progress.scanned} max={progress.total} phase={progress.phase}>{progress.message}</Loader>;
 }
 
+// Browsers can drop focus when a pending submission disables its controls.
+// On rejection, allow keyboard correction without stealing a later focus.
+function WorksheetForm({ busy, error, onSubmit, children }) {
+  const retry = useRef(null);
+  useLayoutEffect(() => {
+    if (busy) return;
+    const control = retry.current;
+    retry.current = null;
+    if (error && control?.isConnected &&
+        (document.activeElement === document.body || document.activeElement === control.closest('dialog'))) {
+      control.focus();
+    }
+  }, [busy, error]);
+  return <form onSubmit={event => {
+    if (!busy) retry.current = event.currentTarget.contains(document.activeElement) ? document.activeElement : null;
+    onSubmit(event);
+  }}>{children}</form>;
+}
+
 function EncodingCopyDialog({ title, initial, examples, close, busy, progress, error, clearError, open }) {
   const { t } = useLanguage();
   const field = useRef(null);
   const [encoding, setEncoding] = useState(initial);
-  return <Dialog title={title} dismiss={busy ? () => {} : close} initialFocus={field}
+  return <Dialog title={title} dismiss={busy ? undefined : close} initialFocus={field}
     description={t('副本从原文件内容生成。', 'The copy uses the original file’s contents.')}>
-    <form onSubmit={(event) => { event.preventDefault(); if (!busy) open(encoding); }}>
+    <WorksheetForm busy={busy} error={error} onSubmit={(event) => { event.preventDefault(); if (!busy) open(encoding); }}>
       <label className="field">{t('原文件编码', 'Original file encoding')}
         <select ref={field} dir="ltr" value={encoding} disabled={busy} onChange={(event) => {
           setEncoding(event.target.value); clearError();
@@ -537,7 +564,7 @@ function EncodingCopyDialog({ title, initial, examples, close, busy, progress, e
       {error && <div className="error-text" role="alert"><WorkbookFailure error={error} action="save" /></div>}
       <div className="dialog-actions"><Button disabled={busy} onClick={close}>{t('取消', 'Cancel')}</Button>
         <button type="submit" className="button primary" aria-disabled={busy}>{title}</button></div>
-    </form>
+    </WorksheetForm>
   </Dialog>;
 }
 
@@ -569,12 +596,12 @@ function CellDialog({ data, format, close, busy, error, onDraftChange, commit })
     if (locked || busy || tooLong) return;
     void commit(text, type);
   }
-  return <Dialog title={t('单元格 {address}', 'Cell {address}', { address: address(data.at.row, data.at.col) })} dismiss={close}
+  return <Dialog title={t('单元格 {address}', 'Cell {address}', { address: address(data.at.row, data.at.col) })} dismiss={busy ? undefined : close}
     initialFocus={field}
     description={locked ? t('此处由公式、工作表保护或合并区域管理。', 'This cell is managed by a formula, worksheet protection, or a merged range.') : undefined}>
-    <form onSubmit={submit}>
+    <WorksheetForm busy={busy} error={error} onSubmit={submit}>
       {formula !== undefined && <p className="cell-source-formula"><code dir="ltr">={formula || t('共享公式', 'Shared formula')}</code></p>}
-        {!locked && format === 'xlsx' && <label className="field">{t('值类型', 'Value type')}<select value={type} onChange={(event) => {
+        {!locked && format === 'xlsx' && <label className="field">{t('值类型', 'Value type')}<select disabled={busy} value={type} onChange={(event) => {
           const selected = event.target.value;
           setType(selected);
           if (selected === 'e') setText(cell.raw);
@@ -584,7 +611,7 @@ function CellDialog({ data, format, close, busy, error, onDraftChange, commit })
           <option value="s">{t('文字', 'Text')}</option><option value="n">{t('数字', 'Number')}</option><option value="b">{t('是 / 否', 'True / False')}</option>
         </select></label>}
         <label className="field">{valueLabel}
-          <textarea ref={field} rows={4} dir={type === 'n' || type === 'd' || formula !== undefined ? 'ltr' : 'auto'}
+          <textarea ref={field} disabled={busy} rows={4} dir={type === 'n' || type === 'd' || formula !== undefined ? 'ltr' : 'auto'}
             inputMode={type === 'n' ? 'decimal' : undefined} value={textareaText(text)} readOnly={locked}
             aria-invalid={tooLong || undefined} aria-describedby={feedback ? errorId : undefined} onChange={(event) => {
             const { value, selectionEnd } = event.currentTarget;
@@ -596,17 +623,17 @@ function CellDialog({ data, format, close, busy, error, onDraftChange, commit })
             if (type === 'e') setType('s');
           }} /></label>
       {feedback && <div id={errorId} className="error-text" role="alert"><WorkbookFailure error={feedback} /></div>}
-      <div className="dialog-actions"><Button onClick={close}>{locked ? t('关闭', 'Close') : t('取消', 'Cancel')}</Button>
+      <div className="dialog-actions"><Button disabled={busy} onClick={close}>{locked ? t('关闭', 'Close') : t('取消', 'Cancel')}</Button>
         {!locked && <Button type="submit" variant="primary" disabled={busy || tooLong}>{t('应用修改', 'Apply cell edit')}</Button>}</div>
-    </form>
+    </WorksheetForm>
   </Dialog>;
 }
 
-function ColumnInput({ info, value, onChange, names }) {
+function ColumnInput({ info, value, onChange, names, disabled }) {
   const { t } = useLanguage();
   const optionsId = useId();
   return <label className="field">{t('列（例如 B）', 'Column (such as B)')}
-    <input required dir="ltr" value={value} onChange={(event) => onChange(event.target.value)} maxLength={3} list={optionsId} />
+    <input disabled={disabled} required dir="ltr" value={value} onChange={(event) => onChange(event.target.value)} maxLength={3} list={optionsId} />
     <datalist id={optionsId}>{Array.from({ length: Math.min(info.width, 65) }, (_, i) =>
       <option key={i} value={columnName(i)} label={names?.[i]?.value} />)}</datalist>
   </label>;
@@ -635,17 +662,17 @@ function FilterDialog({ client, info, view, start, apply, close, busy, error }) 
   function update(id, change) {
     setConditions((current) => current.map((rule) => rule.id === id ? { ...rule, ...change } : rule));
   }
-  return <Dialog title={t('筛选工作表', 'Filter worksheet')} dismiss={close}
+  return <Dialog title={t('筛选工作表', 'Filter worksheet')} dismiss={busy ? undefined : close}
     description={t('只显示符合全部条件的行。你仍可导出完整工作表。', 'Show rows that match all conditions. You can still export the entire sheet.')}>
-    <form onSubmit={(event) => {
+    <WorksheetForm busy={busy} error={error} onSubmit={(event) => {
       event.preventDefault();
       if (valid && !busy) apply({ ...view, header, headerRow: header ? headerRow : null, filter: null, filters: rules, decimal: worksheetDecimal(locale) });
     }}>
-      <label className="check-label"><input type="checkbox" checked={header} onChange={(event) => setHeader(event.target.checked)} />
+      <label className="check-label"><input disabled={busy} type="checkbox" checked={header} onChange={(event) => setHeader(event.target.checked)} />
         {t('保留表头行', 'Keep a header row')}</label>
       {header && <label className="field">{t('表头行号', 'Header row number')}
-        <input required dir="ltr" inputMode="numeric" value={headerInput} onChange={(event) => setHeaderInput(event.target.value)} /></label>}
-      {conditions.map(({ id, column, kind, value, upper }, index) => <fieldset key={id} className="sheet-filter-condition">
+        <input disabled={busy} required dir="ltr" inputMode="numeric" value={headerInput} onChange={(event) => setHeaderInput(event.target.value)} /></label>}
+      {conditions.map(({ id, column, kind, value, upper }, index) => <fieldset key={id} className="sheet-filter-condition" disabled={busy}>
         {conditions.length > 1 && <legend>{t('条件 {number}', 'Condition {number}', { number: index + 1 })}</legend>}
         <div className="sheet-field-row"><ColumnInput info={info} value={column} names={names} onChange={(value) => update(id, { column: value })} />
           <label className="field">{t('条件', 'Condition')}<select value={kind} onChange={(event) => update(id, { kind: event.target.value })}>
@@ -662,15 +689,15 @@ function FilterDialog({ client, info, view, start, apply, close, busy, error }) 
             onChange={(event) => update(id, { upper: event.target.value })} /></label>}
         <Button icon={X} onClick={() => setConditions((current) => current.filter((rule) => rule.id !== id))}>{t('移除条件', 'Remove condition')}</Button>
       </fieldset>)}
-      {conditions.length < 4 && <Button onClick={() => {
+      {conditions.length < 4 && <Button disabled={busy} onClick={() => {
         const rule = newCondition();
         const id = nextId.current++;
         setConditions((current) => [...current, { ...rule, column: columnName(rule.col), id }]);
       }}>{t('添加条件', 'Add condition')}</Button>}
       {error && <div className="error-text" role="alert"><WorkbookFailure error={error} /></div>}
-      <div className="dialog-actions"><Button onClick={close}>{t('取消', 'Cancel')}</Button>
+      <div className="dialog-actions"><Button disabled={busy} onClick={close}>{t('取消', 'Cancel')}</Button>
         <button type="submit" className="button primary" disabled={!valid || busy}>{t('应用筛选', 'Apply filter')}</button></div>
-    </form>
+    </WorksheetForm>
   </Dialog>;
 }
 
@@ -682,18 +709,18 @@ function ReplaceDialog({ start, info, apply, close, busy, error }) {
   const [replacement, setReplacement] = useState('');
   const cell = coordinates(normalizeDigits(column.trim()) + '1');
   const valid = (allColumns || cell && cell.col < info.width) && find && find !== replacement;
-  return <Dialog title={t('批量替换文字', 'Replace text')} dismiss={close}
+  return <Dialog title={t('批量替换文字', 'Replace text')} dismiss={busy ? undefined : close}
     description={t('只替换当前视图中的文字单元格。可一次撤销所有替换。', 'Replace text cells in the current view. Undo restores the entire batch.')}>
-    <form onSubmit={(event) => { event.preventDefault(); if (valid && !busy) apply({ col: allColumns ? null : cell.col, find, replacement }); }}>
-      <label className="check-label"><input type="checkbox" checked={allColumns} onChange={(event) => setAllColumns(event.target.checked)} />
+    <WorksheetForm busy={busy} error={error} onSubmit={(event) => { event.preventDefault(); if (valid && !busy) apply({ col: allColumns ? null : cell.col, find, replacement }); }}>
+      <label className="check-label"><input disabled={busy} type="checkbox" checked={allColumns} onChange={(event) => setAllColumns(event.target.checked)} />
         {t('所有列', 'All columns')}</label>
-      {!allColumns && <ColumnInput info={info} value={column} onChange={setColumn} />}
-      <label className="field">{t('查找文字', 'Find text')}<input value={find} onChange={(event) => setFind(event.target.value)} required maxLength={1024} /></label>
-      <label className="field">{t('替换成', 'Replace with')}<input value={replacement} onChange={(event) => setReplacement(event.target.value)} maxLength={4096} /></label>
+      {!allColumns && <ColumnInput info={info} value={column} disabled={busy} onChange={setColumn} />}
+      <label className="field">{t('查找文字', 'Find text')}<input disabled={busy} value={find} onChange={(event) => setFind(event.target.value)} required maxLength={1024} /></label>
+      <label className="field">{t('替换成', 'Replace with')}<input disabled={busy} value={replacement} onChange={(event) => setReplacement(event.target.value)} maxLength={4096} /></label>
       {error && <div className="error-text" role="alert"><WorkbookFailure error={error} /></div>}
-      <div className="dialog-actions"><Button onClick={close}>{t('取消', 'Cancel')}</Button>
+      <div className="dialog-actions"><Button disabled={busy} onClick={close}>{t('取消', 'Cancel')}</Button>
         <button type="submit" className="button primary" disabled={!valid || busy}>{t('替换当前视图', 'Replace in current view')}</button></div>
-    </form>
+    </WorksheetForm>
   </Dialog>;
 }
 
@@ -835,8 +862,8 @@ function ExportDialog({ encodingCopy, client, revision, sourceFormat, preset, se
       missingFormulaCell ? missingFormulaNotice(t, missingFormulaCell) : t('导出使用工作簿已保存的公式结果。', 'Exports use the formula results saved in the workbook.'),
   ].join(' ') : t('「下载副本」以 {format} 格式保存整个文件。导出时，可选择文件格式和范围。',
     'Download copy saves the entire file in {format}. Choose the format and scope for this export.', { format: sourceFormat.toUpperCase() });
-  return <Dialog title={t('导出表格', 'Export table')} dismiss={busy ? () => {} : close} description={description}>
-    <form onSubmit={(event) => { event.preventDefault(); if (canDownload) submit(typedOptions); }}>
+  return <Dialog title={t('导出表格', 'Export table')} dismiss={busy ? undefined : close} description={description}>
+    <WorksheetForm busy={busy} error={error} onSubmit={(event) => { event.preventDefault(); if (canDownload) submit(typedOptions); }}>
       {encodingCopy && <div className="sheet-encoding-choice">
         <span>{t('预览', 'Preview')} · <bdi>{worksheetSourceEncodings[encodingCopy.initial]}</bdi></span>
         <Button disabled={busy} onClick={() => { clearError(); setInspectEncoding(true); }}>{encodingCopy.title}</Button>
@@ -896,6 +923,6 @@ function ExportDialog({ encodingCopy, client, revision, sourceFormat, preset, se
           {t('复制', 'Copy')} <bdi dir="ltr">({copyFormat.toUpperCase()})</bdi>
         </Button>
         <button type="submit" className="button primary" disabled={!canDownload}>{busy ? t('正在生成…', 'Preparing…') : t('下载导出文件', 'Download export')}</button></div>
-    </form>
+    </WorksheetForm>
   </Dialog>;
 }

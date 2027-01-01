@@ -160,11 +160,11 @@ export function Dialog({ title, description, dismiss, children, wide = false, on
     onCancel={(event) => {
       if (event.target !== event.currentTarget) return;
       event.preventDefault();
-      dismiss();
+      dismiss?.();
     }}
-    onClick={(event) => { if (event.target === ref.current) dismiss(); }}>
+    onClick={(event) => { if (event.target === ref.current) dismiss?.(); }}>
     <div className="dialog-body">
-      <div className="dialog-heading"><h2>{title}</h2><IconButton label={t('关闭窗口', 'Close dialog')} icon={X} onClick={dismiss} /></div>
+      <div className="dialog-heading"><h2>{title}</h2><IconButton label={t('关闭窗口', 'Close dialog')} icon={X} disabled={!dismiss} onClick={dismiss} /></div>
       {description && <p className="muted">{description}</p>}
       {children}
     </div>

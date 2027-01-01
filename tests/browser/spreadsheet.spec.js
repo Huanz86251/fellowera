@@ -349,6 +349,104 @@ test('manual number conversion honours a header inside a selected CSV range', as
   expect((await download(page, 'Download copy')).buffer).toEqual(input);
 });
 
+test('keeps keyboard focus in the numeric filter after a rejected threshold', async ({ page }) => {
+  await open(page, 'Values.csv', Buffer.from('Value,Site\n12,Alpha\n27,Bravo\n'), 'text/csv');
+  await button(page, 'Filter').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('combobox', { name: 'Condition', exact: true }).selectOption('above');
+  const field = dialog.getByRole('textbox', { name: 'Match value' });
+  await field.fill('20x');
+  await field.press('Enter');
+  await expect(dialog.getByRole('alert')).toContainText('Choose a valid column and number');
+  await expect(field).toBeFocused();
+  await page.keyboard.press('Backspace');
+  await expect(field).toHaveValue('20');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(cell(page, 'A2')).toHaveCount(0);
+  await expect(cell(page, 'A3')).toHaveText('27');
+});
+
+async function holdWorksheetAction(page, action) {
+  await page.addInitScript((blocked) => {
+    const NativeWorker = window.Worker;
+    window.Worker = class extends NativeWorker {
+      postMessage(message, ...args) {
+        if (message?.action !== blocked) return super.postMessage(message, ...args);
+        window.finishSheetAction = (success) => {
+          delete window.finishSheetAction;
+          if (success) return super.postMessage(message, ...args);
+          const error = { name: 'Error', message: 'Worksheet update rejected' };
+          this.dispatchEvent(new MessageEvent('message', { data: { id: message.id, error } }));
+        };
+      }
+    };
+  }, action);
+}
+
+for (const [action, inputLabel, submitLabel] of [
+  ['query', 'Match value', 'Apply filter'],
+  ['replace', 'Replace with', 'Replace in current view'],
+  ['edit', 'Cell value', 'Apply cell edit'],
+]) test('protects the worksheet draft while applying ' + action + ' and keeps it on failure', async ({ page }) => {
+  await holdWorksheetAction(page, action);
+  await open(page, 'Sites.csv', Buffer.from('Site,Code\nAlpha,01\nBravo,02\n'), 'text/csv');
+  if (action === 'edit') await cell(page, 'A2').dblclick();
+  else await button(page, action === 'query' ? 'Filter' : 'Replace').click();
+  const dialog = page.getByRole('dialog');
+  if (action === 'replace') await dialog.getByLabel('Find text', { exact: true }).fill('Alpha');
+  const field = dialog.getByRole('textbox', { name: inputLabel, exact: true });
+  const value = action === 'query' ? 'Alpha' : 'Delta';
+  await field.fill(value);
+  const submit = button(dialog, submitLabel);
+  if (action === 'edit') await submit.click();
+  else await field.press('Enter');
+  await expect(submit).toBeDisabled();
+  await expect(field).toBeDisabled();
+  await expect(button(dialog, 'Cancel')).toBeDisabled();
+  await expect(button(dialog, 'Close dialog')).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  await page.evaluate(() => window.finishSheetAction(false));
+  await expect(field).toBeEnabled();
+  await expect(field).toHaveValue(value);
+  if (action !== 'edit') await expect(field).toBeFocused();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await submit.click();
+  await expect(submit).toBeDisabled();
+  await page.evaluate(() => window.finishSheetAction(true));
+  await expect(dialog).toBeHidden();
+  await expect(cell(page, 'A2')).toHaveText(value);
+  if (action === 'query') await expect(cell(page, 'A3')).toHaveCount(0);
+});
+
+test('shows the requested worksheet header while the worker is pending and restores the committed flag on failure',
+  { tag: '@input-compat' }, async ({ page }) => {
+    await holdWorksheetAction(page, 'query');
+    const { blob } = await makeExcel({ width: 2, rows: [
+      ['Site', 'Code'], ['Alpha', '01'], ['Bravo', '02'],
+    ].map(row => row.map(text)) });
+    await open(page, 'Register.xlsx', Buffer.from(await blob.arrayBuffer()));
+    const toggle = page.getByRole('checkbox', { name: 'First row is a header' });
+    const pinned = page.locator('.sheet-data-header');
+    const exportButton = button(page, 'Export table');
+    await expect(toggle).not.toBeChecked();
+    let committed = false;
+    for (const success of [false, true, false, true]) {
+      await toggle.click();
+      await expect(toggle).toBeDisabled();
+      await expect(exportButton).toBeDisabled();
+      await expect(toggle).toBeChecked({ checked: !committed });
+      await expect(pinned).toHaveCount(Number(committed));
+      await page.evaluate((accept) => window.finishSheetAction(accept), success);
+      if (success) committed = !committed;
+      await expect(toggle).toBeEnabled();
+      await expect(exportButton).toBeEnabled();
+      await expect(toggle).toBeChecked({ checked: committed });
+      await expect(pinned).toHaveCount(Number(committed));
+    }
+  });
+
 test('keeps a calendar date and its serial number in cleaned JSON Lines and PDF downloads', { tag: '@file-compat' }, async ({ page }) => {
   const { utils, write } = await import('xlsx');
   const sheet = utils.aoa_to_sheet([['Reading'], [45351], [45351], [45351]]);
