@@ -4,12 +4,13 @@ import { ArrowDownToLine, ArrowLeft, ChartLine } from 'lucide-react';
 import { Button, Loader, Pagination, Segmented, useBlobUrl, useFocusRequest } from '../shared/ui.jsx';
 import { useLanguage } from '../shared/locale.jsx';
 import { previewPrefix } from '../shared/text-segments.js';
-import { address, columnName, readRange } from '../spreadsheet/cells.js';
+import { address, columnName, projectionTextLimit, readRange } from '../spreadsheet/cells.js';
 import { figureScene } from './scene.js';
 import { worksheetColumnLimit } from './worksheet-origin.js';
 import { planWorksheetPlot, plotColumns, plotRowLimit, suggestPlotColumns } from './worksheet-plot.js';
 import { canStackPlot, measurementTrace } from './worksheet-plot-source.js';
-import { startingWorksheetRange, worksheetRangeText } from './worksheet-range.js';
+import { WorksheetVisibility } from './WorksheetVisibility.jsx';
+import { readWorksheetHeadings, worksheetHeadings, startingWorksheetRange, worksheetRangeText } from './worksheet-range.js';
 import { PlotMeasurementColumns } from './PlotMeasurementColumns.jsx';
 
 function PlotIssues({ issues, title }) {
@@ -31,6 +32,8 @@ function PlotIssues({ issues, title }) {
     logBounds: t('对数轴上的误差范围必须大于 0。此点保留，误差线省略。', 'Logarithmic error bounds must be positive. The measured point remains without its error bar.'),
     invalidY: t('纵轴值无法读取为数字，此处保留断口。', 'The Y value is nonnumeric. A line breaks at this point.'),
     noSeries: t('缺少系列名称。', 'The series name is missing.'),
+    longCell: t('单元格最多可包含 {count} 个字符。请缩短内容。',
+      'A cell can hold up to {count} characters. Shorten the value.', { count: projectionTextLimit }),
     longSeries: t('系列名称最多 40 个字符。', 'Series names can contain up to 40 characters.'),
     bounds: t('误差范围需要满足下界 ≤ 纵轴值 ≤ 上界。此点保留，误差线省略。', 'The lower bound must be at or below Y, and the upper bound at or above Y. The point keeps its position without an error bar.'),
     empty: t('这个范围没有可绘制的坐标。', 'This range has no plottable coordinates.'),
@@ -102,7 +105,9 @@ export function SheetPlot({ page, client, index, sheet, initial, available, onBa
   const [mode, setMode] = useState(initial?.mode ?? 'line');
   const [layout, setPlotLayout] = useState(initial?.layout ?? 'overlay');
   const [scales, setScales] = useState(initial?.scales ?? { x: 'linear', y: 'linear' });
-  const [headers, setHeaders] = useState(null);
+  const [headingPage, setHeadingPage] = useState(null);
+  const [includeHidden, setIncludeHidden] = useState(initial?.includeHidden ?? false);
+  const headers = headingPage && worksheetHeadings(headingPage, includeHidden);
   const [mapping, setMapping] = useState(null);
   const [traces, setTraces] = useState(initial?.mapping.traces ?? null);
   const [yTitle, setYTitle] = useState(initial?.yTitle ?? '');
@@ -117,14 +122,19 @@ export function SheetPlot({ page, client, index, sheet, initial, available, onBa
 
   useEffect(() => {
     let active = true;
-    setHeaders(null);
+    setHeadingPage(null);
     setMapping(null);
     setResult(null);
     setError('');
-    client.call('window', { index, row: range.top, column: range.left, rows: 1, columns: range.right - range.left + 1 }).then(({ cells: [labels] }) => {
+    readWorksheetHeadings(client, index, range).then(page => {
       if (!active) return;
-      setHeaders(labels);
-      const saved = range === initial?.range ? initial.mapping : null;
+      setHeadingPage(page);
+      const include = range === initial?.range && initial.includeHidden === true;
+      setIncludeHidden(include);
+      const labels = worksheetHeadings(page, include);
+      if (!labels.length) return;
+      const saved = range === initial?.range && plotColumns(initial.mapping).every(column => labels[column - range.left] != null) ?
+        initial.mapping : null;
       const suggested = suggestPlotColumns(labels, range.left);
       setMapping(saved?.traces ? { ...suggested, x: saved.x } : saved ?? suggested);
       setTraces((current) => saved?.traces ?? (current === null ? null : []));
@@ -133,6 +143,17 @@ export function SheetPlot({ page, client, index, sheet, initial, available, onBa
     });
     return () => { active = false; request.current++; };
   }, [client, index, range, initial]);
+
+  function changeVisibility(include) {
+    const labels = worksheetHeadings(headingPage, include);
+    setIncludeHidden(include);
+    setResult(null);
+    setError('');
+    if (!labels.length) { setMapping(null); return; }
+    const visible = column => labels[column - range.left] != null;
+    if (!mapping || !plotColumns(mapping).every(visible)) setMapping(suggestPlotColumns(labels, range.left));
+    if (traces) setTraces(traces.filter(trace => [trace.y, trace.lower, trace.upper].every(col => col === null || visible(col))));
+  }
 
   function changeRange(event) {
     event.preventDefault();
@@ -155,7 +176,8 @@ export function SheetPlot({ page, client, index, sheet, initial, available, onBa
     setError('');
   }
 
-  const choices = headers?.map((heading, index) => {
+  const choices = headers?.flatMap((heading, index) => {
+    if (heading === null) return [];
     const id = range.left + index;
     const address = columnName(id);
     const header = previewPrefix(heading.trim(), 85);
@@ -201,7 +223,7 @@ export function SheetPlot({ page, client, index, sheet, initial, available, onBa
     setResult(null);
     try {
       const columns = plotColumns(config);
-      const projection = columns.length > 1 && await client.call('project', { index, columns, includeNumbers: true,
+      const projection = columns.length > 1 && await client.call('project', { index, includeHidden, columns, includeNumbers: true,
         first: range.top + 1, last: range.bottom, limit: plotRowLimit, ...(scales.x === 'date' && { dateColumn: config.x }) });
       if (id !== request.current) return;
       const axis = (field, fallback) => previewPrefix(headers[mapping[field] - range.left]?.trim() ?? '', 160) || fallback;
@@ -228,7 +250,9 @@ export function SheetPlot({ page, client, index, sheet, initial, available, onBa
     </div>
     {result?.items ? <PlotReview result={result} headingRef={headingRef} repeat={Boolean(initial)}
       onAdjust={() => { setResult(null); focusRange(); }}
-      onInsert={() => onInsert(result, { sheet: index, range, mapping: config, mode, ...(wide && yTitle.trim() && { yTitle: yTitle.trim() }), ...(Object.values(scales).some((scale) => scale !== 'linear') && { scales }),
+      onInsert={() => onInsert(result, { sheet: index, range, mapping: config, mode,
+        ...(includeHidden && { includeHidden }), ...(page.sourceEncoding && { sourceEncoding: page.sourceEncoding }),
+        ...(wide && yTitle.trim() && { yTitle: yTitle.trim() }), ...(Object.values(scales).some((scale) => scale !== 'linear') && { scales }),
         ...(stacked && { layout: 'stacked' }) })} /> : <>
       <form className="diagram-workflow-range" onSubmit={changeRange}>
         <label className="field">{t('数据范围', 'Data range')}
@@ -238,7 +262,9 @@ export function SheetPlot({ page, client, index, sheet, initial, available, onBa
         <button className="button" type="submit" disabled={busy}>{t('读取范围', 'Read range')}</button>
         <p id="plot-range-guide" className="muted">{t('范围首行为表头', 'Use the first row as headers')} · {sheet.name}</p>
       </form>
-      {headers && mapping && <>
+      <WorksheetVisibility page={headingPage} checked={includeHidden} busy={busy || !rangeReady}
+        onChange={changeVisibility} />
+      {headers?.length > 0 && mapping && <>
         <div className="diagram-plot-mode">
           <Segmented label={t('图表类型', 'Chart type')} value={mode} onChange={chooseMode}
             items={[{ id: 'line', label: t('折线', 'Line'), disabled: busy }, { id: 'scatter', label: t('散点', 'Scatter'), disabled: busy },

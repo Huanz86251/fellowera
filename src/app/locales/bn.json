@@ -9699,6 +9699,7 @@
     "Enter a cell range such as A1:D20.": "A1:D20-এর মতো একটি সেল পরিসর লিখুন।",
     "Choose up to 1.5 million cells at a time.": "একবারে সর্বোচ্চ ১৫ লাখ সেল বেছে নিন।",
     "Choose a range inside the worksheet.": "ওয়ার্কশিটের ভেতরের একটি পরিসর বেছে নিন।",
+    "Include hidden rows and columns": "লুকানো সারি ও কলাম অন্তর্ভুক্ত করুন",
     "Hidden rows and columns are omitted from slides.": "স্লাইডে লুকানো সারি ও কলাম রাখা হয় না।",
     "No visible cells in this range. Choose a different range.": "এই পরিসরে কোনো দৃশ্যমান ঘর নেই। অন্য একটি পরিসর বেছে নিন।",
     "The saved selection is invalid or exceeds 1.5 million cells. Choose one print area or a smaller custom range.": "সংরক্ষিত পরিসরটি অবৈধ বা ১৫ লাখ সেলের চেয়ে বড়। একটি মুদ্রণ এলাকা বা ছোট নিজস্ব পরিসর বেছে নিন।",

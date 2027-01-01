@@ -9855,6 +9855,7 @@
     "Enter a cell range such as A1:D20.": "A1:D20 のようにセル範囲を入力してください。",
     "Choose up to 1.5 million cells at a time.": "一度に選択できるセルは 150 万個までです。",
     "Choose a range inside the worksheet.": "ワークシート内の範囲を選択してください。",
+    "Include hidden rows and columns": "非表示の行と列を含める",
     "Hidden rows and columns are omitted from slides.": "非表示の行と列はスライドに含まれません。",
     "No visible cells in this range. Choose a different range.": "この範囲に表示されているセルはありません。別の範囲を選択してください。",
     "The saved selection is invalid or exceeds 1.5 million cells. Choose one print area or a smaller custom range.": "保存済みの選択範囲が無効か、150 万セルを超えています。印刷範囲を 1 つ選ぶか、より小さい範囲を指定してください。",

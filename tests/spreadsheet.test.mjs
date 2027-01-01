@@ -2702,27 +2702,13 @@ test('keeps hidden and very hidden tabs out of the default worksheet selection a
 
 test('projects hidden BIFF8 rows and columns onto selected and disjoint slide ranges without requiring styled slides', async () => {
   const { CFB, utils, write } = await import('xlsx');
-  const { biffWorkbookDirectory, biffWorksheetRecords } = await import('../src/spreadsheet/biff-workbook.js');
+  const { hideBiffRows } = await import('./worksheet-biff-rows.mjs');
   const sheet = utils.aoa_to_sheet(Array.from({ length: 6 }, (_, row) => Array.from({ length: 6 }, (_, col) => address(row, col))));
   sheet['!cols'] = [{ width: 11, level: 1 }, { hidden: true }, { width: 15 }, { hidden: true }];
   const workbook = utils.book_new();
   utils.book_append_sheet(workbook, sheet, 'Orders');
   const bytes = write(workbook, { bookType: 'biff8', type: 'buffer' });
-  // SheetJS writes COLINFO but not ROW. Insert two BIFF8 ROW records just after DIMENSIONS.
-  const binary = biffWorkbookDirectory(CFB, bytes).biff8;
-  const dimensions = Array.from(biffWorksheetRecords(binary, 0)).find(record => record.type === 0x0200);
-  const offset = dimensions.data + dimensions.length;
-  const hiddenRow = row => {
-    const record = Buffer.alloc(20);
-    const words = [0x0208, 16, row, 0, 6, 255, 0, 0, 0x0120, 0];
-    words.forEach((word, index) => record.writeUInt16LE(word, index * 2));
-    return record;
-  };
-  const container = CFB.read(bytes, { type: 'buffer' });
-  const stream = CFB.find(container, 'Workbook');
-  stream.content = Buffer.concat([stream.content.subarray(0, offset), hiddenRow(1), hiddenRow(4), stream.content.subarray(offset)]);
-  stream.size = stream.content.length;
-  const book = await openSheetPreview(named(CFB.write(container, { type: 'buffer' }), 'orders.xls'));
+  const book = await openSheetPreview(named(hideBiffRows(CFB, bytes, [1, 4]), 'orders.xls'));
   const range = { row: 1, column: 1, rows: 5, columns: 5 };
   const raw = await book.previewWindow(0, range);
   assert.equal(raw.hiddenRows, undefined);

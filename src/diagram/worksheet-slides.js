@@ -102,13 +102,17 @@ function slideAxis(length, hidden, repeat = 0, breaks = []) {
   return { length: next, repeat: offsets[repeat], breaks: [...new Set(cuts)], source: (i) => visible[i], offset: (i) => offsets[i] };
 }
 
-function onlyExternalTitles(axis, runs, first, last) {
-  if (axis.repeat < axis.length) return false;
-  for (let i = 0; i < axis.length; i++) {
+function visiblePrintBreaks(axis, runs, first, last) {
+  // Hiding the leading body tracks can leave only detached titles before
+  // the first break. A visible title inside the print area still counts.
+  const firstEnd = axis.breaks[0] ?? axis.length;
+  if (firstEnd !== axis.repeat) return axis.breaks;
+  for (let i = 0; i < firstEnd; i++) {
     const position = printGridPosition(runs, axis.source(i));
-    if (position >= first && position <= last) return false;
+    if (position >= first && position <= last) return axis.breaks;
   }
-  return true;
+  if (firstEnd === axis.length) throw new WorksheetSlideLayoutError('range', 'noVisibleCells');
+  return axis.breaks.slice(1);
 }
 
 function visibleMerges(merges, rows, columns) {
@@ -133,14 +137,10 @@ export async function planWorksheetSlides({ cells, merges, formats, conditionalI
   const sourceRow = verticalTracks.source, sourceColumn = horizontalTracks.source;
   const widths = Array(horizontalTracks.length).fill(minimumColumn);
   if (hiddenTracks) {
-    if (area && (onlyExternalTitles(verticalTracks, grid.rows, area.top, area.bottom) ||
-        onlyExternalTitles(horizontalTracks, grid.columns, area.left, area.right))) {
-      throw new WorksheetSlideLayoutError('range', 'noVisibleCells');
-    }
     repeatRows = verticalTracks.repeat;
     repeatColumns = horizontalTracks.repeat;
-    rowBreaks = verticalTracks.breaks;
-    columnBreaks = horizontalTracks.breaks;
+    rowBreaks = area ? visiblePrintBreaks(verticalTracks, grid.rows, area.top, area.bottom) : verticalTracks.breaks;
+    columnBreaks = area ? visiblePrintBreaks(horizontalTracks, grid.columns, area.left, area.right) : horizontalTracks.breaks;
     if (merges) merges = visibleMerges(merges, verticalTracks, horizontalTracks);
     if (formats) {
       const indices = new Uint32Array(verticalTracks.length * widths.length);

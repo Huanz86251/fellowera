@@ -9695,6 +9695,7 @@
     "Enter a cell range such as A1:D20.": "Masukkan rentang sel, misalnya A1:D20.",
     "Choose up to 1.5 million cells at a time.": "Pilih hingga 1,5 juta sel sekaligus.",
     "Choose a range inside the worksheet.": "Pilih rentang di dalam lembar kerja.",
+    "Include hidden rows and columns": "Sertakan baris dan kolom tersembunyi",
     "Hidden rows and columns are omitted from slides.": "Baris dan kolom tersembunyi tidak disertakan dalam slide.",
     "No visible cells in this range. Choose a different range.": "Tidak ada sel yang terlihat dalam rentang ini. Pilih rentang lain.",
     "The saved selection is invalid or exceeds 1.5 million cells. Choose one print area or a smaller custom range.": "Pilihan yang disimpan tidak valid atau melebihi 1,5 juta sel. Pilih satu area cetak atau rentang kustom yang lebih kecil.",

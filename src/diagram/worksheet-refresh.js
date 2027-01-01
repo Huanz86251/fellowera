@@ -195,6 +195,9 @@ export function planWorksheetRefresh(objects, layers, id, incoming) {
   if (pool && !oldPool) working = [pool, ...working];
   else if (pool !== oldPool) working = working.map((item) => item === oldPool ? pool : item);
   const changes = [];
+  // A local edit may already match this revision. Accept the new baseline
+  // even when the drawing looks identical, so the next update can follow it.
+  let baselineChanged = false;
   const removed = new Set();
   const detached = new Set();
   const manualLinks = objects.filter((item) => item.kind === 'edge' &&
@@ -232,6 +235,9 @@ export function planWorksheetRefresh(objects, layers, id, incoming) {
   const placement = [];
   for (const [key, incomingStep] of proposed) {
     const prior = priorSteps.get(key);
+    if (prior && ['label', 'shape', 'role', 'phase'].some(field => prior.worksheet[field] !== incomingStep.worksheet[field])) {
+      baselineChanged = true;
+    }
     let step = reconcileStep(prior, incomingStep);
     if (!prior) {
       const { lane, ...node } = step.item;
@@ -265,7 +271,9 @@ export function planWorksheetRefresh(objects, layers, id, incoming) {
     const prior = priorLinks.get(key);
     if (!prior) { newLinks.push(incomingLink); continue; }
     const retained = working.find(({ id }) => id === prior.id);
-    const changed = incomingLink.worksheet.label !== prior.worksheet.label && incomingLink.label !== prior.label;
+    const newLabel = incomingLink.worksheet.label !== prior.worksheet.label;
+    if (newLabel) baselineChanged = true;
+    const changed = newLabel && incomingLink.label !== prior.label;
     const keep = changed && prior.label !== prior.worksheet.label;
     const label = changed && !keep ? incomingLink.label : prior.label;
     const item = { ...retained, label, worksheet: incomingLink.worksheet,
@@ -309,5 +317,5 @@ export function planWorksheetRefresh(objects, layers, id, incoming) {
     return prior && item.worksheet?.key && (Math.abs(item.x - prior.x) > .01 || Math.abs(item.y - prior.y) > .01);
   }).length;
   const sourceChanged = JSON.stringify(source) !== JSON.stringify(sourceUpdate);
-  return { objects: updated, changes, moved, changed: Boolean(changes.length || sourceChanged), scope: id };
+  return { objects: updated, changes, moved, changed: Boolean(changes.length || sourceChanged || baselineChanged), scope: id };
 }

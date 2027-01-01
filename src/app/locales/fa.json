@@ -9698,6 +9698,7 @@
     "Enter a cell range such as A1:D20.": "محدوده‌ای از سلول‌ها وارد کنید، مانند A1:D20.",
     "Choose up to 1.5 million cells at a time.": "هر بار حداکثر ۱٫۵ میلیون سلول انتخاب کنید.",
     "Choose a range inside the worksheet.": "محدوده‌ای داخل کاربرگ انتخاب کنید.",
+    "Include hidden rows and columns": "ردیف‌ها و ستون‌های پنهان را هم در نظر بگیر",
     "Hidden rows and columns are omitted from slides.": "ردیف‌ها و ستون‌های پنهان در اسلایدها نمایش داده نمی‌شوند.",
     "No visible cells in this range. Choose a different range.": "در این محدوده هیچ سلول قابل مشاهده‌ای وجود ندارد. محدوده دیگری انتخاب کنید.",
     "The saved selection is invalid or exceeds 1.5 million cells. Choose one print area or a smaller custom range.": "انتخاب ذخیره‌شده معتبر نیست یا بیش از ۱٫۵ میلیون سلول دارد. یک ناحیهٔ چاپ یا محدودهٔ سفارشی کوچک‌تر انتخاب کنید.",

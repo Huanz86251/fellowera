@@ -1,8 +1,15 @@
 import { containsCell, keyOf, spot } from './cells.js';
 import { createWorksheetWorkerClient } from './locale-client.js';
 
-export function createSheetPreviewClient() {
-  return createWorksheetWorkerClient(new Worker(new URL('./sheet-preview.worker.js', import.meta.url), { type: 'module' }));
+export function createSheetPreviewClient(sourceEncoding) {
+  const client = createWorksheetWorkerClient(new Worker(new URL('./sheet-preview.worker.js', import.meta.url), { type: 'module' }));
+  if (!sourceEncoding) return client;
+  return {
+    ...client,
+    call(action, payload, ...args) {
+      return client.call(action, action === 'open' ? payload : { sourceEncoding, ...payload }, ...args);
+    },
+  };
 }
 
 // Drawing tables use a rectangular grid. Keep merge anchors and blank the

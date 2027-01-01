@@ -17,7 +17,7 @@ function readSource(source) {
   const { top, bottom, left, right } = range ?? {};
   if (!text(sheet, 160) || !index(top, maxRows) || !index(bottom, maxRows) || bottom <= top ||
       !index(left, maxColumns) || !index(right, maxColumns) || right < left || right - left >= worksheetColumnLimit ||
-      typeof tail !== 'boolean' || !columns) invalidOrigin();
+      typeof tail !== 'boolean' || !columns || (source.includeHidden !== undefined && typeof source.includeHidden !== 'boolean')) invalidOrigin();
   const mapped = {};
   for (const key of worksheetFlowFields) {
     const entry = columns[key];
@@ -31,7 +31,7 @@ function readSource(source) {
       mapped[key] = { at, heading, ...(continuation !== undefined && { continuation }) };
     }
   }
-  return { sheet, range: { top, bottom, left, right }, tail, columns: mapped };
+  return { sheet, range: { top, bottom, left, right }, tail, columns: mapped, ...(source.includeHidden && { includeHidden: true }) };
 }
 
 function readBandKeys(list, validId) {

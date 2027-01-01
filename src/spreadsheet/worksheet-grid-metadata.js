@@ -64,6 +64,13 @@ export function collectWorksheetGrid() {
       if (on(hidden) || Number(ht) === 0) hiddenRows.add(row);
       else hiddenRows.delete(row);
     },
+    hiddenCell(row, column) {
+      return hiddenRows.has(row) || hiddenColumns[column] === 1;
+    },
+    hasHiddenRows(first, last) {
+      for (const row of hiddenRows) if (row >= first && row <= last) return true;
+      return false;
+    },
     hiddenTracks(grid) {
       return hiddenPrintTracks(grid, (row) => hiddenRows.has(row), (col) => hiddenColumns[col] === 1);
     },

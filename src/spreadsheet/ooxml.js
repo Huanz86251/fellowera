@@ -806,14 +806,14 @@ export class ExcelBook {
     return { totalRows, totalColumns, strings, value: (cell, numberFormat) => hasWorksheetValue(cell) ? cellText(decode(cell, numberFormat)) : '', decode };
   }
 
-  async previewWindow(index, { row, column, rows, columns, fullText, includePrintLayout, includeMerges, includeFormatting }) {
+  async previewWindow(index, { row, column, rows, columns, fullText, includePrintLayout, includeMerges, includeFormatting, visibilityEnd }) {
     const breaks = includePrintLayout ? { rows: [], columns: [] } : undefined;
     const grids = [{
       rows: [{ first: row, last: row + rows - 1 }],
       columns: [{ first: column, last: column + columns - 1 }],
     }];
     const { snapshots, totalRows, totalColumns } = await this.worksheetGridSnapshots(index, grids,
-      { includeFormatting, includeMerges, fullText, printBreaks: breaks, clipWindow: true });
+      { includeFormatting, includeMerges, fullText, printBreaks: breaks, clipWindow: true, visibilityEnd });
     const printLayout = breaks && worksheetPrintLayout(this.sheets[index].name, this.printDefinitions.get(this.printSlots[index]) ?? {}, breaks);
     return { ...snapshots[0], row, column, totalRows, totalColumns, ...(printLayout && { printLayout }) };
   }
@@ -838,7 +838,7 @@ export class ExcelBook {
     for (const [row, col, key] of pending) planned.capture(row, col, strings[key] ?? unavailableWorksheetValue);
   }
 
-  async worksheetGridSnapshots(index, grids, { includeFormatting, includeMerges, fullText, printBreaks, clipWindow } = {}) {
+  async worksheetGridSnapshots(index, grids, { includeFormatting, includeMerges, fullText, printBreaks, clipWindow, visibilityEnd } = {}) {
     const selected = [];
     const appearance = includeFormatting ? await this.worksheetFormatting() : undefined;
     const conditions = appearance && collectWorksheetConditions();
@@ -892,6 +892,7 @@ export class ExcelBook {
       const formats = styles?.[position].snapshot();
       return { ...(merges ? merges.snapshot(cells, position) : { cells }), ...(formats && { formats }),
         ...(clipped[position].length && { clipped: clipped[position] }), ...visibility?.hiddenTracks(grids[position]),
+        ...(visibilityEnd !== undefined && visibility?.hasHiddenRows(grids[position].rows[0].first, visibilityEnd) && { hasHiddenRows: true }),
         ...(planned?.incomplete && { conditionalIncomplete: true }) };
     });
     return { snapshots, totalRows, totalColumns };
@@ -899,7 +900,10 @@ export class ExcelBook {
 
   async projectRows(index, range) {
     const projection = createSheetProjection(range);
-    const { value, decode } = await this.scanPreviewCells(index, (entry) => projection.add(entry.row, entry.col, entry), range.dateColumn);
+    const visibility = range.includeHidden ? null : collectWorksheetGrid();
+    const { value, decode } = await this.scanPreviewCells(index, entry =>
+      !visibility?.hiddenCell(entry.row, entry.col) && projection.add(entry.row, entry.col, entry),
+    range.dateColumn, { visibility, merges: { add: projection.cover } });
     return projection.finish((cell) => range.includeNumbers ? decode(cell) : value(cell));
   }
 

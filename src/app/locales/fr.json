@@ -10111,6 +10111,7 @@
     "Enter a cell range such as A1:D20.": "Saisissez une plage de cellules, par exemple A1:D20.",
     "Choose up to 1.5 million cells at a time.": "Choisissez jusqu’à 1,5 million de cellules à la fois.",
     "Choose a range inside the worksheet.": "Choisissez une plage située dans la feuille.",
+    "Include hidden rows and columns": "Inclure les lignes et colonnes masquées",
     "Hidden rows and columns are omitted from slides.": "Les lignes et colonnes masquées sont exclues des diapositives.",
     "No visible cells in this range. Choose a different range.": "Cette plage ne contient aucune cellule visible. Sélectionnez une autre plage.",
     "The saved selection is invalid or exceeds 1.5 million cells. Choose one print area or a smaller custom range.": "La sélection enregistrée est invalide ou dépasse 1,5 million de cellules. Choisissez une zone d’impression ou une plage personnalisée plus petite.",

@@ -1,4 +1,5 @@
 import { previewPrefix } from '../shared/text-segments.js';
+import { isLegacyWorksheetEncoding } from '../spreadsheet/legacy-encoding.js';
 import { maxColumns, maxRows } from '../spreadsheet/cells.js';
 import { worksheetColumnLimit } from './worksheet-origin.js';
 
@@ -67,10 +68,11 @@ export function normalizePlotLayout(layout = 'overlay', mapping) {
 
 export function readPlotSource(item, validAttachment) {
   if (item.plot === undefined) return {};
-  const { sheet, range, mapping, mode, yTitle, scales, layout } = item.plot ?? {};
+  const { sheet, range, mapping, mode, yTitle, scales, layout, includeHidden, sourceEncoding } = item.plot ?? {};
   const fail = () => { throw new Error('Invalid worksheet plot source.'); };
   if (!validAttachment(item.asset) || !Number.isSafeInteger(sheet) || sheet < 0 || !['line', 'scatter', 'column'].includes(mode) ||
-      !range || !mapping) fail();
+      !range || !mapping || (includeHidden !== undefined && typeof includeHidden !== 'boolean') ||
+      (sourceEncoding !== undefined && !isLegacyWorksheetEncoding(sourceEncoding))) fail();
   const { top, bottom, left, right } = range;
   if (![top, bottom, left, right].every(Number.isInteger) || top < 0 || bottom <= top || bottom >= maxRows ||
       left < 0 || right <= left || right >= maxColumns || right - left >= worksheetColumnLimit) fail();
@@ -80,5 +82,6 @@ export function readPlotSource(item, validAttachment) {
   if (!normalized || !axes || !arrangement || (mode === 'column' && axes.y !== 'linear') || (yTitle !== undefined && (typeof yTitle !== 'string' || !yTitle.trim() || yTitle.length > 160))) fail();
   const custom = axes.x !== 'linear' || axes.y !== 'linear' ? { scales: axes } : {};
   return { asset: item.asset, plot: { sheet, range: { top, bottom, left, right }, mapping: normalized, mode,
+    ...(includeHidden && { includeHidden }), ...(sourceEncoding && { sourceEncoding }),
     ...(yTitle && { yTitle: yTitle.trim() }), ...custom, ...(arrangement === 'stacked' && { layout: arrangement }) } };
 }

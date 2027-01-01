@@ -21,18 +21,22 @@ const grid = '#dce5ea';
 const segment = (x, y, endX, endY) => [pathCommand('M', x, y), pathCommand('L', endX, endY)];
 
 function firstMatching(headers, pattern) {
-  return headers.findIndex((label) => pattern.test(label.trim()));
+  return headers.findIndex((label) => label !== null && pattern.test(label.trim()));
 }
 
 export function suggestPlotColumns(headers, left) {
   const series = firstMatching(headers, /^(?:series|group|trace|condition|组别|分组|系列|条件)\s*(?:[（(]|$)/iu);
   const lower = firstMatching(headers, /^(?:lower(?:\s+bound)?|low|下限|下界)\s*(?:[（(]|$)/iu);
   const upper = firstMatching(headers, /^(?:upper(?:\s+bound)?|high|上限|上界)\s*(?:[（(]|$)/iu);
-  const candidates = headers.map((_, index) => index).filter((index) => ![series, lower, upper].includes(index));
+  const candidates = headers.map((_, index) => index).filter((index) => headers[index] !== null && ![series, lower, upper].includes(index));
   const namedX = firstMatching(headers, /^(?:x|time|时间)\s*(?:[（(]|$)/iu);
   const namedY = firstMatching(headers, /^(?:y|signal|voltage|信号|电压)\s*(?:[（(]|$)/iu);
-  const x = namedX >= 0 ? namedX : candidates[0];
-  const y = namedY >= 0 && namedY !== x ? namedY : candidates.find((index) => index !== x);
+  // Reserve a recognized Y column before guessing X. Prefer a named column
+  // over a blank spacer, but keep unlabeled data selectable.
+  const other = reserved => candidates.find(index => index !== reserved && headers[index].trim()) ??
+    candidates.find(index => index !== reserved);
+  const x = namedX >= 0 ? namedX : other(namedY);
+  const y = namedY >= 0 ? namedY : other(x);
   const at = (index) => index >= 0 ? index + left : null;
   return { x: at(x), y: at(y), series: at(series), lower: upper >= 0 ? at(lower) : null, upper: lower >= 0 ? at(upper) : null };
 }
@@ -178,15 +182,73 @@ function vectorBox(commands) {
   return { x, y, width: Math.max(16, Math.max(...xs) - x), height: Math.max(16, Math.max(...ys) - y) };
 }
 
+// A worksheet format can print different numeric keys alike. Preserve literal
+// labels (including CSV codes such as 001) and only expand ambiguous numbers.
+function plotLabels(rows, index, limit) {
+  const variants = new Map();
+  for (const { values, numbers } of rows) {
+    // Whitespace inside a quoted key belongs to the value. Trim only the
+    // printed tick or legend, after the data has been grouped.
+    const label = values[index];
+    if (!label?.trim()) continue;
+    if (!variants.has(label)) variants.set(label, new Map());
+    variants.get(label).set(numbers[index] ?? null, label);
+  }
+  const used = new Set(variants.keys());
+  for (const [label, keys] of variants) {
+    if (keys.size < 2) continue;
+    for (const number of keys.keys()) {
+      if (number === null) continue;
+      let name = String(number);
+      if (name === label && !keys.has(null)) continue;
+      if (!/^[+-]?\d+(?:\.\d+)?$/u.test(label) || used.has(name)) {
+        // Keep units and dates readable. Reserve literal names before adding
+        // a suffix so that a generated name cannot merge two other groups.
+        let attempt = 1;
+        do {
+          const suffix = ' [' + number + (attempt === 1 ? '' : '#' + attempt) + ']';
+          name = previewPrefix(label, limit - suffix.length).trimEnd() + suffix;
+          attempt++;
+        } while (used.has(name));
+      }
+      used.add(name);
+      keys.set(number, name);
+    }
+  }
+  return (values, numbers) => variants.get(values[index])?.get(numbers[index] ?? null) ?? '';
+}
+
+// Shortening a tick or rendering canonically equivalent Unicode must not
+// make separate series or positions indistinguishable. Reserve literal names.
+function distinctCaptions(captions, limit) {
+  const reserved = new Set(captions.map(text => text.normalize()));
+  const used = new Set();
+  return captions.map(text => {
+    let name = text;
+    let index = 2;
+    if (used.has(name.normalize())) {
+      do {
+        const suffix = ' (' + index++ + ')';
+        const head = text.length + suffix.length <= limit ? text : previewPrefix(text, limit - suffix.length - 1).trimEnd() + '…';
+        name = head + suffix;
+      } while (reserved.has(name.normalize()) || used.has(name.normalize()));
+    }
+    used.add(name.normalize());
+    return name;
+  });
+}
+
 function categoryScale(labels) {
   const at = (value) => (value + .5) / labels.length;
   const stride = Math.max(1, Math.ceil(labels.length / 8));
-  const ticks = labels.flatMap((label, index) => {
+  const ticks = labels.flatMap((key, index) => {
     if (index % stride) return [];
+    const label = key.trim();
     const characters = [...label];
     return [{ fraction: at(index), label: characters.length > 32 ? previewPointPrefix(label, 31) + '…' : label }];
   });
-  return { at, ticks };
+  const captions = distinctCaptions(ticks.map(tick => tick.label), 32);
+  return { at, ticks: ticks.map((tick, index) => ({ ...tick, label: captions[index] })) };
 }
 
 function columnPath(x, y, baseline, width) {
@@ -342,6 +404,7 @@ function renderPlot(series, points, titles, mode, showLegend, scales, panelTitle
 export function planWorksheetPlot(projection, columns, mapping, {
   mode = 'line', titles = { x: 'X', y: 'Y' }, available = maxDiagramObjects, scales: inputScales, layout: inputLayout,
 } = {}) {
+  if (projection.oversized) return { issues: [projection.oversized] };
   if (projection.overflow) return { issues: [{ code: 'tooManyRows' }] };
   const position = new Map(columns.map((column, index) => [column, index]));
   const configured = normalizePlotMapping(mapping, (column) => Number.isInteger(column) && position.has(column));
@@ -353,6 +416,8 @@ export function planWorksheetPlot(projection, columns, mapping, {
   const stacked = layout === 'stacked';
   const calendar = scales.x === 'date';
   const categories = scales.x === 'category' ? new Map() : null;
+  const categoryLabel = categories && plotLabels(projection.rows, position.get(configured.x), 32);
+  const seriesLabel = Number.isInteger(configured.series) && plotLabels(projection.rows, position.get(configured.series), 40);
   const column = mode === 'column';
   if (column && scales.y !== 'linear') return { issues: [{ code: 'linearColumn' }] };
 
@@ -372,16 +437,17 @@ export function planWorksheetPlot(projection, columns, mapping, {
         issues.set([code, row, column].join(':'), { code, row, column });
       };
       const [rawY, lower, upper] = ['y', 'lower', 'upper'].map(value);
-      const category = categories ? text('x') : '';
+      const category = categories ? categoryLabel(values, numbers) : '';
       if (category && !categories.has(category)) categories.set(category, categories.size);
       const x = categories ? (categories.get(category) ?? null) : calendar ? (Number.isFinite(date) ? date : null) : value('x');
-      const name = wide ? dataset.name : text('series');
+      const sourceName = wide ? dataset.name : text('series');
+      const name = seriesLabel ? seriesLabel(values, numbers) : sourceName;
       if (x === null) { issue(categories ? 'emptyCategory' : calendar ? 'invalidDate' : 'invalidX', 'x'); continue; }
       if (scales.x === 'log' && x <= 0) { issue('logX', 'x'); continue; }
       const invalidY = scales.y === 'log' && rawY !== null && rawY <= 0;
       const y = invalidY ? null : rawY;
       if (Number.isInteger(fields.series) && !name) { issue('noSeries', 'series'); continue; }
-      if (name.length > 40) { issue('longSeries', 'series'); continue; }
+      if (sourceName.length > 40) { issue('longSeries', 'series'); continue; }
       if (y === null) {
         if (invalidY) issue('logY', 'y');
         else if (text('y')) issue('invalidY', 'y');
@@ -421,6 +487,8 @@ export function planWorksheetPlot(projection, columns, mapping, {
     const suffix = { log: ' (log10)', date: ' (UTC)' }[scales[axis]] ?? '';
     return (previewPrefix(value.trim(), maxDiagramLabel - suffix.length) || axis.toUpperCase()) + suffix;
   };
+  const legends = distinctCaptions(data.map(trace => trace.name.trim()), 40);
+  data.forEach((trace, index) => { trace.name = legends[index]; });
   const showLegend = !stacked && (wide || Number.isInteger(configured.series));
   const panelTitles = stacked ? data.map(({ name }) => title(wide ? name : name + ' · ' + titles.y, 'y')) : null;
   const drawing = renderPlot(data, points, { x: title(titles.x, 'x'), y: title(titles.y, 'y') }, mode, showLegend, scales, panelTitles, categories && [...categories.keys()]);

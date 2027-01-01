@@ -35,7 +35,7 @@ export function WorksheetDialog({ asset, item, refresh, source, close, apply, bu
 
   useEffect(() => {
     if (!asset) { setError(t('工作簿文件已丢失。', 'The workbook is missing.')); return; }
-    const worker = createSheetPreviewClient();
+    const worker = createSheetPreviewClient(item?.preview.sourceEncoding ?? source?.sourceEncoding);
     client.current = worker;
     const file = asset.blob instanceof File ? asset.blob : new File([asset.blob], asset.name, { type: asset.blob.type });
     worker.call('open', { file }).then((loaded) => {

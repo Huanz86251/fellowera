@@ -19,6 +19,8 @@ export const worksheetSourceEncodings = Object.freeze({
   'koi8-r': 'KOI8-R',
 });
 
+export const isLegacyWorksheetEncoding = (value) => typeof value === 'string' && Object.hasOwn(worksheetSourceEncodings, value);
+
 function localeEncoding(tag) {
   const language = tag.toLowerCase().split('-')[0];
   if (language === 'zh') return /^zh-(?:hant|tw|hk|mo)\b/iu.test(tag) ? 'big5' : 'gb18030';

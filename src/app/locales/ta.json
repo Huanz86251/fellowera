@@ -9670,6 +9670,7 @@
     "Enter a cell range such as A1:D20.": "A1:D20 போன்ற கல வரம்பை உள்ளிடவும்.",
     "Choose up to 1.5 million cells at a time.": "ஒரு நேரத்தில் 15,00,000 கலங்கள் வரை தேர்ந்தெடுக்கலாம்.",
     "Choose a range inside the worksheet.": "பணித்தாளுக்குள் ஒரு வரம்பைத் தேர்ந்தெடுக்கவும்.",
+    "Include hidden rows and columns": "மறைக்கப்பட்ட வரிசைகளையும் நெடுவரிசைகளையும் சேர்",
     "Hidden rows and columns are omitted from slides.": "மறைக்கப்பட்ட வரிசைகளும் நெடுவரிசைகளும் ஸ்லைடுகளில் சேர்க்கப்படாது.",
     "No visible cells in this range. Choose a different range.": "இந்த வரம்பில் தெரியும் கலங்கள் எதுவும் இல்லை. வேறு வரம்பைத் தேர்ந்தெடுக்கவும்.",
     "The saved selection is invalid or exceeds 1.5 million cells. Choose one print area or a smaller custom range.": "சேமித்த தேர்வு செல்லாது அல்லது 15,00,000 கலங்களுக்கு மேல் உள்ளது. ஒரு அச்சுப் பகுதியை அல்லது சிறிய தனிப்பயன் வரம்பைத் தேர்ந்தெடுக்கவும்.",

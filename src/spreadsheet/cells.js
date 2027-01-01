@@ -173,6 +173,15 @@ export function createSheetProjection({ first, last, columns, limit, includeNumb
   const dateIndex = slots.get(dateColumn);
   const rows = new Map();
   let overflow = false;
+  const tooLong = Symbol();
+  let oversized;
+  // Never parse a clipped prefix as a number, date, identifier or branch.
+  function bounded(value) {
+    if (value.length <= projectionTextLimit) return value;
+    const text = value.trim();
+    if (text.length <= projectionTextLimit) return text;
+    return tooLong;
+  }
   return {
     add(row, column, value) {
       const slot = slots.get(column);
@@ -181,16 +190,39 @@ export function createSheetProjection({ first, last, columns, limit, includeNumb
         if (rows.size >= limit) { overflow = true; return false; }
         rows.set(row, new Array(columns.length));
       }
-      rows.get(row)[slot] = typeof value === 'string' ? value.slice(0, projectionTextLimit + 1) : value;
+      rows.get(row)[slot] = typeof value === 'string' ? bounded(value) : value;
       return true;
     },
+    // Merge records follow worksheet data. Limit the work to the selected
+    // cells even if a single merge spans the entire sheet.
+    cover({ top, bottom, left, right }) {
+      if (bottom < first || top > last || !rows.size) return;
+      function clear(row, values) {
+        if (!values) return;
+        for (const [column, slot] of slots) {
+          if (column >= left && column <= right && (row !== top || column !== left)) delete values[slot];
+        }
+        if (!values.some(value => value !== undefined)) rows.delete(row);
+      }
+      if (bottom - top < rows.size) {
+        for (let row = top; row <= bottom; row++) clear(row, rows.get(row));
+      } else {
+        for (const [row, values] of rows) if (row >= top && row <= bottom) clear(row, values);
+      }
+    },
     finish(decode = (value) => value) {
-      return { overflow, rows: [...rows].sort(([a], [b]) => a - b).map(([row, values]) => {
-        const cells = Array.from(values, (value, index) => value === undefined ? null : decode(value, columns[index]));
-        const displayed = cells.map((cell) => String((includeNumbers ? cellText(cell) : cell) ?? '').slice(0, projectionTextLimit + 1));
+      const result = [...rows].sort(([a], [b]) => a - b).map(([row, values]) => {
+        const cells = Array.from(values, (value, index) => value === undefined || value === tooLong ? null : decode(value, columns[index]));
+        const displayed = cells.map((cell, index) => {
+          const text = bounded(String((includeNumbers ? cellText(cell) : cell) ?? ''));
+          if (values[index] !== tooLong && text !== tooLong) return text;
+          oversized ??= { code: 'longCell', row, column: columns[index] };
+          return '';
+        });
         return { row, values: displayed, ...(includeNumbers && { numbers: cells.map(projectedNumber) }),
           ...(dateIndex !== undefined && { date: cells[dateIndex]?.date ?? null }) };
-      }) };
+      });
+      return { overflow, rows: result, ...(oversized && { oversized }) };
     },
   };
 }

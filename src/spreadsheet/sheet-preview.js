@@ -2,6 +2,7 @@ import { readCalendarText, worksheetDate } from './calendar.js';
 import { delimitedReader } from '../shared/tabular.js';
 import { createSheetProjection, numeric, worksheetWindowText } from './cells.js';
 import { workbookFileFormat, worksheetCsvPreviewLayout, worksheetCsvSampleBytes, worksheetDelimitedEncoding } from './format.js';
+import { isLegacyWorksheetEncoding } from './legacy-encoding.js';
 import { ExcelBook, legacyCellDisplay } from './ooxml.js';
 import { worksheetIssue } from './diagnostics.js';
 import { biff8PrintBreaks } from './biff-print-breaks.js';
@@ -129,6 +130,8 @@ async function legacyWorkbook(file) {
         columns: [{ first: range.column, last: range.column + preview.cells[0].length - 1 }],
       };
       if (merges) Object.assign(preview, merges.snapshot(preview.cells), legacyHiddenTracks(sheet, grid));
+      if (range.visibilityEnd !== undefined && sheet?.['!rows']?.some((record, row) =>
+        row >= range.row && row <= range.visibilityEnd && record?.hidden)) preview.hasHiddenRows = true;
       if (range.includeFormatting) {
         const [formats] = readFormats(index, [grid], book.Themes);
         if (formats) preview.formats = formats;
@@ -162,16 +165,22 @@ async function legacyWorkbook(file) {
       });
     },
     projectRows(index, range) {
-      const workbook = readSubset(index);
-      const rows = workbook.Sheets[sheets[index].name]?.['!data'] ?? [];
+      const workbook = readSubset(index, { cellStyles: !range.includeHidden });
+      const sheet = workbook.Sheets[sheets[index].name];
+      const rows = sheet?.['!data'] ?? [];
       const date1904 = Boolean(workbook.Workbook?.WBProps?.date1904);
       const projection = createSheetProjection(range);
       for (let row = range.first; row <= Math.min(range.last, rows.length - 1); row++) {
-        if (!rows[row]) continue;
+        if (!rows[row] || !range.includeHidden && sheet['!rows']?.[row]?.hidden) continue;
         for (const column of range.columns) {
+          if (!range.includeHidden && sheet['!cols']?.[column]?.hidden) continue;
           const cell = rows[row][column];
           projection.add(row, column, range.includeNumbers && cell ? cell : text(cell));
         }
+      }
+      for (const record of sheet?.['!merges'] ?? []) {
+        const merge = worksheetMergeRange(utils.encode_range(record));
+        if (merge) projection.cover(merge);
       }
       if (range.includeNumbers) return projection.finish((cell, column) => {
         const value = { type: cell.t, raw: cell.v, display: text(cell) };
@@ -189,23 +198,31 @@ export async function openSheetPreview(file, languages) {
   if (format !== 'csv' && format !== 'tsv') throw new Error('Choose an Excel, CSV or TSV file.');
   const prefix = new Uint8Array(await file.slice(0, worksheetCsvSampleBytes).arrayBuffer());
   const { encoding, fallback = [] } = worksheetDelimitedEncoding(prefix, format, file.size, languages);
-  const encodings = [encoding, ...fallback];
   const layouts = new Map();
-  // Both preview operations scan the complete file. Reuse a successful
-  // decoder and separator for later windows instead of retrying every codec.
-  let preferred = 0;
+  // Every read scans the same bytes. Only try a saved code page after
+  // Unicode fails, and keep it separate from detection for other tables.
+  let needsLegacy = false;
+  let detected;
   async function readDelimitedSheet(read, range) {
-    for (let index = preferred; index < encodings.length; index++) {
+    const saved = fallback.length && isLegacyWorksheetEncoding(range.sourceEncoding) ? range.sourceEncoding : undefined;
+    const preferred = saved ?? detected;
+    const encodings = preferred ? [preferred] : [...fallback];
+    if (!needsLegacy) encodings.unshift(encoding);
+    for (let index = 0; index < encodings.length; index++) {
       const charset = encodings[index];
       if (!layouts.has(charset)) layouts.set(charset, format === 'tsv' ? { separator: '\t', contentOffset: 0 } :
         worksheetCsvPreviewLayout(file, prefix, charset));
       const layout = await layouts.get(charset);
       try {
         const result = await read(file, range, charset, layout);
-        preferred = index;
+        if (charset !== encoding) {
+          result.sourceEncoding = charset;
+          if (!saved) detected = charset;
+        }
         return result;
       } catch (error) {
         if (error.issue !== 'workbook-source-encoding' || index === encodings.length - 1) throw error;
+        needsLegacy = true;
       }
     }
   }

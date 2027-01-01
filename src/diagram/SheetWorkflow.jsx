@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Workflow } from 'lucide-react';
 import { Button, Loader, useBlobUrl, useFocusRequest } from '../shared/ui.jsx';
 import { useLanguage } from '../shared/locale.jsx';
-import { address, columnName, readRange } from '../spreadsheet/cells.js';
+import { address, columnName, projectionTextLimit, readRange } from '../spreadsheet/cells.js';
 import { figureScene } from './scene.js';
 import { localId } from './media.js';
 import { planWorksheetFlow, suggestWorkflowColumns, workflowColumns, workflowRowLimit, worksheetSource } from './worksheet-flow.js';
 import { worksheetColumnLimit } from './worksheet-origin.js';
-import { startingWorksheetRange, worksheetRangeText as rangeText } from './worksheet-range.js';
+import { WorksheetVisibility } from './WorksheetVisibility.jsx';
+import { readWorksheetHeadings, worksheetHeadings, startingWorksheetRange, worksheetRangeText as rangeText } from './worksheet-range.js';
 import { planWorksheetRefresh, worksheetScope } from './worksheet-refresh.js';
 
 function issueText(issue, t) {
@@ -22,7 +23,8 @@ function issueText(issue, t) {
     missingLabel: t('缺少步骤名称。', 'A step name is missing.'),
     longLabel: t('步骤或连线文字最多 160 个字符。', 'Step or connector labels can contain up to 160 characters.'),
     longBand: t('部门和阶段名称最多 80 个字符。', 'Role and phase names can contain up to 80 characters.'),
-    longCell: t('后续步骤或分支说明太长，请拆分这条记录。', 'The successor or branch field is too long. Split this row into shorter steps.'),
+    longCell: t('单元格最多可包含 {count} 个字符。请缩短内容。',
+      'A cell can hold up to {count} characters. Shorten the value.', { count: projectionTextLimit }),
     unknownShape: t('不认识这个图形名称。', 'This shape name is not recognized.'),
     duplicateTarget: t('同一个后续步骤出现多次。', 'The same successor appears more than once.'),
     missingTarget: t('选中范围内找不到这个后续步骤。', 'This successor is missing from the selected range.'),
@@ -100,9 +102,12 @@ function WorkflowPreview({ result, onInsert, onAdjust }) {
 
 export function SheetWorkflow({ page, client, index, sheet, available, refresh, onBack, onInsert }) {
   const { t } = useLanguage();
-  const [range, chooseRange] = useState(() => startingWorksheetRange(page, refresh?.source));
+  const [originalRange] = useState(() => startingWorksheetRange(page, refresh?.source));
+  const [range, chooseRange] = useState(originalRange);
   const [draft, setDraft] = useState(() => rangeText(range));
-  const [headers, setHeaders] = useState(null);
+  const [headingPage, setHeadingPage] = useState(null);
+  const [includeHidden, setIncludeHidden] = useState(refresh?.source?.includeHidden ?? false);
+  const headers = headingPage && worksheetHeadings(headingPage, includeHidden);
   const [mapping, setMapping] = useState(null);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
@@ -114,21 +119,40 @@ export function SheetWorkflow({ page, client, index, sheet, available, refresh, 
 
   useEffect(() => {
     let active = true;
-    setHeaders(null);
+    setHeadingPage(null);
     setMapping(null);
     setResult(null);
     setError('');
-    client.call('window', { index, row: range.top, column: range.left, rows: 1,
-      columns: range.right - range.left + 1 }).then(({ cells }) => {
+    readWorksheetHeadings(client, index, range).then(page => {
       if (!active) return;
-      const [labels] = cells;
-      setHeaders(labels);
+      setHeadingPage(page);
+      const include = range === originalRange && refresh?.source?.includeHidden === true;
+      setIncludeHidden(include);
+      const labels = worksheetHeadings(page, include);
+      if (!labels.length) return;
       setMapping(suggestWorkflowColumns(labels, range.left, refresh?.source?.columns));
     }).catch((failure) => {
       if (active && failure.name !== 'AbortError') setError(failure.message);
     });
     return () => { active = false; task.current++; };
-  }, [client, index, range, refresh]);
+  }, [client, index, range, refresh, originalRange]);
+
+  function changeVisibility(include) {
+    const labels = worksheetHeadings(headingPage, include);
+    setIncludeHidden(include);
+    setResult(null);
+    setError('');
+    if (!labels.length) { setMapping(null); return; }
+    const visible = column => labels[column - range.left] != null;
+    if (!mapping || !visible(mapping.label)) {
+      setMapping(suggestWorkflowColumns(labels, range.left, refresh?.source?.columns));
+    } else {
+      // A disabled connector label is still saved with the drawing, even
+      // though workflowColumns omits it from the preview projection.
+      setMapping(Object.fromEntries(Object.entries(mapping).map(([field, column]) =>
+        [field, Number.isInteger(column) && !visible(column) ? null : column])));
+    }
+  }
 
   function changeRange(event) {
     event.preventDefault();
@@ -157,6 +181,7 @@ export function SheetWorkflow({ page, client, index, sheet, available, refresh, 
       <select value={mapping[field] ?? ''} disabled={busy} onChange={(event) => changeMapping(field, event.target.value)}>
         {choices.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         {headers.map((header, index) => {
+          if (header === null) return null;
           const id = range.left + index;
           return <option key={id} value={id}>{columnName(id)}{header.trim() && ' · ' + previewPrefix(header.trim(), 100)}</option>;
         })}
@@ -173,10 +198,10 @@ export function SheetWorkflow({ page, client, index, sheet, available, refresh, 
     setResult(null);
     setError('');
     try {
-      const data = await client.call('project', { index, first: range.top + 1, last: range.bottom, columns, limit: workflowRowLimit(available) });
+      const data = await client.call('project', { index, includeHidden, first: range.top + 1, last: range.bottom, columns, limit: workflowRowLimit(available) });
       if (task.current !== request) return;
       const title = previewPrefix(sheet.name, 160);
-      const identity = Number.isInteger(mapping.id) ? { id: refresh?.id ?? localId(), source: worksheetSource(page, sheet, range, headers, mapping) } : undefined;
+      const identity = Number.isInteger(mapping.id) ? { id: refresh?.id ?? localId(), source: worksheetSource(page, sheet, range, headers, mapping, includeHidden) } : undefined;
       const plan = planWorksheetFlow(data, columns, mapping, { available, title, identity,
         defaultRole: t('流程', 'Process'), defaultPhase: t('未指定阶段', 'Unspecified phase') });
       if (plan.issues) { setResult(plan); return; }
@@ -219,7 +244,9 @@ export function SheetWorkflow({ page, client, index, sheet, available, refresh, 
       <button type="submit" className="button" disabled={busy}>{t('读取范围', 'Read range')}</button>
       <p className="muted" id="workflow-range-guide">{t('范围首行为表头。当前工作表', 'The first row is the header. Worksheet')} · {sheet.name}</p>
     </form>
-    {headers && mapping && <>
+    <WorksheetVisibility page={headingPage} checked={includeHidden} busy={busy || !rangeReady}
+      onChange={changeVisibility} />
+    {headers?.length > 0 && mapping && <>
       <div className="diagram-workflow-mapping">
         {columnPicker('id', t('步骤编号', 'Step ID'), optional(refresh ? t('请选择编号列', 'Choose an ID column') : t('使用行号', 'Use row numbers')))}
         {columnPicker('label', t('步骤名称', 'Step name'))}

@@ -278,7 +278,7 @@ export function WorksheetSlides({ asset, page, sheet, printLayout, onBack }) {
       const key = worksheetRangeText(area);
       if (source.current?.key !== key) {
         const snapshot = await withSheetPreview(asset, signal, (book) => book.call('range',
-          { index: sheet.index, row, column, rows, columns, includeMerges: true, includeFormatting: true }));
+          { index: sheet.index, row, column, rows, columns, sourceEncoding: page.sourceEncoding, includeMerges: true, includeFormatting: true }));
         signal.throwIfAborted();
         source.current = { key, snapshot };
       }

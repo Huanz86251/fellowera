@@ -9718,6 +9718,7 @@
     "Enter a cell range such as A1:D20.": "Wpisz zakres komórek, np. A1:D20.",
     "Choose up to 1.5 million cells at a time.": "Wybierz do 1,5 miliona komórek naraz.",
     "Choose a range inside the worksheet.": "Wybierz zakres w obrębie arkusza.",
+    "Include hidden rows and columns": "Uwzględnij ukryte wiersze i kolumny",
     "Hidden rows and columns are omitted from slides.": "Ukryte wiersze i kolumny są pomijane na slajdach.",
     "No visible cells in this range. Choose a different range.": "W tym zakresie nie ma widocznych komórek. Wybierz inny zakres.",
     "The saved selection is invalid or exceeds 1.5 million cells. Choose one print area or a smaller custom range.": "Zapisane zaznaczenie jest nieprawidłowe lub przekracza 1,5 miliona komórek. Wybierz jeden obszar wydruku lub mniejszy zakres niestandardowy.",

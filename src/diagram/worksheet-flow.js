@@ -8,7 +8,7 @@ import { laneCapacity, maxLaneName, phaseCapacity, sizeSwimlanePool, swimlaneCel
 import { worksheetFlowFields } from './worksheet-origin.js';
 
 export function suggestWorkflowColumns(headers, firstColumn = 0, saved) {
-  const tokens = headers.map(heading);
+  const tokens = headers.map(value => value === null ? null : heading(value));
   const mapped = Object.fromEntries(Object.entries(workflowHeadings).map(([field, valid]) => {
     const at = tokens.findIndex((token) => valid.has(token));
     return [field, at < 0 ? null : firstColumn + at];
@@ -21,23 +21,23 @@ export function suggestWorkflowColumns(headers, firstColumn = 0, saved) {
       // only when reading an old binding, never to distinguish new columns.
       const legacy = entry.continuation === undefined && entry.heading.length === 160;
       const prior = entry.heading + (entry.continuation ?? '');
-      const labels = legacy ? headers.map(value => value.slice(0, 160)) : headers;
+      const labels = legacy ? headers.map(value => value === null ? null : value.slice(0, 160)) : headers;
       const exact = labels.flatMap((label, i) => label === prior ? [firstColumn + i] : []);
       const token = heading(prior);
-      const matches = exact.length ? exact : labels.flatMap((label, i) => heading(label) === token ? [firstColumn + i] : []);
+      const matches = exact.length ? exact : labels.flatMap((label, i) => label !== null && heading(label) === token ? [firstColumn + i] : []);
       if (prior && matches.length === 1) mapped[key] = matches[0];
       else if (matches.includes(entry.at)) mapped[key] = entry.at;
     }
   }
   if (mapped.label === null) {
     const reserved = new Set(Object.values(mapped));
-    const available = headers.findIndex((value, index) => value.trim() && !reserved.has(firstColumn + index));
-    mapped.label = available < 0 ? firstColumn : firstColumn + available;
+    const available = headers.findIndex((value, index) => value?.trim() && !reserved.has(firstColumn + index));
+    mapped.label = firstColumn + (available < 0 ? headers.findIndex(value => value !== null) : available);
   }
   return { ...mapped, next: saved?.next === null ? null : mapped.next ?? 'order' };
 }
 
-export function worksheetSource(page, sheet, range, headers, mapping) {
+export function worksheetSource(page, sheet, range, headers, mapping, includeHidden = false) {
   const columns = Object.fromEntries(worksheetFlowFields.map((key) => {
     const at = mapping[key];
     if (!Number.isInteger(at)) return [key, at];
@@ -46,7 +46,9 @@ export function worksheetSource(page, sheet, range, headers, mapping) {
     // Keep the original field readable by older versions of the drawing editor.
     return [key, { at, heading: prefix, ...(label.length >= 160 && { continuation: label.slice(prefix.length) }) }];
   }));
-  return { sheet: previewPrefix(sheet.name, 160), range, tail: range.bottom >= page.totalRows - 1, columns };
+  const { top, bottom, left, right } = range;
+  return { sheet: previewPrefix(sheet.name, 160), range: { top, bottom, left, right }, tail: bottom >= page.totalRows - 1, columns,
+    ...(includeHidden && { includeHidden: true }) };
 }
 
 export function workflowColumns(mapping) {
@@ -55,7 +57,7 @@ export function workflowColumns(mapping) {
   return [...new Set(keys.map(([, value]) => value))];
 }
 
-const labelSeparators = /[,，;；\r\n]/u;
+const labelSeparators = /\r\n|[,，;；\r\n]/u;
 const shapeAliases = new Map([
   ['process', 'rounded'], ['step', 'rounded'], ['流程', 'rounded'], ['处理', 'rounded'],
   ['decision', 'diamond'], ['判断', 'diamond'], ['决策', 'diamond'], ['开始', 'terminator'], ['结束', 'terminator'],
@@ -77,6 +79,7 @@ export function planWorksheetFlow(projection, columns, mapping, { available = ma
   const issues = [];
   const budget = Math.min(available, maxDiagramObjects);
   if (projection.overflow || projection.rows.length > budget) return { issues: [{ code: 'capacity' }] };
+  if (projection.oversized) return { issues: [projection.oversized] };
   const positions = new Map(columns.map((column, index) => [column, index]));
   const steps = [];
   const byKey = new Map();

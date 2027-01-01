@@ -16,6 +16,7 @@ import { canLinkToDrawingPage, validDrawingPageId, withoutDrawingPageLinks } fro
 import { hiddenShaft, validMarker, validStrokeEnds, validStrokeStyle } from './styles.js';
 import { readWorksheetOrigin, withoutWorksheetOrigin } from './worksheet-origin.js';
 import { spot, worksheetPreviewTextLimit } from '../spreadsheet/cells.js';
+import { isLegacyWorksheetEncoding } from '../spreadsheet/legacy-encoding.js';
 import { readPlotSource } from './worksheet-plot-source.js';
 import { canBelongToLane, fitSwimlaneMembers, laneCenter, laneContains, laneKey, laneMemberBounds, partitionSwimlaneFigures, readSwimlanePool, sizeSwimlanePool, swimlaneBandAxis, swimlaneCell, swimlaneLayout, withoutLane } from './swimlanes.js';
 
@@ -149,7 +150,8 @@ function tableData(data) {
       data.cells.length < 1 || data.cells.length > tableWindow.rows ||
       data.cells.some((row) => !Array.isArray(row) || row.length < 1 || row.length > tableWindow.columns ||
         row.some((cell) => typeof cell !== 'string' || cell.length > worksheetPreviewTextLimit))) throw new Error('Invalid worksheet preview.');
-  const { layout, clipped, sourceRows, sourceColumns } = data;
+  const { layout, clipped, sourceRows, sourceColumns, sourceEncoding } = data;
+  if (sourceEncoding !== undefined && !isLegacyWorksheetEncoding(sourceEncoding)) throw new Error('Invalid worksheet encoding.');
   function checkOffsets(indices, length, windowSize, remaining) {
     if (indices !== undefined && (!Array.isArray(indices) || indices.length !== length ||
         !indices.every((offset, i) => indexValid(offset) && offset < windowSize && offset < remaining &&
@@ -176,6 +178,7 @@ function tableData(data) {
     throw new Error('Invalid worksheet layout.');
   }
   return { row: data.row, column: data.column, totalRows: data.totalRows, totalColumns: data.totalColumns,
+    ...(sourceEncoding && { sourceEncoding }),
     ...(sourceRows && { sourceRows: sourceRows.slice() }), ...(sourceColumns && { sourceColumns: sourceColumns.slice() }),
     cells: data.cells.map((row) => row.slice()), ...(clipped?.length && { clipped: clipped.map((entry) => entry.slice()) }),
     ...(layout && { layout: { header: layout.header, rows: layout.rows.slice(), columns: layout.columns.slice() } }) };

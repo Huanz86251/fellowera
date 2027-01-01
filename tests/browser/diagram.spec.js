@@ -5854,6 +5854,98 @@ async function editableDrawing(page) {
   return entry.objects;
 }
 
+test('keeps visible worksheet data consistent across the table, flowchart and saved plot', async ({ page }) => {
+  test.setTimeout(65_000);
+  await open(page);
+  const book = workbookUtils.book_new();
+  const data = workbookUtils.aoa_to_sheet([
+    ['Title', 'X', 'Signal', 'Signal', 'ID', 'Title'],
+    ['Hidden input', 1, 100, 7, 'A', 'Pack'], ['Hidden input', 2, 101, 999, 'B', 'Blocked'],
+    [], ['Hidden input', 3, 102, 8, 'C', 'Ship'],
+  ]);
+  data['!cols'] = [{ hidden: true }, {}, { hidden: true }];
+  data['!rows'] = [{}, {}, { hidden: true }];
+  workbookUtils.book_append_sheet(book, data, 'Filtered');
+  await importFile(page, 'Filtered.xlsx', writeWorkbook(book, { type: 'buffer', bookType: 'xlsx' }));
+  const dialog = page.getByRole('dialog', { name: 'Import worksheets' });
+  await expect(dialog.getByText('Pack', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Blocked', { exact: true })).toHaveCount(0);
+  const flow = await worksheetFlow(page);
+  await expect(flow.getByRole('combobox', { name: 'Step name' })).toHaveValue('5');
+  await button(flow, 'Review and preview').click();
+  await expect(flow.getByRole('status')).toContainText('2 steps');
+  const visibility = page.getByRole('checkbox', { name: 'Include hidden rows and columns' });
+  await visibility.check();
+  await expect(flow.getByRole('combobox', { name: 'Step name' })).toHaveValue('5');
+  await button(flow, 'Review and preview').click();
+  await expect(flow.getByRole('status')).toContainText('3 steps');
+  await flow.getByText('Roles, phases and shapes', { exact: true }).click();
+  const successors = flow.getByRole('combobox', { name: 'Successors' });
+  const connector = flow.getByRole('combobox', { name: 'Connector label' });
+  await successors.selectOption('');
+  await connector.selectOption('2');
+  await visibility.uncheck();
+  await expect(successors).toHaveValue('');
+  await button(flow, 'Review and preview').click();
+  await expect(flow.getByRole('status')).toContainText('2 steps');
+  await visibility.check();
+  await expect(connector).toHaveValue('');
+  await button(flow, 'Back to worksheets').click();
+  await button(dialog, 'Plot data').click();
+  const plot = page.getByRole('dialog', { name: 'Plot worksheet data' });
+  const axis = plot.getByRole('combobox', { name: 'Y axis' });
+  await expect(visibility).not.toBeChecked();
+  await expect(axis).toHaveValue('3');
+  await expect(axis.locator('option[value="2"]')).toHaveCount(0);
+  await button(plot, 'Preview chart').click();
+  await plot.getByText('View plotted values', { exact: true }).click();
+  const values = plot.getByRole('table', { name: 'Plotted values' });
+  await expect(values.locator('tbody tr')).toHaveCount(2);
+  await expect(values.locator('tbody tr').first().locator('th,td')).toHaveText(['2', '1', '7']);
+  await expect(values.locator('tbody tr').last().locator('th,td')).toHaveText(['5', '3', '8']);
+  await button(plot, 'Adjust columns').click();
+  await visibility.check();
+  await expect(axis).toHaveValue('3');
+  await expect(axis.locator('option[value="2"]')).toHaveCount(1);
+  await button(plot, 'Preview chart').click();
+  await expect(plot.getByRole('status')).toContainText('3 points');
+  await button(plot, 'Insert chart').click();
+  const source = await download(page, 'Save editable file');
+  const { entries: [entry] } = await openDrawingFile(new File([source.bytes], source.name));
+  expect(projectPages(entry)[0].objects.find(item => item.plot).plot).toMatchObject({ includeHidden: true, mapping: { x: 1, y: 3 } });
+  await page.getByLabel('Choose a local file', { exact: true }).setInputFiles({ name: source.name, mimeType: 'application/zip', buffer: source.bytes });
+  await canvas(page).getByText('Signal', { exact: true }).click();
+  await button(page, 'Chart data').click();
+  await expect(visibility).toBeChecked();
+  await visibility.uncheck();
+  await button(plot, 'Preview chart').click();
+  await expect(plot.getByRole('status')).toContainText('2 points');
+});
+
+test('clears stale worksheet previews and offers a visible header when a selected row is hidden', async ({ page }) => {
+  await open(page);
+  const book = workbookUtils.book_new();
+  const sheet = workbookUtils.aoa_to_sheet([['X', 'Y'], [1, 2], [3, 4]]);
+  sheet['!rows'] = [{ hidden: true }];
+  workbookUtils.book_append_sheet(book, sheet, 'Data');
+  await importFile(page, 'Header.xlsx', writeWorkbook(book, { type: 'buffer', bookType: 'xlsx' }));
+  await button(page.getByRole('dialog', { name: 'Import worksheets' }), 'Plot data').click();
+  const plot = page.getByRole('dialog', { name: 'Plot worksheet data' });
+  await expect(plot.getByRole('alert')).toContainText('No visible cells');
+  await expect(button(plot, 'Preview chart')).toHaveCount(0);
+  const toggle = plot.getByRole('checkbox', { name: 'Include hidden rows and columns' });
+  await toggle.check();
+  await button(plot, 'Preview chart').click();
+  await expect(plot.getByRole('status')).toContainText('2 points');
+  await button(plot, 'Adjust columns').click();
+  await toggle.uncheck();
+  await expect(button(plot, 'Preview chart')).toHaveCount(0);
+  await plot.getByLabel('Data range').fill('A2:B3');
+  await button(plot, 'Read range').click();
+  await expect(button(plot, 'Preview chart')).toBeEnabled();
+  await expect(toggle).toHaveCount(0);
+});
+
 test('keeps complete worksheet headings in chart controls, the preview table and measurement names', async ({ page }) => {
   test.setTimeout(60_000);
   await open(page);

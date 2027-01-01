@@ -18,8 +18,8 @@ export async function readWorksheetExportCells(pages, assets, signal) {
     await withSheetPreview(assets.get(source), signal, async (workbook) => {
       for (const item of tables) {
         signal.throwIfAborted();
-        const { cells, row, column, sourceRows, sourceColumns } = item.preview;
-        const expanded = await readWorksheetTableWindow(workbook, { index: item.sheet, row, column,
+        const { cells, row, column, sourceRows, sourceColumns, sourceEncoding } = item.preview;
+        const expanded = await readWorksheetTableWindow(workbook, { index: item.sheet, row, column, sourceEncoding,
           rows: sourceRows ? sourceRows.at(-1) + 1 : cells.length,
           columns: sourceColumns ? sourceColumns.at(-1) + 1 : Math.max(...cells.map((values) => values.length)), fullText: true });
         signal.throwIfAborted();
