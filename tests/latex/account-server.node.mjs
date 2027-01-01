@@ -12387,11 +12387,13 @@ test('uses current editing permission for automatic snapshot saves and exact dur
 // Keep the fixture's HTTP server and its clients responsive while the host
 // commands run. Blocking both ends can race their idle connection timers.
 const runHostProcess = promisify(execFile);
-async function runProjectCommand(databasePath, args, env) {
+async function runProjectCommand(signal, databasePath, args, env) {
   const cli = fileURLToPath(new URL('../../scripts/latex-account-server.mjs', import.meta.url));
   try {
+    // Both scenarios bound the entire sequence to 60 seconds. Stop the child
+    // with its test, without mistaking slow Node startup for a storage failure.
     const { stdout } = await runHostProcess(process.execPath, [cli, ...args], {
-      encoding: 'utf8', timeout: 3000, env: { STRATA_LATEX_ACCOUNT_DB: databasePath, ...env },
+      encoding: 'utf8', signal, env: { STRATA_LATEX_ACCOUNT_DB: databasePath, ...env },
     });
     return { status: 0, result: JSON.parse(stdout) };
   } catch (error) {
@@ -12411,7 +12413,7 @@ test('initializes a provisioned project through the host account command and ser
   provision('INSERT INTO latex_project_members VALUES (?, ?, ?)', 'protected-doc', editorId, 'editor');
   const title = 'First account draft Δ';
   function invoke({ id = 'protected-doc', targetOwner = ownerId, projectTitle = title, env } = {}) {
-    return runProjectCommand(databasePath, [
+    return runProjectCommand(t.signal, databasePath, [
       'initialize-project', '--project', id, '--owner', targetOwner, '--title', projectTitle,
     ], env);
   }
@@ -12505,7 +12507,7 @@ test('provisions verified members and the starter together through the host comm
   const viewerId = account('pilot-viewer');
   const title = 'Collaboration starter';
   function invoke({ subject = 'protected-doc', name = title, editing = editorId, reading = viewerId, extra = [], env } = {}) {
-    return runProjectCommand(databasePath, [
+    return runProjectCommand(t.signal, databasePath, [
       'provision-project',
       '--project', subject, '--owner', ownerId, '--viewer', reading, '--editor', editing, '--title', name, ...extra,
     ], env);
