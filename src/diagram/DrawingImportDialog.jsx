@@ -333,6 +333,16 @@ export function DrawingImportDialog({ file, format, located, signal, close, open
   const insertHere = insert && !dxf && (!bpmn || project?.pages.length === 1);
   const summary = pageReview?.summary;
   const previewImage = !showOriginal && url && <img src={url} alt={t('页面预览 · ', 'Page preview · ') + page.name} />;
+  const media = <>
+    {showOriginal && imageUrl && imageFailed !== file && <img src={imageUrl} alt={t('SVG 原图', 'Original SVG')} onError={() => setImageFailed(file)} />}
+    {showOriginal && (!original || imageFailed === file) && <p className="muted">{t('暂无法显示原图预览。', 'The original preview is unavailable.')}</p>}
+    {page && !showOriginal && !currentPreview && <Loader phase="preview" startedAt={layoutStartedAt}>
+      {layoutStartedAt !== undefined ? describeLayoutProgress(t, format, 'preview') : t('正在绘制预览…', 'Preparing the preview…')}
+    </Loader>}
+    {plantUml ? <SequencePreview key={file.name} summary={summary && <p role="status">{describeSequence(t, summary)}</p>}
+      image={previewImage} /> : previewImage}
+    {!showOriginal && currentPreview?.error && <p className="muted">{t('预览暂不可用。仍可打开绘图。', 'The preview is unavailable. You can still open the drawing.')}</p>}
+  </>;
   const title = dxf ? t('打开 DXF 工程图', 'Open DXF drawing') : bpmn ? t('打开 BPMN 流程图', 'Open BPMN process diagram') : plantUml ? t('打开 PlantUML 时序图', 'Open PlantUML sequence diagram') : svg ? t('导入 SVG', 'Import SVG') : postgres ? t('打开 PostgreSQL 数据库图', 'Open PostgreSQL database diagram') : dbml ? t('打开 DBML 数据库图', 'Open DBML database diagram') : d2 ? t('打开 D2 图稿', 'Open D2 drawing') : graphviz ? t('打开 Graphviz 图稿', 'Open Graphviz drawing') : opml ? t('打开 OPML 提纲', 'Open OPML outline') : format === 'xmind' ? t('打开 Xmind 脑图', 'Open Xmind workbook') :
     mindMap ? t('打开思维导图', 'Open mind map') : sketch ? t('打开 Excalidraw 图稿', 'Open Excalidraw drawing') :
     format === 'tldraw' ? t('打开 tldraw 图稿', 'Open tldraw drawing') :
@@ -401,14 +411,7 @@ export function DrawingImportDialog({ file, format, located, signal, close, open
           {t('预览全部分支', 'Preview all branches')}
         </label>}
       </div>}
-      {showOriginal && imageUrl && imageFailed !== file && <img src={imageUrl} alt={t('SVG 原图', 'Original SVG')} onError={() => setImageFailed(file)} />}
-      {showOriginal && (!original || imageFailed === file) && <p className="muted">{t('暂无法显示原图预览。', 'The original preview is unavailable.')}</p>}
-      {page && !showOriginal && !currentPreview && <Loader phase="preview" startedAt={layoutStartedAt}>
-        {layoutStartedAt !== undefined ? describeLayoutProgress(t, format, 'preview') : t('正在绘制预览…', 'Preparing the preview…')}
-      </Loader>}
-      {plantUml ? <SequencePreview key={file.name} summary={summary && <p role="status">{describeSequence(t, summary)}</p>}
-        image={previewImage} /> : previewImage}
-      {!showOriginal && currentPreview?.error && <p className="muted">{t('预览暂不可用。仍可打开绘图。', 'The preview is unavailable. You can still open the drawing.')}</p>}
+      {page && !plantUml ? <div className="diagram-source-media">{media}</div> : media}
       {mindMap && pageReview?.outline && <OutlinePreview outline={pageReview.outline} floating={pageReview.floating} />}
       {result.notes?.length > 0 && <details className="diagram-workflow-issues" open={result.notes.some(note => note.code === 'xmComments')}>
         <summary>{t('导入说明', 'Import notes')} ({result.notes.length})</summary>

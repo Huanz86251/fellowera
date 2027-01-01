@@ -12265,10 +12265,30 @@ test('reviews mixed SVG artwork locally and keeps the original image and embedde
   await open(page);
   const input = page.getByLabel('Choose files to import', { exact: true });
   const review = page.getByRole('dialog', { name: 'Import SVG', exact: true });
+  // Aim as soon as the comparison controls appear, before the editable image decodes.
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      const original = document.querySelector('.diagram-svg-review button[aria-pressed="false"]');
+      if (!original) return;
+      const { x, y, width, height } = original.getBoundingClientRect();
+      window.originalAim = [x + width / 2, y + height / 2];
+      observer.disconnect();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
   await input.setInputFiles(svgFile('Mixed.svg', referencedSvg));
   await expect(review.getByText('Some details were simplified. Switch to Original to compare.')).toBeVisible();
-  await button(review, 'Original').click();
-  await expect(review.getByRole('img', { name: 'Original SVG' })).toBeVisible();
+  const editable = review.getByRole('img', { name: /^Page preview ·/ });
+  await expect.poll(() => editable.evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+  const original = button(review, 'Original');
+  const stillOnTarget = () => original.evaluate(element => element.contains(document.elementFromPoint(...window.originalAim)));
+  expect(await stillOnTarget()).toBe(true);
+  await original.click();
+  await expect(original).toHaveAttribute('aria-pressed', 'true');
+  const imagePreview = review.getByRole('img', { name: 'Original SVG' });
+  await expect(imagePreview).toBeVisible();
+  await expect.poll(() => imagePreview.evaluate(image => image.naturalWidth)).toBe(600);
+  expect(await stillOnTarget()).toBe(true);
   await button(review, 'Cancel').click();
   await input.setInputFiles(svgFile('Keep as image.svg', imageOnlySvg));
   await expect(review.getByRole('alert')).toContainText('No editable drawing items');
