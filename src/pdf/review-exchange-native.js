@@ -29,9 +29,14 @@ export async function importPdfReview(doc, data, chosen, signal, { verify, revie
     }
     if (links.length) {
       const refs = new Map(result.refMap.map(({ from, to }) => [annotationKey(from), to]));
-      const ops = links.map(({ ref, to, type, flags }) => ({
-        type: 'annotations.update', ref: refs.get(annotationKey(ref)), patch: { reply: { to, type }, ...flags },
-      }));
+      const dates = new Map(result.annotations.map((item) => [annotationKey(item.ref), item.modifiedAt]));
+      const ops = links.map(({ ref, to, type, flags }) => {
+        const created = refs.get(annotationKey(ref));
+        // Linking completes the restore. Echo the engine's date so the compatibility
+        // check can keep the original review chronology without accepting a new date.
+        return { type: 'annotations.update', ref: created,
+          patch: { reply: { to, type }, modifiedAt: dates.get(annotationKey(created)), ...flags } };
+      });
       const attached = await cancellable(doc.apply({ ops }), signal);
       operations.push(attached.meta.opId);
     }

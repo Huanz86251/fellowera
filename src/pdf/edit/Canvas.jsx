@@ -310,12 +310,15 @@ export function Canvas({ doc, page, pages, continuous, pick, revision, frameTran
   }, [request, mode, pan, line?.type, pathShape?.type]);
   useLayoutEffect(() => {
     if (busy || !picture || !focusAfterEdit.current || !sheet.current) return;
-    if (focusAfterEdit.current.key !== null && !focusAfterEdit.current.pointer &&
-        document.activeElement !== document.body && !sheet.current.contains(document.activeElement)) {
+    const { key, sizing, pointer, pasteOrigin } = focusAfterEdit.current;
+    // A toolbar control or page thumbnail can retain focus through a paste.
+    // Hand off from that control, but respect a later keyboard or pointer move.
+    const active = document.activeElement;
+    if (key !== null && !pointer && active !== document.body &&
+        (pasteOrigin ? active !== pasteOrigin : !sheet.current.contains(active))) {
       focusAfterEdit.current = null;
       return;
     }
-    const { key, sizing } = focusAfterEdit.current;
     const node = key === null ? sheet.current : [...sheet.current.querySelectorAll(sizing ? '[data-resize-key]' : '[data-object-key]')]
       .find((control) => (sizing ? control.dataset.resizeKey : control.dataset.objectKey) === key);
     if (node && !node.disabled) {

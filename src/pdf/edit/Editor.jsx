@@ -1786,12 +1786,12 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
       return guarded(target.delete(active.ref));
     }, { ...details, keepFormDrafts: true });
   }
-  function selectCreatedMark(annotation) {
+  function selectCreatedMark(annotation, pasteOrigin) {
     chooseMode('select', 'object');
     if (!annotation) return;
     const key = annotationKey(annotation.ref);
     setSelected(key);
-    setMarkFocus({ key });
+    setMarkFocus({ key, pasteOrigin });
   }
   function deleteNote(note, keyboard = false) {
     const key = annotationDraftKey(doc, note);
@@ -1852,13 +1852,14 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
     return true;
   });
   function pasteAnnotation(saved, allowOverlap = false) {
+    const origin = document.activeElement;
     void write(async (current) => {
       const snapshot = await saved;
       if (!snapshot || current !== doc) return;
       const result = await pasteMark(current, page, snapshot, signal, allowOverlap ? [] : notes.value?.annotations);
       if (!result) setDialog({ type: 'paste-overlap', proceed: () => pasteAnnotation(snapshot, true) });
       return result;
-    }, { keepFormDrafts: true, done: ({ annotation }) => selectCreatedMark(annotation) });
+    }, { keepFormDrafts: true, done: ({ annotation }) => selectCreatedMark(annotation, origin) });
   }
   const annotationShortcut = useEffectEvent((event) => {
     if (event.key === 'Escape' && item && mode === 'select' && ['object', 'marks', 'review'].includes(menu) &&
@@ -1886,18 +1887,18 @@ export default function Editor({ editor, layout, signal, compatiblePreview, inpu
     if (event.repeat) return true;
     if (!command) { void deleteNote(item, true); return true; }
     if (key === 'c') {
-      markClipboard.current = copyMark(doc, item, signal).catch((error) => {
+      markClipboard.current = copyMark(doc, page, item, signal).catch((error) => {
         if (!signal.aborted) report(<FailureMessage failure={error} />, true);
         return null;
       });
     } else if (key === 'x') {
-      const saved = copyMark(doc, item, signal);
+      const saved = copyMark(doc, page, item, signal);
       void deleteAnnotation(item, {
         beforeCommit: () => saved,
         done: () => { markClipboard.current = saved; setSelected(null); },
       });
     } else {
-      pasteAnnotation(paste ? markClipboard.current : copyMark(doc, item, signal));
+      pasteAnnotation(paste ? markClipboard.current : copyMark(doc, page, item, signal));
     }
     return true;
   });

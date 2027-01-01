@@ -1,5 +1,6 @@
 import { PDFDict, PDFName, PDFNumber, PDFRef, PDFStream } from 'pdf-lib';
 import { appearancePlacement, paintPageObject, pdfGeometry, pdfRectangle } from './page-objects.js';
+import { reviewOverflowBounds } from './review-appearance.js';
 import { walkPdfObjects } from './pdf-object-graph.js';
 
 const name = PDFName.of;
@@ -107,12 +108,17 @@ export const pdfPageShape = (pdf) => JSON.stringify(pageFingerprint(annotationIn
 export function assertAnnotationOrder(pages, removed, overlapMessage) {
   let comparisons = 0;
   for (const { entries } of pages) {
+    const last = entries.findLastIndex(({ dict }) => removed.has(dict));
     const retained = [];
-    for (const { dict, hidden, rectangle } of entries) {
+    for (let index = 0; index <= last; index++) {
+      const { dict, hidden, rectangle } = entries[index];
       // Retained print-only annotations still paint above anything moved into page content.
       if (!rectangle || (hidden && !isPrintOnlyAnnotation(dict)) || dict.lookup(name('Subtype')) === name('Popup')) continue;
-      if (!removed.has(dict)) retained.push(rectangle);
-      else if (retained.some((earlier) => {
+      if (!removed.has(dict)) {
+        retained.push(rectangle);
+        const overflow = reviewOverflowBounds(dict, rectangle);
+        if (overflow) retained.push(overflow);
+      } else if (retained.some((earlier) => {
         if (++comparisons > 2_000_000) throw new Error('This selection contains too many overlapping page objects to verify.');
         return overlaps(rectangle, earlier);
       })) throw new Error(overlapMessage);

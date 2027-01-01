@@ -142,6 +142,17 @@ function embedPdfCompatibility() {
         if (source.split(reply).length !== 2 || source.split(fields).length !== 2) {
           throw new Error('Recheck the EmbedPDF signed-open reservation compatibility patch.');
         }
+        // Engine 3.2 stamps /M on every update. Finishing an XFDF import by linking
+        // a reply to an existing parent would make an old status the newest one.
+        const prepare = 'patch = pdfResolveAnnotationPatch(currentDto, patch, { describeFont: writeContext.describeFont });';
+        const stamp = 'writeAnnotationModified(fn, mem, annotPtr);';
+        if (source.split(prepare).length !== 2 || source.split(stamp).length !== 2) {
+          throw new Error('Recheck the EmbedPDF review reply date compatibility patch.');
+        }
+        const restoring = `const restoresReply = !resources && !currentDto.reply && patch.reply &&
+\t\t\t\tObject.keys(patch).length === 5 && Object.hasOwn(patch, "modifiedAt") && patch.modifiedAt === currentDto.modifiedAt &&
+\t\t\t\t["locked", "lockedContents", "readOnly"].every(key => !currentDto[key] && typeof patch[key] === "boolean");`;
+        source = source.replace(prepare, restoring + '\n\t\t\t' + prepare).replace(stamp, 'if (!restoresReply) ' + stamp);
         // The raw PDFium type distinguishes reference (9), dictionary (6) and an absent key (0).
         const freeTextRecord = '\treturn {\n\t\t...base,\n\t\tsubtype: "free-text",\n\t\tintent,';
         if (source.split(freeTextRecord).length !== 2) throw new Error('Recheck the EmbedPDF FreeText appearance read.');

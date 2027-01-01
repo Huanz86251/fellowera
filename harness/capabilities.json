@@ -2657,6 +2657,8 @@
         "tests/browser/pdf-delete-discovery.spec.js",
         "tests/browser/pdf-add-text-discovery.spec.js",
         "tests/pdf-note-revision.test.mjs",
+        "tests/pdf-annotation-clipboard.test.mjs",
+        "tests/fixtures/pdf-annotation-engine.mjs",
         "tests/browser/pdf-note-revision.spec.js",
         "tests/pdf-batch-replacement.test.mjs",
         "tests/pdf-batch-replacement-fixture.mjs",
@@ -4058,6 +4060,7 @@
       "tests": [
         "tests/browser/pdf-annotation-flattening.spec.js",
         "tests/pdf-review-xfdf.test.mjs",
+        "tests/pdf-review-xfdf-identity.test.mjs",
         "tests/pdf-review-exchange-fixture.mjs",
         "tests/browser/pdf-review-exchange.spec.js",
         "tests/browser/pdf-review-proposals.spec.js",

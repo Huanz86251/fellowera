@@ -135,9 +135,14 @@ function fromXfdf(row, page) {
   return { native, box };
 }
 
+// PDF status history is ordered by modification or creation time, to the second.
+const statusDate = (mark) => reviewDate(mark.modifiedAt ?? mark.createdAt)?.slice(0, 19);
+
 function sameMark(current, native) {
   if (current.subtype !== native.subtype || authorFields.some((field) => (current[field] ?? '') !== (native[field] ?? '')) ||
-      normalized(current.state) !== normalized(native.state) || normalized(current.intent) !== normalized(native.intent) ||
+      normalized(current.state) !== normalized(native.state) || normalized(current.stateModel) !== normalized(native.stateModel) ||
+      native.state && statusDate(current) !== statusDate(native) ||
+      normalized(current.intent) !== normalized(native.intent) ||
       native.rotation != null && Math.abs(normalizedRotation(current.rotation ?? 0) - native.rotation) > .05 ||
       native.color && normalized(current.color) !== normalized(native.color) ||
       native.interiorColor && normalized(current.interiorColor) !== normalized(native.interiorColor) ||
@@ -151,13 +156,41 @@ function sameMark(current, native) {
   return closeRect(current.rect, native.rect);
 }
 
+// PDF names can be absent or repeated. XFDF needs one unambiguous name per
+// page for every reply target. Reserve authored names before filling the gaps.
+function reviewNames(annotations) {
+  const names = new Map();
+  const reserved = new Map();
+  for (const item of annotations) {
+    if (!item.nm) continue;
+    const key = entryKey(keyOf(item.page), item.nm);
+    reserved.set(key, (reserved.get(key) ?? 0) + 1);
+  }
+  for (const item of annotations) {
+    if (!reviewKinds.has(item.subtype)) continue;
+    const page = keyOf(item.page);
+    let name = item.nm;
+    if (!name || reserved.get(entryKey(page, name)) !== 1) {
+      const id = item.ref.kind === 'baseIndex' ? 'base-' + item.ref.baseIndex : item.ref.objectNumber;
+      const stem = 'strata-comment-' + page.replace(':', '-') + '-' + id;
+      name = stem;
+      for (let count = 2; reserved.has(entryKey(page, name)); count++) name = stem + '-' + count;
+      reserved.set(entryKey(page, name), 1);
+    }
+    names.set(annotationKey(item.ref), name);
+  }
+  return names;
+}
+
 export function planReviewImport(incoming, pages, annotations) {
   const pageIndices = new Map(pages.map((page) => [keyOf(page.ref), page.index]));
   const existing = new Map();
+  const names = reviewNames(annotations);
   for (const item of annotations) {
-    if (!item.nm) continue;
-    const key = entryKey(pageIndices.get(keyOf(item.page)), item.nm);
-    existing.set(key, existing.has(key) ? null : item);
+    const page = pageIndices.get(keyOf(item.page));
+    const name = names.get(annotationKey(item.ref));
+    if (name) existing.set(entryKey(page, name), item);
+    if (item.nm && name !== item.nm) existing.set(entryKey(page, item.nm), null);
   }
   const byName = new Map();
   const rows = incoming.map((item) => {
@@ -172,26 +205,39 @@ export function planReviewImport(incoming, pages, annotations) {
     const { native, box, issue } = fromXfdf(item, target);
     if (issue) return { ...row, status: issue };
     const composite = row.name ? entryKey(page, row.name) : null;
-    const current = composite ? existing.get(composite) : annotations.find((annotation) =>
-      pageIndices.get(keyOf(annotation.page)) === page && sameMark(annotation, native));
     if (composite && byName.has(composite)) {
       const previous = byName.get(composite);
-      if (!sameMark(previous.native, native)) previous.status = 'conflict';
+      if (previous.reply !== reply || previous.type !== type || !sameMark(previous.native, native)) previous.status = 'conflict';
       return { ...row, box, status: 'repeated' };
     }
     if (composite) byName.set(composite, row);
+    const parent = reply && existing.get(reply);
+    const matchesRow = (annotation) => (reply ? parent && annotation.reply?.type === type &&
+      annotationKey(annotation.reply.to) === annotationKey(parent.ref) : !annotation.reply) && sameMark(annotation, native);
+    const current = composite ? existing.get(composite) : annotations.find((annotation) =>
+      pageIndices.get(keyOf(annotation.page)) === page && matchesRow(annotation));
     const taken = composite && existing.has(composite);
-    const matches = current && sameMark(current, native);
+    const matches = current && matchesRow(current);
     return Object.assign(row, { native, box, status: matches ? 'duplicate' : taken ? 'conflict' : 'ready',
       current: matches ? current.ref : undefined });
   });
+  // An explicit parent that cannot be imported (for example, outside the
+  // crop) must not silently fall back to a same-name comment in the PDF.
+  for (const row of rows) {
+    if (!row.name || row.native || row.status === 'repeated') continue;
+    const key = entryKey(row.page, row.name);
+    const other = byName.get(key);
+    if (other?.native) other.status = 'conflict';
+    else byName.set(key, row);
+  }
   const visit = (row, visited) => {
-    if (row.status !== 'ready' || !row.reply || row.parent) return;
+    if (!['ready', 'duplicate'].includes(row.status) || !row.reply || row.parent) return;
     if (visited.has(row.key)) { row.status = 'parent'; return; }
     const parent = byName.get(row.reply);
     if (!parent) {
       const current = existing.get(row.reply);
-      if (current && reviewKinds.has(current.subtype)) row.parent = { existing: current.ref, text: current.contents };
+      // A generated name alone cannot identify an existing reply target.
+      if (current?.nm === row.replyName) row.parent = { existing: current.ref, text: current.contents };
       else row.status = 'parent';
       return;
     }
@@ -237,8 +283,7 @@ const pdfFlags = (item) => Object.entries(reviewFlags).filter(([, property]) => 
 export function reviewExportThreads(annotations, pages) {
   const visiblePages = new Map(pages.map((page) => [keyOf(page.ref), page]));
   const byId = new Map(annotations.map((item) => [annotationKey(item.ref), item]));
-  const names = new Map(annotations.filter((item) => reviewKinds.has(item.subtype)).map((item) => [annotationKey(item.ref),
-    item.nm || 'strata-comment-' + keyOf(item.page).replace(':', '-') + '-' + (item.ref.objectNumber ?? item.ref.index)]));
+  const names = reviewNames(annotations);
   const excluded = [];
   const threads = buildCommentThreads(annotations).flatMap((thread) => {
     const page = visiblePages.get(keyOf(thread.page));

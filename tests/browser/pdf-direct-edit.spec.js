@@ -1165,6 +1165,70 @@ test('detects a repeated cross-page stroke after import tightens a padded ink re
   expect(paths).toEqual([points, points.map((n, i) => n + (i % 2 ? -10 : 10))]);
 });
 
+test('keeps padded arrows in view and separates repeated pastes on a rotated double-unit crop', async ({ page }, proof) => {
+  const source = await PDFDocument.create();
+  const first = source.addPage([600, 800]);
+  first.setCropBox(20, 40, 420, 620);
+  first.node.addAnnot(source.context.register(source.context.obj({
+    Type: 'Annot', Subtype: 'Line', P: first.ref, Rect: [80, 495, 200, 560], L: [84, 500, 194, 556],
+    LE: ['None', 'OpenArrow'], C: [0, 0, .5], BS: { W: 2, S: 'S' }, F: 4,
+  })));
+  const second = source.addPage([600, 800]);
+  second.setMediaBox(-200, -180, 650, 820);
+  second.setCropBox(-135, -130, 310, 210);
+  second.setRotation(degrees(90));
+  second.node.set(PDFName.of('UserUnit'), source.context.obj(2));
+  await open(page, await source.save());
+  const hits = paper(page).locator('.annotation-hit');
+  await hits.click();
+  await page.keyboard.press('Control+c');
+  await button(page, 'Page 2').click();
+  await expect(paper(page).locator('img')).toHaveAttribute('alt', 'Preview of page 2');
+  // Unlike a page thumbnail, a zoom control stays focusable while the worker is busy.
+  // Pasting from it must still put the new annotation under keyboard control.
+  await button(page, 'Zoom in').focus();
+  for (const count of [1, 2]) {
+    await page.keyboard.press('Control+v');
+    await expect(hits).toHaveCount(count);
+    await expect(selected(page)).toBeFocused();
+  }
+  // Move away in the same event turn, before the native worker returns.
+  await button(page, 'Zoom in').focus();
+  const other = button(page, 'Zoom out');
+  await other.evaluate((next) => {
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', ctrlKey: true, bubbles: true, cancelable: true }));
+    next.focus();
+  });
+  await expect(hits).toHaveCount(3);
+  await expect(other).toBeFocused();
+  await button(page, 'Undo PDF edit').click();
+  await expect(hits).toHaveCount(2);
+  await button(page, 'Undo PDF edit').click();
+  await expect(hits).toHaveCount(1);
+  await button(page, 'Redo PDF edit').click();
+  await expect(hits).toHaveCount(2);
+  const copy = await readCopy(page, proof);
+  const lines = annotations(copy, 1, 'Line').map((note) => note.lookup(PDFName.of('L')).asArray().map(Number));
+  // Page two has a different origin. Its native x and y run down and right, at two points per unit.
+  expect(lines).toEqual([[-55, -98, -83, -43], [-50, -93, -78, -38]]);
+});
+
+test('keeps a named stamp in the document when cut cannot preserve its artwork', async ({ page }, proof) => {
+  const source = await PDFDocument.create();
+  const first = source.addPage([320, 440]);
+  first.node.addAnnot(source.context.register(source.context.obj({
+    Type: 'Annot', Subtype: 'Stamp', P: first.ref, Rect: [70, 160, 180, 230], Name: 'Approved', F: 4,
+  })));
+  await open(page, await source.save());
+  const stamp = paper(page).locator('.annotation-hit');
+  await stamp.click();
+  await page.keyboard.press('Control+x');
+  await expect(page.getByText('This annotation cannot be copied separately.', { exact: false })).toBeVisible();
+  await expect(stamp).toHaveCount(1);
+  const [saved] = annotations(await readCopy(page, proof), 0, 'Stamp');
+  expect(saved.get(PDFName.of('Name'))).toEqual(PDFName.of('Approved'));
+});
+
 test('draws a reverse arrow and a vertical line with the original start and release points', async ({ page }, proof) => {
   const source = await PDFDocument.create();
   source.addPage([440, 480]).drawText('Route', { x: 24, y: 450 });

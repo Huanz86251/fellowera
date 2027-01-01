@@ -6,6 +6,8 @@ import { PDFDocument, PDFName, PDFRawStream, PDFString, decodePDFRawStream } fro
 import { inspectReviewCopy, makeReviewCopy } from '../src/pdf/review-copy.js';
 import { reviewSummaryCopy } from '../src/pdf/review-copy-labels.js';
 import { appendReviewSummary, prepareReviewSummary } from '../src/pdf/review-summary.js';
+import { fixFormFields, inspectFixedForm } from '../src/pdf/fixed-form.js';
+import { inspectScanCorrection } from '../src/pdf/scan-correction.js';
 import { structureParentEntries, tagEntries, tagValue } from '../src/pdf/tagged-page-objects.js';
 import { mixedReviewHandoffPdf, reviewHandoffPdf, reviewPrintGroupPdf, wrappedDiscussionPdf } from './pdf-review-copy-fixture.mjs';
 import { fixtureReadingTags, taggedPagesPdf } from './pdf-tagged-pages-fixture.mjs';
@@ -377,4 +379,91 @@ test('reads wrapped annotation strings and archives their author, dates and revi
   for (const text of ['Renée Li', 'Leave 12 mm clear.', 'Margin confirmed.', '2026-12-21', '2026-12-22', 'Resolved']) {
     assert.match(content, new RegExp(Buffer.from(text, 'latin1').toString('hex'), 'i'));
   }
+});
+
+test('retains marks whose recorded strokes or highlight areas would be clipped by a rebuilt appearance', async () => {
+  const pdf = await PDFDocument.create({ updateMetadata: false });
+  const { context } = pdf;
+  const highlight = [70, 144, 160, 144, 70, 100, 160, 100];
+  const line = [74, 104, 156, 140];
+  const marks = [
+    { Subtype: 'Highlight', QuadPoints: [170, 160, 254, 160, 170, 144, 254, 144] },
+    { Subtype: 'Highlight', QuadPoints: [...highlight, 80, 126, 161, 126, 80, 112, 161, 112] },
+    { Subtype: 'Ink', InkList: [line, [200, 200, 250, 240]], BS: { W: 8 } },
+    { Subtype: 'Ink', InkList: [[74, 104, 157, 140]], Border: [0, 0, 8] },
+    { Subtype: 'Highlight', QuadPoints: highlight },
+    { Subtype: 'Ink', InkList: [line, [156, 140]], BS: { W: 8 } },
+  ];
+  for (const mark of marks) {
+    const page = pdf.addPage([400, 380]);
+    page.setCropBox(5, 50, 270, 260);
+    page.node.set(name('Rotate'), context.obj(90));
+    page.node.set(name('UserUnit'), context.obj(1.5));
+    page.node.addAnnot(context.register(context.obj({ Type: 'Annot', Rect: [160, 144, 70, 100], F: 4, ...mark })));
+  }
+  const source = await save(pdf);
+  const scan = await inspectReviewCopy(source);
+  assert.deepEqual(scan.marks.map(({ reason, rebuilt }) => reason || rebuilt),
+    ['appearance', 'appearance', 'appearance', 'appearance', true, true]);
+  const options = (entries) => ({ selected: entries.map(({ id }) => id), language: 'en' });
+  await assert.rejects(makeReviewCopy(source, options(scan.marks)), /verified page appearances/);
+  const result = await makeReviewCopy(source, options(scan.marks.slice(4)));
+  assert.deepEqual([result.fixed, result.painted], [2, 2]);
+  const pages = (await open(result.bytes)).getPages();
+  for (const [index, page] of pages.entries()) {
+    assert.deepEqual(annots(page).map(String), index < 4 ? annots(pdf.getPage(index)).map(String) : []);
+  }
+  const correction = await inspectScanCorrection(source);
+  assert.deepEqual(correction.pages.map(({ issue }) => issue), [...Array(4).fill('annotation-appearance'), null, null]);
+});
+
+test('uses the saved appearance even when old ink coordinates no longer match its position', async () => {
+  const pdf = await PDFDocument.create({ updateMetadata: false });
+  const { context } = pdf;
+  const stream = context.register(context.flateStream('1 0 0 rg -5 -4 10 20 re f', {
+    Type: 'XObject', Subtype: 'Form', BBox: [-5, -4, 15, 16], Matrix: [0, 1, -1, 0, 15, 27], Resources: {},
+  }));
+  const page = pdf.addPage([400, 380]);
+  page.setMediaBox(-60, -40, 400, 380);
+  page.setCropBox(-5, 50, 270, 260);
+  page.node.set(name('Rotate'), context.obj(270));
+  page.node.set(name('UserUnit'), context.obj(1.5));
+  page.node.addAnnot(context.register(context.obj({ Type: 'Annot', Subtype: 'Ink', Rect: [70, 100, 160, 140], F: 4,
+    InkList: [[200, 200, 250, 240]], AP: { N: stream } })));
+  const source = await save(pdf);
+  const scan = await inspectReviewCopy(source);
+  assert.equal(scan.marks[0].rebuilt, false);
+  const result = await makeReviewCopy(source, { selected: selection(scan, 'Ink'), language: 'en' });
+  const reopened = await open(result.bytes);
+  const delivered = reopened.getPage(0);
+  assert.deepEqual(delivered.getCropBox(), page.getCropBox());
+  assert.equal(delivered.getRotation().angle, 270);
+  assert.equal(delivered.node.lookup(name('UserUnit')).asNumber(), 1.5);
+  assert.deepEqual(annots(delivered), []);
+  assert.deepEqual(delivered.node.Resources().lookup(name('XObject')).values(), [stream]);
+  assert.deepEqual(reopened.context.lookup(stream).getContents(), context.lookup(stream).getContents());
+  const placement = delivered.node.Contents().asArray().map((ref) =>
+    Buffer.from(decodePDFRawStream(reopened.context.lookup(ref)).decode()).toString('ascii')).join('\n');
+  assert.match(placement, /4\.5 0 0 2 74\.5 56 cm/u);
+});
+
+test('keeps a retained mark behind later fields and stamps when its geometry extends beyond its rectangle', async () => {
+  const pdf = await PDFDocument.create({ updateMetadata: false });
+  const { context } = pdf;
+  const page = pdf.addPage([240, 240]);
+  const add = (fields) => page.node.addAnnot(context.register(context.obj({ Type: 'Annot', F: 4, ...fields })));
+  add({ Subtype: 'Highlight', Rect: [20, 20, 60, 60], C: [1, 1, 0], QuadPoints: [100, 150, 160, 150, 100, 70, 160, 70] });
+  const normal = context.register(context.flateStream('0 0 1 rg 0 0 60 80 re f', {
+    Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 60, 80], Resources: {},
+  }));
+  for (const Rect of [[100, 70, 160, 150], [65, 70, 90, 150]]) add({ Subtype: 'Stamp', Rect, AP: { N: normal } });
+  add({ Subtype: 'Ink', Rect: [20, 160, 80, 225], InkList: [[170, 100, 220, 100]], BS: { W: 4 } });
+  const field = pdf.getForm().createTextField('Reference');
+  field.addToPage(page, { x: 178, y: 90, width: 35, height: 25 });
+  const bytes = await save(pdf);
+  const [overlap, gap] = selection(await inspectReviewCopy(bytes), 'Stamp');
+  await assert.rejects(makeReviewCopy(bytes, { selected: [overlap], language: 'en' }), /overlaps an earlier annotation/);
+  assert.equal((await makeReviewCopy(bytes, { selected: [gap], language: 'en' })).fixed, 1);
+  const { fields } = await inspectFixedForm(bytes);
+  await assert.rejects(fixFormFields(bytes, [fields[0].id]), /above another annotation/);
 });
