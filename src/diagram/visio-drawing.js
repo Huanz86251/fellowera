@@ -6,7 +6,7 @@ import { canUsePageBackground, cleanPageName } from './pages.js';
 import { displayName, storageBudget } from './project-file.js';
 import { importedMembership, importedProject } from './project-import.js';
 import { sourceIssue } from './source-xml.js';
-import { cellValue, editableBox, numberCell, placement, routeKnots, sourceGeometry, visioPageMatrix } from './visio-geometry.js';
+import { booleanCell, cellValue, editableBox, numberCell, placement, routeKnots, sourceGeometry, visioPageMatrix } from './visio-geometry.js';
 import { part, parts, shapeText, sheetCells, sheetSections, sheets, visioArrow, visioLayers, visioPaint, visioStyles } from './visio-sheets.js';
 
 function indexedMaster(data) {
@@ -39,7 +39,10 @@ function bindings(contents, warn) {
       /^(end)[xy]$/i.test(attrs.fromcell ?? '') || attrs.frompart === '12' ? 'to' : null;
     if (!side || !attrs.fromsheet || !attrs.tosheet) { warn('attachments'); continue; }
     if (!connected.has(attrs.fromsheet)) connected.set(attrs.fromsheet, {});
-    connected.get(attrs.fromsheet)[side] = attrs.tosheet;
+    // Connection point indices start at ToPart 100. Whole-shape glue (PinX)
+    // follows the perimeter even when the cached shape pin is inside it.
+    const fixed = attrs.tocell ? /^Connections\./i.test(attrs.tocell) : Number(attrs.topart) >= 100;
+    connected.get(attrs.fromsheet)[side] = { sheet: attrs.tosheet, fixed };
   }
   return connected;
 }
@@ -71,9 +74,13 @@ function pageShapes(source, context, connected) {
       const id = records.length + 1;
       const group = nested.length > 0 || attrs.type === 'Group';
       const edge = connected.has(original) || ['beginx', 'beginy', 'endx', 'endy'].every((key) => info.has(key));
+      // Keep the straight-line fallback for missing geometry. An explicitly
+      // hidden route must not reappear as an ordinary straight connector.
+      const paths = edge ? rows.filter(({ cells }) => !booleanCell(cells, 'noshow') && !booleanCell(cells, 'noline')) : rows;
+      if (edge && rows.length && !paths.length) paint.visibleLine = false;
       const dataSource = part(entry, 'ForeignData') ? source.path : master?.path ?? source.path;
       records.push({ id, original, entry, base, info, local, outer, groupPath, group, edge, label: text.label, paint,
-        geometry: sourceGeometry(rows, local, warn), foreign: part(entry, 'ForeignData') ?? part(base, 'ForeignData'), dataSource,
+        geometry: sourceGeometry(paths, local, warn), foreign: part(entry, 'ForeignData') ?? part(base, 'ForeignData'), dataSource,
         name: attrs.nameu ?? base?.attrs.nameu ?? master?.entry.attrs.nameu });
       if (nested.length) walk(nested, local.composed, master, [...groupPath, id], [local.scalewidth, local.scaleheight]);
     }
@@ -95,10 +102,13 @@ function shapeName(hint) {
 function fullRectangle(contours) {
   const [outline] = contours ?? [];
   if (contours?.length !== 1 || outline.role !== 'outline' || outline.commands.length !== 5) return false;
-  const corners = outline.commands.map(({ type, values }) => {
+  const corners = outline.commands.map(({ type, values }, index) => {
     const [x, y] = values;
     const exact = (value) => Math.abs(value) < .001 || Math.abs(value - 100) < .001;
-    return (type === 'M' || type === 'L') && exact(x) && exact(y) ? [Math.round(x), Math.round(y)].join(':') : null;
+    if (type !== (index ? 'L' : 'M') || !exact(x) || !exact(y)) return null;
+    // A crossed outline visits the same four corners but uses diagonals.
+    if (index && values.every((value, axis) => Math.round(value) !== Math.round(outline.commands[index - 1].values[axis]))) return null;
+    return [Math.round(x), Math.round(y)].join(':');
   });
   return !corners.includes(null) && corners[4] === corners[0] && new Set(corners.slice(0, 4)).size === 4;
 }
@@ -192,26 +202,32 @@ function standardElbow(from, to, route) {
 
 function materializeEdge(record, connected, nodes, warn) {
   const { info, outer, original, geometry, paint: { style, visibleLine } } = record;
-  if (!visibleLine) return null;
+  if (!visibleLine && !record.label) return null;
   const point = (x, y) => affinePoint(outer, [numberCell(info, x, NaN), numberCell(info, y, NaN)]);
   const from = point('beginx', 'beginy'), to = point('endx', 'endy');
   if (![...from, ...to].every(Number.isFinite)) { warn('attachments'); return null; }
   const references = connected.get(original);
   function endpoint(side, position) {
-    const key = references?.[side];
-    if (!key) return { point: position };
-    const target = nodes.get(key);
+    const reference = references?.[side];
+    if (!reference) return { point: position };
+    const target = nodes.get(reference.sheet);
     if (!target) { warn('attachments'); return { point: position }; }
-    return nearestPort([target], position, Infinity, undefined, { outlineRatios: true }) ?? { point: position };
+    const rim = nearestPort([target], position, Infinity, undefined, { outlineRatios: true });
+    if (reference.fixed && rim) {
+      const u = (position[0] - target.x) / target.width;
+      const v = (position[1] - target.y) / target.height;
+      if (u > 0 && u < 1 && v > 0 && v < 1) return { point: position, port: { ...rim.port, fixed: [u, v] } };
+    }
+    return rim ?? { point: position };
   }
   const left = endpoint('from', from), right = endpoint('to', to);
   const route = thinRoute(routeKnots(geometry, from, to, maxEdgeWaypoints, warn));
   const elbow = standardElbow(left.point, right.point, route) ?? { elbow: null, ...(route.length && { waypoints: route }) };
-  const startMarker = visioArrow(info, 'beginarrow', warn);
-  const endMarker = visioArrow(info, 'endarrow', warn);
+  const startMarker = visibleLine ? visioArrow(info, 'beginarrow', warn) : 'none';
+  const endMarker = visibleLine ? visioArrow(info, 'endarrow', warn) : 'none';
   const { fill, ...edgeStyle } = style;
   return { id: record.id, kind: 'edge', from: left, to: right, ...elbow, ...edgeStyle,
-    startMarker, endMarker, arrow: endMarker !== 'none', label: record.label };
+    startMarker, endMarker, arrow: endMarker !== 'none', ...(!visibleLine && { hideShaft: true }), label: record.label };
 }
 
 async function convertPage(page, source, context) {
@@ -220,7 +236,7 @@ async function convertPage(page, source, context) {
   if (mapped.layers.length > maxDiagramLayers) throw sourceIssue('capacity');
   const connected = bindings(source.contents, warn);
   const records = pageShapes(source, context, connected);
-  const attachments = new Set([...connected.values()].flatMap((item) => [item.from, item.to]));
+  const attachments = new Set([...connected.values()].flatMap((item) => [item.from?.sheet, item.to?.sheet]).filter(Boolean));
   const objects = new Map();
   const nodes = new Map();
   const groups = new Map();

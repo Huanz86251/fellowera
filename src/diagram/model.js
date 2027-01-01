@@ -194,6 +194,12 @@ function connectorMarkers(item) {
   return markers;
 }
 
+function readFixedPort(fixed) {
+  if (!Array.isArray(fixed) || fixed.length !== 2 ||
+      !number(fixed[0], 0, 1) || !number(fixed[1], 0, 1)) throw new Error('Invalid diagram port.');
+  return fixed.slice();
+}
+
 function normalizeEnd(endpoint) {
   if (!endpoint || !validConnectorPoint(endpoint.point)) throw new Error('Invalid connector endpoint.');
   const result = { point: endpoint.point.slice(0, 2) };
@@ -201,11 +207,7 @@ function normalizeEnd(endpoint) {
   if (port) {
     if (!idValid(port.id) || !sides.includes(port.side) || !number(port.ratio, 0, 1)) throw new Error('Invalid diagram port.');
     result.port = { id: port.id, side: port.side, ratio: port.ratio };
-    if (port.fixed !== undefined) {
-      if (!Array.isArray(port.fixed) || port.fixed.length !== 2 ||
-          !number(port.fixed[0], 0, 1) || !number(port.fixed[1], 0, 1)) throw new Error('Invalid diagram port.');
-      result.port.fixed = port.fixed.slice();
-    }
+    if (port.fixed !== undefined) result.port.fixed = readFixedPort(port.fixed);
   }
   return result;
 }
@@ -418,8 +420,9 @@ export function inkItem(id, points, style, polished, pen) {
   return { id, kind: 'ink', points, polished, pen, color: style.color, weight: style.weight, ...outlineStyle(style) };
 }
 
-function portPoint(item, side, ratio) {
+function portPoint(item, side, ratio, fixed) {
   const { x, y, width, height } = item;
+  if (fixed) return [x + width * fixed[0], y + height * fixed[1]];
   if (item.shape === 'ellipse' && !item.contours) {
     const angle = (sides.indexOf(side) - 1 + ratio - .5) * Math.PI / 2;
     return [x + width / 2 * (1 + Math.cos(angle)), y + height / 2 * (1 + Math.sin(angle))];
@@ -466,7 +469,7 @@ export function resolveEnd(endpoint, nodes) {
   if (!node) return endpoint.point;
   // Fixed interior sites move and scale with their owner. Keep the side for routing.
   const { fixed, side, ratio } = endpoint.port;
-  return fixed ? [node.x + fixed[0] * node.width, node.y + fixed[1] * node.height] : portPoint(node, side, ratio);
+  return portPoint(node, side, ratio, fixed);
 }
 
 export function resolveDimensionEnd(item, endpoint, nodes) {
@@ -1227,6 +1230,11 @@ export function imageOrientationPlan(objects, item, rotation, flip, editable) {
   const turn = (end) => {
     if (!attached(end)) return end;
     const { side, ratio } = rotateImagePort(end.port, angle);
+    if (end.port.fixed) {
+      const [u, v] = end.port.fixed;
+      const fixed = angle === 90 ? [1 - v, u] : angle === 180 ? [1 - u, 1 - v] : [v, 1 - u];
+      return throughPort(next, side, ratio, fixed);
+    }
     return throughPort(next, side, ratio);
   };
   const updates = new Map(connections.map((edge) => [edge.id, mapDimensionEnds(edge, turn)]));
@@ -1279,8 +1287,10 @@ export function alignItem(item, objects, limit) {
     guides: [x && { x: x.target }, y && { y: y.target }].filter(Boolean) };
 }
 
-export function throughPort(node, side, ratio = .5) {
-  return { point: portPoint(node, side, ratio), port: { id: node.id, side, ratio } };
+export function throughPort(node, side, ratio = .5, fixed) {
+  const port = { id: node.id, side, ratio };
+  if (fixed !== undefined) port.fixed = readFixedPort(fixed);
+  return { point: portPoint(node, side, ratio, fixed), port };
 }
 
 export function buildFlow(labels, branching = false) {

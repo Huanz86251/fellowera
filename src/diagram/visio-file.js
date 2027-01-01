@@ -26,7 +26,8 @@ function packageParts({ bytes, has }, signal) {
     if (!parsed.has(path)) {
       try {
         const data = new Uint8Array(await (await bytes(path, partLimit)).arrayBuffer());
-        parsed.set(path, readSourceXml(decodeSourceXml(data), { limit: partLimit }));
+        const orderedText = type === 'PageContents' || type === 'MasterContents';
+        parsed.set(path, readSourceXml(decodeSourceXml(data), { limit: partLimit, orderedText }));
       } catch (error) {
         signal.throwIfAborted();
         throw error.sourceIssue ? error : sourceIssue('encoding');

@@ -10171,6 +10171,7 @@ test('delivers mirrored pictures and stable connector sites to PowerPoint, draw.
     const slide = await entries.find(({ filename }) => filename === 'ppt/slides/slide1.xml').getData(new TextWriter());
     expect(slide).toContain('<a:xfrm flipH="1" flipV="1">');
     expect(slide).toContain('<a:stCxn id="2" idx="4"/><a:endCxn id="3" idx="3"/>');
+    expect(slide).toContain('name="px4" fmla="*/ w 2289 100000"');
     expect(slide).toContain('name="py4" fmla="*/ h 65000 100000"');
     const media = entries.filter(({ filename }) => filename.startsWith('ppt/media/'));
     expect(media).toHaveLength(1);
@@ -10179,7 +10180,8 @@ test('delivers mirrored pictures and stable connector sites to PowerPoint, draw.
   const drawio = await figure('draw.io', 'Download editable file');
   const drawioXml = drawio.bytes.toString();
   expect(drawioXml).toContain('round 50%);flipH=1;flipV=1;');
-  expect(drawioXml).toContain('exitX=0.023;exitY=0.65;exitPerimeter=0;');
+  // Preserve the mirrored crop's normalized connection site at export precision.
+  expect(drawioXml).toContain('exitX=0.0228901;exitY=0.65;exitPerimeter=0;');
   const excal = await figure('Excalidraw', 'Download editable file');
   const scene = JSON.parse(excal.bytes.toString());
   const [ellipse, rectangle, original] = scene.elements.filter(({ type }) => type === 'image');

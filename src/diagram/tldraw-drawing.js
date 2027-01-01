@@ -1,7 +1,7 @@
 import { affineBounds, affinePoint, composeAffine } from '../pdf/affine.js';
 import { boxCorners, importedBox, importedOutline, sampleDrawingPath } from './imported-geometry.js';
 import { embeddedRasterAssets } from './imported-raster.js';
-import { boxItem, clamp, inkItem, isNode, maxDiagramObjects, maxEdgeWaypoints, nearestPort } from './model.js';
+import { boxItem, clamp, inkItem, isNode, maxDiagramObjects, maxEdgeWaypoints, nearestPort, throughPort } from './model.js';
 import { cleanPageName, makePage, maxDiagramPages } from './pages.js';
 import { maxFigurePanels, maxPanelName } from './panels.js';
 import { importedLayers, importedProject } from './project-import.js';
@@ -160,23 +160,36 @@ function boundTerminal(point, binding, nodes, matrix, warn) {
     return { point: fallback };
   }
   const { box, item } = target;
-  const center = affinePoint(target.matrix, [box.width / 2, box.height / 2]);
+  const center = [item.x + item.width / 2, item.y + item.height / 2];
   const anchor = binding.normalizedAnchor;
   const precise = binding.isPrecise === true || binding.isExact === true;
-  const reference = precise && vector(anchor) ?
-    affinePoint(target.matrix, [box.width * clamp(anchor.x, 0, 1), box.height * clamp(anchor.y, 0, 1)]) : center;
-  if (binding.isExact) warn('attachments');
-  return { point: reference, center, item, precise };
+  if (!precise || !vector(anchor)) {
+    if (binding.isExact) warn('attachments');
+    return { point: center, center, item };
+  }
+  // Rotate the anchor with its owner before normalizing into the editable
+  // frame. Large contours shrink to fit, small ones have extra padding.
+  const [left, top, right, bottom] = affineBounds(target.matrix, boxCorners(box));
+  const [x, y] = affinePoint(target.matrix, [box.width * clamp(anchor.x, 0, 1), box.height * clamp(anchor.y, 0, 1)]);
+  const u = clamp((x - item.x) / Math.max(right - left, item.width), 0, 1);
+  const v = clamp((y - item.y) / Math.max(bottom - top, item.height), 0, 1);
+  const reference = [item.x + u * item.width, item.y + v * item.height];
+  const exact = binding.isExact === true && anchor.x >= 0 && anchor.x <= 1 && anchor.y >= 0 && anchor.y <= 1;
+  if (binding.isExact && !exact) warn('attachments');
+  return { point: reference, center, item, precise, fixed: exact ? [u, v] : undefined };
 }
 
 function facingPort(terminal, other) {
-  const { point, center, item, precise } = terminal;
+  const { point, center, item, precise, fixed } = terminal;
   if (!item) return { point };
-  const [dx, dy] = (precise ? point : other.point).map((value, index) => value - center[index]);
+  const aim = precise && Math.hypot(point[0] - center[0], point[1] - center[1]) > 1e-7 ? point : other.point;
+  const [dx, dy] = aim.map((value, index) => value - center[index]);
   const direction = dx || dy ? [dx, dy] : [1, 0];
   const ratio = Math.max(Math.abs(direction[0]) * 2 / item.width, Math.abs(direction[1]) * 2 / item.height);
   const rim = center.map((value, index) => value + direction[index] / ratio);
-  return nearestPort([item], rim, Infinity, undefined, { outlineRatios: true }) ?? { point };
+  const nearest = nearestPort([item], rim, Infinity, undefined, { outlineRatios: true });
+  if (fixed && nearest) return throughPort(item, nearest.port.side, nearest.port.ratio, fixed);
+  return nearest ?? { point };
 }
 
 function curveWaypoints(start, end, bend) {

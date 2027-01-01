@@ -121,8 +121,7 @@ function anchorStyle(end, nodes, name) {
   const frame = unrotatedImageFrame(node);
   const [x, y] = unorientedImagePoint(node, resolveEnd(end, nodes));
   // A small rounding error in a normalized site can move an endpoint by pixels on a large shape.
-  const exact = node.contours || node.kind === 'shape' && node.shape === 'rectangle';
-  const roundSite = exact ? (value) => Number(value.toFixed(7)) : round;
+  const roundSite = (value) => Number(value.toFixed(7));
   return `${name}X=${roundSite((x - frame.x) / frame.width)};${name}Y=${roundSite((y - frame.y) / frame.height)};${name}Perimeter=0;`;
 }
 

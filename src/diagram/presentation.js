@@ -32,7 +32,7 @@ const presetDashes = { dash: 'dash', dot: 'sysDot', 'dash-dot': 'dashDot' };
 const presetMarkers = { none: 'none', triangle: 'triangle', open: 'arrow', classic: 'stealth', diamond: 'diamond', dot: 'oval' };
 const usesMarkerShape = (marker) => marker === 'cross' || isRelationshipMarker(marker);
 const pathTags = { M: 'moveTo', L: 'lnTo', C: 'cubicBezTo' };
-const portKey = ({ side, ratio }) => side + ':' + ratio;
+const portKey = ({ side, ratio, fixed }) => fixed ? side + ':fixed:' + fixed.join(',') : side + ':' + ratio;
 const fill = (value) => value === 'none' ? '<a:noFill/>' : `<a:solidFill><a:srgbClr val="${value.slice(1).toUpperCase()}"/></a:solidFill>`;
 const pathFill = (part) => part.gradient ? materialFill(part.gradient) : fill(part.fill);
 function geometry(preset, adjustment) {
@@ -198,7 +198,7 @@ function planConnections(objects, nodes) {
     const picture = !item.imageCrop?.radius ? ['rect', boxSites] :
       item.imageCrop.radius === .5 ? ['ellipse', ellipseSites] : undefined;
     const native = item.kind === 'table' ? ['rect', boxSites] :
-      !item.contours && item.strokeStyle !== 'double' && requested.every(({ port }) => port.ratio === .5) ?
+      !item.contours && item.strokeStyle !== 'double' && requested.every(({ port }) => !port.fixed && port.ratio === .5) ?
         (item.kind === 'image' ? picture : presets[item.shape]) : undefined;
     if (native) return [item.id, { native: native[0],
       sites: new Map(requested.map(({ port }) => [portKey(port), native[1][pictureConnectionSide(item, port.side)]])) }];

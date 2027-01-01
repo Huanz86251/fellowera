@@ -10,10 +10,24 @@ import { figureBoard } from '../../src/diagram/scene.js';
 
 const samples = {
   directed: { sourceStyle: 'direction=north;anchorPointDirection=1;', style: 'exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;' },
+  defaultAnchor: { sourceStyle: 'direction=north;', style: 'exitX=0.75;exitY=0.375;exitPerimeter=0;' },
   noDirection: { sourceStyle: 'direction=north;anchorPointDirection=0;', style: 'exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;' },
   inside: { style: 'exitX=0.75;exitY=0.375;exitPerimeter=0;entryX=0.2;entryY=0.5;entryPerimeter=0;' },
   center: { style: 'exitX=0.5;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;' },
   wide: { width: 2100, x: 2420, y: 77, style: 'exitX=0.30149;exitY=1;exitPerimeter=0;' },
+  rotatedInside: { sourceStyle: 'rounded=1;direction=north;anchorPointDirection=1;', style: 'exitX=0.75;exitY=0.375;exitPerimeter=0;' },
+  rotatedDecision: { targetStyle: 'shape=rhombus;perimeter=rhombusPerimeter;direction=south;anchorPointDirection=1;',
+    style: 'entryX=1;entryY=0.25;' },
+  wideRounded: { width: 2350, x: 2770, y: 77, sourceStyle: 'rounded=1;', style: 'exitX=0.50149;exitY=1;exitPerimeter=0;' },
+  roundedBend: { sourceStyle: 'rounded=1;', bends: [[235, 80]] },
+  roundedInside: { sourceStyle: 'rounded=1;', style: 'exitX=0.75;exitY=0.375;exitPerimeter=0;' },
+  decision: { sourceStyle: 'shape=rhombus;perimeter=rhombusPerimeter;' },
+  decisionRay: { sourceStyle: 'shape=rhombus;perimeter=rhombusPerimeter;', style: 'exitX=1;exitY=0.25;' },
+  ellipseCenter: { sourceStyle: 'shape=ellipse;perimeter=ellipsePerimeter;', style: 'exitX=0.5;exitY=0.5;exitPerimeter=0;' },
+  triangleSteep: { sourceStyle: 'shape=triangle;perimeter=trianglePerimeter;', x: 175, y: 410 },
+  ellipseToDecision: { sourceStyle: 'shape=ellipse;perimeter=ellipsePerimeter;',
+    targetStyle: 'shape=rhombus;perimeter=rhombusPerimeter;', bends: [[210, 55], [266, 212]] },
+  triangleInterior: { targetStyle: 'shape=triangle;perimeter=trianglePerimeter;', style: 'entryX=0.3;entryY=0.45;entryPerimeter=0;' },
   horizontal: { y: 30 },
   diagonal: {},
   steep: { y: 350 },
@@ -26,12 +40,12 @@ const samples = {
 };
 
 async function inspect(page, sample) {
-  const { y = 130, x = 300, width = 120, sourceStyle = '', style = '', bends } = sample;
+  const { y = 130, x = 300, width = 120, sourceStyle = '', targetStyle = '', style = '', bends } = sample;
   const points = (bends ?? []).map(([x, y]) => `<mxPoint x="${x}" y="${y}"/>`).join('');
   const xml = sample.source ?? `<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
     <mxCell id="in" value="Review &amp; correct" style="shape=rectangle;${sourceStyle}" vertex="1" parent="1">
       <mxGeometry x="40" y="30" width="${width}" height="80" as="geometry"/></mxCell>
-    <mxCell id="out" value="Archive" style="shape=rectangle;" vertex="1" parent="1">
+    <mxCell id="out" value="Archive" style="shape=rectangle;${targetStyle}" vertex="1" parent="1">
       <mxGeometry x="${x}" y="${y}" width="120" height="80" as="geometry"/></mxCell>
     <mxCell id="link" value="Send" style="edgeStyle=none;${style}" edge="1" parent="1" source="in" target="out">
       <mxGeometry relative="1" as="geometry">${points && `<Array as="points">${points}</Array>`}</mxGeometry>

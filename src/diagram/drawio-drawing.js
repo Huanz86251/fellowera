@@ -27,7 +27,7 @@ const catalogNames = new Map([...shapesById.values()].map(({ id, en }) => [en, i
 const stencilLimit = 192 * 1024;
 const stencilCommands = { move: ['M', 'x', 'y'], line: ['L', 'x', 'y'], curve: ['C', 'x1', 'y1', 'x2', 'y2', 'x3', 'y3'], close: ['Z'] };
 
-function readCells(model) {
+function readCells(model, warn) {
   const root = child(model, 'root');
   if (!root) throw sourceIssue('format', model.line);
   const cells = new Map();
@@ -38,11 +38,15 @@ function readCells(model) {
     const { id = attrs.id, label, link, tooltip, stratadatabase: strataDatabase,
       stratadimension: strataDimension, stratadimensionscale: strataDimensionScale } = entry.attrs;
     if (!id || cells.has(id)) throw sourceIssue('cells', entry.line);
+    const style = drawioStyle(attrs.style);
+    const value = label ?? attrs.value;
+    const hideLabel = style.nolabel === '1' && (attrs.vertex === '1' || attrs.edge === '1');
+    if (hideLabel && value?.trim()) warn('labels');
     cells.set(id, { key: id, id: cells.size + 1, parent: attrs.parent, source: attrs.source, target: attrs.target,
-      value: label ?? attrs.value, link: link ?? attrs.link, tooltip, strataDatabase, strataDimension, strataDimensionScale,
+      value: hideLabel ? '' : value, link: link ?? attrs.link, tooltip, strataDatabase, strataDimension, strataDimensionScale,
       vertex: attrs.vertex === '1', edge: attrs.edge === '1',
       visible: attrs.visible !== '0', collapsed: attrs.collapsed === '1', geometry: child(cell, 'mxGeometry'),
-      style: drawioStyle(attrs.style), line: cell.line });
+      style, line: cell.line });
   }
   const roots = [...cells.values()].filter(({ parent, edge, vertex }) => !parent && !edge && !vertex);
   if (roots.length !== 1) throw sourceIssue('cells', root.line);
@@ -232,14 +236,39 @@ const explicitAnchor = (style, anchor) => style[anchor + 'x'] !== undefined && s
 
 const straightConnector = style => (!style.edgestyle || style.edgestyle === 'none') && style.orthogonal !== '1';
 
-function rectanglePort(node, [x, y]) {
-  // mxGraph intersects a ray from the centre with the box, even when the next bend is off-axis.
-  const dx = (x - node.x) / node.width - .5;
-  const dy = (y - node.y) / node.height - .5;
-  if (Math.abs(dx) >= Math.abs(dy)) {
-    return throughPort(node, dx < 0 ? 'left' : 'right', dx ? .5 + dy / (2 * Math.abs(dx)) : .5);
+function perimeterPoint(node, style, [x, y]) {
+  // Intersect the ray from the centre to the next bend in a unit box.
+  // The triangle's two sloped sides meet halfway along the tip edge.
+  const dx = 2 * (x - node.x) / node.width - 1;
+  const dy = 2 * (y - node.y) / node.height - 1;
+  let scale;
+  switch (style.perimeter) {
+    case 'rhombusPerimeter': scale = Math.abs(dx) + Math.abs(dy); break;
+    case 'ellipsePerimeter': scale = Math.hypot(dx, dy); break;
+    case 'trianglePerimeter': {
+      const vertical = style.direction === 'north' || style.direction === 'south';
+      const reverse = style.direction === 'north' || style.direction === 'west';
+      const along = (vertical ? dy : dx) * (reverse ? -1 : 1);
+      scale = Math.max(-along, along + 2 * Math.abs(vertical ? dx : dy));
+      break;
+    }
+    case undefined:
+    case 'rectanglePerimeter': scale = Math.max(Math.abs(dx), Math.abs(dy)); break;
+    default: return null;
   }
-  return throughPort(node, dy < 0 ? 'top' : 'bottom', .5 + dx / (2 * Math.abs(dy)));
+  if (!scale) return null;
+  return [node.x + node.width * (1 + dx / scale) / 2, node.y + node.height * (1 + dy / scale) / 2];
+}
+
+function sitePort(node, point) {
+  const near = nearestPort([node], point, Infinity, undefined, { outlineRatios: true });
+  if (Math.hypot(near.point[0] - point[0], near.point[1] - point[1]) < 1e-6) return near;
+  const u = (point[0] - node.x) / node.width;
+  const v = (point[1] - node.y) / node.height;
+  if (u < 0 || u > 1 || v < 0 || v > 1) return near;
+  // A fixed site can be inside the outline or between native ports.
+  // Keep the nearest side for routing, and the exact location for resizing.
+  return { point, port: { ...near.port, fixed: [u, v] } };
 }
 
 function connectorEnd(cell, spec, nodes, cells, locate, warn) {
@@ -263,36 +292,34 @@ function connectorEnd(cell, spec, nodes, cells, locate, warn) {
   const style = cell.style;
   const explicit = explicitAnchor(style, anchor);
   const rectangle = node.kind === 'shape' && node.shape === 'rectangle' && !node.contours && node.width > 0 && node.height > 0;
-  // An explicit site rotates with the shape unless anchorPointDirection is off.
+  // Preserve the existing picture transform. Other shapes can request
+  // an anchor in the unrotated frame, including non-square shapes.
   let targetRotation = node.imageRotation;
   if (node.kind === 'image' && terminal.style.anchorpointdirection === '0') {
     targetRotation = drawioImageOrientation(terminal.style).angle;
-  } else if (explicit && rectangle && terminal.style.direction && terminal.style.anchorpointdirection !== '0') {
+  } else if (explicit && node.kind === 'shape' && terminal.style.direction && terminal.style.anchorpointdirection === '1') {
     targetRotation = drawioImageOrientation({ direction: terminal.style.direction }).rotation;
   }
-  const frame = unrotatedImageFrame(rectangle ? { ...node, imageRotation: targetRotation } : node);
+  const frame = unrotatedImageFrame(node.kind === 'shape' ? { ...node, imageRotation: targetRotation } : node);
   const position = explicit ?
     orientedImagePoint({ ...node, imageRotation: targetRotation },
       [frame.x + frame.width * sourceNumber(style[anchor + 'x'], .5) + sourceNumber(style[anchor + 'dx']),
         frame.y + frame.height * sourceNumber(style[anchor + 'y'], .5) + sourceNumber(style[anchor + 'dy'])]) :
     terminalPoint && fromPort ? plus(terminalPoint.origin, [terminalPoint.width / 2, terminalPoint.height / 2]) : adjacent;
-  if (!fromPort && rectangle) {
-    if (explicit && style[anchor + 'perimeter'] === '0') {
-      const u = (position[0] - node.x) / node.width;
-      const v = (position[1] - node.y) / node.height;
-      if (u > 0 && u < 1 && v > 0 && v < 1) {
-        const { port } = rectanglePort(node, position);
-        return { point: position, port: { ...port, fixed: [u, v] } };
-      }
-    } else if ((!terminal.style.perimeter || terminal.style.perimeter === 'rectanglePerimeter') &&
-               (explicit || straightConnector(style))) return rectanglePort(node, position);
-  }
   // An explicit lateral tip also lies on the top and bottom contour projections.
   if (explicit && node.shape === 'triangle' && node.contours && position[1] === frame.y + frame.height / 2) {
     const side = position[0] === frame.x ? 'left' : position[0] === frame.x + frame.width ? 'right' : null;
     if (side) {
       const endpoint = throughPort(node, side);
       if (endpoint.point[0] === position[0]) return endpoint;
+    }
+  }
+  if (!fromPort) {
+    if (explicit && style[anchor + 'perimeter'] === '0') return sitePort(node, position);
+    if ((explicit || straightConnector(style)) && (rectangle || terminal.style.perimeter ||
+        ['rounded', 'pill', 'ellipse', 'diamond'].includes(node.shape) && !node.contours)) {
+      const site = perimeterPoint(node, terminal.style, position);
+      if (site) return sitePort(node, site);
     }
   }
   return nearestPort([node], position, Infinity, undefined, { outlineRatios: true });
@@ -381,7 +408,7 @@ function buildDimension(cell, area, nodes, objects, warn) {
         const { side, ratio } = end.port ?? {};
         if (!target || !['top', 'right', 'bottom', 'left'].includes(side) || !Number.isFinite(ratio) || ratio < 0 || ratio > 1)
           return { point: position };
-        return throughPort(target, side, ratio);
+        return throughPort(target, side, ratio, end.port.fixed);
       }
       if (dimension.mode === seriesMode) {
         if (dimension.between.length > maxDiagramObjects - 3) throw new Error('Invalid dimension series.');
@@ -413,7 +440,7 @@ function pageBackground(model, ids, source, warn) {
 
 async function buildPage(model, pageId, context) {
   const { ids, signal, warn } = context;
-  const { cells, root } = readCells(model);
+  const { cells, root } = readCells(model, warn);
   const { layers, byCell } = readLayers(cells, root);
   const locate = cellLayout(cells, root, byCell);
   const toLayer = useLayers(layers);
@@ -433,7 +460,9 @@ async function buildPage(model, pageId, context) {
     if (cell.edge) { terminals.add(cell.source); terminals.add(cell.target); continue; }
     const parent = cells.get(cell.parent);
     if (parent?.edge && relative(cell)) {
-      if (edgeLabels.has(parent.key) || parent.value?.trim()) warn('labels');
+      // A hidden child must never become the visible line's caption.
+      if (!cell.value?.trim()) continue;
+      if (!cell.visible || edgeLabels.has(parent.key) || parent.value?.trim()) warn('labels');
       else edgeLabels.set(parent.key, cell);
     } else if (parent?.vertex) nested.add(parent.key);
   }

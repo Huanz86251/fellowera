@@ -1,5 +1,6 @@
 import { readSourceXml } from './source-xml.js';
 import { shapesById } from './catalog.js';
+import { plainLabelText } from './label-text.js';
 import { graphmlMarker, graphmlNamespace, graphmlPattern, graphmlShapes, maxGraphmlBytes,
   yEdMarkers, yEdNamespace, yEdPatterns, yEdShapes } from './graphml-format.js';
 import { diagramLabelLength, diagramObjectCapacity, importedCaption, maxDiagramLabel, maxDiagramObjects,
@@ -13,7 +14,8 @@ const keyName = (value) => value?.toLowerCase().replace(/[^a-z0-9]/g, '');
 const readNumber = (value) => value !== undefined && value.trim() && Number.isFinite(Number(value)) ? Number(value) : undefined;
 const attr = (owner, key) => owner?.attrs[key.toLowerCase()];
 const drawingKeys = new Set(['x', 'y', 'width', 'height', 'shape', 'label', 'name', 'color', 'fill', 'weight',
-  'stratashape', 'stratastroke', 'stratakind', 'stratastartmarker', 'strataendmarker', 'strataendlabels', 'stratamarkeronly']);
+  'stratashape', 'stratastroke', 'stratakind', 'stratastartmarker', 'strataendmarker', 'strataendlabels', 'stratamarkeronly',
+  'stratafixedsource', 'stratafixedtarget']);
 
 function fail(code, line, capacity) {
   throw Object.assign(new Error(code), { graphmlIssue: { code, line, ...(capacity && { capacity }) } });
@@ -63,7 +65,7 @@ function labelText(labels, fallback, line, notice) {
     const raw = value.replace(/\r\n?/g, '\n').trim();
     if (!/^<html[\s>]/i.test(raw)) return raw;
     simplified = true;
-    return raw.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '');
+    return plainLabelText(raw, true);
   }).filter(Boolean).join('\n');
   if (simplified || text.length > 160) notice('labels', line);
   return importedCaption(text);
@@ -91,10 +93,19 @@ function edgeLabelOffsets(labels, { label, strataendlabels: ends }) {
   return offsets;
 }
 
-function labelFrom(visual, kind, value, line, notice, resources, labelData) {
+// Preserve full native captions only when the graphics confirm the literal
+// field. Ordinary, unpaired imports keep the shared 160-unit caption limit.
+function literalLabel(labels, fields) {
+  const text = fields.label;
+  if (text === undefined || 'strataendlabels' in fields || text.length > 2 * maxDiagramLabel ||
+      diagramLabelLength(text) > maxDiagramLabel) return;
+  if (!labels.length && text.length <= 160 || labels.length === 1 && (attr(labels[0], 'Text') ?? labels[0].body) === text) return text;
+}
+
+function labelFrom(visual, kind, value, line, notice, resources, fields) {
   const labels = visual.filter((item) => item.name === 'Label' || item.name === (kind === 'node' ? 'NodeLabel' : 'EdgeLabel'));
   const label = labels[0];
-  const labelOffsets = labelData && edgeLabelOffsets(labels, labelData);
+  const labelOffsets = kind === 'edge' && edgeLabelOffsets(labels, fields);
   const style = property(label, 'Style');
   const font = resources.get(reference(attr(style, 'font'))) ?? property(style, 'font');
   const size = readNumber(attr(label, 'fontSize') ?? attr(font, 'fontSize') ?? attr(style, 'fontSize'));
@@ -105,7 +116,7 @@ function labelFrom(visual, kind, value, line, notice, resources, labelData) {
   const ink = color(attr(label, 'textColor') ?? attr(style, 'textFill') ?? attr(style, 'textColor'), property(style, 'textFill'), resources);
   const fill = color(attr(label, 'backgroundColor') ?? attr(style, 'backgroundFill'), property(style, 'backgroundFill'), resources);
   return {
-    label: labelOffsets ? labelData.label : labelText(labels, value, line, notice),
+    label: labelOffsets ? fields.label : literalLabel(labels, fields) ?? labelText(labels, value, line, notice),
     ...(labelOffsets && { labelOffsets }),
     ...((size || bold || italic || underline || ink && ink !== 'none') && {
       style: { ...(size && { fontSize: size }), ...(bold && { bold }), ...(italic && { italic }), ...(underline && { underline }),
@@ -118,20 +129,21 @@ function labelFrom(visual, kind, value, line, notice, resources, labelData) {
 function diagramData(owner, definitions) {
   const ownData = children(owner, 'data');
   const values = new Map();
-  const labelData = {};
+  const fields = {};
   for (const [id, definition] of definitions) {
     if (!definition.name || !['all', owner.name].includes(definition.scope)) continue;
     const matches = (entry) => attr(entry, 'key') === id;
     const data = ownData.find(matches);
-    if (data || definition.defaultValue !== undefined) values.set(definition.name, data?.body.trim() ?? definition.defaultValue);
-    // Only unambiguous, explicit fields can confirm the positions of an edge's labels.
-    if (data && owner.name === 'edge' && ['label', 'strataendlabels'].includes(definition.name)) {
-      const unique = !(definition.name in labelData) && data === ownData.findLast(matches);
-      labelData[definition.name] = unique && !data.children.length ? data.body : undefined;
+    if (data) values.set(definition.name, data.body.trim());
+    else if (definition.defaultValue !== undefined && !values.has(definition.name)) values.set(definition.name, definition.defaultValue);
+    // Only unambiguous, explicit fields can confirm literal captions and attachment points.
+    if (data && ['label', 'strataendlabels', 'stratafixedsource', 'stratafixedtarget'].includes(definition.name)) {
+      const unique = !(definition.name in fields) && data === ownData.findLast(matches);
+      fields[definition.name] = unique && !data.children.length ? data.body : undefined;
     }
   }
   const parts = ownData.flatMap((entry) => entry.children.filter(yTag).map(currentRealizer));
-  return { values, parts, visual: descendants(parts).filter(yTag), labelData };
+  return { values, parts, visual: descendants(parts).filter(yTag), fields };
 }
 
 function styleStroke(visual, owner, values, resources) {
@@ -156,7 +168,7 @@ const genericShapes = new Map([
 ]);
 
 function nodeData(entry, definitions, resources, notice, grouped) {
-  const { values, parts, visual } = diagramData(entry, definitions);
+  const { values, parts, visual, fields } = diagramData(entry, definitions);
   const style = parts.find((item) => item.name.endsWith('NodeStyle'));
   const shapeElement = visual.find((item) => item.name === 'Shape');
   const generic = keyName(attr(parts.find((item) => item.name === 'GenericNode'), 'configuration')?.split('.').at(-1));
@@ -172,7 +184,7 @@ function nodeData(entry, definitions, resources, notice, grouped) {
   const geometry = visual.find((item) => item.name === 'Geometry' || item.name === 'RectD');
   const dimensions = Object.fromEntries(['x', 'y', 'width', 'height'].map((field) => [field, readNumber(attr(geometry, field) ?? values.get(field))]));
   const caption = labelFrom(visual, 'node', values.get('label') ?? values.get('name') ??
-    (parts.length ? '' : attr(entry, 'id')), entry.line, notice, resources);
+    (parts.length ? '' : attr(entry, 'id')), entry.line, notice, resources, fields);
   const fill = visual.find((item) => item.name === 'Fill');
   const paint = attr(fill, 'transparent') === 'true' ? 'none' :
     color(attr(fill, 'color') ?? attr(style, 'fill') ?? values.get('fill'), property(style, 'fill'), resources);
@@ -197,11 +209,25 @@ function portLocation(port, definitions) {
   const parameter = visual.find((item) => /PortLocationModelParameter/.test(item.name));
   const ratio = point(attr(parameter, 'Ratio'), property(parameter, 'Ratio'));
   const offset = point(attr(parameter, 'Offset'), property(parameter, 'Offset'));
-  return ratio || offset ? { ratio: ratio ?? [.5, .5], offset: offset ?? [0, 0] } : undefined;
+  return ratio || offset ? { ratio: ratio ?? [.5, .5], offset: offset ?? [0, 0],
+    free: parameter.name === 'FreeNodePortLocationModelParameter' } : undefined;
+}
+
+// Zero yEd path offsets normally mean automatic routing. Only fix a port for
+// a named free site or when the saved ratios still agree with the rounded path.
+function fixedSite(node, name, ratio, offset = [0, 0]) {
+  const size = [node.width, node.height];
+  if (!size.every(value => value > 0)) return;
+  if (name !== undefined) {
+    const port = node.ports.get(name);
+    if (!port?.free) return;
+    ratio = port.ratio.map((value, i) => value + port.offset[i] / size[i]);
+  } else if (!ratio || !ratio.every((value, i) => Math.abs((value - .5) * size[i] - offset[i]) <= .001)) return;
+  if (ratio.every(value => value >= 0 && value <= 1)) return ratio;
 }
 
 function edgeData(entry, definitions, resources, notice, directed) {
-  const { values, parts, visual, labelData } = diagramData(entry, definitions);
+  const { values, parts, visual, fields } = diagramData(entry, definitions);
   const style = parts.find((item) => item.name.endsWith('EdgeStyle'));
   const path = visual.find((item) => item.name === 'Path');
   const arrows = visual.find((item) => item.name === 'Arrows');
@@ -228,7 +254,13 @@ function edgeData(entry, definitions, resources, notice, directed) {
     const dy = readNumber(attr(path, y)) ?? 0;
     return dx || dy ? [dx, dy] : undefined;
   }
-  const caption = labelFrom(visual, 'edge', values.get('label') ?? values.get('name'), entry.line, notice, resources, labelData);
+  function fixedRatio(value, x, y) {
+    if (!value || value.length > 64 || path?.namespace !== yEdNamespace ||
+        readNumber(attr(path, x)) === undefined || readNumber(attr(path, y)) === undefined) return;
+    const ratio = value.split(',').map(readNumber);
+    if (ratio.length === 2 && ratio.every(Number.isFinite)) return ratio;
+  }
+  const caption = labelFrom(visual, 'edge', values.get('label') ?? values.get('name'), entry.line, notice, resources, fields);
   const stroke = styleStroke(visual, style, values, resources);
   const startMarker = marker('source', 'stratastartmarker', 'none');
   const endMarker = marker('target', 'strataendmarker', arrow ? 'triangle' : 'none');
@@ -243,6 +275,7 @@ function edgeData(entry, definitions, resources, notice, directed) {
     style: { ...stroke, ...caption.style, startMarker, endMarker },
     bends,
     fromOffset: pathOffset('sx', 'sy'), toOffset: pathOffset('tx', 'ty'),
+    fromFixed: fixedRatio(fields.stratafixedsource, 'sx', 'sy'), toFixed: fixedRatio(fields.stratafixedtarget, 'tx', 'ty'),
   };
 }
 
@@ -302,6 +335,8 @@ export function parseGraphmlSource(source, available = maxDiagramObjects) {
     if (!nodes.length) fail('empty', top[0].line);
     for (const edge of links) {
       if (!byKey.has(edge.from) || !byKey.has(edge.to)) fail('endpoint', edge.line);
+      edge.fromFixed = fixedSite(byKey.get(edge.from), edge.sourcePort, edge.fromFixed, edge.fromOffset);
+      edge.toFixed = fixedSite(byKey.get(edge.to), edge.targetPort, edge.toFixed, edge.toOffset);
     }
     return { nodes, byKey, links, notes: [...notes.values()] };
   } catch (error) {

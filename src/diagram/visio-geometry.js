@@ -11,6 +11,12 @@ export function visioNumber(value, fallback = 0) {
 }
 export const numberCell = (cells, key, fallback) => visioNumber(cellValue(cells, key), fallback);
 
+export function booleanCell(cells, key, fallback = false) {
+  const value = cellValue(cells, key)?.trim().toLowerCase();
+  if (value === 'true' || value === 'false') return value === 'true';
+  return Boolean(visioNumber(value, fallback));
+}
+
 export function visioTransform(cells) {
   const width = numberCell(cells, 'width', 1);
   const height = numberCell(cells, 'height', 0.7);
@@ -19,8 +25,8 @@ export function visioTransform(cells) {
   const localX = numberCell(cells, 'locpinx', width / 2);
   const localY = numberCell(cells, 'locpiny', height / 2);
   const angle = numberCell(cells, 'angle');
-  const flipX = numberCell(cells, 'flipx') ? -1 : 1;
-  const flipY = numberCell(cells, 'flipy') ? -1 : 1;
+  const flipX = booleanCell(cells, 'flipx') ? -1 : 1;
+  const flipY = booleanCell(cells, 'flipy') ? -1 : 1;
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   const [a, b, c, d] = [cos * flipX, sin * flipX, -sin * flipY, cos * flipY];
   return { width, height, angle, matrix: [a, b, c, d, pinX - a * localX - c * localY, pinY - b * localX - d * localY] };
@@ -82,9 +88,9 @@ function polyline(row, shape) {
 }
 
 function geometryPath(section, info, warn) {
-  if (numberCell(section.cells, 'noshow')) return null;
-  const noFill = Boolean(numberCell(section.cells, 'nofill'));
-  const noLine = Boolean(numberCell(section.cells, 'noline'));
+  if (booleanCell(section.cells, 'noshow')) return null;
+  const noFill = booleanCell(section.cells, 'nofill');
+  const noLine = booleanCell(section.cells, 'noline');
   if (noFill && noLine) return null;
   const role = noFill ? 'detail' : noLine ? 'fill' : 'outline';
   const commands = [];

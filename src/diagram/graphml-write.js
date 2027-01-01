@@ -24,12 +24,13 @@ function label(item, kind, lines, origin, caption = topicDisplayLabel(item)) {
   if (!caption?.trim()) return '';
   const style = item.bold ? (item.italic ? 'bolditalic' : 'bold') : item.italic ? 'italic' : 'plain';
   const color = item.textColor ?? item.color;
+  const underline = item.underline ? ' underlined="true"' : '';
   const backdrop = item.labelBackground ? ' hasBackgroundColor="true" backgroundColor="' + item.labelBackground + '"' : '';
   const tag = 'y:' + kind + 'Label';
   const size = lines?.[0]?.fontSize ?? item.fontSize ?? 16;
   const positioning = lines?.length ? labelBox(lines, origin) : '';
   return '<' + tag + ' alignment="center" fontFamily="Dialog" fontSize="' + round(size) + '" fontStyle="' + style +
-    '" textColor="' + color + '"' + backdrop + positioning + '>' + xmlText(caption) + '</' + tag + '>';
+    '" textColor="' + color + '"' + underline + backdrop + positioning + '>' + xmlText(caption) + '</' + tag + '>';
 }
 
 function labelBox(lines, [originX, originY]) {
@@ -79,6 +80,8 @@ function edgeXml(item, nodes, ids, labels, edgeDefault) {
     label(item, 'Edge', labels, start);
   // NetworkX takes the first y:EdgeLabel as "label". Write the full value after the graphics to override it.
   const metadata = data('label', item.label ?? '') +
+    (item.from.port.fixed ? data('fixedSource', item.from.port.fixed.join(',')) : '') +
+    (item.to.port.fixed ? data('fixedTarget', item.to.port.fixed.join(',')) : '') +
     (separate ? data('endLabels', item.labelAnchors.map(({ end }) => end).join(',')) : '');
   const stamp = (key, marker) => yEdMarkers[marker] === 'standard' && marker !== 'triangle' ||
     ['double-open', 'cross'].includes(marker) ? data(key, marker) : '';
@@ -97,6 +100,7 @@ const keys = [
   ...[
     ['nodeLabel', 'node', 'label'], ['shape', 'node', 'strataShape'], ['kind', 'node', 'strataKind'], ['nodeStroke', 'node', 'strataStroke'],
     ['edgeStroke', 'edge', 'strataStroke'], ['startMarker', 'edge', 'strataStartMarker'], ['endMarker', 'edge', 'strataEndMarker'],
+    ['fixedSource', 'edge', 'strataFixedSource'], ['fixedTarget', 'edge', 'strataFixedTarget'],
     ['markerOnly', 'edge', 'strataMarkerOnly'], ['endLabels', 'edge', 'strataEndLabels'], ['label', 'edge', 'label'], ['title', 'graph', 'name'],
   ].map(([id, scope, name]) => '<key id="' + id + '" for="' + scope + '" attr.name="' + name + '" attr.type="string"/>'),
 ].join('\n');

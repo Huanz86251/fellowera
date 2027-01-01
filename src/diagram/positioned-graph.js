@@ -106,11 +106,14 @@ function alignToCanvas(boxes, links) {
   return [clamp(0, -canvasEdge - left, canvasEdge - right), clamp(0, -canvasEdge - top, canvasEdge - bottom)];
 }
 
-function savedEndpoint(node, raw, name, offset, bend, fallback) {
+function savedEndpoint(node, raw, name, offset, bend, fallback, fixed) {
   const pos = raw.ports.get(name);
-  const point = pos ? [node.x + node.width * pos.ratio[0] + pos.offset[0], node.y + node.height * pos.ratio[1] + pos.offset[1]] :
+  const point = fixed ? [node.x + node.width * fixed[0], node.y + node.height * fixed[1]] :
+    pos ? [node.x + node.width * pos.ratio[0] + pos.offset[0], node.y + node.height * pos.ratio[1] + pos.offset[1]] :
     offset ? [node.x + node.width / 2 + offset[0], node.y + node.height / 2 + offset[1]] : bend;
-  return point && point.every(Number.isFinite) ? nearestPort([node], point, Infinity, undefined, { outlineRatios: true }) ?? fallback : fallback;
+  if (!point?.every(Number.isFinite)) return fallback;
+  const end = nearestPort([node], point, Infinity, undefined, { outlineRatios: true }) ?? fallback;
+  return fixed ? { point, port: { ...end.port, fixed } } : end;
 }
 
 function bendStyle(from, to, bends) {
@@ -172,7 +175,8 @@ export function assembleGraphDrawing(graph) {
     const toNode = nodes.get(toData.id);
     const path = sharedFlowPath(fromNode.groupIds ?? [], toNode.groupIds ?? []);
     const context = blockers.length === nodes.size ? nodes : shapeMap([...blockers, fromNode, toNode]);
-    const explicit = raw.bends.length || raw.fromOffset || raw.toOffset || fromData.ports.get(raw.sourcePort) || toData.ports.get(raw.targetPort);
+    const explicit = raw.bends.length || raw.fromOffset || raw.toOffset || raw.fromFixed || raw.toFixed ||
+      fromData.ports.get(raw.sourcePort) || toData.ports.get(raw.targetPort);
     const styled = { ...edge, ...(path.length && { groupIds: path }), fontSize: clamp(raw.fontSize ?? edge.fontSize, 10, 72),
       ...(raw.labelBackground && { labelBackground: raw.labelBackground }) };
     if (raw.hideShaft) {
@@ -181,8 +185,8 @@ export function assembleGraphDrawing(graph) {
     }
     if (!explicit || !hasPosition(fromData) || !hasPosition(toData)) return routeFlowConnector(styled, context);
     const points = raw.bends.map(([x, y]) => [x + dx, y + dy]);
-    const from = savedEndpoint(fromNode, fromData, raw.sourcePort, raw.fromOffset, points[0], edge.from);
-    const to = savedEndpoint(toNode, toData, raw.targetPort, raw.toOffset, points.at(-1), edge.to);
+    const from = savedEndpoint(fromNode, fromData, raw.sourcePort, raw.fromOffset, points[0], edge.from, raw.fromFixed);
+    const to = savedEndpoint(toNode, toData, raw.targetPort, raw.toOffset, points.at(-1), edge.to, raw.toFixed);
     const geometry = bendStyle(from.point, to.point, points);
     const anchors = positionedCaptions(raw, from, to, nodes, dx, dy);
     if (anchors) {

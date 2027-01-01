@@ -3,7 +3,7 @@ import { imageFlipScale, unorientedImagePoint, unrotatedImageFrame } from './ima
 import { topicDisplayLabel } from './mind-map.js';
 import { excalidrawCardinality, excalidrawShapes } from './excalidraw-style.js';
 import { layerOf } from './layers.js';
-import { edgePath, shapeMap } from './model.js';
+import { clamp, edgePath, shapeMap } from './model.js';
 import { figureBoard } from './scene.js';
 import { edgeMarkers, exchangeStroke } from './styles.js';
 
@@ -39,6 +39,7 @@ function pointBinding(endpoint, position, nodes) {
   const [x, y] = unorientedImagePoint({ ...target, imageFlip: undefined }, position);
   const fixedPoint = [(x - frame.x) / frame.width, (y - frame.y) / frame.height];
   // A closed-shape binding stores normalized coordinates in the destination's unrotated box.
+  if (endpoint.port.fixed) return { elementId: 'object-' + target.id, mode: 'inside', fixedPoint: fixedPoint.map(n => clamp(n, 0, 1)) };
   return { elementId: 'object-' + target.id, mode: 'orbit', fixedPoint };
 }
 

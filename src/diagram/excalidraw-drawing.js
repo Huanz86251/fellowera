@@ -3,7 +3,8 @@ import { nativeImageRotation, readImageFlip, rotateImageFrame } from './image-or
 import { affinePoint } from '../pdf/affine.js';
 import { boxCorners, fitImportedContour, importedBox, importedOutline, sampleDrawingPath } from './imported-geometry.js';
 import { embeddedRasterAssets } from './imported-raster.js';
-import { boxItem, clamp, imageBoxLimit, importedCaption, inkItem, isNode, maxDiagramObjects, maxEdgeWaypoints, maxStrokePoints, nearestPort } from './model.js';
+import { boxItem, clamp, imageBoxLimit, importedCaption, inkItem, isNode, maxDiagramObjects, maxEdgeWaypoints, maxStrokePoints,
+  nearestPort, throughPort } from './model.js';
 import { makePage } from './pages.js';
 import { maxFigurePanels, maxPanelName } from './panels.js';
 import { importedLayers, importedProject } from './project-import.js';
@@ -140,12 +141,29 @@ async function materialize(record, context) {
   return { ...boxItem(id, 'shape', shape, box, style, label), ...(contours && { contours }) };
 }
 
-function materializeEdge(record, shapes, warn) {
+function insideSite(binding, original, target, position) {
+  const fixed = binding.fixedPoint;
+  if (binding.mode !== 'inside' || !Array.isArray(fixed) || fixed.length !== 2 ||
+      !fixed.every(n => Number.isFinite(n) && n >= 0 && n <= 1) || !original.width || !original.height) return;
+  // Bindings use the unrotated frame, independent of the picture's pixel flip.
+  // A stale binding must not pull an edited endpoint away from its drawn route.
+  const local = [original.x + original.width * fixed[0], original.y + original.height * fixed[1]];
+  const [x, y] = affinePoint(rotation(original, renderAngle(original.angle)), local);
+  if (Math.hypot(x - position[0], y - position[1]) > .01) return;
+  const site = [(x - target.x) / target.width, (y - target.y) / target.height];
+  if (site.every(n => n >= -1e-7 && n <= 1 + 1e-7)) return site.map(n => clamp(n, 0, 1));
+}
+
+function materializeEdge(record, shapes, originals, warn) {
   const { source, id, points, text, label } = record;
   function endpoint(position, binding) {
     if (!binding?.elementId) return { point: position };
     const target = shapes.get(binding.elementId);
-    if (isNode(target)) return nearestPort([target], position, Infinity, undefined, { outlineRatios: true }) ?? { point: position };
+    if (isNode(target)) {
+      const end = nearestPort([target], position, Infinity, undefined, { outlineRatios: true });
+      const fixed = insideSite(binding, originals.get(binding.elementId), target, position);
+      return fixed && end ? throughPort(target, end.port.side, end.port.ratio, fixed) : end ?? { point: position };
+    }
     warn('attachments');
     return { point: position };
   }
@@ -168,10 +186,10 @@ export async function assembleExcalidrawDrawing(filename, scene, signal, names =
   if (sources.length > maxDiagramObjects * 2 + maxFigurePanels) throw sourceIssue('capacity');
   const notes = new Map();
   const warn = (code) => notes.set(code, (notes.get(code) ?? 0) + 1);
-  const ids = new Set(), boundLabels = new Map();
+  const originals = new Map(), boundLabels = new Map();
   for (const source of sources) {
-    if (typeof source.id !== 'string' || !source.id || source.id.length > 200 || ids.has(source.id) || !boxDimensions(source)) throw sourceIssue('sceneObjects');
-    ids.add(source.id);
+    if (typeof source.id !== 'string' || !source.id || source.id.length > 200 || originals.has(source.id) || !boxDimensions(source)) throw sourceIssue('sceneObjects');
+    originals.set(source.id, source);
     if (source.type === 'text' && typeof source.containerId === 'string' && !boundLabels.has(source.containerId)) {
       boundLabels.set(source.containerId, source);
     }
@@ -204,7 +222,7 @@ export async function assembleExcalidrawDrawing(filename, scene, signal, names =
   }
   const { objects, layers } = importedLayers(members.map((record) => {
     const { source } = record;
-    const item = record.edge ? materializeEdge(record, shapes, warn) : shapes.get(source.id);
+    const item = record.edge ? materializeEdge(record, shapes, originals, warn) : shapes.get(source.id);
     const path = Array.isArray(source.groupIds) ? [...new Set(source.groupIds.slice(0, 48).filter((id) => typeof id === 'string' && id.length <= 200))].reverse() : [];
     return { item, path, locked: Boolean(source.locked) };
   }), names.locked);

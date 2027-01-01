@@ -1,7 +1,7 @@
 import { previewPrefix } from '../shared/text-segments.js';
 import { maxLayerName } from './layers.js';
 import { clamp, importedCaption } from './model.js';
-import { cellValue, numberCell, visioNumber, visioPixels } from './visio-geometry.js';
+import { booleanCell, cellValue, numberCell, visioNumber, visioPixels } from './visio-geometry.js';
 
 export const parts = (node, name) => node?.children.filter((entry) => entry.name === name) ?? [];
 export const part = (node, name) => node?.children.find((entry) => entry.name === name);
@@ -135,18 +135,21 @@ export function visioArrow(cells, key, warn) {
 
 function textData(entry) {
   if (!entry) return '';
-  return entry.body.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim();
+  // Cached field results sit between the ordinary text runs. Keep their
+  // position without evaluating a formula or copying formatting metadata.
+  const text = entry.content?.map(run => typeof run === 'string' ? run :
+    run.name === 'fld' && run.namespace === entry.namespace ? run.body : '').join('') ?? entry.body;
+  return text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim();
 }
 
 export function shapeText(base, local, info, styles, warn) {
   // HideText applies to the label alone, including text inherited from a master.
   // Use the cached result of formulas without evaluating the source expression.
-  const hidden = cellValue(info, 'hidetext')?.trim();
   const field = part(local, 'Text') ?? part(base, 'Text');
   const runs = parts(field, 'cp');
   const first = runs[0]?.attrs.ix ?? '0';
   const cells = styles.characterStyles(base, local, first);
-  if (visioNumber(hidden) || hidden?.toLowerCase() === 'true') return { label: '', cells };
+  if (booleanCell(info, 'hidetext')) return { label: '', cells };
   const label = textData(field);
   if (runs.some(({ attrs }) => attrs.ix !== first) || label.length > 160) warn('labels');
   return { label: importedCaption(label), cells };
@@ -155,7 +158,7 @@ export function shapeText(base, local, info, styles, warn) {
 export function visioLayers(pageSheet, warn) {
   const rows = sheetSections(null, pageSheet, 'layer').flatMap(({ rows }) => [...rows]);
   const byIndex = new Map(rows.map(([index, { cells }], i) => [index, { id: i + 1, name: previewPrefix(cellValue(cells, 'name')?.trim() ?? '', maxLayerName) || null,
-    ...(numberCell(cells, 'visible', 1) === 0 && { hidden: true }), ...(numberCell(cells, 'lock') && { locked: true }) }]));
+    ...(!booleanCell(cells, 'visible', true) && { hidden: true }), ...(booleanCell(cells, 'lock') && { locked: true }) }]));
   function layer(cells) {
     const membership = cellValue(cells, 'layermember')?.split(';').map((id) => id.trim()) ?? [];
     const options = membership.flatMap((id) => byIndex.has(id) ? [byIndex.get(id)] : []);
