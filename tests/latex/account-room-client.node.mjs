@@ -23,7 +23,7 @@ import { connectAccountRoom, readAccountRoomAccess, readAccountRoomRefusal } fro
 import { accountRoomBinding, clearAccountRoomReloadFor, readAccountRoomDraftTarget, rememberAccountRoomReload } from '../../src/latex/accountRoomDraft.js';
 import { accountRoomChunkBytes, accountRoomChunkType, accountRoomStateRequest } from '../../src/latex/accountRoomDelivery.js';
 import { accountRoomPresenceProbe } from '../../src/latex/accountRoomLimits.js';
-import { accountRoomConnectionLabel, pausedRoomMessages, roomDraftLabel, roomEditingAccessEnded, roomHistoryChanged } from '../../src/latex/accountRoomCopy.js';
+import { accountRoomConnectionLabel, pausedRoomMessages, roomAccessPendingSave, roomDraftLabel, roomEditingAccessEnded, roomHistoryChanged } from '../../src/latex/accountRoomCopy.js';
 import { createAccountSnapshotSaver } from '../../src/latex/accountSave.js';
 import { exportProject, openProjectArchive } from '../../src/latex/archive.js';
 import { reviewCapacityResolutionAccept, reviewEventLimit } from '../../src/latex/cloudReviewAudience.js';
@@ -630,7 +630,7 @@ test('labels editing access loss, retained room drafts and paused collaboration 
   };
   assert.equal(webLocales.length, 30);
   for (const { id, tag, dir } of webLocales) {
-    for (const message of [roomDraftLabel, roomEditingAccessEnded, roomHistoryChanged]) {
+    for (const message of [roomDraftLabel, roomEditingAccessEnded, roomHistoryChanged, roomAccessPendingSave]) {
       const value = message(tag);
       assert.ok(value?.trim() && value.isWellFormed(), id);
       if (id !== 'en') assert.notEqual(value, message('en'), id);
@@ -663,6 +663,7 @@ test('labels editing access loss, retained room drafts and paused collaboration 
   }
   assert.deepEqual(pausedRoomMessages('en-US'), englishPause);
   assert.deepEqual(pausedRoomMessages('xx-XX'), englishPause);
+  assert.equal(roomAccessPendingSave('xx-XX'), roomAccessPendingSave('en'));
   assert.deepEqual(pausedRoomMessages('zh-TW'), pausedRoomMessages('zh-Hant'));
   assert.deepEqual(pausedRoomMessages('tl-PH'), pausedRoomMessages('fil-PH'));
   assert.equal(roomDraftLabel('zh-CN'), '协作草稿');

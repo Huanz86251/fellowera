@@ -18,7 +18,7 @@ import { isCheckpointOwner } from './accountCheckpoint.js';
 import { acceptRecipientInvitation, declineRecipientInvitations, openInvitationCreationDraft } from './accountInvitations.js';
 import { accountProjects, pinAccountCatalogProject, readAccountProjectPage, readAccountProjectRow } from './accountProjectCatalog.js';
 import { deleteCloudProject, openCloudProjectDeletion } from './accountProjectDeletion.js';
-import { pausedRoomMessages } from './accountRoomCopy.js';
+import { pausedRoomMessages, roomAccessPendingSave } from './accountRoomCopy.js';
 import { accountQuotaMessage } from './accountStorageQuota.js';
 import { localDraftAccountGeneration, readLocalDraftAccount } from './accountLocalDrafts.js';
 import { canEditAccountRoom, connectAccountRoom, readAccountRoomAccess, readAccountRoomRefusal } from './accountRoom.js';
@@ -270,6 +270,7 @@ export function SharedProjectAccessError({ error }) {
     'review-session-changed': t('账户会话已变化。请重新打开在线项目。', 'The account session changed. Open online projects again.'),
     'local-draft-locked': t('请先保存本机草稿，然后再打开共享项目。', 'Save your local draft before opening the shared project.'),
     'share-entry-invalid': t('请输入有效的 FellowEra 项目链接或访问码。', 'Enter a valid FellowEra share link or access code.'),
+    'working-draft-busy': roomAccessPendingSave(locale),
     'share-password-invalid': t('密码有误，请重试。', 'Check the password and try again.'),
     'private-attachment-copy-unavailable': t('无法用当前访问权限下载此项目的私有附件。', 'This access link cannot download the project’s private attachments.'),
     'local-draft-unsaved': t('请先保存本机草稿，然后再打开共享项目。', 'Save your local draft before opening the shared project.'),

@@ -929,6 +929,16 @@ export function createLatexAccountServer({
     }
   }
 
+  function requireGuestDraft({ projectId, linkId, accountId }) {
+    // A browser may carry an edit link alongside a named account. Only drain
+    // the guest writer that the pending change will actually retire.
+    requirePendingWorkingDrafts((source, pendingProject) => {
+      if (pendingProject !== projectId) return false;
+      const { principal } = projectSession(source, projectId);
+      return principal?.linkId === linkId && (accountId === undefined || principal.accountId === accountId);
+    });
+  }
+
   async function retryWorkingDraftLock(changeAccess) {
     try { return await changeAccess(); }
     catch (error) {
@@ -2532,7 +2542,8 @@ export function createLatexAccountServer({
         return send(response, 201, { link });
       });
       const address = network(request, trustCloudflareShareAddress);
-      const guest = await snapshots.redeemProjectShare(browserToken(request, projectShareCookie), input, address);
+      const previous = browserToken(request, projectShareCookie);
+      const guest = await retryWorkingDraftLock(() => snapshots.redeemProjectShare(previous, input, address, requireGuestDraft));
       return send(response, 200, { projectId: guest.projectId, expiresAt: guest.expiresAt,
         ...(guest.role === 'commenter' && { role: guest.role, checkpointOwner: checkpointOwnerFor(guest.token, guest) }) }, {
         'Set-Cookie': setCookie(projectShareCookie, guest.token, Math.max(1, Math.ceil((guest.expiresAt - now()) / 1000))),
@@ -2929,17 +2940,16 @@ export function createLatexAccountServer({
     }
     if (path === auth + '/logout') return retryWorkingDraftLock(() => {
       if (request.headers.origin !== origin) return send(response, 403, { error: 'request-origin' });
-      if (token && sessions.principal(token)) {
-        // This session may have contributed to a draft last edited by another peer.
-        requirePendingWorkingDrafts(matchesDevices(new Set([accountSessionDigest(token)])), { signingOut: true });
-      }
+      const shareToken = browserToken(request, projectShareCookie);
+      const guest = shareToken && !retainedRecovery && snapshots.projectSharePrincipal(shareToken);
+      if (guest?.role === 'editor') requireGuestDraft(guest);
       const emailToken = browserToken(request, emailCookie);
-      const revoked = sessions.revoke(browserToken(request, sessionCookie), browserToken(request, loginCookie, accountLoginToken), emailToken);
+      const revoked = sessions.revoke(browserToken(request, sessionCookie), browserToken(request, loginCookie, accountLoginToken),
+        emailToken, hashes => requirePendingWorkingDrafts(matchesDevices(hashes), { signingOut: true }));
       const cookies = clearClosureProof(request);
       if (revoked.session) cookies.push(setCookie(sessionCookie, '', 0));
       if (revoked.login) cookies.push(setCookie(loginCookie, '', 0));
       if (emailToken) cookies.push(setCookie(emailCookie, '', 0));
-      const shareToken = browserToken(request, projectShareCookie);
       if (shareToken) {
         if (!retainedRecovery) snapshots.closeProjectShare(shareToken);
         cookies.push(setCookie(projectShareCookie, '', 0));
@@ -3211,7 +3221,9 @@ export function createLatexAccountServer({
             requirePendingWorkingDrafts((_, draftProjectId) => draftProjectId === projectId);
             snapshots.removeProjectMember(current, projectId, targetId);
           }
-        } else snapshots.revokeProjectShare(current, projectId, targetId);
+        } else {
+          snapshots.revokeProjectShare(current, projectId, targetId, () => requireGuestDraft({ projectId, linkId: targetId }));
+        }
         recheckAccess(projectId);
         return send(response, 204);
       });

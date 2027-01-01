@@ -322,7 +322,11 @@ export function prepareLatexProjectSharing(db, { transaction, ownerAccess, confi
       const create = salt => passwordProof('account:' + actor, input.password, salt).then(proof => commit(salt, proof));
       return create(salt).then(saved => saved.retryWith ? create(saved.retryWith) : saved);
     },
-    revokeProjectShare(principal, projectId, linkId) {
+    revokeProjectShare(principal, projectId, linkId, beforeRevocation) {
+      if (beforeRevocation) {
+        ownerAccess(principal.accountId, projectId);
+        beforeRevocation();
+      }
       return transaction('BEGIN IMMEDIATE', () => {
         ownerAccess(principal.accountId, projectId);
         revoke.run(projectId, linkId);
@@ -334,7 +338,7 @@ export function prepareLatexProjectSharing(db, { transaction, ownerAccess, confi
       return lease && (guestCommenterEnabled || lease.role !== 'commenter') ? lease : null;
     },
     closeProjectShare(token) { if (leasePattern.test(token ?? '')) dropSession.run(digest(token)); },
-    redeemProjectShare(previous, input, clientAddress) {
+    redeemProjectShare(previous, input, clientAddress, beforeSwitch) {
       if (!exact(input, ['token', 'password']) || typeof input.token !== 'string' || !tokenPattern.test(input.token) || !validPassword(input.password)) {
         fail('share-input');
       }
@@ -352,6 +356,13 @@ export function prepareLatexProjectSharing(db, { transaction, ownerAccess, confi
       const clientKey = createHmac('sha256', key.get().secret)
         .update('fellowera/share-password/v1\0' + link.id + '\0' + source).digest('hex');
       const commit = proof => {
+        const matches = target => !target.password_proof || (proof && timingSafeEqual(target.password_proof, proof));
+        // Password verification can yield to more edits. Flush after it and
+        // before the lease transaction, since a draft uses its own transaction.
+        if (beforeSwitch && started?.role === 'editor') {
+          const current = lookup(now());
+          if (current.started && current.started.linkId !== current.link.id && matches(current.link)) beforeSwitch(current.started);
+        }
         // Check expiry, owner, role, revocation, lease and live limits again.
         const result = transaction('BEGIN IMMEDIATE', () => {
           const time = now();
@@ -359,7 +370,7 @@ export function prepareLatexProjectSharing(db, { transaction, ownerAccess, confi
           if (started?.linkId === link.id) return { ...started, token: previous };
           const cutoff = time - sharePasswordWindowMs;
           pruneAttempts.run(cutoff);
-          if (link.password_proof && (!proof || !timingSafeEqual(link.password_proof, proof))) {
+          if (!matches(link)) {
             const failures = passwordAttempts.get(link.id, clientKey, cutoff).count;
             if (failures >= sharePasswordFailures) return { error: 'share-rate', retryAfterSeconds: 2 };
             addPasswordFailure.run(link.id, clientKey, time);

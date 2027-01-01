@@ -14495,6 +14495,73 @@ test('reports distinct signed room members and retires the named socket before a
   assert.deepEqual(differentRoom.rosters, [elsewhere]);
 });
 
+test('a guest edit survives the end of its editing link session', { timeout: 30_000 }, async t => {
+  for (const action of ['sign out', 'revoke link', 'switch link', 'draft storage full']) await t.test(action, async scope => {
+    const full = action === 'draft storage full';
+    const backend = await fixture(scope, { snapshotPolicy: { workingDraftMs: 60_000, ...(full && { maxWorkingDraftBytes: 0 }) } });
+    const { request, provision, restart } = backend;
+    const owner = await signInTaskMember(request, 'guest-draft-owner');
+    const { projectId } = await (await postCloudProject(request, owner, 'guest-draft-project', { title: 'Shared draft' })).json();
+    const projectPath = projects + '/' + projectId;
+    const links = projectPath + '/sharing';
+    const create = async (role, password = '') => {
+      const response = await request(links, { method: 'POST', headers: { ...owner, 'Content-Type': 'application/json',
+        'Idempotency-Key': 'draft-' + role }, body: JSON.stringify({ role, duration: '1h', password }) });
+      return (await response.json()).link;
+    };
+    const redeem = (link, previous = '', password = '') => request('/api/latex/project-access/redeem', { method: 'POST',
+      headers: { Origin: siteOrigin, 'Content-Type': 'application/json', Cookie: previous },
+      body: JSON.stringify({ token: link.token, password }) });
+    const editor = await create('editor');
+    const password = 'Synthetic link password';
+    const viewer = await create('viewer', password);
+    const guest = cookie(await redeem(editor), '__Host-fellowera-project');
+    const writer = connectRoom(scope, backend, projectId, guest, { checkpoint: true });
+    const observer = connectRoom(scope, backend, projectId, owner.Cookie, { checkpoint: true });
+    await Promise.all([writer.ready, observer.ready]);
+    const manuscript = room => room.doc.getMap('files').get('main.tex');
+    const expected = '% guest edit\n' + manuscript(writer).toString();
+    manuscript(writer).insert(0, '% guest edit\n');
+    await whenRoomSource(manuscript(observer), expected);
+    const drafts = () => provision('SELECT digest FROM latex_working_drafts WHERE project_id = ?', projectId);
+    // A second browser using the same link must not flush this writer's draft.
+    const other = cookie(await redeem(editor), '__Host-fellowera-project');
+    assert.equal((await logout(request, other)).status, 204);
+    assert.equal(cookie(await redeem(editor, guest), '__Host-fellowera-project'), guest);
+    const revoke = link => request(links + '/' + link.id, { method: 'DELETE', headers: owner });
+    if (action === 'switch link' || full) assert.equal((await redeem(viewer, guest, 'wrong password')).status, 403);
+    else assert.equal((await revoke(viewer)).status, 204);
+    assert.deepEqual(drafts(), []);
+    if (full) {
+      for (const change of [() => logout(request, guest), () => revoke(editor), () => redeem(viewer, guest, password)]) {
+        const refused = await change();
+        assert.equal(refused.status, 503);
+        assert.equal(refused.headers.get('retry-after'), '1');
+        assert.deepEqual(await refused.json(), { error: 'working-draft-busy' });
+        assert.deepEqual(refused.headers.getSetCookie(), []);
+        assert.equal((await request(projectPath, { headers: { Cookie: guest } })).status, 200);
+        assert.equal(manuscript(observer).toString(), expected);
+        assert.deepEqual(drafts(), []);
+      }
+      // The owner can still explicitly save and retry.
+      const proof = await observer.exchange(checkpointProbe, 'checkpoint-ready');
+      const saved = await observer.exchange(checkpointCommand(proof, 'save-guest-text'), 'checkpoint-result');
+      assert.equal(saved.receipt.headRevision, 2);
+    }
+    if (action === 'sign out') assert.equal((await logout(request, guest)).status, 204);
+    else if (action === 'switch link') assert.equal((await redeem(viewer, guest, password)).status, 200);
+    else assert.equal((await revoke(editor)).status, 204);
+    assert.equal((await request(projectPath, { headers: { Cookie: guest } })).status, 401);
+    assert.equal(drafts().length, full ? 0 : 1, 'Check persistence before closing the server');
+    await restart();
+    const restored = connectRoom(scope, backend, projectId, owner.Cookie, { checkpoint: true });
+    await restored.ready;
+    assert.equal(manuscript(restored).toString(), expected);
+    const confirmed = await request(projectPath + '/snapshot', { headers: owner });
+    assert.equal(confirmed.headers.get('x-strata-project-revision'), full ? '2' : '1');
+  });
+});
+
 test('an expired named editor cannot write a queued working draft using its remaining edit link', { timeout: 8000 }, async (t) => {
   const backend = await fixture(t, { snapshotPolicy: { workingDraftMs: 400 } });
   const { request, provision, account } = backend;
@@ -16030,10 +16097,10 @@ test('commits nearby draft deadlines together and retries independently after a 
 });
 
 test('a working draft sign-out drains only the active session that queued the batch', { timeout: 60_000 }, async (t) => {
-  async function queuedDraft(scope, workingDraftMs = 60_000) {
+  async function queuedDraft(scope, workingDraftMs = 60_000, signInEditor = login) {
     const backend = await fixture(scope, { snapshotPolicy: { workingDraftMs } });
     const { request, account, provision } = backend;
-    const editor = await login(request, 'pending-editor');
+    const editor = await signInEditor(request, 'pending-editor');
     backend.advance(1000);
     const owner = await login(request, 'pending-owner');
     const viewer = await login(request, 'pending-viewer');
@@ -16073,6 +16140,29 @@ test('a working draft sign-out drains only the active session that queued the ba
 
     return { backend, editor, owner, request, first, merged, working, projectId, assertConfirmedVersion, roomEpoch: ready.roomEpoch };
   }
+
+  for (const alias of ['previous session', 'completed login']) await t.test('drains the active writer on sign-out from a ' + alias, async scope => {
+    let previous;
+    const { backend, editor, owner, request, merged, working, projectId, assertConfirmedVersion } =
+      await queuedDraft(scope, 60_000, async (request, subject) => {
+        const prior = alias === 'previous session' ? await login(request, subject) : undefined;
+        const attempt = await begin(request, 'en', prior);
+        previous = prior ?? attempt.flow;
+        const signedIn = await acknowledge(request, attempt, subject, prior);
+        assert.equal(signedIn.status, 303);
+        return cookie(signedIn, sessionCookie);
+      });
+    const independent = await login(request, 'pending-editor');
+    assert.equal((await logout(request, previous)).status, 204);
+    assert.equal(await signedIn(request, editor), false);
+    assert.equal(await signedIn(request, independent), true);
+    await backend.restart();
+    const recovered = connectRoom(scope, backend, projectId, owner, { checkpoint: true });
+    await recovered.ready;
+    assert.equal(recovered.source.toString(), merged);
+    assert.equal(working().length, 1);
+    await assertConfirmedVersion();
+  });
 
   for (const afterTimer of [false, true]) await t.test('an earlier contributor must save before leaving after the last writer expires ' +
     (afterTimer ? 'after autosave' : 'before autosave'), async scope => {

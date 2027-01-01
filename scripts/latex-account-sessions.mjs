@@ -318,10 +318,10 @@ export function openLatexAccountSessions(path, now = Date.now, {
     const shortenCredentialScope = db.prepare(`UPDATE latex_account_revocation_tokens SET expires_at = ?
       WHERE kind = 'session' AND token_hash = ? AND expires_at > ?`);
     const pruneScopes = db.prepare('DELETE FROM latex_account_revocation_tokens WHERE expires_at <= ?');
-    const scopedSession = db.prepare(`SELECT 1 FROM latex_account_session_activity WHERE scope_hash = ?1 AND expires_at > ?2
-      UNION ALL SELECT 1 FROM latex_account_revocation_tokens AS scope
+    const scopedSession = db.prepare(`SELECT session_hash AS hash FROM latex_account_session_activity WHERE scope_hash = ?1 AND expires_at > ?2
+      UNION ALL SELECT session.token_hash AS hash FROM latex_account_revocation_tokens AS scope
       JOIN latex_account_sessions AS session USING (token_hash)
-      WHERE scope.scope_hash = ?1 AND scope.kind = 'session' AND session.expires_at > ?2 LIMIT 1`);
+      WHERE scope.scope_hash = ?1 AND scope.kind = 'session' AND session.expires_at > ?2`);
     const removeScopeSessions = db.prepare(`DELETE FROM latex_account_sessions WHERE (?2 IS NULL OR account_id = ?2)
       AND ((?2 IS NOT NULL AND token_hash = ?1) OR token_hash IN
        (SELECT session_hash FROM latex_account_session_activity WHERE scope_hash = ?1
@@ -411,13 +411,13 @@ export function openLatexAccountSessions(path, now = Date.now, {
         (id === null || id === accountDeviceId(state.accountId, scopeHash)));
     }
 
-    function activeSessionScope(hash, time) {
+    function activeSessionScope(hash, time, bind = true) {
       const session = hash && sessionAccount.get(hash, time);
       if (!session) return null;
       if (session.scopeHash) return session.scopeHash;
       const known = lookupScope.get('session', hash, time);
       if (known) return known.scopeHash;
-      rememberScope.run('session', hash, hash, session.expiresAt);
+      if (bind) rememberScope.run('session', hash, hash, session.expiresAt);
       return hash;
     }
 
@@ -427,12 +427,26 @@ export function openLatexAccountSessions(path, now = Date.now, {
       return scope;
     }
 
-    function presentedLoginScope(hash, time, inherited) {
+    function presentedLoginScope(hash, time, inherited, bind = true) {
       if (!hash) return null;
       const known = lookupScope.get('login', hash, time);
       if (known) return known.scopeHash;
       const legacy = loginFlow.get(hash, time);
-      return legacy ? bindLogin(hash, legacy.scopeHash ?? inherited ?? hash, legacy.expiresAt) : null;
+      if (!legacy) return null;
+      const scope = legacy.scopeHash ?? inherited ?? hash;
+      return bind ? bindLogin(hash, scope, legacy.expiresAt) : scope;
+    }
+
+    function logoutTarget(token, loginToken, time, bind) {
+      const presentedHash = accountBrowserTokenDigest(token);
+      const activeHash = credentials.hash(token, time);
+      const activeScope = activeSessionScope(activeHash, time, bind);
+      // Retired cookies can identify the browser that received a replacement.
+      const sessionScope = activeScope ?? (presentedHash && !rotatedOriginal.get(presentedHash) &&
+        lookupScope.get('session', presentedHash, time)?.scopeHash);
+      if (presentedHash && !sessionScope) return {};
+      const loginScope = presentedLoginScope(loginTokenHash(loginToken), time, activeScope, bind);
+      return { scope: sessionScope ?? loginScope, sessionScope, loginScope, activeHash };
     }
 
     let invitationLogin;
@@ -886,20 +900,26 @@ export function openLatexAccountSessions(path, now = Date.now, {
           return { revoked: hashes };
         });
       },
-      revoke(token, loginToken, emailToken) {
+      revoke(token, loginToken, emailToken, beforeRevocation) {
+        // Draft storage needs its own transaction. Resolve the affected writers
+        // without mutating login state, then check again while holding the lock.
+        const prepared = new Set();
+        if (beforeRevocation) {
+          const time = now();
+          const { scope, activeHash } = logoutTarget(token, loginToken, time, false);
+          if (activeHash) prepared.add(activeHash);
+          if (scope) for (const { hash } of scopedSession.all(scope, time)) prepared.add(hash);
+          if (prepared.size) beforeRevocation(prepared);
+        }
         return transact(() => {
           const time = now();
           if (accountBrowserTokenDigest(emailToken)) challenges.clear(emailToken);
           pruneScopes.run(time);
-          const presentedHash = accountBrowserTokenDigest(token);
-          const activeScope = activeSessionScope(credentials.hash(token, time), time);
-          // Retired session tokens identify their old scope until the server-side alias expires.
-          const sessionScope = activeScope ?? (presentedHash && !rotatedOriginal.get(presentedHash) &&
-            lookupScope.get('session', presentedHash, time)?.scopeHash);
-          if (presentedHash && !sessionScope) return { session: false, login: false };
-          const loginScope = presentedLoginScope(loginTokenHash(loginToken), time, activeScope);
-          const scope = sessionScope ?? loginScope;
+          const { scope, sessionScope, loginScope } = logoutTarget(token, loginToken, time, true);
           if (scope) {
+            if (beforeRevocation && scopedSession.all(scope, time).some(({ hash }) => !prepared.has(hash))) {
+              throw Object.assign(new Error('The browser session changed while saving.'), { code: 'working-draft-busy' });
+            }
             removeScopeFlows.run(scope);
             removeScopeSessions.run(scope, null);
           }

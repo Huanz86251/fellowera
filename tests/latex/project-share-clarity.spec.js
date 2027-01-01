@@ -276,6 +276,7 @@ for (const changesSession of [false, true]) {
   });
 }
 
+const pendingSave = 'Access is unchanged. Save the latest edits to the cloud, then try again.';
 const reopenCopy = 'Use the original share link or access code to reopen this project.';
 
 for (const [locale, missingAccess, instruction] of [
@@ -288,6 +289,7 @@ for (const [locale, missingAccess, instruction] of [
     const shared = { ...project, role: 'viewer', sharedAccess: true };
     const token = 'fe_share_' + 'G'.repeat(43);
     const expired = 'fe_share_' + 'H'.repeat(43);
+    const blocked = 'fe_share_' + 'B'.repeat(43);
     const password = 'Synthetic project password';
     const title = 'My local manuscript remains open.';
     const posts = [];
@@ -307,6 +309,7 @@ for (const [locale, missingAccess, instruction] of [
         expect(request.method()).toBe('POST');
         const body = request.postDataJSON();
         posts.push(body);
+        if (body.token === blocked) return route.fulfill({ status: 503, json: { error: 'working-draft-busy' } });
         if (body.token === expired) return route.fulfill({ status: 410, json: { error: 'share-unavailable' } });
         expect(body.token).toBe(token);
         if (body.password !== password) return route.fulfill({ status: 403, json: { error: 'share-password-required' } });
@@ -365,6 +368,11 @@ for (const [locale, missingAccess, instruction] of [
       await expect(paste).toBeVisible();
       await expect(heading).toHaveCount(0);
       expect(posts).toHaveLength(3);
+      await paste.fill(blocked);
+      await submit.click();
+      await expect(dialog.getByRole('alert')).toHaveText(pendingSave);
+      await expect(paste).toHaveValue(blocked);
+      expect(posts).toHaveLength(4);
     }
     await paste.fill(locale === 'zh-hant' ? token : originalLink.href);
     await authorizeLink();
@@ -372,7 +380,7 @@ for (const [locale, missingAccess, instruction] of [
     await page.reload();
     await expect(heading).toBeVisible();
     expect(reads).toEqual([200, 200, missingAccess, 200, 200]);
-    expect(posts).toHaveLength(locale === 'en' ? 5 : 4);
+    expect(posts).toHaveLength(locale === 'en' ? 6 : 4);
     expect(new URL(page.url()).hash).toBe('');
     expect(await page.evaluate(secret => !JSON.stringify([history.state, Object.entries(localStorage), Object.entries(sessionStorage)]).includes(secret), token)).toBe(true);
     if (locale === 'en') await expect(editor).toHaveCount(0);
@@ -446,6 +454,7 @@ test('shows link expiry, valid browser sessions and confirms one named link whil
     if (pathname.startsWith(path + '/sharing/') && request.method() === 'DELETE') {
       const id = pathname.split('/').at(-1);
       revocations.push(id);
+      if (revocations.length === 1) return route.fulfill({ status: 503, json: { error: 'working-draft-busy' } });
       links = links.filter((link) => link.id !== id);
       return route.fulfill({ status: 204 });
     }
@@ -489,9 +498,13 @@ test('shows link expiry, valid browser sessions and confirms one named link whil
   expect(revocations).toEqual([]);
   await button(target, 'Revoke link').click();
   await button(confirmation, 'Confirm revocation').click();
+  await expect(sharing.getByRole('alert')).toHaveText(pendingSave);
+  await expect(confirmation).toBeVisible();
+  expect(revocations).toEqual([targetLink.id]);
+  await button(confirmation, 'Confirm revocation').click();
   await expect(target).toHaveCount(0);
   await expect(unaffected).toBeVisible();
-  expect(revocations).toEqual([targetLink.id]);
+  expect(revocations).toEqual([targetLink.id, targetLink.id]);
 
   await button(sharing, 'Save cloud version').click();
   const warning = 'Not saved to the cloud. This draft is missing edits. Check the shared project before retrying.';
@@ -555,6 +568,7 @@ test('reconciles a member role change after an interrupted response without repe
     expect(pathname).toBe(path + '/sharing/members/' + invited.removalId);
     expect(request.method()).toBe('PATCH');
     edits.push(request.postDataJSON());
+    if (edits.length === 1) return route.fulfill({ status: 503, json: { error: 'working-draft-busy' } });
     member = { ...invited, role: 'viewer', removalId: 'b'.repeat(42) + 'A' };
     loseNextRead = true;
     return route.abort('failed');
@@ -583,13 +597,17 @@ test('reconciles a member role change after an interrupted response without repe
   await launch.press('Enter');
   await selection.selectOption('viewer');
   await button(group, 'Apply').click();
-  await expect(sharing.getByRole('alert')).toBeVisible();
+  await expect(sharing.getByRole('alert')).toHaveText(pendingSave);
+  await expect(selection).toHaveValue('viewer');
   expect(edits).toEqual([{ role: 'viewer' }]);
+  await button(group, 'Apply').click();
+  await expect(sharing.getByRole('alert')).toBeVisible();
+  expect(edits).toHaveLength(2);
   await button(group, 'Refresh access').click();
   await expect(button(row, 'Role · Invited researcher · Viewer')).toBeVisible();
   await expect(sharing.getByRole('heading', { name: 'People with access' })).toBeFocused();
   await expect(sharing.getByText('Viewers see version 2', { exact: false })).toBeVisible();
-  expect(edits).toEqual([{ role: 'viewer' }]);
+  expect(edits).toEqual([{ role: 'viewer' }, { role: 'viewer' }]);
 });
 
 test('shows the confirmed date before a viewer opens the saved copy at a mobile width', async ({ page }) => {

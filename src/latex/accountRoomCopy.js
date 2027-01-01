@@ -1,6 +1,43 @@
 import { accountReadRetryMessage } from '../shared/account-retry.js';
 import { webLocale } from '../app/web-locales.js';
 
+const accessChangePendingSave = {
+  en: 'Access is unchanged. Save the latest edits to the cloud, then try again.',
+  zh: '访问权限未变。请先将最新修改保存到云端，再重试。',
+  'zh-hant': '存取權限未變。請先將最新修改儲存到雲端，再試一次。',
+  fr: 'Les droits d’accès n’ont pas changé. Enregistrez les dernières modifications dans le cloud, puis réessayez.',
+  'es-es': 'El acceso no ha cambiado. Guarda los últimos cambios en la nube y vuelve a intentarlo.',
+  'es-ar': 'El acceso no cambió. Guardá los últimos cambios en la nube y volvé a intentarlo.',
+  'pt-pt': 'O acesso não mudou. Guarde as últimas alterações na nuvem e tente novamente.',
+  'pt-br': 'O acesso não mudou. Salve as últimas alterações na nuvem e tente de novo.',
+  vi: 'Quyền truy cập chưa thay đổi. Hãy lưu các chỉnh sửa mới nhất lên đám mây rồi thử lại.',
+  'fil-ph': 'Hindi nagbago ang access. I-save sa cloud ang mga pinakabagong pagbabago at subukang muli.',
+  'ms-my': 'Akses tidak berubah. Simpan suntingan terkini ke awan, kemudian cuba lagi.',
+  ar: 'لم تتغير صلاحيات الوصول. احفظ آخر التعديلات في السحابة ثم حاول مرة أخرى.',
+  de: 'Die Zugriffsrechte sind unverändert. Speichern Sie die letzten Änderungen in der Cloud und versuchen Sie es erneut.',
+  it: 'L’accesso è rimasto invariato. Salva le ultime modifiche nel cloud e riprova.',
+  ja: 'アクセス権は変更されていません。最新の編集内容をクラウドに保存してから、もう一度お試しください。',
+  ko: '접근 권한이 변경되지 않았습니다. 최근 수정 사항을 클라우드에 저장한 후 다시 시도하세요.',
+  hi: 'ऐक्सेस नहीं बदला है। हाल के बदलाव क्लाउड में सेव करें और फिर से कोशिश करें।',
+  id: 'Akses tidak berubah. Simpan perubahan terbaru ke cloud, lalu coba lagi.',
+  ru: 'Права доступа не изменились. Сохраните последние правки в облаке и повторите попытку.',
+  th: 'สิทธิ์การเข้าถึงยังไม่เปลี่ยนแปลง บันทึกการแก้ไขล่าสุดลงในคลาวด์แล้วลองอีกครั้ง',
+  tr: 'Erişim değişmedi. Son değişiklikleri buluta kaydedip tekrar deneyin.',
+  nl: 'De toegang is niet gewijzigd. Sla de laatste wijzigingen op in de cloud en probeer het opnieuw.',
+  pl: 'Dostęp nie uległ zmianie. Zapisz ostatnie zmiany w chmurze i spróbuj ponownie.',
+  uk: 'Права доступу не змінилися. Збережіть останні зміни в хмарі та спробуйте ще раз.',
+  bn: 'অ্যাক্সেস বদলায়নি। সর্বশেষ পরিবর্তনগুলো ক্লাউডে সেভ করে আবার চেষ্টা করুন।',
+  fa: 'دسترسی تغییر نکرده است. آخرین ویرایش‌ها را در فضای ابری ذخیره کنید و دوباره تلاش کنید.',
+  ur: 'رسائی تبدیل نہیں ہوئی۔ تازہ ترین ترامیم کلاؤڈ میں محفوظ کریں اور دوبارہ کوشش کریں۔',
+  he: 'הרשאות הגישה לא השתנו. יש לשמור את השינויים האחרונים בענן ולנסות שוב.',
+  sw: 'Ruhusa za kufikia mradi hazijabadilika. Hifadhi mabadiliko ya hivi karibuni kwenye wingu kisha ujaribu tena.',
+  ta: 'அணுகல் மாறவில்லை. சமீபத்திய திருத்தங்களை மேகக்கணியில் சேமித்துவிட்டு மீண்டும் முயலவும்.',
+};
+
+export function roomAccessPendingSave(locale) {
+  return accessChangePendingSave[webLocale(locale).id];
+}
+
 const editingAccessEnded = {
   zh: '你对此项目的编辑权限已失效。',
   en: 'Editing access to this project has ended.',

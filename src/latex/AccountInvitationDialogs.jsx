@@ -19,7 +19,7 @@ import { isCheckpointOwner } from './accountCheckpoint.js';
 import { watchLocalDraftAccount } from './accountLocalDrafts.js';
 import { createPrivateCloudProject, preparePrivateCloudProject } from './accountPrivateProjectCreation.js';
 import { cloudProjectCreationError, createCloudProject, openPrivateCloudCopyStorage } from './accountProjectCreation.js';
-import { missingSharedEditsMessage } from './accountRoomCopy.js';
+import { missingSharedEditsMessage, roomAccessPendingSave } from './accountRoomCopy.js';
 import { maxRoomUpdateBytes, roomFileSizeIssue } from './accountRoomLimits.js';
 import { CloudSaveActions } from './AccountRoomStatus.jsx';
 import { createProjectShare, projectRoleName, projectShareLink, readProjectSharing, removeProjectMember, revokeProjectShare, updateProjectMemberRole } from './accountProjectSharing.js';
@@ -870,7 +870,7 @@ function ProjectAccessControls({ projectId, checkpointOwner, dates, viewerSave, 
       setLinkToRevoke(null);
       setNotice('revoked');
       focusDirectSummary();
-    } catch { setError(true); }
+    } catch (failure) { setError(failure.code === 'working-draft-busy' ? 'draft' : true); }
     finally { endAccessOperation(); }
   }
 
@@ -895,6 +895,13 @@ function ProjectAccessControls({ projectId, checkpointOwner, dates, viewerSave, 
             result = 'acknowledged';
           }
           catch (failure) {
+            // The server declined the edit before the role transaction.
+            // Keep the selection available for an explicit retry.
+            if (failure.code === 'working-draft-busy') {
+              setError('draft');
+              focusMemberRole();
+              return;
+            }
             if (failure.status && failure.status < 500 && failure.status !== 409) throw failure;
             if (failure.status !== 409) result = 'unconfirmed';
           }
@@ -930,7 +937,7 @@ function ProjectAccessControls({ projectId, checkpointOwner, dates, viewerSave, 
       focusPeople();
     } catch (failure) {
       const refused = !acknowledged && failure?.status >= 400 && failure.status < 500;
-      setError(refused ? 'member' : true);
+      setError(!acknowledged && failure?.code === 'working-draft-busy' ? 'draft' : refused ? 'member' : true);
     }
     finally { endAccessOperation(); }
   }
@@ -1105,6 +1112,7 @@ function ProjectAccessControls({ projectId, checkpointOwner, dates, viewerSave, 
     </p>}
     {error && <p role="alert">{({
       member: t('无法移除成员的访问权限，请重试。', 'Could not remove member access. Try again.'),
+      draft: roomAccessPendingSave(locale),
     })[error] ?? t('暂时无法确认项目访问权限。请重试。', 'Could not confirm access. Try again.')}</p>}
     </>}
   </section>;
