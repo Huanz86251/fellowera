@@ -173,27 +173,39 @@ export async function copyText(text, { allowFallback, exactText = false, isLates
   function checkCurrent() {
     if (!isLatest() || (allowFallback && !allowFallback())) throw new DOMException('Copy canceled.', 'AbortError');
   }
-  if (typeof text === 'function') {
-    const ready = Promise.resolve().then(text).then(value => {
+  // A native copy or cut in any field supersedes this write. Stop listening
+  // before our own selection fallback dispatches its copy event.
+  const target = globalThis.document;
+  const capture = { capture: true };
+  const supersede = () => { if (isLatest()) latestClipboardWrite = undefined; };
+  target?.addEventListener?.('copy', supersede, capture);
+  target?.addEventListener?.('cut', supersede, capture);
+  try {
+    if (typeof text === 'function') {
+      const ready = Promise.resolve().then(text).then(value => {
+        checkCurrent();
+        return value;
+      });
+      if (canWriteClipboardItem()) {
+        // A Blob can be decoded as UTF-8 and lose the original leading BOM.
+        const plain = ready.then((value) => typeof value === 'string' && value.startsWith('\uFEFF') ?
+          value : new Blob([value], { type: 'text/plain' }));
+        try {
+          // Submit during the copy gesture while the worker prepares the selection.
+          await navigator.clipboard.write([new ClipboardItem({ 'text/plain': plain })]);
+          return;
+        } catch { await plain.catch(() => {}); }
+      }
+      text = await ready;
+      // write() may have failed after ready resolved and the selection changed.
       checkCurrent();
-      return value;
-    });
-    if (canWriteClipboardItem()) {
-      // A Blob can be decoded as UTF-8 and lose the original leading BOM.
-      const plain = ready.then((value) => typeof value === 'string' && value.startsWith('\uFEFF') ?
-        value : new Blob([value], { type: 'text/plain' }));
-      try {
-        // Submit during the copy gesture while the worker prepares the selection.
-        await navigator.clipboard.write([new ClipboardItem({ 'text/plain': plain })]);
-        return;
-      } catch { await plain.catch(() => {}); }
+    } else if (exactText) checkCurrent();
+    if (navigator.clipboard?.writeText) {
+      try { await navigator.clipboard.writeText(text); return; } catch { /* Use selection fallback below. */ }
     }
-    text = await ready;
-    // write() may have failed after ready resolved and the selection changed.
-    checkCurrent();
-  } else if (exactText) checkCurrent();
-  if (navigator.clipboard?.writeText) {
-    try { await navigator.clipboard.writeText(text); return; } catch { /* Use selection fallback below. */ }
+  } finally {
+    target?.removeEventListener?.('copy', supersede, capture);
+    target?.removeEventListener?.('cut', supersede, capture);
   }
   checkCurrent();
   const focus = document.activeElement;

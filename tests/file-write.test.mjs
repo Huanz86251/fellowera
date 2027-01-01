@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { resolveObjectURL } from 'node:buffer';
+import { getEventListeners } from 'node:events';
 import test from 'node:test';
 import { copyPng, copyText, downloadBlob, fitSuggestedFilename, saveCopy, writeBlobToFile } from '../src/shared/io.js';
 
@@ -50,10 +51,10 @@ test('a late clipboard denial cannot replace text or images copied by another ac
   Object.defineProperty(globalThis, 'ClipboardItem', { configurable: true, value: class {
     constructor(data) { this.image = data['image/png']; }
   } });
-  Object.defineProperty(globalThis, 'document', { configurable: true, value: {
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: Object.assign(new EventTarget(), {
     createElement() { assert.fail('The superseded write tried to copy via a temporary selection'); },
-  } });
-  for (const kind of ['text', 'image']) {
+  }) });
+  for (const kind of ['copy', 'cut', 'text', 'image']) {
     const permission = Promise.withResolvers();
     let attempts = 0;
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
@@ -65,10 +66,12 @@ test('a late clipboard denial cannot replace text or images copied by another ac
     } });
     const pending = copyText('older', { allowFallback: () => true, exactText: true });
     if (kind === 'text') await copyText('newer', { allowFallback: () => true });
-    else await copyPng(() => new Blob([], { type: 'image/png' }));
+    else if (kind === 'image') await copyPng(() => new Blob([], { type: 'image/png' }));
+    else document.dispatchEvent(new Event(kind));
     permission.reject(new Error('Denied'));
     await assert.rejects(pending, { name: 'AbortError' });
-    assert.equal(attempts, 2);
+    assert.equal(attempts, kind === 'copy' || kind === 'cut' ? 1 : 2);
+    for (const event of ['copy', 'cut']) assert.equal(getEventListeners(document, event).length, 0);
   }
 });
 

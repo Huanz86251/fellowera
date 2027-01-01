@@ -373,6 +373,8 @@ async function holdWorksheetAction(page, action) {
     window.Worker = class extends NativeWorker {
       postMessage(message, ...args) {
         if (message?.action !== blocked) return super.postMessage(message, ...args);
+        window.worksheetRequests = (window.worksheetRequests ?? 0) + 1;
+        if (window.releaseQueries) return super.postMessage(message, ...args);
         window.finishSheetAction = (success) => {
           delete window.finishSheetAction;
           if (success) return super.postMessage(message, ...args);
@@ -383,6 +385,158 @@ async function holdWorksheetAction(page, action) {
     };
   }, action);
 }
+
+for (const action of ['locate', 'find', 'query']) test('preserves a newer cell address during worksheet ' + action, async ({ page }) => {
+  await holdWorksheetAction(page, action);
+  await open(page, 'Stations.csv', Buffer.from('Station,Code\nAlpha,01\nBravo,02\n'), 'text/csv');
+  const address = page.getByRole('textbox', { name: 'Go to cell address' });
+  const go = button(page, 'Go');
+  const search = page.getByRole('searchbox', { name: 'Find in this sheet' });
+  await cell(page, 'A1').click();
+  if (action === 'locate') {
+    await address.fill('A2');
+    await address.press('Enter');
+  } else if (action === 'find') {
+    await search.fill('Alpha');
+    await search.press('Enter');
+  } else {
+    await page.getByRole('checkbox', { name: 'First row is a header' }).click();
+  }
+  await expect(go).toBeDisabled();
+  await address.fill('B3');
+  await page.evaluate(() => window.finishSheetAction(true));
+  await expect(go).toBeEnabled();
+  await expect(address).toHaveValue('B3');
+  await expect(address).toBeFocused();
+  await page.keyboard.press('Enter');
+  if (action === 'locate') {
+    await expect(go).toBeDisabled();
+    await page.evaluate(() => window.finishSheetAction(true));
+  }
+  await expect(cell(page, 'B3')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('grid')).toBeFocused();
+});
+
+test('keeps the search input focused when a previous address lookup completes', async ({ page }) => {
+  await holdWorksheetAction(page, 'locate');
+  await open(page, 'Sites.csv', Buffer.from('Site,Code\nAlpha,01\nBravo,02\n'), 'text/csv');
+  const address = page.getByRole('textbox', { name: 'Go to cell address' });
+  const search = page.getByRole('searchbox', { name: 'Find in this sheet' });
+  await cell(page, 'A1').click();
+  await address.fill('A2');
+  await address.press('Enter');
+  await expect(button(page, 'Go')).toBeDisabled();
+  await search.fill('Br');
+  await page.evaluate(() => window.finishSheetAction(true));
+  await expect(button(page, 'Go')).toBeEnabled();
+  await expect(search).toBeFocused();
+  await page.keyboard.type('avo');
+  await expect(search).toHaveValue('Bravo');
+});
+
+test('retains the next worksheet search and address typed while a tab opens', async ({ page }) => {
+  const { utils, write } = await import('xlsx');
+  const book = utils.book_new();
+  for (const name of ['March', 'April']) {
+    utils.book_append_sheet(book, utils.aoa_to_sheet([['Month', 'Number'], [name, 5]]), name);
+  }
+  await holdWorksheetAction(page, 'sheet');
+  await open(page, 'Months.xlsx', write(book, { type: 'buffer', bookType: 'xlsx' }));
+  const search = page.getByRole('searchbox', { name: 'Find in this sheet' });
+  const address = page.getByRole('textbox', { name: 'Go to cell address' });
+  const tabs = page.locator('.sheet-tabs');
+  await search.fill('March');
+  await button(tabs, 'April').click();
+  await expect(button(page, 'Go')).toBeDisabled();
+  await address.fill('B2');
+  await search.fill('April');
+  await page.evaluate(() => window.finishSheetAction(true));
+  await expect(cell(page, 'A2')).toHaveText('April');
+  await expect(address).toHaveValue('B2');
+  await expect(search).toHaveValue('April');
+  await page.keyboard.press('Enter');
+  await expect(cell(page, 'A2')).toHaveAttribute('aria-selected', 'true');
+  await expect(address).toHaveValue('A2');
+  await button(tabs, 'March').click();
+  await expect(button(page, 'Go')).toBeDisabled();
+  await page.evaluate(() => window.finishSheetAction(true));
+  await expect(cell(page, 'A2')).toHaveText('March');
+  await expect(search).toHaveValue('');
+  await expect(address).toHaveValue('A1');
+
+  // A fresh submission applies to the opening tab even if the text was already there.
+  await search.fill('April');
+  await button(tabs, 'April').click();
+  await expect(button(page, 'Go')).toBeDisabled();
+  await button(page, 'Find').click();
+  await page.evaluate(() => window.finishSheetAction(true));
+  await expect(cell(page, 'A2')).toHaveText('April');
+  await expect(search).toHaveValue('April');
+  await expect(cell(page, 'A2')).toHaveAttribute('aria-selected', 'true');
+});
+
+for (const failure of [false, true]) test(failure
+  ? 'a failed worksheet lookup restores the filter before the next search'
+  : 'a superseded worksheet search leaves the active filter intact', async ({ page }) => {
+  await holdWorksheetAction(page, failure ? 'locate' : 'query');
+  await open(page, 'Sites.csv', Buffer.from('Site,Code\nAlpha,01\nBravo,02\n'), 'text/csv');
+  await button(page, 'Filter').click();
+  await page.getByRole('textbox', { name: 'Match value' }).fill('Alpha');
+  await button(page, 'Apply filter').click();
+  if (!failure) {
+    await page.waitForFunction(() => window.finishSheetAction !== undefined);
+    await page.evaluate(() => window.finishSheetAction(true));
+  }
+  await expect(cell(page, 'A3')).toHaveCount(0);
+  const search = page.getByRole('searchbox', { name: 'Find in this sheet' });
+  await search.fill('Bravo');
+  await search.press('Enter');
+  await page.waitForFunction(() => window.finishSheetAction !== undefined);
+  if (failure) {
+    // Succeed at locating the filtered-out row, fail the lookup after clearing.
+    await page.evaluate(() => window.finishSheetAction(true));
+    await page.waitForFunction(() => window.finishSheetAction !== undefined);
+  } else await search.fill('Another query');
+  await page.evaluate(success => { window.releaseQueries = true; window.finishSheetAction(success); }, !failure);
+  await expect(button(page, 'Go')).toBeEnabled();
+  await expect(search).toHaveValue(failure ? 'Bravo' : 'Another query');
+  await expect(button(page, 'Clear filter')).toBeVisible();
+  await expect(cell(page, 'A2')).toHaveText('Alpha');
+  await expect(cell(page, 'A3')).toHaveCount(0);
+  await search.fill('Bravo');
+  await search.press('Enter');
+  await expect(cell(page, 'A3')).toHaveAttribute('aria-selected', 'true');
+  await expect(button(page, 'Clear filter')).toHaveCount(0);
+});
+
+for (const edited of [false, true]) test(edited
+  ? 'editing a new search submitted during a slow find cancels it until the next submission'
+  : 'a new search submitted during a slow find runs once with the latest text', async ({ page }) => {
+  await holdWorksheetAction(page, 'find');
+  await open(page, 'Sites.csv', Buffer.from('Site,Code\nAlpha,01\nBravo,02\nCharlie,03\n'), 'text/csv');
+  const search = page.getByRole('searchbox', { name: 'Find in this sheet' });
+  await search.fill('Alpha');
+  await search.press('Enter');
+  await expect(button(page, 'Go')).toBeDisabled();
+  for (const word of ['Bravo', 'Charlie']) {
+    await search.fill(word);
+    await search.press('Enter');
+  }
+  const address = page.getByRole('textbox', { name: 'Go to cell address' });
+  if (edited) await search.fill('Bravo');
+  else await address.fill('B2');
+  await page.evaluate(() => { window.releaseQueries = true; window.finishSheetAction(true); });
+  await expect(button(page, 'Go')).toBeEnabled();
+  if (edited) {
+    await expect(search).toHaveValue('Bravo');
+    expect(await page.evaluate(() => window.worksheetRequests)).toBe(1);
+    await search.press('Enter');
+  }
+  await expect(cell(page, edited ? 'A3' : 'A4')).toHaveAttribute('aria-selected', 'true');
+  await expect(edited ? search : address).toBeFocused();
+  await expect(address).toHaveValue(edited ? 'A3' : 'B2');
+  expect(await page.evaluate(() => window.worksheetRequests)).toBe(2);
+});
 
 for (const [action, inputLabel, submitLabel] of [
   ['query', 'Match value', 'Apply filter'],
@@ -2495,6 +2649,33 @@ async function gridClipboard(page, action, values = {}) {
     return { handled: event.defaultPrevented, plain: data.getData('text/plain'), cell: data.getData(type) };
   }, { action, values, type: worksheetCellClipboardType });
 }
+
+for (const change of ['undo', 'copy', 'cut']) test('a delayed worksheet copy cannot retry after a newer ' + change, async ({ page }) => {
+  await open(page, 'Camps.csv', Buffer.from('Place,Code\nPier,0004\n'), 'text/csv');
+  await cell(page, 'A2').click();
+  if (change === 'undo') {
+    await page.keyboard.press('x');
+    const editor = page.getByRole('textbox', { name: 'Edit cell A2' });
+    await editor.fill('Harbour');
+    await editor.press('Enter');
+    await expect(cell(page, 'A2')).toHaveText('Harbour');
+    await cell(page, 'A2').click();
+  }
+  await cell(page, 'B2').click({ modifiers: ['Shift'] });
+  const deny = await delayClipboardPermission(page, () => gridClipboard(page, 'copy'));
+  if (change === 'undo') {
+    await button(page, 'Undo edit').click();
+    await expect(cell(page, 'A2')).toHaveText('Pier');
+  } else {
+    const search = page.getByRole('searchbox', { name: 'Find in this sheet' });
+    await search.fill('Later text');
+    await search.selectText();
+    await search.press(change === 'copy' ? 'Control+c' : 'Control+x');
+    await expect(search).toHaveValue(change === 'copy' ? 'Later text' : '');
+  }
+  expect(await deny()).toBe(0);
+  await expect(page.getByText('Copied the selected cells.', { exact: true })).toHaveCount(0);
+});
 
 test('delayed clipboard permission retries the active range but never a closed worksheet', async ({ page }) => {
   await open(page, 'labels.csv', Buffer.from('Place,Code\nPier,0004\n'), 'text/csv');

@@ -357,7 +357,7 @@ function StructuredReading({ session, info, onInfo, report, writing, findSignal,
     }
   }, [recordScope, saved.revision, info.revision, records.failure]);
 
-  function clear() {
+  function stopSearch() {
     void client.call('cancelSearch', { clear: true }).catch(() => {});
     selectFirstResult.current = null;
     setRequest(null);
@@ -366,6 +366,9 @@ function StructuredReading({ session, info, onInfo, report, writing, findSignal,
     setFollowLocation(hasRecordPosition ? 'record' : null);
     if (!hasRecordPosition) setOffset(0);
     if (!hasRecordPosition || !currentTable) setTableOffset(0);
+  }
+  function clear() {
+    stopSearch();
     setTerm('');
   }
   function apply(query) {
@@ -555,7 +558,7 @@ function StructuredReading({ session, info, onInfo, report, writing, findSignal,
           rows={rows} target={target} pins={pins} togglePin={togglePin} pick={pick}
           term={term} setTerm={setTerm} submit={() => apply({ ...initialQuery, ...request?.query, term })} inputRef={inputRef}
           scan={state} sortState={orderState} query={request?.query} filter={() => setDialog('filter')} sort={() => setDialog('order')}
-          clear={clear} cancel={clear} cancelOrder={() => changeOrder(null)} offset={offset} setOffset={setOffset}
+          clear={clear} cancel={stopSearch} cancelOrder={() => changeOrder(null)} offset={offset} setOffset={setOffset}
           jump={() => setDialog('jump')} close={() => setRailOpen(false)} order={appliedOrder} />
       </aside>
       <ResizeHandle label={t('调整导航宽度', 'Resize navigation')} size={width} update={setWidth} max={410} inverse={direction === 'rtl'} />

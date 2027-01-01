@@ -1,30 +1,63 @@
-// EmbedPDF 3.2 rounds letter spacing to tenths when serializing FreeText.
-// A copy to a double-unit page can turn 0.5 pt into 0.4 pt and reflow a
-// paragraph. Restore only the writer's own numeric declarations, immediately
-// after it creates /RC and before its normal appearance generation.
+// EmbedPDF 3.2 rounds point measurements to tenths in FreeText rich content.
+// A 14 pt label on a triple-unit page can become 14.1 pt and reflow a line.
+// Restore the writer's own declarations before its normal appearance pass.
 function preciseSpacing(input, read, write) {
-  const body = input.body?.letterSpacing ?? 0;
-  const runs = [];
-  for (const paragraph of input.paragraphs) {
-    for (const run of paragraph.runs) {
-      const value = run.style?.letterSpacing;
-      if (value !== undefined && value !== body) runs.push(value);
-    }
-  }
   const needsPrecision = value => Number.isFinite(value) && Math.round(value * 10) / 10 !== value;
-  if (!needsPrecision(body) && !runs.some(needsPrecision)) return;
+  const dimensions = (style = {}) => ({
+    'font-size': style.size, 'letter-spacing': style.letterSpacing,
+    'line-height': style.lineHeight, 'text-indent': style.textIndent,
+    'margin-top': style.margins?.top, 'margin-right': style.margins?.right,
+    'margin-bottom': style.margins?.bottom, 'margin-left': style.margins?.left,
+  });
+  const needsCorrection = style => Object.values(style).some(needsPrecision);
+  const body = dimensions(input.body);
+  let needed = needsCorrection(body);
+  const paragraphs = input.paragraphs.map(paragraph => {
+    const style = dimensions(paragraph);
+    needed ||= needsCorrection(style);
+    const spans = [];
+    for (const { style: run } of paragraph.runs) {
+      // Explicit values create declarations even if they equal the body.
+      if (run?.size === undefined && run?.letterSpacing === undefined) continue;
+      spans.push(run);
+      needed ||= needsPrecision(run.size) || needsPrecision(run.letterSpacing);
+    }
+    return { style, spans };
+  });
+  if (!needed) return;
   const xml = read();
   if (!xml) return;
-  let index = 0, matched = true;
-  // Ignore character data, including escaped markup. If the writer merged
-  // runs or emitted an unfamiliar style, leave its complete output alone.
-  const corrected = xml.replace(/<(body|span) [^<>]*>/gu, (tag, kind) =>
-    tag.replace(/([;"])letter-spacing:(-?\d+\.\d)pt(?=[;"])/gu, (property, prefix, number) => {
-      const value = kind === 'body' ? body : runs[index++];
-      if (!Number.isFinite(value) || Math.abs(Number(number) - value) > .050001) matched = false;
-      return needsPrecision(value) ? prefix + 'letter-spacing:' + Number(value.toFixed(6)) + 'pt' : property;
-    }));
-  if (matched && index === runs.length && corrected !== xml) write(corrected);
+  let index = -1, span = 0, matched = true, bodies = 0;
+  const complete = () => index < 0 || paragraphs[index]?.spans.length === span;
+  // Only edit point values in the writer's style attributes. A missing run
+  // or an unexpected value leaves the entire native output untouched.
+  const corrected = xml.replace(/<(body|p|span) [^<>]*>/gu, (tag, kind) => {
+    if (kind === 'body') bodies++;
+    if (kind === 'p') {
+      matched &&= complete();
+      index++;
+      span = 0;
+    }
+    return tag.replace(/ style="([^"]*)"/u, (attribute, css) => {
+      let style = kind === 'body' ? body : paragraphs[index]?.style;
+      if (kind === 'span') {
+        const hasSize = /(?:^|;)font-size:/u.test(css);
+        const hasSpacing = /(?:^|;)letter-spacing:/u.test(css);
+        if (!hasSize && !hasSpacing) return attribute;
+        const run = paragraphs[index]?.spans[span++];
+        if (hasSize !== (run?.size !== undefined) || hasSpacing !== (run?.letterSpacing !== undefined)) matched = false;
+        style = dimensions(run);
+      }
+      const result = css.replace(/(^|;)(font-size|letter-spacing|line-height|text-indent|margin-(?:top|right|bottom|left)):([^;]*)/gu,
+        (property, prefix, key, number) => {
+          const value = style?.[key];
+          if (!/^-?\d+\.\dpt$/u.test(number) || !Number.isFinite(value) || Math.abs(parseFloat(number) - value) > .050001) matched = false;
+          return needsPrecision(value) ? prefix + key + ':' + Number(value.toFixed(6)) + 'pt' : property;
+        });
+      return ' style="' + result + '"';
+    });
+  });
+  if (matched && bodies === 1 && index + 1 === paragraphs.length && complete() && corrected !== xml) write(corrected);
 }
 
 export function preserveTextSpacing(source) {

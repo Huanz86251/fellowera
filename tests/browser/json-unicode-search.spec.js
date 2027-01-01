@@ -5,6 +5,43 @@ for (const [format, searchLabel, uploadLabel] of [
   ['json', 'Find in file', 'Choose JSON file'],
   ['jsonl', 'Find records', 'Choose JSONL/NDJSON file'],
 ]) {
+  test(`stopping a slow ${format} search keeps the next draft until it is explicitly cleared`, async ({ page }) => {
+    await page.addInitScript(() => {
+      window.Worker = class extends window.Worker {
+        postMessage(message, ...args) {
+          if (message?.action === 'scan' && this.heldScan === undefined) {
+            this.heldScan = message.id;
+            return;
+          }
+          if (message?.action === 'cancelSearch' && this.heldScan) {
+            const error = { name: 'AbortError', message: 'Canceled' };
+            this.dispatchEvent(new MessageEvent('message', { data: { id: this.heldScan, error } }));
+            this.heldScan = null;
+          }
+          return super.postMessage(message, ...args);
+        }
+      };
+    });
+    await page.goto(`./${format}-viewer-en.html`);
+    await page.getByLabel(uploadLabel, { exact: true }).setInputFiles({
+      name: `slow-search.${format}`, mimeType: 'text/plain', buffer: Buffer.from('{"title":"April report"}\n'),
+    });
+    const nav = page.getByRole('complementary', { name: 'File navigation' });
+    const search = nav.getByRole('textbox', { name: searchLabel, exact: true });
+    await search.fill('March');
+    await search.press('Enter');
+    const stop = nav.getByRole('button', { name: 'Stop', exact: true });
+    await expect(stop).toBeVisible();
+    await search.fill('April');
+    await stop.click();
+    await expect(stop).toHaveCount(0);
+    await expect(search).toHaveValue('April');
+    await search.press('Enter');
+    await expect(nav.getByText(format === 'json' ? 'Matches (1)' : 'Matching records (1)', { exact: true })).toBeVisible();
+    await nav.getByRole('button', { name: 'Clear search', exact: true }).click();
+    await expect(search).toHaveValue('');
+  });
+
   test(`shows the original matching text for Unicode search in ${format}`, async ({ page, context, baseURL }) => {
     const origin = new URL(baseURL).origin;
     await context.route(/^https?:/u, (route) => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());

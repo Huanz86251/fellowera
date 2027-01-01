@@ -7,16 +7,16 @@ import { replacementPng } from './pdf-image-edit-fixture.mjs';
 const signal = new AbortController().signal;
 const list = async (doc, page) => (await doc.page(page.ref).annotations.list()).annotations;
 
-async function fixture(t, upright = false) {
+async function fixture(t, upright = false, unit = 2) {
   const pdf = await PDFDocument.create();
   const first = pdf.addPage([600, 800]);
   first.setCropBox(20, 40, 420, 620);
   // Both pages measure 420 by 620 physical points when displayed.
   const second = pdf.addPage([600, 800]);
   second.setMediaBox(-200, -180, 650, 820);
-  second.setCropBox(-135, -130, 310, 210);
+  second.setCropBox(-135, -130, 620 / unit, 420 / unit);
   second.setRotation(degrees(90));
-  second.node.set(PDFName.of('UserUnit'), pdf.context.obj(2));
+  second.node.set(PDFName.of('UserUnit'), pdf.context.obj(unit));
   pdf.addPage([48, 60]);
   for (const [subtype, fields] of Object.entries({
     Square: { IC: [1, 0, 0] }, Circle: { IC: [0, 1, 0] },
@@ -164,6 +164,42 @@ test('preserves fractional body and run spacing across paste, edit and reopen wi
     assert.equal(copy.richText.paragraphs[0].runs[1].style.letterSpacing, .35);
     assert.equal(copy.richText.paragraphs[0].runs[2].style.letterSpacing, .45);
     assert.equal(copy.contents, literal + 'end.');
+    assert.equal(copy.hasAppearance, true);
+  } finally { await reopened.close(); }
+});
+
+test('preserves explicit spacing equal to the body and mixed point sizes on a triple-unit page', async (t) => {
+  const { engine, doc, source, destination } = await fixture(t, false, 3);
+  const contents = 'Review the summary.\nCheck all tables.';
+  await doc.page(source.ref).annotations.create({
+    subtype: 'free-text', box: { x: 60, y: 105, width: 222, height: 210 }, print: true,
+    contents, fontFamily: 'helvetica', fontSize: 14,
+    richText: { body: { size: 14, letterSpacing: .5 }, paragraphs: [
+      { runs: [{ text: 'Review ', style: { letterSpacing: .5 } }, { text: 'the ', style: { weight: 700 } },
+        { text: 'summary.', style: { size: 17, letterSpacing: .7 } }] },
+      { lineHeight: 20, textIndent: 5, margins: { left: 5, right: 2, top: 7, bottom: 4 },
+        runs: [{ text: 'Check ', style: { size: 14 } }, { text: 'all ', style: { letterSpacing: 0 } }, { text: 'tables.' }] },
+    ] },
+  });
+  const original = (await list(doc, source)).find((item) => item.contents === contents);
+  await pasteMark(doc, destination, await copyMark(doc, source, original, signal), signal);
+  const reopened = await engine.open({ kind: 'bytes', bytes: await doc.download({ mode: 'rewrite' }) });
+  try {
+    const { pages } = await reopened.pages.list();
+    const [copy] = await list(reopened, pages[1]);
+    const { body, paragraphs: [first, second] } = copy.richText;
+    const matches = (local, physical) => assert.ok(Math.abs(local * 3 - physical) < .001, local + ' × 3 ≠ ' + physical);
+    matches(body.letterSpacing, .5);
+    matches(first.runs[0].style.letterSpacing, .5);
+    matches(first.runs[2].style.letterSpacing, .7);
+    matches(body.size, 14);
+    matches(first.runs[2].style.size, 17);
+    matches(second.runs[0].style.size, 14);
+    assert.equal(second.runs[1].style.letterSpacing, 0);
+    matches(second.lineHeight, 20);
+    matches(second.textIndent, 5);
+    for (const [side, value] of Object.entries(original.richText.paragraphs[1].margins)) matches(second.margins[side], value);
+    assert.equal(copy.contents, contents);
     assert.equal(copy.hasAppearance, true);
   } finally { await reopened.close(); }
 });

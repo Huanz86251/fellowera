@@ -1,4 +1,4 @@
-import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeftRight, ChevronLeft, ChevronRight, Filter, Pencil, Search, Table2, X } from 'lucide-react';
 import { Button, Dialog, DownloadCopyNotice, IconButton, Loader, Pagination, useFocusRequest, useRemote } from '../shared/ui.jsx';
 import { downloadBlob } from '../shared/io.js';
@@ -48,11 +48,13 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
   // Redo can restore the same data revision without restoring a removed sort.
   const locating = picked?.positionRevision !== undefined && picked.positionRevision !== info.revision;
   const selection = outside || locating ? null : picked;
-  const clipboard = useScopedCopy(selection, { active, signal: session.signal });
+  const clipboard = useScopedCopy(selection, { active, signal: session.signal, format: info.revision });
   const [query, setQuery] = useState('');
   const [addressInput, setAddressInput] = useState('A1');
+  const addressVersion = useRef(0);
   const [searchResult, setSearchResult] = useState(null);
   const searchGeneration = useRef(0);
+  const pendingFind = useRef(null);
   const [requestedDialog, setDialog] = useState(() => exportPreset ? { type: 'convert' } : null);
   const dialog = locating ? null : requestedDialog;
   const [hasCellDraft, setHasCellDraft] = useState(false);
@@ -146,15 +148,21 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
     }
     finally { task.current = false; if (!session.signal.aborted) setWorking(null); }
   }
-  function choose(next, extend = false, reveal = false) {
+  function displayAddress(value) {
+    // The user can type a new destination while a search or view change is pending.
+    setAddressInput(current => current === addressInput ? value : current);
+  }
+  function choose(next, extend = false, reveal = false, addressAtSubmit) {
     const anchor = extend ? selection?.anchor ?? selection ?? next : next;
     setSelection({ ...next, anchor, area: bounds(anchor, next), index: info.index,
       positionRevision: view.sort || filterCount ? info.revision : undefined });
-    setAddressInput(address(next.row, next.col));
+    if (addressAtSubmit === undefined || addressAtSubmit === addressVersion.current) {
+      displayAddress(address(next.row, next.col));
+    }
     if (reveal) { setSegment(segmentAt(next.position)); setJump({ ...next }); }
   }
   function resetGrid() {
-    setSelection(null); setAddressInput('A1'); setJump(null); setSegment(0);
+    setSelection(null); displayAddress('A1'); setJump(null); setSegment(0);
     if (gridRef.current) gridRef.current.scrollTop = 0;
   }
   function latestInfo() {
@@ -183,12 +191,14 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
   }
   async function switchSheet(index) {
     if (index === info.index) return;
+    const generation = searchGeneration.current;
     const commit = commitDraft();
     if (commit && !await commit) return;
     await run(t('正在打开工作表…', 'Opening worksheet…'), async (progress) => {
       const next = await client.call('sheet', { index }, progress);
       onInfo(next);
-      resetGrid(); setView(sheetView(next)); updateQuery('');
+      resetGrid(); setView(sheetView(next));
+      if (generation === searchGeneration.current && !pendingFind.current) updateQuery('');
     });
   }
   async function applyView(next) {
@@ -210,18 +220,30 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
     const current = view.sort;
     return applyView({ ...view, sort: current?.col === col ? current.desc ? null : { col, desc: true } : { col, desc: false } });
   }
-  async function reveal(next, { allowReset = false, focus, isCurrent, extend = false } = {}) {
+  async function reveal(next, { allowReset = false, focus, origin, isCurrent, extend = false, addressAtSubmit } = {}) {
     let { position } = await client.call('locate', next);
     if (isCurrent && !isCurrent()) return false;
     if (position < 0 && allowReset && filterCount > 0) {
       const nextView = { ...view, filter: null, filters: [] };
-      onInfo(await client.call('query', nextView));
-      setView(nextView);
-      ({ position } = await client.call('locate', next));
+      const nextInfo = await client.call('query', nextView);
+      let accepted = false;
+      try {
+        if (isCurrent && !isCurrent()) return false;
+        ({ position } = await client.call('locate', next));
+        if (isCurrent && !isCurrent()) return false;
+        if (position >= 0) {
+          onInfo(nextInfo);
+          setView(nextView);
+          accepted = true;
+        }
+      } finally {
+        // The worker already changed its row order. Only a confirmed hit can clear the filter.
+        if (!accepted && !session.signal.aborted) onInfo(await client.call('query', view));
+      }
     }
-    if (isCurrent && !isCurrent()) return false;
     if (position < 0) throw worksheetIssue('sheet-filter-hidden', 'This cell is hidden in the current view.');
-    choose({ ...next, position, focus }, extend, true);
+    const movedFocus = origin && document.activeElement !== origin && document.activeElement !== document.body;
+    choose({ ...next, position, focus: movedFocus ? false : focus }, extend, true, addressAtSubmit);
     return true;
   }
   async function go(event) {
@@ -231,24 +253,41 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
       report(t('请输入本工作表中的地址，例如 A1。', 'Enter a cell address in the sheet, such as A1.'), true);
       return;
     }
+    const generation = addressVersion.current;
+    const origin = document.activeElement;
+    const isCurrent = () => generation === addressVersion.current && !session.signal.aborted;
     const commit = commitDraft();
-    if (commit && !await commit) return;
-    void run(t('正在定位…', 'Finding cell…'), () => reveal(next));
+    if ((commit && !await commit) || !isCurrent()) return;
+    void run(t('正在定位…', 'Finding cell…'), () => reveal(next, { origin, isCurrent }));
   }
   function updateQuery(value) {
+    pendingFind.current = null;
     searchGeneration.current++;
     setQuery(value);
     setSearchResult(null);
   }
   function find(event) {
     event.preventDefault();
+    if (busy) {
+      pendingFind.current = query.trim() ? { addressAtSubmit: addressVersion.current } : null;
+      return;
+    }
     return runSearch();
   }
-  async function runSearch(delta = 0) {
+  // Resume only the last explicit submission, using the newly accepted worksheet and view.
+  const resumeFind = useEffectEvent(request => { void runSearch(0, request.addressAtSubmit); });
+  useEffect(() => {
+    if (!active || dialog) pendingFind.current = null;
+    if (busy || !pendingFind.current) return;
+    const request = pendingFind.current;
+    pendingFind.current = null;
+    resumeFind(request);
+  }, [active, busy, dialog]);
+  async function runSearch(delta = 0, addressAtSubmit = addressVersion.current) {
     if (!query.trim() || (delta && !matches?.matches.length)) return;
     const previous = delta ? matches.matches[matches.hit] : null;
     const generation = searchGeneration.current;
-    const isCurrent = () => searchGeneration.current === generation;
+    const isCurrent = () => searchGeneration.current === generation && !session.signal.aborted;
     const current = latestInfo();
     const commit = inlineEdit.current?.commit(current.dataRevision);
     const ready = commit ? await commit : current;
@@ -265,7 +304,7 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
       if (!cached) setSearchResult(next);
       const target = result.matches[hit];
       if (!target) return;
-      if (await reveal(target, { allowReset: true, focus: false, isCurrent }) && cached && isCurrent()) setSearchResult(next);
+      if (await reveal(target, { allowReset: true, focus: false, isCurrent, addressAtSubmit }) && cached && isCurrent()) setSearchResult(next);
     });
   }
   function findShortcut(event) {
@@ -404,7 +443,7 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
       <form className="sheet-search" onSubmit={find}>
         <label className="sr-only" htmlFor={searchId}>{searchLabel}</label>
         <input id={searchId} ref={searchInput} type="search" dir="auto" value={query} placeholder={searchLabel} onChange={(event) => updateQuery(event.target.value)} onKeyDown={searchKey} />
-        <IconButton type="submit" label={t('查找', 'Find')} icon={Search} aria-disabled={busy || undefined} />
+        <IconButton type="submit" label={t('查找', 'Find')} icon={Search} aria-busy={busy || undefined} />
       </form>
       <div className="sheet-actions">
         <label className="sheet-header-option">
@@ -460,7 +499,8 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
     </div>}
     <div className="formula-bar">
       <form onSubmit={go}>
-        <input dir="ltr" aria-label={t('转到单元格地址', 'Go to cell address')} value={addressInput} onChange={(event) => setAddressInput(event.target.value)} maxLength={12} />
+        <input dir="ltr" aria-label={t('转到单元格地址', 'Go to cell address')} value={addressInput} maxLength={12}
+          onChange={(event) => { addressVersion.current++; setAddressInput(event.target.value); }} />
         <button type="submit" className="button" disabled={busy}>{t('转到', 'Go')}</button>
       </form>
       <button className="cell-formula" title={state.value?.cell?.formula || state.value?.text} type="button" disabled={!selection || busy || Boolean(info.preview)} onClick={() => openEdit()}>
