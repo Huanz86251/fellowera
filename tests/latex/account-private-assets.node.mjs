@@ -8,6 +8,7 @@ import { exportProject } from '../../src/latex/archive.js';
 import { isPrivateAssetReference, privateAssetUploadPartBytes, privateProjectAssets } from '../../src/latex/privateAssetReference.js';
 import { addFiles, fileSize, projectMaps, putProject, sameTypesetting, snapshot, validateFiles } from '../../src/latex/project.js';
 import { reviewFingerprint, sha256 } from '../../src/latex/reviewExchange.js';
+import { pngPixelBase64 } from '../fixtures/png-pixel.mjs';
 
 const projectId = 'project-1';
 const path = 'fonts/experiment.ttf';
@@ -320,8 +321,7 @@ test('retains an uncertain operation until the server explicitly reports its exp
 });
 
 const replacementPath = 'plots/experiment.png';
-const replacementBytes = new Uint8Array(Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j0XcAAAAASUVORK5CYII=', 'base64'));
+const replacementBytes = new Uint8Array(Buffer.from(pngPixelBase64, 'base64'));
 const newAttachment = { kind: reference.kind, assetId: 'asset-replacement', bytes: replacementBytes.byteLength,
   sha256: await sha256(replacementBytes) };
 

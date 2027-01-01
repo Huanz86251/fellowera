@@ -6,13 +6,14 @@ import { openLatexCloudStore } from '../../scripts/latex-cloud-store.mjs';
 import { readAccountMcpFileVisibility } from '../../src/latex/accountMcpFileVisibility.js';
 import { isMcpWorkspaceTextVisibilityPath, mcpWorkspaceTextVisibilityAccept } from '../../src/latex/mcpWorkspaceTextVisibility.js';
 import { exportReviews, projectMaps, putProject, snapshot } from '../../src/latex/project.js';
+import { pngPixelBase64 } from '../fixtures/png-pixel.mjs';
 
 const account = { accountId: 'manuscript-editor' };
 const root = '\\documentclass{article}\r\n\\begin{document}\r\nField note.\r\n\\end{document}\r\n';
 const classes = '\\ProvidesClass{station}\r\n\\LoadClass{article}\r\n';
 const notes = 'This protocol has one private note.\n';
 const data = 'station,measurement\r\n' + '🧪 estuary,9.2\r\n'.repeat(190);
-const image = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/nLkAAAAASUVORK5CYII=', 'base64'));
+const image = Uint8Array.from(Buffer.from(pngPixelBase64, 'base64'));
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 
 function fixture(t, { maxAutoSaves = 10, savedFolders = [] } = {}) {

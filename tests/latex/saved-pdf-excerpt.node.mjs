@@ -9,6 +9,7 @@ import { PDFDocument, setTextRenderingMode, StandardFonts, TextRenderingMode } f
 import { projectSavedPdfExcerpt } from '../../scripts/latex-saved-pdf-excerpt.mjs';
 import { trustedPdfAppFiles } from '../../scripts/latex-trusted-pdf-runner.mjs';
 import { pagePins } from '../../scripts/latex-trusted-pdf-contract.mjs';
+import { pngPixelBase64 } from '../fixtures/png-pixel.mjs';
 
 const quote = 'Harbor observation 17';
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -203,7 +204,7 @@ test('refuses explicit invisible text, text crossing the crop and image-only pag
   cropped.setCropBox(40, 40, 250, 225);
   draw(cropped, 'Starts before crop');
   const scan = add();
-  const pixel = await pdf.embedPng('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==');
+  const pixel = await pdf.embedPng(pngPixelBase64);
   scan.drawImage(pixel, { x: 20, y: 20, width: 220, height: 220 });
   const bytes = await pdf.save();
   await assert.rejects(projectSavedPdfExcerpt(bytes, { page: 1, quote }), rejection('unavailable'));

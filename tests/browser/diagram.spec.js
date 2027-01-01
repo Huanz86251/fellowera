@@ -7239,7 +7239,7 @@ test('recognizes renamed Excalidraw images from Documents and keeps an image opt
   } finally { await context.close(); }
 });
 
-test('previews a tldraw project, keeps arrow attachments through editing and exports the page set', async ({ page }, testInfo) => {
+test('previews a tldraw project, keeps arrow attachments through editing and exports the page set', { tag: '@file-compat' }, async ({ page }, testInfo) => {
   await openLinkedPagesFixture(page);
   const requests = [];
   await page.route('**/*', (route) => {
@@ -12207,7 +12207,7 @@ test('reviews a dropped SVG at 320 pixels, keeps free endpoints and undoes the f
     const page = await context.newPage();
     const outside = [];
     await page.route('**/*', (route) => {
-      if (route.request().url().startsWith(new URL(baseURL).origin + '/')) return route.continue();
+      if (new URL(route.request().url()).origin === new URL(baseURL).origin) return route.continue();
       outside.push(route.request().url());
       return route.abort();
     });
@@ -12255,10 +12255,10 @@ test('reviews a dropped SVG at 320 pixels, keeps free endpoints and undoes the f
   } finally { await context.close(); }
 });
 
-test('reviews mixed SVG artwork locally and keeps the original image and embedded raster options', async ({ page, baseURL }) => {
+test('reviews mixed SVG artwork locally and keeps the original image and embedded raster options', { tag: '@file-compat' }, async ({ page, baseURL }) => {
   const outside = [];
   await page.route('**/*', (route) => {
-    if (route.request().url().startsWith(new URL(baseURL).origin + '/')) return route.continue();
+    if (new URL(route.request().url()).origin === new URL(baseURL).origin) return route.continue();
     outside.push(route.request().url());
     return route.abort();
   });

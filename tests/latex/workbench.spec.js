@@ -23,6 +23,7 @@ import { biberDataPin, biberStaticLoader, busyTexWasmPin, glyphtexRuntime, glyph
 import { nativeSyncProject } from '../fixtures/latex-sync-project.mjs';
 import { openForegroundBrowser } from './foreground-browser.mjs';
 import { wordManuscriptFixture } from '../fixtures/latex-word-manuscript.mjs';
+import { pngPixelBase64 } from '../fixtures/png-pixel.mjs';
 
 const entry = (base) => new URL('latex/?lang=en', base).href;
 const sampleReadingLine = sampleFiles['sections/results.tex'].split('\n').findIndex(line => line.includes('185 lux')) + 1;
@@ -11618,7 +11619,7 @@ const recoveryMain = String.raw`\documentclass{article}
 \end{document}
 `;
 const recoveryResults = 'Saved calibration result.\n\nStable reference paragraph.\n\nSaved endpoint.\n';
-const recoveryPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/W4sAAAAASUVORK5CYII=', 'base64');
+const recoveryPng = Buffer.from(pngPixelBase64, 'base64');
 
 async function recoveryProject(page) {
   const writer = new ZipWriter(new BlobWriter(), { useWebWorkers: false });

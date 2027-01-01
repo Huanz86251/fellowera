@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { crc32 } from 'node:zlib';
 import { withPageImageDensity } from '../src/pdf/page-image-density.js';
+import { pngPixelBase64 } from './fixtures/png-pixel.mjs';
 
 const signal = new AbortController().signal;
-const pngBytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64');
+const pngBytes = Buffer.from(pngPixelBase64, 'base64');
 
 function chunks(bytes) {
   const result = [];
@@ -30,7 +31,7 @@ test('writes or replaces a CRC-valid PNG pHYs chunk while retaining the compress
     assert.equal(density.data.readUInt32BE(0), Math.round(dpi / 0.0254));
     assert.equal(density.data.readUInt32BE(4), Math.round(dpi / 0.0254));
     assert.equal(density.data[8], 1);
-    assert.equal(density.crc, density.checked);
+    for (const chunk of current) assert.equal(chunk.crc, chunk.checked, chunk.type);
     assert.deepEqual(current.filter(({ type }) => type !== 'pHYs'), chunks(pngBytes));
   }
 });

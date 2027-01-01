@@ -1,4 +1,6 @@
-const imageData = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jP1sAAAAASUVORK5CYII=';
+import { pngPixelBase64 } from './fixtures/png-pixel.mjs';
+
+const imageData = 'data:image/png;base64,' + pngPixelBase64;
 const sourcePage = 'page:build';
 const reviewPage = 'page:review';
 

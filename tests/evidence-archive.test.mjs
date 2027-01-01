@@ -13,6 +13,7 @@ import { worksheetContent } from '../src/evidence/worksheet-scope.js';
 import { Workbook } from '../src/spreadsheet/book.js';
 import { stringCell, xmlText } from '../src/spreadsheet/cells.js';
 import { makeExcel } from '../src/spreadsheet/ooxml.js';
+import { pngPixelBase64 } from './fixtures/png-pixel.mjs';
 
 const revision = 'sha256:' + 'a'.repeat(64);
 const rect = [100, 80, 170, 94];
@@ -333,7 +334,7 @@ test('recognizes a single evidence revision and detects later PDF edits', () => 
 });
 
 test('keeps an optional bounded crop and recovers the excerpt from an invalid image', async () => {
-  const crop = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aPkoAAAAASUVORK5CYII=';
+  const crop = pngPixelBase64;
   const manuscript = new File(['%PDF-1.7'], 'Manuscript.pdf', { type: 'application/pdf' });
   const source = { ...note.evidence.source, position: { bounds: rect, rectangles: [rect] }, crop };
   const file = makeEvidenceArchive(manuscript, target, [{ ...note, evidence: { ...note.evidence, source } }], 7);

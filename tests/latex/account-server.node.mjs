@@ -58,6 +58,7 @@ import { savedContentDigest } from '../../src/latex/savedContentDigest.js';
 import { webLocales } from '../../src/app/web-locales.js';
 import { compileReportDiagnosticsAccept } from '../../src/latex/compileReportDiagnostics.js';
 import { newPasswordChecks } from '../../src/shared/account-password-policy.js';
+import { pngPixelBase64 } from '../fixtures/png-pixel.mjs';
 
 const siteOrigin = 'https://tools.example.test';
 const issuer = 'https://accounts.google.com';
@@ -17581,7 +17582,7 @@ test('reopens an account room from the last complete guarded Yjs state after res
     files: {
       'paper.tex': '\\documentclass{article}\n\\begin{document}\\input{sections/results}\\end{document}\n',
       'sections/results.tex': 'Committed subsection Ω\n',
-      'assets/figure.png': Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/nLkAAAAASUVORK5CYII=', 'base64')),
+      'assets/figure.png': Uint8Array.from(Buffer.from(pngPixelBase64, 'base64')),
     },
   };
   putProject(live.doc, original);

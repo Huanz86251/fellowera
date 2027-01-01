@@ -1,3 +1,5 @@
+import { pngPixelBase64 } from './fixtures/png-pixel.mjs';
+
 export const pipelineSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="560" height="240" viewBox="0 0 560 240">
   <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
     <path d="M0 0L10 5L0 10Z" fill="#31526c"/>
@@ -43,7 +45,7 @@ export const referencedSvg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlin
 </svg>`;
 
 export const rasterSampleSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="110" viewBox="0 0 180 110">
-  <defs><image id="pixel" width="24" height="24" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZQmcAAAAASUVORK5CYII="/></defs>
+  <defs><image id="pixel" width="24" height="24" href="data:image/png;base64,${pngPixelBase64}"/></defs>
   <use href="#pixel" x="25" y="20"/><use href="#pixel" x="65" y="20"/>
   <text x="30" y="80">Native label</text>
 </svg>`;

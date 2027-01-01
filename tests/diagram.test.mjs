@@ -125,6 +125,7 @@ import { readGraphmlFile } from '../src/diagram/graphml-file.js';
 import { graphmlSelection, maxGraphmlBytes } from '../src/diagram/graphml-format.js';
 import { angularJunction, arcLengthKind, circularGeometry, dimensionEnds, dimensionLayout, dimensionSpan, ordinateLayout, ordinateSpan, radialLayout, radialSpan } from '../src/diagram/dimensions.js';
 import { pathCommand, splitCubic } from '../src/diagram/paths.js';
+import { pngPixelBase64 } from './fixtures/png-pixel.mjs';
 
 import { graphmlDocument } from '../src/diagram/graphml-write.js';
 import { groupedGraphml, legacyGraphml, modernGraphml } from './diagram-graphml-fixture.mjs';
@@ -6097,7 +6098,7 @@ test('writes native source rectangles with one shared picture across rectangle a
   const items = [0,.05,.5].map((rounding, index) => changeImageCrop({ ...source, id: index + 1, x: 520 * index },
     imageCropFromPixels(cropWindow, cropSource, rounding)));
   const rendered = figureScene(items, measure);
-  const picture = new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jcfoAAAAASUVORK5CYII=', 'base64')], { type: 'image/png' });
+  const picture = new Blob([Buffer.from(pngPixelBase64, 'base64')], { type: 'image/png' });
   const signal = AbortSignal.timeout(6000);
   const pptx = await exportPresentation(items, rendered, figureBounds(rendered), { title: 'Native crop', slideSize: 'drawing' },
     new Map([[cropAssetId, picture]]), signal);
@@ -6200,7 +6201,7 @@ test('reflects PowerPoint preset and custom image sites while keeping shared unm
   const edge = { ...edgeItem(3, [[0, 0], [0, 0]], diagramDefaults, [], 0, true), from: source, to: target };
   const items = [first, second, edge];
   const scene = figureScene(items, measure);
-  const media = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jcfoAAAAASUVORK5CYII=', 'base64');
+  const media = Buffer.from(pngPixelBase64, 'base64');
   const pptx = await exportPresentation(items, scene, figureBounds(scene), { title: 'Mirrored photo', slideSize: 'drawing' },
     new Map([[cropAssetId, new Blob([media], { type: 'image/png' })]]), AbortSignal.timeout(5000));
   const zip = new ZipReader(new BlobReader(pptx));
