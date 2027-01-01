@@ -16261,6 +16261,80 @@ test('opens the current saved Viewer project from a received invitation beyond t
   expect(rooms).toEqual([]);
 });
 
+for (const [viaInbox, locale] of [[false, 'en'], [true, 'en'], [false, 'de'], [true, 'ar']]) {
+  test('retries an editor invitation after a pending cloud save via ' + (viaInbox ? 'inbox' : 'link') + ' in ' + locale, async ({ page, baseURL }) => {
+    if (viaInbox) await page.setViewportSize({ width: 360, height: 680 });
+    const strings = await accountTestMessages(locale);
+    const t = key => strings[key] ?? key;
+    const pendingSave = {
+      en: 'Access is unchanged. Save the latest edits to the cloud, then try again.',
+      de: 'Die Zugriffsrechte sind unverändert. Speichern Sie die letzten Änderungen in der Cloud und versuchen Sie es erneut.',
+      ar: 'لم تتغير صلاحيات الوصول. احفظ آخر التعديلات في السحابة ثم حاول مرة أخرى.',
+    };
+    const checkpointOwner = 'c'.repeat(43);
+    const token = 'fe_invite_' + 'A'.repeat(43);
+    const invitationId = 'ec0fdbe6-a965-452a-be93-9952537f655e';
+    const project = { id: 'invited-editor', title: 'Field station notes', role: 'editor', revision: 2, format: 'yjs-v1', committedAt: null };
+    const invitation = { role: project.role, inviterName: 'Taylor', projectTitle: project.title };
+    const body = viaInbox ? { invitationId } : { token };
+    const preview = viaInbox ? [] : [{ token, action: 'preview' }];
+    const cors = { 'Access-Control-Allow-Origin': new URL(baseURL).origin, 'Access-Control-Allow-Credentials': 'true',
+      'Access-Control-Allow-Headers': 'X-Strata-Checkpoint-Owner, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST' };
+    const draft = new Y.Doc();
+    const source = '% Latest working draft after cloud save.';
+    putProject(draft, { title: project.title, main: 'paper.tex', files: { 'paper.tex': source } });
+    await servePrivateRoom(page, draft, checkpointOwner, () => project);
+    const requests = [];
+    let accepted = false;
+    await page.route('**/api/latex/**', route => {
+      const request = route.request();
+      const { pathname, searchParams } = new URL(request.url());
+      const respond = (json, status = 200) => route.fulfill({ headers: cors, status, json });
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+      if (pathname === accountBase + '/auth/session') {
+        if (searchParams.has('project')) expect(accepted).toBe(true);
+        return respond({ signedIn: true, checkpointOwner, invitationPreviewEnabled: true, recipientInvitationsEnabled: true });
+      }
+      if (pathname === accountBase + '/projects') return respond({ projects: accepted ? [project] : [], hasMore: false,
+        recipientInvitations: { version: 1, status: 'ready', hasMore: false, items: accepted ? [] :
+          [{ ...invitation, id: invitationId, expiresAt: 1_900_000_000_000 }] } });
+      if (pathname === accountBase + '/invitations/accept') {
+        expect(request.method()).toBe('POST');
+        expect(request.headers()['x-strata-checkpoint-owner']).toBe(checkpointOwner);
+        requests.push(request.postDataJSON());
+        if (requests.at(-1).action === 'preview') return respond(invitation);
+        if (requests.length === preview.length + 1) return respond({ error: 'working-draft-busy' }, 503);
+        accepted = true;
+        return respond({ projectId: project.id, role: project.role, status: 'joined' });
+      }
+      expect(accepted).toBe(true);
+      if (pathname === accountBase + '/projects/' + project.id) return respond(project);
+      if (pathname.endsWith('/review-inbox')) return respond({ taskIds: [] });
+      throw new Error('Unexpected invitation request ' + pathname);
+    });
+    try {
+      await page.goto('latex/?lang=' + locale + (viaInbox ? '&view=account' : '&view=invite#project-invite=' + token));
+      const dialog = page.getByRole('dialog', { name: t(viaInbox ? 'Online projects' : 'Project invitation'), exact: true });
+      const invitationView = viaInbox ? dialog.getByRole('region', { name: t('Received invitations'), exact: true }) : dialog;
+      const accept = button(invitationView, t('Accept project invitation'));
+      await accept.focus();
+      await page.keyboard.press('Enter');
+      await expect(dialog.getByRole('alert')).toHaveText(pendingSave[locale]);
+      await expect(invitationView.getByText(project.title, { exact: true })).toBeVisible();
+      await expect(invitationView.getByText(invitation.inviterName, { exact: true })).toBeVisible();
+      await expect(invitationView.getByText(t('Editor'), { exact: true })).toBeVisible();
+      await expect(accept).toBeEnabled();
+      await expect(accept).toBeFocused();
+      expect(requests).toEqual([...preview, body]);
+      expect(accepted).toBe(false);
+      await page.keyboard.press('Enter');
+      await expect(page.locator('.latex-account-room-status')).toHaveAttribute('data-connection', 'synced');
+      await expect(page.locator('.cm-content')).toContainText(source);
+      expect(requests).toEqual([...preview, body, body]);
+    } finally { draft.destroy(); }
+  });
+}
+
 for (const path of ['inbox', 'email link', 'email link after a role change', 'inbox after an account change']) {
   test('handles a signed named Commenter invitation via ' + path, async ({ page, baseURL }) => {
     const viaInbox = path.startsWith('inbox');

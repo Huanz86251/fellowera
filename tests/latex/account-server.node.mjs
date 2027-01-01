@@ -14562,6 +14562,71 @@ test('a guest edit survives the end of its editing link session', { timeout: 30_
   });
 });
 
+test('an editor invitation preserves the signed-in recipient’s queued link edit', { timeout: 30_000 }, async t => {
+  for (const entry of ['link', 'inbox', 'other writer']) await t.test(entry, async scope => {
+    const codes = [];
+    const email = 'guest-writer@example.test';
+    const inbox = entry === 'inbox';
+    const unrelated = entry === 'other writer';
+    const full = inbox || unrelated;
+    const backend = await fixture(scope, { accountEmail: async message => codes.push(message), accountTurnstile: mailTurnstile,
+      invitationEmail: async () => {}, snapshotPolicy: { workingDraftMs: 60_000, ...(full && { maxWorkingDraftBytes: 0 }) } });
+    const { request, restart } = backend;
+    const owner = await signInTaskMember(request, 'invite-guest-owner');
+    const mailbox = emailFixture(backend, codes);
+    const Cookie = cookie(await mailbox.verify(await mailbox.startCode(email)), sessionCookie);
+    const { checkpointOwner } = await (await request(auth + '/session?include=checkpoint-owner', { headers: { Cookie } })).json();
+    const recipient = { Cookie, Origin: siteOrigin, 'X-Strata-Checkpoint-Owner': checkpointOwner };
+    const { projectId } = await (await postCloudProject(request, owner, 'invite-guest-project', { title: 'Shared draft' })).json();
+    const path = projects + '/' + projectId;
+    const issue = (suffix, data) => request(path + '/' + suffix, { method: 'POST',
+      headers: { ...owner, 'Content-Type': 'application/json', 'Idempotency-Key': 'issue-' + suffix }, body: JSON.stringify(data) });
+    const { invitation } = await (await issue('invitations', { role: 'editor', email })).json();
+    if (inbox) {
+      const delivery = await request(path + '/invitations/' + invitation.id + '/email', invitationMailRequest(owner));
+      assert.equal(delivery.status, 200);
+    }
+    const { link } = await (await issue('sharing', { role: 'editor', duration: '1h', password: '' })).json();
+    const access = await request('/api/latex/project-access/redeem', { method: 'POST', headers: { ...recipient, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: link.token, password: '' }) });
+    const guest = cookie(access, '__Host-fellowera-project');
+    const writer = connectRoom(scope, backend, projectId, unrelated ? guest : recipient.Cookie + '; ' + guest, { checkpoint: true });
+    const observer = connectRoom(scope, backend, projectId, owner.Cookie, { checkpoint: true });
+    await Promise.all([writer.ready, observer.ready]);
+    const manuscript = room => room.doc.getMap('files').get('main.tex');
+    const expected = '% link edit before joining\n' + manuscript(writer).toString();
+    manuscript(writer).insert(0, '% link edit before joining\n');
+    await whenRoomSource(manuscript(observer), expected);
+    const accept = () => request('/api/latex/invitations/accept', { method: 'POST',
+      headers: { ...recipient, 'Content-Type': 'application/json' },
+      body: JSON.stringify(inbox ? { invitationId: invitation.id } : { token: invitation.token }) });
+    const save = async () => {
+      const proof = await observer.exchange(checkpointProbe, 'checkpoint-ready');
+      const saved = await observer.exchange(checkpointCommand(proof, 'save-link-edit'), 'checkpoint-result');
+      assert.equal(saved.receipt.headRevision, 2);
+    };
+    if (inbox) {
+      const blocked = await accept();
+      assert.equal(blocked.status, 503);
+      assert.equal(blocked.headers.get('retry-after'), '1');
+      assert.deepEqual(await blocked.json(), { error: 'working-draft-busy' });
+      assert.equal((await request(path + '/membership', { headers: recipient })).status, 404);
+      await save();
+    }
+    const response = await accept();
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { projectId, role: 'editor', status: 'joined' });
+    // Joining must not force another writer to save before the invitation is consumed.
+    if (unrelated) await save();
+    await restart();
+    const restored = connectRoom(scope, backend, projectId, recipient.Cookie, { checkpoint: true });
+    await restored.ready;
+    assert.equal(manuscript(restored).toString(), expected);
+    const confirmed = await request(path + '/snapshot', { headers: owner });
+    assert.equal(confirmed.headers.get('x-strata-project-revision'), full ? '2' : '1');
+  });
+});
+
 test('an expired named editor cannot write a queued working draft using its remaining edit link', { timeout: 8000 }, async (t) => {
   const backend = await fixture(t, { snapshotPolicy: { workingDraftMs: 400 } });
   const { request, provision, account } = backend;

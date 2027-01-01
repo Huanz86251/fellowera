@@ -67,6 +67,7 @@ function invitationAccessLost(error) {
 
 function invitationMessage(error, t, locale) {
   switch (error.code) {
+    case 'working-draft-busy': return roomAccessPendingSave(locale);
     case 'invite-email-mismatch':
       return t('请用收到这条邀请的邮箱登录。', 'Sign in with the email address that received this invitation.');
     case 'invite-email-unverified':
@@ -1466,7 +1467,7 @@ export function JoinProjectInvitationDialog({ invitation, dismiss, onJoined, che
   const [busy, setBusy] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const [canReturn, setCanReturn] = useState(true);
-  const [projectsButton, focusProjects] = useFocusRequest();
+  const [actionButton, focusAction] = useFocusRequest();
   const active = useRef(null);
   const token = invitation.token;
   const canPreview = signInOptions?.invitationPreviewEnabled === true;
@@ -1542,11 +1543,11 @@ export function JoinProjectInvitationDialog({ invitation, dismiss, onJoined, che
       if (!controller.signal.aborted) onJoined(joined, session);
     } catch (error) {
       if (!controller.signal.aborted) {
-        setPreview(null);
+        if (error.code !== 'working-draft-busy') setPreview(null);
         if (error.status === 401) setSession(null);
         if (error.code === 'review-session-changed') setSession(undefined);
-        if (error.code === 'invite-unavailable' && buttonHadFocus &&
-            (document.activeElement === button || document.activeElement === document.body)) focusProjects();
+        if ((error.code === 'invite-unavailable' || error.code === 'working-draft-busy') && buttonHadFocus &&
+            (document.activeElement === button || document.activeElement === document.body)) focusAction();
         setFailure(error);
       }
     } finally {
@@ -1594,9 +1595,9 @@ export function JoinProjectInvitationDialog({ invitation, dismiss, onJoined, che
       {problem && <p className="error-text" role="alert">{canCheckProjects
         ? t('此邀请已过期、已撤销或已使用。如果你已接受邀请，可以在在线项目中核对。',
           'This invitation has expired, was revoked, or was used. If you already accepted it, check your online projects.')
-        : invitationMessage(problem, t)}</p>}
+        : invitationMessage(problem, t, locale)}</p>}
       {canCheckProjects && <div className="dialog-actions">
-        <Button ref={projectsButton} variant="primary" onClick={checkProjects}>{t('在线项目', 'Online projects')}</Button>
+        <Button ref={actionButton} variant="primary" onClick={checkProjects}>{t('在线项目', 'Online projects')}</Button>
       </div>}
       {needsEmailSignIn && !busy && <p className="error-text" role="alert">
         {t('请先使用邮箱验证码登录，然后在设置中关联 Google。', 'Sign in with your email code first, then connect Google in Settings.')}
@@ -1612,7 +1613,7 @@ export function JoinProjectInvitationDialog({ invitation, dismiss, onJoined, che
       {session !== null && !emailProblem && failure?.code !== 'invite-unavailable' && (!busy || previewFailure) && <div className="dialog-actions">
         {previewFailure ? <Button variant="primary" aria-disabled={busy} onClick={() => {
           if (!busy && !active.current) setAttempt((value) => value + 1);
-        }}>{t('重试', 'Retry')}</Button> : session ? <Button icon={UserPlus} variant="primary" onClick={accept}>{t('接受项目邀请', 'Accept project invitation')}</Button>
+        }}>{t('重试', 'Retry')}</Button> : session ? <Button ref={actionButton} icon={UserPlus} variant="primary" onClick={accept}>{t('接受项目邀请', 'Accept project invitation')}</Button>
           : <Button onClick={() => setAttempt((value) => value + 1)}>{t('重新核对登录', 'Check sign-in again')}</Button>}
       </div>}
     </> : <p role="alert">{invitation.unavailable ? invitationMessage({ code: 'invite-unavailable' }, t) :

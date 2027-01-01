@@ -95,6 +95,25 @@ async function fixture(t, privateAssets = false) {
   } };
 }
 
+test('an editor invitation revoked during draft storage cannot grant membership or report a join', async t => {
+  const { owner, store } = await fixture(t);
+  const recipient = { accountId: 'guest', verifiedEmail: 'guest@example.test' };
+  const { id, token } = store.createProjectInvitation(owner, paper, 'invite-guest', { email: recipient.verifiedEmail, role: 'editor' });
+  const prepared = [];
+  const joined = [];
+  const accept = actor => store.acceptProjectInvitation({ token }, () => actor, project => joined.push(project),
+    (project, accountId) => {
+      prepared.push([project, accountId]);
+      store.revokeProjectInvitation(owner, paper, id);
+    });
+  assert.throws(() => accept({ ...recipient, verifiedEmail: 'another@example.test' }), { code: 'invite-email-mismatch' });
+  assert.deepEqual(prepared, []);
+  assert.throws(() => accept(recipient), { code: 'invite-unavailable' });
+  assert.deepEqual(prepared, [[paper, recipient.accountId]]);
+  assert.deepEqual(joined, []);
+  assert.equal(store.projectRole(recipient, paper), null);
+});
+
 test('transfer retires guest leases and pending invitations while keeping accepted members and authors', async t => {
   const { owner, editor, viewer, db, store, transfer } = await fixture(t);
   assert.throws(() => retireTransferRights(db, { projectId: paper, ownerId: owner.accountId, recipientId: editor.accountId }), TypeError);

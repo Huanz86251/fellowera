@@ -1055,6 +1055,8 @@ export default function AccountProjects({ manageTarget, close, openCopy, beginJo
       } else if (!accepted && error.status === 410) {
         removeRow();
         setFailure('invite-unavailable');
+      } else if (!accepted && error.code === 'working-draft-busy') {
+        setFailure('invite-draft-pending');
       } else setFailure(accepted ? error.code ?? 'unavailable' : 'invite-accept-unconfirmed');
     });
   }

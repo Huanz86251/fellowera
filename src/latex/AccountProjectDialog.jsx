@@ -8,7 +8,7 @@ import { copyText } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, Loader, useFocusRequest } from '../shared/ui.jsx';
 import { canLeaveProject, canReviewNamedCommenterProject, leaveSharedProject, projectRoleName } from './accountProjectSharing.js';
-import { pausedRoomMessages, roomDraftResumeUnavailable, roomHistoryChanged } from './accountRoomCopy.js';
+import { pausedRoomMessages, roomAccessPendingSave, roomDraftResumeUnavailable, roomHistoryChanged } from './accountRoomCopy.js';
 import { useDraftState } from './DraftSaveNotice.jsx';
 import { previewCloudProjectDeletion } from './accountProjectDeletion.js';
 import { isCheckpointOwner } from './accountCheckpoint.js';
@@ -544,6 +544,7 @@ export default function AccountProjectDialog({ manageProjectId, status, projects
     'review-session-changed': t('账户会话已变化。请重新打开在线项目。', 'The account session changed. Open online projects again.'),
     'invite-unavailable': t('此邀请已过期、已撤销或已使用。请向项目所有者索取新邀请。',
       'This invitation has expired, was revoked, or was used. Ask the project owner for a new link.'),
+    'invite-draft-pending': roomAccessPendingSave(locale),
     'invite-accept-unconfirmed': t('未能确认是否已接受邀请。请刷新项目列表或重试此邀请。',
       'Could not confirm acceptance. Refresh projects or try this invitation again.'),
     'pilot-code-unavailable': t('无法获取试点账号代码。请重试。', 'Could not get a pilot account code. Try again.'),

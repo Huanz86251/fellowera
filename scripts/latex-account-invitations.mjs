@@ -218,7 +218,18 @@ export function prepareLatexProjectInvitations(db, {
     return { row, project, accountId, membership };
   }
 
-  function consumeInvitation(findInvitation, verifySession, onConsumed) {
+  function consumeInvitation(findInvitation, verifySession, onConsumed, beforeEditorJoin) {
+    // A signed-in guest may still be editing through a link in another tab.
+    // Saving needs its own transaction. Check the recipient before touching a
+    // draft, then check the invitation again under the membership write lock.
+    let prepared;
+    if (beforeEditorJoin) {
+      const { row, accountId, membership } = transaction('BEGIN', () => invitedRecipient(findInvitation, verifySession));
+      if (!membership && row.role === 'editor') {
+        beforeEditorJoin(row.project_id, accountId);
+        prepared = { projectId: row.project_id, accountId };
+      }
+    }
     let consumed = false;
     const receipt = transaction('BEGIN IMMEDIATE', () => {
       const { row, accountId, membership } = invitedRecipient(findInvitation, verifySession);
@@ -226,6 +237,8 @@ export function prepareLatexProjectInvitations(db, {
       if (row.accepted_by) return { projectId, role: row.accepted_role, status: row.accepted_status };
       const role = membership ? (membership.owner_id === accountId ? 'owner' : membership.role) : row.role;
       const status = membership ? 'already-member' : 'joined';
+      if (!membership && role === 'editor' && beforeEditorJoin &&
+          (prepared?.projectId !== projectId || prepared.accountId !== accountId)) fail('invite-unavailable');
       if (!membership) insertMember.run(projectId, accountId, role);
       accept.run(accountId, role, status, row.id);
       consumed = true;
@@ -356,9 +369,9 @@ export function prepareLatexProjectInvitations(db, {
       });
     },
 
-    acceptProjectInvitation(input, verifySession, onConsumed) {
+    acceptProjectInvitation(input, verifySession, onConsumed, beforeEditorJoin) {
       if (!exactInput(input, ['token']) || !validToken(input.token)) fail('invite-input');
-      return consumeInvitation(() => byHash.get(tokenHash(input.token)), verifySession, onConsumed);
+      return consumeInvitation(() => byHash.get(tokenHash(input.token)), verifySession, onConsumed, beforeEditorJoin);
     },
 
     declineRecipientInvitations(input, verifySession) {
@@ -382,14 +395,14 @@ export function prepareLatexProjectInvitations(db, {
       });
     },
 
-    acceptRecipientInvitation(input, verifySession, onConsumed) {
+    acceptRecipientInvitation(input, verifySession, onConsumed, beforeEditorJoin) {
       if (!exactInput(input, ['invitationId']) || typeof input.invitationId !== 'string' || !invitationIdPattern.test(input.invitationId)) {
         fail('invite-input');
       }
       return consumeInvitation(verifiedEmail => {
         if (!verifiedEmail) fail('invite-email-unverified');
         return recipientById.get(input.invitationId, verifiedEmail);
-      }, verifySession, onConsumed);
+      }, verifySession, onConsumed, beforeEditorJoin);
     },
   };
 }

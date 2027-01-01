@@ -939,6 +939,13 @@ export function createLatexAccountServer({
     });
   }
 
+  function requireJoiningEditorDraft(projectId, accountId) {
+    // Named editing supersedes link access on every session of this account.
+    // A different guest using the same link keeps their original admission.
+    requirePendingWorkingDrafts((source, pendingProject) =>
+      pendingProject === projectId && sessions.principal(requestSession(source))?.accountId === accountId);
+  }
+
   async function retryWorkingDraftLock(changeAccess) {
     try { return await changeAccess(); }
     catch (error) {
@@ -2131,7 +2138,8 @@ export function createLatexAccountServer({
         }
         if (Object.hasOwn(input ?? {}, 'invitationId')) {
           const verifyInboxSession = () => invitationInboxSession(request, token);
-          return send(response, 200, snapshots.acceptRecipientInvitation(input, verifyInboxSession, notifyProjectAccess));
+          return await retryWorkingDraftLock(() => send(response, 200,
+            snapshots.acceptRecipientInvitation(input, verifyInboxSession, notifyProjectAccess, requireJoiningEditorDraft)));
         }
         const verifyRecipient = () => sessions.invitationPrincipal(token);
         if (input?.action === 'preview') {
@@ -2139,7 +2147,8 @@ export function createLatexAccountServer({
           const inviterName = sessions.displayName({ accountId: issuerId });
           return send(response, 200, projectInvitationContext({ role, projectTitle, inviterName }));
         }
-        return send(response, 200, snapshots.acceptProjectInvitation(input, verifyRecipient, notifyProjectAccess));
+        return await retryWorkingDraftLock(() => send(response, 200,
+          snapshots.acceptProjectInvitation(input, verifyRecipient, notifyProjectAccess, requireJoiningEditorDraft)));
       }
       const current = sessions.principal(token);
       if (!current) return early(401, 'sign-in-required');
