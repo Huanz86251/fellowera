@@ -134,9 +134,9 @@ async function nativeClipboard(page, context, url, image) {
 
 async function pasteFixture(page, image) {
   await editor(page).evaluate((target, raw) => {
-    const clipboardData = new DataTransfer();
-    clipboardData.items.add(new File([Uint8Array.from(raw)], 'native-test-clipboard.png', { type: 'image/png' }));
-    target.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    const event = new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    event.clipboardData.items.add(new File([Uint8Array.from(raw)], 'native-test-clipboard.png', { type: 'image/png' }));
+    target.dispatchEvent(event);
   }, Array.from(image));
 }
 

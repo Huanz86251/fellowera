@@ -52,11 +52,9 @@ for (const sample of [
     const adjacent = dialog.getByRole('textbox', { name: coordinates(sample.adjacent), exact: true });
     await expect(adjacent).toHaveValue('dry');
     await start.evaluate(element => {
-      const clipboard = new DataTransfer();
-      clipboard.setData('text/plain', '0021\twet');
-      element.dispatchEvent(new ClipboardEvent('paste', {
-        clipboardData: clipboard, bubbles: true, cancelable: true, composed: true,
-      }));
+      const event = new ClipboardEvent('paste', { clipboardData: new DataTransfer(), composed: true, bubbles: true, cancelable: true });
+      event.clipboardData.setData('text/plain', '0021\twet');
+      element.dispatchEvent(event);
     });
     await expect(start).toHaveValue('0021');
     await expect(adjacent).toHaveValue('wet');

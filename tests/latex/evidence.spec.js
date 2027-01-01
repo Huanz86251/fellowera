@@ -998,9 +998,9 @@ test('shares selected evidence in a ViTeX review ZIP and reopens it in the edita
     async function replaceSource(text) {
       await source(recipient).press('Control+a');
       await source(recipient).evaluate((editor, replacement) => {
-        const clipboardData = new DataTransfer();
-        clipboardData.setData('text/plain', replacement);
-        editor.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }));
+        const event = new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+        event.clipboardData.setData('text/plain', replacement);
+        editor.dispatchEvent(event);
       }, text);
     }
     await replaceSource(expanded);

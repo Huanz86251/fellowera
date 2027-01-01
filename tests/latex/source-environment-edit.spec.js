@@ -53,9 +53,9 @@ async function selectEnvironmentName(page, line, name) {
 
 async function paste(page, value) {
   await editor(page).evaluate((element, text) => {
-    const clipboardData = new DataTransfer();
-    clipboardData.setData('text/plain', text);
-    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    const event = new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    event.clipboardData.setData('text/plain', text);
+    element.dispatchEvent(event);
   }, value);
 }
 

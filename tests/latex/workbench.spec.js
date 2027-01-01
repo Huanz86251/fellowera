@@ -5386,9 +5386,9 @@ test('preserves a long CSV note with tabs inside a quoted field pasted into the 
   const note = 'A'.repeat(65_536) + '\tDock 7';
   await stage(page).evaluate((preview, text) => {
     preview.focus();
-    const data = new DataTransfer();
-    data.setData('text/plain', text);
-    preview.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    const event = new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    event.clipboardData.setData('text/plain', text);
+    preview.dispatchEvent(event);
   }, 'North; district; pier,"' + note + '"\r\nSouth,Open\r\n');
   const dialog = page.getByRole('dialog', { name: 'Paste table', exact: true });
   await expect(dialog).toBeVisible();
@@ -5406,9 +5406,9 @@ test('pastes spreadsheet HTML into the preview and emits an escaped table with w
     '<tr><td>78%</td></tr></tbody><tbody><tr><td>Baseline</td><td>62%</td></tr></tbody></table>';
   await stage(page).evaluate((preview, html) => {
     preview.focus();
-    const data = new DataTransfer();
-    data.setData('text/html', html);
-    preview.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    const event = new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    event.clipboardData.setData('text/html', html);
+    preview.dispatchEvent(event);
   }, table);
   const dialog = page.getByRole('dialog', { name: 'Paste table' });
   await expect(dialog.getByRole('textbox', { name: 'Row 2, column 1' })).toHaveValue('Control & test');
@@ -8516,11 +8516,11 @@ test('changes an explicit nested matrix and its neighbour without reserializing 
 
 async function pasteClipboard(target, plain, html = '', markdown = '') {
   await target.evaluate((element, { plain, html, markdown }) => {
-    const clipboard = new DataTransfer();
-    clipboard.setData('text/plain', plain);
-    if (html) clipboard.setData('text/html', html);
-    if (markdown) clipboard.setData('text/markdown', markdown);
-    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true, composed: true }));
+    const event = new ClipboardEvent('paste', { clipboardData: new DataTransfer(), composed: true, bubbles: true, cancelable: true });
+    event.clipboardData.setData('text/plain', plain);
+    if (html) event.clipboardData.setData('text/html', html);
+    if (markdown) event.clipboardData.setData('text/markdown', markdown);
+    element.dispatchEvent(event);
   }, { plain, html, markdown });
 }
 
@@ -16931,9 +16931,9 @@ test('pastes a copied spreadsheet range from a narrow inline cell in a generated
   await target.click();
   await expect(text).toHaveValue('74.520');
   const leftToBrowser = await text.evaluate((field) => {
-    const clipboardData = new DataTransfer();
-    clipboardData.setData('text/plain', 'Single-cell value');
-    return field.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }));
+    const event = new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    event.clipboardData.setData('text/plain', 'Single-cell value');
+    return field.dispatchEvent(event);
   });
   expect(leftToBrowser).toBe(true);
   await text.fill('Unsubmitted edit');
@@ -17251,9 +17251,9 @@ test('recovers a pasted multipage table with a reviewed full-width section in a 
   await source(page).press('Control+Home');
   const value = ['Visit\tFinding', ...Array.from({ length: 42 }, (_, index) => 'Visit ' + (index + 1) + '\tComplete')].join('\n');
   await stage(page).evaluate((preview, text) => {
-    const clipboard = new DataTransfer();
-    clipboard.setData('text/plain', text);
-    preview.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
+    const event = new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    event.clipboardData.setData('text/plain', text);
+    preview.dispatchEvent(event);
   }, value);
   const dialog = page.getByRole('dialog', { name: 'Paste table', exact: true });
   await expect(dialog.getByRole('combobox', { name: 'Table layout', exact: true })).toHaveValue('longtable');
