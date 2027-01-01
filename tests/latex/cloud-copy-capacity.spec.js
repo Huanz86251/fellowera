@@ -7,6 +7,9 @@ import { webLocales } from '../../src/app/web-locales.js';
 import { workspaceAccountMessages, workspaceAccountProjectMessages } from '../../src/app/workspace-account-copy.js';
 import { snapshot } from '../../src/latex/project.js';
 
+// The session and copy endpoints are supplied by page.route, including after reload.
+test.use({ serviceWorkers: 'block' });
+
 const capacityLabel = 'The cloud project limit has been reached.';
 const checkpointOwner = 'R'.repeat(43);
 const originalText = 'Original source before the copy attempt.';

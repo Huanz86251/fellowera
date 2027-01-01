@@ -14,6 +14,7 @@ const checkpointOwner = 'Q'.repeat(43);
 const stageId = '7ac2f80b-2e40-4013-9123-ca649444846e';
 const uploadId = 'create-9e83717c-8b1c-45be-a12e-f0e1e6295087';
 const upload = api + '/payload/uploads/' + uploadId;
+const progressPath = api + '/private-upload-progress/' + uploadId + '/';
 const projectId = 'private-share-quota-fixture';
 const path = 'dataset.bin';
 const main = 'main.tex';
@@ -123,6 +124,13 @@ async function mockAccount(page, { rejectReserve, immediateCommit = false, resum
       } else stageBound = { operation, manifest };
       return route.fulfill({ json: { stageId, expiresAt, status: trace.completed ? 'committed' : 'reserved',
         uploads: trace.completed ? [] : [{ ...assetPin, uploadId, ...(confirmed && { ready: true }) }] } });
+    }
+    if (method === 'GET' && pathname.startsWith(progressPath)) {
+      // A slow upload can reach the first poll before any bytes are reported.
+      sameOwner();
+      expect(stageBound).toBeTruthy();
+      expect(pathname.slice(progressPath.length)).toMatch(/^[a-f0-9]{48}$/u);
+      return route.fulfill({ status: 204 });
     }
     if (method === 'GET' && pathname === upload + '/parts') {
       sameOwner();
@@ -324,7 +332,7 @@ test('shows measured attachment progress before creating the cloud copy', async 
     await release.promise;
     return route.fallback();
   });
-  await page.route('**' + api + '/private-upload-progress/' + uploadId + '/*', route => {
+  await page.route('**' + progressPath + '*', route => {
     expect(route.request().method()).toBe('GET');
     expect(route.request().url().endsWith('/' + transferId)).toBe(true);
     expect(route.request().headers()['x-strata-checkpoint-owner']).toBe(checkpointOwner);
