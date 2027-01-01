@@ -147,9 +147,13 @@ function insideSite(binding, original, target, position) {
       !fixed.every(n => Number.isFinite(n) && n >= 0 && n <= 1) || !original.width || !original.height) return;
   // Bindings use the unrotated frame, independent of the picture's pixel flip.
   // A stale binding must not pull an edited endpoint away from its drawn route.
-  const local = [original.x + original.width * fixed[0], original.y + original.height * fixed[1]];
-  const [x, y] = affinePoint(rotation(original, renderAngle(original.angle)), local);
-  if (Math.hypot(x - position[0], y - position[1]) > .01) return;
+  const matrix = rotation(original, renderAngle(original.angle));
+  const project = ([u, v]) => affinePoint(matrix, [original.x + original.width * u, original.y + original.height * v]);
+  const matches = ([x, y]) => Math.hypot(x - position[0], y - position[1]) <= .01;
+  const [x, y] = project(fixed);
+  // Excalidraw nudges near-center ratios to 0.5001 to stabilize arrow
+  // direction. Accept that precise projection without widening the tolerance.
+  if (!matches([x, y]) && !matches(project(fixed.map(n => Math.abs(n - .5) < .0001 ? .5001 : n)))) return;
   const site = [(x - target.x) / target.width, (y - target.y) / target.height];
   if (site.every(n => n >= -1e-7 && n <= 1 + 1e-7)) return site.map(n => clamp(n, 0, 1));
 }

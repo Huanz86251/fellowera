@@ -94,3 +94,20 @@ test('uses unflipped frame coordinates for rotated Excalidraw picture bindings',
     assert.deepEqual(arrow(scene).endBinding, { elementId: 'object-2', mode, fixedPoint: expected });
   }
 });
+
+test('keeps Excalidraw inside points when the renderer nudges a center ratio to 0.5001', async () => {
+  const scene = write(pair());
+  const owner = scene.elements.find(item => item.type === 'diamond');
+  const start = arrow(scene);
+  assert.deepEqual(start.startBinding.fixedPoint, [.5, .5]);
+  // The binding still stores the center even if the rendered start moved.
+  start.x += owner.width * .0001;
+  start.y += owner.height * .0001;
+  start.points.at(-1)[0] -= owner.width * .0001;
+  start.points.at(-1)[1] -= owner.height * .0001;
+  const [a, , edge] = connected(await read(scene));
+  assert.deepEqual(edge.from.port.fixed, [.5, .5]);
+  assert.deepEqual(edge.from.point, [a.x + a.width / 2, a.y + a.height / 2]);
+  start.x += 1;
+  assert.equal(connected(await read(scene))[2].from.port.fixed, undefined);
+});

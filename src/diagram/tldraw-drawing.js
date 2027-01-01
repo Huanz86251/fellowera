@@ -151,7 +151,19 @@ function linePoints(props) {
   return [props.start, props.end];
 }
 
-function boundTerminal(point, binding, nodes, matrix, warn) {
+// tldraw uses the specified anchor for both ends on the same shape and
+// for the outer end when one bound shape contains the other in page space.
+function forcedAnchors(targets, nodes) {
+  const [a, b] = targets.map(binding => binding && nodes.get(binding.targetId));
+  if (!a?.box || !b?.box) return [false, false];
+  if (a === b) return [true, true];
+  const bounds = record => affineBounds(record.matrix, boxCorners(record.box));
+  const contains = (outer, inner) => outer[0] <= inner[0] && outer[1] <= inner[1] && outer[2] >= inner[2] && outer[3] >= inner[3];
+  const first = bounds(a), second = bounds(b);
+  return contains(first, second) ? [true, false] : [false, contains(second, first)];
+}
+
+function boundTerminal(point, binding, nodes, matrix, warn, forcePrecise) {
   const fallback = affinePoint(matrix, vector(point) ? [point.x, point.y] : [0, 0]);
   const target = binding && nodes.get(binding.targetId);
   if (!isNode(target?.item)) {
@@ -162,15 +174,20 @@ function boundTerminal(point, binding, nodes, matrix, warn) {
   const { box, item } = target;
   const center = [item.x + item.width / 2, item.y + item.height / 2];
   const anchor = binding.normalizedAnchor;
-  const precise = binding.isPrecise === true || binding.isExact === true;
-  if (!precise || !vector(anchor)) {
+  // isExact controls clipping to the rim. isPrecise selects the anchor.
+  // Older inline bindings predate isPrecise and use a supplied off-center point.
+  const precise = forcePrecise || binding.isPrecise === true ||
+    (binding.type === 'binding' && binding.isPrecise === undefined && vector(anchor));
+  if (!precise) return { point: center, center, item, fixed: binding.isExact === true ? [.5, .5] : undefined };
+  if (!vector(anchor)) {
     if (binding.isExact) warn('attachments');
     return { point: center, center, item };
   }
   // Rotate the anchor with its owner before normalizing into the editable
   // frame. Large contours shrink to fit, small ones have extra padding.
   const [left, top, right, bottom] = affineBounds(target.matrix, boxCorners(box));
-  const [x, y] = affinePoint(target.matrix, [box.width * clamp(anchor.x, 0, 1), box.height * clamp(anchor.y, 0, 1)]);
+  // Match the editor's 0.1% inset for handles at the edge of the box.
+  const [x, y] = affinePoint(target.matrix, [box.width * clamp(anchor.x, .001, .999), box.height * clamp(anchor.y, .001, .999)]);
   const u = clamp((x - item.x) / Math.max(right - left, item.width), 0, 1);
   const v = clamp((y - item.y) / Math.max(bottom - top, item.height), 0, 1);
   const reference = [item.x + u * item.width, item.y + v * item.height];
@@ -215,11 +232,12 @@ function connector(record, nodes, bindings, warn) {
   const arrow = type === 'arrow';
   let from, to, route = {};
   if (arrow) {
-    const ends = terminals.map((name) => {
+    const targets = terminals.map((name) => {
       const point = props[name];
-      const binding = bindings?.get(name) ?? (point?.type === 'binding' && { ...point, targetId: point.boundShapeId });
-      return boundTerminal(point, binding, nodes, matrix, warn);
+      return bindings?.get(name) ?? (point?.type === 'binding' && { ...point, targetId: point.boundShapeId });
     });
+    const forced = forcedAnchors(targets, nodes);
+    const ends = terminals.map((name, index) => boundTerminal(props[name], targets[index], nodes, matrix, warn, forced[index]));
     from = facingPort(ends[0], ends[1]);
     to = facingPort(ends[1], ends[0]);
     if (props.kind === 'elbow') {

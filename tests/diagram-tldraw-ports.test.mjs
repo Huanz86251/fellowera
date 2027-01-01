@@ -4,17 +4,23 @@ import { diagramFile, edgePath, parseDiagram, resizeItem, shapeMap, translateIte
 import { readTldrawFile } from '../src/diagram/tldraw-file.js';
 import { tldrawFixture } from './diagram-tldraw-fixture.mjs';
 
-async function readArrow({ inline = false, exact = false, precise = false, start = .75, end = .25, rotation = 0, width = 160 } = {}) {
+async function readArrow({ inline = false, exact = false, precise = false, start = .75, end = .25, rotation = 0, width = 160, relation } = {}) {
   const drawing = tldrawFixture();
   const shape = id => drawing.records.find(record => record.id === 'shape:' + id);
   for (const [id, x] of [['source', 0], ['target', 320]]) {
     Object.assign(shape(id), { x, y: 0, rotation: id === 'target' ? rotation : 0 });
     Object.assign(shape(id).props, { w: id === 'target' ? width : 160, h: 80, geo: 'rectangle' });
   }
+  if (relation === 'contains') {
+    Object.assign(shape('target'), { x: 40, y: 20 });
+    Object.assign(shape('target').props, { w: 80, h: 40 });
+  }
   for (const binding of drawing.records.filter(record => record.typeName === 'binding')) {
     const { terminal } = binding.props;
     const normalizedAnchor = { x: terminal === 'start' ? start : end, y: .5 };
     Object.assign(binding.props, { isExact: exact, isPrecise: precise, normalizedAnchor });
+    if (relation === 'same') binding.toId = 'shape:source';
+    if (relation === 'legacy') delete binding.props.isPrecise;
     if (inline) shape('arrow').props[terminal] = { ...binding.props, type: 'binding', boundShapeId: binding.toId };
   }
   if (inline) drawing.records = drawing.records.filter(record => record.typeName !== 'binding');
@@ -28,7 +34,7 @@ async function readArrow({ inline = false, exact = false, precise = false, start
 
 for (const inline of [false, true]) {
   test('keeps exact tldraw ' + (inline ? 'inline' : 'record') + ' anchors through save, move and resize', async () => {
-    const { edge, nodes, path, warnings } = await readArrow({ inline, exact: true, precise: !inline });
+    const { edge, nodes, path, warnings } = await readArrow({ inline, exact: true, precise: true });
     assert.deepEqual(path, [[120, 40], [360, 40]]);
     assert.deepEqual(warnings, []);
     const moved = translateItem(nodes.get(edge.to.port.id), 20, 10);
@@ -45,17 +51,32 @@ test('tldraw center anchors distinguish exact points from precise and imprecise 
     assert.deepEqual(path, [[160, 40], [320, 40]]);
     assert.equal(edge.to.port.fixed, undefined);
   }
-  const boundary = await readArrow({ exact: true, start: 1, end: 0 });
-  assert.deepEqual(boundary.path, [[160, 40], [320, 40]]);
+  const boundary = await readArrow({ exact: true, precise: true, start: 1, end: 0 });
+  // tldraw places handles just inside the page bounds (0.1% per axis).
+  assert.ok(Math.abs(boundary.path[0][0] - 159.84) < 1e-6);
+  assert.ok(Math.abs(boundary.path[1][0] - 320.16) < 1e-6);
   assert.deepEqual(boundary.warnings, []);
 });
 
 test('tldraw exact anchors use the imported frame after rotation or size limits', async () => {
-  const rotated = await readArrow({ exact: true, rotation: Math.PI / 2 });
+  const rotated = await readArrow({ exact: true, precise: true, rotation: Math.PI / 2 });
   assert.deepEqual(rotated.path[1], [280, 40]);
-  const capped = await readArrow({ exact: true, width: 4000 });
+  const capped = await readArrow({ exact: true, precise: true, width: 4000 });
   assert.deepEqual(capped.path[1], [920, 40]);
-  const invalid = await readArrow({ exact: true, end: 2 });
+  const invalid = await readArrow({ exact: true, precise: true, end: 2 });
   assert.deepEqual(invalid.warnings, [{ code: 'attachments', count: 1 }]);
   assert.equal(invalid.edge.to.port.fixed, undefined);
+});
+
+test('tldraw exact bindings respect precision, legacy fields and related targets', async () => {
+  for (const inline of [true, false]) {
+    const ordinary = await readArrow({ inline, exact: true, precise: false });
+    assert.deepEqual(ordinary.path, [[80, 40], [400, 40]]);
+    const same = await readArrow({ inline, exact: true, relation: 'same' });
+    assert.deepEqual(same.path, [[120, 40], [40, 40]]);
+    const contains = await readArrow({ inline, exact: true, relation: 'contains' });
+    assert.deepEqual(contains.path, [[120, 40], [80, 40]]);
+  }
+  const legacy = await readArrow({ inline: true, exact: true, relation: 'legacy' });
+  assert.deepEqual(legacy.path, [[120, 40], [360, 40]]);
 });
