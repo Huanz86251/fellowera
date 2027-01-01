@@ -38,16 +38,22 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
   const { t, direction, formatNumber, locale } = i18n;
   const { client } = session;
   const exportPreset = workbookExportPresets.get(session.initialAction);
-  const [selection, setSelection] = useState(null);
-  const clipboard = useScopedCopy(selection, { active, signal: session.signal });
+  const [picked, setSelection] = useState(null);
   const [jump, setJump] = useState(null);
   const [segment, setSegment] = useState(0);
   const [view, setView] = useState(() => sheetView(info));
+  const filterCount = view.filters?.length || Number(Boolean(view.filter));
+  const outside = picked && (picked.index !== info.index || picked.area.bottom >= info.height || picked.area.right >= info.width);
+  // Redo can restore the same data revision without restoring a removed sort.
+  const locating = picked?.positionRevision !== undefined && picked.positionRevision !== info.revision;
+  const selection = outside || locating ? null : picked;
+  const clipboard = useScopedCopy(selection, { active, signal: session.signal });
   const [query, setQuery] = useState('');
   const [addressInput, setAddressInput] = useState('A1');
   const [searchResult, setSearchResult] = useState(null);
   const searchGeneration = useRef(0);
-  const [dialog, setDialog] = useState(() => exportPreset ? { type: 'convert' } : null);
+  const [requestedDialog, setDialog] = useState(() => exportPreset ? { type: 'convert' } : null);
+  const dialog = locating ? null : requestedDialog;
   const [hasCellDraft, setHasCellDraft] = useState(false);
   const [hasInlineDraft, setHasInlineDraft] = useState(false);
   const [dialogError, setDialogError] = useState(null);
@@ -62,9 +68,8 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
   const [exportButton, focusExport] = useFocusRequest();
   const findSeen = useRef(findSignal);
   const state = useRemote(client, 'value', selection ? info.index + ':' + info.revision + ':' + address(selection.row, selection.col) : null, selection);
-  const busy = Boolean(working || writing);
+  const busy = Boolean(working || writing || locating);
   const readOnly = Boolean(info.preview || info.readOnly);
-  const filterCount = view.filters?.length || Number(Boolean(view.filter));
   const hasDraft = hasCellDraft || hasInlineDraft;
   const matches = searchResult?.sheet === info.index && searchResult.dataRevision === info.dataRevision ? searchResult : null;
 
@@ -92,6 +97,37 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
   }, [info.index, info.dataRevision]);
   useEffect(() => { if (segment > segmentAt(Math.max(0, info.visible - 1))) setSegment(0); }, [info.visible, segment]);
 
+  useLayoutEffect(() => {
+    // Undoing a paste can remove a header row or a column used by a rule.
+    const removed = rule => rule?.col >= info.width;
+    if (Boolean(view.header) !== Boolean(info.header) || removed(view.sort) || removed(view.filter) || view.filters?.some(removed)) {
+      setView({ ...view, header: info.header, headerRow: info.headerRow,
+        sort: removed(view.sort) ? null : view.sort, filter: removed(view.filter) ? null : view.filter,
+        filters: view.filters?.filter(rule => !removed(rule)) });
+    }
+  }, [info.width, info.header, info.headerRow, view]);
+
+  useLayoutEffect(() => {
+    if (!outside && !locating) return;
+    let current = true;
+    function clear() {
+      if (!current) return;
+      setSelection(value => value === picked ? null : value);
+      setAddressInput(value => value === address(picked.row, picked.col) ? 'A1' : value);
+    }
+    if (outside) return clear();
+    // Edits and history changes can move either endpoint or filter it out.
+    // Interior cells still belong to the physical range even when hidden.
+    const rows = [picked.row];
+    if (filterCount && picked.anchor.row !== picked.row) rows.push(picked.anchor.row);
+    Promise.all(rows.map(row => client.call('locate', { row }))).then(locations => {
+      if (!current) return;
+      if (locations.some(({ position }) => position < 0)) return clear();
+      setSelection(value => value === picked ? { ...picked, position: locations[0].position, positionRevision: info.revision } : value);
+    }, clear);
+    return () => { current = false; };
+  }, [outside, locating, picked, client, filterCount, info.revision]);
+
   async function run(message, fn) {
     if (task.current || writing || isDocumentWriting() || session.signal.aborted) return;
     task.current = true;
@@ -111,7 +147,8 @@ export default function Spreadsheet({ session, info, onInfo, onDraftChange, repo
   }
   function choose(next, extend = false, reveal = false) {
     const anchor = extend ? selection?.anchor ?? selection ?? next : next;
-    setSelection({ ...next, anchor, area: bounds(anchor, next), index: info.index });
+    setSelection({ ...next, anchor, area: bounds(anchor, next), index: info.index,
+      positionRevision: view.sort || filterCount ? info.revision : undefined });
     setAddressInput(address(next.row, next.col));
     if (reveal) { setSegment(segmentAt(next.position)); setJump({ ...next }); }
   }
@@ -750,8 +787,9 @@ function ExportDialog({ encodingCopy, client, revision, sourceFormat, preset, se
   const invalidColumns = selectedColumns.includes(null);
   valid = valid && !invalidColumns;
   const numberColumns = invalidColumns ? [] : [...new Set(selectedColumns.map(({ col }) => col))];
-  const options = { format, scope, range: rangeAddress, header, displayValues, orientation, numberColumns, decimal, clean: { omitEmpty, distinct, keepHeader: header } };
-  const preview = useRemote(client, 'previewNumbers', valid && numberColumns.length ? JSON.stringify([revision, scope, rangeAddress, header, numberColumns, decimal]) : null, options);
+  const firstRowHeader = headerOverride === true;
+  const options = { format, scope, range: rangeAddress, header, firstRowHeader, displayValues, orientation, numberColumns, decimal, clean: { omitEmpty, distinct, keepHeader: header } };
+  const preview = useRemote(client, 'previewNumbers', valid && numberColumns.length ? JSON.stringify([revision, scope, rangeAddress, header, firstRowHeader, numberColumns, decimal]) : null, options);
   const types = useRemote(client, 'previewColumnTypes', valid && showColumnTypes ? JSON.stringify([revision, scope, rangeAddress, header, decimal]) : null,
     { scope, range: rangeAddress, header, decimal, revision, suggestDecimal: true });
   const canDownload = valid && !busy && (!showColumnTypes || Boolean(types.value));

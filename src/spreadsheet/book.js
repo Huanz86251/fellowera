@@ -246,13 +246,11 @@ function matchCell(cell, { kind, test, threshold, upper, decimal }, excel) {
   }
 }
 
-function storedRowKey(row) {
-  return JSON.stringify(row.map((cell) => {
-    if (!cell) return null;
-    const { type, raw } = cell;
-    const storedEmpty = raw === '' && (cell[emptyFormulaCache] || cell[emptyLiteralString]);
-    return storedEmpty ? [type, raw, true] : [type, raw];
-  }));
+const pdfNumeric = cell => Boolean(cell?.type === 'n' && cell.raw);
+
+function pdfRowKey(row) {
+  // Identical serials can render as different dates, times or ordinary numbers.
+  return JSON.stringify(row.map(cell => [cellText(cell), pdfNumeric(cell)]));
 }
 
 function excelRowKey(row) {
@@ -267,13 +265,14 @@ function excelRowKey(row) {
   }));
 }
 
-function* cleanRows(rows, { omitEmpty, distinct, keepHeader }, { serialize, headerIndex = 0, rowKey = storedRowKey } = {}) {
+// An Excel format can hide a real value. Only discard it when the destination also hides it.
+function* cleanRows(rows, { omitEmpty, distinct, keepHeader }, { serialize, headerIndex = 0, rowKey, valueText = cell => cell.raw }) {
   const seen = distinct ? new Set() : null;
   let index = 0;
   for (const row of rows) {
     const position = index++;
     const header = position === headerIndex && keepHeader;
-    if (!header && omitEmpty && row.every((cell) => isEmpty(cell) || !cellText(cell).trim())) continue;
+    if (!header && omitEmpty && row.every((cell) => isEmpty(cell) || !valueText(cell).trim())) continue;
     const output = serialize ? serialize(row, position) : row;
     if (!header && seen) {
       const signature = serialize ? output : rowKey(row);
@@ -441,7 +440,7 @@ export class Workbook {
     for (let row = 0; row < Math.min(height, sampledRows); row++) {
       for (let col = 0; col < columnUnits.length; col++) {
         const cell = this.get(row, col);
-        if (cell && (cell.staleResult || missingFormulaCache(cell))) missingResults[col] = true;
+        if (cell && missingFormulaCache(cell)) missingResults[col] = true;
         if (!this.mergeAnchors.has(keyOf(row, col))) columnUnits[col] = Math.max(columnUnits[col], gridWidthUnits(gridText(cell, this.source)));
       }
     }
@@ -598,7 +597,7 @@ export class Workbook {
         const date = calendar ? worksheetCalendar(cell, this.source?.date1904) : undefined;
         characters += text.length + (details ? details.raw.length + (details.formula?.length ?? 0) : raw?.length ?? 0) + (date?.length ?? 0);
         if (characters > 3_000_000) throw new Error('The range exceeds three million characters.');
-        cells.push(cell ? { text, type: cell.type, issue: cell.type === 'e' || Boolean(cell.staleResult) || missingFormulaCache(cell),
+        cells.push(cell ? { text, type: cell.type, issue: cell.type === 'e' || missingFormulaCache(cell),
           ...(details ?? (raw !== undefined ? { raw } : null)), ...(date !== undefined && { calendar: date }) } : null);
       }
       rows.push({ row, cells });
@@ -906,11 +905,11 @@ export class Workbook {
       headerRow: headerAt >= 0 ? rowAt(0) : this.headerRow ?? 0, decimal, suggestDecimal, rowAt, get: (row, col) => this.get(row, col) });
   }
 
-  previewNumbers({ scope, range, header, numberColumns, decimal }) {
+  previewNumbers({ scope, range, header, firstRowHeader = false, numberColumns, decimal }) {
     const { area, viewRows, count } = this.exportScope(scope, range);
     const columns = numberColumns.filter((col) => col >= area.left && col <= area.right);
     const examples = [];
-    const start = this.exportHeaderIndex(header, area, viewRows) + 1;
+    const start = this.exportHeaderIndex(header, area, viewRows, firstRowHeader ? scope : undefined) + 1;
     for (let i = start; i < Math.min(count, start + 5) && examples.length < 10; i++) {
       const row = viewRows?.[i] ?? area.top + i;
       for (const col of columns) {
@@ -924,7 +923,7 @@ export class Workbook {
     return examples;
   }
 
-  async convert({ format, scope, range, header, numberColumns = [], columnTypes, decimal, clean = {}, displayValues = true,
+  async convert({ format, scope, range, header, firstRowHeader = false, numberColumns = [], columnTypes, decimal, clean = {}, displayValues = true,
     openInReader = false, copyToClipboard = false, clipboardDraft }, progress) {
     const { area, width, viewRows, count, projection } = this.exportScope(scope, range);
     if (projection && !width) throw worksheetIssue('sheet-view-no-columns', 'No columns are visible. Choose a different export scope.');
@@ -943,7 +942,7 @@ export class Workbook {
     if (sparseDelimited && count * (width + 1) + 3 > maxExport) throw worksheetIssue('sheet-export-size', exportSizeMessage);
     const indices = sparseDelimited ? [] : viewRows ?? Array.from({ length: count }, (_, i) => area.top + i);
     const wantsLabels = header && (format === 'json' || format === 'jsonl');
-    const selectedHeaderScope = wantsLabels || format === 'xlsx' && columnTypes ? scope : undefined;
+    const selectedHeaderScope = firstRowHeader || wantsLabels || format === 'xlsx' && columnTypes ? scope : undefined;
     const headerAt = this.exportHeaderIndex(header, area, viewRows, selectedHeaderScope);
     const firstHeader = header ? Math.max(0, headerAt) : -1;
     const separator = csv ? ',' : '\t';
@@ -955,7 +954,6 @@ export class Workbook {
       copyOptions.preserveSignedNumber = (text) => spreadsheetNumberLiteral(text, textDecimal) !== null;
     }
     const headingIndex = copyToClipboard || openInReader ? -1 : headerAt;
-    const serialize = delimited ? (row, i) => delimitedRow(row, separator, quoteDelimiters, copyOptions, i === headingIndex) : undefined;
     const name = worksheetExportName(this.file.name, this.sheets[this.index].name, format, !this.source);
     // A keyboard copy can see the active inline editor without committing it.
     const draft = copyToClipboard && format === 'tsv' && scope === 'range' && clipboardDraft?.sheet === this.index &&
@@ -982,14 +980,14 @@ export class Workbook {
         }
       }
       const cells = [...cleanRows(tracked(flagged(this.records(area, indices, columns, merges))),
-        header ? { ...clean, keepHeader: true } : clean, { headerIndex: Math.max(0, firstHeader) })];
+        header ? { ...clean, keepHeader: true } : clean, { headerIndex: Math.max(0, firstHeader), rowKey: pdfRowKey, valueText: cellText })];
       const rows = cells.map((row) => row.map(cellText));
       if (!rows.length || rows.some((row) => row.some((value) => value.length > characters))) {
         throw worksheetIssue('sheet-pdf-content-limit', `Choose a nonempty range with up to ${characters} characters per cell for PDF export.`);
       }
       const headerIndex = cells.indexOf(headerCells);
       return { name, rows, header: headerIndex === 0, ...(headerIndex >= 0 && { headerIndex }),
-        numeric: cells.map((row) => row.map((cell) => Boolean(cell?.type === 'n' && cell.raw))) };
+        numeric: cells.map((row) => row.map(pdfNumeric)) };
     }
     if (format === 'xlsx') {
       const skip = headerAt + 1;
@@ -1012,9 +1010,14 @@ export class Workbook {
     const labels = wantsLabels && indices.length ?
       jsonFieldNames(this.records(area, [indices[firstHeader]], columns).next().value, area.left, columns) : undefined;
     const dataRows = wantsLabels ? indices.slice(firstHeader + 1) : indices;
+    // Deduplicate the actual tokens, without rounding large numbers through JSON.parse.
+    const jsonCell = (cell) => asJson(cell, this.source?.date1904);
+    const serialize = delimited ? (row, i) => delimitedRow(row, separator, quoteDelimiters, copyOptions, i === headingIndex)
+      : labels ? row => '{' + row.map((cell, i) => labels[i] + ':' + jsonCell(cell)).join(',') + '}'
+        : row => '[' + row.map(jsonCell).join(',') + ']';
     const records = sparseDelimited ? tracked(this.sparseDelimitedRows(area, viewRows, separator, { quoteDelimiters, ...copyOptions }, projection, headingIndex)) :
       cleanRows(tracked(this.records(area, dataRows, columns)), wantsLabels ? { ...clean, keepHeader: false } : clean,
-        { serialize, headerIndex: Math.max(0, headerAt) });
+        { serialize, headerIndex: Math.max(0, headerAt), valueText: delimited ? cell => delimitedText(cell, copyOptions) : undefined });
     const lines = format === 'jsonl';
     const types = { csv: 'text/csv', tsv: 'text/tab-separated-values', json: 'application/json', jsonl: 'application/x-ndjson' };
     if (!types[format]) throw new Error('Choose a supported export format.');
@@ -1022,7 +1025,6 @@ export class Workbook {
     let chunk = delimited ? '\uFEFF' : lines ? '' : '[';
     let written = 0;
     let bytes = 0;
-    const jsonCell = (cell) => asJson(cell, this.source?.date1904);
     const emit = () => {
       const part = new Blob([chunk]);
       bytes += part.size;
@@ -1033,16 +1035,15 @@ export class Workbook {
       parts.push(part);
       chunk = '';
     };
-    for (const row of records) {
-      if (delimited) chunk += row;
+    for (const record of records) {
+      if (delimited) chunk += record;
       else {
-        const json = labels ? '{' + row.map((cell, i) => labels[i] + ':' + jsonCell(cell)).join(',') + '}' : '[' + row.map(jsonCell).join(',') + ']';
         // The JSONL reader counts the terminating LF. Only large records need to be encoded for this check.
-        if (openInReader && lines && json.length * 3 >= limits.lineBytes &&
-            (json.length >= limits.lineBytes || byteLength(json) >= limits.lineBytes)) {
+        if (openInReader && lines && record.length * 3 >= limits.lineBytes &&
+            (record.length >= limits.lineBytes || byteLength(record) >= limits.lineBytes)) {
           throw worksheetIssue('sheet-jsonl-open-line-size', 'A JSONL line exceeds the 8 MiB parsing limit. Choose a smaller range or JSON.');
         }
-        chunk += lines ? json + '\n' : (written ? ',\n' : '\n') + json;
+        chunk += lines ? record + '\n' : (written ? ',\n' : '\n') + record;
       }
       if (chunk.length >= 262_144) emit();
       written++;

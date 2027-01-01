@@ -3790,7 +3790,34 @@ for (const [date1904, lastDay] of [[false, 2958465], [true, 2957003]]) {
   });
 }
 
-test('retains calendar serials and ordinary numbers as distinct values in cleaned XLSX copies', async () => {
+test('keeps values hidden by Excel number formats when removing empty rows from raw exports', async () => {
+  const { utils, write } = await import('xlsx');
+  const source = utils.aoa_to_sheet([['entry'], [0], [1122], ['A007'], [' '], [], ['END']]);
+  source.A2.z = '0;-0;;@';
+  source.A3.z = ';;;';
+  source.A4.z = '0;0;0;';
+  const file = utils.book_new();
+  utils.book_append_sheet(file, source, 'Register');
+  const { book } = await Workbook.open(named(write(file, { type: 'buffer', bookType: 'xlsx' })));
+  const options = { scope: 'sheet', clean: { omitEmpty: true } };
+  const expected = [['entry'], [0], [1122], ['A007'], ['END']];
+  const json = await book.convert({ ...options, format: 'json' });
+  assert.deepEqual(JSON.parse(await json.blob.text()), expected);
+  const lines = await book.convert({ ...options, format: 'jsonl' });
+  assert.deepEqual((await lines.blob.text()).trim().split('\n').map(JSON.parse), expected);
+  const copy = await book.convert({ ...options, format: 'xlsx' });
+  const reopened = await Workbook.open(named(copy.blob));
+  assert.deepEqual(JSON.parse(await (await reopened.book.convert({ scope: 'sheet', format: 'json' })).blob.text()), expected);
+  for (const format of ['csv', 'tsv']) {
+    const raw = await book.convert({ ...options, format, displayValues: false });
+    assert.equal(await raw.blob.text(), 'entry\r\n0\r\n1122\r\nA007\r\nEND\r\n');
+    const displayed = await book.convert({ ...options, format, displayValues: true });
+    assert.equal(await displayed.blob.text(), 'entry\r\nEND\r\n');
+  }
+  assert.deepEqual((await book.convert({ ...options, format: 'pdf' })).rows, [['entry'], ['END']]);
+});
+
+test('keeps dates and ordinary numbers distinct when cleaning Excel, JSON and PDF copies', async () => {
   const { utils, write } = await import('xlsx');
   for (const [date1904, serial] of [[false, 46359], [true, 44897]]) {
     const variants = [
@@ -3834,6 +3861,18 @@ test('retains calendar serials and ordinary numbers as distinct values in cleane
     }
     const rawCsv = await book.convert({ format: 'csv', displayValues: false, ...options });
     assert.equal((await rawCsv.blob.text()).trim().split('\r\n').length, groups.length);
+    const range = { ...options, scope: 'range', range: 'A1:B9' };
+    const expected = variants.flatMap(([kind, , value, text]) => [[kind, text.replace(' ', 'T').replace('.000', '')], [kind, value]]);
+    const json = await book.convert({ ...range, format: 'json' });
+    assert.deepEqual(JSON.parse(await json.blob.text()), expected);
+    const pdf = await book.convert({ ...range, format: 'pdf' });
+    assert.deepEqual(pdf.rows, variants.flatMap(([kind, , value, text]) => [[kind, text], [kind, String(value)]]));
+    assert.equal(pdf.numeric.length, pdf.rows.length);
+    assert.equal((await book.convert({ ...range, format: 'tsv', displayValues: true })).written, 6);
+    assert.equal((await book.convert({ ...range, format: 'json', clean: {} })).written, 9);
+    book.query({ filter: { col: 0, kind: 'starts', value: 'date' } });
+    const lines = await book.convert({ ...options, scope: 'view', format: 'jsonl' });
+    assert.deepEqual((await lines.blob.text()).trimEnd().split('\n').map(JSON.parse), expected.filter(([kind]) => kind.startsWith('date')));
     const whole = await book.save();
     assert.deepEqual(new Uint8Array(await whole.arrayBuffer()), new Uint8Array(await original.arrayBuffer()));
   }
@@ -4457,6 +4496,34 @@ test('exports nested JSON fields and keeps long numeric tokens as Excel text', a
   assert.equal(book.value({ row: 1, col: 2 }).text, 'TRUE');
 });
 
+for (const bookSST of [true, false]) {
+  test(`preserves literal uppercase X codes in ${bookSST ? 'shared' : 'plain'} worksheet strings`, async () => {
+    const { read, utils, write } = await import('xlsx');
+    // Match XlsxWriter's literal part numbers and the quoting used by older FellowEra exports.
+    const stored = ['Unit_X0041_Spare', 'AA_XBEeF_Z', 'A_XD800_Z', '_x005F_X0041_', '_x005f_x0041_', 'A_x000d_B', 'A_x000D_B'];
+    const expected = ['Unit_X0041_Spare', 'AA_XBEeF_Z', 'A_XD800_Z', '_X0041_', '_x0041_', 'A\rB', 'A\rB'];
+    const source = utils.book_new();
+    utils.book_append_sheet(source, utils.aoa_to_sheet([stored]), 'Parts');
+    const file = new File([write(source, { type: 'buffer', bookType: 'xlsx', bookSST })], 'parts.xlsx');
+    const preview = await openSheetPreview(file);
+    const window = await preview.previewWindow(0, { row: 0, column: 0, rows: 1, columns: stored.length });
+    assert.deepEqual(window.cells, [expected]);
+
+    const { book } = await Workbook.open(file);
+    const values = sheet => stored.map((_, column) => sheet.get(0, column).raw);
+    assert.deepEqual(values(book), expected);
+    const copy = await book.convert({ format: 'xlsx', scope: 'sheet' });
+    assert.deepEqual(values((await Workbook.open(new File([copy.blob], 'copy.xlsx'))).book), expected);
+    // SheetJS also treats uppercase X as an escape. The writer must still quote it.
+    const check = read(await copy.blob.arrayBuffer(), { type: 'array' });
+    assert.equal(check.Sheets[check.SheetNames[0]].A1.v, expected[0]);
+
+    book.edit({ row: 0, col: 0, type: 's', text: 'Revised_X0042_Part' });
+    const saved = new File([await book.save()], 'edited.xlsx');
+    assert.deepEqual(values((await Workbook.open(saved)).book), ['Revised_X0042_Part', ...expected.slice(1)]);
+  });
+}
+
 test('preserves overlapping literal Excel escapes and actual control characters in XLSX text', async () => {
   const fields = ['part', 'memo', 'detail'];
   const values = [
@@ -4692,4 +4759,34 @@ test('clips Excel column previews at visible character boundaries and preserves 
   assert.equal(columns[0].label, stem);
   assert.equal(suggestion.label, stem);
   assert.deepEqual([0, 1].map(col => book.get(0, col).raw), labels);
+});
+
+test('clears inline array and data table results on save without turning missing values into empty strings in copies', async () => {
+  const { blob } = await makeExcel({ rows: [[string('Source')]], width: 1 });
+  const parts = await entries(blob);
+  const sheet = 'xl/worksheets/sheet1.xml';
+  const data = async workbook => (await (await workbook.convert({ format: 'jsonl', scope: 'sheet' })).blob.text())
+    .trim().split('\n').map(line => JSON.parse(line));
+  for (const formula of ['<f t="array" ref="B1:B2">A1:A2&amp;"-store"</f>', '<f t="dataTable" ref="B1:B2" r1="A1"/>']) {
+    parts.set(sheet, '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Central</t></is></c>' +
+      '<c r="B1" t="str">' + formula + '<v>Central-store</v></c></row>' +
+      '<row r="2"><c r="A2" t="inlineStr"><is><t>West</t></is></c>' +
+      '<c r="B2" t="inlineStr"><is><t>West-store</t></is></c>' +
+      '<c r="C2" t="inlineStr"><is><t>manual</t></is></c><c r="D2" t="inlineStr"><is><t/></is></c></row>' +
+      '</sheetData></worksheet>');
+    const source = named(await zip(parts));
+    const { book } = await Workbook.open(source);
+    assert.equal(book.get(1, 1).raw, 'West-store');
+    assert.equal(await book.save(), source);
+    book.edit({ row: 1, col: 0, text: 'East', type: 's' });
+    const expected = [['Central', null, null, null], ['East', null, 'manual', '']];
+    assert.deepEqual(await data(book), expected);
+    const saved = await book.save();
+    assert.ok((await entries(saved)).get(sheet).includes(formula));
+    const copy = await book.convert({ format: 'xlsx', scope: 'sheet' });
+    for (const file of [saved, copy.blob]) {
+      const reopened = await Workbook.open(named(file));
+      assert.deepEqual(await data(reopened.book), expected);
+    }
+  }
 });

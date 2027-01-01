@@ -24,7 +24,8 @@ const inheritedCellStyle = Symbol('inherited cell style');
 const visualCellStyle = Symbol('visual cell style');
 export const emptyFormulaCache = Symbol('empty formula cache');
 export const emptyLiteralString = Symbol('empty literal string');
-export const missingFormulaCache = (cell) => cell.formula !== undefined && cell.raw === '' && !cell[emptyFormulaCache];
+// Only the anchor has formula text, but every stale result needs a blank cell in a data copy.
+export const missingFormulaCache = (cell) => cell.staleResult === true || cell.formula !== undefined && cell.raw === '' && !cell[emptyFormulaCache];
 const projectedRowsName = '_FellowEraProjectedRows';
 const projectedRowsKey = projectedRowsName.toLowerCase();
 const projectedColumnLimit = 32;
@@ -670,7 +671,7 @@ export class ExcelBook {
     let conditionView;
     function cellConditionValue(cell) {
       if (!cell) return null;
-      if (cell.staleResult || missingFormulaCache(cell)) return unavailableWorksheetValue;
+      if (missingFormulaCache(cell)) return unavailableWorksheetValue;
       if (cell.type === 'e') return worksheetError;
       if (cell.type === 'b') return cell.raw === '1';
       if (cell.type === 'n') return worksheetNumberValue(cell.raw.trim()) ?? worksheetError;
@@ -949,7 +950,8 @@ function withoutFormulaCaches(xml) {
     values = [];
   } });
   scan(xml, { open: handlers.open, close(entry, stack, end) {
-    if (entry.kind === 'v' && stack.length === 4 && stack[1]?.kind === 'sheetData' && stack[3]?.kind === 'c') {
+    // A follower in a calculated range can store its result as an inline string.
+    if ((entry.kind === 'v' || entry.kind === 'is') && stack.length === 4 && stack[1]?.kind === 'sheetData' && stack[3]?.kind === 'c') {
       values.push({ start: entry.start, end, value: '' });
     }
     handlers.close(entry, stack, end);

@@ -205,4 +205,5 @@ export function xmlText(value) {
     .replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char]);
 }
 
-export const excelText = (value) => value.replace(/_x([\da-f]{4})_/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+// Only the hex digits ignore case. XlsxWriter leaves part codes like Unit_X0041_Spare literal.
+export const excelText = (value) => value.replace(/_x([\da-fA-F]{4})_/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));

@@ -326,6 +326,55 @@ test('carries the last second of leap day in a worksheet display and its CSV dow
   await writeFile(proof.outputPath('readings.csv'), displayed);
 });
 
+test('manual number conversion honours a header inside a selected CSV range', async ({ page }) => {
+  const input = Buffer.from('Campaign,Metric\r\nYear,2026\r\nWest,12.50\r\nNorth,4\r\n');
+  await open(page, 'sales.csv', input, 'text/csv');
+  const dialog = page.getByRole('dialog', { name: 'Export table', exact: true });
+  for (const header of [true, false]) {
+    await button(page, 'Export table').click();
+    await dialog.getByLabel('Export scope').selectOption('range');
+    await dialog.getByLabel('Range address').fill('A2:B4');
+    await dialog.getByText('Convert selected columns to numbers', { exact: true }).click();
+    await dialog.getByLabel('First row is a header').setChecked(header);
+    await dialog.getByPlaceholder('B, D').fill('B');
+    const preview = dialog.getByRole('list', { name: 'Preview' });
+    await expect(preview).toContainText('B3');
+    const shown = await preview.textContent();
+    const { buffer } = await download(page, 'Download export');
+    const { book } = await Workbook.open(new File([buffer], 'sales.xlsx'));
+    expect(book.get(0, 1)).toEqual(header ? text('2026') : number('2026'));
+    expect(book.get(1, 1)).toEqual(number('12.5'));
+    expect(shown.includes('B2')).toBe(!header);
+  }
+  expect((await download(page, 'Download copy')).buffer).toEqual(input);
+});
+
+test('keeps a calendar date and its serial number in cleaned JSON Lines and PDF downloads', async ({ page }) => {
+  const { utils, write } = await import('xlsx');
+  const sheet = utils.aoa_to_sheet([['Reading'], [45351], [45351], [45351]]);
+  sheet.A2.z = sheet.A4.z = 'yyyy-mm-dd';
+  const workbook = utils.book_new();
+  utils.book_append_sheet(workbook, sheet, 'Readings');
+  await open(page, 'readings.xlsx', write(workbook, { type: 'buffer', bookType: 'xlsx' }));
+  await page.getByRole('checkbox', { name: 'First row is a header' }).check();
+  async function clean(format) {
+    await button(page, 'Export table').click();
+    const dialog = page.getByRole('dialog', { name: 'Export table', exact: true });
+    await dialog.getByLabel('Output format').selectOption(format);
+    await dialog.getByText('Clean exported data', { exact: true }).click();
+    await dialog.getByLabel('Remove duplicate rows').check();
+    return (await download(page, 'Download export')).buffer;
+  }
+  const lines = (await clean('jsonl')).toString('utf8').trim().split('\n').map(JSON.parse);
+  expect(lines).toEqual([{ Reading: '2024-02-29' }, { Reading: 45351 }]);
+  const loading = getDocument({ data: new Uint8Array(await clean('pdf')), disableFontFace: true, verbosity: 0 });
+  try {
+    const pdf = await loading.promise;
+    const { items } = await (await pdf.getPage(1)).getTextContent();
+    expect(items.map(item => item.str).join(' ').match(/2024-02-29|45351/gu)).toEqual(['2024-02-29', '45351']);
+  } finally { await loading.destroy(); }
+});
+
 test('keeps distinct worksheet timestamps in a JSON Lines download under a date mask', async ({ page }) => {
   const { utils, write } = await import('xlsx');
   const sheet = utils.aoa_to_sheet([['Reading'], [45351.25], [45351.5]]);
@@ -1285,6 +1334,172 @@ test('keeps pending cell edits when moving by click or address and exporting a s
   await page.getByLabel('Output format').selectOption('csv');
   const table = await download(page, 'Download export');
   expect(table.buffer.toString('utf8')).toBe('\uFEFFSite,Note\r\nBay,Verified\r\nEast,Reviewed\r\n');
+});
+
+test('keeps horizontal selection on the edited record after sorting, undo and redo', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'Stations.csv', Buffer.from('Site,State\nAlpha,Open\nBravo,Closed\nDelta,Pending\n'), 'text/csv');
+  await page.getByLabel('First row is a header').check();
+  await button(page, 'Sort column A').click();
+  await cell(page, 'A2').click();
+  await page.keyboard.press('x');
+  const editor = page.getByLabel('Edit cell A2', { exact: true });
+  await editor.fill('Zulu');
+  await editor.press('Enter');
+  const grid = page.getByRole('grid');
+  const address = page.getByLabel('Go to cell address');
+  const sites = page.locator('[data-cell^="A"]');
+  await expect(sites).toHaveText(['Site', 'Bravo', 'Delta', 'Zulu']);
+  await expect(grid).toBeFocused();
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect(address).toHaveValue('B2');
+  await button(page, 'Export table').click();
+  await expect(page.getByLabel('Range address')).toHaveValue('A2:B2');
+  await page.getByLabel('Output format').selectOption('csv');
+  expect((await download(page, 'Download export')).buffer.toString('utf8')).toBe('\uFEFFZulu,Open\r\n');
+
+  await cell(page, 'A2').click();
+  await button(page, 'Undo edit').click();
+  await expect(sites).toHaveText(['Site', 'Alpha', 'Bravo', 'Delta']);
+  await grid.press('ArrowRight');
+  await expect(address).toHaveValue('B2');
+  await button(page, 'Redo edit').click();
+  await expect(sites).toHaveText(['Site', 'Bravo', 'Delta', 'Zulu']);
+  await grid.press('ArrowLeft');
+  await expect(address).toHaveValue('A2');
+});
+
+test('clears the active cell when an edit hides it from the filtered view', async ({ page }) => {
+  await open(page, 'Receipts.csv', Buffer.from('Item,State,Count\nAlpha,keep,12\nBravo,keep,34\nDelta,hide,56\n'), 'text/csv');
+  await button(page, 'Filter').click();
+  await page.getByLabel('Keep a header row').check();
+  await page.getByLabel('Column (such as B)').fill('B');
+  await page.getByLabel('Match value').fill('keep');
+  await button(page, 'Apply filter').click();
+  await cell(page, 'A2').click();
+  await cell(page, 'B2').click({ modifiers: ['Shift'] });
+  await page.keyboard.press('x');
+  const editor = page.getByLabel('Edit cell B2', { exact: true });
+  await editor.fill('archived');
+  await editor.press('Enter');
+  await expect(cell(page, 'B2')).toHaveCount(0);
+  await expect(cell(page, 'B3')).toHaveText('keep');
+  await expect(page.locator('.cell-formula')).toBeDisabled();
+  await expect(page.locator('.sheet-status')).not.toContainText('A2:B2');
+  await page.keyboard.press('F2');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect((await gridClipboard(page, 'paste', { 'text/plain': 'unintended' })).handled).toBe(false);
+  await button(page, 'Export table').click();
+  await expect(page.getByLabel('Export scope')).toHaveValue('view');
+  await page.getByLabel('Output format').selectOption('csv');
+  expect((await download(page, 'Download export')).buffer.toString('utf8')).toBe('\uFEFFItem,State,Count\r\nBravo,keep,34\r\n');
+
+  // Opening the export dialog commits an inline edit. A surviving range
+  // should still be offered once its endpoints have been checked.
+  await cell(page, 'A3').click();
+  await cell(page, 'B3').click({ modifiers: ['Shift'] });
+  await page.keyboard.press('x');
+  await page.getByLabel('Edit cell B3', { exact: true }).fill('keep updated');
+  await button(page, 'Export table').click();
+  await expect(page.getByLabel('Range address')).toHaveValue('A3:B3');
+  await page.getByLabel('Output format').selectOption('csv');
+  expect((await download(page, 'Download export')).buffer.toString('utf8')).toBe('\uFEFFBravo,keep updated\r\n');
+  await button(page, 'Clear filter').click();
+  await expect(cell(page, 'B2')).toHaveText('archived');
+});
+
+test('drops selection, filters and sort when undo removes their pasted column', async ({ page }) => {
+  await open(page, 'Register.csv', Buffer.from('Site,Code\nAlpha,01\nBravo,02\nDelta,03\n'), 'text/csv');
+  await cell(page, 'B2').click();
+  await gridClipboard(page, 'paste', { 'text/plain': '01\tkeep\n02\thide\n03\tkeep' });
+  await expect(cell(page, 'C2')).toHaveText('keep');
+  await button(page, 'Filter').click();
+  await page.getByLabel('Keep a header row').check();
+  await page.getByLabel('Column (such as B)').fill('C');
+  await page.getByLabel('Match value').fill('keep');
+  await button(page, 'Apply filter').click();
+  await button(page, 'Sort column C').click();
+  await expect(cell(page, 'C3')).toHaveCount(0);
+  await cell(page, 'C2').click();
+  await button(page, 'Undo edit').click();
+  await expect(cell(page, 'A3')).toHaveText('Bravo');
+  await expect(cell(page, 'C2')).toHaveCount(0);
+  await expect(page.locator('.cell-formula')).toBeDisabled();
+  await expect(button(page, 'Clear filter')).toHaveCount(0);
+  await expect(button(page, 'Clear sort')).toHaveCount(0);
+  await button(page, 'Redo edit').click();
+  await expect(cell(page, 'C3')).toHaveText('hide');
+  await expect(button(page, 'Filter')).toHaveAttribute('aria-pressed', 'false');
+  await expect(button(page, 'Clear sort')).toHaveCount(0);
+
+  // A selection on a surviving column moves back into physical order.
+  await button(page, 'Sort column C').click();
+  await expect(page.locator('[data-cell^="A"]')).toHaveText(['Site', 'Bravo', 'Alpha', 'Delta']);
+  await cell(page, 'A2').click();
+  await button(page, 'Undo edit').click();
+  await expect(cell(page, 'A2')).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('grid').press('ArrowRight');
+  await expect(page.getByLabel('Go to cell address')).toHaveValue('B2');
+});
+
+test('keeps the current row when redo overtakes a pending undo position lookup', async ({ page }) => {
+  await page.addInitScript(() => {
+    const NativeWorker = window.Worker;
+    window.Worker = class extends NativeWorker {
+      constructor(...args) {
+        super(...args);
+        this.addEventListener('message', event => {
+          if (!window.holdPosition || !Number.isInteger(event.data.value?.position)) return;
+          event.stopImmediatePropagation();
+          window.holdPosition = false;
+          window.releasePosition = () => this.dispatchEvent(new MessageEvent('message', { data: event.data }));
+        });
+      }
+    };
+  });
+  await open(page, 'Register.csv', Buffer.from('Site,Code\nAlpha,01\nBravo,02\n'), 'text/csv');
+  await page.getByLabel('First row is a header').check();
+  await cell(page, 'B2').click();
+  await gridClipboard(page, 'paste', { 'text/plain': '01\tzulu\n02\talpha' });
+  await button(page, 'Sort column C').click();
+  const sites = page.locator('[data-cell^="A"]');
+  await expect(sites).toHaveText(['Site', 'Bravo', 'Alpha']);
+  await cell(page, 'A2').click();
+  await page.evaluate(() => { window.holdPosition = true; });
+  await button(page, 'Undo edit').click();
+  await expect.poll(() => page.evaluate(() => Boolean(window.releasePosition))).toBe(true);
+  await button(page, 'Redo edit').click();
+  await expect(cell(page, 'C2')).toHaveText('zulu');
+  await expect(sites).toHaveText(['Site', 'Alpha', 'Bravo']);
+  await expect(cell(page, 'A2')).toHaveAttribute('aria-selected', 'true');
+  await page.evaluate(() => window.releasePosition());
+  await page.getByRole('grid').press('Shift+ArrowRight');
+  await expect(page.locator('.sheet-status')).toContainText('A2:B2');
+});
+
+test('tracks the selected header when undo and redo remove and restore its row', async ({ page }) => {
+  await open(page, 'Stations.csv', Buffer.from('Site,Code\nAlpha,01\nBravo,02\n'), 'text/csv');
+  await cell(page, 'A3').click();
+  await gridClipboard(page, 'paste', { 'text/plain': 'Bravo\t02\nPort\tZone\nDelta\tSouth' });
+  await expect(cell(page, 'A4')).toHaveText('Port');
+  await button(page, 'Filter').click();
+  await page.getByLabel('Keep a header row').check();
+  await page.getByLabel('Header row number').fill('4');
+  await page.getByLabel('Column (such as B)').fill('A');
+  await page.getByLabel('Match value').fill('a');
+  await button(page, 'Apply filter').click();
+  const header = page.getByLabel('Row 4 is the header');
+  await expect(header).toBeChecked();
+  await button(page, 'Undo edit').click();
+  await expect(cell(page, 'A4')).toHaveCount(0);
+  await expect(page.getByLabel('First row is a header')).not.toBeChecked();
+  await button(page, 'Export table').click();
+  await page.getByLabel('Output format').selectOption('json');
+  await expect(page.getByLabel('Use the first row as field names')).not.toBeChecked();
+  await button(page, 'Cancel').click();
+  await button(page, 'Redo edit').click();
+  await expect(header).toBeChecked();
+  await expect(cell(page, 'A4')).toHaveText('Port');
 });
 
 async function openWideWorksheets(page) {
