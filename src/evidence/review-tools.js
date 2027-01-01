@@ -458,7 +458,7 @@ export function createEvidenceTools({ selection, sources, signal, current, discl
     return { id, ...stored.reference };
   }
 
-  async function apply(name, input, connection) {
+  async function apply(name, input, connection, operation) {
     const running = AbortSignal.any([signal, connection.signal]);
     if (name === 'read_evidence_brief') {
       const { id, documentId, kind, revision, page, sheet, range, pageId, objectCount, format, pointer, line } = selection.target;
@@ -631,6 +631,7 @@ export function createEvidenceTools({ selection, sources, signal, current, discl
       await stored.submitted;
       active(connection, 'propose', selection.target, true);
       matchInstructions(input, withdrawalVersionHelp);
+      operation.writing = true;
       requireEvidence(stored.decision.snapshot().status === 'withdrawn' || stored.decision.withdraw(),
         'proposal-decided', 'The proposal is ' + stored.decision.snapshot().status + '.');
       return { proposalId: input.proposalId, status: 'withdrawn' };
@@ -640,6 +641,7 @@ export function createEvidenceTools({ selection, sources, signal, current, discl
       requireEvidence(receiveProgress && reviewPhases.includes(input.phase) &&
         typeof input.message === 'string' && input.message.trim() && input.message.length <= 320,
       'invalid-progress', 'Provide a short progress note and a supported phase.');
+      operation.writing = true;
       await receiveProgress({ id: input.operationId, runId: selection.runId, instructionVersion: version,
         phase: input.phase, message: input.message.trim(), author: { ...connection.author } }, running);
       return { status: 'recorded', progressId: input.operationId };
@@ -689,6 +691,7 @@ export function createEvidenceTools({ selection, sources, signal, current, discl
       const finding = { id: input.operationId, runId: selection.runId, target: located ?? selection.target, statement: input.statement.trim(),
         ...(anchor && { anchor: { ...anchor, status: anchorStatus } }),
         status: input.status, evidence: read, candidate, instructionVersion: version, author: { ...connection.author } };
+      operation.writing = true;
       await receiveFinding(finding, running);
       return { status: 'recorded', findingId: finding.id, ...(anchorStatus && { anchorStatus }),
         ...(anchor?.kind === 'cited-region' && !located && {
@@ -718,6 +721,7 @@ export function createEvidenceTools({ selection, sources, signal, current, discl
         matchInstructions(input);
         requireEvidence(preview?.summary, 'unsupported-change', 'Prepare a supported change.');
         const previewId = makeId();
+        operation.writing = true;
         previews.set(previewId, { preview: { ...preview }, reviewer: connection.author.id, instructionVersion: version, changeType: input.change.type });
         return disclosure(name, { status: 'previewed', previewId, summary: preview.summary }, connection);
       } finally { preparing--; }
@@ -725,12 +729,16 @@ export function createEvidenceTools({ selection, sources, signal, current, discl
     const stored = previews.get(input.previewId);
     requireEvidence(receiveProposal && stored && stored.reviewer === connection.author.id,
       'out-of-scope', 'Choose a preview owned by this review.');
+    // A caller joining another operation's receipt cannot safely repeat it.
+    // The creator can still be cancelled before it calls the workspace.
+    operation.writing = Boolean(stored.submitted);
     if (!stored.submitted) {
       requireEvidence(stored.instructionVersion === version, 'stale-instructions', 'Prepare a preview for the latest reader instructions.');
       const decision = stored.decision ??= createProposalDecision(() => { delete stored.preview.localArtifact; });
       const submission = Promise.resolve().then(async () => {
         active(connection, 'propose', selection.target);
         matchInstructions(input);
+        operation.writing = true;
         await receiveProposal({ id: input.previewId, runId: selection.runId, target: selection.target, preview: stored.preview, decision,
           instructionVersion: version, author: { ...connection.author } }, running);
         stored.queued = true;
@@ -760,15 +768,27 @@ export function createEvidenceTools({ selection, sources, signal, current, discl
     const prior = operations.get(key);
     if (prior) {
       requireEvidence(prior.fingerprint === fingerprint, 'operation-conflict', 'The operation ID already belongs to a different result.');
-      const previous = await prior.result;
+      let previous;
+      try { previous = await prior.result; }
+      catch (error) {
+        // A poll can deliver a cancellation and an explicit retry together. Recheck
+        // the waiting caller's grant and join any replacement already in progress.
+        if (!prior.cancelledBeforeWrite) throw error;
+        return invoke(name, input, connection);
+      }
       return name === 'submit_evidence_proposal' ?
         { ...previous, status: previews.get(input.previewId).decision.snapshot().status } : previous;
     }
     requireEvidence(operations.size < 500, 'scope-limit', 'Start another review to send more findings.');
-    const result = apply(name, input, connection);
-    operations.set(key, { fingerprint, result });
-    try { return await result; }
-    catch (error) { operations.delete(key); throw error; }
+    const operation = { fingerprint };
+    operation.result = apply(name, input, connection, operation).catch((error) => {
+      operation.cancelledBeforeWrite = !operation.writing && connection.signal.aborted &&
+        (error === connection.signal.reason || error?.name === 'AbortError');
+      operations.delete(key);
+      throw error;
+    });
+    operations.set(key, operation);
+    return operation.result;
   }
 
   return { invoke };

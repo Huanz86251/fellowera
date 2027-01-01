@@ -37,7 +37,8 @@ function fixture({ readSource, preparePreview, receiveFinding, receiveProposal, 
   let present = true;
   let sourcesAllowed = true;
   let serial = 0;
-  const facade = (author = 'codex-fixture') => ({ signal: connection.signal, author: { id: author, client: author },
+  const facade = (author = 'codex-fixture', signal) => ({
+    signal: signal ? AbortSignal.any([connection.signal, signal]) : connection.signal, author: { id: author, client: author },
     allows: (action, grant) => (action !== 'propose' || permitsProposals) && (!grant.scopeId || sourcesAllowed && permitsScope(grant)) });
   const tools = createEvidenceTools({ selection, sources: [...sources, ...additionalSources], signal: close.signal,
     current: () => present, makeId: () => 'retained-' + ++serial, disclose: (entry) => disclosures.push(entry),
@@ -46,7 +47,7 @@ function fixture({ readSource, preparePreview, receiveFinding, receiveProposal, 
     receiveProposal: receiveProposal ?? ((entry) => proposals.push(entry)),
   });
   return {
-    call: (name, input = {}, author) => tools.invoke(name, { runId: selection.runId, ...input }, facade(author)),
+    call: (name, input = {}, author, signal) => tools.invoke(name, { runId: selection.runId, ...input }, facade(author, signal)),
     target, disclosures, findings, proposals, progress, instructions,
     replaceSelection: () => { present = false; },
     revokeRanges: () => { sourcesAllowed = false; },
@@ -393,6 +394,118 @@ test('deduplicates concurrent replies across field order and rejects a conflicti
   assert.deepEqual(replies[0], replies[1]);
   assert.equal(review.findings.length, 1);
   await assert.rejects(review.call('submit_evidence_finding', { ...first, statement: 'Changed wording' }), { code: 'operation-conflict' });
+});
+
+test('accepts one live retry when a poll delivers a cancellation and matching preview requests together', async () => {
+  let trials = 0;
+  const review = fixture({ preparePreview(_input, signal) {
+    if (++trials === 1) return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+    return { summary: { proposed: '13.2%' } };
+  } });
+  const input = { targetId: statement.targetId, revision: statement.revision, operationId: 'retry',
+    change: { type: 'replace-text', text: '13.2%' } };
+  const preview = (signal) => review.call('preview_evidence_change', input, undefined, signal);
+  const first = new AbortController();
+  const cancelled = assert.rejects(preview(first.signal), { name: 'AbortError' });
+  first.abort();
+  const retry = preview();
+  const duplicate = preview();
+  const conflict = assert.rejects(review.call('preview_evidence_change', { ...input, change: { ...input.change, text: '15%' } }),
+    { code: 'operation-conflict' });
+  const [receipt, repeated] = await Promise.all([retry, duplicate, cancelled, conflict]);
+  assert.equal(receipt.status, 'previewed');
+  assert.deepEqual(repeated, receipt);
+  assert.deepEqual(await preview(), receipt);
+  assert.equal(trials, 2);
+  assert.equal(review.disclosures.length, 1);
+});
+
+test('checks the waiting retry against the current selection, instructions and cancellation before locating again', async () => {
+  const input = { ...statement, anchor: { kind: 'quote', value: '14.2%' } };
+  for (const [change, expected] of [
+    [(review) => review.replaceSelection(), { code: 'stale-target' }],
+    [(review) => review.instructions.push({ version: 1, text: 'Check March.' }), { code: 'stale-instructions' }],
+    [(_review, retry) => retry.abort(), { name: 'AbortError' }],
+  ]) {
+    const location = Promise.withResolvers();
+    let calls = 0;
+    const review = fixture({ locateFinding() { calls++; return location.promise; } });
+    const first = new AbortController();
+    const retry = new AbortController();
+    const pending = assert.rejects(review.call('submit_evidence_finding', input, undefined, first.signal), { name: 'AbortError' });
+    first.abort();
+    const waiting = assert.rejects(review.call('submit_evidence_finding', input, undefined, retry.signal), expected);
+    change(review, retry);
+    location.resolve(review.target);
+    await Promise.all([pending, waiting]);
+    assert.equal(calls, 1);
+    assert.equal(review.findings.length, 0);
+  }
+});
+
+test('keeps an accepted finding when its caller cancels before the receipt arrives', async () => {
+  const receipt = Promise.withResolvers();
+  const findings = [];
+  const review = fixture({ receiveFinding(entry) { findings.push(entry); return receipt.promise; } });
+  const first = new AbortController();
+  const pending = review.call('submit_evidence_finding', statement, undefined, first.signal);
+  first.abort();
+  const retry = review.call('submit_evidence_finding', statement);
+  receipt.resolve();
+  const recorded = await pending;
+  assert.equal(recorded.status, 'recorded');
+  assert.deepEqual(await retry, recorded);
+  assert.deepEqual(await review.call('submit_evidence_finding', statement), recorded);
+  assert.equal(findings.length, 1);
+});
+
+test('does not repeat a write when the receiving workspace loses its receipt after cancellation', async () => {
+  const receipt = Promise.withResolvers();
+  let calls = 0;
+  const review = fixture({ receiveFinding() { calls++; return receipt.promise; } });
+  const first = new AbortController();
+  const pending = assert.rejects(review.call('submit_evidence_finding', statement, undefined, first.signal), { name: 'AbortError' });
+  first.abort();
+  const retry = assert.rejects(review.call('submit_evidence_finding', statement), { name: 'AbortError' });
+  receipt.reject(first.signal.reason);
+  await Promise.all([pending, retry]);
+  assert.equal(calls, 1);
+});
+
+test('allows an explicit retry if the first proposal was cancelled before the workspace received it', async () => {
+  const review = fixture({ preparePreview: () => ({ summary: { proposed: '13.2%' } }) });
+  const { previewId } = await review.call('preview_evidence_change', { ...statement, change: { type: 'replace-text', text: '13.2%' } });
+  const submit = signal => review.call('submit_evidence_proposal', { ...statement, previewId }, undefined, signal);
+  const first = new AbortController();
+  const cancelled = assert.rejects(submit(first.signal), { name: 'AbortError' });
+  first.abort();
+  const [receipt, repeated] = await Promise.all([submit(), submit(), cancelled]);
+  assert.equal(receipt.proposalId, previewId);
+  assert.deepEqual(repeated, receipt);
+  assert.equal(review.proposals.length, 1);
+});
+
+test('does not resubmit a proposal when several operation IDs share an interrupted receipt', async () => {
+  const queued = Promise.withResolvers();
+  const receipt = Promise.withResolvers();
+  let calls = 0;
+  const review = fixture({ preparePreview: () => ({ summary: { proposed: '13.2%' } }),
+    receiveProposal() { calls++; queued.resolve(); return receipt.promise; },
+  });
+  const { previewId } = await review.call('preview_evidence_change', { ...statement, change: { type: 'replace-text', text: '13.2%' } });
+  const submit = (operationId, signal) => assert.rejects(review.call('submit_evidence_proposal',
+    { ...statement, previewId, operationId }, undefined, signal), { name: 'AbortError' });
+  const first = new AbortController();
+  const second = new AbortController();
+  const pending = submit('first', first.signal);
+  await queued.promise;
+  const shared = submit('second', second.signal);
+  first.abort();
+  second.abort();
+  const retry = submit('second');
+  receipt.reject(first.signal.reason);
+  await Promise.all([pending, shared, retry]);
+  assert.equal(calls, 1);
 });
 
 test('ties references to actual reads, reviewer identity and live grants', async () => {
