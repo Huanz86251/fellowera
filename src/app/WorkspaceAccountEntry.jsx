@@ -5,7 +5,7 @@ import { isCheckpointOwner } from '../shared/account-api.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { webLocale } from './web-locales.js';
 import { accountProjectsHref, announceWorkspaceAccount, restoredOfflineDocument, watchWorkspaceAccount,
-  workspaceAccountEnabled, workspaceAccountRequest, workspaceAuthentication } from './workspaceAccount.js';
+  workspaceAccountEnabled, workspaceAccountRequest, workspaceAuthentication, workspaceProfileChange } from './workspaceAccount.js';
 
 // The LaTeX entry provides the source packager. Other tools keep their own files open.
 export const AccountBackupLoader = React.createContext(null);
@@ -23,6 +23,7 @@ export function WorkspaceAccount({ enabled = workspaceAccountEnabled, staticEntr
   const loadBackup = React.useContext(AccountBackupLoader);
   const request = useRef(null);
   const wasSignedIn = useRef(false);
+  const verifiedOwner = useRef(null);
   const refresh = useCallback(async (source) => {
     request.current?.abort();
     const current = new AbortController();
@@ -39,6 +40,14 @@ export function WorkspaceAccount({ enabled = workspaceAccountEnabled, staticEntr
         verified = await workspaceAccountRequest('/session', { signal });
       }
       if (current.signal.aborted || typeof verified?.signedIn !== 'boolean') return null;
+      // A window can miss a cross-tab notification. Invalidate its old work
+      // before revealing the replacement profile, without rebroadcasting it.
+      if (!verified.signedIn || isCheckpointOwner(verified.checkpointOwner)) {
+        const previous = verifiedOwner.current;
+        const owner = verified.signedIn ? verified.checkpointOwner : null;
+        verifiedOwner.current = owner;
+        if (previous && previous !== owner) window.dispatchEvent(new Event(workspaceProfileChange));
+      }
       ready = true;
       setState(verified);
       setAccountChanged(false);
@@ -57,7 +66,9 @@ export function WorkspaceAccount({ enabled = workspaceAccountEnabled, staticEntr
       if (!restoredOffline || navigator.onLine !== false) void refresh();
     };
     // A session change invalidates the displayed identity even if its replacement read fails.
-    const cancelWatch = watchWorkspaceAccount(refreshInForeground, { onChange: () => {
+    const cancelWatch = watchWorkspaceAccount(refreshInForeground, { onChange: event => {
+      if (event.type === workspaceProfileChange) return;
+      verifiedOwner.current = null;
       setAccountChanged(true);
       void refresh();
     } });

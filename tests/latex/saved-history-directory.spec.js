@@ -94,7 +94,7 @@ const test = browserTest.extend({
         const actors = pathname === retained && searchParams.get('actors') === '1';
         const next = actors ? state.nextActors : null;
         if (actors) state.nextActors = null;
-        const session = next === 'editor' ? editor : owner;
+        const session = next === 'editor' || state.foreground?.switched ? editor : owner;
         const headers = { Origin: site, Cookie: session.headers.Cookie };
         for (const name of ['accept', 'x-strata-checkpoint-owner', 'x-strata-expected-revision']) {
           if (request.headers()[name]) headers[name] = request.headers()[name];
@@ -110,8 +110,15 @@ const test = browserTest.extend({
         if (pathname.startsWith(retained + '/')) {
           state.snapshots.push({ revision: Number(headers['x-strata-expected-revision']), status: response.status, sha256: digest(body) });
         }
-        if (state.holdZipSession && pathname === accountBase + '/auth/session' && searchParams.get('project') === projectId) {
+        if (state.foreground && pathname === accountBase + '/auth/session' &&
+            (searchParams.get('include') === 'account-profile' || searchParams.has('draft-scope'))) {
+          state.foreground.status = response.status;
+          await state.foreground.release.promise;
+        }
+        if ((state.holdZipSession && pathname === accountBase + '/auth/session' && searchParams.get('project') === projectId) ||
+            (state.holdZipCheck && pathname === retained && searchParams.get('before') === '2')) {
           state.holdZipSession = false;
+          state.holdZipCheck = false;
           state.zipSessionStatus = response.status;
           await state.released.promise;
         }
@@ -183,6 +190,8 @@ const test = browserTest.extend({
       await use({ history, state, open, versions, verifyHead, releaseOlderVersion, saveVersion });
     } finally {
       state.released.resolve();
+      state.foreground?.release.resolve();
+      await page.unrouteAll({ behavior: 'wait' });
       peer?.terminate();
       if (server.listening) {
         server.closeRooms();
@@ -472,6 +481,39 @@ test('keeps a signed saved timeline usable while its author directory is tempora
   await evidence.attach('signed-history-read-statuses', { body: JSON.stringify({ actors: state.actors, snapshots: state.snapshots }),
     contentType: 'application/json' });
 });
+
+for (const switched of [true, false]) {
+  test(`a refocused history ZIP checks the ${switched ? 'changed' : 'unchanged'} account before the profile refresh finishes`,
+    async ({ page, historyFixture }) => {
+      const { history, state, open, versions, verifyHead } = historyFixture;
+      const downloads = [];
+      page.on('download', value => downloads.push(value.suggestedFilename()));
+      await open();
+      await history.getByRole('combobox', { name: 'From version' }).selectOption(versions[0].snapshotId);
+      state.holdZipCheck = true;
+      await button(history, 'Download source ZIP for version 1').click();
+      await expect.poll(() => state.zipSessionStatus).toBe(200);
+      expect(state.snapshots).toEqual([{ revision: 1, status: 200, sha256: versions[0].digest }]);
+
+      // The browser missed the session notice. The old owner's successful
+      // version check arrives before the foreground profile reads complete.
+      state.foreground = { switched, release: Promise.withResolvers() };
+      try {
+        await page.evaluate(() => {
+          window.dispatchEvent(new Event('blur'));
+          window.dispatchEvent(new Event('focus'));
+        });
+        await expect.poll(() => state.foreground.status).toBe(200);
+        state.released.resolve();
+        await expect.poll(async () => downloads.length > 0 || await history.getByRole('alert').count() > 0).toBe(true);
+        expect(downloads).toHaveLength(switched ? 0 : 1);
+        if (switched) await expect(history.getByRole('alert')).toContainText('Check your project access');
+        else expect(downloads[0]).toMatch(/v1\.zip$/u);
+        await verifyHead();
+      } finally { state.foreground.release.resolve(); }
+      if (switched) await expect(history).toBeHidden();
+    });
+}
 
 test('refuses a saved source ZIP when a retained version is released during preparation', async ({ page, historyFixture }, evidence) => {
   const { history, state, open, versions, verifyHead, releaseOlderVersion } = historyFixture;

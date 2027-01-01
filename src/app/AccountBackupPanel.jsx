@@ -3,7 +3,7 @@ import { Download } from 'lucide-react';
 import { downloadBlob } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Loader, useFocusRequest } from '../shared/ui.jsx';
-import { watchWorkspaceAccountChanges } from './workspaceAccount.js';
+import { watchAccountDelivery, watchWorkspaceAccountChanges } from './workspaceAccount.js';
 
 export function AccountBackupPanel({ checkpointOwner, back, loadBackup }) {
   const { t, formatNumber } = useLanguage();
@@ -31,6 +31,7 @@ export function AccountBackupPanel({ checkpointOwner, back, loadBackup }) {
     setFailure(null);
     setProgress(selection ? {} : null);
     if (selection) focusControl();
+    const delivery = watchAccountDelivery(checkpointOwner, signal);
     try {
       const { prepareAccountBackup, readAccountBackupPlan } = await loadBackup();
       signal.throwIfAborted();
@@ -38,12 +39,13 @@ export function AccountBackupPanel({ checkpointOwner, back, loadBackup }) {
         const { archive, incompleteHistory } = await prepareAccountBackup(checkpointOwner, selection.plan, {
           ...selection.options, signal, onProgress: value => { if (!signal.aborted) setProgress(value); },
         });
-        signal.throwIfAborted();
+        await delivery.confirm();
         downloadBlob(archive, 'FellowEra-' + new Date().toISOString().slice(0, 10) + '.zip');
         setResult({ incompleteHistory });
       } else {
         const preview = await readAccountBackupPlan(checkpointOwner, { signal });
-        if (!signal.aborted) setPlan(preview);
+        await delivery.confirm();
+        setPlan(preview);
       }
     } catch (error) {
       if (signal.aborted) return;
@@ -52,6 +54,7 @@ export function AccountBackupPanel({ checkpointOwner, back, loadBackup }) {
         ['backup-changed', 'revision-changed', 'not-authorized', 'review-session-changed', 'saved-version-unavailable', 'saved-versions-access'].includes(error.code)
         ? 'changed' : 'unavailable');
     } finally {
+      delivery.stop();
       if (active.current === controller) {
         active.current = null;
         setProgress(null);

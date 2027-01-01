@@ -3507,6 +3507,14 @@ export function createLatexAccountServer({
         ...(snapshots.mcpReadActivity && { aiReadActivity: true, aiActivity: true }),
       } : feed);
     }
+    if (storage || (historical && request.method === 'DELETE')) {
+      // Legacy storage clients omit the marker. A signed panel must still belong
+      // to this session before reading usage or releasing any saved version.
+      const supplied = request.headers[checkpointOwnerHeader.toLowerCase()];
+      if (supplied !== undefined && supplied !== checkpointOwnerFor(token, principal)) {
+        return send(response, 409, { error: 'review-session-changed' }, request.method === 'PATCH' ? { Connection: 'close' } : {});
+      }
+    }
     if (storage) {
       const projectId = storage[1];
       if (request.method === 'GET') return sendProjectStorage(request, response, token, principal, projectId,

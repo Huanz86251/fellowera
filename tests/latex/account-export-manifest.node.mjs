@@ -254,6 +254,62 @@ test('a busy editing room can retry safely and an edit or save changes the manif
   assert.equal((await f.read({ revision: '2', query: 'check' })).status, 204);
 });
 
+test('a stale storage panel cannot release history after a fresh login or ownership transfer', { timeout: 10_000 }, async t => {
+  const f = await fixture(t);
+  const project = projectPath(projectId);
+  const room = await f.editRoom();
+  for (let revision = 1; revision < 5; revision++) {
+    await room.append('% Saved edit ' + revision + '\n');
+    const saved = await f.request(project + '/snapshot', { method: 'PUT', body: Y.encodeStateAsUpdate(room.doc),
+      headers: { ...f.editor, 'Content-Type': 'application/vnd.strata.yjs-covered-update',
+        'Idempotency-Key': 'collaborator-save-' + revision, [revisionHeader]: String(revision) } });
+    assert.equal(saved.status, 200);
+    assert.equal((await saved.json()).headRevision, revision + 1);
+  }
+  await room.append('% Still in the working draft\n');
+  const draft = await (await f.read({ query: 'check', revision: '5' })).json();
+  assert.ok(draft.draftDigest);
+  const storage = headers => f.request(project + '/storage', { headers });
+  const before = await (await storage(f.owner)).json();
+  assert.equal(before.retention.preview.count, 2);
+  const configure = headers => f.request(project + '/storage', { method: 'PATCH',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ enabled: true, previewToken: before.retention.preview.token }) });
+  const release = (headers, version) => f.request(project + '/snapshots/' + version.snapshotId, { method: 'DELETE', headers });
+  async function rejectStale(current) {
+    const stale = { ...current, [checkpoint]: f.owner[checkpoint] };
+    const error = { error: 'review-session-changed' };
+    await expectJson(f.read({ headers: stale, query: 'check', revision: '5' }), 409, error);
+    await expectJson(storage(stale), 409, error);
+    await expectJson(configure(stale), 409, error);
+    await expectJson(release(stale, before.olderVersion), 409, error);
+    const after = await (await storage(current)).json();
+    assert.deepEqual(after.retention, before.retention);
+    assert.deepEqual(after.projectUsage, before.projectUsage);
+    assert.deepEqual(after.olderVersion, before.olderVersion);
+  }
+  await rejectStale(await f.signInOwner());
+
+  const { members } = await (await f.request(project + '/sharing', { headers: f.owner })).json();
+  const memberId = members.find(member => member.role === 'editor').removalId;
+  async function transfer(headers, input) {
+    const response = await f.request(project + '/transfer', { method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
+    assert.equal(response.status, 200);
+    return response.json();
+  }
+  const { fingerprint } = await transfer(f.owner, { action: 'preview', memberId });
+  const { id } = await transfer(f.owner, { action: 'offer', memberId, fingerprint });
+  assert.equal((await transfer(f.editor, { action: 'accept', id, fingerprint })).state, 'accepted');
+  await rejectStale(f.editor);
+  await expectJson(f.read({ query: 'check', revision: '5' }), 404, { error: 'not-found' });
+  await expectJson(f.read({ headers: f.editor, query: 'check', revision: '5' }), 200, draft);
+  const reduced = await (await configure(f.editor)).json();
+  assert.equal(reduced.projectUsage.retainedVersions, 3);
+  assert.equal((await (await release(f.editor, reduced.olderVersion)).json()).projectUsage.retainedVersions, 2);
+  await expectJson(f.read({ headers: f.editor, query: 'check', revision: '5' }), 200, draft);
+});
+
 test('the manifest tracks the physical head when a legacy rollback preserves the logical revision', { timeout: 10_000 }, async t => {
   const f = await fixture(t);
   const doc = new Y.Doc();

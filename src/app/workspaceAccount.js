@@ -1,4 +1,4 @@
-import { accountApiRequest, accountApiUrl } from '../shared/account-api.js';
+import { accountApiRequest, accountApiUrl, isCheckpointOwner } from '../shared/account-api.js';
 import { accountRetryAt } from '../shared/account-retry.js';
 import { normalizeDigits } from '../shared/locale-number.js';
 
@@ -6,6 +6,7 @@ export const publicAccountEnabled = typeof __STRATA_FELLOWERA_PUBLIC_ACCOUNT__ !
 export const workspaceAccountEnabled = publicAccountEnabled ||
   typeof __STRATA_LATEX_ACCOUNT_PREVIEW__ !== 'undefined' && __STRATA_LATEX_ACCOUNT_PREVIEW__;
 const auth = '/api/latex/auth';
+export const workspaceProfileChange = 'fellowera-account-profile-changed';
 const channelName = 'fellowera-account-session';
 export const workspaceAccountChangeKey = 'fellowera-account-change-v1';
 const credentialListeners = new Set();
@@ -126,11 +127,13 @@ export function watchWorkspaceAccountChanges(refresh, { watchStorage = false } =
     channel.addEventListener('message', notify);
   }
   window.addEventListener(channelName, notify);
+  window.addEventListener(workspaceProfileChange, notify);
   let active = true;
   return () => {
     if (!active) return;
     active = false;
     window.removeEventListener(channelName, notify);
+    window.removeEventListener(workspaceProfileChange, notify);
     window.removeEventListener('storage', storageChanged);
     if (!channel) return;
     channel.removeEventListener('message', notify);
@@ -153,6 +156,37 @@ export function watchWorkspaceAccount(refresh, { onChange = refresh, watchStorag
     window.removeEventListener('pageshow', foreground);
     document.removeEventListener('visibilitychange', foreground);
   };
+}
+
+// The last response for an export may already be in transit when this window
+// loses focus. Only interrupted operations need an extra session read.
+export function watchAccountDelivery(checkpointOwner, signal, projectId) {
+  let interrupted = false;
+  let changed = false;
+  const interrupt = () => { interrupted = true; };
+  const stopWatching = watchWorkspaceAccount(interrupt, { onChange: () => { changed = true; } });
+  window.addEventListener('blur', interrupt);
+  document.addEventListener('visibilitychange', interrupt);
+  function stop() {
+    stopWatching();
+    window.removeEventListener('blur', interrupt);
+    document.removeEventListener('visibilitychange', interrupt);
+  }
+  async function confirm() {
+    signal.throwIfAborted();
+    if (!interrupted && !changed) return;
+    if (!changed && isCheckpointOwner(checkpointOwner)) {
+      interrupted = false;
+      const project = projectId ? '&project=' + encodeURIComponent(projectId) : '';
+      const session = await workspaceAccountRequest('/session?include=checkpoint-owner' + project, {
+        signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
+      });
+      signal.throwIfAborted();
+      if (!interrupted && !changed && session.signedIn === true && session.checkpointOwner === checkpointOwner) return;
+    }
+    throw Object.assign(new Error('Account verification interrupted'), { code: 'review-session-changed' });
+  }
+  return { confirm, stop };
 }
 
 export async function workspaceAccountRequest(path, { body, method, signal } = {}) {

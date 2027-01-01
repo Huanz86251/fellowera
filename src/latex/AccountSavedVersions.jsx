@@ -6,6 +6,7 @@ import { Button } from '../shared/ui.jsx';
 import { TransferDetails } from './TransferDetails.jsx';
 import { BrandWait } from '../shared/BrandWait.jsx';
 import { prepareSavedVersionPdf, prepareSavedVersionZip, prepareWorkingDraftZip, readAccountSavedVersions } from './accountSavedVersions.js';
+import { watchAccountDelivery } from '../app/workspaceAccount.js';
 import { accountQuotaMessage } from './accountStorageQuota.js';
 import { compileFailureLabel } from './compileFailureLabel.js';
 import { compileLabels } from './editor-labels.js';
@@ -54,7 +55,7 @@ export function SavedVersionActivity({ working, problem, downloaded, cancel, cla
   return className ? <div className={className}>{activity}</div> : activity;
 }
 
-function useVersionOperation(disabled) {
+function useVersionOperation(disabled, projectId, checkpointOwner) {
   const active = useRef(null);
   const [working, setWorking] = useState(null);
   const [problem, setProblem] = useState(null);
@@ -71,10 +72,12 @@ function useVersionOperation(disabled) {
     setProblem(null);
     setDownloaded(null);
     setWorking(initial);
-    try { await work(signal); }
+    const delivery = watchAccountDelivery(checkpointOwner, signal, projectId);
+    try { await work(signal, delivery.confirm); }
     catch (error) {
       if (!signal.aborted) setProblem({ error, format: initial.format });
     } finally {
+      delivery.stop();
       if (active.current === controller) {
         active.current = null;
         setWorking(null);
@@ -94,14 +97,14 @@ function useVersionOperation(disabled) {
 
 export function WorkingDraftDownload({ projectId, checkpointOwner, revision, disabled }) {
   const { t } = useLanguage();
-  const { working, setWorking, problem, downloaded, setDownloaded, busy, run, cancel } = useVersionOperation(disabled);
+  const { working, setWorking, problem, downloaded, setDownloaded, busy, run, cancel } = useVersionOperation(disabled, projectId, checkpointOwner);
 
   function download() {
-    void run({ phase: 'prepare' }, async signal => {
+    void run({ phase: 'prepare' }, async (signal, confirmSession) => {
       const result = await prepareWorkingDraftZip(projectId, checkpointOwner, revision, {
         signal, onProgress: progress => { if (!signal.aborted) setWorking(progress); },
       });
-      signal.throwIfAborted();
+      await confirmSession();
       if (!result) throw Object.assign(new Error('No separate working draft'), { code: 'saved-version-unavailable' });
       downloadBlob(result.archive, result.name);
       setDownloaded(true);
@@ -127,11 +130,12 @@ export function AccountSavedVersions({ projectId, checkpointOwner, dates, disabl
   const controls = useId();
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(null);
-  const { working, setWorking, problem, downloaded, setDownloaded, busy, run, cancel } = useVersionOperation(disabled);
+  const { working, setWorking, problem, downloaded, setDownloaded, busy, run, cancel } = useVersionOperation(disabled, projectId, checkpointOwner);
 
   function load(before) {
-    void run({ phase: 'versions' }, async (signal) => {
+    void run({ phase: 'versions' }, async (signal, confirmSession) => {
       const result = await readAccountSavedVersions(projectId, checkpointOwner, { before, signal });
+      await confirmSession();
       setPage((previous) => {
         if (before === undefined || !previous) return result;
         const seen = new Set(previous.versions.map(({ snapshotId }) => snapshotId));
@@ -153,14 +157,14 @@ export function AccountSavedVersions({ projectId, checkpointOwner, dates, disabl
   }
 
   function download(version, format) {
-    void run({ phase: 'snapshot', format }, async (signal) => {
+    void run({ phase: 'snapshot', format }, async (signal, confirmSession) => {
       const options = {
         signal, onProgress: (progress) => { if (!signal.aborted) setWorking(progress); },
       };
       const result = format === 'pdf'
         ? await prepareSavedVersionPdf(projectId, checkpointOwner, version, { ...options, compile: compileSavedVersion })
         : await prepareSavedVersionZip(projectId, checkpointOwner, version, options);
-      signal.throwIfAborted();
+      await confirmSession();
       downloadBlob(result.pdf ?? result.archive, result.name);
       setDownloaded({ format, revision: version.revision });
     });

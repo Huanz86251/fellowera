@@ -23,7 +23,7 @@ async function open(page, api) {
   await page.route('**/api/latex/**', async route => {
     const { pathname, search } = new URL(route.request().url());
     const headers = { 'Access-Control-Allow-Origin': new URL(page.url()).origin, 'Access-Control-Allow-Credentials': 'true' };
-    if (pathname === '/api/latex/auth/session') return route.fulfill({ headers, json: await api.session?.() ?? account });
+    if (pathname === '/api/latex/auth/session') return route.fulfill({ headers, json: await api.session?.(search) ?? account });
     if (pathname === '/api/latex/projects') {
       const rows = await api.catalog?.(route.request().headers()['x-strata-checkpoint-owner']) ?? projects;
       return route.fulfill({ headers, json: { projects: rows, hasMore: false, nextCursor: null } });
@@ -114,7 +114,13 @@ test('cancel, changed draft and retry cannot surface an earlier backup', async (
   expect(api.sharedReads).toBe(0);
 });
 
-test('an account change stops the final backup check before the new profile arrives', async ({ page }) => {
+test('an account change stops the final backup check before the new profile arrives',
+  async ({ page }) => switchDuringBackup(page, false));
+
+test('returning to a different session blocks a backup even before the new profile arrives',
+  async ({ page }) => switchDuringBackup(page, true));
+
+async function switchDuringBackup(page, missedNotice) {
   const next = { signedIn: true, checkpointOwner: 'r'.repeat(43), account: { displayName: 'Robin', verifiedEmail: 'robin@example.test' } };
   const catalog = Promise.withResolvers();
   const profile = Promise.withResolvers();
@@ -125,7 +131,11 @@ test('an account change stops the final backup check before the new profile arri
   let checking = false;
   const panel = await open(page, {
     sharedReads: 0,
-    session: () => changing ? profile.promise : account,
+    session(search) {
+      if (!changing) return account;
+      if (search === '?include=checkpoint-owner') return { signedIn: true, checkpointOwner: next.checkpointOwner };
+      return profile.promise;
+    },
     manifest(proof) { manifests++; return proof; },
     async catalog(checkpointOwner) {
       if (checkpointOwner === next.checkpointOwner) return [];
@@ -143,7 +153,12 @@ test('an account change stops the final backup check before the new profile arri
     await expect.poll(() => checking).toBe(true);
     await expect(panel.getByRole('status')).toContainText('Checking your backup');
     changing = true;
-    await page.evaluate(() => window.dispatchEvent(new Event('fellowera-account-session')));
+    await page.evaluate(missed => {
+      if (missed) {
+        window.dispatchEvent(new Event('blur'));
+        window.dispatchEvent(new Event('focus'));
+      } else window.dispatchEvent(new Event('fellowera-account-session'));
+    }, missedNotice);
     catalog.resolve();
     await expect(panel.getByRole('alert')).toContainText('A project or your account changed');
     await expect(panel.getByRole('definition')).toHaveCount(0);
@@ -166,7 +181,7 @@ test('an account change stops the final backup check before the new profile arri
   expect(index.sharedWithYou).toEqual([]);
   expect(index.included).toEqual({ history: false, reviews: false });
   expect(downloads).toHaveLength(1);
-});
+}
 
 test('the export link opens a preview only, with no room, automatic download or editor', async ({ page }) => {
   const downloads = [];

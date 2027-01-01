@@ -87,10 +87,9 @@ async function accountStorage(projectId, signal, change, checkpointOwner) {
       : await accountRequest(project + '/storage', signal, 'GET', checkpoint);
   if ([401, 403, 404].includes(response.status)) throw issue('storage-not-authorized');
   if (response.status === 409) {
-    if (!updateRetention) {
-      const failure = await response.json().catch(() => null);
-      if (failure?.error !== 'snapshot-protected') throw issue('storage-current');
-    }
+    const failure = await response.json().catch(() => null);
+    if (failure?.error === 'review-session-changed') throw issue('storage-not-authorized');
+    if (!updateRetention && (typeof change !== 'string' || failure?.error !== 'snapshot-protected')) throw issue('storage-current');
     const latest = await accountStorage(projectId, signal, undefined, checkpointOwner);
     return { ...latest, retentionConflict: true };
   }

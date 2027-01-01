@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Download, FileDiff, RefreshCw, RotateCcw } from 'lucide-react';
+import { watchAccountDelivery } from '../app/workspaceAccount.js';
 import { downloadBlob } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Dialog, useFocusRequest } from '../shared/ui.jsx';
@@ -247,8 +248,9 @@ export function CloudVersionHistory({ projectId, projectTitle, checkpointOwner, 
     progress({ phase });
     setProblem(null);
     setDownloaded(null);
+    const delivery = watchAccountDelivery(checkpointOwner, signal, projectId);
     try {
-      await work(signal, progress);
+      await work(signal, delivery.confirm, progress);
     } catch (error) {
       if (signal.aborted) return;
       if (denied.includes(error?.code)) clearHistory();
@@ -260,19 +262,20 @@ export function CloudVersionHistory({ projectId, projectTitle, checkpointOwner, 
       setProblem({ error, format: kind === 'restore' ? 'compare' : kind });
       controller.abort();
     } finally {
+      delivery.stop();
       if (active.current === controller) {
         active.current = null;
         setWorking(null);
       }
     }
-  }, [clearHistory, focusRefresh]);
+  }, [checkpointOwner, clearHistory, focusRefresh, projectId]);
 
   const load = useCallback(({ before, notice, filters: requested = noFilters, reloadDirectories = false, keepComparison = false } = {}) => {
-    return run('versions', 'versions', async signal => {
+    return run('versions', 'versions', async (signal, confirmSession) => {
       const page = await readAccountSavedVersions(projectId, checkpointOwner, {
         before, signal, timeline: true, savedBy: requested.savedBy || undefined, label: requested.label || undefined,
       });
-      signal.throwIfAborted();
+      await confirmSession();
       const hasActors = page.timelineVersion === 1;
       const shown = { savedBy: hasActors ? requested.savedBy : '', label: page.labelsAvailable ? requested.label : '' };
       if (!hasActors) setActorPage(null);
@@ -284,7 +287,7 @@ export function CloudVersionHistory({ projectId, projectTitle, checkpointOwner, 
           hasActors ? readSavedVersionActors(projectId, checkpointOwner, { signal }) : null,
           page.labelsAvailable ? readSavedVersionLabels(projectId, checkpointOwner, { signal }) : null,
         ]);
-        signal.throwIfAborted();
+        await confirmSession();
         setActorPage(actors);
         setLabelPage(labels);
       }
@@ -343,9 +346,9 @@ export function CloudVersionHistory({ projectId, projectTitle, checkpointOwner, 
   function loadMoreActors() {
     const before = actorPage?.nextBefore;
     if (before == null) return;
-    void run('actors', 'versions', async signal => {
+    void run('actors', 'versions', async (signal, confirmSession) => {
       const directory = await readSavedVersionActors(projectId, checkpointOwner, { before, signal });
-      signal.throwIfAborted();
+      await confirmSession();
       setActorPage(previous => {
         const known = new Set(previous.actors.map(actor => actor.id));
         return { ...directory, actors: [...previous.actors, ...directory.actors.filter(actor => !known.has(actor.id))] };
@@ -356,9 +359,9 @@ export function CloudVersionHistory({ projectId, projectTitle, checkpointOwner, 
   function loadMoreLabels() {
     const before = labelPage?.nextBefore;
     if (before == null) return;
-    void run('labels', 'versions', async signal => {
+    void run('labels', 'versions', async (signal, confirmSession) => {
       const directory = await readSavedVersionLabels(projectId, checkpointOwner, { before, signal });
-      signal.throwIfAborted();
+      await confirmSession();
       setLabelPage(previous => {
         const known = new Set(previous.labels.map(entry => entry.label));
         return { ...directory, labels: [...previous.labels, ...directory.labels.filter(entry => !known.has(entry.label))] };
@@ -383,9 +386,9 @@ export function CloudVersionHistory({ projectId, projectTitle, checkpointOwner, 
     updateLabel(current);
     closeLabel(current);
     setLabelUpdated(true);
-    void run('labels', 'versions', async signal => {
+    void run('labels', 'versions', async (signal, confirmSession) => {
       const directory = await readSavedVersionLabels(projectId, checkpointOwner, { signal });
-      signal.throwIfAborted();
+      await confirmSession();
       setLabelPage(directory);
     });
   }
@@ -416,11 +419,11 @@ export function CloudVersionHistory({ projectId, projectTitle, checkpointOwner, 
     event.preventDefault();
     if (!from || !to || from.snapshotId === to.snapshotId || active.current) return;
     setComparison(null);
-    void run('compare', 'comparison', async signal => {
+    void run('compare', 'comparison', async (signal, confirmSession) => {
       const pair = [from, to];
       const [saved, current] = await Promise.all(pair.map(version => readSavedVersionSource(projectId, checkpointOwner, version, { signal })));
       await Promise.all(pair.map(version => recheckSavedVersion(projectId, checkpointOwner, version, { signal })));
-      signal.throwIfAborted();
+      await confirmSession();
       setComparison({ saved, current, revisions: pair.map(version => version.revision), key: from.snapshotId + '/' + to.snapshotId });
       focusComparison();
     });
@@ -428,12 +431,12 @@ export function CloudVersionHistory({ projectId, projectTitle, checkpointOwner, 
 
   function download(format) {
     if (!selectedVersion) return;
-    void run(format, 'snapshot', async (signal, onProgress) => {
+    void run(format, 'snapshot', async (signal, confirmSession, onProgress) => {
       const options = { signal, onProgress };
       const result = format === 'pdf'
         ? await prepareSavedVersionPdf(projectId, checkpointOwner, selectedVersion, { ...options, compile: compileSavedVersion })
         : await prepareSavedVersionZip(projectId, checkpointOwner, selectedVersion, options);
-      signal.throwIfAborted();
+      await confirmSession();
       downloadBlob(result.pdf ?? result.archive, result.name);
       setDownloaded({ format, revision: selectedVersion.revision });
     });
@@ -441,12 +444,12 @@ export function CloudVersionHistory({ projectId, projectTitle, checkpointOwner, 
 
   function prepareRestoration(version, previousView) {
     if (!version || !prepareDraftRestore) return;
-    void run('restore', 'snapshot', async signal => {
+    void run('restore', 'snapshot', async (signal, confirmSession) => {
       const saved = await readSavedVersionSource(projectId, checkpointOwner, version, { signal });
-      signal.throwIfAborted();
+      await confirmSession();
       const recheck = signal => recheckSavedVersionHead(projectId, checkpointOwner, version, { signal });
       const prepared = await prepareDraftRestore({ version, recheck, signal });
-      signal.throwIfAborted();
+      await confirmSession();
       if (!prepared) throw Object.assign(new Error(), { code: 'saved-version-restore-unavailable' });
       setRestoration(previous => ({ generation: (previous?.generation ?? 0) + 1, version, saved, previousView, ...prepared }));
       focusComparison();

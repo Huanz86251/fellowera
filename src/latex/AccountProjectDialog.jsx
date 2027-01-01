@@ -27,6 +27,7 @@ function AccountStorage({ id, projectId, checkpointOwner, storage, dates, disabl
   const compileSavedVersion = retainedCompiler && ((draft, signal, onProgress) =>
     (retainedCompiler.workbench ?? retainedCompiler.standalone)(draft, signal, onProgress));
   const [confirmation, setConfirmation] = useState(null);
+  const [versionsKey, setVersionsKey] = useState(0);
   const [review, focusReview] = useFocusRequest();
   const [retentionAction, focusRetentionAction] = useFocusRequest();
   const warning = useId();
@@ -45,6 +46,7 @@ function AccountStorage({ id, projectId, checkpointOwner, storage, dates, disabl
 
   function confirmRelease() {
     setConfirmation(null);
+    setVersionsKey(key => key + 1);
     return release(confirmation.snapshotId);
   }
 
@@ -54,9 +56,11 @@ function AccountStorage({ id, projectId, checkpointOwner, storage, dates, disabl
   }
 
   async function saveRetention(enabled) {
+    const focused = document.activeElement;
     setConfirmation(null);
+    if (enabled) setVersionsKey(key => key + 1);
     await changeRetention({ enabled, ...(enabled && preview && { previewToken: preview.token }) });
-    focusRetentionAction();
+    if (document.activeElement === document.body || document.activeElement === focused) focusRetentionAction();
   }
 
   return <section id={id} className="latex-account-storage" aria-label={t('云端存储', 'Cloud storage')}>
@@ -115,8 +119,9 @@ function AccountStorage({ id, projectId, checkpointOwner, storage, dates, disabl
         <Button ref={review} disabled={disabled} onClick={() => reviewRelease(true)}>{t('释放旧版本…', 'Release older version…')}</Button>
       </div>}
     </> : <p className="muted">{t('此项目没有可释放的旧版本。', 'This project has no older saved versions to release.')}</p>)}
+    {/* Confirming removal invalidates the list and cancels any download from that list. */}
     {storage.retainedDownloads && isCheckpointOwner(checkpointOwner) && <AccountSavedVersions
-      key={projectId + ':' + checkpointOwner} projectId={projectId} checkpointOwner={checkpointOwner}
+      key={projectId + ':' + checkpointOwner + ':' + versionsKey} projectId={projectId} checkpointOwner={checkpointOwner}
       dates={dates} disabled={disabled || reviewingRelease || reviewingRetention} compileSavedVersion={compileSavedVersion} />}
     {(deleteProject || transfer) && !reviewingRelease && !reviewingRetention && <div className="latex-account-project-actions">
       {transfer && <ProjectTransferButton state="available" open={transfer} disabled={disabled} />}
@@ -280,8 +285,9 @@ function AccountProjectRow({ project, invited, disabled, dates, openProject, joi
   }
 
   async function release(id) {
+    const focused = document.activeElement;
     await releaseVersion(project, id);
-    focusStorageToggle();
+    if (document.activeElement === document.body || document.activeElement === focused) focusStorageToggle();
   }
 
   return <li className="latex-account-project">

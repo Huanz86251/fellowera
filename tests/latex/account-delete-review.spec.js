@@ -34,6 +34,9 @@ test('a stale deletion opens the collaborator’s working draft for review witho
 test('the owner can cancel, detect a changed draft and download the latest ZIP before joining the room',
   async ({ page, context }, info) => withCollaborator({ page, context }, info, 'export'));
 
+test('a draft ZIP waits for the current session when a refocused window missed a switch',
+  async ({ page, context }, info) => withCollaborator({ page, context }, info, 'refocus'));
+
 test('two accounts review an ownership transfer, reject an outdated draft and keep editing after acceptance',
   async ({ page, context }, info) => withCollaborator({ page, context }, info, 'transfer'));
 
@@ -85,7 +88,8 @@ async function withCollaborator({ page, context }, info, action) {
     const deletions = [];
     const downloads = [];
     let ownerJoins = 0;
-    let beforeCheck;
+    let beforeCheck, afterCheck, delayedProfile;
+    let switched = false;
     page.on('download', download => downloads.push(download));
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -93,13 +97,15 @@ async function withCollaborator({ page, context }, info, action) {
       const request = route.request();
       const { pathname, search } = new URL(request.url());
       if (search === '?exportDraft=check') await beforeCheck?.();
-      const forwarded = headers(user);
+      const forwarded = headers(switched ? collaborator : user);
+      if (search === '?include=account-profile') await delayedProfile;
       for (const [key, value] of Object.entries(request.headers())) {
         if (key.startsWith('x-strata-') || ['idempotency-key', 'content-type', 'accept'].includes(key)) forwarded[key] = value;
       }
       const response = await fetch('http://' + host + pathname + search, {
         headers: forwarded, method: request.method(), body: request.postDataBuffer(),
       });
+      if (search === '?exportDraft=check') await afterCheck?.(response.status);
       if (request.method() === 'DELETE') deletions.push(response.status);
       const exposed = Object.fromEntries([...response.headers].filter(([name]) => name.startsWith('x-strata-')));
       return route.fulfill({ status: response.status, headers: exposed, contentType: response.headers.get('content-type') ?? 'application/json',
@@ -242,6 +248,44 @@ async function withCollaborator({ page, context }, info, action) {
         expect(errors).toEqual([]);
         return;
       } finally { await recipient.close(); }
+    }
+    if (action === 'refocus') {
+      accounts.completeAccountOnboarding(collaborator, accounts.accountOnboarding(collaborator).checkpointOwner);
+      const profile = page.locator('.workspace-account-trigger');
+      await expect(profile).toContainText('Alex');
+      await button(project, 'Cloud storage').click();
+      for (const change of [false, true]) {
+        const pending = Promise.withResolvers();
+        const reply = Promise.withResolvers();
+        const profileReply = Promise.withResolvers();
+        afterCheck = status => { pending.resolve(status); return reply.promise; };
+        try {
+          await backup.click();
+          // Hold a valid final response after the server already checked Alex.
+          expect(await pending.promise).toBe(200);
+          switched = change;
+          delayedProfile = profileReply.promise;
+          const refresh = page.waitForRequest(request => request.url().endsWith('/session?include=account-profile'));
+          await page.evaluate(() => {
+            window.dispatchEvent(new Event('blur'));
+            window.dispatchEvent(new Event('focus'));
+          });
+          await refresh;
+          reply.resolve();
+          if (change) await expect(project.getByRole('alert')).toContainText('Could not download the working draft');
+          else await expect(project).toContainText('The working draft ZIP was sent to your browser');
+          await expect.poll(() => downloads.length).toBe(1);
+        } finally {
+          reply.resolve();
+          profileReply.resolve();
+        }
+      }
+      await expect(profile).toContainText('Taylor');
+      await expect(backup).toHaveCount(0);
+      expect(downloads).toHaveLength(1);
+      expect(draftText()).toBe(main.toString());
+      expect(errors).toEqual([]);
+      return;
     }
     if (action === 'export') {
       await button(project, 'Cloud storage').click();
