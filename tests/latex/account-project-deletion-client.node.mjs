@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { webCopyWithMessages } from '../../src/app/tool-copy.js';
@@ -85,7 +86,7 @@ test('binds confirmation to a checked draft and requires a new decision when tha
   assert.equal(deletes, 1);
 });
 
-test('recovers a bounded operation only in the same verified session', async (t) => {
+function deletionStorage(t) {
   const entries = new Map();
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
   Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: {
@@ -97,6 +98,11 @@ test('recovers a bounded operation only in the same verified session', async (t)
     if (previous) Object.defineProperty(globalThis, 'sessionStorage', previous);
     else delete globalThis.sessionStorage;
   });
+  return entries;
+}
+
+test('recovers a bounded operation only in the same verified session', async (t) => {
+  const entries = deletionStorage(t);
   const other = 'E'.repeat(43);
   const slot = await openCloudProjectDeletion(owner);
   assert.equal(slot.record, null);
@@ -115,6 +121,59 @@ test('recovers a bounded operation only in the same verified session', async (t)
   assert.equal(entries.size, 0);
   assert.equal((await openCloudProjectDeletion(owner)).record, null);
   assert.equal(await openCloudProjectDeletion('legacy'), null);
+});
+
+test('one session completing its deletion cannot discard another session’s pending receipt after reload', async (t) => {
+  const tab = deletionStorage(t);
+  const first = { ...operation, deletionToken: '1'.repeat(64) };
+  const second = { ...operation, id: 'a'.repeat(48), projectId: 'another-project', deletionToken: '2'.repeat(64) };
+  const other = 'B'.repeat(43);
+  const key = 'strata.latex.cloud-project-deletion.v1';
+  // A request saved by the previous client must survive a second user's request.
+  const scope = createHash('sha256').update(owner).digest('hex');
+  tab.set(key, JSON.stringify({ scope, operation: first }));
+  const cold = await import('../../src/latex/accountProjectDeletion.js?original');
+  assert.deepEqual((await cold.openCloudProjectDeletion(owner)).record, first);
+  const otherSlot = await cold.openCloudProjectDeletion(other);
+  assert.equal(otherSlot.record, null);
+  otherSlot.save(second);
+  const reload = await import('../../src/latex/accountProjectDeletion.js?reload');
+  assert.deepEqual((await reload.openCloudProjectDeletion(owner)).record, first);
+  assert.deepEqual((await reload.openCloudProjectDeletion(other)).record, second);
+  assert.equal((await reload.openCloudProjectDeletion('Z'.repeat(43))).record, null);
+  assert.ok(!JSON.stringify([...tab]).includes(owner) && !JSON.stringify([...tab]).includes(other));
+  (await reload.openCloudProjectDeletion(other)).save(null);
+  const after = await import('../../src/latex/accountProjectDeletion.js?cleared');
+  assert.equal((await after.openCloudProjectDeletion(other)).record, null);
+  const original = await after.openCloudProjectDeletion(owner);
+  assert.deepEqual(original.record, first);
+  original.save(null);
+  assert.equal(tab.size, 0);
+});
+
+test('retains at most four recent deletion scopes and isolates retries when tab storage is unavailable', async (t) => {
+  const tab = deletionStorage(t);
+  const sessions = Array.from('ABCDE', letter => letter.repeat(43));
+  const client = await import('../../src/latex/accountProjectDeletion.js?bounded');
+  for (const [i, session] of sessions.entries()) {
+    (await client.openCloudProjectDeletion(session)).save({ ...operation, revision: i });
+  }
+  const cold = await import('../../src/latex/accountProjectDeletion.js?bounded-reload');
+  assert.equal((await cold.openCloudProjectDeletion(sessions[0])).record, null);
+  for (const [i, session] of sessions.entries()) {
+    if (i > 0) assert.equal((await cold.openCloudProjectDeletion(session)).record.revision, i);
+  }
+  assert.equal(tab.size, 1);
+  tab.clear();
+  globalThis.sessionStorage.setItem = () => { throw new Error('Storage refused'); };
+  const a = await cold.openCloudProjectDeletion(sessions[0]);
+  const b = await cold.openCloudProjectDeletion(sessions[1]);
+  a.save(operation);
+  b.save({ ...operation, revision: 3 });
+  assert.deepEqual((await cold.openCloudProjectDeletion(sessions[0])).record, operation);
+  b.save(null);
+  assert.equal((await cold.openCloudProjectDeletion(sessions[1])).record, null);
+  assert.deepEqual((await cold.openCloudProjectDeletion(sessions[0])).record, operation);
 });
 
 test('refreshes the capable catalog and suppresses deletion when there is no verified session', async (t) => {

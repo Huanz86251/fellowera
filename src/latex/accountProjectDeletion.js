@@ -9,7 +9,8 @@ const storageKey = 'strata.latex.cloud-project-deletion.v1';
 const projectIdPattern = /^[A-Za-z0-9_-]{1,128}$/u;
 const validToken = value => typeof value === 'string' && /^[0-9a-f]{64}$/u.test(value);
 const encoder = new TextEncoder();
-let latest;
+const pending = new Map();
+const scopeLimit = 4;
 
 function normalizeOperation(value) {
   if (!validLocalId(value?.id) || typeof value.projectId !== 'string' || !projectIdPattern.test(value.projectId) ||
@@ -20,31 +21,53 @@ function normalizeOperation(value) {
   return { id, projectId, revision, ...(title !== undefined && { title }), ...(deletionToken && { deletionToken }) };
 }
 
-function readTabRecord() {
-  const raw = sessionStorage.getItem(storageKey);
-  return raw && raw.length <= 1100 ? JSON.parse(raw) : null;
+function remember(records, scope, operation) {
+  records.delete(scope);
+  records.set(scope, operation);
+  if (records.size > scopeLimit) records.delete(records.keys().next().value);
 }
 
-// The tab retains the exact confirmed operation even when the project disappears from the list.
+function readTabRecords() {
+  const records = new Map();
+  const raw = sessionStorage.getItem(storageKey);
+  if (!raw || raw.length > scopeLimit * 1100) return records;
+  let value;
+  try { value = JSON.parse(raw); } catch { return records; }
+  // Older tabs kept one { scope, operation } entry in this slot.
+  const entries = Array.isArray(value) ? value : [value];
+  if (entries.length > scopeLimit) return records;
+  for (const entry of entries) {
+    const operation = normalizeOperation(entry?.operation);
+    if (validToken(entry?.scope) && operation) records.set(entry.scope, operation);
+  }
+  return records;
+}
+
+// A deletion may outlive the catalog entry and a change of sign-in in this tab.
 export async function openCloudProjectDeletion(checkpointOwner) {
   if (!isCheckpointOwner(checkpointOwner)) return null;
   let scope;
   let saved;
   try {
     scope = await sha256(encoder.encode(checkpointOwner));
-    saved = readTabRecord();
+    saved = readTabRecords().get(scope);
   } catch { /* The operation can still be kept in this page. */ }
-  const record = latest?.checkpointOwner === checkpointOwner ? latest.operation :
-    scope && saved?.scope === scope ? normalizeOperation(saved.operation) : null;
 
   return {
-    record,
+    record: pending.has(checkpointOwner) ? pending.get(checkpointOwner) : saved ?? null,
     save(operation) {
-      latest = { checkpointOwner, operation: normalizeOperation(operation) };
+      const next = normalizeOperation(operation);
+      remember(pending, checkpointOwner, next);
       if (!scope) return;
       try {
-        if (latest.operation) sessionStorage.setItem(storageKey, JSON.stringify({ scope, operation: latest.operation }));
-        else if (readTabRecord()?.scope === scope) sessionStorage.removeItem(storageKey);
+        // Other sessions can finish between opening this slot and saving it.
+        const records = readTabRecords();
+        if (next) remember(records, scope, next);
+        else records.delete(scope);
+        const entries = Array.from(records, ([scope, operation]) => ({ scope, operation }));
+        if (entries.length) sessionStorage.setItem(storageKey, JSON.stringify(entries.length === 1 ? entries[0] : entries));
+        else sessionStorage.removeItem(storageKey);
+        if (!next) pending.delete(checkpointOwner);
       } catch { /* A retry in this page can use the same operation. */ }
     },
   };

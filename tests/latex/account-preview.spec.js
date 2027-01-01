@@ -16989,13 +16989,13 @@ async function openCloudDeletionCatalog(page) {
   return page.getByRole('dialog', { name: 'Online projects', exact: true });
 }
 
-async function openCloudDeletionConfirm(page, catalog) {
-  const owned = catalog.getByRole('listitem').filter({ hasText: 'Unused cloud study' });
+async function openCloudDeletionConfirm(page, catalog, title = 'Unused cloud study') {
+  const owned = catalog.getByRole('listitem').filter({ hasText: title });
   await button(owned, 'Cloud storage').click();
   const launcher = button(owned, 'Delete cloud project…');
   await launcher.press('Enter');
   const confirm = page.getByRole('dialog', { name: 'Delete cloud project', exact: true });
-  await expect(confirm).toContainText('Unused cloud study');
+  await expect(confirm).toContainText(title);
   return { owned, launcher, confirm };
 }
 
@@ -17111,12 +17111,44 @@ test('cloud project deletion recovers a lost reply after reload and isolates ano
   await expect(button(catalog, 'Retry deletion')).toHaveCount(0);
   expect(state.deletes).toHaveLength(1);
 
+  const otherOwner = state.owner;
+  const otherToken = 'b'.repeat(64);
+  const otherWrites = [];
+  await page.route(/\/api\/latex\/projects\/keep-owned(?:\?deletePreview=1)?$/u, route => {
+    const request = route.request();
+    const headers = request.headers();
+    expect(headers['x-strata-checkpoint-owner']).toBe(otherOwner);
+    if (request.method() === 'GET') return route.fulfill({ json: {
+      projectId: 'keep-owned', revision: 3, hasWorkingDraft: false, deletionToken: otherToken,
+    } });
+    expect(request.method()).toBe('DELETE');
+    expect(headers['x-strata-deletion-token']).toBe(otherToken);
+    otherWrites.push(headers['idempotency-key']);
+    return route.abort('connectionreset');
+  });
+  const second = await openCloudDeletionConfirm(page, catalog, 'Kept cloud study');
+  await button(second.confirm, 'Permanently delete cloud project').click();
+  await expect(catalog.getByRole('alert')).toContainText('deletion is unconfirmed');
+  expect(otherWrites).toHaveLength(1);
+  await page.reload();
+  await expect(page.locator('.cm-content')).toContainText('Keep this browser draft.');
+  catalog = await openCloudDeletionCatalog(page);
+  await expect(catalog.getByRole('alert')).toContainText('Kept cloud study');
+  await expect(catalog.getByRole('alert')).not.toContainText('Unused cloud study');
+
   state.owner = originalOwner;
   await page.evaluate(() => window.dispatchEvent(new Event('fellowera-account-session')));
   await button(catalog, 'Retry deletion').click();
   await expect(catalog.getByRole('status').filter({ hasText: 'Cloud project deleted.' })).toContainText('Unused cloud study');
   expect(state.deletes).toHaveLength(2);
   expect(state.deletes[1]).toEqual(state.deletes[0]);
+
+  state.owner = otherOwner;
+  await page.evaluate(() => window.dispatchEvent(new Event('fellowera-account-session')));
+  await button(catalog, 'Retry deletion').click();
+  await expect.poll(() => otherWrites.length).toBe(2);
+  expect(otherWrites[1]).toBe(otherWrites[0]);
+  expect(otherWrites[0]).not.toBe(state.deletes[0].operationId);
 });
 
 test('cloud project deletion requires current capability and renewed confirmation after a stale version', async ({ page, baseURL }) => {
