@@ -2,12 +2,17 @@ import { projectAccessCopy } from '../app/projectAccessCopy.js';
 import { useEffect, useRef, useState } from 'react';
 import { Cloud } from 'lucide-react';
 import { useLanguage } from '../shared/locale.jsx';
-import { Button, Dialog, Loader } from '../shared/ui.jsx';
+import { Button, Dialog, Loader, useFocusRequest } from '../shared/ui.jsx';
 import { createCloudProject, openCloudProjectCreation, validCloudProjectTitle } from './accountProjectCreation.js';
 import { accountQuotaMessage, accountQuotaRefusal } from './accountStorageQuota.js';
 import { newId } from './project.js';
 
+function projectDeleted(error) {
+  return error.status === 410 && error.code === 'project-deleted';
+}
+
 function creationProblem(error, t, locale) {
+  if (projectDeleted(error)) return t('已删除云端项目。', 'Cloud project deleted.');
   const quotaMessage = accountQuotaMessage(accountQuotaRefusal(error.status, error.code), t);
   if (quotaMessage) return quotaMessage;
   switch (error.code) {
@@ -40,7 +45,7 @@ export function AccountProjectCreation({ checkpointOwner, dismiss, onCreated }) 
   const [failure, setFailure] = useState(null);
   const [pending, setPending] = useState(null);
   const [retained, setRetained] = useState(true);
-  const titleField = useRef(null);
+  const [titleField, focusTitle] = useFocusRequest();
   const storage = useRef(null);
   const active = useRef(null);
 
@@ -82,9 +87,14 @@ export function AccountProjectCreation({ checkpointOwner, dismiss, onCreated }) 
     } catch (error) {
       if (controller.signal.aborted) return;
       setFailure(error);
-      if (definitiveRejection(error)) {
+      const deleted = projectDeleted(error);
+      if (deleted || definitiveRejection(error)) {
         storage.current?.save(null);
         setPending(null);
+      }
+      if (deleted) {
+        setTitle('');
+        if (document.activeElement === document.body || document.activeElement === event.nativeEvent.submitter) focusTitle();
       }
     } finally {
       active.current = null;

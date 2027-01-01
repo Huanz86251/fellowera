@@ -13711,6 +13711,84 @@ test('recovers an unconfirmed cloud project creation in the same session and kee
   expect(unexpected).toEqual([]);
 });
 
+test('unlocks blank project creation when a cancelled wait is followed by confirmed project deletion', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 680 });
+  const checkpointOwner = 'a'.repeat(43);
+  const title = 'Cloud optics study';
+  const next = { id: 'new-cloud-study', title: 'New study', role: 'owner', revision: 1, format: 'yjs-v1', committedAt: null };
+  const writes = [];
+  const release = Promise.withResolvers();
+  const replied = Promise.withResolvers();
+  let created = false;
+  await page.route('**/api/latex/**', async route => {
+    const request = route.request();
+    const { pathname } = new URL(request.url());
+    if (pathname === accountBase + '/auth/session') return route.fulfill({ json: { signedIn: true, checkpointOwner } });
+    if (pathname !== accountBase + '/projects') return route.abort();
+    if (request.method() === 'GET') return route.fulfill({ json: {
+      projects: created ? [next] : [], hasMore: false, creationEnabled: true,
+    } });
+    expect(request.method()).toBe('POST');
+    expect(request.headers()['x-strata-checkpoint-owner']).toBe(checkpointOwner);
+    const id = request.headers()['idempotency-key'];
+    expect(id).toBeTruthy();
+    writes.push({ id, body: request.postDataJSON() });
+    if (writes.length === 1) {
+      await release.promise;
+      return route.fulfill({ status: 201, json: { projectId: 'deleted-study', title, role: 'owner', revision: 1 } })
+        .finally(replied.resolve);
+    }
+    if (id === writes[0].id) {
+      if (writes.length === 2) return route.fulfill({ status: 410, body: '{' });
+      return route.fulfill({ status: 410, json: { error: 'project-deleted' } });
+    }
+    created = true;
+    return route.fulfill({ status: 201, json: { projectId: next.id, title: next.title, role: 'owner', revision: 1 } });
+  });
+
+  await page.goto('latex/?view=account&lang=en');
+  const account = page.getByRole('dialog', { name: 'Online projects', exact: true });
+  const creation = page.getByRole('dialog', { name: 'New cloud project', exact: true });
+  const name = creation.getByLabel('Project name', { exact: true });
+  const retry = button(creation, 'Retry project creation');
+  await button(account, 'New cloud project').click();
+  await name.fill(title);
+  try {
+    await button(creation, 'Create project').click();
+    await expect.poll(() => writes.length).toBe(1);
+    await page.keyboard.press('Escape');
+    await expect(creation).toBeHidden();
+  } finally { release.resolve(); }
+  await replied.promise;
+  await page.reload();
+  await button(account, 'New cloud project').click();
+  await expect(name).toHaveValue(title);
+  await expect(name).not.toBeEditable();
+  expect(writes).toHaveLength(1);
+  await retry.press('Enter');
+  await expect(creation.getByRole('alert')).toContainText('Project creation is unconfirmed.');
+  await expect(name).not.toBeEditable();
+  await retry.press('Enter');
+  await expect(creation.getByRole('alert')).toHaveText('Cloud project deleted.');
+  await expect(name).toBeEditable();
+  await expect(name).toHaveValue('');
+  await expect(name).toBeFocused();
+  await expect(button(creation, 'Create project')).toBeDisabled();
+  expect(writes).toEqual(Array(3).fill({ id: writes[0].id, body: { title } }));
+
+  await page.reload();
+  await button(account, 'New cloud project').click();
+  await expect(name).toBeEditable();
+  await expect(name).toHaveValue('');
+  expect(writes).toHaveLength(3);
+  await name.fill(next.title);
+  await name.press('Enter');
+  await expect(account.getByRole('status').filter({ hasText: 'Cloud project created.' })).toContainText(next.title);
+  expect(writes).toHaveLength(4);
+  expect(writes.at(-1).id).not.toBe(writes[0].id);
+  expect(writes.at(-1).body).toEqual({ title: next.title });
+});
+
 test('retries an unconfirmed invitation and rejoins after scoped Google account selection', async ({ page, context, baseURL }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   const project = { id: 'invitation-study', role: 'owner', revision: 1, format: 'yjs-v1', committedAt: null };
