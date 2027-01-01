@@ -3963,15 +3963,22 @@ test('copies a framed module through the drawing clipboard into another local pr
   await expect(objects(page, 'shape')).toHaveCount(4);
   await canvas(page).focus();
   await page.keyboard.press('Control+a');
-  const transfer = await page.evaluateHandle(() => new DataTransfer());
-  await canvas(page).evaluate((element, clipboardData) => element.dispatchEvent(
-    new ClipboardEvent('copy', { clipboardData, bubbles: true, cancelable: true })), transfer);
-  expect(await transfer.evaluate((data) => [...data.types])).toContain('application/x-strata-drawing-block');
+  // Firefox gives each synthetic clipboard event its own data store.
+  const type = 'application/x-strata-drawing-block';
+  const token = await canvas(page).evaluate((element, type) => {
+    const event = new ClipboardEvent('copy', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    element.dispatchEvent(event);
+    return event.clipboardData.getData(type);
+  }, type);
+  expect(token).not.toBe('');
   await button(page, 'Close diagram').click();
   await button(page, 'New drawing').click();
   await expect(canvas(page)).toBeVisible();
-  await canvas(page).evaluate((element, clipboardData) => element.dispatchEvent(
-    new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true })), transfer);
+  await canvas(page).evaluate((element, { type, token }) => {
+    const event = new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    event.clipboardData.setData(type, token);
+    element.dispatchEvent(event);
+  }, { type, token });
   await expect(objects(page, 'shape')).toHaveCount(4);
   await button(page, 'Copy block').press('Enter');
   await expect(page.locator('.diagram-canvas-notice[role=status]')).toHaveText(
@@ -9830,8 +9837,10 @@ test('exports the replaced photo and original neighbor to native slides, draw.io
   await button(page, 'Replace image').click();
   const review = page.getByRole('dialog', { name: 'Replace image', exact: true });
   const transfer = await pictureTransfer(page, replacement);
-  await button(review, 'Choose local image').evaluate((element, clipboardData) => {
-    element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }));
+  await button(review, 'Choose local image').evaluate((element, source) => {
+    const event = new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    event.clipboardData.items.add(source.files[0]);
+    element.dispatchEvent(event);
   }, transfer);
   await transfer.dispose();
   await button(review, 'Apply replacement').click();

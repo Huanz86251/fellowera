@@ -381,9 +381,9 @@ test('keeps a staged pasted-file merge and an unsaved worksheet when opening the
   const damaged = await PDFDocument.load(appendix, { updateMetadata: false });
   damaged.catalog.set(PDFName.of('PageLabels'), damaged.context.obj({ Nums: [1, { S: 'D' }] }));
   await page.getByRole('main').evaluate((element, payload) => {
-    const transfer = new DataTransfer();
-    for (const { name, bytes } of payload) transfer.items.add(new File([Uint8Array.from(bytes)], name, { type: 'application/pdf' }));
-    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }));
+    const event = new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    for (const { name, bytes } of payload) event.clipboardData.items.add(new File([Uint8Array.from(bytes)], name, { type: 'application/pdf' }));
+    element.dispatchEvent(event);
   }, [{ name: 'Checklist.pdf', bytes: [...checklist] }, { name: 'Appendix.pdf', bytes: [...await damaged.save()] }]);
   const dialog = page.getByRole('dialog', { name: 'Merge PDFs', exact: true });
   await button(dialog, 'Review combined PDF').click();

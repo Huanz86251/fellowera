@@ -444,8 +444,9 @@ test('accepts clipboard and dropped photos at 390px with oriented JPEG, transpar
   const requests = unexpectedPdfRequests(page, baseURL);
   await page.goto('./?lang=en'); const jpeg = await orientedCameraJpeg(page);
   await page.evaluate((base64) => {
-    const transfer = new DataTransfer(); transfer.items.add(new File([Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))], 'Clipboard.jpg', { type: 'image/jpeg' }));
-    document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true }));
+    const event = new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true });
+    event.clipboardData.items.add(new File([Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))], 'Clipboard.jpg', { type: 'image/jpeg' }));
+    document.body.dispatchEvent(event);
   }, jpeg.toString('base64'));
   await ready(page); const dialog = panel(page);
   await dialog.evaluate((node) => {

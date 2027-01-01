@@ -114,9 +114,8 @@ test('handles pasted text from the dedicated JSON page', async ({ page }) => {
   page.on('pageerror', (error) => pageErrors.push(error.message));
   const source = '{"number":9007199254740993,"code":"0017"}';
   const paste = () => page.evaluate((text) => {
-    const clipboardData = new DataTransfer();
-    clipboardData.setData('text/plain', text);
-    const event = new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true });
+    const event = new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    event.clipboardData.setData('text/plain', text);
     document.body.dispatchEvent(event);
     return event.defaultPrevented;
   }, source);

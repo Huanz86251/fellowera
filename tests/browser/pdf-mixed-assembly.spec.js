@@ -233,9 +233,9 @@ test('pastes two photos with a PDF and shares the local writer and recognition w
   const [a, b] = await rasterTextPages(page, [['ALPHA 866134', 'Receiving checkpoint'], ['BRAVO 593764', 'Inspection complete']]);
   const file = await combineFixture('Checklist');
   await page.getByRole('main').evaluate((element, entries) => {
-    const data = new DataTransfer();
-    for (const [name, type, bytes] of entries) data.items.add(new File([Uint8Array.from(bytes)], name, { type }));
-    element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }));
+    const event = new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    for (const [name, type, bytes] of entries) event.clipboardData.items.add(new File([Uint8Array.from(bytes)], name, { type }));
+    element.dispatchEvent(event);
   }, [['Checklist.pdf', 'application/pdf', [...file]], ['Alpha.png', 'image/png', [...a]], ['Bravo.png', 'image/png', [...b]]]);
   const dialog = assembly(page);
   await expect(source(dialog, 'Bravo.png')).toContainText('Photo · 1 page');

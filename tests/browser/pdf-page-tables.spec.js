@@ -13,6 +13,11 @@ const canvas = (page) => page.locator('.edit-sheet');
 const panel = (page) => page.getByRole('region', { name: 'Tables on this page', exact: true });
 const mark = (page) => button(canvas(page), 'Table');
 const cell = (root, row, column) => root.getByRole('textbox', { name: 'Row ' + row + ' column ' + column, exact: true });
+const pasteCells = (dialog, text) => dialog.getByRole('textbox', { name: 'Paste cells here' }).evaluate((control, value) => {
+  const event = new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+  event.clipboardData.setData('text/plain', value);
+  control.dispatchEvent(event);
+}, text);
 const managed = (pdf) => pageTables(pdf.getPage(1));
 const readingTable = (pdf, table) => placedTableTags(placedTableTree(pdf), pdf.getPage(1), table.formRef, table.form.dict);
 const readingRoles = (table) => table.rows.map(({ cells }) => cells.map(({ role, tag, mcid }) => [role, preflightTableAttributes(tag).scope, mcid]));
@@ -229,11 +234,7 @@ test('pastes a multiline table and saves it through touch targets at 390 pixels'
     await button(panel(page), 'Edit cells').tap();
     const dialog = page.getByRole('dialog', { name: 'Edit PDF table' });
     await button(dialog, 'Paste table').tap();
-    await dialog.getByRole('textbox', { name: 'Paste cells here' }).evaluate((control) => {
-      const clipboardData = new DataTransfer();
-      clipboardData.setData('text/plain', '物品\t数量\n"直送\n第二行"\t00038');
-      control.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
-    });
+    await pasteCells(dialog, '物品\t数量\n"直送\n第二行"\t00038');
     await expect(cell(dialog, 2, 1)).toHaveValue('直送\n第二行');
     await expect(cell(dialog, 2, 2)).toHaveValue('00038');
     const commit = button(dialog, 'Save table');
@@ -258,11 +259,7 @@ test('keeps a quoted multiline cell when a pasted CSV heading contains extra pun
   const dialog = page.getByRole('dialog', { name: 'Insert a table in PDF', exact: true });
   async function paste(text) {
     await button(dialog, 'Paste table').click();
-    await dialog.getByRole('textbox', { name: 'Paste cells here' }).evaluate((control, text) => {
-      const clipboardData = new DataTransfer();
-      clipboardData.setData('text/plain', text);
-      control.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
-    }, text);
+    await pasteCells(dialog, text);
   }
   await paste('ID\tCode\tCity,State\n01\tUS\tAlbany,"NY"\n02\tUS\tBoston,MA');
   await expect(cell(dialog, 2, 3)).toHaveValue('Albany,"NY"');

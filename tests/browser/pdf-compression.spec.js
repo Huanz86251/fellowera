@@ -789,9 +789,9 @@ test('adds pasted and dropped PDFs while it checks the previous intake', async (
   await expect.poll(() => page.evaluate(() => typeof window.releaseBatchHeader)).toBe('function');
   await dialog.evaluate((element, encoded) => {
     const pdf = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
-    const paste = new DataTransfer();
-    paste.items.add(new File([pdf], 'Pasted.pdf', { type: 'application/pdf' }));
-    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: paste, bubbles: true, cancelable: true }));
+    const paste = new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    paste.clipboardData.items.add(new File([pdf], 'Pasted.pdf', { type: 'application/pdf' }));
+    element.dispatchEvent(paste);
     const drop = new DataTransfer();
     drop.items.add(new File([pdf], 'Dropped.pdf', { type: 'application/pdf' }));
     drop.items.add(new File(['a,b,c'], 'Wrong format.csv', { type: 'text/csv' }));

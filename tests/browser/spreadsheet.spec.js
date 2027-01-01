@@ -349,7 +349,7 @@ test('manual number conversion honours a header inside a selected CSV range', as
   expect((await download(page, 'Download copy')).buffer).toEqual(input);
 });
 
-test('keeps a calendar date and its serial number in cleaned JSON Lines and PDF downloads', async ({ page }) => {
+test('keeps a calendar date and its serial number in cleaned JSON Lines and PDF downloads', { tag: '@file-compat' }, async ({ page }) => {
   const { utils, write } = await import('xlsx');
   const sheet = utils.aoa_to_sheet([['Reading'], [45351], [45351], [45351]]);
   sheet.A2.z = sheet.A4.z = 'yyyy-mm-dd';
@@ -1442,7 +1442,7 @@ test('drops selection, filters and sort when undo removes their pasted column', 
   await expect(page.getByLabel('Go to cell address')).toHaveValue('B2');
 });
 
-test('keeps the current row when redo overtakes a pending undo position lookup', async ({ page }) => {
+test('keeps the current row when redo overtakes a pending undo position lookup', { tag: '@input-compat' }, async ({ page }) => {
   await page.addInitScript(() => {
     const NativeWorker = window.Worker;
     window.Worker = class extends NativeWorker {
@@ -2352,9 +2352,9 @@ test('pastes table cells on a narrow layout and exports a CSV as Excel', async (
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('./?lang=en');
   await page.evaluate(() => {
-    const data = new DataTransfer();
-    data.setData('text/plain', 'Name\tCode\r\n本机\t007\r\n');
-    document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    const event = new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    event.clipboardData.setData('text/plain', 'Name\tCode\r\n本机\t007\r\n');
+    document.body.dispatchEvent(event);
   });
   await expect(cell(page, 'A2')).toHaveText('本机');
   const width = await page.evaluate(() => ({ screen: innerWidth, scroll: document.documentElement.scrollWidth }));
@@ -2389,9 +2389,10 @@ test('copies the entire selected worksheet range with the keyboard and pastes it
 async function gridClipboard(page, action, values = {}) {
   return page.getByRole('grid').evaluate((grid, { action, values, type }) => {
     grid.focus();
-    const data = new DataTransfer();
+    const event = new ClipboardEvent(action, { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    // Firefox creates its own clipboard store for a synthetic event.
+    const data = event.clipboardData;
     for (const [key, value] of Object.entries(values)) data.setData(key, value);
-    const event = new ClipboardEvent(action, { clipboardData: data, bubbles: true, cancelable: true });
     grid.dispatchEvent(event);
     return { handled: event.defaultPrevented, plain: data.getData('text/plain'), cell: data.getData(type) };
   }, { action, values, type: worksheetCellClipboardType });
@@ -2551,8 +2552,9 @@ test('copies a single multiline worksheet cell without pasting over its neighbor
   await cell(page, 'B2').click();
   await expect(selectedText).toContainText('Line "one"');
   const formats = await page.evaluate((type) => {
-    const data = new DataTransfer();
-    document.activeElement.dispatchEvent(new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }));
+    const event = new ClipboardEvent('copy', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    document.activeElement.dispatchEvent(event);
+    const data = event.clipboardData;
     return { plain: data.getData('text/plain'), cell: JSON.parse(data.getData(type) || 'null') };
   }, worksheetCellClipboardType);
   expect(formats).toEqual({ plain, cell: note });
@@ -2564,9 +2566,9 @@ test('copies a single multiline worksheet cell without pasting over its neighbor
 
   await cell(page, 'B5').click();
   await page.evaluate((value) => {
-    const data = new DataTransfer();
-    data.setData('text/plain', value);
-    document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    const event = new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    event.clipboardData.setData('text/plain', value);
+    document.activeElement.dispatchEvent(event);
   }, formats.plain);
   await expect(cell(page, 'B5')).toHaveText(note);
   const saved = await download(page, 'Download copy');

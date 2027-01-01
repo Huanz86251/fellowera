@@ -210,9 +210,9 @@ test('pastes a large worksheet, seeks its last rows on mobile, and retries a can
     const dialog = intake(page);
     await dialog.getByLabel('Add files').setInputFiles(input('Checklist.pdf', await combineFixture('Checklist'), 'application/pdf'));
     await dialog.evaluate((element, { base64, type }) => {
-      const clipboardData = new DataTransfer();
-      clipboardData.items.add(new File([Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))], 'Register tail.xlsx', { type }));
-      element.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+      const event = new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+      event.clipboardData.items.add(new File([Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))], 'Register tail.xlsx', { type }));
+      element.dispatchEvent(event);
     }, { base64: Buffer.from(await blob.arrayBuffer()).toString('base64'), type: xlsx });
     await source(dialog, 'Register tail.xlsx').tap();
     await expect(dialog.getByText(/25,000 rows × 2 columns/u)).toBeVisible();
