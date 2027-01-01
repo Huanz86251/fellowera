@@ -23,8 +23,11 @@ async function open(page, api) {
   await page.route('**/api/latex/**', async route => {
     const { pathname, search } = new URL(route.request().url());
     const headers = { 'Access-Control-Allow-Origin': new URL(page.url()).origin, 'Access-Control-Allow-Credentials': 'true' };
-    if (pathname === '/api/latex/auth/session') return route.fulfill({ headers, json: account });
-    if (pathname === '/api/latex/projects') return route.fulfill({ headers, json: { projects, hasMore: false, nextCursor: null } });
+    if (pathname === '/api/latex/auth/session') return route.fulfill({ headers, json: await api.session?.() ?? account });
+    if (pathname === '/api/latex/projects') {
+      const rows = await api.catalog?.(route.request().headers()['x-strata-checkpoint-owner']) ?? projects;
+      return route.fulfill({ headers, json: { projects: rows, hasMore: false, nextCursor: null } });
+    }
     if (pathname === '/api/latex/projects/paper' && search === '?exportDraft=manifest') {
       const current = await api.manifest(proof);
       return route.fulfill({ headers, json: current });
@@ -109,6 +112,60 @@ test('cancel, changed draft and retry cannot surface an earlier backup', async (
   expect(downloads).toEqual([]);
   expect(reads).toBe(3);
   expect(api.sharedReads).toBe(0);
+});
+
+test('an account change stops the final backup check before the new profile arrives', async ({ page }) => {
+  const next = { signedIn: true, checkpointOwner: 'r'.repeat(43), account: { displayName: 'Robin', verifiedEmail: 'robin@example.test' } };
+  const catalog = Promise.withResolvers();
+  const profile = Promise.withResolvers();
+  const downloads = [];
+  page.on('download', file => downloads.push(file));
+  let changing = false;
+  let manifests = 0;
+  let checking = false;
+  const panel = await open(page, {
+    sharedReads: 0,
+    session: () => changing ? profile.promise : account,
+    manifest(proof) { manifests++; return proof; },
+    async catalog(checkpointOwner) {
+      if (checkpointOwner === next.checkpointOwner) return [];
+      expect(checkpointOwner).toBe(owner);
+      if (manifests === 2) {
+        checking = true;
+        await catalog.promise;
+      }
+      return projects;
+    },
+  });
+  try {
+    await panel.getByRole('checkbox', { name: 'Include available version history' }).check();
+    await button(panel, 'Download ZIP').click();
+    await expect.poll(() => checking).toBe(true);
+    await expect(panel.getByRole('status')).toContainText('Checking your backup');
+    changing = true;
+    await page.evaluate(() => window.dispatchEvent(new Event('fellowera-account-session')));
+    catalog.resolve();
+    await expect(panel.getByRole('alert')).toContainText('A project or your account changed');
+    await expect(panel.getByRole('definition')).toHaveCount(0);
+    await expect(button(panel, 'Download ZIP')).toHaveCount(0);
+    await expect(button(panel, 'Retry')).toBeFocused();
+  } finally {
+    catalog.resolve();
+    profile.resolve(next);
+  }
+  await expect(panel).toContainText(next.account.verifiedEmail);
+  await expect(panel.getByRole('definition')).toHaveText(['0', '0']);
+  expect(downloads).toHaveLength(0);
+  const download = page.waitForEvent('download');
+  await button(panel, 'Download ZIP').click();
+  const file = await download;
+  const archive = new Blob([await readFile(await file.path())]);
+  const index = JSON.parse(await (await extract(archive, 'index.json')).text());
+  expect(index.account).toEqual(next.account);
+  expect(index.projects).toEqual([]);
+  expect(index.sharedWithYou).toEqual([]);
+  expect(index.included).toEqual({ history: false, reviews: false });
+  expect(downloads).toHaveLength(1);
 });
 
 test('the export link opens a preview only, with no room, automatic download or editor', async ({ page }) => {

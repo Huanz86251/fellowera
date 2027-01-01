@@ -3,6 +3,7 @@ import { Download } from 'lucide-react';
 import { downloadBlob } from '../shared/io.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { Button, Loader, useFocusRequest } from '../shared/ui.jsx';
+import { watchWorkspaceAccountChanges } from './workspaceAccount.js';
 
 export function AccountBackupPanel({ checkpointOwner, back, loadBackup }) {
   const { t, formatNumber } = useLanguage();
@@ -15,6 +16,11 @@ export function AccountBackupPanel({ checkpointOwner, back, loadBackup }) {
   const [backButton, focusBack] = useFocusRequest();
   const [control, focusControl] = useFocusRequest();
   const active = useRef(null);
+
+  const abort = useCallback(() => {
+    active.current?.abort();
+    active.current = null;
+  }, []);
 
   const run = useCallback(async (selection) => {
     if (active.current) return;
@@ -57,11 +63,20 @@ export function AccountBackupPanel({ checkpointOwner, back, loadBackup }) {
   useEffect(() => {
     focusBack();
     void run();
+    // A previous session's final catalog read can arrive before the new profile.
+    const stop = watchWorkspaceAccountChanges(() => {
+      abort();
+      setProgress(null);
+      setPlan(null);
+      setResult(null);
+      setFailure('changed');
+      if (document.activeElement === control.current) focusControl();
+    });
     return () => {
-      active.current?.abort();
-      active.current = null;
+      stop();
+      abort();
     };
-  }, [run, focusBack]);
+  }, [run, focusBack, abort, control, focusControl]);
 
   const status = progress?.checking ? t('正在检查备份…', 'Checking your backup…')
     : progress?.current ? t('正在准备第 {current} 个项目，共 {total} 个', 'Preparing project {current} of {total}',
@@ -98,8 +113,7 @@ export function AccountBackupPanel({ checkpointOwner, back, loadBackup }) {
     </div>}
     <div className="workspace-account-actions">
       {progress ? <Button ref={control} onClick={() => {
-        active.current?.abort();
-        active.current = null;
+        abort();
         setProgress(null);
         focusControl();
       }}>{t('取消', 'Cancel')}</Button> : <>

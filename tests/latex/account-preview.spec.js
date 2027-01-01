@@ -377,6 +377,99 @@ test('keeps the account menu open and allows retry when a working draft blocks s
   expect(signOuts).toBe(3);
 });
 
+for (const view of ['Account', 'Account settings', 'Signed-in devices']) {
+  test('hides the previous identity and actions during a failed account change in ' + view, async ({ page }) => {
+    const release = Promise.withResolvers();
+    let switched = false;
+    let available = false;
+    const deviceReads = [];
+    await page.route('**/api/latex/**', async route => {
+      const request = route.request();
+      expect(request.method()).toBe('GET');
+      const { pathname } = new URL(request.url());
+      const displayName = switched ? 'Robin' : 'Alex';
+      const checkpointOwner = (switched ? 'b' : 'a').repeat(43);
+      if (pathname === accountBase + '/auth/session') {
+        if (switched && !available && isAccountProfileRead(request)) {
+          await release.promise;
+          return route.fulfill({ status: 503, json: { error: 'account-unavailable' } });
+        }
+        return route.fulfill({ json: { signedIn: true, checkpointOwner,
+          account: { displayName, verifiedEmail: displayName.toLowerCase() + '@example.test' } } });
+      }
+      expect(pathname).toBe(accountBase + '/auth/devices');
+      expect(request.headers()['x-strata-checkpoint-owner']).toBe(checkpointOwner);
+      deviceReads.push(displayName);
+      return route.fulfill({ json: { devices: [{ id: 'd'.repeat(43), current: true, label: displayName + ' desktop',
+        firstSignedInAt: null, lastActiveAt: null }] } });
+    });
+    await page.goto('latex/?lang=en');
+    await button(page, 'Account: Alex').click();
+    if (view !== 'Account') await button(page, 'Settings').click();
+    if (view === 'Signed-in devices') await button(page, view).click();
+    const dialog = page.getByRole('dialog', { name: view, exact: true });
+    await expect(dialog).toContainText('alex@example.test');
+    if (view === 'Signed-in devices') await expect(dialog).toContainText('Alex desktop');
+    if (view === 'Account settings') await dialog.getByLabel('Display name', { exact: true }).fill('Private draft');
+    async function expectHidden() {
+      await expect(page.locator('.workspace-account-trigger')).not.toContainText('Alex');
+      await expect(dialog).not.toContainText('alex@example.test');
+      await expect(dialog.getByRole('textbox')).toHaveCount(0);
+      await expect(dialog.getByRole('listitem')).toHaveCount(0);
+      await expect(dialog.getByRole('button', { name: /Sign out|Settings|Refresh|Export account data/u })).toHaveCount(0);
+    }
+    try {
+      switched = true;
+      await page.evaluate(() => window.dispatchEvent(new Event('fellowera-account-session')));
+      await expect(dialog.getByRole('progressbar')).toBeVisible();
+      await expectHidden();
+    } finally { release.resolve(); }
+    await expect(dialog.getByRole('alert')).toContainText('The account service is temporarily unavailable.');
+    await expectHidden();
+    available = true;
+    await button(dialog, 'Retry').click();
+    await expect(dialog).toContainText('robin@example.test');
+    if (view === 'Account') await expect(button(dialog, 'Sign out')).toBeEnabled();
+    if (view === 'Account settings') await expect(dialog.getByLabel('Display name', { exact: true })).toHaveValue('Robin');
+    if (view === 'Signed-in devices') {
+      await expect(dialog).toContainText('Robin desktop');
+      expect(deviceReads).toEqual(['Alex', 'Robin']);
+    }
+  });
+}
+
+for (const recent of [true, false]) {
+  test('keeps the account email form scoped to its verified session on focus for ' + (recent ? 'editing' : 'sign-in'), async ({ page }) => {
+    await mockHumanCheck(page);
+    let switched = false;
+    await page.route('**/api/latex/auth/**', route => {
+      const request = route.request();
+      expect(request.method()).toBe('GET');
+      if (new URL(request.url()).pathname === accountBase + '/auth/email') return route.fulfill({ json: { challenge: null } });
+      const email = switched ? 'robin@example.test' : 'alex@example.test';
+      return route.fulfill({ json: { signedIn: true, checkpointOwner: (switched ? 'b' : 'a').repeat(43), emailEnabled: true,
+        turnstileSiteKey: fixtureSiteKey, account: { displayName: switched ? 'Robin' : 'Alex', recentAuthentication: recent,
+          verifiedEmail: email, emailSignIn: email } } });
+    });
+    await page.goto('latex/?lang=en');
+    await button(page, 'Account: Alex').click();
+    await button(page, 'Settings').click();
+    const dialog = page.getByRole('dialog', { name: 'Account settings' });
+    const field = dialog.getByLabel('Email address', { exact: true });
+    if (recent) await field.fill('private-draft@example.test');
+    const before = recent ? 'private-draft@example.test' : 'alex@example.test';
+    await expect(field).toHaveValue(before);
+    const refresh = page.waitForResponse(response => isAccountProfileRead(response.request()));
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await refresh;
+    await expect(field).toHaveValue(before);
+    switched = true;
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(dialog).toContainText('robin@example.test');
+    await expect(field).toHaveValue(recent ? '' : 'robin@example.test');
+  });
+}
+
 test('rechecks a lost sign-out reply via the basic session when the account profile stays unavailable', async ({ page }) => {
   let signedIn = true;
   let basicReads = 0;

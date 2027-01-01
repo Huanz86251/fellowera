@@ -6,7 +6,7 @@ import { accountApiRequest, accountApiUrl, isCheckpointOwner } from '../shared/a
 import { newPasswordChecks } from '../shared/account-password-policy.js';
 import { useLanguage } from '../shared/locale.jsx';
 import { accountRetryAt, accountRetryCopy, formatAccountRetryTime } from '../shared/account-retry.js';
-import { Button, Dialog, useFocusRequest } from '../shared/ui.jsx';
+import { Button, Dialog, Loader, useFocusRequest } from '../shared/ui.jsx';
 import { mailLimitMessage, mailRetryTimeThreshold } from './mail-limit-copy.js';
 import { AccountBackupPanel } from './AccountBackupPanel.jsx';
 import { AccountClosurePanel, AccountClosureReceipt, ClosureDecision } from './AccountClosurePanel.jsx';
@@ -481,13 +481,13 @@ function AccountDisplayNameForm({ displayName, checkpointOwner, disabled, onSave
   </form>;
 }
 
-export function WorkspaceAccountDialog({ state, setState, profileRead, view, setView, error, setError, notice, setNotice,
+export function WorkspaceAccountDialog({ state, setState, profileRead, awaitingProfile, view, setView, error, setError, notice, setNotice,
   loadBackup, request, wasSignedIn, refresh, preserveTab, onProjects, onSignedOut, close }) {
   const { t, locale: language } = useLanguage();
   const locale = webLocale(language);
   const [method, setMethod] = useState('password');
   const signIn = signInLabels(t)[method] ?? t('登录', 'Sign in');
-  const account = state?.account;
+  const account = awaitingProfile ? null : state?.account;
   const signedIn = state?.signedIn === true;
   const [busy, setBusy] = useState(false);
   const googleTabNote = useId();
@@ -564,6 +564,15 @@ export function WorkspaceAccountDialog({ state, setState, profileRead, view, set
   </div>;
   const connectionsHref = accountApiUrl('/oauth/connections?' + new URLSearchParams({ locale: locale.id }));
   const projects = t('在线项目', 'Online projects');
+  // The backup panel cancels its download and reports the change while the profile reloads.
+  if (awaitingProfile && (!backup || profileRead === 'failed')) {
+    return <Dialog title={title} dismiss={close} className="workspace-account-dialog">
+      {profileRead === 'loading' ? <Loader /> : <>
+        <p role="alert">{accountError(t, { code: 'account-unavailable' }, locale)}</p>
+        <Button onClick={() => void refresh()}>{t('重试', 'Retry')}</Button>
+      </>}
+    </Dialog>;
+  }
   return <Dialog title={title} dismiss={close} wide={connections || closure} className="workspace-account-dialog">
       {error && <p role="alert">{accountError(t, error, locale)}</p>}
       {requested ? <AccountClosureReceipt receipt={notice} /> : typeof notice === 'string' && <p role="status">{notice}</p>}
@@ -589,7 +598,7 @@ export function WorkspaceAccountDialog({ state, setState, profileRead, view, set
           : connections ? <AiConnectionsPanel key={state.checkpointOwner} checkpointOwner={state.checkpointOwner}
           profileRead={profileRead} refreshProfile={refresh}
           localeId={locale.id} settingsHref={connectionsHref} backButton={connectionBack}
-          back={() => { setView('settings'); focusConnectionLauncher(); }} /> : settings ? <>
+          back={() => { setView('settings'); focusConnectionLauncher(); }} /> : settings ? <React.Fragment key={state.checkpointOwner ?? account?.emailSignIn}>
           {view === 'settings-password' && capabilities.passwordEnabled && account?.emailSignIn ? <>
             <h3>{account.passwordConfigured ? t('更改密码', 'Change password') : t('设置密码', 'Set a password')}</h3>
             <AccountEmailForm purpose={account.passwordConfigured ? 'reset-password' : 'register-password'}
@@ -645,7 +654,7 @@ export function WorkspaceAccountDialog({ state, setState, profileRead, view, set
               turnstileSiteKey={capabilities.turnstileSiteKey} />}
           </>}
           </>}
-        </> : <div className="workspace-account-actions">
+        </React.Fragment> : <div className="workspace-account-actions">
           {onProjects ? <Button icon={Cloud} onClick={() => { close(); onProjects(); }}>{projects}</Button> :
             <a className="button" href={accountProjectsHref(locale)} target={preserveTab ? '_blank' : undefined}
               rel={preserveTab ? 'noopener' : undefined}><Cloud size={16} aria-hidden="true" />{projects}</a>}

@@ -16,6 +16,7 @@ export function WorkspaceAccount({ enabled = workspaceAccountEnabled, staticEntr
   const locale = webLocale(language);
   const [state, setState] = useState(null);
   const [profileRead, setProfileRead] = useState('loading');
+  const [accountChanged, setAccountChanged] = useState(false);
   const [view, setView] = useState(null);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -40,6 +41,7 @@ export function WorkspaceAccount({ enabled = workspaceAccountEnabled, staticEntr
       if (current.signal.aborted || typeof verified?.signedIn !== 'boolean') return null;
       ready = true;
       setState(verified);
+      setAccountChanged(false);
       if (source === 'menu' && verified.signedIn) setView(current => current === 'sign-in' ? 'main' : current);
       return verified;
     } catch { return null; }
@@ -54,7 +56,11 @@ export function WorkspaceAccount({ enabled = workspaceAccountEnabled, staticEntr
     const refreshInForeground = () => {
       if (!restoredOffline || navigator.onLine !== false) void refresh();
     };
-    const cancelWatch = watchWorkspaceAccount(refreshInForeground, { onChange: refresh });
+    // A session change invalidates the displayed identity even if its replacement read fails.
+    const cancelWatch = watchWorkspaceAccount(refreshInForeground, { onChange: () => {
+      setAccountChanged(true);
+      void refresh();
+    } });
     if (restoredOffline) window.addEventListener('online', refresh);
     const url = new URL(window.location.href);
     const outcome = url.searchParams.get('account-status');
@@ -97,25 +103,26 @@ export function WorkspaceAccount({ enabled = workspaceAccountEnabled, staticEntr
   if (!enabled) return null;
   const signIn = t('登录', 'Sign in');
   const accountLabel = t('账号', 'Account');
-  const checking = !state && profileRead === 'loading';
+  const awaitingProfile = accountChanged && state?.signedIn === true;
+  const checking = awaitingProfile || !state && profileRead === 'loading';
   if (staticEntry) return <a className="workspace-account-trigger" href={staticAccountPath ?? accountProjectsHref(locale)} rel="nofollow">
     <UserRound size={16} aria-hidden="true" /><bdi>{accountLabel}</bdi>
   </a>;
   const account = state?.account;
-  const signedIn = state?.signedIn === true;
+  const signedIn = !awaitingProfile && state?.signedIn === true;
   const identity = account?.displayName ?? account?.verifiedEmail ?? t('账号', 'Account');
   const close = () => { setView(null); setError(null); setNotice(null); };
 
   return <>
     <button type="button" className="workspace-account-trigger" aria-haspopup="dialog" title={signedIn ? identity : undefined}
       data-guest={profileRead === 'ready' && state?.signedIn === false && !view && !workspaceAuthentication.pending() || undefined}
-      aria-busy={checking || undefined}
+      aria-busy={checking && profileRead === 'loading' || undefined}
       aria-label={signedIn ? t('账号：{name}', 'Account: {name}', { name: identity }) : checking ? accountLabel : signIn}
-      onClick={() => { setView(signedIn ? 'main' : 'sign-in'); void refresh('menu'); }}>
+      onClick={() => { setView(signedIn || awaitingProfile ? 'main' : 'sign-in'); void refresh('menu'); }}>
       {signedIn || checking ? <UserRound size={16} aria-hidden="true" /> : <LogIn size={16} aria-hidden="true" />}
       <bdi>{signedIn ? identity : checking ? accountLabel : signIn}</bdi>
     </button>
-    {view && createPortal(<DialogView {...{ state, setState, profileRead, view, setView, error, setError, notice,
+    {view && createPortal(<DialogView {...{ state, setState, profileRead, awaitingProfile, view, setView, error, setError, notice,
       setNotice, loadBackup, request, wasSignedIn, refresh, preserveTab, onProjects, onSignedOut, close }} />, document.body)}
   </>;
 }
